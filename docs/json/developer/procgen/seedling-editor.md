@@ -72,7 +72,7 @@ The overlay (`seedlingSetOverlay.js`, built on `procgenCore/setOverlay.js`) is `
 | Op | Shape | Refuses when |
 |---|---|---|
 | `add-room` | `{record \| xml, name?, music?, at?}` — the payload's kind is the new room's kind | neither payload or both; the document does not parse or has no size; `at` outside `0..rooms.length`; an exit names a room the new set will not have |
-| `remove-room` | `{room, retarget?}` | it would empty the set; a transition targets the room and `retarget` does not say where it goes (the refusal lists them) |
+| `remove-room` | `{room, retarget?}` | it would empty the set; a transition targets the room and `retarget` does not say where it goes, or a `buttonroom` in another room works there (the refusal lists them) |
 | `reorder` | `{order}` — `rooms_new[i] = rooms_old[order[i]]` | `order` is not a permutation |
 | `connect` | `{from: [room, exit], to: [room, exit], one_way?, arrival?}` | an exit ordinal the room lacks; a self-join; a non-integer arrival |
 | `disconnect` | `{room, exitIndex}` | no such exit; the exit element has children; the overlay has marked that exit's entity as a location (use `unmark-location` first) |
@@ -83,6 +83,8 @@ The overlay (`seedlingSetOverlay.js`, built on `procgenCore/setOverlay.js`) is `
 | `replace-room` | `{room, record \| xml}` | neither payload or both; the document does not parse; it has a transition outside the set |
 | `set-overlay` | `{room, overlay}` | the overlay validator refuses the shape |
 | `set-overlay-field` | `{path, value}` over `OVERLAY_FIELDS` (`neverEnter`, `regions`); `value: null` deletes the key | any other path. A `regions` write recomputes the sign on every transition in the set |
+
+**A renumbering keeps every reference right.** `add-room`, `remove-room` and `reorder` rewrite everything that names a room by number: exits (`to`), pits (`<control fallthrough>`), buttons that work in another room (`<buttonroom room>`; -1 means its own room and stays), the manifest's room fields and the overlay's keys.
 
 Notes on the ops:
 
@@ -267,7 +269,7 @@ A level set loaded in the LOAD box, or `#editLoadVanilla` (which derives the van
 - **The overview** is one canvas that shows either the MAP (below; the default) or the STRIP. `#editSetMapView` toggles it and `?setView=strip` opens on the strip.
 - **The strip** shows one cell per room, matching the adapter's one-row grid. Exits are drawn as arcs above it, one line per pair of rooms; a two-way door is one line with two heads. The selected room's incoming links are highlighted. Thumbnails are drawn by the page's `previewLevel` into an offscreen canvas with its readouts turned off. It is kept because RECT/PASTE between sets addresses a range of room INDICES, which reads as a contiguous run only here.
 - **Linking** is a two-click page tool: click the source room, then the target, and one `connect` lands. The return door is chosen by ordinal; a target without that exit is refused with its real count.
-- **Two sessions, one undo key.** The overview (map or strip) binds its keys to its canvas, the room editor to the document, and a stopper keeps one keypress from reaching both. The identity line says which session an undo will hit. A renumbering op (`reorder`, `add-room`, `remove-room`) discards an open room session's unsaved edits, saying how many, and reopens the room at its new index. Download is refused while a room session holds unsaved edits.
+- **Two sessions, one undo key.** The overview (map or strip) binds its keys to its canvas, the room editor to the document, and a stopper keeps one keypress from reaching both. The identity line says which session an undo will hit. An open room keeps its edits when the set around it changes ([below](#a-room-stays-open-when-the-set-around-it-changes)). Download is refused while a room session holds unsaved edits.
 - **Forms** are derived: the manifest form from `SET_FIELDS`, `named_rooms` keys and arrival positions from `levelSetValidator.NAMED_ROOMS`, the music range from the game's song list. Rule targets are recomputed when the record or selection changes (an op, an undo, a selection), never per keystroke. Arrival (`in_*`) exits are marked as gating nothing.
 - **REPORT** runs `rulesJsonOf(session, deps, {compileRegionAtlas})` and lists: `validateLevelSet`, `validateRegionAtlas` with schema, unwired exits by room and ordinal, every free edge (read from the compiled rules, whose `access_rule` is what the world will do), every authored rule that reaches no compiled edge, unreachable regions by name, and the overlay's location count against the compiled one. The `rules.json` download is disabled, with its reason shown, while the graph does not close, the set is invalid or a rule is inert; the set and overlay downloads stay available. A room with no door at all is dropped by the derivation, so what the reachability check catches is an island of two or more rooms linked only to each other. On the map, the rooms holding those unreachable regions are then hatched in red (below).
 - **Downloads.** `downloadSet(session)` validates, stamps once and returns the set, the stamped overlay and the `apMappingInvalidation` companion. `rules.json` is written with `stringifyRulesJson`. ▶ load in wasm ships the whole set through `validatedChunks`, booting at the manifest's `start`.
@@ -346,9 +348,11 @@ Tests: `seedlingDemo/watchLibraryCore.test.js` (also the leave warning both ways
 
 ⚖ The maintainer 2026-12-21. `seedlingDemo/watchKeepWork.js` answers, for everything that would replace what the page holds, whether it goes on, asks or is refused, and holds the sentences. The page asks it (`keepWork`) before anything changes: the menu, the address, the held document, the library.
 
-| what arrives | a room open with edits | a level with edits (not opened from the set) | a changed set |
+| what arrives | a room open with edits | a level with edits (not opened from the set), in EDIT or GENERATE | a changed set |
 |---|---|---|---|
-| the SOURCE or SIDE menu | refused | asks | kept, and back in EDIT |
+| the SOURCE or SIDE menu | refused | asks; GENERATE's level goes along to SOLVE and MANUAL without a question | kept, and back in EDIT |
+| a room of the set, opened | refused by the set's note, also when it is the open room itself | asks | kept |
+| STEP, RUN-ALL, RESET, CLEAR in GENERATE | can't happen | asks | kept |
 | Edit ▸ of another panel | refused | refused | refused while it isn't saved |
 | a set by the lab panel's SEND | refused | refused | refused while it isn't saved |
 | an overlay by SEND | refused | refused | refused until its edits are undone |
@@ -359,9 +363,26 @@ Tests: `seedlingDemo/watchLibraryCore.test.js` (also the leave warning both ways
 - **The set is kept while another view is up** (`keptSet` in `watchViewer.js`): its session with its undo, its overlay, the unsaved mark and the library entry, with no room open. The other views never show it. A panel's document whose room is still open is a different thing, and has its own holder (`hostSetDocument`).
 - **What counts as an edit.** A room's edits are those not yet written by CLOSE; undone, they don't count. A level's edits don't count once it is downloaded, as at the level box. A room of a set that came through the LOAD box counts as a level, because there is no open room to CLOSE it into.
 - **A level pasted over a room without edits** ends that room, so CLOSE can't write the level into the set.
-- ⚠ Known limits: a level edited in GENERATE is not asked about. A pasted OEL without a level number is called "Level 0" in the questions.
+- **A closed room takes no edit.** CLOSE leaves the room on the screen and puts the tool down; a later stroke, UNDO or REDO is refused (`refusingWhenClosed`). ⛔ The refusal sits on the EDIT session's own adapter, as the `pressRefusal` that `editCore` asks for every finished press.
+- **A generated level's edits** are unsaved until "Download level JSON + trace" holds them, or while the level differs from the one `?gen=` or a SEND brought in. A changed set beside it is named first. The question at STEP, RUN-ALL and RESET comes after the form was checked and before anything is taken from it.
+- **The first saves wait for the library's writer** (`writeEarlySaves`), each with the set and the library entry it was made for, so a set changed in the page's first moment is under *Recent sets* even when another one was loaded at once.
+- ⚠ Known limits: a room that ended without CLOSE (removed, or another set loaded over it) can still be painted on, and those edits reach no set. After "Open in editor" the edits made in GENERATE are part of the level, so EDIT doesn't count them. SOLVE and MANUAL show GENERATE's edited level, but back in GENERATE its edits are gone. A pasted OEL without a level number is called "Level 0" in the questions.
 
-Tests: `seedlingDemo/watchKeepWork.test.js` (every case and sentence) and the in-app row `seedling-lab-keeps-work`.
+Tests: `seedlingDemo/watchKeepWork.test.js` (every case and sentence), `seedlingDemo/watchEarlySaves.test.js`, and the in-app rows `seedling-lab-keeps-work`, `seedling-lab-keeps-rooms` and `seedling-lab-keeps-generated`.
+
+### A room stays open when the set around it changes
+
+In both labs (⚖ the maintainer 2026-12-21). ADD, REMOVE, ▲, ▼ and their UNDO leave an open room open, with its edits, its undo and its redo. `followRoom` (`procgenCore/setRoomFollow.js`) keeps it:
+
+- **Its number is asked for, not told.** The room is known by its token (`roomBookOf`), and every reader asks `now()` first, which looks at the set's record. No way of changing the set can be forgotten.
+- **The room numbers inside it are always those of now**, in the set's room and in the person's own edits. A room that is gone gets a number past the end of the list, one of its own, and its real number back when an UNDO brings the room back. What the person copied (RECT) is renumbered too, so PASTE and MOVE can't name another room. A number typed into the PLACE form stays as typed.
+- **Its own REMOVE** leaves it on the screen under its name, as "(no longer in this set)". With edits, opening another room, loading, leaving through SOURCE and downloading are refused; the text says that undoing set changes keeps the edits and that CLOSE drops them (`setRoomTexts.js`, `labOpeningTexts.js`). A room whose ADD was undone can't come back, and the text says that instead.
+- **A refusal on the set's note line that names the open room follows its number** (`noteOnOpenRoom` in `setEditorView.js`): NOT DOWNLOADED, NOT BUNDLED, and in the Seedling lab the one for opening a room. The maze lab says that last one on the status line, where the next change of the set writes its own sentence.
+- **CLOSE** writes the room at its number of now. What leads to a room that is gone is left out, one sentence each.
+- **A door changed in the set meanwhile** (`mergeRoomDoors` in `seedlingSetAdapter.js`): a door the room's edits left alone is the set's of now, also when it was disconnected there. One they moved, changed, deleted or made is the room's. A door is found by its kind and place. If the set had connected a door that is the room's, the other room's door still leads here, and the lab says so.
+- **Over another SOURCE.** A panel's document that was changed here has the stamp of before. `takeLevelSet` checks it as a stamped copy, because the page itself changed it (`savedHash` beside the held document); every document from outside is checked by its own stamp.
+
+There is no REDO of set changes in either lab. Tests: `mazeRoom/setRoomFollow.test.js`, `procgenCore/setEditorView.test.js`, and one in-app row per lab, `seedling-lab-open-room-stays` and `maze-lab-open-room-stays`.
 
 ## Related documentation
 

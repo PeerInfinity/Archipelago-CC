@@ -24161,13 +24161,15 @@ function resolveLavaBossStrategy(run, obstacle) {
  *
  * The fight is deterministic and the run steps every part of it, so the policy (`lavaBossPolicy.js`) is played, not
  * planned around: each variant (`LAVA_BOSS_POLICY_VARIANTS`) is played on a FORK of the run (`ctx.fork`, the live
- * state replayed) until one removes the body with no death, and that one is played on the run. Without a fork the
+ * state replayed) until one removes the body with no hit, and that one is played on the run; when every survivor is
+ * hit, the one hit the fewest times is (⚖ the maintainer 2026-12-21). Without a fork the
  * first variant is played on the run and judged by the same test. The completion is OBSERVED: the body's removal
  * (`run.lavaBossFight.boss.removed`), one tick after it lands (the request is a render; `updateLists` drains it).
  */
 const LAVA_BOSS_FIGHT_BOUND = 3000;
 function playLavaBossPolicy(r, perTick, params, ctx) {
     const mem = createLavaBossPolicy(params);
+    const hitsBefore = (r.ledger('playerHits') ?? []).length;
     const deathsBefore = (r.ledger('playerHits') ?? []).filter((h) => h.died).length;
     let removedAt = null;
     for (let spent = 0; spent <= LAVA_BOSS_FIGHT_BOUND; spent += 1) {
@@ -24175,7 +24177,10 @@ function playLavaBossPolicy(r, perTick, params, ctx) {
         if (view === null) return { ok: false, why: `the room (level ${r.level}) holds no fight any more`, spent };
         if (view.boss.removed) {
             if (removedAt === null) removedAt = spent;
-            if (spent > removedAt) return { ok: true, spent, report: view.report, log: mem.log };
+            if (spent > removedAt) {
+                const hits = (r.ledger('playerHits') ?? []).length - hitsBefore;
+                return { ok: true, spent, hits, report: view.report, log: mem.log };
+            }
         }
         const held = lavaBossPolicyStep(mem, { view, p: r.state, slashing: r.progress('slashInfo').state.slashing });
         if (perTick) perTick.push(held);
@@ -24198,13 +24203,16 @@ function execLavaBoss(run, perTick, resolved, ctx) {
     const tried = [];
     let params = LAVA_BOSS_POLICY_VARIANTS[0];
     if (typeof ctx.fork === 'function') {
+        // The first variant that kills him without a hit; when none does, the fewest hits (the earlier one on a tie).
         params = null;
+        let fewest = Infinity;
         for (const v of LAVA_BOSS_POLICY_VARIANTS) {
             const f = ctx.fork();
             if (!f) break;
             const r = playLavaBossPolicy(f, null, v, ctx);
-            tried.push({ params: { ...v }, ok: r.ok, spent: r.spent, why: r.why ?? null });
-            if (r.ok) { params = v; break; }
+            tried.push({ params: { ...v }, ok: r.ok, spent: r.spent, hits: r.hits ?? null, why: r.why ?? null });
+            if (r.ok && r.hits < fewest) { params = v; fewest = r.hits; }
+            if (fewest === 0) break;
         }
         if (params === null) {
             throw new SolverRefusal(`${ctx.what}: no King of Fire policy variant kills ${resolved.boss} without a death `

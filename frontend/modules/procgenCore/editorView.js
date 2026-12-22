@@ -1072,6 +1072,13 @@ export function mountEditorView({
         get clip() { return clip; },
         /** ⛓ E1 — where the clip was copied from, or `null`. */
         get clipOrigin() { return clipOrigin; },
+        /** ⛓ What was copied changes with the room it came from (`setRoomFollow.js`): `fn(cell) => cell`. */
+        mapClip(fn) {
+            if (!clip) return;
+            const spent = clip === spentClip;
+            clip = Object.freeze({ ...clip, cells: clip.cells.map((row) => row.map(fn)) });
+            if (spent) spentClip = clip;
+        },
         /** ⛓ B1 — the clip is one a MOVE already spent. */
         get clipSpent() { return clip !== null && clip === spentClip; },
         /** ⛓ B1 — `'add'` / `'replace'` from `editTools.pasteMode`, or `null` with no such select. */

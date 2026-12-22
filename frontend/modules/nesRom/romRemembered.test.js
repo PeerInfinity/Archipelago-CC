@@ -175,9 +175,13 @@ describe('every marked place, opened on purpose on the ROM, the model and the ma
         for (const list of [[], [page.place(p.cell)]]) {
             const v = play(start, list);
             v.back();
+            const before = v.rig.js.room;
             v.rig.pad({ dir: DIRS.indexOf(e.dir) });
             expect(v.rig.divergences).toEqual([]);
-            expect(v.at(), `list ${list}`).toBe(list.length ? p.cell : `${x},${y}`);
+            // a place on an exit's cell: the step onto it leaves the room
+            const leaves = list.length > 0 && p.rules.preset_sidecars['1'][p.carrier].playable_payload.exits.some((c) => `${c.x},${c.y}` === p.cell);
+            if (leaves) expect(v.rig.js.room, `list ${list}`).not.toBe(before);
+            else expect(v.at(), `list ${list}`).toBe(list.length ? p.cell : `${x},${y}`);
         }
     }, 60_000);
 });

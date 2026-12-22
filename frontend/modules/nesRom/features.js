@@ -88,12 +88,16 @@ export const PAYLOAD_FEATURES = Object.freeze({
 
 /**
  * ⛓ ITEM ACTIONS (S7, engine 0.7.0): the obstacle library keys of a STRUCK obstacle. `struck_by`, `struck_from` and
- * `at` are the strike (the maze's `strikeTargets`); `kind` is read only as `rock`, the one struck kind the engine
- * plays (a rope `activates` a token, a pole kills dark traps, a door or a pull (S17) is another mechanism): any other kind is
- * refused as `obstacle:kind=<kind>`.
+ * `at` are the strike (the maze's `strikeTargets`); `kind` is read only as one of `STRUCK_KINDS` (a door or a pull (S17) is
+ * another mechanism): any other kind is refused as `obstacle:kind=<kind>`.
+ * S20 (engine 0.15.0): a ROPE and a light POLE `activates` a token once struck (`strikeTokens.js`), and stays struck while
+ * its `event` or its `opened_by` is carried. `side` is the event's provenance. On an obstacle nothing strikes, `activates`,
+ * `event` and `side` are refused as `obstacle:<key>`; `opened_by` is then only the name its rule asks for (a door an event
+ * opens).
  */
 const OBSTACLE_ITEM_ACTION_KEYS = new Set(['struck_by', 'struck_from', 'at']);
-export const STRUCK_KINDS = Object.freeze(['rock']);
+export const STRUCK_KINDS = Object.freeze(['rock', 'rope', 'pole']);
+const STRIKE_TOKEN_KEYS = new Set(['activates', 'event', 'opened_by', 'side']);
 
 /**
  * The `action_lib` entry keys the engine reads (packWorld `roomItemActions`): `item` / `rule` (what the use needs),
@@ -167,9 +171,10 @@ function trapLimits(p) {
     }
     const groups = new Map(traps.map((t) => [`${lib[t.id]?.active}|${lib[t.id]?.fires}`, lib[t.id]]));
     if (groups.size > 1) out.push(['arrow_traps:two_groups', `${groups.size} groups of traps: ${[...groups.values()].map((e) => `"${e?.active}" ${e?.fires}`).join(', ')}`]);
-    const held = new Set((p.buttons ?? []).map((b) => p.buttonLib?.[b.id]?.holds));
+    const held = new Set([...(p.buttons ?? []).map((b) => p.buttonLib?.[b.id]?.holds),
+        ...(p.obstacles ?? []).map((o) => p.obstacleLib?.[o.id]?.activates)]); // S20: a rope's or a pole's
     for (const token of new Set([...groups.values()].map((e) => e?.active))) {
-        if (!held.has(token)) out.push(['arrow_traps:token', `no button of the room holds "${token}"`]);
+        if (!held.has(token)) out.push(['arrow_traps:token', `no button, rope or pole of the room holds "${token}"`]);
     }
     for (const t of traps) {
         const onLane = (t.lane ?? []).some((c) => c.x === t.x && c.y === t.y);
@@ -269,6 +274,12 @@ export function worldFeatures(sidecars) {
                 // chest side stays open between visits. The ROM plays it as an obstacle with an event (`rememberedPlaces.js`,
                 // S14), so it needs that feature. Any other value is refused by name.
                 if (k === 'memory' && entry.memory === true) { add('obstacle_events', `obstacle ${id} is remembered`); continue; }
+                if (STRIKE_TOKEN_KEYS.has(k) && entry.struck_by) {
+                    add('struck_tokens', `obstacle ${id} key "${k}"`);
+                    if (k === 'event' && entry.events?.length) add('obstacle:events_stacked', `obstacle ${id} has an event of its own and ${entry.events.length} more`);
+                    continue;
+                }
+                if (k === 'opened_by') { add('rule_gates', `obstacle ${id} opened by "${entry.opened_by}"`); continue; }
                 if (OBSTACLE_ITEM_ACTION_KEYS.has(k)) { add('item_actions', `obstacle ${id} key "${k}"`); continue; }
                 if (k === 'kind') {
                     if (STRUCK_KINDS.includes(entry.kind)) add('item_actions', `obstacle ${id} kind "${entry.kind}"`);

@@ -225,7 +225,7 @@ describe('Manual mode — processFrame handling', () => {
         tick(loopState);
         // Drain mana to zero.
         gs.currentMana = 0;
-        bus.publish('gameState:manaChanged', {});
+        gs.emitManaChanged();
         // Loop reset puts cursor back to 0.
         expect(loopState.currentActionIndex).toBe(0);
         // Mana refilled.
@@ -418,7 +418,7 @@ describe('Per-region manual mode (Manual checkbox)', () => {
         setupManualRegionQueue();
         tick(loopState);
         gs.currentMana = 0;
-        bus.publish('gameState:manaChanged', {});
+        gs.emitManaChanged();
         expect(loopState.currentActionIndex).toBe(0);
         expect(gs.currentMana).toBe(gs.maxMana);
         expect(loopState._manualRegionName).toBeNull();

@@ -552,15 +552,18 @@ function setAttr(attrText, name, value, { omitWhen = null } = {}) {
  * @param {object} edits
  * @param {object[]} [edits.exits]         sparse: `{index, to, playerx, playery, sign}`
  * @param {object[]} [edits.fallthroughs]  sparse: `{index, to, sign}`
+ * @param {object[]} [edits.buttons]       sparse: `{index, room}`, a `<buttonroom>`'s other room
  * @returns {{xml: string, applied: number, seen: {exits: number, fallthroughs: number}}}
  */
 export function retargetRoomXml(xml, edits = {}) {
     if (typeof xml !== 'string') fail('levelSetExits: retargetRoomXml needs OEL text');
     const byExit = new Map((edits.exits ?? []).map((e) => [e.index, e]));
     const byFall = new Map((edits.fallthroughs ?? []).map((e) => [e.index, e]));
+    const byButton = new Map((edits.buttons ?? []).map((e) => [e.index, e]));
 
     let exitIndex = 0;
     let fallIndex = 0;
+    let buttonIndex = 0;
     let applied = 0;
     ELEMENT_RE.lastIndex = 0;
     const out = xml.replace(ELEMENT_RE, (whole, el, attrText, selfClose) => {
@@ -600,6 +603,15 @@ export function retargetRoomXml(xml, edits = {}) {
                         + 'applies (plan §8.2b).');
                 }
                 if (edit.sign !== undefined) text = setAttr(text, 'sign', edit.sign, { omitWhen: SIGN_NONE });
+            }
+        }
+        // ⛓ A THIRD ORDINAL: the room a button works in. It has no `sign`, nobody travels.
+        if (el === 'buttonroom' && a.room !== undefined && a.room !== '') {
+            const edit = byButton.get(buttonIndex);
+            buttonIndex += 1;
+            if (edit) {
+                applied += 1;
+                text = setAttr(text, 'room', edit.room);
             }
         }
         return text === attrText ? whole : `<${el}${text}${selfClose ? '/' : ''}>`;
@@ -845,7 +857,7 @@ export function removeExitFromRoomXml(xml, exitIndex) {
 const attrsOfEntity = (e) => (e?.attrs !== null && typeof e?.attrs === 'object'
     && !Array.isArray(e.attrs) ? e.attrs : {});
 
-const isExitEntity = (e) => {
+export const isExitEntity = (e) => {
     const a = attrsOfEntity(e);
     return EXIT_ELEMENTS.includes(e?.type) && a.to !== undefined && a.to !== '';
 };
@@ -853,6 +865,11 @@ const isExitEntity = (e) => {
 const hasFallthrough = (e) => {
     const a = attrsOfEntity(e);
     return a.fallthrough !== undefined && a.fallthrough !== '';
+};
+
+const isRoomButton = (e) => {
+    const a = attrsOfEntity(e);
+    return e?.type === 'buttonroom' && a.room !== undefined && a.room !== '';
 };
 
 /**
@@ -878,6 +895,7 @@ function setRecordAttr(attrs, name, value, { omitWhen = null } = {}) {
  * @param {object} edits
  * @param {object[]} [edits.exits]         sparse: `{index, to, playerx, playery, sign}`
  * @param {object[]} [edits.fallthroughs]  sparse: `{index, to, sign}`
+ * @param {object[]} [edits.buttons]       sparse: `{index, room}`, a `<buttonroom>`'s other room
  * @returns {{record: object, applied: number, seen: {exits: number, fallthroughs: number}}}
  */
 export function retargetRoomRecord(record, edits = {}) {
@@ -886,9 +904,11 @@ export function retargetRoomRecord(record, edits = {}) {
     }
     const byExit = new Map((edits.exits ?? []).map((e) => [e.index, e]));
     const byFall = new Map((edits.fallthroughs ?? []).map((e) => [e.index, e]));
+    const byButton = new Map((edits.buttons ?? []).map((e) => [e.index, e]));
 
     let exitIndex = 0;
     let fallIndex = 0;
+    let buttonIndex = 0;
     let applied = 0;
     let touched = false;
     const entities = (Array.isArray(record.entities) ? record.entities : []).map((e) => {
@@ -931,6 +951,14 @@ export function retargetRoomRecord(record, edits = {}) {
                 if (edit.sign !== undefined) {
                     attrs = setRecordAttr(attrs, 'sign', edit.sign, { omitWhen: SIGN_NONE });
                 }
+            }
+        }
+        if (isRoomButton(e)) {
+            const edit = byButton.get(buttonIndex);
+            buttonIndex += 1;
+            if (edit) {
+                applied += 1;
+                attrs = setRecordAttr(attrs, 'room', edit.room);
             }
         }
         if (attrs === before) return e;
@@ -999,4 +1027,31 @@ export function removeExitFromRecord(record, exitIndex) {
         // say so rather than discover it.
         seen: { exits: index },
     };
+}
+
+/**
+ * LEAVE OUT the doors, pit targets and buttons of a room's RECORD whose other room is gone, by the ordinals
+ * `retargetRoomRecord` addresses.
+ *
+ * ⛔ **A PIT TARGET GOES WITH ITS WHOLE `<control>`.** The game reads `fallthroughLevel = o.@fallthrough` off every
+ * `<control>` (`Game.as`), and a missing attribute is 0 there: the pits would lead to room 0. Without the element the
+ * level keeps -1, and a fall is a death (`Player.as`).
+ *
+ * @param {{exits?: number[], fallthroughs?: number[], buttons?: number[]}} gone
+ */
+export function dropRoomReferences(record, { exits = [], fallthroughs = [], buttons = [] }) {
+    if (exits.length + fallthroughs.length + buttons.length === 0) return record;
+    const at = { exit: 0, fall: 0, button: 0 };
+    const entities = (record.entities ?? []).filter((e) => {
+        const names = [
+            isExitEntity(e) && exits.includes(at.exit),
+            hasFallthrough(e) && fallthroughs.includes(at.fall),
+            isRoomButton(e) && buttons.includes(at.button),
+        ];
+        if (isExitEntity(e)) at.exit += 1;
+        if (hasFallthrough(e)) at.fall += 1;
+        if (isRoomButton(e)) at.button += 1;
+        return !names.includes(true);
+    });
+    return { ...record, entities };
 }

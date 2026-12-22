@@ -25,6 +25,9 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, it, expect, beforeAll } from 'vitest';
 
+import { plainSeedlingSet, roomOf } from '../mazeRoom/setRooms.testkit.js';
+import { seedlingGenRegionRoundTrip } from './seedlingGenRegionRoundTrip.js';
+
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const PRESETS = join(ROOT, 'frontend/presets');
 
@@ -215,4 +218,40 @@ describe('seedlingGenRegionRoundTrip', () => {
             expect(answer.ok, `${goal.name}: ${answer.message}`).toBe(true);
         }
     }, 240_000);
+});
+
+/** ⛔ MUTANTS: `oneRoom` without the door numbers turned back (refused as moved doors); a door to another room comes back as one to itself. */
+describe('rooms were added or moved in the lab: the room comes back as if it were alone', () => {
+    const ADD = (at) => ({ op: 'add-room', record: roomOf(), name: 'new', at });
+    const session = () => {
+        const { payload } = committed;
+        const opened = seedlingGenRegionRoundTrip.open({ regionId: 'R', payload });
+        const held = plainSeedlingSet([opened.session.record.rooms[0].source.record]);
+        return { payload, oneRoom: opened.session.oneRoom, set: held.session, unmoved: held.session.record() };
+    };
+    let committed;
+    beforeAll(() => {
+        const { doc, player, name } = committedRooms()[0];
+        committed = { payload: doc.preset_sidecars[player][name].playable_payload };
+    });
+
+    it.each([['ADD in front', [ADD(0)], 1], ['ADD in front and a move', [ADD(0), ADD(0), { op: 'reorder', order: [2, 0, 1] }], 0]])('%s: the save is the one of an untouched list', (_what, ops, at) => {
+        const w = session();
+        for (const op of ops) expect(w.set.apply(op)).toMatchObject({ ok: true, applied: true });
+        const want = seedlingGenRegionRoundTrip.save(w.unmoved, { regionId: 'R', payload: w.payload });
+        expect(seedlingGenRegionRoundTrip.save(w.oneRoom(w.set.record(), at), { regionId: 'R', payload: w.payload })).toEqual(want);
+        expect(want.payload).toEqual(w.payload);
+    });
+
+    it('a new door to an added room is refused, as a new door always was, also when that room is number 0', () => {
+        const w = session();
+        w.set.apply(ADD(0));
+        const { record } = w.set.record().set.rooms[1].source;
+        const free = { type: 'teleporter', x: 16, y: 16, attrs: { to: '0', playerx: '32', playery: '32', sign: '0' } };
+        w.set.apply({ op: 'replace-room', room: 1, record: { ...record, entities: [...record.entities, free] } });
+        const back = w.oneRoom(w.set.record(), 1);
+        expect(back.set.rooms).toHaveLength(1);
+        expect(back.set.rooms[0].source.record.entities.filter((e) => e.type === 'teleporter').map((e) => e.attrs.to).filter((to) => String(to) !== '0')).toHaveLength(1);
+        expect(() => seedlingGenRegionRoundTrip.save(back, { regionId: 'R', payload: w.payload })).toThrow(/door or AP item was added/);
+    });
 });

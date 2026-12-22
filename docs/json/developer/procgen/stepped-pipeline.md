@@ -178,13 +178,14 @@ The host gives each opening an id and sends `{id, room}` beside the document (`l
 | `held` | The document is in the page; the room is not open yet. |
 | `open` | The room is open. |
 | `closed` | CLOSE folded the room into the document. This is the only save. |
-| `left` | The room ended any other way: a source switch, a reload, the room moved in its list, the lab's panel closed, or a `release`. Nothing is saved. |
+| `left` | The room ended any other way: a source switch, a reload, the room removed from its list, the lab's panel closed, or a `release`. Nothing is saved. |
 | `refused` | The page did not open it. The reason is `room-open`, `unsaved-work`, `document` or `room`. |
 
 `closed`, `left` and `refused` are final. The same room opened again in the lab is the lab's own room, and its CLOSE reaches no other panel. The room index alone cannot tell a save from a room that was left, because both end with no room open.
 
-`openLabRoomEditor` (`procgenLab/labRoomEditor.js`) calls exactly one of `onSave(record)`, `onLeft()` or `onRefused(reason, page)`, and none after the host's own `close()`. The sentences the panels show are in `procgenLab/labOpeningTexts.js`.
+`openLabRoomEditor` (`procgenLab/labRoomEditor.js`) calls exactly one of `onSave(record, how)`, `onLeft({gone})` or `onRefused(reason, page)`, and none after the host's own `close()`. The sentences the panels show are in `procgenLab/labOpeningTexts.js`.
 
+- **The rooms may move while a panel waits** (⚖ the maintainer 2026-12-21). The page follows the document from the moment it takes it. When a room moved, its report has `numbers` (for each room of the document as handed over, its number now or `null`); `gone: true` when the room asked for was removed; and `leftOut`, what CLOSE left out because it led to a removed room. `onSave` gets `how = {numbers, leftOut}`. A host that handed over one room and reads the first one back passes `oneRoom(record, room)`, which makes that document again. A report without these fields means that nothing moved.
 - **One room at a time.** While a panel waits for a room, a second Edit ▸ into that lab is refused and the open room stays as it is. The lab's own load buttons, and SEND in the lab's panel, load nothing meanwhile. In the maze lab a person's own room with edits refuses Edit ▸ too, and a changed set is saved before it is replaced (Maze lab page, *Saving to the library*).
 - **The host gives a room up** when it loads another document, or drops the world or the region. It then calls `close()`, which sends `procgenLab:release`. The room stays open in the lab with its edits, and its CLOSE reaches nobody. Another panel's room may replace it once it has no unwritten edits.
 - **The list of rooms.** A panel with several regions keeps them in `procgenPipeline/openRooms.js`, so the end of one press does not touch another.

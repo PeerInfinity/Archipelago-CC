@@ -29,6 +29,7 @@
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { applyRegionXpCostEffect } from '../loops/xpFormulas.js';
+import { runNewLoop } from '../loops/newLoop.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { ResourceLedger, LEDGER_CHANGED_EVENT } from './resourceLedger.js';
 
@@ -243,7 +244,7 @@ export function resolveStartRegion({ fallbackToDeclaredStart = true } = {}) {
 }
 
 /**
- * The shared out-of-mana flow: refill via gameState.triggerLoopReset
+ * A new loop that a GAME starts, its mana gone (`runNewLoop` holds the order): refill via gameState.triggerLoopReset
  * (always — the reset is not conditional on a resolvable teleport
  * target) and best-effort teleport to the start region by dispatching
  * user:regionMove with fromReset:true / updatePath:false through the
@@ -263,17 +264,23 @@ export function fireLoopResetTeleport({
     const gs = _gs();
     if (!gs) return null;
     const startRegion = resolveStartRegion({ fallbackToDeclaredStart });
-    gs.triggerLoopReset();
-    if (startRegion && dispatcher?.publish) {
-        const payload = {
-            sourceRegion,
-            targetRegion: startRegion,
-            fromReset: true,
-            updatePath: false,
-        };
-        if (dispatchOpts) dispatcher.publish('user:regionMove', payload, dispatchOpts);
-        else dispatcher.publish('user:regionMove', payload);
-    }
+    runNewLoop({
+        reset: () => gs.triggerLoopReset(),
+        move: () => {
+            if (!startRegion || !dispatcher?.publish) return false;
+            const payload = {
+                sourceRegion,
+                targetRegion: startRegion,
+                fromReset: true,
+                updatePath: false,
+            };
+            if (dispatchOpts) dispatcher.publish('user:regionMove', payload, dispatchOpts);
+            else dispatcher.publish('user:regionMove', payload);
+            return true;
+        },
+        // Loops says the new loop and goes on with what it had parked; without the loops module there is no queue.
+        announce: (moved) => centralRegistry.getPublicFunction?.('loops', 'announceForeignNewLoop')?.({ moved }),
+    });
     return startRegion;
 }
 

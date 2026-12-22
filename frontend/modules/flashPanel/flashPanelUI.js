@@ -3162,8 +3162,9 @@ export class FlashPanelUI {
       room,
       record: structuredClone(got.set),
       ...(lineage ? { library: lineage } : {}),
-      onSave: (record) => { ended(null); return this._offerEditedVersion({ record, room, ref, loadKey, since }); },
-      onLeft: () => ended(leftWithoutCloseText(`room ${room}`, { reopen: false })),
+      // ⛓ The room's number in the set that came back
+      onSave: (record, how) => { ended(null); return this._offerEditedVersion({ record, room: how?.numbers?.[room] ?? room, ref, loadKey, since }); },
+      onLeft: (how) => ended(leftWithoutCloseText(`room ${room}`, { reopen: false, ...how })),
       onRefused: (why, page) => ended(notOpenedText(`room ${room}`, page, why)),
     });
     if (handle?.refused) {

@@ -391,7 +391,7 @@ export class EventCoordinator {
     // Auto-remove completed actions when the loop resets
     const loopState = this.loopUI.getLoopState ? this.loopUI.getLoopState() : null;
     if (loopState?.autoRemoveCompleted) {
-      loopState.removeCompletedActions();
+      loopState.removeCompletedActions({ keepStopped: true });
     }
 
     this.loopUI._handleLoopReset(data);

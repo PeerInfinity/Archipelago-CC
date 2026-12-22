@@ -144,6 +144,7 @@ import { TILE_FLOOR, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
 import { checkWorldFeatures, ENGINE_FEATURES_V1 } from './features.js';
 import { readMazeRules } from './worldInput.js';
 import { buildManifest, hex32, openedToken, openEvents, romIdFor } from './manifest.js';
+import { struckButtons } from './strikeTokens.js';
 import { ABSENT_ITEM, clearanceRule, compileGateTable, compileRule } from './ruleBytecode.js';
 import { sharedWorldOwnerAt } from '../mazeRoom/mazeRoomEngine.js';
 import { canonicalJson } from './hash.js';
@@ -154,7 +155,7 @@ import {
     CHR_TILE_BYTES, DATA_FORMAT_VERSION, DATA_MAGIC, ENTRANCE_ENTRY_BYTES, HEADER_BYTES,
     KIND_EXIT, KIND_GATE, KIND_LOCATION, METATILE_ENTRY_BYTES, OVERLAY_ENTRY_BYTES, PALETTE_BYTES, ROOM_ENTRY_BYTES,
     KIND_ROCK, ROOM_EXT_BYTES, ACTION_ENTRY_BYTES, FACING_NAMES, NO_FACING, MAX_ROOM_ACTIONS, MAX_ROOM_ROCKS,
-    ROOM_BLOCKS_BYTES, BLOCK_ENTRY_BYTES, BLOCK_WALK, BUTTON_ENTRY_BYTES, BUTTON_LATCH, MAX_ROOM_BLOCKS, MAX_ROOM_BUTTONS,
+    ROOM_BLOCKS_BYTES, BLOCK_ENTRY_BYTES, BLOCK_WALK, BUTTON_ENTRY_BYTES, BUTTON_LATCH, BUTTON_STRUCK, MAX_ROOM_BLOCKS, MAX_ROOM_BUTTONS,
     NO_CELL, KIND_ENTRY, KIND_OPEN, KIND_LANE, KIND_PULL, PULL_ENTRY_BYTES, LANE_UNLESS, BG_PALETTE_BYTES, ENGINE_MAX_CELLS, OPENER_ENTRY_BYTES, ROCK_HEAD_BYTES,
 } from './dataFormat.js';
 import { actionItems, DEFAULT_FACING, hasItemActions, sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
@@ -194,13 +195,14 @@ export function overlayRuns(entries, width) {
  * `buttons`, `buttonLib`, `blockSinks`), in cell order. `null` when the room has none of them.
  * `blocks`: `[{ cell, walk, pushMask }]` (pushMask bit k = the room's action k, `roomItemActions`' sorted ids, moves it);
  * `buttons`: `[{ cell, token, latch, event }]` (token = the manifest token's name, event = the latch event item's name or
- * null); `sinks`: sorted cells; `openers` (v7): the key-side locks `[{ stand, obstacleId, event }]`, in the maze's order
+ * null; S20: a rope or a pole whose token the room reads has `rock`, its index in `roomItemActions`' rocks); `sinks`: sorted cells; `openers` (v7): the key-side locks `[{ stand, obstacleId, event }]`, in the maze's order
  * (one may open another: `noteLatches` takes them in turn).
  */
 export function roomBlocks(world, room = 'room') {
     const blockCount = world.blocks?.size ?? 0, buttonCount = world.buttons?.size ?? 0, sinkCount = world.blockSinks?.size ?? 0;
     const sided = sidedOpeners(world);
-    if (blockCount + buttonCount + sinkCount + sided.length === 0) return null;
+    const struck = struckButtons(world);
+    if (blockCount + buttonCount + sinkCount + sided.length + struck.length === 0) return null;
     if (world.width * world.height > ENGINE_MAX_CELLS) throw new Error(`packWorld: room ${room} has ${world.width * world.height} cells, over ${ENGINE_MAX_CELLS}`);
     const ci = (pk) => { const [x, y] = pk.split(',').map(Number); return y * world.width + x; };
     if (world.pulsers?.length) throw new Error(`packWorld: room ${room} has pulsers (not packed)`);
@@ -232,6 +234,14 @@ export function roomBlocks(world, room = 'room') {
         if (o.rule) throw new Error(`packWorld: room ${room} obstacle ${o.id} event "${o.event}" has a rule of its own (not packed: obstacle:event_rule)`);
         return { stand: ci(o.stand), obstacleId: o.id, event: o.event };
     });
+    if (struck.length) { // S20: after the pressed ones, in their rocks' order
+        const rocks = roomItemActions(world, room)?.rocks ?? [];
+        for (const s of struck) {
+            const rock = rocks.findIndex((r) => r.at === s.at);
+            if (rock < 0) throw new Error(`packWorld: room ${room} obstacle at ${s.at} activates "${s.token}" and is not struck (not packed)`);
+            buttons.push({ cell: ci(s.at), token: s.token, latch: false, event: s.latch, rock });
+        }
+    }
     if (buttons.length + openers.length > MAX_ROOM_BUTTONS) throw new Error(`packWorld: room ${room} has ${buttons.length} buttons and ${openers.length} key-side locks, over ${MAX_ROOM_BUTTONS}`);
     return { blocks, buttons, sinks, openers };
 }
@@ -311,7 +321,7 @@ export function roomItemActions(world, room = 'room') {
         if (stances.length > 255) throw new Error(`packWorld: room ${room} rock at ${r.at} has ${stances.length} stances, over 255`);
         return { at: r.at, cells: r.cells.sort((a, b) => cellIndex(a) - cellIndex(b)), throughMask, stances,
             // the maze reads the obstacle standing on the canonical cell (`obstacleEventsOpened`)
-            event: world.obstacleLib?.[world.obstacles.get(r.at)]?.events?.[0]?.name ?? null };
+            event: r.entry.event ?? world.obstacleLib?.[world.obstacles.get(r.at)]?.events?.[0]?.name ?? null };
     });
     if (rocks.length > MAX_ROOM_ROCKS) throw new Error(`packWorld: room ${room} has ${rocks.length} rocks, over ${MAX_ROOM_ROCKS}`);
     return { startFacing: FACING_NAMES.indexOf(world.startFacing ?? DEFAULT_FACING), actions, rocks };
@@ -707,9 +717,9 @@ export function packWorld(rules, opts = {}) {
                 w.patch16(e + 2, w.at);
                 w.u8(b.buttons.length);
                 for (const k of b.buttons) {
-                    w.u16(k.cell); w.u8(k.token === null ? 0 : ids.tokens.get(k.token)); w.u8(k.latch ? BUTTON_LATCH : 0);
+                    w.u16(k.cell); w.u8(k.token === null ? 0 : ids.tokens.get(k.token)); w.u8(k.rock !== undefined ? BUTTON_STRUCK : k.latch ? BUTTON_LATCH : 0);
                     w.u8(k.event === null ? 0 : itemIdOf(k.event));
-                    w.u16(k.event === null ? 0 : ids.locations.get(k.event));
+                    w.u16(k.rock ?? (k.event === null ? 0 : ids.locations.get(k.event)));
                 }
             }
             if (b.sinks.length) {
@@ -922,7 +932,7 @@ export function unpackWorld(bytes) {
         }
     });
     // v4: blocks, buttons, sinks. Each room gets { blocks: [{ cell, walk, pushMask }], buttons: [{ cell, token, latch,
-    // event }], sinks: Uint8Array(cells) (1 = sinks a block) } (empty lists and null sinks when none); t.tokenGate =
+    // event, check, rock (S20: -1, or the rock that holds it down) }], sinks: Uint8Array(cells) (1 = sinks a block) } (empty lists and null sinks when none); t.tokenGate =
     // Uint8Array(gate_count + 1), 1 = the gate names a token.
     const offBlockLooks = u16(0x3C);
     const offRoomBlocks = offBlockLooks ? offBlockLooks + 4 : 0;
@@ -947,7 +957,9 @@ export function unpackWorld(bytes) {
         }
         if (on) for (let i = 0; i < bytes[on]; i++) {
             const o = on + 1 + i * BUTTON_ENTRY_BYTES;
-            room.buttons.push({ cell: u16(o), token: bytes[o + 2], latch: (bytes[o + 3] & BUTTON_LATCH) !== 0, event: bytes[o + 4], check: u16(o + 5) });
+            const struck = (bytes[o + 3] & BUTTON_STRUCK) !== 0;
+            room.buttons.push({ cell: u16(o), token: bytes[o + 2], latch: (bytes[o + 3] & BUTTON_LATCH) !== 0, event: bytes[o + 4],
+                check: struck ? 0 : u16(o + 5), rock: struck ? u16(o + 5) : -1 });
         }
         const oo = u16(e + 6);
         if (oo) for (let i = 0; i < bytes[oo]; i++) {

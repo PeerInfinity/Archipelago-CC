@@ -8,7 +8,7 @@
 import { registerTest } from '../testRegistry.js';
 import { labPanelInstances, openLabRoomEditor } from '../../procgenLab/labRoomEditor.js';
 import { LEVEL_OVER_EDITS_TEXT, LOAD_OVER_EDITS_TEXT, OVERLAY_OVER_EDITS_TEXT, SEND_NOT_LOADED_TEXT, SOURCE_OVER_EDITS_TEXT } from '../../procgenLab/labOpeningTexts.js';
-import { OVERLAY_OVER_SET_TEXT, SET_OVER_WORK_ELSEWHERE_TEXT, SET_OVER_WORK_TEXT, BY_EDIT, NOTHING_HELD, keepWorkVerdict } from '../../seedlingDemo/watchKeepWork.js';
+import { DISCARD_GENERATED_TEXT, ROOM_CLOSED_TEXT, OVERLAY_OVER_SET_TEXT, SET_OVER_WORK_ELSEWHERE_TEXT, SET_OVER_WORK_TEXT, BY_EDIT, NOTHING_HELD, keepWorkVerdict } from '../../seedlingDemo/watchKeepWork.js';
 import { ensureRoomEditorHost } from '../../procgenPipeline/regionEditors.js';
 import { freshLabPage } from './labEditPlayItTests.js';
 import { dbNameOf, endRowDb, startRowDb } from './labLibraryPlayTests.js';
@@ -17,7 +17,7 @@ const WAIT = 20000;
 const BOOT_WAIT = 60000; // the page boots in the frame, or its GENERATE view solves a level
 
 /** The hosted Seedling lab in EDIT on the row's database, with what a person does there. Puts everything back. */
-async function inSeedlingLab(tc, rowId, body) {
+export async function inSeedlingLab(tc, rowId, body) {
   const dbName = dbNameOf(rowId);
   const lab = () => labPanelInstances().find((p) => p.substrate === 'seedling') ?? null;
   const win = () => lab()?.iframe?.contentWindow ?? null;
@@ -89,6 +89,7 @@ async function inSeedlingLab(tc, rowId, body) {
         source: at('source').value, side: at('side').value, url: win().location.search, base: ed()?.base ?? null, edits: ed()?.editList ?? null,
         set: ed()?.set ? [ed().set.set_id, ed().set.overlay_id, ed().set.rooms, ed().set.edits, ed().set.openRoom] : null,
         saves: win().__labLibrary?.saves.length ?? 0,
+        made: at('source').value === 'generate' ? [win().__editorGenerate?.step, win().__editorGenerate?.seed, win().__editorGenerated?.edits, win().__editorGenerated?.level] : null,
       }),
     };
     /** `press` is refused with `text` on the status line, and nothing else moved. `panel`: what the lab panel says to its SEND. */
@@ -102,6 +103,17 @@ async function inSeedlingLab(tc, rowId, body) {
       if (panel === null) return;
       await tc.pollForCondition(() => ui.panelNote() === panel, `${label}: the panel says so`, WAIT, 50);
       tc.assertEqual('…and the panel says so', panel, ui.panelNote());
+    };
+
+    /** Another panel's Edit ▸ on room 0 of `record`, through its real opener: refused with `text`, and that panel is told. */
+    ui.editRefused = async (label, record, text) => {
+      const refusals = [];
+      let door = null;
+      await ui.refused(label, () => {
+        door = openLabRoomEditor({ page: 'seedling', arm: 'edit', room: 0, record, bus: tc.eventBus, transport: ui.lab(), onSave() {}, onLeft() {}, onRefused: (why) => refusals.push(why) });
+      }, text);
+      await wait(() => refusals.join() === 'unsaved-work', `${label}: the panel is told that the lab holds unsaved work`);
+      door.close?.();
     };
 
     /** `press` asks `text`; Cancel, and nothing moved. */
@@ -166,15 +178,7 @@ const testSeedlingLabKeepsWork = (tc) => inSeedlingLab(tc, ROW_ID, async (ui) =>
   await ui.refused('a set by SEND', () => ui.send(theirs), overLevel3('set was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
   await ui.refused('an overlay by SEND', () => ui.send(overlay), overLevel3('overlay was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
   /* another panel's Edit ▸, through its real opener */
-  const editRefused = async (label, text) => {
-    const refusals = [];
-    let door = null;
-    await ui.refused(label, () => {
-      door = openLabRoomEditor({ page: 'seedling', arm: 'edit', room: 0, record: theirs, bus: tc.eventBus, transport: ui.lab(), onSave() {}, onLeft() {}, onRefused: (why) => refusals.push(why) });
-    }, text);
-    await wait(() => refusals.join() === 'unsaved-work', `${label}: the panel is told that the lab holds unsaved work`);
-    door.close?.();
-  };
+  const editRefused = (label, text) => ui.editRefused(label, theirs, text);
   await editRefused('a panel\'s Edit ▸', overLevel3('room was not opened', 'Edit ▸'));
   /* a level in the LOAD box, as a payload */
   const pasted = { base: { ...ed().base, level: 5 }, edits: [] };
@@ -395,6 +399,229 @@ registerTest({
   description: 'lab-leave-set-view (⚖ the maintainer 2026-12-21): the hosted Seedling lab on the row\'s own database (asserted absent). Over a room open '
     + 'with an edit the SOURCE menu, the SIDE menu and a level by the panel\'s SEND are refused with the approved sentences, and nothing else moves; undone, SOURCE changes.',
   testFunction: testSeedlingLabKeepsWork,
+  category: 'Seedling JS lab',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+const REOPEN_ROW = 'seedling-lab-keeps-rooms';
+const ROOM_0_NOTE = '⛔ room 0 is open with 1 unwritten edit(s). CLOSE it into the SET first (that is ONE `replace-room-xml`), or its edits '
+  + 'go nowhere — a room session is the only place they live until then.';
+
+// ⛔ MUTANTS: `openRoomAt` refusing only for another room → the edit is gone; `BY_ROOM` answering null → the level is replaced without a question;
+// `roomClosed` never set → the closed room takes the stroke; `earlySaves` written as the set of now → "Recent sets" lacks the first set.
+const testSeedlingLabKeepsRooms = (tc) => inSeedlingLab(tc, REOPEN_ROW, async (ui) => {
+  const { wait, ed, at, win, makeSet } = ui;
+  const [mine, theirs] = [makeSet('keeps-rooms-mine'), makeSet('keeps-rooms-theirs')];
+  const atlasSet = ed().base.set_id;
+  const holds = (set, label) => wait(() => ed()?.set?.set_id === set.set_id, label);
+
+  /* ── 0. the page's first change of a set, and another set in the same moment ── */
+  ui.loadBox(mine);
+  if (!await holds(mine, 'the lab holds a set')) return;
+  at('editSetAddRoom').click();
+  tc.reportCondition('the library\'s writer has not loaded yet', !win().__labLibrary);
+  ui.loadBox(theirs);
+  if (!await holds(theirs, 'another set is loaded')) return;
+  await wait(() => win().__labLibrary?.saves.length === 1 && win().__labLibrary.saves[0].status === 'saved', 'one save has landed');
+  at('editLoadRecent').click();
+  await wait(() => win().__labLibrary.recent?.length === 1, '"Recent sets" lists one set');
+  tc.reportCondition('…the changed one', win().__labLibrary.recent?.[0]?.label.includes('keeps-rooms-mine'));
+  at('editRecentList').querySelector('button').click();
+  if (!await wait(() => ed()?.set?.set_id.startsWith('keeps-rooms-mine') && ed().set.rooms === 3, '…and it opens with its change')) return;
+
+  /* ── 1. the open room opened again ── */
+  if (!await ui.openRoom(0, 'room 0 is open') || !await ui.paint('room 0 has one edit')) return;
+  const refusedAgain = (label, press) => {
+    const before = ui.state();
+    at('editSetNote').textContent = '';
+    press();
+    tc.assertEqual(`${label}: refused, and the set's note says why`, ROOM_0_NOTE, at('editSetNote').textContent);
+    tc.assertEqual('…and everything is as before', before, ui.state());
+  };
+  refusedAgain('OPEN in the list', () => at('editSetRowOpen_0').click());
+  refusedAgain('the OPEN button', () => { ui.fire('editSetRoom', '0'); at('editSetOpen').click(); });
+  refusedAgain('OPEN of another room', () => at('editSetRowOpen_1').click());
+  at('editSetRowDown_0').click();
+  await wait(() => ed().set.openRoom === 1, 'the room moves down');
+  tc.assertEqual('…and the note names its number of now', ROOM_0_NOTE.replace('room 0', 'room 1'), at('editSetNote').textContent);
+  at('editSetUndo').click();
+  await wait(() => ed().set.openRoom === 0, 'the move is undone');
+  tc.assertEqual('…and so does the note', ROOM_0_NOTE, at('editSetNote').textContent);
+  if (!await ui.undo('the edit is undone')) return;
+  const session = ed();
+  at('editSetRowOpen_0').click();
+  await wait(() => ed() !== session && ed().set.openRoom === 0 && at('editSetNote').textContent.startsWith('OPEN: '), 'without edits the room opens again');
+
+  /* ── 2. the room on screen after CLOSE ── */
+  if (!await ui.paint('room 0 has one edit again')) return;
+  tc.assertEqual('the paint tool is up', 'paint', at('genEditTool').value);
+  if (!await ui.close('room 0 is closed')) return;
+  tc.assertEqual('…CLOSE puts the tool down', 'off', at('genEditTool').value);
+  const stroke = () => {
+    ui.fire('genEditTool', 'paint');
+    const box = at('canvas').getBoundingClientRect();
+    for (const t of [...at('genEditTerrain').options].map((o) => o.value)) {
+      ui.fire('genEditTerrain', t);
+      at('canvas').dispatchEvent(new (win().MouseEvent)('click', { bubbles: true, clientX: box.left + 0.6 * box.width, clientY: box.top + 0.6 * box.height }));
+      if (at('status').textContent === ROOM_CLOSED_TEXT) break;
+    }
+  };
+  await ui.refused('a stroke on the closed room', stroke, ROOM_CLOSED_TEXT);
+  await ui.refused('UNDO on it', () => at('genEditUndo').click(), ROOM_CLOSED_TEXT);
+  if (!await ui.openRoom(0, 'room 0 is open after CLOSE') || !await ui.paint('…and can be edited') || !await ui.undo('…and undone')) return;
+
+  /* ── 3. a room that ended without CLOSE is as it was before ── */
+  const rooms = ed().set.rooms;
+  if (!await ui.openRoom(2, 'the last room is open')) return;
+  at('editSetRowRemove_2').click();
+  if (!await wait(() => ed().set.rooms === rooms - 1 && ed().set.openRoom === null, 'it is removed') || !await ui.paint('its picture still takes a stroke')) return;
+  if (!await ui.openRoom(0, 'room 0 is open once more')) return;
+  ui.loadBox(theirs);
+  if (!await holds(theirs, 'another set is loaded over a room without edits') || !await ui.paint('its picture still takes a stroke too')) return;
+  ui.loadBox({ base: { kind: 'set-room', set_id: theirs.set_id, room: 1 }, edits: [] });
+  if (!await wait(() => ed().base.room === 1 && ed().edits === 0, 'a room of the set comes through the LOAD box') || !await ui.paint('…and can be edited') || !await ui.undo('…and undone')) return;
+
+  /* ── 4. a room opened over an edited level ── */
+  if (!await ui.openRoom(1, 'room 1 is open') || !await ui.close('room 1 is closed')) return;
+  ui.loadBox({ base: { kind: 'atlas', set_id: atlasSet, level: 3 }, edits: [] });
+  if (!await wait(() => ed()?.base?.kind === 'atlas' && ed().base.level === 3, 'level 3 is open') || !await ui.paint('level 3 has one edit')) return;
+  await ui.cancelled('OPEN of a room', () => at('editSetRowOpen_0').click(), 'Level 3 has unsaved edits. Discard them and open room 0?');
+  at('editDownload').click();
+  ui.answers(false);
+  if (!await ui.openRoom(0, 'downloaded: the room opens')) return;
+  tc.assertEqual('…without a question', 0, ui.asked.length);
+  ui.loadBox({ base: { kind: 'atlas', set_id: atlasSet, level: 3 }, edits: [] });
+  if (!await wait(() => ed()?.base?.kind === 'atlas', 'level 3 is open again') || !await ui.paint('level 3 has one edit again')) return;
+  ui.answers(true);
+  if (!await ui.openRoom(1, 'OK: the room opens')) return;
+  tc.assertEqual('…after the question', 'Level 3 has unsaved edits. Discard them and open room 1?', ui.asked.join('|'));
+});
+
+registerTest({
+  id: REOPEN_ROW,
+  name: 'Seedling lab: a room\'s edits are not lost by opening it again, nor made on a closed room',
+  description: 'lab-leave-set-view (⚖ the maintainer 2026-12-21): the hosted Seedling lab on the row\'s own database (asserted absent). The open room opened again is refused while it '
+    + 'has edits; a closed room takes no stroke; a room opened over an edited level asks; a changed set is under "Recent sets" though another was loaded in the same moment.',
+  testFunction: testSeedlingLabKeepsRooms,
+  category: 'Seedling JS lab',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+const MADE_ROW = 'seedling-lab-keeps-generated';
+const overMade = (head, press) => `The ${head}, because the generated level has unsaved edits. Download the level or undo its edits, then press ${press} again.`;
+
+// ⛔ MUTANTS: `BY_REMAKE` answering null → STEP drops the edit; `generated` always false → SEND and Edit ▸ take the level away; `keptLevel` never set
+// → a downloaded level still asks; the question put after `readForm` took the form → Cancel leaves another seed.
+const testSeedlingLabKeepsGenerated = (tc) => inSeedlingLab(tc, MADE_ROW, async (ui) => {
+  const { wait, win, ed, at, level, makeSet, overlay } = ui;
+  const [mine, theirs] = [makeSet('keeps-made-mine'), makeSet('keeps-made-theirs')];
+  const made = () => win().__editorGenerate;
+  const idle = () => !at('genRunAll').disabled && !at('genReset').disabled;
+  const toGenerate = async (label) => { ui.sourceTo('generate'); return await ui.arrives('generate', label) && wait(idle, `${label}, and nothing runs`, BOOT_WAIT); };
+  const paintMade = async (label) => {
+    const n = made().edits;
+    ui.fire('genEditTool', 'paint');
+    const box = at('canvas').getBoundingClientRect();
+    for (const t of [...at('genEditTerrain').options].map((o) => o.value)) {
+      ui.fire('genEditTerrain', t);
+      at('canvas').dispatchEvent(new (win().MouseEvent)('click', { bubbles: true, clientX: box.left + 0.45 * box.width, clientY: box.top + 0.45 * box.height }));
+      if (await tc.pollForCondition(() => made().edits > n, `${label}: ${t}`, 700, 25)) break;
+    }
+    return wait(() => made().edits === n + 1 && idle(), label);
+  };
+
+  /* ── 1. what would make the level anew, or leave it ── */
+  if (!await toGenerate('GENERATE is up') || !await paintMade('the level has one edit')) return;
+  const presses = [
+    ['SOURCE to EDIT', () => ui.fire('source', 'edit')], ['the SIDE menu', () => ui.fire('side', 'wasm')], ['STEP', () => at('genStep').click()],
+    ['RUN-ALL', () => at('genRunAll').click()], ['RESET', () => at('genReset').click()], ['CLEAR the directives', () => at('genDirectivesClear').click()],
+  ];
+  for (const [label, press] of presses) {
+    await ui.cancelled(label, press, DISCARD_GENERATED_TEXT);
+    if (made().edits !== 1 || ui.asked.length !== 1) return;
+  }
+  /* Cancel takes nothing from the form: CLEAR, below, makes the level from what the page took, without reading the form */
+  const seed = at('genSeed').value;
+  ui.fire('genSeed', '2');
+  await ui.cancelled('STEP with another seed in the form', () => at('genStep').click(), DISCARD_GENERATED_TEXT);
+  ui.fire('genWidth', '1');
+  ui.answers(false);
+  at('genStep').click();
+  if (!await wait(() => at('status').textContent.startsWith('⛔ the form was REFUSED'), 'a form that is wrong is refused')) return;
+  tc.assertEqual('…without a question, and the edit stays', '0/1', `${ui.asked.length}/${made().edits}`);
+  ui.fire('genWidth', String(level.level.width));
+  await ui.refused('a level by SEND', () => ui.send(level), overMade('level was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
+  await ui.refused('a set by SEND', () => ui.send(theirs), overMade('set was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
+  await ui.refused('an overlay by SEND', () => ui.send(overlay), overMade('overlay was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
+  await ui.editRefused('a panel\'s Edit ▸', theirs, overMade('room was not opened', 'Edit ▸'));
+
+  /* ── 2. nothing to lose: no question ── */
+  ui.answers(false);
+  at('genEditUndo').click();
+  if (!await wait(() => made().edits === 0 && idle(), 'the edit is undone') || !await paintMade('the level has one edit for CLEAR')) return;
+  ui.answers(true);
+  at('genDirectivesClear').click();
+  if (!await wait(() => at('status').textContent.includes('CLEARED 0 directive(s) and 1 manual edit(s)') && idle(), 'OK: CLEAR goes on, and says what it said before')) return;
+  tc.assertEqual('…with the seed of before the cancelled STEP', seed, String(made().seed));
+  ui.answers(false);
+  ui.fire('genSeed', seed);
+  at('genReset').click();
+  if (!await wait(() => win().__editorGenerate.step === 0 && idle(), 'undone: RESET goes on')) return;
+  if (!await paintMade('the level has one edit again')) return;
+  const payload = JSON.parse(JSON.stringify(win().__editorGenerated));
+  at('genDownload').click();
+  at('genStep').click();
+  if (!await wait(() => made().edits === 0 && made().step === 1 && idle(), 'downloaded: STEP goes on', BOOT_WAIT)) return;
+  tc.assertEqual('…neither asked', 0, ui.asked.length);
+  if (!await paintMade('step 1 has one edit')) return;
+  ui.answers(true);
+  at('genReset').click();
+  if (!await wait(() => made().edits === 0 && made().step === 0 && idle(), 'OK: RESET goes on', BOOT_WAIT)) return;
+  tc.assertEqual('…after the question', DISCARD_GENERATED_TEXT, ui.asked.join('|'));
+  /* the buttons that try the level */
+  if (!await paintMade('the skeleton has one edit')) return;
+  ui.answers(false);
+  win().__editorArm = null;
+  at('genToSolve').click();
+  if (!await ui.arrives('solve', 'SOLVE takes the level along')) return;
+  tc.assertEqual('…without a question', 0, ui.asked.length);
+
+  /* ── 3. the downloaded file comes back by SEND: its edits are not unsaved ── */
+  ui.send(payload);
+  if (!await wait(() => win().__watch?.source === 'generate' && made()?.edits === 1 && idle(), 'the downloaded level is back, with its edit', BOOT_WAIT)) return;
+  ui.sourceTo('edit');
+  if (!await ui.arrives('edit', 'SOURCE changes')) return;
+  tc.assertEqual('…without a question', 0, ui.asked.length);
+
+  /* ── 4. a changed set AND an edited generated level: both can be kept ── */
+  ui.loadBox(mine);
+  if (!await wait(() => ed()?.set?.set_id === mine.set_id, 'the lab holds the person\'s set')) return;
+  at('editSetAddRoom').click();
+  if (!await wait(() => ed().set.edits === 1, 'the set is changed')) return;
+  if (!await toGenerate('GENERATE is up beside the changed set') || !await paintMade('its level has one edit')) return;
+  await ui.refused('the set is named first: a set by SEND', () => ui.send(theirs), SET_OVER_WORK_ELSEWHERE_TEXT, SEND_NOT_LOADED_TEXT);
+  await ui.cancelled('the way out it names, SOURCE to EDIT', () => ui.fire('source', 'edit'), DISCARD_GENERATED_TEXT);
+  ui.answers(false);
+  at('genDownload').click();
+  ui.sourceTo('edit');
+  if (!await ui.arrives('edit', 'the level downloaded: SOURCE changes')) return;
+  tc.assertEqual('…without a question, and the changed set is there', `0/${mine.set_id}/1`, `${ui.asked.length}/${ed().set.set_id}/${ed().set.edits}`);
+  at('editDownloadSet').click();
+  if (!await wait(() => win().__editorSetOut, 'the set is downloaded')) return;
+  if (!await toGenerate('GENERATE is up beside the downloaded set') || !await paintMade('its new level has one edit')) return;
+  await ui.refused('now the generated level is named', () => ui.send(theirs), overMade('set was not loaded', 'SEND'), SEND_NOT_LOADED_TEXT);
+  at('genEditUndo').click();
+  if (!await wait(() => made().edits === 0 && idle(), 'its edit is undone')) return;
+  ui.send(theirs);
+  if (!await wait(() => ed()?.set?.set_id === theirs.set_id && ui.panelNote().startsWith('SENT'), 'the set by SEND is loaded', BOOT_WAIT)) return;
+});
+
+registerTest({
+  id: MADE_ROW,
+  name: 'Seedling lab: the edits of a generated level are not lost without a question',
+  description: 'lab-leave-set-view (⚖ the maintainer 2026-12-21): the hosted Seedling lab on the row\'s own database (asserted absent). Over an edited level in GENERATE the SOURCE and SIDE menus, '
+    + 'STEP, RUN-ALL, RESET and CLEAR ask, SEND and Edit ▸ are refused; downloaded or undone, everything goes on; with a changed set beside it both can be kept.',
+  testFunction: testSeedlingLabKeepsGenerated,
   category: 'Seedling JS lab',
   enabled: false, // off by default — runs only in the test-substrates mode
 });

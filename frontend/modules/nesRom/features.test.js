@@ -80,7 +80,7 @@ describe('nesRom features (acceptance 4)', () => {
             [{ brandNewThing: 1 }, 'payload:brandNewThing'],
             // S7: a struck obstacle is an item action (the rock), any other obstacle kind is refused by its kind
             [{ obstacleLib: { rock: { id: 'rock', struck_by: ['sword'] } } }, 'item_actions'],
-            [{ obstacleLib: { rope: { id: 'rope', kind: 'rope' } } }, 'obstacle:kind=rope'],
+            [{ obstacleLib: { cannon: { id: 'cannon', kind: 'cannon' } } }, 'obstacle:kind=cannon'],
             [{ action_lib: { sword: { item: 'Sword', push: 1 } } }, 'action:push'],
         ];
         for (const [payload, feature] of cases) {

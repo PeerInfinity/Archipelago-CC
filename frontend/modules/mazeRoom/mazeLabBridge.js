@@ -130,6 +130,7 @@ export function mazeLabSummary(readout, href) {
  * @param {(search:string) => void} opts.navigate  the page's ONE URL reader
  * @param {() => number} opts.roomEdits  the unwritten edits of the open room
  * @param {() => number} opts.ownRoomEdits  the unwritten edits of a room the person opened, also in a world's frame
+ * @param {(payload:object, send?:number) => boolean} [opts.roomGoneRefused]  is the open room with edits gone from its set? Then the page says so
  * @param {() => Promise<{refused: string}|undefined>} opts.keepOwnWork  saves a changed set before a host's replaces it
  * @param {object} opts.opening   the page's `labOpening` keeper, which outlives its arms
  * @param {() => ({room:number|null, record:object})|null} [opts.setArm]
@@ -137,7 +138,7 @@ export function mazeLabSummary(readout, href) {
  *        `mazeLabPayload`
  */
 export async function installMazeLabBridge({
-    iframeId, readout, load, navigate, opening, roomEdits, ownRoomEdits, keepOwnWork, setArm = () => null,
+    iframeId, readout, load, navigate, opening, roomEdits, ownRoomEdits, roomGoneRefused, keepOwnWork, setArm = () => null,
 }) {
     if (!iframeId) return null;
     const client = new AdapterClient();
@@ -158,6 +159,7 @@ export async function installMazeLabBridge({
             opening,
             roomEdits,
             ownRoomEdits,
+            roomGoneRefused,
             keepOwnWork,
         },
         log: (level, ...args) => {

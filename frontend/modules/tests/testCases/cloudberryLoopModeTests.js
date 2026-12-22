@@ -277,6 +277,8 @@ async function recordThenPlayback(tc) {
                 'the Record block parked again', 15000, 100);
             tc.reportCondition('the queue re-parked the Record block on region_2_2', !!reparked);
             if (!reparked) return;
+            // The end door ends the queue. With Auto-restart that starts a new loop at once (⚖ the maintainer 2026-12-21, 6dbfdb3c).
+            loopStateSingleton.setAutoRestartQueue(false);
 
             // ── the Record visit: the coin (→ Clouds), then the end door ──
             book.clear();

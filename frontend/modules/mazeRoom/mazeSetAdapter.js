@@ -9,8 +9,8 @@
  * refactor into a seam.
  *
  * ⛓ THE OP NAMES ARE §20.4's, DELIBERATELY. `setEditorCore` needs no
- * per-substrate op table, `renumberDecision` names the same three renumbering
- * ops, and the page E2b writes can press the same buttons. Where the maze
+ * per-substrate op table, its number maps are the same three renumbering
+ * ops', and the page E2b writes can press the same buttons. Where the maze
  * differs it differs in the op's PAYLOAD (`{payload}` rather than `{xml}`,
  * `{room, exit_id}` rather than `{room, exitIndex}`), never in what the op is
  * called.

@@ -562,6 +562,8 @@ export function createWorldSetAdapter({ parts = [] } = {}) {
             && parts.every((part) => part.adapter.equal(partRecordOf(a, part), partRecordOf(b, part))),
 
         bounds: (record) => worldBounds(record, parts),
+        /** ⛓ Which rooms are whose (`setEditorCore.roomTokens`): `add-room` and `reorder` count inside one part. */
+        roomParts: (record) => partSpans(record, parts).map((s) => ({ part: s.part.id, count: s.count })),
         readCell: (record, x, y) => readWorldCell(record, x, y, parts),
         writeOps: (desc, x, y) => worldWriteOps(desc, x, y, parts),
     });

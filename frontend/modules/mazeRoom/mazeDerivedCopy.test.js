@@ -462,7 +462,7 @@ describe('⛓⛓ F2 — the press: a copy from the ORIGINAL the host sent beside
         const demo = JSON.parse(readFileSync(fileURLToPath(new URL('../../region-libraries/demo-maze-pack.json',
             import.meta.url)), 'utf8')).entries[0];
         const s = mazeRegionRoundTrip.open({ regionId: demo.entry_id, payload: demo.payload, mapDocument: MAP }).session;
-        expect(Object.keys(s)).toEqual(['record', 'room']);
+        expect(Object.keys(s)).toEqual(['record', 'room', 'oneRoom']);
     });
 
     it('with the host\'s original: every one of the 126 copies, named, faithful, maze-native (and 0 refused)', () => {

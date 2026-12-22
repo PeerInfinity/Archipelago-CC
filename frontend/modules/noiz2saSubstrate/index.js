@@ -439,9 +439,9 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     eventBus.subscribe('gameState:regionChanged', (data) => {
         if (data?.oldRegion && _regions.has(data.oldRegion)) service.endVisit();
     }, 'noiz2saSubstrate');
-    for (const ev of ['loopState:loopReset', 'gameState:loopReset']) {
-        eventBus.subscribe(ev, () => service.endVisit(), 'noiz2saSubstrate');
-    }
+    // (`loopState:loopReset` follows every new loop; alone it comes only for new rules, `paused`)
+    eventBus.subscribe('gameState:loopReset', () => service.endVisit(), 'noiz2saSubstrate');
+    eventBus.subscribe('loopState:loopReset', (data) => { if (data?.paused === true) service.endVisit(); }, 'noiz2saSubstrate');
     // N4b: loop mode decides when a region's exits open (the page's rule).
     eventBus.subscribe('gameState:loopModeChanged', (data) => {
         _loopMode = data?.active === true;

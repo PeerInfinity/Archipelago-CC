@@ -400,20 +400,20 @@ describe('MazeRoomUI — walkTo command resolution', () => {
     it('resolves a kind: location target via world.itemLocationNames', () => {
         const { panel, calls } = panelWithLoadedWorld();
         panel._handleWalkToCommand({ kind: 'location', name: 'Bridge Key' });
-        expect(calls).toEqual([{ x: 5, y: 4, name: 'Bridge Key' }]);
+        expect(calls).toEqual([{ x: 5, y: 4, name: 'Bridge Key', by: 'bot' }]);
     });
 
     it('resolves a kind: exit target by exit_id (Map key)', () => {
         const { panel, calls } = panelWithLoadedWorld();
         panel._handleWalkToCommand({ kind: 'exit', name: 'east_id' });
-        expect(calls).toEqual([{ x: 7, y: 3, name: 'east_id' }]);
+        expect(calls).toEqual([{ x: 7, y: 3, name: 'east_id', by: 'bot' }]);
     });
 
     it('resolves a kind: exit target by exitName fallback', () => {
         const { panel, calls } = panelWithLoadedWorld();
         // Caller passed the AP-side exit name rather than the exit_id.
         panel._handleWalkToCommand({ kind: 'exit', name: 'east_to_b' });
-        expect(calls).toEqual([{ x: 7, y: 3, name: 'east_to_b' }]);
+        expect(calls).toEqual([{ x: 7, y: 3, name: 'east_to_b', by: 'bot' }]);
     });
 
     it('drops unknown location names without throwing', () => {
@@ -467,7 +467,7 @@ describe('MazeRoomUI — walkTo command resolution', () => {
     it('resolves a kind: tile target when region matches the loaded one', () => {
         const { panel, calls } = panelWithLoadedWorld();
         panel._handleWalkToCommand({ kind: 'tile', region: 'A', x: 5, y: 7 });
-        expect(calls).toEqual([{ x: 5, y: 7, name: null }]);
+        expect(calls).toEqual([{ x: 5, y: 7, name: null, by: 'bot' }]);
     });
 
     it('drops a kind: tile target whose region does not match the loaded one', () => {
@@ -511,10 +511,10 @@ describe('MazeRoomUI — playback controller adapter', () => {
         });
         const calls = [];
         // Replace visualizer methods with recorders.
-        panel._visualizer.play       = (rateHz) => calls.push(['play', rateHz]);
+        panel._visualizer.play       = (rateHz, { by } = {}) => calls.push(['play', rateHz, by]);
         panel._visualizer.stop       = () => calls.push(['stop']);
-        panel._visualizer.step       = () => calls.push(['step']);
-        panel._visualizer.instant    = () => calls.push(['instant']);
+        panel._visualizer.step       = ({ by } = {}) => calls.push(['step', by]);
+        panel._visualizer.instant    = ({ by } = {}) => calls.push(['instant', by]);
         panel._visualizer.freshStart = () => calls.push(['freshStart']);
         panel._visualizer.setRate    = (rateHz) => calls.push(['setRate', rateHz]);
         panel._visualizer.walkToTile = (arg) => calls.push(['walkToTile', arg]);
@@ -528,13 +528,13 @@ describe('MazeRoomUI — playback controller adapter', () => {
         // walkTo goes through _handleWalkToCommand → resolution → walkToTile.
         c.walkTo({ kind: 'tile', region: 'A', x: 1, y: 1 });
         expect(calls).toEqual([
-            ['play', 8],
+            ['play', 8, 'bot'],
             ['stop'],
-            ['step'],
-            ['instant'],
+            ['step', 'bot'],
+            ['instant', 'bot'],
             ['freshStart'],
             ['setRate', 12],
-            ['walkToTile', { x: 1, y: 1, name: null }],
+            ['walkToTile', { x: 1, y: 1, name: null, by: 'bot' }],
         ]);
     });
 });

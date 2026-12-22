@@ -161,6 +161,7 @@ export class MazeRoomVisualizer {
         // world behaviour — non-loop worlds have no resets by
         // construction.
         this._collectedConsumables = new Set(); // Set<"region|x,y">
+        this._loop = 0; // counts the loop resets
         this._onConsumableGrant = onConsumableGrant ?? null;
         this._onManaGrant = onManaGrant ?? null;
         this._target = null;           // { x, y, kind, name }
@@ -176,6 +177,8 @@ export class MazeRoomVisualizer {
         // reset/freshStart; intentionally persists across setWorld
         // continuations so a cross-region bot run stays in control.
         this._externallyControlled = false;
+        // Who started the walk under way, as its start said (`by`): 'bot', or null for the player or nobody.
+        this._startedBy = null;
     }
 
     /**
@@ -297,7 +300,7 @@ export class MazeRoomVisualizer {
     }
 
     reset({ silent = false } = {}) {
-        this._clock.stop();
+        this._halt();
         this._endWaiting();
         this._openChecks.clear();
         this._state = this._world ? this._freshState(this._world, this._regionId) : null;
@@ -324,16 +327,26 @@ export class MazeRoomVisualizer {
         if (!silent) this._notifyChange();
     }
 
-    play(rateHz = DEFAULT_RATE_HZ) {
+    /** The clock stops and the walk is nobody's any more: every new start says who it is for (`by`). */
+    _halt() {
+        this._clock.stop();
+        this._startedBy = null;
+    }
+
+    /** Who started the walk under way: 'bot', or null. */
+    startedBy() { return this._startedBy; }
+
+    play(rateHz = DEFAULT_RATE_HZ, { by = null } = {}) {
         this._catchUp();
         if (this._completed || this._stuck) return;
+        this._startedBy = by;
         if (this._waiting) this._waiting.instant = false;
         this._clock.start(rateHz);
         this._notifyChange();
     }
 
     stop() {
-        this._clock.stop();
+        this._halt();
         this._endWaiting();
         this._notifyChange();
     }
@@ -346,8 +359,9 @@ export class MazeRoomVisualizer {
         this.stop();
     }
 
-    step() {
+    step({ by = null } = {}) {
         // Single-step regardless of clock state.
+        this._startedBy = by;
         this._tick();
     }
 
@@ -355,9 +369,10 @@ export class MazeRoomVisualizer {
         this._clock.setRate(rateHz);
     }
 
-    instant() {
+    instant({ by = null } = {}) {
         this._catchUp();
         if (this._completed || this._stuck) return;
+        this._startedBy = by;
         const SAFETY = 5000;
         let i = 0;
         const wasRunning = this._clock.isRunning();
@@ -428,7 +443,7 @@ export class MazeRoomVisualizer {
         const { resume, instant } = this._waiting;
         this._waiting = null;
         resume?.();
-        if (instant) this.instant();
+        if (instant) this.instant({ by: this._startedBy });
         else this._notifyChange();
     }
 
@@ -517,8 +532,9 @@ export class MazeRoomVisualizer {
      * caller's "we're already there" check sees a null target). Sets
      * _stuck when the tile is unreachable under the current inventory.
      */
-    walkToTile({ x, y, name = null } = {}) {
+    walkToTile({ x, y, name = null, by = null } = {}) {
         this._externallyControlled = true;
+        this._startedBy = by;
         if (!this._world || !this._state) return;
         this._catchUp();
         this._endWaiting();
@@ -579,11 +595,11 @@ export class MazeRoomVisualizer {
             this._planIdx = 0;
             if (this.hasOpenCheck()) {
                 const forget = () => { this._target = null; };
-                this.waitForAp({ resume: () => this.walkToTile({ x, y, name }), ended: forget });
+                this.waitForAp({ resume: () => this.walkToTile({ x, y, name, by }), ended: forget });
                 return;
             }
             this._stuck = true;
-            this._clock.stop();
+            this._halt();
             this._log.push({
                 type: 'blocked',
                 from: { ...this._state.player_pos },
@@ -669,7 +685,7 @@ export class MazeRoomVisualizer {
             }
             if (!this._target) {
                 this._completed = true;
-                this._clock.stop();
+                this._halt();
                 this._log.push({
                     type: 'done',
                     description: 'No further reachable targets in this region.',
@@ -695,7 +711,7 @@ export class MazeRoomVisualizer {
             // user inspect or reset.
             this._logBlockedStep(oldPos, input);
             this._stuck = true;
-            this._clock.stop();
+            this._halt();
             this._notifyChange();
             return;
         }
@@ -730,6 +746,7 @@ export class MazeRoomVisualizer {
         }
 
         const before = this._state;
+        const loop = this._loop;
         this._state = next;
         this._planIdx += 1;
         if (this._onStep) this._onStep(this._world, before, next);
@@ -737,12 +754,16 @@ export class MazeRoomVisualizer {
         // Region first, so the step's own events (a pickup on the boundary
         // cell) are filed under the region the player is now in.
         if (crossing && !askExit) this._crossInto(crossing);
+        // Telling a crossing or a check can finish the Loops queue, and its next loop is a new one: the walk is over and
+        // the room new, so nothing more of this step happens there.
+        if (this._loop !== loop) return;
 
         const events = detectStepEvents(this._world, oldPos, next.player_pos, this._inventory);
         const eventDescriptions = [];
         for (const ev of events) {
             const desc = this._handleEvent(ev);
             if (desc) eventDescriptions.push(desc);
+            if (this._loop !== loop) break;
         }
 
         this._log.push({
@@ -754,6 +775,7 @@ export class MazeRoomVisualizer {
             events: eventDescriptions,
             target: this._target ? { ...this._target } : null,
         });
+        if (this._loop !== loop) return;
 
         if (this._planIdx >= this._plan.length) {
             // Reached current target; drop it so the next tick replans.
@@ -767,7 +789,7 @@ export class MazeRoomVisualizer {
     /** Plan to the same target from here. A controller's leg answers as `walkToTile` does; the walker's own picks another. */
     _planAgain() {
         if (this._externallyControlled) {
-            this.walkToTile(this._target);
+            this.walkToTile({ ...this._target, by: this._startedBy });
             return;
         }
         this._plan = this._planTilePath(this._target) ?? [];
@@ -809,7 +831,7 @@ export class MazeRoomVisualizer {
                 : `Tried ${input} from (${from.x},${from.y}) into ${target} — ${why}.`,
         });
         this._stuck = true;
-        this._clock.stop();
+        this._halt();
     }
 
     /**
@@ -823,6 +845,8 @@ export class MazeRoomVisualizer {
      */
     resetCollectedConsumables() {
         this._collectedConsumables.clear();
+        this._loop += 1; // a step under way sees that its room is over (`_tick`)
+        if (this._state) this._state.turn = 0; // a load of the same room keeps the count (`setWorld`)
     }
 
     /** Renderer query: has this consumable / mana tile been collected? */

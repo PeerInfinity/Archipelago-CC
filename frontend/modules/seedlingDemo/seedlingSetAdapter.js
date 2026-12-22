@@ -81,7 +81,7 @@
 
 import { saveRefusal } from './entityLinks.js';
 import {
-    canonicalJson, createEditSession, foldEdits, group,
+    canonicalJson, createEditSession, foldEdits, group, isGroup,
 } from '../procgenCore/editCore.js';
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
 import { ruleSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
@@ -95,12 +95,12 @@ import { replaceRuleAt } from '../procgenCore/ruleTreeOps.js';
 import { gateabilityOf } from '../procgenCore/setEditorCore.js';
 import { applyOverlayRules, deriveAtlas } from './seedlingAtlasDerivation.js';
 import {
-    REGION_NONE, removeExitFromRecord, removeExitFromRoomXml, retargetRoomRecord,
+    REGION_NONE, dropRoomReferences, isExitEntity, removeExitFromRecord, removeExitFromRoomXml, retargetRoomRecord,
     retargetRoomXml, signForTransition,
 } from './levelSetExits.js';
 import { apMappingInvalidation } from './levelSetExporter.js';
 import {
-    LEVEL_SET_SCHEMA_VERSION, MUSIC_COUNT, MUSIC_NONE, NAMED_ROOMS,
+    LEVEL_SET_SCHEMA_VERSION, MUSIC_COUNT, MUSIC_NONE, NAMED_ROOMS, TILE_PX,
     coreLevelRecord, indexOfRoom, roomRecordOf, roomSourceKind,
     stampLevelSetIdentity, validateLevelSet,
 } from './levelSetValidator.js';
@@ -266,6 +266,136 @@ const roomRegion = (overlay, index) => {
 };
 
 /**
+ * ⛓⛓ **EVERY ROOM NUMBER INSIDE ONE ROOM, REWRITTEN**: doors, where its pits lead, and the buttons that work in another
+ * room. One function for a set op and for a room that comes back from its editor, so none of the three can be forgotten.
+ *
+ * @param {object} room   a set's room; an `embed` one never gets here
+ * @param {object} doc    its index (`indexOfRoom`)
+ * @param {Function} remap  `(old) => new`, null for a room that is gone. For a button, a number `remap` answers `undefined`
+ *   for is left alone: -1 is "this room", and one that names no room never did
+ * @param {Function} o.signTo  `(old, new) => sign` of a transition that gets another number. ⛔ Never carried over
+ * @param {Function} o.gone    called for each reference to a gone room; what it names is left out of the record
+ */
+function renumberReferences(room, doc, remap, { signTo, gone }) {
+    const edits = { exits: [], fallthroughs: [], buttons: [] };
+    const drop = { exits: [], fallthroughs: [], buttons: [] };
+    const each = (list, kind, items, targetOf, editOf) => items.forEach((item, index) => {
+        const old = targetOf(item);
+        const to = remap(old);
+        if (to === undefined && list === 'buttons') return;
+        if (to === null || to === undefined) {
+            gone({ kind, index, to: old, tile: tileOf(item) });
+            drop[list].push(index);
+        } else if (to !== old) edits[list].push({ index, ...editOf(old, to) });
+    });
+    const transition = (old, to) => ({ to, sign: signTo(old, to) });
+    each('exits', 'exit', doc.exits, (e) => e.to, transition);
+    each('fallthroughs', 'fallthrough', doc.fallthroughs, (e) => e.to, transition);
+    each('buttons', 'button', doc.buttonRooms, (e) => e.room, (_old, to) => ({ room: to }));
+    const some = (o) => Object.values(o).some((l) => l.length > 0);
+    let next = some(edits) ? retargetRoomInKind(room, edits) : room;
+    if (some(drop)) next = { ...next, source: { ...next.source, record: dropRoomReferences(next.source.record, drop) } };
+    return { room: next };
+}
+
+/**
+ * ⛓ A room that comes back from its editor, with its room numbers put right for the set as it is NOW (⚖ the maintainer
+ * 2026-12-20/21). What names a room that is gone is left out, and listed: `gone` is `[{kind, index, to, tile}]`.
+ *
+ * @param {object} record  the set record of now
+ * @param {number} index   the room's number in it
+ * @param {object} levelRecord  the room's own level
+ * @param {Function} remap `(the document's number) => the number of now`, null for a gone room, undefined for no room
+ */
+export function renumberRoomRecord(record, index, levelRecord, remap) {
+    const room = { ...record.set.rooms[index], source: { record: levelRecord } };
+    const gone = [];
+    const { room: next } = renumberReferences(room, indexOfRoom(room), (old) => {
+        // ⛓ a number that names no room stays as it is: `replace-room` refuses it by name
+        const to = remap(old);
+        return to === undefined ? old : to;
+    }, {
+        signTo: (_old, to) => signForTransition(roomRegion(record.overlay, index), roomRegion(record.overlay, to)),
+        gone: (ref) => gone.push(ref),
+    });
+    return { record: next.source.record, gone };
+}
+
+/**
+ * ⛓ The same for ONE EDIT of an open room (`watchEdit`'s ops): the room number a placed body, or a changed attribute list,
+ * carries. ⛔ `remap` has a number for every room here (`setRoomFollow.js`), so nothing is left out of an edit.
+ * ⚠ An `attrs` op doesn't say what stands on the cell; its keys do, as each of the three belongs to one kind of element.
+ */
+export function renumberRoomOp(record, index, op, remap) {
+    if (isGroup(op)) {
+        const ops = op.ops.map((o) => renumberRoomOp(record, index, o, remap));
+        return ops.every((o, i) => o === op.ops[i]) ? op : group(op.label, ops);
+    }
+    if (op.op !== 'place' && op.op !== 'attrs') return op;
+    const attrs = op.attrs ?? {};
+    const type = op.type ?? ('to' in attrs ? 'teleporter' : 'fallthrough' in attrs ? 'control' : 'room' in attrs ? 'buttonroom' : null);
+    if (type === null) return op;
+    const body = { type, x: 0, y: 0, attrs };
+    const alone = { ...EMPTY_ROOM_RECORD, entities: [body] };
+    const [next] = renumberRoomRecord(record, index, alone, remap).record.entities;
+    return canonicalJson(next.attrs) === canonicalJson(attrs) ? op : { ...op, attrs: next.attrs };
+}
+
+/** ⛓ …and for one copied cell (`readSeedlingCell`), with `renumber(op) => op` from `setRoomFollow.js`. */
+export const renumberCopiedCell = (cell, renumber) => ({
+    ...cell, entities: cell.entities.map((e) => ({ ...e, attrs: renumber({ op: 'place', type: e.type, attrs: e.attrs }).attrs })),
+});
+
+/**
+ * ⛓ **WHOSE DOOR COUNTS** when the set's room changed while the room was open (⚖ the maintainer 2026-12-21, ccd35b64 item 8): a
+ * door the room's edits left alone is the set's of now, also when it is gone there; one they moved, changed, deleted or
+ * made is the room's. A door is found by its kind and place, ⛔ never by its number in the list. All four are level records
+ * with ONE numbering of the rooms.
+ *
+ * @param {object} record  the set record of now, and `index` the room in it
+ * @param {object} o.origin  the room at its opening; `base` what its edits stand on now (the same, before any set change)
+ * @param {object} o.mine    the room with its edits; `theirs` the set's room of now
+ * @returns {{record: object, start: object, clashes: Array<{tile: object, to: number}>}} `record`: `mine` with the set's doors
+ *   where they count. `start`: `theirs` with `base`'s doors where the room's count, so the edits can be made on it again.
+ *   `clashes`: the set had connected a door that is the room's, and room `to` has a door that leads here
+ */
+export function mergeRoomDoors(record, index, { origin, base, mine, theirs }) {
+    const doorsOf = (level) => {
+        const doors = new Map();
+        for (const e of (level.entities ?? []).filter(isExitEntity)) {
+            const place = `${e.type} ${e.x} ${e.y}`;
+            doors.set([0, 1, 2, 3].map((n) => `${place} ${n}`).find((key) => !doors.has(key)) ?? place, e);
+        }
+        return doors;
+    };
+    const [was, on, own, now] = [origin, base, mine, theirs].map(doorsOf);
+    // ⛓ the sign is worked out from the regions, so it says nothing about whose door it is
+    const text = (e) => (e === undefined ? null : canonicalJson({ ...e, attrs: { ...e.attrs, sign: null } }));
+    const isOwn = (key) => text(own.get(key)) !== text(on.get(key));
+    /** `level` with, for each door, what `pick` says; a door it did not have goes to the end. */
+    const withDoors = (level, pick) => {
+        const has = doorsOf(level);
+        const next = new Map([...has].map(([key, e]) => [e, pick(key)]));
+        const more = [...new Set([...on.keys(), ...own.keys(), ...now.keys()])].filter((key) => !has.has(key)).map(pick);
+        return { ...level, entities: [...(level.entities ?? []).map((e) => (next.has(e) ? next.get(e) : e)), ...more].filter(Boolean) };
+    };
+    const clashes = [...now].filter(([key, e]) => isOwn(key) && ![text(was.get(key)), text(own.get(key))].includes(text(e)))
+        .map(([, e]) => ({ tile: tileOf(e), to: Number(e.attrs.to) }))
+        .filter(({ to }) => record.set.rooms[to] !== undefined && indexOfRoom(record.set.rooms[to]).exits.some((e) => e.to === index));
+    return {
+        record: withDoors(mine, (key) => (isOwn(key) ? own : now).get(key)),
+        start: withDoors(theirs, (key) => (isOwn(key) ? on : now).get(key)),
+        clashes,
+    };
+}
+
+/** What `indexOfRoom` needs around a single body. */
+const EMPTY_ROOM_RECORD = Object.freeze({ width: 10, height: 10, layers: Object.freeze([]) });
+
+/** The tile numbers the lab shows for an entity. */
+const tileOf = ({ x, y }) => ({ tx: Math.floor(x / TILE_PX), ty: Math.floor(y / TILE_PX) });
+
+/**
  * ⛓⛓⛓ **REBUILD A SET UNDER A ROOM RENUMBERING.**
  *
  * `mapping` is `oldIndex -> newIndex | null`; `nextRooms` is the new `rooms[]`
@@ -279,6 +409,7 @@ const roomRegion = (overlay, index) => {
  *      a SEPARATE list in `retargetRoomXml` and a separate ordinal space; a
  *      rewrite that did the exits and forgot the pits is the mutant this
  *      slice's chain row is built to catch.
+ *   ·  every `@room` on a `<buttonroom>` that works in ANOTHER room (⚖ the maintainer 2026-12-21, f3df9821 item 2)
  *   ·  `rooms[].id` (position IS identity)
  *   ·  `start.level`, every `menu_rooms` entry, every `named_rooms[*].level`
  *   ·  the overlay's room keys, `neverEnter` and `regions`
@@ -294,10 +425,7 @@ const roomRegion = (overlay, index) => {
  * is (`retargetLevelSet`'s docblock makes the same call for the same reason).
  */
 function renumberSet(set, overlay, plan, mapping) {
-    const remap = (i) => {
-        const to = mapping.get(i);
-        return to === null || to === undefined ? null : to;
-    };
+    const remap = (i) => mapping.get(i);
     const rooms = plan.map(({ room, from }, newIndex) => {
         /**
          * ⛔⛔ **A BRAND-NEW ROOM'S `@to`s ARE ALREADY IN NEW COORDINATES.**
@@ -317,51 +445,25 @@ function renumberSet(set, overlay, plan, mapping) {
                 + 'EMBED-sourced, so its exits cannot be read and a renumbering cannot '
                 + 'rewrite them. A set with embed rooms can be HELD but not reordered.');
         }
-        const exits = [];
-        const fallthroughs = [];
-        doc.exits.forEach((ex, index) => {
-            const to = remap(ex.to);
-            if (to === null) {
-                fail(`seedlingSetAdapter: room ${newIndex} exit ${index} targets room ${ex.to}, `
-                    + 'which this edit removes and nothing retargets');
-            }
-            if (to === ex.to) return;
-            /**
-             * ⛓ **THE REGIONS ARE READ IN OLD COORDINATES.** `overlay.regions`
-             * is re-keyed at the END of this function; during the rewrite it is
-             * still indexed by the OLD room ids, and `ex.to` is an old id too.
-             * Reading it by `newIndex` would give a permuted set every room's
-             * neighbour's region and announce the wrong doorway.
-             */
-            exits.push({
-                index,
-                to,
-                sign: signForTransition(roomRegion(overlay, from), roomRegion(overlay, ex.to)),
-            });
+        /**
+         * ⛓ **THE REGIONS ARE READ IN OLD COORDINATES.** `overlay.regions`
+         * is re-keyed at the END of this function; during the rewrite it is
+         * still indexed by the OLD room ids, and a transition's `to` is an old id too.
+         * Reading it by `newIndex` would give a permuted set every room's
+         * neighbour's region and announce the wrong doorway.
+         */
+        const { room: next } = renumberReferences(room, doc, remap, {
+            signTo: (old) => signForTransition(roomRegion(overlay, from), roomRegion(overlay, old)),
+            gone: ({ kind, index, to }) => fail(`seedlingSetAdapter: room ${newIndex} ${kind} ${index} targets room ${to}, `
+                + 'which this edit removes and nothing retargets'),
         });
-        doc.fallthroughs.forEach((f, index) => {
-            const to = remap(f.to);
-            if (to === null) {
-                fail(`seedlingSetAdapter: room ${newIndex} fallthrough ${index} targets room `
-                    + `${f.to}, which this edit removes and nothing retargets`);
-            }
-            if (to === f.to) return;
-            fallthroughs.push({
-                index,
-                to,
-                sign: signForTransition(roomRegion(overlay, from), roomRegion(overlay, f.to)),
-            });
-        });
-        const next = (exits.length === 0 && fallthroughs.length === 0)
-            ? room
-            : retargetRoomInKind(room, { exits, fallthroughs });
         return (next === room && room.id === newIndex) ? room : { ...next, id: newIndex };
     });
 
     const next = { ...set, rooms };
     const spawn = (value, where) => {
         if (!isPlainObject(value)) return value;
-        const to = remap(value.level);
+        const to = remap(value.level) ?? null;
         if (to === null) {
             fail(`seedlingSetAdapter: ${where} names room ${value.level}, which this edit removes`);
         }
@@ -370,7 +472,7 @@ function renumberSet(set, overlay, plan, mapping) {
     if (isPlainObject(set.start)) next.start = spawn(set.start, 'start');
     if (Array.isArray(set.menu_rooms)) {
         next.menu_rooms = set.menu_rooms.map((i, at) => {
-            const to = remap(i);
+            const to = remap(i) ?? null;
             if (to === null) {
                 fail(`seedlingSetAdapter: menu_rooms[${at}] names room ${i}, which this edit `
                     + 'removes. ⚠ menu_rooms must never be empty — Game.as:1294 advances '
@@ -586,6 +688,10 @@ function removeRoom(record, { room, retarget = null }) {
             if (f.to === room && cover[`${from}_f${index}`] === undefined) {
                 orphans.push(`room ${from} fallthrough ${index}`);
             }
+        });
+        // ⚖ the maintainer 2026-12-21 (f3df9821 item 2): a button that works in the room keeps it, as a door to it does
+        doc.buttonRooms.filter((b) => b.room === room).map(tileOf).forEach(({ tx, ty }) => {
+            orphans.push(`room ${from} button at (${tx},${ty})`);
         });
     });
     for (const [key, value] of Object.entries(cover)) {

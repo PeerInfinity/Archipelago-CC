@@ -207,6 +207,8 @@ export class LoopStatsUI {
   _handleQueueUpdated(data) {
     log('info', 'LoopStatsUI: Queue updated, re-rendering');
     this._renderPanel();
+    // The queue of a loop that has just begun, written after its `loopState:loopReset` (the Playback Bot's next plan)
+    if (data?.loopStart) this._loopStartAnalysis = queueAnalyzer.currentAnalysis;
   }
 
   /**

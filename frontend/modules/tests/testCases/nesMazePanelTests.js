@@ -56,6 +56,17 @@
  *   nes-maze-remembered-rock-and-chest — a small world made in memory (`nesRom/rememberedWorld.testkit.js`): one strike
  *     breaks two rocks and the exit's cell has a chest. Opened in one view, they are open there on the next visit, and open
  *     in the other view after the switch, both ways round; the list is the maze page's, and the AP state never has them.
+ *
+ * Slice S20 (⚖ the maintainer 2026-12-21, ropes, light poles and doors an event opens):
+ *   nes-maze-rope — a small world made in memory (`nesRom/ropeWorld.testkit.js`): a rope across the only way is struck with the
+ *     spear in one view; its event is in the AP state once, it is open on the next visit, and in the other view after the
+ *     switch, both ways round.
+ *
+ * Slice S18 (⚖ the maintainer 2026-12-20 4d84b897, "Follow the player"):
+ *   nes-maze-follows-the-player — a small world made in memory: the app moves the player with the NES view showing, first into
+ *     the room the console is in (a pushed block is back), then into another one by a move with no exit name. After each,
+ *     the app, the panel and the console have the same region and cell. The console then leaves by an exit: one move is
+ *     published, from the room it is in.
  */
 import { registerTest } from '../testRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
@@ -76,7 +87,9 @@ import { EXIT_NAMES, WAYS, refusedExitRules } from '../../nesRom/refusedExit.tes
 import { trapFixtureRules } from '../../nesRom/trapWorld.testkit.js';
 import { LANE_ARMED_NES, NES_MASTER_RGB, parseCssColour, quantise } from '../../nesRom/chr.js';
 import { KEY as SMALL_KEY } from '../../nesRom/blockWorld.testkit.js';
+import { crossGateRules } from '../../mazeRoom/crossGateWorld.testkit.js';
 import { pullFixtureRules } from '../../nesRom/pullWorld.testkit.js';
+import { ROPE_COLOUR, ROPE_EVENT, ropeAndHall, SPEAR } from '../../nesRom/ropeWorld.testkit.js';
 import { COLORS as MAZE_COLOURS } from '../../mazeRoom/mazeRoomRender.js';
 
 const AP3 = './presets/procgen_maze/AP_3/AP_3_rules.json';
@@ -532,6 +545,27 @@ async function padReleased(tc, panel) {
     await tc.pollForCondition(() => session.frames >= frame + 3, 'the ROM has seen the key released', 5000, 10);
 }
 
+/**
+ * The app is about to move the player, and the console follows (S18). Call this before the move and the answer after it:
+ * true (and reported) once the ROM has loaded the room. An ARRIVE sent while it plays shows the new place some frames
+ * earlier (as in any room load, it reads no pad meanwhile), and data-rom-state stays PLAYING: only its count of finished
+ * commands tells. The JS view loads at once.
+ */
+function romLoadsRoom(tc, panel, what) {
+    if (!panel._nesView) return async () => true;
+    const commands = () => {
+        const num = (v) => (typeof v === 'string' ? parseInt(v, 16) : v), { release, session } = panel._nesView;
+        const { space, offset, fields } = release.layout.debug_mirror;
+        return session.emu.readMem(space, num(offset) + num(fields.cmds));
+    };
+    const done = commands();
+    return async () => {
+        const loaded = await tc.pollForCondition(() => commands() !== done, `${what}: the room is loaded`, 10000, 20);
+        tc.reportCondition(`${what}: the ROM has loaded the room`, !!loaded);
+        return !!loaded;
+    };
+}
+
 /** Press one key and wait until the player stands on `to`. */
 async function pressTo(tc, key, to) {
     const panel = getPanelInstance();
@@ -638,10 +672,11 @@ async function openedInLoopMode(tc) {
                 if (!visit) return;
                 loops.setBlockMode('A', visit.instance, 'manual');
                 loops.setGameSpeed(10000);
+                const loaded = romLoadsRoom(tc, getPanelInstance(), `${view}: the queue's own move into A`);
                 loops.startProcessing();
                 const parked = await tc.pollForCondition(() => loops.livePlayRegion() === 'A', `${view}: the queue parks on A's Manual block`, 10000, 50);
                 tc.reportCondition(`${view}: the queue is parked on A's Manual block`, !!parked);
-                if (!parked) return;
+                if (!parked || !await loaded()) return;
                 if (!await walkKeys(tc, view, 'loop mode, parked: opens the latch, the lock and, crossing, the chest', OPEN_ALL)) return;
                 await tc.pollForCondition(() => allOpened(tc), `${view}: the AP state holds the three events`, 10000, 50);
                 said[view] = await apSays(tc);
@@ -788,8 +823,9 @@ async function refusedExit(tc) {
                             loops.setBlockMode(region, visit?.instance, 'manual');
                         }
                         loops.setGameSpeed(10000);
+                        const loaded = romLoadsRoom(tc, getPanelInstance(), `${what}: the queue's own move into A`);
                         loops.startProcessing();
-                        if (!await parkedOn(what, 'A')) return;
+                        if (!await parkedOn(what, 'A') || !await loaded()) return;
                     }
                     let [x, y] = [1, 1];
                     const walk = way.walk.map((d) => { x += STEP[d][0]; y += STEP[d][1]; return [KEYS[d], `${x},${y}`]; });
@@ -834,8 +870,8 @@ async function refusedExit(tc) {
 
 const rememberedList = () => centralRegistry.getAllJsonDataHandlers().get('mazeObstacleMemory').getSaveDataFunction().open;
 
-/** Strike with the sword: the JS view's key for it, or the pad's A once Select has brought it up. */
-async function strikeWithSword(tc) {
+/** Strike with a room action: the JS view's key for it, or the pad's A once Select has brought it up. */
+async function strikeWith(tc, action, jsKey) {
     const panel = getPanelInstance(), view = panel._nesView;
     const tap = async (key) => {
         panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
@@ -847,11 +883,11 @@ async function strikeWithSword(tc) {
         const num = (v) => (typeof v === 'string' ? parseInt(v, 16) : v);
         const { space, offset, fields } = view.release.layout.debug_mirror;
         const selected = () => view.session.emu.readMem(space, num(offset) + num(fields.sel_action));
-        const want = view.rom.built.manifest.actions.indexOf('sword') + 1;
+        const want = view.rom.built.manifest.actions.indexOf(action) + 1;
         for (let i = 0; i < 4 && selected() !== want; i++) await tap('Shift');
-        tc.assertEqual('nes: the sword is selected', want, selected());
+        tc.assertEqual(`nes: the ${action} is selected`, want, selected());
     }
-    await tap('z');
+    await tap(view ? 'z' : jsKey); // the pad's A is Z, whatever is selected
 }
 
 async function rememberedRockAndChest(tc) {
@@ -883,7 +919,7 @@ async function rememberedRockAndChest(tc) {
             panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: DOWN, bubbles: true }));
             await padReleased(tc, panel);
             tc.assertEqual(`${first}: the rock is shut`, '2,5', placeIn(getPanelInstance()));
-            await strikeWithSword(tc);
+            await strikeWith(tc, 'sword', 'z');
             await tc.pollForCondition(() => rememberedList().length === 2, `${first}: the rocks are remembered`, 5000, 20);
             same(`${first}: one strike, both rocks`, ROCK_PLACES);
             if (!await walkKeys(tc, first, 'leaves by the exit, over the chest', [[UP, '2,4'], ...out])) return;
@@ -1000,6 +1036,111 @@ async function pullTrap(tc) {
     return tc.getOverallResult();
 }
 
+async function ropeCut(tc) {
+    const rgb = NES_MASTER_RGB[quantise(parseCssColour(ROPE_COLOUR))], abgr = (0xFF000000 | ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | (rgb >> 16)) >>> 0;
+    const upIn = (view, at) => tc.pollForCondition(() => !!getPanelInstance()?._nesView === (view === 'nes') && placeIn(getPanelInstance()) === at,
+        `${view}: the player stands on ${at}`, 30000, 50);
+    const event = () => { const s = snapshotOf(tc); return `${checkedSet(s).has(ROPE_EVENT)} ${Number(s?.inventory?.[ROPE_EVENT] ?? 0)}`; };
+    /** In the NES view: how much of the screen has the rope's colour. */
+    const drawn = () => pixelsOf(getPanelInstance()._nesView).filter((v) => v === abgr).length;
+    const through = [[RIGHT, '2,1'], [RIGHT, '3,1'], [RIGHT, '4,1'], [RIGHT, '5,1']];
+    const out = [RIGHT, '2,1'], aside = [LEFT, '1,1']; // the hall: in on its exit's cell, off it, and the next step goes back
+    const fromExit = [[LEFT, '5,1'], [LEFT, '4,1'], [LEFT, '3,1']];
+    const said = {};
+    for (const [first, second] of [['nes', 'js'], ['js', 'nes']]) {
+        await withView(tc, first, async () => {
+            await loadFresh(tc, ropeAndHall(), `nes-maze-rope-${first}`);
+            const up = await upIn(first, '1,1');
+            tc.reportCondition(`${first}: the view is up, the rope's event not made`, !!up && event() === 'false 0');
+            if (!up) return;
+            if (!await walkKeys(tc, first, 'picks up the spear and goes to the rope', through.slice(0, 2))) return;
+            const hasSpear = () => { const p = getPanelInstance(), s = p._nesView?.session; return s ? s.given.get(s.tables.itemId.get(SPEAR)) === 1 : p.externalInventory?.has(SPEAR); };
+            if (!await tc.pollForCondition(hasSpear, `${first}: the spear has arrived`, 10000, 50)) return;
+            await pressRefused(tc, RIGHT);
+            tc.assertEqual(`${first}: the rope is in the way`, '3,1', placeIn(getPanelInstance()));
+            const whole = first === 'nes' ? drawn() : 0;
+            await strikeWith(tc, 'spear', 'x');
+            const told = await tc.pollForCondition(() => event() === 'true 1', `${first}: the cut is told`, 10000, 50);
+            tc.reportCondition(`${first}: the cut is the rope's event (${event()})`, !!told);
+            if (first === 'nes') {
+                const gone = await tc.pollForCondition(() => drawn() < whole, 'the rope is gone from the NES screen', 5000, 50);
+                tc.reportCondition(`nes: the rope is gone from the screen (${whole} px, now ${drawn()})`, !!gone);
+            }
+            if (!await walkKeys(tc, first, 'walks through it and leaves by the exit', [...through.slice(2), out])) return;
+            if (!await walkKeys(tc, first, 'comes back: the rope is still cut', [aside, [RIGHT, '6,1'], ...fromExit, ...through.slice(2), out, aside])) return;
+            // the other view from the next region load on: the JS view stands on the exit's cell, a new console at the world's start
+            await settingsManager.updateSetting(MAZE_VIEW_SETTING, second, { persist: false });
+            getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: RIGHT, bubbles: true }));
+            const other = await upIn(second, second === 'js' ? '6,1' : '1,1');
+            getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: RIGHT, bubbles: true }));
+            await padReleased(tc, getPanelInstance());
+            tc.reportCondition(`${first} to ${second}: the other view is up`, !!other);
+            if (!other) return;
+            if (!await walkKeys(tc, second, 'the rope is cut in the other view too', second === 'js' ? fromExit : through)) return;
+            await tc.stateManager.pingWorker('after-rope', 5000);
+            tc.assertEqual(`${first}, then ${second}: the event was made once`, 'true 1', event());
+            said[first] = JSON.stringify([...checkedSet(snapshotOf(tc))].sort());
+        });
+    }
+    tc.reportCondition(`the AP state is the same both ways round (${said.nes}; ${said.js})`, !!said.js && said.js === said.nes);
+    return tc.getOverallResult();
+}
+
+async function followsThePlayer(tc) {
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const { moveToRegion } = await import('../../omsiSubstrateWrapper/test-helpers.js');
+    const gs = getGameStateSingleton();
+    const rules = crossGateRules(), rooms = rules.preset_sidecars['1'];
+    rooms.A.playable_payload.blocks = [{ x: 3, y: 1 }]; // pushed on by a step inside A
+    const cell = ({ x, y }) => `${x},${y}`;
+    await withView(tc, 'nes', async () => {
+        await loadFresh(tc, rules, 'nes-maze-follows-the-player');
+        const panel = await nesViewFor(tc, rules.game_name);
+        const start = cell(rooms.A.playable_payload.entrance);
+        const up = panel && await tc.pollForCondition(() => placeIn(panel) === start, 'the player stands on the start', 20000, 50);
+        tc.reportCondition('the NES view is up', !!up);
+        if (!up) return;
+        const where = () => `app ${gs.getCurrentRegion()}, panel ${panel.currentRegionId} ${cell(panel.state.player_pos)}, console ${panel._nesView?.session?.region()} ${placeIn(panel)}`;
+        const move = async (what, args, region, at) => {
+            const loaded = romLoadsRoom(tc, panel, what);
+            moveToRegion(...args);
+            const ready = await loaded();
+            return await agreed(what, region, at) && ready;
+        };
+        const agreed = async (what, region, at) => {
+            const ok = await tc.pollForCondition(() => gs.getCurrentRegion() === region && panel.currentRegionId === region
+                && panel._nesView?.session?.region() === region && placeIn(panel) === at && cell(panel.state.player_pos) === at, what, 10000, 50);
+            tc.reportCondition(`${what}: app, panel and console are in ${region} at ${at} (${where()})`, !!ok);
+            return !!ok;
+        };
+        const before = blocksIn(panel);
+        if (!await walkKeys(tc, 'nes', 'pushes the block', [[RIGHT, '2,1'], [RIGHT, '3,1']])) return;
+        tc.reportCondition(`the block has moved (${before} / ${blocksIn(panel)})`, blocksIn(panel) !== before);
+        if (!await move('moved into the room the console is in', ['A', 'Menu', 'GameStart'], 'A', start)) return;
+        const back = await tc.pollForCondition(() => blocksIn(panel) === before, 'the block is back', 5000, 50);
+        tc.reportCondition('it is a fresh room: the block is back', !!back);
+
+        if (!await move('moved into another room, no exit named', ['Out', 'A'], 'Out', cell(rooms.Out.playable_payload.entrance))) return;
+
+        const { dispatcher } = panel.apis, { publish } = dispatcher;
+        const moves = [];
+        dispatcher.publish = function (event, data, ...rest) {
+            if (event === 'user:regionMove') moves.push(`${data.sourceRegion} > ${data.targetRegion} by ${data.exitName}`);
+            return publish.call(this, event, data, ...rest);
+        };
+        try {
+            const door = cell(rooms.A.playable_payload.exits[0]);
+            if (!await walkKeys(tc, 'nes', 'leaves by the exit', [[LEFT, door]])) return;
+            await agreed('after the console\'s own exit', 'B', door);
+            await tc.pollForCondition(() => false, 'half a second for a second move', 500, 100);
+            tc.assertEqual('one move is published, from the room the console was in', JSON.stringify(['Out > B by Out -> B']), JSON.stringify(moves));
+        } finally {
+            dispatcher.publish = publish;
+        }
+    });
+    return tc.getOverallResult();
+}
+
 const ROWS = [
     ['nes-maze-ap3-tape-victory', 'Maze NES view: procgen_maze AP_3 played to victory from its tape, items from the AP state', ap3TapeVictory,
         'view = nes; loads procgen_maze AP_3 fresh; the Maze panel builds its ROM in the browser and replays the committed sphere tape '
@@ -1040,6 +1181,12 @@ const ROWS = [
     ['nes-maze-pull', 'Maze NES view: a trap reels the player onto its cell, by a step and by a wait, as in the JS view', pullTrap,
         'The same presses in both views, on a small world made in memory: without the key the trap pulls nobody (dark dots on the NES screen), with it '
         + '(orange) a passing step arms the trap and a wait ends on its cell, and so does a plain step into its reach; places and AP state are the same.'],
+    ['nes-maze-rope', 'Maze NES view: a cut rope opens the way, is told once and stays cut, in the JS view too', ropeCut,
+        'On a small world made in memory: a rope refuses the step, a strike cuts it (gone from the NES screen, its event made once), and it is open on the '
+        + 'next visit and in the other view after the switch, both ways round.'],
+    ['nes-maze-follows-the-player', 'Maze NES view: the console goes where another panel moves the player', followsThePlayer,
+        'On a small world made in memory: the app moves the player into the room the console is in (a fresh room, the pushed block back), then into another '
+        + 'one with no exit named; app, panel and console agree on region and cell, and the console\'s next exit is one move from the right room.'],
 ];
 for (const [id, name, testFunction, description] of ROWS) {
     registerTest({ id, name, description, testFunction, category: 'NES Maze view', enabled: false });

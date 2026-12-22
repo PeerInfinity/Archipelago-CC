@@ -350,9 +350,10 @@ describe('the walker in the panel: Archipelago decides', () => {
             expect(WALKS[who].ended()).toBe(true);
         });
         describe('the Loops queue begins a new loop (Clear Queue, "Rebuild", Restart, out of mana)', () => {
+            let resets = 0;
             const newLoop = () => {
-                eventBus.registerPublisher?.('loopState:loopReset', 'loops');
-                eventBus.publish('loopState:loopReset', {}, 'loops');
+                eventBus.registerPublisher?.('gameState:loopReset', 'gameState');
+                eventBus.publish('gameState:loopReset', { resetCount: ++resets }, 'gameState');
             };
             const pending = () => panel._mazeQueue.length - panel._mazeQueue.cursor;
             /** The queue walks an open corridor to its end, stopped by `newLoop` on its first cells. */
@@ -424,16 +425,15 @@ describe('the walker in the panel: Archipelago decides', () => {
                 expect([walker().player_pos.x, done]).toEqual([11, [true]]);
             });
 
-            it('the Playback Bot\'s walk and the player\'s own go on; a world load with no walk changes nothing', () => {
-                newLoop();
+            it('the Playback Bot\'s walk and the player\'s own are over too (⚖ the maintainer 2026-12-21, 0abe1df1)', () => {
                 panel._handleWalkToCommand({ kind: 'location', name: 'at 2' });
                 panel._visualizer.play();
-                vi.advanceTimersByTime(100);
-                const running = panel._visualizer.isRunning();
+                vi.advanceTimersByTime(20);
+                const at = walker().player_pos.x;
+                expect([panel._visualizer.isRunning(), walker().target !== null]).toEqual([true, true]);
                 newLoop();
-                expect([running, panel._visualizer.isRunning()]).toEqual([true, true]);
                 vi.advanceTimersByTime(5000);
-                expect([walker().player_pos.x, done]).toEqual([2, []]);
+                expect([panel._visualizer.isRunning(), walker().target, walker().player_pos.x, done]).toEqual([false, null, at, []]);
             });
         });
         it('an item that comes after the wait lifts "Done."', async () => {

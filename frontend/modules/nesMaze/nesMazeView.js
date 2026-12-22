@@ -69,6 +69,8 @@ export class NesMazeView {
         this.message = '';
         this.refusal = false;
         this.building = false;
+        this.followNext = null; // S18: a place heard of during a build
+        this._destroyed = false;
         this._unsubs = [];
         this._build();
         this._subscribe();
@@ -139,7 +141,8 @@ export class NesMazeView {
             this._unsubs.push(() => eventBus.unsubscribe(event, fn, 'mazeRoom'));
         };
         on('stateManager:rawJsonDataLoaded', (payload) => {
-            this.rulesPayload = payload;
+            this.rulesPayload = payload; // a build that is running sees it is out of date and starts again (`buildRom`)
+            this.followNext = null;
             if (this.session) {
                 this._endSession();
                 this._say('A new world was loaded: press Build ROM to play it.');
@@ -194,8 +197,42 @@ export class NesMazeView {
     }
 
     /**
+     * ⛓ S18 (⚖ the maintainer 2026-12-20 4d84b897): a region load put the player at `{ region, x, y }`: the console goes there
+     * too, unless the load was its own exit's (`nesMazeSession.follow`). During a build it is kept for the new console. With
+     * neither, nothing: a new ROM starts at the world's start.
+     */
+    follow(at) {
+        if (this.session) this.session.follow(at);
+        else if (this.building) this.followNext = at;
+    }
+
+    /**
+     * The ROM of the loaded world, or null when the view was closed meanwhile. S18: a world loaded during the build makes it
+     * start again from that one, so an old world's ROM never runs and its refusal is never shown.
+     */
+    async _buildLoaded() {
+        for (;;) {
+            const asked = this.rulesPayload;
+            const over = () => this._destroyed || this.rulesPayload !== asked;
+            try {
+                const payload = asked ?? getLastRawJsonData();
+                const rules = payload?.rawJsonData;
+                if (!rules) throw new NesRomRefusal('no world is loaded: load a maze world first');
+                const player = String(payload.selectedPlayerInfo?.playerId ?? '1');
+                this.release = this.release ?? await fetchEngineRelease();
+                const rom = over() ? null : await buildNesRom({ rules, player, release: this.release });
+                if (rom) await loadJsnes();
+                if (!over()) return rom;
+            } catch (e) {
+                if (!over()) throw e;
+            }
+            if (this._destroyed) return null;
+        }
+    }
+
+    /**
      * Build the ROM of the loaded world and start it. `{ grantMode: 'held', autoplay: false }` is the tape row's:
-     * a fresh console that does not run until the tape drives it. Resolves to the session, or null when refused.
+     * a fresh console that does not run until the tape drives it. Resolves to the session, or null when refused or closed.
      */
     async buildRom({ grantMode = 'live', autoplay = true } = {}) {
         if (this.building) return null;
@@ -203,15 +240,11 @@ export class NesMazeView {
         this.buildButton.disabled = true;
         this._endSession();
         this.lastRefusal = null;
+        this.followNext = null;
         this._say('Building the ROM…');
         try {
-            const payload = this.rulesPayload ?? getLastRawJsonData();
-            const rules = payload?.rawJsonData;
-            if (!rules) throw new NesRomRefusal('no world is loaded: load a maze world first');
-            const player = String(payload.selectedPlayerInfo?.playerId ?? '1');
-            this.release = this.release ?? await fetchEngineRelease();
-            const rom = await buildNesRom({ rules, player, release: this.release });
-            await loadJsnes();
+            const rom = await this._buildLoaded();
+            if (!rom) return null;
             this.rom = rom;
             this.session = createNesMazeSession({
                 rom: rom.bytes, built: rom.built, app: this._app(), grantMode, layout: this.release.layout,
@@ -219,6 +252,7 @@ export class NesMazeView {
             });
             const snap = stateManagerProxySingleton.getLatestStateSnapshot?.();
             if (snap) this.session.applySnapshot(snap);
+            if (this.followNext) this.session.follow(this.followNext);
             this._setDownload(rom);
             this._say(`Built ${rom.fileName} (${rom.built.manifest.game}, rom_id ${rom.built.manifest.rom_id}).`);
             if (autoplay) this.start();
@@ -401,6 +435,7 @@ export class NesMazeView {
     }
 
     destroy() {
+        this._destroyed = true;
         this.stop();
         for (const u of this._unsubs) u();
         this._unsubs = [];

@@ -38,6 +38,7 @@
  * substrate prices its own scan; the COLUMN the price gates is here.
  */
 
+import { GROUP_OP } from './editCore.js';
 import {
     DEFAULT_PLAYER_ID, reachableRegions, regionsOf, startRegionsOf,
 } from './rulesGraph.js';
@@ -165,57 +166,156 @@ export const removeRoomMapping = (room) => (old) => {
     return old > room ? old - 1 : old;
 };
 
+/* ══════════════════════════════════════════════════════════════════════
+ * ⛓ WHICH ROOM IS IT? — a room's number changes, the room does not
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/** The set ops that give rooms other numbers. */
+export const ROOM_NUMBER_OP_KINDS = Object.freeze(['add-room', 'remove-room', 'reorder']);
+
+/** …and those that leave every room where it is. ⛔ An op in neither list THROWS: a new kind has to be put in one. */
+export const ROOM_KEEPING_OP_KINDS = Object.freeze([
+    'connect', 'disconnect', 'mark-location', 'replace-room', 'set-access-rule', 'set-field', 'set-overlay',
+    'set-overlay-field', 'set-room-field', 'unmark-location',
+]);
+
+let addsSeen = 0;
+/** One number per op OBJECT: UNDO and REDO keep the object, so an ADD that comes back brings the same room back. */
+const ADD_IDS = new WeakMap();
+const addIdOf = (op) => {
+    if (!ADD_IDS.has(op)) ADD_IDS.set(op, addsSeen += 1);
+    return ADD_IDS.get(op);
+};
+
 /**
- * ⛓⛓⛓ **§20.11 #2 — WHAT A RENUMBERING DOES TO AN OPEN ROOM SESSION.**
+ * ⛓⛓ **THE ROOMS OF A SET AS TOKENS**: `tokens[n]` is the identity of the room that has number n once `ops` are applied.
+ * Two equal tokens are the same room, whatever ADD, REMOVE, a move, UNDO or REDO did in between.
+ * ⛔ Not the number (it moves), not the name (two rooms can share one), not the op's place in the list (ADD, UNDO and
+ * another ADD put a different room in the same place).
  *
- * *"A room session left open while the set is reordered is holding a record
- * whose room index no longer means what it did… nothing refuses that today, and
- * it would not be visible until the write-back."*
- *
- * ⛔ **THE RULING, AND IT IS THE PAGE'S TO MAKE:** a room session with EDITS in
- * it is **DISCARDED**, loudly, naming how many edits went; one with ZERO ops is
- * silently REOPENED on the room's new index.
- *
- * ⛔ NOT closed-and-written-back. Writing back would turn a press on MOVE UP
- * into a room replacement nobody asked for, and it would land in the same
- * group as the reorder — a person who moved a room would find an edit to its
- * contents in the payload. ⚠ And not kept open either: the base tag names a
- * room INDEX, and after the renumbering that index is a different room, so the
- * write-back would overwrite a room the reader never opened.
- *
- * @param {{room: number, ops: number}|null} open  the open room session, or null
- * @param {Function} mapOldToNew  `(old) => new|null`
- * @param {string} what           the op, for the sentence
+ * @param {Array<{part: string|null, count: number}>} parts  the STARTING record's rooms, part by part in number order. A
+ *   plain set is one part. A world's `add-room` and `reorder` name their part and count inside it; `remove-room` counts
+ *   over the whole world
+ * @param {object[]} ops  the set session's op list
+ * @returns {string[]}
  */
-export function renumberDecision(open, mapOldToNew, what) {
-    if (!open) return Object.freeze({ action: 'none', room: null, warning: null });
-    const next = mapOldToNew(open.room);
-    if (open.ops > 0) {
-        return Object.freeze({
-            action: 'discard',
-            room: null,
-            warning: `⛔ the room session on room ${open.room} was DISCARDED — ${what} renumbers `
-                + `the rooms, so room ${open.room} no longer names the room that was open, and `
-                + `${open.ops} unwritten edit(s) went with it. ⚠ Close a room BEFORE reordering `
-                + 'and its edits become one `replace-room` in the set; a write-back after '
-                + 'the renumbering would land on a room nobody opened.',
-        });
-    }
-    if (next === null) {
-        return Object.freeze({
-            action: 'discard',
-            room: null,
-            warning: `⛓ the room session on room ${open.room} was closed — ${what} removed that `
-                + 'room. It held no edits, so nothing was lost.',
-        });
-    }
-    return Object.freeze({
-        action: 'reopen',
-        room: next,
-        warning: next === open.room ? null
-            : `⛓ the open room moved to index ${next} (it held no edits, so it was simply `
-                + 'reopened there).',
+export function roomTokens(parts, ops) {
+    const lists = parts.map(({ part, count }) => ({
+        part, tokens: Array.from({ length: count }, (_, i) => `room:${part ?? ''}:${i}`),
+    }));
+    const listOf = (op) => {
+        const list = lists.length === 1 && op.part === undefined ? lists[0] : lists.find((l) => l.part === op.part);
+        if (!list) fail(`setEditorCore: \`${op.op}\` names part ${JSON.stringify(op.part)}, which this set does not have`);
+        return list;
+    };
+    const times = new Map();
+    const step = (op) => {
+        if (op.op === GROUP_OP) { op.ops.forEach(step); return; }
+        if (op.op === 'add-room') {
+            const list = listOf(op);
+            // ⛓ one op object can stand in the list twice, and then it made two rooms
+            const nth = (times.get(op) ?? 0) + 1;
+            times.set(op, nth);
+            list.tokens.splice(op.at ?? list.tokens.length, 0, `add:${addIdOf(op)}:${nth}`);
+        } else if (op.op === 'remove-room') {
+            let at = op.room;
+            const list = lists.find((l) => {
+                if (at < l.tokens.length) return true;
+                at -= l.tokens.length;
+                return false;
+            });
+            list.tokens.splice(at, 1);
+        } else if (op.op === 'reorder') {
+            const list = listOf(op);
+            list.tokens = op.order.map((i) => list.tokens[i]);
+        } else if (!ROOM_KEEPING_OP_KINDS.includes(op.op)) {
+            fail(`setEditorCore: roomTokens does not know the set op "${op.op}". Put it into ROOM_NUMBER_OP_KINDS (with its `
+                + 'effect) or ROOM_KEEPING_OP_KINDS.');
+        }
+    };
+    ops.forEach(step);
+    return lists.flatMap((l) => l.tokens);
+}
+
+/** The old → new number map between two token lists: `null` for a room that is gone, `undefined` for a number that named no room. */
+export const roomNumberMap = (before, after) => (old) => {
+    if (!Number.isInteger(old) || old < 0 || old >= before.length) return undefined;
+    const at = after.indexOf(before[old]);
+    return at === -1 ? null : at;
+};
+
+const ROOM_BOOKS = new WeakMap();
+/**
+ * ⛓ **THE ROOMS OF ONE SET SESSION, BY TOKEN**, with the last name each one had: a removed room can't be asked any more.
+ * One book per session object, so everything that holds the session reads the same one.
+ * @param {object} session  a set session (`editCore`)
+ * @param {object} adapter  its adapter. `roomParts(record)` when its rooms come from several documents
+ */
+export function roomBookOf(session, adapter) {
+    if (ROOM_BOOKS.has(session)) return ROOM_BOOKS.get(session);
+    const names = new Map();
+    let read = { base: null, ops: null, tokens: null };
+    const tokens = () => {
+        const base = session.baseRecord();
+        const ops = session.ops();
+        if (read.base !== base || read.ops !== ops) {
+            const parts = adapter.roomParts?.(base) ?? [{ part: null, count: adapter.bounds(base).w }];
+            read = { base, ops, tokens: Object.freeze(roomTokens(parts, ops)) };
+        }
+        return read.tokens;
+    };
+    const book = Object.freeze({
+        tokens,
+        /** The number the room has now, or null once it is gone. */
+        numberOf: (token) => {
+            const at = tokens().indexOf(token);
+            return at === -1 ? null : at;
+        },
+        /** Remember every room's name of now. Called after each change of the set. */
+        note: () => {
+            const record = session.record();
+            tokens().forEach((token, i) => names.set(token, adapter.readCell(record, i, 0)?.room?.name || `room ${i}`));
+        },
+        nameOf: (token) => names.get(token) ?? null,
+        /** Can the set's UNDO bring this room back? Not when the ADD that made it was itself undone: the set has no REDO. */
+        canReturn: (token) => !token.startsWith('add:') || session.ops().some(function made(op) {
+            return op.op === GROUP_OP ? op.ops.some(made) : op.op === 'add-room' && token.startsWith(`add:${addIdOf(op)}:`);
+        }),
     });
+    book.note();
+    ROOM_BOOKS.set(session, book);
+    return book;
+}
+
+/** `() => numbers`: for each room of the set as it is at this call, its number at the call of the answer, or null once it is gone. */
+export function followNumbers(session, adapter) {
+    const book = roomBookOf(session, adapter);
+    book.note();
+    const taken = book.tokens();
+    return () => taken.map((token) => book.numberOf(token));
+}
+
+/**
+ * ⛓⛓⛓ **WHAT A CHANGE OF THE SET MEANS FOR THE OPEN ROOM** (⚖ the maintainer 2026-12-21, ccd35b64 item 7). A room WITH edits stays
+ * open with them, wherever it stands now and also once it is gone: nothing ends and nothing is said here. One WITHOUT edits
+ * goes along to its new number, or ends when its room is gone, and either is said.
+ *
+ * @param {{room: number}|null} was  the open room at the last look, or null
+ * @param {{room: number, ops: number, gone?: boolean}|null} open  the SAME room session now
+ * @param {string} what  the change, for the sentence
+ * @returns {{end: boolean, note: string|null}}
+ */
+export function openRoomAfterChange(was, open, what) {
+    const stays = Object.freeze({ end: false, note: null });
+    if (!was || !open || open.ops > 0) return stays;
+    if (open.gone) {
+        return Object.freeze({
+            end: true,
+            note: `⛓ the room session on room ${was.room} was closed — ${what} removed that room. It held no edits, so nothing was lost.`,
+        });
+    }
+    if (open.room === was.room) return stays;
+    return Object.freeze({ end: false, note: `⛓ the open room moved to index ${open.room} (it held no edits, so it was simply reopened there).` });
 }
 
 /* ══════════════════════════════════════════════════════════════════════
