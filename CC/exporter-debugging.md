@@ -59,7 +59,7 @@ The export process creates the critical data file:
    - Template file name (e.g., "A Hat in Time.yaml")
    - Python directory (e.g., "worlds/ahit")
 
-2. **Create Game-Specific Exporter:** In `exporter/games/official/` (for official games) or `exporter/games/unofficial/` (for apworlds), create a new file for your game if it doesn't exist (e.g., `exporter/games/official/ahit.py`). Base it on `exporter/games/base/generic.py`.
+2. **Create a Game-Specific Exporter only if needed:** Most games export correctly without a file of their own, so do steps 3 and later first. If the general code cannot export a rule, create a file for your game in `exporter/games/official/` (for official games) or `exporter/games/unofficial/` (for apworlds), e.g. `exporter/games/official/alttp.py`. Base it on `exporter/games/base/generic.py`.
 
 3. **Generate and Check Export:** Run Generate.py for your chosen game:
    ```bash

@@ -1384,6 +1384,15 @@ export function agreementWithTrace(state, solved) {
     };
 }
 
+/** Does the payload say itself where its ladder stands? The CLI's says only what it asked for, and so does a file made before the field. */
+export const saysItsStep = (payload) => Number.isInteger(payload?.step) && payload.step >= 0;
+
+/**
+ * The step a loaded payload stops at. ⛔ Not `bounds.obstacleTarget` when the payload has a step: at step 0 that is still what the form
+ * asked for, and a skeleton's file came back as a finished ladder with the skeleton's edits on it.
+ */
+export const payloadStep = (payload, bounds) => (saysItsStep(payload) ? payload.step : bounds.obstacleTarget);
+
 /**
  * ⛓⛓⛓ `?gen=` — REPRODUCE AN EMITTED PAYLOAD AND CHECK IT, which is a
  * stronger contract than loading one.
@@ -1410,6 +1419,7 @@ export function agreementWithPayload(payload, state) {
     }
     cmp('seed', payload.seed, state.seed);
     cmp('biome', payload.biome, state.biome);
+    if (saysItsStep(payload)) cmp('step', payload.step, state.step);
     /**
      * ⛓ SLICE 4: THE ROSTER IS AN IDENTITY FIELD LIKE THE OTHERS. A payload
      * generated under a RESTRICTION and reproduced under the whole roster

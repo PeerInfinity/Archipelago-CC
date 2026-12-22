@@ -6,7 +6,7 @@ The exporter converts Archipelago game logic — Python rules, regions, items, l
 
 During seed generation (`python Generate.py ...`), Archipelago builds an in-memory `MultiWorld` object containing all the game logic: which items exist, which locations are available, what rules govern access, and how regions connect. The exporter hooks into this process (via the `json_tools_installer` post-output hook) and converts that Python object graph into JSON.
 
-The core of this conversion is **rule analysis**: Python access-rule functions (lambdas like `lambda state: state.has('Sword')`) are decompiled via AST analysis into a portable JSON representation (e.g., `{"type": "has", "args": ["Sword"]}`). Game-specific handlers customize the export for each of the 43+ supported games.
+The core of this conversion is **rule analysis**: Python access-rule functions (lambdas like `lambda state: state.has('Sword')`) are decompiled via AST analysis into a portable JSON representation (e.g., `{"type": "has", "args": ["Sword"]}`). Most games need no code of their own; a few have a game-specific handler.
 
 The exporter produces two main output formats:
 - **Rules JSON** — A complete JSON export of rules, regions, items, locations, and options. Available in Rule Builder format (default) or Archipelago-CC AST format.
@@ -140,6 +140,7 @@ exporter/
 ├── exporter.py              # Main export orchestrator
 ├── pickle_exporter.py       # Pickle-based multiworld export
 ├── constants.py             # Safety limits & configuration
+├── rule_repair.py           # Last step: reads every rule again from the game's own function
 ├── sphere_logger.py         # Sphere tracking during generation
 ├── profiling.py             # Performance profiling
 │
@@ -148,6 +149,8 @@ exporter/
 │   ├── rule_analyzer.py     # Core AST visitor (RuleAnalyzer)
 │   ├── expression_resolver.py
 │   ├── cache.py
+│   ├── rule_completeness.py # Which rules are visibly incomplete
+│   ├── built_rules/         # The reader used by rule_repair.py
 │   └── ast_visitors/        # Modular AST node handlers
 │
 ├── converter/               # Bidirectional format conversion
@@ -157,10 +160,10 @@ exporter/
 │   ├── ast_to_rule_builder.py
 │   └── rule_builder_to_ast.py
 │
-└── games/                   # Game-specific handlers (43 games)
-    ├── generic.py           # GenericGameExportHandler (default)
-    ├── base/                # Base classes & mixins
-    └── [game handlers]      # alttp.py, sm.py, witness.py, etc.
+└── games/                   # Export handlers
+    ├── base/                # Base classes & mixins, and GenericGameExportHandler (default)
+    ├── official/            # Handlers of games that ship with Archipelago
+    └── unofficial/          # Handlers of other games
 ```
 
 ## Key Components
@@ -185,6 +188,15 @@ rule_dict = analyze_rule(
 - `analysis.py` - Main API entry point
 - `rule_analyzer.py` - `RuleAnalyzer` class that traverses Python AST
 - `ast_visitors/` - Modular visitors for different AST node types
+
+### Reading every rule from the game's own function (`rule_repair.py`, `analyzer/built_rules/`)
+
+When the analyzer and the game handlers are done, `reread_rules()` goes through each player's locations and exits once more. The reader walks the rule function itself, with the values it really holds in this seed (options, item names, other functions), so only what depends on the collected items is left in the rule. It does this for every game and has no list of game names.
+
+- **What it can't read stays as it was.** A rule is refused rather than guessed, for instance when it uses a counter that the page doesn't know.
+- **Named helpers stay calls.** A named function or method of the game becomes a `helper` node, with its body once in the player's `helpers`. A second body for the same name, or a name that the page uses itself, gets a number: `can_dive__2`. Old helpers that nothing calls any more are left out.
+- **Size limit, per player.** If the file would get more than twice as large and more than 1 MB larger than with only the visibly incomplete rules read, only those are read. The limit doesn't count if a rule would then stay without a readable form.
+- **In the log:** `Rules of player 1 read from the game's own code: {'incomplete': 90, 'read': 304}`. With `--log_level debug` each refused rule is listed with the reason.
 
 ### Converter (`converter/`)
 
@@ -227,10 +239,10 @@ must import nothing outside the standard library — no `BaseClasses`, `worlds`,
 
 ### Game Handlers (`games/`)
 
-Game-specific export customization. Each game can have a handler that:
-- Defines which helpers to export
-- Customizes option handling
-- Provides game-specific rule transformations
+Game-specific export customization, for the few games that still need it. `rule_repair.py` reads the rules from the game's own code, so a new game should first be tried without a handler. A handler can:
+- Define which helpers to export
+- Customize option handling
+- Provide game-specific rule transformations
 
 ```python
 from exporter.games import get_game_export_handler
@@ -242,7 +254,7 @@ handler = get_game_export_handler(world=my_world)
 **Creating a custom handler:**
 
 ```python
-from exporter.games.generic import GenericGameExportHandler
+from exporter.games.base import GenericGameExportHandler
 
 class MyGameHandler(GenericGameExportHandler):
     GAME_NAME = "My Game"
@@ -251,12 +263,7 @@ class MyGameHandler(GenericGameExportHandler):
     AUTO_EXPORT_DISCOVERED_HELPERS = True
 ```
 
-**43 game handlers available** including:
-- `alttp.py` - A Link to the Past (complex bunny/glitch modes)
-- `sm.py` - Super Metroid
-- `witness.py` - The Witness
-- `tunic.py` - TUNIC
-- And 39 more...
+The handlers there are: `ls exporter/games/official exporter/games/unofficial`. A file is found by its name, which is the world's folder name.
 
 ## Configuration
 

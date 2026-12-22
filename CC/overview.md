@@ -83,7 +83,7 @@ This directory contains the Python-based tools responsible for analyzing the gam
 
 -   **`exporter/exporter.py`**: The main orchestration script that coordinates the entire export process.
 -   **`exporter/analyzer.py`**: The core of the exporter. It uses Python's Abstract Syntax Tree (`ast`) module to parse Python rule functions (like lambdas) and convert them into a structured JSON rule tree.
--   **`exporter/games/`**: Contains game-specific handlers (`alttp.py`, `ahit.py`, etc.) that understand the unique helper functions and data structures for each game, ensuring they are correctly represented in the final JSON. `base.py` provides the parent class, and `generic.py` is used as a fallback.
+-   **`exporter/games/`**: Contains game-specific handlers (`alttp.py`, `witness.py`, etc.) for the few games whose rules the general code cannot export alone. `base.py` provides the parent class, and `generic.py` is used as a fallback.
 
 ---
 

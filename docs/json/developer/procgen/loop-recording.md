@@ -122,11 +122,13 @@ The channel is the bridge's existing iframe-to-host eventBus relay (`publishEven
 
 **Coarse substrates.** While parked on the block, loops observes each gate-allowed `user:locationCheck` and `loop:exploreCompleted` in that region (`observeParkedLiveAction`), charges it, and appends it to `_liveCaptureBuffer`. On a successful exit the buffer becomes the block interior; only annotations go to the store.
 
-**Fine-grained substrates.** The substrate recorder never writes the store. It stashes its finished capture in a pull-once slot exposed as the registry entry's `takeLastRecording()`. Loops pulls the stash only when a Record block completes through its expected exit, saves it under the block's tag, and rewrites the interior.
+**Fine-grained substrates.** The substrate recorder never writes the store. It stashes its finished capture in a pull-once slot exposed as the registry entry's `takeLastRecording()`. Loops empties the slot when a Record block parks, so what it holds later is of this visit. It pulls the stash only when the block completes through its expected exit, saves it under the block's tag, and rewrites the interior.
 
 **Summary substrates.** Loops observes live play as for a coarse substrate, and also counts the drain seconds and the explicitly costed actions. On a successful exit these become the `summary`, written to the store even if the visit moved no economy (the duration alone is a real recording). The departure is the exit the player actually crossed, falling back to the queued exit.
 
 **Wrong exit, mana-out or loop reset discards the capture.** Loops clears its buffer and never pulls the stash; the next visit overwrites it.
+
+**Left by a panel.** A click on an exit in a panel (Exits, Regions, Region Graph, Region Map, Menu; `isPanelMove` in `loops/loopModeExemptions.js` names their `source` tags) ends a fine-grained recording inside the room. Nothing is saved, the block stays on Record, and the Loops panel says for five seconds *Recording of … not saved: …*, ending in the substrate's `loopSupport.recordingNotSavedWhy` (`loops:recordingNotSaved`). The queue goes on or pauses as for any exit. A game's own way out that leaves no recording (a crossing inside a shared level world, an exit in the NES view) saves nothing and says nothing.
 
 The **coarse replacement** (`_applyCoarseReplacement`) rewrites the interior through `clearActionsAt` and `insertLocationCheckAt` / `insertCustomActionAt('explore')`, leaving boundary `regionMove`s alone so instance numbers do not change.
 

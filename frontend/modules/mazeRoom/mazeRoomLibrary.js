@@ -292,6 +292,7 @@ export const substrateRegistryEntry = Object.freeze({
         record: true,
         playback: true,
         instant: true,
+        recordingNotSavedWhy: 'you left without walking through its door',
     }),
 
     // Cross-substrate sharing: participates in the shared-mana channel

@@ -241,7 +241,7 @@ The single `rules.json` is canonical and always loadable. A **bundle** is an opt
 | `overlay` | a set's rule/location overlay | an `overlay_id`, or `rooms` keyed **by index** |
 | `region-atlas` | a region atlas | an `atlas_id` and `regions[].region_id` |
 | `region-library` | a region library | a `library_id` and an `entries` array |
-| `world` | several set documents, their overlays and the crossings between them | a `parts` object and a `links` array |
+| `world` | several set documents, their overlays and the crossings between them | a `parts` object and a `links` array; an optional `part_order` says which part comes first, else the order of the keys |
 
 `classifyDocument` is the one classifier: the Seedling page's LOAD box (`sniffLoadBox` in `watchViewer.js`) delegates to it, and the kind comes from the document, never from the entry name. `writeBundle` is deterministic: fixed entry order by kind, a fixed mtime (`BUNDLE_MTIME`), and the rules member written through `stringifyRulesJson`.
 

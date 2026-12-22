@@ -76,13 +76,17 @@ describe('landings on lethal terrain', () => {
             expect(row(door)).toMatchObject({ gated: false });
             expect(row(door).why).toMatch(/already requires/);
         }
+        // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L5 "No new tiles"): + the one staircase that lands in water, whose
+        // arrival turns round (`arrivalTurnsRound`): free, though its departure asks nothing.
+        const TURNS_ROUND = 'level_12/out_stairsdown_96_240';
+        expect(row(`${TURNS_ROUND} `).why).toMatch(/^a staircase arrival that turns round: sealed at .*Progressive Swim.*`up` is back out of out_stairsup_16_16 at t8, unhurt$/);
         // ⛓ rules-certifier-tail: + the ten water doors charged their Swim in the atlas (every way onto them is water).
         expect(lethalLandings.filter((l) => !l.gated).map((l) => l.where.split(' ')[0])).toEqual([
-            'level_0/out_teleporter_240_0', 'level_49/out_teleporter_32_128', 'level_51/out_teleporter_144_0',
+            'level_0/out_teleporter_240_0', TURNS_ROUND, 'level_49/out_teleporter_32_128', 'level_51/out_teleporter_144_0',
             'level_51/out_teleporter_256_256', 'level_54/out_teleporter_128_464', 'level_55/out_teleporter_80_48',
             'level_56/out_teleporter_0_112', 'level_58/out_teleporter_48_112', 'level_58/out_teleporter_64_112',
             'level_89/out_teleporter_160_304', 'level_89/out_teleporter_208_0', 'level_96/out_teleporter_32_64']);
-        for (const l of lethalLandings.filter((x) => !x.gated)) expect(l.why).toMatch(/already requires/);
+        for (const l of lethalLandings.filter((x) => !x.gated && !x.where.startsWith(`${TURNS_ROUND} `))) expect(l.why).toMatch(/already requires/);
     });
 
     it('⚖ game truth first: the shores the model walked off are gated (L53 -> L54 (144,16), the mouth -> L58)', () => {

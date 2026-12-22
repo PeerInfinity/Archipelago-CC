@@ -30,6 +30,8 @@
  * failed) ENDS the run: the status reads `failed — <reason>`, the runner stops, and `deps.onFailed(plan)` is told.
  * Only a substrate's own plan produces it (today ActionNodes' mystery page glue, once waiting on a page solve that
  * failed is all that is left); a plan that merely waits stays `unreachable`, retried as before — never final.
+ * A Bot block that stopped with `retry: false` (its substrate says trying again cannot help) ends the run the same way,
+ * after its one try (⚖ the maintainer 2026-12-21); without it the block is tried again, as before.
  *
  * Every dependency is injected, so the runner is exercised in vitest without the app.
  */
@@ -497,6 +499,12 @@ export class LoopModeRunner {
         this._unsubs.push(d.subscribe('loopState:botWalkFailed', (data) => {
             this._clearWait();
             if (!this._active) return;
+            if (data?.retry === false) {
+                this._status(`stopped — the Bot block in ${data.region ?? '?'}: ${data.reason}`);
+                this.stop();
+                d.onFailed?.({ kind: 'failed', reason: data.reason });
+                return;
+            }
             this._retry(`waiting: the Bot block in ${data?.region ?? '?'} stopped — ${data?.reason ?? 'its walk failed'}`);
         }));
         return undefined;

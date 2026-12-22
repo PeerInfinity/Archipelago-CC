@@ -48,7 +48,7 @@ Every group after Identity is optional; consumers check for the fields they need
 | `getPlaybackController` | `() → PlaybackController \| null` | Used by the playback bot and the loops `customQueue` action. `null` means no panel is mounted and the caller does nothing; an entry without the field has no bot. |
 | `playbackScope` | string (optional) | The condition the controller walks under, for an entry whose controller works only in some configurations. The capability chart's "The Playback Bot can walk it" cell is then ◐ with this text instead of ✓. `flash_seedling_gen`: `with the Flash Panel's JS runtime`. |
 
-A **PlaybackController** has `play(rateHz?)`, `stop()`, `step()`, `instant()`, `reset()`, `setRate(rateHz)`, `walkTo(target)` with target `{ kind: 'location'|'exit'|'tile', name?, region?, x?, y? }`, and optional `replayActions(actions, { onComplete, departureExitId, instant })`, which replays a visit's interior and then crosses `departureExitId` itself. Optional `hasGoal(region)` (the maze has it): is a walk under way there; `undefined` for a region the controller doesn't show. Methods return `void` or `Promise<void>`; progress comes back as `user:locationCheck` / `user:regionMove` events. Iframe substrates implement it as a host-side proxy to a bridge in the iframe.
+A **PlaybackController** has `play(rateHz?)`, `stop()`, `step()`, `instant()`, `reset()`, `setRate(rateHz)`, `walkTo(target)` with target `{ kind: 'location'|'exit'|'tile', name?, region?, x?, y? }`, and optional `replayActions(actions, { onComplete, onRefused, departureExitId, instant })`, which replays a visit's interior and then crosses `departureExitId` itself. A controller that cannot play the recording may call `onRefused(reason)`, at once or later: the queue stops with the reason instead of waiting for the player. Optional `hasGoal(region)` (the maze has it): is a walk under way there; `undefined` for a region the controller doesn't show. Methods return `void` or `Promise<void>`; progress comes back as `user:locationCheck` / `user:regionMove` events. Iframe substrates implement it as a host-side proxy to a bridge in the iframe.
 
 An optional `setInstant(on)` is called by the Playback Bot before each `walkTo`, with `true` when the bot is in Instant mode. It is for a controller whose walk is a request to its game, which must know the pace when the request goes out: the mystery controller asks the page's careful reader for one question, in one burst when `on`. The clock commands (`instant()`, `step()`) only follow the walk. No other controller has it.
 
@@ -99,6 +99,7 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.playback` | boolean | Recorded visits can be replayed: by `replayActions` on fine-grained substrates, or by the loops executor for coarse ones. |
 | `loopSupport.instant` | boolean | A Playback or Bot block can run in one burst (the per-block Instant toggle; summary substrates declare it without the toggle). For Bot blocks the toggle shows only when `loopState.regionBotHonorsInstant` holds (`instant`, `executeVia: 'solver'` and fine-grained), so wire the Bot before declaring all three. |
 | `loopSupport.summaryRecording` | boolean | Summary capture: Record stores the visit's net result and Playback applies it instantly; regions are priced by time. A real recorder (`takeLastRecording`) wins if both are present. |
+| `loopSupport.recordingNotSavedWhy` | string | For a substrate with `takeLastRecording`: how the Loops panel's line *Recording of … not saved: …* ends when a Record block was left by a click in a panel. See "The Record flow" in `loop-recording.md`. |
 | `loopSupport.playClock` | boolean | The substrate's page reports whether its own clock runs (`substrate:playClock` {region, running[, stats]}, through `flashSubstrate/bridge.js` `setPlayClock`); a summary region whose last report says stopped is not drained and its seconds are not recorded. A report whose `stats` carry `gameSeconds` is charged per game second played instead, and a summary keeps the last `stats` as `playStats`. Without it, reports are ignored. See [loop-recording.md](./loop-recording.md#the-play-clock). |
 | `settlePlayClock` | `(region) → report \| null` (optional; top-level entry field) | For a play clock the host POLLS: report the clock of the visit to `region` now, so Loops can charge the play since the last poll when the park ends (`loopState._settlePlayClockTail`; the Seedling entries' `settleSeedlingPlayClock`). A page that reports on every game second and every stop needs none. See [loop-recording.md](./loop-recording.md#the-play-clock). |
 | `loopSupport.customQueues` | boolean | The legacy custom-queue dropdown (attach a saved queue as a `customQueue` action). |
@@ -329,7 +330,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 128 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 129 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -393,7 +394,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `loopBot` | {onStop, planLoop} | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport` | 8 keys | 8 keys | 9 keys | 5 keys | 5 keys | 8 keys | 6 keys | 8 keys | 9 keys | 8 keys | 8 keys |
+| `loopSupport` | 8 keys | 8 keys | 9 keys | 5 keys | 5 keys | 9 keys | 7 keys | 8 keys | 9 keys | 9 keys | 8 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.botActsAtOnce` | — | — | — | — | — | — | — | yes | — | — | yes |
@@ -408,6 +409,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `loopSupport.pool` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.queueActions` | regionMove, act, wait | regionMove, locationCheck | regionMove, locationCheck | regionMove, locationCheck | regionMove, locationCheck | regionMove | regionMove, locationCheck, explore | regionMove, locationCheck | regionMove, locationCheck | regionMove | regionMove, locationCheck, explore |
 | `loopSupport.record` | — | yes | yes | — | — | yes | yes | yes | yes | yes | yes |
+| `loopSupport.recordingNotSavedWhy` | — | — | — | — | — | you left by a panel, not inside the game | you left without walking through its door | — | — | you left by a panel, not inside the game | — |
 | `loopSupport.requiresLoopMode` | — | — | — | — | — | yes | — | — | — | yes | — |
 | `loopSupport.strictQueueActions` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.summaryRecording` | — | yes | yes | — | — | — | — | — | yes | — | — |

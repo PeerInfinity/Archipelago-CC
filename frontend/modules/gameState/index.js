@@ -430,6 +430,8 @@ function handleRegionMove(data, propagationOptions) {
                 ...(data.fromLoop ? { fromLoop: true } : {}),
                 ...(data.exitName ? { exitName: data.exitName } : {}),
                 ...(data.sourceRegion ? { sourceRegion: data.sourceRegion } : {}),
+                // Who sent the move: Loops tells a panel's click from a game's own way out (`isPanelMove`).
+                ...(data.source ? { source: data.source } : {}),
             },
         );
     }

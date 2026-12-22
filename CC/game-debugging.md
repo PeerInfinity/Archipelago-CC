@@ -75,7 +75,7 @@ The **Test Spoilers** panel in the web client validates the implementation:
 2. **Create Game-Specific Exporter (if needed):**
 
    Create a new file in one of the exporter directories:
-   - `exporter/games/official/` - For official Archipelago games (e.g., `exporter/games/official/ahit.py`)
+   - `exporter/games/official/` - For official Archipelago games (e.g., `exporter/games/official/alttp.py`)
    - `exporter/games/unofficial/` - For community .apworld packages
 
    **Recommended Approach:** Inherit from `GenericGameExportHandler`:

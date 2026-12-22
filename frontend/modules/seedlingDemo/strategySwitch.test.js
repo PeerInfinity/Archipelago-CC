@@ -157,7 +157,7 @@ describe('strategy switch — the parse', () => {
     it('the solver\'s vocabulary: the executor table\'s OWN keys (switch-gated too), the frontier extras, DISABLE_RUNGS', () => {
         const { verbs, rungs } = strategyDisableVocabulary();
         for (const k of Reflect.ownKeys(STRATEGY_EXECUTORS)) expect(verbs.has(k)).toBe(true);
-        for (const k of ['bait', 'approach', 'bridge', 'wand']) expect(verbs.has(k)).toBe(true);
+        for (const k of ['bait', 'approach', 'bridge', 'wand', 'trapshot']) expect(verbs.has(k)).toBe(true);
         expect([...rungs]).toEqual([...DISABLE_RUNGS]);
         expect(rungs.has('avoid')).toBe(false);
         // the ladder's own rungs (but AVOID) are disable-able rungs

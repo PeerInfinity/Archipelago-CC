@@ -517,8 +517,8 @@ describe('M2 — Record lifecycle', () => {
     // Player leaves via the expected regionMove → B.
     loopState._handleManualWake_regionMove({ targetRegion: 'B' });
 
-    // Pulled the substrate stash exactly once.
-    expect(handles.takeCalls).toBe(1);
+    // Pulled the substrate stash exactly once (the park had emptied it before).
+    expect(handles.takeCalls).toBe(2);
     // Persisted under the loops-derived tag: arrivalKey = source exit name
     // 'go' (no warehouse), ordinal 0 — NOT the recorder's own arrivalExitId.
     const rulesHash = hashRulesData(RULES_DATA);
@@ -552,7 +552,7 @@ describe('M2 — Record lifecycle', () => {
     expect(loopState._queuePausedUntilReset).toBe(true);
     // Nothing persisted; the stash was drained (discarded), not kept.
     expect(getSavedQueueByTag(hashRulesData(RULES_DATA), 'A', 'rec_sub', 'go', 0)).toBeNull();
-    expect(handles.takeCalls).toBe(1); // drained
+    expect(handles.takeCalls).toBe(2); // at the park, and drained here
     expect(handles.stash).toBeNull();
     expect(loopState.getBlockMode('A', 1)).toBe('record'); // not switched
     expect(loopState._recordingBlock).toBeNull();

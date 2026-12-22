@@ -316,9 +316,6 @@
    "AST_block": {
     "capability": "pure"
    },
-   "AST_call": {
-    "capability": "helpers"
-   },
    "AST_capability": {
     "capability": "helpers"
    },
@@ -330,9 +327,6 @@
    },
    "AST_count_true": {
     "capability": "pure"
-   },
-   "AST_counts": {
-    "capability": "inventory"
    },
    "AST_dict_lambda_lookup": {
     "capability": "pure"
@@ -595,8 +589,6 @@
   ],
   "world_generator.rb": [
    "ASTRule",
-   "AST_call",
-   "AST_counts",
    "AST_error",
    "AST_f_string",
    "AST_formatted_value",
@@ -633,10 +625,8 @@
   "world_generator.rb_map_without_handler": [],
   "helper_codegen.ast": [
    "capability",
-   "counts",
    "error",
    "generic_helper",
-   "location_rule_ref",
    "placement_search",
    "player_id",
    "set_comprehension",
@@ -647,7 +637,6 @@
   ],
   "helper_codegen.rb": [
    "ASTRule",
-   "AST_counts",
    "AST_error",
    "AST_generic_helper",
    "AST_location_rule_ref",
@@ -705,5 +694,5 @@
    "weighted_sum"
   ]
  },
- "gap_ceiling": 108
+ "gap_ceiling": 103
 }
