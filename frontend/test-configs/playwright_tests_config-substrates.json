@@ -673,6 +673,12 @@
             "category": "Maze block modes"
         },
         {
+            "id": "maze-playback-leaves-into-another-game",
+            "enabled": true,
+            "category": "Maze block modes",
+            "_comment": "recordings-exit-step1: the exit leads to an Omsi room, so the maze panel loads nothing: the playback ends with the room all the same, and the rest is dropped (normal and Instant). Rides `fast`."
+        },
+        {
             "id": "maze-parked-live-drain",
             "enabled": true,
             "category": "Maze block modes"
