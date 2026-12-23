@@ -35,6 +35,9 @@ export function ruleMet(result) {
   return result === true;
 }
 
+/** The heading of a level's exits between its own parts. */
+export const INSIDE_HEADING = 'Inside this region:';
+
 /**
  * RegionBlockBuilder class handles the creation of region block DOM elements
  */
@@ -42,6 +45,11 @@ export class RegionBlockBuilder {
   constructor(regionUI) {
     this.regionUI = regionUI;
     Object.defineProperty(this, 'eventBus', { get: () => getModuleEventBus(), configurable: true });
+  }
+
+  /** Does a level's block list the exits between its own parts? (the panel's second switch) */
+  showInnerExits() {
+    return this.regionUI.displaySettings?.getSetting('showInnerExits') === true;
   }
 
   /**
@@ -70,7 +78,8 @@ export class RegionBlockBuilder {
     isSkipIndicator = false,
     sectionOrder = 'entrances-exits-locations',
     discoverySettings = null,
-    navigationContext = null
+    navigationContext = null,
+    levelParts = null
   ) {
     // Handle skip indicator specially
     if (isSkipIndicator || currentUid === 'skip_indicator') {
@@ -87,6 +96,14 @@ export class RegionBlockBuilder {
       skipBlock.textContent = regionName; // This will be "... X regions skipped ..."
       return skipBlock;
     }
+
+    // The regions this block lists: its own, or every part of a split level (`regionName` is then the level's key).
+    const parts = (levelParts ?? [regionName]).map((name) => ({
+      name,
+      data: levelParts ? staticData.regions.get(name) : regionStaticData,
+      reachable: levelParts ? isRegionReachable(snapshot, name) : regionIsReachable,
+      discovered: discoveryStateSingleton.isRegionDiscovered(name),
+    }));
 
     // Determine expansion state and UID
     let uid = currentUid;
@@ -148,7 +165,7 @@ export class RegionBlockBuilder {
     };
 
     // In Discovery Mode, handle undiscovered regions based on settings
-    const isRegionDiscovered = discoveryStateSingleton.isRegionDiscovered(regionName);
+    const isRegionDiscovered = parts.some((part) => part.discovered);
     if (isDiscoveryModeActive && !isRegionDiscovered) {
       if (settings.undiscoveredDisplay === 'hidden') {
         // Check if Show Undiscovered is enabled
@@ -163,13 +180,12 @@ export class RegionBlockBuilder {
     }
 
     // Determine completion status
-    let totalLocations = regionStaticData.locations?.length || 0;
+    const allLocations = parts.flatMap((part) => part.data.locations ?? []);
+    const totalLocations = allLocations.length;
     let checkedLocationsCount = 0;
-    if (regionStaticData.locations && snapshot.checkedLocations) {
+    if (snapshot.checkedLocations) {
       const checkedSet = new Set(snapshot.checkedLocations);
-      checkedLocationsCount = regionStaticData.locations.filter((loc) =>
-        checkedSet.has(loc.name)
-      ).length;
+      checkedLocationsCount = allLocations.filter((loc) => checkedSet.has(loc.name)).length;
     }
     const isComplete =
       totalLocations > 0 && checkedLocationsCount === totalLocations;
@@ -187,7 +203,8 @@ export class RegionBlockBuilder {
       regionStaticData,
       isDiscoveryModeActive,
       isRegionDiscovered,
-      settings
+      settings,
+      navigationContext?.stay
     );
 
     // Build content
@@ -205,7 +222,8 @@ export class RegionBlockBuilder {
       sectionOrder,
       isRegionDiscovered,
       settings,
-      navigationContext
+      navigationContext,
+      parts
     );
 
     // Append header and content
@@ -213,7 +231,7 @@ export class RegionBlockBuilder {
     regionBlock.appendChild(contentEl);
 
     // Add event listeners
-    this.attachEventListeners(headerEl, uid, regionName);
+    this.attachEventListeners(headerEl, uid, parts);
 
     return regionBlock;
   }
@@ -233,7 +251,8 @@ export class RegionBlockBuilder {
     regionStaticData,
     isDiscoveryModeActive = false,
     isRegionDiscovered = true,
-    discoverySettings = {}
+    discoverySettings = {},
+    stay = null
   ) {
     const headerEl = document.createElement('div');
     headerEl.classList.add('region-header');
@@ -263,7 +282,7 @@ export class RegionBlockBuilder {
       const displayElements = this.regionUI.getRegionDisplayElements(regionStaticData || regionName);
 
       // Add each display element as a separate line
-      const suffix = this._suffixIfDuplicate(regionName, uid);
+      const suffix = stay ? (stay > 1 ? ` (${stay})` : '') : this._suffixIfDuplicate(regionName, uid);
       displayElements.forEach((element, index) => {
         const lineSpan = document.createElement('span');
         lineSpan.className = `region-${element.type}`;
@@ -320,7 +339,8 @@ export class RegionBlockBuilder {
     sectionOrder = 'entrances-exits-locations',
     isRegionDiscovered = true,
     discoverySettings = {},
-    navigationContext = null
+    navigationContext = null,
+    parts = [{ name: regionName, data: regionStaticData, reachable: regionIsReachable, discovered: isRegionDiscovered }]
   ) {
     const contentEl = document.createElement('div');
     contentEl.classList.add('region-content');
@@ -330,7 +350,7 @@ export class RegionBlockBuilder {
     this.addWorldTypeInfo(contentEl, regionStaticData);
 
     // Add dungeon info
-    this.addDungeonInfo(contentEl, regionName);
+    this.addDungeonInfo(contentEl, parts);
 
     // Parse the section order and add sections in the specified order
     const sections = sectionOrder.split('-');
@@ -338,20 +358,17 @@ export class RegionBlockBuilder {
     for (const section of sections) {
       switch (section) {
         case 'entrances':
-          this.addEntrances(contentEl, regionName, staticData, snapshot, snapshotInterface, useColorblind, navigationContext, isDiscoveryModeActive, discoverySettings);
+          this.addEntrances(contentEl, parts, staticData, snapshot, snapshotInterface, useColorblind, navigationContext, isDiscoveryModeActive, discoverySettings);
           break;
         case 'exits':
           this.addExits(
             contentEl,
-            regionName,
-            regionStaticData,
+            parts,
             snapshot,
             snapshotInterface,
-            regionIsReachable,
             useColorblind,
             uid,
             isDiscoveryModeActive,
-            isRegionDiscovered,
             discoverySettings,
             navigationContext
           );
@@ -359,15 +376,12 @@ export class RegionBlockBuilder {
         case 'locations':
           this.addLocations(
             contentEl,
-            regionName,
-            regionStaticData,
+            parts,
             snapshot,
             snapshotInterface,
-            regionIsReachable,
             useColorblind,
             isDiscoveryModeActive,
             staticData,
-            isRegionDiscovered,
             discoverySettings
           );
           break;
@@ -375,7 +389,7 @@ export class RegionBlockBuilder {
     }
 
     // Add path analysis section
-    this.addPathAnalysisSection(contentEl, regionName, uid);
+    this.addPathAnalysisSection(contentEl, parts, uid);
 
     return contentEl;
   }
@@ -405,9 +419,9 @@ export class RegionBlockBuilder {
   /**
    * Adds dungeon information to the content element
    */
-  addDungeonInfo(contentEl, regionName) {
-    const dungeonData = this.findDungeonForRegion(regionName);
-    if (dungeonData) {
+  addDungeonInfo(contentEl, parts) {
+    const dungeons = new Set(parts.map((part) => this.findDungeonForRegion(part.name)).filter(Boolean));
+    for (const dungeonData of dungeons) {
       const dungeonDiv = document.createElement('div');
       dungeonDiv.innerHTML = '<strong>Dungeon:</strong> ';
       const dungeonLink = this.createDungeonLink(dungeonData.name);
@@ -436,21 +450,20 @@ export class RegionBlockBuilder {
   /**
    * Adds entrances list to the content element
    */
-  addEntrances(contentEl, regionName, staticData, snapshot, snapshotInterface, useColorblind, navigationContext = null, isDiscoveryModeActive = false, discoverySettings = {}) {
-    const entrancesList = document.createElement('ul');
-    entrancesList.classList.add('region-entrances-list');
-    
+  addEntrances(contentEl, parts, staticData, snapshot, snapshotInterface, useColorblind, navigationContext = null, isDiscoveryModeActive = false, discoverySettings = {}) {
     // Check if bidirectional exits are assumed from game settings (with auto-detection)
     const bidirectionalSetting = stateManagerProxySingleton.getEffectiveBidirectionalSetting();
     const assumeBidirectional = bidirectionalSetting.assumeBidirectional;
     
-    // Find all entrances to this region
+    // Find all entrances to this region. A level's block lists no entrance from its own parts: that is an exit inside it.
+    const partNames = new Set(parts.map((part) => part.name));
     const entrances = [];
     // staticData.regions is a Map, so use entries() or forEach()
     for (const [sourceRegionName, sourceRegionData] of staticData.regions.entries()) {
       if (sourceRegionData.exits) {
         for (const exit of sourceRegionData.exits) {
-          if (exit.connected_region === regionName) {
+          const regionName = exit.connected_region;
+          if (partNames.has(regionName) && !(partNames.size > 1 && partNames.has(sourceRegionName))) {
             // Check if there's a return path (bidirectional)
             let returnExit = null;
             let isBidirectional = assumeBidirectional;
@@ -471,6 +484,7 @@ export class RegionBlockBuilder {
             }
 
             entrances.push({
+              regionName,
               sourceRegion: sourceRegionName,
               exitName: exit.name,
               accessRule: exit.access_rule,
@@ -483,12 +497,15 @@ export class RegionBlockBuilder {
     }
     
     if (entrances.length > 0) {
+      const entrancesList = document.createElement('ul');
+      entrancesList.classList.add('region-entrances-list');
       const entrancesHeader = document.createElement('h4');
       entrancesHeader.textContent = 'Entrances:';
       entrancesHeader.classList.add('region-entrances-header');
       contentEl.appendChild(entrancesHeader);
       
       entrances.forEach((entrance) => {
+        const { regionName } = entrance;
         const li = document.createElement('li');
         li.classList.add('entrance-item');
 
@@ -497,8 +514,7 @@ export class RegionBlockBuilder {
         entranceWrapper.classList.add('entrance-wrapper');
 
         // Check if this entrance was used on the navigation path
-        const isPathUsedEntrance = navigationContext?.exitUsed &&
-          entrance.exitName === navigationContext.exitUsed;
+        const isPathUsedEntrance = navigationContext?.exitUsed && entrance.exitName === navigationContext.exitUsed;
         if (isPathUsedEntrance) {
           entranceWrapper.classList.add('path-used');
         }
@@ -703,28 +719,51 @@ export class RegionBlockBuilder {
    */
   addExits(
     contentEl,
-    regionName,
-    regionStaticData,
+    parts,
     snapshot,
     snapshotInterface,
-    regionIsReachable,
     useColorblind,
     uid,
     isDiscoveryModeActive,
-    isRegionDiscovered = true,
     discoverySettings = {},
     navigationContext = null
   ) {
+    const partNames = new Set(parts.map((part) => part.name));
+    const isInner = (exitDef) => partNames.size > 1 && partNames.has(exitDef.connected_region);
+    const rows = parts.flatMap((part) => (part.data.exits ?? []).map((exitDef) => ({ part, exitDef })));
+    const inner = this.showInnerExits() ? rows.filter((row) => isInner(row.exitDef)) : [];
+    const usedOutside = navigationContext?.exitUsedFromHere;
+    this.addExitList(contentEl, 'Exits:', rows.filter((row) => !isInner(row.exitDef)), usedOutside ? [usedOutside] : [], partNames.size > 1,
+      snapshot, snapshotInterface, useColorblind, uid, isDiscoveryModeActive, discoverySettings);
+    if (inner.length > 0) {
+      this.addExitList(contentEl, INSIDE_HEADING, inner, navigationContext?.innerExitsUsed ?? [], true,
+        snapshot, snapshotInterface, useColorblind, uid, isDiscoveryModeActive, discoverySettings);
+    }
+  }
+
+  /** Why an exit or a location of a whole level is red though its own rule is met: its part can't be reached. */
+  partNotReachableLine(partName) {
+    const line = document.createElement('div');
+    line.classList.add('part-not-reachable');
+    line.style.marginTop = '4px';
+    line.textContent = `Not reachable yet: ${partName}`;
+    return line;
+  }
+
+  /** One list of exits under its heading. `rows`: [{ part, exitDef }]; `usedExits`: the names the path went through; `ofParts`: is this the block of a level with several parts? */
+  addExitList(contentEl, heading, rows, usedExits, ofParts, snapshot, snapshotInterface, useColorblind, uid, isDiscoveryModeActive,
+    discoverySettings) {
     const exitsHeader = document.createElement('h4');
-    exitsHeader.textContent = 'Exits:';
+    exitsHeader.textContent = heading;
     exitsHeader.classList.add('region-exits-header');
     contentEl.appendChild(exitsHeader);
     
     const exitsList = document.createElement('ul');
     exitsList.classList.add('region-exits-list');
     
-    if (regionStaticData.exits && regionStaticData.exits.length > 0) {
-      regionStaticData.exits.forEach((exitDef) => {
+    if (rows.length > 0) {
+      rows.forEach(({ part, exitDef }) => {
+        const { name: regionName, reachable: regionIsReachable, discovered: isRegionDiscovered } = part;
         // Determine exit accessibility
         let exitAccessible = true;
         if (exitDef.access_rule) {
@@ -777,8 +816,7 @@ export class RegionBlockBuilder {
         const exitNameDisplay = showAsPlaceholder && !showFullDetails ? '???' : exitDef.name;
 
         // Check if this exit was used on the navigation path
-        const isPathUsedExit = navigationContext?.exitUsedFromHere &&
-          exitDef.name === navigationContext.exitUsedFromHere;
+        const isPathUsedExit = usedExits.includes(exitDef.name);
 
         // Create a wrapper div for the entire clickable area
         const exitWrapper = document.createElement('div');
@@ -836,6 +874,9 @@ export class RegionBlockBuilder {
         }
 
         exitWrapper.appendChild(headerRow);
+        if (ofParts && exitAccessible && !regionIsReachable && !showAsPlaceholder) {
+          exitWrapper.appendChild(this.partNotReachableLine(regionName));
+        }
 
         // Apply classes and styling
         li.classList.toggle('accessible', isTraversable);
@@ -859,12 +900,15 @@ export class RegionBlockBuilder {
         exitWrapper.style.borderRadius = '4px';
         exitWrapper.style.padding = '8px 12px';
         exitWrapper.style.margin = '4px 0';
-        exitWrapper.style.cursor = isTraversable && connectedRegionName && !showAsPlaceholder ? 'pointer' : 'default';
+        // ⚖ the maintainer 2026-12-23 (0b5e9d81): no travel by a click on an exit between two parts of a whole level
+        const isClickable = isTraversable && connectedRegionName && !showAsPlaceholder
+          && !this.regionUI.staysInLevel(regionName, connectedRegionName);
+        exitWrapper.style.cursor = isClickable ? 'pointer' : 'default';
         exitWrapper.style.display = 'block';
         exitWrapper.style.transition = 'all 0.2s ease';
         
         // Add hover effect for traversable exits
-        if (isTraversable && connectedRegionName && !showAsPlaceholder) {
+        if (isClickable) {
           exitWrapper.addEventListener('mouseenter', () => {
             exitWrapper.style.transform = 'translateX(4px)';
             exitWrapper.style.boxShadow = '0 2px 4px rgba(0,0,0,0.2)';
@@ -965,15 +1009,12 @@ export class RegionBlockBuilder {
    */
   addLocations(
     contentEl,
-    regionName,
-    regionStaticData,
+    parts,
     snapshot,
     snapshotInterface,
-    regionIsReachable,
     useColorblind,
     isDiscoveryModeActive,
     staticData,
-    isRegionDiscovered = true,
     discoverySettings = {}
   ) {
     const locationsHeader = document.createElement('h4');
@@ -984,8 +1025,10 @@ export class RegionBlockBuilder {
     const locationsList = document.createElement('ul');
     locationsList.classList.add('region-locations-list');
     
-    if (regionStaticData.locations && regionStaticData.locations.length > 0) {
-      regionStaticData.locations.forEach((locationDef) => {
+    const rows = parts.flatMap((part) => (part.data.locations ?? []).map((locationDef) => ({ part, locationDef })));
+    if (rows.length > 0) {
+      rows.forEach(({ part, locationDef }) => {
+        const { name: regionName, reachable: regionIsReachable, discovered: isRegionDiscovered } = part;
         // Determine accessibility
         let locAccessible = true;
         if (locationDef.access_rule) {
@@ -1003,6 +1046,7 @@ export class RegionBlockBuilder {
             locAccessible = false;
           }
         }
+        const locRuleMet = locAccessible;
         locAccessible = regionIsReachable && locAccessible;
 
         const locChecked = snapshot.checkedLocations?.includes(locationDef.name) ?? false;
@@ -1124,6 +1168,9 @@ export class RegionBlockBuilder {
         }
         headerRow.appendChild(statusIndicator);
         locationWrapper.appendChild(headerRow);
+        if (parts.length > 1 && locRuleMet && !regionIsReachable && !locChecked && !showAsPlaceholder) {
+          locationWrapper.appendChild(this.partNotReachableLine(regionName));
+        }
 
         // Apply classes and styling
         li.classList.toggle('accessible', locAccessible && !locChecked);
@@ -1210,7 +1257,9 @@ export class RegionBlockBuilder {
   /**
    * Adds path analysis section to the content element
    */
-  addPathAnalysisSection(contentEl, regionName, uid) {
+  addPathAnalysisSection(contentEl, parts, uid) {
+    const partNames = parts.map((part) => part.name);
+    const regionName = partNames.length > 1 ? this.regionUI.mostDirectPart(partNames) : partNames[0];
     const pathsControlDiv = document.createElement('div');
     pathsControlDiv.classList.add('paths-control');
     pathsControlDiv.style.marginTop = '1rem';
@@ -1249,18 +1298,18 @@ export class RegionBlockBuilder {
     // Setup the trim path button
     const trimPathBtn = pathsControlDiv.querySelector('.trim-path-btn');
     if (trimPathBtn) {
-      this.setupTrimPathButton(trimPathBtn, regionName, uid);
+      this.setupTrimPathButton(trimPathBtn, partNames, uid);
     }
   }
 
   /**
    * Attaches event listeners to the header element
    */
-  attachEventListeners(headerEl, uid, regionName) {
+  attachEventListeners(headerEl, uid, parts) {
     // Header click listener - entire header is clickable to toggle expand/collapse
     headerEl.addEventListener('click', () => {
-      // Publish click event for Discovery module to handle
-      this.eventBus.publish('ui:regionHeaderClicked', { regionName });
+      // Publish click event for Discovery module to handle (a level's header stands for all its parts)
+      for (const { name } of parts) this.eventBus.publish('ui:regionHeaderClicked', { regionName: name });
 
       this.regionUI.toggleRegionByUID(uid);
     });
@@ -1279,12 +1328,13 @@ export class RegionBlockBuilder {
   /**
    * Sets up the trim path button event listener
    */
-  setupTrimPathButton(trimPathBtn, regionName, uid) {
+  setupTrimPathButton(trimPathBtn, partNames, uid) {
     trimPathBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
 
-      log('info', `Trim path button clicked for region: ${regionName}, UID: ${uid}`);
+      let regionName = partNames[0];
+      log('info', `Trim path button clicked for region: ${partNames.join(', ')}, UID: ${uid}`);
 
       // Import gameState singleton to perform the path trimming
       import('../gameState/singleton.js').then(({ getGameStateSingleton }) => {
@@ -1298,17 +1348,19 @@ export class RegionBlockBuilder {
         for (let i = 0; i < currentPath.length; i++) {
           const entry = currentPath[i];
           // Only consider regionMove entries
-          if (entry.type === 'regionMove' && entry.destinationRegion === regionName) {
+          if (entry.type === 'regionMove' && partNames.includes(entry.destinationRegion)) {
             // Check if this matches our specific instance (by UID if available)
             if (uid && this.regionUI && this.regionUI.visitedRegions) {
               const visitedRegion = this.regionUI.visitedRegions.find(vr => vr.uid == uid);
               if (visitedRegion && visitedRegion.instanceNumber) {
+                regionName = visitedRegion.name;
                 instanceNumber = visitedRegion.instanceNumber;
                 found = true;
                 break;
               }
             }
             // If we can't match by UID, assume it's the last occurrence of this region in the path
+            regionName = entry.destinationRegion;
             instanceNumber = entry.instanceNumber;
             found = true;
           }

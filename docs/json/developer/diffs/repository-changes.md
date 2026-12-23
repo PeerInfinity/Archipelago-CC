@@ -144,6 +144,7 @@ Note: `rule_builder/` exists in upstream (merged from PR #5048). The fork extend
 ### World Bug/Determinism Fixes (see diff-files/world-minor-fixes.diff, diff-files/alttp-bunny-rules.diff)
 ```
 worlds/alttp/Rules.py
+worlds/kh2/OpenKH.py
 worlds/landstalker/Hints.py
 worlds/lufia2ac/Options.py
 worlds/shapez/__init__.py

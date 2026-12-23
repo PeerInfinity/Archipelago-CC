@@ -60,7 +60,7 @@ The map comes first. Under it are the view switches and a status line, then sect
 ### Under the map
 
 - **Fog of war** hides what you have not seen yet. You see your own tile and its four neighbours. In a Seedling level that is split into several regions, a tile you have seen stays shown when you walk on into another region of the level.
-- **Seedling art** (shown only in a Seedling world, such as the Seedling playthrough maze presets): draws the room in the original Seedling graphics, from the same art library the Seedling JS runtime uses. The maze is then drawn at 32 pixels a tile, and the marks above sit on top of the picture, slightly see-through. It is on by default. Untick it for the plain grid. The picture has no animation. The things the maze tracks are drawn as their own sprites, as they stand right now: you, facing the way you last moved or turned; rocks, locks, burnable trees and dark traps until you clear them; pushed blocks where you pushed them, each kind as its own sprite (an ice turret you strike turns into its broken shell); pulsers; buttons pressed while you or a block stand on them; arrow traps; and each item as its own Seedling picture (the Archipelago logo for an item with no Seedling picture), gone once you take it. Anything with no picture in the art library, such as a rope, keeps its mark. A wall you add or remove in **Edit mode** is drawn as a plain wall or floor tile. Hover the checkbox for the art's credit. A few doors, landings and items sit half a tile off Seedling's grid. With the art on, they are drawn where the game has them: the mark of such a door covers the door's own spot, an item is pictured on its spot, and when you land on such a spot you are drawn there until your first move. The tile you stand on and step onto is still the whole tile underneath, as in the plain grid, which keeps every mark on its tile.
+- **Seedling art** (shown only in a Seedling world, such as the Seedling playthrough maze presets): draws the room in the original Seedling graphics, from the same art library the Seedling JS runtime uses. The maze is then drawn at 32 pixels a tile, and the marks above sit on top of the picture, slightly see-through. It is on by default. Untick it for the plain grid. The picture has no animation. The things the maze tracks are drawn as their own sprites, as they stand right now: you, facing the way you last moved or turned; rocks, locks, burnable trees and dark traps until you clear them; pushed blocks where you pushed them, each kind as its own sprite (an ice turret you strike turns into its broken shell); pulsers; buttons pressed while you or a block stand on them; arrow traps; and each item as its own Seedling picture (the Archipelago logo for an item with no Seedling picture), gone once you take it. Anything with no picture in the art library, such as a rope, keeps its mark. Hover the checkbox for the art's credit. A few doors, landings and items sit half a tile off Seedling's grid. With the art on, they are drawn where the game has them: the mark of such a door covers the door's own spot, an item is pictured on its spot, and when you land on such a spot you are drawn there until your first move. The tile you stand on and step onto is still the whole tile underneath, as in the plain grid, which keeps every mark on its tile.
 - The **status line** names the region you are in ("Loaded region: …"). In a world with item actions it also holds their buttons: the turn arrows and one button per action (such as **Z: sword**), then the way you face. Your inventory follows.
 
 ### Runtime
@@ -80,7 +80,8 @@ Every move you make is an entry here: ↑ ↓ → ← for moves, ◌ for waits, 
 
 ### Edit this room
 
-- **Edit mode** lets you paint the room: choose a tile in the palette — floor, wall, entrance, item, obstacle, block, button, flag — and click the map. Its **Verifier** checks that every exit and location can still be reached. Tick **Edit mode** here; while it is on, the section's title reads **Edit this room (editing)**.
+- **Edit in Maze Lab ▸** opens the room you are playing in the [maze lab](procgenLab.md). Change it there and press **CLOSE**: the room in your game changes, and you go on from where you stand. The changes last until a world is loaded again. They don't change the world's logic, so a wall in the wrong place can cut off a check. A room made from a Seedling level is only shown; change it in the Seedling editor, or make a copy.
+- The **Verifier** lists the room's exits and locations with what each one needs, and warns when one can't be reached from the room's entrance. It checks by itself when a change comes back from the lab, and when you press **Rerun**. In another room it is empty until you press **Rerun** there.
 
 ### Rules as data
 
@@ -90,9 +91,9 @@ To build a maze of its own, outside any world (for trying the wall biomes), use 
 
 ## In Loop mode
 
-In a world built with **Enable loop mode**, a **Mana** line appears: every step and wait costs mana, and when it runs out the loop starts over. While the [Loops](loops.md) panel is running its queue, it drives the maze — your keys, the queue and **Explore** wait until it stops.
+In a world built with **Enable loop mode**, a **Mana** line appears: every step and wait costs mana, and when it runs out the loop starts over. While the [Loops](loops.md) panel is running its queue, it drives the maze — your keys, the queue and **Explore** wait until it stops. An **Explore Region** of that queue does what **Explore** does here: it uncovers the room and stays in it.
 
-The panel remembers fog, Seedling art, edit mode, and which sections you opened or folded.
+The panel remembers fog, Seedling art, and which sections you opened or folded.
 
 ## The NES view
 
@@ -101,10 +102,18 @@ Pick **NES** in the **Runtime** section (or set **Maze Room › View** to **nes*
 The NES screen is at the top of the panel. Under it are three sections you can fold: **NES ROM** (open at first: Build ROM, Download .nes, Pause, Reset, Save state, Load state, and the ROM's status and message lines), **Keys** (the key help) and **Runtime** (the same chooser as in the JS view), both folded at first. The panel remembers which you opened or folded. A line between the screen and the sections says **NES view ends at the next region** while Runtime says JS.
 
 - **Keys** (click the screen first): arrows or WASD move, Space or Z waits (A), X is B, Enter is Start, Shift is Select. They work only while the panel has the keyboard.
-- **Build ROM** builds the ROM again for the loaded world (a world generated in the app included) and starts it in the room you are in, at the place where you entered it. **Download .nes** saves that ROM as `<game>-<rom id>.nes`, for any NES emulator.
+- **Build ROM** builds the ROM again for the loaded world (a world generated in the app included) and starts it in the room you are in, at the place where you entered it. It is greyed out while the Playback Bot, the Loops queue or a recording walks for you. **Download .nes** saves that ROM as `<game>-<rom id>.nes`, for any NES emulator.
 - **Pause**, **Reset** (a power cycle: the ROM asks again for every item it was given) and **Save state** / **Load state** (in this tab only). After Reset or Load state you are in the NES game's room everywhere in the app, not only on the NES screen. Checks stay checked.
   - **In loop mode** you stay in the loop's room. Reset restarts the NES game in the room you are in. Load state does not load a state that was saved in another room, and says so on the message line.
-- **The Playback Bot and the Loops queue** cannot play the NES view yet. When one of them has to walk in a maze room, it stops and says that it needs the JS view: pick **JS** under **Runtime**, go to another region (or, in loop mode, reset the loop), then press Play or Start again. A loop block that you play yourself works in the NES view. A walk you started with ▶ or Explore ends when the NES view comes up.
+- **The Playback Bot** plays the NES game by pressing its buttons. It walks as in the JS view, as fast as the game goes.
+  - While it walks, the arrows, A, B and Select do nothing. **Stop** ends the walk after the step it is in. You can hardly pause during a walk: the next step closes the pause menu and starts a paused game again.
+  - The item action the walk used last stays selected.
+  - While the NES game is being built, nobody moves. The walk begins when it is ready.
+  - If you change **Runtime** during a walk, the walk goes on in the new view from the next region on. In a split level the player then starts where they entered the region.
+  - If the NES game did not start, or no longer answers, the Bot stops and says so, and what to press.
+  - ▶, Step, Instant and Explore of the JS view do not play the NES game. A walk you started with one of them ends when the NES view comes up.
+- **A recording** (a Playback block of the Loops queue) cannot play the NES view yet. It stops and says that it needs the JS view: pick **JS** under **Runtime**, go to another region (or, in loop mode, reset the loop), then press Play or Start again. A loop block that you play yourself works in the NES view.
+- **A maze with mana** is not built as an NES game, so a Bot block of the Loops queue, which needs mana, walks in the JS view.
 - **Start** (Enter) opens the **pause menu**: the whole screen shows one picture for each kind of item you hold, in item order, without counts. Items that arrive still appear in it. Start again closes it and the room comes back. (The feature check **NES maze view** in the Tutorials panel shows it.)
 - **Item actions** (in a room where items can be used, such as a Seedling room with rocks):
   - You face a direction. Your picture has a small square on that side, as in the JS view.

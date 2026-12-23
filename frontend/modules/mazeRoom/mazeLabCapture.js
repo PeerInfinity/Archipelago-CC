@@ -4,8 +4,9 @@
  *
  * The lab copies a room in and out through `captureTileGridLibraryEntry` / `closeRoomSession`, which take a
  * `{serialize, extract, substrate}` triple. Today's triple is `serializeMazeWorld` + `extractPathsAndObstacles`. These two
- * are the same functions, each with ONE extra branch that runs ONLY on an input today's triple refuses — so every room
- * the lab could open before opens byte-for-byte as before (MEASURED over the committed corpus, the door's slow row).
+ * are the same functions with extra branches: on an input today's triple refuses, and (S5 maze-panel-edit-in-lab) names
+ * only on a Seedling level's room, which is view-only. Every room the lab could open before opens byte-for-byte as before
+ * (MEASURED over the committed corpus, the door's slow row).
  *
  * ── ⛓⛓ (1) `captureExtract` — NAMES ONLY WHERE THE SEARCH CANNOT COUNT ─────────────────────────────────
  * The block-world search (`mazeRoomEngine.blockWorldAccessRules`, run on a room with blocks, buttons or item actions)
@@ -28,12 +29,13 @@
  * named rows: `mazeRegionRoundTrip`'s re-stamp takes the edited payload's key over the document's, and a subset would
  * come back as a diff.
  *
- * ⛔ IMPORTS: engine + serializer only (both outside this file's slice; called, never edited).
+ * ⛔ IMPORTS: the engine, the serializers and the things' own file, never a page.
  */
 
 import { extractPathsAndObstacles, hasItemActions, serializeMazeEntities } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { interiorExitCount } from './mazeLibraryEntry.js';
+import { savedThingsSerializer } from './mazeThings.js';
 
 const ACTION_LIB = 'action_lib';
 
@@ -92,9 +94,21 @@ export function namesOnlyExtraction(world, opts = {}) {
     return { region_id: regionId, entrance: { x: world.entrance.x, y: world.entrance.y }, exits, locations };
 }
 
-/** ⛓ (1) The capture's extractor: today's, or names only where today's refuses a count. */
+/**
+ * ⛓ Is this WORLD a Seedling level's room, which every lab only shows? `world.atlas` is the engine's reading of the
+ * payload's `level`, the field `mazeDerivedCopy.isDerivedPayload` asks. Asked of the world here because the capture gets
+ * no payload, and because `mazeDerivedCopy.js` imports this file (importing it back would be a cycle). The two agree on
+ * every committed room (`mazeLoadedRoomDoor.slow`). ⛔ An editable copy has no `level`, so it is never one.
+ */
+export const isDerivedWorld = (world) => Number.isInteger(world?.atlas?.level);
+
+/**
+ * ⛓ (1) The capture's extractor: today's, or names only where today's refuses a count, or where the room is a Seedling
+ * level's (`isDerivedWorld`): nobody can edit it, its save is the original payload, and a press worked its paths out several
+ * times over (52 s in all for the slowest room). The bytes captured are the same: the serializer reads names only.
+ */
 export function captureExtract(world, opts = {}) {
-    return countedRequirements(world).length > 0
+    return isDerivedWorld(world) || countedRequirements(world).length > 0
         ? namesOnlyExtraction(world, opts)
         : extractPathsAndObstacles(world, opts);
 }
@@ -228,9 +242,12 @@ export function carryArrivalTiles(world, payload) {
 
 /**
  * ⛓ The capture's serializer: (2), plus (3) a room with interior exits' level-world fields, else (5) its blocks, buttons,
- * button actions and traps and (4) its authored gates; then (6) every exit's landing tile.
+ * button actions and traps and (4) its authored gates; then (6) every exit's landing tile; then (8) the
+ * characters, objects and notes (⚖ the maintainer 2026-12-22: nothing vanishes), as they stand.
  */
-export function captureSerialize(world, extracted, ...rest) {
+export const captureSerialize = savedThingsSerializer(capturedRoom);
+
+function capturedRoom(world, extracted, ...rest) {
     const payload = captureSerializeCore(world, extracted, ...rest);
     const levelWorld = levelWorldFields(world);
     if (levelWorld) {

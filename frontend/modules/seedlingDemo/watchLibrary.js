@@ -329,14 +329,25 @@ const loadLibModules = () => (libModules ??= Promise.all([
     import('../procgenCore/documentLibraryIdb.js'),
 ]));
 
+/** The last press of "Recent sets…" per list element: an older reading of the same list is outdated. */
+const lastReading = new WeakMap();
+
 /**
- * List the library's sets into `listEl`, with an Open per version and per draft.
+ * List the library's sets into `listEl`, with an Open per version and per draft. Pressed again while it reads, the LAST press
+ * decides: an outdated reading writes nothing any more (list, note, `__labLibrary.recent`) and closes its connection.
  * @param {{lifetime: object, listEl: object, noteEl: object, onOpen: Function, doc?: object}} o
  *   `onOpen({set, overlay, lineageId, parent, draft})` loads through the page's LOAD door → boolean
+ * @returns {Promise<object[]|null|undefined>} the rows listed (`[]`: nothing saved yet), `null` when the library can't be read,
+ *   `undefined` from an outdated reading, which says nothing about the library
  */
 export async function showRecentSets({ lifetime, listEl, noteEl, onOpen, doc = globalThis.document }) {
+    // ⛔ before the first await: the press is what counts, not when its modules have loaded
+    const reading = {};
+    lastReading.set(listEl, reading);
+    const outdated = () => lastReading.get(listEl) !== reading;
     const out = readout();
     const [{ createDocumentLibrary }, { createIdbBackend, libraryDatabaseExists }] = await loadLibModules();
+    if (outdated()) return undefined;
     listEl.textContent = '';
     const say = (text, bad = false) => {
         noteEl.textContent = text;
@@ -344,6 +355,7 @@ export async function showRecentSets({ lifetime, listEl, noteEl, onOpen, doc = g
     };
     const name = libraryDbName();
     const exists = await libraryDatabaseExists(name);
+    if (outdated()) return undefined;
     if (exists === false) {
         out.recent = [];
         say('Recent sets: nothing saved yet in this browser');
@@ -353,6 +365,7 @@ export async function showRecentSets({ lifetime, listEl, noteEl, onOpen, doc = g
     const lib = createDocumentLibrary({ backend });
     try {
         const inv = await lib.inventory();
+        if (outdated()) return undefined;
         if (inv.status !== 'ok') {
             out.recent = null;
             say(`Recent sets: library ${inv.status} (${inv.why})`, true);
@@ -361,6 +374,7 @@ export async function showRecentSets({ lifetime, listEl, noteEl, onOpen, doc = g
         const byLineage = new Map();
         for (const l of inv.lineages) {
             const e = await lib.entriesOf(l.lineage_id);
+            if (outdated()) return undefined;
             byLineage.set(l.lineage_id, e.status === 'ok' ? e.entries : []);
         }
         const rows = recentRowsOf(inv.lineages, byLineage);

@@ -5,7 +5,7 @@ Contains the __init__.py generator (the largest single template function).
 
 from typing import Any, Dict, Optional
 
-from ._template_option_effects import apply_option_effects
+from ._template_option_effects import apply_option_effects, check_entrance_shuffle
 from ._template_utils import _format_dict_repr, is_valid_identifier
 from .extractors import ExtractedData
 from ._sanitization import sanitize_for_class_name
@@ -666,6 +666,34 @@ def generate_init_py(data: ExtractedData, canonical_seed: Optional[int] = None) 
     else:
         accumulator_rules_section = ''
 
+    counter_items_section = ''
+    if data.counter_items:
+        entries = '\n'.join(f'        {item_name!r}: {counters!r},' for item_name, counters in data.counter_items.items())
+        counter_items_section = f'''
+    # item -> counter -> what one copy adds. Rules ask for a counter like for an item
+    counter_items: ClassVar[Dict[str, Dict[str, int]]] = {{
+{entries}
+    }}
+'''
+        counting = (('collect', 'raise', '+='), ('remove', 'lower', '-='))
+        if collect_remove_section:
+            for _, _, sign in counting:
+                collect_remove_section = collect_remove_section.replace(
+                    f'["target"]] {sign} value\n                    break\n',
+                    f'["target"]] {sign} value\n                    break\n'
+                    f'            for counter, amount in self.counter_items.get(item.name, {{}}).items():\n'
+                    f'                state.prog_items[item.player][counter] {sign} amount\n')
+        else:
+            collect_remove_section = ''.join(f'''
+    def {name}(self, state: "CollectionState", item: "Item") -> bool:
+        """{name.capitalize()} the item and {verb} the counters it adds to."""
+        change = super().{name}(state, item)
+        if change:
+            for counter, amount in self.counter_items.get(item.name, {{}}).items():
+                state.prog_items[item.player][counter] {sign} amount
+        return change
+''' for name, verb, sign in counting)
+
     # Generate prog_items_init section (initial counter values)
     if prog_items_init_content:
         prog_items_init_section = f'''
@@ -1269,7 +1297,7 @@ class {world_class}(RuleWorldMixin, World):
     item_name_groups: ClassVar[Dict[str, frozenset]] = {{
 {item_name_groups_content}
     }}
-{accumulator_rules_section}{prog_items_init_section}{progression_mapping_section}{placement_type_section}{preset_label_section}{canonical_placements_section}{original_seed_placements_section}{canonical_placement_advancements_section}{init_section}{generate_early_section}
+{accumulator_rules_section}{prog_items_init_section}{counter_items_section}{progression_mapping_section}{placement_type_section}{preset_label_section}{canonical_placements_section}{original_seed_placements_section}{canonical_placement_advancements_section}{init_section}{generate_early_section}
     def create_regions(self) -> None:
         """Create regions, locations, and connections."""
         create_regions(self.multiworld, self.player)
@@ -1357,5 +1385,6 @@ class {world_class}(RuleWorldMixin, World):
 {create_item_body}
 
 {collect_item_section}{fill_slot_data_section}'''
-    # world[p].option_effects (opt-in): the world's own options act on its pool and placements
+    # world[p].option_effects (opt-in): the world's own options act on its pool, placements and entrances
+    check_entrance_shuffle(data.metadata.option_effects, data.exits)
     return apply_option_effects(init_py, data.metadata.option_effects, class_name)

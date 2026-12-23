@@ -59,10 +59,9 @@ import {
     sinksBlock,
 } from './mazeRoomEngine.js';
 /**
- * ⛔ `procgenCore/elements.js` AND NOT `procgenMaze.js`: this file is the
- * PANEL's editor as well as the lab page's, and importing the generator for
- * three template strings would put the loop, the area graph and every element
- * module into `mazeRoomUI`'s graph. The definitions moved to `procgenCore/`
+ * ⛔ `procgenCore/elements.js` AND NOT `procgenMaze.js`: this file is an
+ * editor, and importing the generator for three template strings would put the
+ * loop, the area graph and every element module into its importers' graph. The definitions moved to `procgenCore/`
  * (which imports nothing substrate-side) and `procgenMaze` re-exports them.
  */
 import { flagIdFor, guardIdsFor } from '../procgenCore/elements.js';
@@ -73,6 +72,7 @@ import {
 import {
     MECHANISM_OPS, applyMechanismOp, isMechanismId, lockGatesAt, ownGateRefusal, placeMechanismCopy, pulserAt, pulserWallRefusal, releaseButton, releaseMechanism, releaseTrapsAndPulsers, trapAt,
 } from './mazeMechanisms.js';
+import { RULE_LOCK_OPS, applyRuleLockOp, isTileKindLock, recallRuleLock, releaseRuleLock, ruleLockRefusal } from './mazeRuleLocks.js';
 import { HAZARD_OPS, HAZARD_TEXTS, applyHazardOp, pullAt, releasePull, setSink } from './mazeHazardFeatures.js';
 import {
     BLOCKED_PASS, DEFAULT_TERRAIN_PASS, NEEDS_PASS, ONE_WAY_PASS, TERRAIN_DIRS, TILE_KIND_REFUSALS, tileKindDirsAt, declaredPassOf, liftTileKind, lowerTileKind, needsRealisationRefusal,
@@ -180,6 +180,8 @@ export const EDIT_OPS = Object.freeze([
     ...MECHANISM_OPS,
     // ⛓ F6 lab-maze-hazards — places where blocks sink and traps that pull you in (`mazeHazardFeatures.js`).
     ...HAZARD_OPS,
+    // ⛓ F8 lab-maze-rule-locks — a lock with its own rule, placed or changed (`mazeRuleLocks.js`).
+    ...RULE_LOCK_OPS,
 ]);
 
 export const TILE_NAMES = Object.freeze({ floor: TILE_FLOOR, wall: TILE_WALL });
@@ -251,6 +253,7 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
     if (heldKind && op.op === 'setTile' && op.tile === 'floor' && heldPass !== DEFAULT_TERRAIN_PASS) {
         return notOk(`${heldPass}-tile-kind`, TILE_KIND_REFUSALS.floorOverBlocked(x, y, heldKind, heldPass));
     }
+    if (op.op === 'setRuleLock' && isTileKindLock(world, x, y)) return ruleLockRefusal(world, x, y); // ⛓ F8: it says what to erase
     // ⛓ F4 — a stance writes nothing on the cell the player stands on, so a kind there does not refuse it. ⛓ F5 — nor does a tile a
     //   trap fires over or a pulser reaches. ⛓ F6 — nor a tile a trap pulls you in from.
     if (heldKind && !['setTileKind', 'clearEntity', 'setStance', 'clearStance', 'toggleLane', 'toggleReach', 'togglePull'].includes(op.op)
@@ -269,7 +272,13 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
         }
         case 'setEntrance': return ed._setEntrance(world, x, y);
         case 'setItem': return ed._setItem(world, x, y, op.id);
-        case 'setObstacle': return ed._setObstacle(world, x, y, op.id, op.from ?? null, op.gates ?? null);
+        case 'setObstacle': {
+            const was = getObstacle(world, x, y);
+            const res = ed._setObstacle(world, x, y, op.id, op.from ?? null, op.gates ?? null);
+            if (res.ok) releaseRuleLock(world, was); // ⛓ F8
+            return res;
+        }
+        case 'setRuleLock': return applyRuleLockOp(world, op);
         case 'setBlock': return ed._setBlock(world, x, y);
         case 'setButton': return ed._setButton(world, x, y, op.index ?? null);
         case 'setFlag': return ed._setFlag(world, x, y, op.index ?? null);
@@ -485,6 +494,7 @@ export class MazeRoomEditor {
             return applyMechanismOp(world, { x, y, id: obstacleId, gates }, (w, o) => placeMechanismCopy(w, o.x, o.y, o.id, o.gates));
         }
         if (isStruckId(world, obstacleId)) return placeStruckCopy(world, x, y, obstacleId, from);
+        recallRuleLock(world, obstacleId); // ⛓ F8 — a move's paste finds the record its cut took away
         if (world.obstacleLib && !Object.hasOwn(world.obstacleLib, obstacleId)) {
             return notOk('not-in-room', STRIKE_TEXTS.notInRoom('obstacle'));
         }
@@ -728,6 +738,7 @@ export class MazeRoomEditor {
             clearObstacle(world, x, y);
             releaseObstacle(world, x, y, removedObstacle);
             releaseMechanism(world, x, y, removedObstacle, gates); // ⛓ F5 (⚖ the maintainer 1f216e17 Q2)
+            releaseRuleLock(world, removedObstacle); // ⛓ F8
         }
         if (removedBlock) {
             clearBlock(world, x, y);

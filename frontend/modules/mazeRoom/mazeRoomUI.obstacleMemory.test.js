@@ -199,7 +199,7 @@ describe('MazeRoomUI: obstacle memory', () => {
         const explored = () => {
             enter('level_17');
             panel.state = { ...panel.state, player_pos: { x: 7, y: 1 } };
-            panel._resolveExploreTarget = () => ({ x: 8, y: 1 });
+            panel._resolveButtonExploreTarget = () => ({ x: 8, y: 1 });
             panel._ensureVisualizerPlaying = () => {};
             panel._chainExploreOrComplete();
             return panel._mazeQueue.getEntries().map((e) => e.actionId);
@@ -210,11 +210,6 @@ describe('MazeRoomUI: obstacle memory', () => {
             mazeObstacleMemory.add(['level_17|8,1']);
             expect(plan()).toEqual(['E']);
         }
-    });
-    it('the editor offers no chest gate', () => {
-        enter('level_17');
-        expect(Object.values(panel.world.obstacleLib).some(isChestGate)).toBe(true);
-        expect(Object.values(panel._ensureEditor().obstacleLib).some(isChestGate)).toBe(false);
     });
     it('a recording says which rocks were open when it began, and nothing when none were', () => {
         const record = () => { enter(L16); panel._finalizeVisitOnExit('x'); return panel._takeLastRecording(); };

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { LoopModeRunner, appendContinuation } from './loopModeRunner.js';
+import { ANSWER_WAIT_MS, LoopModeRunner, appendContinuation } from './loopModeRunner.js';
 
 // Menu --GameStart--> Overworld (Gate)
 function makeGame({ costsLoaded = true, loopMode = true, substrate = () => false } = {}) {
@@ -406,6 +406,143 @@ describe('LoopModeRunner — a substrate that plans its own loops', () => {
         runner.start();
         expect(() => runner.stop()).not.toThrow();
         expect(runner.isActive()).toBe(false);
+    });
+
+    // MYSTERY-BOT-WAITS (⚖ the maintainer 2026-12-22, 71e1527d): the page's answer that came as a loop ended won the case.
+    describe('⛓ an answer owed (owesAnswer): the next plan waits for it, ANSWER_WAIT_MS at most', () => {
+        const rigOwes = () => {
+            const { game, runner } = makeGame();
+            const snap = { inventory: {}, checkedLocations: [] };
+            const asked = [];
+            let plans = 0;
+            runner._d.getSnapshot = () => snap;
+            runner._d.substrateLoopPlanner = () => ({
+                substrateId: 'fake',
+                planLoop: (ctx) => {
+                    plans += 1;
+                    return ctx.checkedLocations.includes('Goal') ? { kind: 'done', path: [], reason: 'won', lines: [] }
+                        : { kind: 'checks', path: PATH, reason: 'Chose: act', lines: [], key: `k${plans}` };
+                },
+                owesAnswer: (ctx) => { asked.push([...ctx.checkedLocations]); return owing && !ctx.checkedLocations.includes('Goal'); },
+            });
+            let owing = true;
+            return { game, runner, snap, asked, plans: () => plans, setOwing: (v) => { owing = v; } };
+        };
+
+        it('the answer arrives during the wait: the next plan sees it, and no second loop is played', () => {
+            const t = rigOwes();
+            t.runner.start();
+            expect(t.plans()).toBe(1);
+            t.game.publish('loopState:loopReset');                    // the loop ends (its mana spent)
+            vi.advanceTimersByTime(1000);
+            expect(t.plans()).toBe(1);                                // still owed: not planned yet
+            expect(t.asked.length).toBeGreaterThan(1);                // asked again while waiting
+            t.snap.checkedLocations = ['Goal'];                       // the page's answer: the goal is checked
+            vi.advanceTimersByTime(200);
+            expect(t.plans()).toBe(2);
+            expect(t.game.statuses.at(-1)).toMatch(/^finished/);
+            expect(t.game.loopState.restartFromStart).toHaveBeenCalledTimes(1);
+        });
+
+        it('owed past ANSWER_WAIT_MS: it plans as before, the answer still owed', () => {
+            const t = rigOwes();
+            t.runner.start();
+            t.game.publish('loopState:loopReset');
+            vi.advanceTimersByTime(ANSWER_WAIT_MS - 200);
+            expect(t.plans()).toBe(1);
+            vi.advanceTimersByTime(400);
+            expect(t.plans()).toBe(2);
+            expect(t.game.loopState.restartFromStart).toHaveBeenCalledTimes(2);
+        });
+
+        it('nothing owed: the next plan comes at once, as without the hook', () => {
+            const t = rigOwes();
+            t.setOwing(false);
+            t.runner.start();
+            t.game.publish('loopState:loopReset');
+            vi.advanceTimersByTime(0);
+            expect(t.plans()).toBe(2);
+        });
+
+        it('a stop during the wait ends it: nothing is planned after', () => {
+            const t = rigOwes();
+            t.runner.start();
+            t.game.publish('loopState:loopReset');
+            vi.advanceTimersByTime(300);
+            t.runner.stop();
+            vi.advanceTimersByTime(ANSWER_WAIT_MS * 2);
+            expect(t.plans()).toBe(1);
+        });
+    });
+
+    // BOT-STOP-START (⚖ the maintainer 2026-12-23, bd61fad4): a step deferred behind a flush belongs to the run that made it.
+    describe('⛓ a Stop and a new Start while a flush is pending: one plan chain, never two', () => {
+        const rigFlush = ({ owes = () => false } = {}) => {
+            const { game, runner } = makeGame();
+            const flushes = [];
+            let plans = 0;
+            runner._d.getSnapshot = () => ({ inventory: {}, checkedLocations: [] });
+            runner._d.flush = () => new Promise((resolve) => flushes.push(resolve));
+            runner._d.substrateLoopPlanner = () => ({
+                substrateId: 'fake',
+                planLoop: () => { plans += 1; return { kind: 'checks', path: PATH, reason: 'Chose: act', lines: [], key: `k${plans}` }; },
+                owesAnswer: owes,
+            });
+            return { game, runner, flushes, plans: () => plans };
+        };
+
+        it('the old run\'s end-of-loop flush answers after Stop + Start: it plans nothing', async () => {
+            const t = rigFlush();
+            t.runner.start();
+            expect(t.plans()).toBe(1);
+            t.game.publish('loopState:loopReset');           // loop 1 ends: its flush is pending
+            expect(t.flushes).toHaveLength(1);
+            t.runner.stop();
+            t.runner.start();                                 // the new run plans its first loop
+            expect(t.plans()).toBe(2);
+            t.flushes[0]();                                   // the OLD flush answers
+            await vi.advanceTimersByTimeAsync(10);
+            expect(t.plans()).toBe(2);
+            // The new run's own loop end still plans.
+            t.game.publish('loopState:loopReset');
+            t.flushes.at(-1)();
+            await vi.advanceTimersByTimeAsync(10);
+            expect(t.plans()).toBe(3);
+        });
+
+        it('the old run\'s answer wait (owesAnswer) does not go on in the new run', async () => {
+            let owing = true;
+            const t = rigFlush({ owes: () => owing });
+            t.runner.start();
+            t.game.publish('loopState:loopReset');
+            t.flushes[0]();
+            await vi.advanceTimersByTimeAsync(150);           // waiting: an answer is owed (a poll flush pending)
+            expect(t.plans()).toBe(1);
+            t.runner.stop();
+            owing = false;
+            t.runner.start();
+            expect(t.plans()).toBe(2);
+            for (const f of t.flushes) f();
+            await vi.advanceTimersByTimeAsync(ANSWER_WAIT_MS * 2);
+            expect(t.plans()).toBe(2);
+        });
+
+        it('the old run\'s mid-loop replan flush (queue completed) changes nothing in the new run', async () => {
+            const t = rigFlush();
+            t.game.gameState.currentMana = 50;
+            t.runner.start();
+            t.game.publish('loopState:queueCompleted');      // the decide waits on its flush
+            t.runner.stop();
+            t.runner.start();
+            expect(t.plans()).toBe(2);
+            t.flushes[0]();
+            await vi.advanceTimersByTimeAsync(10);
+            // The old decide would end "its" loop: a flush of its own, then a plan in the new run.
+            for (const f of t.flushes.slice(1)) f();
+            await vi.advanceTimersByTimeAsync(10);
+            expect(t.flushes).toHaveLength(1);
+            expect(t.plans()).toBe(2);
+        });
     });
 
     it('⛓ with no substrate planner (null) the plan is planNextLoop\'s, exactly as before', () => {

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     LAB_CAPTURE_DEPS, ROOM_ENTITY_FIELDS, authoredEntryGates, captureExtract, captureSerialize, captureSerializeCore, countedRequirements,
-    carryArrivalTiles, countedRequirementsNote, levelWorldFields, namesOnlyExtraction, roomEntityFields,
+    carryArrivalTiles, countedRequirementsNote, isDerivedWorld, levelWorldFields, namesOnlyExtraction, roomEntityFields,
 } from './mazeLabCapture.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import {
@@ -17,6 +17,7 @@ import {
 } from './mazeSetAdapter.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { createEditSession } from '../procgenCore/editCore.js';
+import { derivedRoomCopyOf } from './mazeDerivedCopy.js';
 import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
@@ -84,10 +85,28 @@ describe('⛓ countedRequirements — derived from the extractor\'s own refusal,
 });
 
 describe('⛓ captureExtract / captureSerialize — today\'s functions on every room today\'s accept', () => {
-    it('a room the extractor accepts: captureExtract IS the extractor (same output)', () => {
-        const world = worldOf('level_62');
-        expect(bytes(captureExtract(world, { regionId: 'level_62' })))
-            .toBe(bytes(extractPathsAndObstacles(world, { regionId: 'level_62' })));
+    it('⛓ S5: a Seedling level\'s room is captured with names only, and the SAVED BYTES are the full extraction\'s', () => {
+        // level_10 has an item: its location's name is what the serializer takes from the extraction
+        for (const region of ['level_62', 'level_10']) {
+            const world = worldOf(region);
+            const names = captureExtract(world, { regionId: region });
+            const full = extractPathsAndObstacles(world, { regionId: region });
+            expect(names).toEqual(namesOnlyExtraction(world, { regionId: region }));
+            expect(bytes(captureSerialize(world, names)), region).toBe(bytes(captureSerialize(world, full)));
+            // ⛔ not vacuous: without the names the bytes move
+            if (region === 'level_10') {
+                expect(bytes(captureSerialize(world, { ...names, locations: [] }))).not.toBe(bytes(captureSerialize(world, full)));
+            }
+        }
+    });
+
+    it('⛔ S5: the same room without its level (an editable copy) takes the full extraction, paths and all', () => {
+        const { entry } = derivedRoomCopyOf(payloadOf('level_62'), { regionId: 'level_62' });
+        const world = deserializeMazeWorldWithKinds(entry.payload);
+        expect(isDerivedWorld(world)).toBe(false);
+        const x = captureExtract(world, { regionId: 'level_62' });
+        expect(bytes(x)).toBe(bytes(extractPathsAndObstacles(world, { regionId: 'level_62' })));
+        expect(x.exits.some((e) => e.paths?.length > 0)).toBe(true);
     });
 
     it('⛔ a counted room: names only — no path, no access_rule, nothing to read as a requirement', () => {

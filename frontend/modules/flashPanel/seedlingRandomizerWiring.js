@@ -100,6 +100,7 @@ import { carriedAtlasOf } from '../procgenCore/carriedAtlas.js';
 import { ensureHeld, heldLevelSetOf, levelSetRefOf } from '../procgenCore/levelSetReference.js';
 import { atlasCache as sharedAtlasCache } from '../procgenCore/atlasCache.js';
 import { ATLAS_DIR, atlasIndexPath, atlasPathInIndex, mapDocumentPath, regionAtlasOf } from './mapDocumentPath.js';
+import { levelsOfRecordSet } from './playedMapDocument.js';
 // ⛓ G7 — DEPENDENCY-FREE (it imports nothing), so a static import costs this
 // lazy module one small file and the panel's static closure nothing.
 import {
@@ -843,15 +844,7 @@ async function runSeedlingRandomizerLoadSteps({
  * room needs the OEL parser, which this lazy module does not carry, and a guessed room is the hazard itself.
  */
 export function heldSetMapDocument(set) {
-    const levels = (set?.rooms ?? []).map((room, level) => {
-        const record = room?.source?.record;
-        if (!record || typeof record !== 'object' || !Array.isArray(record.entities)) {
-            throw new Error(`the held level set ${JSON.stringify(set?.set_id ?? null)}: rooms[${level}] `
-                + `${JSON.stringify(room?.name ?? null)} is not record-sourced (source: `
-                + `${JSON.stringify(Object.keys(room?.source ?? {}))}) — the player delivers a set's own records only`);
-        }
-        return { ...record, level };
-    });
+    const levels = levelsOfRecordSet(set, 'the held level set');
     return { schema_version: 1, game: 'seedling', generator: 'held level set', source: { set_id: set.set_id },
         tile_size: GEN_ROOM_TILE_SIZE, level_count: levels.length, levels };
 }

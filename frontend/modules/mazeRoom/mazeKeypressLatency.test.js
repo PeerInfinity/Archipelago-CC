@@ -13,7 +13,7 @@ import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { createState, generateMaze } from './mazeRoomEngine.js';
-import { PALETTE_TYPES } from './mazeRoomEditor.js';
+import { applyEditOp } from './mazeRoomEditor.js';
 
 // Just enough DOM for `_renderRules` (the suite runs under node).
 function fakeElement(tag) {
@@ -105,21 +105,20 @@ describe('MazeRoomUI — rules readout is lazy and cached', () => {
         expect(compute).toHaveBeenCalledTimes(1);
     });
 
-    it('an edit invalidates it: the next render of the open block recomputes', () => {
+    it('an edit from the maze lab invalidates it: the next render of the open block recomputes', () => {
         const panel = panelOnGeneratedMaze();
         const compute = vi.spyOn(panel, '_computeRulesReadout');
         panel.render();
         openBlock(panel._lastReadout[0]);
         expect(compute).toHaveBeenCalledTimes(1);
 
-        const editor = panel._ensureEditor();
-        editor.selectType(PALETTE_TYPES.WALL);
         const { x, y } = panel.state.player_pos;
+        const next = structuredClone(panel.world);
         // The tile beside the player that is floor today.
-        const target = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]
-            .find(([tx, ty]) => { const r = editor.applyAt(structuredClone(panel.world), tx, ty); return r.ok && r.type !== 'noop'; });
-        panel._applyEditAt(...target);
-        // _applyEditAt's verifier pass recomputes once; the render reuses it.
+        const wall = ([tx, ty]) => { const r = applyEditOp(next, { op: 'setTile', x: tx, y: ty, tile: 'wall' }); return r.ok && r.type !== 'noop'; };
+        expect([[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].some(wall)).toBe(true);
+        panel.adoptRoomFromLab(panel.world, next);
+        // The Verifier's pass recomputes once; the render reuses it.
         expect(compute).toHaveBeenCalledTimes(2);
         expect(panel._lastReadout[0].open).toBe(true);
     });

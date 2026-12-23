@@ -84,6 +84,7 @@ Windows/macOS `include` legs moved behind `pull_request` or a `full_matrix` disp
 | File | Fork fix | Diff file |
 |------|----------|-----------|
 | `worlds/alttp/Rules.py` | Lambda late-binding closure fix | `alttp-bunny-rules.diff` |
+| `worlds/kh2/OpenKH.py` | No date and time in the mod's description | `world-minor-fixes.diff` |
 | `worlds/landstalker/Hints.py` | `list(set())` → `sorted(set())` | `world-minor-fixes.diff` |
 | `worlds/lufia2ac/Options.py` | `set()` → `list()` for determinism | `world-minor-fixes.diff` |
 | `worlds/shapez/__init__.py` | Remove forced UT option override | `world-minor-fixes.diff` |
@@ -294,12 +295,12 @@ All diff files are in `docs/json/developer/diffs/diff-files/`:
 | `core-files.diff` | 85 | `settings.py`, `Main.py` modifications |
 | `config-files.diff` | 727 | `.gitattributes`, `.gitignore`, `.github/` configs, `pytest.ini`, `README.md` |
 | `alttp-bunny-rules.diff` | 27 | `worlds/alttp/Rules.py` bug fix |
-| `world-minor-fixes.diff` | 44 | `worlds/lufia2ac/Options.py`, `worlds/landstalker/Hints.py`, `worlds/shapez/__init__.py` |
+| `world-minor-fixes.diff` | 57 | `worlds/kh2/OpenKH.py`, `worlds/lufia2ac/Options.py`, `worlds/landstalker/Hints.py`, `worlds/shapez/__init__.py` |
 | `test-files.diff` | 49 | `test/general/test_items.py`, `test_reachability.py` |
 | `test-rule-builder-fork.diff` | 642 | `test/general/test_rule_builder.py` fork additions |
 | `world-init-files.diff` | 392 | 9 world `__init__.py` romless patches + `worlds/alttp/EnemyShuffle.py` |
 
-(Line counts measured 2026-12-15. `requirements.txt` is fork-modified but no diff file covers it.)
+(Line counts measured 2026-12-15, `world-minor-fixes.diff` 2026-12-22. `requirements.txt` is fork-modified but no diff file covers it.)
 
 These diffs are generated against the last merged upstream commit. After each merge, regenerate them against the new commit:
 

@@ -341,6 +341,7 @@ function layoutOpts(doc, player, { substrate, gridDims, seed, backExits, bag }) 
         regionSizeBase: { width: size.width, height: size.height },
         seed,
         assumeBidirectional: backExits !== BACK_EXITS.NONE,
+        waysBack: false, // this op writes the document's exits and rules itself (`returnExitsOf`)
         substrateByRegion: Object.fromEntries(Object.keys(regions).map((n) => [n, substrate])),
     };
 }

@@ -16,8 +16,11 @@
 // (keeping the spiral ③ step deterministic — the plan's rng-free-instantiate
 // discipline).
 
-import { SLOT_MISS, firstWayThatFits, placeInSlot, ruleHolds, slotMissSentence } from '../procgenPipeline/librarySlotFit.js';
+import {
+    SLOT_MISS, firstWayThatFits, floorBeside, lockMayReplace, placeInSlot, ruleHolds, slotMissSentence,
+} from '../procgenPipeline/librarySlotFit.js';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
+import { TILE_FLOOR } from '../shared/procgen/mazeAlgorithms/gridTiles.js';
 import { compileAccessRule } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
@@ -502,6 +505,54 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     };
 }
 
+const FOUR_SIDES = [[0, -1], [-1, 0], [1, 0], [0, 1]]; // row-major, the order the projection scans a sub-region in
+
+/**
+ * ⛓ maze-ledge-arrival (⚖ the maintainer 2026-12-22) — WHERE A PLACED ATLAS ROOM IS ENTERED, once its arrival becomes an
+ * exit too (the driver's back-exit stands on it). The projection's arrival is a sub-region's first tile; if that tile is
+ * the last free one beside a WIRED exit, a player on that exit could only step onto another exit, so the nearest free
+ * tile that closes no wired exit is taken instead (equally near: the projection's own order, row by row). The search
+ * walks free floor only (no exit, obstacle or entry gate), so what the room's rules say doesn't change. An exit this
+ * world pruned is plain floor: it closes nothing and is not closed. The new arrival is never such an exit, nor an item.
+ *
+ * @param world         the room, its unused exits already pruned
+ * @param doorwayCells  Set of 'x,y': every exit tile the map gave the room, wired or not
+ * @returns {{x: number, y: number}|null} the arrival; null = it closes an exit and no other tile will do
+ */
+export function arrivalClosingNoExit(world, doorwayCells = new Set()) {
+    const key = (x, y) => `${x},${y}`;
+    const wired = new Set([...world.exits.values()].map((e) => key(e.x, e.y)));
+    // An entry gate is kept per cell AND direction ('x,y,dir'): a cell gated from any side is not free.
+    const entryGated = new Set([...(world.entryGates?.keys() ?? [])].map((k) => k.split(',').slice(0, 2).join(',')));
+    const free = (x, y) => x >= 0 && y >= 0 && x < world.width && y < world.height
+        && world.tiles[y * world.width + x] === 0 && !wired.has(key(x, y))
+        && !world.obstacles.has(key(x, y)) && !entryGated.has(key(x, y));
+    const closes = (at) => FOUR_SIDES.some(([dx, dy]) => {
+        const [ex, ey] = [at.x + dx, at.y + dy];
+        return wired.has(key(ex, ey)) && !FOUR_SIDES.some(([fx, fy]) => free(ex + fx, ey + fy)
+            && !(ex + fx === at.x && ey + fy === at.y));
+    });
+    const start = { x: world.entrance.x, y: world.entrance.y };
+    if (!closes(start)) return start;
+    const seen = new Set([key(start.x, start.y)]);
+    for (let ring = [start]; ring.length > 0;) {
+        const next = [];
+        for (const { x, y } of ring) {
+            for (const [dx, dy] of FOUR_SIDES) {
+                const k = key(x + dx, y + dy);
+                if (seen.has(k) || !free(x + dx, y + dy)) continue;
+                seen.add(k);
+                next.push({ x: x + dx, y: y + dy });
+            }
+        }
+        next.sort((a, b) => (a.y - b.y) || (a.x - b.x));
+        const pick = next.find((t) => !doorwayCells.has(key(t.x, t.y)) && !world.items.has(key(t.x, t.y)) && !closes(t));
+        if (pick) return pick;
+        ring = next;
+    }
+    return null;
+}
+
 /**
  * Requirement-aware sphere instantiate for a REGION-ATLAS entry
  * (CC/docs/plans/region-atlas-plan.md, Phase 6). The atlas analogue of
@@ -600,6 +651,18 @@ export function instantiateAtlasEntryForSpecs(entry, ctx = {}, deps) {
                 + 'world (a sphere cell has four sides) — its routing is dropped; the tile stays '
                 + 'walkable and keeps its gate',
         });
+    }
+
+    // Before the extraction, which walks from the arrival.
+    if (ctx.arrivalIsExit) {
+        const at = arrivalClosingNoExit(world, new Set(capturedExits.map((e) => `${e.x},${e.y}`)));
+        if (at === null) {
+            notes.push({
+                kind: 'arrival_closes_exit', region_id, tile: [world.entrance.x, world.entrance.y],
+                message: `"${entry.entry_id}" is entered at [${world.entrance.x},${world.entrance.y}], the last free `
+                    + 'tile beside one of its exits, and no other tile will do',
+            });
+        } else world.entrance = at;
     }
 
     const extracted = extract(world, { regionId: region_id });
@@ -784,16 +847,25 @@ function needsFrom(payload, at, { deserialize, extract }) {
     const found = {
         exits: [...world.exits.values()].map((e) => {
             const on = world.obstacles.get(`${e.x},${e.y}`);
+            const need = ruleOf(rules.exits.find((r) => r.id === e.exit_id));
             return {
-                id: e.exit_id, side: e.side, x: e.x, y: e.y,
+                id: e.exit_id, side: e.side, x: e.x, y: e.y, need,
                 door: on ? compileAccessRule([{ obstacles: [on] }], lib) : null,
-                need: ruleOf(rules.exits.find((r) => r.id === e.exit_id)),
+                keepsThing: !lockMayReplace(world, on, need),
             };
         }),
         places: [...rules.locations].sort(byPosition).map(ruleOf),
     };
     known.set(key, found);
     return found;
+}
+
+/** The cells beside the way in that a player can step on with what they surely carry (`slot.sure`). */
+function freeSteps(payload, wayIn, slot) {
+    const lib = { ...DEFAULT_OBSTACLES, ...payload.obstacleLib };
+    const on = new Map((payload.obstacles ?? []).map((o) => [`${o.x},${o.y}`, o.id]));
+    return floorBeside(payload, wayIn).filter((cell) => !on.has(cell)
+        || ruleHolds(compileAccessRule([{ obstacles: [on.get(cell)] }], lib), slot.sure));
 }
 
 /**
@@ -808,18 +880,70 @@ function tileSlotFit(entry, ctx, deps) {
     const { payload } = entry;
     const rank = (e) => (e.door ? 2 : 0) + (e.side === ctx.entranceSide ? 0 : 1);
     const ways = ctx.entranceSide ? [...needsFrom(payload, null, deps).exits].sort((a, b) => rank(a) - rank(b)) : [null];
+    const children = ctx.exitPlans ?? [];
     const fit = firstWayThatFits(ways, (wayIn) => {
         if (wayIn?.door && !ruleHolds(wayIn.door, slot.sure)) return { miss: SLOT_MISS.back };
         const from = needsFrom(payload, wayIn, deps);
-        return placeInSlot({
+        const exits = from.exits.filter((e) => e.id !== wayIn?.id);
+        const place = (offered) => placeInSlot({
             slot,
             nItems: (ctx.locationSpecs ?? []).length,
             places: from.places,
-            exits: from.exits.filter((e) => e.id !== wayIn?.id),
-            children: ctx.exitPlans ?? [],
+            exits: offered,
+            children,
             sameWall: ctx.regionParams?.mazeRequireSameWall === true,
             wayInSide: wayIn?.side ?? null,
         });
+        const first = place(exits);
+        if (!wayIn || first.miss) return first;
+        // One step off the way in stays free: a cell no child's exit takes, open to what the player surely carries. (An
+        // opening no child uses is only floor.) When the exits took every one, share them out again without one of them.
+        const steps = freeSteps(payload, wayIn, slot);
+        const takes = (f, cell) => exits.some((e) => f.exits.has(e.id) && `${e.x},${e.y}` === cell);
+        if (steps.some((cell) => !takes(first, cell))) return first;
+        for (const cell of steps) {
+            const again = place(exits.filter((e) => `${e.x},${e.y}` !== cell));
+            if (!again.miss) return again;
+        }
+        return { miss: SLOT_MISS.back };
     });
     return fit.miss ? fit : { wayIn: fit.way, exits: fit.exits, places: fit.places };
+}
+
+/**
+ * One row of free floor under a placed room; everything in it keeps its cell. Draws no rng.
+ * @param {object} world the room's world
+ * @returns {() => void} takes the row away again
+ */
+export function addFreeRow(world) {
+    const { height, tiles } = world;
+    world.height = height + 1;
+    world.tiles = new tiles.constructor(world.width * world.height).fill(TILE_FLOOR);
+    tiles.forEach((tile, i) => { world.tiles[i] = tile; });
+    return () => Object.assign(world, { height, tiles });
+}
+
+/**
+ * Put a lock with `rule` on an exit's cell of a placed room, the plain rule gate `placeFromRules` writes in a generated one.
+ * It replaces an item door that asks for no more; any other thing there stays (`lockMayReplace`), and the plan hangs no
+ * locked child behind it. Draws no rng.
+ * @param {object} world the room's world (`exits` / `obstacles` Maps)
+ * @returns {{gate_id: string, exit_id: string, position: {x: number, y: number}, clear_rule: object} | null} the lock, or
+ *   null when the cell already has a lock with this rule, or a thing that stays
+ */
+export function lockExit(world, exit_id, rule) {
+    const { x, y } = world.exits.get(exit_id);
+    const on = world.obstacles.get(`${x},${y}`);
+    const here = world.obstacleLib?.[on];
+    if (here?.clear_set_type === 'rule' && JSON.stringify(here.clear_rule) === JSON.stringify(rule)) return null;
+    if (!lockMayReplace(world, on, rule)) return null;
+    let n = 0;
+    while (world.obstacleLib?.[`logic_gate_${n}`]) n += 1;
+    const gate_id = `logic_gate_${n}`;
+    world.obstacleLib = {
+        ...world.obstacleLib,
+        [gate_id]: { ...DEFAULT_OBSTACLES.logic_gate, id: gate_id, clear_set_type: 'rule', clear_rule: rule },
+    };
+    world.obstacles.set(`${x},${y}`, gate_id);
+    return { gate_id, exit_id, position: { x, y }, clear_rule: rule };
 }

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { MazeRoomVisualizer } from './mazeRoomVisualizer.js';
+import { makeRomConsole } from './romConsole.testkit.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { createGameStateSingleton } from '../gameState/singleton.js';
@@ -193,9 +194,20 @@ describe('the walker in the panel: Archipelago decides', () => {
         expect(walker()).toMatchObject({ waiting: false, completed: true });
     });
 
-    it('a check that was never sent (the NES view plays) is not waited for', () => {
+    it('in the NES view: the ROM\'s check is sent once and its answer waited for, as in the JS view', () => {
+        const world = corridor();
+        load(world);
+        const rom = makeRomConsole(world, 'R', { published: (what) => sent.push(`the view: ${what}`) });
+        panel._nesView = Object.assign(rom.view, { follow() {}, destroy() {} });
+        bar('instant');
+        expect([sent, rom.pressed, status()]).toEqual([['at 2'], ['E', 'E'], expect.stringMatching(/^Waiting/)]);
+        say({ accept: ['at 2'] });
+        expect([sent, status()]).toEqual([['at 2'], 'Done.']);
+    });
+
+    it('a check that was never sent is not waited for', () => {
         load(corridor());
-        panel._nesView = { destroy() {} };
+        vi.spyOn(MazeRoomUI.prototype, 'apis', 'get').mockReturnValue({});
         bar('instant');
         expect(sent).toEqual([]);
         expect(walker()).toMatchObject({ waiting: false, completed: true });
@@ -492,7 +504,7 @@ describe('the walker in the panel: Archipelago decides', () => {
             load(corridor());
             panel.fogEnabled = true;
             panel._computeVisibleAt = ({ x, y }) => new Set([`${x},${y}`]);
-            panel._resolveButtonExploreTarget = panel._resolveExploreTarget = () => {
+            panel._resolveButtonExploreTarget = () => {
                 // the next cell east, unless the door is in the way and shut
                 const { x } = panel.state.player_pos;
                 if (x >= 5 || (x === 2 && !panel.externalInventory.has('key_red'))) return { alreadyComplete: true };

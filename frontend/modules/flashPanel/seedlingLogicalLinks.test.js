@@ -33,7 +33,7 @@ const TS = MAP.tileSize;
  * ⚠ It stands where the Sword's route link (`level_0__r8c0 -> level_0__r1c6`, plan §5.16 D) stood: the rules arc
  * (`ce1cba867a`) bound L0's stairs to r8c0 and dropped that link, so the Sword's route opens with NO link now.
  */
-const SWORD_LINK = 'level_0__r7c6 -> level_0__r11c19';
+const SWORD_LINK = 'level_0__r7c6 -> level_0__r11c18';
 /**
  * The Swim link out of the start sub-region (the human-walk rows' crossing), DERIVED: the first link out of r7c6 whose
  * rule is a bare Has(Progressive Swim[, n]); `SWIM` is the inventory that opens it.
@@ -279,16 +279,16 @@ describe('the Playback Bot\'s route CREDITS a link (no walk), and the next door 
         const out = b.creditLink(SWORD_LINK);
         expect(out.ok).toBe(true);
         expect(moves(out.effects)).toEqual([expect.objectContaining({ sourceRegion: 'level_0__r7c6',
-            targetRegion: 'level_0__r11c19', exitName: SWORD_LINK, logical: true })]);
-        expect(b.onLoadRegion({ region_id: 'level_0__r11c19', world: world('level_0__r11c19') })
+            targetRegion: 'level_0__r11c18', exitName: SWORD_LINK, logical: true })]);
+        expect(b.onLoadRegion({ region_id: 'level_0__r11c18', world: world('level_0__r11c18') })
             .filter((e) => e.type === 'teleport')).toEqual([]);
         // The player still stands in r7c6's tiles (the link is walked as part of the next door's plan).
         expect(walk(b, tilesOf('level_0__r7c6').slice(0, 3))).toEqual([]);
-        expect(b.region).toBe('level_0__r11c19');
+        expect(b.region).toBe('level_0__r11c18');
         // The teleporter to L12 fires: resolved against the CURRENT sub-region's sidecar.
         const crossing = moves(b.onStateReport('level', 12));
-        expect(crossing).toEqual([expect.objectContaining({ sourceRegion: 'level_0__r11c19', targetRegion: 'level_12__r0c19',
-            exitName: 'level_0__r11c19 -> level_12__r0c19', toLevel: 12 })]);
+        expect(crossing).toEqual([expect.objectContaining({ sourceRegion: 'level_0__r11c18', targetRegion: 'level_12__r0c19',
+            exitName: 'level_0__r11c18 -> level_12__r0c19', toLevel: 12 })]);
     });
 
     it('refuses a link out of another region, and a link the gate keeps closed — by name', () => {
@@ -298,7 +298,7 @@ describe('the Playback Bot\'s route CREDITS a link (no walk), and the next door 
         const [elsewhere, [foreign]] = [...MAP.links.entries()].find(([from]) => from.startsWith('level_0__') && from !== 'level_0__r7c6');
         expect(b.creditLink(foreign.name)).toMatchObject({ ok: false,
             reason: expect.stringContaining(`leaves ${elsewhere}, but the AP region is level_0__r7c6`) });
-        const closed = b.creditLink('level_0__r7c6 -> level_0__r11c19');
+        const closed = b.creditLink('level_0__r7c6 -> level_0__r11c18');
         expect(closed.ok).toBe(false);
         expect(closed.reason).toContain('is closed');
         expect(b.region).toBe('level_0__r7c6');
@@ -311,8 +311,8 @@ describe('a door fired from a SIBLING sub-region (no position read saw the seam)
         const b = standing('level_0__r7c6', { 'Progressive Sword': 1 });
         const effects = moves(b.onStateReport('level', 12));
         expect(effects.map((m) => [m.sourceRegion, m.targetRegion, !!m.logical])).toEqual([
-            ['level_0__r7c6', 'level_0__r11c19', true],
-            ['level_0__r11c19', 'level_12__r0c19', false],
+            ['level_0__r7c6', 'level_0__r11c18', true],
+            ['level_0__r11c18', 'level_12__r0c19', false],
         ]);
         // ⚖ rules `ce1cba867a`: the L2 stairs are r8c0's OWN door now — one crossing, no logical hop, no item.
         const stairs = standing('level_0__r7c6', {});
@@ -321,7 +321,7 @@ describe('a door fired from a SIBLING sub-region (no position read saw the seam)
     });
 
     it('⛔ a sibling behind a CLOSED link is not credited: no logical hop, no move to the sibling\'s door', () => {
-        // r11c19's teleporter goes to L12; r7c6 reaches r11c19 only by Sword / Ghost Spear.
+        // r11c18's teleporter goes to L12; r7c6 reaches r11c18 only by Sword / Ghost Spear.
         const b = standing('level_0__r7c6', {});
         const effects = b.onStateReport('level', 12);
         expect(moves(effects)).toEqual([]);
@@ -343,7 +343,7 @@ describe('a door fired from a SIBLING sub-region (no position read saw the seam)
         expect(toPit.map((e) => e.type)).toEqual(['warn']);
         const armed = standing('level_0__r7c6', { 'Progressive Sword': 1 });
         expect(moves(armed.onStateReport('level', 12)).map((m) => m.targetRegion))
-            .toEqual(['level_0__r11c19', 'level_12__r0c19']);
+            .toEqual(['level_0__r11c18', 'level_12__r0c19']);
     });
 });
 

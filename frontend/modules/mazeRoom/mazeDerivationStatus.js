@@ -164,7 +164,7 @@ export const MAZE_DERIVATION_STATUS = Object.freeze({
             row('derives', 'the engine prices it; the rule is checked against the engine\'s walk for tool-made pulser rooms (mazeMechanismExport.test.js), from every open tile; 0 corpus')),
     }),
     moving_hazard: Object.freeze({
-        unpriced: row('derives', 'verified per export: the hazard rule (mazeHazardRule.hazardReachRule) is the native reach, `step` plus `hazardRuntime` time-expanded, phase 0 on entry, waits bounded by the LCM, ANDed onto the engine rule and checked over every inventory of the room\'s axis; past a bound (an unreadable hazard or axis, an axis over 10, a search over its state cap) the export refuses by name'),
+        unpriced: row('derives', 'verified per export: the hazard rule (mazeHazardRule.hazardReachRule) is the native reach, `step` plus `hazardRuntime` time-expanded, phase 0 on entry, waits bounded by the LCM, ANDed onto the engine rule and checked over every inventory of the room\'s axis; a condition the axis cannot read counts as one item; past a bound (an unreadable hazard, an axis over 10, a search over its state cap) the export refuses by name'),
         priced: row('refuse', 'the runtime refuses an item-action world with hazards by name (`planItemActions`)'),
     }),
     /* ── Seedling features the maze does not model (fidelity fences); no maze edit half declares them. ── */

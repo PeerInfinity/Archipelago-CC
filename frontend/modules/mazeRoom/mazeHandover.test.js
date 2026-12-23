@@ -6,6 +6,7 @@ import { _testOnly_resetModuleState } from './index.js';
 import * as E from './mazeRoomEngine.js';
 import { SWORD, SWORD_ACTION_LIB } from './mazeItemActions.fixtures.js';
 import { keyToMazeEntry } from './mazeKeys.js';
+import { projectActions } from './mazeQueueExecutor.js';
 import { mazeObstacleMemory } from './mazeObstacleMemory.js';
 import { createGameStateSingleton, getGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
@@ -371,6 +372,55 @@ describe('what the walker reports', () => {
             expect(p.state.blocks).not.toEqual(fresh);
         }
     }, 30000);
+});
+
+describe('what the walker writes into the list of actions (⚖ the maintainer 2026-12-23, e0500d8a)', () => {
+    const list = (p) => { const { cursor, entries } = p._mazeQueue.snapshot(); return { cursor, recorded: projectActions(entries) }; };
+    const changed = (field) => (m, s0) => JSON.stringify(m[field]) !== JSON.stringify(s0[field]);
+    const crosses = (n) => (m) => (E.sharedWorldOwnerAt(level.world, m.player_pos.x, m.player_pos.y) ?? n) !== n;
+    it.each([
+        ['a pushed block', () => levelsWhere(changed('blocks'), 2, (p) => p.state.blocks?.length > 0), /move/],
+        ['a turn and a use of an item', () => levelsWhere(more('broken'), 2), /use/],
+        ['a button that stays pressed', () => levelsWhere(more('latched'), 1, (p) => !!p.state.latched), /move/],
+        ['an inner line of a level', () => [LEVELS.map((n) => {
+            const p = level(n);
+            if (!(p.world.sharedWorld?.regions?.length > 1)) return null;
+            level.world = p.world;
+            const to = seek(p, crosses(n));
+            return to && [n, to];
+        }).find(Boolean)], /cross/],
+    ])('%s: what the same steps by key press leave there', (_what, find, kind) => {
+        for (const [n, inputs] of find()) {
+            const byHand = level(n);
+            press(byHand, ...inputs);
+            const p = level(n);
+            const v = p._visualizer;
+            v._externallyControlled = true;
+            Object.assign(v, { _target: { x: 0, y: 0 }, _plan: [...inputs], _planIdx: 0 });
+            for (let i = 0; i < inputs.length; i++) v.step();
+            expect(roomOf(p.state)).toEqual(roomOf(byHand.state));
+            expect(list(p)).toEqual(list(byHand));
+            expect(list(p).recorded.map((e) => e.actionType).join()).toMatch(kind);
+            expect(p.currentRegionId).toBe(byHand.currentRegionId);
+        }
+    }, 60000);
+
+    it('a check on the way: told once, and in the list the step is a move, as by key press', () => {
+        const told = (walk) => {
+            const w = room();
+            w.items = new Map([['3,2', 'thing']]);
+            w.itemLocationNames = new Map([['3,2', 'the check']]);
+            const p = panelIn(w);
+            p.externalInventory = new Map();
+            p.externalCheckedLocations = new Set();
+            walk(p);
+            const calls = MazeRoomUI.moduleApis.dispatcher.publish.mock.calls.filter(([e]) => e === 'system:locationCheck');
+            return [at(p.state), calls.map(([, d]) => d.locationName), list(p)];
+        };
+        const byHand = told((p) => press(p, 'E', 'E', 'E'));
+        expect(byHand.slice(0, 2)).toEqual(['4,2', ['the check']]);
+        expect(told((p) => { p._visualizer.walkToTile({ x: 4, y: 2 }); walk(p); })).toEqual(byHand);
+    });
 });
 
 describe('during an automatic walk the keys do nothing (⚖ the maintainer 2026-12-21)', () => {
@@ -794,8 +844,8 @@ describe('the same room loaded again is a new room', () => {
             expect(answers).toEqual(who.startsWith('the Loop queue') ? [false] : []);
         });
 
-        // an Explore of the button never goes out
-        it.each(Object.keys(WALKS).filter((who) => who !== 'an Explore'))('%s, out through an exit that leads back to its own room: one region move, the queue told once', (who) => {
+        // an Explore never goes out
+        it.each(Object.keys(WALKS).filter((who) => !who.endsWith('Explore')))('%s, out through an exit that leads back to its own room: one region move, the queue told once', (who) => {
             const start = who === 'the Loop queue, to an exit'
                 ? (p) => p._onLoopsSubstrateActionBegan({ action: { ...EXIT, destinationRegion: 'A' } }) : WALKS[who];
             const { p } = underWay(start, { leadsTo: 'A' });

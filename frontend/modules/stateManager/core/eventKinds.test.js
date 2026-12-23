@@ -18,7 +18,7 @@ import { autoCollectsEvent, playerChecksEvent, EVENT_KIND_POLICY } from './event
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const PRESETS = join(REPO, 'frontend', 'presets');
 const RULES = JSON.parse(readFileSync(join(PRESETS, 'seedling_playthrough/AP_1/AP_1_rules.json'), 'utf8'));
-const ROCK = 'L0 flag 1: breakablerock@288,176 cleared';
+const ROCK = 'L0 flag 4: breakablerock@80,112 cleared';
 
 describe('autoCollectsEvent — the policy', () => {
     it('no kind keeps today\'s behaviour; game_state and any unknown kind are never auto-collected', () => {
@@ -76,7 +76,7 @@ describe('the REAL stateManager reachability pass, in node', () => {
         expect(sm.checkedLocations.has(ROCK)).toBe(false);
         expect(sm.inventory[ROCK] ?? 0).toBe(0);
         // the rock is still crossed from the room (a plain crossing keeps its item rule)
-        expect(sm.isRegionReachable('level_0__r11c19')).toBe(true);
+        expect(sm.isRegionReachable('level_0__r6c5')).toBe(true);
     });
 
     it('fail-closed: an UNKNOWN kind is not collected either', async () => {

@@ -67,6 +67,8 @@
  * one tier later when the kept final sphere has a non-goal item. Default: a
  * GOAL-ONLY final sphere is reverted (dropped) and the new sphere takes its
  * place; a multi-item final relocates the goal forward (depth + 1).
+ * An append whose world would come out wrong is refused, as in the panel: the
+ * run fails with the reason and writes no envelope and no rules.json.
  *
  * Sphere-major batches (--spheres-per-batch < sphere count): the pipeline LOOPS
  * the middle four phases per batch — plan → { allocate → topology → items →
@@ -117,6 +119,7 @@ import {
     WORLD_SETTING_KEYS, assertWorldNumbers, attachEnvelopeContent, contentListOf, effectiveContentStack, loadContentSet,
 } from '../../frontend/modules/procgenPipeline/worldContent.js';
 import { nodePackIo } from '../../frontend/modules/contentPacks/nodePackIo.js';
+import { openedRoomsRefusal, unsaidSettingsSentence } from '../../frontend/modules/procgenPipeline/openedRooms.js';
 
 /* ⛓ FLAG-REFUSAL-1: help only. An unknown flag is refused by cliRun/cliFlags here (exit 1, `usage`,
  * and the --json-status file), so argvHelp's generic refusal (exit 2, no status) must not run first. */
@@ -398,8 +401,7 @@ async function main(status) {
     checkSubstrateIds(args, SUBSTRATE_CHECK);
 
     // Load or create the envelope. `append` accepts EITHER a saved envelope or a
-    // bare finished rules.json (reconstructed via its embedded sphere_tree —
-    // procedural substrates only; zone substrates must use a saved envelope).
+    // bare finished rules.json (reconstructed via its embedded sphere_tree).
     let env;
     if (sub === 'append') {
         if (!args.input) throw new UsageError('append requires -i <rules.json | envelope.json>');
@@ -417,10 +419,18 @@ async function main(status) {
     } else {
         throw new UsageError(`step '${sub}' requires -i <envelope.json> (or start with 'plan')`);
     }
+    if (sub === 'append') {
+        const refusal = openedRoomsRefusal(env.config, 'append');
+        if (refusal) throw new UsageError(refusal);
+        const unsaid = unsaidSettingsSentence(env.config);
+        if (unsaid) process.stderr.write(`[sphere-step] ${unsaid}\n`);
+    }
     // --params overrides the carried config knobs.
     if (args.paramsFile) Object.assign(env.config, readJson(args.paramsFile, '--params'));
     // ⛓ CONTENT SETS C3 — a resumed or rebuilt envelope carries its content list, not the set: re-attach it.
     await attachEnvelopeContent(env, nodePackIo());
+    // A bare rules.json is compiled first, as the panel does: an append that is refused names what was wrong before it.
+    if (sub === 'append' && !env.compile && [null, 'compile'].includes(nextSphereStep(env))) await runStep('compile', env);
 
     const onProgress = (ev) => {
         if (ev?.type) process.stderr.write(`  · ${ev.type}\n`);

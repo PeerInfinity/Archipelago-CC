@@ -47,9 +47,10 @@ describe('probe-seedling-whole-game-certify — the ER arm\'s own baseline (ER E
         const a = arm();
         a.problems = [...a.problems, 'level_9 → level_8 holding []: derived true, atlas false'];
         expect(baselineDrift(a, expected).drift).toEqual(['problem only measured: level_9 → level_8 holding []: derived true, atlas false']);
-        const b = arm();
-        const gone = b.problems.shift();
-        expect(baselineDrift(b, expected).drift).toEqual([`problem only pinned: ${gone}`]);
+        // The pinned row is PLANTED: the committed baseline may name none (rules-l16-stairs-moved left it empty).
+        const gone = 'level_7 → level_6 holding []: derived false, atlas true';
+        const pinned = { ...expected, problems: [...expected.problems, { row: gone, $why: 'planted' }] };
+        expect(baselineDrift(arm(), pinned).drift).toEqual([`problem only pinned: ${gone}`]);
         const c = arm();
         c.accepted.pop();
         c.threw.push('shard 0: boom');

@@ -10,7 +10,7 @@
 // gate job of its own; check-cli-sphere-config.mjs (still @ci-box as a gate)
 // runs here as one row.
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -106,6 +106,14 @@ describe.concurrent('the CLI contract', () => {
         expectEnvelope(readJson(tmp('sphere-append.json')), 'sphere-envelope', 'append');
     }, T);
 
+    it('sphere-step append: a world that would come out wrong is refused with the reason, and nothing is written', async () => {
+        const r = await cli('sphere-step', ['append', '-i', join(REPO, 'frontend/presets/procgen_topdown/AP_1/AP_1_rules.json'),
+            '--items', 'key_red=1', '-o', tmp('refused.json'), '--rules-out', tmp('refused.rules.json')]);
+        expect(r.code).toBe(EXIT.internal);
+        expect(r.stderr).toContain("It didn't follow its own sphere plan before either.");
+        expect([tmp('refused.json'), tmp('refused.rules.json')].filter(existsSync)).toEqual([]);
+    }, T);
+
     it('spiral-step: every step chained, then the rules', async () => {
         let prev = null;
         for (const step of SPIRAL_STEPS) {
@@ -193,6 +201,25 @@ describe.concurrent('the CLI contract', () => {
             expect(s.code, tool).toBe(EXIT.ok);
             expect(() => ajv20.compile(JSON.parse(s.stdout)), tool).not.toThrow();
         }
+    }, T);
+
+    it('sphere-step append on a finished file with rooms of the real Seedling map: refused in one sentence, nothing written', async () => {
+        const file = join(REPO, 'frontend/presets/seedling_atlas_host/AP_1/AP_1_rules.json');
+        const r = await cli('sphere-step', ['append', '-i', file, '--items', 'key_red=1', '-o', tmp('seedling-append.json')]);
+        expect(r.code, r.stderr).toBe(EXIT.usage);
+        expect(r.stderr).toContain('Each can be used only once, and the panel can\'t tell from the file which ones are used, so a sphere can\'t be appended to it.');
+        expect(() => readJson(tmp('seedling-append.json'))).toThrow(/ENOENT/);
+    }, T);
+
+    it('sphere-step: a finished Bounce world is appended to; its file and envelopes match their schemas', async () => {
+        const grown = await cli('sphere-step', ['run', '--from', 'plan', '--to', 'compile', '--seed', '1', '--quota', 'bounce=99', '--start', 'bounce',
+            ...['Right arrow', 'Left arrow', 'Springs', 'Jetpacks', 'Blue platforms', 'Brown platforms', 'Victory'].flatMap((i) => ['--items', `${i}=1`]), '--victory', 'Victory', '-o', tmp('bounce.json'), '--rules-out', tmp('bounce-rules.json')]);
+        expect(grown.code, grown.stderr).toBe(EXIT.ok);
+        expect(Object.keys(readJson(tmp('bounce-rules.json')).procgen_metadata['1'].room_settings)).toEqual(['bounce']);
+        const a = await cli('sphere-step', ['append', '-i', tmp('bounce-rules.json'), '--items', 'Springs=1', '-o', tmp('bounce-append.json'), '--rules-out', tmp('bounce-append-rules.json')]);
+        expect(a.code, a.stderr).toBe(EXIT.ok);
+        expectEnvelope(readJson(tmp('bounce-append.json')), 'sphere-envelope', 'append');
+        expectRules(readJson(tmp('bounce-append-rules.json')));
     }, T);
 
     it('list-substrates --json: every registered entry with its layouts', async () => {

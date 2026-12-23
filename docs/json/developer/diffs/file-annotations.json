@@ -232,6 +232,12 @@
                 {"title": "Diff", "path": "docs/json/developer/diffs/diff-files/alttp-bunny-rules.diff"}
             ]
         },
+        "worlds/kh2/OpenKH.py": {
+            "description": "The description of the generated mod no longer contains the date and time, for deterministic JSON export.",
+            "links": [
+                {"title": "Diff", "path": "docs/json/developer/diffs/diff-files/world-minor-fixes.diff"}
+            ]
+        },
         "worlds/landstalker/Hints.py": {
             "description": "Changed `list(set(...))` to `sorted(set(...))` for deterministic hint ordering before seeded shuffle.",
             "links": [

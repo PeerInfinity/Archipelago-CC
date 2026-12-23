@@ -326,7 +326,7 @@ describe('L43 — clean; its locations wait for five Totem Shards', () => {
  * ⛓ SPHERE 6.1 (session tile-primitives-lightpoles, ⚖ 2026-10-28 "L64 + every pole", "Rope-shaped, stances"): L64, and every LightPole
  * whose light kills a DarkTrap is laid in its level's world — the DarkTraps one obstacle (their `hit()` is empty), opened by a Spear
  * thrust from one of the pole's STANCES (`struck_from`, the rules' own `poleThrustStances`: a pole's bob box is no cell) or by the event
- * that lights it. L62's is lit from L63's ButtonRoom (`opened_by`); L63's flags 6/7 are lit in their own room, so their events are now
+ * that lights it. L62's is lit from L63's ButtonRoom too (⛓ rules-pole-credits: and earned by a thrust in L62, so it is its own `event`); L63's flags 6/7 are lit in their own room, so their events are now
  * produced and carried (⛔ overturns sphere-order-7's "the in-room poles are not carried"). L62 is ONE region, and the rules price its
  * pocket's doors (the L64 landing) on Or(the press, Ghost Spear): the certifier prices a landing only at inventories an AP crossing that
  * lands there admits.
@@ -359,8 +359,9 @@ describe('L61–L64 — the poles are laid; the press lights L62\'s, L63\'s in-r
         const rules = compile(LV);
         const e = pole(rules, 'level_62', 'pole_120_200');
         // ⛓ RULES l63-pole-crossings: and by a Ghost Sword swing from its own stances (`POLE_GHOST_ARM`).
-        expect(e).toMatchObject({ kind: 'pole', at: '7,13', opened_by: F0, struck_by: ['spear', 'ghostsword'], clear_set: [['lit_120_200']] });
-        expect(e.event).toBeUndefined();
+        expect(e).toMatchObject({ kind: 'pole', at: '7,13', event: F0, side: 'level_62', struck_by: ['spear', 'ghostsword'], clear_set: [['lit_120_200']] });
+        // ⛓ rules-pole-credits: the thrust earns the press's event here (its CREDIT), so the pole carries it as its own.
+        expect(e.opened_by).toBeUndefined();
         expect(e.struck_from.spear).toEqual(['8,10,S', '8,11,S', '7,12,E', '7,12,N', '8,12,W', '8,12,S', '7,14,N']);
         expect(rules.preset_sidecars['1'].level_62.playable_payload.obstacles.filter((o) => o.id === 'pole_120_200')).toEqual([{ x: 7, y: 13, id: 'pole_120_200' }]);
         const out = certify(LV);
@@ -375,12 +376,12 @@ describe('L61–L64 — the poles are laid; the press lights L62\'s, L63\'s in-r
         const rules = compile(LV);
         expect(pole(rules, 'level_63__r0c1', 'pole_48_272')).toMatchObject({ at: '2,17', event: F6 });
         expect(pole(rules, 'level_63__r0c1', 'pole_112_272')).toMatchObject({ at: '8,17', event: F7 });
-        expect(pole(rules, 'level_63__r0c1', 'pole_64_88')).toMatchObject({ at: '4,6', opened_by: F1 });
+        expect(pole(rules, 'level_63__r0c1', 'pole_64_88')).toMatchObject({ at: '4,6', event: F1, side: 'level_63__r0c1' });
         const out = certify(LV);
         expect(line(out, `level_63__r10c2@${F6}=`)).toBe(SPEAR);
         expect(line(out, `level_63__r6c9@${F7}<level_63__r0c1=`)).toBe(SPEAR);
         const names = Object.values(rules.regions['1']).flatMap((r) => (r.locations ?? []).map((l) => l.name));
-        expect(names.filter((n) => /lightpole/.test(n)).sort()).toEqual([F0, F1, F6, F7].sort());
+        expect(names.filter((n) => /lightpole/.test(n)).sort()).toEqual([F0, F1, F6, F7, `${F0} (from level_62)`, `${F1} (from level_63__r0c1)`].sort());
     }, 180_000);
 
     it('a mutant without the pole (its DarkTrap gone) is caught: the world walks L62 → L64 empty-handed', () => {
@@ -453,17 +454,23 @@ describe('L100–L102 — L101\'s pole event is priced where the rules place it'
  *     probe agrees: dry 0/3, wet 3/3). ⚖ the user: "Going from L3 to L111 requires swim, and the rules should model that". It was
  *     pinned OPEN by name here until ⛓ RULES rules-certifier-tail (⚖ 2026-11-02 "Yes, land it"): a door now costs what EVERY way
  *     onto its tile pays (`chargeNecessaryApproaches`), so the rules charge the Swim too and the row closes. The mutant below is now the
- *     control: drop that Swim and the row reopens.
+ *     control: drop that Swim and the row reopens. ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): the exit stands on two floor tiles of
+ *     its own now (level_3__r4c0), free to and from L111; the ghost rock and the water are the way INTO them, so the row and its
+ *     mutant are r0c4 → r4c0's.
  */
-describe('L107–L114 — sphere 11.6 certifies, the L3 → L111 water approach charged its Swim', () => {
+describe('L107–L114 — sphere 11.6 certifies, the water before L3\'s west exit charged its Swim', () => {
     const LV = ['level_3', 'level_101', 'level_102', 'level_107', 'level_108', 'level_109', 'level_111', 'level_112', 'level_113', 'level_114'];
-    const L3_L111 = 'level_3__r0c4 → level_111 holding [Ghost Spear,Ghost Sword Fusion,Progressive Sword]: derived false, atlas true';
+    const INTO_POCKET = 'level_3__r0c4 → level_3__r4c0 holding [Ghost Spear,Ghost Sword Fusion,Progressive Sword]: derived false, atlas true';
 
-    it('the cut certifies with no problem; the world prices the water approach And(rock, Swim), as the rules now do', () => {
+    it('the cut certifies with no problem; the world prices the way to the exit And(rock, Swim), as the rules do, and the exit itself free', () => {
         const out = certify(LV);
         expect(out.problems).toEqual(openRows(LV));
         expect(out.accepted).toEqual([]);
-        expect(line(out, 'level_3__r0c4->level_111=')).toBe(JSON.stringify([['Ghost Spear', 'Ghost Sword Fusion', 'Progressive Swim', 'Progressive Sword']]));
+        const cost = JSON.stringify([['Ghost Spear', 'Ghost Sword Fusion', 'Progressive Swim', 'Progressive Sword']]);
+        expect(line(out, 'level_3__r0c4>level_3__r4c0=')).toBe(cost);
+        expect(line(out, 'level_3__r4c0>level_3__r0c4=')).toBe(cost);
+        expect(line(out, 'level_3__r4c0->level_111=')).toBe(FREE);
+        expect(line(out, 'level_111->level_3__r4c0<@18,11=')).toBe(FREE);
     }, 300_000);
 
     it('L107 lays no piece and both its crossings are free', () => {
@@ -474,13 +481,14 @@ describe('L107–L114 — sphere 11.6 certifies, the L3 → L111 water approach 
         expect(rules.regions['1'].level_107.exits.map((e) => e.access_rule)).toEqual([{ rule: 'True_' }, { rule: 'True_' }]);
     }, 180_000);
 
-    it('the rules exit charges the Swim; a mutant that drops it reopens the row (the world stays right)', () => {
+    it('the rules charge the Swim on the way to the exit; a mutant that drops it reopens the row (the world stays right)', () => {
         const rules = structuredClone(compile(LV));
-        const exit = rules.regions['1'].level_3__r0c4.exits.find((e) => e.connected_region === 'level_111');
-        expect(exit.access_rule.children[1]).toEqual({ rule: 'Has', args: { item_name: 'Progressive Swim' } });
-        exit.access_rule = exit.access_rule.children[0];
+        const exit = rules.regions['1'].level_3__r0c4.exits.find((e) => e.connected_region === 'level_3__r4c0');
+        const isSwim = (c) => c.args.item_name === 'Progressive Swim';
+        expect(exit.access_rule.children.filter(isSwim)).toHaveLength(1);
+        exit.access_rule.children = exit.access_rule.children.filter((c) => !isSwim(c));
         const out = certifyPlaythroughMaze(rules, HELPERS, { native: true, atlas: ATLAS, regions: ['level_3__r0c4'] });
-        expect(out.problems).toEqual([L3_L111]);
+        expect(out.problems).toEqual([INTO_POCKET]);
     }, 180_000);
 });
 

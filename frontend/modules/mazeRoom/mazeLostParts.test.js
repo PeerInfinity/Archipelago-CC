@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import { tileGridDeserializer } from '../shared/procgen/adapterPrimitives.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { arrivedFromFor, buildWarehouse } from '../procgenPlayer/procgenPlayerEngine.js';
 import { mazeSpawn } from './mazeArrival.js';
@@ -40,8 +41,8 @@ describe('what a room loses, in plain words', () => {
         ['both', { obstacleLib: gateLib, entry_gates: [{ x: 4, y: 1, dir: 'W', gate: 'g' }, { x: 5, y: 1, dir: 'W', gate: null }] }, ['one-sided locks', 'one-way steps']],
         ['a pull', { obstacleLib: gateLib, pulls: [{ x: 4, y: 2, from: [{ x: 4, y: 1 }], gate: 'g' }] }, ['traps that pull you in']],
         ['a pulser', { ...BUTTON, pulsers: [{ x: 5, y: 3, token: 'T', reach: [{ x: 5, y: 2 }] }] }, ['buttons', 'pulsers']],
-        ['a tile that is only a look', { tileKinds: [{ x: 4, y: 2, kind: 'pack:terrain/rug' }] }, ['special tiles']],
-        ['a character', { things: [{ id: 'n', x: 4, y: 2, kind: 'character', concept: 'c', name: 'N' }] }, ['characters']],
+        ['a tile that is only a look', { tileKinds: [{ x: 4, y: 2, kind: 'pack:terrain/rug' }] }, null],
+        ['a character', { things: [{ id: 'n', x: 4, y: 2, kind: 'character', concept: 'c', name: 'N' }] }, null],
         ['an object and a note', { things: [{ id: 'n', x: 4, y: 2, kind: 'info', concept: 'c', name: 'N' }, { id: 'o', x: 5, y: 2, kind: 'object', concept: 'c', name: 'O' }] }, ['objects', 'notes']],
     ])('%s', (_, extra, parts) => {
         expect(lossOf(open(extra))).toEqual(parts && { parts, unnamed: [], handRules: false });
@@ -102,7 +103,9 @@ const COMMITTED = readdirSync(PRESETS, { recursive: true }).filter((f) => f.ends
 
 describe('the committed rooms', () => {
     const MECHANISMS = ['blocks', 'buttons', 'traps', 'pulls', 'pulsers', 'entry_gates', 'tileKinds', 'things'];
-    const holdsOne = (p) => MECHANISMS.some((k) => p[k]?.length > 0) || p.obstacles.some((o) => p.obstacleLib?.[o.id]?.struck_by);
+    // a character on its own, and a tile that is only a look, are kept (⚖ the maintainer 2026-12-20)
+    const kept = (k, r) => (k === 'things' && r.kind === 'character') || (k === 'tileKinds' && [undefined, 'blocked'].includes(r.pass));
+    const holdsOne = (p) => MECHANISMS.some((k) => p[k]?.some((r) => !kept(k, r))) || p.obstacles.some((o) => p.obstacleLib?.[o.id]?.struck_by);
 
     it('exactly those that hold a mechanism are refused, each with a plain name for every part', () => {
         const bins = { refused: 0, placed: 0 };
@@ -141,9 +144,9 @@ describe('the committed rooms', () => {
 
 describe('the check itself', () => {
     const deps = { place: MAZE.deserializeWorld, write: MAZE.serializeWorld, read: MAZE.deserializeWorld };
-    it('follows the loader a placement uses: with the registry\'s fuller one a special tile is kept', () => {
+    it('follows the loader it is given: with the engine\'s a special tile is lost, with the registry\'s it is kept', () => {
         const p = open({ tileKinds: [{ x: 4, y: 2, kind: 'pack:terrain/rug' }] });
-        expect(lossOf(p).parts).toEqual(['special tiles']);
+        expect(mazePlacementLoss(p, { ...deps, place: tileGridDeserializer }).parts).toEqual(['special tiles']);
         expect(mazePlacementLoss(p, deps)).toBe(null);
     });
     it('follows the writer: what it starts to keep is no longer lost, what it stops keeping is', () => {

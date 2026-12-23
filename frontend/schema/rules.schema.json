@@ -439,6 +439,13 @@
               "uniqueItems": true,
               "description": "The world's OWN content stack: the pack ids (`frontend/packs/`) it named in `params.content`, laid after the default packs of the substrates in its mix (content sets C3; `procgenPipeline/worldContent.js` `effectiveContentStack`). Producers: procgenPipeline/sphereSteps.js and topDownSteps.js via `recordedContentOf` (omitted entirely when the world names none: the default packs are derivable from the mix and are not recorded). Read back by `rebuildEnvelopeFromRulesJson` into `regionParams.content`."
             },
+            "tilePacks": {
+              "type": "array",
+              "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+              "minItems": 1,
+              "uniqueItems": true,
+              "description": "The packs of the special tiles (rugs, pillars) that rooms from a room pack brought into this world, when neither `exists` nor `content` names them. For drawing only: the Maze Room panel and the composite map take those tiles' pictures from them, and the generator never reads it. Sorted, worked out from the slot's `preset_sidecars` at every write (procgenPipeline/worldContent.js `tilePacksToRecord`). Producers: procgenPipeline/procgenPipelineEngine.js `buildRulesJson` and apworldEditor/rulesDocOps.js. Absent when no room needs it."
+            },
             "introductions": {
               "type": "object",
               "description": "How many regions configured to introduce an item of their own (a generated Seedling room asked for a key gate) got one, and why the rest did not (procgen-region-introduced, 2026-11-03: the user, on a room configured for a key gate that got none, \"Accept, and report it\"). `requested` counts the regions whose substrate declares `itemIntroduction` with a non-empty `introducibleItems(params)`; `placed` the ones that hold an item they introduced; `notPlaced` the rest by reason, the names declared ONCE in procgenCore/itemIntroduction.js `INTRODUCTION_NOT_PLACED_REASONS` (last-wave-of-plan, batch-boundary, no-host, filler-region, not-drawn). Producer: procgenPipeline/procgenPipelineEngine.js `buildRulesJson` (`introductionReport`, folded from the note each driver leaves on the regions it builds). ABSENT, never empty, when no region was configured, so every other world's metadata is unchanged.",
@@ -459,6 +466,13 @@
                 "requested": {"type": "integer", "minimum": 1},
                 "placed": {"type": "integer", "minimum": 0},
                 "notPlaced": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}}
+              }
+            },
+            "room_settings": {
+              "type": "object",
+              "description": "The settings a sphere-grown world's rooms were made with, by substrate id, defaults included. Only for substrates whose rooms have no floor to read back (their registry entry names `roomSettingsIn`) and only when the sphere tree has a room the substrate built itself. Producer: procgenPipeline/sphereSteps.js `stepCompile` (procgenPipeline/openedRooms.js). A sphere-grown file with such rooms and no entry for them was made before this was recorded, or grown from such a file. Consumer: the sphere-growth rebuild.",
+              "additionalProperties": {
+                "type": "object"
               }
             },
             "substrate_configs": {

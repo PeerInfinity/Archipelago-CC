@@ -65,13 +65,13 @@ describe('a location INSIDE an item-gated solid is charged that solid', () => {
 });
 
 describe('the sealed exits keep their charges', () => {
+    // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): L3's door to L111 leaves the list, the ghost rock stands beside it now, not on it.
     it('the same departures are charged their own cell, plus L113\'s two now from the general rule', () => {
         expect([...sealedDoorsCharged].sort()).toEqual([
             'level_113/out_teleporter_112_0',
             'level_113/out_teleporter_128_0',
             'level_24/out_teleporter_32_144',
             'level_24/out_teleporter_48_144',
-            'level_3/out_teleporter_0_64',
             'level_30/out_pit_3_34',
             'level_32/out_pit_14_5',
             'level_32/out_pit_15_5',

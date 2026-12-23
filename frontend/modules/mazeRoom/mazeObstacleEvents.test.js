@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import {
-    INPUT_E, createState, deserializeMazeWorld, detectStepEvents, isExit, latchCells, mazeVisitedKey, sharedWorldOwnerAt, sidedOpeners, step, worldInputs,
+    INPUT_E, USE_PREFIX, createState, deserializeMazeWorld, detectStepEvents, isExit, latchCells, mazeVisitedKey, sharedWorldOwnerAt, sidedOpeners, step, worldInputs,
 } from './mazeRoomEngine.js';
 import { inputsToEntries } from './mazeAutopather.js';
 import { createLabStrikeTool } from './mazeLabStrikeTools.js';
@@ -18,6 +18,7 @@ import { room } from './mazeDerivationStatus.fixture.js';
 import { applyEditOp } from './mazeRoomEditor.js';
 import { projectActions } from './mazeQueueExecutor.js';
 import { createObstacleEventCollector, obstacleEventsOpened, snapshotHoldsEvent } from './mazeObstacleEvents.js';
+import { makeRomConsole } from './romConsole.testkit.js';
 import { RULES, WAREHOUSE } from './tileArrival.fixture.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
@@ -30,19 +31,29 @@ const EVENTS = GAME_STATE.filter((l) => l.credit_of === undefined).map(({ name, 
 const CREDITS = GAME_STATE.filter((l) => l.credit_of !== undefined);
 const REAL_ITEMS = Object.values(RULES.items['1']).filter((i) => !i.event);
 
-/** name -> { world, group } (the group from what the maze holds, not from a list here). */
-const PLACES = new Map();
-for (const world of new Set([...WAREHOUSE.keys()].map((r) => WAREHOUSE.get(r).world))) {
-    for (const id of new Set(world.obstacles.values())) {
+/** What `world` holds that gives the event `name` (from the world, not from a list here), or null. */
+function groupIn(world, name) {
+    for (const id of new Set(world?.obstacles?.values() ?? [])) {
         const entry = world.obstacleLib[id];
-        if (entry.event) PLACES.set(entry.event, { world, group: 'strike' });
-        for (const ev of entry.events ?? []) PLACES.set(ev.name, { world, group: entry.struck_by ? 'rock' : 'door' });
+        if (entry.event === name) return 'strike';
+        if ((entry.events ?? []).some((ev) => ev.name === name)) return entry.struck_by ? 'rock' : 'door';
     }
-    for (const c of latchCells(world)) if (c.entry.latch.event) PLACES.set(c.entry.latch.event, { world, group: 'button' });
-    for (const name of world.itemLocationNames.values()) {
-        if (EVENTS.some((e) => e.name === name)) PLACES.set(name, { world, group: 'pickup' });
-    }
+    if (world && latchCells(world).some((c) => c.entry.latch.event === name)) return 'button';
+    return [...world?.itemLocationNames?.values() ?? []].includes(name) ? 'pickup' : null;
 }
+/**
+ * Where an event is earned in ONE region: { name, region, world, group }. ⛓ rules-pole-credits: an event can have a place in
+ * more than one room (a pole struck where it stands, or lit by a button elsewhere), so a place is asked per region, and the
+ * two may be of different groups. null when the region's world holds nothing that gives it.
+ */
+function placeIn(region, name) {
+    const world = WAREHOUSE.get(region)?.world;
+    const group = groupIn(world, name);
+    return group && { name, region, world, group };
+}
+/** name -> the event's OWN place; a credit's place is the event, earned in the credit's region. */
+const PLACES = new Map(EVENTS.map((e) => [e.name, placeIn(e.region, e.name)]).filter(([, place]) => place));
+const CREDIT_PLACES = CREDITS.map((c) => ({ credit: c, place: placeIn(c.region, c.credit_of) }));
 
 /** The inventory with every real item and every event but `without`. */
 function inventoryWithout(without) {
@@ -55,7 +66,7 @@ const cellOf = (s) => `${s.player_pos.x},${s.player_pos.y}`;
 
 /** A shortest input list from the region's entrance whose LAST step opens (or picks up) the event. */
 function planOpening({ name, region }, inventory) {
-    const { world } = PLACES.get(name);
+    const { world } = placeIn(region, name);
     const start = world.sharedWorld?.entrances?.[region] ?? world.entrance;
     const first = createState(world);
     first.player_pos = { ...start };
@@ -171,21 +182,74 @@ describe('every event of the Seedling playthrough maze', () => {
 describe('⛓ an event credit (rules-near-side-fixes): its event, opened from the credit\'s own region', () => {
     it('the committed maze carries the credits the rules carry', () => expect(CREDITS.length).toBeGreaterThan(0));
 
-    for (const credit of CREDITS) {
+    // ⛓ rules-pole-credits: a credit's place is an obstacle opened by a step, never a pick-up: the event's own place may be one
+    // (a button in another room), and then the two places stand in two worlds.
+    it('is placed in its own region, opened by a step', () => {
+        expect(CREDIT_PLACES.filter(({ place }) => !place).map(({ credit }) => credit.name)).toEqual([]);
+        expect(CREDIT_PLACES.filter(({ place }) => place.group === 'pickup')).toEqual([]);
+        const elsewhere = CREDIT_PLACES.filter(({ credit, place }) => PLACES.get(credit.credit_of).world !== place.world);
+        expect(elsewhere.length).toBeGreaterThan(0);
+        for (const { credit, place } of elsewhere) {
+            expect([place.group, PLACES.get(credit.credit_of).group], credit.name).toEqual(['strike', 'pickup']);
+        }
+    });
+
+    for (const { credit, place } of CREDIT_PLACES) {
         it(`${credit.name}: reported once, under the event's name, on hand play, replay and the visualizer's walk`, () => {
-            const ev = { name: credit.credit_of, region: credit.region };
-            expect(PLACES.has(ev.name)).toBe(true);
-            const inventory = inventoryWithout([ev.name]);
-            const plan = planOpening(ev, inventory);
+            const inventory = inventoryWithout([place.name]);
+            const plan = planOpening(place, inventory);
             expect(plan).not.toBeNull();
             for (const [how, drive] of Object.entries(DRIVES)) {
                 log = [];
-                drive(panelAt(PLACES.get(ev.name).world, ev.region, plan.start, inventory), plan.inputs);
-                expect(checksOf(ev.name), how).toEqual([['check', ev.name, true, true]]);
-                expect(log.filter(([kind, n]) => kind === 'check' && n !== ev.name), how).toEqual([]);
+                drive(panelAt(place.world, place.region, plan.start, inventory), plan.inputs);
+                expect(checksOf(place.name), how).toEqual([['check', place.name, true, true]]);
+                expect(log.filter(([kind, n]) => kind === 'check' && n !== place.name), how).toEqual([]);
             }
         });
     }
+});
+
+describe('⛓ rules-pole-credits: a pole struck in its own room is remembered', () => {
+    const POLES = [...new Set([...WAREHOUSE.keys()].map((r) => WAREHOUSE.get(r).world))]
+        .flatMap((world) => Object.values(world.obstacleLib ?? {}).filter((o) => o.kind === 'pole').map((pole) => ({ world, pole })));
+    const cellsOf = ({ world, pole }) => [...world.obstacles].filter(([, id]) => id === pole.id).map(([key]) => key);
+    /** The cells of the pole's DarkTraps a player beside them can step onto. */
+    const openCells = ({ world, pole }, state, inventory) => cellsOf({ world, pole }).filter((key) => {
+        const [x, y] = key.split(',').map(Number);
+        return [['N', 0, 1], ['S', 0, -1], ['E', -1, 0], ['W', 1, 0]]
+            .some(([input, dx, dy]) => step(world, { ...state, player_pos: { x: x + dx, y: y + dy } }, input, inventory));
+    });
+    /** The thrust from the pole's first stance: { before, after }. */
+    const strike = ({ world, pole }, state, action = pole.struck_by[0]) => {
+        const [x, y, facing] = pole.struck_from[action][0].split(',');
+        const before = { ...state, player_pos: { x: Number(x), y: Number(y) }, facing };
+        return { before, after: step(world, before, `${USE_PREFIX}${action}`, inventoryWithout(EVENTS.map((e) => e.name))) };
+    };
+
+    it('no pole of the game is lit only by a button elsewhere', () => {
+        expect(POLES.length).toBeGreaterThan(0);
+        expect(POLES.filter(({ pole }) => pole.opened_by !== undefined || !pole.event).map(({ pole }) => pole.name)).toEqual([]);
+    });
+
+    it.each(POLES.map((p) => [p.pole.event, p]))('%s: shut unstruck; the strike opens and reports it; the next visit is open', (event, p) => {
+        const none = inventoryWithout(EVENTS.map((e) => e.name));
+        expect(openCells(p, createState(p.world), none)).toEqual([]);
+        for (const action of Object.keys(p.pole.struck_from)) {
+            const { before, after } = strike(p, createState(p.world), action);
+            expect(after, action).not.toBeNull();
+            expect(openCells(p, after, none).sort()).toEqual(cellsOf(p).sort());
+            expect(obstacleEventsOpened(p.world, before, after)).toEqual([event]);
+        }
+        expect(openCells(p, createState(p.world), new Map([...none, [event, 1]])).sort()).toEqual(cellsOf(p).sort());
+    });
+
+    it.each(POLES.map((p) => [p.pole.event, p]))('%s: a second strike closes nothing and reports nothing', (event, p) => {
+        const none = inventoryWithout(EVENTS.map((e) => e.name));
+        const first = strike(p, createState(p.world)).after;
+        const second = strike(p, first);
+        expect(openCells(p, second.after ?? first, none).sort()).toEqual(cellsOf(p).sort());
+        expect(obstacleEventsOpened(p.world, second.before, second.after)).toEqual([]);
+    });
 });
 
 describe('what is not reported', () => {
@@ -213,13 +277,18 @@ describe('what is not reported', () => {
     });
 
     it('anything while the NES view is up', () => {
-        const { ev, inventory, world, start, inputs } = openIt('L0 flag 4:');
+        const { ev, inventory, world, start, inputs } = openIt('L0 flag 4:'), opened = [];
         for (const drive of Object.values(DRIVES)) {
             const panel = panelAt(world, ev.region, start, inventory);
-            panel._nesView = { destroy() {} };
+            const rom = makeRomConsole(world, ev.region);
+            rom.goTo(null, ev.region, start);
+            Object.assign(rom, { inventory }).auto('now');
+            panel._nesView = Object.assign(rom.view, { destroy() {} });
             drive(panel, inputs);
+            opened.push(rom.state.broken.length);
         }
         expect(log).toEqual([]);
+        expect(opened).toEqual([0, 0, 1]); // the walker's steps are the ROM's, and its session tells what they opened
     });
 
     it('anything in a world with no AP state (no playback inventory)', () => {
@@ -242,11 +311,11 @@ describe('what is not reported', () => {
         expect(obstacleEventsOpened(world, s, { ...s, turn: 1 })).toEqual([]);
     });
 
-    it('a struck rock the player only walks over (L0 flag 1, landed on from level 12\'s stairs)', () => {
-        const { world } = PLACES.get(eventNamed('L0 flag 1:').name);
+    it('a struck rock the player only walks over (L0 flag 4, landed on from level 1\'s door)', () => {
+        const { world } = PLACES.get(eventNamed('L0 flag 4:').name);
         const on = createState(world);
-        on.player_pos = { x: 18, y: 11 };
-        const off = { ...on, player_pos: { x: 17, y: 11 } };
+        on.player_pos = { x: 5, y: 7 };
+        const off = { ...on, player_pos: { x: 5, y: 8 } };
         expect(obstacleEventsOpened(world, off, on)).toEqual([]);
         expect(obstacleEventsOpened(world, on, off)).toEqual([]);
     });

@@ -17,8 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 
 import { seedlingStartSpawn } from './seedlingRegionBinding.js';
-import { returnSpawnTable } from './seedlingReturnSpawns.js';
-import { mapDocumentPath } from './mapDocumentPath.js';
+import { playedRoomsOf } from '../../../scripts/procgen/seedlingPlayedRooms.js';
 import { substrateRegistryEntry as seedlingEntry, FLASH_SEEDLING_SUBSTRATE_ID } from './flashSeedlingLibrary.js';
 import { substrateRegistryEntry as seedlingGenEntry, FLASH_SEEDLING_GEN_SUBSTRATE_ID } from './flashSeedlingGenLibrary.js';
 import { RESTART_WARP, declareReturnToMenu, returnToMenu } from '../procgenCore/restartWarp.js';
@@ -113,14 +112,12 @@ describe('the Restart lands where GameStart leads', () => {
             'seedling_generated_room', 'seedling_playthrough', 'seedling_spiral_room']);
     });
 
-    it.each(covered)('%s: the region Menu -> GameStart leads to contains seedlingStartSpawn', (p) => {
+    it.each(covered)('%s: the region Menu -> GameStart leads to contains seedlingStartSpawn', async (p) => {
         const rules = rulesOf(p);
         const start = rules.regions['1'].Menu.exits.find((e) => e.name === 'GameStart').connected_region;
         const sidecar = rules.preset_sidecars['1'][start];
         const world = OURS.get(sidecar.substrate).deserializeWorld(sidecar.playable_payload);
-        const mapPath = mapDocumentPath(rules, '1')?.path;   // rules F2: region_atlas is per player
-        const returnSpawns = mapPath && existsSync(`${FRONTEND}${mapPath}`)
-            ? returnSpawnTable(JSON.parse(readFileSync(`${FRONTEND}${mapPath}`, 'utf8'))) : null;
+        const { returnSpawns } = await playedRoomsOf(rules);
         const spawn = seedlingStartSpawn({ world, returnSpawns, set: sidecar.playable_payload.start ? { start: sidecar.playable_payload.start } : null });
         expect(spawn, `${p}: no start spawn`).not.toBeNull();
         expect(spawnInRegion(sidecar.playable_payload, spawn), `${p} ${start} @ ${JSON.stringify(spawn)}`).toBe(true);

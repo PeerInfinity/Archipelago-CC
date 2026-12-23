@@ -98,11 +98,11 @@ describe('⛓⛓ E5 — the lift, and what it put through the adapter', () => {
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 13 -> 14 — L98 splits at its jellyfish's gate (r2c4 + r3c3), so
         //   its stairs' kill-lock rule is pinned to sub-region r3c3 and no longer lifts: THE EDITOR OVERLAY NO LONGER SHOWS
         //   THE L98 STAIR KILL-LOCK (the AP world keeps the rule; the overlay's sub-region limit, as for L0/L51/L54/L89).
+        // ⛓ rules-l3-west-shift: 14 -> 13 — L3's door to L111 has a region of its own now (level_3__r4c0) and charges nothing.
         expect(LIFT.expressed.filter((o) => o.op === 'set-access-rule'))
-            .toHaveLength(atlasRules.length - 14);
+            .toHaveLength(atlasRules.length - 13);
         expect(LIFT.cannotRules).toEqual([
             { region: 'level_0', exit_id: 'out_teleporter_240_0', sub_region: 'r2c13' },
-            { region: 'level_3', exit_id: 'out_teleporter_0_64', sub_region: 'r0c4' },
             { region: 'level_12', exit_id: 'out_teleporter_32_848', sub_region: 'r42c28' },
             { region: 'level_30', exit_id: 'out_pit_3_34', sub_region: 'r2c10' },
             { region: 'level_51', exit_id: 'out_teleporter_144_0', sub_region: 'r3c10' },
@@ -523,7 +523,13 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             //   0398106a; atlas id 90cd68d6 -> dde5fd62). No location rule moves.
             // ⛓ the L3 + L37 level tiles (⚖ the maintainer 2026-12-20): L37 r9c36 becomes r8c36, and L3 r8c6 -> r0c4 loses Fire;
             //   re-recorded from the producers (0398106a -> b7f29814; atlas id dde5fd62 -> 26b2a4a2). No location rule moves.
-            .toBe('b7f298142c46e9de5af44d4a8c863fa5');
+            // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): L16's stairs down move to (128,112) and r3c7 goes; re-recorded from the
+            //   producers (b7f29814 -> b0bfd9e1; atlas id 26b2a4a2 -> 570f47e8). No location rule moves.
+            // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): L0's east rock one tile left, r11c19 -> r11c18; re-recorded from the
+            //   producers (b0bfd9e1 -> ed152ad8; atlas id 570f47e8 -> ee892e00). No location rule moves.
+            // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): L3's west exit has a region of its own, r4c0; re-recorded from the
+            //   producers (ed152ad8 -> e3babb06; atlas id ee892e00 -> 2fdbeddb). No location rule moves.
+            .toBe('e3babb0652e4898b4f8792302f701cdd');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

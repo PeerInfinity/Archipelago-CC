@@ -77,6 +77,7 @@ const { R7_GOAL_LEDGER } = await imp('frontend/modules/seedlingDemo/r7Acceptance
 //   now go through ONE `deriveAtlas`.
 const {
     deriveAtlas, regionIdFor, outExitId, inExitId, LINK_TAGS, VICTORY_ITEM, levelName, labelFor, BOSS_LOCATION_ITEM, BOSS_FILLER_ITEM,
+    TRIGGER_FOR_NAMED_ROOM,
 } = await imp('frontend/modules/seedlingDemo/seedlingAtlasDerivation.js');
 const { buildLevelWorld, ROLES, PERSISTENCE_RESPONSE, ACTIVATOR_PRESSERS, combatCensusOf, rectsOverlap } = await imp('frontend/modules/seedlingDemo/levelWorld.js');
 const { censusFallsOntoDoors } = await imp('frontend/modules/seedlingDemo/fidelityDescent.js');
@@ -90,7 +91,9 @@ const KG = await imp('scripts/procgen/seedlingChaserPursuitGuard.js');
 const { seedlingModelOracles, modelFloodTiles, modelFloodPoints, refuseUnboundMembers, seedlingArrivalSpawn } = await imp('frontend/modules/seedlingDemo/seedlingModelOracles.js');
 const { returnSpawnTable, returnKey } = await imp('frontend/modules/flashPanel/seedlingReturnSpawns.js');
 // ⛓ rules-er-arrival-charges: the entrance pool's classes (E1's), so an arrival's membership is read, never typed.
-const { IN_SCOPE_CLASSES, OPPOSITE } = await import('./seedlingErDoorCensus.js');
+const { IN_SCOPE_CLASSES, OPPOSITE, censusErDoorways } = await import('./seedlingErDoorCensus.js');
+// ⛓ rules-er-apworld-shuffle: the pool the APWorld shuffles is the ER mode's own classification (`staircaseShuffleEffect`).
+const { classifySeedlingEntrances } = await imp('frontend/modules/flashPanel/seedlingEntranceClassifier.js');
 const { lethalTerrainUnder, arrivalIsLethal, turnRoundWalk } = await imp('frontend/modules/seedlingDemo/seedlingLethalArrivals.js');
 
 const { patchedMapDocument, SEEDLING_SET_PATCHES } = await imp('frontend/modules/seedlingDemo/seedlingSetPatches.js');
@@ -103,7 +106,7 @@ const { bootStaging, GENERATED_BOOT_TIME } = await imp('frontend/modules/seedlin
 const {
     deriveObstacleEvents, obstacleEventNames, deriveLockEvents, deriveButtonEvents, crossRoomButtonsOf, inRoomLatchButtonsOf, persistenceEffect, obstacleEventName, parseSolidId,
     deriveTalkEvents, crossRoomPrerequisitesOf,
-    poleKillsOf, POLE_LIGHT_ARM, POLE_GHOST_ARM, poleThrustStances, poleSwingStances, inRoomPolesOf, deriveInRoomPoleEvents,
+    poleKillsOf, POLE_LIGHT_ARM, POLE_GHOST_ARM, poleThrustStances, poleSwingStances, inRoomPolesOf, crossRoomPolesOf, deriveInRoomPoleEvents,
     ropesOf, ropeVerdict, deriveRopeEvents, ropeEventCondition, ropeEventName, ropeLaneCharges, encounterLockSides,
     refuseAliasedEvents, eventCreditAt, ENCOUNTER_DIRS,
 } = await imp('frontend/modules/flashPanel/seedlingObstacleEvents.js');
@@ -567,13 +570,17 @@ export function vanillaDepartureOf(_doc, landing) {
  *            sub-region. In a COUPLED layout that door leads back to where the player came from, so the way out grants
  *            nothing either.
  *   BACK     the player really gets out: the physics model, with no item, takes that door before the hazard hits or kills
- *            (`turnRoundWalk`: L16 `down` t6, before the volley; L5 `up` t8, before the drown at t31), so the no-hit ruling
+ *            (`turnRoundWalk`: L5 `up` t8, before the drown at t31), so the no-hit ruling
  *            stands (⚖ 2026-10-21: the logic never expects a hit). A player who idles in L5's water instead loses nothing: a
  *            death there is `Game.restartLevel`, a `new Game` on the SAME arrival, and every life starts the same walk.
  *
  * Why it is sound: without G, the freed state adds {the sub-region} to what the rules reach and no way on from it; with G,
  * nothing changes. SEALED is read off the atlas rows here and RE-CHECKED on the compiled rules, where gates, events and the
  * derived-rule table have landed (`unsealedTurnRounds`, which every caller of the compile refuses on).
+ *
+ * ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): L16's armed lane was the second arrival this freed (`down` t6). The
+ * room's stairs stand outside the lane now (`seedlingSetPatches.L16_STAIRS_MOVE`), so that arrival carries no charge and
+ * L12 → L5 is the one left.
  *
  * ⛔ APPLIED ONLY INSIDE THE STAIRCASE POOL (`inPool`): the landing's own door and the door back are both staircases of
  * opposite classes, E1's `IN_SCOPE_CLASSES` / `OPPOSITE`. An arrival outside it (a screen edge, a pit) that fits the condition
@@ -3121,7 +3128,11 @@ function encounterLockCredits(events) {
  *     (L38's plug: the landing sealed in 2 tiles). Several sides (a darktrap cutting its room in two, both halves
  *     with landings): the pockets are gated and at least one side must not be one. Refused by name: one side that
  *     is not a pocket, several sides of which none or all are pockets (the crossing would be internal: an atlas
- *     split, not a gate), or a barrier that cuts off no landing.
+ *     split, not a gate), or a barrier that cuts off no landing;
+ *   - CREDITS (⛓ rules-pole-credits, ⚖ the maintainer 2026-12-22 "Fix it"): a pole a press lights is also lit by a thrust in its
+ *     own room, which writes the same flag (`LightPole.as:94-97`), so the event is earned there too, at `POLE_LIGHT_ARM`,
+ *     in every sub-region the thrust is always possible from (`strikePlaces`). `strikes` lists, per pole, those places and
+ *     the sub-regions that hold a stance but earn nothing, with why.
  * The atlas carries NO event or gate (a rules-layer projection, as for the obstacle and lock events).
  */
 export function playthroughButtonEvents(doc, { existing = [], departures = departuresLandingAt } = {}) {
@@ -3131,7 +3142,8 @@ export function playthroughButtonEvents(doc, { existing = [], departures = depar
         level: t.level, crossLevelOpeners, groupOpeners: GROUP_OPENERS, scriptOpeners: SCRIPT_OPENERS, killLocks: KILL_LOCKS, blockHolders: BLOCK_HOLDERS,
     });
     const latch = inRoomLatchAnalysis(doc);
-    return deriveButtonEvents([...crossRoomButtonsOf(MAP), ...inRoomLatchButtonsOf(MAP)], {
+    const strikes = [];
+    const derived = deriveButtonEvents([...crossRoomButtonsOf(MAP), ...inRoomLatchButtonsOf(MAP)], {
         existing,
         effect: (t) => (t.inRoom ? latch.effect(t) : persistenceEffect(t, PERSISTENCE_RESPONSE[t.type])),
         kills: (t) => {
@@ -3178,7 +3190,15 @@ export function playthroughButtonEvents(doc, { existing = [], departures = depar
         // A pole's doors carry their `arm` (⛓ RULES l63-darktrap: the Spear way only where a stance stands).
         // ⛓ RULES l20-button-latch: an in-room latch's gates are the internal crossings through its target.
         gates: (t, eventName) => (t.inRoom ? latch.gates(t) : B.barrierCut(t, eventName).pockets.flatMap((v) => v.doors)),
+        // ⛓ rules-pole-credits: a pole a press lights is lit by its own room's thrust too: the same flag, at the strike's rule.
+        credits: (t, eventName) => {
+            if (t.inRoom || !killsOf(t)) return [];
+            const { credited, uncredited } = B.strikePlaces(t);
+            strikes.push({ event: eventName, credited: credited.map((c) => c.side), uncredited });
+            return credited.map((place) => ({ ...place, reach: B.arm, action: { verb: POLE_LIGHT_ARM.verb, item: POLE_LIGHT_ARM.item } }));
+        },
     });
+    return { ...derived, strikes };
 }
 
 /**
@@ -3698,11 +3718,9 @@ function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
         + `within \`radiusMin\` ${DARKTRAP_LIGHT_DEATH.pole.radiusMin}: DarkTrap.update kills them`;
     const arm = analyzerOptions.resolveCondition(SEM.flag(POLE_LIGHT_ARM.item));
     const ghostArm = analyzerOptions.resolveCondition(SEM.flag(POLE_GHOST_ARM.item));
-    const barrierCut = (t, eventName) => {
+    /** What a target's barrier leaves to stand on: the free cells, the flood with the barrier standing, and a pole's thrust stances. */
+    const strikeGround = (t, killed) => {
         const level = levelOf(t.level);
-        const killed = killsOf(t);
-        const regionId = regionIdFor(t.level);
-        const region = regionOf(regionId);
         // The flood enters only the cells the analyzer walks for FREE — `open`, and `manual` (a blocker the
         // transcription leaves to the model, which is what this flood asks). A `gated`/`directional` cell is an
         // item's crossing the rules price themselves, and a `sink` is a pit drop, so the flood measures the
@@ -3718,7 +3736,6 @@ function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
         const standing = killed
             ? (seeds) => modelFloodTiles(level, seeds, all, { avoid: killed.map((b) => b.rect) })
             : (seeds) => modelFloodTiles(level, seeds, all);
-        const without = killed ? level : { ...level, entities: level.entities.filter((e) => e !== entityOf(t)) };
         // ⛓ RULES l63-darktrap: where the pole's own Spear way can be taken from (a pole only; none otherwise).
         const pole = killed
             ? buildLevelWorld(level).pressResponders.find((r) => r.as3 === 'LightPole' && r.x === t.x && r.y === t.y) : null;
@@ -3726,6 +3743,54 @@ function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
             width: grid.width, height: grid.height, origin: grid.origin, tile: TILE, walkable: all,
             avoid: killed.map((b) => b.rect), spearHitRect, pressRectTouches, rectsOverlap,
         }) : [];
+        return { grid, all, standing, pole, stances };
+    };
+    /**
+     * ⛓ rules-pole-credits — **WHERE IN ITS OWN ROOM A POLE IS SURELY LIT FROM.** A sub-region (the whole region when it is not
+     * split) earns the pole's event at the thrust's arm when EVERY piece the standing barrier cuts it into holds a stance:
+     * whichever piece the player stands in, the thrust reaches the pole. A piece without one would let the rules light the pole
+     * from where the game cannot, so such a sub-region is `uncredited`, by name (the strict direction).
+     * @returns {{credited:{region_id:string, sub_region?:string, side:string}[], uncredited:string[]}}
+     */
+    const strikePlaces = (t) => {
+        const killed = killsOf(t);
+        const { grid, all, standing, stances } = strikeGround(t, killed);
+        const regionId = regionIdFor(t.level);
+        const subs = regionOf(regionId).subgraph?.sub_regions ?? null;
+        const free = [];
+        for (let gy = 0; gy < grid.height; gy += 1) {
+            for (let gx = 0; gx < grid.width; gx += 1) {
+                const tile = [gx + (grid.origin?.x ?? 0), gy + (grid.origin?.y ?? 0)];
+                const component = all(...tile) ? subRegionAt(regionId, t.level, tile) : null;
+                if (component !== null && (!subs || subs.includes(component))) free.push({ tile, sub: subs ? component : undefined });
+            }
+        }
+        const at = new Set(stances.map((st) => key(st.tile)));
+        const credited = [];
+        const uncredited = [];
+        for (const sub of new Set(free.filter((f) => at.has(key(f.tile))).map((f) => f.sub))) {
+            const side = apRegionName(regionId, sub);
+            const seen = new Set();
+            const without = [];
+            for (const { tile } of free.filter((f) => f.sub === sub)) {
+                if (seen.has(key(tile))) continue;
+                const piece = standing([tile]).map(key);
+                for (const k of piece) seen.add(k);
+                // (an empty flood: the player's box does not stand on the tile while the barrier does)
+                if (piece.length > 0 && !piece.some((k) => at.has(k))) without.push(`(${key(tile)})`);
+            }
+            if (without.length === 0) credited.push({ region_id: regionId, ...(sub === undefined ? {} : { sub_region: sub }), side });
+            else uncredited.push(`${side}: no thrust reaches the pole from its piece(s) at ${without.join(', ')}`);
+        }
+        return { credited, uncredited };
+    };
+    const barrierCut = (t, eventName) => {
+        const level = levelOf(t.level);
+        const killed = killsOf(t);
+        const regionId = regionIdFor(t.level);
+        const region = regionOf(regionId);
+        const { grid, all, standing, pole, stances } = strikeGround(t, killed);
+        const without = killed ? level : { ...level, entities: level.entities.filter((e) => e !== entityOf(t)) };
         // ⛓ RULES l63-pole-crossings: the Ghost Sword swing's stances (`POLE_GHOST_ARM`), for a side no thrust reaches.
         const swings = pole ? poleSwingStances(pole.rect, {
             width: grid.width, height: grid.height, origin: grid.origin, tile: TILE, walkable: all,
@@ -3835,7 +3900,7 @@ function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
             }),
         };
     };
-    return { regionOf, conns, entityOf, tileOf, key, subRegionAt, killsOf, killsWhy, arm, barrierCut };
+    return { regionOf, conns, entityOf, tileOf, key, subRegionAt, killsOf, killsWhy, arm, barrierCut, strikePlaces };
 }
 
 /**
@@ -3902,17 +3967,17 @@ export function playthroughTalkEvents(doc, { existing = [] } = {}) {
  * One gate IS here: a game LANDING on a charged lane cell (or a door the lane leaves open) stands in the armed lane on
  * arrival, so its departure costs the cut too (`exitGates`, as a landing inside an obstacle costs its event) — ⚖ the
  * user 2026-10-21: logic never expects tanking a hit. The door that landing stands beside (`doorwaysBesideLanding`) costs the
- * cut as well. ⛓⛓ UNLESS it is a staircase that can turn round (`arrivalTurnsRound`; ⚖ the maintainer 2026-12-21, L16 "Free
- * both ways", which REPLACES the ruling of 2026-11-10 for these stairs): L17's stairs land on L16's (7,3), in
- * `arrowtrap@112,32`'s lane, and a player who holds down is back in L17 at t6, before the volley. So L16 r3c7 <-> L17 is free
- * both ways, while every way from r3c7 to the rest of L16 keeps the cut (the lane charges, priced by the analyzer).
+ * cut as well. ⛓⛓ UNLESS it is a staircase that can turn round (`arrivalTurnsRound`; ⚖ the maintainer 2026-12-21).
+ * ⛓ No landing of the delivered map stands in an armed lane today: L17's stairs landed in L16's (tile (7,3)) until slice
+ * rules-l16-stairs-moved (⚖ the maintainer 2026-12-22) moved L16's stairs behind three walls, on the room's west side.
  * Refused ropes are printed by name; a rope event NAME in the rules that this mints nowhere is refused (`main`).
  *
  * `place` (optional) answers PLACE without this run's analysis (`regionAnalyses`, filled by `buildPlaythroughAtlas`):
  * the maze preset (`make-seedling-playthrough-maze.mjs`, session tile-primitives-arrow-rope) places the rope by the
  * atlas's PERSISTED partition instead — the same rule, the one sub-region the rope's tile borders.
+ * `landings` (optional) replaces the game's own landings: the tests plant one in an armed lane, since no real one is there.
  */
-export function playthroughRopeEvents(doc, { place = null, departures = departuresLandingAt, turnRound = arrivalTurnsRound } = {}) {
+export function playthroughRopeEvents(doc, { place = null, departures = departuresLandingAt, turnRound = arrivalTurnsRound, landings = gameLandings(MAP) } = {}) {
     const regionOf = (id) => doc.regions.find((r) => r.region_id === id);
     const derived = deriveRopeEvents(ROPES, {
         level: (n) => levelOf(n),
@@ -3952,9 +4017,9 @@ export function playthroughRopeEvents(doc, { place = null, departures = departur
         const lane = new Set(ropeChargesFor(level, gridFor(level, {})).filter((c) => c.condition.event === ropeEventName(row))
             .map((c) => `${c.tile[0]},${c.tile[1]}`));
         const cut = { rule: 'Has', args: { item_name: ropeEventName(row) } };
-        for (const L of gameLandings(MAP).filter((g) => g.level === row.level)) {
+        for (const L of landings.filter((g) => g.level === row.level)) {
             if (!lane.has(`${Math.floor(L.x / TILE)},${Math.floor(L.y / TILE)}`)) continue;
-            // ⛓⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways"): a staircase arrival that can turn
+            // ⛓⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21): a staircase arrival that can turn
             // round before the volley costs nothing, and neither does its door back.
             if (freesArrival(doc, L, cut, 'rope', turnRound)) continue;
             // ⛓ ER E4a: gate every departure whose doc CONNECTION lands in the lane (`departuresLandingAt`), not the
@@ -3997,8 +4062,8 @@ export function playthroughEventLayer(doc) {
     const talks = playthroughTalkEvents(doc, { existing: [...obstacle.events, ...locks.events, ...buttons.events, ...poles.events] });
     // ⛓ rules-near-side-fixes: an event's CREDITS (a second place to earn it, `eventCreditAt`) follow its own row; they share
     // its flag, so a talk's event gate reaches them too.
-    const priorEvents = withEventGates([...obstacle.events, ...locks.events, ...locks.credits, ...buttons.events, ...poles.events,
-        ...poles.credits], talks.eventGates);
+    const priorEvents = withEventGates([...obstacle.events, ...locks.events, ...locks.credits, ...buttons.events, ...buttons.credits,
+        ...poles.events, ...poles.credits], talks.eventGates);
     // ⛓ RULES l63-pole-crossings: a struck block's crossing costs the events that clear the bodies it would stop at.
     const blocks = playthroughBlockCrossings(doc, { events: [...priorEvents, ...talks.events] });
     return {
@@ -4260,6 +4325,81 @@ function applyBossLocationOptions(rules) {
     ];
 }
 
+/** The APWorld option that shuffles the staircases (rules-er-apworld-shuffle). */
+export const STAIRCASE_SHUFFLE_OPTION = 'shuffle_staircases';
+/** How the spoiler names a staircase of each class. */
+const STAIRCASE_WORDS = Object.freeze({ stairsdown: 'stairs down', stairsup: 'stairs up' });
+
+/**
+ * ⛓⛓ rules-er-apworld-shuffle (⚖ the maintainer 2026-12-22) — **THE POOL THE APWORLD SHUFFLES**, as the `entrance_shuffle`
+ * option effect `world_generator` reads: every staircase the ER mode classifies as free (`classifySeedlingEntrances` over
+ * E1's census of this atlas: `IN_SCOPE_CLASSES`, `OPPOSITE`, the pins), named by the AP exit it compiled to. Nothing here
+ * is typed, so a room edit moves the pool with the atlas. The rules need no edit: a free staircase's rule is its departure
+ * part whatever it is joined to (`seedlingErStaircaseRules.js`), as long as the stairs are COUPLED.
+ *
+ * Refused by name: a staircase whose AP exit also carries another door (re-joining it would move that door too), and one
+ * whose exit does not land where its reverse leaves from (the coupled contract).
+ *
+ * `place` is the atlas region a staircase stands in, i.e. its level: the sub-regions a level compiles to are one place, and
+ * the shuffle joins no place to itself (⚖ the maintainer 2026-12-23, "Don't allow them").
+ *
+ * @returns {{kind, option, target_groups, exits: Array<{exit, reverse, group, place, label, doorway}>,
+ *   fixed: Array<{exit, reverse, group}>, source: {atlas_id}, why}}
+ */
+export function staircaseShuffleEffect(doc, rules) {
+    const census = censusErDoorways({
+        atlas: doc, mapDoc: MAP, returnTable: RETURN_SPAWNS, returnKey, pitChains, permissiveBindings: [...permissiveBindings],
+        triggerKeys: Object.fromEntries(Object.entries(TRIGGER_FOR_NAMED_ROOM).map(([key, t]) => [t, key])),
+    });
+    const { doorways, target_group_lookup: groups } = classifySeedlingEntrances(doc, { census, inScopeClasses: IN_SCOPE_CLASSES, opposite: OPPOSITE });
+    const names = apExitNamesByEndpoint(rules);
+    const carried = new Map();
+    for (const [end, name] of names) if (name) carried.set(name, [...(carried.get(name) ?? []), end]);
+    const exits = new Map(Object.entries(rules.regions['1']).flatMap(([region, r]) => (r.exits ?? []).map((e) => [e.name, { region, to: e.connected_region }])));
+    const nameOf = new Map(doorways.map((d) => [d.id, names.get(d.from.join('/'))]));
+    const free = doorways.filter((d) => !d.pinned);
+    const problems = [];
+    for (const d of free) {
+        const name = nameOf.get(d.id);
+        const [there, back] = [exits.get(name), exits.get(nameOf.get(d.reverse))];
+        if (!there || !back) { problems.push(`${d.id} or its reverse ${d.reverse} compiled to no AP exit`); continue; }
+        if (carried.get(name).length !== 1) problems.push(`${d.id}: its AP exit "${name}" also carries ${carried.get(name).filter((e) => e !== d.from.join('/')).join(', ')}`);
+        if (there.to !== back.region) problems.push(`${d.id}: "${name}" lands in ${there.to}, but its reverse leaves from ${back.region}`);
+    }
+    if (problems.length) throw new Error(`the staircase shuffle's pool: ${problems.join('; ')}`);
+    return {
+        kind: 'entrance_shuffle', option: STAIRCASE_SHUFFLE_OPTION, target_groups: groups,
+        exits: free.map((d) => {
+            const [, x, y] = /_(-?\d+)_(-?\d+)$/.exec(d.from[1]);
+            return {
+                exit: nameOf.get(d.id), reverse: nameOf.get(d.reverse), group: d.group, place: d.from[0], doorway: d.id,
+                label: `${levelName(Number(/\d+$/.exec(d.from[0])[0]))} - ${STAIRCASE_WORDS[d.group]} at ${x},${y}`,
+            };
+        }),
+        fixed: doorways.filter((d) => d.pinned).map((d) => ({ exit: nameOf.get(d.id), reverse: nameOf.get(d.reverse), group: d.group })),
+        source: { atlas_id: doc.atlas_id },
+        why: 'every staircase the entrance-shuffle classifier leaves free, in its pairs; the pinned ones stay',
+    };
+}
+
+/** The option and its effect onto the VANILLA compile (an entrance-randomized compile is already one layout). */
+function applyStaircaseShuffleOption(doc, rules) {
+    const world = rules.world['1'];
+    world.options = { ...world.options, [STAIRCASE_SHUFFLE_OPTION]: false };
+    world.option_definitions[STAIRCASE_SHUFFLE_OPTION] = {
+        type: 'toggle', default: false, display_name: 'Shuffle Staircases',
+        description: [
+            'Staircases lead to different places.',
+            '',
+            'Every staircase down is joined to a random staircase up, and going back always takes you where you came',
+            'from. One pair near the start stays as it is. The spoiler log lists where each staircase leads.',
+            'No staircase leads back into the level it leaves.',
+            'Needs randomize_items. Seed 1 always gives the original game.',
+        ].join('\n'),
+    };
+    world.option_effects.push(staircaseShuffleEffect(doc, rules));
+}
+
 /**
  * ⛓⛓ ER E4b — **THE PRODUCER'S COMPILE, ON ANY DOC `buildPlaythroughAtlas` RETURNED (OR A COUPLED RETARGET OF IT).**
  * Everything `main` did after the atlas: the event layer, the landing and rope gates, `compileRegionAtlas`, the boss
@@ -4320,6 +4460,7 @@ export function compilePlaythroughRules(doc, { table = DERIVED_TABLE, rekey = nu
         ...(roomsAtlas ? { roomsAtlasId: roomsAtlas.atlas_id, roomsAtlasOf: roomsAtlas } : {}),
     });
     applyBossLocationOptions(rules);
+    if (!rekey && !roomsAtlas) applyStaircaseShuffleOption(doc, rules);
     // ⛓⛓ THE DERIVED-RULE TABLE onto AP_1 (session tile-rules-automation-r-a3). Guard 2: the composed rule must equal the
     // table's, truth table for truth table (in the atlas rows before the override, and in the compiled rules, where an event
     // or landing gate ANDs onto the atlas row); the count is held at zero, each disagreement named with what to do.
@@ -4437,12 +4578,17 @@ function main() {
         + `${quiet ? '' : buttons.exitGates.map((g) => `\n  gated ${g.region_id}/${g.exit_id}`).join('')}`
         + `${quiet ? '' : buttons.internalExitGates.map((g) => `\n  gated ${g.region_id} ${g.from} -> ${g.to} (in-room press): ${JSON.stringify(g.rule)}`).join('')}`
         + `${buttons.skipped.length ? `; ${buttons.skipped.length} skipped: ${buttons.skipped.join('; ')}` : ''}`);
-    console.log(`${locks.credits.length + poles.credits.length} event credit(s) (a second place to earn an event), `
+    console.log(`${locks.credits.length + buttons.credits.length + poles.credits.length} event credit(s) (a second place to earn an event), `
         + `${poles.freed.length} pocket door(s) the barrier does not stand behind`
-        + `${quiet ? '' : [...locks.credits, ...poles.credits].map((e) => `\n  ${e.fields.event_id} ${e.name} rule ${JSON.stringify(e.access_rule)}`).join('')}`
+        + `${quiet ? '' : [...locks.credits, ...buttons.credits, ...poles.credits].map((e) => `\n  ${e.fields.event_id} ${e.name} rule ${JSON.stringify(e.access_rule)}`).join('')}`
         + `${quiet ? '' : poles.freed.map((f) => `\n  free ${f.region_id}/${f.exit_id} (${f.event}): ${f.why}`).join('')}`
         + `; ${poles.unlanded.length} more not landed (no credit on their pocket)`
         + `${quiet ? '' : poles.unlanded.map((f) => `\n  NOT LANDED ${f.region_id}/${f.exit_id} (${f.event}): ${f.why}`).join('')}`);
+    // ⛓ rules-pole-credits: the poles another room's button also lights, and where in their own room a thrust earns the event.
+    const pressed = crossRoomPolesOf(MAP);
+    console.log(`${pressed.length} pole(s) lit by a button in another room: `
+        + `${pressed.map((p) => `L${p.level} ${p.type}@${p.x},${p.y} (${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)}) tag ${p.tag}`).join('; ')}`
+        + `${buttons.strikes.map((s) => `\n  ${s.event}: struck from [${s.credited.join(', ')}]${s.uncredited.map((u) => `\n    NOT CREDITED ${u}`).join('')}`).join('')}`);
     console.log(`${poles.events.length} in-room pole event(s), ${poles.exitGates.length} crossing(s) through the bodies they kill gated`
         + `${quiet ? '' : poles.events.map((e) => `\n  ${e.fields.event_id} ${e.name} @ ${e.fields.side}`).join('')}`
         + `${quiet ? '' : poles.exitGates.map((g) => `\n  gated ${g.region_id}/${g.exit_id}: ${JSON.stringify(g.rule)}`).join('')}`

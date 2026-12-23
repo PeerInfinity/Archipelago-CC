@@ -775,3 +775,27 @@ describe('refuseReplayPreconditions — the refusal BEFORE step 0', () => {
         expect(refuseReplayPreconditions({ requires: ['key_red'] }, {})).toBeNull();
     });
 });
+
+describe('what a recording keeps of a visit\'s last steps', () => {
+    it('a run of steps, a bump and a push that did not go keep their marks through the fold and back', () => {
+        const world = picture(['#####', '#PB.#', '#####']);
+        let state = createState(world);
+        const live = [];
+        for (let i = 0; i < 3; i += 1) { // the push goes once, then the block stands at the wall
+            const { next } = executeMazeEntry(world, state, moveEntry('E'));
+            live.push({ ...moveEntry('E'), status: { state: next ? 'completed' : 'failed' } });
+            state = next ?? state;
+        }
+        const stored = projectActions(live);
+        expect(stored.map((e) => [e.loops, isRefused(e)])).toEqual([[1, false], [2, true]]);
+        expect(expandEntries(stored).map(isRefused)).toEqual([false, true, true]);
+    });
+
+    it('the step onto a locked exit asks for its key in the recording\'s `requires`', () => {
+        const world = picture(['####', '#PX#', '####']);
+        setObstacle(world, 2, 1, 'door_red');
+        const start = createState(world);
+        start.inventory.add('key_red');
+        expect(deriveRequires(world, start, [moveEntry('E')])).toEqual({ requires: ['key_red'], why: null });
+    });
+});

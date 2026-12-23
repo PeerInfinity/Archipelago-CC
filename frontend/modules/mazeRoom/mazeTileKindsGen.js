@@ -537,20 +537,29 @@ export const tileKindsRegionCore = (core) => (input = {}) => {
 };
 
 /**
- * ⛓ **THE REGISTRY ENTRY'S `serializeWorld`, OUTERMOST.** No plan ⇒ the inner serializer, untouched. A plan ⇒ the
- * world serialized once (its things seated), the kinds placed on a copy that keeps those things where they are, and
- * the copy serialized; with no kind placed, the first output is returned.
+ * THE ROOM AS THE FINISHED FILE HOLDS IT, for the file's writer and for "Save to library" (⚖ the maintainer 2026-12-22:
+ * the saved room gets the same rugs and pillars). `seat` is the serializer that gives the room's things their tiles.
+ * `{room, written}`: with a plan, `written` is `seat`'s output and `room` a copy with those things and the placed kinds,
+ * or the world itself when none was placed. Without a plan `room` is the world. The world and its plan never change.
  */
-export const tileKindsSerializer = (serialize) => (world, extractedRules, ...rest) => {
+export const finishedRoom = (seat) => (world, extractedRules, ...rest) => {
     const plan = world?.[TILE_KIND_PLAN_FIELD];
-    if (!plan) return serialize(world, extractedRules, ...rest);
-    const first = serialize(world, extractedRules, ...rest);
+    if (!plan) return { room: world, written: null };
+    const written = seat(world, extractedRules, ...rest);
     // ⛓ GEN-3 — a needs kind places an obstacle: the copy gets its own obstacles Map (its obstacleLib is replaced
     //   copy-on-write by `lowerTileKind`), so the world itself is never touched.
     const copy = { ...world, tiles: world.tiles.slice(), tileKinds: new Map(), obstacles: new Map(world.obstacles ?? []) };
     delete copy[TILE_KIND_PLAN_FIELD];
-    if (Array.isArray(first.things)) copy.things = JSON.parse(JSON.stringify(first.things));
-    const stats = placeTileKinds(copy, plan, extractedRules?.region_id);
-    if (!stats.placed) return first;
-    return serialize(copy, extractedRules, ...rest);
+    if (Array.isArray(written.things)) copy.things = JSON.parse(JSON.stringify(written.things));
+    const { placed } = placeTileKinds(copy, plan, extractedRules?.region_id);
+    return { room: placed ? copy : world, written };
+};
+
+/**
+ * ⛓ **THE REGISTRY ENTRY'S `serializeWorld`, OUTERMOST.** No plan ⇒ the inner serializer, untouched. A plan ⇒ the
+ * finished room (`finishedRoom`) serialized; with no kind placed, the first output is returned.
+ */
+export const tileKindsSerializer = (serialize) => (world, extractedRules, ...rest) => {
+    const { room, written } = finishedRoom(serialize)(world, extractedRules, ...rest);
+    return written && room === world ? written : serialize(room, extractedRules, ...rest);
 };

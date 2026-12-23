@@ -15079,10 +15079,14 @@ function countedBodiesLeft(run) {
     const bridged = new Set(bridgedChaserTags());
     // ⛓ KILLLOCK K4: a turret corpse the run has REMOVED (drowned, fallen) has left the count.
     const turrets = KILLLOCK_BODIES.turretRemovalLedger ? run.entities('turrets') : null;
+    // ⛓ fidelity GRENADECOUNT (OFF by default): so has a placed grenade the run has REMOVED (not one that only blasted).
+    const burnt = CONTACT_FIDELITY.placedGrenadeLeavesCount
+        ? new Set((run.placedGrenades ?? []).filter((g) => g.removed).map((g) => g.id)) : null;
     return census.filter((e) => {
         const id = `${e.tag}@${e.x},${e.y}`;
         if (stepped && bridged.has(e.tag)) return live.has(id);
         if (turrets?.get?.(id)?.removed === true) return false;
+        if (burnt?.has(id)) return false;
         return true;
     });
 }

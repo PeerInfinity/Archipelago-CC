@@ -299,6 +299,7 @@ export class LoopUI {
         </div>
         <div id="loop-feedback-banner" class="loop-feedback-banner" style="display: none; flex-shrink: 0; padding: 6px 10px; background: #3a2a2a; color: #f0d0a0; border-bottom: 1px solid #553; font-size: 12px;"></div>
         <div id="loop-state-banner" class="loop-state-banner" style="display: none; flex-shrink: 0; padding: 6px 10px; background: #2a3a2a; color: #d0f0c0; border-bottom: 1px solid #355; font-size: 12px;"></div>
+        <div id="loop-playback-stopped" class="loop-playback-stopped" style="display: none; flex-shrink: 0; padding: 6px 10px; background: #3a2a2a; color: #f0d0a0; border-bottom: 1px solid #553; font-size: 12px;"><span></span> <button type="button" class="button">Record next time</button></div>
         <div id="loop-regions-area" class="loop-regions-area" style="flex-grow: 1; overflow-y: auto; min-height: 0;">
             <!-- Scrollable region/action list -->
         </div>
@@ -462,13 +463,19 @@ export class LoopUI {
         const exitText = expectedNextRegion
           ? `exit to ${expectedNextRegion} to resume the queue`
           : 'cross an exit';
+        const how = loopState.handPlay();
+        if (manualRegion && !how) { // its recording plays
+          hideStateBanner();
+          return;
+        }
         showStateBanner(
           manualRegion
-            ? `Manual region — play ${regionName} by hand; ${exitText} (any other exit pauses the queue until reset).`
+            ? `${how === 'record' ? `Recording ${regionName} — play it by hand` : `Manual region — play ${regionName} by hand`}; ${exitText} (any other exit pauses the queue until reset).`
             : `Manual mode — finish in the ${regionName} panel (run out of ${poolWord()} or cross an exit).`,
           'info',
         );
       };
+      const onPlaybackStopped = ({ region, expectedNextRegion }) => onManualEntered({ regionName: region, expectedNextRegion, manualRegion: true });
       const onManualResumed = () => {
         hideStateBanner();
       };
@@ -500,15 +507,30 @@ export class LoopUI {
         () => this.eventBus.unsubscribe?.('loops:actionRefused', onActionRefused),
       );
       this.eventBus.subscribe('loopState:manualEntered', onManualEntered);
+      this.eventBus.subscribe('loops:playbackStopped', onPlaybackStopped);
       this.eventBus.subscribe('loopState:manualResumed', onManualResumed);
       this.eventBus.subscribe('loopState:queuePausedUntilReset', onQueuePaused);
       this.eventBus.subscribe('loopState:loopReset', onLoopReset);
       this._stateBannerUnsubscribes.push(
         () => this.eventBus.unsubscribe?.('loopState:manualEntered', onManualEntered),
+        () => this.eventBus.unsubscribe?.('loops:playbackStopped', onPlaybackStopped),
         () => this.eventBus.unsubscribe?.('loopState:manualResumed', onManualResumed),
         () => this.eventBus.unsubscribe?.('loopState:queuePausedUntilReset', onQueuePaused),
         () => this.eventBus.unsubscribe?.('loopState:loopReset', onLoopReset),
       );
+    }
+
+    // The line about a recording that stopped before the exit, read from loopState whenever that can have changed.
+    if (!this._playbackStoppedUnsubscribe) {
+      querySelector('#loop-playback-stopped button')?.addEventListener('click', () => {
+        const stopped = loopState.stoppedPlayback();
+        if (stopped) loopState.setBlockMode(stopped.region, stopped.instance, 'record');
+        this.renderLoopPanel();
+      });
+      const show = () => this._showPlaybackStopped();
+      const offs = ['loops:playbackStopped', 'loops:canRecordChanged', 'loopState:manualEntered', 'loopState:manualResumed',
+        'loopState:queuePausedUntilReset', 'loopState:loopReset'].map((event) => this.eventBus.subscribe(event, show));
+      this._playbackStoppedUnsubscribe = () => offs.forEach((off) => off?.());
     }
 
     // Show a transient banner for loops:clickIgnored. Fires when a
@@ -541,6 +563,8 @@ export class LoopUI {
           const reasonText = {
             emptyQueue: 'the queue is empty',
             notStarted: 'the queue is not running',
+            playingRoom: 'the queue is playing this room',
+            playingOtherRoom: `the queue is playing ${expectedRegion ? this.loopBlockBuilder.blockName(expectedRegion).displayName : 'another room'}`,
             queueCompleted: 'the queue has completed',
             paused: 'the queue is paused',
             hardPause: 'the queue is paused until the next loop reset',
@@ -1442,6 +1466,21 @@ export class LoopUI {
     this.renderLoopPanel();
   }
 
+  /**
+   * "The recording of … stopped before the exit" while that block waits for the player (⚖ the maintainer 2026-12-22,
+   * 252fd232), with the button that sets the block to Record: this visit is not recorded, the next one is.
+   */
+  _showPlaybackStopped() {
+    const line = this.rootElement?.querySelector('#loop-playback-stopped');
+    if (!line) return;
+    const stopped = loopState.stoppedPlayback();
+    line.style.display = stopped ? 'block' : 'none';
+    if (!stopped) return;
+    const { displayName } = this.loopBlockBuilder.blockName(stopped.region, stopped.instance);
+    line.querySelector('span').textContent = `The recording of ${displayName} stopped before the exit. Play the rest by hand; the next loop plays the recording again.`;
+    line.querySelector('button').style.display = stopped.canRecord ? '' : 'none';
+  }
+
   onPanelDestroy() {
     log('info', 'LoopUI onPanelDestroy called');
     // Animation loop no longer needed - all updates are event-driven
@@ -1455,6 +1494,8 @@ export class LoopUI {
       this._clickIgnoredUnsubscribe();
       this._clickIgnoredUnsubscribe = null;
     }
+    this._playbackStoppedUnsubscribe?.();
+    this._playbackStoppedUnsubscribe = null;
     if (this._clickIgnoredHideTimeout) {
       clearTimeout(this._clickIgnoredHideTimeout);
       this._clickIgnoredHideTimeout = null;
@@ -2151,6 +2192,7 @@ export class LoopUI {
 
     const actionQueue = this.getActionQueue();
     this.loopRenderer.renderLoopPanel(this.isLoopModeActive, actionQueue, loopState);
+    this._showPlaybackStopped(); // a block's mode may have changed
   }
 
   /**

@@ -9,6 +9,8 @@
 
 - `frontend/modules/regions/index.js`: The module's entry point for registration.
 - `frontend/modules/regions/regionUI.js`: The UI class that renders the panel, including the collapsible region blocks and their contents.
+- `frontend/modules/regions/levelFold.js`: Pure functions for "Whole regions": which regions are parts of one level, and how the list and the path fold.
+- `frontend/modules/regions/regionBlockBuilder.js`: Builds one block, of a region or of a whole level.
 
 #### Responsibilities
 
@@ -21,6 +23,17 @@
 - **Enable Navigation:** Each exit has a "Move" button. In the default path view, clicking this button collapses the current region and appends the destination region to the bottom of the view, simulating movement through the world.
 - **Path Analysis Integration:** Each region block contains an **"Analyze Paths"** button. Clicking this invokes the `Path Analyzer` module to perform a deep analysis and display all possible paths and requirements to reach that specific region.
 - **Interactive Navigation:** The `RegionUI` listens for `ui:navigateToRegion` events, allowing it to automatically scroll to and expand a specific region block when a user clicks a region link elsewhere in the application.
+
+#### Whole regions
+
+`moduleSettings.regions.wholeRegions` (default on) shows a level that the rules split into several regions as one block. `showInnerExits` (default off) lists the exits between its parts under "Inside this region:".
+
+- **Which regions fold** is the Region Graph's answer: `multiMemberGroups` minus what `boxedGroupsOf` always draws as a box (`regionGraph/subRegionGroups.js`). Action Nodes regions therefore stay single blocks. `RegionUI.levelFold()` keeps the result for the loaded world.
+- **A level's key** (`level_15`) is a display name, not a region of the rules. A block carries it in `data-region`; its rows, clicks and rules use the parts (`level_15__r1c5`). To find the block of a region, look for `levelFold().keyOf(region)`.
+- **The path:** visits inside one level that follow each other are one block. It stands for the last of them: that visit's uid, its open or closed state, and the place where **Trim Path** cuts.
+- **A click that means the whole level** needs one part: `mostDirectPart` takes the player's own part, else the one with the fewest open exits on the way, else the first reachable one, else the first. Only **Analyze Paths** needs it.
+
+Tests: `wholeRegions.test.js`, and the in-app category `Regions: whole levels`.
 
 #### Events Published
 

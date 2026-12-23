@@ -8,8 +8,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import './mazeRoomLibrary.js'; // registers the maze substrate (its `deserializeWorld` and `roomEditor`)
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
@@ -26,11 +27,15 @@ import { truthCells } from './mazeDerivationStatus.fixture.js';
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { COLORS } from './mazeRoomRender.js';
 import {
-    _lastSavedPayloadOf, correctSavedPayload, labLoadRefusal, labRoundTrip, openLoadedRoomInLab, roomBaseline,
+    LAB_NOT_OPENED_TEXT, VIEW_ONLY_ROOM_TEXT, _lastSavedPayloadOf, _resetDoorForTests, changedText, correctSavedPayload,
+    labLoadRefusal, labRoundTrip, loadedRoomDoneText, openInLabText,
+    openLoadedRoomInLab, otherWorldText, pressEditInLab, roomBaseline, unchangedText,
 } from './mazeLoadedRoomDoor.js';
-import { validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
+import { stampLibraryIdentity, validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
-import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
+import { LAB_CAPTURE_DEPS, isDerivedWorld } from './mazeLabCapture.js';
+import { derivedRoomCopyOf, viewOnlyKindOf } from './mazeDerivedCopy.js';
+import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { applyRulesDocOp } from '../apworldEditor/rulesDocOps.js';
 import { buildSidecarOp, inspectRegionRoom } from '../apworldEditor/regionRoundTrip.js';
 import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
@@ -50,6 +55,8 @@ function panelOn(rules, region, { world = null } = {}) {
     panel.applyLoadedRegion({ region_id: region, world: w });
     panel._cachedRulesData = rules;
     panel._cachedRulesPlayer = '1';
+    centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getWarehouse');
+    centralRegistry.registerPublicFunction('procgenPlayer', 'getWarehouse', () => ({ regions: new Map([[region, { world: w }]]) }));
     return panel;
 }
 
@@ -61,6 +68,7 @@ function panelOn(rules, region, { world = null } = {}) {
 const stubPanel = (rules, regionId, world = {}) => ({
     loadedRoomForLab: () => ({ world, regionId, rules, player: '1' }),
     adoptRoomFromLab: () => true,
+    holdsLoadedWorld: () => true,
 });
 
 /** ⛓ The lab page, faked on the W4 page transport: it holds what it is handed and announces envelopes. */
@@ -501,7 +509,7 @@ describe('⛔ a closed room lands only in the panel\'s current room', () => {
     });
 });
 
-describe('⛓ things come back where they were, or move by reseatThings\' rule (content-9)', () => {
+describe('⛓ things come back where they were, or move to a free tile (content-9)', () => {
     const THING = (id, x, y) => ({
         id, x, y, kind: 'character', concept: 'meta:character/placeholder', name: `T${id}`, color: '#c4c9d2', symbol: 'P',
         description: 'fixture', says: 'fixture',
@@ -532,7 +540,7 @@ describe('⛓ things come back where they were, or move by reseatThings\' rule (
         expect(bytes(_lastSavedPayloadOf(panel.world).things)).toBe(bytes(payload.things));
     });
 
-    it('an edit covering a thing\'s cell: THAT thing moves to reseatThings\' pick; the other stays', () => {
+    it('an edit covering a thing\'s cell: THAT thing moves to a free tile; the other stays', () => {
         const { rules, region, payload, a, b } = thingRoom();
         const panel = panelOn(rules, region);
         drive(panel, paintWall(a.x, a.y));
@@ -541,9 +549,9 @@ describe('⛓ things come back where they were, or move by reseatThings\' rule (
         expect([t0.x, t0.y]).not.toEqual([a.x, a.y]);
         expect(saved.tiles[t0.y * saved.width + t0.x]).toBe(0);
         expect([t1.x, t1.y]).toEqual([b.x, b.y]);
-        // the rule's own answer, on the edited tiles with the document's things
-        const expected = reseatThings({ ...saved, things: payload.things }, region).things;
-        expect(bytes(saved.things)).toBe(bytes(expected));
+        // nothing but its tile changed, and the save found it on a free one
+        expect({ ...t0, x: a.x, y: a.y }).toEqual(payload.things[0]);
+        expect(reseatThings(saved, region).things).toEqual(saved.things);
     });
 
     it('⛓ meta_trial (the committed things): both rooms round-trip byte-equal', () => {
@@ -680,12 +688,14 @@ describe('F6 lab-maze-hazards: a block and a place where it sinks, made in the l
         expect([panel.state.player_pos, panel.state.blocks]).toEqual([{ x: ex, y }, [`${ex + 1},${y}`]]);
     };
 
-    it('through the loaded room\'s own door, which no button of the app calls yet', () => {
+    it('through the loaded room\'s own door', () => {
+        const before = bytes(rules);
         const panel = panelOn(rules, R);
         const { res, results } = drive(panel, author);
         expect(res.ok, res.why).toBe(true);
         expect(results).toEqual([{ ok: true, regionId: R, changed: true }]);
         plays(panel);
+        expect(bytes(rules)).toBe(before); // ⛓ for the session only: the world's file and its rules know nothing of it
     });
 
     /** The APWorld Editor's Edit ▸ on `region`, the lab's own close, and the one op the editor makes of it: the changed world. */
@@ -733,5 +743,123 @@ describe('F6 lab-maze-hazards: a block and a place where it sinks, made in the l
             }
             expect(Boolean(evaluateRuleAgainstInventory(exits.find((e) => e.name === 'exit_1').access_rule, inv)), held).toBe(way[held]);
         }
+    });
+});
+
+/* ══════════════════════════════════════════════════════════════════════ */
+
+describe('⛓⛓ S5 maze-panel-edit-in-lab: the press, the close and another world', () => {
+    const PM = 'procgen_maze/AP_1/AP_1_rules.json';
+    const SPM = 'seedling_playthrough_maze/AP_1/AP_1_rules.json';
+    const pmRegions = () => Object.keys(rulesOf(PM).preset_sidecars['1']);
+    const payloadIn = (rules, region) => rules.preset_sidecars['1'][region].playable_payload;
+    beforeEach(() => _resetDoorForTests());
+
+    /** A panel that answers whether the loaded world still holds its room, as the app's does; `gone` holds those it lost. */
+    function loadedPanel(rel, region) {
+        const panel = panelOn(rulesOf(rel), region);
+        const gone = new Set();
+        panel.holdsLoadedWorld = (world) => !gone.has(world);
+        return Object.assign(panel, { gone });
+    }
+    /** Press, and hold the room open in the lab; `close(edit)` is the reader's CLOSE. */
+    function openHeld(panel) {
+        const lab = fakeLab();
+        lab.transport.raise = vi.fn();
+        const results = [];
+        const res = openLoadedRoomInLab(panel, { bus: lab.bus, transport: lab.transport, onDone: (r) => results.push(r) });
+        if (!res.ok) return { res, results, lab };
+        const held = { library: lab.transport.record, overlay: {} };
+        lab.announce(null, held);
+        lab.announce(0, held);
+        return {
+            res, results, lab,
+            close(edit = null) {
+                const set = createSetSession(createMazeSetAdapter(), held);
+                const world = deserializeMazeWorldWithKinds(set.record().library.entries[0].payload);
+                const room = createEditSession(mazeEditAdapter, world);
+                edit?.(room, world);
+                closeRoomSession(set, room, 0);
+                lab.announce(null, set.record());
+                return results;
+            },
+        };
+    }
+    it('an edit and its CLOSE: the sentence of a changed room; without an edit, of an unchanged one', () => {
+        const [region] = pmRegions();
+        const panel = loadedPanel(PM, region);
+        const { x, y } = freeFloorCell(payloadIn(rulesOf(PM), region));
+        const held = openHeld(panel);
+        expect(held.res.text).toBe(openInLabText(region));
+        expect(loadedRoomDoneText(held.close(paintWall(x, y))[0])).toBe(changedText(region));
+        expect(loadedRoomDoneText(openHeld(panel).close()[0])).toBe(unchangedText(region));
+    });
+
+    it('another world was loaded before CLOSE: not used, and said', () => {
+        const [region] = pmRegions();
+        const panel = loadedPanel(PM, region);
+        const { x, y } = freeFloorCell(payloadIn(rulesOf(PM), region));
+        const adopt = vi.spyOn(panel, 'adoptRoomFromLab');
+        const held = openHeld(panel);
+        panel.gone.add(panel.world);
+        expect(held.close(paintWall(x, y))).toEqual([{ ok: false, regionId: region, why: otherWorldText(region) }]);
+        expect(adopt).not.toHaveBeenCalled();
+        expect(_lastSavedPayloadOf(panel.world)).toBeNull();
+    });
+
+    it('a Seedling room opens, says that the lab only shows it, and its CLOSE changes nothing', () => {
+        const panel = loadedPanel(SPM, 'level_6');
+        const held = openHeld(panel);
+        expect([held.res.ok, held.res.text]).toEqual([true, VIEW_ONLY_ROOM_TEXT]);
+        expect(held.close()).toEqual([{ ok: true, regionId: 'level_6', changed: false }]);
+    });
+
+    it('the same room pressed again: the lab comes forward, nothing is sent, and CLOSE still answers once', () => {
+        const [region] = pmRegions();
+        const panel = loadedPanel(PM, region);
+        const held = openHeld(panel);
+        const sent = held.lab.transport.record;
+        held.lab.transport.raise.mockClear();
+        const again = openLoadedRoomInLab(panel, { bus: held.lab.bus, transport: held.lab.transport });
+        expect([again.ok, again.again]).toEqual([true, true]);
+        expect(held.lab.transport.raise).toHaveBeenCalledTimes(1);
+        expect(held.lab.transport.record).toBe(sent);
+        expect(held.close()).toEqual([{ ok: true, regionId: region, changed: false }]);
+        expect(openHeld(panel).res.again).toBeUndefined();
+    });
+
+    it('the press opens the lab\'s tab when there is none; a tab that does not come, or throws, is said', async () => {
+        const [region] = pmRegions();
+        const panel = loadedPanel(PM, region);
+        const enableModule = vi.fn(async () => {});
+        const host = { api: { enableModule }, timeoutMs: 0, sleep: async () => {} };
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const press = async () => { const { ok, why } = await pressEditInLab(panel, { host }); return { ok, why }; };
+        expect(await press()).toEqual({ ok: false, why: LAB_NOT_OPENED_TEXT }); // the row's module manager mounts nothing
+        expect(enableModule).toHaveBeenCalledTimes(1);
+        enableModule.mockRejectedValueOnce(new Error('no layout'));
+        expect(await press()).toEqual({ ok: false, why: LAB_NOT_OPENED_TEXT });
+        expect(log.mock.calls.map((c) => c[1]).join()).toMatch(/did not appear.*no layout/s); // the reason stays readable
+        log.mockRestore();
+    });
+});
+
+describe('⛔ S5: an editable copy never takes the view-only path', () => {
+    it('a copy of a Seedling room, edited and closed, is captured in full and comes back with its edit', () => {
+        const payload = rulesOf('seedling_playthrough_maze/AP_1/AP_1_rules.json').preset_sidecars['1'].level_6.playable_payload;
+        const { entry } = derivedRoomCopyOf(payload, { regionId: 'level_6' });
+        const library = stampLibraryIdentity({ schema_version: 1, library_id: 'copy', name: 'copy', entries: [entry] });
+        const set = createSetSession(createMazeSetAdapter(), { library, overlay: {} });
+        const room = createEditSession(mazeEditAdapter, deserializeMazeWorldWithKinds(entry.payload));
+        const { x, y, at } = freeFloorCell(entry.payload);
+        paintWall(x, y)(room);
+        closeRoomSession(set, room, 0);
+        const after = set.record().library.entries[0];
+        expect(viewOnlyKindOf(after)).toBeNull();
+        expect(after.payload.tiles[at]).not.toBe(payload.tiles[at]);
+        const world = deserializeMazeWorldWithKinds(after.payload);
+        expect(isDerivedWorld(world)).toBe(false);
+        expect(bytes(LAB_CAPTURE_DEPS.extract(world, { regionId: 'level_6' })))
+            .toBe(bytes(extractPathsAndObstacles(world, { regionId: 'level_6' })));
     });
 });

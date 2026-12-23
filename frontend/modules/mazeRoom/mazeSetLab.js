@@ -31,6 +31,7 @@
  * driven that way.
  */
 
+import { gateReportRows } from './mazeGateRules.js';
 import { exitPocketRefusalOf } from './mazeExitPocket.js';
 import { classifyDocument } from '../presets/documentBundle.js';
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
@@ -47,10 +48,11 @@ import {
     WORLD_FIELDS, exitsOfWorldRoom, isWorldSetRefusal, partAt, partRecordOf, partSpans,
     validateWorldForDownload, worldAdapterFns,
 } from '../procgenCore/worldSetAdapter.js';
-import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { slotName } from './mazeLibraryEntry.js';
 import { drawWorld, plainView } from './mazeRoomRender.js';
-import { MazeAtlasDerivationError, deriveExportAtlasOf, emptyMazeOverlay } from './mazeAtlasDerivation.js';
+import { drawRoomExtras } from './mazeLabExtras.js';
+import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
+import { MazeAtlasDerivationError, deriveExportAtlas, deriveExportAtlasOf, emptyMazeOverlay } from './mazeAtlasDerivation.js';
 import { interiorExitCount } from './mazeLibraryEntry.js';
 import {
     LIBRARY_FIELDS, ROOM_FIELDS, SET_OP_KINDS as MAZE_SET_OP_KINDS, blankMazeRoomPayload,
@@ -59,7 +61,8 @@ import {
     setRecord as mazeSetRecord, validateForDownload, whatLinksHere,
 } from './mazeSetAdapter.js';
 import { CLOSE_REFUSAL_TEXTS, mazeCloseRefusalText, worldLinkToDeletedExit } from './mazeCloseRefusal.js';
-import { addedPartsLoss } from './mazeWorldLoss.js';
+import { viewOnlyKindOf } from './mazeDerivedCopy.js';
+import { closedRoomLoss } from './mazeWorldLoss.js';
 /**
  * ⛓⛓ EDITOR INTEGRATION W4 — **SEEDLING'S DOCUMENT HALF, AND ONLY THAT.** See
  * the WORLD section's docblock: `mazeRoom/` is under no `bindingContract` rule
@@ -218,7 +221,7 @@ export function sniffSetDocument(doc) {
  * ⛓⛓⛓ **THE STILL — `drawWorld` ON THE PAYLOAD'S OWN WORLD.**
  *
  * ⚖ THE ONE-RENDERER LAW: `mountSetEditor` blits what it is handed and the page
- * draws its own substrate. ⛔ **THROUGH `deserializeMazeWorld`, NEVER
+ * draws its own substrate. ⛔ **THROUGH `deserializeMazeWorldWithKinds`, NEVER
  * `deserializeMazeLevel`** — the two spellings are `procgenMaze.js:270-281`'s
  * own warning (§27.1 #3): the LIBRARY payload carries AP-canonical exit and
  * location names and the LAB payload does not.
@@ -242,18 +245,21 @@ export function sniffSetDocument(doc) {
  * cell. ⛔ Never `TILE_PX`: that is the EDIT canvas's 20 px, and at 11 tiles it
  * would draw 220 px into a 96 px box.
  *
- * @param {{cellPx?: number}} [o]
+ * ⛓ With its special tiles and characters, as the open room shows them (⚖ the maintainer 2026-12-22, item 5).
+ *
+ * @param {{cellPx?: number, art?: Function}} [o] `art()`: `drawRoomExtras`' pictures, read at every draw
  * @returns {(canvas: object, cell: object, index: number) => string|null}
  */
-export function makeDrawRoomStill({ cellPx = OVERVIEW.cellPx } = {}) {
+export function makeDrawRoomStill({ cellPx = OVERVIEW.cellPx, art = () => ({}) } = {}) {
     return function drawRoomStill(canvas, cell) {
-        const world = deserializeMazeWorld(cell.payload);
+        const world = deserializeMazeWorldWithKinds(cell.payload);
         const tilePx = Math.max(1, Math.floor(cellPx / Math.max(world.width, world.height)));
         canvas.width = world.width * tilePx;
         canvas.height = world.height * tilePx;
         const ctx = canvas.getContext('2d');
         if (!ctx) return 'this canvas has no 2D context, so the room has no still';
         drawWorld(ctx, world, plainView({ tilePx }));
+        drawRoomExtras(ctx, world, { tilePx, ...art() });
         return null;
     };
 }
@@ -356,12 +362,12 @@ const refuseInterior = (entries) => {
 };
 
 /**
- * `openedForWorld`: room 0 as the host sent it, when the host puts the closed room into a generated world
- * (`labProtocol.LAB_DESTINATIONS`), else null. The room is compared with THAT, not with the set's entry: a hand rule is
+ * `openedForWorld`: `{destination, payload}`, room 0 as the host sent it, when the host puts the closed room back into a
+ * world (`labProtocol.LAB_DESTINATIONS`), else null. The room is compared with THAT, not with the set's entry: a hand rule is
  * written into the entry while the room is open. Only room 0 goes back to the host.
  */
 export function mazeSetBindings({
-    rulesSchema = null, drawRoomStill = null, blankSize = null, exportDerivations = null, openedForWorld = () => null,
+    rulesSchema = null, stillKey = (cell) => cell.payload, drawRoomStill = null, blankSize = null, exportDerivations = null, openedForWorld = () => null,
 } = {}) {
     return {
         adapterFns: {
@@ -382,7 +388,7 @@ export function mazeSetBindings({
             },
             closeRoomSession: (set, open, room) => {
                 const opened = room === 0 ? openedForWorld() : null;
-                return closeRoomSession(set, open, room, opened ? { lossOf: (payload) => addedPartsLoss(payload, opened) } : {});
+                return closeRoomSession(set, open, room, opened ? { lossOf: (payload) => closedRoomLoss(payload, opened, { viewOnly: viewOnlyKindOf(set.record().library.entries[room]) !== null }) } : {});
             },
             closeRefusalText,
             download: (session) => {
@@ -465,7 +471,7 @@ export function mazeSetBindings({
         linkBound: () => ({ ok: true, why: null }),
         isRefusal: isMazeSetRefusal,
         rulesSchema,
-        stillKey: (cell) => cell.payload,
+        stillKey,
         /**
          * ⛓⛓ **EVERY MAZE ROOM IS `record`-EQUIVALENT, BY CONSTRUCTION**
          * (EDITOR v3 E3a, trap 722). A region-library ENTRY carries its whole
@@ -480,6 +486,8 @@ export function mazeSetBindings({
          * makes rather than a silence.
          */
         sourceKind: () => 'record',
+        /** The gates in the way, one row each: the REPORT box prints rows, and never the compile's own notes. */
+        reportRows: (_record, report) => gateReportRows(report?.report),
         drawRoomStill,
         /**
          * ⛓⛓⛓ **ADD ROOM, AND THE WHOLE OP IS THE BINDING'S** (EDITOR v3 E6b).
@@ -845,8 +853,8 @@ const SEEDLING_LOCATIONS = (parseOel) => Object.freeze({
 });
 
 /** ⛓ …and the maze's, taken from `mazeSetBindings` — the ONE authority there. */
-const MAZE_UI = (rulesSchema) => {
-    const b = mazeSetBindings({ rulesSchema });
+const MAZE_UI = (rulesSchema, stillKey) => {
+    const b = mazeSetBindings({ rulesSchema, stillKey });
     return Object.freeze({
         exits: Object.freeze({
             valueOf: b.exits.valueOf,
@@ -864,8 +872,8 @@ const MAZE_UI = (rulesSchema) => {
 };
 
 /** ⛓ The UI half for one part descriptor, by its KIND. */
-function partUi(part, { rulesSchema, parseOel }) {
-    if (part.kind === 'region-library') return MAZE_UI(rulesSchema);
+function partUi(part, { rulesSchema, parseOel, mazeStillKey }) {
+    if (part.kind === 'region-library') return MAZE_UI(rulesSchema, mazeStillKey);
     return Object.freeze({
         exits: SEEDLING_EXITS,
         locations: SEEDLING_LOCATIONS(parseOel),
@@ -891,17 +899,18 @@ function partUi(part, { rulesSchema, parseOel }) {
  * @param {object} o.deps          its `deps`, keyed by part id
  * @param {object} [o.rulesSchema]
  * @param {Function} [o.drawMazeStill] `makeDrawRoomStill()` — the maze's painter
+ * @param {Function} [o.mazeStillKey] its rooms' `stillKey` (`createLabPictures`)
  * @param {Function} o.parseOel
  * @param {object} [o.compileOptions] the maze row's `gridFor` and any injected
  *   `sidecarBuilders` (W2 §8.5) — the page builds it, this file threads it
  * @param {string} [o.gameName]
  */
 export function worldSetBindings({
-    parts = [], deps = {}, rulesSchema = null, drawMazeStill = null, parseOel = null,
+    parts = [], deps = {}, rulesSchema = null, drawMazeStill = null, mazeStillKey = undefined, parseOel = null,
     compileOptions = {}, gameName = 'World',
 } = {}) {
     const byId = new Map(parts.map((p) => [p.id, p]));
-    const ui = new Map(parts.map((p) => [p.id, partUi(p, { rulesSchema, parseOel })]));
+    const ui = new Map(parts.map((p) => [p.id, partUi(p, { rulesSchema, parseOel, mazeStillKey })]));
     const uiOf = (id) => ui.get(id) ?? null;
     const partOfCell = (cell) => byId.get(cell?.part) ?? null;
 
@@ -920,12 +929,13 @@ export function worldSetBindings({
             validateForDownload: (session) => validateWorldForDownload(session, parts),
             deriveAtlasOf: (record, d) => deriveWorldAtlasOf(record, {
                 deps: d ?? deps,
-                parts: withWorldRoomNumbers(record, parts),
+                parts: gatedParts(record, parts).parts,
             }),
             rulesJsonOf: (session, d, { compileRegionAtlas } = {}) => {
                 // ⛓ F1 (⚖ the maintainer 920710cc): a world holding a maze room with interior exits is refused by name too
                 for (const span of partSpans(session.record(), parts)) refuseInterior(span.record?.library?.entries);
-                return worldRulesJsonOf(session, d ?? deps, { compileRegionAtlas, parts, gameName, compileOptions });
+                const gated = gatedParts(session.record(), parts);
+                return gated.noted(worldRulesJsonOf(session, d ?? deps, { compileRegionAtlas, parts: gated.parts, gameName, compileOptions }));
             },
             /**
              * ⛓⛓⛓ **A ROOM CLOSES INTO ITS OWN PART, THROUGH THE PART'S OWN
@@ -1049,9 +1059,9 @@ export function worldSetBindings({
          * the refusal: whether a `rules.json` may be exported is `reportOver`'s
          * alone.
          */
-        reportRows: (record, report) => worldPartReportRows(record, parts, deps, {
+        reportRows: (record, report) => [...gateReportRows(report?.report), ...worldPartReportRows(record, parts, deps, {
             derivedParts: report?.derivedParts ?? null,
-        }),
+        })],
         /** ⛓ …and the identity line names the parts, where a set names its overlay. */
         identityOf: (record) => `${parts.length} part(s): ${parts
             .map((p) => `${p.id} (${p.kind}, ${p.bounds(partRecordOf(record, p)).w} room(s))`)
@@ -1096,6 +1106,25 @@ const withWorldRoomNumbers = (record, parts) => partSpans(record, parts).map(({ 
         }
     },
 }));
+
+/**
+ * ⛓ lab-item-rules (⚖ the maintainer 2026-12-23) — the parts, a maze part's atlas with its items' gates (`mazeGateRules.js`),
+ * the world's own links counted as ways into its rooms. REPORT, the world's rules and the all-maze download all derive
+ * through it. `noted` adds REPORT's lines to a compile report; the all-maze download leaves them out, because the lab's
+ * message there counts `maze_notes` and explains them as doors on one tile. The door lists read no rule and don't need it.
+ */
+const gatedParts = (record, parts) => {
+    const notes = [];
+    const gated = withWorldRoomNumbers(record, parts).map((part) => (part.kind !== 'region-library' ? part : { ...part, deriveAtlasOf: (own, d) => {
+        const derived = part.deriveAtlasOf(own, d);
+        const end = (e) => (e.part === part.id ? [e.room, e.exit] : [-1, '']);
+        const links = [...(own.overlay?.links ?? []), ...(record.world.links ?? []).map((l) => ({ ...l, from: end(l.from), to: end(l.to) }))];
+        const out = deriveExportAtlas(derived.atlas, own.library.entries, { ...own.overlay, links }, { gatesOnly: true });
+        notes.push(...out.notes.map((n) => ({ ...n, region_id: `${part.id}.${n.region_id}` })));
+        return { ...derived, atlas: out.atlas };
+    } }));
+    return { parts: gated, noted: (out) => { if (Array.isArray(out.report?.maze_notes)) out.report.maze_notes.push(...notes); return out; } };
+};
 
 /** ⛓ lab-maze-small-fixes — what the maze lab says when a room's CLOSE is refused (`mazeCloseRefusal.js`). */
 function closeRefusalText(error, setSession, roomSession, room, shown = room) {
@@ -1474,7 +1503,7 @@ export function worldAllMazeRulesJson(session, deps, {
     for (const span of partSpans(session.record(), parts)) refuseInterior(span.record?.library?.entries);
     return worldRulesJsonOf(session, deps, {
         compileRegionAtlas,
-        parts,
+        parts: gatedParts(session.record(), parts).parts,
         gameName,
         compileOptions: { sidecarFlavor: MAZE_SUBSTRATE, mazeProjection },
         /**

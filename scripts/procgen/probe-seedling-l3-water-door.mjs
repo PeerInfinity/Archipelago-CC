@@ -7,10 +7,13 @@
  * countdown (`Player.as:312`, `checkDrowning` :1456-1480), so a one-tile dip MIGHT be crossed. The rules say
  * `And(Ghost Sword Fusion, Ghost Spear, Progressive Sword)` (the rock); the maze adds Swim.
  *
+ * ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): the delivered room's west part stands one tile right now — the rock is
+ * `breakablerockghost@16,64`, the water tile [2,4], and the tapes boot on [3,4] (48,64); the same question, one tile over.
+ *
  * Tapes, each on a FRESH page on the DELIVERED set, `noHazards` EMPTY, the rock declared cleared (persistence {3,1})
- * so the Conch is the one variable; both boot on [2,4] (32,64) and hold LEFT:
+ * so the Conch is the one variable; both boot on the dry lane beside the water and hold LEFT:
  *   dry   no Conch — the measurement: does the player reach L111?
- *   wet   the Conch — the control: the player swims [1,4] and takes the door into L111
+ *   wet   the Conch — the control: the player swims the one water tile and takes the door into L111
  *
  * Measured (CI run 40425654108 at main f35f6d84d9): dry 0/3 never reaches L111 (drowns at x ≈ 21.2, `restartLevel`), wet 3/3
  * reaches it at t ≈ 30 — the game needs Swim; the rules charge only the rock, so they are LOOSER here. The dry tape is a
@@ -43,10 +46,10 @@ const SETTLE = 60;
 export function l3Tapes() {
     const tape = (name, items) => ({
         tape_version: 6, game: 'seedling', noclip: false, noDamage: false, noHazards: [], equips: [],
-        persistence: [{ level: 3, tag: 1, note: 'breakablerockghost@0,64 broken: the Conch is the one variable' }],
+        persistence: [{ level: 3, tag: 1, note: 'breakablerockghost@16,64 broken: the Conch is the one variable' }],
         save: { totem_parts: [], keys: [], seal_parts: [] },
         name: `l3-water-door-${name}`, description: `probe-seedling-l3-water-door: ${name}`,
-        boot: { level: 3, x: 32, y: 64 }, grants: items.length ? [{ level: 3, items }] : [],
+        boot: { level: 3, x: 48, y: 64 }, grants: items.length ? [{ level: 3, items }] : [],
         tick_count: HOLD + SETTLE, inputs: [{ key: 'left', from: 0, to: HOLD }],
     });
     return { dry: tape('dry', []), wet: tape('wet', ['conch']) };
@@ -159,7 +162,7 @@ async function main() {
                 g.ticks.length === tape.tick_count + 1 && g.mounted?.active === set.set_id, `${g.ticks.length} obs, ${g.mounted?.active}`);
             const what = {
                 dry: `MEASURED without the Conch: reachedDoor=${read.reachedDoor}`,
-                wet: 'with the Conch the player swims [1,4] and out_teleporter_0_64 takes them into L111',
+                wet: 'with the Conch the player swims the water tile and out_teleporter_0_64 takes them into L111',
             }[name];
             check(`${name}: ${what}`, expectL3(name, read), JSON.stringify({ levels: read.levels, minX3: read.minX3, hits: read.hits, final: read.final }));
         }

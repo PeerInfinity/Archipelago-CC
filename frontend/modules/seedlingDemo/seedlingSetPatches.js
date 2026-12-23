@@ -159,6 +159,46 @@
  *      crosses to L97. The stairs stay; no `cliffsides` cell is touched. ⚠ The stairs' generated region
  *      re-keys (`level_37__r9c36` → `level_37__r8c36`, the rules planner's regeneration).
  *
+ * ⚖ the maintainer 2026-12-22: *"One idea for L16 is to move the stairs one tile to the right and three tiles down,
+ * and then put three wall tiles in the row above it blocking the arrow traps. This would change the logic, but I
+ * think that's okay."* — the player who came up from L17 stood in the armed arrow lane:
+ *
+ *  18–21. `l16-stairs-moved` + `l16-wall-west`/`-middle`/`-east` — L16 (`Dungeon2/3`): `stairsdown@112,64` → L17
+ *      (tile (7,4), in the lane) moves to (128,112), tile (8,7), and the dungeon floor (tx 128) at (6,6), (7,6) and
+ *      (8,6) becomes the room's wall (tx 48, Solid). The three cells stand under `arrowtrap@96,32`, `@112,32` and
+ *      `@128,32` and meet the walls at (9,6) and (8,5), so no arrow reaches row 7, and row 7 is a one-tile corridor
+ *      from the room's west part to the stairs.
+ *  22. `l17-stairs-landing` — L17 (`Dungeon2/4`): `stairsup@32,48` → L16 lands at (112,112) instead of (112,48):
+ *      tile (7,7), beside the moved stairs and not on them (a door fires only once the player's box has left it).
+ *      ⚠ This row is not in the maintainer's words; the move needs it (the old landing is the lane itself).
+ *      The rope, the three traps and the three rocks stay. Game witness: `fixtures/l16stairs-witness/`
+ *      (`fidelityL16Stairs.js`).
+ *
+ * ⚖ the maintainer 2026-12-22, "Move this rock one tile left?": *"Yes"* (the maintainer's own idea) — L12's west door
+ * lands INSIDE L0's east rock while it is whole, and only Restart freed the player:
+ *
+ *  23. `l0-rock-west` — L0 (`OverWorld1`): `breakablerock@288,176` (tag 1), tile (18,11), moves to (272,176), tile
+ *      (17,11). L12's `teleporter@0,80` still lands at (288,176), now free floor beside `teleporter@304,176` → L12, so
+ *      a bare player steps right and is back in L12. The rock still closes the one-tile corridor of row 11: the
+ *      `tree@256,144` stands above its new tile and the `pole@272,192` below. The door's generated region re-keys
+ *      (`level_0__r11c19` → `level_0__r11c18`), and `L0 flag 1: breakablerock@288,176 cleared` leaves the rules: a rock
+ *      has an event only where a landing is inside it, and none is inside this one now. The game still writes the
+ *      flag. Game witness: `fixtures/l0rock-witness/` (`fidelityL0Rock.js`).
+ *
+ * ⚖ the maintainer 2026-12-23: *"Yes, let's build the shift."* — L111's door landed the player in L3's water at (16,64),
+ * beside a ghost rock that stood ON the exit back (`teleporter@0,64` → L111), so without the Swim that landing drowned:
+ *
+ *  24–39. `l3-west-*` — L3 (`Dungeon1/1`): the room's west part moves one tile right. Old columns 0 to 2 become columns 1 to
+ *      3, old column 3 goes, and the new column 0 is wall except floor at (0,4), the exit, and (0,5), the way off it.
+ *      Sixteen cells change (`L3_WEST_TILES`); the room keeps its size, its other exits and every arrival but one.
+ *  40. `l3-ghostrock-east` — L3's `breakablerockghost@0,64` (tag 1) moves with its column to (16,64), tile (1,4), so it
+ *      stands beside the exit and closes the way in. Its flag, `{3,1}`, stays.
+ *  41. `l111-door-landing` — L111 (`End/1`): `teleporter@304,176` → L3 lands at (0,64) instead of (16,64), ON the exit: a
+ *      door fires again only once the player's box has left its tile, so a bare player steps down to (0,5), back up, and
+ *      is in L111 again. Going further in takes the ghost rock (Ghost Sword Fusion, Ghost Spear and Sword) and the Swim
+ *      for the one water tile (2,4) behind it. The door's generated region re-keys (`level_3__r0c4` → `level_3__r4c0`).
+ *      Game witness: `fixtures/l3west-witness/` (`fidelityL3West.js`).
+ *
  * ── ⛔ WHERE THIS APPLIES, AND WHERE IT DOES NOT ─────────────────────────────
  *
  * ONE caller: `levelSetExporter.vanillaRecordSet`, the single source of the
@@ -169,6 +209,10 @@
  * it among the presets (the vanilla arm, and the atlas arm's 11 retags); the
  * four atlas presets allocate 0 retags, deliver no set, and run the BUILT-IN
  * map — Moonrock and L37's fallrock included — so they stay VANILLA.
+ * ⛓ Measured again by rules-l16-stairs-moved (every committed Seedling preset through `loadSeedlingRandomizer`): three
+ * presets are delivered patched, `seedling_playthrough` (both seeds), `seedling_er` (its shuffle retargets the patched
+ * doors) and `seedling` (the upstream world, same vanilla arm). The atlas presets still deliver no set, and
+ * `seedling_playthrough_maze` runs no game: its tiles are built from the patched rooms by the producer.
  *
  * NOT applied to: `flashPanel/atlases/seedling-map.json` itself (the faithful
  * extract of the game's OEL), `levelSource.loadAtlas()` (the model's built-in
@@ -216,6 +260,14 @@ export const SET_PATCH_IDS = Object.freeze({
     l37WallNorth: 'l37-wall-north',
     l37WallWest: 'l37-wall-west',
     l37WallEast: 'l37-wall-east',
+    l16StairsMoved: 'l16-stairs-moved',
+    l16WallWest: 'l16-wall-west',
+    l16WallMiddle: 'l16-wall-middle',
+    l16WallEast: 'l16-wall-east',
+    l17StairsLanding: 'l17-stairs-landing',
+    l0RockWest: 'l0-rock-west',
+    l3GhostrockEast: 'l3-ghostrock-east',
+    l111DoorLanding: 'l111-door-landing',
 });
 
 /**
@@ -392,6 +444,112 @@ export const L37_STAIRS_TILES = Object.freeze([
     PATCH_L37_STAIRS_FLOOR_NORTH, PATCH_L37_WALL_NORTH, PATCH_L37_WALL_WEST, PATCH_L37_WALL_EAST,
 ]);
 
+/**
+ * ⚖ the maintainer 2026-12-22 (header, edits 18–22): L16's stairs to L17 leave the arrow traps' lane. In tiles: the
+ * stairs go from (7,4) to (8,7), three walls close row 6 under the traps' columns 6, 7 and 8, and L17's stairs land
+ * at (7,7), beside the moved ones.
+ */
+export const PATCH_L16_STAIRS_MOVED = Object.freeze({
+    id: SET_PATCH_IDS.l16StairsMoved,
+    level: 16,
+    op: 'move',
+    match: Object.freeze({ type: 'stairsdown', x: 112, y: 64,
+        attrs: Object.freeze({ flip: '1', to: '17', playerx: '48', playery: '48' }) }),
+    to: Object.freeze({ x: 128, y: 112 }),
+    why: 'the stairs stood in the lane of the three arrow traps, so with the rope uncut a player who came up from L17 '
+        + 'arrived in the volley; one tile right and three down they stand in row 7, behind the new walls (⚖ the '
+        + 'maintainer 2026-12-22)',
+});
+
+const L16_WHY_WALL = 'one of the three floor cells of row 6 under the arrow traps becomes the room\'s wall, so no arrow '
+    + 'reaches the moved stairs or the way to them (⚖ the maintainer 2026-12-22)';
+
+export const PATCH_L16_WALL_WEST = tileRow(SET_PATCH_IDS.l16WallWest, 16, 'tiles', 6, 6, [128, 0], [48, 0],
+    `${L16_WHY_WALL}: (6,6), under \`arrowtrap@96,32\``);
+export const PATCH_L16_WALL_MIDDLE = tileRow(SET_PATCH_IDS.l16WallMiddle, 16, 'tiles', 7, 6, [128, 0], [48, 0],
+    `${L16_WHY_WALL}: (7,6), under \`arrowtrap@112,32\``);
+export const PATCH_L16_WALL_EAST = tileRow(SET_PATCH_IDS.l16WallEast, 16, 'tiles', 8, 6, [128, 0], [48, 0],
+    `${L16_WHY_WALL}: (8,6), under \`arrowtrap@128,32\``);
+
+/** L16's three walls: the witness's control plays the room without them. */
+export const L16_LANE_WALLS = Object.freeze([PATCH_L16_WALL_WEST, PATCH_L16_WALL_MIDDLE, PATCH_L16_WALL_EAST]);
+
+export const PATCH_L17_STAIRS_LANDING = Object.freeze({
+    id: SET_PATCH_IDS.l17StairsLanding,
+    level: 17,
+    op: 'set-attrs',
+    match: Object.freeze({ type: 'stairsup', x: 32, y: 48,
+        attrs: Object.freeze({ flip: '1', to: '16', playerx: '112', playery: '48' }) }),
+    attrs: Object.freeze({ playerx: '112', playery: '112' }),
+    why: 'L17\'s stairs landed in L16\'s arrow lane; they land beside the moved stairs, on tile (7,7), so one step '
+        + 'right goes back down (the move needs this row; ⚖ the maintainer 2026-12-22 names the stairs and the walls)',
+});
+
+/** The five rows of the L16 stairs move, in the table's order. */
+export const L16_STAIRS_MOVE = Object.freeze([PATCH_L16_STAIRS_MOVED, ...L16_LANE_WALLS, PATCH_L17_STAIRS_LANDING]);
+
+/**
+ * ⚖ the maintainer 2026-12-22 (header, edit 23): L0's east rock moves one tile left, off the landing of L12's west door.
+ * In tiles: (18,11) is the landing (floor), (19,11) `teleporter@304,176` → L12, (17,11) the rock's new cell.
+ */
+export const PATCH_L0_ROCK_WEST = Object.freeze({
+    id: SET_PATCH_IDS.l0RockWest,
+    level: 0,
+    op: 'move',
+    match: Object.freeze({ type: 'breakablerock', x: 288, y: 176, attrs: Object.freeze({ tag: '1' }) }),
+    to: Object.freeze({ x: 272, y: 176 }),
+    why: 'L12\'s `teleporter@0,80` lands at (288,176), so with the rock whole the player arrived inside it and could not '
+        + 'move; one tile left it still closes the corridor (the tree above, the pole below), and the player who comes '
+        + 'from L12 stands beside it, free to go back or to break it (⚖ the maintainer 2026-12-22)',
+});
+
+/**
+ * ⚖ the maintainer 2026-12-23 (header, edits 24–41): L3's west part one tile right, a way off the exit to L111, and L111's
+ * door landing on it. The cells are the extract's own columns: every cell of new columns 1, 2 and 3 holds what the
+ * column to its left held, and column 0 is the wall but for the exit (0,4) and the new floor under it.
+ */
+const L3_WATER = [32, 0];
+const L3_WALL = [48, 0];
+const L3_FLOOR = [96, 0];
+const l3WestRow = (x, y, before, after, why) => tileRow(`l3-west-${x}-${y}`, 3, 'tiles', x, y, before, after,
+    `${why} (⚖ the maintainer 2026-12-23)`);
+const L3_WHY_SHIFT = 'L3\'s west part moves one tile right, so the exit to L111 gets a tile to step off onto and the ghost '
+    + 'rock stands beside the exit instead of on it: this cell takes the tile left of it';
+
+/** The sixteen cells, by column. */
+export const L3_WEST_TILES = Object.freeze([
+    l3WestRow(0, 5, L3_WALL, L3_FLOOR, 'the way off the exit (0,4): a bare player who came from L111 steps down here and back '
+        + 'up onto the exit, and leaves; walls or the room\'s edge close every other side'),
+    ...[1, 2, 3, 5, 6, 7].map((y) => l3WestRow(1, y, L3_WATER, L3_WALL, L3_WHY_SHIFT)),
+    l3WestRow(1, 4, L3_WATER, L3_FLOOR, `${L3_WHY_SHIFT} (the exit's floor, now under the ghost rock)`),
+    ...[2, 3, 4, 5, 6].map((y) => l3WestRow(2, y, L3_FLOOR, L3_WATER, L3_WHY_SHIFT)),
+    ...[3, 4, 5].map((y) => l3WestRow(3, y, L3_WATER, L3_FLOOR, L3_WHY_SHIFT)),
+]);
+
+export const PATCH_L3_GHOSTROCK_EAST = Object.freeze({
+    id: SET_PATCH_IDS.l3GhostrockEast,
+    level: 3,
+    op: 'move',
+    match: Object.freeze({ type: 'breakablerockghost', x: 0, y: 64, attrs: Object.freeze({ tag: '1' }) }),
+    to: Object.freeze({ x: 16, y: 64 }),
+    why: 'the ghost rock stood on the exit to L111 itself; it moves right with the west part of the room, beside the exit, '
+        + 'and still closes the way between them (⚖ the maintainer 2026-12-23)',
+});
+
+export const PATCH_L111_DOOR_LANDING = Object.freeze({
+    id: SET_PATCH_IDS.l111DoorLanding,
+    level: 111,
+    op: 'set-attrs',
+    match: Object.freeze({ type: 'teleporter', x: 304, y: 176,
+        attrs: Object.freeze({ to: '3', playerx: '16', playery: '64', show: '0', tag: '-1', invert: '0' }) }),
+    attrs: Object.freeze({ playerx: '0' }),
+    why: 'L111\'s door landed at (16,64), in the water beside the rock, where a player without the Swim drowned again and '
+        + 'again; it lands on the exit back, on floor (⚖ the maintainer 2026-12-23)',
+});
+
+/** The eighteen rows of the L3 west shift, in the table's order. */
+export const L3_WEST_SHIFT = Object.freeze([...L3_WEST_TILES, PATCH_L3_GHOSTROCK_EAST, PATCH_L111_DOOR_LANDING]);
+
 /** L110's control, repointed so its pit's fall arrives at L2 (`x`, `y`) — `xOff`/`yOff` solved from (64,64). */
 const l110RepointTo = (id, x, y, why) => Object.freeze({
     id,
@@ -413,7 +571,7 @@ export const PATCH_L110_FALL_OFF_STAIRS = l110RepointTo(SET_PATCH_IDS.l110FallOf
     + 'fall-from-ceiling descent does not cross L2\'s `stairsup@48,16`');
 
 /**
- * ⚖ THE TABLE THE DELIVERY CARRIES. Edits 1, 3, 4–8, 9, 10, 11, 12–13 and 14–17: edit 2 is STOPPED (the
+ * ⚖ THE TABLE THE DELIVERY CARRIES. Edits 1, 3, 4–8, 9, 10, 11, 12–13, 14–17, 18–22, 23 and 24–41: edit 2 is STOPPED (the
  * header above) — `PATCH_L110_FALL_TO_L2` and `PATCH_L110_FALL_OFF_STAIRS` stand
  * ready for the user's choice.
  */
@@ -426,6 +584,9 @@ export const SEEDLING_SET_PATCHES = Object.freeze([
     PATCH_L73_LAVARUNNER_MOVED,
     ...L3_EXIT_TILES,
     ...L37_STAIRS_TILES,
+    ...L16_STAIRS_MOVE,
+    PATCH_L0_ROCK_WEST,
+    ...L3_WEST_SHIFT,
 ]);
 
 const sameAttrs = (have, want) => Object.entries(want)

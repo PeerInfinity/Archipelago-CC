@@ -71,12 +71,16 @@ class Counted:
 
 
 class Maybe:
-    """An element that is in its collection only where `guard` is true."""
-    __slots__ = ('guard', 'value', 'number')
+    """
+    An element that is in its collection only where `guard` is true.
+
+    `put_in`: the branch of the walk that added it. For as long as the walk is inside, the element is there.
+    """
+    __slots__ = ('guard', 'value', 'number', 'put_in')
     _numbers = itertools.count()
 
-    def __init__(self, guard: Any, value: Any):
-        self.guard, self.value, self.number = guard, value, next(self._numbers)
+    def __init__(self, guard: Any, value: Any, put_in: Optional[int] = None):
+        self.guard, self.value, self.number, self.put_in = guard, value, next(self._numbers), put_in
 
 
 def in_order(values: Iterable[Any]) -> List[Any]:
@@ -100,6 +104,12 @@ def is_whole(value: Any) -> bool:
     num = to_num(value)
     return isinstance(num.const, int) and all(
         isinstance(f, int) and (isinstance(t, Cond) or t.whole) for f, t in num.terms)
+
+
+def never_negative(value: Any) -> bool:
+    """Is it for certain 0 or more? Known are answers and numbers of an item, and what only adds those up."""
+    num = to_num(value)
+    return num.const >= 0 and all(f >= 0 and (isinstance(t, Cond) or t.item is not None) for f, t in num.terms)
 
 
 def plus(a: Any, b: Any, sign: int = 1) -> Any:

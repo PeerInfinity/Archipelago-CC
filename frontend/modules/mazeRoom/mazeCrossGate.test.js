@@ -14,7 +14,7 @@ import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
-import { MazeRoomUI } from './mazeRoomUI.js';
+import { MazeRoomUI, REPLAY_ENDED_IN_ROOM } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { createState, deserializeMazeWorld } from './mazeRoomEngine.js';
 import { projectActions } from './mazeQueueExecutor.js';
@@ -290,9 +290,8 @@ describe('replays', () => {
         it(`a replay the loops module starts does not ask, and crosses its recorded exit${instant ? ' (Instant)' : ''}`, () => {
             vi.useFakeTimers();
             gs.setLoopModeActive(true);
-            standAt(LANE.chest);
-            panel._replaySavedActions([{ ...cross(), params: { ...cross().params, boundary: `5,${LANE.chest}` } }],
-                { instant, departureExitId: 'B -> Out' });
+            standAt(LANE.exit); // its crossing lands on B's exit
+            panel._replaySavedActions([{ ...cross(), params: { ...cross().params, boundary: `5,${LANE.exit}` } }], { instant });
             vi.advanceTimersByTime(1000);
             expect(gateAsked).toEqual([]);
             // the app refuses the crossing itself, as it did before the panel asked by name; the exit is the queue's own
@@ -309,7 +308,8 @@ describe('replays', () => {
         'an error in the step': () => { vi.spyOn(panel, '_executeQueueAction').mockImplementationOnce(() => { throw new Error('boom'); }); vi.advanceTimersByTime(250); },
     };
     for (const [how, end] of Object.entries(ENDS)) {
-        it(`after ${how}, the entries left over ask the gate like any other`, () => {
+        const kept = how === 'a stop'; // the driver alone: a region load, or the next replay
+        it(`after ${how}, the entries left over ${kept ? 'ask the gate like any other' : 'are gone: the keys do not wait behind them'}`, () => {
             vi.useFakeTimers();
             vi.spyOn(console, 'warn').mockImplementation(() => {});
             gs.setLoopModeActive(true);
@@ -320,7 +320,8 @@ describe('replays', () => {
             expect(panel._replayDriver).toBeNull();
             vi.clearAllMocks();
             const left = panel._mazeQueue.getEntries().find((e) => e.actionId === 'E');
-            expect(left).toBeTruthy();
+            expect([!!left, panel._mazeQueue.isExhausted()]).toEqual([kept, !kept]);
+            if (!kept) return;
             const before = all();
             expect(panel._executeQueueAction(left)).toMatch(/gated/);
             expect(all()).toEqual(before);
@@ -586,7 +587,8 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
                 expect(panel.state).toEqual(before);
                 expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['B', 'B']);
                 expect([moves(), opened]).toEqual([[MOVE_AB], []]);
-                expect(panel.message ?? '').not.toMatch(/Replay stopped/);
+                if (loopsReplay) expect(panel.message).toBe(REPLAY_ENDED_IN_ROOM);
+                else expect(panel.message ?? '').not.toMatch(/Replay stopped/);
             });
         }
     });
@@ -632,13 +634,16 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
             expect([moves(), panel.currentRegionId]).toEqual([[MOVE_OUT], 'Out']);
         });
 
-        it('standing on the exit already: a refused one stops the walk, an allowed one is taken', () => {
+        it('standing on the exit already: a refused one stops the walk where it stands, an allowed one is taken by a step off and on', () => {
             parkOn('A');
             const v = walkFrom(5, 'B', []);
             v.walkToTile({ ...EXIT });
             expect([v.isStuck(), v._awaitingRegionLoad, published]).toEqual([true, false, []]);
             loops.livePlayRegion.mockReturnValue('B');
             v.walkToTile({ ...EXIT });
+            expect(moves()).toEqual([]);
+            v.step();
+            v.step();
             expect(moves()).toEqual([MOVE_OUT]);
         });
 
@@ -652,9 +657,12 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
             expect(panel._loopsDrivenAction).toBeNull();
             expect([v._state.player_pos, v.isStuck(), v._awaitingRegionLoad, swallowed]).toEqual([EXIT, true, false, []]);
             expect(v.getState().log.some((l) => l.reason === 'gated')).toBe(true);
-            // the queue's next action is the exit: it is taken where the walker stands
+            // the queue's next action is the exit: a step off it and one back on
             panel._loopsDrivenAction = { type: 'regionMove' };
             v.walkToTile({ ...EXIT });
+            expect(moves()).toEqual([]);
+            v.step();
+            v.step();
             expect(moves()).toEqual([{ ...MOVE_OUT, fromLoop: true }]);
         });
 

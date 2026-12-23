@@ -7,7 +7,7 @@ and prepare it for code generation.
 
 import logging
 import re
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from dataclasses import dataclass, field
 
 logger = logging.getLogger(__name__)
@@ -200,6 +200,7 @@ class ExtractedData:
     is_vanilla: bool = False  # Whether placements match the original non-randomized game
     preset_label: str = ''  # Frontend label for preset buttons (e.g., "canth s4")
     progression_mapping: Dict[str, List[str]] = field(default_factory=dict)  # progressive_item -> [component_items] in order
+    counter_items: Dict[str, Dict[str, int]] = field(default_factory=dict)  # item -> counter -> what one copy adds
     world_attributes: Dict[str, Any] = field(default_factory=dict)  # Game-specific world instance attributes
     dungeons: Dict[str, DungeonData] = field(default_factory=dict)  # dungeon_name -> DungeonData
     completion_condition: Optional[Dict[str, Any]] = None  # Analyzed completion condition rule
@@ -276,12 +277,11 @@ def extract_game_metadata(json_data: Dict[str, Any], player_id: str = '1') -> Ga
 
     # Extract slot_data fields (now in world[player], fallback to game_info for legacy)
     slot_data_fields = world_data.get('slot_data', {}) or game_info.get('slot_data', {})
-    # A world_generator package's own slot_data keys (_embedded_rules.py) are fill_slot_data's, never the
+    # A world_generator package's own slot_data keys (_embedded_rules.py, _entrance_shuffle.py) are fill_slot_data's, never the
     # source's: a source exported from such a package must not freeze them into the next package.
-    if isinstance(slot_data_fields, dict) and ('worldgen_rules' in slot_data_fields
-                                               or 'worldgen_rules_omitted' in slot_data_fields):
+    if isinstance(slot_data_fields, dict):
         slot_data_fields = {k: v for k, v in slot_data_fields.items()
-                            if k not in ('worldgen_rules', 'worldgen_rules_omitted')}
+                            if k not in ('worldgen_rules', 'worldgen_rules_omitted', 'entrance_layout')}
 
     # Extract game options (for generating dynamic fill_slot_data)
     game_options = world_data.get('options', {})
@@ -726,7 +726,7 @@ def extract_progression_mapping(json_data: Dict[str, Any], player_id: str = '1')
 
     for prog_name, prog_info in progression_data.items():
         # Skip additive type mappings - they use a different format and are handled
-        # separately by compute_state_counter_accumulator_rules
+        # separately by extract_counter_items
         if prog_info.get('type') == 'additive':
             continue
 
@@ -743,6 +743,22 @@ def extract_progression_mapping(json_data: Dict[str, Any], player_id: str = '1')
         if component_names:
             result[prog_name] = component_names
 
+    return result
+
+
+def extract_counter_items(json_data: Dict[str, Any], player_id: str, covered: Iterable[str]) -> Dict[str, Dict[str, int]]:
+    """
+    Which items add how much to which counter, from the additive entries of the progression mapping.
+
+    The original world's own collect() keeps such a counter, and its rules ask for it like for an item.
+    `covered` names the counters that accumulator rules follow already.
+    """
+    result: Dict[str, Dict[str, int]] = {}
+    covered = set(covered)
+    for counter, entry in json_data.get('progression_mapping', {}).get(player_id, {}).items():
+        if entry.get('type') == 'additive' and counter not in covered:
+            for item_name, amount in entry.get('items', {}).items():
+                result.setdefault(item_name, {})[counter] = amount
     return result
 
 
@@ -1434,6 +1450,8 @@ def extract_all(json_data: Dict[str, Any], player_id: str = '1') -> ExtractedDat
         prog_items_init = game_info['prog_items_init']
         logger.info(f"Using prog_items_init from game_info: {prog_items_init}")
 
+    counter_items = extract_counter_items(json_data, player_id, [rule['target'] for rule in accumulator_rules])
+
     # For games with state counters, we need to precollect the counter items
     # for generation to work (rules check Has(" coins", X) which needs items in inventory).
     # The exporter will filter these out from starting_items since the frontend
@@ -1511,6 +1529,7 @@ def extract_all(json_data: Dict[str, Any], player_id: str = '1') -> ExtractedDat
         is_vanilla=is_vanilla,
         preset_label=preset_label,
         progression_mapping=progression_mapping,
+        counter_items=counter_items,
         world_attributes=world_attributes,
         dungeons=dungeons,
         completion_condition=completion_condition,

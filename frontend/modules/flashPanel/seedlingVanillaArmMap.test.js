@@ -180,11 +180,11 @@ describe('⛓ OBSTACLE EVENTS — a game-state event is the map\'s THIRD class (
     });
 
     it('⛓ EVENT GOALS — a walk to an event is the solver\'s clear-tag goal, in the room the rules reach it from', () => {
-        const ev = MAP.events.find((e) => e.eventId === 'flag:L0:1');
+        const ev = MAP.events.find((e) => e.eventId === 'flag:L0:4');
         const r = resolveSeedlingAtlasGoal({ kind: 'location', name: ev.location }, MAP, { region: ev.side });
         expect(r).toEqual({ goal: atlasEventGoal(ev, 0) });
         expect(r.goal).toEqual({ kind: 'location', level: 0, tag: null, entityType: null, name: ev.location,
-            event: { eventId: 'flag:L0:1', tag: { level: 0, tag: 1 }, at: { x: 288, y: 176 }, obstacle: 'breakablerock@288,176' } });
+            event: { eventId: 'flag:L0:4', tag: { level: 0, tag: 4 }, at: { x: 80, y: 112 }, obstacle: 'breakablerock@80,112' } });
         // ⛓ CROSSROOM — the one event whose flag is not its arrival room's: L39's wandlock, pressed from L38
         const plug = MAP.events.find((e) => e.eventId === 'flag:L39:8');
         expect(resolveSeedlingAtlasGoal({ kind: 'location', name: plug.location }, MAP, {}).goal).toMatchObject({
@@ -204,18 +204,22 @@ describe('⛓ OBSTACLE EVENTS — a game-state event is the map\'s THIRD class (
             expect(c.side).not.toBe(ev.side);
             const r = resolveSeedlingAtlasGoal({ kind: 'location', name: loc.name }, MAP, {});
             expect(r.goal).toEqual(atlasEventGoal(c, MAP.regions.get(loc.side).level, loc.name));
-            expect(r.goal.event).toEqual(resolveSeedlingAtlasGoal({ kind: 'location', name: ev.location }, MAP, {}).goal.event);
+            // the same flag; ⛓ rules-pole-credits: HOW it is set is each place's own (a button in another room presses, a credit strikes)
+            const { presser: how, ...flag } = r.goal.event;
+            const { presser: _button, ...evFlag } = resolveSeedlingAtlasGoal({ kind: 'location', name: ev.location }, MAP, {}).goal.event;
+            expect(flag).toEqual(evFlag);
+            expect(how).toEqual(loc.action.presser);
             expect(events.filter((e) => e.location === loc.name)).toEqual([]);
             expect(events.filter((e) => e.eventId === ev.eventId)).toHaveLength(1);
         }
     });
 
     it('⛓ EVENT GOALS — an event record with no obstacle cell is refused BY NAME at the map (none is guessed)', () => {
-        const ev = MAP.events.find((e) => e.eventId === 'flag:L0:1');
+        const ev = MAP.events.find((e) => e.eventId === 'flag:L0:4');
         const broken = { ...ev, obstacle: { ...ev.obstacle, x: undefined } };
         const r = resolveSeedlingAtlasGoal({ kind: 'location', name: ev.location }, { ...MAP, events: [broken] }, {});
         expect(r).toEqual({ refused: EVENT_GOAL_REFUSAL(broken) });
-        expect(r.refused).toContain('breakablerock@undefined,176 in level 0');
+        expect(r.refused).toContain('breakablerock@undefined,112 in level 0');
         expect(r.refused).toContain('names no integer flag {level, tag} or no obstacle cell');
         expect(r.refused).not.toContain('does not execute yet');
     });

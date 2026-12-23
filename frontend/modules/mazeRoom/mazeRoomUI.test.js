@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { MazeRoomUI } from './mazeRoomUI.js';
+import { MazeRoomUI, REPLAY_ENDED_IN_ROOM } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { ActionQueue, ActionState } from '../shared/actionQueue/index.js';
@@ -18,7 +18,6 @@ import {
     TILE_WALL, createWorld, setObstacle, setTile,
 } from './mazeRoomEngine.js';
 import { mazeWorldDigest } from './mazeQueueExecutor.js';
-import { TILE_PX } from './mazeRoomRender.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import eventBus from '../../app/core/eventBus.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
@@ -558,128 +557,48 @@ describe('MazeRoomUI — M2 Playback departure crossing', () => {
         const panel = new MazeRoomUI(null, {});
         panel.applyLoadedRegion({
             region_id: 'A',
-            world: makeWorld({
+            world: Object.assign(makeWorld({
                 entrance: { x: 4, y: 3 },
                 exits: [
                     { exit_id: 'east_id', x: 7, y: 3, side: 'E', exitName: 'east_to_b', targetRegion: 'B' },
                 ],
-            }),
+            }), { tiles: new Int8Array(48) }),
             arrivedFrom: null,
         });
-        // The departure ISSUES a regionMove directly (mirroring TA) rather
-        // than driving the visualizer — the interior replay already advanced
-        // the panel engine state to the exit. Re-walking via the visualizer
-        // would double-walk from its stale entrance position. Spy walkToTile
-        // to prove we DON'T touch it.
+        panel.externalInventory = new Map(); // playback mode: the panel tells the app of its steps
+        // The replay runs in the panel's engine; the visualizer would walk again from its own entrance.
         panel._visualizer.walkToTile = vi.fn();
         return panel;
     }
 
-    it('empty-interior recording issues the departure regionMove directly', () => {
-        const panel = panelAtExitRegion();
-        const started = panel._replaySavedActions([], { departureExitId: 'east_id' });
-        expect(started).toBe(true);
-        // Issued the region transition straight from the engine state — with
-        // fromLoop:true so the parked block's queued regionMove isn't
-        // duplicated — and did NOT re-walk the visualizer.
-        const move = published.find((p) => p.topic === 'user:regionMove');
-        expect(move).toBeTruthy();
-        expect(move.payload).toMatchObject({
-            sourceRegion: 'A', targetRegion: 'B', exitName: 'east_to_b', fromLoop: true,
+    const moves = () => published.filter((p) => p.topic === 'user:regionMove').map((p) => p.payload);
+
+    for (const instant of [false, true]) {
+        it(`the recorded step onto the exit leaves, marked as the queue's${instant ? ' (Instant: in the call, no clock)' : ', not before its turn'}`, () => {
+            vi.useFakeTimers();
+            try {
+                const panel = panelAtExitRegion();
+                panel._replayTickMs = 1;
+                const driver = vi.spyOn(panel, '_startReplayDriver');
+                expect(panel._replaySavedActions([moveEntry('E', 3)], { instant })).toBe(true);
+                if (!instant) {
+                    vi.advanceTimersByTime(2);
+                    expect([panel.state.player_pos, moves()]).toEqual([{ x: 6, y: 3 }, []]);
+                    vi.advanceTimersByTime(1);
+                }
+                expect(moves()).toEqual([expect.objectContaining({ sourceRegion: 'A', targetRegion: 'B', exitName: 'east_to_b', fromLoop: true })]);
+                expect(driver).toHaveBeenCalledTimes(instant ? 0 : 1);
+                expect(panel._visualizer.walkToTile).not.toHaveBeenCalled();
+            } finally {
+                vi.useRealTimers();
+            }
         });
-        expect(panel._visualizer.walkToTile).not.toHaveBeenCalled();
-    });
+    }
 
-    it('resolves the exit by exitName as well as exit_id', () => {
+    it('no recorded step: nothing to replay, also with a departure named', () => {
         const panel = panelAtExitRegion();
-        panel._crossRecordedDeparture('east_to_b');
-        const move = published.find((p) => p.topic === 'user:regionMove');
-        expect(move?.payload).toMatchObject({ targetRegion: 'B', fromLoop: true });
-    });
-
-    it('returns false when there is nothing to replay and no departure', () => {
-        const panel = panelAtExitRegion();
-        expect(panel._replaySavedActions([], {})).toBe(false);
-        expect(published.find((p) => p.topic === 'user:regionMove')).toBeFalsy();
-    });
-
-    it('drops a departure with an unresolvable exit id without dispatching', () => {
-        const panel = panelAtExitRegion();
-        expect(panel._crossRecordedDeparture('no_such_exit')).toBe(false);
-        expect(published.find((p) => p.topic === 'user:regionMove')).toBeFalsy();
-    });
-
-    it('crosses the departure only AFTER the interior replay drains', () => {
-        vi.useFakeTimers();
-        try {
-            const panel = panelAtExitRegion();
-            const order = [];
-            let remaining = 2;
-            panel._replayTickMs = 1;
-            // Inject a fake queue so we drive the replay driver deterministically
-            // without executing real move side effects.
-            panel._mazeQueue = {
-                add: (entry) => entry, // the real queue returns what it stored
-                cursor: 0,
-                isExhausted: () => remaining <= 0,
-                stepOne: () => {
-                    remaining -= 1;
-                    order.push('step');
-                    return { state: ActionState.COMPLETED, error: null };
-                },
-                drainPending: () => {},
-            };
-            panel._crossRecordedDeparture = vi.fn(() => { order.push('cross'); return true; });
-
-            const started = panel._replaySavedActions(
-                [moveEntry('E'), moveEntry('E')],
-                { departureExitId: 'east_id' },
-            );
-            expect(started).toBe(true);
-            // Interior still draining — departure not issued yet.
-            expect(panel._crossRecordedDeparture).not.toHaveBeenCalled();
-
-            vi.advanceTimersByTime(10);
-            expect(panel._crossRecordedDeparture).toHaveBeenCalledTimes(1);
-            expect(panel._crossRecordedDeparture).toHaveBeenCalledWith('east_id');
-            // Departure crossed strictly after both interior steps ran.
-            expect(order).toEqual(['step', 'step', 'cross']);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-
-    it('instant drains the interior + crosses the departure synchronously (M3, no clock)', () => {
-        const panel = panelAtExitRegion();
-        const order = [];
-        let remaining = 2;
-        // Fake queue: stepOne runs the executor (advances position); length
-        // bounds the instant drain guard.
-        panel._mazeQueue = {
-            add: (entry) => entry, // the real queue returns what it stored
-            cursor: 0,
-            isExhausted: () => remaining <= 0,
-            stepOne: () => {
-                remaining -= 1;
-                order.push('step');
-                return { state: ActionState.COMPLETED, error: null };
-            },
-            drainPending: () => {},
-            length: 2,
-        };
-        // Guard against a stray animation clock ever starting.
-        panel._startReplayDriver = vi.fn(() => order.push('driver'));
-        panel._crossRecordedDeparture = vi.fn(() => { order.push('cross'); return true; });
-
-        const started = panel._replaySavedActions(
-            [moveEntry('E'), moveEntry('E')],
-            { departureExitId: 'east_id', instant: true },
-        );
-        expect(started).toBe(true);
-        // Everything already ran, in order, with NO animation driver.
-        expect(order).toEqual(['step', 'step', 'cross']);
-        expect(panel._startReplayDriver).not.toHaveBeenCalled();
-        expect(panel._crossRecordedDeparture).toHaveBeenCalledWith('east_id');
+        for (const opts of [{}, { departureExitId: 'east_id' }]) expect(panel._replaySavedActions([], opts)).toBe(false);
+        expect(moves()).toEqual([]);
     });
 });
 
@@ -2773,27 +2692,23 @@ describe('MazeRoomUI — R2: a replay REFUSES BY NAME rather than walking on', (
         }
     });
 
-    it('the INSTANT drain obeys the same rule — the departure is not crossed', () => {
+    it('the INSTANT drain obeys the same rule', () => {
         const panel = corridorPanel({ wallAt: 2 });
-        panel._crossRecordedDeparture = vi.fn(() => true);
         const onComplete = vi.fn();
         panel._replaySavedActions([moveEntry('E', 3)], {
-            onComplete, departureExitId: 'east', instant: true,
+            onComplete, instant: true,
         });
-        expect(panel._crossRecordedDeparture).not.toHaveBeenCalled();
         expect(onComplete).not.toHaveBeenCalled();
         expect(panel.message).toContain('Replay stopped at action 1');
     });
 
     it('the SAME recording on the world it was recorded on runs to the end', () => {
         const panel = corridorPanel({ wallAt: null });
-        panel._crossRecordedDeparture = vi.fn(() => true);
         const onComplete = vi.fn();
         panel._replaySavedActions([moveEntry('E', 3)], {
-            onComplete, departureExitId: 'east', instant: true,
+            onComplete, instant: true,
         });
         expect(panel.state.player_pos).toEqual({ x: 3, y: 0 });
-        expect(panel._crossRecordedDeparture).toHaveBeenCalledWith('east');
         expect(onComplete).toHaveBeenCalledTimes(1);
     });
 
@@ -2812,7 +2727,7 @@ describe('MazeRoomUI — R2: a replay REFUSES BY NAME rather than walking on', (
             ],
             { onComplete, instant: true },
         );
-        expect(panel.message).not.toContain('Replay stopped');
+        expect(panel.message).toBe(REPLAY_ENDED_IN_ROOM); // no exit here, and no step named
         expect(onComplete).toHaveBeenCalledTimes(1);
         expect(panel.state.player_pos).toEqual({ x: 1, y: 0 });
     });
@@ -3117,144 +3032,6 @@ describe('MazeRoomUI — R-b: a replay refuses BEFORE step 0', () => {
         expect(byKey['1'].label).toContain('recorded on an older version of this level');
         expect(byKey['2'].stale).toBe(false);
         expect(byKey['2'].label).not.toContain('older version');
-    });
-});
-
-/* ══════════════════════════════════════════════════════════════════════
- * ⛓⛓⛓ D2 / DEDUP M6 — THE CANVAS CLICK, MEASURED UNDER A SCALED CANVAS
- * ══════════════════════════════════════════════════════════════════════
- *
- * The panel divided by the INTRINSIC `TILE_PX` and ignored the canvas's own
- * 1 px border, which `getBoundingClientRect` includes. Both are wrong the
- * moment the browser presents the canvas at anything but 1:1 — a CSS width, a
- * page zoom or a device-pixel ratio all do it — and the editor then painted a
- * cell several tiles from the one the person clicked.
- *
- * ⛔ MEASURED, NOT REASONED: each row computes what the OLD arithmetic
- * answered for the same point and asserts the new answer differs from it, so a
- * row cannot pass by agreeing with the bug (a fixed point is not correctness).
- */
-describe('MazeRoomUI — a canvas click is `tileAtPoint`\'s answer, not `/ TILE_PX`', () => {
-    /** `.maze-room-canvas` has `border: 1px solid #333` — restated HERE, in the
-     *  fixture, because the fixture is describing a page the test cannot load. */
-    const CSS_BORDER_PX = 1;
-    const ROOM = { width: 8, height: 6 };
-
-    function makeEditPanel() {
-        const panel = new MazeRoomUI(null, {});
-        panel.world = makeWorld(ROOM);
-        panel.state = { player_pos: { x: 0, y: 0 }, turn: 0, inventory: new Set() };
-        panel.editMode = true;
-        panel.render = () => {};
-        const painted = [];
-        // ⛓ The editor is stubbed so the row reads WHICH CELL was addressed and
-        //   nothing else; `_ensureEditor` refreshes libraries on the held one.
-        panel._editor = {
-            setLibraries: () => {},
-            applyAt: (world, x, y) => {
-                painted.push({ x, y });
-                return { ok: false, description: 'stub', type: 'noop' };
-            },
-        };
-        return { panel, painted };
-    }
-
-    /** A canvas presented at `scale` x its intrinsic size, with a CSS border. */
-    const canvasAt = ({ scale = 1, border = 0 } = {}) => ({
-        getBoundingClientRect: () => ({
-            left: 100,
-            top: 50,
-            width: ROOM.width * TILE_PX * scale + 2 * border,
-            height: ROOM.height * TILE_PX * scale + 2 * border,
-        }),
-        ownerDocument: {
-            defaultView: {
-                getComputedStyle: () => ({
-                    borderLeftWidth: `${border}px`,
-                    borderTopWidth: `${border}px`,
-                    borderRightWidth: `${border}px`,
-                    borderBottomWidth: `${border}px`,
-                }),
-            },
-        },
-    });
-
-    /** ⛔ THE ARITHMETIC THIS SLICE REMOVED, kept as the row's control. */
-    const oldAnswer = (canvas, clientX, clientY) => {
-        const rect = canvas.getBoundingClientRect();
-        return {
-            x: Math.floor((clientX - rect.left) / TILE_PX),
-            y: Math.floor((clientY - rect.top) / TILE_PX),
-        };
-    };
-
-    const click = (panel, canvas, clientX, clientY) =>
-        panel._handleCanvasClick({ clientX, clientY }, canvas);
-
-    it('⛔ a 2x-scaled canvas: the visual CENTRE of tile (3,2) is tile (3,2) — the old '
-        + 'arithmetic said (7,5)', () => {
-        const { panel, painted } = makeEditPanel();
-        const canvas = canvasAt({ scale: 2 });
-        const rect = canvas.getBoundingClientRect();
-        const cx = rect.left + (3 + 0.5) * TILE_PX * 2;
-        const cy = rect.top + (2 + 0.5) * TILE_PX * 2;
-        expect(oldAnswer(canvas, cx, cy)).toEqual({ x: 7, y: 5 });
-        click(panel, canvas, cx, cy);
-        expect(painted).toEqual([{ x: 3, y: 2 }]);
-    });
-
-    it('⛔ …and its top-left CORNER is the same tile — the old arithmetic said (6,4)', () => {
-        const { panel, painted } = makeEditPanel();
-        const canvas = canvasAt({ scale: 2 });
-        const rect = canvas.getBoundingClientRect();
-        const ox = rect.left + 3 * TILE_PX * 2;
-        const oy = rect.top + 2 * TILE_PX * 2;
-        expect(oldAnswer(canvas, ox, oy)).toEqual({ x: 6, y: 4 });
-        click(panel, canvas, ox, oy);
-        expect(painted).toEqual([{ x: 3, y: 2 }]);
-    });
-
-    it('⛓ every visual pixel of a tile is that tile, at both edges of the box', () => {
-        const { panel, painted } = makeEditPanel();
-        const canvas = canvasAt({ scale: 2 });
-        const rect = canvas.getBoundingClientRect();
-        // first pixel of tile (3,2) and its last pixel, at 2x
-        click(panel, canvas, rect.left + 3 * TILE_PX * 2, rect.top + 2 * TILE_PX * 2);
-        click(panel, canvas, rect.left + 4 * TILE_PX * 2 - 1, rect.top + 3 * TILE_PX * 2 - 1);
-        expect(painted).toEqual([{ x: 3, y: 2 }, { x: 3, y: 2 }]);
-    });
-
-    it('⛔ the 1 px BORDER is subtracted — a click on the first pixel of tile (5,4) is '
-        + 'tile (5,4), and NOT the neighbour (4,3) the border-blind arithmetic names', () => {
-        const { panel, painted } = makeEditPanel();
-        const canvas = canvasAt({ border: CSS_BORDER_PX });
-        const rect = canvas.getBoundingClientRect();
-        // ⛓ The point is DERIVED: one border in, then five whole tiles across
-        //   and four down — the first pixel the room paints for tile (5,4).
-        const px = rect.left + CSS_BORDER_PX + 5 * TILE_PX;
-        const py = rect.top + CSS_BORDER_PX + 4 * TILE_PX;
-        click(panel, canvas, px, py);
-        expect(painted).toEqual([{ x: 5, y: 4 }]);
-        /**
-         * ⛔ THE CONTROL — the same point, scaled by the BORDER BOX instead of
-         * the content box, is one tile up and one tile left. The border is a
-         * single pixel and it still moves the answer, because the error is a
-         * RATIO error: it grows with the distance from the origin.
-         */
-        const borderBlind = (client, origin, extent, n) =>
-            Math.floor(((client - origin) * n) / extent);
-        expect(borderBlind(px, rect.left, rect.width, ROOM.width)).toBe(4);
-        expect(borderBlind(py, rect.top, rect.height, ROOM.height)).toBe(3);
-    });
-
-    it('⛓ a point off the room paints nothing and does not throw — the panel is not a lab, '
-        + 'so the refusal is SILENT but it is `tileAtPoint`\'s', () => {
-        const { panel, painted } = makeEditPanel();
-        const canvas = canvasAt({ scale: 2 });
-        const rect = canvas.getBoundingClientRect();
-        expect(() => click(panel, canvas, rect.left + rect.width + 40, rect.top + 5)).not.toThrow();
-        expect(() => click(panel, canvas, rect.left - 40, rect.top + 5)).not.toThrow();
-        expect(painted).toEqual([]);
     });
 });
 
