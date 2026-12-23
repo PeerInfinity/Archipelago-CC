@@ -159,3 +159,12 @@ export function roomsRefusal(kinds, action) {
 export function openedRoomsRefusal(config, action, kinds = config?.openedRooms?.kinds) {
     return config?.openedRooms ? roomsRefusal(kinds, action) : null;
 }
+
+/**
+ * Why a room's kind can't be changed in step 3, or null. That builds every room again, and a finished file doesn't hold
+ * what the old places need (⚖ the maintainer 2026-12-23: one rule for every opened world).
+ */
+export function changeKindRefusal(config) {
+    return config?.openedFromFile ? 'This world was opened from its finished file, so a room\'s kind can\'t be changed here. '
+        + 'An envelope saved when the world was made still allows it.' : null;
+}

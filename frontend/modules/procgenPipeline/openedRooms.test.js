@@ -263,6 +263,37 @@ describe('real Seedling rooms of an opened world', () => {
     });
 });
 
+describe('changing a room\'s kind in step 3', () => {
+    const SAID = 'This world was opened from its finished file, so a room\'s kind can\'t be changed here. An envelope saved when the world was made still allows it.';
+    const again = (p) => { const q = panel(); q._loadEnvelopeFile(JSON.stringify(p._envelopeFromStepState()), 'envelope.json'); return q; };
+
+    it('is refused in every opened world, and in an envelope saved after that; nothing changes', async () => {
+        for (const file of [committed('concept_maze'), ...KINDS.map((k) => worlds[k].file)]) {
+            // eslint-disable-next-line no-await-in-loop
+            const p = await opened(file);
+            for (const q of [p, again(p)]) {
+                const node = q._stepState.nodes[1];
+                const [before, kind] = [JSON.stringify(q._envelopeFromStepState()), node.substrate];
+                q.render = vi.fn();
+                q._changeRegionSubstrate(node, kind === 'jta' ? 'maze' : 'jta');
+                expect(q.message).toBe(SAID);
+                expect(q.warning).toBe('');
+                expect(node.substrate).toBe(kind);
+                expect(JSON.stringify(q._envelopeFromStepState())).toBe(before);
+                expect(q.render).toHaveBeenCalledTimes(1);
+            }
+        }
+    });
+
+    it('goes on in a world opened from an envelope saved when it was made', () => {
+        const p = panel();
+        p._applyImportedEnvelope(jsonCopy(serializeEnvelope(worlds.bounce.env)));
+        p._changeRegionSubstrate(p._stepState.nodes[1], 'jta');
+        expect(p.message).not.toBe(SAID);
+        expect(p._stepState.edits).toHaveLength(1);
+    });
+});
+
 it('a Seedling world whose atlas isn\'t here any more opens and keeps the file\'s own blocks', async () => {
     const file = jsonCopy(worlds.flash_seedling.file);
     file.region_atlas['1'].atlas_id = 'seedling-older';

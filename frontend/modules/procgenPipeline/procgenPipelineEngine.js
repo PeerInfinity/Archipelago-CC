@@ -5594,6 +5594,8 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
             : rebuildRegionParams(meta, opts.regionParams),
         ...(opened?.procgenParams ? { procgenParams: opened.procgenParams } : {}),
         ...(opened ? { openedRooms: opened.openedRooms } : {}),
+        // stays with the world, in its saved envelopes too: `openedRooms.changeKindRefusal`
+        openedFromFile: true,
         consumableTileOpts: opts.consumableTileOpts ?? undefined,
         maxItemsPerRegion,
         fillerCount: opts.fillerCount ?? 0,

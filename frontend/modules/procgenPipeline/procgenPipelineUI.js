@@ -32,7 +32,7 @@ import {
 } from './sphereSteps.js';
 import { sphereWorldProblem, unwinnableWorldSentence } from './spherePlanner.js';
 import { sphereFillInLine } from './libraryFillIn.js';
-import { openedRoomsRefusal, roomsRefusal, unsaidSettingsSentence } from './openedRooms.js';
+import { changeKindRefusal, openedRoomsRefusal, roomsRefusal, unsaidSettingsSentence } from './openedRooms.js';
 import { appendStop, attachTickedPacks, unloadableMapSentence } from './appendPacks.js';
 import { leftOutSentence } from './libraryEntryLoss.js';
 // The top-down pipeline steps live in their own shared runner (same pattern as
@@ -3384,6 +3384,8 @@ export class ProcgenPipelineUI {
     // stitching — stays consistent (the reason maze isn't safe to re-roll alone).
     _changeRegionSubstrate(node, value) {
         if (!node || value === node.substrate) return;
+        const refusal = changeKindRefusal(this._stepState?.config);
+        if (refusal) return this._sayOnly(refusal); // the redraw sets the menu back
         // A RECORDED op staged at ②c (the node it writes is ②b's, which is
         // where an undo rewinds to). The old body — mutate + _invalidateFrom(3)
         // — is exactly what the binding + the derived stage now do.
@@ -3513,6 +3515,12 @@ export class ProcgenPipelineUI {
         return true;
     }
 
+    _sayOnly(message) {
+        this.message = message;
+        this.warning = '';
+        this.render();
+    }
+
     _showEditRefusal(why, what = 'Edit') {
         this.message = '';
         this.warning = `${what} refused: ${why}`;
@@ -3578,12 +3586,7 @@ export class ProcgenPipelineUI {
             return;
         }
         const refusal = openedRoomsRefusal(st.config, 'reRoll', [nd.substrate]);
-        if (refusal) {
-            this.message = refusal;
-            this.warning = '';
-            this.render();
-            return;
-        }
+        if (refusal) return this._sayOnly(refusal);
         // `n` comes from the RECORDING, not a session counter: that is what
         // makes the re-roll reproducible from `config + seed + edits` and what
         // makes undo rewind the count. The seed derivation itself was already
