@@ -65,6 +65,26 @@ describe('the glue asks the page only for a question whose papers are held', () 
     });
 });
 
+describe('MYSTERY-BOT-WAITS: pending — the answers the page still owes', () => {
+    it('asked: owed; done with its check not in: still owed; checked: not owed', () => {
+        const { glue, asked } = rig();
+        expect(glue.pending()).toEqual([]);
+        glue.afterPlan(model, { inventory: allPapers });
+        expect(glue.pending([])).toEqual([goal.id]);
+        asked[0].onEnd({ state: 'done' });
+        expect(glue.pending([])).toEqual([goal.id]);
+        expect(glue.pending([goal.location])).toEqual([]);
+    });
+    it('a failed, stopped or replaced request owes nothing', () => {
+        for (const state of ['failed', 'stopped', 'replaced']) {
+            const { glue, asked } = rig();
+            glue.afterPlan(model, { inventory: allPapers });
+            asked[0].onEnd({ state, reason: 'x' });
+            expect(glue.pending([])).toEqual([]);
+        }
+    });
+});
+
 describe('bounded, with named failures, keyed on the question sent', () => {
     it('a failed request is a named failure, and is not asked again', () => {
         const { glue, asked } = rig();

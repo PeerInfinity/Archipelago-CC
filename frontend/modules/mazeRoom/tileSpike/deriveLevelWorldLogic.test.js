@@ -268,7 +268,10 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
                     'L40 flag 12: wandlock@480,560 cleared', 'L40 flag 1: wandlock@176,80 cleared', 'L40 flag 7: wandlock@208,128 cleared',
                     'L40 flag 8: bosslock@480,352 cleared',
                     'L48 flag 1: bosslock@48,144 cleared', 'L53 flag 2: lock@144,208 cleared',
-                    'L58 flag 1: yeti@56,56 cleared', 'L60 flag 0: lock@128,80 cleared (from level_60__r5c9)', 'L63 flag 6: lightpole@48,272 cleared',
+                    'L58 flag 1: yeti@56,56 cleared', 'L60 flag 0: lock@128,80 cleared (from level_60__r5c9)',
+                    // ⛓ rules-pole-credits: the two poles' own-room CREDITS cost the Ghost Spear too (their buttons are free)
+                    'L62 flag 0: lightpole@120,200 cleared (from level_62)', 'L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)',
+                    'L63 flag 6: lightpole@48,272 cleared',
                     'L63 flag 7: lightpole@112,272 cleared', 'L65 flag 0: lightpole@128,168 cleared', 'L68 flag 0: bosslock@16,32 cleared', 'L71 flag 2: shieldlock@288,256 cleared',
                     // ⛓ rules-l99-sided-killlock: L99's kill-lock event, earned on the lower floor (behind its weapon-gated arrivals)
                     'L99 flag 0: lock@80,96 cleared',

@@ -254,14 +254,21 @@ describe('eventLayerFor', () => {
     const L63_POLES = ['L63 flag 6: lightpole@48,272 cleared', 'L63 flag 7: lightpole@112,272 cleared'];
     // ⛓ session tile-primitives-lightpoles (⚖ 2026-10-28 "Rope-shaped, stances"): the maze now PRODUCES an in-room pole's event — a
     // Spear thrust from one of its stances (mode 'pole') — so the filter keeps it even with L65 unlisted (it was dropped here before);
-    // a press that lights a pole in a listed level is that pole's `opened_by` (mode 'lit').
+    // ⛓ rules-pole-credits (⚖ the maintainer 2026-12-22 "Fix it"): so is the event of a pole a button in another level also lights:
+    // the thrust earns it in the pole's own room (its CREDIT), at the credit's rule; no pole is only lit from elsewhere ('lit').
     it('a produced event is carried whether or not a kept rule names it (L63\'s in-room poles without L65)', () => {
         const layer = eventLayerFor(ATLAS, ['level_61', 'level_62', 'level_63']);
         expect(layer.events.map((e) => e.name)).toEqual(expect.arrayContaining([...L63_POLES,
             'L63 flag 1: lightpole@64,88 cleared', 'L62 flag 0: lightpole@120,200 cleared']));
-        expect(layer.world.filter((w) => w.mode === 'pole').map((w) => w.name).sort()).toEqual([...L63_POLES].sort());
-        expect(layer.world.filter((w) => w.mode === 'lit').map((w) => `${w.name} in L${w.obstacle.level}`).sort()).toEqual([
-            'L62 flag 0: lightpole@120,200 cleared in L62', 'L63 flag 1: lightpole@64,88 cleared in L63']);
+        const PRESSED = { 'L62 flag 0: lightpole@120,200 cleared': 'level_62', 'L63 flag 1: lightpole@64,88 cleared': 'level_63__r0c1' };
+        const struck = layer.world.filter((w) => w.mode === 'pole');
+        expect(struck.map((w) => w.name).sort()).toEqual([...L63_POLES, ...Object.keys(PRESSED)].sort());
+        for (const [name, side] of Object.entries(PRESSED)) {
+            expect(struck.find((w) => w.name === name)).toMatchObject({ side, rule: { rule: 'Has', args: { item_name: 'Ghost Spear' } } });
+            // the button still reports it too, from its own cell
+            expect(layer.world.filter((w) => w.name === name).map((w) => w.mode).sort()).toEqual(['pole', 'press']);
+        }
+        expect(layer.world.filter((w) => w.mode === 'lit')).toEqual([]);
     });
 
     it('... and is carried, named, once a kept rule needs it (L65 listed: its doors cost the poles)', () => {

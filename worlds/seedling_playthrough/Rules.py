@@ -2078,6 +2078,16 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
+        multiworld.get_location("L62 flag 0: lightpole@120,200 cleared (from level_62)", player),
+        Has('Ghost Spear', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_location("L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)", player),
+        Has('Ghost Spear', 1)
+    )
+
+    world.set_rule(
         multiworld.get_location("L63 flag 7: lightpole@112,272 cleared", player),
         Has('Ghost Spear', 1)
     )

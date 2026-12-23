@@ -2024,8 +2024,8 @@ export function ropeTokens(world, inventory, broken) {
 
 /**
  * The carried item that keeps a rope-shaped obstacle cut on a later visit: its own `event` (the cut IS that AP event —
- * a rope, an in-room pole), else `opened_by` (⛓ session tile-primitives-lightpoles: an event made ELSEWHERE — the
- * cross-room press that lights L62's pole — whose location is not this cut). `null` when nothing does.
+ * a rope, a pole struck in its own room), else `opened_by` (⛓ session tile-primitives-lightpoles: an event made ELSEWHERE
+ * only, whose location is not this cut). `null` when nothing does.
  */
 export function ropeLatch(entry) {
     return entry?.event ?? entry?.opened_by ?? null;

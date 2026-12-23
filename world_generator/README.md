@@ -273,6 +273,9 @@ Automatically detects counter item patterns like:
 - `"5 REP"` - Numeric + uppercase suffix
 - `"50 Rupees"` - Numeric + title case suffix
 
+Any other counter comes from the `additive` entries of the document's `progression_mapping`, which say how much each
+item adds. The generated world gets them as `counter_items`, and its `collect()` and `remove()` follow them.
+
 ## Key Classes
 
 | Class | Purpose |

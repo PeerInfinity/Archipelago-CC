@@ -67,7 +67,7 @@
     32
   ],
   "sources": {
-    "frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json": "6272f24dc037ca48231fb29b0c3ffa78",
+    "frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json": "aac623c75d5150769bb58c5c68820fc2",
     "frontend/modules/flashPanel/atlases/seedling-map.json": "647bd46a7ff6f1eacb0d956b81344a44",
     "frontend/modules/flashPanel/atlases/seedling-sphere-order.json": "29a0c9657acf291a825eda2a3c7da636"
   },

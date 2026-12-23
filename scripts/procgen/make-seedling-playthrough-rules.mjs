@@ -106,7 +106,7 @@ const { bootStaging, GENERATED_BOOT_TIME } = await imp('frontend/modules/seedlin
 const {
     deriveObstacleEvents, obstacleEventNames, deriveLockEvents, deriveButtonEvents, crossRoomButtonsOf, inRoomLatchButtonsOf, persistenceEffect, obstacleEventName, parseSolidId,
     deriveTalkEvents, crossRoomPrerequisitesOf,
-    poleKillsOf, POLE_LIGHT_ARM, POLE_GHOST_ARM, poleThrustStances, poleSwingStances, inRoomPolesOf, deriveInRoomPoleEvents,
+    poleKillsOf, POLE_LIGHT_ARM, POLE_GHOST_ARM, poleThrustStances, poleSwingStances, inRoomPolesOf, crossRoomPolesOf, deriveInRoomPoleEvents,
     ropesOf, ropeVerdict, deriveRopeEvents, ropeEventCondition, ropeEventName, ropeLaneCharges, encounterLockSides,
     refuseAliasedEvents, eventCreditAt, ENCOUNTER_DIRS,
 } = await imp('frontend/modules/flashPanel/seedlingObstacleEvents.js');
@@ -3124,7 +3124,11 @@ function encounterLockCredits(events) {
  *     (L38's plug: the landing sealed in 2 tiles). Several sides (a darktrap cutting its room in two, both halves
  *     with landings): the pockets are gated and at least one side must not be one. Refused by name: one side that
  *     is not a pocket, several sides of which none or all are pockets (the crossing would be internal: an atlas
- *     split, not a gate), or a barrier that cuts off no landing.
+ *     split, not a gate), or a barrier that cuts off no landing;
+ *   - CREDITS (⛓ rules-pole-credits, ⚖ the maintainer 2026-12-22 "Fix it"): a pole a press lights is also lit by a thrust in its
+ *     own room, which writes the same flag (`LightPole.as:94-97`), so the event is earned there too, at `POLE_LIGHT_ARM`,
+ *     in every sub-region the thrust is always possible from (`strikePlaces`). `strikes` lists, per pole, those places and
+ *     the sub-regions that hold a stance but earn nothing, with why.
  * The atlas carries NO event or gate (a rules-layer projection, as for the obstacle and lock events).
  */
 export function playthroughButtonEvents(doc, { existing = [], departures = departuresLandingAt } = {}) {
@@ -3134,7 +3138,8 @@ export function playthroughButtonEvents(doc, { existing = [], departures = depar
         level: t.level, crossLevelOpeners, groupOpeners: GROUP_OPENERS, scriptOpeners: SCRIPT_OPENERS, killLocks: KILL_LOCKS, blockHolders: BLOCK_HOLDERS,
     });
     const latch = inRoomLatchAnalysis(doc);
-    return deriveButtonEvents([...crossRoomButtonsOf(MAP), ...inRoomLatchButtonsOf(MAP)], {
+    const strikes = [];
+    const derived = deriveButtonEvents([...crossRoomButtonsOf(MAP), ...inRoomLatchButtonsOf(MAP)], {
         existing,
         effect: (t) => (t.inRoom ? latch.effect(t) : persistenceEffect(t, PERSISTENCE_RESPONSE[t.type])),
         kills: (t) => {
@@ -3181,7 +3186,15 @@ export function playthroughButtonEvents(doc, { existing = [], departures = depar
         // A pole's doors carry their `arm` (⛓ RULES l63-darktrap: the Spear way only where a stance stands).
         // ⛓ RULES l20-button-latch: an in-room latch's gates are the internal crossings through its target.
         gates: (t, eventName) => (t.inRoom ? latch.gates(t) : B.barrierCut(t, eventName).pockets.flatMap((v) => v.doors)),
+        // ⛓ rules-pole-credits: a pole a press lights is lit by its own room's thrust too: the same flag, at the strike's rule.
+        credits: (t, eventName) => {
+            if (t.inRoom || !killsOf(t)) return [];
+            const { credited, uncredited } = B.strikePlaces(t);
+            strikes.push({ event: eventName, credited: credited.map((c) => c.side), uncredited });
+            return credited.map((place) => ({ ...place, reach: B.arm, action: { verb: POLE_LIGHT_ARM.verb, item: POLE_LIGHT_ARM.item } }));
+        },
     });
+    return { ...derived, strikes };
 }
 
 /**
@@ -3701,11 +3714,9 @@ function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
         + `within \`radiusMin\` ${DARKTRAP_LIGHT_DEATH.pole.radiusMin}: DarkTrap.update kills them`;
     const arm = analyzerOptions.resolveCondition(SEM.flag(POLE_LIGHT_ARM.item));
     const ghostArm = analyzerOptions.resolveCondition(SEM.flag(POLE_GHOST_ARM.item));
-    const barrierCut = (t, eventName) => {
+    /** What a target's barrier leaves to stand on: the free cells, the flood with the barrier standing, and a pole's thrust stances. */
+    const strikeGround = (t, killed) => {
         const level = levelOf(t.level);
-        const killed = killsOf(t);
-        const regionId = regionIdFor(t.level);
-        const region = regionOf(regionId);
         // The flood enters only the cells the analyzer walks for FREE — `open`, and `manual` (a blocker the
         // transcription leaves to the model, which is what this flood asks). A `gated`/`directional` cell is an
         // item's crossing the rules price themselves, and a `sink` is a pit drop, so the flood measures the
@@ -3721,7 +3732,6 @@ function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
         const standing = killed
             ? (seeds) => modelFloodTiles(level, seeds, all, { avoid: killed.map((b) => b.rect) })
             : (seeds) => modelFloodTiles(level, seeds, all);
-        const without = killed ? level : { ...level, entities: level.entities.filter((e) => e !== entityOf(t)) };
         // ⛓ RULES l63-darktrap: where the pole's own Spear way can be taken from (a pole only; none otherwise).
         const pole = killed
             ? buildLevelWorld(level).pressResponders.find((r) => r.as3 === 'LightPole' && r.x === t.x && r.y === t.y) : null;
@@ -3729,6 +3739,54 @@ function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
             width: grid.width, height: grid.height, origin: grid.origin, tile: TILE, walkable: all,
             avoid: killed.map((b) => b.rect), spearHitRect, pressRectTouches, rectsOverlap,
         }) : [];
+        return { grid, all, standing, pole, stances };
+    };
+    /**
+     * ⛓ rules-pole-credits — **WHERE IN ITS OWN ROOM A POLE IS SURELY LIT FROM.** A sub-region (the whole region when it is not
+     * split) earns the pole's event at the thrust's arm when EVERY piece the standing barrier cuts it into holds a stance:
+     * whichever piece the player stands in, the thrust reaches the pole. A piece without one would let the rules light the pole
+     * from where the game cannot, so such a sub-region is `uncredited`, by name (the strict direction).
+     * @returns {{credited:{region_id:string, sub_region?:string, side:string}[], uncredited:string[]}}
+     */
+    const strikePlaces = (t) => {
+        const killed = killsOf(t);
+        const { grid, all, standing, stances } = strikeGround(t, killed);
+        const regionId = regionIdFor(t.level);
+        const subs = regionOf(regionId).subgraph?.sub_regions ?? null;
+        const free = [];
+        for (let gy = 0; gy < grid.height; gy += 1) {
+            for (let gx = 0; gx < grid.width; gx += 1) {
+                const tile = [gx + (grid.origin?.x ?? 0), gy + (grid.origin?.y ?? 0)];
+                const component = all(...tile) ? subRegionAt(regionId, t.level, tile) : null;
+                if (component !== null && (!subs || subs.includes(component))) free.push({ tile, sub: subs ? component : undefined });
+            }
+        }
+        const at = new Set(stances.map((st) => key(st.tile)));
+        const credited = [];
+        const uncredited = [];
+        for (const sub of new Set(free.filter((f) => at.has(key(f.tile))).map((f) => f.sub))) {
+            const side = apRegionName(regionId, sub);
+            const seen = new Set();
+            const without = [];
+            for (const { tile } of free.filter((f) => f.sub === sub)) {
+                if (seen.has(key(tile))) continue;
+                const piece = standing([tile]).map(key);
+                for (const k of piece) seen.add(k);
+                // (an empty flood: the player's box does not stand on the tile while the barrier does)
+                if (piece.length > 0 && !piece.some((k) => at.has(k))) without.push(`(${key(tile)})`);
+            }
+            if (without.length === 0) credited.push({ region_id: regionId, ...(sub === undefined ? {} : { sub_region: sub }), side });
+            else uncredited.push(`${side}: no thrust reaches the pole from its piece(s) at ${without.join(', ')}`);
+        }
+        return { credited, uncredited };
+    };
+    const barrierCut = (t, eventName) => {
+        const level = levelOf(t.level);
+        const killed = killsOf(t);
+        const regionId = regionIdFor(t.level);
+        const region = regionOf(regionId);
+        const { grid, all, standing, pole, stances } = strikeGround(t, killed);
+        const without = killed ? level : { ...level, entities: level.entities.filter((e) => e !== entityOf(t)) };
         // ⛓ RULES l63-pole-crossings: the Ghost Sword swing's stances (`POLE_GHOST_ARM`), for a side no thrust reaches.
         const swings = pole ? poleSwingStances(pole.rect, {
             width: grid.width, height: grid.height, origin: grid.origin, tile: TILE, walkable: all,
@@ -3838,7 +3896,7 @@ function barrierAnalysis(doc, { departures = departuresLandingAt } = {}) {
             }),
         };
     };
-    return { regionOf, conns, entityOf, tileOf, key, subRegionAt, killsOf, killsWhy, arm, barrierCut };
+    return { regionOf, conns, entityOf, tileOf, key, subRegionAt, killsOf, killsWhy, arm, barrierCut, strikePlaces };
 }
 
 /**
@@ -4000,8 +4058,8 @@ export function playthroughEventLayer(doc) {
     const talks = playthroughTalkEvents(doc, { existing: [...obstacle.events, ...locks.events, ...buttons.events, ...poles.events] });
     // ⛓ rules-near-side-fixes: an event's CREDITS (a second place to earn it, `eventCreditAt`) follow its own row; they share
     // its flag, so a talk's event gate reaches them too.
-    const priorEvents = withEventGates([...obstacle.events, ...locks.events, ...locks.credits, ...buttons.events, ...poles.events,
-        ...poles.credits], talks.eventGates);
+    const priorEvents = withEventGates([...obstacle.events, ...locks.events, ...locks.credits, ...buttons.events, ...buttons.credits,
+        ...poles.events, ...poles.credits], talks.eventGates);
     // ⛓ RULES l63-pole-crossings: a struck block's crossing costs the events that clear the bodies it would stop at.
     const blocks = playthroughBlockCrossings(doc, { events: [...priorEvents, ...talks.events] });
     return {
@@ -4510,12 +4568,17 @@ function main() {
         + `${quiet ? '' : buttons.exitGates.map((g) => `\n  gated ${g.region_id}/${g.exit_id}`).join('')}`
         + `${quiet ? '' : buttons.internalExitGates.map((g) => `\n  gated ${g.region_id} ${g.from} -> ${g.to} (in-room press): ${JSON.stringify(g.rule)}`).join('')}`
         + `${buttons.skipped.length ? `; ${buttons.skipped.length} skipped: ${buttons.skipped.join('; ')}` : ''}`);
-    console.log(`${locks.credits.length + poles.credits.length} event credit(s) (a second place to earn an event), `
+    console.log(`${locks.credits.length + buttons.credits.length + poles.credits.length} event credit(s) (a second place to earn an event), `
         + `${poles.freed.length} pocket door(s) the barrier does not stand behind`
-        + `${quiet ? '' : [...locks.credits, ...poles.credits].map((e) => `\n  ${e.fields.event_id} ${e.name} rule ${JSON.stringify(e.access_rule)}`).join('')}`
+        + `${quiet ? '' : [...locks.credits, ...buttons.credits, ...poles.credits].map((e) => `\n  ${e.fields.event_id} ${e.name} rule ${JSON.stringify(e.access_rule)}`).join('')}`
         + `${quiet ? '' : poles.freed.map((f) => `\n  free ${f.region_id}/${f.exit_id} (${f.event}): ${f.why}`).join('')}`
         + `; ${poles.unlanded.length} more not landed (no credit on their pocket)`
         + `${quiet ? '' : poles.unlanded.map((f) => `\n  NOT LANDED ${f.region_id}/${f.exit_id} (${f.event}): ${f.why}`).join('')}`);
+    // ⛓ rules-pole-credits: the poles another room's button also lights, and where in their own room a thrust earns the event.
+    const pressed = crossRoomPolesOf(MAP);
+    console.log(`${pressed.length} pole(s) lit by a button in another room: `
+        + `${pressed.map((p) => `L${p.level} ${p.type}@${p.x},${p.y} (${Math.floor(p.x / TILE)},${Math.floor(p.y / TILE)}) tag ${p.tag}`).join('; ')}`
+        + `${buttons.strikes.map((s) => `\n  ${s.event}: struck from [${s.credited.join(', ')}]${s.uncredited.map((u) => `\n    NOT CREDITED ${u}`).join('')}`).join('')}`);
     console.log(`${poles.events.length} in-room pole event(s), ${poles.exitGates.length} crossing(s) through the bodies they kill gated`
         + `${quiet ? '' : poles.events.map((e) => `\n  ${e.fields.event_id} ${e.name} @ ${e.fields.side}`).join('')}`
         + `${quiet ? '' : poles.exitGates.map((g) => `\n  gated ${g.region_id}/${g.exit_id}: ${JSON.stringify(g.rule)}`).join('')}`

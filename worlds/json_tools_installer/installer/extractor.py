@@ -226,6 +226,7 @@ COMPONENTS: Dict[str, Component] = {
             "worlds/alttp/Rules.py",        # bunny-rules late-binding/invocation fix
             "worlds/shapez/__init__.py",    # don't force-clear early_balancer option (UT accuracy)
             "worlds/landstalker/Hints.py",  # deterministic hint ordering (sorted set)
+            "worlds/kh2/OpenKH.py",         # no time of generation in the mod description
             "worlds/lufia2ac/Options.py",   # deterministic boss group ordering (list not set)
         ],
         required=False,

@@ -117,7 +117,7 @@ import {
     labPayload, labReadoutIdentity, labUrlFields,
     convertedFromOfState, levelOfPayload, loadPayload, openEditSession, planFrames, projectSession,
     readLabParams,
-    serializeMazeLevel, skeletonCatalogue, stepFromParams, withConvertedFrom, writeLabParams,
+    savedLevelOf, skeletonCatalogue, stepFromParams, withConvertedFrom, writeLabParams,
     DEFAULT_WALL_MAZE_BIOME, WALL_MAZE_KNOBS, generateWallMaze, wallMazeOfState, wallMazeStatsLine,
 } from './mazeLab.js';
 import { describePresetLink, openPresetRegion } from './mazeLabPreset.js';
@@ -130,13 +130,14 @@ import { seedlingLinkFor, seedlingOriginOf } from './mazeSeedlingLink.js';
  * substrate's own BOUNDS sentences, and the renderer.
  */
 import { REDO_COMMAND_ID, UNDO_COMMAND_ID, mountEditorView } from '../procgenCore/editorView.js';
-import { describeOps } from '../procgenCore/editCore.js';
+import { besides, describeOps } from '../procgenCore/editCore.js';
 import { createMazeEditAdapter } from './mazeEditAdapter.js';
 import { setRoomLoadError } from './mazePressRefusal.js';
 import { placeableTileKinds } from './mazeRoomEditor.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import { placedTileKindDrift } from './mazeTileKinds.js';
-import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
+import { createLabPictures, drawRoomExtras } from './mazeLabExtras.js';
+import { removedCharactersText } from './mazeLabThings.js';
 import { HAZARD_TOOLS, HAZARD_TOOL_LABELS } from './mazeLabHazardTools.js';
 import { drawEntryGates, drawLabFeatures, drawSelectedExit, featureCellsOf } from './mazeLabFeatureDraw.js';
 import {
@@ -402,6 +403,12 @@ export function main() {
     let labTileKinds = null;
     let labTileArt = null;
     let labPackNote = '';
+    /** What the open room and the small pictures draw special tiles from; the packs loaded for a room add no tile to place. */
+    const labPictures = createLabPictures({
+        io: () => ({ ...browserPackIo(), decode: browserDecoder(), rasterise: browserRasteriser() }),
+        chosen: () => ({ packs: params?.packs ?? [], tileArt: labTileArt, tileKinds: labTileKinds }),
+        redraw: () => { setUi?.render(); render(); },
+    });
     const labEditAdapter = createMazeEditAdapter({ tileKinds: () => labTileKinds });
     const setRoomEditAdapter = createMazeEditAdapter({ tileKinds: () => labTileKinds, loadError: setRoomLoadError });
     /**
@@ -596,8 +603,8 @@ export function main() {
     let heldOriginal = null;
     let pendingOriginal = null;
     /**
-     * pipeline-edit-lost-parts — room 0 as the host sent it, when its load said that the closed room goes into a generated
-     * world (`destination`); else null. Held, replaced and dropped with `heldOriginal`.
+     * pipeline-edit-lost-parts — `{destination, payload}`: room 0 as the host sent it, when its load said which kind of
+     * world the closed room goes back into; else null. Held, replaced and dropped with `heldOriginal`.
      */
     let heldForWorld = null;
     let pendingDestination = null;
@@ -983,11 +990,9 @@ export function main() {
             latched: shownFrame()?.latched ?? null,
         }));
         // ⛓ CONTENT SETS TILE-3 — the placed tile kinds, beside drawWorld (the panel's own pass), by the declared kinds
-        //   of `?packs=` (none loaded: every placed kind is undeclared and draws the placeholder). Nothing without one.
-        drawMazeTileKinds(ctx, w, {
-            tilePx: TILE_PX, playerPos: shownFrame()?.player ?? null, fogEnabled: false, isTileVisible: () => true,
-            tileArt: labTileArt, tileKinds: labTileKinds ?? {},
-        });
+        //   of `?packs=`, else by its own pack (`mazeTilePacks.js`; not installed: the placeholder). Nothing without one.
+        //   Then the room's characters.
+        drawRoomExtras(ctx, w, { tilePx: TILE_PX, playerPos: shownFrame()?.player ?? null, ...labPictures.art() });
         // ⛓ F2 lab-maze-derived-view-copy (⚖ the maintainer R5 "with every feature drawn") — the features `drawWorld` has no art
         //   for (entry gates, a shared world's owner edges), a LAB-ONLY pass, on the SET arm's open room.
         //   ⛔ Not in `drawWorld`: that is the panel's draw too. Draw only (⚖ design-13 D13-4).
@@ -1249,6 +1254,7 @@ export function main() {
                 if (select.value === '') continue;
                 values[key] = domain.find((v) => String(v) === select.value);
             }
+            const before = state.record;
             try {
                 adopt(applyDirective(state, {
                     template: t.name,
@@ -1257,9 +1263,11 @@ export function main() {
                     bound: DIRECTED_ANCHOR_TRIES,
                 }, (state.directives ?? []).length));
                 const d = state.directives[state.directives.length - 1];
-                say(`${d.instance}: ${d.outcome}`
+                const said = `${d.instance}: ${d.outcome}`
                     + (d.at ? ` at (${d.at.tx},${d.at.ty})` : '')
-                    + (d.outcome === 'KEPT' ? ` — ${describeKeptKind(d)}` : ''),
+                    + (d.outcome === 'KEPT' ? ` — ${describeKeptKind(d)}` : '');
+                const gone = removedCharactersText(before, state.record, null);
+                say(gone === null ? said : besides(said, gone),
                 d.outcome !== 'KEPT');
                 lastSolve = null;
                 clearPlay();
@@ -2451,6 +2459,12 @@ export function main() {
         say(describePresetLink(link));
     };
 
+    /**
+     * Shows a room that was just loaded. In EDIT the arm is mounted again, as a mode switch does it: the tool holds the
+     * session it was mounted on, and `adopt` has made a new one.
+     */
+    const renderLoaded = () => (params.source === SOURCES.EDIT ? mount(SOURCES.EDIT, 'a room was loaded') : render());
+
     /** The LOAD area's "open a preset room" line: the same route as the URL, and the bar says so on success. */
     const openPresetFromBox = async () => {
         const q = new URLSearchParams(window.location.search);
@@ -2471,7 +2485,7 @@ export function main() {
         clearPlay();
         payloadCheck = null;
         window.history.replaceState(null, '', `${window.location.pathname}?${q}`);
-        render();
+        renderLoaded();
     };
 
     /** ⛓ Answers for the panel's SEND: undefined, or `{refused}` when the box held no level this page can read. */
@@ -2503,7 +2517,7 @@ export function main() {
             say(e.message, true);
             refused = { refused: REFUSED_DOCUMENT };
         }
-        render();
+        if (refused) render(); else renderLoaded();
         return refused;
     };
 
@@ -3359,7 +3373,8 @@ export function main() {
                     deps: worldDeps,
                     rulesSchema,
                     parseOel: parseOelLevel,
-                    drawMazeStill: makeDrawRoomStill(),
+                    drawMazeStill: makeDrawRoomStill({ art: labPictures.art }),
+                    mazeStillKey: labPictures.stillKey,
                     compileOptions: worldCompileOptions(),
                     gameName: heldWorld.name ?? 'World',
                 })
@@ -3367,7 +3382,8 @@ export function main() {
                     rulesSchema,
                     exportDerivations: ensureExportRuns(),
                     openedForWorld: () => heldForWorld,
-                    drawRoomStill: makeDrawRoomStill(),
+                    drawRoomStill: makeDrawRoomStill({ art: labPictures.art }),
+                    stillKey: labPictures.stillKey,
                     blankSize: () => ({
                         width: Number($('editSetNewW').value),
                         height: Number($('editSetNewH').value),
@@ -3470,7 +3486,8 @@ export function main() {
         // ⛓ F2 — the host's original rides THIS load only; any other load drops the one held before
         heldOriginal = pendingOriginal;
         pendingOriginal = null;
-        heldForWorld = pendingDestination === null ? null : structuredClone(res.library.entries[0]?.payload ?? null);
+        const sent = pendingDestination === null ? null : res.library.entries[0]?.payload;
+        heldForWorld = sent ? { destination: pendingDestination, payload: structuredClone(sent) } : null;
         pendingDestination = null;
         setSource = how;
         try {
@@ -5332,7 +5349,7 @@ export function main() {
                     },
                 }
                 : null,
-            level: requireRefusal() ? null : serializeMazeLevel(state.record),
+            level: requireRefusal() ? null : savedLevelOf(state.record),
             trace: state.trace ?? [],
             payload: requireRefusal() ? null : labPayload(state),
             payloadCheck,

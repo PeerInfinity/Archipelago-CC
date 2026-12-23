@@ -1,6 +1,7 @@
 """The game's named functions stay helpers when the exporter reads a rule (``built_rules/named.py``), and the size
 limit on what is read (``rule_repair.py``). Every rule here is made up.
 """
+import itertools
 import json
 import logging
 import os
@@ -357,6 +358,28 @@ def test_a_cache_on_the_state_starts_empty(monkeypatch):
         return True
     monkeypatch.setattr(Collector, "collect", collect)
     assert read({"a": lambda state: cached(state, 1)}, Collector())[0]["a"] == check("Old")
+
+
+def test_what_one_branch_puts_on_the_state_is_not_certain_for_other_rules(monkeypatch):
+    """The answer of `was_here` is worked out in the branch that adds the place, and used again outside of it."""
+    monkeypatch.setattr(CollectionState, "init_mixin", lambda self, multiworld: setattr(self, "visited", []),
+                        raising=False)
+    monkeypatch.setattr(CollectionState, "additional_init_functions", [CollectionState.init_mixin])
+
+    def was_here(state):
+        return "Cave" in state.visited
+
+    def rule(state):
+        if state.has("Fins", 1):
+            state.visited.append("Cave")
+            if was_here(state) and state.has("Boat", 1):
+                return True
+        return was_here(state) and state.has("Air", 1)
+    rules, helpers = read({"a": rule}, Collector())
+    for items in itertools.product((0, 1), repeat=3):
+        state = CollectionState(Collector().multiworld)
+        state.prog_items[1].update(dict(zip(("Fins", "Boat", "Air"), items)))
+        assert bool(answer(rules["a"], state, helpers)) == bool(items[0] and (items[1] or items[2])), (items, rules)
 
 
 # ---------------------------------------------------------------- the size limit

@@ -59,7 +59,7 @@ import {
 } from '../procgenCore/itemIntroduction.js';
 import { goalContainerReportOfSidecars } from '../procgenCore/goalContainer.js';
 import { scheduleSphereIntroductions } from './sphereIntroductions.js';
-import { assertContentLoaded, RECORDED_CONTENT_KEY, recordedContentOf, recordedRegionParamKeys, recordedWorldSettingsOf } from './worldContent.js';
+import { assertContentLoaded, RECORDED_CONTENT_KEY, recordedContentOf, recordedRegionParamKeys, recordedWorldSettingsOf, TILE_PACKS_KEY, tilePacksToRecord } from './worldContent.js';
 
 /** The registry entry for an id, or `undefined` (a library / atlas source id): the planner's lookup. */
 const registryEntryOf = (substrateId) => substrateRegistry.get(substrateId);
@@ -8332,6 +8332,9 @@ export function buildRulesJson(grid, opts = {}) {
         const goalContainers = goalContainerReportOfSidecars(scaffold.preset_sidecars?.[String(playerId)],
             (id) => substrateRegistry.get(id));
         if (goalContainers) slotMetadata.goalContainers = goalContainers;
+        // the packs of the rugs and pillars that came with a room from a room pack, for their pictures only
+        const tilePacks = tilePacksToRecord(scaffold.preset_sidecars?.[String(playerId)], procgenMetadata);
+        if (tilePacks?.length > 0) slotMetadata[TILE_PACKS_KEY] = tilePacks;
         scaffold.procgen_metadata = { [String(playerId)]: slotMetadata };
         // ⛓⛓ APWORLD SUBSTRATE CHANGE R6b — the config each content source was
         // installed with, for every source that declares

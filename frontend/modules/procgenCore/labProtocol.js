@@ -161,8 +161,11 @@ export const LAB_OPTIONAL_PAYLOAD_FIELDS = Object.freeze({
     [LAB_EVENTS.openInApworldEditor]: Object.freeze(['atlases', 'levelSets']),
 });
 
-/** The values of `load.destination`. `pipeline`: a world the Procgen Pipeline writes, whose file may not keep every part. */
-export const LAB_DESTINATIONS = Object.freeze(['pipeline']);
+/**
+ * The values of `load.destination`. `pipeline`: a world the Procgen Pipeline writes, whose file may not keep every part.
+ * `apworld-editor`: a world open in the APWorld Editor, which keeps every part that has a tile.
+ */
+export const LAB_DESTINATIONS = Object.freeze(['pipeline', 'apworld-editor']);
 
 /**
  * Why a page did not take a document of the lab panel's SEND.

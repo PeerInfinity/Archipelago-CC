@@ -492,7 +492,7 @@ describe('the walker in the panel: Archipelago decides', () => {
             load(corridor());
             panel.fogEnabled = true;
             panel._computeVisibleAt = ({ x, y }) => new Set([`${x},${y}`]);
-            panel._resolveButtonExploreTarget = panel._resolveExploreTarget = () => {
+            panel._resolveButtonExploreTarget = () => {
                 // the next cell east, unless the door is in the way and shut
                 const { x } = panel.state.player_pos;
                 if (x >= 5 || (x === 2 && !panel.externalInventory.has('key_red'))) return { alreadyComplete: true };

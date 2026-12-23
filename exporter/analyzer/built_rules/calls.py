@@ -259,6 +259,17 @@ class CallReader:
             raise Unreadable('a collection that depends on the state')
         return both(*[t for t in self.tests[self.branches.index(made_in) + 1:]])
 
+    def branch_for(self, value: Any) -> Optional[int]:
+        """The branch an element is added in; None for what is kept on the state, which other rules' answers use too."""
+        return None if any(value is kept for kept in self.kept.values()) else self.branches[-1]
+
+    def present(self, element: Maybe) -> Any:
+        """
+        Whether the element is in its collection, asked from here. Without this a walk that keeps a list of the places
+        it has visited would not see that it comes from there, and would never end.
+        """
+        return True if element.put_in in self.branches else element.guard
+
     def held(self, name: Any) -> Any:
         """prog_items[player][name]: an item, or a counter the world keeps."""
         item = self.text(name)
@@ -614,7 +625,8 @@ class CallReader:
                 guard = self.guard_of(owner)
                 new = [args[0]] if name == 'append' else self.items(args[0], maybe=True)
                 if guard is not True:
-                    new = [Maybe(both(guard, v.guard), v.value) if isinstance(v, Maybe) else Maybe(guard, v)
+                    here = self.branch_for(owner)
+                    new = [Maybe(both(guard, v.guard), v.value) if isinstance(v, Maybe) else Maybe(guard, v, here)
                            for v in new]
                 owner.extend(new)
                 return None
@@ -632,7 +644,7 @@ class CallReader:
             if name == 'add' and kind is set and len(args) == 1 and not kwargs:
                 guard = self.guard_of(owner)
                 plain(args[0], 'a set')
-                owner.add(args[0] if guard is True else Maybe(guard, args[0]))
+                owner.add(args[0] if guard is True else Maybe(guard, args[0], self.branch_for(owner)))
                 return None
             if name in PLAIN_METHODS.get(kind, ()) and not kwargs:
                 if kind is dict:
