@@ -89,9 +89,9 @@ export const HAND_RULE_VERIFIER_VERSION = 7;
 //   places (an event's CREDIT, `credit_of`). The hand-rule check does not call the certifier, so no stored verdict can move.
 // ⛓ rules-pole-credits (2026-12-22): c3d08d8e… → d0aa3581…, `tileSpike/certifyPlaythroughMaze.js` reads a CREDIT as the place a struck
 //   pole's event is earned at, and one comment in `mazeRoomEngine.js` changed. The same: no stored verdict can move.
-// ⛓ maze-exit-free-tile (2026-12-22): d0aa3581… → 4817c9db…, the placer in `mazeRoomEngine.js` keeps a locked check off the last free
+// ⛓ maze-exit-free-tile (2026-12-22): d0aa3581… → ab05d5c8…, the placer in `mazeRoomEngine.js` keeps a locked check off the last free
 //   tile beside an exit. The hand-rule check never places anything, so no stored verdict can move.
-export const HAND_RULE_ENGINE_MD5 = '4817c9db3653b8c1c1c7d83ccae231f9';
+export const HAND_RULE_ENGINE_MD5 = 'ab05d5c873bec5982616326dc151027c';
 
 /** ⛓ The payload field. */
 export const HAND_RULES_FIELD = 'hand_rules';

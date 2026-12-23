@@ -506,7 +506,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  *   result keeps the starts it was checked from and counts only while they are the room's.
  * ⛓ maze-exit-free-tile (2026-12-22): RE-RECORDED WITHOUT A BUMP — the same two lines (the placer changed; the check never places).
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 7, md5: '140ec8eed3c81c4eebbf99902731d111' });
+const VERIFIER_SOURCE = Object.freeze({ version: 7, md5: 'ef332502fb4e4e3790084af691c8f9b9' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({
