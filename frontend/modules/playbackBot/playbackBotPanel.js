@@ -409,7 +409,7 @@ export class PlaybackBotPanel {
             },
             queueBlocks: () => {
                 const loopState = api('loops', 'getLoopState')?.();
-                return loopState ? resolveQueueBlocks(loopState.getActionQueue()).visits : [];
+                return loopState ? resolveQueueBlocks(loopState.getActionQueue(), loopState.levels?.()).visits : [];
             },
             blockKeyOf,
             supportsQueueAction: (region, actionType) => {

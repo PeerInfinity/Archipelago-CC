@@ -291,6 +291,7 @@ export const substrateRegistryEntry = Object.freeze({
         record: true,
         playback: true,
         instant: true,
+        oneBlockPerSharedWorld: true,
         recordingNotSavedWhy: 'you left without walking through its door',
     }),
 

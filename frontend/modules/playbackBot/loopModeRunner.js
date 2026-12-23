@@ -256,7 +256,7 @@ export class LoopModeRunner {
     _applyBlockModes(loopState) {
         const keyOf = this._d.blockKeyOf ?? ((region, instance) => `${region}#${instance}`);
         for (const { name, instance } of this._d.queueBlocks?.() ?? []) {
-            const mode = this._modeFor(loopState, name);
+            const mode = this._modeFor(loopState, loopState.levels?.().partsOf(name)[0] ?? name);
             if (mode !== 'playback' && mode !== 'bot') continue;
             const key = keyOf(name, instance);
             if (!this._savedBlockModes.has(key)) {
@@ -466,7 +466,8 @@ export class LoopModeRunner {
         // ⛓ OFF PLAN: the player reached a region this loop never planned (a substrate's walk crossed an exit it
         // was not asked to — a maze explore, a bounce leg). The queue would follow it with blocks the runner never
         // set; end the loop instead and plan again from the start.
-        const planned = new Set(regions);
+        const blockOf = (region) => loopState.blockNameOf?.(region) ?? region;
+        const planned = new Set([...regions].map(blockOf));
         const leftPlan = (to) => {
             this._freshLoopMana = null;
             loopState.stopProcessing?.();
@@ -486,11 +487,11 @@ export class LoopModeRunner {
             if (!this._active || data?.fromReset) return;
             const to = data?.newRegion;
             if (!to) return;
-            if (planned.has(to)) note({ clicked: isPanelMove(data) ? to : null });
+            if (planned.has(blockOf(to))) note({ clicked: isPanelMove(data) ? to : null });
             else leftPlan(to);
         };
         const onQueuePaused = (data) => {
-            if (this._active && planned.has(data?.actualRegion)) note({ paused: data.actualRegion });
+            if (this._active && planned.has(blockOf(data?.actualRegion))) note({ paused: data.actualRegion });
         };
         const onActionCompleted = () => {
             if (!this._active) return;
