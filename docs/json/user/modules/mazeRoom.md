@@ -92,6 +92,8 @@ To build a maze of its own, outside any world (for trying the wall biomes), use 
 
 In a world built with **Enable loop mode**, a **Mana** line appears: every step and wait costs mana, and when it runs out the loop starts over. While the [Loops](loops.md) panel is running its queue, it drives the maze — your keys, the queue and **Explore** wait until it stops. An **Explore Region** of that queue does what **Explore** does here: it uncovers the room and stays in it.
 
+A level that is split into several regions is one block of that queue: you, a recording or the bot can walk over the lines inside it and back, and only leaving the level goes on to the next block.
+
 The panel remembers fog, Seedling art, edit mode, and which sections you opened or folded.
 
 ## The NES view

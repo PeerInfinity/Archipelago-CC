@@ -412,15 +412,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   488 → 489  maze-walk-click1 (2026-12-21): playback-and-debugging.md's bullet on leaving the room → loop-recording.md § Resets (doc 367 → 368)
          *   489 → 491  open-zone-rooms (2026-12-23): substrate-registry.md's bullet on opened worlds and sphere-growth.md's on rooms without a floor → sphere-growth.md § Rooms without a floor to read (doc 368 → 369, same-doc 53 → 54)
          *   491 → 493  recordings-exit-step1 (2026-12-23): maze.md's refused-entry paragraph and substrate-registry.md's `onStopped` → loop-recording.md § The Playback flow (doc 369 → 371)
+         *   493 → 495  level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks (doc 371 → 373)
          */
         expect(by).toEqual({
             'same-doc': 54,
-            doc: 371,
+            doc: 373,
             external: 24,
             repo: 44,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(493);
+        expect(CORPUS.length).toBe(495);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -456,7 +457,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   367 → 368: maze-walk-click1 (2026-12-21): playback-and-debugging.md's bullet on leaving the room → loop-recording.md § Resets
         //   368 → 369: open-zone-rooms (2026-12-23): substrate-registry.md's bullet on opened worlds and sphere-growth.md's on rooms without a floor → sphere-growth.md § Rooms without a floor to read
         //   369 → 371: recordings-exit-step1 (2026-12-23): maze.md's refused-entry paragraph and substrate-registry.md's `onStopped` → loop-recording.md § The Playback flow
-        expect(docs).toHaveLength(371);
+        //   371 → 373: level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks
+        expect(docs).toHaveLength(373);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);

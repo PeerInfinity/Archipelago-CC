@@ -25,7 +25,7 @@ A walk you started yourself in a maze ends when a new loop starts, also in the s
 
 ## The queue
 
-Below the mana bar there is one block per region the queue visits, starting with the region you start in. Each block's header shows the region's name, its **Level**, its discount and an experience bar; click the header to open or fold it. The queued actions are listed in the block they run in, each with its cost, the mana that will be left after it (red when there will not be enough), and how long it will take. **✕** removes an action — removing a move also removes everything after it.
+Below the mana bar there is one block per region the queue visits, starting with the region you start in. Each block's header shows the region's name, its **Level**, its discount and an experience bar; click the header to open or fold it. A maze level that is split into several regions is one block, under the level's name: walking over a line inside it costs nothing, leaving the level costs the level's price once, and the level has one Level and one experience bar. Opened, the block lists the exits and locations of each part. The queued actions are listed in the block they run in, each with its cost, the mana that will be left after it (red when there will not be enough), and how long it will take. **✕** removes an action — removing a move also removes everything after it.
 
 Open a block to add actions:
 

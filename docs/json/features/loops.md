@@ -76,7 +76,7 @@ As you check locations and receive items, your max mana grows, letting you do mo
 
 ### XP and Leveling
 
-Each region tracks its own XP. Every mana point spent on an action in a region grants 1 XP to that region.
+Each region tracks its own XP. Every mana point spent on an action in a region grants 1 XP to that region. A maze level split into several regions counts as one: one cost, one XP pool, one block in the queue, and moving between its parts is free (see [Level blocks](../developer/procgen/loop-recording.md#level-blocks)).
 
 **XP thresholds:**
 
@@ -243,7 +243,7 @@ That is also why loops are expected to be *short* in wall-clock time and *long* 
 
 ### Recordings
 
-Recordings persist. They are stored per world, per region, and per *arrival* — which exit you came in through — so a region you enter two different ways keeps a separate recording for each.
+Recordings persist. They are stored per world, per region, and per *arrival* — which exit you came in through — so a region you enter two different ways keeps a separate recording for each. A split maze level has one recording for the whole visit.
 
 - Re-recording a block **replaces** that block's recording rather than piling up duplicates.
 - Recordings **survive deleting the block**. Rebuild a matching visit later and its recording comes back automatically.

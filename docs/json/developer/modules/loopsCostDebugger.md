@@ -48,6 +48,9 @@ Everything below is a way of pointing it at a world; none of them is a model.
 last two produce byte-identical blocks (modulo `generatedAt` / `generatedFrom`)
 over four documents. A second model can only come back by RED-ing there.
 
+A split maze level is planned as one region here (`foldTopology`, [Level blocks](../procgen/loop-recording.md#level-blocks)). The pipeline's
+caller prices each part; no world it builds has a split level.
+
 ## Data flow
 
 ```
