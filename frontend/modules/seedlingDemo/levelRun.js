@@ -35,7 +35,7 @@
 
 import {
     NEAREST_TILE_INDEX, PLAYER_SOLID_TYPES, SOLID_GRID, TILE_SIZE,
-    ADDED_TIME_PROPERTIES, addedTimeKey, buildLevelWorld, normalizeLiveOpts, rect, rectsOverlap, tagOf, withRuntimeTeleporters, withTileWrites,
+    ADDED_TIME_PROPERTIES, STAIRS_TAGS, addedTimeKey, buildLevelWorld, normalizeLiveOpts, rect, rectsOverlap, tagOf, withRuntimeTeleporters, withTileWrites,
     maskHitsBox, apChestRecord,
 } from './levelWorld.js';
 import {
@@ -1294,6 +1294,9 @@ export function createLevelRun({
      */
     const levelCarriesTag = (n, tag) => (levelSource(n).entities ?? [])
         .some((e) => tagOf(e.type, e.attrs) === tag);
+    /** The flag `endAnim` writes for a rock of `tag` while `Main.level` is `n` (a tag of -1: out of band). */
+    const rockFlagOf = (n, tag) => (tag < 0
+        ? outOfBandFlagForWriter({ as3: 'BreakableRock', level: n, tag }) : outOfBandFlagFor(n, tag));
     let crossRoomWriterIndex = null;
     const crossRoomWritersOnto = (n, tag) => {
         if (crossRoomWriterIndex === null) {
@@ -1303,6 +1306,22 @@ export function createLevelRun({
             for (let m = 0; ; m += 1) {
                 let rec;
                 try { rec = levelSource(m); } catch { break; }
+                // ⛓ fidelity ROCKLEAVE: and a rock whose `endAnim` ran on a door's own update (`settleBreaksLeft`): each
+                // rock of the room against each of the room's doors, by the game's indexing.
+                if (CONTACT_FIDELITY.rockLeftMidBreak) {
+                    const doors = (rec?.entities ?? []).filter((e) => e.type === 'teleporter' || STAIRS_TAGS.includes(e.type))
+                        .map((e) => Number(e.attrs?.to));
+                    for (const e of rec?.entities ?? []) {
+                        if (e.type !== 'breakablerock' && e.type !== 'breakablerockghost') continue;
+                        const tag = tagOf(e.type, e.attrs);
+                        // (`Number.isInteger`: a custom door may name no level; L0's `-1` slot is before the array)
+                        for (const to of new Set(doors.filter((d) => Number.isInteger(d) && (d > 0 || tag >= 0)))) {
+                            const key = ledgerKey(rockFlagOf(to, tag));
+                            if (!crossRoomWriterIndex.has(key)) crossRoomWriterIndex.set(key, []);
+                            crossRoomWriterIndex.get(key).push(`L${m} ${e.type}@${e.x},${e.y} (left into L${to})`);
+                        }
+                    }
+                }
                 for (const e of rec?.entities ?? []) {
                     if (e.type !== 'buttonroom') continue;
                     const room = Number(e.attrs?.room ?? -1);
@@ -1659,6 +1678,9 @@ export function createLevelRun({
      * game's `check()` removes that rock on every later build, and this map
      * is what holds it gone here (a break feeds `rockFlags`, the ledger,
      * never `pendingEarnedClears`).
+     *
+     * ⛓ fidelity ROCKLEAVE (`CONTACT_FIDELITY.rockLeftMidBreak`): that holds for a FINISHED break. ON, a break the
+     * swap cuts is taken back at the crossing (`settleBreaksLeft`): the row leaves this map and its `rockFlags` row goes.
      */
     const rockStates = new Map();
     /** The rows a rebuild dropped, oldest first: `rocksBroken` is the RUN's history and keeps them. */
@@ -5939,6 +5961,45 @@ export function createLevelRun({
         }
         return poleStates.get(n);
     };
+    /**
+     * ⛓ fidelity ROCKLEAVE (`CONTACT_FIDELITY.rockLeftMidBreak`, the measured rule stands there) — THE BREAKS THIS SWAP
+     * CUTS, asked with the swap's own update already counted: that update entered at `ticksCompleted - 1`, and a rock
+     * whose `goneAt` is later never ran `endAnim`. `byTeleporter`: the swap was a `Teleporter`'s, whose update runs
+     * before the rock's, so an `endAnim` ON that update reads the DESTINATION as `Main.level`. (A fall and a death are
+     * the Player's update, which runs after the rock's: `endAnim` had written the room's own slot by then.)
+     */
+    const settleBreaksLeft = (from, to, byTeleporter) => {
+        const st = rockStates.get(from);
+        if (!st) return;
+        const last = ticksCompleted - 1;
+        for (const [id, r] of [...st]) {
+            const astray = byTeleporter && r.goneAt === last;
+            if (r.goneAt <= last && !astray) continue;
+            st.delete(id);
+            const key = ledgerKey(rockFlagOf(from, r.tag));
+            const row = rockFlags.get(key);
+            if (row && row.id === id && row.level === from && row.by === undefined) rockFlags.delete(key);
+            if (!astray) continue;
+            const flag = rockFlagOf(to, r.tag);
+            if ((clearedByLevel.get(flag.level) ?? []).includes(flag.tag) || rockFlags.has(ledgerKey(flag))) continue;
+            rockFlags.set(ledgerKey(flag), { ...flag, id, level: from, t: r.hitTick, astray: to });
+            // the slot is another room's: its next build reads it, this swap's own included — or nothing there does,
+            // and the write is a ledger row only (CROSSROOM D2's law)
+            if (!levelCarriesTag(flag.level, flag.tag)) {
+                if (!unreadRoomWrites.some((u) => u.level === flag.level && u.tag === flag.tag)) {
+                    unreadRoomWrites.push({ level: flag.level, tag: flag.tag, by: id, from, t: last, staged: false });
+                }
+                continue;
+            }
+            if (!pendingEarnedClears.has(flag.level)) pendingEarnedClears.set(flag.level, new Set());
+            pendingEarnedClears.get(flag.level).add(flag.tag);
+        }
+        // two rocks can share one flag (L92's): a finished break keeps the row a cut one had taken over
+        for (const r of [...rebuiltRocks.filter((b) => b.level === from), ...[...st].map(([id, b]) => ({ id, ...b }))]) {
+            const flag = rockFlagOf(from, r.tag);
+            if (!rockFlags.has(ledgerKey(flag))) rockFlags.set(ledgerKey(flag), { ...flag, id: r.id, level: from, t: r.hitTick });
+        }
+    };
     const freshVisitState = (n) => {
         // ⛓ fidelity ROCKREBUILD: a new `Game` builds an untagged BreakableRock whole (`check()` removes only a tagged one).
         for (const [id, r] of rockStates.get(n) ?? []) {
@@ -6776,7 +6837,9 @@ export function createLevelRun({
      * @param {{x:number,y:number}} o.ctor the NEW `Game`'s constructor args
      * @returns {?object} the grant record this entry fired, if any
      */
-    const enterWorld = ({ toLevel, fromLevel, carriedSwim, arrivalFor, ctor, reboot = false }) => {
+    const enterWorld = ({ toLevel, fromLevel, carriedSwim, arrivalFor, ctor, reboot = false, byTeleporter = false }) => {
+        // ⛓ fidelity ROCKLEAVE: before the build below, which reads the flags the old room left.
+        if (CONTACT_FIDELITY.rockLeftMidBreak && !noclip) settleBreaksLeft(fromLevel, toLevel, byTeleporter);
         level = toLevel;
         worldEntries += 1;
         roomsBuilt.add(toLevel);
@@ -7819,10 +7882,7 @@ export function createLevelRun({
         // An in-band rock keeps the plain arithmetic: the family
         // helper is for the -1 sentinel only, and says so.
         if (started) {
-            const tag = rock.persistTag ?? -1;
-            const flag = tag < 0
-                ? outOfBandFlagForWriter({ as3: 'BreakableRock', level, tag })
-                : outOfBandFlagFor(level, tag);
+            const flag = rockFlagOf(level, rock.persistTag ?? -1);
             rockFlags.set(ledgerKey(flag), { ...flag, id, level, t: ticksCompleted });
         }
         return {
@@ -21076,6 +21136,12 @@ export function createLevelRun({
         // keying the map by the flag buys.
         for (const [key, r] of rockFlags) {
             const [n, tag] = key.split(':').map(Number);
+            // ⛓ fidelity ROCKLEAVE: `endAnim` on the crossing's own update wrote the room the player was entering. The
+            // write was new when it was banked and may be applied since: it stays this run's.
+            if (r.astray !== undefined) {
+                out.push({ level: n, tag, by: `${r.by ?? 'breakablerock'} (L${r.level} -> L${r.astray})`, t: r.t });
+                continue;
+            }
             if ((clearedByLevel.get(n) ?? []).includes(tag)) continue;
             // ⚠ THE WRITER IS NAMED, because two families share this
             // map now: a `BreakableRock`'s `endAnim` and (R5 slice 12) a
@@ -26608,6 +26674,7 @@ export function createLevelRun({
             const grant = enterWorld({
                 toLevel: next.transition.to_level,
                 fromLevel: next.transition.from_level,
+                byTeleporter: next.transition.kind !== 'fall',
                 // ⚠ FROM `next`, NOT FROM `state`. `next` is the stepped tick —
                 // the old player's last, never-observed position — and its
                 // channel is the one that took THIS frame's `pinStep`. Reading
