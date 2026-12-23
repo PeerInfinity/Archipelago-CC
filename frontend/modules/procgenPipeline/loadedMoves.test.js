@@ -14,6 +14,7 @@ import { prepareRunFromState, runPresetHeadless } from './presetRun.js';
 import { isLibrarySourceId, rebuildEnvelopeFromRulesJson } from './procgenPipelineEngine.js';
 import { ProcgenPipelineUI } from './procgenPipelineUI.js';
 import { parseRegionLibrary } from './regionLibraryLoader.js';
+import { goalReachedByRules } from './spherePlanner.js';
 import { appendSphere, invalidateSphereFrom, runStep, runToStep, serializeEnvelope, SPHERE_EDIT_BINDING } from './sphereSteps.js';
 
 const PACK = parseRegionLibrary(readFileSync(new URL('../../region-libraries/demo-maze-pack.json', import.meta.url), 'utf8')).library;
@@ -75,6 +76,21 @@ describe.each(Object.entries(WORLDS))('a loaded world: %s', (name, { quotas, siz
         expect(roomsOf(again)).toEqual(put);
         expect(again.compile.oracleErrors).toEqual([]);
         expect(jsonOf(again).regions).toEqual(saved.regions);
+    });
+
+    it('the start room swapped, saved and opened again: the start is where it was put, and the world can be won', async () => {
+        const before = await open(file);
+        const start = before.grow.grid.getRegion(before.grow.startCell).region_id;
+        const env = await edited(file, (cells) => ({ op: 'swap-regions', a: cells[0], b: cells.at(-1) }));
+        const put = roomsOf(env)[start];
+        expect(put).not.toEqual(before.grow.startCell);
+        for (const world of [env, await open(jsonOf(env))]) {
+            expect(world.grow.startCell).toEqual(put);
+            expect(roomsOf(world)[start]).toEqual(put);
+            expect(jsonOf(world).start_regions).toEqual(file.start_regions);
+            expect(world.compile.oracleErrors).toEqual([]);
+            expect(goalReachedByRules(world.compile.rulesJson)).toBe(true);
+        }
     });
 
     it('a room opened from the map can be saved, after a move too', async () => {
