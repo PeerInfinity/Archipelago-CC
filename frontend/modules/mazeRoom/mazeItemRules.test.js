@@ -77,6 +77,10 @@ function finished(rules) {
     };
 }
 
+/** Does a rule of And, Or and (counted) Has hold with exactly these items? By hand: the inventory of `evaluateRuleAgainstInventory` has no counts. */
+const holdsWith = (rule, items) => (rule.rule === 'And' ? rule.children.every((r) => holdsWith(r, items)) : rule.rule === 'Or' ? rule.children.some((r) => holdsWith(r, items))
+    : rule.rule === 'Has' ? items.filter((i) => i === rule.args.item_name).length >= (rule.args.count ?? 1) : rule.rule === 'True_');
+
 describe('a rule typed on an item', () => {
     const typed = () => setOf(ROOM, { 'loc:loc0': has('Lamp') });
     const files = () => {
@@ -96,6 +100,26 @@ describe('a rule typed on an item', () => {
     /** ⛔ MUTANT: a world's parts go to the compile without `gatedParts`. */
     it('…and the exit behind it asks for it too', () => {
         for (const [door, { rules }] of Object.entries(files())) expect(new Map(finished(rules).goals).get('0,1'), door).toEqual(has('Lamp'));
+    });
+
+    /**
+     * The hazard step refuses an engine rule with a condition no lock of the room holds. A typed rule is laid on after that step.
+     * ⛔ MUTANT: `deriveExportAtlas` runs `hazardExportRules` after `withGateRules`.
+     */
+    it('…in a room with a moving hazard too, also when it asks for two of an item', () => {
+        const TWO = { rule: 'Has', args: { item_name: 'Coin', count: 2 } };
+        const tiles = [...ROOM.tiles];
+        for (const x of [1, 2, 3]) tiles[2 * ROOM.width + x] = 0; // a niche for the hazard, off the corridor
+        const room = {
+            ...ROOM, tiles, obstacles: [{ x: 4, y: 1, id: 'door_r' }], obstacleLib: { door_r: { id: 'door_r', name: 'red door', color: 'red', clear_set: [['Key']] } },
+            hazards: [{ shape: 'linear', length: 3, tiles: [1, 2, 3].map((x) => ({ x, y: 2 })), cycleLength: 4 }],
+        };
+        const { rules } = setFile(setOf(room, { 'loc:loc0': TWO, 'exit:east': TWO }));
+        for (const [at, rule] of finished(rules).goals) {
+            for (const [met, open] of [[[], false], [['Key'], false], [['Coin', 'Coin'], false], [['Coin', 'Key'], false], [['Coin', 'Coin', 'Key'], true]]) {
+                expect(holdsWith(rule, met), `${at} with ${met}`).toBe(open);
+            }
+        }
     });
 
     /** ⛔ MUTANTS: `reportRows` of a world without `gateReportRows`; `gatedParts` without its notes. */

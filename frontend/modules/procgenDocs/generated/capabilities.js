@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 136,
+        "fields": 138,
         "fieldsRead": 42,
-        "fieldsUnread": 91,
+        "fieldsUnread": 93,
         "statements": 32,
         "substrates": 11
     },
@@ -6281,6 +6281,7 @@ export const CAPABILITIES = frz({
         }
     ],
     "uncovered": [
+        "addFreeRow",
         "appendNeeds",
         "applyContentModules",
         "applyPipelineConfig",
@@ -6315,6 +6316,7 @@ export const CAPABILITIES = frz({
         "getSpiralContent",
         "goalContainer",
         "goalContainer.noteOf",
+        "hazardsBlock",
         "hostsSurplusExitsNatively",
         "id",
         "iframeId",

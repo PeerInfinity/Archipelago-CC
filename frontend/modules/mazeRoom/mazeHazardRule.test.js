@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
-import { HAZARD_LAW_MAX_AXIS } from './mazeHazardLaw.js';
+import { HAZARD_LAW_MAX_AXIS, conditionItems } from './mazeHazardLaw.js';
 import { HAZARD_ROOMS, ROOMS, room } from './mazeDerivationStatus.fixture.js';
 import { MazeAtlasDerivationError, emptyMazeOverlay, rulesJsonOf } from './mazeAtlasDerivation.js';
 import {
@@ -154,18 +154,6 @@ describe('⛔ every refusal that stays, BY NAME', () => {
         expect(exportRefusal(sc)).toMatch(new RegExp(`moving_hazard \\(1 — .*axis ${HAZARD_LAW_MAX_AXIS + 2} > ${HAZARD_LAW_MAX_AXIS}\\)`));
     });
 
-    it('an axis the law cannot read (a rule kind it does not enumerate) refuses by name', () => {
-        const sc = room(['#.###', 'P.K.X', '#.###'], { K: { obstacle: 'gate_k' } }, {
-            obstacleLib: { gate_k: { id: 'gate_k', clear_set_type: 'rule', clear_rule: { rule: 'HasAll', args: { items: ['A', 'B'] } } } },
-            hazards: HAND.crossing.hazards,
-        });
-        const msg = exportRefusal(sc);
-        expect(msg).toMatch(/moving_hazard \(1 — the hazard rule cannot enumerate the room's item axis — the law cannot read the room's item axis\)/);
-        expect(msg).toMatch(/⛔ REFUSED by name/);
-        const w = deserializeMazeWorld(clone(sc));
-        expect(hazardReachRule(w).refusal.detail).toMatch(/cannot enumerate the room's item axis — the law cannot read/);
-    });
-
     it('a priced room refuses (C0\'s priced row, and the rule itself)', () => {
         const priced = { ...clone(HAND.crossing), action_lib: { sword: { item: 'Sword', primitive: 'strike', condition: 'strikes' } } };
         expect(exportRefusal(priced)).toMatch(/moving_hazard \(1 — priced room: refuse/);
@@ -175,6 +163,79 @@ describe('⛔ every refusal that stays, BY NAME', () => {
     it(`a search past its state cap refuses with its numbers (cap ${HAZARD_RULE_MAX_STATES})`, () => {
         const w = deserializeMazeWorld(clone(HAND.crossing));
         expect(hazardReachCells(w, w.entrance, new Set(), readableHazards(w).hazards, { maxStates: 5 })).toMatchObject({ capped: true });
+    });
+});
+
+describe('a lock with a condition the law cannot read', () => {
+    const REACH = { rule: 'CanReachRegion', args: { region_name: 'Far' } };
+    const TWO = { rule: 'Has', args: { item_name: 'Coin', count: 2 } };
+    const gate = (id, clear_rule) => ({ [id]: { id, clear_set_type: 'rule', clear_rule } });
+    /** A corridor with the lock `rule`, and `hazards` behind it. */
+    const corridor = (rule, hazards) => room(['P.K......X', '##########'], { K: { obstacle: 'gate_k' } }, { obstacleLib: gate('gate_k', rule), hazards });
+    const BLOCKS = [linear([[5, 0], [6, 0], [7, 0]])];
+    const AWAY = [linear([[1, 1], [2, 1], [3, 1]])];
+    const AWAY_LAYOUT = (rule) => room(['P...K...X', '#...#####'], { K: { obstacle: 'gate_k' } }, { obstacleLib: gate('gate_k', rule), hazards: AWAY });
+    const far = (payload) => exported(exportAll([payload])).exits.exit_0;
+    /** Is `rule` true with exactly the conditions `met`? By hand, apart from the export's own reading. */
+    const holds = (rule, met) => (rule.rule === 'And' ? rule.children.every((c) => holds(c, met))
+        : rule.rule === 'Or' ? rule.children.some((c) => holds(c, met))
+            : rule.rule === 'True_' || (rule.rule !== 'False_' && met.includes(JSON.stringify(rule))));
+
+    it.each([['a region to reach', REACH], ['two of an item', TWO], ['both items of a list', { rule: 'HasAll', args: { item_names: ['A', 'B'] } }],
+        ['an And with its parts under args', { rule: 'And', args: { rules: [has('A'), has('B')] } }]])(
+        'exports, with the real condition in the rule: %s', (_, rule) => {
+            expect(far(AWAY_LAYOUT(rule))).toEqual(rule);
+            expect(JSON.stringify(exportAll([AWAY_LAYOUT(rule)]).rules)).not.toContain('\u00a7');
+        });
+
+    it('a hazard that blocks for good behind the lock is still found', () => {
+        expect(holds(far(corridor(REACH, BLOCKS)), [JSON.stringify(REACH)])).toBe(false);
+    });
+
+    it('the verification sees the condition met: the engine\'s rule alone is looser there', () => {
+        const { swap, swapIn } = conditionItems();
+        const h = hazardReachRule(swapIn(deserializeMazeWorld(clone(corridor(REACH, BLOCKS)))));
+        expect(verifyHazardRules(h, [['9,0', swap(REACH), 'exit']])).toHaveLength(1);
+        expect(verifyHazardRules(h, [['9,0', REACH, 'exit']]), 'as it stands it counts as unmet: nothing is checked').toEqual([]);
+    });
+
+    it('the same condition on two locks is one item', () => {
+        const items = conditionItems();
+        const world = items.swapIn({ obstacleLib: { ...gate('a', REACH), ...gate('b', clone(REACH)), ...gate('c', TWO) } });
+        expect(world.obstacleLib.a.clear_rule).toEqual(world.obstacleLib.b.clear_rule);
+        expect(world.obstacleLib.c.clear_rule).not.toEqual(world.obstacleLib.a.clear_rule);
+        const two = room(['P..K..Q..X', '#...######'], { K: { obstacle: 'gate_k' }, Q: { obstacle: 'gate_q' } },
+            { obstacleLib: { ...gate('gate_k', REACH), ...gate('gate_q', clone(REACH)) }, hazards: AWAY });
+        expect(holds(far(two), [JSON.stringify(REACH)])).toBe(true);
+        expect(holds(far(two), [])).toBe(false);
+    });
+
+    it('a condition inside an Or', () => {
+        const rule = { rule: 'Or', children: [has('Key'), { rule: 'And', children: [REACH, TWO] }] };
+        expect(conditionItems().swap(rule).children[0], 'the part the law reads stays its own item').toEqual(has('Key'));
+        const out = far(AWAY_LAYOUT(rule));
+        const [key, reach, two] = [has('Key'), REACH, TWO].map((c) => JSON.stringify(c));
+        for (const [met, open] of [[[], false], [[key], true], [[reach], false], [[two], false], [[reach, two], true]]) expect(holds(out, met), met.join()).toBe(open);
+    });
+
+    it('conditions count towards the most items a room may have', () => {
+        const many = { rule: 'And', children: Array.from({ length: HAZARD_LAW_MAX_AXIS + 1 }, (_, i) => ({ rule: 'CanReachRegion', args: { region_name: `R${i}` } })) };
+        expect(refusalOf(() => exportAll([AWAY_LAYOUT(many)]))).toMatch(new RegExp(`axis ${HAZARD_LAW_MAX_AXIS + 1} > ${HAZARD_LAW_MAX_AXIS}`));
+        expect(refusalOf(() => exportAll([AWAY_LAYOUT({ ...many, children: many.children.slice(1) })]))).toBeNull();
+    });
+
+    it('an engine rule with a condition no lock holds refuses by name: the verification could not see it met', () => {
+        const engine = { exits: new Map([['exit_0', { rule: 'Or', children: [has('Key'), TWO] }]]), locations: new Map(), mode: 'path' };
+        expect(hazardExportRules(clone(AWAY_LAYOUT(REACH)), engine).refusals[0].detail).toMatch(/no lock of the room holds: .*"Coin"/);
+    });
+
+    it('a room without hazards, and one the law reads, are as they were', () => {
+        const plain = AWAY_LAYOUT(REACH);
+        delete plain.hazards;
+        const engine = { exits: new Map([['exit_0', REACH]]), locations: new Map(), mode: 'path' };
+        expect(hazardExportRules(plain, engine)).toBe(engine);
+        const read = new Map([['exit_0', has('Key')]]);
+        expect(hazardExportRules(clone(AWAY_LAYOUT(has('Key'))), { ...engine, exits: read }).exits).toEqual(read);
     });
 });
 
