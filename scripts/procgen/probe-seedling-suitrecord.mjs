@@ -4,7 +4,7 @@
  *
  * Plays each shape of `frontend/modules/seedlingDemo/fidelitySuitRecord.js` (a body touched with the suit, and the
  * same keys without it) twice, each run on a FRESH page (headless, logic-only), on the vanilla level set delivered
- * through `botLoadLevels`. The page keeps the first `botMobiles()` / `botStatus()` reading of each tick: the touched
+ * through `botLoadLevels` (an `embedded` shape: on the rooms the game was built with). The page keeps the first `botMobiles()` / `botStatus()` reading of each tick: the touched
  * body's own fields (place, `v`, hits, `hitsTimer`, animation, fade) and the player's hit count. The player's position
  * is the game's drained stream, one row per tick.
  *
@@ -71,10 +71,10 @@ async function main() {
             await assertLogicOnlyChannel(page);
             const call = (n, a) => page.evaluate(([name, x]) => String(x === null ? window.__swfBridge.game[name]()
                 : window.__swfBridge.game[name](x)), [n, a ?? null]);
-            let answer;
-            for (const c of planLevelSetChunks(set).chunks) answer = await call('botLoadLevels', JSON.stringify(c));
+            let answer = 'ok';
+            for (const c of shape.embedded ? [] : planLevelSetChunks(set).chunks) answer = await call('botLoadLevels', JSON.stringify(c));
             if (answer !== 'ok') throw new Error(`botLoadLevels: ${answer}`);
-            const mounted = JSON.parse(await call('botLevelSet')).active;
+            const mounted = shape.embedded ? null : JSON.parse(await call('botLevelSet')).active;
             const loaded = await call('botLoadTape', JSON.stringify(gameVisibleTape(tape)));
             if (loaded !== 'ok') throw new Error(`botLoadTape: ${loaded}`);
             // One reading per animation frame, inside the page: at most one tick per frame. A gap is reported, never filled.
@@ -122,7 +122,7 @@ async function main() {
             const same = JSON.stringify(a.stream) === JSON.stringify(b.stream) && a.hits === b.hits && bad.length === 0;
             const all = new Map(runs.flatMap((r) => r.samples).map((r) => [r.t, r]));
             const samples = [...all.values()].sort((p, q) => p.t - q.t);
-            const whole = runs.every((r) => r.mounted === set.set_id && r.stream.length >= tape.tick_count);
+            const whole = runs.every((r) => r.mounted === (s.embedded ? null : set.set_id) && r.stream.length >= tape.tick_count);
             if (!same || !whole) failed += 1;
             console.log(`${s.name}: ${a.stream.length} positions, ${samples.length} samples of ${tape.tick_count} ticks, hits ${a.hits}; `
                 + `${same ? 'the runs agree' : `⛔ THE RUNS DIFFER (samples ${bad.slice(0, 3).join(' ')})`}${whole ? '' : ' ⛔ INCOMPLETE'}`);

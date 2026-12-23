@@ -5,11 +5,13 @@
  * One table of shapes for the four keys, shared by the probe (`scripts/procgen/probe-seedling-suitrecord.mjs`) and the
  * node rows (`fidelitySuitRecord*.test.js`), so the tape the game played is the tape the rows replay. Every shape is
  * one of the key's own slice arms (`fidelityDarkSuitStatic` / `DarkSuitBosses` / `OwlSuit` / `TurretSuit`), in the
- * vanilla room, and has a control: the same keys without the suit.
+ * vanilla room, and has a control: the same keys without the suit. A shape is played on the delivered vanilla set, or
+ * (`embedded`) on the rooms the game was built with, and replayed on the same rooms (`suitRooms`).
  *
  * Game sample `t` and model row `t` are both the state after `t` advances.
  */
 import { withContactFidelity } from './contactFidelity.js';
+import { atlasLevelSource } from './levelSource.js';
 import { loadTape } from './fixtures/index.js';
 import { P4G_CAPABILITIES } from './modelBuild.js';
 import { heldKeysAt, parseTape } from './tapeFormat.js';
@@ -17,6 +19,9 @@ import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
 
 /** The build the recordings were made on; the model is asked as this build by name. */
 export const SUIT_PAGE = 'seedling_bot_ap_p4g';
+
+/** The model's rooms for one shape: `sets` is `l25Sets(root)`; the atlas is the game's embedded rooms. */
+export const suitRooms = (shape, sets) => (shape.embedded ? atlasLevelSource() : sets.vanillaSource);
 
 /** Held keys per tick → the tape's `inputs` spans. */
 function spansOf(ticks, keysAt) {
@@ -63,6 +68,16 @@ const both = (name, key, body, make) => [
     { name: `${name}-ctl`, key, body, suit: false, tape: () => make(false, `suitrecord-${name}-ctl`) },
 ];
 
+/** A shape whose question is asked without the suit alone. */
+const bare = (name, key, body, make) => ({ name, key, body, suit: false, tape: () => make(false, `suitrecord-${name}`) });
+const OWL_BODY = { cls: 'FinalBoss', id: 'finalboss@64,96', watch: ['RockFall'] };
+/** `r6-owl-kill` through his first lava hit and the barrage, then `segments` (`[keys, ticks]`) of the player's own. */
+const afterOwlTape = (segments) => {
+    const keys = segments.flatMap(([held, n]) => Array(n).fill(held));
+    return fromTape({ base: 'r6-owl-kill', ticks: 190 + keys.length, health: 3, keepItems: true,
+        keysAt: (t, b) => (t < 190 ? heldKeysAt(b, t) : keys[t - 190]) });
+};
+
 /** `body`: the enemy's AS3 class, its model id, its place where the class is there twice, and other classes to record. */
 export const SUIT_SHAPES = Object.freeze([
     // cut before the walk reaches `pushableblock@96,112`, which has the room's other sand trap behind it (not this key's)
@@ -71,16 +86,17 @@ export const SUIT_SHAPES = Object.freeze([
     ...both('icetrap', STATIC, { cls: 'IceTrap', id: 'icetrap@64,64' }, walkDown({ level: 45, x: 64, y: 40, ticks: 60 })),
     ...both('shieldboss', BOSS, { cls: 'ShieldBoss', id: 'shieldboss@80,32' },
         fromTape({ base: 'r6-shield-control', ticks: 460, keysAt: (t, b) => without(heldKeysAt(b, t), 'primary') })),
-    ...both('bobboss', BOSS, { cls: 'BobBoss', id: 'bobboss' },
-        fromTape({ base: 'r5-bobboss-fire', ticks: 1600, health: 60, over: { noDamage: false } })),
     ...both('totem', BOSS, { cls: 'BossTotem', id: 'bosstotem@152,168' },
-        fromTape({ base: 'r6-totem-kill', ticks: 230, keysAt: (t, b) => (t >= 150 ? ['up'] : heldKeysAt(b, t)) })),
-    ...both('owl', OWL, { cls: 'FinalBoss', id: 'finalboss@64,96', watch: ['RockFall'] }, fromTape({ base: 'r6-owl-kill', ticks: 120 })),
-    // the no-suit half of the key: a contact beside the pod snap, and one on a tick that spawns a rock
-    ...both('owl-snap', OWL, { cls: 'FinalBoss', id: 'finalboss@64,96', watch: ['RockFall'] }, fromTape({ base: 'r6-owl-kill', ticks: 440, health: 3, keepItems: true,
-        keysAt: (t, b) => (t < 190 ? heldKeysAt(b, t) : t < 221 ? ['down'] : []) })),
-    ...both('owl-rock', OWL, { cls: 'FinalBoss', id: 'finalboss@64,96', watch: ['RockFall'] }, fromTape({ base: 'r6-owl-kill', ticks: 120, keepItems: true,
+        fromTape({ base: 'r6-totem-kill', ticks: 260, health: 3, keysAt: (t, b) => (t >= 150 ? ['up'] : heldKeysAt(b, t)) })),
+    ...both('owl', OWL, OWL_BODY, fromTape({ base: 'r6-owl-kill', ticks: 120 })),
+    // the no-suit half of the key: a contact on a tick that spawns a rock, and two walks into the Owl as he snaps onto
+    // his pod (he is billed where he stood before the snap)
+    ...both('owl-rock', OWL, OWL_BODY, fromTape({ base: 'r6-owl-kill', ticks: 120, keepItems: true,
         keysAt: (t, b) => (t < 30 ? heldKeysAt(b, t) : t < 56 ? ['up', 'right'] : []) })),
+    bare('owl-snap', OWL, OWL_BODY, afterOwlTape([[['down', 'left'], 48], [['down', 'right'], 19], [[], 132], [['up'], 51]])),
+    bare('owl-snap-first', OWL, OWL_BODY, afterOwlTape([[['down'], 7], [['left'], 16], [[], 194], [['down', 'right'], 33]])),
+    // the slice's own snap arm: the player rests on that pod, which closes on it in the game (`Scenery/Pod.as:58-74`)
+    bare('owl-pod', OWL, OWL_BODY, afterOwlTape([[['down'], 31], [[], 139]])),
     ...both('turret', TURRET, { cls: 'Turret', id: 'turret@128,192', at: { x: 136, y: 200 }, watch: ['TurretSpit'] }, walkDown({ level: 29, x: 128, y: 168, ticks: 140, health: 6 })),
     ...both('turret-fire', TURRET, { cls: 'Turret', id: 'turret@128,192', at: { x: 136, y: 200 }, watch: ['TurretSpit'] }, walkDown({ level: 29, x: 128, y: 168, idle: 41, ticks: 100, health: 3 })),
 ]);
@@ -110,7 +126,7 @@ const MODEL_BODY = Object.freeze({
 
 /**
  * The model's replay with the shape's key set: `rows[t]` = `{x, y, hits, body}` after `t` advances (`hits` the
- * player's damage taken, `body` the touched body, null when it is not in the room); plus the ledgers, and `error` with
+ * player's damage taken, `body` the touched body, null when it is not in the room, `rocks` the Owl's falling rocks); plus the ledgers, and `error` with
  * the tick it was thrown on (OFF refuses a suit contact by name, so OFF has no row from there on).
  */
 export function replaySuit(shape, levelSource, on) {
@@ -119,7 +135,8 @@ export function replaySuit(shape, levelSource, on) {
         const run = createRunForStaging(stagingFromTape(tape), levelSource, { capabilities: P4G_CAPABILITIES });
         const rows = [];
         const snap = () => rows.push({ level: run.level, x: run.state.x, y: run.state.y,
-            hits: run.damage.hits, body: MODEL_BODY[shape.body.cls](run, shape.body.id) });
+            hits: run.damage.hits, body: MODEL_BODY[shape.body.cls](run, shape.body.id),
+            rocks: shape.body.cls === 'FinalBoss' ? run.owlProjectilesNow.rocks.map((r) => [r.x, r.y]) : [] });
         let error = null;
         snap();
         try {
@@ -153,7 +170,8 @@ export function readRecording(shape, rec) {
 /**
  * The game against the model's rows, every tick from the first advance: `{compared, player: [t…], hits: [t…],
  * body: [t…]}`, the ticks where the player's place, the player's damage, or any field of the body differs. A tick the
- * model has no row for (it refused) differs in all three.
+ * model has no row for (it refused) differs in all three. The body's numbers are compared to a billionth: the game's own
+ * `Math.cos` can differ from this engine's in the last bit of the Bob Boss's `v`.
  */
 export function compareSuit(shape, rec, rows) {
     const out = { compared: 0, player: [], hits: [], body: [] };
@@ -165,7 +183,7 @@ export function compareSuit(shape, rec, rows) {
         out.compared += 1;
         if (!r || !p || p.level !== r.level || p.x !== r.x || p.y !== r.y) out.player.push(s.t);
         if (!r || r.hits !== s.hits) out.hits.push(s.t);
-        if (!r || (r.body === null) !== (g === null) || (g && Object.entries(r.body).some(([k, v]) => g[k] !== v))) out.body.push(s.t);
+        if (!r || (r.body === null) !== (g === null) || (g && Object.entries(r.body).some(([k, v]) => (typeof v === 'number' ? !(Math.abs(g[k] - v) < 1e-9) : g[k] !== v)))) out.body.push(s.t);
     }
     return out;
 }
