@@ -467,7 +467,7 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity WANDTRAPBODIES (wave 67): a wand shot stops on a live darktrap or a collidable placed grenade — ON (the flip).
             // ⛓ fidelity WANDENEMYBODIES (wave 68): … and on the six other Enemy classes — ON since the wand-shot group.
             wandShotTrapBodies: true, wandShotEnemyBodies: true,
-            // ⛓ fidelity DEADFRAME2 D2 (wave 69): a seal piece's dead frames step the responders; the Pulsers run through every dead span; a block's FallRock press is read in its own frame — OFF.
+            // ⛓ fidelity DEADFRAME2 D2 (wave 69): a seal piece's dead frames step the responders; the Pulsers run through every dead span; a block's FallRock press is read in its own frame — ON.
             freezeFramesStepResponders: true, pulserDeadFrameUpdate: true, blockPressesFallRockButtonSameFrame: true,
             // ⛓ fidelity WANDCHASERHIT (wave 74): a wand shot that stops on a bridged chaser lands `Enemy.hit` — ON since the wand-shot group.
             wandShotChaserHit: true,
