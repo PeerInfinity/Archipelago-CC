@@ -829,6 +829,12 @@
             "_comment": "recordings-exit-step1: the same world, Loop mode on: the same stop: the button \"Record next time\" goes and comes back with the NES view; pressed, this visit is not saved and the next one is. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
         },
         {
+            "id": "maze-record-left-by-a-walk",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "recordings-exit-step1: the same world, Loop mode on: two real key presses on Record, then the maze walks out by itself: saved whole, the green line says Recording, and the recording plays and leaves. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
+        },
+        {
             "id": "maze-bot-moved-by-panel",
             "enabled": true,
             "category": "Maze crossing gate",

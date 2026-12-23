@@ -145,6 +145,8 @@ The **coarse replacement** (`_applyCoarseReplacement`) rewrites the interior thr
 
 Loops keeps one object per replay it starts (`_runningReplay`). While it is there the queue plays the room: a click there is refused with *the queue is playing this room*, one in another room with *the queue is playing …*, naming the played room. A second `onStopped`, or one that comes after the block was left, does nothing. A controller that never calls it keeps the block shut until the player leaves or a new loop begins.
 
+**The line about hand play.** `loopState.handPlay()` says how the player plays the parked block: `'manual'`, `'record'`, or null while a recording plays. The Loops panel shows *Manual region — play … by hand; …* or *Recording … — play it by hand; …*, and nothing for null. A replay that stops brings the Manual line. The line goes when the player leaves the room; after a wrong exit the paused queue's line takes its place.
+
 **No bound recording.** The block parks and acts like Manual for that visit, with no line. This holds for summary substrates too, and only where the substrate declares `loopSupport.manual`; any other stays shut.
 
 **Start, Resume, Step and a new queue entry leave a parked block alone** (`_beginProcessing`), whichever mode it has and also while its recording plays: the cursor, the mana tally and the replay stay as they are. Restart, a depleted pool and a game's own reset give the block up and begin a new loop.

@@ -10,6 +10,9 @@
  *   maze-playback-record-next-time — the same stop. The button "Record next time" goes and comes back with the NES view. Pressed,
  *     the room is on Record and the line is gone; this visit is not saved, the next one is.
  *
+ *   maze-record-left-by-a-walk — the first maze on Record, two key presses, and the maze walks the rest by itself, out through the
+ *     exit (⚖ the maintainer 2026-12-23): the visit is saved whole, the green line says what is going on, and it plays and leaves.
+ *
  * World, settings, panels and their restoring are `inLoopWorld`'s.
  */
 import { registerTest } from '../testRegistry.js';
@@ -96,6 +99,40 @@ const recordNextTime = (tc) => inLoopWorld(tc, 'maze-playback-record-next-time',
     if (!await start('the next visit', ['record', 'manual'], ROOM)) return;
     press(KEYS);
     tc.assertEqual('the next one is', `${WHOLE}, playback`, `${saved(ROOM)}, ${loops().getBlockMode(ROOM, 1)}`);
+});
+
+const leftByAWalk = (tc) => inLoopWorld(tc, 'maze-record-left-by-a-walk', async (rig) => {
+    const { gs, p, loops, press, saved, start, open } = rig;
+    const green = () => { const el = document.querySelector('#loop-state-banner'); return shown(el) ? el.textContent : ''; };
+    const rest = (to) => `; exit to ${to} to resume the queue (any other exit pauses the queue until reset).`;
+    if (!await start('a visit on Record', ['record', 'manual'], ROOM)) return;
+    open('loopsPanel');
+    const line = `Recording ${ROOM} — play it by hand${rest(NEXT)}`;
+    const says = await tc.pollForCondition(() => green() === line, 'the green line says Recording', 5000, 20);
+    tc.reportCondition(`the green line says Recording: ${green()}`, !!says);
+    press(KEYS.slice(0, 2));
+    const controller = p().getPlaybackController();
+    controller.walkTo({ kind: 'exit', name: WANTED.name, region: ROOM });
+    controller.play();
+    const out = await tc.pollForCondition(() => gs.getCurrentRegion() === NEXT, 'the maze walks out by itself', 20000, 25);
+    controller.stop();
+    tc.reportCondition('the maze walks out by itself', !!out);
+    tc.assertEqual('the visit is saved with the keys and the walked steps, the room is on Playback', `${WHOLE}, playback`, `${saved(ROOM)}, ${loops().getBlockMode(ROOM, 1)}`);
+    if (!await start('the recording is played, and leaves', ['playback', 'manual'], NEXT)) return;
+    open('loopsPanel');
+    const next = await tc.pollForCondition(() => green().startsWith(`Manual region — play ${NEXT} by hand; `), 'the green line is the next room\'s', 5000, 20);
+    tc.reportCondition(`the green line is the next room's: ${green()}`, !!next);
+    tc.assertEqual('nothing stopped', '', stopped().text);
+});
+
+registerTest({
+    id: 'maze-record-left-by-a-walk',
+    name: 'Maze on Record: left by a walk of its own, the visit is saved whole',
+    description: 'A generated maze world in Loop mode. Two key presses, then the maze walks out through the exit by itself: every step is saved, '
+        + 'the Loops panel says that the room is being recorded, and in the next loop the recording plays and leaves.',
+    testFunction: leftByAWalk,
+    category: 'Maze crossing gate',
+    enabled: false,
 });
 
 registerTest({
