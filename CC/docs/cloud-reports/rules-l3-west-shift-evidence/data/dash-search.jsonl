@@ -1,0 +1,15 @@
+{"arm":"new-west","weapon":"none","keyings":1,"cross":0,"first":null,"doublePressOnly":0,"doublePressEg":null,"bestFailure":{"x":37.15,"a":99,"g":99,"p":99}}
+{"arm":"new-west","weapon":"sword","keyings":2450,"cross":723,"first":{"t":12,"a":0,"g":4,"p":3},"doublePressOnly":64,"doublePressEg":{"t":18,"a":0,"g":7},"bestFailure":{"x":32.04999999999999,"a":0,"g":11,"p":0}}
+{"arm":"new-west","weapon":"ghost","keyings":2450,"cross":648,"first":{"t":13,"a":0,"g":2,"p":7},"doublePressOnly":64,"doublePressEg":{"t":18,"a":0,"g":7},"bestFailure":{"x":32.04999999999999,"a":0,"g":11,"p":0}}
+{"arm":"old-west","weapon":"none","keyings":1,"cross":0,"first":null,"doublePressOnly":0,"doublePressEg":null,"bestFailure":{"x":21.150000000000002,"a":99,"g":99,"p":99}}
+{"arm":"old-west","weapon":"sword","keyings":2450,"cross":972,"first":{"t":12,"a":0,"g":2,"p":3},"doublePressOnly":123,"doublePressEg":{"t":16,"a":0,"g":4},"bestFailure":{"x":18.05,"a":0,"g":5,"p":0}}
+{"arm":"old-west","weapon":"ghost","keyings":2450,"cross":966,"first":{"t":13,"a":0,"g":2,"p":7},"doublePressOnly":123,"doublePressEg":{"t":16,"a":0,"g":4},"bestFailure":{"x":18.05,"a":0,"g":5,"p":0}}
+{"arm":"new-east","weapon":"none","keyings":1,"cross":0,"first":null,"doublePressOnly":0,"doublePressEg":null,"bestFailure":{"x":42.85,"a":99,"g":99,"p":99}}
+{"arm":"new-east","weapon":"sword","keyings":2450,"cross":723,"first":{"t":12,"a":0,"g":4,"p":3},"doublePressOnly":64,"doublePressEg":{"t":18,"a":0,"g":7},"bestFailure":{"x":47.95000000000001,"a":0,"g":11,"p":0}}
+{"arm":"new-east","weapon":"ghost","keyings":2450,"cross":648,"first":{"t":13,"a":0,"g":2,"p":7},"doublePressOnly":64,"doublePressEg":{"t":18,"a":0,"g":7},"bestFailure":{"x":47.95000000000001,"a":0,"g":11,"p":0}}
+{"arm":"old-east-from-exit","weapon":"none","keyings":1,"cross":0,"first":null,"doublePressOnly":0,"doublePressEg":null,"bestFailure":{"x":26.850000000000005,"a":99,"g":99,"p":99}}
+{"arm":"old-east-from-exit","weapon":"sword","keyings":2450,"cross":723,"first":{"t":12,"a":0,"g":4,"p":3},"doublePressOnly":64,"doublePressEg":{"t":18,"a":0,"g":7},"bestFailure":{"x":31.95000000000001,"a":0,"g":11,"p":0}}
+{"arm":"old-east-from-exit","weapon":"ghost","keyings":2450,"cross":648,"first":{"t":13,"a":0,"g":2,"p":7},"doublePressOnly":64,"doublePressEg":{"t":18,"a":0,"g":7},"bestFailure":{"x":31.95000000000001,"a":0,"g":11,"p":0}}
+{"arm":"old-landing","weapon":"none","keyings":1,"cross":1,"first":{"t":9,"a":99,"g":99,"p":99},"doublePressOnly":0,"doublePressEg":null,"bestFailure":null}
+{"arm":"old-landing","weapon":"sword","keyings":2450,"cross":2450,"first":{"t":5,"a":0,"g":2,"p":0},"doublePressOnly":350,"doublePressEg":{"t":9,"a":0,"g":1},"bestFailure":null}
+{"arm":"old-landing","weapon":"ghost","keyings":2450,"cross":2450,"first":{"t":5,"a":0,"g":2,"p":0},"doublePressOnly":350,"doublePressEg":{"t":9,"a":0,"g":1},"bestFailure":null}

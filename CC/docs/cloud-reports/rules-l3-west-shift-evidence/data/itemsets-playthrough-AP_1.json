@@ -1,0 +1,18 @@
+{
+ "before": "<base>/frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json",
+ "after": "frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json",
+ "itemSets": 2018,
+ "items": 16,
+ "events": 43,
+ "differences": {
+  "region gained: level_3__r4c0": {
+   "sets": 313,
+   "smallest": {
+    "Progressive Swim": 1,
+    "Progressive Sword": 1,
+    "Ghost Spear": 1,
+    "Ghost Sword Fusion": 1
+   }
+  }
+ }
+}

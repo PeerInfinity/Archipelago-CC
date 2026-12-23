@@ -1,0 +1,4 @@
+leg spawn 16,64 full refused l3west-x: arrival-inside-solid — the run's box at (24,72) in level 3 is INSIDE breakablerockghost@16,64 and no cardinal hold moves it (the game's `Entity.moveBy` stops at the first collide). The save says the obstacle is still there (breakablerockgho
+real landing 0,64 [{"t":12,"from_level":3,"to_level":111}] [] 0
+16,64 none refused l3west-x: arrival-inside-solid — the run's box at (24,72) in level 3 is INSIDE breakablerockghost@16,64 and no cardinal hold moves it (the game's `Entity.moveBy` stops at the first collide). The save says the obstacle is still there (breakablerockgho
+0,64 none [{"t":12,"from_level":3,"to_level":111}] [] 0

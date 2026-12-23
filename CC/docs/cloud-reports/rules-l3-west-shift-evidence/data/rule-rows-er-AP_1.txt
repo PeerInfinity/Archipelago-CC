@@ -1,0 +1,31 @@
+EXIT level_111 -> level_3__r0c4 
+   old ('{"rule": "Has", "args": {"item_name": "Progressive Swim"}}', 'level_3__r0c4') 
+   new None
+EXIT level_111 -> level_3__r4c0 
+   old None 
+   new ('{"rule": "True_"}', 'level_3__r4c0')
+EXIT level_3__r0c4 -> level_111 
+   old ('{"rule": "And", "children": [{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Ghost Sword Fusion"}}, {"rule": "Has", "args": {"item_name": "Ghost Spear"}}, {"rule": "Has", "args": {"item_name": "Progressive Sword"}}]}, {"rule": "Has", "args": {"item_name": "Progressive Swim"}}]}', 'level_111') 
+   new None
+EXIT level_3__r0c4 -> level_3__r4c0 
+   old None 
+   new ('{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Progressive Swim"}}, {"rule": "Has", "args": {"item_name": "Ghost Sword Fusion"}}, {"rule": "Has", "args": {"item_name": "Ghost Spear"}}, {"rule": "Has", "args": {"item_name": "Progressive Sword"}}]}', 'level_3__r4c0')
+EXIT level_3__r4c0 -> level_111 
+   old None 
+   new ('{"rule": "True_"}', 'level_111')
+EXIT level_3__r4c0 -> level_3__r0c4 
+   old None 
+   new ('{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Progressive Swim"}}, {"rule": "Has", "args": {"item_name": "Ghost Sword Fusion"}}, {"rule": "Has", "args": {"item_name": "Ghost Spear"}}, {"rule": "Has", "args": {"item_name": "Progressive Sword"}}]}', 'level_3__r0c4')
+EXIT level_3__r4c0 -> level_3__r8c6 
+   old None 
+   new ('{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Progressive Swim"}}, {"rule": "Has", "args": {"item_name": "Ghost Spear"}}, {"rule": "Has", "args": {"item_name": "Ghost Sword Fusion"}}, {"rule": "Has", "args": {"item_name": "Progressive Sword"}}]}', 'level_3__r8c6')
+EXIT level_3__r8c6 -> level_3__r4c0 
+   old None 
+   new ('{"rule": "And", "children": [{"rule": "Has", "args": {"item_name": "Progressive Swim"}}, {"rule": "Has", "args": {"item_name": "Ghost Spear"}}, {"rule": "Has", "args": {"item_name": "Ghost Sword Fusion"}}, {"rule": "Has", "args": {"item_name": "Progressive Sword"}}]}', 'level_3__r4c0')
+REGION level_3__r4c0 
+   old None 
+   new ()
+TOPKEY differs provenance
+TOPKEY differs preset_sidecars
+TOPKEY differs region_atlas
+TOPKEY differs entrance_randomization

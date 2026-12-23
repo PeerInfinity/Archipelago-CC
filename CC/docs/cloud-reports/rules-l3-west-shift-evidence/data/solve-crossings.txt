@@ -1,0 +1,24 @@
+L2 -> L111 | full | old | solved: left L3 at t82 for L111, 0 hits, 0 drownings, rocks breakablerockghost@0,64@t22 | 0.3 s
+L2 -> L111 | full | new | solved: left L3 at t92 for L111, 0 hits, 0 drownings, rocks breakablerockghost@16,64@t13 | 0.2 s
+L2 -> L111 | rule | old | solved: left L3 at t82 for L111, 0 hits, 0 drownings, rocks breakablerockghost@0,64@t22 | 0.1 s
+L2 -> L111 | rule | new | solved: left L3 at t92 for L111, 0 hits, 0 drownings, rocks breakablerockghost@16,64@t13 | 0.1 s
+L2 -> L111 | none | old | not solved: solverBot(l3west-L2-L111) reach-exit (0,64)->L111 -> break: breakablerock@96,112 cannot be broken by this run — the run's `primary` slot holds NOTHING — `weaponForPress` returns null and `Player.useItem`'s switch matches no arm, so the press would be a SILENT  | 0.0 s
+L2 -> L111 | none | new | not solved: solverBot(l3west-L2-L111) reach-exit (0,64)->L111 -> break: breakablerock@96,112 cannot be broken by this run — the run's `primary` slot holds NOTHING — `weaponForPress` returns null and `Player.useItem`'s switch matches no arm, so the press would be a SILENT  | 0.0 s
+L4 -> L111 | full | old | solved: left L3 at t166 for L111, 0 hits, 0 drownings, rocks breakablerockghost@0,64@t97 | 0.4 s
+L4 -> L111 | full | new | solved: left L3 at t152 for L111, 0 hits, 0 drownings, rocks breakablerockghost@16,64@t66 | 0.2 s
+L4 -> L111 | rule | old | solved: left L3 at t166 for L111, 0 hits, 0 drownings, rocks breakablerockghost@0,64@t97 | 0.3 s
+L4 -> L111 | rule | new | solved: left L3 at t152 for L111, 0 hits, 0 drownings, rocks breakablerockghost@16,64@t66 | 0.1 s
+L4 -> L111 | none | old | not solved: solverBot(l3west-L4-L111) reach-exit (0,64)->L111 -> break: breakablerock@96,112 cannot be broken by this run — the run's `primary` slot holds NOTHING — `weaponForPress` returns null and `Player.useItem`'s switch matches no arm, so the press would be a SILENT  | 0.0 s
+L4 -> L111 | none | new | not solved: solverBot(l3west-L4-L111) reach-exit (0,64)->L111 -> break: breakablerock@96,112 cannot be broken by this run — the run's `primary` slot holds NOTHING — `weaponForPress` returns null and `Player.useItem`'s switch matches no arm, so the press would be a SILENT  | 0.0 s
+L111 -> L2 | full | old | solved: left L3 at t35 for L2, 0 hits, 0 drownings, rocks breakablerockghost@0,64@t1 | 0.0 s
+L111 -> L2 | full | new | solved: left L3 at t102 for L2, 0 hits, 0 drownings, rocks breakablerockghost@16,64@t2 | 0.1 s
+L111 -> L2 | rule | old | solved: left L3 at t35 for L2, 0 hits, 0 drownings, rocks breakablerockghost@0,64@t1 | 0.0 s
+L111 -> L2 | rule | new | solved: left L3 at t102 for L2, 0 hits, 0 drownings, rocks breakablerockghost@16,64@t2 | 0.1 s
+L111 -> L2 | none | old | not solved: solverBot(l3west-L111-L2) reach-exit (64,0)->L2 -> break: breakablerockghost@0,64 cannot be broken by this run — the run's `primary` slot holds NOTHING — `weaponForPress` returns null and `Player.useItem`'s switch matches no arm, so the press would be a SILENT | 0.0 s
+L111 -> L2 | none | new | not solved: solverBot(l3west-L111-L2) reach-exit (64,0)->L2 -> break: breakablerockghost@16,64 cannot be broken by this run — the run's `primary` slot holds NOTHING — `weaponForPress` returns null and `Player.useItem`'s switch matches no arm, so the press would be a SILEN | 0.0 s
+L111 -> L4 | full | old | solved: left L3 at t118 for L4, 0 hits, 0 drownings, rocks breakablerockghost@0,64@t1 | 0.2 s
+L111 -> L4 | full | new | solved: left L3 at t145 for L4, 0 hits, 0 drownings, rocks breakablerockghost@16,64@t2 | 0.3 s
+L111 -> L4 | rule | old | solved: left L3 at t118 for L4, 0 hits, 0 drownings, rocks breakablerockghost@0,64@t1 | 0.2 s
+L111 -> L4 | rule | new | solved: left L3 at t145 for L4, 0 hits, 0 drownings, rocks breakablerockghost@16,64@t2 | 0.3 s
+L111 -> L4 | none | old | not solved: solverBot(l3west-L111-L4) reach-exit (128,48)->L4 -> break: breakablerock@96,112 cannot be broken by this run — the run's `primary` slot holds NOTHING — `weaponForPress` returns null and `Player.useItem`'s switch matches no arm, so the press would be a SILENT  | 0.0 s
+L111 -> L4 | none | new | not solved: solverBot(l3west-L111-L4) reach-exit (128,48)->L4 -> break: breakablerockghost@16,64 cannot be broken by this run — the run's `primary` slot holds NOTHING — `weaponForPress` returns null and `Player.useItem`'s switch matches no arm, so the press would be a SIL | 0.0 s
