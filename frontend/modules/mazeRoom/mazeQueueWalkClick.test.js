@@ -272,7 +272,7 @@ it('Step: the wanted exit is the one entry, and the queue stands paused after it
 });
 
 it.each(['B', 'C'])('a Playback block with a recording: a click on %s is refused, and the replay goes on', (to) => {
-    vi.spyOn(ls, '_lookupBoundRecording').mockReturnValue({ actions: Array.from({ length: 6 }, () => moveEntry('E')) /* the move out is not recorded */, departureExitId: 'E' });
+    vi.spyOn(ls, '_lookupBoundRecording').mockReturnValue({ actions: Array.from({ length: 7 }, () => moveEntry('E')), departureExitId: 'E' });
     queue({ mode: 'playback' });
     ls.startProcessing();
     run(700);

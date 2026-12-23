@@ -116,6 +116,8 @@ export function register(registrationApi) {
     // autopath and signals back to the loops queue when done). Co-
     // register so the eventBus recognizes mazeRoom as a publisher too.
     registrationApi.registerEventBusPublisher('loops:substrateActionCompleted');
+    // The controller's `canRecord()` changed: the NES view came up or went.
+    registrationApi.registerEventBusPublisher('loops:canRecordChanged');
 
     // X1: announces a consumed consumable / mana tile. These tiles fire
     // no AP-level event (not locations, no region change), so this is

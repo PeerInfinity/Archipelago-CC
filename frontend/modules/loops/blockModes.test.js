@@ -769,10 +769,14 @@ describe('M3b — strict action gate (evaluateActionGate)', () => {
       .toMatchObject({ allowed: false, reason: 'wrongRegion', expectedRegion: 'A' });
   });
 
-  it('a parked Playback block is NOT live play', () => {
+  it('a Playback block is NOT live play while its recording plays, and is once nothing plays', () => {
     parkOn('playback');
+    loopState._runningReplay = {};
     expect(loopState.livePlayRegion()).toBeNull();
-    expect(evalGate().allowed).toBe(false);
+    expect(evalGate()).toMatchObject({ allowed: false, reason: 'playingRoom' });
+    loopState._runningReplay = null;
+    expect(loopState.livePlayRegion()).toBe('A');
+    expect(evalGate().allowed).toBe(true);
   });
 
   it("a move without a sourceRegion falls back to the player's current region", () => {

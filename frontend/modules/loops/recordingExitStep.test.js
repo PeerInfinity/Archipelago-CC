@@ -1,0 +1,435 @@
+/**
+ * A maze recording holds the step onto the exit, and a playback that ends before the exit hands the room to the player
+ * (⚖ the maintainer 2026-12-22: 02eac6b0, acaf802a, 252fd232, 769d9b82, 1c9b3747, 3ec23db6).
+ *
+ * Real: LoopState, its gate, the store of the recordings, the gameState module, the maze panel with its keys and its replay,
+ * the Loops panel's lines. procgenPlayer is played by `move`: the gate, then the room, then the region. The queue is
+ * A → B → D; A is left by hand, the block under test is B, at queue index 1.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const held = vi.hoisted(() => ({ ls: null }));
+vi.mock('./loopStateSingleton.js', () => ({ default: new Proxy({}, {
+  get: (_t, k) => { const v = held.ls?.[k]; return typeof v === 'function' ? v.bind(held.ls) : v; },
+  set: (_t, k, v) => { held.ls[k] = v; return true; },
+}) }));
+
+const { default: eventBus } = await import('../../app/core/eventBus.js');
+const { centralRegistry } = await import('../../app/core/centralRegistry.js');
+const { substrateRegistry } = await import('../shared/procgen/substrateRegistry.js');
+const gameStateModule = await import('../gameState/index.js');
+const { getGameStateSingleton, _testOnly_resetGameStateSingleton } = await import('../gameState/singleton.js');
+const { LoopState } = await import('./loopState.js');
+const { LoopUI } = await import('./loopUI.js');
+const { LoopBlockBuilder } = await import('./loopBlockBuilder.js');
+const { _testOnly_clearAll } = await import('./savedQueueStore.js');
+const { makeStubStateManager } = await import('./testHarness.js');
+const { MazeRoomUI, REPLAY_ENDED_IN_ROOM } = await import('../mazeRoom/mazeRoomUI.js');
+const { substrateRegistryEntry: mazeEntry } = await import('../mazeRoom/mazeRoomLibrary.js');
+const { _testOnly_resetModuleState } = await import('../mazeRoom/index.js');
+const { moveEntry } = await import('../mazeRoom/mazeKeys.js');
+const { createWorld, TILE_WALL } = await import('../mazeRoom/mazeRoomEngine.js');
+
+/** A 9x5 open room, entrance 1,2. `exits`: exit id to `[x, y, the region behind it]`. */
+const room = (exits) => Object.assign(createWorld(9, 5, { entrance: { x: 1, y: 2 },
+  exits: Object.entries(exits).map(([id, [x, y, to]]) => ({ exit_id: id, x, y, side: 'E', exitName: `to ${to}`, targetRegion: to })) }), { manaEnabled: true });
+const wall = (world, x, y) => { world.tiles[y * world.width + x] = TILE_WALL; };
+
+let gs, ls, p, ui, els, worlds, receive, log, told, offs, instant;
+const bus = {
+  publish: (event, data) => { eventBus.registerPublisher(event, 'test'); eventBus.publish(event, data, 'test'); },
+  subscribe: (event, handler) => { eventBus.subscribe(event, handler, 'test'); offs.push([event, handler]); return () => eventBus.unsubscribe(event, handler, 'test'); },
+  unsubscribe: (event, handler) => eventBus.unsubscribe(event, handler, 'test'),
+};
+const publicFunction = (module, name, fn) => { centralRegistry.publicFunctions.get(module)?.delete(name); centralRegistry.registerPublicFunction(module, name, fn); };
+
+/** One `user:regionMove`, as the app plays it. */
+function move(data) {
+  const { sourceRegion, targetRegion } = data;
+  const verdict = ls.evaluateActionGate({ kind: 'move', regionName: sourceRegion, data });
+  log.push(`${data.fromLoop ? 'queue' : data.fromReset ? 'reset' : 'player'} ${sourceRegion}>${targetRegion}${verdict.allowed ? '' : ` refused: ${verdict.reason}`}`);
+  if (!verdict.allowed) return;
+  if (worlds[targetRegion]) p.applyLoadedRegion({ region_id: targetRegion, world: worlds[targetRegion], arrivedFrom: null });
+  receive['user:regionMove'](data);
+}
+
+/** An element as far as the Loops panel's lines need one. */
+const element = (parts = {}) => ({ style: { display: 'none' }, textContent: '', clicks: [], querySelector: (s) => parts[s] ?? null,
+  addEventListener(type, f) { if (type === 'click') this.clicks.push(f); }, click() { this.clicks.forEach((f) => f()); } });
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('requestAnimationFrame', (f) => setTimeout(() => f(Date.now()), 16));
+  vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+  for (const m of ['log', 'info', 'warn']) vi.spyOn(console, m).mockImplementation(() => {});
+  _testOnly_clearAll();
+  _testOnly_resetModuleState();
+  _testOnly_resetGameStateSingleton();
+  [log, told, offs, receive, instant] = [[], [], [], {}, false];
+  substrateRegistry.clear();
+  substrateRegistry.register({ ...mazeEntry, getPlaybackController: () => p.getPlaybackController() });
+  const noop = () => {};
+  await gameStateModule.register({ registerDispatcherReceiver: (_m, event, fn) => { receive[event] = fn; }, registerEventBusPublisher: noop,
+    registerPublicFunction: noop, registerDispatcherSender: noop, registerSettingsSchema: noop, registerEventBusSubscriberIntent: noop });
+  await gameStateModule.initialize('gameState', 0, { getEventBus: () => bus, getDispatcher: () => ({ publishToNextModule: noop }) });
+  gs = getGameStateSingleton();
+  worlds = { A: room({ E: [8, 2, 'B'] }), B: room({ E: [8, 2, 'D'], S: [1, 4, 'C'] }), C: room({ W: [8, 2, 'A'] }), D: room({ W: [8, 2, 'B'] }) };
+  publicFunction('procgenPlayer', 'getRegionInfo', (r) => (worlds[r] ? { substrate: 'maze', manaEnabled: true } : null));
+  publicFunction('procgenPlayer', 'getResolvedStartRegion', () => 'A');
+  held.ls = ls = new LoopState();
+  const dispatcher = { publish: (event, data) => { if (event === 'user:regionMove') move(data); }, publishToNextModule: noop };
+  MazeRoomUI.moduleApis = { dispatcher };
+  ls.setDependencies({ eventBus: bus, stateManager: makeStubStateManager(), dispatcher, gameState: { getState: () => gs, getPath: () => gs.getPath(),
+    getCurrentRegion: () => gs.getCurrentRegion(), getCurrentMana: () => gs.getCurrentMana(), getMaxMana: () => gs.getMaxMana(),
+    refillMana: () => gs.refillMana(), getQueueEndRegion: () => gs.getLastRegionInPath(), addCustomAction: (...a) => gs.addCustomAction(...a) } });
+  ls._cachedRulesData = { regions: { 1: {} }, seed: 'exit-step' };
+  vi.spyOn(ls, '_currentBlockIsInstant').mockImplementation(() => instant);
+  publicFunction('loops', 'gateSubstrateAction', (q) => ls.evaluateActionGate(q).allowed);
+  publicFunction('loops', 'livePlayRegion', () => ls.livePlayRegion());
+  for (const e of ['loops:canRecordChanged', 'loops:substrateActionCompleted']) eventBus.registerPublisher(e, 'mazeRoom');
+  for (const e of ['loopState:manualEntered', 'loopState:manualResumed', 'loops:playbackStopped']) bus.subscribe(e, (d) => told.push(`${e.split(':')[1]} ${d.regionName ?? d.region ?? d.targetRegion}`));
+  gs.setStartRegions(['A']);
+  gs.setCurrentRegion('A');
+  gs.isLoopModeActive = true;
+  gs.maxMana = gs.currentMana = 1e6;
+  p = new MazeRoomUI(null, {});
+  p.render = noop;
+  p._isLoopModeActive = true;
+  p._perTileMoveCost = () => 3;
+
+  const [text, button] = [element(), element()];
+  els = { '#loop-feedback-banner': element(), '#loop-state-banner': element(), '#loop-playback-stopped': element({ span: text, button }), '#loop-playback-stopped button': button, text, button };
+  ui = Object.create(LoopUI.prototype);
+  Object.assign(ui, { eventBus: bus, _applyPoolName: noop, getActionQueue: () => ls.getActionQueue(), loopRenderer: { renderLoopPanel: noop },
+    rootElement: { children: [], querySelector: (s) => els[s] ?? null, querySelectorAll: () => [] } });
+  ui.loopBlockBuilder = new LoopBlockBuilder(ui);
+  ui.attachInternalListeners();
+});
+afterEach(() => {
+  ls.stopProcessing();
+  ls.stopTimeDrain();
+  p.destroy();
+  for (const [event, handler] of offs) eventBus.unsubscribe(event, handler, 'test');
+  MazeRoomUI.moduleApis = undefined;
+  substrateRegistry.clear();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const run = (ms) => vi.advanceTimersByTime(ms);
+const press = (keys) => { for (const k of keys) p._handleKeydown({ key: { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' }[k], preventDefault() {} }); };
+const short = (actions) => (actions ?? []).map((a) => `${a.actionId}${a.loops > 1 ? a.loops : ''}${a.params?.refused ? '!' : ''}`).join(' ');
+const at = () => `${gs.getCurrentRegion()} ${p.state.player_pos.x},${p.state.player_pos.y}`;
+const recorded = () => short(ls._lookupBoundRecording('B', 1)?.actions);
+const mode = () => ls.getBlockMode('B', 1);
+const line = () => (els['#loop-playback-stopped'].style.display === 'none' ? null : `${els.text.textContent}${els.button.style.display === 'none' ? '' : ' [button]'}`);
+const LINE = 'The recording of B stopped before the exit. Play the rest by hand; the next loop plays the recording again.';
+/** A new loop, A left by hand: the queue is at B. */
+const newLoop = () => { ls.restartFromStart(); run(300); log.length = told.length = 0; press('RRRRRRR'); };
+/** The queue in B, its block on `m`. */
+function atB(m) {
+  p.applyLoadedRegion({ region_id: 'A', world: worlds.A, arrivedFrom: null });
+  gs.updatePath('B', 'to B', 'A');
+  gs.updatePath('D', 'to D', 'B');
+  ls.setBlockMode('A', 1, 'manual');
+  ls.setBlockMode('B', 1, m);
+  ls.startProcessing();
+  run(300);
+  press('RRRRRRR');
+  run(300);
+  expect(at()).toBe('B 1,2');
+}
+/** B recorded by keys, then a new loop with the queue at B again. */
+function record(keys = 'URRRRRRRD') {
+  atB('record');
+  press(keys);
+  run(300);
+  expect([gs.getCurrentRegion(), mode(), ls.getProcessingState()]).toEqual(['D', 'playback', 'idle']);
+}
+/** What is replayed in B instead of what was recorded, without its digest. */
+const replays = (actions) => {
+  const real = ls._lookupBoundRecording.bind(ls);
+  vi.spyOn(ls, '_lookupBoundRecording').mockImplementation((r, i) => (r === 'B' ? { ...real(r, i), actions: actions ?? real(r, i).actions, worldDigest: undefined, requires: undefined } : null));
+};
+/** A replay that meets a wall at 4,1. */
+function stoppedAtAWall() {
+  record();
+  wall(worlds.B, 4, 1);
+  replays();
+  newLoop();
+  run(6000);
+  expect(at()).toBe('B 3,1');
+}
+const DONE = ['D', 'idle', 2, false]; // past its last entry (a walk by hand ends a queue so)
+const queueState = () => [gs.getCurrentRegion(), ls.getProcessingState(), ls.currentActionIndex, ls._queuePausedUntilReset];
+
+describe.each([['at normal speed', false], ['Instant', true]])('a recording played %s', (_how, isInstant) => {
+  beforeEach(() => { instant = isInstant; });
+
+  it.each([['URRRRRRRD', 'U R7 D'], ['RRRRRRR', 'R7']])('%s: the step onto the exit is recorded, and it is the step that leaves', (keys, want) => {
+    record(keys);
+    expect(recorded()).toBe(want.replace('U', 'N').replace('R', 'E').replace('D', 'S'));
+    newLoop();
+    const mana = gs.getCurrentMana();
+    run(6000);
+    expect([log, queueState()]).toEqual([['player A>B', 'queue B>D'], DONE]);
+    expect(gs.getCurrentMana()).toBe(mana); // a replayed step costs nothing, the exit's neither
+    expect([line(), mode()]).toEqual([null, 'playback']);
+  });
+
+  it('a wall in the way: the rest by hand, the wanted exit lets the queue go on, the next loop plays it again', () => {
+    stoppedAtAWall();
+    expect(p.message).toMatch(/^Replay stopped at action 3 \(move E\)/);
+    expect([mode(), ls.livePlayRegion(), p._mazeQueue.isExhausted(), line()]).toEqual(['playback', 'B', true, `${LINE} [button]`]);
+    const mana = gs.getCurrentMana();
+    press('D');
+    expect([at(), mana - gs.getCurrentMana()]).toEqual(['B 3,2', 3]);
+    press('RRRRR');
+    run(300);
+    expect([log, queueState(), mode(), line()]).toEqual([['player A>B', 'player B>D'], DONE, 'playback', null]);
+    newLoop();
+    run(6000);
+    expect([at(), line()]).toEqual(['B 3,1', `${LINE} [button]`]);
+  });
+
+  it('refused before its first step (another level): its own message, and the room is the player\'s', () => {
+    record();
+    wall(worlds.B, 4, 1);
+    newLoop();
+    run(3000);
+    expect(p.message).not.toBe('Loaded region: B');
+    expect([at(), ls.livePlayRegion(), mode(), line()]).toEqual(['B 1,2', 'B', 'playback', `${LINE} [button]`]);
+    press('RRRRRRR');
+    run(300);
+    expect(queueState()).toEqual(DONE);
+  });
+
+  it('all steps done and still in the room (an old recording, without the step onto the exit): it says so', () => {
+    record();
+    replays([moveEntry('N'), moveEntry('E', 7)]);
+    newLoop();
+    run(6000);
+    expect([p.message, at(), ls.livePlayRegion(), line(), log]).toEqual([REPLAY_ENDED_IN_ROOM, 'B 8,1', 'B', `${LINE} [button]`, ['player A>B']]);
+    expect(REPLAY_ENDED_IN_ROOM).toBe('Replay stopped: all recorded steps are done, but the player is still in the room.');
+  });
+
+  it.each([
+    ['the wanted one', [moveEntry('E', 7), moveEntry('W', 2), moveEntry('S')], 'D', false],
+    ['the wanted one, inside a folded run', [moveEntry('E', 9)], 'D', false],
+    ['another one', [moveEntry('S', 2), moveEntry('N', 2), moveEntry('E', 7)], 'C', true],
+    ['another one, inside a folded run', [moveEntry('S', 7)], 'C', true],
+  ])('a step onto an open exit in the middle of the recording leaves by it, as by hand: %s', (_what, actions, to, pauses) => {
+    record();
+    replays(actions);
+    newLoop();
+    run(8000);
+    expect([log, gs.getCurrentRegion(), ls._queuePausedUntilReset, line()]).toEqual([['player A>B', `queue B>${to}`], to, pauses, null]);
+    expect([told.filter((t) => t.startsWith('playbackStopped')), mode()]).toEqual([[], 'playback']);
+    expect([p._replayDriver, p._mazeQueue.isExhausted(), at()]).toEqual([null, true, `${to} 1,2`]); // the rest is not played in the next room
+    press('L');
+    expect(at()).toBe(`${to} 0,2`);
+  });
+
+  it('the last step onto another exit leaves by that one: the queue pauses until the next loop', () => {
+    record();
+    replays([moveEntry('S', 2)]);
+    newLoop();
+    run(6000);
+    expect([log, gs.getCurrentRegion(), ls._queuePausedUntilReset, line()]).toEqual([['player A>B', 'queue B>C'], 'C', true, null]);
+  });
+});
+
+it.each([['a key', () => press('L')], ['"Stop replay"', () => p._endReplayInRoom()]])('%s ends a replay: the room is the player\'s and the rest is gone', (_what, end) => {
+  record();
+  newLoop();
+  run(700);
+  expect(ls.livePlayRegion()).toBeNull();
+  end();
+  expect([ls.livePlayRegion(), p._mazeQueue.isExhausted(), mode(), line()]).toEqual(['B', true, 'playback', `${LINE} [button]`]);
+  press('DRRRRRRRR');
+  run(300);
+  expect(queueState()).toEqual(DONE);
+});
+
+describe('no recording', () => {
+  it('the block is the player\'s for this visit: no line, the setting stays, the wanted exit lets the queue go on', () => {
+    atB('playback');
+    const says = (r) => ls.evaluateActionGate({ kind: 'move', regionName: r, data: { sourceRegion: r, targetRegion: 'x', exitName: 'e' } });
+    expect([says('B').reason, says('A').reason, line(), mode()]).toEqual(['parkedLivePlay', 'wrongRegion', null, 'playback']);
+    press('RRRRRRR');
+    run(300);
+    expect([queueState(), mode(), recorded()]).toEqual([DONE, 'playback', '']);
+  });
+
+  it('a game that cannot be played by hand stays shut', () => {
+    substrateRegistry.clear();
+    substrateRegistry.register({ ...mazeEntry, loopSupport: { ...mazeEntry.loopSupport, manual: false }, getPlaybackController: () => p.getPlaybackController() });
+    vi.spyOn(ls, 'getBlockMode').mockImplementation((r) => (r === 'A' ? 'manual' : 'playback'));
+    atB('playback');
+    expect([ls.livePlayRegion(), ls.evaluateActionGate({ kind: 'move', regionName: 'B', data: { sourceRegion: 'B', targetRegion: 'D', exitName: 'to D' } }).reason]).toEqual([null, 'notStarted']);
+  });
+});
+
+it('while it plays, a click in another room is told which room the queue plays', () => {
+  record();
+  newLoop();
+  run(700);
+  const says = (r) => ls.evaluateActionGate({ kind: 'move', regionName: r, data: { sourceRegion: r, targetRegion: 'x', exitName: 'e' } });
+  expect([says('B'), says('A')]).toEqual([{ allowed: false, reason: 'playingRoom', expectedRegion: null }, { allowed: false, reason: 'playingOtherRoom', expectedRegion: 'B' }]);
+  bus.publish('loops:clickIgnored', { kind: 'exit', regionName: 'A', ...says('A') });
+  expect(els['#loop-feedback-banner'].textContent).toMatch(/^Blocked exit click in A: the queue is playing B\. /);
+});
+
+describe('Start, Resume, Step and a new entry leave a waiting block alone', () => {
+  const WAITING = {
+    Manual: () => atB('manual'),
+    Record: () => atB('record'),
+    'Playback, stopped': stoppedAtAWall,
+    'Playback, playing': () => { record(); newLoop(); run(700); },
+    'Playback without a recording': () => atB('playback'),
+  };
+  const PRESS = {
+    Start: () => ls.setPaused(false),
+    startProcessing: () => ls.startProcessing(),
+    'Pause, then Resume': () => { ls.setPaused(true); run(100); ls.setPaused(false); },
+    Step: () => ls.step(),
+    'Pause, then Step': () => { ls.setPaused(true); run(100); ls.step(); },
+    'a new entry': () => ls.queueAction({ type: 'customAction', actionName: 'explore' }),
+  };
+  for (const [block, wait] of Object.entries(WAITING)) for (const [what, act] of Object.entries(PRESS)) {
+    it(`${block}: ${what}`, () => {
+      wait();
+      ls._passManaSpent = 17;
+      act();
+      run(100);
+      expect([ls.currentActionIndex, ls.isProcessing, ls._manualActionEntered, ls._stepMode === true, ls.isPaused, ls._passManaSpent, gs.getCurrentRegion()])
+        .toEqual([1, false, true, false, false, 17, 'B']);
+      if (block !== 'Playback, playing') press(at() === 'B 3,1' ? 'DRRRRR' : 'RRRRRRR');
+      run(6000);
+      expect([gs.getCurrentRegion(), ls._queuePausedUntilReset]).toEqual(['D', false]);
+    });
+  }
+
+  it.each(Object.entries(WAITING))('%s: Restart begins a new loop', (_block, wait) => {
+    wait();
+    ls.restartFromStart();
+    run(300);
+    expect([gs.getCurrentRegion(), ls._manualRegionName, line()]).toEqual(['A', 'A', null]);
+  });
+});
+
+describe('the line', () => {
+  it('"Record next time": this visit is not recorded, the next one is, and the old recording stays until then', () => {
+    stoppedAtAWall();
+    const old = recorded();
+    els.button.click();
+    expect([mode(), line(), ls.livePlayRegion()]).toEqual(['record', null, 'B']);
+    press('DRRRRR');
+    run(300);
+    expect([queueState(), mode(), recorded()]).toEqual([DONE, 'record', old]);
+    newLoop();
+    run(300);
+    expect([ls.livePlayRegion(), line()]).toEqual(['B', null]);
+    press('RRRRRRR');
+    run(300);
+    expect([mode(), recorded()]).toEqual(['playback', 'E7']);
+  });
+
+  it('stands while the queue is paused, goes when the block gets another mode and when a new loop begins', () => {
+    stoppedAtAWall();
+    ls.setPaused(true);
+    ui.renderLoopPanel();
+    expect(line()).toBe(`${LINE} [button]`);
+    ls.setPaused(false);
+    ls.setBlockMode('B', 1, 'manual');
+    ui.renderLoopPanel();
+    expect(line()).toBeNull();
+    ls.setBlockMode('B', 1, 'playback');
+    ui.renderLoopPanel();
+    expect(line()).not.toBeNull();
+    ls.restartFromStart();
+    expect(line()).toBeNull();
+  });
+
+  it('goes when the player leaves by another exit', () => {
+    stoppedAtAWall();
+    press('LLDDD');
+    expect([gs.getCurrentRegion(), ls._queuePausedUntilReset, line()]).toEqual(['C', true, null]);
+  });
+
+  it('has no button while the visit cannot be recorded, and the button follows', () => {
+    stoppedAtAWall();
+    p._nesView = { destroy() {} };
+    p._tellCanRecord();
+    expect(line()).toBe(LINE);
+    p._closeNesView();
+    expect(line()).toBe(`${LINE} [button]`);
+  });
+
+  it('names the block as its header does', () => {
+    stoppedAtAWall();
+    vi.spyOn(ui.loopBlockBuilder, 'blockName').mockImplementation((r, i) => ({ displayName: `<${r} ${i}>` }));
+    ui.renderLoopPanel();
+    expect(line()).toMatch(/^The recording of <B 1> stopped/);
+  });
+});
+
+it('Record chosen while the recording still plays: kept, this visit is not recorded, no line', () => {
+  record();
+  wall(worlds.B, 4, 1);
+  replays();
+  const old = recorded();
+  newLoop();
+  run(300);
+  ls.setBlockMode('B', 1, 'record');
+  run(6000);
+  expect([at(), mode(), ls.livePlayRegion(), line()]).toEqual(['B 3,1', 'record', 'B', null]);
+  press('DRRRRR');
+  run(300);
+  expect([queueState(), mode(), recorded()]).toEqual([DONE, 'record', old]);
+});
+
+describe('onStopped', () => {
+  /** B's replays by a controller that only keeps what it was given. */
+  function kept() {
+    const calls = [];
+    record();
+    substrateRegistry.clear();
+    substrateRegistry.register({ ...mazeEntry, getPlaybackController: () => ({ replayActions: (_a, opts) => { calls.push(opts); } }) });
+    newLoop();
+    run(300);
+    return calls;
+  }
+
+  it('is told once, and no more after that', () => {
+    const [first] = kept();
+    expect(ls.livePlayRegion()).toBeNull();
+    first.onStopped();
+    first.onStopped();
+    expect([told.filter((t) => t.startsWith('playbackStopped')), ls.livePlayRegion()]).toEqual([['playbackStopped B'], 'B']);
+  });
+
+  it('does nothing once the block was left, nor to the replay of the next loop', () => {
+    const calls = kept();
+    ls.restartFromStart();
+    run(300);
+    calls[0].onStopped();
+    expect(told).not.toContain('playbackStopped A');
+    press('RRRRRRR');
+    run(300);
+    calls[0].onStopped();
+    expect([calls.length, ls.livePlayRegion(), line()]).toEqual([2, null, null]);
+    calls[1].onStopped();
+    expect(ls.livePlayRegion()).toBe('B');
+  });
+
+  it('called during replayActions counts', () => {
+    record();
+    substrateRegistry.clear();
+    substrateRegistry.register({ ...mazeEntry, getPlaybackController: () => ({ replayActions: (_a, opts) => opts.onStopped() }) });
+    newLoop();
+    run(300);
+    expect([ls.livePlayRegion(), line()]).toEqual(['B', `${LINE} [button]`]);
+  });
+});
