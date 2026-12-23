@@ -60,6 +60,7 @@ import {
 import { goalContainerReportOfSidecars } from '../procgenCore/goalContainer.js';
 import { scheduleSphereIntroductions } from './sphereIntroductions.js';
 import { assertContentLoaded, RECORDED_CONTENT_KEY, recordedContentOf, recordedRegionParamKeys, recordedWorldSettingsOf, TILE_PACKS_KEY, tilePacksToRecord } from './worldContent.js';
+import { openRoomsOfFile, roomRulesFromFile } from './openedRooms.js';
 
 /** The registry entry for an id, or `undefined` (a library / atlas source id): the planner's lookup. */
 const registryEntryOf = (substrateId) => substrateRegistry.get(substrateId);
@@ -5214,10 +5215,8 @@ export function placeSphereTreeItems(plan, nodes) {
  * size) from the rules.json. The returned envelope is marked complete, so
  * appendSphere can grow straight onto it.
  *
- * Only PROCEDURAL substrates round-trip this way; a ZONE substrate (e.g. bounce)
- * has no extractPathsAndObstacles, so its geometry can't be recovered from the
- * compiled form — those worlds throw here and must be appended from a saved
- * envelope. `opts` overrides recovered/defaulted config (regionSize,
+ * A ZONE substrate (e.g. bounce) has no extractPathsAndObstacles: its rooms take their places, exits and rules from the
+ * file's region, and their settings as `openedRooms.openRoomsOfFile` finds them. `opts` overrides recovered/defaulted config (regionSize,
  * regionParams, substrateQuotas, maxItemsPerRegion, …).
  */
 /**
@@ -5382,8 +5381,8 @@ function restoreSourceRoomRules(extracted, sidecar, fileRegion, placements) {
 }
 
 /**
- * The sentence for a world with rooms that can't be read back from its file (their substrate has no `deserializeWorld`
- * or no `extractPathsAndObstacles`), naming every such kind by its registry label; null when there is none.
+ * The sentence for a world with rooms that can't be read back from its file (their substrate has no
+ * `deserializeWorld`), naming every such kind by its registry label; null when there is none.
  * `opts.taken`: the short form, for a world that is taken all the same (`SPHERE_REBUILD_REFUSALS.unreadableRooms`).
  */
 export function unreadableRoomsSentence(rulesJson, opts = {}) {
@@ -5392,7 +5391,7 @@ export function unreadableRoomsSentence(rulesJson, opts = {}) {
     const labels = new Set();
     for (const node of rulesJson?.procgen_metadata?.[playerId]?.sphere_tree?.nodes ?? []) {
         const entry = node.cell ? substrateRegistry.get(roomSubstrateOf(node, sidecars[nodeRegionId(node)])) : null;
-        if (entry && (typeof entry.deserializeWorld !== 'function' || typeof entry.extractPathsAndObstacles !== 'function')) {
+        if (entry && typeof entry.deserializeWorld !== 'function') {
             labels.add(entry.label ?? entry.id);
         }
     }
@@ -5533,8 +5532,11 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
         });
         if (read.refusal) throw new Error(SPHERE_REBUILD_REFUSALS.unreadablePayload(read.refusal));
         const world = read.world;
-        const extracted_rules = adapter.extractPathsAndObstacles(world, { regionId: region_id });
-        if (isSourceRoom(node)) {
+        const readsFloor = typeof adapter.extractPathsAndObstacles === 'function';
+        const extracted_rules = readsFloor ? adapter.extractPathsAndObstacles(world, { regionId: region_id })
+            : roomRulesFromFile(region_id, regionsOf(rulesJson, playerId)[region_id],
+                rulesJson.canonical_placements?.[playerId]);
+        if (readsFloor && isSourceRoom(node)) {
             restoreSourceRoomRules(extracted_rules, sc, regionsOf(rulesJson, playerId)[region_id],
                 rulesJson.canonical_placements?.[playerId]);
         }
@@ -5567,6 +5569,7 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
     // A `top-down-sphere` world gets no list, so an append to it stops: once loaded it doesn't match its own sphere
     // plan, before anything is appended (why is not known yet), and an append past that point comes out wrong.
     if (meta.driver === 'sphere-growth' && sphereTreeMatchesGrid(grid, nodes)) restoreExitsPlaced(grid, nodes);
+    const opened = openRoomsOfFile(rulesJson, playerId, nodes, nodeRegionId);
     const root = nodes.find((n) => n.parent == null);
     const startCell = root?.cell
         ?? { gx: grid.minX + Math.floor(grid.width / 2), gy: grid.minY + Math.floor(grid.height / 2) };
@@ -5586,7 +5589,11 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
         regionSize: regionSize ?? { ...DEFAULT_REGION_SIZE },
         itemLib,
         // ⛓ T0b — the world's recorded concepts come back (`rebuildRegionParams`).
-        regionParams: rebuildRegionParams(meta, opts.regionParams),
+        regionParams: opened
+            ? { ...opened.regionParams, ...rebuildRegionParams(meta, opts.regionParams) }
+            : rebuildRegionParams(meta, opts.regionParams),
+        ...(opened?.procgenParams ? { procgenParams: opened.procgenParams } : {}),
+        ...(opened ? { openedRooms: opened.openedRooms } : {}),
         consumableTileOpts: opts.consumableTileOpts ?? undefined,
         maxItemsPerRegion,
         fillerCount: opts.fillerCount ?? 0,
@@ -8175,6 +8182,9 @@ export function buildRulesJson(grid, opts = {}) {
         // substrate's `priceRegions` hook when loop mode prices the world (bulletml N5:
         // Noiz2sa's `noiz2saFinalSpan`). null — the hooks' defaults.
         procgenParams = null,
+        // `{<substrate id>: blocks}` to write in place of what the substrate's `rulesJsonBlocks` says now: a file opened
+        // again keeps the blocks its substrate can't build any more (`openedRooms.openRoomsOfFile`).
+        keptBlocks = null,
     } = opts;
 
     if (!startCell) throw new Error('buildRulesJson: startCell required');
@@ -8382,7 +8392,7 @@ export function buildRulesJson(grid, opts = {}) {
         if (!realisedSubstrates.includes(id)) realisedSubstrates.push(id);
     }
     for (const id of realisedSubstrates) {
-        const blocks = substrateRegistry.get(id)?.rulesJsonBlocks?.() ?? {};
+        const blocks = keptBlocks?.[id] ?? substrateRegistry.get(id)?.rulesJsonBlocks?.() ?? {};
         for (const [key, value] of Object.entries(blocks)) {
             if (Object.hasOwn(scaffold, key)) {
                 throw new Error(`buildRulesJson: substrate '${id}' asks for a top-level '${key}' block, `

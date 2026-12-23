@@ -117,6 +117,7 @@ import {
     WORLD_SETTING_KEYS, assertWorldNumbers, attachEnvelopeContent, contentListOf, effectiveContentStack, loadContentSet,
 } from '../../frontend/modules/procgenPipeline/worldContent.js';
 import { nodePackIo } from '../../frontend/modules/contentPacks/nodePackIo.js';
+import { openedRoomsRefusal, unsaidSettingsSentence } from '../../frontend/modules/procgenPipeline/openedRooms.js';
 
 /* ⛓ FLAG-REFUSAL-1: help only. An unknown flag is refused by cliRun/cliFlags here (exit 1, `usage`,
  * and the --json-status file), so argvHelp's generic refusal (exit 2, no status) must not run first. */
@@ -398,8 +399,7 @@ async function main(status) {
     checkSubstrateIds(args, SUBSTRATE_CHECK);
 
     // Load or create the envelope. `append` accepts EITHER a saved envelope or a
-    // bare finished rules.json (reconstructed via its embedded sphere_tree —
-    // procedural substrates only; zone substrates must use a saved envelope).
+    // bare finished rules.json (reconstructed via its embedded sphere_tree).
     let env;
     if (sub === 'append') {
         if (!args.input) throw new UsageError('append requires -i <rules.json | envelope.json>');
@@ -416,6 +416,12 @@ async function main(status) {
         env = newEnvelope(buildConfig(args, await loadArgsContent(args)));
     } else {
         throw new UsageError(`step '${sub}' requires -i <envelope.json> (or start with 'plan')`);
+    }
+    if (sub === 'append') {
+        const refusal = openedRoomsRefusal(env.config, 'append');
+        if (refusal) throw new UsageError(refusal);
+        const unsaid = unsaidSettingsSentence(env.config);
+        if (unsaid) process.stderr.write(`[sphere-step] ${unsaid}\n`);
     }
     // --params overrides the carried config knobs.
     if (args.paramsFile) Object.assign(env.config, readJson(args.paramsFile, '--params'));

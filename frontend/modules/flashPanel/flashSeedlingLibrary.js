@@ -797,6 +797,10 @@ export function setSeedlingAtlasPlaybackController(controller) { _playbackContro
  */
 export const SEEDLING_ATLAS_PLAYBACK_SCOPE = "with the Flash Panel's JS runtime, or its wasm runtime";
 
+/** What the panel can't do for a world opened from its finished file, up to the consequence. */
+const ONE_ROOM_ONCE = 'This world has rooms of the real Seedling map. Each can be used only once, and the panel can\'t '
+    + 'tell from the file which ones are used';
+
 export const substrateRegistryEntry = Object.freeze({
     ...runtime,
     panelComponentType: FLASH_SEEDLING_PANEL_COMPONENT_TYPE,
@@ -957,6 +961,19 @@ export const substrateRegistryEntry = Object.freeze({
      * `zoneConfigFromSlot` above), and the Source row's word for it.
      */
     zoneConfigFromSlot,
+    /**
+     * A finished file opened in the pipeline: its rooms' atlas, by the id the file names. An atlas made again has a new
+     * id, so an older file can name one that isn't here any more: it keeps its own blocks then.
+     */
+    openedFrom: ({ blocks }) => {
+        const atlasId = blocks.region_atlas?.atlas_id;
+        return SEEDLING_INSTALLABLE_ATLASES.some((a) => a.atlas_id === atlasId)
+            ? { params: { [SEEDLING_ATLAS_ID_KEY]: atlasId } } : { keepBlocks: true };
+    },
+    openedRoomRefusals: Object.freeze({
+        // ⚖ the maintainer 2026-12-23
+        append: `${ONE_ROOM_ONCE}, so a sphere can't be appended to it.`,
+    }),
     zoneOfPayload,
     zoneSourceLabel: FLASH_SEEDLING_ZONE_SOURCE_LABEL,
     /**

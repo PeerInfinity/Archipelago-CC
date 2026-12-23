@@ -202,12 +202,14 @@ describe('what the repair leaves as it was', () => {
         expect(JSON.stringify((await again(bare)).rulesJson)).toBe(JSON.stringify((await again(file)).rulesJson));
     });
 
-    it('a pack room whose substrate can\'t be read back is refused as such a room is without a pack', async () => {
+    it('a pack room without a floor to read opens as such a room does without a pack', async () => {
         const file = await world(1, [BOUNCE], { quotas: { bounce: 2 }, items: ABILITIES });
         expect(sourceRooms(file).length).toBeGreaterThan(0);
-        const refusal = sphereRebuildRefusal(file);
-        expect(refusal).toContain('This world has Bounce Demo rooms');
-        expect(() => open(file)).toThrow(refusal);
+        expect(sphereRebuildRefusal(file)).toBeNull();
+        const { rulesJson, oracleErrors } = await again(file);
+        expect(oracleErrors).toEqual([]);
+        expect(placesOf(rulesJson)).toEqual(placesOf(file));
+        expect(exitsOf(rulesJson)).toEqual(exitsOf(file));
     });
 });
 

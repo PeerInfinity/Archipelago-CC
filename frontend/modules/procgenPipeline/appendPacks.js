@@ -7,6 +7,8 @@ import { isLibrarySourceId, librarySourceId, resolveSphereLibrarySources } from 
 import { buildLibrarySpiralConfig } from './regionLibraryLoader.js';
 import { sphereLibrarySubstrateIds, sphereRegionLibraries } from './presetRun.js';
 import { atlasSourceGame, isAtlasSourceId } from './regionAtlasPool.js';
+import { listed, openedRoomsRefusal } from './openedRooms.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { assembleLibraryRegionParams } from './sphereConfigHooks.js';
 
 const PACK_IS_LOADED = (config, id) => config?.substrateConfig?.[id]?.libraryDoc != null;
@@ -17,8 +19,6 @@ function sourcesOf(env) {
     const quotas = env.config?.substrateQuotas ?? {};
     return [...new Set([...(env.nodes ?? []).map((n) => n.substrate), ...Object.keys(quotas).filter((id) => quotas[id] > 0)])];
 }
-
-const listed = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
 /** Why a sphere can't be appended to a world with rooms of these sources: the panel has no way to load a map. Null without one. */
 export function unloadableMapSentence(sourceIds) {
@@ -44,6 +44,12 @@ function missingPacks(env, libraries) {
 export function appendStop(env, libraries, offered = []) {
     const map = unloadableMapSentence(sourcesOf(env).filter((id) => isAtlasSourceId(id) && !MAP_IS_LOADED(env.config, id)));
     if (map) return map;
+    const opened = openedRoomsRefusal(env.config, 'append');
+    if (opened) return opened;
+    for (const id of sourcesOf(env)) {
+        const needs = substrateRegistry.get(id)?.appendNeeds?.();
+        if (needs) return needs;
+    }
     const missing = missingPacks(env, libraries).map((id) => `"${offered.find((l) => l.library_id === id)?.name ?? id}"`);
     if (missing.length === 0) return null;
     const one = missing.length === 1;

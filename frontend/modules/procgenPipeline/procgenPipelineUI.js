@@ -32,6 +32,7 @@ import {
 } from './sphereSteps.js';
 import { sphereWorldProblem, unwinnableWorldSentence } from './spherePlanner.js';
 import { sphereFillInLine } from './libraryFillIn.js';
+import { unsaidSettingsSentence } from './openedRooms.js';
 import { appendStop, attachTickedPacks, unloadableMapSentence } from './appendPacks.js';
 import { leftOutSentence } from './libraryEntryLoss.js';
 // The top-down pipeline steps live in their own shared runner (same pattern as
@@ -5004,8 +5005,6 @@ export class ProcgenPipelineUI {
     //     `config`) — reconstructed into an append-ready envelope via
     //     rebuildEnvelopeFromRulesJson. This is what the APWorld Editor emits,
     //     so an edited world can be grown further without a saved envelope.
-    //     Procedural substrates only; a zone substrate (bounce) throws with a
-    //     clear message (no path extractor — append from a saved envelope).
     _applyImportedEnvelope(rawJson) {
         const { env, fromRulesJson: isRulesJson } = importSphereEnvelope(
             rawJson, { itemLib: DEFAULT_ITEMS, obstacleLib: DEFAULT_OBSTACLES, playerId: HANDOFF_REALISED_SLOT });
@@ -5095,7 +5094,8 @@ export class ProcgenPipelineUI {
             ? `${srcLabel} — all 6 steps present (pipeline complete).`
             : `${srcLabel} — ${completed + 1}/6 steps present; resume from `
                 + `${SPHERE_STEPS[next]} (next step).`;
-        this.warning = unwinnableWorldSentence(env.compile?.rulesJson ?? (isRulesJson ? rawJson : null)) ?? '';
+        this.warning = [unwinnableWorldSentence(env.compile?.rulesJson ?? (isRulesJson ? rawJson : null)),
+            unsaidSettingsSentence(config)].filter(Boolean).join(' ');
         this.render();
     }
 
