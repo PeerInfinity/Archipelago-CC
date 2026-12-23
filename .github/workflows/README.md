@@ -170,6 +170,7 @@ id=$(gh run list -R PeerInfinity/Archipelago-CC -w test-substrates-nightly.yml -
 - **The path list** comes from a trace of what the check opened (one seed, one shard of the certifier), as folder globs. The workflow's comment names what is left out on purpose. A new folder the check starts to read has to be added by hand; until then only the nightly sees a change there.
 - **Reading a run.** The job is red exactly when the script exits non-zero. The job summary has one line per seed with the command to repeat it, the problems of a red seed, and the command to run the whole sample again in CI. Each seed's files, the results JSON and the log are in the artifact `seedling-shuffle-sample` (30 days).
 - **Excused by name.** The certifier's known, stricter-side rows are excused by the script. The summary prints the names and marks one that is not in the workflow's `KNOWN_EXCUSED` list as **NEW**: not red, but a question for the rules owner. Drop a name from that list once the script no longer needs it.
+- **Cost.** Measured 2026-12-22 (run 51213180014, the push sample): 124 s for the check, under 3 min for the job. From its per-seed times the nightly's 12 seeds should take about 6 min; the cap is 60 min.
 - Re-running a red night (`gh run rerun`) keeps its seeds. By dispatch: `gh workflow run seedling-shuffle-sample.yml -R PeerInfinity/Archipelago-CC --ref <branch> -f seeds=12 -f first=<n> -f certify=3`.
 
 The nightly is a signal, never landing evidence, like the two other nightlies.
