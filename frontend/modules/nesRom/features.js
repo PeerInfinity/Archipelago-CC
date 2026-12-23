@@ -11,6 +11,8 @@
  * somebody decides what it means here: default deny.
  */
 
+import { TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
+
 /** S1's placeholder engine feature list: the v1 features (plan §4). S2's layout JSON replaces it. */
 export const ENGINE_FEATURES_V1 = Object.freeze(['walls', 'moves', 'rule_gates', 'items_locations', 'exits']);
 
@@ -26,12 +28,12 @@ export const ENGINE_FEATURES_V1 = Object.freeze(['walls', 'moves', 'rule_gates',
 export const SCREEN_CELLS = Object.freeze({ width: 15, height: 14 });
 
 /**
- * The largest room the NES plays at all (⚖ the maintainer 2026-12-15 92620a11 Q-S10-2: "up to 1,200 cells and 64 a side,
- * bigger rooms refused by name"; the largest Seedling rooms are a later slice's goal). Not a property of the data format
- * (`ENGINE_MAX_CELLS`): in a 40×60 room the engine ran over its frame (S10, measured). A bigger room needs `room_size`,
- * a feature no engine lists.
+ * The largest room the NES plays at all: the largest one it was MEASURED on, Seedling's level 40 (60×58; S22, engine
+ * 0.16.0, ⚖ the maintainer 2026-12-23 "A: the whole world"; from S10 to S21 it was 1,200 cells, 2026-12-15 92620a11). Every
+ * step there ends inside its frame. Not a property of the data format (`ENGINE_MAX_CELLS`), so nothing derives it: a
+ * bigger room is refused by name until one is measured. It needs `room_size`, a feature no engine lists.
  */
-export const ROOM_LIMIT = Object.freeze({ cells: 1200, side: 64 });
+export const ROOM_LIMIT = Object.freeze({ cells: 3480, side: 64 });
 
 /**
  * Payload key → feature. `null` = inert for the ROM (drawing or loop-mode
@@ -135,8 +137,8 @@ export const LATCH_EVENT_PLAYED = true;
  * S11 (engine 0.11.0; ⚖ the maintainer 2026-12-15 248d671d Q1 "Rocks, chest gates and locks stay open after you leave a
  * room and come back"): the keys of one entry of an obstacle's `events`. `name` is the AP event; `probe` is the side a
  * key-side lock opens from (the maze's `sidedOpeners`); `side`, `opens_from` and `raised_from` (the AP chest's one opening
- * side, slice rules-near-side-fixes) are provenance `step` never reads (the entry gates carry them). A `rule` of its own (a
- * stacked cell) and a second event on one obstacle are refused by name.
+ * side, slice rules-near-side-fixes) are provenance `step` never reads (the entry gates carry them). A second
+ * event on one obstacle, and a `rule` of its own, are played in one form only (S22, `stackedLockPlayed`) and else refused by name.
  */
 const OBSTACLE_EVENT_KEYS = new Set(['name', 'probe', 'side', 'opens_from', 'raised_from']);
 
@@ -263,10 +265,11 @@ export function worldFeatures(sidecars) {
                 if (OBSTACLE_KEYS_V1.has(k)) continue;
                 if (k === 'events') {
                     add('obstacle_events', `obstacle ${id} events`);
-                    if ((entry.events ?? []).length > 1) add('obstacle:events_stacked', `obstacle ${id} has ${entry.events.length} events`);
+                    const stacked = (entry.events ?? []).length > 1, played = stacked && stackedLockPlayed(p, id, entry);
+                    if (stacked && !played) add('obstacle:events_stacked', `obstacle ${id} has ${entry.events.length} events`);
                     for (const ev of entry.events ?? []) {
                         for (const ek of Object.keys(ev)) {
-                            if (!OBSTACLE_EVENT_KEYS.has(ek)) add(`obstacle:event_${ek}`, `obstacle ${id} event "${ev.name}" key "${ek}"`);
+                            if (!OBSTACLE_EVENT_KEYS.has(ek) && !(played && ek === 'rule')) add(`obstacle:event_${ek}`, `obstacle ${id} event "${ev.name}" key "${ek}"`);
                         }
                     }
                     continue;
@@ -319,6 +322,48 @@ export function worldFeatures(sidecars) {
         }
     }
     return out;
+}
+
+/** Does `rule` hold only when `asked(part)` is true of a part of it that has to hold? (`Or`: every branch; `And`: one.) */
+function impliesPart(rule, asked) {
+    if (asked(rule)) return true;
+    const parts = rule?.children ?? [];
+    if (rule?.rule === 'And') return parts.some((c) => impliesPart(c, asked));
+    return rule?.rule === 'Or' && parts.length > 0 && parts.every((c) => impliesPart(c, asked));
+}
+
+/** The move that enters a cell from its neighbour on that side. */
+const MOVE_FROM = Object.freeze({ N: 'S', E: 'W', S: 'N', W: 'E' });
+const PROBE_SIDE = Object.freeze({ N: { x: 0, y: -1 }, E: { x: 1, y: 0 }, S: { x: 0, y: 1 }, W: { x: -1, y: 0 } });
+
+/**
+ * ⛓ TWO LOCKS ON ONE CELL (S22, ⚖ the maintainer 2026-12-23): the one stack of events the ROM plays. One lock opens from
+ * its `probe` side (the maze's `sidedOpeners`: its own `rule` is asked where the player stands before it); the other opens
+ * when the cell is stepped onto. The ROM reports the first at the stand cell and the second on the cell, so a step onto the
+ * cell must always have the first lock's event told or held already:
+ *   - from the probe side: the cell's clearance asks for that lock's rule, or for its event;
+ *   - from any other side: a wall, the room's edge, or an entry gate that asks for its event.
+ * And one of those gates names the event: `sidedOpeners` sees no lock without it. Every other stack is refused by name.
+ */
+function stackedLockPlayed(p, id, entry) {
+    const sided = entry.events.filter((e) => e.probe);
+    if (entry.events.length !== 2 || sided.length !== 1 || entry.struck_by) return false;
+    const [lock] = sided;
+    if (!lock.rule || !PROBE_SIDE[lock.probe] || entry.clear_set_type !== 'rule') return false;
+    const itsEvent = (r) => r?.rule === 'Has' && r.args?.item_name === lock.name;
+    const itsRule = JSON.stringify(lock.rule);
+    if (!impliesPart(entry.clear_rule, (r) => itsEvent(r) || JSON.stringify(r) === itsRule)) return false;
+    const asksEvent = (gate) => gate === null || impliesPart(p.obstacleLib?.[gate]?.clear_rule, itsEvent);
+    return (p.obstacles ?? []).filter((o) => o.id === id).every((o) => {
+        const gates = (p.entry_gates ?? []).filter((g) => g.x === o.x && g.y === o.y);
+        return gates.some((g) => g.gate !== null && asksEvent(g.gate)) && Object.entries(PROBE_SIDE).every(([side, d]) => {
+            if (side === lock.probe) return true;
+            const x = o.x + d.x, y = o.y + d.y;
+            const wall = x < 0 || y < 0 || x >= p.width || y >= p.height || p.tiles?.[y * p.width + x] === TILE_WALL;
+            const gate = gates.find((g) => g.dir === MOVE_FROM[side]);
+            return wall || (gate !== undefined && asksEvent(gate.gate));
+        });
+    });
 }
 
 /** The distinct features of a world, sorted. */

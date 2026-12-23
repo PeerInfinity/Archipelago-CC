@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
 import { canonicalJson } from './hash.js';
 import { clearanceRule } from './ruleBytecode.js';
-import { DATA_FORMAT_VERSION, describeUnpacked, packWorld, unpackWorld, KIND_GATE, KIND_LOCATION, KIND_ROCK, overlayRuns } from './packWorld.js';
+import { DATA_FORMAT_VERSION, describeUnpacked, packWorld, unpackWorld, KIND_GATE, KIND_LOCATION, KIND_ROCK, overlayRuns, KIND_ENTRY } from './packWorld.js';
 import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
 
 /** packWorld with the world's own art sources (S3c: format 2 carries the art). */
@@ -90,5 +90,17 @@ describe('packWorld round trip (acceptance 2)', () => {
         const rock = (c, i) => [c, KIND_ROCK, i, 0];
         expect(runs([gate(12), rock(12, 0), gate(13), rock(13, 1)]).filter((r) => r[3] === KIND_GATE)).toEqual([[1, 2, 1, KIND_GATE, 1], [1, 3, 1, KIND_GATE, 1]]);
         expect(runs([gate(12), rock(12, 0), gate(13), rock(13, 0)]).filter((r) => r[3] === KIND_GATE)).toEqual([[1, 2, 2, KIND_GATE, 1]]);
+    });
+
+    it('S22: a gate run passes over wall cells between two of its cells, and over nothing else', () => {
+        const W = 10, walls = new Set([13, 14, 19]);
+        const gate = (c, arg = 1) => [c, KIND_GATE, arg, 7], rock = (c, i) => [c, KIND_ROCK, i, 0];
+        const runs = (entries) => overlayRuns(entries, W, (c) => walls.has(c)).map((r) => [r.y, r.x, r.len, r.kind, r.arg]);
+        expect(runs([gate(12), gate(15)])).toEqual([[1, 2, 4, KIND_GATE, 1]]);
+        expect(runs([gate(12), gate(16)])).toEqual([[1, 2, 1, KIND_GATE, 1], [1, 6, 1, KIND_GATE, 1]]); // cell 15 is floor
+        expect(runs([gate(18), gate(20)])).toEqual([[1, 8, 1, KIND_GATE, 1], [2, 0, 1, KIND_GATE, 1]]); // the next row
+        expect(runs([gate(12, 1), gate(15, 2)])).toEqual([[1, 2, 1, KIND_GATE, 1], [1, 5, 1, KIND_GATE, 2]]);
+        expect(runs([gate(12), rock(12, 0), gate(15), rock(15, 0)]).filter((r) => r[3] === KIND_GATE)).toHaveLength(2);
+        expect(runs([[12, KIND_ENTRY, 1, 1], [15, KIND_ENTRY, 1, 1]])).toHaveLength(2);
     });
 });

@@ -116,10 +116,10 @@ describe('browser build = CLI build', () => {
 
 describe('refusals and names', () => {
     it('a world with rooms too big for the NES is refused by room and feature, before any art is read', async () => {
-        // procgen_maze AP_3 with two rooms made 41 × 30 in memory (over features.js ROOM_LIMIT; S10)
+        // procgen_maze AP_3 with two rooms made one row too big in memory (over features.js ROOM_LIMIT; S10, S22)
         const rules = structuredClone(rulesOf('procgen_maze/AP_3'));
         const big = Object.keys(rules.preset_sidecars['1']).slice(0, 2);
-        const [w, h] = [41, 30];
+        const w = ROOM_LIMIT.side, h = Math.floor(ROOM_LIMIT.cells / w) + 1;
         expect(w * h).toBeGreaterThan(ROOM_LIMIT.cells);
         for (const n of big) Object.assign(rules.preset_sidecars['1'][n].playable_payload, { width: w, height: h, tiles: Array(w * h).fill(0) });
         const release = await fetchEngineRelease({ base: ENGINE_BASE, io: releaseIo() });

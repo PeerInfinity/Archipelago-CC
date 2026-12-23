@@ -39,12 +39,12 @@ function roomRules(payload, name) {
     return Object.assign(rules, { carrier: name });
 }
 
-/** Every marked place: its level as a world of its own when the ROM plays it, else the room around it. */
+/** Every marked place: its level as a world of its own when the ROM plays it and it fits the file, else the room around it. */
 const PLACES = rememberedLevels().flatMap((level) => {
     const rules = levelRules(marked, level);
     const payload = rules.preset_sidecars['1'][rules.carrier].playable_payload;
     const page = pageRoom(payload, rules.carrier);
-    const plays = tryPack(rules) !== null;
+    const packed = tryPack(rules), plays = packed !== null && packed.bytes.length <= Number(rel.layout.data_slot.max_size);
     return [...page.rocks, ...page.chests].map((cell) => {
         if (plays) return { name: `${level} ${cell}`, rules, carrier: rules.carrier, cell, plays };
         const cut = cutOut(payload, cell);

@@ -265,6 +265,10 @@ export function buildManifest(input, opts = {}) {
             if (!ruleByKey.has(key)) ruleByKey.set(key, rule);
         }
     }
+    // S22: of two locks on one cell, the key-side one's own rule is a gate of no cell (asked where the player stands)
+    for (const world of rooms.values()) {
+        for (const { rule } of sidedOpeners(world)) if (rule && !ruleByKey.has(canonicalJson(rule))) ruleByKey.set(canonicalJson(rule), rule);
+    }
     // S17: a pull's clearance is a gate of no cell (its trap asks it)
     for (const [room, world] of rooms) {
         for (const p of world.pulls ?? []) {

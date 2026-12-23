@@ -25,7 +25,7 @@
  * An exit lands where the panel's `mazeSpawn` (over procgenPlayer's `arrivedFromFor`) puts the player.
  */
 import {
-    createState, facingAfterBump, getExitAt, INPUT_E, INPUT_N, INPUT_S, INPUT_W, INPUT_WAIT, posKey, step,
+    createState, latchCells, facingAfterBump, getExitAt, INPUT_E, INPUT_N, INPUT_S, INPUT_W, INPUT_WAIT, posKey, step,
     TURN_PREFIX, USE_PREFIX, sharedWorldCrossing,
 } from '../../frontend/modules/mazeRoom/mazeRoomEngine.js';
 import { stepOpens } from '../../frontend/modules/nesRom/rememberedPlaces.js';
@@ -72,18 +72,34 @@ export function exitArrival(rooms, room, exitEntry, carrier = null) {
 }
 
 /**
- * A walker over the JS worlds. `vanilla` = the maze's own pickups (no override).
- * `startRoom` / `x` / `y`: where it starts (the start entrance).
+ * A fresh visit with the player put on (x, y): a latching button there is pressed at once, as at any start (`createState`), but
+ * not recorded while its event is carried (the maze's `noteLatches`; S22: level 40 has a region that begins on one).
  */
-export function createJsWalker(rooms, { vanilla, room, x, y, carrier = null }) {
+function stateAt(world, x, y, held = new Map()) {
+    const state = createState({ ...world, entrance: { ...world.entrance, x, y } });
+    if (state.latched?.length) {
+        const carried = new Set(latchCells(world).filter(({ entry }) => entry.latch.event && held.has(entry.latch.event)).map(({ key }) => key));
+        state.latched = state.latched.filter((key) => !carried.has(key));
+    }
+    return state;
+}
+
+/**
+ * A walker over the JS worlds. `vanilla` = the maze's own pickups (no override).
+ * `startRoom` / `x` / `y`: where it starts (the start entrance). `startItems` (S22): the names a `vanilla` one begins with.
+ */
+export function createJsWalker(rooms, { vanilla, room, x, y, carrier = null, startItems = [] }) {
     const w = {
         rooms, carrier, vanilla: !!vanilla, room,
         state: null,
         override: new Map(), // host mode: the ring's counts (count ≥ 1 only)
         checked: new Set(), // location names stepped on (the ROM's loc_checked)
     };
-    w.state = createState(worldOfRegion(rooms, carrier, room));
-    w.state.player_pos = { x, y };
+    w.state = stateAt(worldOfRegion(rooms, carrier, room), x, y);
+    if (vanilla && startItems.length) {
+        w.state.inventory = new Map(); // counted: a rule may ask for more than one
+        for (const n of startItems) w.state.inventory.set(n, (w.state.inventory.get(n) ?? 0) + 1);
+    }
     return w;
 }
 
@@ -161,7 +177,9 @@ function jsOpen(w, names) {
     for (const name of names) {
         if (w.checked.has(name)) continue;
         jsCheck(w, name);
-        if (w.vanilla) w.state = { ...w.state, inventory: new Set([...w.state.inventory, name]) };
+        if (!w.vanilla) continue;
+        const inv = w.state.inventory; // counted when the world has starting items
+        w.state = { ...w.state, inventory: inv instanceof Map ? new Map(inv).set(name, (inv.get(name) ?? 0) + 1) : new Set([...inv, name]) };
     }
 }
 
@@ -178,8 +196,7 @@ export function jsArrive(w, at) {
     const turn = w.state.turn;
     const inv = w.state.inventory;
     w.room = at.room;
-    w.state = createState(worldOfRegion(w.rooms, w.carrier, at.room));
-    w.state.player_pos = { x: at.x, y: at.y };
+    w.state = stateAt(worldOfRegion(w.rooms, w.carrier, at.room), at.x, at.y, jsHeld(w));
     w.state.turn = turn;
     w.state.inventory = inv;
 }

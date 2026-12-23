@@ -90,7 +90,10 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // 0.15.0 (S20, ⚖ the maintainer 2026-12-21): ROPES and LIGHT POLES: a STRUCK button (flag bit 1) is down while its rock is
     // broken or its event item is carried. Data format 7 and the mirror still. A 0.14.0 release would press it by standing on
     // the rope's cell: refused.
-    engine_version: ['0.15.0'],
+    // 0.16.0 (S22, ⚖ the maintainer 2026-12-23): STARTING ITEMS: header 0x33 and the list after the item table, given only
+    // when no host answers; a strike in a room with many runs is faster. Data format 7 still. A 0.15.0 release ignores the
+    // list without a word: refused.
+    engine_version: ['0.16.0'],
     mapper: [4],
 });
 

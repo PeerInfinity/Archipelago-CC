@@ -110,6 +110,8 @@
     "frontend/modules/seedlingDemo/strategySwitchApproach.slow.test.js": 15,
     "frontend/modules/nesRom/sharedWorldLevels.slow.test.js": 162,
     "frontend/modules/nesRom/romRopes.slow.test.js": 80,
+    "frontend/modules/nesRom/packedBigRooms.slow.test.js": 118,
+    "frontend/modules/nesRom/romBigRooms.slow.test.js": 59,
     "frontend/modules/nesRom/romItemWait.slow.test.js": 33,
     "frontend/modules/bounceDemo/braidRegime2.slow.test.js": 14,
     "frontend/modules/seedlingDemo/strategySwitchTable.slow.test.js": 14,
@@ -194,6 +196,20 @@
         80.4
       ],
       "note": "new in nes-maze-rom S9, grown in S11 (18 more levels, uncapped); one serial slow-tier per-file line, from the S11 push run at 1bbdb880c5; plus 82 s in nes-maze-rom S20 (7 more levels), one serial sample from a local run (no CI run yet)"
+    },
+    "frontend/modules/nesRom/packedBigRooms.slow.test.js": {
+      "runs": [],
+      "samplesSeconds": [
+        118.4
+      ],
+      "note": "new in nes-maze-rom S22 (the two biggest levels, three inventories, uncapped); one serial sample from a local run (no CI run yet)"
+    },
+    "frontend/modules/nesRom/romBigRooms.slow.test.js": {
+      "runs": [],
+      "samplesSeconds": [
+        58.8
+      ],
+      "note": "new in nes-maze-rom S22 (the same levels on the ROM, with and without a host); one serial sample from a local run (no CI run yet)"
     },
     "frontend/modules/nesRom/romRopes.slow.test.js": {
       "runs": [],

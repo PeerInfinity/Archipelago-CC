@@ -47,7 +47,7 @@
  *   ── v3, the item actions (S7) ──
  *   0x32 1  action_names    the world's distinct action ids, sorted (a room's action names its index 1..); 0 = no room
  *                           has item actions: no facing, no strike, and every v3 table below is absent (offsets 0)
- *   0x33 1  reserved        0
+ *   0x33 1  start_count     how many starting items follow the item table (0 = none)
  *   0x34 2  off_room_ext    room_count × 6 bytes (ROOM_EXT_BYTES), room id r at index r-1:
  *                           +0 u8 start_facing (0 N, 1 E, 2 S, 3 W; 0xFF = the room has no item actions: no facing)
  *                           +1 u8 n_actions   +2 u16 off_actions   +4 u16 off_rocks (0 = none)
@@ -114,7 +114,8 @@
  *     a struck obstacle's cell; it also carries the obstacle's GATE entry (its clearance rule and look), which is open
  *     while the rock is broken (this visit)
  *   One cell may carry several entries (a door on a key's cell: procgen_maze AP_3 region_1_1 (2,3)).
- * Item table: item_count × 1 byte: max_count.
+ * Item table: item_count × 1 byte: max_count; then start_count × 1 byte: the item ids the player starts with (an id as
+ * often as it is held). The ROM gives them only when no host answers (VANILLA): a host sends them itself.
  * Entrance table: entrance_count × 4 bytes: u16 room id, u8 x, u8 y.
  * Gate offset table: gate_count × u16, the gate's code offset within the bytecode.
  * Bytecode: the gates' code, back to back (ruleBytecode.js § Encoding).
@@ -173,9 +174,10 @@ export {
  * v6: a room's overlay entries `[cell, kind, arg, arg2]` (sorted by cell) as runs `{ y, x, len, kind, arg, arg2 }`: equal
  * entries on consecutive cells of one row. A location is never joined (each is one cell's own), and gates on cells of
  * different rocks are not (a rock broken this visit opens its own cells: the engine asks a run's first cell for all of
- * it). In the order of their first cells, so the runs of a row are together and the first gate of a cell stays first.
+ * it). S22: a GATE run also passes over wall cells between two of its cells: a wall refuses before its gates are read, a
+ * block sinks without reading them, and a wall has its own look. In the order of their first cells, so the runs of a row are together and the first gate of a cell stays first.
  */
-export function overlayRuns(entries, width) {
+export function overlayRuns(entries, width, isWall = () => false) {
     const rockAt = new Map(entries.filter((e) => e[1] === KIND_ROCK).map((e) => [e[0], e[2]]));
     const runs = [];
     const last = new Map();
@@ -183,6 +185,11 @@ export function overlayRuns(entries, width) {
         const y = Math.floor(c / width), x = c % width, k = `${kind}|${arg}|${arg2}|${kind === KIND_GATE ? rockAt.get(c) ?? '' : ''}`;
         const o = last.get(k);
         if (o && kind !== KIND_LOCATION && o.y === y && o.x + o.len === x) { o.len += 1; continue; }
+        if (o && kind === KIND_GATE && !rockAt.has(c) && o.y === y) {
+            let to = o.x + o.len;
+            while (to < x && isWall(y * width + to)) to++;
+            if (to === x) { o.len = x + 1 - o.x; continue; }
+        }
         const run = { y, x, len: 1, kind, arg, arg2 };
         runs.push(run);
         last.set(k, run);
@@ -231,8 +238,7 @@ export function roomBlocks(world, room = 'room') {
     if (blocks.length > MAX_ROOM_BLOCKS) throw new Error(`packWorld: room ${room} has ${blocks.length} blocks, over ${MAX_ROOM_BLOCKS}`);
     if (buttons.length > MAX_ROOM_BUTTONS) throw new Error(`packWorld: room ${room} has ${buttons.length} buttons, over ${MAX_ROOM_BUTTONS}`);
     const openers = sided.map((o) => {
-        if (o.rule) throw new Error(`packWorld: room ${room} obstacle ${o.id} event "${o.event}" has a rule of its own (not packed: obstacle:event_rule)`);
-        return { stand: ci(o.stand), obstacleId: o.id, event: o.event };
+        return { stand: ci(o.stand), obstacleId: o.id, event: o.event, rule: o.rule }; // rule: S22, of two locks on one cell
     });
     if (struck.length) { // S20: after the pressed ones, in their rocks' order
         const rocks = roomItemActions(world, room)?.rocks ?? [];
@@ -446,7 +452,11 @@ export function packWorld(rules, opts = {}) {
     w.u8(art.looks.length);
     for (const k of ['floor', 'wall', 'exit', 'entrance', 'player']) w.u8(art.fixed[k]);
     w.u8(actionNames.length); // 0x32
-    w.u8(0);
+    // S22 (engine 0.16.0, ⚖ the maintainer 2026-12-23): given only when no host answers
+    const startItems = (rules.starting_items?.[input.player] ?? []).map((n) => ids.items.get(n)).filter(Boolean)
+        .sort((a, b) => a - b).slice(0, 255);
+    if (startItems.length && !(opts.engineFeatures ?? ENGINE_FEATURES_V1).includes('starting_items')) throw new Error('nesRom features: the engine does not implement what this world needs: starting_items');
+    w.u8(startItems.length); // 0x33
     const roomExtAt = w.at; // 0x34
     w.u16(0);
     for (let f = 0; f < 4; f++) w.u8(art.facingLook?.[f] ?? 0); // 0x36
@@ -468,6 +478,7 @@ export function packWorld(rules, opts = {}) {
 
     const offItems = w.at;
     for (const it of manifest.items) w.u8(Math.min(255, it.max_count ?? 0));
+    for (const id of startItems) w.u8(id);
     sizes.item_table = w.at - offItems;
 
     const offEntrances = w.at;
@@ -540,9 +551,11 @@ export function packWorld(rules, opts = {}) {
         for (const [pk, obstacleId] of world.obstacles) {
             const entry = world.obstacleLib?.[obstacleId];
             if (!entry?.events?.length || entry.struck_by) continue;
-            if (entry.events.length > 1) throw new Error(`packWorld: room ${r.name} obstacle ${obstacleId} has ${entry.events.length} events (not packed: obstacle:events_stacked)`);
+            // S22: of two locks on one cell the key-side one reports where the player stands (features.js `stackedLockPlayed`)
+            const here = entry.events.length > 1 ? entry.events.filter((e) => !e.probe) : entry.events;
+            if (here.length !== 1) throw new Error(`packWorld: room ${r.name} obstacle ${obstacleId} has ${entry.events.length} events (not packed: obstacle:events_stacked)`);
             const [x, y] = pk.split(',').map(Number);
-            entries.push([cell(x, y), KIND_OPEN, ids.locations.get(entry.events[0].name), 0]);
+            entries.push([cell(x, y), KIND_OPEN, ids.locations.get(here[0].name), 0]);
         }
         // S14: a remembered chest reports its place when it is stepped onto
         for (const [pk, name] of world.chestPlaces ?? []) {
@@ -584,7 +597,7 @@ export function packWorld(rules, opts = {}) {
         }
         entries.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
         const offOverlay = w.at;
-        const runs = overlayRuns(entries, width);
+        const runs = overlayRuns(entries, width, (c) => world.tiles[c] === TILE_WALL);
         if (runs.length > 255) throw new Error(`packWorld: room ${r.name} has ${runs.length} overlay runs, over 255`);
         w.u8(runs.length);
         for (const n of runs) { w.u8(n.y); w.u8(n.x); w.u8(n.len); w.u8(n.kind); w.u16(n.arg); w.u16(n.arg2); }
@@ -735,7 +748,7 @@ export function packWorld(rules, opts = {}) {
                 w.u8(b.openers.length);
                 for (const k of b.openers) {
                     w.u16(k.stand);
-                    w.u16(ids.gates.get(canonicalJson(clearanceRule(lib?.[k.obstacleId], `room ${r.name} obstacle ${k.obstacleId}`))));
+                    w.u16(ids.gates.get(canonicalJson(k.rule ?? clearanceRule(lib?.[k.obstacleId], `room ${r.name} obstacle ${k.obstacleId}`))));
                     w.u8(ids.tokens.get(openedToken(k.event))); w.u8(itemIdOf(k.event));
                     w.u16(ids.locations.get(k.event));
                 }
@@ -856,6 +869,7 @@ export function unpackWorld(bytes) {
     t.rooms.forEach((room, r) => { room.pulls = pullsAt.get(u16(offRooms + r * ROOM_ENTRY_BYTES + 4)) ?? []; });
     t.itemMax = new Uint8Array(t.itemCount + 1);
     for (let i = 0; i < t.itemCount; i++) t.itemMax[i + 1] = bytes[offItems + i];
+    t.startItems = [...bytes.subarray(offItems + t.itemCount, offItems + t.itemCount + bytes[0x33])];
     t.entranceRoom = new Uint16Array(t.entranceCount + 1);
     t.entranceX = new Uint8Array(t.entranceCount + 1);
     t.entranceY = new Uint8Array(t.entranceCount + 1);

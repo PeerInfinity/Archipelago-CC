@@ -111,6 +111,7 @@ describe('refusals', () => {
         expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version = 4; }))).toThrow(/unknown data_format_version 4/); // S8's format
         expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '0.9.0'; }))).toThrow(/unknown engine_version "0.9.0"/); // S9's engine (format 5, one screen)
         expect(() => checkEngineLayout(withLayout((l) => { l.data_format_version = 5; }))).toThrow(/unknown data_format_version 5/); // S9's format
+        expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '0.15.0'; }))).toThrow(/unknown engine_version "0.15.0"/); // S20's engine (starting items ignored)
         expect(() => checkEngineLayout(withLayout((l) => { delete l.menu; }))).toThrow(/no menu/); // the pause menu's grid (S6) is read from the layout
         expect(() => checkEngineLayout(withLayout((l) => { l.engine_version = '9.9.9'; }))).toThrow(/unknown engine_version "9.9.9"/);
         expect(() => checkEngineLayout(withLayout((l) => { l.engine = 'other'; }))).toThrow(/engine "other"/);

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
 import {
     createState, facingAfterBump, hasItemActions, hasLatches, INPUT_E, INPUT_N, INPUT_S, INPUT_W, INPUT_WAIT, posKey, step,
-    sharedWorldCrossing, turnInput, useInput,
+    sharedWorldCrossing, turnInput, useInput, sidedOpeners,
 } from '../mazeRoom/mazeRoomEngine.js';
 import { FACING_NAMES, NO_CELL, NO_FACING, packWorld, unpackWorld } from './packWorld.js';
 import {
@@ -66,7 +66,14 @@ export const s17Levels = (rules) => newLevels(S17_FEATURES, S15_FEATURES, rules)
 /** The levels with a rope, a light pole or a door another place's event opens (S20) that the engine plays. */
 export const s20Levels = (rules = playthroughRules()) => newLevels(S20_FEATURES, [], rules).filter((L) => Object.entries(rules.preset_sidecars['1'])
     .some(([n, s]) => n.split('__')[0] === L && Object.values(s.playable_payload?.obstacleLib ?? {}).some((e) => e.activates || e.opened_by)));
-function newLevels(have, had, rules = playthroughRules()) {
+/** The room limit from S10 to S21: the levels over it are a list of their own (`s22Levels`), with legs bounded for their size. */
+const S10_CELLS = 1200;
+const isBig = (sidecars) => sidecars.some((s) => s.playable_payload && s.playable_payload.width * s.playable_payload.height > S10_CELLS);
+/** The levels S22's room limit makes playable: every one with a room over the old limit that the engine's features cover. */
+export const s22Levels = (rules) => newLevels(S20_FEATURES, [], rules, true);
+/** S22 (engine 0.16.0): starting items are a feature of the world, not of a room. */
+export const S22_FEATURES = [...S20_FEATURES, 'starting_items'];
+function newLevels(have, had, rules = playthroughRules(), big = false) {
     const sc = rules.preset_sidecars['1'];
     const levels = [...new Set(Object.keys(sc).map((n) => n.split('__')[0]))];
     const passes = (names, f) => {
@@ -75,7 +82,7 @@ function newLevels(have, had, rules = playthroughRules()) {
     const out = [];
     for (const L of levels) {
         const names = Object.keys(sc).filter((n) => n === L || n.startsWith(`${L}__`));
-        if (passes(names, have) && !passes(names, had)) out.push(L);
+        if (isBig(names.map((n) => sc[n])) === big && passes(names, have) && !passes(names, had)) out.push(L);
     }
     return out;
 }
@@ -211,7 +218,10 @@ export function sharedDifferential(packed, { cap = 400000, only = () => true } =
                         continue;
                     }
                     // S11: what the step opened, as names: the maze's own answer (nothing held is left out on either side)
-                    const jsOpens = stepOpens(world, jsS, js).sort().join('|');
+                    // S22: of two locks on one cell the maze names both on the step onto it; the key-side one was told at its stand cell
+                    // (it is latched) or is held, and the host sends a held one nowhere
+                    const told = new Set(sidedOpeners(world).filter((o) => o.rule && (jsS.latched?.includes(o.key) || inv.has(o.event))).map((o) => o.event));
+                    const jsOpens = stepOpens(world, jsS, js).filter((name) => !told.has(name)).sort().join('|');
                     const pkOpens = pk.opens.map((id) => checkName.get(id)).sort().join('|');
                     if (jsOpens !== pkOpens) { divergences.push(`${where}: step opens [${jsOpens}], packed [${pkOpens}]`); continue; }
                     if (jsOpens) n.opens++;
