@@ -115,6 +115,7 @@ A compiled sphere-growth `rules.json` carries enough structure in its slot's `pr
 - **A file made before that** has no `room_settings`. The load takes what its rooms agree on and the defaults for the rest, and says which kinds that is about. The file stays without the record after an append, because part of what it would say is a guess.
 - **A real Seedling room can be used only once,** and the file doesn't tell which ones are used. Append, Re-roll on such a room and the hand-over from the APWorld editor say so (`openedRoomRefusals`). Cloudberry's Append asks for the game first (`appendNeeds`). An atlas the site no longer has: the world opens and keeps its own `region_atlas` and `flash_panel` blocks.
 - **Step 3's kind menu is refused in every opened world** (`config.openedFromFile`, kept in an envelope saved later). It rebuilds every room, and the file doesn't hold what their old places need. The kind menu of step 2b works, but the rooms land in other places, and with rooms from a pack it stops with an error.
+- **The notes go when they stop being true** (`withoutSign`): `config.openedRooms` when step 3 builds every room from the start, `config.openedFromFile` when step 2b runs from the start (an edit in step 1 or 2a). After an edit in step 2b itself the world still lacks the random state, so the kind menu stays refused.
 
 ## CLI
 

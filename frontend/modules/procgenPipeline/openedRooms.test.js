@@ -17,7 +17,7 @@ import { cloudberryTestGenerator } from '../cloudberryDemo/cloudberryTestGenerat
 import { nodePackIo } from '../contentPacks/nodePackIo.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { recordedRoomSettingsOf, ROOM_SETTINGS_KEY } from './openedRooms.js';
-import { prepareRunFromState } from './presetRun.js';
+import { panelDefaultParams, prepareRunFromState } from './presetRun.js';
 import * as presetDefs from './presetDefs.js';
 import { ProcgenPipelineUI } from './procgenPipelineUI.js';
 import { newEnvelope, runToStep, serializeEnvelope, SPHERE_STEPS } from './sphereSteps.js';
@@ -292,6 +292,64 @@ describe('changing a room\'s kind in step 3', () => {
         p._changeRegionSubstrate(p._stepState.nodes[1], 'jta');
         expect(p.message).not.toBe(SAID);
         expect(p._stepState.edits).toHaveLength(1);
+    });
+});
+
+describe('after an opened world, in the same panel', () => {
+    const signs = (p) => [p._stepState.config.openedFromFile, p._stepState.config.openedRooms];
+    const NONE = [undefined, undefined];
+    const refused = (p) => { p._changeRegionSubstrate(p._stepState.nodes[1], 'jta'); return p.message.startsWith('This world was opened from its finished file'); };
+
+    it('step 1 edited, then Run all: a new world, without a sign, its settings written and its kinds free', async () => {
+        const p = await opened(withoutMark(worlds.bounce.file));
+        p._onSpherePlanEdited();
+        await p._runSphereGrowth();
+        expect(p._stepState.compile.oracleErrors).toEqual([]);
+        expect(signs(p)).toEqual(NONE);
+        expect(Object.keys(settingsIn(compiled(p)))).toEqual(['bounce']);
+        expect(refused(p)).toBe(false);
+    });
+
+    it('step 2b edited, then Run all: every room is new, but a kind change would still move them', async () => {
+        const p = await opened(worlds.flash_seedling.file);
+        p._applyTopologyEdit();
+        await p._runSphereGrowth();
+        expect(p._stepState.compile.oracleErrors).toEqual([]);
+        expect(signs(p)).toEqual([true, undefined]);
+        expect(refused(p)).toBe(true);
+        await press(p);
+        expect(p.message).not.toBe(ONE_ROOM_ONCE);
+    });
+
+    it('the last sphere dropped and grown again: the other rooms are still the file\'s', async () => {
+        const p = await opened(withoutMark(worlds.bounce.file));
+        p._stepBackSphere();
+        await p._runSphereGrowth();
+        expect(signs(p)).toEqual([true, { kinds: ['bounce'], unsaid: ['bounce'] }]);
+        expect(settingsIn(compiled(p))).toBeUndefined();
+    });
+
+    it('Reset and Run all, or an envelope of a world just made: no sign', async () => {
+        const p = await opened(worlds.bounce.file);
+        p._resetSphereSteps();
+        const { params, scenario, ...rest } = jsonCopy(STATES.bounce);
+        Object.assign(p, rest, { scenario, params: { ...panelDefaultParams(), ...params, seed: 2 } });
+        await p._runSphereGrowth();
+        expect(signs(p)).toEqual(NONE);
+        expect(Object.keys(settingsIn(compiled(p)))).toEqual(['bounce']);
+        const q = await opened(worlds.bounce.file);
+        q._loadEnvelopeFile(JSON.stringify(serializeEnvelope(worlds.bounce.env)), 'envelope.json');
+        expect(signs(q)).toEqual(NONE);
+    });
+
+    it('an atlas that isn\'t here any more: rooms built again get the blocks of the atlas they come from', async () => {
+        const file = jsonCopy(worlds.flash_seedling.file);
+        const { atlas_id: now } = file.region_atlas['1'];
+        file.region_atlas['1'].atlas_id = 'seedling-older';
+        const p = await opened(file);
+        p._applyTopologyEdit();
+        await p._runSphereGrowth();
+        expect(compiled(p).region_atlas['1'].atlas_id).toBe(now);
     });
 });
 

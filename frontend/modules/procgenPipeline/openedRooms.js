@@ -60,6 +60,19 @@ export function recordedRoomSettingsOf(nodes, config) {
     return { [ROOM_SETTINGS_KEY]: Object.fromEntries(kinds.map((e) => [e.id, settingsOf(e, config)])) };
 }
 
+/**
+ * The config without a note about where an opened world comes from, once an edit in the steps has made it untrue:
+ * - `openedRooms` goes when step 3 builds every room from the start: no room is the file's any more, and what the config
+ *   holds is what the rooms are made with;
+ * - `openedFromFile` goes when step 2b runs from the start: only then does the world have the random state a file lacks,
+ *   and a change of kind leaves the rooms in their places.
+ */
+export function withoutSign(config, sign) {
+    if (config?.[sign] === undefined) return config;
+    const { [sign]: _, ...rest } = config;
+    return rest;
+}
+
 /** The settings every room that states them agrees on. */
 function agreedSettings(entry, payloads) {
     const said = payloads.map((p) => entry.procgenParamsFromPayload?.(p) ?? {});

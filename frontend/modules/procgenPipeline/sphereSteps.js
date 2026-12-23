@@ -63,7 +63,7 @@ import {
 } from './procgenPipelineEngine.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { recordedContentOf } from './worldContent.js';
-import { recordedRoomSettingsOf, nodeWithItsRoom } from './openedRooms.js';
+import { nodeWithItsRoom, recordedRoomSettingsOf, withoutSign } from './openedRooms.js';
 import {
     planSpheres,
     computeItemSpheres,
@@ -289,6 +289,7 @@ function stepTopology(env) {
     let resume;
     let prevCount;
     if (batchStart === 0) {
+        env.config = withoutSign(env.config, 'openedFromFile');
         rng = buildSphereAllocation(growConfigFrom(env.config, env.plan)).rng;
         resume = null;
         prevCount = 0;
@@ -358,6 +359,7 @@ async function stepRegions(env, { onProgress = null } = {}) {
     // stale — restart at batch 0 rather than take the carry-forward path with
     // no grid to carry.
     const batchStart = env.grow?.grid ? (env.batchStart ?? 0) : 0;
+    if (batchStart === 0) env.config = withoutSign(env.config, 'openedRooms');
     const {
         regionSize, itemLib = DEFAULT_ITEMS, obstacleLib = DEFAULT_OBSTACLES,
         regionParams = {}, consumableTileOpts = null,
