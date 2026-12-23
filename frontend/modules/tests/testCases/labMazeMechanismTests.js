@@ -377,6 +377,60 @@ registerTest({
   enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ⛓ lab-item-rules (⚖ the maintainer 2026-12-23) — a rule typed on an item, by the lab's own controls, reaches the file, and the exit
+// behind the item asks for it too. The same three rooms with no step in the way.
+const ITEM_RULE_ROW_ID = 'maze-lab-item-rule';
+const LAMP = Object.freeze({ rule: 'Has', args: { item_name: 'Lamp' } });
+const testMazeLabItemRule = (tc) => inMazeLab(tc, {
+  rowId: ITEM_RULE_ROW_ID, libraryId: 'item_rule', name: 'Item rule row: a rule typed on an item', rows: ['######', '......', '######'],
+  item: { x: 1, y: 1, name: 'Chest' }, exit: { x: 5, y: 1 },
+  payloads: [{
+    width: 6, height: 3, tiles: [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], entrance: { x: 3, y: 1 },
+    exits: [{ exit_id: 'west', x: 0, y: 1, side: 'W' }, { exit_id: 'east', x: 5, y: 1, side: 'E' }], obstacles: [], items: [{ x: 1, y: 1, id: 'slot_0' }], obstacleLib: {},
+  }, CORRIDOR, CORRIDOR],
+  links: [{ from: [1, 'out'], to: [0, 'west'], one_way: false }, { from: [2, 'out'], to: [0, 'east'], one_way: false }],
+}, async ({ library, paste, reportRules, doc }) => {
+  if (!await paste(library, 'the SET arm holds the three rooms')) return;
+  const roomOf = (rules) => {
+    const payload = Object.values(rules?.preset_sidecars?.['1'] ?? {}).map((s) => s.playable_payload).find((p) => p?.width === 6) ?? null;
+    const regions = Object.values(rules?.regions?.['1'] ?? {});
+    const exitAt = (x) => regions.flatMap((r) => r.exits ?? []).find((e) => e.name === payload?.exits.find((q) => q.x === x)?.exitName)?.access_rule ?? null;
+    return { check: regions.flatMap((r) => r.locations ?? []).find((l) => l.name === 'Chest')?.access_rule ?? null, west: exitAt(0), gates: (payload?.obstacles ?? []).filter((o) => o.x === 1 && o.y === 1).length };
+  };
+  const plain = roomOf((await reportRules('plain')).rules);
+  tc.reportCondition('before the rule is typed, nothing asks for the Lamp and no gate stands there', !json(plain).includes('Lamp') && plain.gates === 0);
+  const el = (id) => doc()?.getElementById(id) ?? null;
+  const set = (id, value) => {
+    el(id).value = value;
+    for (const type of ['input', 'change']) el(id).dispatchEvent(new (el(id).ownerDocument.defaultView.Event)(type, { bubbles: true }));
+  };
+  const target = await tc.pollForValue(() => [...(el('editSetRuleTarget')?.options ?? [])].find((o) => o.value === 'loc:Chest') ?? null, 'the access-rule form offers the item', WAIT, 100);
+  tc.reportCondition('the access-rule form offers the item', !!target);
+  if (!target) return;
+  set('editSetRuleTarget', 'loc:Chest');
+  set('editSetRuleJson', json(LAMP));
+  el('editSetRuleCommit').click();
+  const typed = roomOf((await reportRules('typed')).rules);
+  const LINE = '[item_gate_in_the_way] item_rule: the gate on check "Chest" stands in the way: exit "west" now also asks for what opens it';
+  const lines = () => [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent).filter((t) => t.includes('stands in the way'));
+  await tc.pollForCondition(() => lines().includes(LINE), 'the REPORT has its line', WAIT, 100);
+  tc.reportCondition('the REPORT box says that the exit behind the item asks for it too', lines().includes(LINE));
+  // ⛔ MUTANT: `deriveAtlas` adds a marked item without its rule: both are free
+  tc.assertEqual('the downloaded file asks for the Lamp at the item and at the exit behind it, and the finished room has a gate on the item',
+    json({ check: LAMP, west: LAMP, gates: 1 }), json(typed));
+});
+
+registerTest({
+  id: ITEM_RULE_ROW_ID,
+  name: 'Maze lab: a rule typed on an item is in the downloaded file, and the exit behind the item asks for it too',
+  description: 'lab-item-rules (⚖ the maintainer 2026-12-23): the hosted maze lab on the row\'s own database (asserted absent). Three pasted '
+    + 'rooms, linked; an item lies in front of an exit. Has(Lamp) is typed on the item with the access-rule form: REPORT shows the approved '
+    + 'line, rules.json asks for the Lamp at the item and at the exit, and the finished room has the gate. Frame put back; world reloaded; database deleted.',
+  testFunction: testMazeLabItemRule,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 registerTest({
   id: ROW_ID,
   name: 'Maze lab: a button, the door it opens and a one-sided lock authored with the tools, saved, reloaded, exported; erased, the room is as it was',
