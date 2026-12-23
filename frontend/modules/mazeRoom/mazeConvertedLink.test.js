@@ -89,7 +89,8 @@ describe('maze converted link — the resolver over the real preset', () => {
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): viaHolder 144 -> 146 — L40 + r8c10, r8c12 (the pusher plugs the corridor), both room-less.
         // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): viaHolder 146 -> 138, every room stays (six levels' rooms are held by the next member).
         // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 138 -> 137, L16's r3c7 (room-less) is gone.
-        expect(counts).toEqual({ self: 116, viaHolder: 137 });
+        // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): viaHolder 137 -> 138, L3's west exit is its own region (r4c0).
+        expect(counts).toEqual({ self: 116, viaHolder: 138 });
         // ⛓ rules-k-pursuit-resume: 56 -> 59, L72, L74 and L75 are shared level worlds now (rule K splits each).
         // ⛓ rules-ap-chest-solid: 59 -> 61, L11 and L38 are shared level worlds now (each split by its one-sided chest).
         // ⛓ tile-k-bprime-lure (K-b′; measured at the tip): 61 -> 62, L98 is a shared level world now (split at its jellyfish's gate).

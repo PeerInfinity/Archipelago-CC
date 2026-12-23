@@ -219,7 +219,8 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 202, 216, 47]);
         // ⛓ tile-dead-prune: 24 -> 22, L30 and L45 have no swim row left (every one named a pruned sub-region).
         // ⛓ tile-dead-kept-cleanup: 22 -> 21, L47's one swim row led to its pruned islet.
-        expect(c.swimLevels).toHaveLength(21);
+        // ⛓ rules-l3-west-shift: 21 -> 22, L3 had no swim row inside it before.
+        expect(c.swimLevels).toHaveLength(22);
         // ⛓ rules-k-pursuit-resume: the second most common internal rule is now K's lava crossing, the Dark Suit AND the
         //   kill-lock arm (75 rows: a leash cut over lava, mostly L72's and L75's), above Has(Swim, 2) (32, unmoved).
         // ⛓ rules-k-exempt-fix: 75 -> 106 (the new doorway members' rows on L72-L75, L77: the step off an exempt cell into the leash).
