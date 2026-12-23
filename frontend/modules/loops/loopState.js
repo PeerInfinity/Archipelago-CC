@@ -2821,7 +2821,7 @@ export class LoopState {
     if (this._recordingBlock?.region === this._manualRegionName) return 'record';
     const block = this._blockForCurrentAction();
     const mode = block && this.getBlockMode(block.region, block.instance);
-    return mode === 'playback' && !this._playbackIsByHand() ? null : 'manual';
+    return mode === 'playback' && !this._regionSupportsManual(this._manualRegionName) ? null : 'manual';
   }
 
   /** Is the waiting Playback block the player's: nothing replays in it, and its game can be played by hand? */

@@ -461,10 +461,10 @@ describe('onStopped', () => {
 });
 
 it('the queue\'s own walk: what the maze keeps of the visit holds the step onto the exit too, and plays out of the room', () => {
-  delete worlds.D; // a maze loaded there would open the next visit first
   atB('bot');
+  const kept = vi.spyOn(p, '_finalizeVisitOnExit');
   run(6000);
-  expect(log).toEqual(['player A>B', 'queue B>D']);
+  expect([log, kept.mock.calls.length]).toEqual([['player A>B', 'queue B>D'], 1]);
   const { actions, departureExitId } = p._lastVisitRecording;
   expect([short(actions), departureExitId]).toEqual(['E7', 'E']);
 });
@@ -528,5 +528,110 @@ describe('the green line (⚖ the maintainer 2026-12-23: 265725e7, 6c7d3575)', (
     vi.spyOn(ls, '_regionSupportsManual').mockImplementation((r) => r !== 'B');
     atB('playback');
     expect([ls.livePlayRegion(), banner()]).toEqual([null, null]);
+  });
+});
+
+describe('the maze walks by itself on a Record block (⚖ the maintainer 2026-12-23, e0500d8a)', () => {
+  const recordedKeys = () => { const { actions } = ls._lookupBoundRecording('B', 1); return [actions.reduce((n, a) => n + a.loops, 0), short(actions)]; };
+  const list = () => p._mazeQueue.getEntries().map((e) => `${e.actionId ?? e.actionType} ${p._mazeQueue.getStatus(e.entryId).state}`);
+  const botWalk = (x, y) => { p._visualizer.walkToTile({ x, y }); p._ensureVisualizerPlaying(); };
+  const explore = (x, y) => {
+    vi.spyOn(p, '_resolveButtonExploreTarget').mockReturnValueOnce({ x, y }).mockReturnValue({ alreadyComplete: true });
+    p._onExploreButtonClick();
+  };
+
+  describe.each([['normal speed', false], ['Instant', true]])('played back at %s', (_how, isInstant) => {
+    it.each([['Explore', explore], ['a walk of the Playback Bot', botWalk]])('%s part of the way, keys before and after: every step is in the recording, and it leaves the room', (_who, walk) => {
+      atB('record');
+      press('R');
+      walk(4, 1);
+      run(3000);
+      p._visualizer.stop();
+      expect(at()).toBe('B 4,1');
+      press('RRRRD');
+      run(300);
+      expect([gs.getCurrentRegion(), mode(), recordedKeys()[0]]).toEqual(['D', 'playback', 9]);
+      instant = isInstant;
+      newLoop();
+      run(6000);
+      expect([log, queueState(), line()]).toEqual([['player A>B', 'queue B>D'], DONE, null]);
+    });
+
+    it.each([
+      ['the play button', () => { p._visualizer.play(); }],
+      ['a walk of the Playback Bot', () => botWalk(8, 2)],
+    ])('%s out through the exit: saved like a walk by hand, once, and it plays out of the room', (_who, walk) => {
+      worlds.B = room({ E: [8, 2, 'D'] });
+      atB('record');
+      const kept = vi.spyOn(p, '_finalizeVisitOnExit');
+      walk();
+      run(3000);
+      p._visualizer.stop();
+      expect(kept.mock.calls.filter(([exit]) => exit === 'E')).toHaveLength(1);
+      expect([log.at(-1), mode(), recordedKeys()]).toEqual(['player B>D', 'playback', [7, 'E7']]);
+      instant = isInstant;
+      newLoop();
+      run(6000);
+      expect([log, queueState(), line()]).toEqual([['player A>B', 'queue B>D'], DONE, null]);
+    });
+  });
+
+  it.each([['by keys', () => press('DD')], ['by a walk', () => botWalk(1, 4)]])('out through another exit %s: nothing is saved and the queue pauses', (_how, leave) => {
+    atB('record');
+    leave();
+    run(2000);
+    expect([gs.getCurrentRegion(), recorded(), mode(), ls._queuePausedUntilReset]).toEqual(['C', '', 'record', true]);
+  });
+
+  it('a walked step is only written down: it runs once, costs what it cost, and a check on the way is told once', () => {
+    atB('record');
+    const stepped = vi.spyOn(p, '_executeMoveAction');
+    const mana = gs.getCurrentMana();
+    botWalk(4, 2);
+    run(3000);
+    const spent = mana - gs.getCurrentMana();
+    expect([at(), list(), p._mazeQueue.cursor, stepped.mock.calls.length, spent]).toEqual(['B 4,2', Array(3).fill('E completed'), 3, 0, 0]);
+  });
+
+  it('a step the walker is refused is not written down', () => {
+    wall(worlds.B, 4, 2);
+    atB('record');
+    botWalk(3, 2);
+    p._visualizer._plan.push('E'); // into the wall
+    run(3000);
+    expect([at(), p._visualizer.isStuck(), list()]).toEqual(['B 3,2', true, Array(2).fill('E completed')]);
+  });
+
+  it('the steps of the queue\'s own walk, and of a recording that plays, are in the list once', () => {
+    atB('bot');
+    const longest = { n: 0 };
+    for (let i = 0; i < 60; i += 1) { run(50); if (gs.getCurrentRegion() === 'B') longest.n = Math.max(longest.n, p._mazeQueue.length); }
+    expect([gs.getCurrentRegion(), longest.n]).toEqual(['D', 7]);
+    ls.setBlockMode('B', 1, 'record');
+    newLoop();
+    run(300);
+    press('RRRRRRR');
+    run(300);
+    newLoop();
+    run(300);
+    expect([mode(), p._replayDriver !== null, p._mazeQueue.length]).toEqual(['playback', true, 7]);
+  });
+
+  it('the list goes on after a walk: a key press, an entry added and taken out, the list cleared', () => {
+    atB('record');
+    botWalk(3, 2);
+    run(3000);
+    press('U');
+    expect([at(), list(), p._mazeQueue.cursor]).toEqual(['B 3,1', ['E completed', 'E completed', 'N completed'], 3]);
+    const added = p._mazeQueue.add(moveEntry('S'));
+    botWalk(4, 1); // the walked step goes before what still waits
+    run(3000);
+    expect([list(), p._mazeQueue.cursor]).toEqual([['E completed', 'E completed', 'N completed', 'E completed', 'S pending'], 4]);
+    p._mazeQueue.remove(added.entryId);
+    p._mazeQueue.clear();
+    botWalk(5, 1);
+    run(3000);
+    press('R');
+    expect([at(), list(), p._mazeQueue.cursor]).toEqual(['B 6,1', ['E completed', 'E completed'], 2]);
   });
 });

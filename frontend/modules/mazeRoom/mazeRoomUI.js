@@ -58,6 +58,7 @@ import {
     ACTION_TURN,
     ACTION_USE,
     ACTION_CROSS,
+    crossEntry,
     describeMazeAction,
     keyToMazeEntry,
     locationCheckEntry,
@@ -427,7 +428,10 @@ export class MazeRoomUI {
             // a walk the loop queue drives is the queue's own: its exit is never refused
             exitGate: () => (this._loopsDrivenAction ? null : this._exitGate()),
             onRegionCross: (crossing) => this._onVisualizerRegionCross(crossing),
-            onStep: (world, before, after) => this._reportOpenedObstacles(world, before, after),
+            onStep: (world, before, after, walked) => {
+                this._noteWalkedStep(walked);
+                this._reportOpenedObstacles(world, before, after);
+            },
             takeHandPlay: () => this._takeHandPlay(),
         });
         // The room as panel and walker last agreed on it (`roomKeyOf`): what the walker last reported or was given. Another
@@ -3268,12 +3272,9 @@ export class MazeRoomUI {
         // the dispatched event so gameState skips a duplicate path
         // entry (the queue already enqueued the original regionMove).
         const fromLoop = this._loopsDrivenAction != null;
-        const visit = this._visitRecording;
+        // Before the move is told, as for a key press: Loops takes the recording in it, and it opens the next room's visit.
+        this._finalizeVisitOnExit(exit.exit_id ?? exit.exitName ?? null, { walked: fromLoop });
         dispatcher.publish('user:regionMove', this._exitMoveData(exit, { sourceRegion, fromLoop }), { initialTarget: 'bottom' });
-
-        // When the move loaded a room here, that room's visit is open by now, and it stays open. (The visit is
-        // compared, not the region: an exit can lead back to its own room.)
-        if (this._visitRecording === visit) this._finalizeVisitOnExit(exit.exit_id ?? exit.exitName ?? null, { walked: fromLoop });
 
         // Hand control back to the loops queue. Clear the queue-driven
         // marker BEFORE publishing completion so any re-entrant flows
@@ -3489,6 +3490,20 @@ export class MazeRoomUI {
         }
         out.sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));
         return out;
+    }
+
+    /**
+     * A step the walker took by itself (Explore, ▶, the Playback Bot) is an action of the visit like a key press: it goes
+     * into the queue as done, or a recording of the visit would lack it. (A walk of the Loops queue has its entries there.)
+     */
+    _noteWalkedStep({ input, crossing }) {
+        const q = this._mazeQueue;
+        if (!q || this._loopsDrivenAction || q.cursor > q.length) return;
+        for (const entry of crossing ? [crossEntry(input, crossing)] : inputsToEntries([input])) {
+            const { entryId, loops } = q.add(entry, q.cursor);
+            q.updateStatus(entryId, { state: ActionState.COMPLETED, loopsCompleted: loops });
+            q.advance();
+        }
     }
 
     /**
