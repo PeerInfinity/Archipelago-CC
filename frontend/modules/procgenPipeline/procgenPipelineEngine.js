@@ -5497,7 +5497,9 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
     const obstacleLib = opts.obstacleLib ?? DEFAULT_OBSTACLES;
 
     // Rehydrate nodes (usedSides Set; cell carried in the compact tree).
-    const nodes = treeMeta.nodes.map((n) => ({ ...n, usedSides: new Set(n.usedSides ?? []) }));
+    const nodes = treeMeta.nodes.map((n) => ({
+        ...n, usedSides: new Set(n.usedSides ?? []), ...(n.cell ? { region_id: nodeRegionId(n) } : {}),
+    }));
 
     // Size the grid from grid_dims (or the node cells), then rebuild each region.
     // ⛓ S2: the box is anchored at the slot's `grid_origin` (else (0,0), as `grid_dims` is written), spans
