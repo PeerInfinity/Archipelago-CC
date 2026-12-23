@@ -298,7 +298,7 @@ A **region library** stores a generated region as an entry and re-instantiates i
 | `tilePacksOf(payload)` | The packs of the special tiles in a room's payload, `[]` when none. The world's file names those it doesn't name anyway, for their pictures only (`procgen_metadata[p].tilePacks`, `concepts.md`). |
 | `validateLibraryEntry(entry)` | Refuse an entry this substrate cannot instantiate. |
 | `instantiateAtlasEntryForSpecs(entry, ctx)` | Instantiate a region-atlas entry (a piece of a real map): rules come with the entry, surplus exits are pruned, locations keep their names. |
-| `lockExit(world, exit_id, rule)` | Put `rule` as a lock on an exit's cell of a placed library or atlas room. Sphere growth calls it for every exit the plan charges for (`lockPlannedExits`). Without it the rule stands in the world's file only. Returns the lock, or `null` when the cell has it already. |
+| `lockExit(world, exit_id, rule)` | Put `rule` as a lock on an exit's cell of a placed library or atlas room. Sphere growth calls it for every exit the plan charges for (`lockPlannedExits`). Without it the rule stands in the world's file only. Returns the lock, or `null` when the cell has it already or holds a thing that stays. |
 
 `regionLibraryValidator.js` keeps its own `LIBRARY_V1_SUBSTRATES` list because it runs with nothing registered; `procgenCore/sidecarFieldsRegistry.test.js` checks it against the registry.
 

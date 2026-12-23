@@ -5,7 +5,8 @@
  * and when no place needs an item the world lacks. Each substrate reads its own rooms and asks here; the engine passes
  * over a room that doesn't suit and says why when none does.
  */
-import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
+import { DEFAULT_OBSTACLES, evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
+import { compileAccessRule } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { TILE_FLOOR } from '../shared/procgen/mazeAlgorithms/gridTiles.js';
 
 /** Does `held` (item name → count) satisfy the rule? No rule is a free way. */
@@ -75,8 +76,9 @@ export function sphereSlot(plan, node, nodes, { startingItems = [], heldAt }) {
  * @param {{held: Map, world: Map}} o.slot
  * @param {number} o.nItems how many items the node puts here
  * @param {object[]} o.places one rule per item place
- * @param {{id: string, side: string, need: object}[]} o.exits the openings left for the ways on
- * @param {{side: string, held: Map}[]} o.children
+ * @param {{id: string, side: string, need: object, keepsThing?: boolean}[]} o.exits the openings left for the ways on;
+ *   `keepsThing`: what stands on it can't give way to a lock (`lockMayReplace`)
+ * @param {{side: string, held: Map, rule?: object, gate?: string[]}[]} o.children
  * @param {boolean} [o.sameWall] a child takes only an opening on its own wall
  * @param {string} [o.wayInSide] the wall of the opening the player comes in by, which is not in `exits`
  * @returns {{exits: Map<string, string>, places: number[]} | {miss: SlotMiss}} `exits`: opening → the child side it
@@ -90,7 +92,9 @@ export function placeInSlot({ slot, nItems, places, exits, children, sameWall = 
     const shut = places.filter((rule) => !ruleHolds(rule, slot.world)).length;
     if (shut > 0) return { miss: SLOT_MISS.missing(shut) };
     const onOwnWall = (e, c) => (e.side === c.side ? 1 : 0);
-    const can = children.map((c) => exits.filter((e) => ruleHolds(e.need, c.held) && (!sameWall || e.side === c.side))
+    const locked = (c) => (c.rule ? c.rule.rule !== 'True_' : (c.gate ?? []).length > 0);
+    const can = children.map((c) => exits.filter((e) => ruleHolds(e.need, c.held) && (!sameWall || e.side === c.side)
+        && !(e.keepsThing && locked(c)))
         .sort((a, b) => onOwnWall(b, c) - onOwnWall(a, c)));
     // every way to share the openings out (a room has few); the one with most children on their own wall, first found wins
     let best = null;
@@ -107,11 +111,52 @@ export function placeInSlot({ slot, nItems, places, exits, children, sameWall = 
     };
     share(0, 0);
     if (best) return { exits: best.exits, places: open };
+    // openings there are, but too few can take the plan's lock
+    if (exits.filter((e) => !e.keepsThing).length < children.filter(locked).length) return { miss: SLOT_MISS.openings };
     const bare = sameWall ? children.filter((c) => !exits.some((e) => e.side === c.side)) : [];
     if (bare.some((c) => c.side !== wayInSide)) return { miss: SLOT_MISS.wall };
     // the wall has an opening, and the player came in by it: this way in leaves one too few, another may do better
     if (bare.length > 0) return { miss: SLOT_MISS.openings };
     return { miss: SLOT_MISS.onward(children.length) };
+}
+
+// What a door that only asks for items is made of. Any other field means it does more than that (a button, rope or pole
+// opens it, it remembers, it raises an event, it is struck or pulled), and a new kind counts as more until it is named here.
+const ITEM_DOOR_FIELDS = new Set(['id', 'name', 'color', 'display', 'feature', 'clear_set_type', 'clear_set', 'clear_rule']);
+
+/** Every name something in the room sends by itself: a door that asks for one is no item door. */
+function roomSignals({ obstacleLib, buttonLib }) {
+    return new Set([
+        ...Object.values(buttonLib ?? {}).flatMap((b) => [b?.holds, b?.latch?.event]),
+        ...Object.values(obstacleLib ?? {}).flatMap((e) => [e?.activates, e?.event, e?.opened_by, ...(e?.events ?? []).map((v) => v?.name)]),
+    ].filter((n) => typeof n === 'string'));
+}
+
+/** Is `rule` surely at least as strict as `other`? Read off their shape: `false` can also mean "not seen". */
+function asksAtLeast(rule, other) {
+    if (other.rule === 'True_' || rule.rule === 'False_' || JSON.stringify(rule) === JSON.stringify(other)) return true;
+    if (rule.rule === 'Or') return rule.children.every((r) => asksAtLeast(r, other));
+    if (other.rule === 'And') return other.children.every((o) => asksAtLeast(rule, o));
+    return (rule.rule === 'And' && rule.children.some((r) => asksAtLeast(r, other)))
+        || (other.rule === 'Or' && other.children.some((o) => asksAtLeast(rule, o)));
+}
+
+/**
+ * May a lock with `rule` stand in the place of obstacle `id`? Only of a door that asks for items and does nothing else, and
+ * only when `rule` surely asks for all of them. Anything else stays where it is.
+ * @param {{obstacleLib?: object, buttonLib?: object}} room a room's payload or world
+ * @param {string|null|undefined} id
+ * @param {object|null} rule the lock's rule, or a rule it will hold (the room's own need at that exit)
+ */
+export function lockMayReplace(room, id, rule) {
+    if (id == null) return true;
+    const lib = { ...DEFAULT_OBSTACLES, ...room.obstacleLib };
+    const entry = lib[id];
+    if (!entry || Object.keys(entry).some((k) => !ITEM_DOOR_FIELDS.has(k))) return false;
+    const asks = compileAccessRule([{ obstacles: [id] }], lib);
+    const said = JSON.stringify(asks);
+    if ([...roomSignals(room)].some((n) => said.includes(JSON.stringify(n)))) return false;
+    return asksAtLeast(rule ?? { rule: 'True_' }, asks);
 }
 
 /**

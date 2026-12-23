@@ -23,7 +23,7 @@ import { buildRunFromState, runPresetHeadless } from './presetRun.js';
 import { buildRulesJson, growSpheres } from './procgenPipelineEngine.js';
 import { compareSpheresToPlan, computeItemSpheres, planSpheres } from './spherePlanner.js';
 import { sortAtlasRegionsIntoSpheres } from './sphereAtlasSorter.js';
-import { SLOT_MISS, floorBeside } from './librarySlotFit.js';
+import { SLOT_MISS, floorBeside, lockMayReplace } from './librarySlotFit.js';
 import { checkMazeDoors } from './mazeDoorWalk.fixture.js';
 
 const read = (p) => readFileSync(fileURLToPath(new URL(`../../${p}`, import.meta.url)), 'utf8');
@@ -34,8 +34,8 @@ const seeds = (n) => Array.from({ length: n }, (_, i) => i + 1);
 const has = (item_name) => ({ rule: 'Has', args: { item_name } });
 const holds = (rule, held) => evaluateRuleAgainstInventory(rule, held);
 
-function pack(name, rows, tokens = {}) {
-    const payload = room(rows, tokens);
+function pack(name, rows, tokens = {}, extra = {}) {
+    const payload = room(rows, tokens, extra);
     payload.exits.forEach((e) => { e.side = e.y === 0 ? 'N' : e.x === 0 ? 'W' : e.y === payload.height - 1 ? 'S' : 'E'; });
     const r = parseRegionLibrary(JSON.stringify({ ...oneRoomLibrary(name, payload), name }), { restamp: true });
     if (!r.ok) throw new Error(r.errors.join('; '));
@@ -43,6 +43,19 @@ function pack(name, rows, tokens = {}) {
 }
 /** Two openings side by side on the west wall, a red door on the only other step off the upper one. */
 const PINCH = pack('pinch', ['#######', 'Xr.P.L#', 'X.....#', '#.....#', '#.L...#', '#.....#', '###X###'], { r: { obstacle: 'door_red' } });
+
+/** A room whose east exit has `door` on its own cell. */
+const EAST = { x: 6, y: 5 };
+const withEastDoor = (name, rows, door, tokens, extra) => pack(name, rows, tokens, {
+    obstacleLib: { odd_door: { id: 'odd_door', name: 'Door', color: '#b07f3f', ...door } }, obstacles: [{ ...EAST, id: 'odd_door' }], ...extra,
+});
+/** Opened by a block on a button. No pack world takes a room with buttons today (`mazeLostParts.js`); the placement check still answers. */
+const BUTTON = withEastDoor('button', ['#######', 'X..B.b#', '#.....#', '#.P...#', '#.L.L.#', '#.....X', '#######'],
+    { kind: 'door', clear_set: [['sw_A']] }, { b: { button: 'button_A' } }, { buttonLib: { button_A: { kind: 'button', holds: 'sw_A' } } });
+/** Of a kind that is more than an item door, in a room the worlds do take. */
+const ODD = withEastDoor('odd', ['#######', 'X.....#', '#.....#', '#.P...#', '#.L.L.#', '#.....X', '###X###'], { kind: 'door', clear_set: [['key_red']] });
+
+const RED_EXIT = pack('red exit', ['#######', '#.....#', '#.....#', '#.P...#', '#.L.L.#', 'X.....X', '#######'], {}, { obstacles: [{ ...EAST, id: 'door_red' }] });
 
 const FIVE = { key_red: 1, key_blue: 1, key_green: 1, key_yellow: 1, victory: 1 };
 async function packWorld(seed, library, { count = 3, maze = 3, params = {} } = {}) {
@@ -186,7 +199,7 @@ describe('the doors of real map pieces (atlas)', () => {
     it('the mark is written only on such a room\'s doors', () => {
         const plan = planSpheres({ itemPool: FIVE, sphereCount: 3, victoryItem: 'victory', seed: 1 });
         const marked = sortAtlasRegionsIntoSpheres(plan, POOL).assignments
-            .flatMap((a) => a.exitEnvelope.filter((slot) => 'shutsIn' in slot).map((slot) => [a.entry_id, slot.shutsIn]));
+            .flatMap((a) => a.exitEnvelope.filter((slot) => 'ownRuleOnly' in slot).map((slot) => [a.entry_id, slot.ownRuleOnly]));
         expect(new Set(marked.map(([, v]) => v))).toEqual(new Set([true]));
         expect(new Set(marked.map(([id]) => id)).size).toBeLessThan(POOL.entries.length);
     });
@@ -231,6 +244,58 @@ describe('the doors of pack rooms', () => {
         expect(placed).toBeGreaterThan(20);
     });
 
+    it('an item door on the exit\'s own cell gives way to a lock that asks for its key too', async () => {
+        let both = 0;
+        for (const s of seeds(30)) {
+            let doc;
+            try {
+                doc = await packWorld(s, RED_EXIT, { params: { sphereCount: 4, fillerCount: 1 } });
+            } catch (e) {
+                expect(e.message, `seed ${s}`).toMatch(/^No room in "red exit" suits /);
+                continue;
+            }
+            expect(faults(checkMazeDoors(doc)), `seed ${s}`).toEqual(clean);
+            for (const d of pricedDoors(doc, ofPack(RED_EXIT)).filter((x) => x.x === EAST.x && x.y === EAST.y)) {
+                if (JSON.stringify(d.rule) === JSON.stringify(has('key_red'))) continue; // the plan's lock is the red key itself
+                both += 1;
+                expect(JSON.stringify(d.rule), `seed ${s} ${d.name}`).toContain('"key_red"');
+                expect(d.lock, `seed ${s} ${d.name}`).toMatchObject({ clear_set_type: 'rule', clear_rule: d.rule });
+            }
+        }
+        expect(both).toBeGreaterThan(0);
+    });
+
+    it('a door a button opens is offered to a child without a lock, never to one behind a lock', () => {
+        const refusal = (child) => MAZE.libraryEntryRefusal(BUTTON.entries[0], {
+            entranceSide: 'W', locationSpecs: [], exitPlans: [{ side: 'E', held: new Map([['key_red', 1]]), ...child }],
+            slot: { held: new Map(), sure: new Map(), world: new Map([['key_red', 1]]) },
+        });
+        expect(refusal({ gate: [] })).toBeNull();
+        expect(refusal({ gate: ['key_red'] })).not.toBeNull();
+        expect(refusal({ gate: [], rule: has('key_red') })).not.toBeNull();
+    });
+
+    it('a door that is more than an item door stays on its exit, and no lock is missing for it', async () => {
+        let locked = 0;
+        for (const s of seeds(30)) {
+            let doc;
+            try {
+                doc = await packWorld(s, ODD, { params: { sphereCount: 4, fillerCount: 2 } });
+            } catch (e) {
+                expect(e.message, `seed ${s}`).toMatch(/^No room in "odd" suits /);
+                continue;
+            }
+            expect(faults(checkMazeDoors(doc)), `seed ${s}`).toEqual(clean);
+            for (const [name, { playable_payload: p }] of Object.entries(doc.preset_sidecars['1'])) {
+                if (!ofPack(ODD)(name, p)) continue;
+                const on = (e) => p.obstacles.find((o) => o.x === e.x && o.y === e.y)?.id;
+                expect(on(EAST), `seed ${s} ${name}`).toBe('odd_door');
+                locked += p.exits.filter((e) => !e.isBackExit && on(e) && on(e) !== 'odd_door').length;
+            }
+        }
+        expect(locked).toBeGreaterThan(0);
+    });
+
     /** Two rows of floor with openings at both ends of the upper one: the way in's one step is the other opening. */
     const TWO = {
         entry_id: 'two', payload: { ...room(['####', '#P.#', '####']), entrance: { x: 1, y: 1 }, exits: [
@@ -246,18 +311,59 @@ describe('the doors of pack rooms', () => {
     });
 });
 
+describe('lockMayReplace', () => {
+    const red = has('key_red');
+    const both = { rule: 'And', children: [red, has('b')] };
+    const gate = (more = {}) => ({ obstacleLib: { g: { id: 'g', clear_set_type: 'rule', clear_rule: has('b'), ...more } } });
+    it('an item door gives way to a rule that asks for as much', () => {
+        expect(lockMayReplace({}, null, null)).toBe(true);
+        expect(lockMayReplace({}, 'door_red', red)).toBe(true);
+        expect(lockMayReplace({}, 'door_red', both)).toBe(true);
+        expect(lockMayReplace(gate(), 'g', both)).toBe(true);
+    });
+    it('it stays where the rule asks for less, or for one of two', () => {
+        expect(lockMayReplace({}, 'door_red', null)).toBe(false);
+        expect(lockMayReplace({}, 'door_red', has('b'))).toBe(false);
+        expect(lockMayReplace({}, 'door_red', { rule: 'Or', children: [red, has('b')] })).toBe(false);
+    });
+    it('anything that does more than ask for items stays, whatever the rule', () => {
+        const more = [{ kind: 'door' }, { kind: 'pull' }, { struck_by: ['b'] }, { activates: 's' }, { memory: true }, { opened_by: 'b' },
+            { events: [{ name: 'e', probe: 'N' }] }, { something_new: 1 }];
+        for (const m of more) expect(lockMayReplace(gate(m), 'g', both), JSON.stringify(m)).toBe(false);
+        expect(lockMayReplace({ ...gate(), buttonLib: { button: { holds: 'b' } } }, 'g', both)).toBe(false);
+    });
+    it('the atlas sorter marks a door that holds such a thing', () => {
+        const pool = structuredClone(POOL);
+        const plan = planSpheres({ itemPool: FIVE, sphereCount: 3, victoryItem: 'victory', seed: 1 });
+        const envelopes = (p) => sortAtlasRegionsIntoSpheres(plan, p).assignments;
+        const plain = envelopes(pool).find((a) => a.exitEnvelope.some((s) => !s.ownRuleOnly && s.access_rule));
+        const slot = plain.exitEnvelope.find((s) => !s.ownRuleOnly && s.access_rule);
+        const entry = pool.entries.find((e) => e.entry_id === plain.entry_id);
+        const { tile } = entry.exits.find((e) => e.exit_id === slot.exit_id);
+        entry.payload.obstacleLib[entry.payload.obstacles.find((o) => o.x === tile.x && o.y === tile.y).id].opened_by = 'e';
+        const after = envelopes(pool).find((a) => a.entry_id === plain.entry_id).exitEnvelope.find((s) => s.exit_id === slot.exit_id);
+        expect(after).toEqual({ ...slot, ownRuleOnly: true });
+    });
+});
+
 describe('lockExit', () => {
     const world = (obstacles = [], obstacleLib = {}) => ({
         exits: new Map([['a', { exit_id: 'a', x: 2, y: 0 }]]), obstacles: new Map(obstacles), obstacleLib,
     });
-    it('writes the plain rule gate under a free id, in the place of what stood there', () => {
+    const and = (...children) => ({ rule: 'And', children });
+    it('writes the plain rule gate under a free id, in the place of an item door it asks as much as', () => {
         const other = { clear_set_type: 'rule', clear_rule: has('b') };
         const shared = { logic_gate_0: other };
         const w = world([['2,0', 'logic_gate_0']], shared);
-        expect(lockExit(w, 'a', has('c'))).toEqual({ gate_id: 'logic_gate_1', exit_id: 'a', position: { x: 2, y: 0 }, clear_rule: has('c') });
+        expect(lockExit(w, 'a', and(has('b'), has('c')))).toEqual({ gate_id: 'logic_gate_1', exit_id: 'a', position: { x: 2, y: 0 }, clear_rule: and(has('b'), has('c')) });
         expect(w.obstacles.get('2,0')).toBe('logic_gate_1');
-        expect(w.obstacleLib.logic_gate_1).toMatchObject({ id: 'logic_gate_1', clear_set_type: 'rule', clear_rule: has('c') });
+        expect(w.obstacleLib.logic_gate_1).toMatchObject({ id: 'logic_gate_1', clear_set_type: 'rule', clear_rule: and(has('b'), has('c')) });
         expect(shared).toEqual({ logic_gate_0: other });
+    });
+    it('leaves a button\'s door where it is', () => {
+        const w = world([['2,0', 'd']], { d: { kind: 'door', clear_set: [['sw']] } });
+        expect(lockExit(w, 'a', has('b'))).toBeNull();
+        expect(w.obstacles.get('2,0')).toBe('d');
     });
     it('leaves a cell alone that has this lock already', () => {
         const w = world([['2,0', 'g']], { g: { clear_set_type: 'rule', clear_rule: has('b') } });

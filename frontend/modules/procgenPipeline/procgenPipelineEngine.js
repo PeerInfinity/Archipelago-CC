@@ -5073,8 +5073,8 @@ function createSphereWiringContext(plan, allocation, opts = {}, rng, resume = nu
             if (!fixedGate && slot.access_rule != null && slot.wave === gateWave) {
                 return [{ gate: slot.gate, rule: slot.access_rule, counts: slot.gateCounts }];
             }
-            // Every step off this room's way in is a door (`envelopeFor`): only a child that adds no lock may hang here.
-            if (slot.shutsIn) return gateChoices.filter((c) => c.gate.length === 0 || (c.rule && rulesEqual(c.rule, slot.access_rule)));
+            // The plan may add no lock to this door (`envelopeFor`): only a child that brings none may hang here.
+            if (slot.ownRuleOnly) return gateChoices.filter((c) => c.gate.length === 0 || (c.rule && rulesEqual(c.rule, slot.access_rule)));
             return gateChoices;
         };
         const eligible = nodes.filter((h) => h.usedSides.size < 4

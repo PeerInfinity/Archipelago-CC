@@ -75,8 +75,10 @@ A generated maze room gets the plan's locks on its floor from `placeFromRules`. 
 
 Stepping onto a door's cell is the crossing, so a player who comes in where every step is a locked door would be shut in. Two checks keep such a place out:
 
-- **Atlas:** the sorter marks the doors of such a region `shutsIn`, and the planner hangs only a child there that adds no lock to the door's own rule.
+- **Atlas:** the sorter marks the doors of such a region `ownRuleOnly`, and the planner hangs only a child there that adds no lock to the door's own rule.
 - **Library:** `mazeLibraryEntry.tileSlotFit` shares the openings out so that one step off the way in stays free. When that can't be done, that way in is refused.
+
+Something can already stand on the exit's cell. A lock replaces only a door that asks for items and does nothing else, and only when its rule surely asks for all of them (`librarySlotFit.lockMayReplace`). Anything else stays: a button's door, a rope, a rock, a lock that raises an event. No child behind a lock is hung on such an exit; the atlas sorter marks it `ownRuleOnly` too, and `tileSlotFit` offers it only to a child without a lock.
 
 A back exit needs no lock: a room of the tree is entered only through its parent's door or from its own children, so whoever is inside meets the rule. `procgenPipeline/readyMadeRoomLocks.test.js` walks grown worlds for all of this.
 

@@ -17,7 +17,7 @@
 // discipline).
 
 import {
-    SLOT_MISS, firstWayThatFits, floorBeside, placeInSlot, ruleHolds, slotMissSentence,
+    SLOT_MISS, firstWayThatFits, floorBeside, lockMayReplace, placeInSlot, ruleHolds, slotMissSentence,
 } from '../procgenPipeline/librarySlotFit.js';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { compileAccessRule } from '../shared/procgen/pathsAndObstaclesCompiler.js';
@@ -786,10 +786,11 @@ function needsFrom(payload, at, { deserialize, extract }) {
     const found = {
         exits: [...world.exits.values()].map((e) => {
             const on = world.obstacles.get(`${e.x},${e.y}`);
+            const need = ruleOf(rules.exits.find((r) => r.id === e.exit_id));
             return {
-                id: e.exit_id, side: e.side, x: e.x, y: e.y,
+                id: e.exit_id, side: e.side, x: e.x, y: e.y, need,
                 door: on ? compileAccessRule([{ obstacles: [on] }], lib) : null,
-                need: ruleOf(rules.exits.find((r) => r.id === e.exit_id)),
+                keepsThing: !lockMayReplace(world, on, need),
             };
         }),
         places: [...rules.locations].sort(byPosition).map(ruleOf),
@@ -850,15 +851,18 @@ function tileSlotFit(entry, ctx, deps) {
 
 /**
  * Put a lock with `rule` on an exit's cell of a placed room, the plain rule gate `placeFromRules` writes in a generated one.
- * It replaces what stood there, so `rule` must hold that cell's own need too. Draws no rng.
+ * It replaces an item door that asks for no more; any other thing there stays (`lockMayReplace`), and the plan hangs no
+ * locked child behind it. Draws no rng.
  * @param {object} world the room's world (`exits` / `obstacles` Maps)
  * @returns {{gate_id: string, exit_id: string, position: {x: number, y: number}, clear_rule: object} | null} the lock, or
- *   null when the cell already has a lock with this rule
+ *   null when the cell already has a lock with this rule, or a thing that stays
  */
 export function lockExit(world, exit_id, rule) {
     const { x, y } = world.exits.get(exit_id);
-    const here = world.obstacleLib?.[world.obstacles.get(`${x},${y}`)];
+    const on = world.obstacles.get(`${x},${y}`);
+    const here = world.obstacleLib?.[on];
     if (here?.clear_set_type === 'rule' && JSON.stringify(here.clear_rule) === JSON.stringify(rule)) return null;
+    if (!lockMayReplace(world, on, rule)) return null;
     let n = 0;
     while (world.obstacleLib?.[`logic_gate_${n}`]) n += 1;
     const gate_id = `logic_gate_${n}`;
