@@ -58,6 +58,7 @@ describe('the NES view\'s end of the remembered places (S14)', () => {
             session: { frames: 5, romState: () => 2, region: () => 'r', goal: () => 0, checksReported: () => 1, itemCounts: () => ({ done: 3, total: 4 }) } };
         for (const b of ['pauseButton', 'resetButton', 'saveButton', 'loadButton']) view[b] = {};
         view._mirrorState = () => {};
+        view.showBuildButton = () => {};
         NesMazeView.prototype._renderStatus.call(view);
         expect(view.statusEl.textContent).toMatch(/checks 1\/2 {2}items 3\/4$/);
         expect(view.statusEl.textContent).not.toContain('remembered');
@@ -115,6 +116,18 @@ describe('an automatic walk on the NES view (S21)', () => {
         view.destroy();
         view.destroy();
         expect(at).toEqual([null]);
+    });
+
+    it('Build ROM is off while a ROM is built or somebody walks, as the host says; every frame drawn asks', () => {
+        const view = Object.create(NesMazeView.prototype), seen = [];
+        Object.assign(view, { buildButton: {}, building: false, isWalked: () => false, session: null, rulesPayload: { rawJsonData: null }, statusEl: {},
+            pauseButton: {}, resetButton: {}, saveButton: {}, loadButton: {} });
+        for (const [building, walked] of [[false, false], [false, true], [true, false], [false, false]]) {
+            Object.assign(view, { building, isWalked: () => walked });
+            view._renderStatus();
+            seen.push(view.buildButton.disabled);
+        }
+        expect(seen).toEqual([false, true, true, false]);
     });
 
     it('an Instant draws once, when the ROM is at rest', () => {

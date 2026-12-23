@@ -519,6 +519,79 @@ describe('the view changes in the middle of a walk (⚖ the maintainer 2026-12-2
     });
 });
 
+describe('Build ROM is off while somebody walks for the player (⚖ the maintainer 2026-12-22)', () => {
+    const off = () => nes.views.at(-1).opts.isWalked();
+    const TO_NEXT = { kind: 'exit', name: 'to A' };
+    /** The bot on its way in S. */
+    async function walking(...cmd) {
+        await enter('S');
+        expect(off()).toBe(false);
+        const c = p.getPlaybackController();
+        c.walkTo(TO_NEXT);
+        expect(off()).toBe(false); // it has not begun
+        c[cmd[0]](...cmd.slice(1));
+        return c;
+    }
+
+    it('the bot walks: off until it is there', async () => {
+        await walking('play', 4);
+        await settle(700);
+        expect([off(), gs.getCurrentRegion()]).toEqual([true, 'S']);
+        await settle(5000);
+        expect([off(), gs.getCurrentRegion()]).toEqual([false, 'A']);
+    });
+
+    it('Stop, or Pause: on again, once the step under way is made', async () => {
+        const c = await walking('play', 4);
+        for (let i = 0; i < 100 && !nes.views[0].rom.flight; i++) await settle(5);
+        c.stop();
+        expect(off()).toBe(true);
+        await settle(1000);
+        expect([off(), pressed().length]).toEqual([false, 1]);
+    });
+
+    it('one Step: off while it is made', async () => {
+        await walking('step');
+        expect(off()).toBe(true);
+        await settle(1000);
+        expect([off(), pressed()]).toEqual([false, 'E']);
+    });
+
+    it.each([['does not answer', { silent: true }], ['did not start', { broken: true }]])('the NES game %s: on again', async (_n, how) => {
+        Object.assign(nes, how);
+        await walking('play', 4);
+        await settle(5000);
+        expect([off(), p._visualizer.isStuck()]).toEqual([false, true]);
+    });
+
+    it('the queue walks: off until it is done', async () => {
+        await enter('S');
+        startQueue();
+        await settle(700);
+        expect(off()).toBe(true);
+        await settle(20000);
+        expect([off(), gs.getCurrentRegion()]).toEqual([false, 'B']);
+    });
+
+    it('the queue is paused during a walk: the maze ends the action it is in, then Build ROM is on again', async () => {
+        await enter('S');
+        startQueue();
+        await settle(700);
+        expect(off()).toBe(true);
+        loops.setPaused(true);
+        await settle(20000);
+        expect([off(), loops.isPaused, gs.getCurrentRegion()]).toEqual([false, true, 'A']);
+    });
+
+    it('a recording runs: off', async () => {
+        await enter('S');
+        p._replayDriver = setInterval(() => {}, 1000);
+        expect(off()).toBe(true);
+        p._stopReplay();
+        expect(off()).toBe(false);
+    });
+});
+
 describe('Explore, ▶ and the Bot\'s kept goal (slice maze-explore-then-play)', () => {
     const TO_NEXT = { kind: 'exit', name: 'to A' };
     /** Nothing seen but the exit and where the player stands. */

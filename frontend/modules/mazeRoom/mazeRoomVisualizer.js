@@ -563,6 +563,9 @@ export class MazeRoomVisualizer {
         if (!this._romWalk.comes(rom)) this._romWalk.consoleBuilt(rom);
     }
 
+    /** THE NES VIEW: a step is being made on the ROM, or waits for it: a single Step too, with no clock running. */
+    isPlayingRom() { return this._romWalk.isBusy(); }
+
     isRunning() { return this._clock.isRunning(); }
     isCompleted() { return this._completed; }
     isStuck() { return this._stuck; }

@@ -75,7 +75,8 @@ export class NesMazeView {
      * Player puts them; null, or a place in another region: their region's own entrance. Read in loop mode only.
      * @param {{ getDispatcher: () => object|null, getPlace?: () => ({ region: string, x: number, y: number }|null),
      *   getResetPlace?: () => ({ region: string, x: number, y: number }|null), ownKeys?: boolean,
-     *   onCollected?: (name: string) => void, onBuilt?: () => void }} opts   S21: an obstacle's event was collected; a build ended
+     *   onCollected?: (name: string) => void, onBuilt?: () => void, isWalked?: () => boolean }} opts   S21: an obstacle's event was collected; a build ended;
+     *   somebody walks for the player now, so Build ROM is off (`showBuildButton` after a change)
      */
     constructor(opts = {}) {
         if (typeof opts.getDispatcher !== 'function') throw new Error('NesMazeView: needs getDispatcher()');
@@ -85,6 +86,7 @@ export class NesMazeView {
         this.ownKeys = opts.ownKeys !== false;
         this.onCollected = opts.onCollected ?? null;
         this.onBuilt = opts.onBuilt ?? null;
+        this.isWalked = opts.isWalked ?? (() => false);
         this.lastRefusal = null;
         this.session = null;
         this.rom = null; // { bytes, built, fileName }
@@ -346,7 +348,6 @@ export class NesMazeView {
             return null;
         } finally {
             this.building = false;
-            this.buildButton.disabled = false;
             this._renderStatus();
             this.onBuilt?.();
         }
@@ -458,8 +459,12 @@ export class NesMazeView {
         return result;
     }
 
+    /** ⚖ the maintainer 2026-12-22: no new ROM under a walk of the Bot, the queue or a recording. The view's own builds go on. */
+    showBuildButton() { this.buildButton.disabled = this.building || this.isWalked(); }
+
     _renderStatus() {
         const s = this.session;
+        this.showBuildButton();
         if (!s) {
             const loaded = (this.rulesPayload ?? getLastRawJsonData())?.rawJsonData?.game_name;
             this.statusEl.textContent = loaded ? `Loaded world: ${loaded}. Press Build ROM to play it as an NES ROM.` : 'No world loaded.';

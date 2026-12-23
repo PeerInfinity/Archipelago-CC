@@ -2307,6 +2307,7 @@ export class MazeRoomUI {
                     getResetPlace: () => this._resetSpot(),
                     onCollected: (name) => this._visualizer?.noteHeldEvent?.(name),
                     onBuilt: () => this._visualizer?.consoleBuilt?.(),
+                    isWalked: () => this._walkUnderWay() || !!this._replayDriver || !!this._visualizer?.isPlayingRom?.(),
                 });
                 this._nesNotice = null;
                 this.render();
@@ -2584,6 +2585,7 @@ export class MazeRoomUI {
         if (this._nesView) {
             const v = this._nesView;
             this.rootElement.appendChild(v.rootElement);
+            v.showBuildButton();
             if (pending) this.rootElement.appendChild(pendingEl());
             const content = {
                 nesRom: ['NES ROM', v.controlsElement],

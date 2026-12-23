@@ -62,6 +62,8 @@ export class RomWalk {
         this.w._planIdx = 0;
     }
 
+    isBusy() { return this.flight !== null || this.asked || this.wanted !== null; }
+
     /** Can the walker plan now? Not while the ROM draws, loads or steps, unless the step has been told already. */
     knowsRoom() {
         if (this.flight) return this.flight.told;
