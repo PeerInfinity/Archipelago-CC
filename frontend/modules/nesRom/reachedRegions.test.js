@@ -127,6 +127,11 @@ describe('what is written', () => {
         expect(namesRegion(written)).toBe(false);
         expect(compare(rules, [{}, { K0: 1 }, { K0: 1, K1: 1 }, { K38: 1, K39: 1 }, { K1: 1, K2: 1 }]).different).toEqual([]);
     });
+    it('a deep rule stays on a small stack: the deeper part comes first', () => {
+        const items = Array.from({ length: 40 }, (_, i) => `K${i}`), id = (n) => items.indexOf(n) + 1;
+        const deep = items.reduce((inner, n, i) => (i % 2 ? and(has(n), inner) : or(has(n), inner)), has('K0'));
+        expect(compileRule(writeOut(regionRules({ Menu: [['A', deep]], A: [] }, { items }), reached('A')), id).stack).toBeLessThan(5);
+    });
     it('a need the lock asks for as well is asked once', () => {
         const rules = regionRules({ Menu: [['A', has('K')]], A: [] }, { items: ['K'] });
         expect(writeOut(rules, and(has('K'), reached('A')))).toEqual(has('K'));
@@ -201,6 +206,7 @@ describe('too big', () => {
         const rules = rows(14), R = createReachedRegions(rules);
         expect(() => R.writeOut(reached('R13'), 'lock')).toThrow(TOO_BIG('R13'));
         expect(R.work).toBeGreaterThan(MAX_WORK);
+        expect(R.work).toBeLessThan(2 * MAX_WORK);
         const t = performance.now();
         expect(() => R.writeOut(reached('R13'), 'lock')).toThrow(TOO_BIG('R13')); // once over it, nothing more is tried
         expect(performance.now() - t).toBeLessThan(1000);
