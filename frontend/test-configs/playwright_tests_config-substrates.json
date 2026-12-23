@@ -1435,6 +1435,12 @@
             "_comment": "lab-hand-rule-landing (⚖ the maintainer 2026-12-22, 70d9b1cb). The hosted maze lab on the row's own library database (asserted absent). Two pasted rooms, a corridor and a 2x3 one with two edge exits; by the lab's own clicks in the second: a trap that pulls you in with one tile taken out, a hand rule set to always open, Full check: Verified, saved. CONNECT room 0 to it: the list says Looser than the room from a fresh check, and REPORT carries hand_rule_looser. DISCONNECT: Verified again, the saved result. At base the list still said Verified after CONNECT. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-gate-in-the-way",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "maze-finished-promises (⚖ the maintainer 2026-12-23). The hosted maze lab on the row's own library database (asserted absent). Three pasted rooms, linked: an item that needs the Key lies between two exits. The REPORT box shows the approved line for the exit behind it, rules.json asks for the Key there, and the finished room starts at the author's entrance. Before the row's slice the box printed none of the export's notes. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-strike-rock",
             "enabled": true,
             "category": "Lab sets: maze",
