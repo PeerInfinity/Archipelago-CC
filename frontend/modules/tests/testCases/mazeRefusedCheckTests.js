@@ -47,12 +47,15 @@ async function refusedCheck(tc) {
         tc.reportCondition(`the maze panel stands in ${pick.region}`, !!panel);
         if (!panel) return tc.getOverallResult();
         const onCell = () => panel.state.player_pos.x === pick.cell.x && panel.state.player_pos.y === pick.cell.y;
-        const step = () => panel.rootElement.querySelector('.playback-control-bar-button-step')?.click();
+        const button = () => panel.rootElement.querySelector('.playback-control-bar-button-step');
+        const drawn = await tc.pollForCondition(() => !!button() && !button().disabled, 'the Step button can be pressed', 5000, 25);
+        tc.reportCondition('the Step button can be pressed', !!drawn);
+        if (!drawn) return tc.getOverallResult();
         /** The real Step button until `done`; how often it was pressed. */
         const walk = async (done) => {
             let n = 0;
             for (; n < MAX_STEPS && !done() && panel.currentRegionId === pick.region; n++) {
-                step();
+                button()?.click();
                 await tc.stateManager.pingWorker(`${ID}-step`, 3000);
             }
             return n;
