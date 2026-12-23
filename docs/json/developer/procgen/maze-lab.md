@@ -43,7 +43,20 @@ A room's `things` stay with it on the single-room page and in a set's open room 
 
 On the single-room page `mazeLab.loadPayload` reads `things` through every way in, and `mazeLab.savedLevelOf` writes them into the payload's `level`, which leaves the field out when there are none. `serializeMazeLevel` itself doesn't write them, because it also feeds the fingerprint of recorded walks (`mazeWorldDigest`).
 
-ATTEMPT treats a kept template's tiles as built on. In a room with things it then starts from a new base without an edit list, so earlier edits can't be undone; a refused ATTEMPT changes nothing. RESET, STEP, RUN-ALL and WALL MAZE make a new room, without the old room's things (`mazeLabRoomThings.test.js`).
+ATTEMPT treats a kept template's tiles as built on. RESET, STEP, RUN-ALL and WALL MAZE make a new room, without the old room's things (`mazeLabRoomThings.test.js`).
+
+### UNDO after an ATTEMPT
+
+UNDO takes back a kept ATTEMPT first, then the edits made before it, in every room (⚖ the maintainer 2026-12-22). `mazeLabAttemptUndo.js` holds this for the page:
+
+- A kept ATTEMPT's room is a new base with an empty edit list, so the edit count and the download's name count the edits since then. The state before it hangs on the new one (`beforeAttempt`), and UNDO on the empty list goes back to it whole: room, edits, directive list, trace and certificate. The same ATTEMPT pressed again lands at the same place.
+- The certificate after a kept ATTEMPT is that ATTEMPT's own solve; an edit after it makes the room uncertified, UNDO brings the earlier certificate back, and a refused ATTEMPT leaves it alone.
+- REDO brings the remembered room back, then the edits made after the ATTEMPT. A new edit, another ATTEMPT, "CLEAR the directives" or a change of the roster ends it.
+- A refused ATTEMPT adds its line to the directive list and changes nothing else; UNDO and REDO of the edits go on.
+- A new or loaded room has no state before it, and the saved file never has one: after a load UNDO starts afresh.
+- In the file, an ATTEMPT made on edits lists them (`directives[i].edits`, the ones since the last kept ATTEMPT), and `?gen=` makes each ATTEMPT on its own edits. `?gen=` can't rebuild a room that was loaded, nor one whose directives were cleared.
+
+Tests: `mazeLabAttemptUndo.test.js` and the in-app row `maze-lab-attempt-undo`.
 
 ### An edit that would make a room the lab can't open again
 
@@ -178,7 +191,7 @@ UNCERTIFIED — nothing has solved the world now on screen  ·
 
 The per-parameter table for both lab pages (reader, writer, default, and whether the writer writes or deletes each at its default) is generated from the code on **[the reference page](https://peerinfinity.github.io/Archipelago-CC/modules/procgenDocs/reference.html#section-url)** (`frontend/modules/procgenDocs/reference.html`, data `procgenDocs/generated/urlGrammar.js`, by [`generate-procgen-reference.mjs`](../../../../scripts/procgen/generate-procgen-reference.mjs)). Do not copy it here. The general rule: absent means the default, and the writer deletes a parameter at its default and rewrites the rest in place.
 
-**A URL names launch parameters; the payload carries construction.** `?directed=` is retired and refuses by name. `?gen=` and the host's `procgenLab:load` replay the ladder, then `payload.directives`, then `payload.edits`, through the same functions a button press uses (`applyDirective`, `applyEditOp`). An edit is a closed op (`{op: 'setTile' | 'setEntrance' | 'setItem' | 'setObstacle' | 'setBlock' | 'setButton' | 'setFlag' | 'clearEntity', x, y, id?, index?, tile?}`) with every allocated index resolved, so an edited payload reproduces exactly.
+**A URL names launch parameters; the payload carries construction.** `?directed=` is retired and refuses by name. `?gen=` and the host's `procgenLab:load` replay the ladder, then `payload.directives` (each on the `edits` it lists), then `payload.edits`, through the same functions a button press uses (`applyDirective`, `applyEditOp`). An edit is a closed op (`{op: 'setTile' | 'setEntrance' | 'setItem' | 'setObstacle' | 'setBlock' | 'setButton' | 'setFlag' | 'clearEntity', x, y, id?, index?, tile?}`) with every allocated index resolved, so an edited payload reproduces exactly.
 
 What the maze-specific parameters are for:
 
