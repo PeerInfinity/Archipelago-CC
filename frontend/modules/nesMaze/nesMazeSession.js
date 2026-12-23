@@ -70,6 +70,7 @@
 import { createNesEmulator, SPACE_PRG_RAM } from '../nesEmulator/nesEmulator.js';
 import { createApnesHost, MB, ROM_STATE } from '../nesRom/apnesHost.js';
 import { entranceName, ownEntrance } from '../nesRom/exitTable.js';
+import { createNesMazeDrive } from './nesMazeDrive.js';
 
 /** Tape keys (scripts/nesrom/nesMazeDiff.mjs TAPE_KEYS) → the engine layout's input names. */
 const TAPE_KEY_INPUT = Object.freeze({ up: 'N', right: 'E', down: 'S', left: 'W', a: 'WAIT' });
@@ -170,6 +171,7 @@ export function createNesMazeSession(o) {
         resets: 0,
         resyncs: 0,
         arrivals: 0,
+        moves: 0, // S21: how often something other than the ROM moved the player (`follow`)
         get emu() { return emu; },
         get frames() { return emu.frames; },
         romState() { return mb(MB.rom_state); },
@@ -203,19 +205,22 @@ export function createNesMazeSession(o) {
     let waiting = null, sent = null;
     /** An ARRIVE that is out got lost (`settleSent`: a power cycle, a crossing): it is to be sent again. */
     const sendAgain = () => { waiting ??= sent; sent = null; };
+    const goTo = (place) => { waiting = place; s.moves += 1; };
+    /** S21: the console is still on its way to where the app has the player. */
+    s.following = () => waiting !== null || sent !== null || unsettled;
     /** The loads heard while the app answers a move of the ROM, or null. */
     let inAnswer = null;
     s.follow = ({ region, x, y }) => {
         const entrance = T.entranceAt(region, x, y);
         if (entrance === null) return;
-        if (inAnswer) inAnswer.push({ region, entrance }); else waiting = { region, entrance };
+        if (inAnswer) inAnswer.push({ region, entrance }); else goTo({ region, entrance });
     };
     /**
      * The app is told of a move the ROM made. The first load of an exit's target is its answer; any other one inside the call
      * (a loop reset the move set off) moved the player on. A crossing loads nothing the ROM would hear of.
      */
     function tellMove(move, { crossing = false } = {}) {
-        return heedLoads(() => app.moveRegion(move), crossing ? null : move.targetRegion);
+        return heedLoads(() => app.moveRegion(move, { crossing }), crossing ? null : move.targetRegion);
     }
     /** `tell` moves the app's player to `target` (null: with no load); any load but that one is followed. */
     function heedLoads(tell, target) {
@@ -226,7 +231,7 @@ export function createNesMazeSession(o) {
             const loads = inAnswer;
             inAnswer = null;
             if (target !== null && loads[0]?.region === target) loads.shift();
-            if (loads.length) waiting = loads.at(-1);
+            if (loads.length) goTo(loads.at(-1));
         }
     }
 
@@ -371,7 +376,13 @@ export function createNesMazeSession(o) {
     }
 
     /** One emulator frame, then one host pass (attach, event, checks, ring), then the answers it needs. */
-    s.frame = () => { emu.frame(); s.hostPass(); };
+    s.frame = () => {
+        const walk = driving;
+        if (walk) emu.setButtons(walk.pad(hand));
+        emu.frame();
+        s.hostPass();
+        if (walk && walk === driving) walk.after();
+    };
     s.hostPass = () => {
         s.host.poll();
         if (!s.host.attached) return;
@@ -388,7 +399,33 @@ export function createNesMazeSession(o) {
         if (!s.goalReported && s.goal() === 1) { s.goalReported = true; app.goal?.(); }
     };
 
-    s.setButtons = (names) => emu.setButtons(names);
+    /**
+     * The player's pad. ⛓ S21: while an automatic walk drives, the d-pad, A, B and Select do nothing, as the maze's keys do in
+     * the JS view. A button held when the walk ends stays parked until it is let go: the ROM would take it for a new press.
+     */
+    let hand = [], parked = new Set(), driving = null, drive = null;
+    Object.defineProperty(s, 'drive', { get: () => driving }); // null: no walk drives
+    s.setButtons = (names) => {
+        hand = [...names];
+        parked = new Set(hand.filter((b) => parked.has(b)));
+        emu.setButtons(hand.filter((b) => !parked.has(b))); // while a walk drives, each frame puts the walk's own instead
+    };
+    /** S21: the drive to read the room with (`canRead`, `readRoom`, `turns`): the pad stays the player's. */
+    s.reader = () => (drive ??= createNesMazeDrive(s, { built, layout }));
+    /** S21: an automatic walk plays the ROM from now on (nesMazeDrive.js), until `endDrive`. */
+    s.startDrive = () => {
+        s.reader();
+        if (!driving) drive.begin(hand);
+        driving = drive;
+        return drive;
+    };
+    s.endDrive = () => {
+        if (!driving) return;
+        driving.end();
+        driving = null;
+        parked = new Set(hand);
+        emu.setButtons([]);
+    };
 
     function give(id) {
         s.given.set(id, (s.given.get(id) ?? 0) + 1);
@@ -465,6 +502,7 @@ export function createNesMazeSession(o) {
     /** A fresh console on the same ROM (the host notices on its next poll). */
     s.powerCycle = () => {
         emu = createNesEmulator(rom, o.onFrame ? { onFrame: o.onFrame } : undefined);
+        driving?.drop();
     };
     /** §7 reset, as the player's Reset button: the host re-attaches and replays; of the AP side only the player moves (S19). */
     s.reset = () => {
@@ -500,7 +538,10 @@ export function createNesMazeSession(o) {
         const stays = app.staysAt?.() ?? null;
         if (stays && state.room && state.room !== stays.region) return false;
         finishAnswer();
+        // S21: the emulator's pad is no part of a state: a walk's button that is down here would stay down
+        if (driving) emu.setButtons([]);
         emu.loadState(state);
+        driving?.drop();
         crossExit = null; // the loaded step's exit is asked about anew
         waiting = sent = null;
         // before the state's checks and its exit are told: they are this room's. A state from before the first room: later

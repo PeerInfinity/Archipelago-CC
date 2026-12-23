@@ -976,7 +976,13 @@
             "id": "nes-maze-app-goes-with-the-console",
             "enabled": true,
             "category": "NES Maze view",
-            "_comment": "nes-maze-rom S19 (⚖ the maintainer 2026-12-21 5dddbe40, 662fd934): on a small world made in memory, Load state and Reset move the app's player to the console's room by one move each, Build ROM starts the new console in the player's room with none, and a walk of the Playback Bot is refused once with the reason. App, panel and console agree on the region each time. Rides `fast`."
+            "_comment": "nes-maze-rom S19 (⚖ the maintainer 2026-12-21 5dddbe40): on a small world made in memory, Load state and Reset move the app's player to the console's room by one move each, Build ROM starts the new console in the player's room with none, and the Playback Bot walks on from there, out of the exit by one move. App, panel and console agree on the region each time. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-bot-plays",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S21 (⚖ the maintainer 2026-12-21 5dddbe40, 2026-12-22 b8e6fefa): the Playback Bot walks to a check across a split level's border, out of an exit and back, in both views on a small world made in memory; moves, checks, cells and AP state are the same, and Build ROM is off while it walks. Rides `fast`."
         },
         {
             "id": "maze-thing-shows-text",
