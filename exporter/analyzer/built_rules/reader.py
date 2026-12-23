@@ -9,7 +9,7 @@ from .calls import CallReader, Closure, Frame, Made, ProgItems
 from .plain import BINARY, COMPARE, CONTAINERS, KEYS, NUMBER_COMPARE, OP_TEXT, is_option, is_plain, plain
 from .values import (
     Cond, MISSING, Maybe, Num, POISON, Poison, STATE, Sym, TooLarge, add, answer_like, both, choose, compare,
-    constant_node, either, full_node, in_order, is_whole, negate, opaque, plus, simple, to_num)
+    constant_node, either, full_node, in_order, is_whole, negate, never_negative, opaque, plus, simple, to_num)
 
 MAX_STEPS = 200_000
 WRAPPED = types.WrapperDescriptorType
@@ -389,8 +389,14 @@ class BuiltRuleReader(CallReader):
             if isinstance(op, (ast.Div, ast.FloorDiv, ast.Mod)) and (isinstance(right, Sym) or right <= 0):
                 raise Unreadable('a division by the state')
             whole = isinstance(op, (ast.Mult, ast.FloorDiv, ast.Mod)) and is_whole(left) and is_whole(right)
-            return opaque({'type': 'binary_op', 'left': full_node(left), 'op': OP_TEXT[type(op)],
-                           'right': full_node(right)}, [left, right], whole)
+            node = {'type': 'binary_op', 'left': full_node(left), 'op': OP_TEXT[type(op)], 'right': full_node(right)}
+            if isinstance(op, ast.Mod) and not never_negative(left):
+                # -1 % 3 is 2 in Python and -1 on the page. With 3 added and the rest taken again both say 2
+                if not whole:
+                    raise Unreadable('the rest of a fraction that can be negative')
+                node = {'type': 'binary_op', 'left': {'type': 'binary_op', 'left': node, 'op': '+',
+                                                      'right': full_node(right)}, 'op': '%', 'right': full_node(right)}
+            return opaque(node, [left, right], whole)
         sets = (set, frozenset, KEYS)
         if isinstance(op, (ast.BitOr, ast.BitAnd, ast.Sub)) and type(left) in sets and type(right) in sets:
             a, b = (frozenset(plain(v, 'a set')) for v in (left, right))
@@ -431,7 +437,7 @@ class BuiltRuleReader(CallReader):
         if isinstance(op, (ast.In, ast.NotIn)) and type(right) in (list, tuple, set) \
                 and any(isinstance(v, Maybe) for v in right):
             plain(left, 'in')  # compared below by Python's own ==
-            found = either(*[(v.guard if plain(v.value, 'in') == left else False) if isinstance(v, Maybe)
+            found = either(*[(self.present(v) if plain(v.value, 'in') == left else False) if isinstance(v, Maybe)
                              else plain(v, 'in') == left for v in in_order(right)])
             return found if isinstance(op, ast.In) else negate(found)
         if isinstance(op, (ast.In, ast.NotIn)):

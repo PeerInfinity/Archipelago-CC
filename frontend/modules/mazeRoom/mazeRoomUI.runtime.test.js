@@ -119,7 +119,7 @@ function panel({ nes = false } = {}) {
         const screen = fakeEl('div'); screen.className = 'nes-maze-view';
         const controls = fakeEl('div'); controls.className = 'nes-maze-controls';
         const keys = fakeEl('div'); keys.className = 'nes-maze-keys';
-        ui._nesView = { rootElement: screen, controlsElement: controls, keysElement: keys };
+        ui._nesView = { rootElement: screen, controlsElement: controls, keysElement: keys, asked: 0, showBuildButton() { this.asked += 1; } };
     } else {
         ui._nesView = null;
     }
@@ -196,6 +196,9 @@ describe('NES view: the screen first, everything else in sections', () => {
         const saved = JSON.parse(store.get('mazeRoom_view'));
         expect(saved.expandedSections).toEqual(['nesKeys']);
         expect(saved.collapsedSections).toEqual(['nesRom']);
+        const { asked } = ui._nesView;
+        ui._renderNow(); // a walk's start and end render the panel: Build ROM is off or on from then
+        expect(ui._nesView.asked).toBe(asked + 1);
         const again = panel({ nes: true });
         again._loadFromLocalStorage();
         again._renderNow();

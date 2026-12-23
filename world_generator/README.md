@@ -119,6 +119,9 @@ without a local copy of the rules.
 - The document's options are the slot's rolled values, and a world with
   `option_effects` (Seedling Playthrough) gets them resolved in the document,
   as the exporter resolves them.
+- A world whose entrances were shuffled (`entrance_shuffle`, below) sends the
+  document with the layout written in, and always sends the layout itself as
+  `entrance_layout`, also when the document is over the cap or the cap is 0.
 - The exporter does not copy `worldgen_rules` into an export's
   `world[p].slot_data` (the export is itself a rules document).
 - Package files are read with `pkgutil.get_data`, never `open()` on a path
@@ -245,15 +248,32 @@ The generator expands helper function references into self-contained rules, maki
 
 A rules.json may declare what the world's own options do, in `world[<player>].option_effects` (next to the
 `option_definitions` that create the options). The document's rules stay the defaults; the effects act only in
-the generated world, and an export resolves them to constants. Two kinds:
+the generated world, and an export resolves them to constants. Three kinds:
 
 - `item_count` `{option, item, count}`: every `Has(item, count)` becomes `Has(item, FromOption(<Option>))`, and
   `generate_early` refuses, by name, a value larger than the pool holds.
 - `location_items` `{option, value, item, locations}`: while the option holds `value`, the listed locations hold
   `item` instead of their canonical item, and the pool trades one for one.
+- `entrance_shuffle` `{option, target_groups, exits: [{exit, reverse, group, place, label}], fixed: [{exit, reverse, group}],
+  source}`: while the option is on,
+  `connect_entrances` re-joins the listed exits with Archipelago's generic entrance randomizer, always coupled (there
+  is no field to turn that off, and an unknown field is refused). A layout is drawn again, up to `MAX_DRAWS` times from
+  the player's own random stream, when the start reaches fewer locations than in the original layout, the world's
+  own items no longer reach every location, or an entrance leads back into the place it leaves (two exits with one
+  `place` stand in the same place; the producer says which). The spoiler lists the pairs. The option needs `randomize_items`:
+  `generate_early` stops with one sentence that names both. The mechanism is `ext_template/_entrance_shuffle.py`,
+  copied into the package.
+  The layout is told in the shapes a rules document already has for an entrance randomization (`er` on each exit, the
+  slot's `entrance_randomization` block): a rules export carries both, and so does the document in the slot data. The
+  slot data's `entrance_layout` = `{format, option, er, entrance_randomization}` (`er` keyed by exit name) lets a client
+  lay out rules of its own (`frontend/modules/procgenCore/entranceLayout.js`). When Universal Tracker generates the
+  world again, `interpret_slot_data` hands it the slot data and the world takes that layout instead of drawing one.
 
 The block is opt-in: a document without it generates byte for byte as before. Seedling Playthrough's
-`seals_required` and `boss_location_items` are the first use (`_template_option_effects.py`).
+`seals_required`, `boss_location_items` and `shuffle_staircases` are the first use (`_template_option_effects.py`).
+
+A `toggle` in `option_definitions` may carry a `description`: the player's text, written into the option's docstring
+(so into the yaml template) and into the package's game page.
 
 ### State Counter Detection
 
@@ -261,6 +281,9 @@ Automatically detects counter item patterns like:
 - `"50 coins"` - Space-prefixed format
 - `"5 REP"` - Numeric + uppercase suffix
 - `"50 Rupees"` - Numeric + title case suffix
+
+Any other counter comes from the `additive` entries of the document's `progression_mapping`, which say how much each
+item adds. The generated world gets them as `counter_items`, and its `collect()` and `remove()` follow them.
 
 ## Key Classes
 

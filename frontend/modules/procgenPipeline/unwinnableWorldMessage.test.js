@@ -38,7 +38,7 @@ async function edited(seed, key) {
 /** The panel over `env`: its own methods, with nothing drawn and nothing loaded. */
 function panel(env) {
     const ctx = Object.create(ProcgenPipelineUI.prototype);
-    Object.assign(ctx, { mode: 'sphereGrowth', params: {}, scenario: {}, substrateQuotas: {}, message: '', warning: '', result: null });
+    Object.assign(ctx, { mode: 'sphereGrowth', regionLibraries: [], params: {}, scenario: {}, substrateQuotas: {}, message: '', warning: '', result: null });
     Object.assign(ctx, {
         render() {}, _updateProgressEl() {}, _onGenerationProgress() {}, _saveToLocalStorage() {}, async _loadWorldContent() {},
     });

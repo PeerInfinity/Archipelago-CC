@@ -48,7 +48,7 @@ Every group after Identity is optional; consumers check for the fields they need
 | `getPlaybackController` | `() → PlaybackController \| null` | Used by the playback bot and the loops `customQueue` action. `null` means no panel is mounted and the caller does nothing; an entry without the field has no bot. |
 | `playbackScope` | string (optional) | The condition the controller walks under, for an entry whose controller works only in some configurations. The capability chart's "The Playback Bot can walk it" cell is then ◐ with this text instead of ✓. `flash_seedling_gen`: `with the Flash Panel's JS runtime`. |
 
-A **PlaybackController** has `play(rateHz?)`, `stop()`, `step()`, `instant()`, `reset()`, `setRate(rateHz)`, `walkTo(target)` with target `{ kind: 'location'|'exit'|'tile', name?, region?, x?, y? }`, and optional `replayActions(actions, { onComplete, onRefused, departureExitId, instant })`, which replays a visit's interior and then crosses `departureExitId` itself. A controller that cannot play the recording may call `onRefused(reason)`, at once or later: the queue stops with the reason instead of waiting for the player. Optional `hasGoal(region)` (the maze has it): is a walk under way there; `undefined` for a region the controller doesn't show. Methods return `void` or `Promise<void>`; progress comes back as `user:locationCheck` / `user:regionMove` events. Iframe substrates implement it as a host-side proxy to a bridge in the iframe.
+A **PlaybackController** has `play(rateHz?)`, `stop()`, `step()`, `instant()`, `reset()`, `setRate(rateHz)`, `walkTo(target)` with target `{ kind: 'location'|'exit'|'tile', name?, region?, x?, y? }`, and optional `replayActions(actions, { onComplete, onRefused, departureExitId, instant })`, which replays a visit's interior and then crosses `departureExitId` itself. A controller that cannot play the recording may call `onRefused(reason)`, at once or later: the queue stops with the reason instead of waiting for the player. Optional `hasGoal(region)` (the maze has it): is a walk under way there; `undefined` for a region the controller doesn't show. Optional `isReplaying()` (the maze has it too): `false` once a replay has ended or stopped, so the Loops gate doesn't say that the queue is playing the room. Methods return `void` or `Promise<void>`; progress comes back as `user:locationCheck` / `user:regionMove` events. Iframe substrates implement it as a host-side proxy to a bridge in the iframe.
 
 An optional `setInstant(on)` is called by the Playback Bot before each `walkTo`, with `true` when the bot is in Instant mode. It is for a controller whose walk is a request to its game, which must know the pace when the request goes out: the mystery controller asks the page's careful reader for one question, in one burst when `on`. The clock commands (`instant()`, `step()`) only follow the walk. No other controller has it.
 
@@ -289,13 +289,16 @@ A **region library** stores a generated region as an entry and re-instantiates i
 | Field | Meaning |
 |-------|---------|
 | `captureLibraryEntry(region, meta)` | Turn a region into an entry. The maze stores geometry only (`carried_rules: null`); bounce and cloudberry store their rules verbatim (`carried_rules`). |
+| `librarySaveLeavesOut(region)` | What `captureLibraryEntry` leaves out of this live region, in plain words, `[]` for nothing. "Save to library ▸" adds it to its line (`procgenPipeline/libraryEntryLoss.leftOutSentence`). The maze's is `mazeRoom/mazeSavedRoom.js`. |
 | `instantiateLibraryEntry(entry, ctx)` | Rebuild a region from an entry for a slot, drawing no rng. |
 | `instantiateLibraryEntryForSpecs(entry, ctx)` | Requirement-aware variant, used by sphere placement (`buildSphereLibraryRegion`) and the APWorld editor's *Library entry* source (`apworldEditor/regionRegenerate.js`): relabels openings onto the slot's sides and reassigns items. A zone substrate returns what each exit needs as `exitPaths` or `exitRules`, by side; the editor refuses an entry that leaves one unsaid. |
 | `libraryEntryRefusal(entry, ctx)` | Why `instantiateLibraryEntryForSpecs` would refuse this entry for `ctx`, or `null`. The editor's picker disables such entries, and the engine's sphere library source does not pick them; there `ctx` also carries `entranceSide`, `entryGate`, `exitPlans` and `slot` (what the plan says the player holds, `procgenPipeline/librarySlotFit.js`), and the answer is one of that file's `SLOT_MISS` (`{stage, reason}`) instead of a sentence. Maze, bounce and Cloudberry check there that the player can get back out, reach the node's items and go on to every child. |
 | `libraryEntryLoss(entry)` | What a placed copy of this entry would lose in a finished world, whatever the place, or `null`: `{parts, unnamed, handRules}` (plain words, fields without a plain word, and whether its hand rules would go unused). Sphere growth, the shuffled spiral and the editor don't use such an entry and say why in the sentence of `procgenPipeline/libraryEntryLoss.js`. The maze writes and reads the room back to find out (`mazeRoom/mazeLostParts.js`); a substrate without the field is asked nothing. |
 | `regionLoss(region)` | The same question for a live region of the world, which goes into the file as it is: the same answer, or `null`. The pipeline's Compile stops on it (`procgenPipelineEngine.regionLossRefusal`, three rooms by name, then a count), and "Save to library ▸" refuses. The maze's is `mazeRoom/mazeWorldLoss.js`. |
+| `tilePacksOf(payload)` | The packs of the special tiles in a room's payload, `[]` when none. The world's file names those it doesn't name anyway, for their pictures only (`procgen_metadata[p].tilePacks`, `concepts.md`). |
 | `validateLibraryEntry(entry)` | Refuse an entry this substrate cannot instantiate. |
 | `instantiateAtlasEntryForSpecs(entry, ctx)` | Instantiate a region-atlas entry (a piece of a real map): rules come with the entry, surplus exits are pruned, locations keep their names. |
+| `lockExit(world, exit_id, rule)` | Put `rule` as a lock on an exit's cell of a placed library or atlas room. Sphere growth calls it for every exit the plan charges for (`lockPlannedExits`). Without it the rule stands in the world's file only. Returns the lock, or `null` when the cell has it already or holds a thing that stays. |
 
 `regionLibraryValidator.js` keeps its own `LIBRARY_V1_SUBSTRATES` list because it runs with nothing registered; `procgenCore/sidecarFieldsRegistry.test.js` checks it against the registry.
 
@@ -330,7 +333,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 129 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 132 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -393,7 +396,7 @@ Groups are this document's own § headings, matched to a field by the section th
 
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `loopBot` | {onStop, planLoop} | — | — | — | — | — | — | — | — | — | — |
+| `loopBot` | {onStop, owesAnswer, planLoop} | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport` | 8 keys | 8 keys | 9 keys | 5 keys | 5 keys | 9 keys | 7 keys | 8 keys | 9 keys | 9 keys | 8 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
@@ -522,7 +525,10 @@ Groups are this document's own § headings, matched to a field by the section th
 | `instantiateLibraryEntryForSpecs` | — | fn | fn | — | — | — | fn | — | — | — | — |
 | `libraryEntryLoss` | — | — | — | — | — | — | fn | — | — | — | — |
 | `libraryEntryRefusal` | — | fn | fn | — | — | — | fn | — | — | — | — |
+| `librarySaveLeavesOut` | — | — | — | — | — | — | fn | — | — | — | — |
+| `lockExit` | — | — | — | — | — | — | fn | — | — | — | — |
 | `regionLoss` | — | — | — | — | — | — | fn | — | — | — | — |
+| `tilePacksOf` | — | — | — | — | — | — | fn | — | — | — | — |
 | `validateLibraryEntry` | — | fn | fn | — | — | — | fn | — | — | — | — |
 
 **Build-time — driver-facing adapter hooks (bounce, cloudberry, jta, noiz2sa, and the maze's panel subset)**

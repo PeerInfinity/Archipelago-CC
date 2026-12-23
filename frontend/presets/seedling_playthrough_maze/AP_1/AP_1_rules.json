@@ -7546,7 +7546,42 @@
             }
           }
         ],
-        "locations": []
+        "locations": [
+          {
+            "name": "L62 flag 0: lightpole@120,200 cleared (from level_62)",
+            "id": null,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Ghost Spear"
+              }
+            },
+            "item": {
+              "name": "L62 flag 0: lightpole@120,200 cleared",
+              "player": 1,
+              "advancement": true,
+              "type": "Event"
+            },
+            "locked": true,
+            "event": true,
+            "event_id": "flag:L62:0",
+            "event_kind": "game_state",
+            "obstacle": {
+              "level": 62,
+              "tag": 0,
+              "class": "lightpole",
+              "x": 120,
+              "y": 200
+            },
+            "action": {
+              "verb": "lit by a Spear thrust",
+              "item": "hasSpear"
+            },
+            "side": "level_62",
+            "across": [],
+            "credit_of": "L62 flag 0: lightpole@120,200 cleared"
+          }
+        ]
       },
       "level_63__r0c1": {
         "name": "level_63__r0c1",
@@ -7650,6 +7685,40 @@
             },
             "side": "level_63__r0c1",
             "across": []
+          },
+          {
+            "name": "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)",
+            "id": null,
+            "access_rule": {
+              "rule": "Has",
+              "args": {
+                "item_name": "Ghost Spear"
+              }
+            },
+            "item": {
+              "name": "L63 flag 1: lightpole@64,88 cleared",
+              "player": 1,
+              "advancement": true,
+              "type": "Event"
+            },
+            "locked": true,
+            "event": true,
+            "event_id": "flag:L63:1",
+            "event_kind": "game_state",
+            "obstacle": {
+              "level": 63,
+              "tag": 1,
+              "class": "lightpole",
+              "x": 64,
+              "y": 88
+            },
+            "action": {
+              "verb": "lit by a Spear thrust",
+              "item": "hasSpear"
+            },
+            "side": "level_63__r0c1",
+            "across": [],
+            "credit_of": "L63 flag 1: lightpole@64,88 cleared"
           }
         ]
       },
@@ -15675,7 +15744,7 @@
         "classification": "progression",
         "event": true,
         "type": "Event",
-        "max_count": 1
+        "max_count": 2
       },
       "L63 flag 1: lightpole@64,88 cleared": {
         "name": "L63 flag 1: lightpole@64,88 cleared",
@@ -15686,7 +15755,7 @@
         "classification": "progression",
         "event": true,
         "type": "Event",
-        "max_count": 1
+        "max_count": 2
       },
       "L63 flag 6: lightpole@48,272 cleared": {
         "name": "L63 flag 6: lightpole@48,272 cleared",
@@ -15835,8 +15904,8 @@
       "L40 flag 1: wandlock@176,80 cleared": 1,
       "L40 flag 7: wandlock@208,128 cleared": 1,
       "L40 flag 12: wandlock@480,560 cleared": 1,
-      "L62 flag 0: lightpole@120,200 cleared": 1,
-      "L63 flag 1: lightpole@64,88 cleared": 1,
+      "L62 flag 0: lightpole@120,200 cleared": 2,
+      "L63 flag 1: lightpole@64,88 cleared": 2,
       "L63 flag 6: lightpole@48,272 cleared": 1,
       "L63 flag 7: lightpole@112,272 cleared": 1,
       "L65 flag 0: lightpole@128,168 cleared": 1,
@@ -61546,7 +61615,8 @@
               },
               "activates": "lit_120_200",
               "at": "7,13",
-              "opened_by": "L62 flag 0: lightpole@120,200 cleared",
+              "event": "L62 flag 0: lightpole@120,200 cleared",
+              "side": "level_62",
               "color": "#d8c84a"
             }
           },
@@ -62036,7 +62106,8 @@
               },
               "activates": "lit_64_88",
               "at": "4,6",
-              "opened_by": "L63 flag 1: lightpole@64,88 cleared",
+              "event": "L63 flag 1: lightpole@64,88 cleared",
+              "side": "level_63__r0c1",
               "color": "#d8c84a"
             },
             "pole_48_272": {
@@ -88836,6 +88907,8 @@
           },
           "new_accessible_locations": [
             "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)",
+            "L62 flag 0: lightpole@120,200 cleared (from level_62)",
+            "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)",
             "L63 flag 6: lightpole@48,272 cleared",
             "L63 flag 7: lightpole@112,272 cleared",
             "L65 flag 0: lightpole@128,168 cleared",
@@ -88934,6 +89007,48 @@
         "1": {
           "new_inventory_details": {
             "base_items": {
+              "L62 flag 0: lightpole@120,200 cleared": 1
+            },
+            "resolved_items": {
+              "L62 flag 0: lightpole@120,200 cleared": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "L62 flag 0: lightpole@120,200 cleared (from level_62)"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "8.5",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
+              "L63 flag 1: lightpole@64,88 cleared": 1
+            },
+            "resolved_items": {
+              "L63 flag 1: lightpole@64,88 cleared": 1
+            }
+          },
+          "new_accessible_locations": [],
+          "new_accessible_regions": [],
+          "sphere_locations": [
+            "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)"
+          ]
+        }
+      }
+    },
+    {
+      "type": "state_update",
+      "sphere_index": "8.6",
+      "player_data": {
+        "1": {
+          "new_inventory_details": {
+            "base_items": {
               "L63 flag 6: lightpole@48,272 cleared": 1
             },
             "resolved_items": {
@@ -88950,7 +89065,7 @@
     },
     {
       "type": "state_update",
-      "sphere_index": "8.5",
+      "sphere_index": "8.7",
       "player_data": {
         "1": {
           "new_inventory_details": {
@@ -88971,7 +89086,7 @@
     },
     {
       "type": "state_update",
-      "sphere_index": "8.6",
+      "sphere_index": "8.8",
       "player_data": {
         "1": {
           "new_inventory_details": {
@@ -88992,7 +89107,7 @@
     },
     {
       "type": "state_update",
-      "sphere_index": "8.7",
+      "sphere_index": "8.9",
       "player_data": {
         "1": {
           "new_inventory_details": {
@@ -89013,7 +89128,7 @@
     },
     {
       "type": "state_update",
-      "sphere_index": "8.8",
+      "sphere_index": "8.10",
       "player_data": {
         "1": {
           "new_inventory_details": {
@@ -89034,7 +89149,7 @@
     },
     {
       "type": "state_update",
-      "sphere_index": "8.9",
+      "sphere_index": "8.11",
       "player_data": {
         "1": {
           "new_inventory_details": {

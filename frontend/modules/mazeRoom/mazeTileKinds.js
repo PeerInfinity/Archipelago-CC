@@ -54,6 +54,7 @@ import {
     BLOCKED_PASS, WRITTEN_TILE_KIND_PASSES, entryGateOf, tileKindDirsAt, tileKindGateId, tileKindNeedsAt, tileKindPassAt,
     tileKindsList,
 } from './mazeSerializer.js';
+import { thingsDeserializer } from './mazeThings.js';
 
 /** The payload field. */
 export const TILE_KINDS_FIELD = 'tileKinds';
@@ -180,10 +181,12 @@ export function withTileKinds(world, payload) {
     return world;
 }
 
-/** The engine's deserializer, then the payload's placed kinds. */
-export function deserializeMazeWorldWithKinds(payload, opts) {
-    return withTileKinds(opts === undefined ? deserializeMazeWorld(payload) : deserializeMazeWorld(payload, opts), payload);
-}
+/**
+ * How the maze lab reads a room: the engine's deserializer, then the payload's placed kinds and its characters, objects and
+ * notes (⚖ the maintainer 2026-12-22: the lab keeps them).
+ */
+export const deserializeMazeWorldWithKinds = thingsDeserializer((payload, opts) => withTileKinds(
+    opts === undefined ? deserializeMazeWorld(payload) : deserializeMazeWorld(payload, opts), payload));
 
 /** The registry entry's `deserializeWorld` wrapper (the `thingsDeserializer` pattern). */
 export const tileKindsDeserializer = (deserialize) => (payload, ...rest) => withTileKinds(deserialize(payload, ...rest), payload);

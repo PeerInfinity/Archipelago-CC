@@ -14,7 +14,8 @@ import { kindTurningOf } from './mazeTileKinds.js';
  * kinds (`view.tileKinds`, else `view.tileArt.tileKinds`). A sibling of `drawWorld` (the `mazeThingOverlay` pattern),
  * so a world with no placed kind draws NOTHING here and every view's op log is unchanged. Skipped like a thing: under
  * the fog until seen, and on the player's cell. `view`: `{ tilePx, playerPos, fogEnabled, isTileVisible, tileArt,
- * tileKinds, offX?, offY? }`. Returns `[{ x, y, kind, as }]`, `as` the chain's step.
+ * tileKinds, offX?, offY?, packArt? }`; `packArt(kind)`: what a kind the stack doesn't declare is drawn from
+ * (`mazeTilePacks.js`). Returns `[{ x, y, kind, as }]`, `as` the chain's step.
  * ⛓ LEDGE-1 — a one-way kind's art is turned by the cell's baked turn (`placedTurn`): one change for the panel, the lab
  * and the Region Map (`mazeCompositeMap`). Turn 0 adds no op.
  */
@@ -27,8 +28,11 @@ export function drawMazeTileKinds(ctx, world, view) {
     for (const { x, y, kind, dirs } of list) {
         if (view.fogEnabled && !view.isTileVisible(x, y)) continue;
         if (view.playerPos && view.playerPos.x === x && view.playerPos.y === y) continue;
-        const as = drawMazeTile(ctx, view.tileArt ?? null, kind, (view.offX ?? 0) + x * px, (view.offY ?? 0) + y * px, px,
-            { ...mazeTileKind(kind, { tileKinds: declared }), turn: placedTurn(declared, kind, dirs) });
+        const own = view.packArt && !Object.hasOwn(declared ?? {}, kind) ? view.packArt(kind) : null;
+        if (own === undefined) continue; // its pack is still loading: no box that the load would replace
+        const kinds = own?.tileKinds ?? declared;
+        const as = drawMazeTile(ctx, (own ? own.tileArt : view.tileArt) ?? null, kind, (view.offX ?? 0) + x * px, (view.offY ?? 0) + y * px, px,
+            { ...mazeTileKind(kind, { tileKinds: kinds }), turn: placedTurn(kinds, kind, dirs) });
         out.push({ x, y, kind, as });
     }
     return out;

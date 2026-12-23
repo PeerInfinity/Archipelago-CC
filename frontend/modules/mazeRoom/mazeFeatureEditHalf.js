@@ -12,6 +12,7 @@
  * group). ⛓ F4 filled its five halves' tool, ops and format, and declared the tool and ops F3 had built for its two
  * (and `entry_gate`'s format, the engine's own check). ⛓ F5 filled held_door, button, latching_button,
  * one_sided_lock, arrow_trap and pulser. ⛓ F6 filled block_sink, and lava_pull (lab-maze-pull-tool). A filled slot names its code, `{modules: {<module>: [<export>, …]}}`, resolved by the contract.
+ * ⛓ F8 filled rule_gate.
  * ⛓ DRAW-FILL-1: every `draw` slot is filled from lab slice F2's table (`mazeLabFeatureDraw.FEATURE_DRAW`, keyed by
  * these ids): `byWorld` for what `mazeRoomRender.drawWorld` draws, `byLab(fn)` for an F2 export drawn by the lab-only
  * pass `drawLabFeatures`, and `onCell: false` (with the export that shows it instead) for a feature drawn on no cell.
@@ -44,6 +45,9 @@ const byStrikeTool = { modules: { mazeLabStrikeTools: ['createLabStrikeTool'], m
 const byMechanismTool = { modules: { mazeLabMechanismTools: ['createLabMechanismTool'], mazeLabFeatureTools: ['createLabFeatureTool'] } };
 /* ⛓ F6 lab-maze-hazards: places where blocks sink and traps that pull you in. */
 const byHazardTool = { modules: { mazeLabHazardTools: ['createLabHazardTool'], mazeLabFeatureTools: ['createLabFeatureTool'] } };
+/* ⛓ F8 lab-maze-rule-locks: a lock with its own rule. Its checks run at the press: no half-made rule reaches the room. */
+const byRuleLockTool = { modules: { mazeLabRuleLockTools: ['createLabRuleLockTool'], mazeLabFeatureTools: ['createLabFeatureTool'] } };
+const ruleLockFormat = { modules: { mazeRuleLocks: ['ruleProblem', 'ruleLockRefusal'] } };
 /* ⛓ the check a save runs on them, for what the engine's loader accepts silently. */
 const mechanismFormat = { modules: { mazeMechanisms: ['mechanismProblems'] } };
 /* ⛓ F6 lab-maze-pull-tool: the check that really runs on a trap that pulls you in — every finished press asks the loader of the place
@@ -135,6 +139,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
          * (F5) makes them, not F8. */
         fields: [{ lib: 'obstacleLib', keys: ['clear_set_type', 'clear_rule', 'display'], match: (e) => e.clear_set_type === 'rule' && e.kind === undefined }],
         tile: 'cell', exports: ['extractPathsAndObstacles'], claimsCells: false, derivation: 'rule_gate', tools: 'F8',
+        tool: byRuleLockTool, ops: ['setRuleLock'], format: ruleLockFormat,
         draw: byWorld,
     }),
     held_door: half({

@@ -35,9 +35,20 @@
  *
  * Every dependency is injected, so the runner is exercised in vitest without the app.
  */
+import { isPanelMove } from '../loops/loopModeExemptions.js';
 import { DEFAULT_MANA_STRATEGY, availableTasks, planNextLoop } from './loopDriver.js';
 
 const RETRY_MS = 1000;
+
+/**
+ * ⛓ AN ANSWER OWED (MYSTERY-BOT-WAITS; ⚖ the maintainer 2026-12-22, 71e1527d, "A: bot waits"). A substrate that asked
+ * its game for something outside the queue (`loopBot.owesAnswer`: the mystery page solving a question) may get the
+ * answer just as a loop ends; planned at once, the next loop was played after the case was already won (CI: 8 of 60
+ * Count at Ten runs). So when a loop ends, the runner waits while the answer is owed, `ANSWER_WAIT_MS` at most (then
+ * plans as before), asking again every `ANSWER_POLL_MS` after a flush of the worker's snapshot.
+ */
+export const ANSWER_WAIT_MS = 5000;
+const ANSWER_POLL_MS = 100;
 
 /**
  * The queue `existing` with the continuation `rest` appended (AN-3b): each appended move's `instanceNumber` follows the
@@ -112,6 +123,7 @@ export class LoopModeRunner {
      * @param {() => {substrateId: string, planLoop: Function}|null} [deps.substrateLoopPlanner]  a substrate's own plan
      * @param {() => object|null} [deps.getSnapshot]       the latest state snapshot (inventory, checkedLocations)
      * @param {(lines: string[], plan: object) => void} [deps.onReasoning]   a substrate plan's reasoning lines
+     * @param {() => number} [deps.now]                    the clock of the answer wait (default Date.now)
      */
     constructor(deps) {
         this._d = deps;
@@ -134,6 +146,16 @@ export class LoopModeRunner {
         this._noYield = new Set();
         this._lastPlan = null;
         this._replans = 0;
+        // ⛓ THE RUN (BOT-STOP-START; ⚖ the maintainer 2026-12-23, bd61fad4: "Build it now"). Every start and stop begins a new
+        // run number; a step deferred behind a flush (a promise: not cancellable like the timer) goes on only in the run
+        // that made it. A Stop and a new Start while one was pending left two plan chains running.
+        this._run = 0;
+    }
+
+    /** `fn`, to be called later, wrapped so it runs only while this same run is active (see `_run`). */
+    _inThisRun(fn) {
+        const run = this._run;
+        return (...args) => { if (this._active && this._run === run) fn(...args); };
     }
 
     isActive() { return this._active; }
@@ -145,6 +167,7 @@ export class LoopModeRunner {
     /** Start playing loops; `{once: true}` plays exactly one (the bot's Step). */
     start({ once = false } = {}) {
         if (this._active) return;
+        this._run += 1;
         this._active = true;
         this._freshLoopMana = null;
         this._once = once;
@@ -160,6 +183,7 @@ export class LoopModeRunner {
     stop() {
         const wasActive = this._active;
         this._active = false;
+        this._run += 1;
         this._clearWait();
         if (this._timer) clearTimeout(this._timer);
         this._timer = null;
@@ -186,6 +210,35 @@ export class LoopModeRunner {
     }
 
     _status(text) { this._d.onStatus?.(text); }
+
+    /**
+     * `then()` once the substrate's game owes no answer (`owesAnswer`), or after `ANSWER_WAIT_MS`: see the constant.
+     * A substrate without the hook, or one owing nothing, goes on at once (synchronously).
+     */
+    _whenAnswered(then) {
+        const d = this._d;
+        const substrate = d.substrateLoopPlanner?.() ?? null;
+        if (typeof substrate?.owesAnswer !== 'function') { then(); return; }
+        const now = d.now ?? Date.now;
+        const owes = () => {
+            try {
+                return substrate.owesAnswer({ checkedLocations: d.getSnapshot?.()?.checkedLocations ?? [] }) === true;
+            } catch {
+                return false;
+            }
+        };
+        const until = now() + ANSWER_WAIT_MS;
+        const step = this._inThisRun(() => {
+            if (!owes() || now() >= until) { then(); return; }
+            this._timer = setTimeout(() => {
+                this._timer = null;
+                const flush = d.flush?.();
+                if (flush && typeof flush.then === 'function') flush.then(step, step);
+                else step();
+            }, ANSWER_POLL_MS);
+        });
+        step();
+    }
 
     /**
      * How the queue plays a region: 'plain' (no substrate — the queue's entries run as they are), 'playback' (a
@@ -414,13 +467,30 @@ export class LoopModeRunner {
         // was not asked to — a maze explore, a bounce leg). The queue would follow it with blocks the runner never
         // set; end the loop instead and plan again from the start.
         const planned = new Set(regions);
-        const onRegionChanged = (data) => {
-            if (!this._active || data?.fromReset) return;
-            const to = data?.newRegion;
-            if (!to || planned.has(to)) return;
+        const leftPlan = (to) => {
             this._freshLoopMana = null;
             loopState.stopProcessing?.();
             ended(`left the plan for ${to}`);
+        };
+        // ⛓ A PLANNED region, but not the one the queue wanted (⚖ the maintainer 2026-12-22, f53204c9): the queue pauses
+        // until the next loop, and the runner begins one, when a PANEL's click moved the player there. Not on every such
+        // pause: the bot's own walk can end in a wrong planned region too, and a new loop would do the same again for
+        // ever. The two events come in one dispatch, in either order; neither is kept for a later one.
+        let seen = {};
+        const note = (part) => {
+            Object.assign(seen, part);
+            if (seen.clicked && seen.clicked === seen.paused) leftPlan(seen.clicked);
+            else queueMicrotask(() => { seen = {}; });
+        };
+        const onRegionChanged = (data) => {
+            if (!this._active || data?.fromReset) return;
+            const to = data?.newRegion;
+            if (!to) return;
+            if (planned.has(to)) note({ clicked: isPanelMove(data) ? to : null });
+            else leftPlan(to);
+        };
+        const onQueuePaused = (data) => {
+            if (this._active && planned.has(data?.actualRegion)) note({ paused: data.actualRegion });
         };
         const onActionCompleted = () => {
             if (!this._active) return;
@@ -451,10 +521,11 @@ export class LoopModeRunner {
             if (why) this._status(`loop ${this._loops} ended early (${why}): ${plan.reason}`);
             // Deferred: the out-of-mana reset publishes BEFORE loops pauses itself. And planned only once the
             // worker's snapshot holds this loop's check — planned at once, the same check came round again.
-            const next = () => { this._timer = setTimeout(() => { this._timer = null; this._runLoop(); }, 0); };
+            const next = this._inThisRun(() => { this._timer = setTimeout(() => { this._timer = null; this._runLoop(); }, 0); });
             const flush = d.flush?.();
-            if (flush && typeof flush.then === 'function') flush.then(next, next);
-            else next();
+            const answered = this._inThisRun(() => this._whenAnswered(next));
+            if (flush && typeof flush.then === 'function') flush.then(answered, answered);
+            else answered();
         };
         // A substrate plan whose queue ends with mana left may CONTINUE the loop (`_continuation`), after the worker's
         // snapshot has settled (the last act's item arrives a moment after its check). Every other plan ends here.
@@ -462,8 +533,7 @@ export class LoopModeRunner {
             if (!this._active) return;
             this._freshLoopMana = null; // a queue that ran to its end was played
             if (!substrate) { ended(); return; }
-            const decide = () => {
-                if (!this._active) return;
+            const decide = this._inThisRun(() => {
                 let next = null;
                 try {
                     next = this._continuation(substrate, gameState, plan);
@@ -479,7 +549,7 @@ export class LoopModeRunner {
                 shown = this._progressText(plan, loopState, gameState);
                 this._status(shown);
                 loopState.resumeProcessing?.();
-            };
+            });
             const flush = d.flush?.();
             if (flush && typeof flush.then === 'function') flush.then(decide, decide);
             else decide();
@@ -495,6 +565,7 @@ export class LoopModeRunner {
         }));
         this._unsubs.push(d.subscribe('loopState:actionCompleted', onActionCompleted));
         this._unsubs.push(d.subscribe('gameState:regionChanged', onRegionChanged));
+        this._unsubs.push(d.subscribe('loopState:queuePausedUntilReset', onQueuePaused));
         // Loops' named stop for a Bot block whose walk cannot happen: say why, and try again next loop.
         this._unsubs.push(d.subscribe('loopState:botWalkFailed', (data) => {
             this._clearWait();

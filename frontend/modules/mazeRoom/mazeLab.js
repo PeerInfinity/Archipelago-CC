@@ -105,7 +105,7 @@ import {
 import {
     DEFAULT_MAZE_BUDGET, MAZE_DEFAULTS, MAZE_PALETTE, MAZE_SKELETON_KINDS, assertMazeBudget,
     deserializeMazeLevel, generateMazeLevel, mazeCostRecords, mazeModel, mazeOracle,
-    requireOutcome, serializeMazeLevel, startStateFor, worldsEqual,
+    requireOutcome, serializeMazeLevel, startStateFor,
 } from './procgenMaze.js';
 /**
  * ⛓⛓⛓ S1 — **THE PAGE REPLAYS A WALK THROUGH THE SUBSTRATE'S OWN EXECUTOR.**
@@ -118,6 +118,8 @@ import {
 import { moveEntry } from './mazeKeys.js';
 import { executeMazeEntry, expandEntries, isExitRefused, isRefused } from './mazeQueueExecutor.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { finishThings } from './mazeLabThings.js';
+import { savedThingsSerializer, thingsDeserializer } from './mazeThings.js';
 import { roomLoadError } from './mazePressRefusal.js';
 import { SEED_MAX, rngFor } from './procgenRng.js';
 /**
@@ -1070,6 +1072,7 @@ export function applyDirective(state, spec, index) {
          */
         rowBase: { directive: index + 1, step: state.step, try: null },
     });
+    const made = (state.edits ?? []).map((e) => ({ op: e.op }));
     const recorded = Object.freeze({
         template: base.name,
         instance: template.instance,
@@ -1084,19 +1087,41 @@ export function applyDirective(state, spec, index) {
         at: out.at,
         anchorsOffered: out.anchorsOffered,
         anchorsWalked: out.anchorsWalked,
+        /** The edits it was tried on, made since the last kept one: a file has no other record of the order. Absent when none. */
+        ...(made.length ? { edits: Object.freeze(made) } : {}),
     });
-    return Object.freeze({
+    const tried = {
         ...state,
-        record: out.record,
-        /** ⛓ SLICE A2 — a DIRECTIVE is not an EDIT: it moves the base the edit
-         *  fold starts from, exactly as a ladder rung does. */
-        baseRecord: out.record,
         trace: Object.freeze([...(state.trace ?? []), ...out.rows]),
-        keptTemplates: out.outcome === 'KEPT'
-            ? Object.freeze([...state.keptTemplates, template])
-            : state.keptTemplates,
         directives: Object.freeze([...(state.directives ?? []), recorded]),
+    };
+    // Nothing was built: the room, its base and its edits stay, and so does UNDO.
+    if (out.outcome !== 'KEPT') return Object.freeze(tried);
+    // The template may stand where a character, object or note stood: they are seated as after an edit.
+    const record = finishThings(state.record, out.record, { ops: [] });
+    return Object.freeze({
+        ...tried,
+        record,
+        /** ⛓ SLICE A2 — a DIRECTIVE is not an EDIT: it moves the base the edit fold starts from, exactly as a ladder rung
+         *  does. The new base has the edits in it, so the list starts again; UNDO on the empty list goes back to `state`. */
+        baseRecord: record,
+        edits: Object.freeze([]),
+        keptTemplates: Object.freeze([...state.keptTemplates, template]),
+        // The solve that kept it is a solve of this room (⚖ the maintainer 2026-12-22); the things seated since block nothing.
+        certification: out.solve.certification,
+        certified: true,
+        beforeAttempt: Object.freeze({ state, attempt: recorded }),
     });
+}
+
+/**
+ * The state before the last kept ATTEMPT, whole: room, edits, directives, trace, kept templates and certificate; or null.
+ * ⛔ It hangs on the room's own state, never on the page: a new or loaded room has none, so UNDO can't bring back a room
+ * the person has left. The roster is a setting of the panel and stays as it is now.
+ */
+export function stateBeforeAttempt(state) {
+    const before = state.beforeAttempt?.state;
+    return before ? Object.freeze({ ...before, roster: state.roster }) : null;
 }
 
 /**
@@ -1117,7 +1142,13 @@ export function generateWithDirectives({
         seed, biome, step, bounds, budget, width, height, roster, skeleton, areas, require,
         elements,
     });
-    (directed ?? []).forEach((spec, i) => { state = applyDirective(state, spec, i); });
+    (directed ?? []).forEach((spec, i) => {
+        // Each on the edits it was made on (`applyDirective`'s `edits`). A refused one's come again, with the next or at the end.
+        const from = spec?.edits?.length ? applyEdits(state, spec.edits) : state;
+        const out = applyDirective(from, spec, i);
+        state = out.beforeAttempt === from.beforeAttempt
+            ? Object.freeze({ ...state, trace: out.trace, directives: out.directives }) : out;
+    });
     return state;
 }
 
@@ -1388,7 +1419,7 @@ export function applyEdit(state, editor, tx, ty) {
  */
 export function applyEditOpToState(state, op) {
     const res = applyOne(mazeEditAdapter, state.record, op);
-    if (!res.ok || worldsEqual(state.record, res.record)) {
+    if (!res.ok || mazeEditAdapter.equal(state.record, res.record)) {
         return { state, result: res };
     }
     const edits = [...(state.edits ?? []).map((e) => e.op), res.op ?? op];
@@ -1454,14 +1485,15 @@ const editOpOf = (edit) => (edit && typeof edit.op === 'object' && edit.op ? edi
  * all write it).
  *
  * ⚠ A GROUP IS ONE ENTRY, so undoing a stroke, a paste or a flood removes the
- * whole thing. ⚠ At ZERO edits it returns the state unchanged, so a page can
- * call it unconditionally and a readout cannot claim an undo that did not
- * happen. Uncertified stays uncertified — the oracle has still not been asked
- * about the world now on screen.
+ * whole thing. ⚠ At ZERO edits it goes back to the state before the last kept
+ * ATTEMPT; with none it returns the state unchanged, so a page can call it
+ * unconditionally and a readout cannot claim an undo that did not happen.
+ * After an edit is undone the room is uncertified: the oracle has not been
+ * asked about the world now on screen.
  */
 export function undoEdit(state) {
     const edits = state.edits ?? [];
-    if (edits.length === 0) return state;
+    if (edits.length === 0) return stateBeforeAttempt(state) ?? state;
     const out = foldEdits(mazeEditAdapter, state.baseRecord ?? state.record,
         edits.slice(0, -1).map((e) => e.op));
     return withEdits(state, { ...out, certified: null });
@@ -1709,6 +1741,14 @@ export function planCells(state, solved) {
  * ══════════════════════════════════════════════════════════════════════ */
 
 /**
+ * A level as this page saves and loads it: the generator's own form, then the room's characters, objects and notes as they
+ * stand (⚖ the maintainer 2026-12-22), absent when it has none. ⛔ Not in the level functions themselves: they also feed
+ * `mazeWorldDigest`, the fingerprint of recorded walks, and a thing changes no walk.
+ */
+export const savedLevelOf = savedThingsSerializer(serializeMazeLevel);
+const loadedLevelOf = thingsDeserializer(deserializeMazeLevel, (t) => t !== null && typeof t === 'object');
+
+/**
  * ⛓⛓ WHAT DOWNLOAD WRITES AND UPLOAD READS.
  *
  * ⛔ THE `level` FIELD IS `serializeMazeLevel`'s AND IS BYTE-COMPATIBLE WITH
@@ -1786,7 +1826,7 @@ export function labPayload(state) {
          */
         certified: state.certified ?? null,
         summary: state.summary,
-        level: serializeMazeLevel(state.record),
+        level: savedLevelOf(state.record),
         trace: state.trace ?? [],
         /**
          * ⛓⛓ MAZE PASTED ROOM LINK — **WHICH MAP THIS ROOM'S LEVEL NUMBER INDEXES, written only when this page was
@@ -1984,7 +2024,7 @@ export function agreementWithPayload(payload, state) {
      *  chose and comparing it would report a wording change as a divergence. */
     cmp('edits', (payload.edits ?? []).map((e) => e.op),
         (state.edits ?? []).map((e) => e.op));
-    cmp('level', payload.level, serializeMazeLevel(state.record));
+    cmp('level', payload.level, savedLevelOf(state.record));
     cmp('trace', payload.trace, state.trace);
     return {
         checked: true,
@@ -2049,7 +2089,7 @@ function isSidecarEnvelope(payload) {
 }
 
 export function loadPayload(payload, { biome = DEFAULT_MAZE_BIOME } = {}) {
-    const world = deserializeMazeLevel(levelOfPayload(payload));
+    const world = loadedLevelOf(levelOfPayload(payload));
     const seed = Number.isInteger(payload?.seed) ? payload.seed : 1;
     const sidecar = isSidecarEnvelope(payload);
     const paletteName = sidecar ? biome : (payload?.biome ?? biome);

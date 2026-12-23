@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 129,
+        "fields": 132,
         "fieldsRead": 42,
-        "fieldsUnread": 84,
+        "fieldsUnread": 87,
         "statements": 32,
         "substrates": 11
     },
@@ -6326,7 +6326,9 @@ export const CAPABILITIES = frz({
         "label",
         "libraryEntryLoss",
         "libraryEntryRefusal",
+        "librarySaveLeavesOut",
         "loadRegionEvent",
+        "lockExit",
         "loopBot",
         "loopSupport.actionGate",
         "loopSupport.authoredCosts",
@@ -6361,6 +6363,7 @@ export const CAPABILITIES = frz({
         "sidecarFields",
         "spiralContentConfigKey",
         "spiralItemCapacity",
+        "tilePacksOf",
         "validateLibraryEntry",
         "victoryItem",
         "zoneConfigFromSlot",

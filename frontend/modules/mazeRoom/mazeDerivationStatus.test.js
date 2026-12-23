@@ -22,7 +22,7 @@ import {
     DERIVATION_FEATURES, DERIVATION_VERDICTS, DerivationStatusError, MAZE_DERIVATION_STATUS, UNMODELLED_FEATURES,
     derivationContext, derivationStatus, isCountedRule, isGatedEntry, mazeFeaturesOf, mazeFeaturesOfRecord,
 } from './mazeDerivationStatus.js';
-import { C0_ROOMS, HAZARD_ROOMS, PINS, ROOMS, census, derive } from './mazeDerivationStatus.fixture.js';
+import { C0_ROOMS, HAZARD_ROOMS, PINS, ROOMS, census, derive, room, truthCells } from './mazeDerivationStatus.fixture.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { seedlingDerivedRooms } from './mazeFeatureCensus.testkit.js';
 
@@ -246,5 +246,21 @@ describe('the committed corpus', () => {
         expect(mazeFeaturesOfRecord({ kind: 'lib', name: 'obstacleLib' },
             { clear_set_type: 'rule', clear_rule: { rule: 'True_' }, events: [{ name: 'e', side: 'r', probe: 'S' }] }))
             .toEqual(['rule_gate', 'one_sided_lock']);
+    });
+});
+
+/** ⛔ MUTANT: the start's own exit is exempt from "a move onto an exit leaves the room" (as the engine's search has it). */
+describe('the census\'s walk (`truthCells`) is play\'s', () => {
+    it('stepping back onto the exit the player came in by leaves the room: the button across it is never pressed', () => {
+        const parts = [
+            { b: { button: 'button_A' }, D: { obstacle: 'door_A' }, S: { exit: 'start' }, E: { exit: 'end' } },
+            { buttonLib: { button_A: { kind: 'button', holds: 'sw_A', latch: {} } }, obstacleLib: { door_A: { id: 'door_A', name: 'D', kind: 'door', clear_set: [['sw_A']] } } },
+        ];
+        const cells = (rows, entrance) => truthCells(deserializeMazeWorld({ ...room(rows, ...parts), entrance }), new Set()).cells;
+        // the button west of the start exit, the door east of it
+        const at = { x: 2, y: 1 };
+        expect(cells(['#######', '#bS.DE#', '#######'], at).has('5,1')).toBe(false);
+        // the same room with a way round the start exit
+        expect(cells(['#######', '#bS.DE#', '#...###', '#######'], at).has('5,1')).toBe(true);
     });
 });

@@ -2055,6 +2055,9 @@ export function mountSetEditor({
     on('editRoomClose', () => {
         const open = roomSession();
         if (!open) return;
+        // ⛓ the page's own reason why the room can't close yet (a form with work in it), or null
+        const waits = open.closeRefusal?.() ?? null;
+        if (waits !== null) { say(waits, true, { now: true }); return; }
         if (open.gone) {
             discardRoom({ closed: false });
             say(roomGoneText(open.name, WHERE), true);

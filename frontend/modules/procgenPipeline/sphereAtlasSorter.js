@@ -54,6 +54,7 @@
 //
 // Headless-safe: no top-level await, no literal node: imports.
 
+import { floorBeside, lockMayReplace } from './librarySlotFit.js';
 import {
     entryRequirement, atlasSourceId, requirementDnf, requirementKey, conjunctKey,
     conjunctCost, schedulingDisjunct,
@@ -261,10 +262,18 @@ export function sortAtlasRegionsIntoSpheres(plan, pool, opts = {}) {
      * it one way, a router the other, and the second connection is dead. Doors
      * are handed to children in order, so an unhostable slot ends the envelope
      * rather than being skipped over — child k always takes door k.
+     *
+     * `ownRuleOnly: true` (written only then) marks a door the plan may add no lock to: the engine hangs only a child there
+     * that adds none. Either every step off the region's way in is a door, and a lock could leave a player no step at all;
+     * or something stands on the door that a lock may not replace (`lockMayReplace`).
      */
     const envelopeFor = (entry) => {
         const ent = entry.entrance_tile ?? null;
         const claimed = new Set(ent ? [`${ent.x},${ent.y}`] : []);
+        const doors = new Set((entry.exits ?? []).filter((ex) => ex.tile).map((ex) => `${ex.tile.x},${ex.tile.y}`));
+        const steps = ent && entry.payload ? floorBeside(entry.payload, ent) : [];
+        const shutsIn = steps.length > 0 && steps.every((cell) => doors.has(cell));
+        const on = new Map((entry.payload?.obstacles ?? []).map((o) => [`${o.x},${o.y}`, o.id]));
         return (entry.exits ?? []).map((ex) => {
             const dnf = ex.access_rule == null ? [[]] : requirementDnf(ex.access_rule);
             // A rule outside the DNF vocabulary (dnf null) is NOT free: its `wave` is null, and the
@@ -273,11 +282,13 @@ export function sortAtlasRegionsIntoSpheres(plan, pool, opts = {}) {
             const key = ex.tile ? `${ex.tile.x},${ex.tile.y}` : null;
             const hostable = !(key !== null && claimed.has(key));
             if (key !== null) claimed.add(key);
+            const ownRuleOnly = shutsIn || !lockMayReplace(entry.payload ?? {}, on.get(key), ex.access_rule);
             return {
                 exit_id: ex.exit_id,
                 access_rule: ex.access_rule ?? null,
                 wave: dnf ? honestWave(dnf) : null,
                 hostable,
+                ...(ownRuleOnly ? { ownRuleOnly } : {}),
                 gate: chosen.map((t) => t.item),
                 gateCounts: Object.fromEntries(chosen.filter((t) => t.count > 1)
                     .map((t) => [t.item, t.count])),

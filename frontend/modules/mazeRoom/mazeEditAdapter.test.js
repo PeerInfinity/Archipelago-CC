@@ -84,6 +84,7 @@ const SAMPLE_OPS = {
     toggleSink: { op: 'toggleSink', x: 3, y: 3 },
     setPull: { op: 'setPull', x: 3, y: 3, item: 'Dark Suit' },
     togglePull: { op: 'togglePull', x: 5, y: 3, of: '3,3' },
+    setRuleLock: { op: 'setRuleLock', x: 3, y: 3, rule: { rule: 'Has', args: { item_name: 'Sword' } }, id: 'rule_lock_1', all: false },
 };
 
 /** ⛓ F3 — the op or ops a clear's room is prepared with, through the same `applyEditOp` (asserted ok). */
@@ -572,8 +573,12 @@ describe('⛓ the adapter is a wrapper, and says so', () => {
 
     /** ⛓ MUTANT: give the adapter its own equality — `mazeLab.applyEdit`'s
      *  no-op test and the core's would then be two spellings that can drift. */
-    it('`equal` IS `procgenMaze.worldsEqual` — one comparison, not two', () => {
-        expect(mazeEditAdapter.equal).toBe(worldsEqual);
+    it('`equal` answers as `procgenMaze.worldsEqual` does, and tells two rooms apart by their things', () => {
+        const [a, b] = [generateStep({ ...ROOM }).record, generateStep({ ...ROOM, width: 7, height: 9 }).record];
+        for (const [x, y] of [[a, a], [a, { ...a }], [a, b]]) expect(mazeEditAdapter.equal(x, y)).toBe(worldsEqual(x, y));
+        const [here, there] = [1, 2].map((x) => ({ ...a, things: [{ id: 't', x, y: 1, kind: 'character' }] }));
+        expect([mazeEditAdapter.equal(here, { ...here }), mazeEditAdapter.equal(here, there), mazeEditAdapter.equal(a, here)])
+            .toEqual([true, false, false]);
         /**
          * ⚠ MEASURED ON A **NON-SQUARE** ROOM. A 7x7 hides a transposition
          * completely — the mutant `bounds: {w: height, h: width}` was GREEN

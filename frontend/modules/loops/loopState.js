@@ -2723,7 +2723,7 @@ export class LoopState {
    *     'planningSource'|'queueExecution'|'syntheticMove' — out of
    *     scope: 'noRegion'|'apNative'|'substrateNotGated' — allowed live
    *     play: 'parkedLivePlay' — blocked: 'hardPause'|'queueCompleted'|
-   *     'emptyQueue'|'notStarted'|'paused'|'wrongRegion'.
+   *     'emptyQueue'|'notStarted'|'playingRoom'|'paused'|'wrongRegion'.
    */
   evaluateActionGate({ kind, regionName = null, eventName = null, data = null }) {
     const gs = this._gs();
@@ -2772,8 +2772,21 @@ export class LoopState {
     else if ((this.getActionQueue()?.length ?? 0) === 0) reason = 'emptyQueue';
     else if (this.isPaused) reason = 'paused';
     else if (liveRegion) reason = 'wrongRegion';
-    else reason = 'notStarted';
+    else reason = this._isPlayingRoom(region) ? 'playingRoom' : 'notStarted';
     return { allowed: false, reason, expectedRegion: liveRegion ?? null };
+  }
+
+  /**
+   * Is the queue itself playing `region` now: running an entry of it, or replaying its recording? A controller with the
+   * optional `isReplaying` slot says when a replay has stopped (the maze, at a wall); without one the park counts.
+   */
+  _isPlayingRoom(region) {
+    if (this.isProcessing) return this.currentAction?.sourceRegion === region;
+    if (!this._manualActionEntered || this._manualRegionName !== region) return false;
+    const block = this._blockForCurrentAction();
+    if (!block || this.getBlockMode(block.region, block.instance) !== 'playback'
+        || !this._lookupBoundRecording(block.region, block.instance)) return false;
+    return this._entryFor(region)?.getPlaybackController?.()?.isReplaying?.() ?? true;
   }
 
   /**

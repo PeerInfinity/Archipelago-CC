@@ -70,7 +70,7 @@ async function openInLab(region, { ownList = false } = {}) {
     const { record, destination } = opened.session;
     const set = createSetSession(createMazeSetAdapter(), setRecord(clone(record)));
     const room = createEditSession(mazeEditAdapter, deserializeMazeWorldWithKinds(set.record().library.entries[0].payload));
-    const asSent = destination && !ownList ? clone(record.entries[0].payload) : null;
+    const asSent = destination && !ownList ? { destination, payload: clone(record.entries[0].payload) } : null;
     const { adapterFns } = mazeSetBindings({ openedForWorld: () => asSent });
     const close = () => {
         try { adapterFns.closeRoomSession(set, room, 0); return null; } catch (e) { return adapterFns.closeRefusalText(e, set, room, 0); }
@@ -133,7 +133,7 @@ describe('the lab, opened by the pipeline\'s Edit', () => {
         const came = deserializeMazeWorldWithKinds(opened.session.record.entries[0].payload);
         const cells = freeCells(came);
         applyAll((op) => applyEditOp(came, op), KINDS['a button'][0](cells[1]));
-        const { adapterFns } = mazeSetBindings({ openedForWorld: () => asSent });
+        const { adapterFns } = mazeSetBindings({ openedForWorld: () => ({ destination: 'pipeline', payload: asSent }) });
         const library = clone(opened.session.record);
         const first = createSetSession(createMazeSetAdapter(), setRecord(library));
         mazeSetBindings().adapterFns.closeRoomSession(first, createEditSession(mazeEditAdapter, came), 0);
@@ -156,7 +156,7 @@ describe('the lab, opened by the pipeline\'s Edit', () => {
         const set = createSetSession(createMazeSetAdapter(), setRecord(library));
         const room = createEditSession(mazeEditAdapter, deserializeMazeWorldWithKinds(library.entries[1].payload));
         applyAll((op) => room.apply(op), KINDS['a button'][0](freeCells(room.record())[1]));
-        mazeSetBindings({ openedForWorld: () => clone(library.entries[0].payload) }).adapterFns.closeRoomSession(set, room, 1);
+        mazeSetBindings({ openedForWorld: () => ({ destination: 'pipeline', payload: clone(library.entries[0].payload) }) }).adapterFns.closeRoomSession(set, room, 1);
         expect(set.record().library.entries[1].payload.buttons).toHaveLength(1);
     });
 });

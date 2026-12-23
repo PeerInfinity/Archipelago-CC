@@ -8,9 +8,9 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import '../mazeRoom/mazeRoomLibrary.js';
-import { buildRulesJson, sourceGoalItemOf } from './procgenPipelineEngine.js';
+import { buildRulesJson, sourceGoalOf } from './procgenPipelineEngine.js';
 import { buildTopDownEnvelope, runTopDownToStep } from './topDownSteps.js';
-import { unplacedGoalSentence } from '../procgenCore/goalItem.js';
+import { copiesOf, unplacedGoalSentence } from '../procgenCore/goalItem.js';
 
 const presetFile = (game, id) => JSON.parse(readFileSync(new URL(
     `../../presets/${game}/${id}/${id}_rules.json`, import.meta.url,
@@ -40,7 +40,7 @@ describe('committed top-down presets complete on their source\'s goal item', () 
         it(`procgen_topdown/${preset} (${source}) completes on item_check ${item}, read off its source`, () => {
             const doc = presetFile('procgen_topdown', preset);
             const src = presetFile(source, SEED1);
-            expect(sourceGoalItemOf(src, '1')).toBe(item);
+            expect(sourceGoalOf(src, '1')).toEqual({ type: 'item_check', item });
             expect(goalOf(doc)).toEqual({ type: 'item_check', item });
             expect(unplacedGoalSentence(doc, '1')).toBeNull();
         });
@@ -104,6 +104,61 @@ describe('buildRulesJson — the source-goal carry and its fallbacks', () => {
     it('a source goal item the compiled world does NOT hold keeps constant-true', () => {
         const doc = recompile({ source: withGoal({ type: 'item_check', item: 'No Such Goal Item' }) });
         expect(goalOf(doc)).toEqual(CONSTANT_TRUE);
+    });
+
+    describe('a goal of several copies (⚖ the maintainer 2026-12-23)', () => {
+        /** The compile's own source with `n` of its placed items turned into tokens, compiled anew. */
+        const compiledWithTokens = async (n, cond, startingItems = []) => {
+            const s = withGoal(cond);
+            const spots = Object.values(s.regions['1']).flatMap((region) => region.locations ?? [])
+                .filter((loc) => loc.item && loc.item.name !== 'Victory').slice(0, n);
+            expect(spots).toHaveLength(n);
+            for (const loc of spots) loc.item = { ...loc.item, name: 'Token' };
+            s.items['1'].Token = { name: 'Token', id: 987654, advancement: true, classification: 'progression', groups: [] };
+            const e = buildTopDownEnvelope({
+                source: s, seed: 1, gridDims: { width: 6, height: 6 },
+                regionSizeBase: { width: 8, height: 6 }, substrateMix: { maze: 1 }, startingItems,
+            });
+            await quietly(() => runTopDownToStep(e, 'compile'));
+            return e.compile.rulesJson;
+        };
+        const tokens = (count) => ({ type: 'item_check', item: 'Token', count });
+
+        it('keeps its number, from a plain count and from the exporter\'s constant', async () => {
+            for (const count of [4, { type: 'constant', value: 4 }]) {
+                const doc = await compiledWithTokens(4, tokens(count));
+                expect(copiesOf(doc, 'Token')).toBe(4);
+                expect(goalOf(doc)).toEqual(tokens(4));
+            }
+        }, 60_000);
+
+        it('one copy too few in the world keeps constant-true', async () => {
+            const doc = await compiledWithTokens(3, tokens(4));
+            expect(copiesOf(doc, 'Token')).toBe(3);
+            expect(goalOf(doc)).toEqual(CONSTANT_TRUE);
+        }, 60_000);
+
+        it('a count of one is written as before, without a count', () => {
+            for (const count of [1, { type: 'constant', value: 1 }]) {
+                const doc = recompile({ source: withGoal({ type: 'item_check', item: 'Victory', count }) });
+                expect(JSON.stringify(doc)).toBe(JSON.stringify(recompile()));
+            }
+        });
+
+        it('a count that is no fixed number has no certain goal: constant-true', () => {
+            const count = { type: 'name', name: 'needed' };
+            expect(goalOf(recompile({ source: withGoal({ type: 'item_check', item: 'Victory', count }) })))
+                .toEqual(CONSTANT_TRUE);
+        });
+
+        it('copiesOf counts places and starting items, by name', () => {
+            const doc = {
+                regions: { 1: { A: { locations: [{ item: 'Token' }, { item: { name: 'Token' } }, { item: null }, {}] }, B: {} } },
+                starting_items: { 1: ['Token', { name: 'Token' }, 'Other'] },
+            };
+            expect(copiesOf(doc, 'Token')).toBe(4);
+            expect(copiesOf(doc, 'Token', 2)).toBe(0);
+        });
     });
 
     it('a source goal that is not an item_check keeps constant-true', () => {

@@ -19,7 +19,7 @@ import os
 import pkgutil
 
 from exporter.foreign_rule_builder import is_foreign_resolved_rule, serialize_foreign_resolved_rule
-from exporter.games.base.collect_counters import find_additive_counters
+from exporter.games.base.collect_counters import find_additive_counters, find_handed_out_items
 from exporter.games.base.rule_expansion import RuleExpansionMixin
 from exporter.games.base.world_data import WorldDataMixin
 from exporter.games.base.helper_discovery import HelperDiscoveryMixin
@@ -739,7 +739,28 @@ class BaseGameExportHandler(
         return helper_def
 
     def postprocess_regions(self, multiworld: Any, player: int) -> None:
-        """Called before region extraction. Override to modify regions."""
+        """
+        Called before the regions are read and before the sphere log is made. Override to modify regions.
+
+        Lists the regions that the world connected without ever adding them to the multiworld. The game walks into
+        them, so the export needs them too. One that has the name of another region gets a number.
+        """
+        regions = multiworld.regions.region_cache[player]
+        listed, todo = {id(region) for region in regions.values()}, list(regions.values())
+        while todo:
+            for place in todo.pop().exits:
+                region = place.connected_region
+                if region is None or region.player != player or id(region) in listed:
+                    continue
+                name, number = region.name, 1
+                while region.name in regions:
+                    number += 1
+                    region.name = f"{name} ({number})"
+                logger.debug(f"Region '{region.name}' is connected but was not in the multiworld's list")
+                region.dynamically_added = True
+                multiworld.regions.append(region)
+                listed.add(id(region))
+                todo.append(region)
 
     def handle_complex_entrance_rule(self, entrance_name: str, rule: Any) -> Optional[Dict[str, Any]]:
         """Handle complex entrance rules. Return None to fall back to normal analysis."""
@@ -1488,6 +1509,10 @@ class BaseGameExportHandler(
                 mapping[prog_name] = data
                 logger.debug(f"Added {prog_name} from world.progression_mapping ClassVar")
 
+        try:
+            mapping.update(find_handed_out_items(world, mapping))
+        except Exception as e:
+            logger.warning(f"{world.game}: could not check collect() for items that hand out others: {e!r}")
         mapping.update(self._find_collect_counters(world, mapping))
         return mapping
 
@@ -2161,6 +2186,7 @@ class BaseGameExportHandler(
         self._inject_worldgen_loop_costs(world, export_data, player)
         self._inject_worldgen_page_blocks(world, export_data, player)
         self._load_worldgen_exit_er(world)
+        self._inject_entrance_layout(world, export_data, player)
 
     def _inject_worldgen_page_blocks(self, world, export_data: Dict[str, Any], player: int) -> None:
         """Load `_worldgen_flash_panel.json` / `_worldgen_region_atlas.json`
@@ -2196,6 +2222,14 @@ class BaseGameExportHandler(
         A package without the file carries none."""
         self._worldgen_exit_er = self._read_worldgen_package_json(
             world, '_worldgen_exit_er.json', 'worldgen exit er') or {}
+
+    def _inject_entrance_layout(self, world, export_data: Dict[str, Any], player: int) -> None:
+        """The layout of a world whose own option shuffled its entrances for this seed (world_generator's
+        ``entrance_shuffle`` option effect, `_entrance_shuffle.py`): the world writes its `entrance_randomization` block
+        and its rooms' doors into the export, and each exit's `er` joins `get_worldgen_exit_er`'s."""
+        export_layout = getattr(world, 'export_entrance_layout', None)
+        if callable(export_layout):
+            self._worldgen_exit_er.update(export_layout(export_data, str(player)))
 
     def get_worldgen_exit_er(self, exit_name: Optional[str]) -> Optional[Dict[str, Any]]:
         """The `er` block the worldgen package keeps for `exit_name`, or None."""

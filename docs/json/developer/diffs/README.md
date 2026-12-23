@@ -31,11 +31,12 @@ Bug fixes for ALttP's `set_bunny_rules()` function:
 
 These bugs caused superbunny access rules to capture the wrong loop variable in glitch modes with entrance shuffle. For full details, see [ALttP Bunny Rules Bug Documentation](../../upstream-bugs/alttp/bunny-rules.md).
 
-### 4. `diff-files/world-minor-fixes.diff` (44 lines)
+### 4. `diff-files/world-minor-fixes.diff` (57 lines)
 Minor fixes to upstream world files that improve output consistency or fix UT tracking bugs:
 - **worlds/lufia2ac/Options.py** - Changed `Boss.extra_options` from `set(random_groups)` to `list(random_groups)` so that `enumerate()` in `AssembleCustomizableChoices.__new__` assigns stable integer keys to the random group names. Without this, set iteration order is non-deterministic, causing the `boss` option's `name_lookup` to map different integers to different group names on each run, producing inconsistent JSON export output.
 - **worlds/landstalker/Hints.py** - Changed `list(set(hint_texts))` to `sorted(set(hint_texts))` so that deduplication produces a stable ordering before the seeded `random.shuffle`. Without this, the set iteration order is non-deterministic, causing different hints to be assigned to different Foxy NPCs on each run even with the same seed.
 - **worlds/shapez/__init__.py** - Removed forced `early_balancer_tunnel_and_trash = 0` override during UT regeneration. The override made UT more permissive than the server by removing balancer/tunnel/trash requirements from region transitions when the player's YAML had them set to `3_buildings` or `5_buildings`.
+- **worlds/kh2/OpenKH.py** - The description of the generated mod no longer contains the date and time of the generation, which ended up in the JSON export and made two exports of one seed differ. The name of the mod's file keeps them. See [Time of Generation in the Mod's Description](../../upstream-bugs/kh2/timestamp-in-mod-description.md).
 
 ### 5. `diff-files/test-files.diff` (49 lines)
 Changes to upstream test files for fork compatibility:
@@ -104,7 +105,7 @@ git apply docs/json/developer/diffs/diff-files/world-init-files.diff
 ## Notes
 
 - These diffs are generated against upstream commit `e6e0bc30` (Archipelago 0.6.8)
-- Total lines across the diff files: 1,966 lines (core 85 + config 727 + bunny 27 + minor 44 + test 49 + rule-builder 642 + init 392)
+- Total lines across the diff files: 1,979 lines (core 85 + config 727 + bunny 27 + minor 57 + test 49 + rule-builder 642 + init 392)
 - Additionally, 2 files are modified but documented separately (rule_builder/__init__.py, rule_builder/rules.py)
 - These diffs only include modifications to existing files that also exist in upstream
 - New files and new directories are not included in these diffs
@@ -167,7 +168,7 @@ python -m worlds.json_tools_installer status
 | `docs` | JSON Tools documentation | Yes |
 | `scripts` | Utility scripts for testing and setup | Yes |
 | `romless_patches` | Patched world files for generation without ROMs (applied with `--apply-romless-patches`) | Yes |
-| `upstream_fixes` | Fork fixes for upstream world bugs overlaid onto vanilla worlds (ALttP bunny rules, shapez UT accuracy, lufia2ac/landstalker determinism) — opt-in via `--upstream-fixes` | No |
+| `upstream_fixes` | Fork fixes for upstream world bugs overlaid onto vanilla worlds (ALttP bunny rules, shapez UT accuracy, lufia2ac/landstalker/kh2 determinism) — opt-in via `--upstream-fixes` | No |
 | `tracker` | Universal Tracker integration world | Yes |
 | `testing` | Test scripts/data | Yes |
 | `demo_worlds` | Demo/example custom worlds | No |

@@ -268,7 +268,7 @@ A substrate may refuse a queue entry before it starts: `loopSupport.actionGate(a
 | `substrateNotGated` | The substrate does not declare both `loopSupport.record` and `loopSupport.playback` |
 | `parkedLivePlay` | `livePlayRegion()` is this region |
 
-Otherwise it blocks with `hardPause`, `queueCompleted`, `emptyQueue`, `paused`, `wrongRegion` or `notStarted`.
+Otherwise it blocks with `hardPause`, `queueCompleted`, `emptyQueue`, `paused`, `wrongRegion`, `playingRoom` (the queue runs this room's entry or replays its recording) or `notStarted`.
 
 Where the gate is consulted:
 
