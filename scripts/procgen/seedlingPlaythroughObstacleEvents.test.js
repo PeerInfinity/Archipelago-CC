@@ -16,6 +16,7 @@ import {
     withEventGates, creditedRockEvents,
 } from './make-seedling-playthrough-rules.mjs';
 import { PATCH_L0_ROCK_WEST } from '../../frontend/modules/seedlingDemo/seedlingSetPatches.js';
+import { crossRoomButtonsOf, crossRoomPolesOf, inRoomPolesOf } from '../../frontend/modules/flashPanel/seedlingObstacleEvents.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => JSON.parse(readFileSync(join(REPO, p), 'utf8'));
@@ -73,7 +74,8 @@ describe('the playthrough\'s obstacle events', () => {
     it('the committed rules carry exactly the fresh derivation\'s events, each an AP event in the open side', () => {
         const committed = eventsOf(RULES);
         // ⛓ rules-near-side-fixes: an event's CREDITS (a second place to earn it) ride with it, holding ITS item.
-        const all = [...withEventGates([...derived.events, ...locks.events, ...locks.credits, ...buttons.events, ...poles.events, ...poles.credits],
+        const all = [...withEventGates([...derived.events, ...locks.events, ...locks.credits, ...buttons.events, ...buttons.credits,
+            ...poles.events, ...poles.credits],
             talks.eventGates), ...talks.events, ...ropes.events];
         expect(committed.map((e) => e.name).sort()).toEqual(all.map((e) => e.name).sort());
         for (const ev of all) {
@@ -293,23 +295,43 @@ describe('the playthrough\'s obstacle events', () => {
     // ⛓⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21 "All three"). The game earns two events from a second sub-region too
     // (slice rules-strict-walkins: L60 from r5c9 with the Ghost Spear alone, tick 479; L101 from r4c9 by one Spear thrust,
     // tick 18), so each gets a CREDIT there: its own name, the SAME item and flag. Derived (an across side's stand cells; a
-    // pocket's thrust stances), never listed — and exactly these two.
-    it('rules-near-side-fixes: L60 and L101 are earned from the near side too (a CREDIT each), and only they', () => {
+    // pocket's thrust stances), never listed.
+    // ⛓⛓ rules-pole-credits (⚖ the maintainer 2026-12-22 "Fix it"). And a pole a button in ANOTHER room lights is lit by a thrust in its
+    // own room, which the game keeps too (slice rules-l62-l63-poles: L62 (7,12), L63 (4,5)): a CREDIT where it stands.
+    it('every event a second place earns has a CREDIT there: L60 and L101 from the near side, L62\'s and L63\'s pole where it stands', () => {
         const SPEAR = { rule: 'Has', args: { item_name: 'Ghost Spear' } };
-        const credits = [...locks.credits, ...poles.credits];
+        const credits = [...locks.credits, ...buttons.credits, ...poles.credits];
         expect(credits.map((c) => [c.fields.event_id, c.fields.side, c.access_rule])).toEqual([
-            ['flag:L60:0', 'level_60__r5c9', SPEAR], ['flag:L101:0', 'level_101__r4c9', SPEAR]]);
-        const own = [...locks.events, ...poles.events];
+            ['flag:L60:0', 'level_60__r5c9', SPEAR],
+            ['flag:L63:1', 'level_63__r0c1', SPEAR], ['flag:L62:0', 'level_62', SPEAR],
+            ['flag:L101:0', 'level_101__r4c9', SPEAR]]);
+        const own = [...locks.events, ...buttons.events, ...poles.events];
         for (const c of credits) {
             const ev = own.find((e) => e.name === c.fields.credit_of);
             expect(c.name).toBe(`${ev.name} (from ${c.fields.side})`);
             expect(c.item).toBe(ev.name);
-            for (const f of ['event_id', 'event_kind', 'obstacle', 'action']) expect(c.fields[f], f).toEqual(ev.fields[f]);
+            for (const f of ['event_id', 'event_kind', 'obstacle']) expect(c.fields[f], f).toEqual(ev.fields[f]);
+            // the same deed from another side; or, for a pole a button lights, the thrust that lights any other pole
+            expect(c.fields.action).toEqual(ev.fields.action.presser ? poles.events[0].fields.action : ev.fields.action);
             expect(c.fields.side).not.toBe(ev.fields.side);
             // committed: one item, counted once per place
             expect(RULES.items['1'][ev.name]).toMatchObject({ max_count: 2 });
             expect(RULES.itempool_counts['1'][ev.name]).toBe(2);
         }
+    });
+
+    it('rules-pole-credits: EVERY pole another room\'s button lights is credited in its own room, and no other pole is one', () => {
+        const map = read('frontend/modules/flashPanel/atlases/seedling-map.json');
+        const pressed = crossRoomPolesOf(map);
+        // the count over all levels, measured from the map: a pole and a button elsewhere that writes its flag
+        const writes = crossRoomButtonsOf(map).flatMap((b) => b.targets.filter((t) => t.type === 'lightpole').map((t) => `L${t.level}:${t.tag}`));
+        expect(pressed.map((p) => `L${p.level}:${p.tag}`).sort()).toEqual([...new Set(writes)].sort());
+        expect(pressed.map((p) => `L${p.level} (${p.x / 16 | 0},${p.y / 16 | 0})`)).toEqual(['L62 (7,12)', 'L63 (4,5)']);
+        expect(inRoomPolesOf(map).filter((p) => writes.includes(`L${p.level}:${p.tag}`))).toEqual([]);
+        expect(buttons.credits.map((c) => `L${c.fields.obstacle.level}:${c.fields.obstacle.tag}`).sort()).toEqual(pressed.map((p) => `L${p.level}:${p.tag}`).sort());
+        for (const c of buttons.credits) expect(levelOf(c.fields.side), c.name).toBe(c.fields.obstacle.level);
+        // no part of a pole's room holds a stance and earns nothing
+        expect(buttons.strikes.map((s) => [s.credited.length, s.uncredited])).toEqual(pressed.map(() => [1, []]));
     });
 
     it('rules-near-side-fixes: a pocket door is freed only with a credit — L65\'s pocket passes the test unwitnessed and keeps its gates', () => {

@@ -491,8 +491,11 @@ export function encounterLockSides({ width, height, tile, passable, lockTiles, c
  *   solid in neither state removes (none = the target is cosmetic)
  * @param {(target:object) => object|null} [ctx.inRoom] another way, in the target's own level, to clear it (a
  *   rules.json rule), or null
+ * @param {(target:object, eventName:string) => {region_id:string, sub_region?:string, side:string, reach:object, action:object}[]}
+ *   [ctx.credits] ⛓ rules-pole-credits: the places of the target's OWN level the same flag is set from (a pole struck where it
+ *   stands), each a CREDIT (`eventCreditAt`) at its own `reach` and with its own `action`; returned as `credits`
  * @param {object[]} [ctx.existing] events already minted
- * @returns {{events:object[], exitGates:object[], internalExitGates:object[], skipped:string[], reused:string[]}}
+ * @returns {{events:object[], exitGates:object[], internalExitGates:object[], skipped:string[], reused:string[], credits:object[]}}
  */
 export function deriveButtonEvents(rows, ctx) {
     const existing = new Map((ctx.existing ?? []).map((e) => [e.fields?.event_id, e]));
@@ -502,6 +505,7 @@ export function deriveButtonEvents(rows, ctx) {
     const skipped = [];
     const refused = [];
     const reused = new Set();
+    const credits = [];
     for (const { presser: p, write, targets } of rows) {
         const who = `L${p.level} buttonroom@${p.x},${p.y} -> {${write.level},${write.tag}}`;
         if (targets.length === 0) { skipped.push(`${who}: no entity of L${write.level} carries tag ${write.tag}`); continue; }
@@ -566,6 +570,13 @@ export function deriveButtonEvents(rows, ctx) {
                     },
                 });
             }
+            // ⛓ rules-pole-credits: the target's own room can set the same flag (a struck pole): a CREDIT per place it is set from.
+            const primary = events.get(id) ?? prior;
+            for (const { action, reach, ...place } of ctx.credits?.(t, eventName) ?? []) {
+                const credit = eventCreditAt(primary, place, reach);
+                if (place.side === primary.fields.side || credits.some((c) => c.name === credit.name)) continue;
+                credits.push({ ...credit, fields: { ...credit.fields, action } });
+            }
             const has = { rule: 'Has', args: { item_name: eventName } };
             const other = ctx.inRoom?.(t) ?? null;
             const rule = other ? { rule: 'Or', children: [has, other] } : has;
@@ -592,7 +603,7 @@ export function deriveButtonEvents(rows, ctx) {
         || a.exit_id.localeCompare(b.exit_id, 'en', { numeric: true }));
     internalExitGates.sort((a, b) => a.region_id.localeCompare(b.region_id, 'en', { numeric: true })
         || a.from.localeCompare(b.from, 'en', { numeric: true }) || a.to.localeCompare(b.to, 'en', { numeric: true }));
-    return { events: [...events.values()].sort(byId), exitGates, internalExitGates, skipped, reused: [...reused].sort() };
+    return { events: [...events.values()].sort(byId), exitGates, internalExitGates, skipped, reused: [...reused].sort(), credits };
 }
 
 /**
@@ -790,10 +801,23 @@ export function talkStances(npc, g) {
  * pole (tag < 0) writes nothing and is left out.
  */
 export function inRoomPolesOf(map) {
+    return taggedPolesOf(map).filter((p) => !p.pressed).map(({ pressed, ...p }) => p);
+}
+
+/**
+ * ⛓ rules-pole-credits — the other half of the tagged poles: every `LightPole` whose flag a cross-room `ButtonRoom` writes.
+ * A thrust in the pole's own room writes the same flag (`LightPole.as:94-97`), so each is lit in two places.
+ */
+export function crossRoomPolesOf(map) {
+    return taggedPolesOf(map).filter((p) => p.pressed).map(({ pressed, ...p }) => p);
+}
+
+function taggedPolesOf(map) {
     const written = new Set(crossRoomButtonsOf(map).map((b) => `${b.write.level}|${b.write.tag}`));
     return map.levels.flatMap((l) => (l.entities ?? []).filter((e) => e.type === 'lightpole').map((e) => ({
         level: l.level, type: e.type, x: e.x, y: e.y, tag: Number(e.attrs?.tag),
-    }))).filter((p) => Number.isInteger(p.tag) && p.tag >= 0 && !written.has(`${p.level}|${p.tag}`));
+    }))).filter((p) => Number.isInteger(p.tag) && p.tag >= 0)
+        .map((p) => ({ ...p, pressed: written.has(`${p.level}|${p.tag}`) }));
 }
 
 /**
@@ -883,11 +907,12 @@ export function deriveInRoomPoleEvents(poles, ctx) {
 /**
  * ⛓⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21, "All three") — **ONE EVENT, A SECOND PLACE TO EARN IT.** An event
  * the game also sets from another sub-region than the one its location stands in (L60's lock, cleared by the Spear
- * from across it; L101's pole, lit by a thrust from the pocket it seals) gets a SECOND location there, a CREDIT: its own
+ * from across it; L101's pole, lit by a thrust from the pocket it seals; a pole a button in ANOTHER room lights, struck in its
+ * own room — ⛓ rules-pole-credits, ⚖ the maintainer 2026-12-22 "Fix it") gets a SECOND location there, a CREDIT: its own
  * name (`<event> (from <side>)` — an AP location name is unique), the SAME event item (`item`, so every rule that names
  * the event reads either), the same flag (`event_id`, `event_kind`, `obstacle`, `action`), its own `side` and rule, and
  * `credit_of` naming the event's first location. The writers decide where (`playthroughLockEvents`,
- * `playthroughInRoomPoleEvents`); this only shapes the row. Readers: the compiler mints the item once per event and
+ * `playthroughInRoomPoleEvents`, `playthroughButtonEvents`); this only shapes the row. Readers: the compiler mints the item once per event and
  * counts it per location (`regionAtlasCompiler`), the event collector collects a flag's locations together
  * (`SeedlingEventCollector`), the certifier judges an event by any of its places (`certifyPlaythroughMaze`), the maze
  * preset keeps a credit while it keeps its event (`neededEvents`).

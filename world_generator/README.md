@@ -245,15 +245,26 @@ The generator expands helper function references into self-contained rules, maki
 
 A rules.json may declare what the world's own options do, in `world[<player>].option_effects` (next to the
 `option_definitions` that create the options). The document's rules stay the defaults; the effects act only in
-the generated world, and an export resolves them to constants. Two kinds:
+the generated world, and an export resolves them to constants. Three kinds:
 
 - `item_count` `{option, item, count}`: every `Has(item, count)` becomes `Has(item, FromOption(<Option>))`, and
   `generate_early` refuses, by name, a value larger than the pool holds.
 - `location_items` `{option, value, item, locations}`: while the option holds `value`, the listed locations hold
   `item` instead of their canonical item, and the pool trades one for one.
+- `entrance_shuffle` `{option, target_groups, exits: [{exit, reverse, group, label}], fixed}`: while the option is on,
+  `connect_entrances` re-joins the listed exits with Archipelago's generic entrance randomizer, always coupled (there
+  is no field to turn that off, and an unknown field is refused). A layout is drawn again, up to `MAX_DRAWS` times from
+  the player's own random stream, when the start reaches fewer locations than in the original layout or the world's
+  own items no longer reach every location. The spoiler lists the pairs. The option needs `randomize_items`:
+  `generate_early` stops with one sentence that names both. The mechanism is `ext_template/_entrance_shuffle.py`,
+  copied into the package. The slot data then leaves the package's own rules file out, because it describes the
+  original layout.
 
 The block is opt-in: a document without it generates byte for byte as before. Seedling Playthrough's
-`seals_required` and `boss_location_items` are the first use (`_template_option_effects.py`).
+`seals_required`, `boss_location_items` and `shuffle_staircases` are the first use (`_template_option_effects.py`).
+
+A `toggle` in `option_definitions` may carry a `description`: the player's text, written into the option's docstring
+(so into the yaml template) and into the package's game page.
 
 ### State Counter Detection
 
@@ -261,6 +272,9 @@ Automatically detects counter item patterns like:
 - `"50 coins"` - Space-prefixed format
 - `"5 REP"` - Numeric + uppercase suffix
 - `"50 Rupees"` - Numeric + title case suffix
+
+Any other counter comes from the `additive` entries of the document's `progression_mapping`, which say how much each
+item adds. The generated world gets them as `counter_items`, and its `collect()` and `remove()` follow them.
 
 ## Key Classes
 

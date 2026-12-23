@@ -204,7 +204,11 @@ describe('⛓ OBSTACLE EVENTS — a game-state event is the map\'s THIRD class (
             expect(c.side).not.toBe(ev.side);
             const r = resolveSeedlingAtlasGoal({ kind: 'location', name: loc.name }, MAP, {});
             expect(r.goal).toEqual(atlasEventGoal(c, MAP.regions.get(loc.side).level, loc.name));
-            expect(r.goal.event).toEqual(resolveSeedlingAtlasGoal({ kind: 'location', name: ev.location }, MAP, {}).goal.event);
+            // the same flag; ⛓ rules-pole-credits: HOW it is set is each place's own (a button in another room presses, a credit strikes)
+            const { presser: how, ...flag } = r.goal.event;
+            const { presser: _button, ...evFlag } = resolveSeedlingAtlasGoal({ kind: 'location', name: ev.location }, MAP, {}).goal.event;
+            expect(flag).toEqual(evFlag);
+            expect(how).toEqual(loc.action.presser);
             expect(events.filter((e) => e.location === loc.name)).toEqual([]);
             expect(events.filter((e) => e.eventId === ev.eventId)).toHaveLength(1);
         }

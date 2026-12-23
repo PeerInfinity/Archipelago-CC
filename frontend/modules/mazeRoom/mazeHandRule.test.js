@@ -21,7 +21,6 @@ import { validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator
 import { engineMd5 } from '../../../scripts/procgen/seedlingDerivedRuleTable.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { createState, deserializeMazeWorld, detectStepEvents, mazeVisitedKey, step } from './mazeRoomEngine.js';
-import { mazeSpawn } from './mazeArrival.js';
 import { rememberedCells, withoutMemory } from './mazeObstacleMemory.js';
 import { RULES } from './tileArrival.fixture.js';
 import {
@@ -41,7 +40,7 @@ import * as REAL from './mazeHandRule.js';
 
 const {
     HAND_RULE_ENGINE_MD5, HAND_RULE_UNVERIFIED_REASONS, HAND_RULE_VERIFIER_VERSION, checkHandRuleRoom, handRuleDownloadNote,
-    handRuleStartsOf, handRuleStampKey, stampHandRules, trustedStampOf,
+    handRuleStartsOf, handRuleStampKey, trustedStampOf,
 } = REAL;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -67,6 +66,10 @@ async function mutantOf(file, edits, redirect = {}) {
 }
 
 const fixture = (name) => structuredClone(HAND_RULE_FIXTURES[name].payload);
+/** The starts of a room no link leads into, as a saved result keeps them. */
+const startsOf = (p) => [`${p.entrance.x},${p.entrance.y}`];
+/** A saved result of `p`, checked while no link led into it. */
+const stampAlone = (p, result, mod = REAL) => mod.stampHandRules(p, { ...result, starts: startsOf(p) });
 const exportOf = (name, payload, rulesJson = rulesJsonOf) => {
     const library = oneRoomLibrary(name, payload);
     return rulesJson({ record: () => ({ library, overlay: emptyMazeOverlay() }) }, {}, { compileRegionAtlas });
@@ -273,7 +276,7 @@ describe('⛓ UNVERIFIED: the check could not settle it — exported, marked, tr
 
     it('a spawn cell play could not stand on → unverified "arrival"', () => {
         const p = fixture('trap_false_verified');
-        const r = verdictVia(REAL, p, { arrivals: [{ exitId: 'exit_0', arrivedFrom: { exit_id: 'exit_0', arrival_tile: { x: 0, y: 0 } } }] });
+        const r = verdictVia(REAL, p, { arrivals: [{ x: 0, y: 0, exitId: 'exit_0' }] });
         expect(r).toMatchObject({ verdict: 'unverified', reason: 'arrival' });
     });
 });
@@ -329,17 +332,14 @@ describe('⛓ the capture keeps hand rules byte-equal (mazeLabCapture (7))', () 
     });
 });
 
-describe('⛓ starts = where PLAY spawns (design-16 E2 / Q-D1, one source: mazeArrival.mazeSpawn)', () => {
-    const world = deserializeMazeWorld(fixture('trap_false_verified'));
-    it('a crossing with a landing tile (a Seedling copy keeps arrivalTile) starts on that tile, not the exit tile', () => {
-        const arrivedFrom = { exit_id: 'exit_0', arrival_tile: { x: 2, y: 1 } };
-        expect(handRuleStartsOf(world, [{ exitId: 'exit_0', arrivedFrom }]).starts).toContainEqual(mazeSpawn(world, arrivedFrom, null).spawnAt);
-        expect(mazeSpawn(world, arrivedFrom, null).spawnAt).toEqual({ x: 2, y: 1 });
-    });
-    it('a maze-native crossing (no landing tile) starts where play lands it: the exit tile', () => {
-        const arrivedFrom = { exit_id: 'exit_0' };
-        const at = mazeSpawn(world, arrivedFrom, null).spawnAt ?? world.entrance;
-        expect(handRuleStartsOf(world, [{ exitId: 'exit_0', arrivedFrom }]).starts).toContainEqual(at);
+describe('⛓ starts = where the FINISHED world puts the player: the linked exit\'s tile (lab-hand-rule-landing; its rows: mazeHandRuleLanding.test.js)', () => {
+    it('the entrance, then each arrival\'s tile once; a saved result keeps them sorted, an unknown one by its exit', () => {
+        const world = deserializeMazeWorld(fixture('trap_false_verified'));
+        const exit = world.exits.get('exit_0');
+        const got = handRuleStartsOf(world, [{ x: exit.x, y: exit.y, exitId: 'exit_0' }, { x: exit.x, y: exit.y, exitId: 'exit_0' }]);
+        expect(got).toEqual({ starts: [{ ...world.entrance }, { x: exit.x, y: exit.y }], unknown: null });
+        expect(REAL.savedStartsOf(got)).toEqual([`${world.entrance.x},${world.entrance.y}`, `${exit.x},${exit.y}`].sort());
+        expect(REAL.savedStartsOf(handRuleStartsOf(world, [{ x: 0, y: 0, exitId: 'exit_0' }]))).toEqual([`${world.entrance.x},${world.entrance.y}`, '?exit_0']);
     });
 });
 
@@ -395,21 +395,21 @@ describe('⛓ stranding follows PLAY (⚖ design-16: fix (i) pinned from play\'s
 
 describe('⛓ the Full-check stamp (⚖ Q5 (a); design-16 E-a)', () => {
     it('a stamp under the current key is trusted (provenance source "stamp")', () => {
-        const stamped = stampHandRules(fixture('trap_shield_looser'), { verdict: 'looser', reason: 'reach', detail: 'x' });
-        expect(trustedStampOf(stamped)).toMatchObject({ verdict: 'looser' });
+        const stamped = stampAlone(fixture('trap_shield_looser'), { verdict: 'looser', reason: 'reach', detail: 'x' });
+        expect(trustedStampOf(stamped, startsOf(stamped))).toMatchObject({ verdict: 'looser' });
         expect(exportOf('stamped', stamped).derivation.handRules[0]).toMatchObject({ verdict: 'looser', source: 'stamp' });
     });
     it('a STALE stamp (the room edited after the check) is ignored: the export re-checks', () => {
-        const stamped = stampHandRules(fixture('trap_false_verified'), { verdict: 'verified', detail: 'x' });
+        const stamped = stampAlone(fixture('trap_false_verified'), { verdict: 'verified', detail: 'x' });
         stamped.hand_rules[0].rule = { rule: 'Has', args: { item_name: 'Progressive Shield' } };
-        expect(trustedStampOf(stamped)).toBeNull();
+        expect(trustedStampOf(stamped, startsOf(stamped))).toBeNull();
         expect(exportOf('stale', stamped).derivation.handRules[0]).toMatchObject({ verdict: 'looser', source: 'export' });
     });
     it('a stamp of the version before is not trusted: the room is checked again', () => {
-        const stamped = stampHandRules(fixture('trap_false_verified'), { verdict: 'looser', reason: 'reach', detail: 'x' });
+        const stamped = stampAlone(fixture('trap_false_verified'), { verdict: 'looser', reason: 'reach', detail: 'x' });
         const [rule] = stamped.hand_rules;
         rule.checked.key = rule.checked.key.replace(/^v\d+:/, `v${HAND_RULE_VERIFIER_VERSION - 1}:`);
-        expect(trustedStampOf(stamped)).toBeNull();
+        expect(trustedStampOf(stamped, startsOf(stamped))).toBeNull();
         expect(exportOf('older', stamped).derivation.handRules[0]).toMatchObject({ verdict: 'verified', source: 'export' });
     });
     it('the key carries the room, the check\'s version and the engine md5', () => {
@@ -440,6 +440,8 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
         'frontend/modules/mazeRoom/mazeLabCapture.js', 'frontend/modules/mazeRoom/mazeLibraryEntry.js',
         'frontend/modules/procgenPipeline/regionLibraryValidator.js', 'frontend/modules/tests/testCases/labMazeHandRuleTests.js',
         'frontend/schema/region-library.schema.json', 'scripts/procgen/verifyHandRules.test.js',
+        // ⛓ lab-hand-rule-landing: the check's starts, and which links a saved result counts for
+        'frontend/modules/mazeRoom/mazeHandRuleLanding.test.js',
         // ⛓ lab-maze-export-worker: the export-worker row reads rules.json's provenance verdicts (the heavy room's nine)
         'frontend/modules/tests/testCases/labMazeExportWorkerTests.js',
         // a placed copy would not use them, so a room with hand rules is refused (⚖ the maintainer 2026-12-19)
@@ -499,8 +501,11 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ rules-near-side-fixes (2026-12-21): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value and its comment changed
  *   (`deriveTileLogic.js` reads an event's `raised_from`); the check's code is token-identical, so no verdict can move.
  *   Part 2 re-records it again, the same way (`certifyPlaythroughMaze.js` reads an event's credits).
+ * ⛓ rules-pole-credits (2026-12-22): RE-RECORDED WITHOUT A BUMP — the same two lines, for the same reason (the certifier's reader).
+ * ⛓ lab-hand-rule-landing (2026-12-22): version 7 — the check starts on the linked exit's own tile, where the finished world puts the player, and a saved
+ *   result keeps the starts it was checked from and counts only while they are the room's.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 6, md5: 'acece162e1fad1b95fe84cb9491b65bd' });
+const VERIFIER_SOURCE = Object.freeze({ version: 7, md5: 'f4ff50da7d7fa683a4c6f85f3b7ed346' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({
@@ -665,8 +670,8 @@ describe('⛓⛓⛓ "verified" means it: every shape a hand rule once got past t
     });
     it('⛔ a stamp is not trusted when ANOTHER room\'s item opens a pull\'s gate', () => {
         const name = 'the same signal, also an item of the game';
-        const pull = stampHandRules(soundRoom(name), { verdict: 'verified', detail: 'x' });
-        expect(trustedStampOf(pull)).not.toBeNull();
+        const pull = stampAlone(soundRoom(name), { verdict: 'verified', detail: 'x' });
+        expect(trustedStampOf(pull, startsOf(pull))).not.toBeNull();
         const answerOf = (mod, rooms) => {
             const out = mod.deriveExportAtlasOf(setOf(rooms), {}, {});
             return out.derivation.refused ? out.derivation.refused.message : out.derivation.handRules.map((h) => `${h.verdict} ${h.source}`);
@@ -754,14 +759,8 @@ describe('⛔ MUTANTS: each turns its row red', () => {
     });
     it('a check that labels VERIFIED with a start unknown', async () => {
         const { mod } = await mutantOf('mazeHandRule.js', [['if (unknownArrival !== null) return unverified(\'arrival\', `the arrival through "${unknownArrival}" has no known landing tile`);', '']]);
-        const r = verdictVia(mod, fixture('trap_false_verified'), { arrivals: [{ exitId: 'exit_0', arrivedFrom: { exit_id: 'exit_0', arrival_tile: { x: 0, y: 0 } } }] });
+        const r = verdictVia(mod, fixture('trap_false_verified'), { arrivals: [{ x: 0, y: 0, exitId: 'exit_0' }] });
         expect(r.verdict).toBe('verified');
-    });
-    it('a check that starts from the exit tile instead of play\'s spawn', async () => {
-        const { mod } = await mutantOf('mazeHandRule.js', [['const at = mazeSpawn(world, a.arrivedFrom, null).spawnAt ?? world.entrance;', 'const at = world.exits.get(a.exitId);']]);
-        const w = deserializeMazeWorld(fixture('trap_false_verified'));
-        const arrivedFrom = { exit_id: 'exit_0', arrival_tile: { x: 2, y: 1 } };
-        expect(mod.handRuleStartsOf(w, [{ exitId: 'exit_0', arrivedFrom }]).starts).not.toContainEqual({ x: 2, y: 1 });
     });
     it('a check that counts Reset Player as a move misses the stranding', async () => {
         const { mod } = await mutantOf('mazeHandRule.js', [['graph.next.forEach((succ, i) => { for (const j of succ) prev[j].push(i); });', 'graph.next.forEach((succ, i) => { for (const j of succ) prev[j].push(i); prev[0].push(i); });']]);
@@ -832,9 +831,9 @@ describe('⛔ MUTANTS: each turns its row red', () => {
     });
     it('a stamp trusted without its key is trusted stale', async () => {
         const { mod } = await mutantOf('mazeHandRule.js', [['isPlainObject(s) && s.key === key && ', 'isPlainObject(s) && ']]);
-        const stamped = mod.stampHandRules(fixture('trap_false_verified'), { verdict: 'verified', detail: 'x' });
+        const stamped = stampAlone(fixture('trap_false_verified'), { verdict: 'verified', detail: 'x' }, mod);
         stamped.hand_rules[0].rule = { rule: 'Has', args: { item_name: 'Progressive Shield' } };
-        expect(mod.trustedStampOf(stamped)).not.toBeNull();
+        expect(mod.trustedStampOf(stamped, startsOf(stamped))).not.toBeNull();
     });
     it('a Seedling-derived room\'s hand rules let through', async () => {
         const { mod } = await mutantOf('mazeHandRule.js', [['    if (payload.level !== undefined) {\n        errors.push', '    if (false) {\n        errors.push']]);
@@ -905,7 +904,7 @@ describe('⛔ MUTANTS: each turns its row red', () => {
     it('an export that trusts a stamp another room\'s item makes stale', async () => {
         const { mod } = await mutantOf('mazeAtlasDerivation.js', [['[carriedClosingNames, knockingItems, askedNames]', '[carriedClosingNames, knockingItems]']]);
         const name = 'the same signal, also an item of the game';
-        const rooms = [stampHandRules(soundRoom(name), { verdict: 'verified', detail: 'x' }), roomGiving(SOUND_ROOMS[name].gameItems[0])];
+        const rooms = [stampAlone(soundRoom(name), { verdict: 'verified', detail: 'x' }), roomGiving(SOUND_ROOMS[name].gameItems[0])];
         expect(mod.deriveExportAtlasOf(setOf(rooms), {}, {}).derivation.handRules[0].source).toBe('stamp');
     });
 });

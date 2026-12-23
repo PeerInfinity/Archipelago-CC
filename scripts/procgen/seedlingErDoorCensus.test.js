@@ -106,8 +106,9 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
     });
 
     it('(A) the producer\'s link readers are scanned, none unmeasured; the stairs-exposed ones are named', () => {
+        // ⛓ rules-er-apworld-shuffle: + `censusErDoorways` (`staircaseShuffleEffect`: the pool the APWorld shuffles, on the vanilla compile only).
         // ⛓ tile-fire-breaks-rocks: + `buildRockFireSides` / `doorLandingTiles` (the flame-stance census, `rockFireSides`).
-        expect(c.scan.readers).toEqual(['arrivalSolidCensus', 'buildLevelWorld', 'buildRockFireSides', 'censusFallsOntoDoors',
+        expect(c.scan.readers).toEqual(['arrivalSolidCensus', 'buildLevelWorld', 'buildRockFireSides', 'censusErDoorways', 'censusFallsOntoDoors',
             'deriveAtlas', 'doorLandingTiles', 'gameLandings', 'poleKillsOf', 'returnSpawnTable',
             'turnRoundWalk']); // ⛓ rules-er-arrival-charges: the walk back out of a charged arrival's door
         expect(c.exposure.unmeasured).toEqual([]);
@@ -130,6 +131,7 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
             // ⛓ rules-er-arrival-charges: the landing gates look up each arrival's own landing row for `arrivalTurnsRound` (ARRIVAL-side:
             // whatever staircase the doc connects to it), whose walk (`turnRoundWalk`) reads only the landed room.
             'playthroughLandingGates:gameLandings', 'playthroughLandingGates:returnSpawnTable',
+            'staircaseShuffleEffect:censusErDoorways', 'staircaseShuffleEffect:returnSpawnTable', // the pool itself, asked of the vanilla atlas
         ]);
         // ⛓ RULES l16-l17-trap-transition: `doorwaysBesideLanding` pairs a rope-lane landing with the door of the SAME level
         // it stands beside (the map's return spawns). Its stairs rows are L16's own three stairs: departure side, so a

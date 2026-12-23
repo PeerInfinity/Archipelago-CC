@@ -967,7 +967,9 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
                 + `observations bracketed: ${[...pinned.observations].filter(([, v]) => v.min != null).map(([id, v]) => `${id} ${v.min}..${v.loop}`).join(', ') || 'none'}`);
             // AN-COUNTTEN-1 (the maintainer 20abbdf8): a visit not made is allowed only when the case was won in the last loop
             // played (the goal's questionSolved, the run's own won-at loop); fixtures/skippedVisits.js.
-            const byPaper = [...pinned.visits].filter(([, v]) => v.byPaper).map(([id]) => id);
+            // MYSTERY-BOT-WAITS: a visit not made is one known only from its paper (`byPaper`) or not at all (null: never
+            // made, its paper not held). Once the bot stopped playing past the win, The Noon Bell was won without one.
+            const byPaper = [...pinned.visits].filter(([, v]) => v.byPaper || v.loop == null).map(([id]) => id);
             const skipped = skippedVisitsVerdict({ notMade: byPaper, wonLoop: watch.solvedIn.get(mystery.goal), lastLoop: rt.loopNumber });
             t.reportCondition(`every visit the run made is the record's, and a visit not made waits on the win (${skipped.why})`, skipped.ok);
             // AN-SKIPOBS-1 (⚖ the maintainer 2026-12-13, 489f1789): an observation resting only on visits the verdict

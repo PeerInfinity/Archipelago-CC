@@ -342,6 +342,9 @@ export const substrateRegistryEntry = Object.freeze({
             return withPageGlue(plan, rt.model, context);
         },
         onStop: () => { mysteryPageGlue?.stop(); },
+        // MYSTERY-BOT-WAITS: does the page still owe the answer to a question it was asked? (The runner waits for it,
+        // a few seconds at most, before the next loop's plan: an answer that came at a loop's end won the case.)
+        owesAnswer: (context = {}) => (mysteryPageGlue?.pending(context.checkedLocations ?? []) ?? []).length > 0,
     }),
     sharing: Object.freeze({
         mana: Object.freeze({}),

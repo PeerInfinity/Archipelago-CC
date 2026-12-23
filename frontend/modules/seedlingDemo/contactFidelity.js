@@ -2712,8 +2712,13 @@ export const CONTACT_FIDELITY = {
      * `run.deadPulserFrames` is written ON only. OFF: nothing read or written, byte-identical. Not modelled, named: a
      * button rock's frame A (a frozen tick: `p-span` agrees with and without a step there; the source says the Pulser
      * runs on it); an inventory hold (refused in a room with a Pulser already).
-     * MOVES 7 committed tapes, ledgers only (`pulserHits`; `r5-shaft-control`'s `spinnerWrites[0]` t1397 → 1207, the
-     * game's is t1643: the spinner's pulse kill is already 246 ticks off OFF). Needs `pulserPublishLag` (ON by default);
+     * ⛓ PULSERSPAN: a rope's rock queues only the Pulsers OUTSIDE the pulled group. `publishRopeGroup` steps the group's
+     * through the span itself (both arms), and queueing them again ran the span twice (`r5-shaft-control`'s kill at 1207,
+     * where the game with the rock has 1396 and both arms now stamp 1397; `fidelitySpinnerPulse.test.js`).
+     * ⛓ PULSERSEAL: a seal piece's 331 are MEASURED on the game too (p4g, staged L38, `fidelityPulserSeal.test.js`): ON is
+     * the game at every tick, OFF hits as if there were no seal piece (first at t53, the game at t48), the control agrees in both.
+     * MOVES 5 committed tapes, ledgers only (`pulserHits`: L38's through a seal piece, `r5-shaft` through the totem part's
+     * lump). Needs `pulserPublishLag` (ON by default);
      * composes with `deadFrameResponderStep` and both `responderStepAfterReaders` arms. `SEEDLING_PULSER_DEAD_FRAME_UPDATE=0|1`.
      * ⛔ OFF by default (no flip licence).
      */
@@ -2958,6 +2963,30 @@ export const CONTACT_FIDELITY = {
      * ✅ ON by default since the reprobe + jam flip (with `partialDodgeReprobe`).
      */
     crusherJamAware: true,
+    /**
+     * ⛓ fidelity GRENADECOUNT — A PLACED GRENADE LEAVES `totalEnemies()` WHEN ITS BODY IS REMOVED. ⚖ the maintainer
+     * 2026-12-22 (one recording on the game first, then the change behind an OFF switch).
+     * The game. `Game.totalEnemies()` holds `classCount(Grenade)` (`Game.as:1855-1882`), and a `tset == -1` lock latches
+     * on the update that reads 0 (`Lock.as:112-118`). `Grenade.animEnd` blasts at the end of "explode" and calls
+     * `FP.world.remove(this)` at the end of "hit" (`Enemies/Grenade.as:131-148`); `World.removeUpdate` lowers the count.
+     * MEASURED on p4g, two fresh pages per shape (`fixtures/grenadecount-witness/`, `probe-seedling-grenadecount.mjs`):
+     *   grenade-last  the runner is removed on t281 and the player presses the lock t403-t640 with the grenade dormant:
+     *                 shut. The blast is on t882, the removal on t890, and the player first moves into the lock on t991:
+     *                 the removal + 101, the lock's own fade (`activators.opensOnTick`), not the blast + 101 (t983).
+     *   runner-last   the control, the grenade gone first (t163): the runner's removal on t281, the move on t382, + 101.
+     * On p4h (same shapes, same ticks) `botActivators()` reads the lock itself: latched on t891, open on t991.
+     * OFF the run steps the grenade and removes it, but both readers of the count keep its census row for ever, so a
+     * room with a placed grenade and a kill lock never opens in the model (L78: "totalEnemies() is still 1").
+     * ON: `levelRun.assertChaserRemovalIsDeclared` takes every removed placed grenade out of the count and is asked at
+     * the grenade's own removal, and `solverBot.countedBodiesLeft` drops the removed grenade.
+     * NOT this key's: the FinalBoss's runtime grenades (in no census; `assertGrenadeRemovalOpensNothing`), and the
+     * kill-lock ledgers of the other deaths, which still count a removed placed grenade: a spinner's, a drill's, a
+     * wallflyer's and a static body's (DarkTrap, SandTrap, Turret, LavaTrap; by sword, wand, arrow, light or suit).
+     * L78, the one atlas room with both a placed grenade and a `tset == -1` lock, holds no spinner, drill or wallflyer;
+     * its only static bodies are three LavaTraps, which `totalEnemies()` does not count, so their deaths move no count.
+     * OFF: byte-identical. `SEEDLING_PLACED_GRENADE_LEAVES_COUNT=0|1`.
+     */
+    placedGrenadeLeavesCount: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3452,6 +3481,9 @@ if (globalThis.process?.env?.SEEDLING_WAND_SHOT_CHASER_KILL === '0') CONTACT_FID
 // ⛓ fidelity CRUSHERJAM: `SEEDLING_CRUSHER_JAM_AWARE=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_CRUSHER_JAM_AWARE === '1') CONTACT_FIDELITY.crusherJamAware = true;
 if (globalThis.process?.env?.SEEDLING_CRUSHER_JAM_AWARE === '0') CONTACT_FIDELITY.crusherJamAware = false;
+// ⛓ fidelity GRENADECOUNT: `SEEDLING_PLACED_GRENADE_LEAVES_COUNT=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_PLACED_GRENADE_LEAVES_COUNT === '1') CONTACT_FIDELITY.placedGrenadeLeavesCount = true;
+if (globalThis.process?.env?.SEEDLING_PLACED_GRENADE_LEAVES_COUNT === '0') CONTACT_FIDELITY.placedGrenadeLeavesCount = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

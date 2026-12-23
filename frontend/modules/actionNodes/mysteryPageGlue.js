@@ -108,6 +108,19 @@ export function createMysteryPageGlue({
             return glue.status();
         },
 
+        /**
+         * The questions whose answer the page still owes: asked and not ended, or `done` with the check not yet in
+         * `checkedLocations` (MYSTERY-BOT-WAITS; ⚖ the maintainer 2026-12-22, 71e1527d: the bot waits for it before
+         * it plans the next loop). Changes nothing.
+         * @param {string[]} [checkedLocations]
+         * @returns {string[]} question ids
+         */
+        pending(checkedLocations = []) {
+            const checked = new Set(checkedLocations);
+            return [...entries].filter(([, e]) => (e.state === 'asking' || e.state === 'answered') && !checked.has(e.location))
+                .map(([question]) => question);
+        },
+
         /** What the glue is doing: the questions being asked, and each named failure. */
         status() {
             const failed = [];

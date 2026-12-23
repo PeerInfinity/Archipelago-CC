@@ -347,19 +347,22 @@ describe('the committed playthrough\'s leg list', () => {
         // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 57 -> 50 goal-event legs — flag:L0:1's seven (L12 r0c19's arrivals to
         //   the L0 door) go: that landing is free now. The others are the SAME legs by key, every id shifted by -6: L0 r7c6's
         //   six location legs to `L0 flag 1` go with the event.
+        // ⛓ rules-pole-credits (⚖ the maintainer 2026-12-22, "Fix it"): the SAME 57 goal-event legs by key, ids shifted — each
+        //   arrival of L62 (five) and of L63 r0c1 (four) gains a leg to its room's pole CREDIT, +1 after each. No leg goes.
+        // Both together: the 50 goal-event legs of the pair by key; each pole credit's leg shifts the ids after it by +1.
         expect(by).toEqual({
             'flag:L0:4': [39], 'flag:L24:0': [172],
-            'flag:L62:0': [476, 481, 486, 491, 496, 527], 'flag:L63:1': [478, 483, 488, 493, 498, 502, 507, 512, 517],
-            'flag:L63:6': [530, 532], 'flag:L63:7': [533],
-            'flag:L71:2': [567, 569], 'flag:L12:7+flag:L12:12': [585],
-            'flag:L112:1': [738, 739, 745, 746, 752, 753, 759, 760, 766, 767],
-            'flag:L114:0': [740, 741, 742, 747, 748, 749, 754, 755, 756, 761, 762, 768, 769],
-            'flag:L113:0': [777, 778, 779, 780],
+            'flag:L62:0': [476, 482, 488, 494, 500, 536], 'flag:L63:1': [478, 484, 490, 496, 502, 507, 513, 519, 525],
+            'flag:L63:6': [539, 541], 'flag:L63:7': [542],
+            'flag:L71:2': [576, 578], 'flag:L12:7+flag:L12:12': [594],
+            'flag:L112:1': [747, 748, 754, 755, 761, 762, 768, 769, 775, 776],
+            'flag:L114:0': [749, 750, 751, 756, 757, 758, 763, 764, 765, 770, 771, 777, 778],
+            'flag:L113:0': [786, 787, 788, 789],
         });
         // staged through the arrival's own channel: every goal event is in stagedEvents, after the arrival's
         for (const l of goal) expect(l.stagedEvents.slice(-l.goalEvents.length).map((e) => e.eventId), l.key).toEqual(l.goalEvents);
         // the Watcher's talk (`flag:L114:0`) is in another level than the FinalDoor's L113: otherLevel
-        expect(legs[756].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
+        expect(legs[765].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
         // the Or: no Ghost Spear at sphere 5.x, so the lit pole stages; L63's pole for an L62 exit is otherLevel
         expect(legs[476].sphere.inventory).not.toContain('Ghost Spear');
         expect(legs[478].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);

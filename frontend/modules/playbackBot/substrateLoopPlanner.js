@@ -12,6 +12,10 @@
  * substrate that asked something of its game outside the queue (ActionNodes' glue asking the mystery page to solve a
  * question) can end it. Optional; it changes no plan.
  *
+ * And `loopBot.owesAnswer(context)` (MYSTERY-BOT-WAITS): true while the substrate's game still owes an answer it was
+ * asked for outside the queue (`context.checkedLocations`: the live checks). The runner waits for it, `ANSWER_WAIT_MS` at
+ * most, before it plans the next loop. Optional; it changes no plan.
+ *
  * `planLoop(context)` returns `{kind, path, reason, lines, key}`: `kind` 'done' ends the run, 'unreachable' waits and
  * retries, 'failed' (AN-MYST-3) ends the run as failed with its `reason`; any other kind is a loop whose `path` (gameState path entries) the runner writes as the queue, as it does
  * for its own plans. `lines` is the reasoning log.
@@ -23,7 +27,8 @@
  * @param {object|null} rulesJson
  * @param {string|number} playerId
  * @param {{get: (id: string) => object|undefined}} registry
- * @returns {{substrateId: string, planLoop: (context: object) => object, onStop?: () => void}|null}
+ * @returns {{substrateId: string, planLoop: (context: object) => object, onStop?: () => void,
+ *   owesAnswer?: (context: object) => boolean}|null}
  */
 export function substrateLoopPlannerOf(rulesJson, playerId, registry) {
     const p = String(playerId ?? '1');
@@ -48,5 +53,9 @@ export function substrateLoopPlannerOf(rulesJson, playerId, registry) {
     const loopBot = registry?.get?.(substrateId)?.loopBot;
     const planLoop = loopBot?.planLoop;
     if (typeof planLoop !== 'function') return null;
-    return typeof loopBot.onStop === 'function' ? { substrateId, planLoop, onStop: loopBot.onStop } : { substrateId, planLoop };
+    return {
+        substrateId, planLoop,
+        ...(typeof loopBot.onStop === 'function' ? { onStop: loopBot.onStop } : {}),
+        ...(typeof loopBot.owesAnswer === 'function' ? { owesAnswer: loopBot.owesAnswer } : {}),
+    };
 }

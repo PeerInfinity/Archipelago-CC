@@ -572,8 +572,12 @@ describe('⛓ the adapter is a wrapper, and says so', () => {
 
     /** ⛓ MUTANT: give the adapter its own equality — `mazeLab.applyEdit`'s
      *  no-op test and the core's would then be two spellings that can drift. */
-    it('`equal` IS `procgenMaze.worldsEqual` — one comparison, not two', () => {
-        expect(mazeEditAdapter.equal).toBe(worldsEqual);
+    it('`equal` answers as `procgenMaze.worldsEqual` does, and tells two rooms apart by their things', () => {
+        const [a, b] = [generateStep({ ...ROOM }).record, generateStep({ ...ROOM, width: 7, height: 9 }).record];
+        for (const [x, y] of [[a, a], [a, { ...a }], [a, b]]) expect(mazeEditAdapter.equal(x, y)).toBe(worldsEqual(x, y));
+        const [here, there] = [1, 2].map((x) => ({ ...a, things: [{ id: 't', x, y: 1, kind: 'character' }] }));
+        expect([mazeEditAdapter.equal(here, { ...here }), mazeEditAdapter.equal(here, there), mazeEditAdapter.equal(a, here)])
+            .toEqual([true, false, false]);
         /**
          * ⚠ MEASURED ON A **NON-SQUARE** ROOM. A 7x7 hides a transposition
          * completely — the mutant `bounds: {w: height, h: width}` was GREEN

@@ -10,6 +10,7 @@ import json
 import logging
 import math
 import operator
+import random
 import re
 from collections import Counter
 from pathlib import Path
@@ -39,6 +40,11 @@ for _name, _method in vars(CollectionState).items():
 INVENTORIES = [dict(zip("ABCD", counts)) for counts in itertools.product(range(2), range(3), range(4), range(2))]
 
 
+def page_rest(left, right):
+    """JavaScript's %, which has the sign of the left side."""
+    return left - right * math.trunc(left / right)
+
+
 def answer(node, state):
     """What the page makes of a node."""
     kind = node["type"]
@@ -62,7 +68,7 @@ def answer(node, state):
         return answer(node["if_true" if answer(node["test"], state) else "if_false"], state)
     left, right = answer(node["left"], state), answer(node["right"], state)
     return {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv, "//": operator.floordiv,
-            "%": operator.mod, "**": operator.pow, "==": operator.eq, "!=": operator.ne, ">=": operator.ge,
+            "%": page_rest, "**": operator.pow, "==": operator.eq, "!=": operator.ne, ">=": operator.ge,
             ">": operator.gt, "<=": operator.le, "<": operator.lt}[node["op"]](left, right)
 
 
@@ -375,6 +381,9 @@ READABLE = {
     "none missing": not_both,
     "some missing": lambda state: not not_both(state),
     "a rest": lambda state: state.count("C", P) % 2 == 1,
+    **{f"a rest of something below zero, {n}": lambda state, n=n: (state.count("C", P) - 5) % 3 == n for n in range(3)},
+    "a rest of a difference": lambda state: (state.count("B", P) - state.count("C", P)) % 2 == 1,
+    "a rest of a rest": lambda state: ((state.count("C", P) - 5) // 2) % 4 >= 2,
     "whole parts": lambda state: (state.count("C", P) + state.count("B", P)) // 2 >= 2,
     "a square": lambda state: state.count("C", P) ** 2 > 3,
     "a product": lambda state: state.count("C", P) * state.count("B", P) == 4,
@@ -409,6 +418,70 @@ def test_one_reader_gives_the_same_rules_as_a_new_one_for_each():
     reader = BuiltRuleReader(P)
     for rule in [*READABLE.values(), *READABLE.values()]:
         assert reader.read(rule) == BuiltRuleReader(P).read(rule)
+
+
+def walk_with_a_list(state, here, ways, visited):
+    if here in visited:
+        return False
+    visited.append(here)
+    for item, there in ways[here]:
+        if there is None:
+            if state.has(item, P):
+                return True
+        elif state.has(item, P) and walk_with_a_list(state, there, ways, visited):
+            return True
+    return False
+
+
+def walk_with_a_set(state, here, ways, visited):
+    if here not in visited:
+        visited.add(here)
+        for item, there in ways[here]:
+            if there is None:
+                if state.has(item, P):
+                    return True
+            elif walk_with_a_set(state, there, ways, visited) and state.has(item, P):
+                return True
+    return False
+
+
+def walk_that_asks_again_later(state, here, ways, visited):
+    """It remembers a place only with an item, and asks for it after that branch has ended."""
+    if state.has(ways[here][0][0], P):
+        visited.append(here)
+    for item, there in ways[here]:
+        if there is None:
+            if state.has(item, P):
+                return True
+        elif there not in visited and len(visited) < 4 and state.has(item, P):
+            visited.append(there)
+            if walk_that_asks_again_later(state, there, ways, visited):
+                return True
+    return here in visited and state.has("D", P)
+
+
+def walk(function, ways, state):
+    return function(state, 0, ways, set() if function is walk_with_a_set else [])
+
+
+@pytest.mark.parametrize("function", [walk_with_a_list, walk_with_a_set, walk_that_asks_again_later])
+def test_a_walk_that_remembers_where_it_was(function):
+    """Overcooked! 2 goes over its map so. The maps are drawn at random, with ways that lead back."""
+    draw, refused = random.Random(7), []
+    for _ in range(60):
+        places = range(draw.randint(2, 5))
+        ways = [[(draw.choice("ABCD"), None if draw.random() < 0.3 else draw.choice(places))
+                 for _ in range(draw.randint(1, 3))] for _ in places]
+        try:
+            node = BuiltRuleReader(P).read(functools.partial(walk, function, ways))
+        except Unreadable as e:
+            refused.append(str(e))
+            continue
+        for items in INVENTORIES:
+            assert bool(answer(node, Inventory(items))) == walk(function, ways, Inventory(items)), (ways, items, node)
+    # a walk may grow too large, but it always ends
+    assert "nested too deep" not in refused
+    assert len(refused) <= (6 if function is walk_that_asks_again_later else 0), refused
 
 
 def test_turning_a_condition_twice_gives_it_back():
@@ -446,6 +519,12 @@ def test_a_loop_as_long_as_a_count(need):
     node = BuiltRuleReader(P, None, Everything()).read(lambda state: weights_until_enough(state, need))
     for items in (i for i in INVENTORIES if i["B"] < 2 and i["C"] < 3):
         assert answer(node, Inventory(items)) == weights_until_enough(Inventory(items), need), items
+
+
+def test_a_rest_of_a_number_of_items_stays_short():
+    """It is never below zero, so % means the same in Python and on the page."""
+    node = BuiltRuleReader(P).read(lambda state: (state.count("C", P) + state.count("B", P)) % 2 == 1)
+    assert json.dumps(node).count("%") == 1
 
 
 def test_reaching_a_place():
@@ -523,6 +602,7 @@ def asks_itself(state):
 
 
 REFUSED = {
+    "a rest of a fraction below zero": lambda state: (state.count("C", P) * 0.5 - 1) % 2 > 1,
     "while": loops_while,
     "try": tries,
     "endless": asks_itself,

@@ -12,7 +12,7 @@
   },
   "A Link to the Past": {
     "exporter_path": "exporter/games/official/alttp.py",
-    "exporter_size": 6306,
+    "exporter_size": 2547,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "A Link to the Past",
@@ -110,12 +110,12 @@
     "world_directory": "adventure"
   },
   "Aquaria": {
-    "exporter_path": "exporter/games/official/aquaria.py",
-    "exporter_size": 1889,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Aquaria",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Aquaria.yaml",
     "world_directory": "aquaria"
@@ -363,12 +363,12 @@
     "world_directory": "codingadventure_worldgen"
   },
   "DLCQuest": {
-    "exporter_path": "exporter/games/official/dlcquest.py",
-    "exporter_size": 1203,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "DLCQuest",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "DLCQuest.yaml",
     "world_directory": "dlcquest"
@@ -583,12 +583,12 @@
     "world_directory": "kh1"
   },
   "Kingdom Hearts 2": {
-    "exporter_path": "exporter/games/official/kh2.py",
-    "exporter_size": 20862,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Kingdom Hearts 2",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Kingdom Hearts 2.yaml",
     "world_directory": "kh2"
@@ -792,12 +792,12 @@
     "world_directory": "osrs"
   },
   "Overcooked! 2": {
-    "exporter_path": "exporter/games/official/overcooked2.py",
-    "exporter_size": 29232,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Overcooked! 2",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Overcooked! 2.yaml",
     "world_directory": "overcooked2"
@@ -891,12 +891,12 @@
     "world_directory": "smz3"
   },
   "Satisfactory": {
-    "exporter_path": "exporter/games/official/satisfactory.py",
-    "exporter_size": 42784,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Satisfactory",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Satisfactory.yaml",
     "world_directory": "satisfactory"
@@ -1100,12 +1100,12 @@
     "world_directory": "toem_rule_builder_worldgen"
   },
   "TUNIC": {
-    "exporter_path": "exporter/games/official/tunic.py",
-    "exporter_size": 3136,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "TUNIC",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "TUNIC.yaml",
     "world_directory": "tunic"
@@ -1133,12 +1133,12 @@
     "world_directory": "tloz"
   },
   "The Messenger": {
-    "exporter_path": "exporter/games/official/messenger.py",
-    "exporter_size": 15551,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "The Messenger",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "The Messenger.yaml",
     "world_directory": "messenger"
@@ -1155,12 +1155,12 @@
     "world_directory": "tww"
   },
   "The Witness": {
-    "exporter_path": "exporter/games/official/witness.py",
-    "exporter_size": 27507,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "The Witness",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "The Witness.yaml",
     "world_directory": "witness"

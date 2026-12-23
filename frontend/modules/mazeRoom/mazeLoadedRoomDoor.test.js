@@ -501,7 +501,7 @@ describe('⛔ a closed room lands only in the panel\'s current room', () => {
     });
 });
 
-describe('⛓ things come back where they were, or move by reseatThings\' rule (content-9)', () => {
+describe('⛓ things come back where they were, or move to a free tile (content-9)', () => {
     const THING = (id, x, y) => ({
         id, x, y, kind: 'character', concept: 'meta:character/placeholder', name: `T${id}`, color: '#c4c9d2', symbol: 'P',
         description: 'fixture', says: 'fixture',
@@ -532,7 +532,7 @@ describe('⛓ things come back where they were, or move by reseatThings\' rule (
         expect(bytes(_lastSavedPayloadOf(panel.world).things)).toBe(bytes(payload.things));
     });
 
-    it('an edit covering a thing\'s cell: THAT thing moves to reseatThings\' pick; the other stays', () => {
+    it('an edit covering a thing\'s cell: THAT thing moves to a free tile; the other stays', () => {
         const { rules, region, payload, a, b } = thingRoom();
         const panel = panelOn(rules, region);
         drive(panel, paintWall(a.x, a.y));
@@ -541,9 +541,9 @@ describe('⛓ things come back where they were, or move by reseatThings\' rule (
         expect([t0.x, t0.y]).not.toEqual([a.x, a.y]);
         expect(saved.tiles[t0.y * saved.width + t0.x]).toBe(0);
         expect([t1.x, t1.y]).toEqual([b.x, b.y]);
-        // the rule's own answer, on the edited tiles with the document's things
-        const expected = reseatThings({ ...saved, things: payload.things }, region).things;
-        expect(bytes(saved.things)).toBe(bytes(expected));
+        // nothing but its tile changed, and the save found it on a free one
+        expect({ ...t0, x: a.x, y: a.y }).toEqual(payload.things[0]);
+        expect(reseatThings(saved, region).things).toEqual(saved.things);
     });
 
     it('⛓ meta_trial (the committed things): both rooms round-trip byte-equal', () => {
