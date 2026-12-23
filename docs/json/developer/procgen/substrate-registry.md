@@ -310,6 +310,7 @@ Optional hooks the sphere-growth driver and the Procgen Pipeline panel read, so 
 - **Gate vetoes and hints:** `canHostExitGates`, `canHostExitGatesBraid`, `exitGateVeto`, `backPortalGated`, `hostsSurplusExitsNatively`, `gateHostingHint`.
 - **Region contract:** `buildRegionContract`, used by the panel's Edit flow.
 - **Panel parameters:** `defaultProcgenParams`, `prepareSphereGrowth`, `buildRegionParams`, `renderProcgenParams`; for a selected region library, `buildLibraryRegionParams` and `renderLibraryProcgenParams`. `procgenParamsFromPayload(payload)` recovers the params an existing payload records.
+- **A finished world opened again** (all optional, for a substrate without `extractPathsAndObstacles`; [Sphere-Driven Growth](./sphere-growth.md#rooms-without-a-floor-to-read)): `roomSettingsIn` names where the substrate's settings live in the config (`'regionParams'` or `'procgenParams'`), and compile then records them. `openedFrom({blocks})` answers `{params}` the file's own blocks give, or `{keepBlocks: true}` to write those blocks back as they are. `openedRoomRefusals` holds sentences for what such a world can't do (`append`, `reRoll`, `handOver`). `appendNeeds()` answers what is missing before a sphere can be appended, or `null`.
 - **Placement vocabulary:** `driftItems` (items a driver may put on a surplus exit) and `libraryItems` (merged by the pipeline's `mergedItemLib`).
 
 | slot | kind | declared by | consumer |
@@ -332,7 +333,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 131 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 135 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -533,6 +534,7 @@ Groups are this document's own § headings, matched to a field by the section th
 
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| `appendNeeds` | — | — | fn | — | — | — | — | — | — | — | — |
 | `backPortalGated` | — | fn | fn | fn | fn | — | — | — | — | — | — |
 | `buildLibraryRegionParams` | — | — | — | — | — | — | fn | — | — | — | — |
 | `buildRegionContract` | — | fn | — | — | — | — | — | — | — | — | — |
@@ -549,11 +551,14 @@ Groups are this document's own § headings, matched to a field by the section th
 | `generateZoneForSpecsGen` | — | fn | fn | — | — | — | — | — | — | — | — |
 | `hostsSurplusExitsNatively` | — | fn | fn | — | — | — | — | — | — | — | — |
 | `libraryItems` | — | 7 keys | 13 keys | — | 3 keys | 48 keys | — | {} | {Noiz2sa Star, Victory} | {Victory} | — |
+| `openedFrom` | — | — | — | fn | — | — | — | — | — | — | — |
+| `openedRoomRefusals` | — | — | — | {append, handOver, reRoll} | — | — | — | — | — | — | — |
 | `ownContentOnly` | — | — | — | — | — | — | — | yes | — | — | — |
 | `prepareSphereGrowth` | — | fn | — | fn | — | — | — | — | — | — | — |
 | `procgenParamsFromPayload` | — | fn | fn | — | fn | — | — | — | — | — | — |
 | `renderLibraryProcgenParams` | — | — | — | — | — | — | fn | — | — | — | — |
 | `renderProcgenParams` | — | fn | fn | fn | fn | fn | fn | — | fn | — | — |
+| `roomSettingsIn` | — | regionParams | regionParams | — | — | — | — | — | procgenParams | — | — |
 | `startingInventory` | — | {needs} | — | — | — | — | — | — | — | — | — |
 
 **Which library registered which entry** — entries self-register on library import, and this is the order the generator imports them in.

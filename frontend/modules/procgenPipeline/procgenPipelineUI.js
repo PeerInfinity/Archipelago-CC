@@ -2524,7 +2524,7 @@ export class ProcgenPipelineUI {
             });
             const loadBtn = this._btn('Load envelope / rules.json', () => envInput.click());
             loadBtn.title = 'Load a saved envelope, or a finalized sphere-growth '
-                + 'rules.json to reconstruct and grow further (procedural substrates only)';
+                + 'rules.json to reconstruct and grow further';
             btnRow.appendChild(loadBtn);
             btnRow.appendChild(envInput);
             section.appendChild(btnRow);
