@@ -220,7 +220,7 @@ describe('a loaded world\'s rooms know which exits lead to which rooms', () => {
     });
 });
 
-describe('loaded worlds that still stop, with the error they had before', () => {
+describe('loaded worlds that still stop, for the cause they had before', () => {
     const NO_LIST = /reading 'find'/;
     /** A generated world whose loaded file appends only because of the lists. */
     const needsLists = (spec, pick) => findWorld('an append reads the list of a room it keeps', spec, async (live) => {
@@ -263,7 +263,10 @@ describe('loaded worlds that still stop, with the error they had before', () => 
             });
             const env = await load(file);
             expect(Object.values(listsOf(env)).every((list) => list === undefined)).toBe(true);
-            await expect(append(env, ['key_purple'])).rejects.toThrow(NO_LIST);
+            await expect(append(env, ['key_purple'])).rejects.toMatchObject({
+                message: "Rooms or exits were moved by hand, and the new sphere doesn't fit with that.",
+                cause: { message: expect.stringMatching(NO_LIST) },
+            });
         });
 
         it(`loaded, then ${name}: the append ends as it does without the lists`, async () => {

@@ -4822,9 +4822,9 @@ export class ProcgenPipelineUI {
         this.message = '';
         this.warning = '';
         this.render();
+        const st = this._stepState;
+        const { config, librarySources } = st;
         try {
-            const st = this._stepState;
-            // Asked first: an append that stops later has already cut the world back.
             const stop = appendStop(st, this.regionLibraries)
                 && appendStop(st, this.regionLibraries, await this._offeredLibraries());
             if (stop) {
@@ -4838,8 +4838,7 @@ export class ProcgenPipelineUI {
             });
             const { grid, stats } = st.grow;
             const { rulesJson } = st.compile;
-            this.message = sphereWorldProblem(st.compile)
-                ?? `Appended sphere: ${st.plan.spheres
+            this.message = `Appended sphere: ${st.plan.spheres
                     .map((s) => `S${s.sphere}=[${s.items.join(', ')}]`).join('  ')}`;
             this.result = {
                 grid,
@@ -4851,7 +4850,9 @@ export class ProcgenPipelineUI {
             };
             this._appendItemsDraft = '';
         } catch (e) {
-            this.message = `ERROR: ${e.message}`;
+            // The packs handed over for this append go back too.
+            Object.assign(st, { config, librarySources });
+            this.message = `This sphere couldn't be appended, so your world is still as it was. ${e.message}`;
         } finally {
             this.isGenerating = false;
             this._progressState = null;
