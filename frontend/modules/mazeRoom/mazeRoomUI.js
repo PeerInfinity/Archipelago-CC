@@ -169,13 +169,13 @@ export const RULES_PENDING_REFUSAL = "This room's rules are not loaded yet.";
 /**
  * ⛓ nes-maze-rom S21: the walks of the Playback Bot and the Loops queue play the ROM (`mazeRomWalk.js`); a recording does not
  * yet, so the replay of one is refused while the NES view plays the room (⚖ the maintainer 2026-12-21 662fd934). `NES_NEEDS_JS`
- * is the reason Loops is answered with (its banner puts its own words around it), `NES_VIEW_REFUSAL` the NES view's own line. To
- * go when a recording plays the ROM: these, `_refuseUnderNes`, `_replayRefused`, and their callers.
+ * is the reason Loops is answered with (its banner puts its own words around it), `NES_VIEW_REFUSAL` the NES view's own line
+ * (⚖ the maintainer 2026-12-23). To go when a recording plays the ROM: these, `_refuseUnderNes`, `_replayRefused`, and their callers.
  */
 const PICK_JS = 'Pick JS under Runtime in the Maze panel; it takes over at the next room load '
     + '(go to another region, or in loop mode reset the loop). Then press Play or Start again';
 export const NES_NEEDS_JS = `this needs the JS view for now. ${PICK_JS}`;
-export const NES_VIEW_REFUSAL = `The Playback Bot and the Loops queue need the JS view for now. ${PICK_JS}.`;
+export const NES_VIEW_REFUSAL = `Recordings need the JS view for now. ${PICK_JS}.`;
 /**
  * ⛓ nes-maze-rom S5 (⚖ the maintainer c62a4131, 2026-12-13, "View of maze, in S5"): the panel's VIEW setting.
  * 'js' (the default) is the maze's own canvas and engine; 'nes' plays the loaded world as an NES ROM

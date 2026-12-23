@@ -66,7 +66,7 @@ const { LoopState } = await import('../loops/loopState.js');
 const { blockKeyOf, resolveQueueBlocks } = await import('../loops/blockIdentity.js');
 const { PlaybackBotUI } = await import('../playbackBot/playbackBotUI.js');
 const { PLAYBACK_WALK_FAILED_EVENT } = await import('../procgenCore/playbackEvents.js');
-const { MazeRoomUI, NES_NEEDS_JS, NES_VIEW_REFUSAL, RULES_PENDING_REFUSAL } = await import('./mazeRoomUI.js');
+const { MazeRoomUI, NES_NEEDS_JS, RULES_PENDING_REFUSAL } = await import('./mazeRoomUI.js');
 const { _testOnly_resetModuleState } = await import('./index.js');
 const { ROM_NO_ANSWER, ROM_NOT_STARTED } = await import('./mazeRomWalk.js');
 const { createWorld } = await import('./mazeRoomEngine.js');
@@ -194,10 +194,13 @@ function startQueue(mode = 'bot') {
     heard.length = 0;
     loops.restartFromStart({ autoStart: true });
 }
+/** The NES view's line for a recording, written out: the player reads these words (⚖ the maintainer 2026-12-23). */
+const RECORDINGS_NEED_JS = 'Recordings need the JS view for now. Pick JS under Runtime in the Maze panel; it takes over at the next room load '
+    + '(go to another region, or in loop mode reset the loop). Then press Play or Start again.';
 /** A replay: Loops and the NES view say it once each, and nothing walks or waits for an answer. */
 function refusedOnce(region) {
     expect(of('loops:actionRefused').map((d) => [d.region, d.reason])).toEqual([[region, NES_NEEDS_JS]]);
-    expect(said()).toEqual([[NES_VIEW_REFUSAL, true]]);
+    expect(said()).toEqual([[RECORDINGS_NEED_JS, true]]);
     expect([loops.isProcessing, loops._delegatedAction, p._loopsDrivenAction, p._visualizer.isRunning()]).toEqual([false, null, null, false]);
 }
 
