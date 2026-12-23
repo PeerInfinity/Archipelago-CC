@@ -186,6 +186,22 @@ describe('Append sphere on an opened world', () => {
         expect(p._stepState.compile.oracleErrors).toEqual([]);
     });
 
+    it.each(['bounce', 'jta', 'noiz2sa', 'cloudberry'])('%s: one that stops leaves the world with its notes, and the next grows on', async (kind) => {
+        const p = await opened(worlds[kind].file);
+        const { config } = p._stepState;
+        const before = JSON.stringify(serializeEnvelope(p._stepState));
+        p._onGenerationProgress = () => { throw new Error('stopped by the test'); };
+        await press(p);
+        expect(p.message).toBe("This sphere couldn't be appended, so your world is still as it was. stopped by the test");
+        expect(JSON.stringify(serializeEnvelope(p._stepState))).toBe(before);
+        expect(p._stepState.config).toEqual(config);
+        expect(config.openedRooms.kinds).toEqual([kind]);
+        delete p._onGenerationProgress;
+        await press(p);
+        expect(p.message).toMatch(/^Appended sphere: /);
+        expect(p._stepState.config.openedRooms).toEqual(config.openedRooms);
+    });
+
     it('real Seedling rooms: says why not and changes nothing, also from an envelope saved after opening', async () => {
         const p = await opened(worlds.flash_seedling.file);
         const before = JSON.stringify(compiled(p));

@@ -10,7 +10,7 @@
 // gate job of its own; check-cli-sphere-config.mjs (still @ci-box as a gate)
 // runs here as one row.
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -104,6 +104,14 @@ describe.concurrent('the CLI contract', () => {
         const a = await cli('sphere-step', ['append', '-i', tmp('sphere-run.json'), '--items', 'key_red=1', '-o', tmp('sphere-append.json')]);
         expect(a.code, a.stderr.slice(-400)).toBe(EXIT.ok);
         expectEnvelope(readJson(tmp('sphere-append.json')), 'sphere-envelope', 'append');
+    }, T);
+
+    it('sphere-step append: a world that would come out wrong is refused with the reason, and nothing is written', async () => {
+        const r = await cli('sphere-step', ['append', '-i', join(REPO, 'frontend/presets/procgen_topdown/AP_1/AP_1_rules.json'),
+            '--items', 'key_red=1', '-o', tmp('refused.json'), '--rules-out', tmp('refused.rules.json')]);
+        expect(r.code).toBe(EXIT.internal);
+        expect(r.stderr).toContain("It didn't follow its own sphere plan before either.");
+        expect([tmp('refused.json'), tmp('refused.rules.json')].filter(existsSync)).toEqual([]);
     }, T);
 
     it('spiral-step: every step chained, then the rules', async () => {

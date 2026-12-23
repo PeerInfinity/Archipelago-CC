@@ -2641,6 +2641,12 @@
             "_comment": "pack-world-import (the maintainer, 2026-12-22): a finished world with rooms of the Demo Maze Pack is loaded and compiled; Append sphere asks for the pack and changes nothing; ticked, Append works, and the player takes a step in the grown world. Runs in fast."
         },
         {
+            "id": "procgen-pipeline-append-keeps-the-world",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "append-keeps-world (the maintainer, 2026-12-23): a finished world with two rooms swapped by hand is loaded; Append sphere says why it doesn't fit, and the world and the button stay; without the swap, Append works. Runs in fast."
+        },
+        {
             "id": "procgen-pipeline-opens-a-finished-seedling-world",
             "enabled": true,
             "category": "procgenPipeline",
