@@ -297,7 +297,7 @@ describe('⛓ 4. seedling_playthrough_maze levels 0 / 12 / 16 / 20 (frozen)', ()
 
     it('an event sits where the player fires it: the rock, the button, the rope\'s first tile; two events share a lock', () => {
         const at = (key, name) => model.cells.get(key).tiles.find((t) => t.location === name);
-        expect(at('level_0', 'L0 flag 1: breakablerock@288,176 cleared')).toMatchObject({ x: 18, y: 11, kind: 'event' });
+        expect(at('level_0', 'L0 flag 4: breakablerock@80,112 cleared')).toMatchObject({ x: 5, y: 7, kind: 'event' });
         expect(at('level_20', 'L20 flag 4: lock@32,80 cleared')).toMatchObject({ x: 12, y: 1, kind: 'event' });
         expect(at('level_16', 'L16 flag 0: rope@32,16 cleared')).toMatchObject({ x: 2, y: 1, kind: 'event' });
         const a = at('level_12', 'L12 flag 7: magicallock@32,864 cleared');

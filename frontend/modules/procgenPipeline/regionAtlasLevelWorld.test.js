@@ -313,7 +313,7 @@ describe('arrow traps and ropes — the game\'s rows, the atlas\'s lane', () => 
         expect(rowsOf(39).some((r) => r.kind === 'rope')).toBe(false);
     });
 
-    it('the projected L16 lane = the cells the atlas charged with the rope\'s event + the door tiles it leaves open', () => {
+    it('the projected L16 lane = the cells the atlas charged with the rope\'s event (no door stands in it)', () => {
         const p = buildPlaythroughMaze({ levels: ['level_15', 'level_16', 'level_17'] }).text;
         const payload = JSON.parse(p).preset_sidecars['1'].level_16__r1c1.playable_payload;
         const lane = new Set(payload.traps.flatMap((t) => t.lane.map((c) => `${c.x},${c.y}`)));
@@ -326,8 +326,10 @@ describe('arrow traps and ropes — the game\'s rows, the atlas\'s lane', () => 
         for (const k of charged) expect(lane.has(k), k).toBe(true);
         const doors = new Set(ATLAS.regions.find((r) => r.region_id === 'level_16').exits.map((e) => `${e.entrance_tile[0]},${e.entrance_tile[1]}`));
         const extra = [...lane].filter((k) => !charged.has(k));
-        expect(extra.length).toBeGreaterThan(0);
-        for (const k of extra) expect(doors.has(k), `${k} is in the lane but neither charged nor a door`).toBe(true);
+        // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): no door stands in the lane any more (the stairs did), so the
+        //   lane is exactly the charged cells; a door the lane reached again would show here.
+        expect(extra.filter((k) => !doors.has(k)), 'in the lane but neither charged nor a door').toEqual([]);
+        expect(extra).toEqual([]);
         // The trap MODELS the charge: no obstacle of the world names the rope's event; the rope is struck.
         for (const o of payload.obstacles) expect(JSON.stringify(payload.obstacleLib[o.id].clear_rule ?? null)).not.toContain(ROPE);
         expect(payload.obstacleLib.rope_2_1).toMatchObject({ kind: 'rope', struck_by: ['sword', 'spear', 'fire'], activates: 'sw_0', event: ROPE });

@@ -428,10 +428,10 @@ describe('the words', () => {
     });
 
     it('several events', () => {
-        expect(over('level_0__r2c13')).toBe('⚠ The old room gave 2 events that nothing gives now, and rules still ask for '
-            + 'them. "L0 flag 4: breakablerock@80,112 cleared": exit "level_0__r6c5 -> level_0__r7c6", exit "level_1 -> '
-            + 'level_0__r6c5". "L0 flag 1: breakablerock@288,176 cleared": exit "level_0__r11c19 -> level_0__r7c6", exit '
-            + '"level_12__r0c19 -> level_0__r11c19". Those ways may stay shut in play.');
+        // ⛓ rules-l0-rock-west: L0's two rocks were this example until the east one lost its event; L30's two locks now.
+        expect(over('level_30__r0c4')).toBe('⚠ The old room gave 2 events that nothing gives now, and rules still ask for '
+            + 'them. "L30 flag 0: bosslock@64,32 cleared": exit "level_30__r0c4 -> level_30__r2c10". "L30 flag 2: '
+            + 'bosslock@224,208 cleared": exit "level_30__r8c13 -> level_30__r2c10". Those ways may stay shut in play.');
     });
 
     // ⚖ the maintainer 2026-12-16T21:05:48Z (f0db5ddb-20ef-45f7-acc9-5d88c5d7a2d3): this form too, with the same limits

@@ -8010,8 +8010,8 @@ registerTest({
 
 // ── ⛓⛓ seedling-checkpoint-deep-resume (⚖ the maintainer 2026-12-07, "Retry until settled"): A DEEP CHECKPOINT, A FRESH PAGE ─
 //
-// The record is hammer-l69-s2's: taken on seedling_playthrough seed 1 (JS) at the level_70 → level_69 pit arrival, 64
-// checks (31 item locations, 33 events) at sphere 9.1. Its `ap.checked` is SORTED (`makeCheckpointRecord`), and four
+// The record is hammer-l69-s2's: taken on seedling_playthrough seed 1 (JS) at the level_70 → level_69 pit arrival, 63
+// checks (31 item locations, 32 events; `L0 flag 1` left with its event, slice rules-l0-rock-west) at sphere 9.1. Its `ap.checked` is SORTED (`makeCheckpointRecord`), and four
 // chests (L12/L15/L46/L48) sort before the checks that open them: a single sorted publish is rejected `not_accessible`
 // and the resume refused at 'ap'. The resume now re-sends the still-missing names in passes until a pass lands none.
 // The fixture trims `mountKey` (~389 KB of the preset's own rooms) to its sha256: the row checks the page's key against
@@ -8087,7 +8087,7 @@ export async function seedlingJsRuntimeCheckpointDeepResume(tc) {
 
 registerTest({
     id: 'seedling-js-runtime-checkpoint-deep-resume',
-    name: 'Seedling JS runtime: a deep checkpoint (L69, 64 checks, sorted order not an accessible one) resumes on a fresh page',
+    name: 'Seedling JS runtime: a deep checkpoint (L69, 63 checks, sorted order not an accessible one) resumes on a fresh page',
     description: 'On seedling_playthrough seed 1 (JS): the L69 pit-arrival checkpoint record (a fixture; its mount key checked '
         + 'by sha256 against the page\'s), resumed on a FRESH page. Its sorted checks put four chests before what opens them; '
         + 'the resume re-sends the rejected ones in passes until a pass lands none, and takes all six steps: the checked set '

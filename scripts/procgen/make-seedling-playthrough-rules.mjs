@@ -570,13 +570,17 @@ export function vanillaDepartureOf(_doc, landing) {
  *            sub-region. In a COUPLED layout that door leads back to where the player came from, so the way out grants
  *            nothing either.
  *   BACK     the player really gets out: the physics model, with no item, takes that door before the hazard hits or kills
- *            (`turnRoundWalk`: L16 `down` t6, before the volley; L5 `up` t8, before the drown at t31), so the no-hit ruling
+ *            (`turnRoundWalk`: L5 `up` t8, before the drown at t31), so the no-hit ruling
  *            stands (⚖ 2026-10-21: the logic never expects a hit). A player who idles in L5's water instead loses nothing: a
  *            death there is `Game.restartLevel`, a `new Game` on the SAME arrival, and every life starts the same walk.
  *
  * Why it is sound: without G, the freed state adds {the sub-region} to what the rules reach and no way on from it; with G,
  * nothing changes. SEALED is read off the atlas rows here and RE-CHECKED on the compiled rules, where gates, events and the
  * derived-rule table have landed (`unsealedTurnRounds`, which every caller of the compile refuses on).
+ *
+ * ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): L16's armed lane was the second arrival this freed (`down` t6). The
+ * room's stairs stand outside the lane now (`seedlingSetPatches.L16_STAIRS_MOVE`), so that arrival carries no charge and
+ * L12 → L5 is the one left.
  *
  * ⛔ APPLIED ONLY INSIDE THE STAIRCASE POOL (`inPool`): the landing's own door and the door back are both staircases of
  * opposite classes, E1's `IN_SCOPE_CLASSES` / `OPPOSITE`. An arrival outside it (a screen edge, a pit) that fits the condition
@@ -3963,17 +3967,17 @@ export function playthroughTalkEvents(doc, { existing = [] } = {}) {
  * One gate IS here: a game LANDING on a charged lane cell (or a door the lane leaves open) stands in the armed lane on
  * arrival, so its departure costs the cut too (`exitGates`, as a landing inside an obstacle costs its event) — ⚖ the
  * user 2026-10-21: logic never expects tanking a hit. The door that landing stands beside (`doorwaysBesideLanding`) costs the
- * cut as well. ⛓⛓ UNLESS it is a staircase that can turn round (`arrivalTurnsRound`; ⚖ the maintainer 2026-12-21, L16 "Free
- * both ways", which REPLACES the ruling of 2026-11-10 for these stairs): L17's stairs land on L16's (7,3), in
- * `arrowtrap@112,32`'s lane, and a player who holds down is back in L17 at t6, before the volley. So L16 r3c7 <-> L17 is free
- * both ways, while every way from r3c7 to the rest of L16 keeps the cut (the lane charges, priced by the analyzer).
+ * cut as well. ⛓⛓ UNLESS it is a staircase that can turn round (`arrivalTurnsRound`; ⚖ the maintainer 2026-12-21).
+ * ⛓ No landing of the delivered map stands in an armed lane today: L17's stairs landed in L16's (tile (7,3)) until slice
+ * rules-l16-stairs-moved (⚖ the maintainer 2026-12-22) moved L16's stairs behind three walls, on the room's west side.
  * Refused ropes are printed by name; a rope event NAME in the rules that this mints nowhere is refused (`main`).
  *
  * `place` (optional) answers PLACE without this run's analysis (`regionAnalyses`, filled by `buildPlaythroughAtlas`):
  * the maze preset (`make-seedling-playthrough-maze.mjs`, session tile-primitives-arrow-rope) places the rope by the
  * atlas's PERSISTED partition instead — the same rule, the one sub-region the rope's tile borders.
+ * `landings` (optional) replaces the game's own landings: the tests plant one in an armed lane, since no real one is there.
  */
-export function playthroughRopeEvents(doc, { place = null, departures = departuresLandingAt, turnRound = arrivalTurnsRound } = {}) {
+export function playthroughRopeEvents(doc, { place = null, departures = departuresLandingAt, turnRound = arrivalTurnsRound, landings = gameLandings(MAP) } = {}) {
     const regionOf = (id) => doc.regions.find((r) => r.region_id === id);
     const derived = deriveRopeEvents(ROPES, {
         level: (n) => levelOf(n),
@@ -4013,9 +4017,9 @@ export function playthroughRopeEvents(doc, { place = null, departures = departur
         const lane = new Set(ropeChargesFor(level, gridFor(level, {})).filter((c) => c.condition.event === ropeEventName(row))
             .map((c) => `${c.tile[0]},${c.tile[1]}`));
         const cut = { rule: 'Has', args: { item_name: ropeEventName(row) } };
-        for (const L of gameLandings(MAP).filter((g) => g.level === row.level)) {
+        for (const L of landings.filter((g) => g.level === row.level)) {
             if (!lane.has(`${Math.floor(L.x / TILE)},${Math.floor(L.y / TILE)}`)) continue;
-            // ⛓⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways"): a staircase arrival that can turn
+            // ⛓⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21): a staircase arrival that can turn
             // round before the volley costs nothing, and neither does its door back.
             if (freesArrival(doc, L, cut, 'rope', turnRound)) continue;
             // ⛓ ER E4a: gate every departure whose doc CONNECTION lands in the lane (`departuresLandingAt`), not the

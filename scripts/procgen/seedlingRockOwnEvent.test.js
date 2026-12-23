@@ -61,10 +61,12 @@ describe('§4 — the rules it moves', () => {
     const ruleOf = (rules, from, to) => rules.regions['1'][from].exits.find((e) => e.connected_region === to)?.access_rule;
     const names = (r) => JSON.stringify(r).match(/"L\d+ flag \d+: [^"]+ cleared"/g)?.map((s) => JSON.parse(s)) ?? [];
 
-    it("L0's two in-rock exits open on their own rock's event, both presets", () => {
+    // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): the east rock moved one tile off L12's landing (r11c19 -> r11c18), so
+    //   no arrival is inside it, it has no event, and that exit costs a weapon like any other rock.
+    it("L0's one in-rock exit opens on its own rock's event; the east rock's exit names no event, both presets", () => {
         for (const [preset, rules] of PRESETS) {
             expect(names(ruleOf(rules, 'level_0__r6c5', 'level_0__r7c6')), preset).toEqual(['L0 flag 4: breakablerock@80,112 cleared']);
-            expect(names(ruleOf(rules, 'level_0__r11c19', 'level_0__r7c6')), preset).toEqual(['L0 flag 1: breakablerock@288,176 cleared']);
+            expect(names(ruleOf(rules, 'level_0__r11c18', 'level_0__r7c6')), preset).toEqual([]);
         }
     });
 

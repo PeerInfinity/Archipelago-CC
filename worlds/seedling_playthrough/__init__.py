@@ -49,7 +49,6 @@ ITEMPOOL_COUNTS: Dict[str, int] = {
 
 # Locked placements - items that must be placed via place_locked_item
 LOCKED_PLACEMENTS: Dict[str, str] = {
-    "L0 flag 1: breakablerock@288,176 cleared": "L0 flag 1: breakablerock@288,176 cleared",
     "L0 flag 4: breakablerock@80,112 cleared": "L0 flag 4: breakablerock@80,112 cleared",
     "L11 flag 0: chest@32,48 cleared": "L11 flag 0: chest@32,48 cleared",
     "L12 flag 4: bosslock@416,240 cleared": "L12 flag 4: bosslock@416,240 cleared",
@@ -166,13 +165,13 @@ ENTRANCE_SHUFFLE: Dict[str, Any] = {
          'group': 'stairsdown', 'label': 'Level 015 - stairs down at 144,16'},
         {'exit': 'level_15__r1c5 -> level_14', 'reverse': 'level_14 -> level_15__r1c5',
          'group': 'stairsup', 'label': 'Level 015 - stairs up at 32,64'},
-        {'exit': 'level_16__r3c7 -> level_17', 'reverse': 'level_17 -> level_16__r3c7',
-         'group': 'stairsdown', 'label': 'Level 016 - stairs down at 112,64'},
+        {'exit': 'level_16__r1c1 -> level_17', 'reverse': 'level_17 -> level_16__r1c1',
+         'group': 'stairsdown', 'label': 'Level 016 - stairs down at 128,112'},
         {'exit': 'level_16__r1c1 -> level_15__r1c9', 'reverse': 'level_15__r1c9 -> level_16__r1c1',
          'group': 'stairsup', 'label': 'Level 016 - stairs up at 16,64'},
         {'exit': 'level_16__r4c21 -> level_18__r1c1', 'reverse': 'level_18__r1c1 -> level_16__r4c21',
          'group': 'stairsup', 'label': 'Level 016 - stairs up at 352,80'},
-        {'exit': 'level_17 -> level_16__r3c7', 'reverse': 'level_16__r3c7 -> level_17',
+        {'exit': 'level_17 -> level_16__r1c1', 'reverse': 'level_16__r1c1 -> level_17',
          'group': 'stairsup', 'label': 'Level 017 - stairs up at 32,48'},
         {'exit': 'level_18__r1c1 -> level_16__r4c21', 'reverse': 'level_16__r4c21 -> level_18__r1c1',
          'group': 'stairsdown', 'label': 'Level 018 - stairs down at 16,16'},
@@ -294,7 +293,6 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
     # Canonical item placements - where items belong in the "vanilla" game
     # Used by exporter to distinguish canonical placements from always-locked items
     canonical_placements: ClassVar[Dict[str, str]] = {
-        "L0 flag 1: breakablerock@288,176 cleared": "L0 flag 1: breakablerock@288,176 cleared",
         "L0 flag 4: breakablerock@80,112 cleared": "L0 flag 4: breakablerock@80,112 cleared",
         "Level 010 - Sword": "Progressive Sword",
         "Level 012 - Witch": "Progressive Sword",
@@ -395,7 +393,6 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
     # Original seed placements - actual item placements from the original seed generation
     # Used by _place_original_items() to reproduce exact original item placement
     original_seed_placements: ClassVar[Dict[str, str]] = {
-        "L0 flag 1: breakablerock@288,176 cleared": "L0 flag 1: breakablerock@288,176 cleared",
         "L0 flag 4: breakablerock@80,112 cleared": "L0 flag 4: breakablerock@80,112 cleared",
         "Level 010 - Sword": "Progressive Sword",
         "Level 012 - Witch": "Progressive Sword",
@@ -496,7 +493,6 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
     # Canonical placement advancement status - for items with mixed classifications
     # True = progression, False = useful/filler. Used to select correct item copy during placement.
     canonical_placement_advancements: ClassVar[Dict[str, bool]] = {
-        "L0 flag 1: breakablerock@288,176 cleared": True,
         "L0 flag 4: breakablerock@80,112 cleared": True,
         "Level 010 - Sword": True,
         "Level 011 - Chest": True,

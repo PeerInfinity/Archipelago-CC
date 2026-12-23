@@ -3,9 +3,10 @@
  *
  * A small graph first (a crossing that credits; a break the route needs; never eager; fewest breaks; fail-closed),
  * then `planRoute` (an event route before any Restart; absent = today's), then the committed playthrough: the walk
- * of sphere leg 1.2 (the Restart's walk from the start to L36) passes through `breakablerock@288,176` at its own cost
- * and credits `flag:L0:1`, and leg 2.1 (L36 → the Shield) is walkable only with that credit — goal-first alone
- * defers it, because from L36 the rock's open side is reachable only through the landing the rock gates.
+ * from the start room into the house (r7c6 → L1) passes through `breakablerock@80,112` at its own cost and credits
+ * `flag:L0:4`, and the way back out (L1 → the Shield) is walkable only with that credit — goal-first alone defers it,
+ * because from L1 the rock's open side is reachable only through the landing the rock gates. (Until slice
+ * rules-l0-rock-west these rows were sphere legs 1.2 and 2.1 over L0's east rock; its landing is free now.)
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -225,7 +226,7 @@ describe('planRoute with the event path — before any Restart', () => {
     });
 });
 
-describe('the committed playthrough — sphere legs 1.2 and 2.1', () => {
+describe('the committed playthrough — a rock that gates its own landing', () => {
     const rules = JSON.parse(readFileSync(fileURLToPath(new URL(
         '../../presets/seedling_playthrough/AP_1/AP_1_rules.json', import.meta.url)), 'utf8'));
     const regions = rules.regions['1'];
@@ -233,26 +234,26 @@ describe('the committed playthrough — sphere legs 1.2 and 2.1', () => {
     const rh = makeRuleHolds(rules);
     // The route's items at leg 2.1 (the Sword, the three Seals of 0.2–0.4, the Red Key of 1.1).
     const ITEMS = { 'Progressive Sword': 1, Seal: 3, 'Red Key': 1 };
-    const L0 = events.find((e) => e.eventId === 'flag:L0:1');
+    const L0 = events.find((e) => e.eventId === 'flag:L0:4');
     const ruleHolds = (held) => (rule, extra) => rh(rule, { ...ITEMS, ...Object.fromEntries([...held, ...extra].map((n) => [n, 1])) });
     const SHIELD = regionOfLocation(regions, 'Level 020 - Shield');
 
-    it('the events are the eight game_state locations the rules carry', () => {
-        expect(events.map((e) => e.eventId)).toEqual(expect.arrayContaining(['flag:L0:1', 'flag:L0:4', 'flag:L71:2']));
-        expect(L0).toMatchObject({ side: 'level_0__r7c6', across: ['level_0__r11c19'] });
+    it('the events are the game_state locations the rules carry', () => {
+        expect(events.map((e) => e.eventId)).toEqual(expect.arrayContaining(['flag:L0:4', 'flag:L16:0', 'flag:L71:2']));
+        expect(L0).toMatchObject({ side: 'level_0__r7c6', across: ['level_0__r6c5'] });
     });
 
-    it('leg 1.2 (after the Restart, r7c6 → L36) passes through breakablerock@288,176 at its own cost: it CREDITS flag:L0:1', () => {
-        const p = regionPathHops(regions, rh, 'level_0__r7c6', 'level_36', ITEMS);
+    it('the walk into the house (r7c6 → L1) passes through breakablerock@80,112 at its own cost: it CREDITS flag:L0:4', () => {
+        const p = regionPathHops(regions, rh, 'level_0__r7c6', 'level_1', ITEMS);
         const credits = p.exits.flatMap((exitUsed, i) => creditsOfHop({ regions, events, from: p.path[i],
             step: { region: p.path[i + 1], exitUsed } }));
-        expect(credits.map((c) => c.eventId)).toEqual(['flag:L0:1']);
+        expect(credits.map((c) => c.eventId)).toEqual(['flag:L0:4']);
     });
 
-    it('leg 2.1 (L36 → the Shield): goal-first ALONE defers it (the rock\'s open side is behind its own landing)…', () => {
-        expect(regionPathHops(regions, rh, 'level_36', SHIELD, ITEMS)).toBeNull();
+    it('the way back out (L1 → the Shield): goal-first ALONE defers it (the rock\'s open side is behind its own landing)…', () => {
+        expect(regionPathHops(regions, rh, 'level_1', SHIELD, ITEMS)).toBeNull();
         for (const credit of [true, false]) {
-            expect(planEventRoute({ from: 'level_36', to: SHIELD, regions, events, ruleHolds: ruleHolds([]), credit })).toBeNull();
+            expect(planEventRoute({ from: 'level_1', to: SHIELD, regions, events, ruleHolds: ruleHolds([]), credit })).toBeNull();
         }
     });
 
@@ -276,12 +277,19 @@ describe('the committed playthrough — sphere legs 1.2 and 2.1', () => {
         }
     });
 
-    it('…and WITH leg 1.2\'s credit held, the walk takes the landing the rock gated', () => {
-        const r = planEventRoute({ from: 'level_36', to: SHIELD, regions, events, ruleHolds: ruleHolds([L0.item]), held: [L0.item] });
+    it('…and WITH that credit held, the walk takes the landing the rock gated', () => {
+        const r = planEventRoute({ from: 'level_1', to: SHIELD, regions, events, ruleHolds: ruleHolds([L0.item]), held: [L0.item] });
         expect(r).not.toBeNull();
         // ⛓ RULES rope-events: the way to the Shield crosses L16's lanes, so the walk cuts L16's rope first.
         expect(r.breaks.map((b) => b.eventId)).toEqual(['flag:L16:0']);
-        expect(r.steps.map((s) => s.exitUsed)).toContain('level_12__r0c19 -> level_0__r11c19');
+        expect(r.steps.map((s) => s.exitUsed)).toContain('level_1 -> level_0__r6c5');
         expect(r.steps.at(-1).region).toBe(SHIELD);
+    });
+
+    // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): sphere leg 2.1 needs no credit any more, L12's landing is free.
+    it('L36 → the Shield walks L12\'s door into L0 with no rock event held', () => {
+        const r = planEventRoute({ from: 'level_36', to: SHIELD, regions, events, ruleHolds: ruleHolds([]) });
+        expect(r.breaks.map((b) => b.eventId)).toEqual(['flag:L16:0']);
+        expect(r.steps.map((s) => s.exitUsed)).toContain('level_12__r0c19 -> level_0__r11c18');
     });
 });

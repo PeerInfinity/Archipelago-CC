@@ -36,8 +36,9 @@ const sides = (room, cell, memory) => {
 };
 
 describe('what the preset marks', () => {
-    it('is the saved rocks and the chests with a shut side, as many as the maintainer was told, and not the rocks of L92 (tag -1)', () => {
-        expect([ROCKS.length, CHESTS.length]).toEqual([20, 7]);
+    it('is the saved rocks and the chests with a shut side, and not the rocks of L92 (tag -1)', () => {
+        // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 20 → 21 rocks. L0's east rock carries no event now, so the maze's own list keeps it.
+        expect([ROCKS.length, CHESTS.length]).toEqual([21, 7]);
         const l92 = ROOMS.filter((r) => r.payload.level === 92).flatMap((r) => [...r.world.obstacles.keys()].map((c) => at(r.world, c)));
         expect(l92.filter((e) => e.kind === 'rock').length).toBeGreaterThan(0);
         expect(l92.some((e) => e.memory)).toBe(false);

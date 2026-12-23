@@ -26,24 +26,24 @@
     },
     {
       "sphere": "1.1",
+      "location": "Level 017 - Chest",
+      "item": "Seal",
+      "level": 17
+    },
+    {
+      "sphere": "1.2",
       "location": "Level 036 - Chest",
       "item": "Seal",
       "level": 36
     },
     {
       "sphere": "2.1",
-      "location": "Level 017 - Chest",
-      "item": "Seal",
-      "level": 17
-    },
-    {
-      "sphere": "2.2",
       "location": "Level 019 - Boss Key 0",
       "item": "Red Key",
       "level": 19
     },
     {
-      "sphere": "2.3",
+      "sphere": "2.2",
       "location": "Level 019 - Shieldspire",
       "item": "Seal",
       "level": 19
