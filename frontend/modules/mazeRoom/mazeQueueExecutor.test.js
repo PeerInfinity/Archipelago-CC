@@ -5,6 +5,7 @@ import {
     createWorld, createState,
     setTile, setObstacle, setItem, setBlock, setButton,
 } from './mazeRoomEngine.js';
+import { ActionQueue } from '../shared/actionQueue/actionQueue.js';
 import { startStateFor } from './procgenMaze.js';
 import {
     ACTION_MOVE, ACTION_WAIT, ACTION_LOCATION_CHECK,
@@ -17,8 +18,10 @@ import {
     expandedLength,
     intendedTileFor,
     isRefused,
+    isTrapped,
     mazeWorldDigest,
     projectActions,
+    setTrapped,
     refuseReplayPreconditions,
     stampRecordingPreconditions,
     MOVE_DIR_TO_INPUT,
@@ -589,6 +592,28 @@ describe('deriveRequires — R3, what the walk had to be carrying', () => {
             .toEqual({ requires: [], why: null });
     });
 
+    it('after a hazard trap the walk goes on from where it began: the door it then takes needs its key', () => {
+        const w = doorKeyOffRoute();
+        const walk = moves('S', 'E', 'E');
+        // without the mark the walk goes on from (1,2) and never comes to the door
+        expect(deriveRequires(w, startStateFor(w, ['key_red']), walk).requires).toEqual([]);
+        walk[0].params = { trapped: true };
+        expect(deriveRequires(w, startStateFor(w, ['key_red']), walk)).toEqual({ requires: ['key_red'], why: null });
+        const bumped = moves('S', 'W', 'E', 'E'); // the wall in the west, and trapped at it
+        bumped[1].params = { refused: true, trapped: true };
+        expect(deriveRequires(w, startStateFor(w, ['key_red']), bumped).requires).toEqual(['key_red']);
+    });
+
+    it('after a hazard trap a door the walk never came to is not named', () => {
+        // The key held; E and trapped, back on the entrance; S. Without the mark S is read as a step from (1,0) into the door.
+        const w = createWorld(3, 3, { entrance: { x: 0, y: 0 } });
+        setObstacle(w, 1, 1, 'door_red');
+        const walk = moves('E', 'S');
+        expect(deriveRequires(w, startStateFor(w, ['key_red']), walk).requires).toEqual(['key_red']);
+        walk[0].params = { trapped: true };
+        expect(deriveRequires(w, startStateFor(w, ['key_red']), walk)).toEqual({ requires: [], why: null });
+    });
+
     /**
      * ⛔ A `rule`-TYPED GATE IS NOT DERIVABLE AND SAYS SO. `clear_set_type:
      * 'rule'` is a Rule Builder expression against an inventory; there is no
@@ -797,5 +822,31 @@ describe('what a recording keeps of a visit\'s last steps', () => {
         const start = createState(world);
         start.inventory.add('key_red');
         expect(deriveRequires(world, start, [moveEntry('E')])).toEqual({ requires: ['key_red'], why: null });
+    });
+});
+
+describe('the mark of a hazard trap', () => {
+    const at = (id, params) => ({ ...moves(id)[0], ...(params ? { params } : {}) });
+    const live = [at('N'), at('N', { trapped: true }), at('N', { trapped: true }), at('N'),
+        { ...at('N', { trapped: true }), status: { state: 'failed' } }, at('N', { refused: true })];
+
+    it('folds only with its like, and stands beside `refused`', () => {
+        expect(projectActions(live).map(({ params, loops }) => [params ?? null, loops])).toEqual([
+            [null, 1], [{ trapped: true }, 2], [null, 1], [{ refused: true, trapped: true }, 1], [{ refused: true }, 1]]);
+    });
+
+    it('survives storage and the way back into a live queue', () => {
+        const stored = JSON.parse(JSON.stringify(projectActions(live)));
+        const q = new ActionQueue();
+        for (const e of expandEntries(stored)) q.add(e);
+        expect(projectActions(q.getEntries())).toEqual(stored);
+    });
+
+    it('goes on and comes off without touching the other params', () => {
+        const e = at('N', { refused: true });
+        setTrapped(e, true);
+        expect([isTrapped(e), e.params]).toEqual([true, { refused: true, trapped: true }]);
+        setTrapped(e, false);
+        expect([isTrapped(e), e.params]).toEqual([false, { refused: true }]);
     });
 });

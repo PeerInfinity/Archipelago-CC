@@ -76,9 +76,11 @@ import {
     intendedTileFor,
     isExitRefused,
     isRefused,
+    isTrapped,
     mazeWorldDigest,
     projectActions,
     refuseReplayPreconditions,
+    setTrapped,
     stampRecordingPreconditions,
 } from './mazeQueueExecutor.js';
 // ⛓ CONSTRUCTIVE-MODE slice 3 (⚖ kickoff §3.5): the canvas draw, the tile
@@ -1518,17 +1520,25 @@ export class MazeRoomUI {
     /**
      * Drop the PENDING entries, keeping the done region (the visit recorder
      * slices it on exit). `ActionQueue.clear()` would take the history with it,
-     * so this removes from the tail down to the cursor.
+     * so this removes from the tail down to the cursor. An entry that is running stands at the cursor: `keepRunning`
+     * keeps it, for a trap in the middle of a step the visit has made.
      */
-    _clearPendingEntries() {
+    _clearPendingEntries({ keepRunning = false } = {}) {
         const q = this._mazeQueue;
         if (!q) return 0;
         let dropped = 0;
-        for (let i = q.length - 1; i >= q.cursor; i--) {
+        const from = q.cursor + (keepRunning && this._runningEntry() ? 1 : 0);
+        for (let i = q.length - 1; i >= from; i--) {
             if (q.removeAt(i)) dropped++;
         }
         this._editCursor = null;
         return dropped;
+    }
+
+    /** The queue's own entry that is running right now, or null. (The rows of a Loops walk are ticked off, not run.) */
+    _runningEntry() {
+        const entry = this._mazeQueue?.currentEntry?.() ?? null;
+        return entry && this._mazeQueue.getStatus(entry.entryId)?.state === ActionState.ACTIVE ? entry : null;
     }
 
     /**
@@ -2264,7 +2274,8 @@ export class MazeRoomUI {
      * (via constructor) on initial mount with any buffered payload.
      */
     applyLoadedRegion(payload) {
-        this._adoptLoadedRegion(payload);
+        this._loadingRoom = true;
+        try { this._adoptLoadedRegion(payload); } finally { this._loadingRoom = false; }
         // ⛓ nes-maze-rom S18 (⚖ the maintainer 2026-12-20 4d84b897): the NES console goes where this load put the player
         if (payload?.sameWorld !== true && this._nesView && this.state?.player_pos) {
             const { x, y } = this.state.player_pos;
@@ -3655,7 +3666,8 @@ export class MazeRoomUI {
             // limitation), so if a delegated walk ends in a doomed
             // position, _fireHazardTeleport will fire below via
             // _tickAndCheckHazards and clear the loops walk cleanly.
-            this._tickAndCheckHazards();
+            // Not while a room loads: the walker reports the arrival (`setWorld`), which is no turn there.
+            if (!this._loadingRoom) this._tickAndCheckHazards();
             // If teleport fired, _loopsDrivenAction is cleared by
             // _fireHazardTeleport and the rest of this handler can
             // exit early — no more chaining to do.
@@ -3688,7 +3700,7 @@ export class MazeRoomUI {
                 this._loopsDrivenCost += cost;
             }
             this._advanceWalkedEntry();
-            this._tickAndCheckHazards();
+            if (!this._loadingRoom) this._tickAndCheckHazards();
             if (!this._loopsDrivenAction) {
                 this._pendingFreshLocationCheck = null;
                 this.render();
@@ -5321,10 +5333,14 @@ export class MazeRoomUI {
      * it completes rather than failing. A refusal on any OTHER entry means the
      * replay has left the route it was recorded on and the driver stops.
      *
+     * `params.trapped` says what happened when the entry last ran: it comes off here, and a trap puts it back
+     * (`_fireHazardTeleport`).
+     *
      * Bound once (`_runEntry`) so `stepOne(this._runEntry)` keeps `this`.
      */
     _runEntry = (entry) => {
         const recorded = isRefused(entry) || isExitRefused(entry);
+        if (isTrapped(entry)) setTrapped(entry, false);
         const reason = this._executeQueueAction(entry);
         this._queueRefusal = reason ?? null;
         if (reason && !recorded) throw new Error(reason);
@@ -5544,6 +5560,7 @@ export class MazeRoomUI {
         // playback inventory the override is undefined and step keeps its
         // historical pickup-into-state.inventory behavior.
         const oldPos = { x: this.state.player_pos.x, y: this.state.player_pos.y };
+        let stepped = null; // the state this step made
 
         // Hazard validation: if any hazard would be stepped into
         // ("Rule 1" — next-turn tile) or approached head-on ("Rule 2"),
@@ -5603,7 +5620,7 @@ export class MazeRoomUI {
                 if (faced) this.state = faced;
             } else {
                 const before = this.state;
-                this.state = next;
+                this.state = stepped = next;
                 // before the playback events: an exit cell's region move must come after it
                 this._reportOpenedObstacles(this.world, before, next);
                 if (this.externalInventory !== null) {
@@ -5656,7 +5673,9 @@ export class MazeRoomUI {
         // hazards and check for the no-valid-moves teleport. For
         // loops-delegated walks the tick happens in
         // _onVisualizerChange instead (per tile-step there).
-        if (!this._loopsDrivenAction) {
+        // A step out of the room has loaded the next one by now (a new
+        // state): its hazards wait at their start.
+        if (!this._loopsDrivenAction && (stepped === null || this.state === stepped)) {
             this._tickAndCheckHazards();
         }
         return refusal;
@@ -5826,8 +5845,12 @@ export class MazeRoomUI {
      *   - player_pos → arrival exit tile (falls back to world.entrance)
      *   - hazards reset to phase 0
      *   - mana / XP / region untouched
-     *   - in-flight visualizer + replay are cancelled so they can't
+     *   - an in-flight visualizer walk is cancelled so it can't
      *     continue from a stale position
+     *   - the queue entry that was running stays in the list, marked
+     *     `params.trapped`: the turn was played, and a recording of the
+     *     visit needs it. What was still pending is dropped, except by a
+     *     replay: it never stops at a trap (⚖ the maintainer 2026-12-23)
      *   - if loops was driving, loops gets a completed:false so its
      *     queue stops cleanly
      *
@@ -5843,10 +5866,11 @@ export class MazeRoomUI {
             this._publishLoopsCompleted(false);
         }
         this._visualizer?.stop?.();
-        this._stopReplay?.();
-        this._clearPendingEntries();
         this.state.player_pos = { x: tile.x, y: tile.y };
         resetHazards(this.world.hazards);
+        const running = this._runningEntry();
+        if (running) setTrapped(running, true);
+        if (!this._replayDriver && !this._loopsReplay) this._clearPendingEntries({ keepRunning: true });
         this.message = 'Hazard-trapped — teleported to entrance.';
     }
 
