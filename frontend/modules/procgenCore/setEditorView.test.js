@@ -2616,6 +2616,31 @@ describe('⛓⛓ lab-maze-small-fixes — a refused CLOSE is said on the page, i
         return h.said.at(-1);
     };
 
+    /** ⛓ F8 lab-maze-rule-locks. ⛔ MUTANT: the reason not asked for → the room closes: red. */
+    it('a page that gives a reason to wait: CLOSE says it and does nothing else; without one CLOSE is as it was', () => {
+        for (const make of [mazeHarness, seedlingHarness]) {
+            const h = make();
+            h.openRoom(1);
+            h.ui.render();
+            const open = h.openNow();
+            const ops = h.session.ops().length;
+            expect(open.closeRefusal).toBeUndefined(); // what both labs' older rows close with
+            open.closeRefusal = () => 'The form is not saved yet.';
+            click(h, 'editRoomClose');
+            expect(h.said.at(-1)).toMatchObject({ text: 'The form is not saved yet.', bad: true });
+            expect([h.openNow() !== null, h.session.ops().length]).toEqual([true, ops]);
+            // ⛓ with nothing left to wait for, CLOSE goes the way it goes without the question (the maze stub's own close is refused)
+            const press = (answer) => { const n = h.session.ops().length; open.closeRefusal = answer; click(h, 'editRoomClose'); return [h.said.at(-1)?.text ?? null, h.openNow() === open, h.session.ops().length - n]; };
+            const plain = make();
+            plain.openRoom(1);
+            plain.ui.render();
+            const n = plain.session.ops().length;
+            const same = plain.openNow();
+            click(plain, 'editRoomClose');
+            expect(press(() => null)).toEqual([plain.said.at(-1)?.text ?? null, plain.openNow() === same, plain.session.ops().length - n]);
+        }
+    });
+
     it('the maze lab: a deleted exit that is still linked; DISCONNECT the selected exit, and CLOSE works', () => {
         const seen = [];
         const h = mazeHarness({ onSetChange: (c) => seen.push(c.why) });

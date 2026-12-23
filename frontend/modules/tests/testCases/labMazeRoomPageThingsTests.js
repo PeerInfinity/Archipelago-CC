@@ -27,7 +27,7 @@ const NOOK = Object.freeze({
 });
 
 /** The hosted maze lab's single-room page, loaded for the row: `body` gets the drivers; the frame is put back on its boot `src`. */
-async function inRoomPage(tc, body) {
+export async function inRoomPage(tc, body) {
   const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
   tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
   if (!lab) return tc.getOverallResult();
