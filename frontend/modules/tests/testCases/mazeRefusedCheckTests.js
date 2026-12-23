@@ -23,10 +23,11 @@ async function refusedCheck(tc) {
     const gs = getGameStateSingleton();
     if (gs?.isLoopModeActive) gs.setLoopModeActive(false);
     const viewBefore = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js');
+    let playWasOpen = true;
     const snap = () => tc.stateManager.getLatestStateSnapshot();
     const given = (name) => (snap()?.checkedLocations ?? []).includes(name);
     try {
-        await settingsManager.updateSetting(MAZE_VIEW_SETTING, 'js');
+        await settingsManager.updateSetting(MAZE_VIEW_SETTING, 'js', { persist: false });
         const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
         tc.eventBus.publish('files:jsonLoaded', { jsonData: doc, selectedPlayerId: '1', sourceName: ID });
         await loaded;
@@ -47,6 +48,9 @@ async function refusedCheck(tc) {
         tc.reportCondition(`the maze panel stands in ${pick.region}`, !!panel);
         if (!panel) return tc.getOverallResult();
         const onCell = () => panel.state.player_pos.x === pick.cell.x && panel.state.player_pos.y === pick.cell.y;
+        playWasOpen = panel.expandedSections.has('play');
+        panel.expandedSections.add('play');
+        panel.render();
         const button = () => panel.rootElement.querySelector('.playback-control-bar-button-step');
         const drawn = await tc.pollForCondition(() => !!button() && !button().disabled, 'the Step button can be pressed', 5000, 25);
         tc.reportCondition('the Step button can be pressed', !!drawn);
@@ -82,8 +86,10 @@ async function refusedCheck(tc) {
             tc.eventBus.unsubscribe?.('stateManager:locationCheckRejected', onRefusal, 'tests');
         }
     } finally {
-        getPanelInstance()?._visualizer?.stop();
-        await settingsManager.updateSetting(MAZE_VIEW_SETTING, viewBefore);
+        const panel = getPanelInstance();
+        panel?._visualizer?.stop();
+        if (!playWasOpen && panel) { panel.expandedSections.delete('play'); panel.render(); }
+        await settingsManager.updateSetting(MAZE_VIEW_SETTING, viewBefore, { persist: false });
     }
     return tc.getOverallResult();
 }
