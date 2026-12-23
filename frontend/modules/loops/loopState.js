@@ -2191,7 +2191,6 @@ export class LoopState {
 
     const replay = {};
     this._runningReplay = replay;
-    this._replayStopped = false;
     const controller = substrateRegistry?.get?.(this._lookupSubstrateId(region))?.getPlaybackController?.();
     const refusal = this._replayRefusal();
     if (typeof controller?.replayActions === 'function') {
@@ -2271,7 +2270,6 @@ export class LoopState {
     this._manualActionEntered = true;
     this._manualRegionName = region;
     this._runningReplay = {}; // Loops plays it, in this call
-    this._replayStopped = false;
 
     const componentType = this._lookupSubstrateComponentType(region);
     const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;

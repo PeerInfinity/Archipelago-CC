@@ -352,6 +352,15 @@ describe('the line', () => {
     expect(line()).toBeNull();
   });
 
+  it('is not there on a later visit whose block has no recording', () => {
+    stoppedAtAWall();
+    ls._lookupBoundRecording.mockReturnValue(null);
+    newLoop();
+    run(300);
+    ui.renderLoopPanel();
+    expect([at(), ls.livePlayRegion(), mode(), line()]).toEqual(['B 1,2', 'B', 'playback', null]);
+  });
+
   it('goes when the player leaves by another exit', () => {
     stoppedAtAWall();
     press('LLDDD');
