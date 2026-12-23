@@ -94,6 +94,11 @@ export class MazeRoomVisualizer {
         // ARCHIPELAGO DECIDES: `() => {inventory, checked}` (its latest word) or null when nobody does. While it answers,
         // the walker's inventory is that one, and `onApSnapshot()` must be called each time it changes.
         apState = null,
+        // `(locationName) => boolean`: does this check's rule hold now, by Archipelago's latest word? Null: nobody can say,
+        // and a refused check is not tried again.
+        checkHolds = null,
+        // Called with a check's name when the walk came to its cell and tells nobody of it.
+        onQuietCheck = null,
         // HAND PLAY: called before anything that plans or moves. The panel hands over the room (`adoptRoomState`) when the
         // player changed it by hand since this walker last spoke, and answers true.
         takeHandPlay = null,
@@ -111,8 +116,13 @@ export class MazeRoomVisualizer {
         this._room = {}; // another object after every load, restart and reset
         this._takeHandPlay = takeHandPlay;
         this._apState = apState;
+        this._checkHolds = checkHolds;
+        this._onQuietCheck = onQuietCheck;
         // Checks this walker sent that Archipelago has not answered yet, oldest first.
         this._openChecks = new Set();
+        // Checks this walker tried that Archipelago does not have: name to `{held, refused, ready}`, did the rule hold at the
+        // try, did the app refuse it, has the rule held since. One refused while its rule did not hold is tried once more.
+        this._triedChecks = new Map();
         // Null, or what waits for Archipelago's next word: `{resume?, ended?, instant?}` (`waitForAp`).
         this._waiting = null;
         this._freshState = freshState;
@@ -161,7 +171,7 @@ export class MazeRoomVisualizer {
         // so a rule-typed gate is judged the same way whichever path moves the
         // player. Null = fall back to the procgen-local subset evaluator.
         this._clearanceOpts = null;
-        this._checkedLocations = new Set(); // Set<locationName>
+        this._checkedLocations = new Set(); // Set<locationName>: given by Archipelago; with nobody to ask, picked up
         this._visitedItemPositions = new Set(); // Set<"region|x,y"> picked up
         this._visitedExits = new Set(); // Set<exit_id> already crossed
         // X1 consumable tiles. Keyed by REGION + posKey rather than by
@@ -323,6 +333,7 @@ export class MazeRoomVisualizer {
         this._halt();
         this._endWaiting();
         this._openChecks.clear();
+        this._triedChecks.clear();
         this._state = this._world ? this._freshState(this._world, this._regionId) : null;
         this._inventory = new Map();
         this.takeApInventory();
@@ -480,14 +491,48 @@ export class MazeRoomVisualizer {
         const before = this._inventory;
         if (!this.takeApInventory()) return;
         const { checked } = this._apState();
+        for (const name of [...this._triedChecks.keys()].filter((n) => checked?.has(n))) {
+            this._triedChecks.delete(name);
+            this._checkedLocations.add(name);
+        }
+        const again = this._takeUpRefused();
         const accepted = [...this._openChecks].filter((name) => checked?.has(name));
         for (const name of accepted.length > 0 ? accepted : [...this._openChecks].slice(0, 1)) this._openChecks.delete(name);
         if (this._waiting) {
             this._goOn();
-        } else if (this._completed && !sameCounts(before, this._inventory)) {
+        } else if (this._completed && (again || !sameCounts(before, this._inventory))) {
             this._completed = false;
             this._notifyChange();
         }
+    }
+
+    /** Whether a refused check's rule holds for the first time since: the walker has one more goal. */
+    _takeUpRefused() {
+        let again = false;
+        for (const [name, tried] of this._triedChecks) {
+            if (tried.ready || !this._mayTryAgain(name)) continue;
+            tried.ready = again = true;
+        }
+        return again;
+    }
+
+    /** A check the app refused while its rule did not hold, and it holds now. One try more, whatever becomes of it. */
+    _mayTryAgain(name) {
+        const tried = this._triedChecks.get(name);
+        return !!tried?.refused && !tried.held && this._checkHolds?.(name) === true;
+    }
+
+    /** Would this walker tell of the check when it steps on it? Not of one that is given, under way, or refused as before. */
+    tellsCheck(name) {
+        if (this._checkedLocations.has(name)) return false;
+        return !this._apState?.() || !this._triedChecks.has(name) || this._mayTryAgain(name);
+    }
+
+    /** The walk stood on a check's cell and nobody told of it: no goal any more (else it would go there for ever). */
+    passOver(name) {
+        const ap = this._apState?.() ?? null;
+        if (!ap || ap.checked?.has(name)) this._checkedLocations.add(name);
+        else this._triedChecks.set(name, { ...this._triedChecks.get(name), held: true });
     }
 
     /** The waiting is over: plan again, and walk on the way the player (or the bot) had it walk. */
@@ -499,9 +544,19 @@ export class MazeRoomVisualizer {
         else this._notifyChange();
     }
 
-    /** No answer to this check will come any more: a waiting walk plans again without it. */
-    settleCheck(name) {
+    /**
+     * No answer to this check will come any more: a waiting walk plans again without it. `refused`: the app has answered
+     * and did not give it. Without that nobody knows (a slow server, a lost connection), and it is not sent again.
+     */
+    settleCheck(name, { refused = false } = {}) {
+        const tried = this._triedChecks.get(name);
+        if (refused && tried) tried.refused = true;
+        const again = this._takeUpRefused();
         if (this._openChecks.delete(name) && this._waiting) this._goOn();
+        else if (again && this._completed) {
+            this._completed = false;
+            this._notifyChange();
+        }
     }
 
     /** The same for every open check (the connection to the server is gone). */
@@ -641,13 +696,13 @@ export class MazeRoomVisualizer {
                     this._notifyChange();
                     return;
                 }
-                const offAndOn = planOffAndOn(this._world, this._state, {
-                    inventory: this._inventory,
-                    clearanceOpts: this._clearanceOpts ?? undefined,
-                    checked: this._checkedLocations,
-                    region: this._regionId,
-                });
-                this._takePlan({ x, y, name, by }, offAndOn, CANT_STEP_OFF);
+                this._takePlan({ x, y, name, by }, this._planOffAndOn(), CANT_STEP_OFF);
+                return;
+            }
+            // A refused check whose rule holds by now is stepped on again the same way.
+            const again = this._mayTryAgain(this._world.itemLocationNames?.get(`${x},${y}`)) ? this._planOffAndOn() : null;
+            if (again) {
+                this._takePlan({ x, y, name, by }, again);
                 return;
             }
             this._target = null;
@@ -658,6 +713,17 @@ export class MazeRoomVisualizer {
         }
         this._takePlan({ x, y, name, by }, this._planTilePath({ x, y, kind: 'walkTo', name }),
             `walkToTile: no path from (${this._state.player_pos.x},${this._state.player_pos.y}) to (${x},${y}) under current inventory.`);
+    }
+
+    /** One step off the cell the player stands on and one back on; null where that can't be done. */
+    _planOffAndOn() {
+        return planOffAndOn(this._world, this._state, {
+            inventory: this._inventory,
+            clearanceOpts: this._clearanceOpts ?? undefined,
+            checked: this._checkedLocations,
+            region: this._regionId,
+            anyCell: true,
+        });
     }
 
     /** Walk by `plan`; with none, wait for Archipelago's open answers, or be stuck, and say `why`. */
@@ -958,9 +1024,8 @@ export class MazeRoomVisualizer {
             const itemId = ev.itemId;
             const key = `${ev.position.x},${ev.position.y}`;
             const locationName = this._world.itemLocationNames?.get(key);
-            // Repeat visit: the player already collected this location
-            // (either earlier in this run or via the panel-side
-            // _adoptLoadedRegion seeding from stateManager). Suppress
+            // Repeat visit: the player already collected this location,
+            // or the app refused it and still would. Suppress
             // the log entry, the onLocationCheck callback, and the
             // step description's pickup tag — we want the trace to
             // read like a plain step, matching keyboard-play behavior
@@ -968,7 +1033,7 @@ export class MazeRoomVisualizer {
             // guard). Mirroring this here also keeps stateManager from
             // logging a "rejected" entry every time the bot walks back
             // through an already-checked tile.
-            const alreadyChecked = locationName && this._checkedLocations.has(locationName);
+            const quiet = locationName && !this.tellsCheck(locationName);
             // Where Archipelago decides, the cell's item is only what the cell shows: what it gives comes with the next
             // snapshot. With nobody to ask, the cell's item counts, once.
             const visited = `${this._regionId ?? '?'}|${key}`;
@@ -977,8 +1042,14 @@ export class MazeRoomVisualizer {
                 this._inventory.set(itemId, (this._inventory.get(itemId) ?? 0) + 1);
             }
             this._visitedItemPositions.add(visited);
-            if (locationName) this._checkedLocations.add(locationName);
-            if (alreadyChecked) return null;
+            if (quiet) {
+                this._onQuietCheck?.(locationName);
+                return null;
+            }
+            if (locationName) {
+                if (!ap || ap.checked?.has(locationName)) this._checkedLocations.add(locationName);
+                else this._triedChecks.set(locationName, { held: this._checkHolds?.(locationName) === true, refused: false, ready: false });
+            }
             const itemName = placedItemName(itemId);
             this._log.push({
                 type: 'pickup',
@@ -1100,10 +1171,13 @@ export class MazeRoomVisualizer {
     _pickAndPlan() {
         const candidates = this._enumerateTargets();
         const planner = this._stateWalkPlanner(); // one for them all: it searches the room once
+        const { x, y } = this._state.player_pos;
         for (const target of candidates) {
-            const plan = this._planTilePath(target, planner);
+            const again = target.x === x && target.y === y && this._mayTryAgain(target.locationName);
+            const plan = again ? this._planOffAndOn() : this._planTilePath(target, planner);
             // Skip targets we're already standing on (empty plan) — they
-            // have nothing to advance via step(). Locations clear via
+            // have nothing to advance via step(), but for a refused check
+            // to be tried again: that one is stepped off and on. Locations clear via
             // checkedLocations on pickup; visited exits clear via
             // _visitedExits in _handleEvent.
             if (plan && plan.length > 0) {
@@ -1121,13 +1195,15 @@ export class MazeRoomVisualizer {
     _enumerateTargets() {
         if (!this._world) return [];
         const items = [];
+        const decided = !!this._apState?.(); // then a named check is done when it is given, not when it was stepped on
         for (const [posKey, itemId] of this._world.items ?? []) {
-            if (this._visitedItemPositions.has(`${this._regionId ?? '?'}|${posKey}`)) continue;
+            const named = this._world.itemLocationNames?.has(posKey);
+            if (!(decided && named) && this._visitedItemPositions.has(`${this._regionId ?? '?'}|${posKey}`)) continue;
             const [xs, ys] = posKey.split(',');
             const x = Number.parseInt(xs, 10);
             const y = Number.parseInt(ys, 10);
             const locationName = this._world.itemLocationNames?.get(posKey) ?? null;
-            if (locationName && this._checkedLocations.has(locationName)) continue;
+            if (locationName && !this.tellsCheck(locationName)) continue;
             items.push({
                 x, y,
                 kind: 'item',

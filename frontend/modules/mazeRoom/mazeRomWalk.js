@@ -110,7 +110,7 @@ export class RomWalk {
         // what `_nextInput` told may have pressed, stopped or closed the console already
         if (input === null || this.flight || this.drive !== drive) { this.rest(); return; }
         const f = {
-            input, before: w._state, plan: w._plan, room: w._room, loop: w._loop, log: w._log, turns: drive.turns(), told: false, gated: null,
+            input, before: w._state, plan: w._plan, room: w._room, loop: w._loop, log: w._log, turns: drive.turns(), told: false, gated: null, checks: [],
             expected: step(w._world, w._state, input, w._inventory, w._clearanceOpts ?? undefined),
         };
         this.flight = f;
@@ -139,9 +139,10 @@ export class RomWalk {
             check: ({ locationName }) => {
                 const f = this.flight;
                 if (!this._sameRoom(f)) return false;
+                f.checks.push(locationName);
                 const key = [...(w._world.itemLocationNames ?? [])].find(([, name]) => name === locationName)?.[0];
-                // one the walker takes for done already is not told on by it, but the ROM's word must not be lost
-                if (key === undefined || w._checkedLocations.has(locationName)) return false;
+                // one the walker would not tell of itself is not told on by it, but the ROM's word must not be lost
+                if (key === undefined || !w.tellsCheck(locationName)) return false;
                 const [x, y] = key.split(',').map(Number);
                 this._made(f, { x, y });
                 w._handleEvent({ type: 'pickup', itemId: w._world.items.get(key), position: { x, y } });
@@ -217,8 +218,8 @@ export class RomWalk {
         if (!f || !this._sameRoom(f) || this.drive.turns() === f.turns) return;
         const now = roomKeyOf(this.w._state);
         // `look` has the ROM's room already; an input that changed nothing there was refused
-        if (f.expected && now === roomKeyOf(f.expected)) this._taken(f);
-        else if (now !== roomKeyOf(f.before)) this._taken({ ...f, expected: null });
+        if (f.expected && now === roomKeyOf(f.expected)) this._taken({ ...f, late: true });
+        else if (now !== roomKeyOf(f.before)) this._taken({ ...f, late: true, expected: null });
         else this._refusedStep(f);
     }
 
@@ -254,14 +255,30 @@ export class RomWalk {
         const to = { ...w._state.player_pos };
         for (const ev of detectStepEvents(w._world, from, to, w._inventory)) {
             // a check or an exit into another room is the ROM's to tell; only what it has nothing to say about is noted here
-            if (ev.type === 'pickup') w._visitedItemPositions.add(`${w._regionId ?? '?'}|${ev.position.x},${ev.position.y}`);
-            else if (ev.type === 'exit_cross' && !w._world.exits.get(ev.exit_id)?.targetRegion) w._handleEvent(ev);
+            if (ev.type === 'pickup') {
+                w._visitedItemPositions.add(`${w._regionId ?? '?'}|${ev.position.x},${ev.position.y}`);
+                if (room && !f.late) this._silentCheck(f, ev);
+                if (!this._sameRoom(f)) { this._note(f, to, f.before.turn + 1); return; } // a check told can end the loop
+            } else if (ev.type === 'exit_cross' && !w._world.exits.get(ev.exit_id)?.targetRegion) w._handleEvent(ev);
         }
         this._note(f, to, w._state.turn);
         if (!asExpected) this._planAnew();
         else if (w._plan === f.plan && w._planIdx >= w._plan.length) w._target = null;
         w._publishSnapshot();
         w._notifyChange();
+    }
+
+    /**
+     * The player stands on a check's cell and the ROM told nothing of it: it tells of each check once. One the app refused is
+     * told by the walk when its rule holds by now; any other is no goal from here on.
+     */
+    _silentCheck(f, ev) {
+        const { w } = this;
+        const name = w._world.itemLocationNames?.get(`${ev.position.x},${ev.position.y}`);
+        if (!name || f.checks.includes(name)) return;
+        if (w._mayTryAgain(name)) { w._handleEvent(ev); return; }
+        if (w.tellsCheck(name)) w.passOver(name);
+        w._onQuietCheck?.(name);
     }
 
     _note(f, to, turn) {

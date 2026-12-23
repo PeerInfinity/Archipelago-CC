@@ -306,13 +306,14 @@ const OFF_AND_ON = Object.freeze([[INPUT_N, INPUT_S], [INPUT_S, INPUT_N], [INPUT
  * @param {object} world
  * @param {object} state the engine state; the player stands on the exit
  * @param {object} [opts] `inventory` and `clearanceOpts` as `step` takes them; `checked`: names of the checks made (a Set);
- *   `region`: the region the player is in (only a shared level needs it)
+ *   `region`: the region the player is in (only a shared level needs it); `anyCell`: also off a cell that is no exit (a check
+ *   to be stepped on again)
  * @returns {Array<string>|null} engine inputs, or `NO_STEP_OFF`; on no exit there is nothing to step off, the same answer
  */
-export function planOffAndOn(world, state, { inventory, clearanceOpts, checked = null, region = null } = {}) {
+export function planOffAndOn(world, state, { inventory, clearanceOpts, checked = null, region = null, anyCell = false } = {}) {
     const here = state?.player_pos;
     const exit = here ? getExitAt(world, here.x, here.y) : null;
-    if (!exit) return NO_STEP_OFF;
+    if (!here || (!exit && !anyCell)) return NO_STEP_OFF;
     const hazards = world.hazards?.length > 0 ? world.hazards : null;
     const go = (from, input) => step(world, from, input, inventory, clearanceOpts);
     const isHere = (p) => p.x === here.x && p.y === here.y;
@@ -322,7 +323,7 @@ export function planOffAndOn(world, state, { inventory, clearanceOpts, checked =
         if (!away || isHere(away.player_pos)) return null;
         const at = away.player_pos;
         const other = getExitAt(world, at.x, at.y);
-        if (other?.targetRegion && other.targetRegion !== exit.targetRegion) return null;
+        if (other?.targetRegion && other.targetRegion !== exit?.targetRegion) return null;
         const back = go(away, on);
         if (!back || !isHere(back.player_pos)) return null;
         const hit = !!hazards && !(validateMoveAgainstHazards(_hazardsAtTurn(hazards, t), here, at)

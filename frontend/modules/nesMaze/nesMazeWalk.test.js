@@ -23,14 +23,15 @@ const rel = loadEngineRelease();
 const WORLDS = { ...blockFixtureRules(), ...strikeFixtureRules(), ...pullFixtureRules(), scroll: pictureRules(bigRoom(30, 9), 'walk'),
     ...Object.fromEntries(WAYS.map((w) => [w.name, refusedExitRules(w)])) };
 
-/** The walker and a small app that says yes, unless `gate` has a reason. `nes`: on the ROM. */
-function app(rules, rom, nes, gate = () => true) {
+/** The walker and a small app that says yes, unless `gate` has a reason, or `takes` is false for a check. `nes`: on the ROM. */
+function app(rules, rom, nes, gate = () => true, takes = () => true) {
     const { input } = rom.packed, worldOf = (region) => input.rooms.get(input.carrier?.get(region) ?? region) ?? null;
     const itemOf = new Map(Object.values(rules.regions['1']).flatMap((r) => (r.locations ?? []).map((l) => [l.name, l.item?.name])));
     const a = { told: [], region: null, inventory: new Map(), checked: new Set(), presses: 0, events: [] };
     const collect = (name) => { a.events.push(name); a.v.noteHeldEvent(name); };
-    let s = null, view = null, news = false;
+    let s = null, view = null, news = false, refused = [];
     const got = (name) => {
+        if (!takes(name)) { a.told.push(`refused ${name}`); refused.push(name); news = true; return; }
         a.told.push(`check ${name}`);
         a.checked.add(name);
         const item = itemOf.get(name) ?? name;
@@ -42,7 +43,9 @@ function app(rules, rom, nes, gate = () => true) {
         news = false;
         a.v.onApSnapshot();
         s?.applySnapshot({ inventory: Object.fromEntries(a.inventory), checkedLocations: [...a.checked] });
+        for (const name of refused.splice(0)) a.v.settleCheck(name, { refused: true });
     };
+    a.session = () => s;
     const move = (from, to) => {
         a.told.push(`move ${from}>${to}`);
         const world = worldOf(to);
@@ -55,7 +58,7 @@ function app(rules, rom, nes, gate = () => true) {
         s?.follow({ region: to, ...a.v.getState().player_pos });
     };
     a.v = new MazeRoomVisualizer({
-        romDrive: () => view, apState: () => a, exitGate: () => (exit) => gate(exit),
+        romDrive: () => view, apState: () => a, checkHolds: (name) => takes(name), exitGate: () => (exit) => gate(exit),
         // the JS view reports what a step opened (`_reportOpenedObstacles`); the ROM's session tells its own
         onStep: (w, before, after) => { if (nes) a.told.push('VIEW onStep'); for (const e of obstacleEventsOpened(w, before, after)) if (!a.events.includes(e)) collect(e); }, // once, as its collector
         onLocationCheck: (name) => got(name), onExitCross: (exit, from) => move(from, exit.targetRegion),
@@ -84,6 +87,12 @@ function app(rules, rom, nes, gate = () => true) {
         return { goal: `${x},${y}`, told: a.told.slice(n), stuck: a.v.isStuck(), left: worldOf(a.region) !== room, at: `${a.region} ${roomKeyOf(a.v._state)}` };
     };
     /** Some cells of the room, then its checks and exits. */
+    a.own = () => { // its own goals, as ▶: how many steps until it has none left
+        a.v.pickOwnGoals();
+        let i = 0;
+        for (; i < 400 && !a.v.isCompleted() && !a.v.isStuck(); i++) { a.v.step(); if (s) a.rest(); tell(); if (s) a.rest(); }
+        return i;
+    };
     a.goals = () => {
         const w = worldOf(a.region);
         const keys = [...(w.itemLocationNames?.keys() ?? []), ...[...w.exits.values()].map((e) => `${e.x},${e.y}`)];
@@ -136,5 +145,54 @@ describe('the walk on the ROM ends as the walk on the maze engine', () => {
         expect(ends[1]).toEqual(ends[0]);
         expect(ends[0][0].stuck).toBe(true);
         expect(ends[0][2]).toEqual([]);
+    });
+});
+
+/** walker-refused-check (⚖ the maintainer 2026-12-22): the ROM tells of a check once; the walk tells the app of a refused one again. */
+describe('a check the app refused, on the ROM as on the maze engine', () => {
+    const rules = pictureRules(['########', '#P.k..X#', '########'], 'refused check');
+    const rom = buildRomImage({ engine: rel.engine, layout: rel.layout, rules, art: nesArtSourcesSync(rules) });
+    const CHECK = 'Small Key @ 3,1', [FIRST, START, LAST] = [{ x: 3, y: 1 }, { x: 1, y: 1 }, { x: 5, y: 1 }];
+    /** Both views, the app giving that check only while `holds()`; `then(a)` on each. */
+    const both = (holds, then) => [false, true].map((nes) => then(app(rules, rom, nes, () => true, (name) => name !== CHECK || holds())));
+
+    it('refused, and its rule holds later: the next walk onto it has it given, once; the ROM gets the item once, also after a Reset', () => {
+        let holds;
+        const ends = both(() => holds, (a) => {
+            holds = false;
+            const legs = [a.go(FIRST), a.go(START), a.go(LAST)];
+            holds = true;
+            legs.push(a.go(START), a.go(LAST), a.go(START));
+            const s = a.session();
+            if (s) {
+                const counted = () => [s.itemCounts(), [...s.reader().readRoom().inventory.values()]];
+                a.rest();
+                const before = counted();
+                expect(before).toEqual([{ done: 1, total: 1 }, [1]]);
+                s.powerCycle();
+                a.rest();
+                for (let i = 0; i < 120; i++) s.frame();
+                expect(counted()).toEqual(before);
+            }
+            return [legs, a.told, [...a.checked]];
+        });
+        expect(ends[1]).toEqual(ends[0]);
+        expect(ends[0].slice(1)).toEqual([[`refused ${CHECK}`, `check ${CHECK}`], [CHECK]]);
+    });
+
+    it.each([['never holds', false], ['holds later', true]])('its rule %s: the walker with its own goals ends, after as many steps in both views', (_n, later) => {
+        let holds;
+        const ends = both(() => holds, (a) => {
+            holds = false;
+            const rounds = [a.own(), a.own()];
+            holds = later;
+            a.inventory.set('something new', 1);
+            a.v.onApSnapshot();
+            rounds.push(a.own(), a.own());
+            return [rounds, a.told, a.v.isCompleted()];
+        });
+        expect(ends[1]).toEqual(ends[0]);
+        expect(ends[0][1]).toEqual([`refused ${CHECK}`, 'check Goal @ 6,1', ...(later ? [`check ${CHECK}`] : [])]);
+        expect(ends[0][2]).toBe(true);
     });
 });

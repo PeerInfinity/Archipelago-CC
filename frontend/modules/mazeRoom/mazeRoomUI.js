@@ -412,6 +412,9 @@ export class MazeRoomUI {
             freshState: (world, regionId) => this._freshState(world, regionId),
             apState: () => (this.externalInventory === null ? null
                 : { inventory: this.externalInventory, checked: this._currentCheckedLocations() }),
+            // the state manager's own test when it takes or refuses a check, the way to its region included
+            checkHolds: (name) => stateManagerProxySingleton.getLatestStateSnapshot?.()?.locationReachability?.[name] === 'reachable',
+            onQuietCheck: (name) => this._endCheckBlock(name),
             onStateChange: () => this._onVisualizerChange(),
             onExitCross: (exit, sourceRegion) => this._onVisualizerExitCross(exit, sourceRegion),
             onLocationCheck: (locationName, itemId, regionId) =>
@@ -1379,12 +1382,6 @@ export class MazeRoomUI {
         this._loopsDrivenItems = [];
         this._loopsDrivenLocations = [];
 
-        // Already at the target tile? Fire the completion synchronously
-        // by simulating what walkToTile would do at the destination.
-        // For exits this means firing onExitCross (the visualizer
-        // handles the in-place exit case); for locations the panel
-        // should have already triggered the check on prior arrival,
-        // so just declare complete.
         const visualizer = this._visualizer;
         if (!visualizer) {
             this._publishLoopsCompleted(false);
@@ -1409,6 +1406,13 @@ export class MazeRoomUI {
         // trailing locationCheck verb (for location targets) drains
         // on completion. Queue stays read-only while loops drives.
         this._populateLoopsDrivenQueue(action, startPos, target);
+        // On the check's cell already: nothing to walk, so the action is done. (Out through the exit under the player is a walk.)
+        if (action.type === 'locationCheck' && startPos.x === target.x && startPos.y === target.y) {
+            this._directExploreActive = false; // the queue takes over whatever walked here
+            visualizer.endWalk();
+            this._endCheckBlock(action.locationName);
+            return;
+        }
         this._goalsFrom = 'queue';
         visualizer.walkToTile({ x: target.x, y: target.y, name: target.name ?? null });
         // walkToTile only plans the path; the caller is responsible
@@ -3393,9 +3397,6 @@ export class MazeRoomUI {
         // so gameState skips path-add (the queue already enqueued the
         // original locationCheck).
         const fromLoop = this._loopsDrivenAction != null;
-        const fromLoopThisLocation = fromLoop
-            && this._loopsDrivenAction?.type === 'locationCheck'
-            && this._loopsDrivenAction?.locationName === locationName;
 
         // Phase 6d: signal _onVisualizerChange that this step was a
         // fresh location check. Set BEFORE _onVisualizerChange runs
@@ -3440,12 +3441,20 @@ export class MazeRoomUI {
         // is gone; saved queues only persist on region exit (see
         // _finalizeVisitOnExit). A location check that doesn't exit
         // the region just contributes to the visit's action buffer.
-        if (fromLoopThisLocation) {
-            this._mazeQueue?.drainPending();
-            this._clearLoopsDrivenTracking();
-            this._publishLoopsCompleted(true);
-        }
+        this._endCheckBlock(locationName);
         return true;
+    }
+
+    /**
+     * The walk is on the cell of a check. When that is the queue's own check, its action is done, whether the check was sent
+     * now, is given already, or would be refused again: Loops tells the app of it once more itself.
+     */
+    _endCheckBlock(locationName) {
+        const action = this._loopsDrivenAction;
+        if (action?.type !== 'locationCheck' || action.locationName !== locationName) return;
+        this._mazeQueue?.drainPending();
+        this._clearLoopsDrivenTracking();
+        this._publishLoopsCompleted(true);
     }
 
     /**
@@ -3454,12 +3463,12 @@ export class MazeRoomUI {
      * answers in its own time: the wait for that one is bounded.
      */
     _settleCheckInTime(locationName) {
-        const settle = () => this._visualizer?.settleCheck?.(locationName);
+        const settle = (answer) => this._visualizer?.settleCheck?.(locationName, answer);
         if (centralRegistry.getPublicFunction?.('client', 'isConnected')?.()) {
-            setTimeout(settle, SERVER_ANSWER_WAIT_MS);
+            setTimeout(() => settle(), SERVER_ANSWER_WAIT_MS);
             return;
         }
-        stateManagerProxySingleton.pingWorker('mazeRoom:check').then(settle, settle);
+        stateManagerProxySingleton.pingWorker('mazeRoom:check').then(() => settle({ refused: true }), () => settle());
     }
 
     /**
