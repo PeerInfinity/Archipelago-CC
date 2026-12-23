@@ -67,6 +67,8 @@
  * one tier later when the kept final sphere has a non-goal item. Default: a
  * GOAL-ONLY final sphere is reverted (dropped) and the new sphere takes its
  * place; a multi-item final relocates the goal forward (depth + 1).
+ * An append whose world would come out wrong is refused, as in the panel: the
+ * run fails with the reason and writes no envelope and no rules.json.
  *
  * Sphere-major batches (--spheres-per-batch < sphere count): the pipeline LOOPS
  * the middle four phases per batch — plan → { allocate → topology → items →
@@ -421,6 +423,8 @@ async function main(status) {
     if (args.paramsFile) Object.assign(env.config, readJson(args.paramsFile, '--params'));
     // ⛓ CONTENT SETS C3 — a resumed or rebuilt envelope carries its content list, not the set: re-attach it.
     await attachEnvelopeContent(env, nodePackIo());
+    // A bare rules.json is compiled first, as the panel does: an append that is refused names what was wrong before it.
+    if (sub === 'append' && !env.compile && [null, 'compile'].includes(nextSphereStep(env))) await runStep('compile', env);
 
     const onProgress = (ev) => {
         if (ev?.type) process.stderr.write(`  · ${ev.type}\n`);

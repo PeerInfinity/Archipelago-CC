@@ -5977,6 +5977,11 @@ function buildSphereLibrarySource(sourceId, doc) {
     return {
         poolSize: entries.length,
         name: doc.name ?? doc.library_id,
+        /** Remembers which rooms were handed out how often; the function it returns puts that back. */
+        mark: () => {
+            const was = new Map(usage);
+            return () => { usage.clear(); for (const [id, times] of was) usage.set(id, times); };
+        },
         /**
          * The room of this pack that fills the slot, or why none does.
          * @returns {{region: object} | {lossy: string[], misses: {stage: number, sentence: string}[]}}
@@ -6259,6 +6264,11 @@ function buildSphereAtlasSource(sourceId, doc) {
     return {
         poolSize: entries.length,
         doc,
+        /** Remembers which rooms are placed; the function it returns puts that back. */
+        mark: () => {
+            const was = [...used];
+            return () => { used.clear(); for (const id of was) used.add(id); };
+        },
         /**
          * Claim an entry for a node and return its id, which becomes the placed
          * region's name. Idempotent per node (a re-realised host keeps its
