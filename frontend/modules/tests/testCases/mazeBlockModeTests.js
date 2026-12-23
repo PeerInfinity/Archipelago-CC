@@ -19,6 +19,7 @@
 import { registerTest } from '../testRegistry.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { findPath, stepsToActions } from '../../mazeRoom/mazeAutopather.js';
+import { TILE_FLOOR, TILE_WALL } from '../../mazeRoom/mazeRoomEngine.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import {
     OMSI_TEST_PRESET_PATH,
@@ -288,12 +289,13 @@ registerTest({
 
 const KEY_OF = { N: 'ArrowUp', S: 'ArrowDown', E: 'ArrowRight', W: 'ArrowLeft' };
 
-/** A hazard that goes to and fro on two cells beside the player's: `[the farther, the nearer]`, no exit and no item on either. */
-function patrolBeside(world, pos) {
-    const taken = new Set([`${pos.x},${pos.y}`, ...[...world.exits.values()].map((e) => `${e.x},${e.y}`), ...(world.itemLocationNames?.keys() ?? [])]);
-    const free = ({ x, y }) => findPath(world, pos, { kind: 'tile', x, y }, { inventory: new Set() }) && !taken.has(`${x},${y}`);
-    const beside = ({ x, y }) => [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => ({ x: x + dx, y: y + dy })).filter(free);
-    for (const near of beside(pos)) for (const far of beside(near)) return [far, near];
+/** Two wall cells in a row beside the player's cell, `[the farther, the nearer]`: a side pocket off every way through the room. */
+function pocketBeside(world, { x, y }) {
+    const wall = (c) => c.x >= 0 && c.y >= 0 && c.x < world.width && c.y < world.height && world.tiles[c.y * world.width + c.x] === TILE_WALL;
+    for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+        const [near, far] = [{ x: x + dx, y: y + dy }, { x: x + 2 * dx, y: y + 2 * dy }];
+        if (wall(near) && wall(far)) return [far, near];
+    }
     return null;
 }
 
@@ -303,13 +305,14 @@ async function recordingKeepsAHazardTrap(testController) {
     const gs = getGameStateSingleton();
     const loopWasOn = gs.isLoopModeActive;
     const { world, currentRegionId: room } = panel;
-    const hazardsBefore = world.hazards;
+    const [hazardsBefore, tilesBefore] = [world.hazards, [...world.tiles]];
     try {
         gs.setLoopModeActive(false); // the exit is taken by hand, with no queue
         const exit = pickExit(world);
-        const cells = patrolBeside(world, panel.state.player_pos);
-        testController.reportCondition('premise: an exit, and two free cells beside the arrival', !!exit && !!cells);
+        const cells = pocketBeside(world, panel.state.player_pos);
+        testController.reportCondition('premise: an exit, and room for a side pocket at the arrival', !!exit && !!cells);
         if (!exit || !cells) return testController.getOverallResult();
+        for (const c of cells) world.tiles[c.y * world.width + c.x] = TILE_FLOOR;
         world.hazards = [{ shape: 'linear', length: 2, tiles: cells, cycleLength: 2, phase: 0 }];
         for (const instant of [false, true]) {
             const how = instant ? 'Instant' : 'normal';
@@ -332,6 +335,7 @@ async function recordingKeepsAHazardTrap(testController) {
             testController.assertEqual(`${how}: premise, out by the exit`, exit.targetRegion, readCurrentRegion());
             const recording = panel._takeLastRecording();
             testController.assertEqual(`${how}: the recording has the trap`, 1, (recording?.actions ?? []).filter((a) => a.params?.trapped).length);
+            if (!recording) return testController.getOverallResult();
 
             moveToRegion(room, null);
             refillMana();
@@ -343,6 +347,7 @@ async function recordingKeepsAHazardTrap(testController) {
         }
     } finally {
         world.hazards = hazardsBefore;
+        tilesBefore.forEach((t, i) => { world.tiles[i] = t; });
         gs.setLoopModeActive(loopWasOn);
     }
     return testController.getOverallResult();
@@ -351,7 +356,7 @@ async function recordingKeepsAHazardTrap(testController) {
 registerTest({
     id: 'maze-recording-keeps-a-hazard-trap',
     name: 'Maze: a visit with a hazard trap in it replays through the trap and out',
-    description: 'Puts a moving hazard beside the arrival, plays the room by keys into the trap and out, and replays that recording at normal '
+    description: 'Puts a moving hazard into a side pocket at the arrival, plays the room by keys into the trap and out, and replays that recording at normal '
                + 'speed and Instant: it goes through the trap and leaves by the same exit, with no word of a stop.',
     testFunction: recordingKeepsAHazardTrap,
     category: 'Maze block modes',
