@@ -33,7 +33,7 @@ import { describe, expect, it } from 'vitest';
 import './mazeRoomLibrary.js'; // the registry's maze entry: the lab loader's capability check runs as in the app
 import { labRoundTrip, roomBaseline } from './mazeLoadedRoomDoor.js';
 import {
-    LAB_CAPTURE_DEPS, authoredEntryGates, captureSerialize, captureSerializeCore, countedRequirements, levelWorldFields, namesOnlyExtraction,
+    LAB_CAPTURE_DEPS, authoredEntryGates, captureExtract, captureSerialize, captureSerializeCore, countedRequirements, isDerivedWorld, levelWorldFields, namesOnlyExtraction,
 } from './mazeLabCapture.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { parseRegionLibrary } from '../procgenPipeline/regionLibraryLoader.js';
@@ -132,6 +132,9 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         const namesDiffer = [];
         const gainsActionLib = [];
         const captureMoves = [];
+        const levelReadingsDiffer = [];
+        const derivedMoves = [];
+        let derivedCompared = 0;
         const levelWorldOnPlain = [];
         const authoredGatesOnPlain = [];
         const thingsMove = [];
@@ -166,12 +169,24 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
                     }
                     const world = deserializeMazeWorldWithKinds(entry.playable_payload);
                     if (countedRequirements(world).length > 0) counted.push(key);
+                    // ⛓ S5 — the capture asks the WORLD for its Seedling level, the door the PAYLOAD: the same rooms
+                    if (isDerivedWorld(world) !== isDerivedPayload(entry.playable_payload)) levelReadingsDiffer.push(key);
                     let extracted = null;
                     try {
                         extracted = extractPathsAndObstacles(world, { regionId: region });
                     } catch (e) {
                         extractorRefuses.push(key);
                         expect(e.message, key).toMatch(/needs \d+× '.*' — the block-world search holds a SET inventory/);
+                    }
+                    // ⛓ S5 — names only on a Seedling level's room moves nothing: the document the lab is handed and the
+                    //   bytes a close captures are those of the full extraction (the counted rooms never had one)
+                    if (extracted && isDerivedPayload(entry.playable_payload)) {
+                        derivedCompared += 1;
+                        const ctx = { regionId: region, payload: entry.playable_payload };
+                        const docBy = (deps) => JSON.stringify(mazeRegionRoundTrip.open({ ...ctx, captureDeps: deps }, { captureDeps: deps }).session.record);
+                        if (docBy(LAB_CAPTURE_DEPS) !== docBy({ ...LAB_CAPTURE_DEPS, extract: () => extracted })) derivedMoves.push(`${key} (document)`);
+                        if (JSON.stringify(captureSerialize(world, captureExtract(world, { regionId: region })))
+                            !== JSON.stringify(captureSerialize(world, extracted))) derivedMoves.push(`${key} (close)`);
                     }
                     if (extracted) {
                         if (namesOf(extracted) !== namesOf(namesOnlyExtraction(world, { regionId: region }))) namesDiffer.push(key);
@@ -299,6 +314,10 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
         //   accepts, with `action_lib` set aside (`gainsActionLib` pins it). ⛔ So this pin covers only the rooms the
         //   extractor accepts, and it strips `action_lib`.
         expect(captureMoves).toEqual([]);
+        // ⛓ S5
+        expect(levelReadingsDiffer).toEqual([]);
+        expect(derivedMoves).toEqual([]);
+        expect(derivedCompared + COUNTED.length).toBe(126);
         // ⛓ F2 lab-maze-derived-view-copy — (3): a room WITHOUT interior exits gets no level-world field, so its capture is
         //   (1)/(2)'s, byte for byte (with `captureMoves` above: the 1,066 non-derived captures do not move); a room WITH
         //   them keeps each field byte-equal to its payload, the pull `passes` of the rooms named set-equal (⚖ design-13 Q2)
