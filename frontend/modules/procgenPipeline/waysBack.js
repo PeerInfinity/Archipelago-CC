@@ -232,10 +232,12 @@ export function addWaysBack({ start, sourceRegions, regions, exitsOf, entranceOf
             }
             let exit_id = from;
             while (exits.has(exit_id)) exit_id += ' (back)';
+            // A room whose hazards block something already: no cell could mend that, so it is not asked.
+            const asked = room.playable_payload.hazards?.length && hazardsBlock && !hazardsBlock(room.playable_payload);
             /** With the exit and its lock there, do the room's hazards still let everyone by? */
             const letsBy = ({ x, y }) => {
                 const world = room.playable_payload;
-                if (!world.hazards?.length || !hazardsBlock) return true;
+                if (!asked) return true;
                 const tried = { ...world, exits: new Map(world.exits).set(exit_id, { exit_id, x, y }), obstacles: new Map(world.obstacles) };
                 lockExit(tried, exit_id, structuredClone(rule));
                 return !hazardsBlock(tried);

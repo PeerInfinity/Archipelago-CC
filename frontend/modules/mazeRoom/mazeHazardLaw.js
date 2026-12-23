@@ -198,8 +198,9 @@ export function placeNeutralHazards(world, opts, rng) {
 
 /** A condition the law can't read, as an item of its own: the same condition, the same item. */
 function asItem(rule) {
-    if (rule?.rule === 'And' || rule?.rule === 'Or') return { ...rule, children: (rule.children ?? []).map(asItem) };
-    return ruleItems(rule, new Set()) ? rule : { rule: 'Has', args: { item_name: JSON.stringify(rule) } };
+    // An And or Or can carry its parts under `args` instead: one thing, like any other the law can't read.
+    if ((rule?.rule === 'And' || rule?.rule === 'Or') && Array.isArray(rule.children)) return { ...rule, children: rule.children.map(asItem) };
+    return rule?.rule !== 'And' && rule?.rule !== 'Or' && ruleItems(rule, new Set()) ? rule : { rule: 'Has', args: { item_name: JSON.stringify(rule) } };
 }
 
 /**

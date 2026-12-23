@@ -316,6 +316,25 @@ describe('a row of free floor for a room cut in parts', () => {
             expect(passes(world)).toEqual([true, true]);
         });
 
+        it('a room whose hazard shut a place off before gets its way back all the same, off the path, and no row', () => {
+            const hazard = row(0, 2, 3);
+            const { world, step } = cellar(['....i', '..###'], { ways: 1, hazard });
+            expect(hazardsBlock(world)).toBe(true);
+            expect(step()).toMatchObject({ added: 1, rows: 0, unfit: [] });
+            expect(hazard).not.toContainEqual(wayOf(world));
+        });
+
+        it('a lock whose parts stand under `args` is shut in one case and open in the other, like any the law can\'t read', () => {
+            const { world } = cellar(['.L..i', '.###.', '.....'], { hazard: row(2, 1, 2) });
+            world.obstacleLib.shut.clear_rule = { rule: 'And', args: { rules: [RED, BLUE] } };
+            expect(hazardsBlock(world)).toBe(true); // shut, the only way round is the hazard's
+            world.obstacles.clear();
+            expect(hazardsBlock(world)).toBe(false);
+            const { world: behind } = cellar(['.L..i', '#####'], { hazard: row(0, 2, 3) });
+            behind.obstacleLib.shut.clear_rule = { rule: 'And', args: { rules: [RED, BLUE] } };
+            expect(hazardsBlock(behind)).toBe(true); // open, the way to the place is the hazard's
+        });
+
         it('a room with no such cell gets a row, and keeps its hazard', () => {
             expect(cellar(['..', 'i.'], { ways: 1 }).step()).toMatchObject({ added: 1, rows: 0 });
             const hazard = [{ x: 1, y: 0 }, { x: 1, y: 1 }];
