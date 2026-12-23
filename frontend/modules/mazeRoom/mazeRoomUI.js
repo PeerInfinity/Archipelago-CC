@@ -1082,6 +1082,7 @@ export class MazeRoomUI {
             this._cachedRulesPlayer = playerOfRawPayload(payload);
             if (this._seedlingArt?.status !== 'loading') this._seedlingArt = null;
             this._botLeg = null;
+            this._visualizer?.forgetChecks(); // another world's
             this._labText = ''; // changes from the lab went with the old world
             if (this._nesView) this._endWalkUnderWay(); // its console is closed, and only the player or a region load starts another
             this._unbindStaleRegion(payload?.rawJsonData ?? null, this._cachedRulesPlayer);
@@ -1423,8 +1424,8 @@ export class MazeRoomUI {
         // for starting the clock so _tick actually fires. Without
         // this, queue-driven walks just sit there with a plan and the
         // queue parks indefinitely. play() is idempotent when already
-        // running.
-        this._ensureVisualizerPlaying();
+        // running. (Already on the check's cell: the action is done.)
+        if (this._loopsDrivenAction) this._ensureVisualizerPlaying();
     }
 
     /**
@@ -3413,6 +3414,17 @@ export class MazeRoomUI {
         return true;
     }
 
+    /** The queue's walk is on its check's cell and told nobody (the check is given, or was told of before): the action is done. */
+    _endCheckBlockOnItsCell(vState) {
+        const action = this._loopsDrivenAction;
+        if (action?.type !== 'locationCheck' || !vState || vState.target) return;
+        const cell = this._resolveWalkToTile({ kind: 'location', name: action.locationName }, this.world);
+        if (!cell || cell.x !== vState.player_pos?.x || cell.y !== vState.player_pos?.y) return;
+        this._mazeQueue?.drainPending();
+        this._clearLoopsDrivenTracking();
+        this._publishLoopsCompleted(true);
+    }
+
     /**
      * An answer may never come (a gate swallowed the check, the connection went), and no walk waits for ever. The state
      * manager's worker answers a ping after everything sent to it before, so offline its pong settles the check. A server
@@ -3697,6 +3709,7 @@ export class MazeRoomUI {
             this._clearLoopsDrivenTracking();
             this._publishLoopsCompleted(false);
         }
+        this._endCheckBlockOnItsCell(vState);
         // Phase 6h: explore-action chaining. When the queue-driven
         // action is a customAction('explore') and the visualizer's
         // current leg has completed (target cleared after the last
