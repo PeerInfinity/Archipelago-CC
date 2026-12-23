@@ -42,12 +42,19 @@ describe('SUITRECORD — the recordings', () => {
     });
 });
 
+/**
+ * The Bob Boss's handovers: the tick a dying form is gone and the next one stands in its place, transparent. The game's
+ * roster has the new form on that tick, before its first update; the model's has it from the next one.
+ */
+const handovers = (shape, rec) => (shape.body.cls !== 'BobBoss' ? [] : rec.samples
+    .filter((r, i, all) => i > 0 && gameBody(shape, all[i - 1])?.destroy && gameBody(shape, r)?.alpha === 0).map((r) => r.t));
+
 /** The game against both arms, for a key whose ON arm is the game: ON everywhere, OFF up to the refused contact. */
 function onIsTheGame(names) {
     it.each(names.map((n) => [n]))('%s, ON: the game at every tick', (name) => {
-        const { model, diff, rec } = against(name, true);
+        const { shape, model, diff, rec } = against(name, true);
         expect(model.error).toBe(null);
-        expect(diff).toEqual({ compared: rec.tape.tick_count, ...NONE });
+        expect(diff).toEqual({ compared: rec.tape.tick_count, ...NONE, body: handovers(shape, rec) });
     });
     it.each(names.map((n) => [n]))('%s, OFF: right until the contact, which it refuses by name', (name) => {
         const { model, diff, game } = against(name, false);
@@ -92,8 +99,8 @@ const bornAt = (rec, cls, at) => {
     return rec.samples.filter((r, i, all) => there(r) && !(i > 0 && there(all[i - 1]))).map((r) => r.t);
 };
 
-describe('SUITRECORD — `darkSuitBossRetaliation`: the Shield Boss and the Totem Boss', () => {
-    onIsTheGame(['shieldboss', 'totem']);
+describe('SUITRECORD — `darkSuitBossRetaliation`: the Shield Boss, the Totem Boss and the Bob Boss', () => {
+    onIsTheGame(['shieldboss', 'totem', 'bobboss']);
     it('the Shield Boss: his first stab arms him under the suit only, and an armed stab changes nothing', () => {
         const armed = (name) => recording(name).samples.filter((r) => gameBody(suitShape(name), r).active).map((r) => r.t);
         const { game } = against('shieldboss', true);
@@ -107,6 +114,17 @@ describe('SUITRECORD — `darkSuitBossRetaliation`: the Shield Boss and the Tote
         const [a, b] = [recording('totem'), recording('totem-ctl')];
         expect(a.stream).toEqual(b.stream);
         expect(a.samples.map(({ suit, ...r }) => r)).toEqual(b.samples.map(({ suit, ...r }) => r));
+    });
+    it('the suit kills the Bob Boss: every touch hurts him, all his forms die, and the control\'s never does', () => {
+        const { shape, rec, game, model } = against('bobboss', true);
+        const kills = rec.samples.filter((r, i, all) => gameBody(shape, r)?.destroy && !gameBody(shape, all[i - 1])?.destroy).map((r) => r.t);
+        expect(kills).toEqual(model.playerHits.filter((h) => h.retaliation.killed).map((h) => h.t));
+        expect(kills).toHaveLength(3);
+        expect(handovers(shape, rec)).toHaveLength(kills.length - 1);
+        expect(game.bodyHits).toEqual(game.playerHits);
+        const control = recording('bobboss-ctl');
+        expect(control.samples.some((r) => gameBody(suitShape('bobboss-ctl'), r)?.destroy)).toBe(false);
+        expect(game.gone).not.toBe(null);
     });
 });
 

@@ -86,6 +86,11 @@ export const SUIT_SHAPES = Object.freeze([
     ...both('icetrap', STATIC, { cls: 'IceTrap', id: 'icetrap@64,64' }, walkDown({ level: 45, x: 64, y: 40, ticks: 60 })),
     ...both('shieldboss', BOSS, { cls: 'ShieldBoss', id: 'shieldboss@80,32' },
         fromTape({ base: 'r6-shield-control', ticks: 460, keysAt: (t, b) => without(heldKeysAt(b, t), 'primary') })),
+    // in the game's own rooms: the delivered set moves this room's `fallrocklarge` (`seedlingSetPatches.js`), and the
+    // first blow then throws the player down the stairs the rock would have closed. The control stops before it dies.
+    ...both('bobboss', BOSS, { cls: 'BobBoss', id: 'bobboss' }, (suit, name) =>
+        fromTape({ base: 'r5-bobboss-fire', ticks: suit ? 1600 : 860, health: 60, over: { noDamage: false } })(suit, name))
+        .map((s) => ({ ...s, embedded: true })),
     ...both('totem', BOSS, { cls: 'BossTotem', id: 'bosstotem@152,168' },
         fromTape({ base: 'r6-totem-kill', ticks: 260, health: 3, keysAt: (t, b) => (t >= 150 ? ['up'] : heldKeysAt(b, t)) })),
     ...both('owl', OWL, OWL_BODY, fromTape({ base: 'r6-owl-kill', ticks: 120 })),
