@@ -1,0 +1,200 @@
+PASS: down-up-down #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: down-up-down #1 (app): crossings [[17,16],[16,17]] — [{"t":7,"from":17,"to":16,"at":[120,120]},{"t":25,"from":16,"to":17,"at":[56,56]}]
+PASS: down-up-down #1 (app): no hit — rises  · 41/41 ticks sampled
+PASS: down-up-down #1 (app): the model gives the game's stream — null
+PASS: down-up-down #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: down-up-down #2 (app): crossings [[17,16],[16,17]] — [{"t":7,"from":17,"to":16,"at":[120,120]},{"t":25,"from":16,"to":17,"at":[56,56]}]
+PASS: down-up-down #2 (app): no hit — rises  · 41/41 ticks sampled
+PASS: down-up-down #2 (app): the model gives the game's stream — null
+PASS: down-up-down: 2 runs, one stream
+PASS: down-up-down-sword #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: down-up-down-sword #1 (app): crossings [[17,16],[16,17]] — [{"t":7,"from":17,"to":16,"at":[120,120]},{"t":25,"from":16,"to":17,"at":[56,56]}]
+PASS: down-up-down-sword #1 (app): no hit — rises  · 41/41 ticks sampled
+PASS: down-up-down-sword #1 (app): the model gives the game's stream — null
+PASS: down-up-down-sword #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: down-up-down-sword #2 (app): crossings [[17,16],[16,17]] — [{"t":7,"from":17,"to":16,"at":[120,120]},{"t":25,"from":16,"to":17,"at":[56,56]}]
+PASS: down-up-down-sword #2 (app): no hit — rises  · 41/41 ticks sampled
+PASS: down-up-down-sword #2 (app): the model gives the game's stream — null
+PASS: down-up-down-sword: 2 runs, one stream
+PASS: L17-to-L15 #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L17-to-L15 #1 (app): crossings [[17,16],[16,15]] — [{"t":7,"from":17,"to":16,"at":[120,120]},{"t":131,"from":16,"to":15,"at":[152,40]}]
+PASS: L17-to-L15 #1 (app): no hit — rises  · 137/137 ticks sampled
+PASS: L17-to-L15 #1 (app): the model gives the game's stream — null
+PASS: L17-to-L15 #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L17-to-L15 #2 (app): crossings [[17,16],[16,15]] — [{"t":7,"from":17,"to":16,"at":[120,120]},{"t":131,"from":16,"to":15,"at":[152,40]}]
+PASS: L17-to-L15 #2 (app): no hit — rises  · 137/137 ticks sampled
+PASS: L17-to-L15 #2 (app): the model gives the game's stream — null
+PASS: L17-to-L15: 2 runs, one stream
+PASS: L17-to-L15-sword #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L17-to-L15-sword #1 (app): crossings [[17,16],[16,15]] — [{"t":7,"from":17,"to":16,"at":[120,120]},{"t":131,"from":16,"to":15,"at":[152,40]}]
+PASS: L17-to-L15-sword #1 (app): no hit — rises  · 137/137 ticks sampled
+PASS: L17-to-L15-sword #1 (app): the model gives the game's stream — null
+PASS: L17-to-L15-sword #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L17-to-L15-sword #2 (app): crossings [[17,16],[16,15]] — [{"t":7,"from":17,"to":16,"at":[120,120]},{"t":131,"from":16,"to":15,"at":[152,40]}]
+PASS: L17-to-L15-sword #2 (app): no hit — rises  · 137/137 ticks sampled
+PASS: L17-to-L15-sword #2 (app): the model gives the game's stream — null
+PASS: L17-to-L15-sword: 2 runs, one stream
+PASS: L15-to-L17 #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L15-to-L17 #1 (app): crossings [[15,16],[16,17]] — [{"t":7,"from":15,"to":16,"at":[40,72]},{"t":124,"from":16,"to":17,"at":[56,56]}]
+PASS: L15-to-L17 #1 (app): no hit — rises  · 126/126 ticks sampled
+PASS: L15-to-L17 #1 (app): the model gives the game's stream — null
+PASS: L15-to-L17 #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L15-to-L17 #2 (app): crossings [[15,16],[16,17]] — [{"t":7,"from":15,"to":16,"at":[40,72]},{"t":124,"from":16,"to":17,"at":[56,56]}]
+PASS: L15-to-L17 #2 (app): no hit — rises  · 126/126 ticks sampled
+PASS: L15-to-L17 #2 (app): the model gives the game's stream — null
+PASS: L15-to-L17: 2 runs, one stream
+PASS: L15-to-L17-sword #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L15-to-L17-sword #1 (app): crossings [[15,16],[16,17]] — [{"t":7,"from":15,"to":16,"at":[40,72]},{"t":124,"from":16,"to":17,"at":[56,56]}]
+PASS: L15-to-L17-sword #1 (app): no hit — rises  · 126/126 ticks sampled
+PASS: L15-to-L17-sword #1 (app): the model gives the game's stream — null
+PASS: L15-to-L17-sword #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L15-to-L17-sword #2 (app): crossings [[15,16],[16,17]] — [{"t":7,"from":15,"to":16,"at":[40,72]},{"t":124,"from":16,"to":17,"at":[56,56]}]
+PASS: L15-to-L17-sword #2 (app): no hit — rises  · 126/126 ticks sampled
+PASS: L15-to-L17-sword #2 (app): the model gives the game's stream — null
+PASS: L15-to-L17-sword: 2 runs, one stream
+PASS: L15-to-L17-wait10 #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L15-to-L17-wait10 #1 (app): crossings [[15,16],[16,17]] — [{"t":7,"from":15,"to":16,"at":[40,72]},{"t":134,"from":16,"to":17,"at":[56,56]}]
+PASS: L15-to-L17-wait10 #1 (app): no hit — rises  · 136/136 ticks sampled
+PASS: L15-to-L17-wait10 #1 (app): the model gives the game's stream — null
+PASS: L15-to-L17-wait10 #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L15-to-L17-wait10 #2 (app): crossings [[15,16],[16,17]] — [{"t":7,"from":15,"to":16,"at":[40,72]},{"t":134,"from":16,"to":17,"at":[56,56]}]
+PASS: L15-to-L17-wait10 #2 (app): no hit — rises  · 136/136 ticks sampled
+PASS: L15-to-L17-wait10 #2 (app): the model gives the game's stream — null
+PASS: L15-to-L17-wait10: 2 runs, one stream
+PASS: L15-to-L17-wait20 #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L15-to-L17-wait20 #1 (app): crossings [[15,16],[16,17]] — [{"t":7,"from":15,"to":16,"at":[40,72]},{"t":144,"from":16,"to":17,"at":[56,56]}]
+PASS: L15-to-L17-wait20 #1 (app): no hit — rises  · 146/146 ticks sampled
+PASS: L15-to-L17-wait20 #1 (app): the model gives the game's stream — null
+PASS: L15-to-L17-wait20 #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L15-to-L17-wait20 #2 (app): crossings [[15,16],[16,17]] — [{"t":7,"from":15,"to":16,"at":[40,72]},{"t":144,"from":16,"to":17,"at":[56,56]}]
+PASS: L15-to-L17-wait20 #2 (app): no hit — rises  · 146/146 ticks sampled
+PASS: L15-to-L17-wait20 #2 (app): the model gives the game's stream — null
+PASS: L15-to-L17-wait20: 2 runs, one stream
+PASS: L15-to-L17-wait40-return #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L15-to-L17-wait40-return #1 (app): crossings [[15,16],[16,15],[15,16],[16,17]] — [{"t":7,"from":15,"to":16,"at":[40,72]},{"t":54,"from":16,"to":15,"at":[152,40]},{"t":61,"from":15,"to":16,"at":[40,72]},{"t":178,"from":16,"to":17,"at":[56,56]}]
+PASS: L15-to-L17-wait40-return #1 (app): no hit — rises  · 180/180 ticks sampled
+PASS: L15-to-L17-wait40-return #1 (app): the model gives the game's stream — null
+PASS: L15-to-L17-wait40-return #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: L15-to-L17-wait40-return #2 (app): crossings [[15,16],[16,15],[15,16],[16,17]] — [{"t":7,"from":15,"to":16,"at":[40,72]},{"t":54,"from":16,"to":15,"at":[152,40]},{"t":61,"from":15,"to":16,"at":[40,72]},{"t":178,"from":16,"to":17,"at":[56,56]}]
+PASS: L15-to-L17-wait40-return #2 (app): no hit — rises  · 180/180 ticks sampled
+PASS: L15-to-L17-wait40-return #2 (app): the model gives the game's stream — null
+PASS: L15-to-L17-wait40-return: 2 runs, one stream
+PASS: pit-fall #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: pit-fall #1 (app): crossings [[16,17],[17,16]] — [{"t":58,"from":16,"to":17,"at":[120,-43]},{"t":254,"from":17,"to":16,"at":[120,120]}]
+PASS: pit-fall #1 (app): hit — rises 137,174 · 554/554 ticks sampled
+PASS: pit-fall #1 (app): the model gives the game's stream up to the first hit — {"t":157,"game":[157,17,127.88570898105672,40.231874293488104],"model":[157,17,127.08570898105673,41.0318742934881]}
+PASS: pit-fall #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: pit-fall #2 (app): crossings [[16,17],[17,16]] — [{"t":58,"from":16,"to":17,"at":[120,-43]},{"t":254,"from":17,"to":16,"at":[120,120]}]
+PASS: pit-fall #2 (app): hit — rises 137,174 · 554/554 ticks sampled
+PASS: pit-fall #2 (app): the model gives the game's stream up to the first hit — {"t":157,"game":[157,17,127.88570898105672,40.231874293488104],"model":[157,17,127.08570898105673,41.0318742934881]}
+PASS: pit-fall: 2 runs, one stream
+PASS: pit-landing #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: pit-landing #1 (app): crossings [[17,16],[16,15]] — [{"t":60,"from":17,"to":16,"at":[120,120]},{"t":179,"from":16,"to":15,"at":[152,40]}]
+PASS: pit-landing #1 (app): no hit — rises  · 180/180 ticks sampled
+PASS: pit-landing #1 (app): the model gives the game's stream — null
+PASS: pit-landing #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: pit-landing #2 (app): crossings [[17,16],[16,15]] — [{"t":60,"from":17,"to":16,"at":[120,120]},{"t":179,"from":16,"to":15,"at":[152,40]}]
+PASS: pit-landing #2 (app): no hit — rises  · 180/180 ticks sampled
+PASS: pit-landing #2 (app): the model gives the game's stream — null
+PASS: pit-landing: 2 runs, one stream
+PASS: stand-7-7-delivered-rocks-whole #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: stand-7-7-delivered-rocks-whole #1 (app): crossings [] — []
+PASS: stand-7-7-delivered-rocks-whole #1 (app): no hit — rises  · 241/241 ticks sampled
+PASS: stand-7-7-delivered-rocks-whole #1 (app): the model gives the game's stream — null
+PASS: stand-7-7-delivered-rocks-whole #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: stand-7-7-delivered-rocks-whole #2 (app): crossings [] — []
+PASS: stand-7-7-delivered-rocks-whole #2 (app): no hit — rises  · 241/241 ticks sampled
+PASS: stand-7-7-delivered-rocks-whole #2 (app): the model gives the game's stream — null
+PASS: stand-7-7-delivered-rocks-whole: 2 runs, one stream
+PASS: stand-7-7-delivered-rocks-broken #1 (control): the game mounted seedling-vanilla-record-bf11c94c
+PASS: stand-7-7-delivered-rocks-broken #1 (control): crossings [] — []
+PASS: stand-7-7-delivered-rocks-broken #1 (control): no hit — rises  · 241/241 ticks sampled
+PASS: stand-7-7-delivered-rocks-broken #1 (control): the model gives the game's stream — null
+PASS: stand-7-7-delivered-rocks-broken #2 (control): the game mounted seedling-vanilla-record-bf11c94c
+PASS: stand-7-7-delivered-rocks-broken #2 (control): crossings [] — []
+PASS: stand-7-7-delivered-rocks-broken #2 (control): no hit — rises  · 241/241 ticks sampled
+PASS: stand-7-7-delivered-rocks-broken #2 (control): the model gives the game's stream — null
+PASS: stand-7-7-delivered-rocks-broken: 2 runs, one stream
+PASS: stand-7-7-no-walls-rocks-whole #1 (control): the game mounted seedling-vanilla-record-66ec29a5
+PASS: stand-7-7-no-walls-rocks-whole #1 (control): crossings [] — []
+PASS: stand-7-7-no-walls-rocks-whole #1 (control): no hit — rises  · 61/61 ticks sampled
+PASS: stand-7-7-no-walls-rocks-whole #1 (control): the model gives the game's stream — null
+PASS: stand-7-7-no-walls-rocks-whole #2 (control): the game mounted seedling-vanilla-record-66ec29a5
+PASS: stand-7-7-no-walls-rocks-whole #2 (control): crossings [] — []
+PASS: stand-7-7-no-walls-rocks-whole #2 (control): no hit — rises  · 61/61 ticks sampled
+PASS: stand-7-7-no-walls-rocks-whole #2 (control): the model gives the game's stream — null
+PASS: stand-7-7-no-walls-rocks-whole: 2 runs, one stream
+PASS: stand-7-7-no-walls-rocks-broken #1 (control): the game mounted seedling-vanilla-record-66ec29a5
+PASS: stand-7-7-no-walls-rocks-broken #1 (control): crossings [] — []
+PASS: stand-7-7-no-walls-rocks-broken #1 (control): hit — rises 18,41 · 61/61 ticks sampled
+PASS: stand-7-7-no-walls-rocks-broken #1 (control): the model gives the game's stream — null
+PASS: stand-7-7-no-walls-rocks-broken #2 (control): the game mounted seedling-vanilla-record-66ec29a5
+PASS: stand-7-7-no-walls-rocks-broken #2 (control): crossings [] — []
+PASS: stand-7-7-no-walls-rocks-broken #2 (control): hit — rises 18,41 · 61/61 ticks sampled
+PASS: stand-7-7-no-walls-rocks-broken #2 (control): the model gives the game's stream — null
+PASS: stand-7-7-no-walls-rocks-broken: 2 runs, one stream
+PASS: stand-6-7-delivered-rocks-whole #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: stand-6-7-delivered-rocks-whole #1 (app): crossings [] — []
+PASS: stand-6-7-delivered-rocks-whole #1 (app): no hit — rises  · 241/241 ticks sampled
+PASS: stand-6-7-delivered-rocks-whole #1 (app): the model gives the game's stream — null
+PASS: stand-6-7-delivered-rocks-whole #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: stand-6-7-delivered-rocks-whole #2 (app): crossings [] — []
+PASS: stand-6-7-delivered-rocks-whole #2 (app): no hit — rises  · 241/241 ticks sampled
+PASS: stand-6-7-delivered-rocks-whole #2 (app): the model gives the game's stream — null
+PASS: stand-6-7-delivered-rocks-whole: 2 runs, one stream
+PASS: stand-6-7-delivered-rocks-broken #1 (control): the game mounted seedling-vanilla-record-bf11c94c
+PASS: stand-6-7-delivered-rocks-broken #1 (control): crossings [] — []
+PASS: stand-6-7-delivered-rocks-broken #1 (control): no hit — rises  · 241/241 ticks sampled
+PASS: stand-6-7-delivered-rocks-broken #1 (control): the model gives the game's stream — null
+PASS: stand-6-7-delivered-rocks-broken #2 (control): the game mounted seedling-vanilla-record-bf11c94c
+PASS: stand-6-7-delivered-rocks-broken #2 (control): crossings [] — []
+PASS: stand-6-7-delivered-rocks-broken #2 (control): no hit — rises  · 241/241 ticks sampled
+PASS: stand-6-7-delivered-rocks-broken #2 (control): the model gives the game's stream — null
+PASS: stand-6-7-delivered-rocks-broken: 2 runs, one stream
+PASS: stand-6-7-no-walls-rocks-whole #1 (control): the game mounted seedling-vanilla-record-66ec29a5
+PASS: stand-6-7-no-walls-rocks-whole #1 (control): crossings [] — []
+PASS: stand-6-7-no-walls-rocks-whole #1 (control): no hit — rises  · 61/61 ticks sampled
+PASS: stand-6-7-no-walls-rocks-whole #1 (control): the model gives the game's stream — null
+PASS: stand-6-7-no-walls-rocks-whole #2 (control): the game mounted seedling-vanilla-record-66ec29a5
+PASS: stand-6-7-no-walls-rocks-whole #2 (control): crossings [] — []
+PASS: stand-6-7-no-walls-rocks-whole #2 (control): no hit — rises  · 61/61 ticks sampled
+PASS: stand-6-7-no-walls-rocks-whole #2 (control): the model gives the game's stream — null
+PASS: stand-6-7-no-walls-rocks-whole: 2 runs, one stream
+PASS: stand-6-7-no-walls-rocks-broken #1 (control): the game mounted seedling-vanilla-record-66ec29a5
+PASS: stand-6-7-no-walls-rocks-broken #1 (control): crossings [] — []
+PASS: stand-6-7-no-walls-rocks-broken #1 (control): hit — rises 18,41 · 61/61 ticks sampled
+PASS: stand-6-7-no-walls-rocks-broken #1 (control): the model gives the game's stream — null
+PASS: stand-6-7-no-walls-rocks-broken #2 (control): the game mounted seedling-vanilla-record-66ec29a5
+PASS: stand-6-7-no-walls-rocks-broken #2 (control): crossings [] — []
+PASS: stand-6-7-no-walls-rocks-broken #2 (control): hit — rises 18,41 · 61/61 ticks sampled
+PASS: stand-6-7-no-walls-rocks-broken #2 (control): the model gives the game's stream — null
+PASS: stand-6-7-no-walls-rocks-broken: 2 runs, one stream
+PASS: lane-armed #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: lane-armed #1 (app): crossings [] — []
+PASS: lane-armed #1 (app): hit — rises 6,35 · 41/41 ticks sampled
+PASS: lane-armed #1 (app): the model gives the game's stream — null
+PASS: lane-armed #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: lane-armed #2 (app): crossings [] — []
+PASS: lane-armed #2 (app): hit — rises 6,35 · 41/41 ticks sampled
+PASS: lane-armed #2 (app): the model gives the game's stream — null
+PASS: lane-armed: 2 runs, one stream
+PASS: lane-cut #1 (control): the game mounted seedling-vanilla-record-bf11c94c
+PASS: lane-cut #1 (control): crossings [] — []
+PASS: lane-cut #1 (control): no hit — rises  · 61/61 ticks sampled
+PASS: lane-cut #1 (control): the model gives the game's stream — null
+PASS: lane-cut #2 (control): the game mounted seedling-vanilla-record-bf11c94c
+PASS: lane-cut #2 (control): crossings [] — []
+PASS: lane-cut #2 (control): no hit — rises  · 61/61 ticks sampled
+PASS: lane-cut #2 (control): the model gives the game's stream — null
+PASS: lane-cut: 2 runs, one stream
+PASS: rope-crossing #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: rope-crossing #1 (app): crossings [[16,18]] — [{"t":655,"from":16,"to":18,"at":[24,40]}]
+PASS: rope-crossing #1 (app): no hit — rises  · 656/656 ticks sampled
+PASS: rope-crossing #1 (app): the model gives the game's stream — null
+PASS: rope-crossing #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: rope-crossing #2 (app): crossings [[16,18]] — [{"t":655,"from":16,"to":18,"at":[24,40]}]
+PASS: rope-crossing #2 (app): no hit — rises  · 656/656 ticks sampled
+PASS: rope-crossing #2 (app): the model gives the game's stream — null
+PASS: rope-crossing: 2 runs, one stream
+ALL CHECKS PASSED
+EXIT 0

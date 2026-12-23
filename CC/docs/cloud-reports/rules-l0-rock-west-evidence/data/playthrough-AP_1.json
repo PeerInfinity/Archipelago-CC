@@ -1,0 +1,27 @@
+{
+ "before": "<base>/frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json",
+ "after": "frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json",
+ "itemSets": 2000,
+ "items": 16,
+ "events": 44,
+ "differences": {
+  "check lost: L0 flag 1: breakablerock@288,176 cleared": {
+   "sets": 1599,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  },
+  "region gained: level_0__r11c18": {
+   "sets": 1749,
+   "smallest": {
+    "Progressive Swim": 2
+   }
+  },
+  "region lost: level_0__r11c19": {
+   "sets": 1599,
+   "smallest": {
+    "Progressive Sword": 1
+   }
+  }
+ }
+}

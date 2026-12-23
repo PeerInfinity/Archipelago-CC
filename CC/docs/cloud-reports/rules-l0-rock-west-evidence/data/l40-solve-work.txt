@@ -1,0 +1,6 @@
+== base ce197974
+hammer-l40-flip/leg377-l42-l40-request.json.gz {"ok":true,"work":615,"ticks":1438,"plan":"3e3fbf4bfa4a"}
+hammer-pit-west/leg403-l40-l43-request.json.gz {"ok":true,"work":412,"ticks":479,"plan":"7134655568f8"}
+== head
+hammer-l40-flip/leg377-l42-l40-request.json.gz {"ok":true,"work":615,"ticks":1438,"plan":"3e3fbf4bfa4a"}
+hammer-pit-west/leg403-l40-l43-request.json.gz {"ok":true,"work":412,"ticks":479,"plan":"7134655568f8"}

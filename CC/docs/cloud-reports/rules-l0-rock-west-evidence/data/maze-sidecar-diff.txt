@@ -1,0 +1,25 @@
+sidecars differ: ['level_0__r11c18', 'level_0__r11c19', 'level_0__r2c13', 'level_12__r0c19']
+===== level_0__r11c18
+only in new {"substrate": "maze", "shared_world": "level_0"}
+===== level_0__r11c19
+only in old {"substrate": "maze", "shared_world": "level_0"}
+===== level_0__r2c13
+/playable_payload/exits[7]/exitName level_0__r11c19 -> level_12__r0c19 -> level_0__r11c18 -> level_12__r0c19
+/playable_payload/exits[7]/exit_id level_0__r11c19 -> level_12__r0c19 -> level_0__r11c18 -> level_12__r0c19
+/playable_payload/obstacleLib/rock_17_11 "\u2205" -> {"id": "rock_17_11", "name": "rock (sword or spear or fire)", "kind": "rock", "clear_set": [], "struck_by": ["sword", "spear", "fire"], "struck_from": {"fire": ["16,11,N", "16,11,E", "16,11,S", "16,11,W", "18,11,N", "18,11,E", "18,11,S", "18,11,W", "16,12,N", "16,12,E", "16,12,S", "16,12,W"]}, "at":
+/playable_payload/obstacleLib/rock_18_11 {"id": "rock_18_11", "name": "rock (sword or spear or fire)", "kind": "rock", "clear_set": [], "struck_by": ["sword", "spear", "fire"], "struck_from": {"fire": ["17,11,N", "17,11,E", "17,11,S", "17,11,W"]}, "at": "18,11", "color": "#7a6a55"} -> "\u2205"
+/playable_payload/obstacleLib/rock_18_11~L0 flag 1: breakablerock@288,176 cleared {"id": "rock_18_11~L0 flag 1: breakablerock@288,176 cleared", "name": "rock (sword or spear or fire): L0 flag 1: breakablerock@288,176 cleared", "kind": "rock", "clear_set": [["L0 flag 1: breakablerock@288,176 cleared"]], "struck_by": ["sword", "spear", "fire"], "struck_from": {"fire": ["17,11,N", " -> "\u2205"
+/playable_payload/obstacles[25]/id rock_18_11~L0 flag 1: breakablerock@288,176 cleared -> rock_17_11
+/playable_payload/obstacles[25]/x 18 -> 17
+/playable_payload/shared_world/entrances/level_0__r11c18 "\u2205" -> {"x": 18, "y": 11}
+/playable_payload/shared_world/entrances/level_0__r11c19 {"x": 19, "y": 11} -> "\u2205"
+/playable_payload/shared_world/links/level_0__r11c18>level_0__r7c6 ∅ -> level_0__r11c18 -> level_0__r7c6
+/playable_payload/shared_world/links/level_0__r11c19>level_0__r7c6 level_0__r11c19 -> level_0__r7c6 -> ∅
+/playable_payload/shared_world/links/level_0__r7c6>level_0__r11c18 ∅ -> level_0__r7c6 -> level_0__r11c18
+/playable_payload/shared_world/links/level_0__r7c6>level_0__r11c19 level_0__r7c6 -> level_0__r11c19 -> ∅
+/playable_payload/shared_world/regions[3] level_0__r11c19 -> level_0__r11c18
+/playable_payload/shared_world/rows[11] ....CCCCCCCCCCCCCC.D -> ....CCCCCCCCCCCCC.DD
+===== level_12__r0c19
+/playable_payload/exits[0]/exitName level_12__r0c19 -> level_0__r11c19 -> level_12__r0c19 -> level_0__r11c18
+/playable_payload/exits[0]/exit_id level_12__r0c19 -> level_0__r11c19 -> level_12__r0c19 -> level_0__r11c18
+/playable_payload/exits[0]/targetRegion level_0__r11c19 -> level_0__r11c18

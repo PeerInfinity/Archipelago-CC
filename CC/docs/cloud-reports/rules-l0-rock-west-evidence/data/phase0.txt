@@ -1,0 +1,166 @@
+# Phase 0: what uses L0 breakablerock@288,176, its flag (L0 flag 1) or the doorway L12 teleporter@0,80 <-> L0 teleporter@304,176
+# taken at the base ce197974
+
+## Divergence legs (seedling-divergence-legs.mjs): 925 at the base, 919 at the head
+
+   7  level_0__r7c6 <- in_L2_48_16 -> location:L0 flag 1: breakablerock@288,176 cleared
+      base: stages nothing; head: gone (its goal was the event)
+  14  level_0__r7c6 <- in_L13_64_144 -> location:L0 flag 1: breakablerock@288,176 cleared
+      base: stages nothing; head: gone (its goal was the event)
+  21  level_0__r7c6 <- in_L86_48_64 -> location:L0 flag 1: breakablerock@288,176 cleared
+      base: stages nothing; head: gone (its goal was the event)
+  28  level_0__r7c6 <- in_L94_304_160 -> location:L0 flag 1: breakablerock@288,176 cleared
+      base: stages nothing; head: gone (its goal was the event)
+  35  level_0__r7c6 <- in_L94_304_176 -> location:L0 flag 1: breakablerock@288,176 cleared
+      base: stages nothing; head: gone (its goal was the event)
+  42  level_0__r7c6 <- start -> location:L0 flag 1: breakablerock@288,176 cleared
+      base: stages nothing; head: gone (its goal was the event)
+  44  level_0__r11c19 <- in_L12_0_80 -> exit:out_teleporter_304_176
+      base: stages ['flag:L0:1']; head: re-keyed to level_0__r11c18 <- in_L12_0_80 -> exit:out_teleporter_304_176, id 38, stages nothing
+  95  level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_0_80
+      base: stages ['flag:L0:1']; head: same key, id 89, stages nothing
+  96  level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_0_352
+      base: stages nothing; head: same key, id 90, stages nothing
+  97  level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_0_368
+      base: stages nothing; head: same key, id 91, stages nothing
+  98  level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_112_96
+      base: stages nothing; head: same key, id 92, stages nothing
+  99  level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_168_368
+      base: stages nothing; head: same key, id 93, stages nothing
+ 100  level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_304_0
+      base: stages nothing; head: same key, id 94, stages nothing
+ 101  level_12__r0c19 <- in_L0_304_176 -> exit:out_teleporter_432_352
+      base: stages nothing; head: same key, id 95, stages nothing
+ 102  level_12__r0c19 <- in_L0_304_176 -> location:Level 012 - Witch
+      base: stages nothing; head: same key, id 96, stages nothing
+ 103  level_12__r0c19 <- in_L0_304_176 -> location:L12 flag 4: bosslock@416,240 cleared
+      base: stages nothing; head: same key, id 97, stages nothing
+ 104  level_12__r0c19 <- in_L0_304_176 -> location:L12 flag 5: bosslock@432,240 cleared
+      base: stages nothing; head: same key, id 98, stages nothing
+ 105  level_12__r0c19 <- in_L0_304_176 -> location:L12 flag 10: shieldlocknorm@288,704 cleared
+      base: stages nothing; head: same key, id 99, stages nothing
+ 106  level_12__r0c19 <- in_L33_32_64 -> exit:out_teleporter_0_80
+      base: stages ['flag:L0:1']; head: same key, id 100, stages nothing
+ 117  level_12__r0c19 <- in_L35_32_64 -> exit:out_teleporter_0_80
+      base: stages ['flag:L0:1']; head: same key, id 111, stages nothing
+ 128  level_12__r0c19 <- in_L36_32_128 -> exit:out_teleporter_0_80
+      base: stages ['flag:L0:1']; head: same key, id 122, stages nothing
+ 139  level_12__r0c19 <- in_L88_96_304 -> exit:out_teleporter_0_80
+      base: stages ['flag:L0:1']; head: same key, id 133, stages nothing
+ 150  level_12__r0c19 <- in_L95_624_64 -> exit:out_teleporter_0_80
+      base: stages ['flag:L0:1']; head: same key, id 144, stages nothing
+ 161  level_12__r0c19 <- in_L95_624_80 -> exit:out_teleporter_0_80
+      base: stages ['flag:L0:1']; head: same key, id 155, stages nothing
+
+Legs new at the head: none
+
+## Files that name the rock, the event or the region (git grep at the base)
+
+### Tests (44)
+  frontend/modules/apworldEditor/lostEvents.test.js
+  frontend/modules/client/core/messageHandler.connectedEvents.test.js
+  frontend/modules/flashPanel/seedlingArrivalEscape.test.js
+  frontend/modules/flashPanel/seedlingEventCollector.test.js
+  frontend/modules/flashPanel/seedlingLogicalLinks.test.js
+  frontend/modules/flashPanel/seedlingObstacleEvents.test.js
+  frontend/modules/flashPanel/seedlingPlaybackController.test.js
+  frontend/modules/flashPanel/seedlingRockBreakers.test.js
+  frontend/modules/flashPanel/seedlingVanillaArmMap.test.js
+  frontend/modules/flashPanel/seedlingWasmPlayback.test.js
+  frontend/modules/mazeRoom/mazeObstacleEvents.test.js
+  frontend/modules/mazeRoom/mazeRegionMapHooks.test.js
+  frontend/modules/mazeRoom/mazeSeedlingSprites.test.js
+  frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.slow.test.js
+  frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.test.js
+  frontend/modules/mazeRoom/tileSpike/waterExits.test.js
+  frontend/modules/playbackBot/playbackBotUI.test.js
+  frontend/modules/procgenCore/eventRoute.test.js
+  frontend/modules/procgenPipeline/atlasMazeBot.slow.test.js
+  frontend/modules/procgenPipeline/regionAtlasCompiler.test.js
+  frontend/modules/procgenPipeline/regionAtlasPool.test.js
+  frontend/modules/procgenPipeline/sphereAtlas.slow.test.js
+  frontend/modules/procgenPipeline/sphereAtlasSorter.test.js
+  frontend/modules/seedlingDemo/fidelityArrival.test.js
+  frontend/modules/seedlingDemo/fidelityClearTag.test.js
+  frontend/modules/seedlingDemo/fidelityFireBreak.test.js
+  frontend/modules/seedlingDemo/fidelityStatueTalk.test.js
+  frontend/modules/seedlingDemo/jsRuntimeCheckpoint.test.js
+  frontend/modules/seedlingDemo/jsRuntimeLongPlanWalk.test.js
+  frontend/modules/seedlingDemo/jsRuntimeSave.test.js
+  frontend/modules/seedlingDemo/jsRuntimeSolver.test.js
+  frontend/modules/seedlingDemo/jsRuntimeSolverEventGoal.test.js
+  frontend/modules/seedlingDemo/jsRuntimeWalker.test.js
+  frontend/modules/seedlingDemo/obstacleEventStaging.test.js
+  frontend/modules/stateManager/core/connectedEventCollect.test.js
+  frontend/modules/stateManager/core/eventKinds.test.js
+  scripts/procgen/seedlingAtlasDoorCensus.test.js
+  scripts/procgen/seedlingDivergenceLegs.test.js
+  scripts/procgen/seedlingDivergenceRouteCarry.test.js
+  scripts/procgen/seedlingDivergenceSweep.test.js
+  scripts/procgen/seedlingRockOwnEvent.test.js
+  scripts/procgen/seedlingSphereOrderEvents.test.js
+  scripts/procgen/surveyFamily.test.js
+  scripts/procgen/surveyRoute.test.js
+
+### Fixtures, tapes, traces (17)
+  frontend/modules/flashPanel/fixtures/seedling-checkpoint-l69-record.json
+  frontend/modules/seedlingDemo/fixtures/arrival-solid-edges.json
+  frontend/modules/seedlingDemo/fixtures/firebreak-witness/firebreak-l0-rock-east.json
+  frontend/modules/seedlingDemo/fixtures/firebreak-witness/firebreak-l0-wand-fire.json
+  frontend/modules/seedlingDemo/fixtures/firebreak-witness/rules-l0-east-cross.json
+  frontend/modules/seedlingDemo/fixtures/r2-route.json
+  frontend/modules/seedlingDemo/fixtures/statue-talk/leg7-l0-statue2.json
+  frontend/modules/seedlingDemo/fixtures/tapes/r2-walk-1-sword-shield.json
+  frontend/modules/seedlingDemo/fixtures/tapes/r2-walk-2-feather.json
+  frontend/modules/seedlingDemo/fixtures/tapes/r2-walk-3-darksword-torch.json
+  frontend/modules/seedlingDemo/fixtures/tapes/r2-walk-4-spear.json
+  frontend/modules/seedlingDemo/fixtures/tapes/r2-walk-5-darkshield.json
+  frontend/modules/seedlingDemo/fixtures/tapes/r2-walk-6-darksuit.json
+  frontend/modules/seedlingDemo/fixtures/tapes/r2-walk-full.json
+  frontend/modules/seedlingDemo/fixtures/traces/r9-solve-0-v3.trace.json
+  frontend/modules/seedlingDemo/fixtures/wandequip-witness/route-legs-l74-darkshield.json
+  scripts/procgen/fixtures/divergence-door-leg-keys.json
+
+### Presets and generated packages (19)
+  frontend/modules/flashPanel/atlases/seedling-playthrough.json
+  frontend/modules/flashPanel/atlases/seedling-subregion-partition.json
+  frontend/modules/flashPanel/atlases/seedling.json
+  frontend/presets/seedling_atlas/AP_1/AP_1_rules.json
+  frontend/presets/seedling_atlas_maze/AP_1/AP_1_rules.json
+  frontend/presets/seedling_atlas_sphere/AP_1/AP_1_rules.json
+  frontend/presets/seedling_er/AP_1/AP_1_rules.json
+  frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json
+  frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_Spoiler.txt
+  frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json
+  frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_sphere_log.jsonl
+  frontend/presets/seedling_playthrough_maze/AP_1/AP_1_rules.json
+  worlds/seedling_playthrough/Items.py
+  worlds/seedling_playthrough/Locations.py
+  worlds/seedling_playthrough/Regions.py
+  worlds/seedling_playthrough/Rules.py
+  worlds/seedling_playthrough/__init__.py
+  worlds/seedling_playthrough/_worldgen_rules.json
+  worlds/seedling_playthrough/_worldgen_sidecars.json
+
+### Docs (3)
+  docs/json/developer/procgen/maze.md
+  docs/json/developer/procgen/seedling-bot-log.md
+  docs/json/developer/procgen/seedling-bot.md
+
+### Tools and modules (16)
+  frontend/atlas-pools/seedling-atlas-pool.json
+  frontend/modules/mazeRoom/tileSpike/deriveLevelWorldLogic.js
+  frontend/modules/mazeRoom/tileSpike/deriveTileLogic.js
+  frontend/modules/procgenDocs/generated/instruments.js
+  frontend/modules/seedlingDemo/arrivalSolid.js
+  frontend/modules/seedlingDemo/fidelityArrival.js
+  frontend/modules/seedlingDemo/fidelityClearTag.js
+  frontend/modules/seedlingDemo/fidelityFireBreak.js
+  frontend/modules/seedlingDemo/solverBot.js
+  scripts/procgen/probe-seedling-arrival-escape.mjs
+  scripts/procgen/probe-seedling-l0-tighter.mjs
+  scripts/procgen/probe-seedling-obstacle-events.mjs
+  scripts/procgen/seedling-derived-rules-expected.json
+  scripts/procgen/seedling-derived-rules-expected.rule-k-dstar-on.json
+  scripts/procgen/survey-seedling-route.mjs
+  scripts/procgen/surveyFamily.js

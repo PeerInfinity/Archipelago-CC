@@ -1,0 +1,8 @@
+SOURCE: er — shuffled atlas seedling-32d5e89b over rooms seedling-4bf17a53, 50 departure(s) moved, in 78093 ms
+DERIVED-RULE TABLE: 18 row(s) skipped by name (moved exits)
+BUILT: 115 levels, 254 regions, 2257113 B in 34009 ms
+PERMISSIVE: 0 — 
+ARM new: 0 problems (derived-true/atlas-false 0, derived-false/atlas-true 0, other 0) / 39 accepted / 0 threw; 25 accepted row(s); 108 row(s) skip unadmitted landing points; 567 row(s) skip impossible-event points (16180368 points); clean 115/115 levels; 1092 lines; wall 103578 ms
+PASS: arm new measured
+PASS: the ER arm matches scripts/procgen/seedling-er-whole-game-certify-expected.rule-k-dstar-on.json (0 / 39 / 0)
+ALL CHECKS PASSED

@@ -1,0 +1,5 @@
+CERT: 6 problems / 38 accepted / 0 threw; 759 rows; wall 106067 ms, shard ms 83352/7674/5712/105506, heap MB 271/35/43/253
+SUMMARY: {"certifier":{"problems":6,"accepted":38,"threw":0},"echoes":{"copied":{"loc":10,"ex":9,"ix":1,"evt":0,"gate":0,"ixr":0,"ixg":0,"rope":0,"ropegate":0},"elements":21},"labels":{"pair":{"path-vs-edge":146,"derived":172},"exit":{"derived":276,"problem":1,"echoed":13,"path-vs-edge":23,"arrival-
+PASS: the derived-rule table matches frontend/modules/flashPanel/atlases/seedling-playthrough-derived-rules.json
+FAIL: 6 count(s) drifted from scripts/procgen/seedling-derived-rules-expected.rule-k-dstar-on.json
+1 CHECK(S) FAILED

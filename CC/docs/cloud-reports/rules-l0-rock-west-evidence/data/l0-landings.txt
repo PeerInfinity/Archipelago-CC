@@ -1,0 +1,10 @@
+L1 teleporter@64,112 -> (80,112)
+L2 stairsup@48,16 -> (256,256)
+L12 teleporter@0,80 -> (288,176)
+L13 stairsup@64,144 -> (48,192)
+L86 teleporter@48,64 -> (160,288)
+L89 teleporter@160,304 -> (240,16)
+L94 teleporter@304,160 -> (16,128)
+L94 teleporter@304,176 -> (16,144)
+8 landings, 0 on the rock's new tile
+L0 entities by type: {"building":1,"pole":36,"tree":25,"teleporter":6,"breakablerock":3,"stairsdown":2,"brickpole":3,"building1":1,"introchar":1,"daynight":1,"brickwell":1,"rock":1,"statue2":1,"torch":2}

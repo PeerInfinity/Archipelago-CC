@@ -1,0 +1,125 @@
+PAGE seedling_bot_ap_p4h/game.html · delivered seedling-vanilla-record-bf11c94c · old-rock seedling-vanilla-record-416c4c0f
+# box lock: TAKEN by room-witness.mjs (browser, pid 5051) — head ce197974c, 23 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: back #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: back #1 (app): crossings [[12,0],[0,12]] — [{"t":7,"from":12,"to":0,"at":[296,184]},{"t":25,"from":0,"to":12,"at":[24,88]}]
+PASS: back #1 (app): no hit — rises  · 41/41 ticks sampled
+PASS: back #1 (app): the model gives the game's stream — null
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: back #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: back #2 (app): crossings [[12,0],[0,12]] — [{"t":7,"from":12,"to":0,"at":[296,184]},{"t":25,"from":0,"to":12,"at":[24,88]}]
+PASS: back #2 (app): no hit — rises  · 41/41 ticks sampled
+PASS: back #2 (app): the model gives the game's stream — null
+PASS: back: 2 runs, one stream
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: back-old-rock #1 (control): the game mounted seedling-vanilla-record-416c4c0f
+PASS: back-old-rock #1 (control): crossings [[12,0]] — [{"t":7,"from":12,"to":0,"at":[296,184]}]
+PASS: back-old-rock #1 (control): no hit — rises  · 41/41 ticks sampled
+PASS: back-old-rock #1 (control): the model gives the game's stream — null
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: back-old-rock #2 (control): the game mounted seedling-vanilla-record-416c4c0f
+PASS: back-old-rock #2 (control): crossings [[12,0]] — [{"t":7,"from":12,"to":0,"at":[296,184]}]
+PASS: back-old-rock #2 (control): no hit — rises  · 41/41 ticks sampled
+PASS: back-old-rock #2 (control): the model gives the game's stream — null
+PASS: back-old-rock: 2 runs, one stream
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: closed #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: closed #1 (app): crossings [] — []
+PASS: closed #1 (app): no hit — rises  · 161/161 ticks sampled
+PASS: closed #1 (app): the model gives the game's stream — null
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: closed #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: closed #2 (app): crossings [] — []
+PASS: closed #2 (app): no hit — rises  · 161/161 ticks sampled
+PASS: closed #2 (app): the model gives the game's stream — null
+PASS: closed: 2 runs, one stream
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: closed-old-rock #1 (control): the game mounted seedling-vanilla-record-416c4c0f
+PASS: closed-old-rock #1 (control): crossings [] — []
+PASS: closed-old-rock #1 (control): no hit — rises  · 161/161 ticks sampled
+PASS: closed-old-rock #1 (control): the model gives the game's stream — null
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: closed-old-rock #2 (control): the game mounted seedling-vanilla-record-416c4c0f
+PASS: closed-old-rock #2 (control): crossings [] — []
+PASS: closed-old-rock #2 (control): no hit — rises  · 161/161 ticks sampled
+PASS: closed-old-rock #2 (control): the model gives the game's stream — null
+PASS: closed-old-rock: 2 runs, one stream
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: door-sword #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: door-sword #1 (app): crossings [[0,2]] — [{"t":71,"from":0,"to":2,"at":[56,40]}]
+PASS: door-sword #1 (app): no hit — rises  · 72/72 ticks sampled
+PASS: door-sword #1 (app): the model gives the game's stream — null
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: door-sword #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: door-sword #2 (app): crossings [[0,2]] — [{"t":71,"from":0,"to":2,"at":[56,40]}]
+PASS: door-sword #2 (app): no hit — rises  · 72/72 ticks sampled
+PASS: door-sword #2 (app): the model gives the game's stream — null
+PASS: door-sword: 2 runs, one stream
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: room-sword #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: room-sword #1 (app): crossings [[0,12],[12,0]] — [{"t":70,"from":0,"to":12,"at":[24,88]},{"t":77,"from":12,"to":0,"at":[296,184]}]
+PASS: room-sword #1 (app): no hit — rises  · 131/131 ticks sampled
+PASS: room-sword #1 (app): the model gives the game's stream — null
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: room-sword #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: room-sword #2 (app): crossings [[0,12],[12,0]] — [{"t":70,"from":0,"to":12,"at":[24,88]},{"t":77,"from":12,"to":0,"at":[296,184]}]
+PASS: room-sword #2 (app): no hit — rises  · 131/131 ticks sampled
+PASS: room-sword #2 (app): the model gives the game's stream — null
+PASS: room-sword: 2 runs, one stream
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: door-fire #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: door-fire #1 (app): crossings [[0,2]] — [{"t":132,"from":0,"to":2,"at":[56,40]}]
+PASS: door-fire #1 (app): no hit — rises  · 133/133 ticks sampled
+PASS: door-fire #1 (app): the model gives the game's stream — null
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: door-fire #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: door-fire #2 (app): crossings [[0,2]] — [{"t":132,"from":0,"to":2,"at":[56,40]}]
+PASS: door-fire #2 (app): no hit — rises  · 133/133 ticks sampled
+PASS: door-fire #2 (app): the model gives the game's stream — null
+PASS: door-fire: 2 runs, one stream
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: room-fire #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: room-fire #1 (app): crossings [[0,12],[12,0]] — [{"t":137,"from":0,"to":12,"at":[24,88]},{"t":144,"from":12,"to":0,"at":[296,184]}]
+PASS: room-fire #1 (app): no hit — rises  · 198/198 ticks sampled
+PASS: room-fire #1 (app): the model gives the game's stream — null
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: room-fire #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: room-fire #2 (app): crossings [[0,12],[12,0]] — [{"t":137,"from":0,"to":12,"at":[24,88]},{"t":144,"from":12,"to":0,"at":[296,184]}]
+PASS: room-fire #2 (app): no hit — rises  · 198/198 ticks sampled
+PASS: room-fire #2 (app): the model gives the game's stream — null
+PASS: room-fire: 2 runs, one stream
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: door-spear #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: door-spear #1 (app): crossings [[0,2]] — [{"t":110,"from":0,"to":2,"at":[56,40]}]
+PASS: door-spear #1 (app): no hit — rises  · 126/126 ticks sampled
+PASS: door-spear #1 (app): the model gives the game's stream — null
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: door-spear #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: door-spear #2 (app): crossings [[0,2]] — [{"t":110,"from":0,"to":2,"at":[56,40]}]
+PASS: door-spear #2 (app): no hit — rises  · 126/126 ticks sampled
+PASS: door-spear #2 (app): the model gives the game's stream — null
+PASS: door-spear: 2 runs, one stream
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: room-spear #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: room-spear #1 (app): crossings [[0,12],[12,0]] — [{"t":124,"from":0,"to":12,"at":[24,88]},{"t":183,"from":12,"to":0,"at":[296,184]}]
+PASS: room-spear #1 (app): no hit — rises  · 261/261 ticks sampled
+PASS: room-spear #1 (app): the model gives the game's stream — null
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: room-spear #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: room-spear #2 (app): crossings [[0,12],[12,0]] — [{"t":124,"from":0,"to":12,"at":[24,88]},{"t":183,"from":12,"to":0,"at":[296,184]}]
+PASS: room-spear #2 (app): no hit — rises  · 261/261 ticks sampled
+PASS: room-spear #2 (app): the model gives the game's stream — null
+PASS: room-spear: 2 runs, one stream
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: dash-sword #1 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: dash-sword #1 (app): crossings [] — []
+PASS: dash-sword #1 (app): no hit — rises  · 71/71 ticks sampled
+PASS: dash-sword #1 (app): the model gives the game's stream — null
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+PASS: dash-sword #2 (app): the game mounted seedling-ap-record-a7a0ea4f
+PASS: dash-sword #2 (app): crossings [] — []
+PASS: dash-sword #2 (app): no hit — rises  · 71/71 ticks sampled
+PASS: dash-sword #2 (app): the model gives the game's stream — null
+PASS: dash-sword: 2 runs, one stream
+ALL CHECKS PASSED
+EXIT 0
