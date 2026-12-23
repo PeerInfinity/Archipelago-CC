@@ -6,6 +6,7 @@
  * over a room that doesn't suit and says why when none does.
  */
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
+import { TILE_FLOOR } from '../shared/procgen/mazeAlgorithms/gridTiles.js';
 
 /** Does `held` (item name → count) satisfy the rule? No rule is a free way. */
 export const ruleHolds = (rule, held) => evaluateRuleAgainstInventory(rule ?? { rule: 'True_' }, held);
@@ -111,6 +112,19 @@ export function placeInSlot({ slot, nItems, places, exits, children, sameWall = 
     // the wall has an opening, and the player came in by it: this way in leaves one too few, another may do better
     if (bare.length > 0) return { miss: SLOT_MISS.openings };
     return { miss: SLOT_MISS.onward(children.length) };
+}
+
+/**
+ * The floor cells beside a cell of a tile room: the steps a player has who comes in there. A step onto a door's cell IS the
+ * crossing, so when each of them is a door the plan locks, whoever comes in is shut in.
+ * @param {{width: number, height: number, tiles: number[]}} room
+ * @param {{x: number, y: number}} cell
+ * @returns {string[]} `"x,y"`
+ */
+export function floorBeside({ width, height, tiles }, { x, y }) {
+    return [[x, y - 1], [x, y + 1], [x - 1, y], [x + 1, y]]
+        .filter(([cx, cy]) => cx >= 0 && cy >= 0 && cx < width && cy < height && tiles[cy * width + cx] === TILE_FLOOR)
+        .map(([cx, cy]) => `${cx},${cy}`);
 }
 
 /**

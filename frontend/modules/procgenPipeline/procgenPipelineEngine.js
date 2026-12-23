@@ -4966,9 +4966,9 @@ function createSphereWiringContext(plan, allocation, opts = {}, rng, resume = nu
     const canHost = (host, gateTerms) => {
         if (host.usedSides.size >= 4) return false;
         // A library content source (region-library F6a) hosts ANY gate — the gate
-        // rides as an access_rule OVERLAY on the exit (logic-looser-than-physics),
-        // which no fixed geometry can veto. Bounded only by the 4-side budget
-        // above. (Physical enforcement / capability negotiation is F6b.)
+        // rides as an access_rule OVERLAY on the exit, and a maze room gets it as a
+        // lock on its floor too (`lockPlannedExits`). Bounded here only by the
+        // 4-side budget above; the entry choice refuses a room it can't suit.
         if (isLibrarySourceId(host.substrate)) return true;
         // An ATLAS region hosts children ON THE REAL MAP'S OWN DOORS. v1 declined
         // outright, because the planner could not know which exit the
@@ -5073,6 +5073,8 @@ function createSphereWiringContext(plan, allocation, opts = {}, rng, resume = nu
             if (!fixedGate && slot.access_rule != null && slot.wave === gateWave) {
                 return [{ gate: slot.gate, rule: slot.access_rule, counts: slot.gateCounts }];
             }
+            // Every step off this room's way in is a door (`envelopeFor`): only a child that adds no lock may hang here.
+            if (slot.shutsIn) return gateChoices.filter((c) => c.gate.length === 0 || (c.rule && rulesEqual(c.rule, slot.access_rule)));
             return gateChoices;
         };
         const eligible = nodes.filter((h) => h.usedSides.size < 4
@@ -6014,6 +6016,19 @@ function roomRuleOf(region, ex) {
     return own?.rule === 'True_' ? null : own;
 }
 
+// The plan's locks on a ready-made room's floor (⚖ the maintainer 2026-12-23): `placeFromRules` puts them there for a
+// generated room, and a ready-made one never goes through it. Each exit the plan charges for gets its FINISHED rule (the
+// room's own and the plan's) as a lock on its cell, by the substrate's `lockExit`; one without the hook keeps the rule alone.
+// `rulesByExit`: exit id → that rule. Draws no rng.
+function lockPlannedExits(adapter, region, rulesByExit) {
+    region.placed_logic_gates = region.placed_logic_gates ?? [];
+    if (typeof adapter.lockExit !== 'function') return;
+    for (const [exit_id, rule] of rulesByExit) {
+        const lock = rule.rule === 'True_' ? null : adapter.lockExit(region.playable_payload, exit_id, rule);
+        if (lock) region.placed_logic_gates.push(lock);
+    }
+}
+
 // Realise ONE sphere library node: call the entry's requirement-aware substrate
 // hook for geometry, OVERLAY each gate as an access_rule (the driver's gate,
 // composed engine-side), then assemble the descriptor via the shared
@@ -6035,8 +6050,8 @@ function buildSphereLibraryRegion(sourceId, entry, {
     // needed sides at captured tiles); a ZONE substrate (bounce/runner) returns
     // GEOMETRY-only zoneRules that assembleZoneRegion turns into synthetic-exit
     // descriptors. Both overlay the DRIVER's per-child gate as an access_rule
-    // (logic-looser-than-physics) — the tile branch onto the extracted exits
-    // directly, the zone branch via the zoneRules → assembleZoneRegion attach.
+    // — the tile branch onto the extracted exits directly, with a lock on the
+    // floor (`lockPlannedExits`), the zone branch via the zoneRules → assembleZoneRegion attach.
     if (isTileLibraryAdapter(adapter)) {
         const region = adapter.instantiateLibraryEntryForSpecs(entry, {
             region_id,
@@ -6054,15 +6069,18 @@ function buildSphereLibraryRegion(sourceId, entry, {
         // and buildRulesJson's post-pass copies the forward gate's rule onto it.
         const sideToExitId = new Map((region.exits_placed ?? []).map((e) => [e.side, e.exit_id]));
         const exitById = new Map((region.extracted_rules?.exits ?? []).map((e) => [e.id, e]));
+        const locks = new Map();
         for (const e of exitPlans) {
             // The plan's own rule when it has one (an atlas child's AUTHORED
             // gate); otherwise the item-name gate synthesised here as before.
             const r = e.rule ?? sphereGateRule(e.gate, e.gateCounts ?? {});
             if (!r) continue;
             const ex = exitById.get(sideToExitId.get(e.side));
-            if (ex) ex.access_rule = andComposeRules(r, roomRuleOf(region, ex));
+            if (!ex) continue;
+            ex.access_rule = andComposeRules(r, roomRuleOf(region, ex));
+            locks.set(ex.id, ex.access_rule);
         }
-        region.placed_logic_gates = region.placed_logic_gates ?? [];
+        lockPlannedExits(adapter, region, locks);
         return region;
     }
 
@@ -6374,13 +6392,16 @@ function buildSphereAtlasRegion(sourceId, entry, {
         byTile.set(key, ex.exit_id);
     }
 
+    const locks = new Map();
     for (const e of exitPlans) {
         const gate = e.rule ?? sphereGateRule(e.gate, e.gateCounts ?? {});
         if (!gate) continue;
         const ex = exitById.get(sideToExitId.get(e.side));
-        if (ex) ex.access_rule = andComposeRules(ex.access_rule ?? null, gate);
+        if (!ex) continue;
+        ex.access_rule = andComposeRules(ex.access_rule ?? null, gate);
+        locks.set(ex.id, ex.access_rule);
     }
-    region.placed_logic_gates = region.placed_logic_gates ?? [];
+    lockPlannedExits(adapter, region, locks);
     return { region, notes: notes ?? [] };
 }
 
