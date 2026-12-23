@@ -2641,6 +2641,12 @@
             "_comment": "pack-world-import (the maintainer, 2026-12-22): a finished world with rooms of the Demo Maze Pack is loaded and compiled; Append sphere asks for the pack and changes nothing; ticked, Append works, and the player takes a step in the grown world. Runs in fast."
         },
         {
+            "id": "procgen-pipeline-opens-a-finished-seedling-world",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "open-zone-rooms (the maintainer, 2026-12-23): the committed seedling_atlas_host file is loaded and compiled on the page; Append sphere and step 3's kind menu each show their sentence, the world stays as it was, and the menu shows the old kind again. Runs in fast."
+        },
+        {
             "id": "procgen-pipeline-lab-pages-report-the-opening",
             "enabled": true,
             "category": "procgenPipeline",

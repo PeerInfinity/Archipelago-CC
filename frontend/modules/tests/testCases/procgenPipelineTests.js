@@ -1134,6 +1134,99 @@ registerTest({
 });
 
 /**
+ * ⚖ the maintainer 2026-12-23 — a committed finished world with a room of the real Seedling map opens in the panel and
+ * compiles; Append sphere and step 3's kind menu each say why not, on the page, and change nothing.
+ */
+async function procgenPipelineOpensAFinishedSeedlingWorld(testController) {
+    const tc = testController;
+    const KEPT = ['mode', 'params', 'scenario', 'substrateMix', 'substrateQuotas', 'substrateMode', 'regionLibraries'];
+    const root = () => document.querySelector(PANEL_SELECTOR);
+    const button = (text) => [...(root()?.querySelectorAll('button') ?? [])].find((b) => b.textContent === text) ?? null;
+    let panel = null;
+    let before = null;
+    try {
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'procgenPipelinePanel' });
+        panel = await tc.pollForValue(() => root()?.__panel ?? null, 'the Procgen Pipeline panel', 8000, 50);
+        tc.reportCondition('the Procgen Pipeline panel is mounted', !!panel);
+        if (!panel) return tc.getOverallResult();
+        before = { collapsed: [...panel.collapsedSections], settings: Object.fromEntries(KEPT.map((k) => [k, panel[k]])) };
+        const text = await (await fetch('./presets/seedling_atlas_host/AP_1/AP_1_rules.json')).text();
+        const file = JSON.parse(text);
+        const rooms = (f) => JSON.stringify(Object.values(f.preset_sidecars['1']).filter((s) => s.substrate === 'flash_seedling'));
+        tc.reportCondition('premise: the world has a room of the real Seedling map', rooms(file) !== '[]');
+
+        panel.mode = 'sphereGrowth';
+        panel.regionLibraries = [];
+        panel._stepState = null;
+        panel.result = null;
+        panel.collapsedSections.clear();
+        panel.render();
+        const input = root().querySelector('.procgen-pipeline-envelope-input');
+        const files = new DataTransfer();
+        files.items.add(new File([text], 'AP_1_rules.json', { type: 'application/json' }));
+        input.files = files.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        const isLoaded = await tc.pollForCondition(() => !!panel._stepState?.grow, 'the file is loaded', 10000, 50);
+        tc.reportCondition(`the file is loaded (${panel.message})`, !!isLoaded);
+        if (!isLoaded) return tc.getOverallResult();
+        button('Run 4 Compile')?.click();
+        const compiled = await tc.pollForCondition(() => !!button('Append sphere') && !panel.isGenerating, '4 Compile ran', 20000, 50);
+        tc.reportCondition(`4 Compile ran, Append sphere is shown (${panel.message})`, !!compiled);
+        if (!compiled) return tc.getOverallResult();
+        const { compile } = panel._stepState;
+        tc.assertEqual('the plan holds', '[]', JSON.stringify(compile.oracleErrors));
+        tc.assertEqual('the Seedling room is the file\'s', rooms(file), rooms(JSON.parse(JSON.stringify(compile.rulesJson))));
+        const world = () => JSON.stringify([panel._stepState.compile?.rulesJson ?? null, panel._stepState.completed, panel._stepState.edits ?? []]);
+        const was = world();
+
+        panel.message = '';
+        button('Append sphere').click();
+        await tc.pollForCondition(() => !panel.isGenerating && !!panel.message, 'Append answered', 30000, 50);
+        const once = 'This world has rooms of the real Seedling map. Each can be used only once, and the panel can\'t tell from the file '
+            + 'which ones are used, so a sphere can\'t be appended to it.';
+        tc.assertEqual('Append says why not', once, panel.message);
+        tc.reportCondition('…on the page, and the world is as it was', root().textContent.includes(once) && world() === was);
+
+        const menu = () => root().querySelector('.procgen-pipeline-region-substrate[data-index="1"]');
+        const kind = menu()?.value;
+        const other = [...(menu()?.options ?? [])].map((o) => o.value).find((v) => v !== kind);
+        tc.reportCondition(`premise: the room's kind menu offers another kind (${kind}, ${other})`, !!kind && !!other);
+        if (!other) return tc.getOverallResult();
+        menu().value = other;
+        menu().dispatchEvent(new Event('change', { bubbles: true }));
+        const kept = 'This world was opened from its finished file, so a room\'s kind can\'t be changed here. An envelope saved when '
+            + 'the world was made still allows it.';
+        tc.assertEqual('the kind menu says why not', kept, panel.message);
+        tc.reportCondition('…on the page, and the world is as it was', root().textContent.includes(kept) && world() === was);
+        tc.assertEqual('the menu shows the old kind again', kind, String(menu()?.value));
+    } catch (error) {
+        tc.reportCondition(`Test error: ${error.message}`, false);
+    } finally {
+        if (panel && before) {
+            Object.assign(panel, before.settings);
+            panel.collapsedSections = new Set(before.collapsed);
+            panel.result = null;
+            panel._stepState = null;
+            panel.message = '';
+            panel.warning = '';
+            panel._saveToLocalStorage();
+            panel.render();
+        }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'procgen-pipeline-opens-a-finished-seedling-world',
+    name: 'Procgen Pipeline: a finished world with a real Seedling room opens; Append and the kind menu say why not',
+    description: 'The committed seedling_atlas_host file is loaded and compiled on the page. Append sphere and the kind menu of step 3 each '
+        + 'show their sentence, the world stays as it was, and the menu shows the old kind again.',
+    testFunction: procgenPipelineOpensAFinishedSeedlingWorld,
+    category: 'procgenPipeline',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/**
  * ⛓⛓⛓ ⚖ region-editor-launch S2 — **Edit ▸ ON A GENERATED SEEDLING ROOM, THROUGH
  * THE REAL SEEDLING LAB.** Preset "generated host" → Run all → the generated
  * room's own Edit ▸ → the Seedling lab (made if absent) holds the one-room set
