@@ -64,10 +64,11 @@ Because ② never draws from ①'s rng stream, re-running ② after a hand edit 
 - **Locks.** Each of those back exits gets its rule as a lock on its cell, through the substrate's `lockExit`.
 - **Ways back.** An entrance needs one of its own unless its room has an exit back that whoever came that way surely opens: what every way into the first room proves, and what the entrance asks, covers all that exit asks. The new exit's rule is the entrance's rule AND `CanReachRegion` of the room it leads to, in logic and as its lock, so logic never gets looser. Entrances from one room with one rule share it. It is linked with its entrance, so the player arrives on it.
 - **A row of floor.** Where locked places and exits keep some arrival from a place or an exit of a maze room, the room gets one row of free floor at the bottom (`addFreeRow`), kept only if more can be walked to then. A way back that finds no cell gets a row too. At most two rows a room, and every cell there was stays as it was.
+- **Moving hazards.** A way back is never on a hazard's path, and never where the hazards would keep someone from an exit or a place (`hazardsBlock`). If no such cell is left, the room gets a row; the hazards stay.
 
 A second run of ③ adds nothing, also on rooms saved and loaded: each part is read off the rooms and the source. `stats.waysBack` counts the locks, exits and rows, and names under `unfit` a way back with no cell. `layoutTopDown`'s `waysBack: false` leaves the step out; the APWorld Editor's initialise op does, because it writes the exits and rules itself.
 
-**Limits.** Only maze and text-adventure rooms get ways back. In a mixed world a room of another substrate stays as it was, so a player may still get stuck there. A world without a locked maze back exit is left as it is, byte for byte.
+**Limits.** Only maze and text-adventure rooms get ways back. In a mixed world a room of another substrate stays as it was, so a player may still get stuck there. In a room whose locks ask for more than 10 different things, a way back only keeps off the hazards' paths. A world without a locked maze back exit is left as it is, byte for byte.
 
 ## Spiral mode — four steps
 

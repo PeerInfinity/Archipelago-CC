@@ -97,15 +97,18 @@ function floorOf(world) {
 }
 
 /**
- * The cell for one more exit in a tile room, or null: free floor the entrance reaches with every lock shut, a free cell
- * beside it, nothing cut off from any arrival; among those the one most arrivals can walk to, the border first.
- * @param {{width, height, tiles, exits: Map, obstacles: Map, items: Map}} world
+ * The cell for one more exit in a tile room, or null: free floor the entrance reaches with every lock shut, no moving
+ * hazard's, a free cell beside it, nothing cut off from any arrival; among those the one most arrivals can walk to, the
+ * border first.
+ * @param {{width, height, tiles, exits: Map, obstacles: Map, items: Map, hazards?: Array<{tiles: Array<{x, y}>}>}} world
  * @param {{x: number, y: number}} entrance
+ * @param {(cell: {x: number, y: number}) => boolean} [fits]  asked last, of a cell that is right otherwise
  */
-export function cellForExit(world, entrance) {
+export function cellForExit(world, entrance, fits = () => true) {
     const { width, height, tiles } = world;
     const { at, cellOf, exits, locks, beside, stops, walk } = floorOf(world);
-    const taken = new Set([...exits, ...locks, ...[...(world.items?.keys() ?? [])].map(cellOf), at(entrance.x, entrance.y)]);
+    const taken = new Set([...exits, ...locks, ...[...(world.items?.keys() ?? [])].map(cellOf), at(entrance.x, entrance.y),
+        ...(world.hazards ?? []).flatMap((h) => h.tiles.map(({ x, y }) => at(x, y)))]);
     const arrivals = [at(entrance.x, entrance.y), ...exits].map((from) => ({ from, reach: walk(from) }));
     const base = arrivals[0].reach;
     const found = [];
@@ -119,11 +122,11 @@ export function cellForExit(world, entrance) {
         }
     }
     found.sort((a, b) => b.score - a.score);
-    const best = found.find(({ cell }) => arrivals.every(({ from, reach }) => {
+    const best = found.find(({ x, y, cell }) => arrivals.every(({ from, reach }) => {
         if (!reach.has(cell)) return true;
         const left = walk(from, cell);
         return [...reach].every((c) => c === cell || left.has(c));
-    }));
+    }) && fits({ x, y }));
     return best ? { x: best.x, y: best.y } : null;
 }
 
@@ -153,8 +156,8 @@ const sideOfCell = ({ x, y }, { width, height }) => (y === 0 ? 'N' : y === heigh
  * @param {(region) => Map} o.exitsOf
  * @param {(region) => {x, y}} o.entranceOf
  * @param {(region, exit) => void} o.link  marks a way back as a neighbour's or a teleporter
- * @param {(region) => {lockExit?: Function, addFreeRow?: Function, takesExit: boolean}} o.hooksOf  `takesExit`: an exit
- *   may be added after the room is built (a room built around its sides can't)
+ * @param {(region) => {lockExit?: Function, addFreeRow?: Function, hazardsBlock?: Function, takesExit: boolean}} o.hooksOf
+ *   `takesExit`: an exit may be added after the room is built (a room built around its sides can't)
  * @returns {{locks: number, added: number, rows: number, unfit: string[]}}  `unfit`: "room -> room" with no cell left
  */
 export function addWaysBack({ start, sourceRegions, regions, exitsOf, entranceOf, link, hooksOf }) {
@@ -209,7 +212,7 @@ export function addWaysBack({ start, sourceRegions, regions, exitsOf, entranceOf
         for (const e of sourceExits(from)) {
             const to = e.connected_region;
             const room = regions.get(to);
-            const { lockExit, takesExit } = hooksOf(room);
+            const { lockExit, hazardsBlock, takesExit } = hooksOf(room);
             if (to === from || !takesExit) continue;
             // Whoever came this way holds what the room and the entrance ask, and logic counts `from` as reachable.
             const holds = new Set([...(proven.get(from) ?? []), ...factsOf(e.access_rule), JSON.stringify(reachRule(from))]);
@@ -227,11 +230,19 @@ export function addWaysBack({ start, sourceRegions, regions, exitsOf, entranceOf
                 link(room, same);
                 continue;
             }
-            const find = () => cellForExit(room.playable_payload, entranceOf(room));
-            const cell = lockExit ? find() ?? addRow(to, room, find) : null;
-            if (lockExit && !cell) { done.unfit.push(`${to} -> ${from}`); continue; }
             let exit_id = from;
             while (exits.has(exit_id)) exit_id += ' (back)';
+            /** With the exit and its lock there, do the room's hazards still let everyone by? */
+            const letsBy = ({ x, y }) => {
+                const world = room.playable_payload;
+                if (!world.hazards?.length || !hazardsBlock) return true;
+                const tried = { ...world, exits: new Map(world.exits).set(exit_id, { exit_id, x, y }), obstacles: new Map(world.obstacles) };
+                lockExit(tried, exit_id, structuredClone(rule));
+                return !hazardsBlock(tried);
+            };
+            const find = () => cellForExit(room.playable_payload, entranceOf(room), letsBy);
+            const cell = lockExit ? find() ?? addRow(to, room, find) : null;
+            if (lockExit && !cell) { done.unfit.push(`${to} -> ${from}`); continue; }
             const side = cell ? sideOfCell(cell, room.playable_payload) : 'S';
             const way = {
                 exit_id,

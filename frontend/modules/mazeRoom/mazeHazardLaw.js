@@ -195,3 +195,22 @@ export function placeNeutralHazards(world, opts, rng) {
     const { hazards, stopReason } = generateHazards(world, { ...opts, accept }, rng);
     return { hazards, stopReason, rejectedByLaw };
 }
+
+/** A condition the law can't read, as an item of its own: the same condition, the same item. */
+function asItem(rule) {
+    if (rule?.rule === 'And' || rule?.rule === 'Or') return { ...rule, children: (rule.children ?? []).map(asItem) };
+    return ruleItems(rule, new Set()) ? rule : { rule: 'Has', args: { item_name: JSON.stringify(rule) } };
+}
+
+/**
+ * Do the room's hazards keep someone who comes in by the entrance or an exit from an exit or a place they could walk to
+ * without them (the law above)? A condition the law can't read counts as an item that is there or not. False for a room
+ * the law skips all the same: priced, or more than `HAZARD_LAW_MAX_AXIS` items.
+ */
+export function hazardsBlock(world) {
+    if (!world.hazards?.length) return false;
+    const obstacleLib = Object.fromEntries(Object.entries(world.obstacleLib ?? {})
+        .map(([id, e]) => [id, e?.clear_rule ? { ...e, clear_rule: asItem(e.clear_rule) } : e]));
+    const law = hazardLawContext({ ...world, obstacleLib });
+    return !law.skip && !law.neutral(world.hazards);
+}

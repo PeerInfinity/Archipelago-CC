@@ -2622,6 +2622,7 @@ export function finalizeTopDown(layout) {
                 return {
                     lockExit,
                     addFreeRow: entry?.addFreeRow,
+                    hazardsBlock: entry?.hazardsBlock,
                     takesExit: !!lockExit || (roundTripRulesOf(entry) === ROUND_TRIP_RULES.AUTHORED
                         && !carriesExitTiles(region.substrate) && !realisesThroughZonePath(region.substrate)),
                 };

@@ -9,6 +9,8 @@ import { buildRulesJson, deserializeGrid, serializeGrid, finalizeTopDown, getReg
 import { createState, createWorld, getExitAt, INPUT_E, INPUT_N, INPUT_S, setTile, step, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
 import { mazeSpawn } from '../mazeRoom/mazeArrival.js';
 import { addFreeRow, lockExit } from '../mazeRoom/mazeLibraryEntry.js';
+import { hazardsBlock } from '../mazeRoom/mazeHazardLaw.js';
+import { hazardReachCells, readableHazards } from '../mazeRoom/mazeHazardRule.js';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { addWaysBack, MOST_ROWS } from './waysBack.js';
 import { BLUE, builtLayout, compiled, PLAYED, RED, topDownWorld, twoWaysIn } from './waysBack.fixture.js';
@@ -195,7 +197,7 @@ describe('the step a second time adds nothing', () => {
 
 describe('a row of free floor for a room cut in parts', () => {
     /** The Cellar as drawn, entered from the Yard at its exit back (Red Key) and by `ways` from rooms of their own (Blue Key). */
-    const cellar = (rows, { ways = 0 } = {}) => {
+    const cellar = (rows, { ways = 0, hazard = null } = {}) => {
         const world = createWorld(rows[0].length, rows.length, {
             entrance: { x: 0, y: 0 },
             exits: [{ exit_id: 'Yard', x: 0, y: 0, side: 'N', exitName: 'Yard', targetRegion: 'Yard', targetExitId: 'gate', isBackExit: true }],
@@ -207,6 +209,7 @@ describe('a row of free floor for a room cut in parts', () => {
             if (c === 'i') world.items.set(`${x},${y}`, 'Lamp');
             if (c === 'E') world.exits.set('cave', { exit_id: 'cave', x, y, side: 'S', exitName: 'cave', targetRegion: 'Cave', targetExitId: null });
         }));
+        if (hazard) world.hazards = [{ shape: 'linear', length: hazard.length, tiles: hazard, cycleLength: 2 * (hazard.length - 1), phase: 0 }];
         const others = Array.from({ length: ways }, (_, i) => `Shed ${i + 1}`);
         const plain = (name, exits) => [name, { region_id: name, playable_payload: createWorld(4, 4, { exits: exits.map((e, i) => ({ exit_id: e.name, x: i, y: 0, targetRegion: e.connected_region })) }), extracted_rules: { exits: [] } }];
         const sourceRegions = {
@@ -226,7 +229,7 @@ describe('a row of free floor for a room cut in parts', () => {
             exitsOf: (r) => r.playable_payload.exits,
             entranceOf: (r) => r.playable_payload.entrance,
             link: () => {},
-            hooksOf: (r) => (r.region_id === 'Cellar' ? { lockExit, addFreeRow, takesExit: true } : { takesExit: false }),
+            hooksOf: (r) => (r.region_id === 'Cellar' ? { lockExit, addFreeRow, hazardsBlock, takesExit: true } : { takesExit: false }),
         });
         return { world, step, floor: () => Array.from({ length: world.height }, (_, y) => [...world.tiles.slice(y * world.width, (y + 1) * world.width)].join('')) };
     };
@@ -278,5 +281,48 @@ describe('a row of free floor for a room cut in parts', () => {
         expect(done).toMatchObject({ rows: MOST_ROWS, added: MOST_ROWS });
         expect(done.unfit).toHaveLength(1);
         expect(world.height).toBe(2 + MOST_ROWS);
+    });
+
+    describe('with a moving hazard', () => {
+        const wayOf = (world) => { const { x, y } = world.exits.get('Shed 1'); return { x, y }; };
+        const row = (y, from, to) => Array.from({ length: to - from + 1 }, (_, i) => ({ x: from + i, y }));
+        /** By the engine's own steps, hazards moving: from the way back to the first exit, and with both keys back again. */
+        const passes = (world) => {
+            const { hazards } = readableHazards(world);
+            const open = { ...world, obstacles: new Map() };
+            const [there, home] = [wayOf(world), { x: 0, y: 0 }];
+            return [[there, home], [home, there]].map(([a, b]) => hazardReachCells(open, a, new Set(), hazards).cells.has(`${b.x},${b.y}`));
+        };
+
+        it('the way back is never on its path', () => {
+            const rows = ['.....', '.....', '.....'];
+            const free = cellar(rows, { ways: 1 });
+            free.step();
+            const at = wayOf(free.world);
+            const hazard = row(at.y, ...(at.x > 0 ? [at.x - 1, at.x] : [0, 1]));
+            const { world, step } = cellar(rows, { ways: 1, hazard });
+            expect(step()).toMatchObject({ added: 1, rows: 0, unfit: [] });
+            expect(hazard).not.toContainEqual(wayOf(world));
+            expect(passes(world)).toEqual([true, true]);
+        });
+
+        it('nor behind it, where whoever arrives could not get out', () => {
+            const rows = ['.....', '#.###'];
+            const free = cellar(rows, { ways: 1 });
+            free.step();
+            expect(wayOf(free.world)).toEqual({ x: 4, y: 0 });
+            const { world, step } = cellar(rows, { ways: 1, hazard: row(0, 2, 3) });
+            expect(step()).toMatchObject({ added: 1, rows: 0, unfit: [] });
+            expect(passes(world)).toEqual([true, true]);
+        });
+
+        it('a room with no such cell gets a row, and keeps its hazard', () => {
+            expect(cellar(['..', 'i.'], { ways: 1 }).step()).toMatchObject({ added: 1, rows: 0 });
+            const hazard = [{ x: 1, y: 0 }, { x: 1, y: 1 }];
+            const { world, step } = cellar(['..', 'i.'], { ways: 1, hazard });
+            expect(step()).toMatchObject({ added: 1, rows: 1, unfit: [] });
+            expect(world.hazards.map((h) => h.tiles)).toEqual([hazard]);
+            expect(passes(world)).toEqual([true, true]);
+        });
     });
 });
