@@ -34,16 +34,17 @@
  *  (iii) THE GOAL SIDE IS REACHABLE ONLY THROUGH THE LANE — the binding's own
  *        door law with `doorCells = L` (a CUT, clause 1), asked BEFORE the rope
  *        is looked for — else `the-lane-is-not-a-cut`.
- *  (ii)  ⚠ **THE PRICED LANE RUNS TO THE LEVEL FLOOR, THROUGH WALLS**
- *        (`arrowTrap.arrowLaneRect`; the game's arrows stop at the first
- *        Solid, the danger map's do not). A lane over floor this element does
- *        not own would sever routes it never claimed. ⇒ only the bottom-most
+ *  (ii)  ⚠ **FOR PLACING, THE LANE IS COUNTED TO THE LEVEL FLOOR, THROUGH
+ *        WALLS** (`arrowTrap.arrowLaneRect`). That is stricter than the game,
+ *        whose arrows stop at the first Solid, and than the solver, which ends
+ *        the lane at the first wall (`arrowLaneWalls`). A lane over floor this
+ *        element does not own would sever routes it never claimed. ⇒ only the bottom-most
  *        run of a column is offered, and the column's wall cells below it are
  *        OWNED (written as the wall they are) so pass 2 cannot carve floor
  *        into the priced lane. A
  *        column whose bottom-most run holds the start or the goal refuses
- *        `the-lane-holds-the-start-or-the-goal`. ⛔ `arrowLaneRect` and the
- *        danger map are other arcs' files; this is a PLACEMENT rule, not a fix.
+ *        `the-lane-holds-the-start-or-the-goal`. ⛔ This is a
+ *        PLACEMENT rule: how the solver reads a lane is another arc's.
  *  (i)   THE ROPE'S STANCE IS REACHABLE FROM THE START WITHOUT CROSSING THE
  *        LANE — with `L` and `R` walled, the stance floods from the start
  *        (else no rope candidate) — and the rope costs no route: with only
@@ -211,9 +212,9 @@ export function buildRopeGate(room) {
         return { refused: { reason,
             detail: `no column the ${room.mainPath.length}-cell main path crosses can carry a `
                 + `ROPE GATE: ${columns.length} column(s) tried, the deepest stage any reached `
-                + `was "${reason}". ⛓ A lane is a column's BOTTOM-MOST floor run, because the `
-                + 'danger map prices a lane to the level\'s floor through walls '
-                + '(`arrowLaneRect`); its rope hangs within '
+                + `was "${reason}". ⛓ A lane is a column's BOTTOM-MOST floor run, because this `
+                + 'element counts a lane to the level\'s floor, through walls, when it places one '
+                + '(the solver ends it at the first wall); its rope hangs within '
                 + `${ROPE_NEAR_GATE} step(s) of the gate on the start side.` } };
     }
     return { candidates: Object.freeze(ok) };
