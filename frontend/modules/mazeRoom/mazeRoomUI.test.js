@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { MazeRoomUI } from './mazeRoomUI.js';
+import { MazeRoomUI, REPLAY_ENDED_IN_ROOM } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { ActionQueue, ActionState } from '../shared/actionQueue/index.js';
@@ -558,128 +558,48 @@ describe('MazeRoomUI — M2 Playback departure crossing', () => {
         const panel = new MazeRoomUI(null, {});
         panel.applyLoadedRegion({
             region_id: 'A',
-            world: makeWorld({
+            world: Object.assign(makeWorld({
                 entrance: { x: 4, y: 3 },
                 exits: [
                     { exit_id: 'east_id', x: 7, y: 3, side: 'E', exitName: 'east_to_b', targetRegion: 'B' },
                 ],
-            }),
+            }), { tiles: new Int8Array(48) }),
             arrivedFrom: null,
         });
-        // The departure ISSUES a regionMove directly (mirroring TA) rather
-        // than driving the visualizer — the interior replay already advanced
-        // the panel engine state to the exit. Re-walking via the visualizer
-        // would double-walk from its stale entrance position. Spy walkToTile
-        // to prove we DON'T touch it.
+        panel.externalInventory = new Map(); // playback mode: the panel tells the app of its steps
+        // The replay runs in the panel's engine; the visualizer would walk again from its own entrance.
         panel._visualizer.walkToTile = vi.fn();
         return panel;
     }
 
-    it('empty-interior recording issues the departure regionMove directly', () => {
-        const panel = panelAtExitRegion();
-        const started = panel._replaySavedActions([], { departureExitId: 'east_id' });
-        expect(started).toBe(true);
-        // Issued the region transition straight from the engine state — with
-        // fromLoop:true so the parked block's queued regionMove isn't
-        // duplicated — and did NOT re-walk the visualizer.
-        const move = published.find((p) => p.topic === 'user:regionMove');
-        expect(move).toBeTruthy();
-        expect(move.payload).toMatchObject({
-            sourceRegion: 'A', targetRegion: 'B', exitName: 'east_to_b', fromLoop: true,
+    const moves = () => published.filter((p) => p.topic === 'user:regionMove').map((p) => p.payload);
+
+    for (const instant of [false, true]) {
+        it(`the recorded step onto the exit leaves, marked as the queue's${instant ? ' (Instant: in the call, no clock)' : ', not before its turn'}`, () => {
+            vi.useFakeTimers();
+            try {
+                const panel = panelAtExitRegion();
+                panel._replayTickMs = 1;
+                const driver = vi.spyOn(panel, '_startReplayDriver');
+                expect(panel._replaySavedActions([moveEntry('E', 3)], { instant })).toBe(true);
+                if (!instant) {
+                    vi.advanceTimersByTime(2);
+                    expect([panel.state.player_pos, moves()]).toEqual([{ x: 6, y: 3 }, []]);
+                    vi.advanceTimersByTime(1);
+                }
+                expect(moves()).toEqual([expect.objectContaining({ sourceRegion: 'A', targetRegion: 'B', exitName: 'east_to_b', fromLoop: true })]);
+                expect(driver).toHaveBeenCalledTimes(instant ? 0 : 1);
+                expect(panel._visualizer.walkToTile).not.toHaveBeenCalled();
+            } finally {
+                vi.useRealTimers();
+            }
         });
-        expect(panel._visualizer.walkToTile).not.toHaveBeenCalled();
-    });
+    }
 
-    it('resolves the exit by exitName as well as exit_id', () => {
+    it('no recorded step: nothing to replay, also with a departure named', () => {
         const panel = panelAtExitRegion();
-        panel._crossRecordedDeparture('east_to_b');
-        const move = published.find((p) => p.topic === 'user:regionMove');
-        expect(move?.payload).toMatchObject({ targetRegion: 'B', fromLoop: true });
-    });
-
-    it('returns false when there is nothing to replay and no departure', () => {
-        const panel = panelAtExitRegion();
-        expect(panel._replaySavedActions([], {})).toBe(false);
-        expect(published.find((p) => p.topic === 'user:regionMove')).toBeFalsy();
-    });
-
-    it('drops a departure with an unresolvable exit id without dispatching', () => {
-        const panel = panelAtExitRegion();
-        expect(panel._crossRecordedDeparture('no_such_exit')).toBe(false);
-        expect(published.find((p) => p.topic === 'user:regionMove')).toBeFalsy();
-    });
-
-    it('crosses the departure only AFTER the interior replay drains', () => {
-        vi.useFakeTimers();
-        try {
-            const panel = panelAtExitRegion();
-            const order = [];
-            let remaining = 2;
-            panel._replayTickMs = 1;
-            // Inject a fake queue so we drive the replay driver deterministically
-            // without executing real move side effects.
-            panel._mazeQueue = {
-                add: (entry) => entry, // the real queue returns what it stored
-                cursor: 0,
-                isExhausted: () => remaining <= 0,
-                stepOne: () => {
-                    remaining -= 1;
-                    order.push('step');
-                    return { state: ActionState.COMPLETED, error: null };
-                },
-                drainPending: () => {},
-            };
-            panel._crossRecordedDeparture = vi.fn(() => { order.push('cross'); return true; });
-
-            const started = panel._replaySavedActions(
-                [moveEntry('E'), moveEntry('E')],
-                { departureExitId: 'east_id' },
-            );
-            expect(started).toBe(true);
-            // Interior still draining — departure not issued yet.
-            expect(panel._crossRecordedDeparture).not.toHaveBeenCalled();
-
-            vi.advanceTimersByTime(10);
-            expect(panel._crossRecordedDeparture).toHaveBeenCalledTimes(1);
-            expect(panel._crossRecordedDeparture).toHaveBeenCalledWith('east_id');
-            // Departure crossed strictly after both interior steps ran.
-            expect(order).toEqual(['step', 'step', 'cross']);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-
-    it('instant drains the interior + crosses the departure synchronously (M3, no clock)', () => {
-        const panel = panelAtExitRegion();
-        const order = [];
-        let remaining = 2;
-        // Fake queue: stepOne runs the executor (advances position); length
-        // bounds the instant drain guard.
-        panel._mazeQueue = {
-            add: (entry) => entry, // the real queue returns what it stored
-            cursor: 0,
-            isExhausted: () => remaining <= 0,
-            stepOne: () => {
-                remaining -= 1;
-                order.push('step');
-                return { state: ActionState.COMPLETED, error: null };
-            },
-            drainPending: () => {},
-            length: 2,
-        };
-        // Guard against a stray animation clock ever starting.
-        panel._startReplayDriver = vi.fn(() => order.push('driver'));
-        panel._crossRecordedDeparture = vi.fn(() => { order.push('cross'); return true; });
-
-        const started = panel._replaySavedActions(
-            [moveEntry('E'), moveEntry('E')],
-            { departureExitId: 'east_id', instant: true },
-        );
-        expect(started).toBe(true);
-        // Everything already ran, in order, with NO animation driver.
-        expect(order).toEqual(['step', 'step', 'cross']);
-        expect(panel._startReplayDriver).not.toHaveBeenCalled();
-        expect(panel._crossRecordedDeparture).toHaveBeenCalledWith('east_id');
+        for (const opts of [{}, { departureExitId: 'east_id' }]) expect(panel._replaySavedActions([], opts)).toBe(false);
+        expect(moves()).toEqual([]);
     });
 });
 
@@ -2773,27 +2693,23 @@ describe('MazeRoomUI — R2: a replay REFUSES BY NAME rather than walking on', (
         }
     });
 
-    it('the INSTANT drain obeys the same rule — the departure is not crossed', () => {
+    it('the INSTANT drain obeys the same rule', () => {
         const panel = corridorPanel({ wallAt: 2 });
-        panel._crossRecordedDeparture = vi.fn(() => true);
         const onComplete = vi.fn();
         panel._replaySavedActions([moveEntry('E', 3)], {
-            onComplete, departureExitId: 'east', instant: true,
+            onComplete, instant: true,
         });
-        expect(panel._crossRecordedDeparture).not.toHaveBeenCalled();
         expect(onComplete).not.toHaveBeenCalled();
         expect(panel.message).toContain('Replay stopped at action 1');
     });
 
     it('the SAME recording on the world it was recorded on runs to the end', () => {
         const panel = corridorPanel({ wallAt: null });
-        panel._crossRecordedDeparture = vi.fn(() => true);
         const onComplete = vi.fn();
         panel._replaySavedActions([moveEntry('E', 3)], {
-            onComplete, departureExitId: 'east', instant: true,
+            onComplete, instant: true,
         });
         expect(panel.state.player_pos).toEqual({ x: 3, y: 0 });
-        expect(panel._crossRecordedDeparture).toHaveBeenCalledWith('east');
         expect(onComplete).toHaveBeenCalledTimes(1);
     });
 
@@ -2812,7 +2728,7 @@ describe('MazeRoomUI — R2: a replay REFUSES BY NAME rather than walking on', (
             ],
             { onComplete, instant: true },
         );
-        expect(panel.message).not.toContain('Replay stopped');
+        expect(panel.message).toBe(REPLAY_ENDED_IN_ROOM); // no exit here, and no step named
         expect(onComplete).toHaveBeenCalledTimes(1);
         expect(panel.state.player_pos).toEqual({ x: 1, y: 0 });
     });

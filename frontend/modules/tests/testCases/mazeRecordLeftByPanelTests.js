@@ -22,8 +22,8 @@ import { getSavedQueues, clearForRegion } from '../../loops/savedQueueStore.js';
 import { loopWorld, ROOM, WANTED, OTHER, QUEUE_END } from './mazeLeaveEndsWalkTests.js';
 
 const KEY = { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' };
-/** The keys from the entrance of each room through its door; the last one is the door itself and is no recorded step. */
-const WAY = { [ROOM]: 'RDDLL', [WANTED.to]: 'DDRRRDDD' };
+/** The keys from the entrance of each room through its door; the last one is the door itself, a recorded step like the others. */
+export const WAY = { [ROOM]: 'RDDLL', [WANTED.to]: 'DDRRRDDD' };
 
 /** Load the world (`prepare(rules)` changes it first), Loop mode on, the panels open; `play(rig)`; then everything back as it was. */
 export async function inLoopWorld(tc, name, play, { prepare = null } = {}) {
@@ -135,7 +135,7 @@ const leftByPanel = (tc) => inLoopWorld(tc, 'maze-record-left-by-panel', async (
 
     if (!await start('by the door', ['record', 'manual'], ROOM)) return;
     press(WAY[ROOM]);
-    tc.assertEqual('by the door: this visit is saved, the room is on Playback', `${WAY[ROOM].length - 1} steps, out by ${WANTED.name}, playback`, `${saved(ROOM)}, ${loops().getBlockMode(ROOM, 1)}`);
+    tc.assertEqual('by the door: this visit is saved, the room is on Playback', `${WAY[ROOM].length} steps, out by ${WANTED.name}, playback`, `${saved(ROOM)}, ${loops().getBlockMode(ROOM, 1)}`);
 });
 
 const afterBotBlock = (tc) => inLoopWorld(tc, 'maze-record-after-bot-block', async ({ gs, p, loops, press, saved, start }) => {
@@ -148,7 +148,7 @@ const afterBotBlock = (tc) => inLoopWorld(tc, 'maze-record-after-bot-block', asy
     tc.assertEqual('the first key press moves the player', to, at());
     press(WAY[room].slice(1));
     tc.assertEqual('the keys lead out by the door', QUEUE_END.to, gs.getCurrentRegion());
-    tc.assertEqual('the room is saved with those steps', `${WAY[room].length - 1} steps, out by ${QUEUE_END.name}, playback`, `${saved(room)}, ${loops().getBlockMode(room, 1)}`);
+    tc.assertEqual('the room is saved with those steps', `${WAY[room].length} steps, out by ${QUEUE_END.name}, playback`, `${saved(room)}, ${loops().getBlockMode(room, 1)}`);
 });
 
 registerTest({

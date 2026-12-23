@@ -798,7 +798,7 @@ export class MazeRoomVisualizer {
         const loop = this._loop;
         this._state = next;
         this._planIdx += 1;
-        if (this._onStep) this._onStep(this._world, before, next);
+        if (this._onStep) this._onStep(this._world, before, next, { input, crossing });
 
         // Region first, so the step's own events (a pickup on the boundary
         // cell) are filed under the region the player is now in.

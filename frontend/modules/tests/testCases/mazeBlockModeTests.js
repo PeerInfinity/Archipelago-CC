@@ -1,26 +1,11 @@
 /**
- * In-app test for the Loops region-block M2 "maze Playback departure
- * crossing" fix (session 63).
+ * In-app tests of the maze's Loops blocks.
  *
- * A maze region recording captures only the INTERIOR moves — the
- * exit-crossing move is excluded from _finalizeVisitOnExit's slice (the
- * same shape as textAdventure recordings, which exclude their departure).
- * Before the fix, Playback replayed the interior moves and stopped one
- * tile before the exit, so the region never changed and a parked loops
- * block never departed. The fix threads `departureExitId` into
- * _replaySavedActions → _crossRecordedDeparture, which physically walks
- * the visualizer across the recorded exit tile after the interior replay
- * drains, so _onVisualizerExitCross fires user:regionMove and the region
- * changes.
+ * `maze-record-playback-crosses-exit`: a recording whose last step goes onto the exit is replayed through the real substrate
+ * controller, and the region changes through the real dispatcher, gameState and procgen region load.
  *
- * This test exercises the fix through the REAL components the unit tests
- * (which stub the visualizer) cannot: the live pathfinder + tick loop,
- * the real onExitCross callback, and the real gameState region
- * transition. It replays a recording carrying a departure exit id and
- * asserts the player physically crosses that exit so the region changes —
- * and that the visit the crossing produces is itself an interior-only
- * recording carrying the same departure id (the record→playback shape,
- * closing the round-trip).
+ * `maze-playback-leaves-into-another-game`: the exit leads to an Omsi room, which loads nothing in the maze panel. The playback
+ * ends with the room all the same: by its last step, and by a step in the middle, whose rest is dropped.
  *
  * Reuses the omsi_substrate_test preset (two maze regions + omsi) — the
  * same fixture the maze consumable-tile suite stands in. region_0_0's
@@ -30,31 +15,33 @@
 
 import { registerTest } from '../testRegistry.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
+import { findPath, stepsToActions } from '../../mazeRoom/mazeAutopather.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import {
     OMSI_TEST_PRESET_PATH,
     OMSI_TEST_MAZE_REGION,
+    OMSI_TEST_REGION,
     moveToRegion,
     readCurrentRegion,
     eventually,
 } from '../../omsiSubstrateWrapper/test-helpers.js';
 
 /** Load the preset and stand in a maze region with a live panel + world. */
-async function enterMazeRegion(testController) {
+async function enterMazeRegion(testController, region = OMSI_TEST_MAZE_REGION) {
     testController.log('Loading omsi_substrate_test preset (2 maze regions + omsi)…');
     await testController.loadRulesFromFile(OMSI_TEST_PRESET_PATH);
     await testController.stateManager.pingWorker('after-rules-load', 3000);
     testController.reportCondition('rules loaded', true);
 
     testController.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
-    moveToRegion(OMSI_TEST_MAZE_REGION, null);
+    moveToRegion(region, null);
 
     const panel = await testController.pollForValue(
         () => {
             const p = getPanelInstance();
-            return (p?.world && p.currentRegionId === OMSI_TEST_MAZE_REGION) ? p : null;
+            return (p?.world && p.currentRegionId === region) ? p : null;
         },
-        `maze panel mounted with a world in ${OMSI_TEST_MAZE_REGION}`,
+        `maze panel mounted with a world in ${region}`,
         15000, 250);
     testController.reportCondition('maze panel active with a world', !!panel?.world);
     return panel?.world ? panel : null;
@@ -87,18 +74,13 @@ async function playbackCrossesRecordedExit(testController) {
         + `at (${exit.exit.x},${exit.exit.y}) → '${exit.targetRegion}'`);
     testController.assertEqual('start in the recorded region', startRegion, readCurrentRegion());
 
-    // Replay a recording carrying the departure exit id. The recording
-    // excludes the exit-crossing move (empty interior here is the degenerate
-    // shape), so the fix's departure step is what must cross: after the
-    // interior replay drains, _crossRecordedDeparture ISSUES the region
-    // transition directly (mirroring textAdventure) rather than re-walking
-    // the visualizer — which would double-walk the region from the
-    // visualizer's stale entrance position. We assert the region actually
-    // changes through the real substrate controller, dispatcher, gameState
-    // and procgen region load.
+    // The steps from here onto the exit, as a visit by hand would have been recorded.
+    const way = stepsToActions(findPath(panel.world, pos, { kind: 'tile', x: exit.exit.x, y: exit.exit.y }, { inventory: new Set() })?.steps);
+    testController.assertEqual('there is a way to the exit', true, way.length > 0);
+    if (!way.length) return testController.getOverallResult();
     refillMana();
     const controller = panel.getPlaybackController();
-    const started = controller.replayActions([], { departureExitId: exit.id });
+    const started = controller.replayActions(way, { departureExitId: exit.id });
     testController.assertEqual('replayActions accepted the recording', true, !!started);
 
     const crossed = await eventually(testController,
@@ -109,8 +91,7 @@ async function playbackCrossesRecordedExit(testController) {
         testController.log(`DIAG: current region '${readCurrentRegion()}', expected '${exit.targetRegion}'`);
     }
     testController.assertEqual(
-        'replaying the recording crossed the recorded exit so the region changed '
-        + '(the M2 Playback departure-crossing fix)', true, !!crossed);
+        'the last recorded step crossed the exit, so the region changed', true, !!crossed);
 
     return testController.getOverallResult();
 }
@@ -118,11 +99,8 @@ async function playbackCrossesRecordedExit(testController) {
 registerTest({
     id: 'maze-record-playback-crosses-exit',
     name: 'Maze: replaying a recording crosses its recorded exit',
-    description: 'Replays a recording carrying a departure exit id in a maze region '
-               + 'and asserts the region changes through the real substrate '
-               + 'controller / dispatcher / gameState — the M2 Playback '
-               + 'departure-crossing fix (issue the transition after the interior '
-               + 'replay drains, without re-walking the visualizer).',
+    description: 'Replays a recording whose last step goes onto the exit of a maze region and asserts that the region '
+               + 'changes through the real substrate controller / dispatcher / gameState.',
     testFunction: playbackCrossesRecordedExit,
     category: 'Maze block modes',
     enabled: false, // off by default — runs only in the test-substrates mode
@@ -255,6 +233,52 @@ registerTest({
                + 'while parked on a Manual block drains the shared pool through the '
                + "maze's own per-tile charging (loops' livePlayRegion() consult).",
     testFunction: parkedLivePlayDrains,
+    category: 'Maze block modes',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+async function playbackIntoAnotherGame(testController) {
+    const room = 'region_1_0'; // its exit_0 leads to the Omsi room
+    for (const [how, instant, more] of [['by the last step', false, []], ['in the middle', false, ['back']], ['in the middle, Instant', true, ['back']]]) {
+        const panel = await enterMazeRegion(testController, room);
+        if (!panel) return testController.getOverallResult();
+        const exit = [...panel.world.exits.values()].find((e) => e.targetRegion === OMSI_TEST_REGION);
+        const steps = findPath(panel.world, panel.state.player_pos, { kind: 'tile', x: exit.x, y: exit.y }, { inventory: new Set() })?.steps ?? [];
+        const back = more.length ? stepsToActions([...steps].reverse()) : [];
+        testController.reportCondition(`${how}: there is a way to the exit (${steps.length} cells)`, steps.length > 1);
+        if (steps.length < 2) return testController.getOverallResult();
+        refillMana();
+        const moves = [];
+        // A `resync` is no move: each embedded game that gets ready has the player's room announced again.
+        let announced = 0;
+        const heard = (d) => { if (d?.resync) announced += 1; else moves.push(d?.newRegion); };
+        testController.eventBus.subscribe('gameState:regionChanged', heard);
+        let stops = 0;
+        try {
+            const actions = [...stepsToActions(steps), ...back];
+            panel.getPlaybackController().replayActions(actions, { departureExitId: exit.exit_id, instant, onStopped: () => { stops += 1; } });
+            // One such announcement on purpose, so that every run has it: at normal speed it comes while the recording plays.
+            testController.eventBus.publishAs('iframe:appReady', { iframeId: 'another-game-is-ready', timestamp: Date.now() }, 'iframeAdapter');
+            testController.reportCondition(`${how}: premise, the room was announced again`, announced > 0);
+            const out = await eventually(testController, () => readCurrentRegion() === OMSI_TEST_REGION && !panel._replayDriver, `${how}: out, and the playback is over`, 15000);
+            testController.assertEqual(`${how}: out, and the playback is over`, true, !!out);
+            await new Promise((r) => { setTimeout(r, 1000); }); // the rest would play in this time
+            testController.assertEqual(`${how}: one move, nothing left to play`, `${OMSI_TEST_REGION}, 0`,
+                `${moves.join(' ')}, ${panel._mazeQueue.length - panel._mazeQueue.cursor}`);
+            testController.reportCondition(`${how}: no word of a stop (${panel.message})`, stops === 0 && !/Replay stopped/.test(panel.message ?? ''));
+        } finally {
+            testController.eventBus.unsubscribe('gameState:regionChanged', heard);
+        }
+    }
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'maze-playback-leaves-into-another-game',
+    name: 'Maze: a playback that leaves into another game\'s room is over there',
+    description: 'Plays a recording out of a maze whose exit leads to an Omsi room: by its last step, and by a step in the middle (normal and '
+               + 'Instant). The player moves once, the rest is dropped, and the maze says nothing of a playback that stopped.',
+    testFunction: playbackIntoAnotherGame,
     category: 'Maze block modes',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
