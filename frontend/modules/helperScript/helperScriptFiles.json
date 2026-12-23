@@ -17,6 +17,7 @@
     "analyzer/binary_ops.py",
     "analyzer/built_rules/__init__.py",
     "analyzer/built_rules/calls.py",
+    "analyzer/built_rules/held_items.py",
     "analyzer/built_rules/named.py",
     "analyzer/built_rules/plain.py",
     "analyzer/built_rules/reader.py",
