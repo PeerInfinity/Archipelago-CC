@@ -3705,6 +3705,12 @@
             "_comment": "CLICK ACTIONS CA-S4 (user 2026-11-20T16:29:00Z, 'Per-map option'): seedling_atlas on js. PANEL-CLICKS-2: the Graph's and the Map's flash.teleport start OFF, turned on a click teleports; the Regions panel's own box teleports to the clicked location; nobody else's check teleports. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-shuffled-staircases",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "rules-er-layout-to-client. seedling_playthrough/AP_1 on js, laid out by layOutEntrances with a layout made from its own entrance_shuffle pool (what the client does for a room with shuffle_staircases on): the static data's exit leads where the layout does, the start level's staircase walked by keys loads the layout's room and moves to its region, and the joined staircase leads back. Restores the runtime and stops the bot. Batch seedling-js."
+        },
+        {
             "id": "seedling-js-runtime-checkpoint-resume",
             "enabled": true,
             "category": "Seedling JS runtime",

@@ -1289,6 +1289,8 @@ class MainContentUI {
       this.statusIndicator.textContent =
         waiting.kind === 'wait'
           ? `Logged in; waiting for ${game}rules`
+          : waiting.kind === 'refused'
+          ? "Logged in; this room can't be played here"
           : waiting.kind === 'lookup'
             ? "Logged in; looking for this room's rules..."
             : `Logged in; loading ${game}rules...`;

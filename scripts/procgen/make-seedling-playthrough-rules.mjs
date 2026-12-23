@@ -4340,7 +4340,11 @@ const STAIRCASE_WORDS = Object.freeze({ stairsdown: 'stairs down', stairsup: 'st
  * Refused by name: a staircase whose AP exit also carries another door (re-joining it would move that door too), and one
  * whose exit does not land where its reverse leaves from (the coupled contract).
  *
- * @returns {{kind, option, target_groups, exits: Array<{exit, reverse, group, label, doorway}>, fixed: string[], why}}
+ * `place` is the atlas region a staircase stands in, i.e. its level: the sub-regions a level compiles to are one place, and
+ * the shuffle joins no place to itself (⚖ the maintainer 2026-12-23, "Don't allow them").
+ *
+ * @returns {{kind, option, target_groups, exits: Array<{exit, reverse, group, place, label, doorway}>,
+ *   fixed: Array<{exit, reverse, group}>, source: {atlas_id}, why}}
  */
 export function staircaseShuffleEffect(doc, rules) {
     const census = censusErDoorways({
@@ -4368,11 +4372,12 @@ export function staircaseShuffleEffect(doc, rules) {
         exits: free.map((d) => {
             const [, x, y] = /_(-?\d+)_(-?\d+)$/.exec(d.from[1]);
             return {
-                exit: nameOf.get(d.id), reverse: nameOf.get(d.reverse), group: d.group, doorway: d.id,
+                exit: nameOf.get(d.id), reverse: nameOf.get(d.reverse), group: d.group, place: d.from[0], doorway: d.id,
                 label: `${levelName(Number(/\d+$/.exec(d.from[0])[0]))} - ${STAIRCASE_WORDS[d.group]} at ${x},${y}`,
             };
         }),
-        fixed: doorways.filter((d) => d.pinned).map((d) => nameOf.get(d.id)),
+        fixed: doorways.filter((d) => d.pinned).map((d) => ({ exit: nameOf.get(d.id), reverse: nameOf.get(d.reverse), group: d.group })),
+        source: { atlas_id: doc.atlas_id },
         why: 'every staircase the entrance-shuffle classifier leaves free, in its pairs; the pinned ones stay',
     };
 }
@@ -4388,7 +4393,8 @@ function applyStaircaseShuffleOption(doc, rules) {
             '',
             'Every staircase down is joined to a random staircase up, and going back always takes you where you came',
             'from. One pair near the start stays as it is. The spoiler log lists where each staircase leads.',
-            'Needs randomize_items. Seed 1 always gives the original game. The web client can\'t play a shuffled seed yet.',
+            'No staircase leads back into the level it leaves.',
+            'Needs randomize_items. Seed 1 always gives the original game.',
         ].join('\n'),
     };
     world.option_effects.push(staircaseShuffleEffect(doc, rules));
