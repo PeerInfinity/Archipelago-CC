@@ -740,11 +740,12 @@ function withEngineRule(own, engine) {
  * ⛓⛓ NO CLOCK (lab-maze-export-worker; ⚖ the maintainer da13fd05 Q1, design-16 E1, js-40 E3). The export's result is a
  * function of the set's content and this code only: no time limit, for every caller. Every run is finite by the
  * engine's own COUNTED bounds (the block-world axis and state caps, the hazard and hand-check caps); the lab runs it in
- * a worker the reader can cancel (`mazeExportDerivations.js`). There are two options: `ignoreStamps` (the Full check)
- * and `onProgress` (the lab worker's progress listener: counts only, output-only, `tell`). Any other key — a caller
+ * a worker the reader can cancel (`mazeExportDerivations.js`). There are three options: `ignoreStamps` (the Full check),
+ * `onProgress` (the lab worker's progress listener: counts only, output-only, `tell`) and `gatesOnly` (a world's maze part:
+ * the items' gates in rooms with no feature; a room with one stays as it is and is refused by the compile). Any other key — a caller
  * still passing a clock — refuses by name, so a test that injects one cannot pass while testing nothing.
  */
-export const EXPORT_DERIVATION_OPTIONS = Object.freeze(['ignoreStamps', 'onProgress']);
+export const EXPORT_DERIVATION_OPTIONS = Object.freeze(['ignoreStamps', 'onProgress', 'gatesOnly']);
 
 /**
  * ⛓ lab-maze-export-worker (⚖ the maintainer 49d38b7b Q2 "show progress", 5ba9428d the line): a progress listener is
@@ -770,8 +771,9 @@ function tell(listener, event) {
  * ⛓ 6: F5's second landing — in a room with no button, block or strike item a pulser waiting for any one-sided lock refuses.
  * ⛓ 7: F6 lab-maze-pull-tool — a trap that pulls you in still refuses, with a new sentence (`PULL_NEEDS_HAND_RULE`); no rule moves.
  * ⛓ 8: maze-finished-promises — an exit or check behind an item's gate also asks for what opens it.
+ * ⛓ 9: lab-item-rules — a rule typed on a marked item reaches the file.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 8;
+export const MAZE_EXPORT_DERIVATION_VERSION = 9;
 
 /**
  * ⛓ `region` with its rules, each target's also asking for the item gates in its way in the finished room
@@ -861,6 +863,7 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
             const also = (list, id, asks) => list.map((t) => (asks.has(t[id]) ? { ...t, access_rule: withEngineRule(t.access_rule, asks.get(t[id]).rule) } : t));
             return { ...region, exits: also(region.exits, 'exit_id', more.exits), locations: also(region.locations, 'name', more.items) };
         }
+        if (options.gatesOnly) return region;
         const { refusals, stricter, priced: roomPriced, hand } = exportVerdictsOf(payload, { gameItems });
         if (refusals.length > 0) fail(exportRefusalSentence(room, refusals));
         for (const id of hand.unused) {
@@ -1266,6 +1269,8 @@ export function deriveAtlas(entries, overlay = {}, deps = {}) {
                 name: row.name,
                 tile: [item.x, item.y],
                 vanilla_item: row.vanilla_item,
+                // ⛓ lab-item-rules (⚖ the maintainer 2026-12-23): the rule typed on the item, like an exit's
+                access_rule: overlay.rooms[String(index)].rules?.[locationRuleKey(row.name)],
             });
         }
     });

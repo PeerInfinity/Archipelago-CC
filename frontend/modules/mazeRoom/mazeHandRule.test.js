@@ -246,7 +246,7 @@ describe('⛓ UNVERIFIED: the check could not settle it — exported, marked, tr
         const atlas = deriveAtlasOf({ library, overlay: emptyMazeOverlay() }).atlas;
         for (const opts of [{ now: () => 0 }, { handBudgetMs: 10_000 }, { ignoreStamps: true, now: () => 0 }]) {
             expect(refusalOf(() => deriveExportAtlas(atlas, library.entries, emptyMazeOverlay(), opts)))
-                .toMatch(/^deriveExportAtlas: unknown option\(s\) "(now|handBudgetMs)" — the export has no clock and takes only "ignoreStamps", "onProgress"$/);
+                .toMatch(/^deriveExportAtlas: unknown option\(s\) "(now|handBudgetMs)" — the export has no clock and takes only "ignoreStamps", "onProgress", "gatesOnly"$/);
         }
         expect(HAND_RULE_UNVERIFIED_REASONS).not.toContain('time');
     });
