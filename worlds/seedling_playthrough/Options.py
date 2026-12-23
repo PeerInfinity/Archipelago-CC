@@ -66,6 +66,16 @@ class SealsRequired(Range):
     range_end = 23
     default = 16
 
+class ShuffleStaircases(Toggle):
+    """Staircases lead to different places.
+
+    Every staircase down is joined to a random staircase up, and going back always takes you where you came
+    from. One pair near the start stays as it is. The spoiler log lists where each staircase leads.
+    Needs randomize_items. Seed 1 always gives the original game. The web client can't play a shuffled seed yet.
+    """
+    display_name = "Shuffle Staircases"
+    default = False
+
 
 @dataclass
 class SeedlingPlaythroughOptions(PerGameCommonOptions):
@@ -77,3 +87,4 @@ class SeedlingPlaythroughOptions(PerGameCommonOptions):
     spoiler_data_include_regions: SpoilerDataIncludeRegions
     boss_location_items: BossLocationItems
     seals_required: SealsRequired
+    shuffle_staircases: ShuffleStaircases
