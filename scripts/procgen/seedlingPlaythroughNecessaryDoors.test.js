@@ -50,7 +50,7 @@ describe('doors charged what every way onto them pays', () => {
         const rules = JSON.parse(readFileSync(join(REPO, 'frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json'), 'utf8'));
         const R = rules.regions['1'];
         const ruleOf = (from, to) => R[from].exits.find((e) => e.connected_region === to)?.access_rule;
-        const flat = (r) => (r.rule === 'And' ? r.children.flatMap(flat) : [r]).map((x) => JSON.stringify(x));
+        const flat = (r) => (r.rule === 'And' ? r.children.flatMap(flat) : [JSON.stringify(r)]);
         const cost = [has('Ghost Sword Fusion'), has('Ghost Spear'), has('Progressive Sword'), SWIM].map((x) => JSON.stringify(x)).sort();
         for (const inside of ['level_3__r0c4', 'level_3__r8c6']) {
             expect(flat(ruleOf(inside, 'level_3__r4c0')).sort(), inside).toEqual(cost);
