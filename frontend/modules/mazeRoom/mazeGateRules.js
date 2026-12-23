@@ -119,9 +119,28 @@ function asked({ payload, exits, items, entrance, arrivals }, gated) {
     const home = at(entrance);
     const starts = [...new Set([entrance, ...arrivals].map(at))];
 
-    // Ways with a gate that never opens are kept last. The ones shut by their own rule are enough: where another way with
-    // gates that open leads to the target, a gate that never opens only for what lies before it is behind one of those.
-    const deadBits = [...shut].reduce((bits, n) => bits | (1n << BigInt(n)), 0n);
+    // The gates that never open: the ones shut by their own rule, and the ones that lie, from some way in, behind such gates
+    // only. Found by walking, before any way is dropped; ways through one of them are kept last.
+    const dead = new Set(shut);
+    const walk = (start, closed) => {
+        const first = placeOf.get(start);
+        const seen = new Set([first]);
+        for (const p of seen) {
+            if (p !== first && exitCells.has(places[p][0])) continue;
+            for (const q of beside[p]) if (!closed.has(gateAt.get(places[q][0]))) seen.add(q);
+        }
+        return seen;
+    };
+    const anyWay = starts.map((start) => walk(start, new Set()));
+    for (let before = -1; before !== dead.size;) {
+        before = dead.size;
+        const now = starts.map((start) => walk(start, dead));
+        gates.forEach((g, n) => {
+            const p = placeOf.get(at(g));
+            if (starts.some((_, i) => anyWay[i].has(p) && !now[i].has(p))) dead.add(n);
+        });
+    }
+    const deadBits = [...dead].reduce((bits, n) => bits | (1n << BigInt(n)), 0n);
 
     /** The least sets of gates on the ways from `start` to each place, its own included. An exit ends the way. */
     const waysFrom = (start) => {
@@ -186,7 +205,7 @@ function asked({ payload, exits, items, entrance, arrivals }, gated) {
         }
         if (found.size > 0) return found;
         for (const g of further) {
-            if (seen.has(g) || asks[g].length > 0) continue;
+            if (seen.has(g) || !dead.has(g)) continue;
             seen.add(g);
             for (const f of shutBefore(at(gates[g]), g, seen)) found.add(f);
         }

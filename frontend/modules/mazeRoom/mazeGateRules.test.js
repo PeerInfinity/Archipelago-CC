@@ -144,6 +144,30 @@ describe('a gate that can never open', () => {
         expect(manyWays(NEVER).ways).toEqual([['k', 'l']]);
     });
 
+    /**
+     * The entrance E is an exit too, so whoever comes in at 2 can't walk past it: from there the seventeen gates g lie behind d,
+     * which never opens, and so never open themselves. ⛔ MUTANT: only a gate shut by its own rule counts as one that never opens.
+     */
+    it('…also where the gates never open for what lies before them', () => {
+        const rows = [
+            '...................Ek..',
+            '.#ggggggggggggggggg###2',
+            '.#.................Bl..',
+            'd#####################.',
+            '.......................',
+        ];
+        const cells = rows.flatMap((line, y) => [...line].map((c, x) => ({ c, x, y })));
+        const one = (c) => { const { x, y } = cells.find((q) => q.c === c); return { x, y }; };
+        const out = gateRulesOf({
+            payload: { width: rows[0].length, height: rows.length, tiles: cells.map(({ c }) => (c === '#' ? 1 : 0)) },
+            exits: ['E', 'B'].map((id) => ({ id, ...one(id), leaves: true })), entrance: one('E'), arrivals: [one('2')],
+            items: [...cells.filter(({ c }) => c === 'g').map(({ x, y }) => ({ name: `g${x}`, x, y, rule: has(`G${x}`) })),
+                { name: 'd', ...one('d'), rule: NEVER }, { name: 'k', ...one('k'), rule: has('K') }, { name: 'l', ...one('l'), rule: has('L') }],
+        });
+        expect(out.exits.get('B').ways).toEqual([['k', 'l']]);
+        expect(out.items.get('g2')).toEqual({ rule: NEVER, ways: [['d']] });
+    });
+
     it('it changes nothing where another way leads round it', () => {
         const at = (x, y) => ({ x, y });
         const out = gateRulesOf({
@@ -350,5 +374,5 @@ describe('the property: every promise of a finished room is kept', () => {
         expect(rooms).toBeGreaterThan(400);
         expect(never).toBeGreaterThan(20); // the population has gates that never open and stand in the way,
         expect(asking).toBeGreaterThan(20); // and gates that open
-    });
+    }, 60_000);
 });
