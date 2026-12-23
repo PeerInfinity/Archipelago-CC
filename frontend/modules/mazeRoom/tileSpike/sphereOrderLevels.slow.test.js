@@ -454,17 +454,23 @@ describe('L100–L102 — L101\'s pole event is priced where the rules place it'
  *     probe agrees: dry 0/3, wet 3/3). ⚖ the user: "Going from L3 to L111 requires swim, and the rules should model that". It was
  *     pinned OPEN by name here until ⛓ RULES rules-certifier-tail (⚖ 2026-11-02 "Yes, land it"): a door now costs what EVERY way
  *     onto its tile pays (`chargeNecessaryApproaches`), so the rules charge the Swim too and the row closes. The mutant below is now the
- *     control: drop that Swim and the row reopens.
+ *     control: drop that Swim and the row reopens. ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): the exit stands on two floor tiles of
+ *     its own now (level_3__r4c0), free to and from L111; the ghost rock and the water are the way INTO them, so the row and its
+ *     mutant are r0c4 → r4c0's.
  */
-describe('L107–L114 — sphere 11.6 certifies, the L3 → L111 water approach charged its Swim', () => {
+describe('L107–L114 — sphere 11.6 certifies, the water before L3\'s west exit charged its Swim', () => {
     const LV = ['level_3', 'level_101', 'level_102', 'level_107', 'level_108', 'level_109', 'level_111', 'level_112', 'level_113', 'level_114'];
-    const L3_L111 = 'level_3__r0c4 → level_111 holding [Ghost Spear,Ghost Sword Fusion,Progressive Sword]: derived false, atlas true';
+    const INTO_POCKET = 'level_3__r0c4 → level_3__r4c0 holding [Ghost Spear,Ghost Sword Fusion,Progressive Sword]: derived false, atlas true';
 
-    it('the cut certifies with no problem; the world prices the water approach And(rock, Swim), as the rules now do', () => {
+    it('the cut certifies with no problem; the world prices the way to the exit And(rock, Swim), as the rules do, and the exit itself free', () => {
         const out = certify(LV);
         expect(out.problems).toEqual(openRows(LV));
         expect(out.accepted).toEqual([]);
-        expect(line(out, 'level_3__r0c4->level_111=')).toBe(JSON.stringify([['Ghost Spear', 'Ghost Sword Fusion', 'Progressive Swim', 'Progressive Sword']]));
+        const cost = JSON.stringify([['Ghost Spear', 'Ghost Sword Fusion', 'Progressive Swim', 'Progressive Sword']]);
+        expect(line(out, 'level_3__r0c4>level_3__r4c0=')).toBe(cost);
+        expect(line(out, 'level_3__r4c0>level_3__r0c4=')).toBe(cost);
+        expect(line(out, 'level_3__r4c0->level_111=')).toBe(FREE);
+        expect(line(out, 'level_111->level_3__r4c0<@18,11=')).toBe(FREE);
     }, 300_000);
 
     it('L107 lays no piece and both its crossings are free', () => {
@@ -475,13 +481,14 @@ describe('L107–L114 — sphere 11.6 certifies, the L3 → L111 water approach 
         expect(rules.regions['1'].level_107.exits.map((e) => e.access_rule)).toEqual([{ rule: 'True_' }, { rule: 'True_' }]);
     }, 180_000);
 
-    it('the rules exit charges the Swim; a mutant that drops it reopens the row (the world stays right)', () => {
+    it('the rules charge the Swim on the way to the exit; a mutant that drops it reopens the row (the world stays right)', () => {
         const rules = structuredClone(compile(LV));
-        const exit = rules.regions['1'].level_3__r0c4.exits.find((e) => e.connected_region === 'level_111');
-        expect(exit.access_rule.children[1]).toEqual({ rule: 'Has', args: { item_name: 'Progressive Swim' } });
-        exit.access_rule = exit.access_rule.children[0];
+        const exit = rules.regions['1'].level_3__r0c4.exits.find((e) => e.connected_region === 'level_3__r4c0');
+        const isSwim = (c) => c.args.item_name === 'Progressive Swim';
+        expect(exit.access_rule.children.filter(isSwim)).toHaveLength(1);
+        exit.access_rule.children = exit.access_rule.children.filter((c) => !isSwim(c));
         const out = certifyPlaythroughMaze(rules, HELPERS, { native: true, atlas: ATLAS, regions: ['level_3__r0c4'] });
-        expect(out.problems).toEqual([L3_L111]);
+        expect(out.problems).toEqual([INTO_POCKET]);
     }, 180_000);
 });
 

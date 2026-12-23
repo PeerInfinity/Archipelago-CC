@@ -18,8 +18,10 @@
  * ── THE BOOTS (named in the printed header) ────────────────────────────
  *   · every GAME landing: each door's `(to, playerx, playery)` in the map;
  *   · every committed Seedling preset arrival the region binding resolves
- *     (`resolveArrivalSpawn` over each preset's sidecars, as
- *     `jsRuntimeArrivalOnDoor.test.js` derives them);
+ *     (`resolveArrivalSpawn` over each preset's sidecars and the rooms its game
+ *     PLAYS, `seedlingPlayedRooms.js`). Every boot is in the built-in map's rooms,
+ *     but an arrival the delivered rooms put elsewhere than the built-in map does
+ *     is booted in them (its key ends in `|delivered`);
  *   · `--on-doors`: a boot ON every door of the map (its own x, y) — a STAGED
  *     boot, not a landing the game makes, which is how a door no arrival
  *     lands on is asked at all (the binding's `entrance_spawn` fallback puts a
@@ -51,6 +53,8 @@ async function main() {
     const { stepOffStagingAt } = await M('frontend/modules/seedlingDemo/fidelityStepOff.js');
     const { solveSegment } = await M('frontend/modules/seedlingDemo/solverBot.js');
     const { returnSpawnTable } = await M('frontend/modules/flashPanel/seedlingReturnSpawns.js');
+    const { playedRoomsOf } = await M('scripts/procgen/seedlingPlayedRooms.js');
+    const { indexLevels, levelSourceFromAtlas } = await M('frontend/modules/seedlingDemo/atlasSource.js');
     const { resolveArrivalSpawn } = await M('frontend/modules/flashPanel/seedlingRegionBinding.js');
 
     const ON_DOORS = process.argv.includes('--on-doors');
@@ -60,11 +64,14 @@ async function main() {
     const MAP = JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/atlases/seedling-map.json'), 'utf8'));
     const RETURNS = returnSpawnTable(MAP);
 
-    /** `level|x|y` -> the sources that boot there. */
+    /** `level|x|y` (`|delivered`) -> the sources that boot there. */
     const boots = new Map();
-    const add = (level, x, y, why) => {
-        const k = `${level}|${x}|${y}`;
+    /** The rooms a `|delivered` boot stands in (the first preset that names it). */
+    const roomsOf = new Map();
+    const add = (level, x, y, why, delivered = null) => {
+        const k = `${level}|${x}|${y}${delivered ? '|delivered' : ''}`;
         if (!boots.has(k)) boots.set(k, []);
+        if (delivered && !roomsOf.has(k)) roomsOf.set(k, delivered);
         boots.get(k).push(why);
     };
     const isLink = (e) => Number.isInteger(Number(e.attrs?.to)) && e.attrs?.playerx !== undefined;
@@ -79,13 +86,19 @@ async function main() {
     for (const preset of readdirSync(presets)) {
         const f = join(presets, preset, 'AP_1/AP_1_rules.json');
         if (!existsSync(f)) continue;
-        const side = JSON.parse(readFileSync(f, 'utf8')).preset_sidecars?.['1'] ?? {};
+        const rules = JSON.parse(readFileSync(f, 'utf8'));
+        const side = rules.preset_sidecars?.['1'] ?? {};
+        const played = rules.region_atlas ? await playedRoomsOf(rules) : null;
+        const src = played?.set ? levelSourceFromAtlas(indexLevels(played.mapDoc)) : null;
         for (const [region, v] of Object.entries(side)) {
             const pl = v?.playable_payload;
             if (!pl || pl.gameId !== 'seedling' || pl.generated) continue;
             for (const ex of pl.exits ?? []) {
-                const s = resolveArrivalSpawn(pl, { exit_id: ex.exit_id }, RETURNS);
-                if (s) add(s.level, s.x, s.y, `preset ${preset}:${region}:${ex.exit_id}`);
+                const s = resolveArrivalSpawn(pl, { exit_id: ex.exit_id }, played?.returnSpawns ?? RETURNS);
+                if (!s) continue;
+                const builtIn = resolveArrivalSpawn(pl, { exit_id: ex.exit_id }, RETURNS);
+                const moved = src && (builtIn?.x !== s.x || builtIn?.y !== s.y);
+                add(s.level, s.x, s.y, `preset ${preset}:${region}:${ex.exit_id}`, moved ? src : null);
             }
         }
     }
@@ -95,17 +108,18 @@ async function main() {
     let unlatched = 0;
     let unbootable = 0;
     for (const [k, via] of [...boots].sort(([a], [b]) => (a < b ? -1 : 1))) {
-        const [level, x, y] = k.split('|').map(Number);
+        const [level, x, y] = k.split('|').slice(0, 3).map(Number);
+        const src = roomsOf.get(k) ?? SRC;
         let latched;
         try {
-            latched = [...(createRunForStaging(staging({ level, x, y }), SRC).state.latched ?? [])];
+            latched = [...(createRunForStaging(staging({ level, x, y }), src).state.latched ?? [])];
         } catch {
             unbootable += 1;
             continue;
         }
         if (latched.length === 0) { unlatched += 1; continue; }
         for (const index of latched) {
-            const run = createRunForStaging(staging({ level, x, y }), SRC);
+            const run = createRunForStaging(staging({ level, x, y }), src);
             const tp = run.world.teleporters[index];
             const row = { boot: k, door: `${tp.isStairs ? 'stairs' : 'teleporter'}@${tp.x},${tp.y}`, to: tp.to, via: via.slice(0, 3) };
             try {

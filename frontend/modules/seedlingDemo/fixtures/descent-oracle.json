@@ -2,9 +2,9 @@
   "source": "probe-seedling-descent.mjs --record (seedling fidelity DESCENT)",
   "build": "seedling_bot_ap_p4g",
   "variant_set_ids": {
-    "delivered": "seedling-vanilla-record-bf11c94c",
-    "delivered:approved": "seedling-vanilla-record-40096f33",
-    "delivered:latch-probe": "seedling-vanilla-record-d77194c5"
+    "delivered": "seedling-vanilla-record-c3e6e5b1",
+    "delivered:approved": "seedling-vanilla-record-85923880",
+    "delivered:latch-probe": "seedling-vanilla-record-d9c6b842"
   },
   "arms": [
     {
@@ -71,7 +71,7 @@
       "tape": "fall",
       "world": "delivered",
       "mounted": {
-        "active": "seedling-vanilla-record-bf11c94c",
+        "active": "seedling-vanilla-record-c3e6e5b1",
         "table_levels": 116
       },
       "observations": 151,
@@ -194,7 +194,7 @@
       "tape": "fall",
       "world": "delivered:approved",
       "mounted": {
-        "active": "seedling-vanilla-record-40096f33",
+        "active": "seedling-vanilla-record-85923880",
         "table_levels": 116
       },
       "observations": 151,
@@ -257,7 +257,7 @@
       "tape": "fall",
       "world": "delivered:latch-probe",
       "mounted": {
-        "active": "seedling-vanilla-record-d77194c5",
+        "active": "seedling-vanilla-record-d9c6b842",
         "table_levels": 116
       },
       "observations": 151,

@@ -126,7 +126,8 @@ describe('mazeSeedlingLink — which rooms link back, over every committed prese
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): roomless 144 -> 146 — L40 + r8c10, r8c12 (the pusher plugs the corridor).
         // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): roomless 146 -> 138, every room stays.
         // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): roomless 138 -> 137, L16's r3c7 is gone.
-        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 137 });
+        // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): roomless 137 -> 138, L3's west exit is its own region (r4c0).
+        expect({ rooms, roomless }).toEqual({ rooms: 126, roomless: 138 });
     });
 
     it('a level split across several maze rooms: every one links to the same level, and says how many share it', () => {

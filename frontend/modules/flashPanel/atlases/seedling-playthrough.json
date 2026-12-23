@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "atlas_id": "seedling-ee892e00",
+  "atlas_id": "seedling-2fdbeddb",
   "game": "seedling",
   "name": "Seedling — the honest playthrough (rules v1)",
   "description": "GENERATED — do not edit. One region per level for all 116 levels, sub-regions and their crossing rules computed by the Phase-5a reachability analyzer over seedlingSemantics' transcription, with seedlingPlaythroughOverlay supplying the item rulings the transcription refuses and the physics model's own pixel masks supplying the building outlines. Every link is ONE-WAY, because the game has exactly one transition primitive and it is a one-way jump. Regenerate with scripts/procgen/make-seedling-playthrough-rules.mjs.",
-  "provenance": { "generator": "region-marking-tool", "content_hash": "ee892e00" },
+  "provenance": { "generator": "region-marking-tool", "content_hash": "2fdbeddb" },
   "tile_space": { "tile_size": 16, "map_source": "ogmo-extract", "map_document": "seedling-map.json" },
   "regions": [
     {
@@ -296,21 +296,7 @@
           "kind": "teleporter",
           "exit_tiles": [[0,4]],
           "entrance_tile": [0,4],
-          "sub_region": "r0c4",
-          "access_rule": {
-            "rule": "And",
-            "children": [
-              {
-                "rule": "And",
-                "children": [
-                  { "rule": "Has", "args": { "item_name": "Ghost Sword Fusion" } },
-                  { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                  { "rule": "Has", "args": { "item_name": "Progressive Sword" } }
-                ]
-              },
-              { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
-            ]
-          }
+          "sub_region": "r4c0"
         },
         {
           "exit_id": "out_teleporter_64_0",
@@ -350,16 +336,31 @@
         {
           "exit_id": "in_L111_304_176",
           "kind": "teleporter",
-          "exit_tiles": [[1,4]],
-          "entrance_tile": [1,4],
-          "sub_region": "r0c4"
+          "exit_tiles": [[0,4]],
+          "entrance_tile": [0,4],
+          "sub_region": "r4c0"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c4","r8c6"],
+        "sub_regions": ["r0c4","r4c0","r8c6"],
         "internal_exits": [
+          {
+            "from": "r0c4",
+            "to": "r4c0",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Swim" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Sword Fusion" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } }
+              ]
+            }
+          },
           {
             "from": "r0c4",
             "to": "r8c6",
@@ -371,6 +372,21 @@
                 { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
                 { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
                 { "rule": "Has", "args": { "item_name": "Fire" } }
+              ]
+            }
+          },
+          {
+            "from": "r4c0",
+            "to": "r8c6",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Swim" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Sword Fusion" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } }
               ]
             }
           },

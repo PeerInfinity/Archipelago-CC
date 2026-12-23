@@ -22,7 +22,8 @@
  * entry, and the binding falls back to `entrance_spawn`.
  *
  * Pure: no fetch, no DOM. The panel fetches the map document the preset names
- * (`mapDocumentPath`) and hands the table to the binding.
+ * (`mapDocumentPath`), takes the rooms the game PLAYS from it and the delivered
+ * set (`playedMapDocument.playedReturnSpawns`), and hands the table to the binding.
  */
 
 /**

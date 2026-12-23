@@ -3801,6 +3801,12 @@
             "_comment": "seedling-checkpoint-deep-resume (the maintainer 2026-12-07, 'Retry until settled'). seedling_playthrough seed 1 on js: the L69 pit-arrival checkpoint record (hammer-l69-s2; fixture frontend/modules/flashPanel/fixtures/seedling-checkpoint-l69-record.json, mount key by sha256) resumed on a FRESH page. Its sorted checks put 4 chests (L12/L15/L46/L48) before what opens them; the resume re-sends the rejected ones in passes and takes all six steps. Registered after the S3 rows. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-app-move-lands-on-door",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "rules-l3-app-landing (the maintainer 2026-12-23, 'Fix it, then land'). seedling_playthrough on js, which delivers changed rooms: with no items the app moves the player into level_3__r4c0, through L111's door and with no door named. Each lands on the door's own landing (the built-in map's is inside the moved ghost rock); stepping down and up crosses into level 111. Batch seedling-js."
+        },
+        {
             "id": "seedling-wasm-runtime-tools-restart-teleport",
             "enabled": true,
             "category": "Seedling wasm runtime",

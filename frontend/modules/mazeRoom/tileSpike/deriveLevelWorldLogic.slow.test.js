@@ -181,6 +181,9 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 110 → 108. L12's west door lands beside L0's east rock, not in it, so the
         //   rock's event is minted no more: its own row and L0's landing (18,11) row go, and the event leaves the axis of L0
         //   (96 → 48 points) and of L12's entry pricing (262,144 → 131,072). No row comes, and none turns into a problem.
+        // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): five rows go — L111's door lands ON L3's west exit, dry and in a region of
+        //   its own (level_3__r4c0), so L3's three rows from the water landing (1,4) and L111's two from (18,11) are admitted
+        //   with nothing and compared at every point. No row comes, and none turns into a problem.
         expect(skipped.map((k) => `${k.label} | ${k.points}/${k.of}${k.partial ? ' (problem)' : ''}${k.why ? ` [${k.why}]` : ''}`)).toEqual([
             // ⛓ tile-door-sink (⚖ design-15 / rules-17 "N4"): door sinks moved entrances off their doors onto the game landing
             //   beside them, and a landing on the entrance folds into it, so 6 rows lose their "(landing x,y)" label (same
@@ -194,9 +197,6 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             'level_0__r2c13 → level_89__r11c12 (landing 15,1) | 15/48',
             'level_0__r6c5 → level_1 (landing 5,7) | 24/48',
             'level_0__r7c6 @ L0 flag 4: breakablerock@80,112 cleared | 21/48 [own event]',
-            'level_3__r0c4 → level_111 (landing 1,4) | 16/32',
-            'level_3__r0c4 → level_2 (landing 1,4) | 16/32',
-            'level_3__r0c4 → level_4 (landing 1,4) | 16/32',
             'level_11__r4c2 @ L11 flag 0: chest@32,48 cleared | 2/4 [own event]',
             'level_12__r0c19 @ L12 flag 4: bosslock@416,240 cleared | 6480/131072 [own event]',
             'level_12__r0c19 @ L12 flag 5: bosslock@432,240 cleared | 6480/131072 [own event]',
@@ -310,8 +310,6 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             //   so the region's item set loses it.
             'level_99__r7c5 @ L99 flag 0: lock@80,96 cleared | 18/48 [own event]',
             'level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared | 32/128 [own event]',
-            'level_111 → level_112__r2c2 (landing 18,11) | 1/2',
-            'level_111 → level_3__r0c4 (landing 18,11) | 1/2',
             'level_112__r0c7 → level_113 (landing 7,1) | 8/16',
             'level_112__r2c2 @ L112 flag 1: rocklock@112,16 cleared | 6/16 [own event]',
             'level_113 @ L113 flag 0: finaldoor@112,0 cleared | 14/192 [own event]',

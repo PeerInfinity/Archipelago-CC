@@ -7,7 +7,8 @@
  *
  *   arrivals   for every door INTO a region (another region's sidecar exit naming it as `targetRegion` +
  *              `targetExitId`), `seedlingRegionBinding.resolveArrivalSpawn` over that door — the binding's
- *              own answer (the game's return spawn, else the door's entrance spawn); a start region also
+ *              own answer (the return spawn of the rooms the preset's game PLAYS, `seedlingPlayedRooms.js`, else
+ *              the door's entrance spawn); a start region also
  *              gets its start arrival, `seedlingStartSpawn` (the game's boot position when the region holds
  *              it, else the no-"came from" arrival). Distinct (x, y) per region.
  *   goals      every sidecar exit that is not an `in_` (arrival-only) door, and every rules location of the
@@ -678,13 +679,11 @@ async function main() {
     if (LINE && !CARRY) { console.log('FAIL: --carry-line-only narrows the route carry: pass --carry-route-flags with it'); process.exit(2); }
     const TRACE = EDGE || LINE;
     const { resolveArrivalSpawn, seedlingStartSpawn } = await M('flashPanel/seedlingRegionBinding.js');
-    const { returnSpawnTable } = await M('flashPanel/seedlingReturnSpawns.js');
+    const { playedRoomsOf } = await import('./seedlingPlayedRooms.js');
     const { atlasRoomRegions } = await M('seedlingDemo/seedlingAtlasCheckTable.js');
     const { generateSphereLog } = await M('shared/procgen/forwardSimulator.js');
     const { evaluateRuleWithInventory } = await M('shared/procgen/library.js');
     const { gameStateEventsOf } = await M('procgenCore/eventRoute.js');
-    const MAP = JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/atlases/seedling-map.json'), 'utf8'));
-    const RETURNS = returnSpawnTable(MAP);
     // ⛓ START IN FRONT — the start arrival is the binding's own `seedlingStartSpawn` (the game's boot position
     // where the start region holds it), read with the partition the panel hands the binding.
     const PARTITION = JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/atlases/seedling-subregion-partition.json'), 'utf8'));
@@ -695,6 +694,8 @@ async function main() {
     const doorless = { linked: [], noGoal: [], unreachable: [], shadowed: [] };
     for (const preset of presets) {
         const rules = JSON.parse(readFileSync(join(REPO, `frontend/presets/${preset}/AP_1/AP_1_rules.json`), 'utf8'));
+        // the return spawns of the rooms THIS preset's game plays (delivered, or the built-in map), as the panel reads them
+        const { returnSpawns: RETURNS } = await playedRoomsOf(rules);
         const embedded = (rules.sphere_log ?? []).filter((e) => e.type === 'state_update');
         const log = embedded.length ? embedded : generateSphereLog(rules).filter((e) => e.type === 'state_update');
         const spheres = sphereTable(log);

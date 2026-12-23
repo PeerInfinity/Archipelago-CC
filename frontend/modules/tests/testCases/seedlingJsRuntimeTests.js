@@ -8188,6 +8188,96 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── ⛓ rules-l3-app-landing: A MOVE THE APP MAKES LANDS WHERE THE DELIVERED ROOM'S DOOR DOES (js) ─────────────────────────
+//
+// ⚖ the maintainer 2026-12-23, "Fix it, then land". seedling_playthrough DELIVERS changed rooms: L3's ghost rock stands on the
+// spot where the built-in map lands a player who comes from L111. The app moves the player there twice, with no items:
+// through the named door (a replayed queue's move) and with no door named (a click's). Each time the game must stand on
+// the door's own landing, and after the first one the player steps down and up, which crosses into L111.
+// The room and its door are the case this row exists for; the landing, the door tile and the names are the preset's.
+const L3_WEST = Object.freeze({ region: 'level_3__r4c0', beyond: 'level_111' });
+
+export async function seedlingJsRuntimeAppMoveLandsOnDoor(tc) {
+    return withRuntimeRestored(tc, async () => {
+        // ⛓ the panel keeps the PREVIOUS row's load result until its own load ends: only a new one counts
+        const staleLoad = getActivePanelInstance()?._apLoadResult ?? null;
+        const ready = await botOnLargeSeedlingPreset(tc, PLAYTHROUGH_PATH);
+        if (!ready) return;
+        const { panel } = ready;
+        const loaded = await tc.pollForCondition(() => panel._apLoadResult !== staleLoad && panel._apLoadResult?.ok === true,
+            'the panel finished its AP load', 90000, 250);
+        tc.reportCondition('the delivered rooms are mounted (the AP load finished)', !!loaded && !!panel._seedlingRealSet);
+        if (!loaded) return;
+        const rt = await tc.pollForValue(() => { const r = frameOf(panel)?.__seedlingJsRuntime; return r?.run ? r : null; },
+            'the JS page runs', 60000, 200);
+        const glue = getSeedlingRegionGlue();
+        const up = rt && await tc.pollForCondition(() => glue?.binding?.region && readCurrentRegion() === glue.binding.region
+            && !glue.binding.pendingArrival && glue.binding.baselineSeen, 'the fresh game stands at its start', 60000, 200);
+        tc.reportCondition('the fresh game stands at its start, reporting', !!up);
+        if (!up) return;
+
+        const rules = await (await fetch(new URL(PLAYTHROUGH_PATH, document.baseURI).href)).json();
+        const side = rules.preset_sidecars['1'];
+        const payload = side[L3_WEST.region]?.playable_payload;
+        const door = payload?.exits?.find((e) => e.targetRegion === L3_WEST.beyond);
+        const inbound = side[L3_WEST.beyond]?.playable_payload?.exits?.find((e) => e.targetRegion === L3_WEST.region);
+        tc.reportCondition(`the preset has the door ${L3_WEST.region} <-> ${L3_WEST.beyond}`, !!(door && inbound));
+        if (!door || !inbound) return;
+        // the items the room's other ways ask for: this player holds none of them
+        const gate = [...new Set([...JSON.stringify(rules.regions['1'][L3_WEST.region].exits.map((e) => e.access_rule))
+            .matchAll(/"item_name":"([^"]+)"/g)].map((m) => m[1]))];
+        tc.reportCondition('the room\'s other ways need items', gate.length > 0);
+        tc.assertEqual(`the player holds none of ${gate.join(', ')}`, 0, gate.filter((n) => snapshotFacts(tc).held(n) > 0).length);
+
+        const own = `${payload.level}:${door.entrance_spawn.x},${door.entrance_spawn.y}`;
+        const landedOn = (f) => (f ? `${f.level}:${f.ctor?.x},${f.ctor?.y}` : 'unsettled');
+        const beyondLevel = side[L3_WEST.beyond].playable_payload.level;
+
+        // ── through the named door ──
+        toolsMove(readCurrentRegion(), L3_WEST.beyond, null);
+        tc.reportCondition(`the app moved the player to ${L3_WEST.beyond}`,
+            !!await toolsSettledIn(tc, `in ${L3_WEST.beyond}`, L3_WEST.beyond, beyondLevel));
+        toolsMove(L3_WEST.beyond, L3_WEST.region, inbound.exitName);
+        const byDoor = await toolsSettledIn(tc, `in ${L3_WEST.region}, by the door`, L3_WEST.region, payload.level);
+        tc.log(`APP MOVE by "${inbound.exitName}": ${JSON.stringify(byDoor ?? toolsFacts())}`);
+        tc.assertEqual('a move through the door lands on the door\'s own landing', own, landedOn(byDoor));
+        if (!byDoor) return;
+
+        // ── down one tile, then up: the door fires only for a player who left its tile ──
+        const down = { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 };
+        panel._sendTouchKey('keydown', down);
+        let stepped = false;
+        try {
+            stepped = await tc.pollForCondition(() => { const f = toolsFacts(); return f.level === payload.level && f.y - byDoor.y >= payload.tile_size; },
+                'the player stepped one tile down', 8000, STEP_MS);
+        } finally { panel._sendTouchKey('keyup', down); }
+        tc.reportCondition('the player can step one tile down from the landing (not inside the rock)', !!stepped);
+        if (!stepped) return;
+        const [tx, ty] = door.exit_tiles[0];
+        tc.reportCondition(`stepping back up crosses into level ${beyondLevel}`, await toolsWalkInto(tc, panel, tx, ty) && toolsFacts().level === beyondLevel);
+        const back = await toolsSettledIn(tc, `in ${L3_WEST.beyond}, on foot`, L3_WEST.beyond, beyondLevel);
+        tc.reportCondition(`gameState, the binding and the game are in ${L3_WEST.beyond}`, !!back);
+
+        // ── and with no door named ──
+        toolsMove(readCurrentRegion(), L3_WEST.region, null);
+        const noDoor = await toolsSettledIn(tc, `in ${L3_WEST.region}, no door named`, L3_WEST.region, payload.level);
+        tc.log(`APP MOVE with no door: ${JSON.stringify(noDoor ?? toolsFacts())}`);
+        tc.assertEqual('a move that names no door lands there too', own, landedOn(noDoor));
+        assertNoDeathNoHalt(tc, 'js', rt);
+    });
+}
+
+registerTest({
+    id: 'seedling-js-runtime-app-move-lands-on-door',
+    name: 'Seedling JS runtime: a move the app makes into a changed room lands on the door\'s own landing, and the player can leave',
+    description: 'On seedling_playthrough (JS), which delivers changed rooms: with no items, the app moves the player into '
+        + 'level_3__r4c0 through L111\'s door and with no door named. Each lands on the door\'s own landing in the delivered '
+        + 'room (the built-in map\'s landing is inside the moved ghost rock); stepping down and up crosses into level 111.',
+    testFunction: seedlingJsRuntimeAppMoveLandsOnDoor,
+    category: seedlingRuntimeCategory('seedling-js-runtime-app-move-lands-on-door'),
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 export async function seedlingWasmRuntimeCheckpointsJsOnly(tc) {
     let previous = 'auto';
     try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }

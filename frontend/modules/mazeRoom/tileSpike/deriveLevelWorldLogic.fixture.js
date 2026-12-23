@@ -105,7 +105,8 @@ export const CLOSED_L60 = 'level_60__r5c9 → level_60__r5c0 holding [Ghost Spea
  * swim, and the rules should model that"), is GONE: `level_3__r0c4 → level_111 holding [Ghost Spear,Ghost Sword Fusion,Progressive
  * Sword]: derived false, atlas true` closed when ⛓ RULES rules-certifier-tail landed (⚖ 2026-11-02 "Yes, land it"). A door now costs
  * what EVERY way onto its tile pays (`chargeNecessaryApproaches`), and the only way onto L3's teleporter (0,4) is the water at (1,4),
- * so the rules charge the Swim the world always did. Its pin and both expectations were removed with it.
+ * so the rules charge the Swim the world always did. Its pin and both expectations were removed with it. (⛓ rules-l3-west-shift,
+ * ⚖ the maintainer 2026-12-23: the exit stands on floor of its own now, level_3__r4c0, and the water is charged on the way into it.)
  */
 export const PERMISSIVE = playthroughPermissiveLocations();
 
