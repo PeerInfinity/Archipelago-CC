@@ -32,7 +32,7 @@ import {
 } from './sphereSteps.js';
 import { sphereWorldProblem, unwinnableWorldSentence } from './spherePlanner.js';
 import { sphereFillInLine } from './libraryFillIn.js';
-import { unsaidSettingsSentence } from './openedRooms.js';
+import { openedRoomsRefusal, roomsRefusal, unsaidSettingsSentence } from './openedRooms.js';
 import { appendStop, attachTickedPacks, unloadableMapSentence } from './appendPacks.js';
 import { leftOutSentence } from './libraryEntryLoss.js';
 // The top-down pipeline steps live in their own shared runner (same pattern as
@@ -924,7 +924,8 @@ export class ProcgenPipelineUI {
         };
         const regionCount = countOf(playerId);
         const refusal = sphereRebuildRefusal(jsonData, { playerId, taken: true })
-            ?? unloadableMapSentence((jsonData.procgen_metadata[playerId].sphere_tree.nodes ?? []).map((n) => n.substrate));
+            ?? unloadableMapSentence((jsonData.procgen_metadata[playerId].sphere_tree.nodes ?? []).map((n) => n.substrate))
+            ?? roomsRefusal((jsonData.procgen_metadata[playerId].sphere_tree.nodes ?? []).map((n) => n.substrate), 'handOver');
         const carried = carriedPlayer == null ? null : String(carriedPlayer);
         const adopted = `Adopted ${this.topDownSourceLabel}`;
         const lead = carried !== null && carried !== playerId
@@ -3572,6 +3573,13 @@ export class ProcgenPipelineUI {
         const nd = node ?? this._nodeForRegion(region);
         if (!st?.grow?.grid || !st.tree || !nd) {
             this.message = 'Re-roll unavailable — re-run from 3 first.';
+            this.warning = '';
+            this.render();
+            return;
+        }
+        const refusal = openedRoomsRefusal(st.config, 'reRoll', [nd.substrate]);
+        if (refusal) {
+            this.message = refusal;
             this.warning = '';
             this.render();
             return;

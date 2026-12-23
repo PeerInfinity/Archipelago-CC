@@ -144,13 +144,18 @@ export function unsaidSettingsSentence(config) {
 }
 
 /**
- * Why an opened world can't do something because of a kind's rooms (`openedRoomRefusals[action]` of its registry entry),
- * or null: `append` of the world, `reRoll` of a room of `kinds`, `handOver` for the APWorld editor's line.
+ * What these kinds' rooms don't let an opened world do (`openedRoomRefusals[action]` of their registry entries), or null:
+ * `append` a sphere, `reRoll` such a room; `handOver` is `append` as the APWorld editor's line ends.
  */
-export function openedRoomsRefusal(config, action, kinds = config?.openedRooms?.kinds) {
-    for (const id of config?.openedRooms ? kinds : []) {
+export function roomsRefusal(kinds, action) {
+    for (const id of kinds) {
         const refusal = substrateRegistry.get(id)?.openedRoomRefusals?.[action];
         if (refusal) return refusal;
     }
     return null;
+}
+
+/** `roomsRefusal` for a world the panel has: null in one that wasn't opened from its finished file. */
+export function openedRoomsRefusal(config, action, kinds = config?.openedRooms?.kinds) {
+    return config?.openedRooms ? roomsRefusal(kinds, action) : null;
 }

@@ -235,6 +235,34 @@ describe('Re-roll on an opened world', () => {
     });
 });
 
+describe('real Seedling rooms of an opened world', () => {
+    const ONCE = ONE_ROOM_ONCE.slice(0, ONE_ROOM_ONCE.indexOf(', so a sphere'));
+    const reRoll = (p) => {
+        const node = p._stepState.nodes.find((n) => n.substrate === 'flash_seedling');
+        p._reRollRegion(p._stepState.grow.grid.getRegion(node.cell), node);
+    };
+
+    it('Re-roll says why not and changes nothing; in a world just made it goes on', async () => {
+        const p = await opened(worlds.flash_seedling.file);
+        const before = JSON.stringify(compiled(p));
+        reRoll(p);
+        expect(p.message).toBe(`${ONCE}, so this room can't be re-rolled.`);
+        expect(JSON.stringify(compiled(p))).toBe(before);
+        expect(p._stepState.edits ?? []).toEqual([]);
+        const live = panel();
+        live._applyImportedEnvelope(jsonCopy(serializeEnvelope(worlds.flash_seedling.env)));
+        reRoll(live);
+        expect(live._stepState.edits).toHaveLength(1);
+    });
+
+    it('the hand-over line from the APWorld editor ends with the same reason', () => {
+        const p = panel();
+        p.topDownSourceLabel = 'hand-off';
+        expect(p._handoffAnswer(worlds.flash_seedling.file)).toMatch(/ It cannot be appended to — this world has rooms of the real Seedling map\. Each can be used only once, and the panel can't tell from the file which ones are used\.$/);
+        expect(p._handoffAnswer(worlds.bounce.file)).toContain('you can APPEND A SPHERE to it');
+    });
+});
+
 it('a Seedling world whose atlas isn\'t here any more opens and keeps the file\'s own blocks', async () => {
     const file = jsonCopy(worlds.flash_seedling.file);
     file.region_atlas['1'].atlas_id = 'seedling-older';

@@ -973,6 +973,9 @@ export const substrateRegistryEntry = Object.freeze({
     openedRoomRefusals: Object.freeze({
         // ⚖ the maintainer 2026-12-23
         append: `${ONE_ROOM_ONCE}, so a sphere can't be appended to it.`,
+        reRoll: `${ONE_ROOM_ONCE}, so this room can't be re-rolled.`,
+        // follows "It cannot be appended to — "
+        handOver: `${ONE_ROOM_ONCE.replace(/^T/, 't')}.`,
     }),
     zoneOfPayload,
     zoneSourceLabel: FLASH_SEEDLING_ZONE_SOURCE_LABEL,
