@@ -12,6 +12,7 @@ import stateManagerProxySingleton from '../stateManager/stateManagerProxySinglet
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { substrateRegistryEntry as entry } from './mazeRoomLibrary.js';
 import { _testOnly_resetModuleState } from './index.js';
+import { moveEntry } from './mazeKeys.js';
 import { createWorld, setTile, TILE_WALL } from './mazeRoomEngine.js';
 const room = () => { const w = createWorld(9, 5, { entrance: { x: 1, y: 2 }, manaEnabled: true, exits: [{ exit_id: 'E', x: 8, y: 2, side: 'E', exitName: 'to B', targetRegion: 'B' }] });
     w.items.set('4,2', 'Gem');
@@ -114,6 +115,22 @@ describe('a queue block for a check', () => {
         ls._beginDelegatedAction();
         await vi.advanceTimersByTimeAsync(5000);
         expect([over(), p.state.player_pos, p._visualizer.isWalking()]).toEqual([OVER, { x: 4, y: 2 }, false]);
+    });
+    it.each([['played back', false], ['played back at once', true]])('a recording over a refused check, %s: all its steps, the app told at each step onto it, as by hand', async (_n, instant) => {
+        enter();
+        const [E, W] = [moveEntry('E'), moveEntry('W')];
+        let done = 0;
+        const play = async (actions) => {
+            expect(p._replaySavedActions(actions, { instant, onComplete: () => { done += 1; } })).not.toBe(false);
+            await vi.advanceTimersByTimeAsync(5000);
+        };
+        await play([{ ...E, loops: 3 }, { ...E, loops: 2 }]);
+        expect([p.state.player_pos, log, done]).toEqual([{ x: 6, y: 2 }, [`${WALK}refused`], 1]);
+        await play([{ ...W, loops: 2 }]);
+        holds = true;
+        await play([W, E, W]);
+        expect([p.state.player_pos, log, done]).toEqual([{ x: 3, y: 2 },
+            [`${WALK}refused`, `${WALK}refused`, `${WALK}given`], 3]);
     });
     it('no way to the cell: it fails before it, as ever', async () => {
         for (const [x, y] of [[3, 2], [5, 2], [4, 1], [4, 3]]) setTile(worlds.A, x, y, TILE_WALL);
