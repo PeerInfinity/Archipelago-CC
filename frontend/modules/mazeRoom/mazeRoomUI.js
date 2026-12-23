@@ -24,6 +24,7 @@ import stateManagerProxySingleton from '../stateManager/stateManagerProxySinglet
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
+import { withLockPlaces } from './mazeLockPlace.js';
 import { getDiscoverySettings } from '../discovery/index.js';
 // Imported directly so the panel can subscribe even when its
 // constructor runs before its module's initialize() (Golden Layout
@@ -2122,11 +2123,13 @@ export class MazeRoomUI {
         const snapshot = stateManagerProxySingleton.getSnapshot();
         const staticData = stateManagerProxySingleton.getStaticData();
         if (!snapshot || !staticData) return null;
-        const snapshotInterface = createSnapshotInterface(snapshot, staticData);
         // The library's evaluator signature is (rule, inventory) — we
         // ignore the inventory argument here because the snapshot
         // interface already encapsulates the player's inventory.
-        return withRememberedNames((rule) => evaluateRule(rule, snapshotInterface), this._chestNames);
+        // A lock on an item answers for that item's location, as logic does.
+        const evaluator = withLockPlaces(evaluateRule, (context) => createSnapshotInterface(snapshot, staticData, context),
+            (name) => staticData.locations?.get?.(name) ?? null, () => this.world);
+        return withRememberedNames(evaluator, this._chestNames);
     }
 
     /**
