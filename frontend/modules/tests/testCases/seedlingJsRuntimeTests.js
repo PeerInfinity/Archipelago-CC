@@ -8108,10 +8108,13 @@ const L3_WEST = Object.freeze({ region: 'level_3__r4c0', beyond: 'level_111' });
 
 export async function seedlingJsRuntimeAppMoveLandsOnDoor(tc) {
     return withRuntimeRestored(tc, async () => {
+        // ⛓ the panel keeps the PREVIOUS row's load result until its own load ends: only a new one counts
+        const staleLoad = getActivePanelInstance()?._apLoadResult ?? null;
         const ready = await botOnLargeSeedlingPreset(tc, PLAYTHROUGH_PATH);
         if (!ready) return;
         const { panel } = ready;
-        const loaded = await tc.pollForCondition(() => panel._apLoadResult?.ok === true, 'the panel finished its AP load', 90000, 250);
+        const loaded = await tc.pollForCondition(() => panel._apLoadResult !== staleLoad && panel._apLoadResult?.ok === true,
+            'the panel finished its AP load', 90000, 250);
         tc.reportCondition('the delivered rooms are mounted (the AP load finished)', !!loaded && !!panel._seedlingRealSet);
         if (!loaded) return;
         const rt = await tc.pollForValue(() => { const r = frameOf(panel)?.__seedlingJsRuntime; return r?.run ? r : null; },
