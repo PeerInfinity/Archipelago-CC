@@ -257,11 +257,19 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             //   places, so 12 points that held the event without Swim + a weapon are no longer impossible: they are own-event
             //   skips now (certifyEventCredits.test.js pins that move; the row's total of dropped points is the same).
             'level_60__r5c0 @ L60 flag 0: lock@128,80 cleared | 56/144 [own event]',
+            // ⛓ rules-pole-credits: + 6 rows, the two poles' own-room CREDITS: not asked holding their own event, and at the landings
+            //   (7,5) and (4,1) the same unadmitted points as those landings' other rows (4/16, 24/768).
+            'level_62 @ L62 flag 0: lightpole@120,200 cleared | 8/16 [own event]',
+            'level_62 @ L62 flag 0: lightpole@120,200 cleared (landing 7,5) | 4/16',
+            'level_62 @ L62 flag 0: lightpole@120,200 cleared (landing 7,5) | 8/16 [own event]',
             'level_62 → level_61__r0c7 (landing 7,5) | 4/16',
             'level_62 → level_61__r0c10 (landing 7,5) | 4/16',
             'level_62 → level_64 (landing 7,5) | 4/16',
             'level_62 → level_63__r0c1 (landing 7,5) | 8/32',
+            'level_63__r0c1 @ L63 flag 1: lightpole@64,88 cleared | 216/768 [own event]',
             'level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared (landing 4,1) | 24/768',
+            'level_63__r0c1 @ L63 flag 1: lightpole@64,88 cleared (landing 4,1) | 24/768',
+            'level_63__r0c1 @ L63 flag 1: lightpole@64,88 cleared (landing 4,1) | 216/768 [own event]',
             'level_63__r0c1 → level_61__r0c10 (landing 4,1) | 24/768',
             'level_63__r0c1 → level_61__r6c12 (landing 4,1) | 24/768',
             'level_63__r0c1 → level_62 (landing 4,1) | 24/768',
