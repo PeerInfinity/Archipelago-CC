@@ -243,7 +243,7 @@ export class PlaybackBotUI {
         // publishes it (`playbackBot:planUpdated`; the panel wires the eventBus). Display only: never read by a choice.
         this._plan = null;
         this._publishPlan = publishPlan;
-        // ⛓ DISCOVERY — `discovery` is `{ isActive(), state(), ruleHolds(rule), contentSettings() }` (the panel builds
+        // ⛓ DISCOVERY — `discovery` is `{ isActive(), state(), ruleHolds(rule, locationName), contentSettings() }` (the panel builds
         // it): discovery mode on?, the discovery state (isRegionDiscovered / isLocationDiscovered / isExitDiscovered),
         // an access rule evaluated on the bot's own snapshot, and the two settings that make entering a region reveal
         // its contents. `_takenExits` ("region\0exit" → the region it led to) are the exits the bot traversed this run
@@ -1421,9 +1421,9 @@ export class PlaybackBotUI {
         const regionOf = (r) => regions?.get?.(r) ?? null;
         const snapshot = this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null;
         const checked = new Set([...(snapshot?.checkedLocations ?? []), ...this._checkedSoFar]);
-        const holds = (rule) => {
+        const holds = (rule, locationName = null) => {
             if (rule === undefined || rule === null) return true;
-            try { return this._discovery.ruleHolds(rule) === true; } catch { return false; }
+            try { return this._discovery.ruleHolds(rule, locationName) === true; } catch { return false; }
         };
         const isRegionDiscovered = (r) => !!state?.isRegionDiscovered?.(r);
         // A location's access rule by NAME (name and access_rule are the only fields read).
@@ -1446,7 +1446,7 @@ export class PlaybackBotUI {
             }),
             locationsOf: (r) => (regionOf(r)?.locations ?? []).map((l) => l?.name).filter(Boolean),
             isLocationDiscovered: (n) => !!state?.isLocationDiscovered?.(n),
-            isLocationCheckable: (n) => !checked.has(n) && holds(locationRules.get(n)),
+            isLocationCheckable: (n) => !checked.has(n) && holds(locationRules.get(n), n),
             isTaken: (r, e) => this._takenExits.has(`${r}\0${e}`),
             checkedCount: checked.size,
             regionsFound,

@@ -1009,7 +1009,9 @@ export function projectRegionToMaze(region, grid, ctx) {
         const entryGates = directional > 0 ? levelWorldEntryGates(builder, grid, new Set(), resolveCondition, new Set(), note) : [];
 
         // --- assemble --------------------------------------------------------
-        const [ex, ey] = component.tiles[0];
+        // A grid made from an authored room names where play starts there; any other world starts on its first floor cell.
+        const named = grid.entrance;
+        const [ex, ey] = named && inComponent.has(`${named.x},${named.y}`) ? [named.x, named.y] : component.tiles[0];
         const payload = {
             width: grid.width,
             height: grid.height,

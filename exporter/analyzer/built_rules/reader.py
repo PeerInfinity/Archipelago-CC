@@ -437,7 +437,7 @@ class BuiltRuleReader(CallReader):
         if isinstance(op, (ast.In, ast.NotIn)) and type(right) in (list, tuple, set) \
                 and any(isinstance(v, Maybe) for v in right):
             plain(left, 'in')  # compared below by Python's own ==
-            found = either(*[(v.guard if plain(v.value, 'in') == left else False) if isinstance(v, Maybe)
+            found = either(*[(self.present(v) if plain(v.value, 'in') == left else False) if isinstance(v, Maybe)
                              else plain(v, 'in') == left for v in in_order(right)])
             return found if isinstance(op, ast.In) else negate(found)
         if isinstance(op, (ast.In, ast.NotIn)):

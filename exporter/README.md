@@ -196,6 +196,7 @@ When the analyzer and the game handlers are done, `reread_rules()` goes through 
 - **What it can't read stays as it was.** A rule is refused rather than guessed, for instance when it uses a counter that the page doesn't know.
 - **Named helpers stay calls.** A named function or method of the game becomes a `helper` node, with its body once in the player's `helpers`. A second body for the same name, or a name that the page uses itself, gets a number: `can_dive__2`. Old helpers that nothing calls any more are left out.
 - **Size limit, per player.** If the file would get more than twice as large and more than 1 MB larger than with only the visibly incomplete rules read, only those are read. The limit doesn't count if a rule would then stay without a readable form.
+- **The goal too.** `reread_goal()` then reads each player's goal (`completion_condition`) in the same way and writes it without helpers, because the page checks a goal against the held items alone. A goal that asks about a region or a location stays without an answer there; a goal the reader can't read, a Rule Builder goal and a goal reached from the start stay as they were.
 - **In the log:** `Rules of player 1 read from the game's own code: {'incomplete': 90, 'read': 304}`. With `--log_level debug` each refused rule is listed with the reason.
 
 ### Converter (`converter/`)

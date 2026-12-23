@@ -4,6 +4,8 @@ import logging
 from typing import Any, Set, List, Dict, Optional, Union, TYPE_CHECKING
 from itertools import chain
 
+from .constants import LINE_ENDS
+
 if TYPE_CHECKING:
     from BaseClasses import MultiWorld, CollectionState, Location, Spoiler, Item
 
@@ -355,7 +357,7 @@ def create_playthrough_with_logging(spoiler: "Spoiler", create_paths: bool = Tru
         log_file_path = os.path.join(log_output_directory, log_filename)
         
         logging.info(f"Attempting to open spoiler log file for sphere data at: {log_file_path}")
-        spoiler_log_file_handler = open(log_file_path, "w")
+        spoiler_log_file_handler = open(log_file_path, "w", newline=LINE_ENDS)
         logging.info(f"Spoiler sphere log will be written to: {log_file_path}")
     except Exception as e:
         logging.error(f"Failed to open spoiler log file {log_file_path}: {e}")
@@ -367,7 +369,7 @@ def create_playthrough_with_logging(spoiler: "Spoiler", create_paths: bool = Tru
             for player_id in spoiler.multiworld.player_ids:
                 path = os.path.join(log_output_directory,
                                     per_player_log_filename(str(spoiler.multiworld.seed_name), player_id))
-                player_file_handlers[player_id] = open(path, "w")
+                player_file_handlers[player_id] = open(path, "w", newline=LINE_ENDS)
         except Exception as e:
             logging.error(f"Failed to open a per-player sphere log file: {e}")
             for handler in player_file_handlers.values():

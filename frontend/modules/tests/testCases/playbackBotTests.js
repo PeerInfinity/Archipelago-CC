@@ -29,6 +29,8 @@ const APCALC_RULES = './presets/apcalc/AP_14089154938208861744/AP_14089154938208
 const PROCGEN_MAZE_RULES = './presets/procgen_maze/AP_1/AP_1_rules.json';
 // A plain (non-procgen) rules.json: no sidecars, no substrate, no controller — the bot plays it DIRECTLY.
 const ADVENTURE_RULES = './presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+// A top-down A Link to the Past world in maze rooms, whose boss rules ask about "this location".
+const TOPDOWN_ALTTP_RULES = './presets/procgen_topdown/AP_7/AP_7_rules.json';
 
 /**
  * Smoke test: load apcalc, activate the playback bot panel, verify the bot
@@ -418,6 +420,98 @@ registerTest({
     + 'found and takes exits it has not taken, never reading the sphere log, until nothing reachable is left; every '
     + 'location ends checked and every region found.',
   testFunction: restoringBotInstant(playbackBotDiscoveryAdventureTest),
+  category: 'Playback Bot',
+  enabled: false,
+});
+
+/**
+ * ⛓ DISCOVERY SOURCE and a place whose rule asks about "this location" (⚖ the maintainer 2026-12-23, "A: repair the Bot
+ * too"): a top-down A Link to the Past world, the player put into a boss's maze room with every item held and only the
+ * room discovered. The bot stops there with nothing to do; once the boss's place is discovered too, it walks onto it
+ * (its lock is open), the check is made, and only then it says nothing reachable is left.
+ */
+async function playbackBotDiscoveryBossTest(testController) {
+  const PREFIX = 'moduleSettings.discovery.';
+  const NO_REVEAL = {
+    enableDiscoveryMode: true, regionDiscoveryTrigger: 'onEnter', autoDiscoverLocations: false, autoDiscoverExits: false,
+  };
+  const FINISHED = /^finished — nothing reachable left in the discovered area:/;
+  const loopModeOn = () => centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.() === true;
+  if (loopModeOn()) {
+    testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+    await testController.pollForCondition(() => !loopModeOn(), 'loop mode off', 5000, 100);
+  }
+  testController.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' }, 'tests');
+  const bot = (await testController.pollForValue(() => getActivePanel(), 'playback bot panel instance', 5000, 100))?.getBot?.();
+  testController.reportCondition('bot reachable', !!bot);
+  if (!bot) return testController.getOverallResult();
+  const previousSource = bot.getTargetSource();
+  const checkedNow = () => testController.stateManager.getLatestStateSnapshot()?.checkedLocations ?? [];
+  const playToTheEnd = async (label) => {
+    await bot.instant();
+    await testController.pollForCondition(() => !bot._isActive && FINISHED.test(bot.getStatus() || ''), label, 20000, 100);
+    testController.reportCondition(`${label} (status: "${bot.getStatus()}")`, FINISHED.test(bot.getStatus() || ''));
+  };
+  try {
+    for (const [key, value] of Object.entries(NO_REVEAL)) {
+      await settingsManager.updateSetting(`${PREFIX}${key}`, value, { persist: false });
+    }
+    bot.setTargetSource('discovery');
+    bot.reset();
+    await testController.loadRulesFromFile(TOPDOWN_ALTTP_RULES);
+    const staticData = testController.stateManager.getStaticData();
+    const rooms = [...staticData.regions.entries()].map(([region, r]) => ({ region, locations: r.locations ?? [] }));
+    const asksForPlace = (l) => /"type":"name","name":"location"/.test(JSON.stringify(l.access_rule ?? null));
+    const target = rooms.flatMap((r) => r.locations.filter((l) => l.id && asksForPlace(l)).map((l) => ({ ...r, name: l.name })))
+      .sort((a, b) => a.locations.length - b.locations.length)[0];
+    testController.reportCondition(`the world has a boss whose rule asks for its place (${target?.name} in ${target?.region})`, !!target);
+    if (!target) return testController.getOverallResult();
+
+    const counts = new Map();
+    for (const l of rooms.flatMap((r) => r.locations)) if (l.item?.name) counts.set(l.item.name, (counts.get(l.item.name) ?? 0) + 1);
+    for (const [name, count] of counts) await testController.stateManager.addItemToInventory(name, count);
+    await testController.stateManager.pingWorker('every item held', 10000);
+    testController.assertEqual('logic calls the boss reachable', 'reachable',
+      testController.stateManager.getLatestStateSnapshot()?.locationReachability?.[target.name] ?? null);
+
+    testController.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' }, 'tests');
+    window.eventDispatcher?.publish('tests', 'user:regionMove', {
+      sourceRegion: centralRegistry.getPublicFunction('gameState', 'getCurrentRegion')?.() ?? null, targetRegion: target.region, exitName: null,
+    }, { initialTarget: 'bottom' });
+    await testController.pollForCondition(() => getMazePanel()?.currentRegionId === target.region
+      && bot._currentRegion === target.region, `the player and the bot stand in ${target.region}`, 10000, 100);
+    testController.assertEqual(`the maze shows ${target.region}`, target.region, getMazePanel()?.currentRegionId ?? null);
+    testController.reportCondition('the boss is not discovered yet', !discoveryStateSingleton.isLocationDiscovered(target.name));
+
+    await playToTheEnd('undiscovered: the bot has nothing to do');
+    testController.reportCondition('and leaves the boss unchecked', !checkedNow().includes(target.name));
+
+    discoveryStateSingleton.discoverLocation(target.name);
+    const goalsBefore = bot.getDiscoveryGoals().length;
+    await playToTheEnd('discovered: the bot ends with nothing reachable left');
+    testController.reportCondition(`the boss is checked (${target.name})`, checkedNow().includes(target.name));
+    const cell = [...(getMazePanel()?.world?.itemLocationNames ?? [])].find(([, name]) => name === target.name)?.[0];
+    const pos = getMazePanel()?._visualizer?.getState?.()?.player_pos;
+    testController.assertEqual('the bot stands on the boss\'s tile', cell ?? 'none', pos ? `${pos.x},${pos.y}` : null);
+    const goals = bot.getDiscoveryGoals();
+    testController.log(`Discovery goals: ${JSON.stringify(goals)} (${goalsBefore} before the boss was discovered)`);
+    testController.reportCondition('its goals end in the boss, then the stop',
+      goals.length > 1 && goals[goals.length - 2].location === target.name && goals[goals.length - 1].kind === 'stop');
+  } finally {
+    bot.stop();
+    bot.setTargetSource(previousSource === 'discovery' ? 'sphere' : previousSource);
+    for (const key of Object.keys(NO_REVEAL)) await settingsManager.clearOverride(`${PREFIX}${key}`);
+  }
+  return testController.getOverallResult();
+}
+
+registerTest({
+  id: 'playback-bot-discovery-boss',
+  name: 'Playback Bot: discovery source walks to a boss once it is found',
+  description:
+    'A top-down A Link to the Past world with every item held: the discovery source passes a boss\'s place by until it is '
+    + 'discovered, then walks onto it, the check is made, and only then nothing reachable is left.',
+  testFunction: restoringBotInstant(playbackBotDiscoveryBossTest),
   category: 'Playback Bot',
   enabled: false,
 });

@@ -383,15 +383,6 @@ export async function darkTrapGateCensus() {
 
     // Where an event of an affected region is collected under the gated partition.
     function eventSources(R, v, loc, ev, pieceName, regionId, notes, variant) {
-        // ⛓ rules-near-side-fixes: an event CREDIT (`credit_of`) is its event's second place, minted for ONE side (`side`):
-        // it stays at that side's piece. Spreading it over every stance piece, as an event's own place is, would re-home it
-        // onto the event's place and read as a move the variant did not cause.
-        if (loc.credit_of !== undefined) {
-            const own = String(loc.side ?? '').split('__')[1];
-            const here = own && v.subs.includes(own) ? [{ region: pieceName(regionId, own), rule: loc.access_rule }] : [];
-            notes.push(`${variant} ${loc.name}: an event credit — kept at its own side ${here.length ? own : '(its sub-region is gone)'}`);
-            return here;
-        }
         const at = (tile) => {
             const gx = tile[0] - (R.L.grid.origin?.x ?? 0);
             const gy = tile[1] - (R.L.grid.origin?.y ?? 0);
@@ -399,6 +390,19 @@ export async function darkTrapGateCensus() {
             const id = c >= 0 ? v.analysis.componentsResult.components[c].id : null;
             return v.subs.includes(id) ? id : null;
         };
+        const poleOf = (o) => (o?.class === 'lightpole' && o.level === R.L.level.level ? R.L.poles.find((p) => p.at === `lightpole@${o.x},${o.y}`) : null);
+        // ⛓ rules-near-side-fixes: an event CREDIT (`credit_of`) is its event's second place, minted for ONE side (`side`):
+        // it stays at that side's piece. Spreading it over every stance piece, as an event's own place is, would re-home it
+        // onto the event's place and read as a move the variant did not cause.
+        // ⛓ rules-pole-credits: a side that is the WHOLE room (no sub-region today) is cut by the gates like the room; the credit
+        // of a struck pole then stands in the pieces a thrust reaches it from.
+        if (loc.credit_of !== undefined) {
+            const own = String(loc.side ?? '').split('__')[1];
+            const kept = loc.side === regionId ? [...new Set((poleOf(loc.obstacle)?.thrust ?? []).map(at).filter(Boolean))]
+                : [own].filter((s) => s && v.subs.includes(s));
+            notes.push(`${variant} ${loc.name}: an event credit — kept at its own side ${kept.join(', ') || '(its sub-region is gone)'}`);
+            return kept.map((s) => ({ region: pieceName(regionId, s), rule: loc.access_rule }));
+        }
         const ob = ev?.fields?.obstacle;
         const press = ob && presses.find((b) => b.presser.level === R.L.level.level && b.write.level === ob.level && b.write.tag === ob.tag);
         if (press) {
@@ -406,7 +410,7 @@ export async function darkTrapGateCensus() {
             if (!p) throw new Error(`darktrap census: ${loc.name}'s presser stands in no kept piece`);
             return [{ region: pieceName(regionId, p), rule: loc.access_rule }];
         }
-        const pole = ob?.class === 'lightpole' && ob.level === R.L.level.level ? R.L.poles.find((p) => p.at === `lightpole@${ob.x},${ob.y}`) : null;
+        const pole = poleOf(ob);
         if (pole) {
             const thrust = [...new Set(pole.thrust.map(at).filter(Boolean))];
             const swing = [...new Set(pole.swing.map(at).filter(Boolean))].filter((p) => !thrust.includes(p));

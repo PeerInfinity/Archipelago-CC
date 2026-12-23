@@ -541,6 +541,7 @@ export class LoopUI {
           const reasonText = {
             emptyQueue: 'the queue is empty',
             notStarted: 'the queue is not running',
+            playingRoom: 'the queue is playing this room',
             queueCompleted: 'the queue has completed',
             paused: 'the queue is paused',
             hardPause: 'the queue is paused until the next loop reset',

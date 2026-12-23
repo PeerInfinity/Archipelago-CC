@@ -211,7 +211,7 @@ def test_option_effects_resolve_in_the_document():
     """seedling_playthrough: Has(Seal, 16) reads the rolled seals_required, and boss_location_items=filler
     trades the bosses' Seals for Nothing in the pool counts, as the export resolves them."""
     module = importlib.import_module('worlds.seedling_playthrough')
-    world = _fake_world(module, 1024, seals_required=9, boss_location_items=1)
+    world = _fake_world(module, 1024, seals_required=9, boss_location_items=1, shuffle_staircases=0)
     world.canonical_placements = type(world).canonical_placements
     env = world._with_embedded_rules({})[SLOT_DATA_KEY]
     doc, p = env['doc'], env['player']
@@ -224,7 +224,7 @@ def test_option_effects_resolve_in_the_document():
     assert pool['Nothing'] == base.get('Nothing', 0) + 7
     assert doc['world'][p]['options']['seals_required'] == 9
 
-    default = _fake_world(module, 1024, seals_required=16, boss_location_items=0)
+    default = _fake_world(module, 1024, seals_required=16, boss_location_items=0, shuffle_staircases=0)
     default.canonical_placements = type(default).canonical_placements
     assert default._with_embedded_rules({})[SLOT_DATA_KEY] == _envelope('seedling_playthrough'), \
         'at the source options the sent document is the shipped one'

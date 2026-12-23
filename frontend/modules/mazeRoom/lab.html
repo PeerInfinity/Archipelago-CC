@@ -600,6 +600,8 @@
       <!-- ⛓ F3 lab-maze-exits-entry-gates — the exit and entry-gate tools (`mazeLabFeatureTools`), in their OWN box:
            `#labPalette` is enumerated one button per LAB_PALETTE_ENTRIES row. -->
       <div id="labFeatureTools"></div>
+      <!-- ⛓ F8 lab-maze-rule-locks — the form of "Lock with a rule", in its own box: the box above is rebuilt on every render. -->
+      <div id="labRuleLockForm" hidden></div>
       <!-- ⛓⛓ EDITOR v3 SLICE A2 — the tools `procgenCore/editCore` proved in A1,
            given a control. ⛔ THEY ARE NOT IN `#labPalette`: the browser row
            ENUMERATES that box (one button per LAB_PALETTE_ENTRIES row) and a knob
@@ -799,6 +801,7 @@
         <span id="labSetRoomNote" class="note"></span>
         <div id="labSetPalette"></div>
         <div id="labSetFeatureTools"></div>
+        <div id="labSetRuleLockForm" hidden></div>
         <!-- ⛓ F7 lab-maze-hand-rules — the Hand rule tool (`mazeHandRuleTool`), in its OWN box: F3's rows enumerate
              `#labSetFeatureTools`. -->
         <div id="labSetHandRuleTool" hidden></div>

@@ -229,13 +229,7 @@ describe('ATTEMPT and a new room (the GENERATE panel) after a load', () => {
         expect(at(out)).toEqual({});
         expect(out.record.tiles[out.width + 2]).toBe(1);
         expect(out.edits).toEqual([]);
-    });
-
-    it('without things the edits stay on the state, as before', () => {
-        const s = page(loadPayload(payload()));
-        s.press(wall(2, 1));
-        const out = attemptAt(s.state(), 4, 1);
-        expect(out.edits).toEqual(s.state().edits);
+        expect(at(undoEdit(undoEdit(undoEdit(undoEdit(out)))))).toEqual({ a: '2,1' });
     });
 
     it('RESET makes another room, without the old one\'s things; the file loaded again has them', () => {
