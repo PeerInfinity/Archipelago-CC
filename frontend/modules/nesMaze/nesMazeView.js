@@ -47,8 +47,8 @@ export const NES_KEY_MAP = Object.freeze({
 });
 export const keyButton = (key) => NES_KEY_MAP[key] ?? NES_KEY_MAP[String(key).toLowerCase()] ?? null;
 
-/** S21: is what the ROM reports now the doing of a walk's press, and does the walk take it? */
-const stepOfWalk = (view, what) => !!view.walk?.[what] && view.session?.drive?.pressing === true;
+/** S21: what the ROM reports now is the doing of a walk's press: the walk's answer to it, or undefined when it has none. */
+const askWalk = (view, what, data) => (view.session?.drive?.pressing === true ? view.walk?.[what]?.({ ...data }) : undefined);
 
 /** S19: Load state in loop mode, a state saved in another room. */
 export const otherRoomRefusal = (region) => `Not loaded: in loop mode you stay in the loop's room, and this state was saved in ${region}.`;
@@ -58,8 +58,10 @@ export const otherRoomRefusal = (region) => `Not loaded: in loop mode you stay i
  * plans; the view presses (nesMazeDrive.js):
  *
  *   startWalk(walk) → the session's drive, or null with no console; endWalk()
- *   walk.check({ locationName, regionName }) / walk.move({ sourceRegion, targetRegion, exitName })
- *                   what a step of the walk set off, for the host to publish as its own walk's; absent = published by the view
+ *   walk.check({ locationName, regionName }) / walk.move({ sourceRegion, targetRegion, exitName, crossing })
+ *                   what a step of the walk set off, for the host to publish as its own walk's; `false` = the view publishes it
+ *   walk.mayMove(move)
+ *                   the walk's own answer to "may the player leave by this exit?"; undefined = the view asks the gate
  *   walk.gone()     the console was closed (a new world, a new ROM): the walk is over
  *   whenReady(fn)   the drive's, with the frame loop on: a walk that needs its next press starts a paused console, as the press
  *                   itself closes the pause menu (⚖ the maintainer 2026-12-22 68f00246, "Go on by itself"). Nothing is said for it
@@ -72,7 +74,8 @@ export class NesMazeView {
      * `getPlace`: where the host's player is (their region and cell), or null. `getResetPlace`: where the host's own Reset
      * Player puts them; null, or a place in another region: their region's own entrance. Read in loop mode only.
      * @param {{ getDispatcher: () => object|null, getPlace?: () => ({ region: string, x: number, y: number }|null),
-     *   getResetPlace?: () => ({ region: string, x: number, y: number }|null), ownKeys?: boolean }} opts
+     *   getResetPlace?: () => ({ region: string, x: number, y: number }|null), ownKeys?: boolean,
+     *   onCollected?: (name: string) => void, onBuilt?: () => void }} opts   S21: an obstacle's event was collected; a build ended
      */
     constructor(opts = {}) {
         if (typeof opts.getDispatcher !== 'function') throw new Error('NesMazeView: needs getDispatcher()');
@@ -80,6 +83,8 @@ export class NesMazeView {
         this.getPlace = opts.getPlace ?? (() => null);
         this.getResetPlace = opts.getResetPlace ?? (() => null);
         this.ownKeys = opts.ownKeys !== false;
+        this.onCollected = opts.onCollected ?? null;
+        this.onBuilt = opts.onBuilt ?? null;
         this.lastRefusal = null;
         this.session = null;
         this.rom = null; // { bytes, built, fileName }
@@ -195,6 +200,7 @@ export class NesMazeView {
         const events = createObstacleEventCollector({
             checkLocation: (...args) => stateManagerProxySingleton.checkLocation(...args),
             getSnapshot: () => stateManagerProxySingleton.getLatestStateSnapshot?.() ?? null,
+            onCollected: this.onCollected,
         });
         return {
             collectEvent: (name) => events.collect([name]),
@@ -206,19 +212,20 @@ export class NesMazeView {
             },
             remembered: (place) => mazeObstacleMemory.has(place),
             checkLocation: ({ locationName, regionName }) => {
-                if (stepOfWalk(this, 'check')) { this.walk.check({ locationName, regionName }); return; }
+                if ((askWalk(this, 'check', { locationName, regionName }) ?? false) !== false) return;
                 dispatcher?.publish?.('system:locationCheck', { locationName, regionName }, { initialTarget: 'bottom' });
             },
             // S12 (⚖ the maintainer 2026-12-16 691fd225): the loop-mode gate, asked before an exit's move with the move's own
             // data, as the maze panel asks it (mazeRoomUI `_exitGate`); without the exit's name it would always say yes. No
             // loops module: nothing refuses.
             mayMove: (move) => {
+                const answer = askWalk(this, 'mayMove', move);
+                if (answer !== undefined) return answer;
                 const gate = centralRegistry?.getPublicFunction?.('loops', 'gateSubstrateAction');
                 return typeof gate !== 'function' || gate({ kind: 'move', regionName: move.sourceRegion, data: { ...move } }) !== false;
             },
-            moveRegion: (move) => {
-                if (stepOfWalk(this, 'move')) this.walk.move({ ...move });
-                else dispatcher?.publish?.('user:regionMove', { ...move }, { initialTarget: 'bottom' });
+            moveRegion: (move, { crossing = false } = {}) => {
+                if ((askWalk(this, 'move', { ...move, crossing }) ?? false) === false) dispatcher?.publish?.('user:regionMove', { ...move }, { initialTarget: 'bottom' });
                 // the dispatcher chain runs synchronously: the app's answer is where it has the player now
                 return getGameStateSingleton()?.getCurrentRegion?.() ?? null;
             },
@@ -341,6 +348,7 @@ export class NesMazeView {
             this.building = false;
             this.buildButton.disabled = false;
             this._renderStatus();
+            this.onBuilt?.();
         }
     }
 

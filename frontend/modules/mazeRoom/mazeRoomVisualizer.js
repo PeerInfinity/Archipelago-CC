@@ -33,6 +33,7 @@ import {
 } from './mazeRoomEngine.js';
 import { PlaybackClock } from '../shared/playbackClock.js';
 import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner } from './mazeAutopather.js';
+import { RomWalk } from './mazeRomWalk.js';
 import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
 
 const STEP_DELTAS = {
@@ -96,7 +97,15 @@ export class MazeRoomVisualizer {
         // HAND PLAY: called before anything that plans or moves. The panel hands over the room (`adoptRoomState`) when the
         // player changed it by hand since this walker last spoke, and answers true.
         takeHandPlay = null,
+        // THE NES VIEW: `() => the view | null`. While it answers one, the ROM makes the steps (`mazeRomWalk.js`).
+        romDrive = null,
+        // Called with (roomState, regionId) when the ROM's room was another one than this walker's, and is taken over.
+        onRoomRead = null,
     } = {}) {
+        this._romDrive = romDrive;
+        this._onRoomRead = onRoomRead;
+        this._romWalk = new RomWalk(this);
+        this._room = {}; // another object after every load, restart and reset
         this._takeHandPlay = takeHandPlay;
         this._apState = apState;
         // Checks this walker sent that Archipelago has not answered yet, oldest first.
@@ -228,6 +237,7 @@ export class MazeRoomVisualizer {
      * Archipelago stay.
      */
     restartAt(regionId, at) {
+        this._room = {};
         this._regionId = regionId ?? null;
         this._state = this._world ? this._freshState(this._world, this._regionId) : null;
         if (this._state) this._state.player_pos = { x: at.x, y: at.y };
@@ -253,6 +263,8 @@ export class MazeRoomVisualizer {
      * next tick plans to it again. "Stuck" was about the old room.
      */
     _catchUp() {
+        const rom = this._romDrive?.() ?? null;
+        if (rom) { this._romWalk.look(rom); return; }
         if (!this._takeHandPlay?.()) return;
         this._plan = [];
         this._planIdx = 0;
@@ -261,6 +273,7 @@ export class MazeRoomVisualizer {
 
     setWorld(world, regionId, { freshStart = false, spawnAt = null } = {}) {
         const same = this._world === world && this._regionId === regionId;
+        this._room = {};
         this._world = world ?? null;
         this._regionId = regionId ?? null;
         this._endWaiting();
@@ -303,6 +316,7 @@ export class MazeRoomVisualizer {
     }
 
     reset({ silent = false } = {}) {
+        this._room = {};
         this._halt();
         this._endWaiting();
         this._openChecks.clear();
@@ -334,12 +348,14 @@ export class MazeRoomVisualizer {
     _halt() {
         this._clock.stop();
         this._startedBy = null;
+        this._romWalk.halt();
     }
 
     /** Who started the walk under way: 'bot', or null. */
     startedBy() { return this._startedBy; }
 
     play(rateHz = DEFAULT_RATE_HZ, { by = null } = {}) {
+        this._romWalk.startOver();
         this._catchUp();
         if (this._completed || this._stuck) return;
         this._startedBy = by;
@@ -390,6 +406,7 @@ export class MazeRoomVisualizer {
 
     step({ by = null } = {}) {
         // Single-step regardless of clock state.
+        this._romWalk.startOver();
         this._startedBy = by;
         this._tick();
     }
@@ -399,6 +416,7 @@ export class MazeRoomVisualizer {
     }
 
     instant({ by = null } = {}) {
+        this._romWalk.startOver();
         this._catchUp();
         if (this._completed || this._stuck) return;
         this._startedBy = by;
@@ -406,7 +424,9 @@ export class MazeRoomVisualizer {
         let i = 0;
         const wasRunning = this._clock.isRunning();
         if (wasRunning) this._clock.stop();
-        while (!this._completed && !this._stuck && !this._waiting && i++ < SAFETY) {
+        const rom = this._romDrive?.() ?? null;
+        if (rom) this._romWalk.instant(rom);
+        else while (!this._completed && !this._stuck && !this._waiting && i++ < SAFETY) {
             this._tick();
         }
         // It goes on, at once, when Archipelago answers.
@@ -525,6 +545,22 @@ export class MazeRoomVisualizer {
         this._clearanceOpts = opts ?? null;
     }
 
+    /** THE NES VIEW: have the ROM's room here before somebody plans from it. Nothing in the JS view. */
+    lookAtRom() {
+        const rom = this._romDrive?.() ?? null;
+        if (rom) this._romWalk.look(rom);
+    }
+
+    /**
+     * THE NES VIEW: a console was built, or the panel has given up building one. A walk that waited for it begins: on the
+     * ROM, on the JS engine when the view is JS again; with no console in the NES view it ends and says why.
+     */
+    consoleBuilt() {
+        const rom = this._romDrive?.() ?? null;
+        if (rom?.building) return;
+        this._romWalk.consoleBuilt(rom);
+    }
+
     isRunning() { return this._clock.isRunning(); }
     isCompleted() { return this._completed; }
     isStuck() { return this._stuck; }
@@ -570,6 +606,14 @@ export class MazeRoomVisualizer {
         this._endWaiting();
         // "Stuck" was about the last walk: a new one plans again (and is stuck again when the level still refuses it).
         this._stuck = false;
+        if (this._romDrive?.() && !this._romWalk.knowsRoom()) {
+            // The ROM is on its way somewhere: the goal stays, and the next tick plans to it from the room as it is then.
+            this._target = { x, y, kind: 'walkTo', name };
+            this._plan = [];
+            this._planIdx = 0;
+            this._notifyChange();
+            return;
+        }
         if (x === this._state.player_pos.x && y === this._state.player_pos.y) {
             // Already on the target tile. Two cases:
             //   - It's a regular floor / location tile: nothing to do.
@@ -685,6 +729,8 @@ export class MazeRoomVisualizer {
             // automatically once the new region arrives.
             return;
         }
+        const rom = this._romDrive?.() ?? null;
+        if (rom) { this._romWalk.tick(rom); return; }
         this._catchUp();
         if (!this._world || !this._state || this._completed || this._stuck) {
             this._clock.stop();
@@ -692,35 +738,8 @@ export class MazeRoomVisualizer {
         }
         if (this._waiting) return; // Archipelago's next word ends it (`onApSnapshot`)
 
-        // A target with nothing planned to it: the player played by hand meanwhile (`_catchUp`).
-        if (this._target && this._planIdx >= this._plan.length) {
-            this._planAgain();
-            if (this._stuck || this._waiting || this._awaitingRegionLoad) return;
-        }
-        if (!this._target || this._planIdx >= this._plan.length) {
-            // Externally-controlled mode: an outer controller owns
-            // target selection. When the current leg is done we sit
-            // idle and let it issue the next walkToTile — no greedy
-            // fallback, no premature "completed" state.
-            if (this._externallyControlled) return;
-            this._pickAndPlan();
-            if (!this._target && this.hasOpenCheck()) {
-                this.waitForAp();
-                return;
-            }
-            if (!this._target) {
-                this._completed = true;
-                this._halt();
-                this._log.push({
-                    type: 'done',
-                    description: 'No further reachable targets in this region.',
-                });
-                this._notifyChange();
-                return;
-            }
-        }
-
-        const input = this._plan[this._planIdx];
+        const input = this._nextInput();
+        if (input === null) return;
         const oldPos = { ...this._state.player_pos };
         // ⛓ S2a: a WAIT takes the SAME path as every other input. The
         // private branch that used to sit here (turn += 1, its own log row,
@@ -809,6 +828,38 @@ export class MazeRoomVisualizer {
 
         this._publishSnapshot();
         this._notifyChange();
+    }
+
+    /** The input the walk makes next, planned first where there is no plan left; null when there is none now. */
+    _nextInput() {
+        // A target with nothing planned to it: the player played by hand meanwhile (`_catchUp`).
+        if (this._target && this._planIdx >= this._plan.length) {
+            this._planAgain();
+            if (this._stuck || this._waiting || this._awaitingRegionLoad) return null;
+        }
+        if (!this._target || this._planIdx >= this._plan.length) {
+            // Externally-controlled mode: an outer controller owns
+            // target selection. When the current leg is done we sit
+            // idle and let it issue the next walkToTile — no greedy
+            // fallback, no premature "completed" state.
+            if (this._externallyControlled) return null;
+            this._pickAndPlan();
+            if (!this._target && this.hasOpenCheck()) {
+                this.waitForAp();
+                return null;
+            }
+            if (!this._target) {
+                this._completed = true;
+                this._halt();
+                this._log.push({
+                    type: 'done',
+                    description: 'No further reachable targets in this region.',
+                });
+                this._notifyChange();
+                return null;
+            }
+        }
+        return this._plan[this._planIdx];
     }
 
     /** Plan to the same target from here. A controller's leg answers as `walkToTile` does; the walker's own picks another. */

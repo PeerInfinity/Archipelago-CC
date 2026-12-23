@@ -18,6 +18,7 @@
  *                                  moved by something else): read the room and plan again
  *                     `answers`: the exits and crossings the app answered meanwhile (`session.exitsAnswered`'s entries)
  *   whenReady(fn)     `fn('')` at the first frame the ROM is ready, at once if it is; `fn(why)` when it cannot be driven
+ *   turns()           how many inputs the ROM has read: a press called lost that came late after all shows here
  *   run()             frames, now, until the press is answered and the ROM is ready: Instant
  *
  * ⛔ No press while the console still goes where the app has the player (`session.following()`), during a scroll, or before the
@@ -79,6 +80,9 @@ export function createNesMazeDrive(s, { built, layout }) {
         return at('menu_open') ? 'menu' : '';
     };
     const settled = () => ['', 'menu'].includes(d.notReady());
+    d.turns = () => at16('inputs');
+    /** The room can be read now, and no press is under way. */
+    d.canRead = () => !flight && settled();
 
     d.readRoom = () => {
         if (!settled()) return null;

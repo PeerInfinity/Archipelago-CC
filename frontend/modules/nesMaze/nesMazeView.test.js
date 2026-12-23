@@ -85,7 +85,7 @@ describe('an automatic walk on the NES view (S21)', () => {
         drive.pressing = true;
         adapter.checkLocation(CHECK);
         expect(adapter.moveRegion(MOVE)).toBe('B');
-        expect([told, published.length]).toEqual([[CHECK, MOVE], 1]);
+        expect([told, published.length]).toEqual([[CHECK, { ...MOVE, crossing: false }], 1]);
         view.endWalk();
         adapter.moveRegion(MOVE);
         expect([told.length, published.length]).toEqual([2, 2]);

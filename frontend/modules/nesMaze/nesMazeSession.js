@@ -220,7 +220,7 @@ export function createNesMazeSession(o) {
      * (a loop reset the move set off) moved the player on. A crossing loads nothing the ROM would hear of.
      */
     function tellMove(move, { crossing = false } = {}) {
-        return heedLoads(() => app.moveRegion(move), crossing ? null : move.targetRegion);
+        return heedLoads(() => app.moveRegion(move, { crossing }), crossing ? null : move.targetRegion);
     }
     /** `tell` moves the app's player to `target` (null: with no load); any load but that one is followed. */
     function heedLoads(tell, target) {
@@ -410,9 +410,11 @@ export function createNesMazeSession(o) {
         parked = new Set(hand.filter((b) => parked.has(b)));
         emu.setButtons(hand.filter((b) => !parked.has(b))); // while a walk drives, each frame puts the walk's own instead
     };
+    /** S21: the drive to read the room with (`canRead`, `readRoom`, `turns`): the pad stays the player's. */
+    s.reader = () => (drive ??= createNesMazeDrive(s, { built, layout }));
     /** S21: an automatic walk plays the ROM from now on (nesMazeDrive.js), until `endDrive`. */
     s.startDrive = () => {
-        drive ??= createNesMazeDrive(s, { built, layout });
+        s.reader();
         if (!driving) drive.begin(hand);
         driving = drive;
         return drive;
