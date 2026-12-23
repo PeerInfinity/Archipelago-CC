@@ -1,0 +1,268 @@
+name: Seedling staircase shuffle — sample check
+
+# ⛓ A SAMPLE OF SHUFFLED SEEDS, GENERATED AND CHECKED.
+#
+# ⚖ the maintainer 2026-12-22 ("Sample in CI"): "A set of shuffled seeds is generated
+# and checked every night and whenever the rules change. A rare layout outside
+# the sample could still have a problem nobody has seen." Nothing checks a seed
+# when it is loaded, so this sample is the guard. The check itself is
+# scripts/procgen/sweep-seedling-apworld-shuffle.mjs (its header says what each
+# seed goes through); this file only picks the seeds and shows the answer.
+#
+#   nightly        12 seeds, 3 of them certified, other seeds every night
+#   js-land push   4 seeds, 1 certified, always seeds 2..5, when a path below moved
+#   dispatch       the numbers you type: a red night again, or a slice's early look
+#
+# The nightly is a SIGNAL, never landing evidence (.github/workflows/README.md
+# § Seedling staircase shuffle — sample check). ⛔ Writes no branch or ref.
+
+on:
+  push:
+    # The landing trains only: every rules change reaches main through one, so
+    # main (the same SHA again) and slice branches don't run it. A direct push
+    # to main is seen by the nightly only.
+    branches: ['js-land/**']
+    # ⛓ WHAT THE CHECK READS, as folder globs (an exact file list would go stale
+    # at the next new import). From a trace (2026-12-22) of every file Node and
+    # Python opened over ONE seed, plus ONE 1/60 shard of the certifier's
+    # worker: an import only another shard or layout reaches could be missing,
+    # and the nightly has no filter.
+    # Left out on purpose, though the run opens or copies them: every other
+    # world under worlds/ (loaded, but no part of this game's rules), the root
+    # client, server and GUI files (*Client.py, *Adjuster.py, MultiServer.py,
+    # Launcher.py, WebHost.py, kvui.py …), ModuleUpdate.py, meta.yaml, setup.py.
+    # `frontend/modules/shared` has no /** : it is a submodule, one pointer.
+    paths:
+      - 'worlds/seedling_playthrough/**'
+      - 'worlds/generic/**'
+      - 'worlds/spoiler_export_hook/**'
+      - 'worlds/json_tools_installer/**'
+      - 'worlds/*.py'
+      - 'BaseClasses.py'
+      - 'Fill.py'
+      - 'Generate.py'
+      - 'Main.py'
+      - 'Options.py'
+      - 'Utils.py'
+      - 'NetUtils.py'
+      - 'settings.py'
+      - 'entrance_rando.py'
+      - 'requirements.txt'
+      - 'json_tools_config.json'
+      - 'world_generator/**'
+      - 'exporter/**'
+      - 'rule_builder/**'
+      - 'scripts/test/player_folder.py'
+      - 'scripts/data/worldgen-package-recipes.json'
+      - 'scripts/procgen/sweep-seedling-apworld-shuffle.mjs'
+      - 'scripts/procgen/make-seedling-playthrough-rules.mjs'
+      - 'scripts/procgen/make-seedling-playthrough-maze.mjs'
+      - 'scripts/procgen/probe-seedling-whole-game-certify.mjs'
+      - 'scripts/procgen/census-seedling-er-doorways.mjs'
+      - 'scripts/procgen/seedling*.js'
+      - 'scripts/procgen/seedling-wallflyer-nohit-plans.json'
+      - 'scripts/procgen/argv*.js'
+      - 'scripts/procgen/maskComments.js'
+      - 'scripts/procgen/reference/lib.mjs'
+      - 'frontend/modules/flashPanel/*.js'
+      - 'frontend/modules/flashPanel/*.json'
+      - 'frontend/modules/flashPanel/atlases/**'
+      - 'frontend/modules/flashPanel/games/seedling.json'
+      - 'frontend/modules/seedlingDemo/**'
+      - 'frontend/modules/mazeRoom/**'
+      - 'frontend/modules/procgenPipeline/**'
+      - 'frontend/modules/procgenCore/**'
+      - 'frontend/modules/contentPacks/**'
+      - 'frontend/modules/packConcepts/**'
+      - 'frontend/modules/packStructure/**'
+      - 'frontend/modules/regionMarkingTool/**'
+      - 'frontend/modules/artLibrary/**'
+      - 'frontend/modules/textLibrary/**'
+      - 'frontend/modules/flashSubstrate/**'
+      - 'frontend/modules/shared'
+      - 'frontend/presets/seedling_playthrough/AP_1/**'
+      - '.github/workflows/seedling-shuffle-sample.yml'
+      - '!**/*.test.js'
+      - '!**/*.md'
+  schedule:
+    # 12:09 UTC = 04:09 PST (05:09 PDT in summer; not shifted for DST). After the
+    # two other nightlies (10:37 and 11:23). Odd minute: GitHub delays crons most at :00.
+    - cron: '9 12 * * *'
+  # Runs at the ref it is dispatched on; only a run at main is the nightly.
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: 'How many seeds'
+        default: '12'
+      first:
+        description: 'The first seed (2 or more: seed 1 is the original game). Empty = 2 + 12 x run number, like the nightly'
+        default: ''
+      certify:
+        description: 'How many of them, from the first, also go through the maze certifier'
+        default: '3'
+
+# Per ref: a second run waits behind the first, never cancels it.
+concurrency:
+  group: seedling-shuffle-sample-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sample:
+    name: Seedling shuffle sample
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6.0.2
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v6.2.0
+        with:
+          python-version: '~3.12.7'
+          check-latest: true
+
+      - name: Cache Python virtual environment
+        uses: actions/cache@v6.1.0
+        id: cache-venv
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-py3.12-${{ hashFiles('requirements.txt') }}
+
+      - name: Create virtual environment and install dependencies
+        if: steps.cache-venv.outputs.cache-hit != 'true'
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # The root-pin constraint is test-templates.yml's (see its comment there).
+      - name: Run ModuleUpdate
+        run: |
+          source .venv/bin/activate
+          grep -E '^[A-Za-z0-9_.-]+==[^ #]+' requirements.txt | sed 's/[[:space:]]*#.*//' > "$RUNNER_TEMP/root-pins.txt"
+          PIP_CONSTRAINT="$RUNNER_TEMP/root-pins.txt" python ModuleUpdate.py --yes
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6.4.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The run number rises with every run of this workflow and stays the same
+      # when a run is re-run: nights never share a seed (12 apart, 12 long), none
+      # reaches down to the push run's 2..5, and a red night re-run is the same
+      # night. A date would change under a re-run.
+      - name: Pick the seeds
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          SEEDS: ${{ inputs.seeds }}
+          FIRST: ${{ inputs.first }}
+          CERTIFY: ${{ inputs.certify }}
+        run: |
+          if [ "$EVENT" = push ]; then SEEDS=4; FIRST=2; CERTIFY=1; fi
+          SEEDS=${SEEDS:-12}
+          CERTIFY=${CERTIFY:-3}
+          FIRST=${FIRST:-$(( 2 + 12 * GITHUB_RUN_NUMBER ))}
+          for n in "$SEEDS" "$FIRST" "$CERTIFY"; do
+            [[ "$n" =~ ^[0-9]+$ ]] || { echo "::error::seeds, first and certify are whole numbers"; exit 2; }
+          done
+          echo "MEASURED: run number $GITHUB_RUN_NUMBER, $EVENT: --seeds=$SEEDS --first=$FIRST --certify=$CERTIFY"
+          { echo "seeds=$SEEDS"; echo "first=$FIRST"; echo "certify=$CERTIFY"; } >> "$GITHUB_OUTPUT"
+
+      # `shell: bash` = pipefail: the script's exit code is the step's, not tee's.
+      - name: Generate and check the sample
+        shell: bash
+        env:
+          SEEDS: ${{ steps.pick.outputs.seeds }}
+          FIRST: ${{ steps.pick.outputs.first }}
+          CERTIFY: ${{ steps.pick.outputs.certify }}
+        run: |
+          source .venv/bin/activate
+          mkdir -p shuffle-sample
+          S=$(date +%s)
+          rc=0
+          node scripts/procgen/sweep-seedling-apworld-shuffle.mjs --seeds="$SEEDS" --first="$FIRST" --certify="$CERTIFY" --out=shuffle-sample 2>&1 | tee shuffle-sample/sweep.log || rc=$?
+          echo "MEASURED: exit $rc in $(( $(date +%s) - S ))s"
+          exit $rc
+
+      # One line per seed. A name excused outside KNOWN_EXCUSED is marked NEW; it
+      # does not turn the job red (the script decides that).
+      - name: Summary
+        if: ${{ !cancelled() && steps.pick.outcome == 'success' }}
+        env:
+          SEEDS: ${{ steps.pick.outputs.seeds }}
+          FIRST: ${{ steps.pick.outputs.first }}
+          CERTIFY: ${{ steps.pick.outputs.certify }}
+          # rules-l16-stairs-moved removes the need for the second one.
+          KNOWN_EXCUSED: 'free arrival level_5__r1c1,free arrival level_16__r3c7'
+        run: |
+          python - <<'PY'
+          import json, os
+          env = os.environ
+          first, certify = int(env['FIRST']), int(env['CERTIFY'])
+          known = env['KNOWN_EXCUSED'].split(',')
+          script = 'node scripts/procgen/sweep-seedling-apworld-shuffle.mjs'
+          out = ['## Seedling staircase shuffle: sample check', '',
+                 f"`{env['GITHUB_SHA']}` on `{env['GITHUB_REF_NAME']}`, {env['SEEDS']} seeds from {first}, {certify} certified", '']
+          try:
+              with open('shuffle-sample/sweep-seedling-apworld-shuffle.json', encoding='utf-8') as f:
+                  data = json.load(f)
+          except FileNotFoundError:
+              out += ['**The check did not finish, so no seed has a verdict.** The end of its output:', '', '```']
+              try:
+                  with open('shuffle-sample/sweep.log', encoding='utf-8') as f:
+                      out += f.read().splitlines()[-30:]
+              except FileNotFoundError:
+                  out += ['(no output)']
+              out += ['```']
+          else:
+              new = set()
+              out += [f'- PROBLEM the pool: {p}' for p in data['setup']]
+              out += ['| Seed | Result | Rules compared | Certified | Excused by name | Repeat it |', '|---|---|---|---|---|---|']
+              for r in data['results']:
+                  names = []
+                  for name, rows in r['excused'].items():
+                      if name not in known:
+                          new.add(name)
+                      names.append(f"{'' if name in known else '**NEW** '}{name} ({rows} rows)")
+                  again = f"{script} --seeds=1 --first={r['seed']} --certify={int(r['seed'] < first + certify)}"
+                  certified = 'no' if r['accepted'] is None else f"yes ({r['accepted']} accepted)"
+                  verdict = f"**FAIL** ({len(r['problems'])})" if r['problems'] else 'OK'
+                  out.append(f"| {r['seed']} | {verdict} | {r['compared']} | {certified} | {', '.join(names) or 'none'} | `{again}` |")
+              for r in data['results']:
+                  if r['problems']:
+                      out += ['', f"**Seed {r['seed']}**", '', '```', *r['problems'][:40]]
+                      if len(r['problems']) > 40:
+                          out.append(f"… {len(r['problems']) - 40} more in the artifact")
+                      out.append('```')
+              for name in sorted(new):
+                  out += ['', f'⚠ **NEW excused name: {name}.** It is not in the known list ({", ".join(known)}). The job is not red for it; the rules owner should look.']
+                  print(f'::warning title=New excused name::{name}')
+          out += ['', 'The whole run again, in CI:', '', '```',
+                  f"gh workflow run seedling-shuffle-sample.yml -R {env['GITHUB_REPOSITORY']} --ref {env['GITHUB_REF_NAME']} -f seeds={env['SEEDS']} -f first={first} -f certify={certify}", '```']
+          text = '\n'.join(out) + '\n'
+          print(text)
+          with open(env['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as f:
+              f.write(text)
+          PY
+
+      - name: Upload the seeds and the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: seedling-shuffle-sample
+          path: shuffle-sample/
+          if-no-files-found: warn
+          retention-days: 30
+          # A re-run of the same run replaces the first attempt's files.
+          overwrite: true

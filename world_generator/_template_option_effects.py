@@ -8,7 +8,7 @@ generation time, and the export resolves them to constants like any other option
 ⛔ OPT-IN. With no block, ``option_count_bindings`` is empty and ``apply_option_effects`` returns the text it
 was given unchanged, so every existing package generates byte for byte as before.
 
-Two kinds:
+Three kinds:
 
 ``item_count`` ``{option, item, count}``
     Every ``Has(item, count)`` in the rules (the document's default count) becomes
@@ -20,10 +20,25 @@ Two kinds:
     of the location's canonical item and gains one ``item`` per location, and a non-randomized fill places
     ``item`` there.
 
-First user: Seedling Playthrough (``seals_required``, ``boss_location_items``).
+``entrance_shuffle`` ``{option, target_groups, exits, fixed}``
+    While ``option`` is on, ``connect_entrances`` shuffles the listed two-way exits among themselves with
+    Archipelago's generic entrance randomizer. ``exits`` is ``[{exit, reverse, group, label}]``: ``reverse`` is the
+    listed exit that leads back, ``label`` the spoiler's name for it. ``target_groups`` maps each group to the
+    groups it may join. ``fixed`` names the exits of the same kind that stay where they are. The package gets
+    ``_entrance_shuffle.py`` (``ext_template/``), which holds the mechanism. The shuffle is always coupled: there is
+    no field for it, and an unknown field is refused. It needs randomized items, and ``generate_early`` says so.
+
+First user: Seedling Playthrough (``seals_required``, ``boss_location_items``, ``shuffle_staircases``).
 """
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Mapping, Optional
+
+KINDS = ('item_count', 'location_items', 'entrance_shuffle')
+
+#: The package file an ``entrance_shuffle`` world gets, copied from ``ext_template/``.
+ENTRANCE_SHUFFLE_FILE = '_entrance_shuffle.py'
+
+ENTRANCE_SHUFFLE_FIELDS = {'kind', 'option', 'why', 'target_groups', 'exits', 'fixed'}
 
 
 def option_class_name(option: str) -> str:
@@ -34,8 +49,8 @@ def option_class_name(option: str) -> str:
 def _effects(effects: List[Dict[str, Any]], kind: str) -> List[Dict[str, Any]]:
     out = [e for e in effects or [] if e.get('kind') == kind]
     for e in effects or []:
-        if e.get('kind') not in ('item_count', 'location_items'):
-            raise ValueError(f"option_effects: unknown kind {e.get('kind')!r} (known: item_count, location_items)")
+        if e.get('kind') not in KINDS:
+            raise ValueError(f"option_effects: unknown kind {e.get('kind')!r} (known: {', '.join(KINDS)})")
     return out
 
 
@@ -48,6 +63,94 @@ def option_count_bindings(effects: List[Dict[str, Any]]) -> Dict[Any, str]:
             raise ValueError(f"option_effects: Has({e['item']!r}, {e['count']}) is bound to two options")
         out[key] = option_class_name(e['option'])
     return out
+
+
+def entrance_shuffle_of(effects: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The one ``entrance_shuffle`` effect, its shape checked, or None."""
+    found = _effects(effects, 'entrance_shuffle')
+    if not found:
+        return None
+    if len(found) > 1:
+        raise ValueError("option_effects: a world has one entrance_shuffle, not "
+                         + ', '.join(repr(e.get('option')) for e in found))
+    effect = found[0]
+    unknown = sorted(set(effect) - ENTRANCE_SHUFFLE_FIELDS)
+    if unknown:
+        raise ValueError(f"option_effects: entrance_shuffle has no field {', '.join(map(repr, unknown))} "
+                         f"(the shuffle is always coupled)")
+    rows = {row['exit']: row for row in effect['exits']}
+    groups = effect['target_groups']
+    problems = []
+    if len(rows) != len(effect['exits']):
+        problems.append('an exit is listed twice')
+    for name, row in rows.items():
+        back = rows.get(row['reverse'])
+        if name in effect['fixed']:
+            problems.append(f'{name!r} is both shuffled and fixed')
+        if back is None or back['reverse'] != name:
+            problems.append(f"{name!r} and its reverse {row['reverse']!r} are not a listed pair")
+        elif back['group'] not in groups.get(row['group'], []):
+            problems.append(f"{name!r} ({row['group']}) may not join its own reverse's group {back['group']!r}")
+    if problems:
+        raise ValueError('option_effects: entrance_shuffle: ' + '; '.join(problems))
+    return effect
+
+
+def check_entrance_shuffle(effects: List[Dict[str, Any]], exits: Mapping[str, Any]) -> None:
+    """Refuse an ``entrance_shuffle`` whose exits the world doesn't have, or whose pairs don't lead to each other
+    (``exits``: name -> an object with ``source_region`` and ``target_region``)."""
+    effect = entrance_shuffle_of(effects)
+    if effect is None:
+        return
+    problems = [f'no exit {name!r}' for name in [r['exit'] for r in effect['exits']] + list(effect['fixed'])
+                if name not in exits]
+    for row in effect['exits']:
+        there, back = exits.get(row['exit']), exits.get(row['reverse'])
+        if there and back and there.target_region != back.source_region:
+            problems.append(f"{row['exit']!r} doesn't lead to where {row['reverse']!r} leaves from")
+    if problems:
+        raise ValueError('option_effects: entrance_shuffle: ' + '; '.join(problems))
+
+
+def _weave_entrance_shuffle(text: str, effect: Dict[str, Any], class_name: str) -> str:
+    """``ENTRANCE_SHUFFLE``, the generate_early check, ``connect_entrances``, and no unshuffled rules document."""
+    option = effect['option']
+    rows = ''.join(f"        {{'exit': {r['exit']!r}, 'reverse': {r['reverse']!r},\n"
+                   f"         'group': {r['group']!r}, 'label': {r['label']!r}}},\n" for r in effect['exits'])
+    constant = f'''
+# Option effect: while {option} is on, these entrances are shuffled in pairs (_entrance_shuffle.py)
+ENTRANCE_SHUFFLE: Dict[str, Any] = {{
+    'option': {option!r},
+    'target_groups': {effect['target_groups']!r},
+    'exits': [
+{rows}    ],
+    'fixed': {list(effect['fixed'])!r},
+}}
+'''
+    text = _replace_once(text, 'from . import _spoiler_hook_client\n',
+                         f"from . import {ENTRANCE_SHUFFLE_FILE[:-len('.py')]}, _spoiler_hook_client\n", 'client import')
+    text = _replace_once(text, f'\n\nclass {class_name}Web(WebWorld):',
+                         f'\n{constant}\n\nclass {class_name}Web(WebWorld):', 'WebWorld class')
+    text = _replace_once(text, '        self._check_option_effects()\n',
+                         '        self._check_option_effects()\n'
+                         '        _entrance_shuffle.check_options(self, ENTRANCE_SHUFFLE)\n', 'option effect check')
+    text = _replace_once(text, '    def create_items(self) -> None:', f'''    def connect_entrances(self) -> None:
+        """Shuffle the entrances ENTRANCE_SHUFFLE lists, while its option is on."""
+        self._entrance_shuffle_pairs: List[tuple] = []
+        if self.options.{option}.value:
+            # The randomizer asks whether the goal can be reached, and generate_basic, which says what the goal
+            # is, comes after this step. It may run twice.
+            self.generate_basic()
+            self._entrance_shuffle_pairs = _entrance_shuffle.shuffle_entrances(self, ENTRANCE_SHUFFLE)
+
+    def create_items(self) -> None:''', 'create_items')
+    return _replace_once(text, '        raw = pkgutil.get_data(__name__, "_worldgen_rules.json")\n', f'''        if self.options.{option}.value:
+            # The package's document has the entrances where they were: sent, it would give the client wrong logic.
+            data["worldgen_rules_omitted"] = {{"reason": "{option} is on, and this world's rules file has the "
+                                                        "entrances unshuffled"}}
+            return data
+        raw = pkgutil.get_data(__name__, "_worldgen_rules.json")
+''', 'embedded rules read')
 
 
 def _replace_once(text: str, old: str, new: str, what: str) -> str:
@@ -172,4 +275,7 @@ OPTION_LOCATION_ITEMS: List[tuple] = [
                              '        option_items = self._option_location_items()\n' + anchor
                              + '            item_name = option_items.get(location_name, item_name)\n',
                              'original placement loop')
+    shuffle = entrance_shuffle_of(effects)
+    if shuffle:
+        text = _weave_entrance_shuffle(text, shuffle, class_name)
     return text
