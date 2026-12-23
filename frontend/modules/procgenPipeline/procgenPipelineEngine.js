@@ -5350,10 +5350,11 @@ export function dropRebuiltExitsPlaced(grid) {
 
 /**
  * The substrate a node's room is really in. A room from a pack or a region atlas has its source's id in the tree
- * (`library:<id>`, `atlas:<game>`), which no substrate has: the room's own is in its sidecar.
+ * (`library:<id>`, `atlas:<game>`), which no substrate has: the room's own is in its sidecar (undefined in a damaged
+ * file without it; the rebuild refuses that by name).
  */
 const isSourceRoom = (node) => isLibrarySourceId(node.substrate) || isAtlasSourceId(node.substrate);
-const roomSubstrateOf = (node, sidecar) => (isSourceRoom(node) ? sidecar.substrate : node.substrate);
+const roomSubstrateOf = (node, sidecar) => (isSourceRoom(node) ? sidecar?.substrate : node.substrate);
 
 /**
  * Give a rebuilt pack or atlas room back what its payload doesn't hold: each place's name and item, and the rules of its
@@ -5592,7 +5593,7 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
         revisitRatio: opts.revisitRatio ?? 0.25,
         substrateQuotas,
         // a kind of room, as the panel's own setting is: not the pack a start room came from
-        startSubstrate: root ? roomSubstrateOf(root, sidecars[nodeRegionId(root)]) ?? null : null,
+        startSubstrate: (root?.cell ? roomSubstrateOf(root, sidecars[nodeRegionId(root)]) : root?.substrate) ?? null,
         sphereCount: plan.spheres.length,
         victoryItem,
         exclusiveSpheres: {},

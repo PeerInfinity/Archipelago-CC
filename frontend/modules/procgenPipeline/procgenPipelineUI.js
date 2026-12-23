@@ -923,7 +923,7 @@ export class ProcgenPipelineUI {
         };
         const regionCount = countOf(playerId);
         const refusal = sphereRebuildRefusal(jsonData, { playerId, taken: true })
-            ?? unloadableMapSentence(jsonData.procgen_metadata[playerId].sphere_tree.nodes.map((n) => n.substrate));
+            ?? unloadableMapSentence((jsonData.procgen_metadata[playerId].sphere_tree.nodes ?? []).map((n) => n.substrate));
         const carried = carriedPlayer == null ? null : String(carriedPlayer);
         const adopted = `Adopted ${this.topDownSourceLabel}`;
         const lead = carried !== null && carried !== playerId

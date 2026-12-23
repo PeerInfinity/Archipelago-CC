@@ -307,6 +307,34 @@ describe('a world with rooms that can\'t be read back', () => {
         expect(p._handoffAnswer(file)).toMatch(/It cannot be appended to — this world has Bounce Demo and Cloudberry Kingdom rooms, and those can't be read back from a finished file yet\.$/);
     });
 
+    it('a damaged file is refused with a line of its own, in loading and in the hand-off', async () => {
+        const file = await worldWith([MAZE], (f) => sourcesIn(f).has(idOf(MAZE)));
+        const { cell } = file.procgen_metadata['1'].sphere_tree.nodes.find((n) => n.substrate === idOf(MAZE));
+        const sidecars = file.preset_sidecars['1'];
+        const room = Object.keys(sidecars).find((id) => sidecars[id].grid_cell.gx === cell.gx && sidecars[id].grid_cell.gy === cell.gy);
+        delete sidecars[room];
+        const missing = `region ${room} missing from preset_sidecars`;
+        expect(load(file).message).toBe(`ERROR loading world.json: rebuildEnvelopeFromRulesJson: ${missing}`);
+        const p = panel();
+        p.topDownSourceLabel = 'hand-off';
+        expect(p._handoffAnswer(file)).toContain(`It cannot be appended to — rebuildEnvelopeFromRulesJson: ${missing}`);
+        // beside a room that can't be read back, the missing one is still what is said
+        const beside = structuredClone(file);
+        beside.procgen_metadata['1'].sphere_tree.nodes.find((n) => n.cell && n.substrate === 'maze').substrate = 'bounce';
+        expect(load(beside).message).toContain(missing);
+    });
+
+    it('a file that isn\'t JSON, or no finished world, is refused with a line', () => {
+        const p = panel();
+        for (const text of ['no JSON', 'null', '[]', '{}', JSON.stringify({ regions: { 1: {} } }), JSON.stringify({ procgen_metadata: {} }),
+            JSON.stringify({ procgen_metadata: { 1: { driver: 'sphere-growth' } } })]) {
+            p.message = '';
+            p._loadEnvelopeFile(text, 'world.json');
+            expect(p.message, text).toMatch(/^ERROR loading world\.json: ./);
+            expect(p._stepState, text).toBeUndefined();
+        }
+    });
+
     it('another reason keeps its own line', () => {
         const file = structuredClone(preset('concept_maze/AP_1/AP_1'));
         delete file.procgen_metadata['1'].sphere_tree;

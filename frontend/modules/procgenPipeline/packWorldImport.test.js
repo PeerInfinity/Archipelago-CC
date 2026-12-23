@@ -175,6 +175,14 @@ describe('a finished world with rooms from a pack', () => {
         expect(sourcePlaces(rulesJson).find((l) => l.name === place.name).access_rule).toEqual(rule);
     });
 
+    it('a start room without a place on the grid doesn\'t stop the loading', () => {
+        const file = structuredClone(files['one pack'][0]);
+        const root = file.procgen_metadata['1'].sphere_tree.nodes.find((n) => n.parent == null);
+        delete root.cell;
+        delete root.region_id;
+        expect(open(file).config.startSubstrate).toBe(root.substrate);
+    });
+
     it('the world of another player slot is read from that slot', () => {
         const file = structuredClone(files['one pack'][0]);
         for (const map of Object.values(file)) {
