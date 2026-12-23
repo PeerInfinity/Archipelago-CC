@@ -68,13 +68,9 @@
  * save hands back the ORIGINAL payload verbatim (`mazeRegionRoundTrip`'s view-only save) — never a re-serialisation of a
  * capture that drops its level-world fields. MEASURED: the door opens 1,192 and refuses 0.
  *
- * ── ⛓⛓ S5 maze-panel-edit-in-lab: CONNECTED TO A SERVER (⚖ the maintainer 2026-12-23) ─────────
- * A room that can be edited is not changed while connected, whichever came first:
- *   · the press is refused (`CONNECTED_REFUSAL_TEXT`); a Seedling room opens as usual, since the lab only shows it;
- *   · a CLOSE while connected uses nothing and keeps the changes: the next open starts from them (`lastSaved`);
- *   · on connecting, `putBackChangedRooms` puts every room changed earlier back as it was loaded, and keeps its changes.
- * ⚠ A player who already walked through a change into another room stays there.
- * The panel only calls: `pressEditInLab`, `putBackChangedRooms`, `forgetReplacedRooms`; the sentences are here too.
+ * ── ⛓⛓ S5 maze-panel-edit-in-lab: ONE RULE (⚖ the maintainer 2026-12-23, "what is simplest") ─────────
+ * Connected to a server or not, the button opens the room and CLOSE brings the change into the game. The panel calls
+ * `pressEditInLab` and says `loadedRoomDoneText`; the sentences are here.
  *
  * ⛔ IMPORTS: no panel, no `mazeRoom/index.js`, no `mazeRoomLibrary.js` (which imports `index.js` → `mazeRoomUI.js`):
  * the panel is a PARAMETER and the deserializer comes off the registry at call time, so there is no cycle back into
@@ -105,59 +101,24 @@ const ITEM_LIB = 'itemLib';
  */
 const lastSaved = new WeakMap();
 
-/**
- * ⛓ The rooms changed since their world was loaded: world object → `{regionId, playing, original}`. `playing` is the
- * payload the room is played from now, `original` the loaded one with the world's own fields (`{payload, fields}`).
- * While connected `playing` is the original, and `lastSaved` still holds the changes.
- */
-const changedRooms = new Map();
-
 /** ⛓ The room open in the lab through this door: `{world, res}`, or null. The lab holds one room at a time. */
 let openRoom = null;
 
-/** ⛓ The panel's two answers. A panel without them is not connected, and its room is still the loaded one. */
-const isConnected = (panel) => panel.isConnectedToServer?.() === true;
+/** ⛓ The panel's answer: does the loaded world still hold this room object? A panel without one: yes. */
 const isStillLoaded = (panel, world) => panel.holdsLoadedWorld?.(world) !== false;
 
 /* ── The panel's sentences (⚖ the maintainer 2026-12-23, exactly these) ── */
-export const CONNECTED_REFUSAL_TEXT = "You are connected, so this room can't be changed.";
+export const LAB_NOT_OPENED_TEXT = 'The maze lab did not open. Open "Maze Procgen Lab" from the Modules panel, '
+    + 'then press Edit in Maze Lab ▸ again.';
 export const VIEW_ONLY_ROOM_TEXT = 'This room comes from a Seedling level, so the maze lab only shows it. '
     + "You can make a copy there; a copy doesn't change this game.";
 export const openInLabText = (name) => `"${name}" is open in the maze lab. Press CLOSE there to bring your changes back.`;
 export const changedText = (name) => `"${name}" now has your changes from the maze lab. They last until a world is loaded again.`;
 export const unchangedText = (name) => `"${name}" was not changed.`;
 export const otherWorldText = (name) => `Your changes to "${name}" were not used, because another world was loaded.`;
-export const keptWhileConnectedText = (name) => `You are connected, so your changes to "${name}" are not used. `
-    + 'They are kept: disconnect, press Edit in Maze Lab ▸, then CLOSE, and they are back.';
-
-/**
- * ⛓ Forget the changed rooms of a world that is no longer loaded. For the panel to call when a world is loaded; a room
- * the loaded world still holds is kept, so the order of the load's events does not matter.
- */
-export function forgetReplacedRooms(panel) {
-    for (const world of [...changedRooms.keys()]) if (!isStillLoaded(panel, world)) changedRooms.delete(world);
-}
-
-/**
- * ⛓⛓ ON CONNECTING (⚖ the maintainer 2026-12-23): every changed room of the loaded world is as it was loaded, and its changes
- * are kept: the next open starts from them. For the panel to call once the login is applied; a second call finds nothing.
- * @returns {{regionId: string, world: object, text: string}[]} the rooms put back, each with its sentence
- */
-export function putBackChangedRooms(panel) {
-    forgetReplacedRooms(panel);
-    const back = [];
-    for (const [world, room] of changedRooms) {
-        if (bytes(room.playing) === bytes(room.original.payload)) continue;
-        panel.adoptRoomFromLab(world, room.original.fields);
-        room.playing = room.original.payload;
-        back.push({ regionId: room.regionId, world, text: keptWhileConnectedText(room.regionId) });
-    }
-    return back;
-}
 
 /** ⛔ TEST-ONLY, and named so. */
 export function _resetDoorForTests() {
-    changedRooms.clear();
     openRoom = null;
 }
 
@@ -325,9 +286,8 @@ function carrierOf(sidecars, regionId) {
  * @returns {{ok: boolean, why?: string, regionId?: string, note?: string, text?: string, again?: boolean, close: () => void}}
  *   `text`: the panel's sentence while the room is open. `again`: that room was open already, and the lab came forward.
  *
- * ⛓ The panel answers two more questions, each optional: `isConnectedToServer()` (a room that can be edited is refused, and
- * a CLOSE while connected keeps the changes without using them) and `holdsLoadedWorld(world)` (does the loaded world
- * still hold this room object?).
+ * ⛓ The panel answers one more question, optional: `holdsLoadedWorld(world)`, does the loaded world still hold this room
+ * object?
  */
 export function openLoadedRoomInLab(panel, {
     bus = null, transport = null, registry = substrateRegistry, onDone = null,
@@ -361,7 +321,6 @@ export function openLoadedRoomInLab(panel, {
 
     const loaded = carrier.entry.playable_payload;
     const viewOnly = isDerivedPayload(loaded);
-    if (!viewOnly && isConnected(panel)) return refuse(CONNECTED_REFUSAL_TEXT);
     if (openRoom?.world === world) {
         openRoom.res.raise();
         return { ...openRoom.res, regionId, again: true };
@@ -406,13 +365,8 @@ export function openLoadedRoomInLab(panel, {
                 done({ ok: false, regionId, why: `the Maze Lab's save of "${regionId}" was refused — ${e.message}` });
                 return;
             }
-            // ⛓ Against the room IN PLAY, not the one the lab opened: after a disconnect the lab opens the kept changes,
-            //   and a CLOSE without a further edit brings them back.
-            const playing = changedRooms.get(world)?.playing ?? loaded;
-            if (bytes(next) === bytes(playing)) {
-                // ⛓ A close that gives the room in play is a NO-OP: the room is not touched at all. Kept changes that
-                //   were undone in the lab are not kept any longer.
-                if (bytes(next) !== bytes(payload)) lastSaved.set(world, next);
+            if (bytes(next) === bytes(payload)) {
+                // ⛓ An unedited close is a NO-OP: the room is not touched at all.
                 done({ ok: true, regionId, changed: false });
                 return;
             }
@@ -420,14 +374,8 @@ export function openLoadedRoomInLab(panel, {
                 done({ ok: false, regionId, why: otherWorldText(regionId) });
                 return;
             }
-            lastSaved.set(world, next);
-            if (isConnected(panel)) {
-                done({ ok: false, regionId, why: keptWhileConnectedText(regionId) });
-                return;
-            }
-            const room = changedRooms.get(world) ?? { original: { payload: loaded, fields: { ...world } } };
-            changedRooms.set(world, { ...room, regionId, playing: next }); // before the adoption, which draws the panel
             panel.adoptRoomFromLab(world, nextWorld);
+            lastSaved.set(world, next);
             done({ ok: true, regionId, changed: true });
         },
     });
@@ -451,27 +399,19 @@ export function loadedRoomDoneText({ ok, regionId, changed, why }) {
 
 /**
  * ⛓⛓ THE PRESS: the lab's tab is opened again when it was closed (`ensureRoomEditorHost`, as for the lab's other doors),
- * then the room. A press that is refused while connected opens no tab.
+ * then the room.
  * @param {object} panel
  * @param {object} [o]  `openLoadedRoomInLab`'s, and `host`: what `ensureRoomEditorHost` takes (tests)
  * @returns {Promise<object>} `openLoadedRoomInLab`'s answer, or the refusal of the lab's tab
  */
 export async function pressEditInLab(panel, { host = {}, ...o } = {}) {
-    const early = refusalWhileConnected(panel);
-    if (early) return early;
     let ready;
     try {
         ready = await ensureRoomEditorHost(SUBSTRATE, host);
     } catch (e) {
-        return refuse(e.message); // creating the tab threw: an answer, never a press that says nothing
+        ready = { ok: false, why: e.message }; // creating the tab threw: an answer, never a press that says nothing
     }
-    return ready.ok ? openLoadedRoomInLab(panel, o) : ready;
-}
-
-/** ⛓ The refusal a press gets while connected, for a room of the loaded rules that could be edited; else null. */
-function refusalWhileConnected(panel) {
-    const room = panel?.loadedRoomForLab?.() ?? null;
-    if (!room || !isConnected(panel)) return null;
-    const carrier = carrierOf(room.rules?.preset_sidecars?.[String(room.player ?? '1')], room.regionId);
-    return carrier && !isDerivedPayload(carrier.entry.playable_payload) ? refuse(CONNECTED_REFUSAL_TEXT) : null;
+    if (ready.ok) return openLoadedRoomInLab(panel, o);
+    console.error('[mazeRoom] the maze lab did not open:', ready.why);
+    return refuse(LAB_NOT_OPENED_TEXT);
 }

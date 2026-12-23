@@ -26,9 +26,9 @@ import { truthCells } from './mazeDerivationStatus.fixture.js';
 import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { COLORS } from './mazeRoomRender.js';
 import {
-    CONNECTED_REFUSAL_TEXT, VIEW_ONLY_ROOM_TEXT, _lastSavedPayloadOf, _resetDoorForTests, changedText, correctSavedPayload,
-    forgetReplacedRooms, keptWhileConnectedText, labLoadRefusal, labRoundTrip, loadedRoomDoneText, openInLabText,
-    openLoadedRoomInLab, otherWorldText, pressEditInLab, putBackChangedRooms, roomBaseline, unchangedText,
+    LAB_NOT_OPENED_TEXT, VIEW_ONLY_ROOM_TEXT, _lastSavedPayloadOf, _resetDoorForTests, changedText, correctSavedPayload,
+    labLoadRefusal, labRoundTrip, loadedRoomDoneText, openInLabText,
+    openLoadedRoomInLab, otherWorldText, pressEditInLab, roomBaseline, unchangedText,
 } from './mazeLoadedRoomDoor.js';
 import { stampLibraryIdentity, validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
@@ -742,21 +742,19 @@ describe('F6 lab-maze-hazards: a block and a place where it sinks, made in the l
 
 /* ══════════════════════════════════════════════════════════════════════ */
 
-describe('⛓⛓ S5 maze-panel-edit-in-lab: the press, the connection and another world', () => {
+describe('⛓⛓ S5 maze-panel-edit-in-lab: the press, the close and another world', () => {
     const PM = 'procgen_maze/AP_1/AP_1_rules.json';
     const SPM = 'seedling_playthrough_maze/AP_1/AP_1_rules.json';
     const pmRegions = () => Object.keys(rulesOf(PM).preset_sidecars['1']);
     const payloadIn = (rules, region) => rules.preset_sidecars['1'][region].playable_payload;
     beforeEach(() => _resetDoorForTests());
 
-    /** A panel whose connection and loaded world the row sets, as the app's panel answers them. */
-    function onlinePanel(rel, region, { panel = null } = {}) {
-        const rules = rulesOf(rel);
-        const p = panelOn(rules, region);
-        const net = panel?.net ?? { on: false, gone: new Set() };
-        p.isConnectedToServer = () => net.on;
-        p.holdsLoadedWorld = (world) => !net.gone.has(world);
-        return Object.assign(p, { net });
+    /** A panel that answers whether the loaded world still holds its room, as the app's does; `gone` holds those it lost. */
+    function loadedPanel(rel, region) {
+        const panel = panelOn(rulesOf(rel), region);
+        const gone = new Set();
+        panel.holdsLoadedWorld = (world) => !gone.has(world);
+        return Object.assign(panel, { gone });
     }
     /** Press, and hold the room open in the lab; `close(edit)` is the reader's CLOSE. */
     function openHeld(panel) {
@@ -781,154 +779,30 @@ describe('⛓⛓ S5 maze-panel-edit-in-lab: the press, the connection and anothe
             },
         };
     }
-    const fieldsOf = (world) => ({ ...world });
-
-    it('changed offline, then connected: the room is as it was loaded, and its changes come back after a disconnect', () => {
+    it('an edit and its CLOSE: the sentence of a changed room; without an edit, of an unchanged one', () => {
         const [region] = pmRegions();
-        const panel = onlinePanel(PM, region);
-        const { world } = panel;
-        const { x, y, at } = freeFloorCell(payloadIn(rulesOf(PM), region));
-        const asLoaded = fieldsOf(world);
-        const { results } = drive(panel, paintWall(x, y));
-        expect(loadedRoomDoneText(results[0])).toBe(changedText(region));
-        const changed = _lastSavedPayloadOf(world);
-        expect(world.tiles[at]).toBe(changed.tiles[at]);
-
-        panel.net.on = true;
-        expect(putBackChangedRooms(panel)).toEqual([{ regionId: region, world, text: keptWhileConnectedText(region) }]);
-        expect(panel.world).toBe(world);
-        // (the engine's own lazy lookup, `_exitsByPos`, may have been built meanwhile, from these same exits)
-        expect(Object.keys(world).filter((k) => !k.startsWith('_')).sort()).toEqual(Object.keys(asLoaded).filter((k) => !k.startsWith('_')).sort());
-        for (const k of Object.keys(asLoaded)) expect(world[k], k).toBe(asLoaded[k]);
-        expect(putBackChangedRooms(panel)).toEqual([]); // a second login has nothing to put back
-        expect(openLoadedRoomInLab(panel).why).toBe(CONNECTED_REFUSAL_TEXT);
-
-        // ⛔ disconnect, press, CLOSE without a new edit: compared with the room in play, so the changes are back
-        panel.net.on = false;
-        const again = drive(panel);
-        expect(again.results).toEqual([{ ok: true, regionId: region, changed: true }]);
-        expect(loadedRoomDoneText(again.results[0])).toBe(changedText(region));
-        expect(bytes(_lastSavedPayloadOf(world))).toBe(bytes(changed));
-        expect(world.tiles[at]).toBe(changed.tiles[at]);
-        // …and the next login puts it back again
-        panel.net.on = true;
-        expect(putBackChangedRooms(panel).map((r) => r.regionId)).toEqual([region]);
-        expect(world.tiles[at]).toBe(asLoaded.tiles[at]);
-    });
-
-    it('changed, connected, disconnected, changed again, connected again: the loaded room is back, byte for byte', () => {
-        const rules = rulesOf(PM);
-        const region = pmRegions().find((r) => payloadIn(rules, r).obstacles?.length > 0);
-        const original = payloadIn(rules, region);
-        const panel = onlinePanel(PM, region);
-        const { world } = panel;
-        const fresh = deserialize(original);
-        const captured = (w) => bytes(LAB_CAPTURE_DEPS.serialize(w, LAB_CAPTURE_DEPS.extract(w, { regionId: region })));
-        const loaded = captured(fresh);
-        const expectLoaded = () => {
-            expect(captured(world)).toBe(loaded);
-            for (const k of Object.keys(fresh)) if (!k.startsWith('_')) expect(world[k], k).toEqual(fresh[k]);
-        };
-        const cells = [freeFloorCell(original)];
-        cells.push(freeFloorCell(original, [`${cells[0].x},${cells[0].y}`]));
-        const door = original.obstacles[0];
-        const edits = [
-            // a tile, and an entry of a map the loaded world holds
-            (room) => {
-                paintWall(cells[0].x, cells[0].y)(room);
-                expect(room.apply({ op: 'clearEntity', x: door.x, y: door.y }).ok).toBe(true);
-            },
-            paintWall(cells[1].x, cells[1].y),
-        ];
-        for (const edit of edits) {
-            panel.net.on = false;
-            expect(drive(panel, edit).results).toEqual([{ ok: true, regionId: region, changed: true }]);
-            expect(captured(world)).not.toBe(loaded);
-            panel.net.on = true;
-            expect(putBackChangedRooms(panel)).toHaveLength(1);
-            expectLoaded();
-        }
-    });
-
-    it('connected while the room is open in the lab: CLOSE uses nothing and keeps the work', () => {
-        const [region] = pmRegions();
-        const panel = onlinePanel(PM, region);
-        const { x, y, at } = freeFloorCell(payloadIn(rulesOf(PM), region));
-        const before = fieldsOf(panel.world);
+        const panel = loadedPanel(PM, region);
+        const { x, y } = freeFloorCell(payloadIn(rulesOf(PM), region));
         const held = openHeld(panel);
         expect(held.res.text).toBe(openInLabText(region));
-        panel.net.on = true;
-        const [r] = held.close(paintWall(x, y));
-        expect(r).toEqual({ ok: false, regionId: region, why: keptWhileConnectedText(region) });
-        expect(fieldsOf(panel.world)).toEqual(before);
-        panel.net.on = false;
-        expect(drive(panel).results).toEqual([{ ok: true, regionId: region, changed: true }]);
-        expect(panel.world.tiles[at]).not.toBe(before.tiles[at]);
+        expect(loadedRoomDoneText(held.close(paintWall(x, y))[0])).toBe(changedText(region));
+        expect(loadedRoomDoneText(openHeld(panel).close()[0])).toBe(unchangedText(region));
     });
 
-    it('kept changes that are undone in the lab are not kept any longer', () => {
+    it('another world was loaded before CLOSE: not used, and said', () => {
         const [region] = pmRegions();
-        const panel = onlinePanel(PM, region);
-        const original = payloadIn(rulesOf(PM), region);
-        const { x, y } = freeFloorCell(original);
-        drive(panel, paintWall(x, y));
-        panel.net.on = true;
-        putBackChangedRooms(panel);
-        panel.net.on = false;
-        const back = drive(panel, (room) => expect(room.apply({ op: 'setTile', x, y, tile: 'floor' }).ok).toBe(true));
-        expect(back.results).toEqual([{ ok: true, regionId: region, changed: false }]);
-        expect(loadedRoomDoneText(back.results[0])).toBe(unchangedText(region));
-        expect(drive(panel).results).toEqual([{ ok: true, regionId: region, changed: false }]);
-        expect(bytes(_lastSavedPayloadOf(panel.world))).toBe(bytes(original));
-    });
-
-    it('two changed rooms are both put back, each with its own sentence; an unchanged one is not named', () => {
-        const [a, b, c] = pmRegions();
-        const first = onlinePanel(PM, a);
-        const second = onlinePanel(PM, b, { panel: first });
-        const third = onlinePanel(PM, c, { panel: first });
-        for (const p of [first, second]) {
-            const { x, y } = freeFloorCell(p.world === first.world ? payloadIn(rulesOf(PM), a) : payloadIn(rulesOf(PM), b));
-            drive(p, paintWall(x, y));
-        }
-        drive(third);
-        expect(putBackChangedRooms(first).map((r) => r.text)).toEqual([keptWhileConnectedText(a), keptWhileConnectedText(b)]);
-    });
-
-    it('another world was loaded before CLOSE: not used, and said; the changed rooms of the old world are forgotten', () => {
-        const [region] = pmRegions();
-        const panel = onlinePanel(PM, region);
+        const panel = loadedPanel(PM, region);
         const { x, y } = freeFloorCell(payloadIn(rulesOf(PM), region));
         const adopt = vi.spyOn(panel, 'adoptRoomFromLab');
         const held = openHeld(panel);
-        panel.net.gone.add(panel.world);
+        panel.gone.add(panel.world);
         expect(held.close(paintWall(x, y))).toEqual([{ ok: false, regionId: region, why: otherWorldText(region) }]);
         expect(adopt).not.toHaveBeenCalled();
-
-        const other = onlinePanel(PM, region);
-        drive(other, paintWall(x, y));
-        forgetReplacedRooms(other); // the loaded world still holds the room: kept
-        other.net.on = true;
-        expect(putBackChangedRooms(other)).toHaveLength(1);
-        other.net.on = false;
-        drive(other);
-        other.net.gone.add(other.world);
-        forgetReplacedRooms(other);
-        other.net.gone.clear();
-        expect(putBackChangedRooms(other)).toEqual([]);
+        expect(_lastSavedPayloadOf(panel.world)).toBeNull();
     });
 
-    it('an unedited CLOSE says so, connected or not', () => {
-        const [region] = pmRegions();
-        const panel = onlinePanel(PM, region);
-        const held = openHeld(panel);
-        panel.net.on = true;
-        expect(loadedRoomDoneText(held.close()[0])).toBe(unchangedText(region));
-    });
-
-    it('a Seedling room opens while connected, says that the lab only shows it, and its CLOSE changes nothing', () => {
-        const panel = onlinePanel(SPM, 'level_6');
-        panel.net.on = true;
+    it('a Seedling room opens, says that the lab only shows it, and its CLOSE changes nothing', () => {
+        const panel = loadedPanel(SPM, 'level_6');
         const held = openHeld(panel);
         expect([held.res.ok, held.res.text]).toEqual([true, VIEW_ONLY_ROOM_TEXT]);
         expect(held.close()).toEqual([{ ok: true, regionId: 'level_6', changed: false }]);
@@ -936,7 +810,7 @@ describe('⛓⛓ S5 maze-panel-edit-in-lab: the press, the connection and anothe
 
     it('the same room pressed again: the lab comes forward, nothing is sent, and CLOSE still answers once', () => {
         const [region] = pmRegions();
-        const panel = onlinePanel(PM, region);
+        const panel = loadedPanel(PM, region);
         const held = openHeld(panel);
         const sent = held.lab.transport.record;
         held.lab.transport.raise.mockClear();
@@ -948,22 +822,19 @@ describe('⛓⛓ S5 maze-panel-edit-in-lab: the press, the connection and anothe
         expect(openHeld(panel).res.again).toBeUndefined();
     });
 
-    it('the press opens the lab\'s tab when there is none; refused while connected, it opens no tab', async () => {
+    it('the press opens the lab\'s tab when there is none; a tab that does not come, or throws, is said', async () => {
         const [region] = pmRegions();
-        const panel = onlinePanel(PM, region);
+        const panel = loadedPanel(PM, region);
         const enableModule = vi.fn(async () => {});
         const host = { api: { enableModule }, timeoutMs: 0, sleep: async () => {} };
-        panel.net.on = true;
-        expect((await pressEditInLab(panel, { host })).why).toBe(CONNECTED_REFUSAL_TEXT);
-        expect(enableModule).not.toHaveBeenCalled();
-        panel.net.on = false;
-        const res = await pressEditInLab(panel, { host });
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const press = async () => { const { ok, why } = await pressEditInLab(panel, { host }); return { ok, why }; };
+        expect(await press()).toEqual({ ok: false, why: LAB_NOT_OPENED_TEXT }); // the row's module manager mounts nothing
         expect(enableModule).toHaveBeenCalledTimes(1);
-        expect(res.ok).toBe(false); // the row's module manager mounts nothing, and that is said
-        expect(res.why).toMatch(/did not appear/);
-        // creating the tab throws: still an answer
         enableModule.mockRejectedValueOnce(new Error('no layout'));
-        expect(await pressEditInLab(panel, { host })).toMatchObject({ ok: false, why: 'no layout' });
+        expect(await press()).toEqual({ ok: false, why: LAB_NOT_OPENED_TEXT });
+        expect(log.mock.calls.map((c) => c[1]).join()).toMatch(/did not appear.*no layout/s); // the reason stays readable
+        log.mockRestore();
     });
 });
 
