@@ -178,6 +178,9 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         //   L98's landing member's new name (L98 split in two; level_98 → level_98__r3c3), still 4/12. Measured at CI 655922372d.
         // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways", L5 "No new tiles"): three rows go — the L16 ↔ L17
         //   stairs and L12 → L5 are free, so L17's landing (3,3) and L5's (1,2) are admitted with nothing and compared at every point.
+        // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 110 → 108. L12's west door lands beside L0's east rock, not in it, so the
+        //   rock's event is minted no more: its own row and L0's landing (18,11) row go, and the event leaves the axis of L0
+        //   (96 → 48 points) and of L12's entry pricing (262,144 → 131,072). No row comes, and none turns into a problem.
         expect(skipped.map((k) => `${k.label} | ${k.points}/${k.of}${k.partial ? ' (problem)' : ''}${k.why ? ` [${k.why}]` : ''}`)).toEqual([
             // ⛓ tile-door-sink (⚖ design-15 / rules-17 "N4"): door sinks moved entrances off their doors onto the game landing
             //   beside them, and a landing on the entrance folds into it, so 6 rows lose their "(landing x,y)" label (same
@@ -188,26 +191,24 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             // ⛓ tile-maze-obstacle-memory: both counts of the 19 rows of L12, L17 and L71 doubled. Each level has a remembered chest,
             //   whose name ("L17 chest 8,1 open") joins the item axis with two values, held or not, so every item list is counted
             //   twice. No rule reads the name: these levels' lines, problems and accepted rows are the same as without the marks.
-            'level_0__r2c13 → level_89__r11c12 (landing 15,1) | 29/96',
-            'level_0__r6c5 → level_1 (landing 5,7) | 45/96',
-            'level_0__r7c6 @ L0 flag 4: breakablerock@80,112 cleared | 42/96 [own event]',
-            'level_0__r7c6 @ L0 flag 1: breakablerock@288,176 cleared | 42/96 [own event]',
-            'level_0__r11c19 → level_12__r0c19 (landing 18,11) | 45/96',
+            'level_0__r2c13 → level_89__r11c12 (landing 15,1) | 15/48',
+            'level_0__r6c5 → level_1 (landing 5,7) | 24/48',
+            'level_0__r7c6 @ L0 flag 4: breakablerock@80,112 cleared | 21/48 [own event]',
             'level_3__r0c4 → level_111 (landing 1,4) | 16/32',
             'level_3__r0c4 → level_2 (landing 1,4) | 16/32',
             'level_3__r0c4 → level_4 (landing 1,4) | 16/32',
             'level_11__r4c2 @ L11 flag 0: chest@32,48 cleared | 2/4 [own event]',
-            'level_12__r0c19 @ L12 flag 4: bosslock@416,240 cleared | 10800/262144 [own event]',
-            'level_12__r0c19 @ L12 flag 5: bosslock@432,240 cleared | 10800/262144 [own event]',
-            'level_12__r0c19 @ L12 flag 10: shieldlocknorm@288,704 cleared | 9000/262144 [own event]',
-            'level_12__r13c6 @ L12 flag 11: bosslock@112,192 cleared | 10800/262144 [own event]',
-            'level_12__r40c4 @ L12 flag 3: bosslock@80,656 cleared | 9000/262144 [own event]',
-            'level_12__r42c28 @ Level 012 - Chest (landing 2,54) | 23400/262144',
-            'level_12__r42c28 @ L12 flag 7: magicallock@32,864 cleared (landing 2,54) | 23400/262144',
-            'level_12__r42c28 @ L12 flag 7: magicallock@32,864 cleared (landing 2,54) | 3600/262144 [own event]',
-            'level_12__r42c28 @ L12 flag 12: bosslock@32,864 cleared (landing 2,54) | 23400/262144',
-            'level_12__r42c28 @ L12 flag 12: bosslock@32,864 cleared (landing 2,54) | 3600/262144 [own event]',
-            'level_12__r42c28 → level_83 (landing 2,54) | 23400/262144',
+            'level_12__r0c19 @ L12 flag 4: bosslock@416,240 cleared | 6480/131072 [own event]',
+            'level_12__r0c19 @ L12 flag 5: bosslock@432,240 cleared | 6480/131072 [own event]',
+            'level_12__r0c19 @ L12 flag 10: shieldlocknorm@288,704 cleared | 5400/131072 [own event]',
+            'level_12__r13c6 @ L12 flag 11: bosslock@112,192 cleared | 6480/131072 [own event]',
+            'level_12__r40c4 @ L12 flag 3: bosslock@80,656 cleared | 5400/131072 [own event]',
+            'level_12__r42c28 @ Level 012 - Chest (landing 2,54) | 14040/131072',
+            'level_12__r42c28 @ L12 flag 7: magicallock@32,864 cleared (landing 2,54) | 14040/131072',
+            'level_12__r42c28 @ L12 flag 7: magicallock@32,864 cleared (landing 2,54) | 2160/131072 [own event]',
+            'level_12__r42c28 @ L12 flag 12: bosslock@32,864 cleared (landing 2,54) | 14040/131072',
+            'level_12__r42c28 @ L12 flag 12: bosslock@32,864 cleared (landing 2,54) | 2160/131072 [own event]',
+            'level_12__r42c28 → level_83 (landing 2,54) | 14040/131072',
             'level_16__r1c1 @ L16 flag 0: rope@32,16 cleared | 14/32 [own event]',
             'level_18__r1c1 @ L18 flag 0: lock@144,112 cleared | 40/96 [own event]',
             'level_20__r1c4 @ L20 flag 0: shieldlocknorm@176,16 cleared | 4/16 [own event]',
