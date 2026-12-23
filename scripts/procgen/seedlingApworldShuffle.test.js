@@ -34,10 +34,18 @@ describe('the pool', () => {
         const free = rows.filter((r) => r.shuffle);
         expect(free.length).toBeGreaterThan(0);
         expect(EFFECT.exits.map((e) => [mine.get(e.exit), mine.get(e.reverse), e.group]).sort()).toEqual(free.map((r) => [r.end, r.back, r.group]).sort());
-        expect(EFFECT.fixed.map((n) => mine.get(n)).sort()).toEqual(rows.filter((r) => !r.shuffle).map((r) => r.end).sort());
+        expect(EFFECT.fixed.map((e) => [mine.get(e.exit), mine.get(e.reverse), e.group]).sort()).toEqual(rows.filter((r) => !r.shuffle).map((r) => [r.end, r.back, r.group]).sort());
         expect(EFFECT.fixed.length).toBeGreaterThan(0);
         expect(EFFECT.target_groups).toEqual(Object.fromEntries(IN_SCOPE_CLASSES.map((c) => [c, [OPPOSITE[c]]])));
     });
+    it('says which level each staircase stands in: all the regions of one level are one place', () => {
+        const levelOf = (exit) => Object.values(AP1.preset_sidecars['1']).find((s) => s.playable_payload.exits.some((d) => d.exitName === exit)).playable_payload.level;
+        const levels = new Map();
+        for (const e of EFFECT.exits) levels.set(e.place, new Set([...(levels.get(e.place) ?? []), levelOf(e.exit)]));
+        expect([...levels.values()].every((s) => s.size === 1)).toBe(true);
+        expect(levels.size).toBe(new Set(EFFECT.exits.map((e) => levelOf(e.exit))).size);
+    });
+    it('names the atlas it is of', () => expect(EFFECT.source).toEqual({ atlas_id: ctx.atlas.atlas_id }));
     it('is derived from the atlas it is asked about: the committed one gives the committed pool', () => {
         expect(ctx.P.staircaseShuffleEffect(ctx.atlas, structuredClone(AP1))).toEqual(EFFECT);
     });

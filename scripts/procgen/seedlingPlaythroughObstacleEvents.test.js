@@ -1,6 +1,6 @@
 /**
  * ⛓ RULES obstacle-events — the playthrough's saved-obstacle EVENTS, end to end: the census the generator
- * runs over the delivered set agrees with the fidelity fixture; the committed rules carry exactly the
+ * runs over the delivered set agrees with the fidelity fixture (but the rock the delivery moved); the committed rules carry exactly the
  * events and gates a fresh derivation gives; the L0↔L1 binding is charged its rock; and the seed-1 export
  * (world_generator → Generate.py) carries every event field back.
  */
@@ -15,13 +15,19 @@ import {
     buildPlaythroughAtlas, playthroughEncounterLocks, playthroughButtonEvents, playthroughInRoomPoleEvents, playthroughLockEvents, playthroughObstacleEvents, playthroughRopeEvents, playthroughTalkEvents, pocketDoorsCharged, doorwaysBesideLanding,
     withEventGates, creditedRockEvents,
 } from './make-seedling-playthrough-rules.mjs';
+import { PATCH_L0_ROCK_WEST } from '../../frontend/modules/seedlingDemo/seedlingSetPatches.js';
 import { crossRoomButtonsOf, crossRoomPolesOf, inRoomPolesOf } from '../../frontend/modules/flashPanel/seedlingObstacleEvents.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => JSON.parse(readFileSync(join(REPO, p), 'utf8'));
 const RULES = read('frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json');
 const EXPORT = read('frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json');
-const FIXTURE = read('frontend/modules/seedlingDemo/fixtures/arrival-solid-edges.json');
+// ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): fidelity's census is of the raw map. The delivered set moves one of its
+//   solids off the landing (L0's east rock), so that solid's row and edge are left out here, read off the patch itself.
+const RAW_CENSUS = read('frontend/modules/seedlingDemo/fixtures/arrival-solid-edges.json');
+const MOVED_SOLID = { level: PATCH_L0_ROCK_WEST.level, id: `${PATCH_L0_ROCK_WEST.match.type}@${PATCH_L0_ROCK_WEST.match.x},${PATCH_L0_ROCK_WEST.match.y}` };
+const stays = (r) => !(r.flag.level === MOVED_SOLID.level && r.solid === MOVED_SOLID.id);
+const FIXTURE = { rows: RAW_CENSUS.rows.filter(stays), edges: RAW_CENSUS.edges.filter(stays) };
 const FIELDS = ['event_id', 'event_kind', 'obstacle', 'action', 'side', 'across'];
 
 const eventsOf = (rules) => Object.entries(rules.regions['1']).flatMap(([region, r]) => r.locations
@@ -57,8 +63,9 @@ beforeAll(() => {
 }, 180_000);
 
 describe('the playthrough\'s obstacle events', () => {
-    it('the generator\'s census (the delivered set) is the fidelity fixture\'s, row for row', () => {
+    it('the generator\'s census (the delivered set) is the fidelity fixture\'s, row for row, but the rock the delivery moved', () => {
         const key = (r) => `${r.landing.from}|${r.landing.door}|${r.solid}|${r.flag.level}:${r.flag.tag}`;
+        expect([RAW_CENSUS.rows.length - FIXTURE.rows.length, RAW_CENSUS.edges.length - FIXTURE.edges.length]).toEqual([1, 1]);
         const fromRules = derived.events.map((e) => e.fields.event_id).sort();
         expect(fromRules).toEqual([...new Set(FIXTURE.rows.map((r) => `flag:L${r.flag.level}:${r.flag.tag}`))].sort());
         expect(derived.exitGates.length).toBe(new Set(FIXTURE.rows.map(key).map((k) => k.split('|').slice(0, 2).join('|'))).size);
@@ -98,25 +105,23 @@ describe('the playthrough\'s obstacle events', () => {
         expect(ropes.refused[0]).toMatch(/^L39 rope@96,384 \{39,9\}: pulser@64,96 arms/);
     });
 
-    it('the L16 lanes gate every way from the L17 arrival\'s pocket to the rest of L16, and west <-> east, on the cut', () => {
+    it('the L16 lanes gate west <-> east on the cut; L17\'s stairs land in the west part, outside them', () => {
         const regions = RULES.regions['1'];
         const has = { rule: 'Has', args: { item_name: 'L16 flag 0: rope@32,16 cleared' } };
-        // ⚖ the maintainer 2026-12-21, "Free both ways": L17's stairs land IN the lane, but a player who holds down is back in
-        // L17 before the volley (`arrivalTurnsRound`), so the stairs are free in both directions. The no-hit ruling stands.
-        expect(regions.level_17.exits.find((x) => x.connected_region === 'level_16__r3c7').access_rule).toEqual({ rule: 'True_' });
-        expect(regions.level_16__r3c7.exits.find((x) => x.connected_region === 'level_17').access_rule).toEqual({ rule: 'True_' });
+        // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): the stairs stand outside the lane, so they are free both ways
+        // and no landing carries a gate.
+        expect(regions.level_17.exits.find((x) => x.connected_region === 'level_16__r1c1').access_rule).toEqual({ rule: 'True_' });
+        expect(regions.level_16__r1c1.exits.find((x) => x.connected_region === 'level_17').access_rule).toEqual({ rule: 'True_' });
+        expect(Object.keys(regions).filter((r) => r.startsWith('level_16')).sort()).toEqual(['level_16__r1c1', 'level_16__r1c9', 'level_16__r4c21']);
         expect(ropes.exitGates).toEqual([]);
         // the pairing is the game's return-spawn table, read off the landing: one door for a stairs landing, and the
         // gate rows of L16 name no other door (its falls into L17 stand outside the lane and are nobody's partner)
         expect(doorwaysBesideLanding({ from: 17, door: 'stairsup@32,48', level: 16 }))
-            .toEqual([{ region_id: 'level_16', exit_id: 'out_stairsdown_112_64' }]);
+            .toEqual([{ region_id: 'level_16', exit_id: 'out_stairsdown_128_112' }]);
         expect(doorwaysBesideLanding({ from: 15, door: 'stairsdown@144,16', level: 16 }))
             .toEqual([{ region_id: 'level_16', exit_id: 'out_stairsup_16_64' }]);
         for (const x of regions.level_16__r1c9.exits.filter((e) => e.connected_region === 'level_17')) {
             expect(x.access_rule, x.name).toEqual({ rule: 'True_' });
-        }
-        for (const to of ['level_16__r1c1', 'level_16__r1c9']) {
-            expect(regions.level_16__r3c7.exits.find((x) => x.connected_region === to).access_rule, to).toEqual(has);
         }
         expect(regions.level_16__r1c1.exits.find((x) => x.connected_region === 'level_16__r1c9').access_rule).toEqual(has);
         expect(regions.level_16__r1c9.exits.find((x) => x.connected_region === 'level_16__r1c1').access_rule).toEqual(has);

@@ -805,6 +805,12 @@
             "_comment": "maze-explore-then-play: a generated maze world, Loop mode off, the real buttons: Explore and Stop, Explore to its end, the Playback Bot's Play and Stop; each time Explore and Play can be pressed again and Play walks the room and goes out. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-bot-straight-back",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-exit-needs-step: a generated maze world, Loop mode off: the Playback Bot is sent through an exit and straight back; the player steps off the exit they stand on and on again, and is back, once. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-queue-explore-stays",
             "enabled": true,
             "category": "Maze crossing gate",
@@ -976,7 +982,13 @@
             "id": "nes-maze-app-goes-with-the-console",
             "enabled": true,
             "category": "NES Maze view",
-            "_comment": "nes-maze-rom S19 (⚖ the maintainer 2026-12-21 5dddbe40, 662fd934): on a small world made in memory, Load state and Reset move the app's player to the console's room by one move each, Build ROM starts the new console in the player's room with none, and a walk of the Playback Bot is refused once with the reason. App, panel and console agree on the region each time. Rides `fast`."
+            "_comment": "nes-maze-rom S19 (⚖ the maintainer 2026-12-21 5dddbe40): on a small world made in memory, Load state and Reset move the app's player to the console's room by one move each, Build ROM starts the new console in the player's room with none, and the Playback Bot walks on from there, out of the exit by one move. App, panel and console agree on the region each time. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-bot-plays",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S21 (⚖ the maintainer 2026-12-21 5dddbe40, 2026-12-22 b8e6fefa): the Playback Bot walks to a check across a split level's border, out of an exit and back, in both views on a small world made in memory; moves, checks, cells and AP state are the same, and Build ROM is off while it walks. Rides `fast`."
         },
         {
             "id": "maze-thing-shows-text",
@@ -1463,6 +1475,12 @@
             "enabled": true,
             "category": "Lab sets: maze",
             "_comment": "maze-finished-promises (⚖ the maintainer 2026-12-23). The hosted maze lab on the row's own library database (asserted absent). Three pasted rooms, linked: an item that needs the Key lies between two exits. The REPORT box shows the approved line for the exit behind it, rules.json asks for the Key there, and the finished room starts at the author's entrance. Before the row's slice the box printed none of the export's notes. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-item-rule",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-item-rules (⚖ the maintainer 2026-12-23). The hosted maze lab on the row's own library database (asserted absent). Three pasted rooms, linked: an item lies in front of an exit. By the lab's own access-rule form Has(Lamp) is typed on the item: the REPORT box shows the approved line, the downloaded rules.json asks for the Lamp at the item and at the exit behind it, and the finished room has a gate there. Before the row's slice the file left the rule out. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-strike-rock",
@@ -3691,6 +3709,12 @@
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "CLICK ACTIONS CA-S4 (user 2026-11-20T16:29:00Z, 'Per-map option'): seedling_atlas on js. PANEL-CLICKS-2: the Graph's and the Map's flash.teleport start OFF, turned on a click teleports; the Regions panel's own box teleports to the clicked location; nobody else's check teleports. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-shuffled-staircases",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "rules-er-layout-to-client. seedling_playthrough/AP_1 on js, laid out by layOutEntrances with a layout made from its own entrance_shuffle pool (what the client does for a room with shuffle_staircases on): the static data's exit leads where the layout does, the start level's staircase walked by keys loads the layout's room and moves to its region, and the joined staircase leads back. Restores the runtime and stops the bot. Batch seedling-js."
         },
         {
             "id": "seedling-js-runtime-checkpoint-resume",

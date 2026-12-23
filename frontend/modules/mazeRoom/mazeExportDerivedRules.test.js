@@ -363,7 +363,7 @@ describe('⛓⛓ D4 (lab-maze-export-worker; ⚖ the maintainer da13fd05, 49d38b
         const library = libraryOf([sc]);
         const atlas = deriveAtlasOf({ library, overlay: markAll([sc]) }).atlas;
         expect(refusalOf(() => deriveExportAtlas(atlas, library.entries, markAll([sc]), { now: () => 0 })))
-            .toBe('deriveExportAtlas: unknown option(s) "now" — the export has no clock and takes only "ignoreStamps", "onProgress"');
+            .toBe('deriveExportAtlas: unknown option(s) "now" — the export has no clock and takes only "ignoreStamps", "onProgress", "gatesOnly"');
     });
 
     /**

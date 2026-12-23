@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Seedling OBSTACLE EVENTS, LIVE — **break before first use** (⚖ the user, 2026-10-05) on both runtimes. The rules
- * carry one game-state event per saved obstacle flag (`event_kind: 'game_state'`); `L0 flag 1:
- * breakablerock@288,176 cleared` gates L12's door into level 0, whose landing (288,176) is inside the rock. This
+ * carry one game-state event per saved obstacle flag (`event_kind: 'game_state'`); `L0 flag 4:
+ * breakablerock@80,112 cleared` gates L1's door into level 0, whose landing (80,112) is inside the rock. This
  * probe breaks the rock in the game and reads the collector, then takes that landing with the flag set.
  * `seedling_playthrough` by `?rules=`, headless logic-only, under the box lock; every session on a FRESH page.
  *
@@ -10,10 +10,10 @@
  *     1. the new game in the start region; the Sword granted by AP (it lands in the game). ⛔ NEVER ON REACH: with
  *        the event's region reachable and its rule held, the event is NOT collected (the game has not broken it);
  *     2. the Playback Bot walks the start room's logical link into the rock's far side, then that side's door to
- *        L12 (`walkToExit`, no route asked): the solver passes through the rock, the game BREAKS it, and the
+ *        L1 (`walkToExit`, no route asked): the solver passes through the rock, the game BREAKS it, and the
  *        collector collects the event LIVE — the state manager holds it checked, the glue counted it, no
  *        `user:locationCheck` named it (an id-less event is never a server check);
- *     3. back through L12's door into level 0 — the landing (288,176) the rock gated: the game's readout carries
+ *     3. back through L1's door into level 0 — the landing (80,112) the rock gated: the game's readout carries
  *        the flag (wasm: the arrival read's `persistence_cleared`, which the arrival staging stages; JS: the boot's
  *        `persistence_cleared`), and the next leg from the landing is SOLVED and walked: no `arrival-inside-solid`;
  *     4. the LOAD read: a fresh collector reading the game's `botStatus` collects the event at load.
@@ -44,7 +44,7 @@ argvHelp(import.meta.url);
 /** The preset, by its rules file (served path relative to `frontend/`). */
 export const RULES_PATH = './presets/seedling_playthrough/AP_1/AP_1_rules.json';
 /** The event under test, by its stable id; the rest is read off the rules. */
-export const EVENT_ID = 'flag:L0:1';
+export const EVENT_ID = 'flag:L0:4';
 /** The JS runtime's page (`flashPanelUI.JS_RUNTIME_PAGE`'s file name). */
 const JS_PAGE = 'jsRuntime.html';
 
@@ -193,7 +193,7 @@ async function main() {
             check(`${S}: ⛔ NEVER ON REACH — "${EVENT.name}" sits in a reachable region with its rule held, and is NOT collected`,
                 reach.sideReachable && !s1.eventChecked && s1.eventHeld === 0, JSON.stringify({ reach, checked: s1.eventChecked }));
 
-            // 2. THE BOT WALKS THROUGH THE ROCK: the link into the far side, then its door to L12.
+            // 2. THE BOT WALKS THROUGH THE ROCK: the link into the far side, then its door to L1.
             const booted = await page.evaluate(async ({ start, link }) => {
                 const bus = (await import('./app/core/eventBus.js')).default;
                 bus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' }, 'tests');

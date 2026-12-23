@@ -3,7 +3,7 @@
   "description": "GENERATED — do not edit. Which tile of a level is in which sub-region, per atlas; one character per tile, the sub-region's index in \"sub_regions\" over \"ABC…\", \".\" for none. Regenerate after either atlas changes.",
   "alphabet": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
   "atlases": {
-    "seedling-26b2a4a2": {
+    "seedling-ee892e00": {
       "atlas": "seedling-playthrough.json",
       "tile_size": 16,
       "regions": {
@@ -12,7 +12,7 @@
           "origin": [0,0],
           "width": 20,
           "height": 20,
-          "sub_regions": ["r2c13","r6c5","r7c6","r11c19"],
+          "sub_regions": ["r2c13","r6c5","r7c6","r11c18"],
           "rows": [
             "....................",
             "....................",
@@ -25,7 +25,7 @@
             ".CCCCCCCC...........",
             ".CCCCCCC..CCCCCC....",
             "....CCC..CCC..CC....",
-            "....CCCCCCCCCCCCCC.D",
+            "....CCCCCCCCCCCCC.D.",
             "...CCCC.CCCCCCC.C...",
             "..CCCCC..CCCCCCCCC..",
             "..CCCC....CCCCCCCC..",
@@ -206,20 +206,17 @@
           "origin": [0,0],
           "width": 25,
           "height": 9,
-          "sub_regions": ["r1c1","r1c9","r3c7","r4c21"],
+          "sub_regions": ["r1c1","r1c9","r4c21"],
           "rows": [
             ".........................",
             ".A.......BBBBBBB.........",
             ".AAA.A...BBBBBBB.........",
-            ".AAA.A.C..BB...B.BBB.....",
-            "..AA.A....BB...BBBB..DDD.",
-            ".AAA.A....BBB.BBBB.B.D.D.",
-            ".AAA.A....BBBBBB.B.B.DDD.",
-            ".AAAAA....BBBBBB.BBB.DDD.",
+            ".AAA.A....BB...B.BBB.....",
+            "..AA.A....BB...BBBB..CCC.",
+            ".AAA.A....BBB.BBBB.B.C.C.",
+            ".AAA.A....BBBBBB.B.B.CCC.",
+            ".AAAAAAA..BBBBBB.BBB.CCC.",
             "........................."
-          ],
-          "pruned": [
-            { "sub_region": "r6c8", "index": 4, "tiles": [[8,6],[8,7]] }
           ]
         },
         "level_18": {

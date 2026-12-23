@@ -155,7 +155,10 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 02902c68 -> 90cd68d6, re-recorded from the producers.
         // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): 90cd68d6 -> dde5fd62, re-recorded from the producers.
         // ⛓ the L3 + L37 level tiles (⚖ the maintainer 2026-12-20): dde5fd62 -> 26b2a4a2, re-recorded from the producers.
-        expect(c.atlasId).toBe('seedling-26b2a4a2');
+        // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 26b2a4a2 -> 570f47e8, re-recorded from the producers.
+        // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 570f47e8 -> ee892e00 — L0's r11c19 re-keys to r11c18 and L12's landing
+        //   there is no longer gated by the rock.
+        expect(c.atlasId).toBe('seedling-ee892e00');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -206,7 +209,10 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ tile-dead-kept-cleanup: 210 -> 202 sub-regions, 238 -> 216 internal exits, 64 -> 45 swim rows, every row gone
         //   naming one of the 8. Regions and the ones with a subgraph hold.
         // ⛓ the L3 + L37 level tiles (⚖ the maintainer 2026-12-20): 216 -> 217 internal exits, L3 r0c4 <-> r8c6 is two one-way rows.
-        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 202, 217, 45]);
+        // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 202 -> 201 sub-regions and 217 -> 215 internal exits — L16's r3c7 (the stairs in
+        //   the arrow lane) is gone with its two rope rows, r1c1 <-> r3c7 and r1c9 <-> r3c7; the stairs stand in r1c1.
+        // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 215 -> 214 internal exits, L0 r7c6 <-> r11c18 is one two-way row.
+        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 201, 214, 45]);
         // ⛓ tile-dead-prune: 24 -> 22, L30 and L45 have no swim row left (every one named a pruned sub-region).
         // ⛓ tile-dead-kept-cleanup: 22 -> 21, L47's one swim row led to its pruned islet.
         expect(c.swimLevels).toHaveLength(21);

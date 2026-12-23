@@ -232,6 +232,8 @@ describe('R-A3: the derived-rule table on a shuffled doc', () => {
  *   dead-end guard ON now refuses seeds 9 and 21 on their first draw too. K-b′'s L40 stair charge and L98 split change the
  *   stair pool (seed 9's last placeable exit is level_43__r13c7 -> level_40__r35c20). Production re-draws them: in the
  *   40-seed production run every seed still generates (max 11 of 50 draws), 9 of 40 with a different final layout.
+ * ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22) re-recorded 'placed' {on 6, off 5} -> {on 9, off 6}: L16's stairs are
+ *   level_16__r1c1's exit now, not the exit of a pocket behind the rope cut, which changes the pool and the binding's reach.
  */
 describe('E3\'s dead-end mutant over the real Seedling stairs graph (40 seeds)', () => {
     const E = { mod: null };
@@ -263,7 +265,7 @@ describe('E3\'s dead-end mutant over the real Seedling stairs graph (40 seeds)',
         E.mod = await imp('frontend/modules/procgenCore/entranceRandomizer.js');
         E.rng = (await imp('frontend/modules/mazeRoom/procgenRng.js')).rngFor;
     });
-    for (const [sweep, refused] of [['placed', { on: 6, off: 5 }], ['events', { on: 0, off: 0 }]]) {
+    for (const [sweep, refused] of [['placed', { on: 9, off: 6 }], ['events', { on: 0, off: 0 }]]) {
         it(`sweep '${sweep}': live, never incomplete, refusals ${refused.on} → ${refused.off}`, () => {
             const on = measure(sweep, true);
             const off = measure(sweep, false);

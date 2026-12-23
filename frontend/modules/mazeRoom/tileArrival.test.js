@@ -96,7 +96,7 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
             const at = landOf(c);
             const w = WAREHOUSE.get(c.target).world;
             // On an unowned seam cell the nearest owned cells may be two regions': there the landing must be the
-            // landing OBSTACLE the game puts the crossing on (L0's rocks, L71's shield lock, L112's rock lock), and the
+            // landing OBSTACLE the game puts the crossing on (L0's west rock, L71's shield lock, L112's rock lock), and the
             // panel's region is the arrival's until a step onto an owned cell crosses.
             const o = owner(c, at);
             if (o === null && w.sharedWorld && sharedWorldOwnerAt(w, at.x, at.y) === null && getObstacle(w, at.x, at.y)) seam += 1;
@@ -104,7 +104,8 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
             else if (!isFloor(w, at.x, at.y)) bad.push(`${c.exitName}: (${at.x},${at.y}) is not floor`);
         }
         expect(bad).toEqual([]);
-        expect(seam).toBe(5);
+        // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 5 -> 4, L12's door lands on open floor beside L0's east rock.
+        expect(seam).toBe(4);
     });
 
     it('mutant: play back to the first-exit pick (no tile, no region) misses G and the arrival region', () => {
@@ -171,9 +172,10 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
         //   every pruned one was a room-less shared-world member (was 203).
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 144 -> 146 — L40 + r8c10, r8c12 (the pusher plugs the corridor).
         // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): 146 -> 138, every one still lands in its own region.
-        expect(members.length).toBe(138);
+        // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 138 -> 137, L16's r3c7 is gone.
+        expect(members.length).toBe(137);
         // ⛓ tile-dead-prune (59 dead sub-regions pruned; 8 dead members kept because the maze would project differently without them): measured 144, every member (was >= 199 of 203); tile-base-walls: 146, every member.
-        expect(wasElsewhere).toBeGreaterThanOrEqual(138);
+        expect(wasElsewhere).toBeGreaterThanOrEqual(137);
         // a plain world keeps createState's entrance
         const plain = WAREHOUSE.keys().find((r) => !WAREHOUSE.get(r).world.sharedWorld);
         expect(sharedWorldResetCell(WAREHOUSE.get(plain).world, plain, { x: 0, y: 0 })).toBeNull();

@@ -20,12 +20,15 @@ function sourcesOf(env) {
 
 const listed = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 
-/** Why a sphere can't be appended to a world with rooms of these sources: the panel has no way to load a map. Null without one. */
-export function unloadableMapSentence(sourceIds) {
+/**
+ * Why a sphere can't be appended to a world with rooms of these sources: the panel has no way to load a map. Null without
+ * one. `handedOver`: the short form (⚖ the maintainer 2026-12-23), for a line that has said "cannot be appended to" already.
+ */
+export function unloadableMapSentence(sourceIds, { handedOver = false } = {}) {
     const games = [...new Set(sourceIds.filter(isAtlasSourceId).map(atlasSourceGame))];
     if (games.length === 0) return null;
-    return `This world has rooms cut from a real game's map (${listed(games)}), and the panel can't load that map, `
-        + 'so a sphere can\'t be appended to it.';
+    const reason = `world has rooms cut from a real game's map (${listed(games)}), and the panel can't load that map`;
+    return handedOver ? `this ${reason}.` : `This ${reason}, so a sphere can't be appended to it.`;
 }
 
 /** The packs this world needs that neither it nor `libraries` (the panel's ticked packs) holds, as library ids. */

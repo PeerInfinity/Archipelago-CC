@@ -71,7 +71,8 @@ class ShuffleStaircases(Toggle):
 
     Every staircase down is joined to a random staircase up, and going back always takes you where you came
     from. One pair near the start stays as it is. The spoiler log lists where each staircase leads.
-    Needs randomize_items. Seed 1 always gives the original game. The web client can't play a shuffled seed yet.
+    No staircase leads back into the level it leaves.
+    Needs randomize_items. Seed 1 always gives the original game.
     """
     display_name = "Shuffle Staircases"
     default = False

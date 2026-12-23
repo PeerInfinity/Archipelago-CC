@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Seedling's L0 WAY UP to `out_teleporter_240_0` (tile [15,0], the L89 door), ON THE GAME (slice
- * rules-l0-tighter-probe): can the player reach it from `level_0__r7c6` or `level_0__r11c19` WITHOUT the Feather?
+ * rules-l0-tighter-probe): can the player reach it from `level_0__r7c6` or `level_0__r11c18` WITHOUT the Feather?
  *
  * The shipped rules charge `level_0__r7c6 -> level_0__r2c13` Has(Progressive Swim, 2): the only crossings from the
  * row-8 lake up into the north-east pool are the two waterfalls at [13,7] and [16,7] (`dirs: {N: hasFeather}`;
@@ -20,7 +20,7 @@
  *   falls-swim      boots on r7c6 south of the col-13 waterfall (208,144): north up it, east, north into the door —
  *                   stalls on the fall, no L89
  *   falls-feather   the same inputs with the Feather: climbs the fall and takes the door into L89 (the control)
- *   r11-swim        boots on r11c19 (304,176), its rock (flag L0:1) cleared: west to the torch, north into the
+ *   r11-swim        boots on r11c18 (304,176), its rock (flag L0:1) cleared: west to the torch, north into the
  *                   lake, west in it to col 13, the same climb — no L89
  *   r11-feather     the same inputs with the Feather: L89 (the control)
  *
@@ -68,7 +68,7 @@ export function l0Tapes() {
     const house = [['up', 120], ['right', 70], ['up', 40], ['right', 90], ['up', 60]];
     // South of the col-13 fall: north up it to row 2, east to col 15, north into the door.
     const falls = [['up', 220], ['right', 40], ['up', 80]];
-    // From r11c19: west along row 11 to the torch at [14,11], north into the row-8 lake, west in it to col 13,
+    // From r11c18: west along row 11 to the torch at [14,11], north into the row-8 lake, west in it to col 13,
     // then the same climb.
     const fromR11 = [['left', 70], ['up', 60], ['left', 45], ...falls];
     const tape = (name, boot, items, list, persistence = []) => ({
@@ -76,7 +76,7 @@ export function l0Tapes() {
         boot, grants: [{ level: 0, items }], tick_count: total(list) + SETTLE, inputs: spans(list),
     });
     const doorRock = [{ level: 0, tag: 4, note: 'breakablerock@80,112, under the L1 door' }];
-    const rock = [{ level: 0, tag: 1, note: 'breakablerock@288,176, the r11c19 rock' }];
+    const rock = [{ level: 0, tag: 1, note: 'breakablerock@272,176, the r11c18 rock' }];
     return {
         'house-swim': tape('house-swim', { level: 0, x: 96, y: 128 }, ['conch', 'sword'], house),
         'house-door-swim': tape('house-door-swim', { level: 0, x: 80, y: 128 }, ['conch', 'sword'], house, doorRock),

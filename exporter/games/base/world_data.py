@@ -277,12 +277,14 @@ class WorldDataMixin:
         # hook which wraps fill_slot_data() on both the base class and all subclasses)
         # A world_generator package's `worldgen_rules` (its whole rules document, for the web client) is
         # NOT re-exported: the export IS a rules document, and carrying it would double every export.
-        # Its `worldgen_rules_omitted` note is kept. Likewise `spoiler_data` (worlds/spoiler_export_hook): it
-        # is this room's own sphere record, for a client with no rules file, and the export has its own log.
+        # Its `worldgen_rules_omitted` note is kept. Its `entrance_layout` (_entrance_shuffle.py) is left
+        # out too: the export says it in `er` and `entrance_randomization`. Likewise `spoiler_data`
+        # (worlds/spoiler_export_hook): it is this room's own sphere record, for a client with no rules file, and the export has its own log.
         if hasattr(world, '_cached_slot_data') and world._cached_slot_data:
             slot_data = world._cached_slot_data
-            if isinstance(slot_data, dict) and ('worldgen_rules' in slot_data or 'spoiler_data' in slot_data):
-                slot_data = {k: v for k, v in slot_data.items() if k != 'worldgen_rules' and k != 'spoiler_data'}
+            if isinstance(slot_data, dict):
+                slot_data = {k: v for k, v in slot_data.items()
+                             if k != 'worldgen_rules' and k != 'entrance_layout' and k != 'spoiler_data'}
             if slot_data:
                 world_data['slot_data'] = slot_data
 
