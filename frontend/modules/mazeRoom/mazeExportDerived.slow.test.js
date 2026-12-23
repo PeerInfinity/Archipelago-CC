@@ -106,6 +106,8 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
         const whole = { unreachable: {}, ungated: [], undecidable: 0 };
         const weaker = [];
         let derivedRooms = 0;
+        const notDerived = []; // compiled and holds a feature, yet exported without the engine's rules
+        let featured = 0;
         for (const [name, file] of rulesFiles()) {
             const rules = JSON.parse(readFileSync(file, 'utf8'));
             let any = false;
@@ -135,6 +137,10 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
                         } else {
                             compiled.other += 1;
                         }
+                    }
+                    if (out && judged) {
+                        featured += 1;
+                        if (out.derivation.rooms.length === 0) notDerived.push(`${name} ${region}`);
                     }
                     if (out && out.derivation.rooms.length > 0) {
                         derivedRooms += 1;
@@ -205,7 +211,11 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
         //   the compile refuses by its own sentence, not SAYS. Measured per room, base 4ff463e955 vs tip: the only compile move.
         expect(compiled).toEqual({ ok: 1107, refused: 9, other: 81 });
         // ⛓ never weaker than the extractor (never looser than native step(): `mazeExportDerived.train.test.js`)
-        expect(derivedRooms).toBe(662); // ⛓ tile-k-bprime-lure: 659 -> 658, the same L98 room (above)
+        // ⛓ maze-door-locks: counted from the presets, not a number. 662 -> 664: seedling_atlas_sphere/AP_1's starting_house
+        //   and owls_nest_entrance got their first locks.
+        expect(notDerived).toEqual([]);
+        expect(derivedRooms).toBe(featured);
+        expect(featured).toBeGreaterThan(0);
         expect(weaker).toEqual([]);
         // ⛓ ⚖ 5be4aa6b: one-room saves
         expect(saved).toEqual({ version: 752, refusedDraft: 5, otherDraft: 440 });

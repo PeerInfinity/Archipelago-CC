@@ -16,7 +16,9 @@
 // (keeping the spiral ③ step deterministic — the plan's rng-free-instantiate
 // discipline).
 
-import { SLOT_MISS, firstWayThatFits, placeInSlot, ruleHolds, slotMissSentence } from '../procgenPipeline/librarySlotFit.js';
+import {
+    SLOT_MISS, firstWayThatFits, floorBeside, lockMayReplace, placeInSlot, ruleHolds, slotMissSentence,
+} from '../procgenPipeline/librarySlotFit.js';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { compileAccessRule } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
@@ -844,16 +846,25 @@ function needsFrom(payload, at, { deserialize, extract }) {
     const found = {
         exits: [...world.exits.values()].map((e) => {
             const on = world.obstacles.get(`${e.x},${e.y}`);
+            const need = ruleOf(rules.exits.find((r) => r.id === e.exit_id));
             return {
-                id: e.exit_id, side: e.side, x: e.x, y: e.y,
+                id: e.exit_id, side: e.side, x: e.x, y: e.y, need,
                 door: on ? compileAccessRule([{ obstacles: [on] }], lib) : null,
-                need: ruleOf(rules.exits.find((r) => r.id === e.exit_id)),
+                keepsThing: !lockMayReplace(world, on, need),
             };
         }),
         places: [...rules.locations].sort(byPosition).map(ruleOf),
     };
     known.set(key, found);
     return found;
+}
+
+/** The cells beside the way in that a player can step on with what they surely carry (`slot.sure`). */
+function freeSteps(payload, wayIn, slot) {
+    const lib = { ...DEFAULT_OBSTACLES, ...payload.obstacleLib };
+    const on = new Map((payload.obstacles ?? []).map((o) => [`${o.x},${o.y}`, o.id]));
+    return floorBeside(payload, wayIn).filter((cell) => !on.has(cell)
+        || ruleHolds(compileAccessRule([{ obstacles: [on.get(cell)] }], lib), slot.sure));
 }
 
 /**
@@ -868,18 +879,57 @@ function tileSlotFit(entry, ctx, deps) {
     const { payload } = entry;
     const rank = (e) => (e.door ? 2 : 0) + (e.side === ctx.entranceSide ? 0 : 1);
     const ways = ctx.entranceSide ? [...needsFrom(payload, null, deps).exits].sort((a, b) => rank(a) - rank(b)) : [null];
+    const children = ctx.exitPlans ?? [];
     const fit = firstWayThatFits(ways, (wayIn) => {
         if (wayIn?.door && !ruleHolds(wayIn.door, slot.sure)) return { miss: SLOT_MISS.back };
         const from = needsFrom(payload, wayIn, deps);
-        return placeInSlot({
+        const exits = from.exits.filter((e) => e.id !== wayIn?.id);
+        const place = (offered) => placeInSlot({
             slot,
             nItems: (ctx.locationSpecs ?? []).length,
             places: from.places,
-            exits: from.exits.filter((e) => e.id !== wayIn?.id),
-            children: ctx.exitPlans ?? [],
+            exits: offered,
+            children,
             sameWall: ctx.regionParams?.mazeRequireSameWall === true,
             wayInSide: wayIn?.side ?? null,
         });
+        const first = place(exits);
+        if (!wayIn || first.miss) return first;
+        // One step off the way in stays free: a cell no child's exit takes, open to what the player surely carries. (An
+        // opening no child uses is only floor.) When the exits took every one, share them out again without one of them.
+        const steps = freeSteps(payload, wayIn, slot);
+        const takes = (f, cell) => exits.some((e) => f.exits.has(e.id) && `${e.x},${e.y}` === cell);
+        if (steps.some((cell) => !takes(first, cell))) return first;
+        for (const cell of steps) {
+            const again = place(exits.filter((e) => `${e.x},${e.y}` !== cell));
+            if (!again.miss) return again;
+        }
+        return { miss: SLOT_MISS.back };
     });
     return fit.miss ? fit : { wayIn: fit.way, exits: fit.exits, places: fit.places };
+}
+
+/**
+ * Put a lock with `rule` on an exit's cell of a placed room, the plain rule gate `placeFromRules` writes in a generated one.
+ * It replaces an item door that asks for no more; any other thing there stays (`lockMayReplace`), and the plan hangs no
+ * locked child behind it. Draws no rng.
+ * @param {object} world the room's world (`exits` / `obstacles` Maps)
+ * @returns {{gate_id: string, exit_id: string, position: {x: number, y: number}, clear_rule: object} | null} the lock, or
+ *   null when the cell already has a lock with this rule, or a thing that stays
+ */
+export function lockExit(world, exit_id, rule) {
+    const { x, y } = world.exits.get(exit_id);
+    const on = world.obstacles.get(`${x},${y}`);
+    const here = world.obstacleLib?.[on];
+    if (here?.clear_set_type === 'rule' && JSON.stringify(here.clear_rule) === JSON.stringify(rule)) return null;
+    if (!lockMayReplace(world, on, rule)) return null;
+    let n = 0;
+    while (world.obstacleLib?.[`logic_gate_${n}`]) n += 1;
+    const gate_id = `logic_gate_${n}`;
+    world.obstacleLib = {
+        ...world.obstacleLib,
+        [gate_id]: { ...DEFAULT_OBSTACLES.logic_gate, id: gate_id, clear_set_type: 'rule', clear_rule: rule },
+    };
+    world.obstacles.set(`${x},${y}`, gate_id);
+    return { gate_id, exit_id, position: { x, y }, clear_rule: rule };
 }

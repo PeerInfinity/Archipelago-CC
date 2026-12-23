@@ -58,7 +58,7 @@ For the stepped pipeline, the tree build splits into three composable phases sur
 
 Two kinds of content source can fill sphere slots with regions that already exist instead of generating one:
 
-- **`library:<id>`** — a region-library pack of interchangeable synthetic regions. Its document rides on `growthParams.substrateConfig['library:<id>'].libraryDoc`; each gate is overlaid as an `access_rule` on the entry's exits (logic-looser-than-physics). See [region-library-f6-plan.md](../../../../CC/docs/plans/region-library-f6-plan.md).
+- **`library:<id>`** — a region-library pack of interchangeable synthetic regions. Its document rides on `growthParams.substrateConfig['library:<id>'].libraryDoc`; each gate is overlaid as an `access_rule` on the entry's exits, and a maze room gets it as a lock on the floor too (below). See [region-library-f6-plan.md](../../../../CC/docs/plans/region-library-f6-plan.md).
 - **`atlas:<game>`** — a *region atlas* pool: pieces of a **real game's map**, projected into the maze substrate. Its document rides on `growthParams.substrateConfig['<game>'].atlasDoc` (keyed by the game, not the source id). Built by `scripts/procgen/region-atlas-pool.mjs`; see [region-atlas-plan.md](../../../../CC/docs/plans/region-atlas-plan.md) Phase 6.
 
 An atlas entry differs from a library entry in ways that are all consequences of it being a *specific place*:
@@ -67,7 +67,20 @@ An atlas entry differs from a library entry in ways that are all consequences of
 - Its access rules are **authored**, carried in with the entry, and the driver's gate is **AND-composed** onto them rather than replacing them — overwriting would hand the player a route the real game charges for.
 - Surplus exits are **pruned** (a real region has more ways out than a cell has sides) and the arrival is retargeted to the projection's own entrance tile, because the grid-mirror tile is very likely a wall. The back-exit stands on that tile, so if it is the last free tile beside an exit this world uses, the arrival moves to the nearest free tile that closes no used exit (`arrivalClosingNoExit`, `mazeLibraryEntry.js`). In a room without such a tile it stays, and the generator's `stats.atlasNotes` says so.
 - It offers exactly the locations the map was marked with, and they keep their in-game names.
-- **An atlas region hosts no children.** Its exits are gated by the map's own rules, and the planner assigns child gates before the entry is fit-selected, so it cannot know whether an ungated exit will be available — declining keeps the stratification invariant exact.
+- **An atlas region hosts children only on the sorter route** (below), on the map's own doors in the entry's order. With `--atlas-placement quota` it hosts none: the planner assigns child gates before the entry is fit-selected, so it cannot know which door a child would get.
+
+### Locks on a ready-made room's doors
+
+A generated maze room gets the plan's locks on its floor from `placeFromRules`. A ready-made one (library or atlas) gets them from `lockPlannedExits` (`procgenPipelineEngine.js`), through the substrate's `lockExit`: every exit the plan charges for carries its whole rule, the room's own need and the plan's, as a rule gate on its own cell. So the player can't step on it before logic lets them through. It draws no rng, so a lock never moves the layout.
+
+Stepping onto a door's cell is the crossing, so a player who comes in where every step is a locked door would be shut in. Two checks keep such a place out:
+
+- **Atlas:** the sorter marks the doors of such a region `ownRuleOnly`, and the planner hangs only a child there that adds no lock to the door's own rule.
+- **Library:** `mazeLibraryEntry.tileSlotFit` shares the openings out so that one step off the way in stays free. When that can't be done, that way in is refused.
+
+Something can already stand on the exit's cell. A lock replaces only a door that asks for items and does nothing else, and only when its rule surely asks for all of them (`librarySlotFit.lockMayReplace`). Anything else stays: a button's door, a rope, a rock, a lock that raises an event. No child behind a lock is hung on such an exit; the atlas sorter marks it `ownRuleOnly` too, and `tileSlotFit` offers it only to a child without a lock.
+
+A back exit needs no lock: a room of the tree is entered only through its parent's door or from its own children, so whoever is inside meets the rule. `procgenPipeline/readyMadeRoomLocks.test.js` walks grown worlds for all of this.
 
 ### The sorter
 
