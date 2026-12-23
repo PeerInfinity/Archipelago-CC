@@ -269,3 +269,151 @@ registerTest({
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
+
+// ⛓ lab-hand-rule-landing (⚖ the maintainer 2026-12-22, 70d9b1cb) — a saved Full check counts only for the links it was made with.
+// On the row's own database, two pasted rooms (a corridor; 2x3 with two edge exits, as the Exit tool places interior ones and the lab
+// exports no rules file for those); the rest by the lab's own clicks: a trap that pulls you in with one tile taken out, a hand rule set
+// to "always open", Full check → "Verified", saved. CONNECT room 0 to it: the player can now come in from another
+// side → "Looser than the room", said by a fresh check, and REPORT carries the note. DISCONNECT: the saved result counts again.
+const LINK_ROW_ID = 'maze-lab-hand-rule-linked';
+const STAMP_NOTE = ' · (Full check stamp)';
+
+async function testMazeLabHandRuleLinked(tc) {
+  const dbName = dbNameOf(LINK_ROW_ID);
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
+  const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
+  tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
+  if (!lab) return tc.getOverallResult();
+  const bootSrc = lab.initialSrc;
+  const win = () => lab.iframe?.contentWindow ?? null;
+  const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
+  const $ = (id) => doc()?.getElementById(id) ?? null;
+  const S = () => win()?.__mazeLab?.set ?? null;
+  const H = () => S()?.handRules ?? null;
+  const poll = async (label, until, ms = WAIT) => {
+    const ok = !!await tc.pollForCondition(until, label, ms, 50);
+    if (!ok) tc.log(`${label}: status "${$('status')?.textContent ?? ''}" · set note "${$('editSetNote')?.textContent ?? ''}" · report ${json(S()?.report ?? null)}`, 'warn');
+    tc.reportCondition(label, ok);
+    return ok;
+  };
+  const change = (node, value, type = 'change') => {
+    node.value = value;
+    node.dispatchEvent(new (win().Event)(type, { bubbles: true }));
+  };
+  const SIZE = { width: 2, height: 3 };
+  const clickCell = (x, y) => {
+    const r = $('canvas').getBoundingClientRect();
+    $('canvas').dispatchEvent(new (win().MouseEvent)('click', {
+      bubbles: true, clientX: r.left + ((x + 0.5) * r.width) / SIZE.width, clientY: r.top + ((y + 0.5) * r.height) / SIZE.height,
+    }));
+  };
+  const clickStripRoom = (i) => {
+    const r = $('editSetOverview').getBoundingClientRect();
+    const at = { bubbles: true, clientX: r.left + (r.width / S().rooms) * (i + 0.5), clientY: r.top + r.height * 0.75 };
+    for (const t of ['mousedown', 'mouseup', 'click']) $('editSetOverview').dispatchEvent(new (win().MouseEvent)(t, at));
+  };
+  /** What the Hand rules list says once the background check has settled. */
+  const listSays = async (label, badge, saved) => {
+    const row = () => doc()?.querySelector('#labHandRules li') ?? null;
+    const now = () => `${row()?.querySelector('[data-handrule="badge"]')?.textContent ?? null}${row()?.textContent.includes(STAMP_NOTE) ? ', saved' : ''}`;
+    const want = `${badge}${saved ? ', saved' : ''}`;
+    await tc.pollForCondition(() => H()?.checking === false && H()?.fullCheck.length === 0 && now() === want, `${label}: the list settles`, WAIT, 50);
+    tc.assertEqual(`${label}: the Hand rules list`, want, now());
+  };
+  try {
+    const [{ oneRoomLibrary }, { stampLibraryIdentity }] = await Promise.all([
+      import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeHandRule.fixtures.js')),
+      import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionLibraryValidator.js')),
+    ]);
+    const corridor = { width: 3, height: 3, tiles: [1, 1, 1, 0, 0, 0, 1, 1, 1], entrance: { x: 0, y: 1 },
+      exits: [{ exit_id: 'exit_0', x: 2, y: 1, side: 'E' }], obstacles: [], items: [], obstacleLib: {} };
+    const small = { ...SIZE, tiles: [0, 0, 0, 0, 0, 0], entrance: { x: 0, y: 0 },
+      exits: [{ exit_id: 'exit_0', x: 0, y: 1, side: 'W' }, { exit_id: 'exit_1', x: 1, y: 0, side: 'N' }], obstacles: [], items: [], obstacleLib: {} };
+    const library = stampLibraryIdentity({ ...oneRoomLibrary('corridor', corridor), name: 'Hand rule row: a corridor and a small room',
+      entries: [...oneRoomLibrary('corridor', corridor).entries, ...oneRoomLibrary('small', small).entries] });
+
+    clearCaches();
+    await startRowDb(tc, dbName); // ⛓ asserts the row's database is ABSENT
+    lab.iframe.src = `${bootSrc}&source=set&libraryDb=${encodeURIComponent(dbName)}`;
+    if (!await poll('the maze lab frame reloaded on the row\'s database', () => win()?.location?.search?.includes(`libraryDb=${dbName}`)
+      && doc()?.readyState === 'complete' && !!$('labSetText'), 60000)) return tc.getOverallResult();
+    $('labSetText').value = json(library);
+    $('labSetLoad').click();
+    if (!await poll('the SET arm holds the two rooms', () => S()?.library_id === library.library_id && S()?.rooms === 2 && S()?.mounted === true, 30000)) return tc.getOverallResult();
+
+    // ── 1. the trap, by clicks: at (0,2), without its tile (1,2) ──
+    const openRoom = async (label) => {
+      $('editSetRowOpen_1').click();
+      return poll(`${label}: room 1 is open`, () => S()?.openRoom === 1);
+    };
+    const closeRoom = async (label) => {
+      $('editRoomClose').click();
+      return poll(`${label}: room 1 is closed`, () => S()?.openRoom === null);
+    };
+    if (!await openRoom('make')) return tc.getOverallResult();
+    const feature = (sel) => doc()?.querySelector(`#labSetFeatureTools ${sel}`) ?? null;
+    feature('button[data-feature="hazardPull"]').click();
+    const items = feature('select[data-feature="pullItem"]');
+    change(items, items.options[items.options.length - 1].value); // Other item…
+    change(feature('input[data-feature="pullItemOther"]'), 'Dark Suit');
+    clickCell(0, 2);
+    clickCell(1, 2);
+    if (!await poll('the trap that pulls you in, and one of its tiles taken out', () => S()?.openRoomOps === 2)) return tc.getOverallResult();
+    if (!await closeRoom('make') || !await openRoom('rule')) return tc.getOverallResult();
+
+    // ── 2. its hand rule, "always open"; Full check saves the result ──
+    const handTool = (sel) => doc()?.querySelector(`#labSetHandRuleTool ${sel}`) ?? null;
+    handTool('button[data-handrule="arm"]').click();
+    clickCell(1, 1);
+    if (!await poll('the click opens a hand rule draft', () => !!H()?.tool?.id && !!handTool('[data-handrule="rule"] select'))) return tc.getOverallResult();
+    change(handTool('[data-handrule="rule"] select'), 'True_');
+    handTool('button[data-handrule="save"]').click();
+    await listSays('the rule is saved', 'Verified', false);
+    doc().querySelector('#labHandRules button[data-handrule="full"]').click();
+    await listSays('after Full check', 'Verified', true);
+    if (!await closeRoom('rule')) return tc.getOverallResult();
+
+    // ── 3. CONNECT room 0 to its first exit, then REPORT ──
+    $('editSetGesture').click();
+    clickStripRoom(0);
+    change($('editSetExitList'), 'exit_0');
+    change($('editSetTargetExit'), 'exit_0');
+    clickStripRoom(1);
+    if (!await poll('CONNECT: one link', () => S()?.links === 1)) return tc.getOverallResult();
+    // ⛔ MUTANT: a saved result trusted by the room alone still reads "Verified · (Full check stamp)" here
+    await listSays('after CONNECT', 'Looser than the room', false);
+    $('editSetReport').click();
+    await poll('REPORT carries the hand_rule_looser note', () => json(H()?.reportNotes?.map((n) => n.kind)) === json(['hand_rule_looser']));
+    await listSays('after REPORT', 'Looser than the room', false);
+
+    // ── 4. the link taken away: the saved result counts again ──
+    clickStripRoom(0);
+    change($('editSetExitList'), 'exit_0');
+    $('editSetDisconnect').click();
+    if (!await poll('DISCONNECT: no link', () => S()?.links === 0)) return tc.getOverallResult();
+    await listSays('after DISCONNECT', 'Verified', true);
+  } catch (e) {
+    tc.reportCondition(`the linked hand-rule row ran without throwing: ${e.message}`, false);
+  } finally {
+    try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
+    await tc.pollForCondition(() => {
+      try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
+    }, 'the maze lab frame is back on its boot src', 30000, 100);
+    await restoreWorld(tc, ctx, before);
+    clearCaches();
+    await endRowDb(tc, dbName);
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: LINK_ROW_ID,
+  name: 'Maze lab: a saved Full check stops counting when the room is linked, and counts again when the link is taken away',
+  description: 'lab-hand-rule-landing: the hosted maze lab on the row\'s own database (asserted absent). In a pasted 2x3 room, by clicks: a trap '
+    + 'that pulls you in, a hand rule "always open", Full check → Verified, saved. CONNECT → Looser than the room, checked afresh, with '
+    + 'the REPORT note; DISCONNECT → Verified, the saved result. Frame put back; world reloaded; database deleted.',
+  testFunction: testMazeLabHandRuleLinked,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});

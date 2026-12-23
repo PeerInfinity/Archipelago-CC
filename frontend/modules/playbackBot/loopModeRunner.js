@@ -35,6 +35,7 @@
  *
  * Every dependency is injected, so the runner is exercised in vitest without the app.
  */
+import { isPanelMove } from '../loops/loopModeExemptions.js';
 import { DEFAULT_MANA_STRATEGY, availableTasks, planNextLoop } from './loopDriver.js';
 
 const RETRY_MS = 1000;
@@ -455,13 +456,30 @@ export class LoopModeRunner {
         // was not asked to — a maze explore, a bounce leg). The queue would follow it with blocks the runner never
         // set; end the loop instead and plan again from the start.
         const planned = new Set(regions);
-        const onRegionChanged = (data) => {
-            if (!this._active || data?.fromReset) return;
-            const to = data?.newRegion;
-            if (!to || planned.has(to)) return;
+        const leftPlan = (to) => {
             this._freshLoopMana = null;
             loopState.stopProcessing?.();
             ended(`left the plan for ${to}`);
+        };
+        // ⛓ A PLANNED region, but not the one the queue wanted (⚖ the maintainer 2026-12-22, f53204c9): the queue pauses
+        // until the next loop, and the runner begins one, when a PANEL's click moved the player there. Not on every such
+        // pause: the bot's own walk can end in a wrong planned region too, and a new loop would do the same again for
+        // ever. The two events come in one dispatch, in either order; neither is kept for a later one.
+        let seen = {};
+        const note = (part) => {
+            Object.assign(seen, part);
+            if (seen.clicked && seen.clicked === seen.paused) leftPlan(seen.clicked);
+            else queueMicrotask(() => { seen = {}; });
+        };
+        const onRegionChanged = (data) => {
+            if (!this._active || data?.fromReset) return;
+            const to = data?.newRegion;
+            if (!to) return;
+            if (planned.has(to)) note({ clicked: isPanelMove(data) ? to : null });
+            else leftPlan(to);
+        };
+        const onQueuePaused = (data) => {
+            if (this._active && planned.has(data?.actualRegion)) note({ paused: data.actualRegion });
         };
         const onActionCompleted = () => {
             if (!this._active) return;
@@ -537,6 +555,7 @@ export class LoopModeRunner {
         }));
         this._unsubs.push(d.subscribe('loopState:actionCompleted', onActionCompleted));
         this._unsubs.push(d.subscribe('gameState:regionChanged', onRegionChanged));
+        this._unsubs.push(d.subscribe('loopState:queuePausedUntilReset', onQueuePaused));
         // Loops' named stop for a Bot block whose walk cannot happen: say why, and try again next loop.
         this._unsubs.push(d.subscribe('loopState:botWalkFailed', (data) => {
             this._clearWait();
