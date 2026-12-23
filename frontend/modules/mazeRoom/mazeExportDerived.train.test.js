@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
-import { emptyMazeOverlay, rulesJsonOf } from './mazeAtlasDerivation.js';
+import { emptyMazeOverlay, inexpressibleFeaturesOf, rulesJsonOf } from './mazeAtlasDerivation.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { census } from './mazeDerivationStatus.fixture.js';
 
@@ -40,6 +40,7 @@ describe('⛓⛓ every derived committed room is never looser than native step()
         const truth = { rooms: 0, verdicts: {}, nonExhaustive: 0, capped: 0 };
         const notDerives = [];
         const seen = new Set();
+        let featured = 0; // unique rooms that compile and hold a feature the plain export can't say
         for (const [name, file] of rulesFiles()) {
             const rules = JSON.parse(readFileSync(file, 'utf8'));
             for (const sidecars of Object.values(rules.preset_sidecars ?? {})) {
@@ -54,6 +55,7 @@ describe('⛓⛓ every derived committed room is never looser than native step()
                     try {
                         out = rulesJsonOf({ record: () => ({ library, overlay: emptyMazeOverlay() }) }, {}, { compileRegionAtlas });
                     } catch { continue; } // refused — the slow file pins which, and why
+                    if (inexpressibleFeaturesOf(payload).length > 0) featured += 1;
                     if (out.derivation.rooms.length === 0) continue; // a plain room: not derived, byte-equal to base
                     const c = census(deserializeMazeWorld(structuredClone(payload)));
                     truth.rooms += 1;
@@ -70,6 +72,9 @@ describe('⛓⛓ every derived committed room is never looser than native step()
         //   REFUSED (split level world, as L40): at 4ff463e955 `level_98` was a plain DERIVES room; K-b′ splits it into
         //   r2c4 + r3c3, and the export refuses that level world by name (the slow file), so it leaves this corpus.
         // ⛓ nes-maze-rom S4 (2026-12-10): 655 -> 659, concept_maze's four gated rooms, each DERIVES
-        expect(truth).toEqual({ rooms: 659, verdicts: { DERIVES: 659 }, nonExhaustive: 3, capped: 0 });
+        // ⛓ maze-door-locks: counted from the presets, not a number. 659 -> 661: seedling_atlas_sphere/AP_1's starting_house
+        //   and owls_nest_entrance got their first locks.
+        expect(featured).toBeGreaterThan(0);
+        expect(truth).toEqual({ rooms: featured, verdicts: { DERIVES: featured }, nonExhaustive: 3, capped: 0 });
     });
 });
