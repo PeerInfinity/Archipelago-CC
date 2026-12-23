@@ -1,0 +1,136 @@
+/**
+ * Which regions are one block of the Loops queue, and what the queue, the cost planner and the XP make of it
+ * (⚖ the maintainer 2026-12-22, 9cbb9f2b, c3afabff, 6ade309b). The play itself: `mazeRoom/mazeLevelBlocks.test.js`.
+ */
+import { describe, expect, it } from 'vitest';
+import { GameState } from '../gameState/state.js';
+import { topologyFromRulesJson } from '../shared/procgen/loopCostPlanner.js';
+import { resolveQueueBlocks } from './blockIdentity.js';
+import { CostDataManager } from './costDataManager.js';
+import { foldTopology, levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
+import { LoopState } from './loopState.js';
+
+const compositeMap = { displayRegionOf: (name, sidecar) => sidecar?.shared_world ?? sidecar?.atlas ?? name };
+const registry = { get: (id) => ({
+  maze: { compositeMap, loopSupport: { oneBlockPerSharedWorld: true } },
+  game: { compositeMap, loopSupport: {} },
+}[id] ?? null) };
+const levelsOf = (sidecars) => levelBlocksOf({ rules: { preset_sidecars: { 1: sidecars } }, playerId: '1', registry });
+const maze = (world) => ({ substrate: 'maze', ...(world ? { shared_world: world } : {}) });
+const WORLD = { C: maze(), A: maze('L'), A2: maze('L'), B: maze() };
+
+function path(...hops) {
+  const gs = new GameState({ publish: () => {} });
+  gs.setStartRegions(['C']);
+  gs.setCurrentRegion('C');
+  for (const hop of hops) {
+    if (hop.check) gs.addLocationCheck(hop.check, hop.in);
+    else gs.updatePath(hop[1], `to ${hop[1]}`, hop[0]);
+  }
+  return gs.getPath();
+}
+const shape = (queue, levels) => resolveQueueBlocks(queue, levels).visits.map((v) => `${v.key}[${v.actions.length}]`);
+
+describe('which regions are one block', () => {
+  it('the parts of one shared world, under the level\'s name', () => {
+    const levels = levelsOf(WORLD);
+    expect([...levels.groups]).toEqual([['L', ['A', 'A2']]]);
+    expect(['A', 'A2', 'B', 'L'].map(levels.keyOf)).toEqual(['L', 'L', 'B', 'L']);
+    expect([levels.partsOf('L'), levels.partsOf('B')]).toEqual([['A', 'A2'], ['B']]);
+  });
+
+  for (const [what, sidecars] of Object.entries({
+    'a substrate that does not declare it (the real game keeps a block per part)': { A: { substrate: 'game', shared_world: 'L' }, A2: { substrate: 'game', shared_world: 'L' } },
+    'parts folded on the maps that are rooms of their own': { A: { ...maze(), atlas: 'L' }, A2: { ...maze(), atlas: 'L' } },
+    'a shared world with one part': { A: maze('L'), B: maze() },
+    'no sidecars': {},
+  })) it(`not: ${what}`, () => expect(levelsOf(sidecars)).toBe(NO_LEVELS));
+});
+
+describe('the blocks of a queue', () => {
+  const levels = levelsOf(WORLD);
+
+  it('a step over the line stays in the block; the way out belongs to it', () => {
+    expect(shape(path(['C', 'A'], ['A', 'A2'], ['A2', 'B']), levels)).toEqual(['C#1[1]', 'L#1[2]', 'B#1[0]']);
+  });
+  it('over the line and back is the same block', () => {
+    expect(shape(path(['C', 'A'], ['A', 'A2'], ['A2', 'A'], ['A', 'C']), levels)).toEqual(['C#1[1]', 'L#1[3]', 'C#1[0]'].slice(0, 2));
+  });
+  it('left and entered again, by whichever part, is a second block', () => {
+    expect(shape(path(['C', 'A'], ['A', 'B'], ['B', 'A2'], ['A2', 'C']), levels)).toEqual(['C#1[1]', 'L#1[1]', 'B#1[1]', 'L#2[1]']);
+  });
+  it('a way out of another part than the one entered, with no step between', () => {
+    expect(shape(path(['C', 'A'], ['A2', 'B']), levels)).toEqual(['C#1[1]', 'L#1[1]', 'B#1[0]']);
+  });
+  it('a check of another part is in the block', () => {
+    expect(shape(path(['C', 'A'], { check: 'x', in: 'A2' }, ['A2', 'B']), levels)).toEqual(['C#1[1]', 'L#1[2]', 'B#1[0]']);
+  });
+  it('a world without levels resolves exactly as before, objects and all', () => {
+    const queue = path(['C', 'A'], { check: 'x', in: 'A' }, ['A', 'B'], ['B', 'A'], ['A', 'C']);
+    expect(resolveQueueBlocks(queue, NO_LEVELS)).toEqual(resolveQueueBlocks(queue));
+  });
+  it('and so do the unsplit regions of a world with levels', () => {
+    const queue = path(['C', 'B'], { check: 'x', in: 'B' }, ['B', 'C'], ['C', 'B']);
+    expect(resolveQueueBlocks(queue, levels)).toEqual(resolveQueueBlocks(queue));
+  });
+});
+
+describe('the names the player reads', () => {
+  const ls = new LoopState();
+  ls._setLevels(levelsOf(WORLD));
+
+  it('a level by its own name; two parts of one level by theirs, so that they differ', () => {
+    expect(ls.namesApart('B', 'A2')).toEqual(['B', 'L']);
+    expect(ls.namesApart('A', 'B')).toEqual(['L', 'B']);
+    expect(ls.namesApart('A', 'A2')).toEqual(['A', 'A2']);
+    expect(ls.namesApart('B', null)).toEqual(['B', null]);
+  });
+});
+
+describe('one cost and one XP pool', () => {
+  const levels = levelsOf(WORLD);
+  const priced = () => {
+    const costs = new CostDataManager();
+    costs.setCostData({ regions: { L: { moveCost: 80 }, A: { moveCost: 30 }, A2: { moveCost: 60 }, B: { moveCost: 7 } }, locations: { x: 11 } });
+    const ls = new LoopState();
+    ls._setLevels(levels);
+    ls.setCostDataManager(costs);
+    ls.getRegionXP = () => ({ level: 0 });
+    return { costs, ls };
+  };
+
+  it('every part has the level\'s cost', () => {
+    expect(['A', 'A2', 'L', 'B'].map((r) => priced().costs.getRegionCost(r))).toEqual([80, 80, 80, 7]);
+  });
+  it('out costs it, a line nothing, an Explore of any part twice it, a check its own', () => {
+    const { ls } = priced();
+    const cost = (a) => ls._calculateActionCost(a);
+    expect(cost({ type: 'regionMove', sourceRegion: 'A2', destinationRegion: 'B' })).toBe(80);
+    expect(cost({ type: 'regionMove', sourceRegion: 'A', destinationRegion: 'A2' })).toBe(0);
+    expect(cost({ type: 'customAction', actionName: 'explore', sourceRegion: 'A2' })).toBe(160);
+    expect(cost({ type: 'locationCheck', locationName: 'x', sourceRegion: 'A2' })).toBe(11);
+    expect(cost({ type: 'regionMove', sourceRegion: 'B', destinationRegion: 'A' })).toBe(7);
+  });
+  it('XP earned in any part is the level\'s, for reading, for levelling up and in a saved game', () => {
+    const gs = new GameState({ publish: () => {} });
+    gs.setXpKeyOf(levels.keyOf);
+    gs.addRegionXP('A', 60);
+    gs.addRegionXP('A2', 60);
+    expect([gs.getRegionXP('A').level, gs.getRegionXP('A2').level]).toEqual([1, 1]);
+    gs.addRegionXP('B', 5);
+    expect([...gs.regionXP.keys()]).toEqual(['L', 'B']);
+  });
+
+  it('the cost planner plans a level as one region and keeps every check and way out', () => {
+    const exit = (to) => ({ name: `to ${to}`, connected_region: to });
+    const region = (exits, locations = []) => ({ exits: exits.map(exit), locations: locations.map((name) => ({ name })) });
+    const rules = { regions: { 1: { C: region(['A']), A: region(['A2', 'C']), A2: region(['A', 'B'], ['x']), B: region([]) } },
+      start_regions: { 1: { default: ['C'] } }, preset_sidecars: { 1: WORLD } };
+    const topology = topologyFromRulesJson(rules, '1');
+    const folded = foldTopology(topology, levels);
+    expect([...folded.regions.keys()].sort()).toEqual(['B', 'C', 'L']);
+    expect(folded.adjacency.get('L').map((n) => n.region).sort()).toEqual(['B', 'C']);
+    expect(folded.locations.get('x').region).toBe('L');
+    expect(foldTopology(topology, NO_LEVELS)).toBe(topology);
+  });
+});

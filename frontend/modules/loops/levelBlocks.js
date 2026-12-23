@@ -1,0 +1,49 @@
+/**
+ * LEVEL BLOCKS: which regions are ONE block of the Loops queue (⚖ the maintainer 2026-12-22, 9cbb9f2b, c3afabff).
+ *
+ * The groups are the ones every panel folds (`displayGroupsOf`). A group is one block when its parts are played as one:
+ * the substrate declares `loopSupport.oneBlockPerSharedWorld` and all parts name the same `shared_world`.
+ * A block of a level is named by the level's key ("level_15"), which is no region of the rules; any other block by its region.
+ */
+import { displayGroupsOf, displayKeyIndex, sidecarIndex } from '../regionView/regionViewModel.js';
+
+export const NO_LEVELS = Object.freeze({ groups: new Map(), keyOf: (name) => name, partsOf: (key) => [key] });
+
+export function levelBlocksOf({ rules = null, playerId = '1', registry = null } = {}) {
+  const sidecars = sidecarIndex(rules, playerId ?? '1');
+  const groups = new Map();
+  for (const [key, parts] of displayGroupsOf(sidecars.keys(), { registry, sidecarOf: (n) => sidecars.get(n) ?? null })) {
+    const world = sidecars.get(parts[0])?.shared_world;
+    const one = parts.length > 1 && typeof world === 'string' && parts.every((p) => sidecars.get(p)?.shared_world === world
+      && registry?.get?.(sidecars.get(p)?.substrate)?.loopSupport?.oneBlockPerSharedWorld === true);
+    if (one) groups.set(key, parts);
+  }
+  if (groups.size === 0) return NO_LEVELS;
+  const index = displayKeyIndex(groups);
+  return { groups, keyOf: (name) => index.get(name) ?? name, partsOf: (key) => groups.get(key) ?? [key] };
+}
+
+/** A cost topology (`shared/procgen/loopCostPlanner.js`) with every level as one region: one cost, one XP pool. An exit
+ * between two parts leads nowhere new, but an Explore still has to find it. */
+export function foldTopology(topology, levels) {
+  if (levels.groups.size === 0) return topology;
+  const { keyOf } = levels;
+  const regions = new Map();
+  const adjacency = new Map();
+  for (const [name, neighbours] of topology.adjacency) {
+    const key = keyOf(name);
+    const out = neighbours.map((n) => ({ ...n, region: keyOf(n.region) })).filter((n) => n.region !== key || !levels.groups.has(key));
+    adjacency.set(key, [...(adjacency.get(key) ?? []), ...out]);
+  }
+  for (const [name, { locations, exits }] of topology.regions) {
+    const key = keyOf(name);
+    const had = regions.get(key) ?? { locations: [], exits: [] };
+    regions.set(key, { locations: [...had.locations, ...locations], exits: [...had.exits, ...exits] });
+  }
+  const byKey = (map) => new Map([...map].map(([n, v]) => [keyOf(n), v]));
+  return {
+    ...topology, startRegion: keyOf(topology.startRegion), regions, adjacency,
+    locations: new Map([...topology.locations].map(([n, l]) => [n, { ...l, region: keyOf(l.region) }])),
+    regionSubstrates: byKey(topology.regionSubstrates), regionDrainRates: byKey(topology.regionDrainRates),
+  };
+}

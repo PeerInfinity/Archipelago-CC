@@ -5,10 +5,12 @@
  * for the substrate-aware region-block work, and on the loopSupport
  * capability lookups that gate the per-region loop-mode affordances.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { LoopBlockBuilder } from './loopBlockBuilder.js';
 import loopState from './loopStateSingleton.js';
+import { NO_LEVELS } from './levelBlocks.js';
+import discoveryStateSingleton from '../discovery/singleton.js';
 import { formatAnnotations } from './blockAnnotations.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
@@ -438,3 +440,17 @@ describe('M4 annotation display rule', () => {
     });
 });
 
+describe('LoopBlockBuilder.blockName — a level of several parts', () => {
+    afterEach(() => { loopState._setLevels(NO_LEVELS); vi.restoreAllMocks(); });
+
+    it('the level is named once a part is discovered; a part nobody discovered stays ???', () => {
+        loopState._setLevels({ groups: new Map([['L', ['A', 'A2']]]), keyOf: (n) => (/^A/.test(n) ? 'L' : n), partsOf: (n) => (n === 'L' ? ['A', 'A2'] : [n]) });
+        const known = new Set();
+        vi.spyOn(discoveryStateSingleton, 'isRegionDiscovered').mockImplementation((r) => known.has(r));
+        const builder = new LoopBlockBuilder({ isDiscoveryModeActive: true, discoverySettings: {} });
+        const names = () => ['L', 'A', 'A2'].map((n) => builder.blockName(n).displayName);
+        expect(names()).toEqual(['???', '???', '???']);
+        known.add('A2');
+        expect(names()).toEqual(['L', '???', 'A2']);
+    });
+});

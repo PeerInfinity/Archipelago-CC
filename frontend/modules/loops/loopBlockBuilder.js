@@ -117,7 +117,8 @@ export class LoopBlockBuilder {
     // Determine display name based on discovery state
     const isDiscoveryModeActive = this.loopUI.isDiscoveryModeActive || false;
     const discoverySettings = this.loopUI.discoverySettings || {};
-    const isRegionDiscovered = discoveryStateSingleton.isRegionDiscovered(regionName);
+    const isRegionDiscovered = loopState.levels().partsOf(regionName)
+      .some((part) => discoveryStateSingleton.isRegionDiscovered(part));
     const showFullDetails = discoverySettings.showUndiscoveredDetails ?? false;
     const showRegionNames = discoverySettings.showUndiscoveredRegionNames ?? false;
 
@@ -182,7 +183,7 @@ export class LoopBlockBuilder {
   _getSubstrateLabel(regionName) {
     const fn = centralRegistry?.getPublicFunction?.('procgenPlayer', 'getRegionInfo');
     if (typeof fn !== 'function') return '';
-    const info = fn(regionName);
+    const info = fn(loopState.levels().partsOf(regionName)[0]);
     return info?.label ?? '';
   }
 
@@ -195,7 +196,7 @@ export class LoopBlockBuilder {
   _getLoopSupport(regionName) {
     const fn = centralRegistry?.getPublicFunction?.('procgenPlayer', 'getRegionInfo');
     if (typeof fn !== 'function') return null;
-    const substrateId = fn(regionName)?.substrate;
+    const substrateId = fn(loopState.levels().partsOf(regionName)[0])?.substrate;
     if (!substrateId) return null; // AP-native region
     return substrateRegistry.get(substrateId)?.loopSupport ?? NO_LOOP_SUPPORT;
   }
@@ -246,22 +247,7 @@ export class LoopBlockBuilder {
       const detailsEl = document.createElement('div');
       detailsEl.className = 'loop-region-details';
 
-      // Compute region reachability from snapshot
-      const regionReachability = snapshot?.regionReachability?.[regionName];
-      const regionIsReachable = regionReachability === true ||
-        regionReachability === 'reachable' ||
-        regionReachability === 'checked';
-
       const staticData = stateManagerProxySingleton.getStaticData();
-
-      // Add explore button if in loop mode (but not for start regions,
-      // which are already fully explored, and not for substrates that
-      // declare no explore queue action — e.g. bounce).
-      const isStartRegion = this.loopUI.gameStateAPI?.isStartRegion?.(regionName) ?? false;
-      if (this.loopUI.isLoopModeActive && !isStartRegion &&
-          this._supportsQueueAction(regionName, 'explore')) {
-        this.addExploreButton(detailsEl, regionName);
-      }
 
       // Substrate loop-mode affordances, gated on the substrate's
       // registry-declared loopSupport. AP-native regions (no
@@ -286,29 +272,51 @@ export class LoopBlockBuilder {
         this.addCustomQueueDropdown(detailsEl, regionName);
       }
 
-      // Compact display: exits then locations (no entrances)
-      if (regionStaticData?.exits && regionStaticData.exits.length > 0) {
-        this.addExits(
-          detailsEl,
-          regionName,
-          regionStaticData,
-          snapshot,
-          snapshotInterface,
-          regionIsReachable,
-          useColorblind
-        );
-      }
-      if (regionStaticData?.locations && regionStaticData.locations.length > 0) {
-        this.addLocations(
-          detailsEl,
-          regionName,
-          regionStaticData,
-          snapshot,
-          snapshotInterface,
-          regionIsReachable,
-          useColorblind,
-          staticData
-        );
+      // A level lists every part of it, each under its own name (⚖ the maintainer 2026-12-22, 9cbb9f2b).
+      const parts = loopState.levels().partsOf(regionName);
+      for (const part of parts) {
+        const partData = parts.length > 1 ? staticData?.regions?.get(part) : regionStaticData;
+        const reach = snapshot?.regionReachability?.[part];
+        const regionIsReachable = reach === true || reach === 'reachable' || reach === 'checked';
+        if (parts.length > 1) {
+          const heading = document.createElement('h4');
+          heading.className = 'region-part-header';
+          heading.textContent = this.blockName(part).displayName;
+          detailsEl.appendChild(heading);
+        }
+        // Add explore button if in loop mode (but not for start regions,
+        // which are already fully explored, and not for substrates that
+        // declare no explore queue action — e.g. bounce).
+        const isStartRegion = this.loopUI.gameStateAPI?.isStartRegion?.(part) ?? false;
+        if (this.loopUI.isLoopModeActive && !isStartRegion &&
+            this._supportsQueueAction(part, 'explore')) {
+          this.addExploreButton(detailsEl, part);
+        }
+
+        // Compact display: exits then locations (no entrances)
+        if (partData?.exits && partData.exits.length > 0) {
+          this.addExits(
+            detailsEl,
+            part,
+            partData,
+            snapshot,
+            snapshotInterface,
+            regionIsReachable,
+            useColorblind
+          );
+        }
+        if (partData?.locations && partData.locations.length > 0) {
+          this.addLocations(
+            detailsEl,
+            part,
+            partData,
+            snapshot,
+            snapshotInterface,
+            regionIsReachable,
+            useColorblind,
+            staticData
+          );
+        }
       }
 
       contentEl.appendChild(detailsEl);
@@ -755,7 +763,7 @@ export class LoopBlockBuilder {
       const queue = queues.find((q) => String(q.recordedAt) === value);
       if (!queue) return;
       this.loopUI.gameStateAPI?.addCustomQueueAction?.(
-        regionName,
+        this._partInQueue(regionName),
         { recordedAt: queue.recordedAt },
         queue.name ?? null,
       );
@@ -766,6 +774,14 @@ export class LoopBlockBuilder {
 
     container.appendChild(select);
     detailsEl.appendChild(container);
+  }
+
+  /** The region a new entry of block `name` names: the part of the level the queue was in last; an unsplit region itself. */
+  _partInQueue(name) {
+    const parts = loopState.levels().partsOf(name);
+    const last = [...(loopState.getActionQueue() ?? [])].reverse()
+      .find((entry) => entry.type === 'regionMove' && parts.includes(entry.destinationRegion));
+    return last?.destinationRegion ?? parts[0];
   }
 
   /**
@@ -780,7 +796,7 @@ export class LoopBlockBuilder {
     if (!rulesHash) return [];
     const getRegionInfo = centralRegistry?.getPublicFunction?.('procgenPlayer', 'getRegionInfo');
     const substrate = typeof getRegionInfo === 'function'
-      ? getRegionInfo(regionName)?.substrate
+      ? getRegionInfo(loopState.levels().partsOf(regionName)[0])?.substrate
       : null;
     if (!substrate) return [];
     return getSavedQueues(rulesHash, regionName, substrate);
@@ -894,7 +910,8 @@ export class LoopBlockBuilder {
       // Mana cost
       const costSpan = document.createElement('span');
       costSpan.className = 'compact-item-cost';
-      costSpan.textContent = this._exitMoveCost(regionName).toFixed(1);
+      costSpan.textContent = (loopState.isInnerMove({ type: 'regionMove', sourceRegion: regionName, destinationRegion: connectedRegionName })
+        ? 0 : this._exitMoveCost(regionName)).toFixed(1);
       li.appendChild(costSpan);
 
       // Status badge
@@ -1149,7 +1166,7 @@ export class LoopBlockBuilder {
       <span class="loop-action-index">${displayIndex}</span>
       <span class="loop-action-name" title="${actionName}">${actionName}</span>
       <div class="loop-action-right-group">
-        <span class="loop-action-cost">-${costStr}</span>
+        <span class="loop-action-cost">${loopState.isInnerMove(pathEntry) ? '' : '-'}${costStr}</span>
         <span class="loop-action-remaining ${remainingClass}">${remainingStr}</span>
         <span class="loop-action-time">${timeStr}</span>
         <span class="loop-action-status status-${status}">${statusLabel}</span>

@@ -461,7 +461,7 @@ export class LoopUI {
       };
       const onManualEntered = ({ regionName, expectedNextRegion, manualRegion }) => {
         const exitText = expectedNextRegion
-          ? `exit to ${expectedNextRegion} to resume the queue`
+          ? `exit to ${loopState.blockNameOf(expectedNextRegion)} to resume the queue`
           : 'cross an exit';
         const how = loopState.handPlay();
         if (manualRegion && !how) { // its recording plays
@@ -471,7 +471,7 @@ export class LoopUI {
         showStateBanner(
           manualRegion
             ? `${how === 'record' ? `Recording ${regionName} — play it by hand` : `Manual region — play ${regionName} by hand`}; ${exitText} (any other exit pauses the queue until reset).`
-            : `Manual mode — finish in the ${regionName} panel (run out of ${poolWord()} or cross an exit).`,
+            : `Manual mode — finish in the ${loopState.blockNameOf(regionName)} panel (run out of ${poolWord()} or cross an exit).`,
           'info',
         );
       };
@@ -479,7 +479,8 @@ export class LoopUI {
       const onManualResumed = () => {
         hideStateBanner();
       };
-      const onQueuePaused = ({ actualRegion, expectedRegion, reason }) => {
+      const onQueuePaused = ({ actualRegion: actual, expectedRegion: expected, reason }) => {
+        const [actualRegion, expectedRegion] = loopState.namesApart(actual, expected);
         const reasonText = reason === 'manualWrongRegion'
           ? `you exited to ${actualRegion ?? 'an unexpected region'}, but the queue expected ${expectedRegion ?? 'a different region'}`
           : reason === 'botUnexpectedRegion'
@@ -1378,6 +1379,15 @@ export class LoopUI {
    * @returns {{name: string, instance: number} | null}
    */
   pickInitialExpandedRegion() {
+    const visit = this._regionVisitToExpand();
+    const name = visit && loopState.blockNameOf(visit.name);
+    if (!visit || name === visit.name) return visit;
+    // a level's visits are numbered on their own
+    const last = this.loopRenderer.groupActionsByVisit(this.getActionQueue()).filter((v) => v.name === name).pop();
+    return { name, instance: last?.instance ?? 1 };
+  }
+
+  _regionVisitToExpand() {
     const queue = this.getActionQueue();
     for (let i = queue.length - 1; i >= 0; i--) {
       const action = queue[i];
@@ -1799,7 +1809,8 @@ export class LoopUI {
    * Update the region XP display
    * @param {string} regionName - Name of the region
    */
-  _updateRegionXPDisplay(regionName) {
+  _updateRegionXPDisplay(region) {
+    const regionName = loopState.blockNameOf(region);
     const regionBlock = this.rootElement?.querySelector(
       `.loop-region-block[data-region="${CSS.escape(regionName)}"]`
     );
@@ -2132,7 +2143,8 @@ export class LoopUI {
    * be the user's current focus).
    * @param {string} regionName - The target region to navigate to
    */
-  navigateToRegion(regionName) {
+  navigateToRegion(region) {
+    const regionName = loopState.blockNameOf(region);
     // Collapse all other regions when navigating to a new one
     this.expansionState.collapseAll();
     // Pick the latest visit of this region from the current queue.
@@ -2409,7 +2421,7 @@ export class LoopUI {
    * @returns {number} - Estimated mana cost
    */
   _estimateActionCost(action) {
-    if (!action) return 0;
+    if (!action || loopState.isInnerMove(action)) return 0;
 
     const costDataManager = getCostDataManager();
     let baseCost;
