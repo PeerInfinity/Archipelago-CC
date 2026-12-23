@@ -293,8 +293,8 @@ import { AXE_PRICED_CROSSING, AXE_PRICED_TRACE, admitAxeCrossing } from './axePr
 // ⛓ seedling-fidelity-arrowlane D2 — the armed-lane crossing arm (`ARROW_LANE_CROSSING`, OFF).
 import { ARROW_LANE_CROSSING, ARROW_LANE_TRACE, LaneCrossingExcept, admitLaneCrossing, laneCrossingExcept,
     laneCrossingFor } from './arrowLaneCrossing.js';
-// ⛓⛓⛓ SEEDLING FIDELITY LIGHTS D3: the L69 fight's verb (`lights`, behind `CONTACT_FIDELITY.lightsBossFight`).
 import { dangerLaneRects, weaponLaneRects } from './arrowLaneWalls.js';
+// ⛓⛓⛓ SEEDLING FIDELITY LIGHTS D3: the L69 fight's verb (`lights`, behind `CONTACT_FIDELITY.lightsBossFight`).
 import { execLights } from './lightsVerb.js';
 
 /**

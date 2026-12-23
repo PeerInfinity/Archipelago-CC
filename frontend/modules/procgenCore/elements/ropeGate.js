@@ -305,7 +305,7 @@ export const ROPE_GATE = defineElement({
     family: 'ropegate',
     phase: 'on-connector',
     why: 'An ARMED arrow trap at the head of a lane that is a main-path CUT (a column\'s '
-        + 'bottom-most floor run, so the lane the danger map prices to the floor holds nothing '
+        + 'bottom-most floor run, so the lane, counted to the floor, holds nothing '
         + 'else), and a ROPE of the same group on the start side: cut it with the sword and the '
         + 'lane falls silent (the L16 pattern; the solver\'s `pull`). No hit is ever the route.',
     params: [],
