@@ -3616,7 +3616,7 @@ function shutsWayOut(world, x, y) {
 }
 
 /**
- * One draw over the free reachable tiles. A `locked` check whose drawn tile would shut a way out (`shutsWayOut`) goes
+ * One draw over the free reachable tiles. A `locked` check (`placeFromRules`' second placement) whose drawn tile would shut a way out (`shutsWayOut`) goes
  * to the next tile in the same list that shuts none, from the end on to the start; when every tile shuts one it stays.
  */
 function pickReachableFloorTile(world, rng, excluded, { locked = false } = {}) {
@@ -3953,6 +3953,34 @@ export function placeFromItems(world, input = {}) {
  * stepped off" set. Deferred until that work.
  */
 export function placeFromRules(world, input = {}) {
+    const { location_rules = {}, item_placements = [], rng } = input;
+    if (!world || typeof rng?.next !== 'function') return placeOnce(world, input);
+    // ⛓ Placed plainly first. Only when every check fits and a locked one shuts a way out (`shutsWayOut`) is the room placed
+    // again: the same walls, the same numbers, `keepOpen`. So every other room, every try that doesn't fit and every later
+    // draw stay as they were (⚖ the maintainer 2026-12-22).
+    const { obstacleLib } = world;
+    const items = new Map(world.items);
+    const obstacles = new Map(world.obstacles);
+    const drawn = [];
+    const recorded = { next: () => { drawn.push(rng.next()); return drawn.at(-1); } };
+    const plain = placeOnce(world, { ...input, rng: recorded });
+    const wanted = new Set([...Object.keys(location_rules), ...item_placements.map((p) => p.location_id)]).size;
+    if (plain.placed_locations.length < wanted) return plain;
+    if (!plain.placed_logic_gates.some((g) => g.location_id && shutsWayOut(world, g.position.x, g.position.y))) return plain;
+    const asPlaced = { items: world.items, obstacles: world.obstacles, obstacleLib: world.obstacleLib };
+    Object.assign(world, { items, obstacles, obstacleLib }); // all that `placeOnce` writes
+    // ⛓ The replay can't run out: a check draws at most one number for its tile and one for its gate (a concept gate's, which
+    // hangs on its rule alone), and a check without a tile draws none. A draw added to `placeOnce` that breaks this throws.
+    let i = 0;
+    const replayed = { next: () => { if (i === drawn.length) throw new Error('placeFromRules: the second placement drew more numbers than the first'); return drawn[i++]; } };
+    const open = placeOnce(world, { ...input, rng: replayed }, { keepOpen: true });
+    if (open.placed_locations.length === wanted) return open;
+    Object.assign(world, asPlaced); // a shut way out rather than a lost check
+    return plain;
+}
+
+/** One placement of `placeFromRules`; with `keepOpen`, locked checks keep off a way out's last free tile. */
+function placeOnce(world, input, { keepOpen = false } = {}) {
     const {
         exit_rules = {},
         location_rules = {},
@@ -4037,7 +4065,7 @@ export function placeFromRules(world, input = {}) {
             ...placed_logic_gates.map((g) => g.position),
             ...placed_items.map((p) => p.position),
         ];
-        const tile = pickReachableFloorTile(world, rng, excluded, { locked: !isTrueRule(rule) });
+        const tile = pickReachableFloorTile(world, rng, excluded, { locked: keepOpen && !isTrueRule(rule) });
         if (!tile) continue;
 
         const item_id = itemByLocation[location_id];
