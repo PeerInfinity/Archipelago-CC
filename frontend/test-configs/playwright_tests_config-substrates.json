@@ -811,6 +811,12 @@
             "_comment": "maze-record-exit1: the same world: a Bot block walks the first maze into the second, on Record; key presses walk it to its door and it is saved with those steps. Loads its own rules, sets its own settings, removes what it saved. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-bot-moved-by-panel",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "bot-planned-room1: the same world, Loop mode on, one location the Playback Bot can check: while the bot walks the second maze of its plan, the exit back to the first is clicked in the Regions panel. The bot says the player left its plan, begins one new loop and checks its location. Loads its own rules, sets its own settings, puts the bot's source back. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-seedling-art-static-room",
             "enabled": true,
             "category": "Maze Seedling art",
