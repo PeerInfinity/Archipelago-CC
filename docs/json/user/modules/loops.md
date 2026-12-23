@@ -79,8 +79,8 @@ In a generated world, each region's block has a **Mode**:
 | Mode | What happens when the queue reaches the region |
 |---|---|
 | **Manual** | The queue stops so you can play the region yourself in its panel (the [Maze Room](mazeRoom.md), [Bounce Demo](bounceDemo.md), [Noiz2sa](noiz2sa.md), …). Leaving by the exit the queue expects carries it on. |
-| **Record** | Like Manual, but your visit is recorded: the actions, mana and time it took. In the maze, steps it walks for you (Explore, the play button) are recorded too. |
-| **Playback** | Replays the recorded visit (available once there is a recording — **● recorded**). If the recording stops before the exit, play the rest by hand; the next loop plays it again. **Record next time**, beside the message, sets the block to Record. |
+| **Record** | Like Manual, but your visit is recorded: the actions, mana and time it took. In the maze, steps it walks for you (Explore, the play button) are recorded too. If the queue ends with a step over a line inside a maze level, your visit is saved up to there; it replaces an older recording of the same visit, also a complete one. |
+| **Playback** | Replays the recorded visit (available once there is a recording — **● recorded**). If the recording stops before the exit, play the rest by hand; the next loop plays it again. **Record next time**, beside the message, sets the block to Record. A recording that ends at a line inside a level stops there in the same way when the queue goes on. If its last step over the line also landed on an exit, playing it takes that exit, although the exit was refused while you recorded. |
 | **Bot** | The bot plays the region in its panel. |
 
 New blocks start in **Record**, and switch to **Playback** after a recording (**Auto-switch to Playback after recording**). Under **Controls**, **Default block mode**, **Set all blocks** and **Set all Instant** change every block at once; a block's own **Instant** box replays it at once. In a maze region, **Custom queue** picks one of the maze's saved best paths.

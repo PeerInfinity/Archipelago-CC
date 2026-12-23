@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 139,
+        "fields": 140,
         "fieldsRead": 42,
-        "fieldsUnread": 94,
+        "fieldsUnread": 95,
         "statements": 32,
         "substrates": 11
     },
@@ -6291,6 +6291,7 @@ export const CAPABILITIES = frz({
         "buildRegionParams",
         "buildZoneSpecs",
         "canHostExitGatesBraid",
+        "closeVisitHere",
         "compositeMap.alwaysBoxed",
         "compositeMap.artwork",
         "compositeMap.displayRegionOf",
