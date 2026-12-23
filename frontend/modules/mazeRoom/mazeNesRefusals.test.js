@@ -7,7 +7,8 @@
  * that loads a room at a move.
  *
  * ⚠ The rooms say `manaEnabled`, or Loops would give the maze no Bot block. The ROM builder refuses such a world, so the queue's
- * rows under the NES view hold what the panel does, not something a player can meet today.
+ * rows under the NES view hold what the panel does, not something a player can meet today (nesMaze/nesMazeMana.test.js). What a
+ * player can meet is in 'a world without mana'.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -84,7 +85,7 @@ function room(id) {
     return w;
 }
 
-let p, gs, loops, bot, heard, offs, checked, mazes, worlds;
+let p, gs, loops, bot, heard, offs, checked, mazes, worlds, mana;
 const on = (event, handler) => { eventBus.subscribe(event, handler, 'test'); offs.push(() => eventBus.unsubscribe(event, handler, 'test')); };
 const PUBLISHERS = {
     gameState: ['gameState:regionChanged', 'gameState:loopReset', 'gameState:manaChanged'],
@@ -126,7 +127,7 @@ beforeEach(() => {
     centralRegistry.publicFunctions.clear();
     Object.assign(settings, { view: 'nes' });
     Object.assign(nes, { views: [], hold: null, refuse: null, broken: false, next: [], silent: false, worldOf: (id) => worlds[id], checked: () => checked });
-    [heard, offs, checked, mazes] = [[], [], [], [...ROOMS]];
+    [heard, offs, checked, mazes, mana] = [[], [], [], [...ROOMS], true];
     worlds = Object.fromEntries(ROOMS.map((id) => [id, room(id)]));
     for (const [module, events] of Object.entries(PUBLISHERS)) for (const e of events) { eventBus.registerPublisher(e, module); on(e, (d) => heard.push([e, d])); }
     const as = (module) => ({ subscribe: (e, h) => { eventBus.subscribe(e, h, module); offs.push(() => eventBus.unsubscribe(e, h, module)); return () => eventBus.unsubscribe(e, h, module); },
@@ -144,7 +145,7 @@ beforeEach(() => {
         getPlaybackController: () => p.getPlaybackController(), takeLastRecording: () => null,
         loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true, customQueues: true } });
     const reg = (m, n, f) => centralRegistry.registerPublicFunction(m, n, f);
-    reg('procgenPlayer', 'getRegionInfo', (r) => (mazes.includes(r) ? { substrate: 'maze', manaEnabled: true } : null));
+    reg('procgenPlayer', 'getRegionInfo', (r) => (mazes.includes(r) ? { substrate: 'maze', manaEnabled: mana } : null));
     reg('loops', 'getLoopStartRegion', () => 'S');
     const stateManager = { ...makeStubStateManager(), getLatestStateSnapshot: () => ({ checkedLocations: [...checked], inventory: {} }) };
     loops = new LoopState();
@@ -707,6 +708,27 @@ describe('the Loops queue by itself', () => {
         loops.stepForward?.() ?? loops.step();
         await settle(20000);
         expect([of('move'), pressed(), loops.isPaused, loops._stepMode, loops.currentActionIndex]).toEqual([['A'], presses, true, false, 1]);
+    });
+
+    const QUEUES = {
+        moves: MOVES,
+        'a check': [{ type: 'locationCheck', sourceRegion: 'S', locationName: 'Spot', instanceNumber: 1 }, ...MOVES],
+        'an Explore': [{ type: 'customAction', actionName: 'explore', sourceRegion: 'S', instanceNumber: 1 }, ...MOVES],
+    };
+    it.each(['bot', 'manual', 'record'].flatMap((mode) => Object.keys(QUEUES).map((what) => [mode, what])))('a world without mana, the NES game silent, a %s block with %s: it waits for the player, nothing asks the ROM, no banner comes', async (mode, what) => {
+        mana = false;
+        await enter('S');
+        nes.views[0].rom.ready = false;
+        nes.silent = true;
+        gs.setLoopModeActive(true);
+        gs.setPath(QUEUES[what].map((m) => ({ ...m })));
+        loops.setBlockMode('S', 1, mode);
+        expect(loops.getBlockMode('S', 1)).toBe(mode);
+        heard.length = 0;
+        loops.restartFromStart({ autoStart: true });
+        await settle(20000);
+        expect([count('loops:substrateActionBegan'), count('loops:substrateActionCompleted'), count('loops:actionRefused'), count('loopState:botWalkFailed')]).toEqual([0, 0, 0, 0]);
+        expect([loops.livePlayRegion(), pressed(), said(), loops.lastActionRefusal]).toEqual(['S', '', [], null]);
     });
 
     it('a block played by hand is not refused: it waits for the player, who plays it on the pad', async () => {
