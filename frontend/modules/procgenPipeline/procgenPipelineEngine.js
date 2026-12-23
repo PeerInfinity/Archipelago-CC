@@ -5238,9 +5238,11 @@ const SPHERE_REBUILD_REFUSALS = Object.freeze({
         + 'from a saved envelope',
     missingSidecar: (regionId) => `rebuildEnvelopeFromRulesJson: region ${regionId} `
         + 'missing from preset_sidecars',
-    zoneSubstrate: (substrate) => `rebuildEnvelopeFromRulesJson: substrate '${substrate}' `
-        + "can't be reconstructed from compiled rules.json (zone substrate — no path "
-        + 'extractor). Append from the saved envelope instead.',
+    /** ⚖ the maintainer 2026-12-22 ("say it plainly"): shown as it is, so it carries no function name. */
+    unreadableRooms: (labels) => {
+        const kinds = labels.length < 2 ? labels.join('') : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`;
+        return `This world has ${kinds} rooms, and those can't be read back from a finished file yet, so it can't be opened here.`;
+    },
     /**
      * ⛓ C1 — the region's own substrate REFUSED its payload (its
      * `deserializeWorld` threw; the sentence is the entry's, through
@@ -5375,6 +5377,23 @@ function restoreSourceRoomRules(extracted, sidecar, fileRegion, placements) {
 }
 
 /**
+ * The sentence for a world with rooms that can't be read back from its file (their substrate has no `deserializeWorld`
+ * or no `extractPathsAndObstacles`), naming every such kind by its registry label; null when there is none.
+ */
+export function unreadableRoomsSentence(rulesJson, opts = {}) {
+    const playerId = opts.playerId ?? '1';
+    const sidecars = rulesJson?.preset_sidecars?.[playerId] ?? {};
+    const labels = new Set();
+    for (const node of rulesJson?.procgen_metadata?.[playerId]?.sphere_tree?.nodes ?? []) {
+        const entry = node.cell ? substrateRegistry.get(roomSubstrateOf(node, sidecars[nodeRegionId(node)])) : null;
+        if (entry && (typeof entry.deserializeWorld !== 'function' || typeof entry.extractPathsAndObstacles !== 'function')) {
+            labels.add(entry.label ?? entry.id);
+        }
+    }
+    return labels.size > 0 ? SPHERE_REBUILD_REFUSALS.unreadableRooms([...labels]) : null;
+}
+
+/**
  * ⛓⛓ **WHY THIS DOCUMENT CANNOT BE APPENDED TO, OR `null` WHEN IT CAN.** Pure,
  * cheap (it deserializes nothing — it only asks each placed node's adapter
  * whether it declares the two functions the rebuild calls), and it is the
@@ -5402,10 +5421,8 @@ export function sphereRebuildRefusal(rulesJson, opts = {}) {
         if (!node.cell) continue;
         const region_id = nodeRegionId(node);
         if (!sidecars[region_id]) return SPHERE_REBUILD_REFUSALS.missingSidecar(region_id);
-        const substrate = roomSubstrateOf(node, sidecars[region_id]);
-        let adapter = null;
         try {
-            adapter = getAdapter(substrate);
+            getAdapter(roomSubstrateOf(node, sidecars[region_id]));
         } catch (e) {
             // ⛔ VERBATIM, not translated. An UNREGISTERED substrate is not a
             //   ZONE substrate — the first is "nobody imported that library",
@@ -5413,12 +5430,8 @@ export function sphereRebuildRefusal(rulesJson, opts = {}) {
             //   and the rebuild would surface `getAdapter`'s own sentence here.
             return e.message;
         }
-        if (typeof adapter.deserializeWorld !== 'function'
-                || typeof adapter.extractPathsAndObstacles !== 'function') {
-            return SPHERE_REBUILD_REFUSALS.zoneSubstrate(substrate);
-        }
     }
-    return null;
+    return unreadableRoomsSentence(rulesJson, { playerId });
 }
 
 /**
@@ -5469,14 +5482,8 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
     // metadata from an authoritative sphere log (§3) — it carries the same
     // sphere_tree + sphere_plan + procedural (maze) substrates this path
     // needs, so accept it alongside born sphere-growth.
-    if (meta?.driver !== 'sphere-growth' && meta?.driver !== 'top-down-sphere') {
-        throw new Error(SPHERE_REBUILD_REFUSALS.notSphere());
-    }
-    if (!meta.sphere_tree || !meta.sphere_plan) {
-        throw new Error(SPHERE_REBUILD_REFUSALS.noTree());
-    }
-    const roots = sphereTreeRootCount(meta.sphere_tree);
-    if (roots > 1) throw new Error(SPHERE_REBUILD_REFUSALS.multiRoot(roots));
+    const refusal = sphereRebuildRefusal(rulesJson, { playerId });
+    if (refusal) throw new Error(refusal);
     const plan = meta.sphere_plan;
     const treeMeta = meta.sphere_tree;
     const sidecars = rulesJson.preset_sidecars?.[playerId] ?? {};
@@ -5512,13 +5519,8 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
         // region names; born sphere-growth falls back to the cell id).
         const region_id = nodeRegionId(node);
         const sc = sidecars[region_id];
-        if (!sc) throw new Error(SPHERE_REBUILD_REFUSALS.missingSidecar(region_id));
         const substrate = roomSubstrateOf(node, sc);
         const adapter = getAdapter(substrate);
-        if (typeof adapter.deserializeWorld !== 'function'
-                || typeof adapter.extractPathsAndObstacles !== 'function') {
-            throw new Error(SPHERE_REBUILD_REFUSALS.zoneSubstrate(substrate));
-        }
         const read = deserializeOrRefuse(adapter, sc.playable_payload, {
             regionId: region_id, substrate,
             opts: { baseItemLib: itemLib, baseObstacleLib: obstacleLib },
@@ -5584,7 +5586,8 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
         fillerCount: opts.fillerCount ?? 0,
         revisitRatio: opts.revisitRatio ?? 0.25,
         substrateQuotas,
-        startSubstrate: root?.substrate ?? null,
+        // a kind of room, as the panel's own setting is: not the pack a start room came from
+        startSubstrate: root ? roomSubstrateOf(root, sidecars[nodeRegionId(root)]) ?? null : null,
         sphereCount: plan.spheres.length,
         victoryItem,
         exclusiveSpheres: {},

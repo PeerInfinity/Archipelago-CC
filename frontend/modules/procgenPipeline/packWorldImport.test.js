@@ -104,6 +104,18 @@ describe('a finished world with rooms from a pack', () => {
         }
     });
 
+    it('the file names every exit and place of a pack room, so no gate is passed over in silence', () => {
+        for (const file of Object.values(files).flat()) {
+            const env = open(file);
+            for (const n of env.nodes.filter((q) => isLibrarySourceId(q.substrate))) {
+                const { region_id, extracted_rules } = env.grow.grid.getRegion(n.cell);
+                const named = file.regions['1'][region_id];
+                expect(named.exits.map((e) => e.name)).toEqual(expect.arrayContaining(extracted_rules.exits.map((e) => e.id)));
+                expect(named.locations.map((l) => l.name)).toEqual(expect.arrayContaining(extracted_rules.locations.map((l) => l.global_name)));
+            }
+        }
+    });
+
     it('beside text adventure rooms the compiled file is the same, byte for byte', async () => {
         for (const file of files['a pack beside text adventure rooms']) {
             // eslint-disable-next-line no-await-in-loop
@@ -186,7 +198,7 @@ describe('what the repair leaves as it was', () => {
         const file = await world(1, [BOUNCE], { quotas: { bounce: 2 }, items: ABILITIES });
         expect(sourceRooms(file).length).toBeGreaterThan(0);
         const refusal = sphereRebuildRefusal(file);
-        expect(refusal).toContain('substrate \'bounce\'');
+        expect(refusal).toContain('This world has Bounce Demo rooms');
         expect(() => open(file)).toThrow(refusal);
     });
 });

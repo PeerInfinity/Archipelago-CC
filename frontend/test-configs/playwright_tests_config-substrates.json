@@ -2599,6 +2599,12 @@
             "_comment": "save-to-library-rugs (the maintainer, 2026-12-22): Maze demo (sphere growth) with the furniture pack and Randomly placed tiles. Both Save to library buttons are clicked; each entry holds the tiles, rugs and pillars of the compiled file, and the world compiles the same afterwards. Runs in fast."
         },
         {
+            "id": "procgen-pipeline-append-asks-for-the-pack",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "pack-world-import (the maintainer, 2026-12-22): a finished world with rooms of the Demo Maze Pack is loaded and compiled; Append sphere asks for the pack and changes nothing; ticked, Append works, and the player takes a step in the grown world. Runs in fast."
+        },
+        {
             "id": "procgen-pipeline-lab-pages-report-the-opening",
             "enabled": true,
             "category": "procgenPipeline",
