@@ -3006,6 +3006,8 @@ export const CONTACT_FIDELITY = {
      * ON (`levelRun.settleBreaksLeft`, at every swap: a door, a death; a fall from the source only): a cut break leaves `rockStates`,
      * `rocksBroken` and `earnedClears`; the write on E is banked for the slot the game's indexing gives.
      * NOT this key's: a `BurnableTree` left while it burns (`removed()` writes, the run books the press).
+     * On the delivered set two of those slots are a CHECK's (`l73-same-update`: L74's `74:0`; `l3-same-update`: L11's
+     * `11:0`): the game counts it from the door and builds the room without the item.
      * ⛔ OFF by default: ON, the ledgers of three committed tapes move (that death's; the player's stream does not).
      * OFF: byte-identical. `SEEDLING_ROCK_LEFT_MID_BREAK=0|1`.
      */

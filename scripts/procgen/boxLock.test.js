@@ -647,6 +647,8 @@ describe('who takes the box', () => {
             'probe-seedling-fire-spinner.mjs',
             // fidelity ROCKFIRE: a Fire press reaching a BreakableRock on the game (import door: `isEntryPoint` → main())
             'probe-seedling-rock-fire.mjs',
+            // fidelity ROCKLEAVE: a room left during a rock's break animation (import door: `isEntryPoint` → main())
+            'probe-seedling-rock-leave.mjs',
             // fidelity FIREBREAK: the solver's Fire break on the game (import door: `isEntryPoint` → main())
             'probe-seedling-fire-break.mjs',
             // fidelity ROCKBUTTON: L28's rock on its button on the game (import door: `isEntryPoint` → main())
