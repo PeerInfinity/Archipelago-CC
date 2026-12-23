@@ -18,6 +18,7 @@ import { room } from './mazeDerivationStatus.fixture.js';
 import { applyEditOp } from './mazeRoomEditor.js';
 import { projectActions } from './mazeQueueExecutor.js';
 import { createObstacleEventCollector, obstacleEventsOpened, snapshotHoldsEvent } from './mazeObstacleEvents.js';
+import { makeRomConsole } from './romConsole.testkit.js';
 import { RULES, WAREHOUSE } from './tileArrival.fixture.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
@@ -276,13 +277,18 @@ describe('what is not reported', () => {
     });
 
     it('anything while the NES view is up', () => {
-        const { ev, inventory, world, start, inputs } = openIt('L0 flag 4:');
+        const { ev, inventory, world, start, inputs } = openIt('L0 flag 4:'), opened = [];
         for (const drive of Object.values(DRIVES)) {
             const panel = panelAt(world, ev.region, start, inventory);
-            panel._nesView = { destroy() {} };
+            const rom = makeRomConsole(world, ev.region);
+            rom.goTo(null, ev.region, start);
+            Object.assign(rom, { inventory }).auto('now');
+            panel._nesView = Object.assign(rom.view, { destroy() {} });
             drive(panel, inputs);
+            opened.push(rom.state.broken.length);
         }
         expect(log).toEqual([]);
+        expect(opened).toEqual([0, 0, 1]); // the walker's steps are the ROM's, and its session tells what they opened
     });
 
     it('anything in a world with no AP state (no playback inventory)', () => {
@@ -305,11 +311,11 @@ describe('what is not reported', () => {
         expect(obstacleEventsOpened(world, s, { ...s, turn: 1 })).toEqual([]);
     });
 
-    it('a struck rock the player only walks over (L0 flag 1, landed on from level 12\'s stairs)', () => {
-        const { world } = PLACES.get(eventNamed('L0 flag 1:').name);
+    it('a struck rock the player only walks over (L0 flag 4, landed on from level 1\'s door)', () => {
+        const { world } = PLACES.get(eventNamed('L0 flag 4:').name);
         const on = createState(world);
-        on.player_pos = { x: 18, y: 11 };
-        const off = { ...on, player_pos: { x: 17, y: 11 } };
+        on.player_pos = { x: 5, y: 7 };
+        const off = { ...on, player_pos: { x: 5, y: 8 } };
         expect(obstacleEventsOpened(world, off, on)).toEqual([]);
         expect(obstacleEventsOpened(world, on, off)).toEqual([]);
     });

@@ -7,6 +7,9 @@
  * arrival from L17 stands IN `arrowtrap@112,32`'s lane at (120,56). Standing, the game bills the volley at t6
  * (`hits` 1, i-frame 19, knocked to (120,51.25)); walking right it bills it at t6 too (knocked to (130.84,53.34));
  * walking down it takes the stairs to L17 at t6 with no hit. The model reproduces all three at 0 px, and its Bobs.
+ * ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): this is the BUILT-IN room (`atlasLevelSource`), where the lane is still the
+ * landing. The DELIVERED set moved the stairs to tile (8,7) and the landing beside them, out of the lane
+ * (`seedlingSetPatches.js`; `fidelityL16Stairs.js` witnesses that room), so these three recordings keep the built-in one.
  * D2 — the arm: the walk that STARTS in a lane is certified on a fork and billed; OFF it is refused at the gate.
  */
 import { describe, expect, it } from 'vitest';

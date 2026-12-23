@@ -30,7 +30,7 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tapeOf = ({ passes, ...tape }) => tape;
 
 /** The bare-pit slice's one mover (`seedling-hammer-bare-pit.md` § 7): a USE of a leg, never a constant of the rung. */
-export const PIT_RUNG_WITNESS = 'level_16__r1c9 <- in_L17_32_48 ~> level_16__r3c7 -> exit:out_pit_7_3';
+export const PIT_RUNG_WITNESS = 'level_16__r1c9 <- in_L17_32_48 ~> level_16__r1c1 -> exit:out_pit_7_3';
 
 /** The seedling_playthrough leg list (`seedling-divergence-legs.mjs`, a temp file), its row `key`; and the atlas source. */
 export function loadWitnessLeg(key = PIT_RUNG_WITNESS) {
@@ -42,6 +42,11 @@ export function loadWitnessLeg(key = PIT_RUNG_WITNESS) {
         const leg = readFileSync(legs, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((l) => l.key === key);
         const MAP = JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/atlases/seedling-map.json'), 'utf8'));
         const RECS = new Map(indexLevels(MAP));
+        // The rows solve on the BUILT-IN rooms (RECS), so the leg lands where the built-in map's door puts it: a delivered-set
+        // patch may move the landing (`seedlingSetPatches.js`, L17's stairs up), and that spot belongs to the patched room.
+        const [, from, x, y] = /^in_L(\d+)_(\d+)_(\d+)\b/.exec(leg.arrive.via).map(Number);
+        const door = RECS.get(from).entities.find((e) => e.x === x && e.y === y && e.attrs?.playerx !== undefined);
+        leg.arrive = { ...leg.arrive, x: Number(door.attrs.playerx), y: Number(door.attrs.playery) };
         return { leg, RECS, SRC: levelSourceFromAtlas(RECS) };
     } finally {
         rmSync(tmp, { recursive: true, force: true });

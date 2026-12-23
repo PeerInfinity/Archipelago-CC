@@ -33,7 +33,7 @@ const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'obj
 /**
  * The hosted maze lab on the row's own database, holding a one-room library: `body` gets the drivers, `finally` puts everything back.
  * `spec`: `{rowId, libraryId, name, rows, item: {x, y, name}, exit: {x, y}, obstacles, longest}`
- * (`longest`: the way from the entrance to the exit, when it is not row 1).
+ * (`longest`: the way from the entrance to the exit, when it is not row 1). Or `payloads` + `links`: the rooms themselves, the item in room 0.
  */
 export async function inMazeLab(tc, spec, body) {
   const dbName = dbNameOf(spec.rowId);
@@ -57,14 +57,16 @@ export async function inMazeLab(tc, spec, body) {
     ]);
     const ROWS = spec.rows;
     const SIZE = { width: ROWS[0].length, height: ROWS.length };
-    const payload = {
+    const payload = spec.payloads?.[0] ?? {
       width: SIZE.width, height: SIZE.height, tiles: ROWS.flatMap((r) => [...r].map((c) => (c === '#' ? 1 : 0))),
       entrance: { x: 1, y: 1 }, obstacles: spec.obstacles ?? [],
       // ⛓ the lab's own saved form (what a close writes), so the erased room can be compared with it byte for byte
       exits: [{ exit_id: 'exit_0', ...spec.exit, side: 'E', exitName: 'exit_0', targetRegion: null, targetExitId: null, isBackExit: false, isTeleporter: false }],
       items: [{ x: spec.item.x, y: spec.item.y, id: 'slot_0', locationName: null }], obstacleLib: {}, itemLib: {}, longestShortestPath: spec.longest ?? spec.exit.x - 1, // by default row 1 is open from the entrance on
     };
-    const library = stampLibraryIdentity({ ...oneRoomLibrary(spec.libraryId, payload), name: spec.name });
+    const more = (spec.payloads ?? []).slice(1).flatMap((p, i) => oneRoomLibrary(`${spec.libraryId}_${i + 1}`, p).entries);
+    const one = oneRoomLibrary(spec.libraryId, payload);
+    const library = stampLibraryIdentity({ ...one, ...(more.length > 0 ? { entries: [...one.entries, ...more] } : {}), name: spec.name });
 
     clearCaches();
     await startRowDb(tc, dbName); // ⛓ asserts the row's database is ABSENT
@@ -90,7 +92,7 @@ export async function inMazeLab(tc, spec, body) {
       return !!ok;
     };
     /** The library, then the overlay that names its one location (an unnamed location is left out of rules.json). */
-    const named = { ...emptyMazeOverlay(), rooms: { 0: { locations: [{ item: 0, name: spec.item.name, vanilla_item: 'Nothing' }] } } };
+    const named = { ...emptyMazeOverlay(), rooms: { 0: { locations: [{ item: 0, name: spec.item.name, vanilla_item: 'Nothing' }] } }, ...(spec.links ? { start: 0, links: spec.links } : {}) };
     const paste = async (value, label) => await pasteText(value, () => S()?.library_id === value.library_id && S()?.mounted === true, label)
       && pasteText(named, () => S()?.mounted === true && note().startsWith('LOADED an OVERLAY'), `${label}, its location named`);
     const savedCount = () => (L()?.saves ?? []).filter((x) => x.status === 'saved').length;
@@ -332,6 +334,101 @@ const testMazeLabTrapPulserTools = (tc) => inMazeLab(tc, {
   tc.assertEqual('the erased room is saved exactly as the plain one', json(sorted(plain.library?.entries?.[0]?.payload ?? null)),
     json(sorted(erased.library?.entries?.[0]?.payload ?? null)));
   tc.assertEqual('…and exports the same regions', json(plain.rules?.regions ?? null), json(erased.rules?.regions ?? null));
+});
+
+// ⛓ maze-finished-promises (⚖ the maintainer 2026-12-23) — an exit behind an item's gate asks for what opens it, and REPORT says so.
+// Room 0: exit A, an item, a step the player takes westwards only with the Key, the entrance, exit B; A and B each linked to a corridor.
+const GATE_ROW_ID = 'maze-lab-gate-in-the-way';
+const CORRIDOR = Object.freeze({ width: 3, height: 3, tiles: [1, 1, 1, 0, 0, 0, 1, 1, 1], entrance: { x: 0, y: 1 },
+  exits: [{ exit_id: 'out', x: 2, y: 1, side: 'E' }], obstacles: [], items: [], obstacleLib: {} });
+const testMazeLabGateInTheWay = (tc) => inMazeLab(tc, {
+  rowId: GATE_ROW_ID, libraryId: 'gate_in_the_way', name: 'Gate row: an item in front of an exit', rows: ['######', '......', '######'],
+  item: { x: 1, y: 1, name: 'Chest' }, exit: { x: 5, y: 1 },
+  payloads: [{
+    width: 6, height: 3, tiles: [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], entrance: { x: 3, y: 1 },
+    exits: [{ exit_id: 'west', x: 0, y: 1, side: 'W' }, { exit_id: 'east', x: 5, y: 1, side: 'E' }], obstacles: [], items: [{ x: 1, y: 1, id: 'slot_0' }],
+    entry_gates: [{ x: 2, y: 1, dir: 'W', gate: 'k' }],
+    obstacleLib: { k: { id: 'k', name: 'k', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'Key' } } } },
+  }, CORRIDOR, CORRIDOR],
+  links: [{ from: [1, 'out'], to: [0, 'west'], one_way: false }, { from: [2, 'out'], to: [0, 'east'], one_way: false }],
+}, async ({ library, paste, reportRules, doc }) => {
+  if (!await paste(library, 'the SET arm holds the three rooms')) return;
+  const { rules } = await reportRules('gate');
+  const LINE = '[item_gate_in_the_way] gate_in_the_way: the gate on check "Chest" stands in the way: exit "east" now also asks for what opens it';
+  const lines = () => [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent).filter((t) => t.includes('stands in the way'));
+  await tc.pollForCondition(() => lines().length > 0, 'the REPORT has its line', WAIT, 100);
+  // ⛔ MUTANT: `mazeSetBindings` without `reportRows`: the line is in the report's data and nobody sees it
+  tc.assertEqual('the REPORT box shows one line for the exit behind the item', json([LINE]), json(lines()));
+  const room = Object.values(rules?.preset_sidecars?.['1'] ?? {}).map((s) => s.playable_payload).find((p) => p?.width === 6) ?? null;
+  tc.assertEqual('the finished room starts at the room\'s entrance, not on its first floor cell', json({ x: 3, y: 1 }), json(room?.entrance ?? null));
+  const exits = Object.values(rules?.regions?.['1'] ?? {}).flatMap((r) => r.exits ?? []);
+  const east = exits.find((e) => e.name === room?.exits.find((x) => x.x === 5)?.exitName) ?? null;
+  tc.assertEqual('the exit behind the item asks for the Key', json({ rule: 'Has', args: { item_name: 'Key' } }), json(east?.access_rule ?? null));
+});
+
+registerTest({
+  id: GATE_ROW_ID,
+  name: 'Maze lab: an exit behind an item\'s gate asks for what opens it, and REPORT says so; the finished room starts at its entrance',
+  description: 'maze-finished-promises (⚖ the maintainer 2026-12-23): the hosted maze lab on the row\'s own database (asserted absent). Three pasted '
+    + 'rooms, linked; an item that needs the Key lies between two exits. REPORT shows the approved line, rules.json asks for the Key at the '
+    + 'exit behind the item, and the finished room starts at the author\'s entrance. Frame put back; world reloaded; database deleted.',
+  testFunction: testMazeLabGateInTheWay,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ⛓ lab-item-rules (⚖ the maintainer 2026-12-23) — a rule typed on an item, by the lab's own controls, reaches the file, and the exit
+// behind the item asks for it too. The same three rooms with no step in the way.
+const ITEM_RULE_ROW_ID = 'maze-lab-item-rule';
+const LAMP = Object.freeze({ rule: 'Has', args: { item_name: 'Lamp' } });
+const testMazeLabItemRule = (tc) => inMazeLab(tc, {
+  rowId: ITEM_RULE_ROW_ID, libraryId: 'item_rule', name: 'Item rule row: a rule typed on an item', rows: ['######', '......', '######'],
+  item: { x: 1, y: 1, name: 'Chest' }, exit: { x: 5, y: 1 },
+  payloads: [{
+    width: 6, height: 3, tiles: [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], entrance: { x: 3, y: 1 },
+    exits: [{ exit_id: 'west', x: 0, y: 1, side: 'W' }, { exit_id: 'east', x: 5, y: 1, side: 'E' }], obstacles: [], items: [{ x: 1, y: 1, id: 'slot_0' }], obstacleLib: {},
+  }, CORRIDOR, CORRIDOR],
+  links: [{ from: [1, 'out'], to: [0, 'west'], one_way: false }, { from: [2, 'out'], to: [0, 'east'], one_way: false }],
+}, async ({ library, paste, reportRules, doc }) => {
+  if (!await paste(library, 'the SET arm holds the three rooms')) return;
+  const roomOf = (rules) => {
+    const payload = Object.values(rules?.preset_sidecars?.['1'] ?? {}).map((s) => s.playable_payload).find((p) => p?.width === 6) ?? null;
+    const regions = Object.values(rules?.regions?.['1'] ?? {});
+    const exitAt = (x) => regions.flatMap((r) => r.exits ?? []).find((e) => e.name === payload?.exits.find((q) => q.x === x)?.exitName)?.access_rule ?? null;
+    return { check: regions.flatMap((r) => r.locations ?? []).find((l) => l.name === 'Chest')?.access_rule ?? null, west: exitAt(0), gates: (payload?.obstacles ?? []).filter((o) => o.x === 1 && o.y === 1).length };
+  };
+  const plain = roomOf((await reportRules('plain')).rules);
+  tc.reportCondition('before the rule is typed, nothing asks for the Lamp and no gate stands there', !json(plain).includes('Lamp') && plain.gates === 0);
+  const el = (id) => doc()?.getElementById(id) ?? null;
+  const set = (id, value) => {
+    el(id).value = value;
+    for (const type of ['input', 'change']) el(id).dispatchEvent(new (el(id).ownerDocument.defaultView.Event)(type, { bubbles: true }));
+  };
+  const target = await tc.pollForValue(() => [...(el('editSetRuleTarget')?.options ?? [])].find((o) => o.value === 'loc:Chest') ?? null, 'the access-rule form offers the item', WAIT, 100);
+  tc.reportCondition('the access-rule form offers the item', !!target);
+  if (!target) return;
+  set('editSetRuleTarget', 'loc:Chest');
+  set('editSetRuleJson', json(LAMP));
+  el('editSetRuleCommit').click();
+  const typed = roomOf((await reportRules('typed')).rules);
+  const LINE = '[item_gate_in_the_way] item_rule: the gate on check "Chest" stands in the way: exit "west" now also asks for what opens it';
+  const lines = () => [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent).filter((t) => t.includes('stands in the way'));
+  await tc.pollForCondition(() => lines().includes(LINE), 'the REPORT has its line', WAIT, 100);
+  tc.reportCondition('the REPORT box says that the exit behind the item asks for it too', lines().includes(LINE));
+  // ⛔ MUTANT: `deriveAtlas` adds a marked item without its rule: both are free
+  tc.assertEqual('the downloaded file asks for the Lamp at the item and at the exit behind it, and the finished room has a gate on the item',
+    json({ check: LAMP, west: LAMP, gates: 1 }), json(typed));
+});
+
+registerTest({
+  id: ITEM_RULE_ROW_ID,
+  name: 'Maze lab: a rule typed on an item is in the downloaded file, and the exit behind the item asks for it too',
+  description: 'lab-item-rules (⚖ the maintainer 2026-12-23): the hosted maze lab on the row\'s own database (asserted absent). Three pasted '
+    + 'rooms, linked; an item lies in front of an exit. Has(Lamp) is typed on the item with the access-rule form: REPORT shows the approved '
+    + 'line, rules.json asks for the Lamp at the item and at the exit, and the finished room has the gate. Frame put back; world reloaded; database deleted.',
+  testFunction: testMazeLabItemRule,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
 });
 
 registerTest({

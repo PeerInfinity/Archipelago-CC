@@ -46,7 +46,7 @@ const FULL_CONFIG = { classes: GAME_CONFIG.classes, state_properties: GAME_CONFI
 const PT = readJson('../../presets/seedling_playthrough/AP_1/AP_1_rules.json');
 const GEN = readJson('../../presets/seedling_generated_room/AP_1/AP_1_rules.json');
 const EVENTS = runtimeEventsOf(PT).events;
-const ROCK = EVENTS.find((e) => e.eventId === 'flag:L0:1');
+const ROCK = EVENTS.find((e) => e.eventId === 'flag:L0:4');
 const ROCK_ROOM = PT.preset_sidecars['1'][ROCK.side].playable_payload;
 const ROCK_GOAL = atlasEventGoal(ROCK, ROCK_ROOM.level);
 const START = [0, 80, 128];   // `Main.as:51`, the playthrough's start (`seedlingStartSpawn` 'boot')
@@ -102,12 +102,12 @@ describe('⛓⛓ RE2 — the JS save across a page reload', () => {
         a.playback.play();
         for (let t = 0; t < 4000 && ![WALK_STATES.DONE, WALK_STATES.FAILED].includes(a.playback.state); t += 1) a.tick();
         expect(a.playback.state).toBe(WALK_STATES.DONE);
-        expect(cleared(a)).toContainEqual({ level: 0, tag: 1 });   // the rock is broken, in THIS run (not banked yet)
+        expect(cleared(a)).toContainEqual({ level: 0, tag: 4 });   // the rock is broken, in THIS run (not banked yet)
         const save = a.exportSave();
         expect(save).toMatchObject({ version: JS_SAVE_VERSION, set: null, keys: [0, 3], totems: [2],
             seals: [5, ...Array(15).fill(-1)], collected: [],
             slots: { slots: [1, 0] }, flags: { hasFire: true, hasSword: true } });
-        expect(save.carried).toContainEqual([0, 1]);
+        expect(save.carried).toContainEqual([0, 4]);
         // the position: where the player stands (constructor args), recorded
         expect(save.at).toEqual({ level: a.run.level, x: a.run.state.x - 8, y: a.run.state.y - 8 });
         expect('player_damage' in save || 'damage' in save || 'hits' in save).toBe(false);
@@ -116,7 +116,7 @@ describe('⛓⛓ RE2 — the JS save across a page reload', () => {
         const b = vanillaPage(START);
         expect(cleared(b)).toEqual([]);
         expect(b.restoreSave(reloaded(save))).toEqual({ ok: true });
-        expect(cleared(b)).toContainEqual({ level: 0, tag: 1 });   // at once: the host's event load read sees it
+        expect(cleared(b)).toContainEqual({ level: 0, tag: 4 });   // at once: the host's event load read sees it
         expect(b.restorePending).toBe(true);
         b.tick();                                                  // the restore's reboot in place
         expect(b.restorePending).toBe(false);

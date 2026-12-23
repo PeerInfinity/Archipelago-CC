@@ -523,7 +523,11 @@ describe('⛔ E5 — the committed fixture is the script\'s own output', () => {
             //   0398106a; atlas id 90cd68d6 -> dde5fd62). No location rule moves.
             // ⛓ the L3 + L37 level tiles (⚖ the maintainer 2026-12-20): L37 r9c36 becomes r8c36, and L3 r8c6 -> r0c4 loses Fire;
             //   re-recorded from the producers (0398106a -> b7f29814; atlas id dde5fd62 -> 26b2a4a2). No location rule moves.
-            .toBe('b7f298142c46e9de5af44d4a8c863fa5');
+            // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): L16's stairs down move to (128,112) and r3c7 goes; re-recorded from the
+            //   producers (b7f29814 -> b0bfd9e1; atlas id 26b2a4a2 -> 570f47e8). No location rule moves.
+            // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): L0's east rock one tile left, r11c19 -> r11c18; re-recorded from the
+            //   producers (b0bfd9e1 -> ed152ad8; atlas id 570f47e8 -> ee892e00). No location rule moves.
+            .toBe('ed152ad857479342252ddd0b98d640b0');
 
         const committed = JSON.parse(readFileSync(fixturePath, 'utf8'));
         const { atlas } = deriveAtlasOf(setRecord(LIFT.set, committed), DEPS);

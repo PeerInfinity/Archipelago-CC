@@ -24,6 +24,7 @@ import stateManagerProxySingleton from '../stateManager/stateManagerProxySinglet
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
+import { withLockPlaces } from './mazeLockPlace.js';
 import { getDiscoverySettings } from '../discovery/index.js';
 // Imported directly so the panel can subscribe even when its
 // constructor runs before its module's initialize() (Golden Layout
@@ -43,7 +44,7 @@ import {
     grantItem,
     fireLoopResetTeleport,
 } from '../resourceChannels/resourceChannelsLibrary.js';
-import { findPath, stepsToActions, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
+import { findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
@@ -170,15 +171,15 @@ export const REPLAY_ENDED_IN_ROOM = 'Replay stopped: all recorded steps are done
  */
 export const RULES_PENDING_REFUSAL = "This room's rules are not loaded yet.";
 /**
- * ⛓ nes-maze-rom S19 (⚖ the maintainer 2026-12-21 662fd934, f177db48): the Playback Bot and the Loops queue walk on the JS
- * engine, so while the NES view plays the room their walks are refused. `NES_NEEDS_JS` is the reason they are answered with
- * (the bot's status and Loops' banner put their own words around it), `NES_VIEW_REFUSAL` the NES view's own line. To go when
- * the bot can play the ROM: these, `_nesTakesTheRoom`, `_refuseUnderNes`, the NES half of `_haltInputDrivers`, and their callers.
+ * ⛓ nes-maze-rom S21: the walks of the Playback Bot and the Loops queue play the ROM (`mazeRomWalk.js`); a recording does not
+ * yet, so the replay of one is refused while the NES view plays the room (⚖ the maintainer 2026-12-21 662fd934). `NES_NEEDS_JS`
+ * is the reason Loops is answered with (its banner puts its own words around it), `NES_VIEW_REFUSAL` the NES view's own line
+ * (⚖ the maintainer 2026-12-23). To go when a recording plays the ROM: these, `_refuseUnderNes`, `_replayRefused`, and their callers.
  */
 const PICK_JS = 'Pick JS under Runtime in the Maze panel; it takes over at the next room load '
     + '(go to another region, or in loop mode reset the loop). Then press Play or Start again';
 export const NES_NEEDS_JS = `this needs the JS view for now. ${PICK_JS}`;
-export const NES_VIEW_REFUSAL = `The Playback Bot and the Loops queue need the JS view for now. ${PICK_JS}.`;
+export const NES_VIEW_REFUSAL = `Recordings need the JS view for now. ${PICK_JS}.`;
 /**
  * ⛓ nes-maze-rom S5 (⚖ the maintainer c62a4131, 2026-12-13, "View of maze, in S5"): the panel's VIEW setting.
  * 'js' (the default) is the maze's own canvas and engine; 'nes' plays the loaded world as an NES ROM
@@ -433,6 +434,10 @@ export class MazeRoomUI {
                 this._reportOpenedObstacles(world, before, after);
             },
             takeHandPlay: () => this._takeHandPlay(),
+            // ⛓ S21: in the NES view the walker's steps are pressed on the ROM; also while that view is still being built
+            romDrive: () => this._nesView,
+            romComing: () => this._viewSync !== null,
+            onRoomRead: (room, regionId) => this._takeRomRoom(room, regionId),
         });
         // The room as panel and walker last agreed on it (`roomKeyOf`): what the walker last reported or was given. Another
         // room here = the player's hand; another one there = the walker's news. Null: nothing agreed yet.
@@ -925,7 +930,6 @@ export class MazeRoomUI {
      */
     _visualizerWalk(cmd, ...args) {
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return undefined; }
-        if (this._nesTakesTheRoom()) { this._refuseUnderNes(); return undefined; }
         return this._visualizer?.[cmd]?.(...args);
     }
 
@@ -934,7 +938,8 @@ export class MazeRoomUI {
      * its next goal; the press makes it pick its own again. A walk under way goes on as it is.
      */
     _playByHand(cmd, ...args) {
-        if (!this._inputBlockedByRulesPending() && !this._nesTakesTheRoom()) this._takeOwnGoals();
+        if (this._nesTakesTheRoom()) return undefined; // ⚖ the maintainer 2026-12-21 f177db48: only the Bot and the queue play the ROM
+        if (!this._inputBlockedByRulesPending()) this._takeOwnGoals();
         return this._visualizerWalk(cmd, ...args);
     }
 
@@ -943,7 +948,7 @@ export class MazeRoomUI {
      * gives goals never has the walker pick one: between two legs it waits. One that gave none plays the room as ▶ does.
      */
     _botWalk(cmd, ...args) {
-        if (!this._inputBlockedByRulesPending() && !this._nesTakesTheRoom() && !this._loopsDrivenAction && this._goalsFrom !== 'bot') {
+        if (!this._inputBlockedByRulesPending() && !this._loopsDrivenAction && this._goalsFrom !== 'bot') {
             const leg = this._botLeg;
             // a leg belongs to its room: the same exit or cell elsewhere is another one
             if (leg && !leg.over && leg.world === this.world && leg.region === this.currentRegionId) this._handleWalkToCommand(leg.target);
@@ -974,8 +979,9 @@ export class MazeRoomUI {
     }
 
     /**
-     * The NES view plays the room, so nobody may walk it on the JS engine. Not while the view is still being switched: a
-     * world the ROM cannot hold falls back to JS, and a walk goes on there; `_haltInputDrivers` ends it if the NES view stays.
+     * The NES view plays the room: ▶, Step, Instant and Explore of this panel's own bar do nothing there. Not while the view is
+     * still being switched: a world the ROM cannot hold falls back to JS, and a walk goes on there; `_nesViewStands` ends one
+     * begun by hand if the NES view stays.
      */
     _nesTakesTheRoom() {
         return !!this._nesView && !this._viewSync;
@@ -1006,22 +1012,15 @@ export class MazeRoomUI {
      * driver stops; a direct Explore ends; the visualizer's clock stops; a loops-driven walk answers
      * `completed: false` (the loop queue stops at that action — it is not advanced); a Playback Bot walk is
      * reported failed, by name. Nothing auto-resumes after the clear: the rules that load may be another world's.
-     *
-     * ⛓ S19: also when the NES view has come up or loaded a room (`NES_NEEDS_JS`). Then the walk ENDS: paused, it would go
-     * on in a later room once JS is back. It ends out through an exit too, where `_endWalkUnderWay` leaves it: no load may
-     * follow under the NES view. The queue and the bot are answered once each; a walk started by hand ends with no word
-     * (⚖ the maintainer 2026-12-21 f177db48).
      */
-    _haltInputDrivers(reason = RULES_PENDING_REFUSAL) {
-        const forNes = reason === NES_NEEDS_JS;
+    _haltInputDrivers() {
         // Taken first: the walker tells of its stop at once, and that must neither answer for them nor forget them.
-        const [target, driven, replayRefused] = [this._botWalkTarget, !!this._loopsDrivenAction, forNes ? this._replayRefused : null];
+        const [target, driven] = [this._botWalkTarget, !!this._loopsDrivenAction];
         this._botWalkTarget = null;
         if (this._botLeg) this._botLeg.over = true; // nothing of the Bot's is taken up again either
         let halted = false;
         if (this._replayDriver) {
-            if (forNes) this._stopReplay();
-            else this._endReplayInRoom();
+            this._endReplayInRoom();
             halted = true;
         }
         if (driven) {
@@ -1036,21 +1035,47 @@ export class MazeRoomUI {
         }
         const v = this._visualizer;
         if ((typeof v?.isRunning === 'function' && v.isRunning()) || v?.isWaiting?.()) {
-            if (forNes) v.endWalk();
-            else v.stop();
+            v.stop();
             halted = true;
         }
-        if (forNes && (driven || target || replayRefused)) this._refuseUnderNes();
-        if (driven) this._publishLoopsCompleted(false, forNes ? { reason, retry: false } : {});
-        replayRefused?.(reason);
+        if (driven) this._publishLoopsCompleted(false);
         if (target) {
-            eventBus?.publish?.(PLAYBACK_WALK_FAILED_EVENT, { substrate: 'maze', target, reason }, 'mazeRoom');
+            eventBus?.publish?.(PLAYBACK_WALK_FAILED_EVENT, { substrate: 'maze', target, reason: RULES_PENDING_REFUSAL }, 'mazeRoom');
             halted = true;
         }
-        if (halted && !forNes) {
+        if (halted) {
             this._queueRefusal = RULES_PENDING_REFUSAL;
             this.message = RULES_PENDING_REFUSAL;
         }
+    }
+
+    /**
+     * The NES view has come up, or loaded a room. The Bot's and the queue's walk goes on, on the ROM; one begun by hand ends
+     * without a word (⚖ the maintainer 2026-12-21 f177db48): paused, it would go on in a later room once JS is back. A replay
+     * is refused by name.
+     */
+    _nesViewStands() {
+        const v = this._visualizer;
+        if (this._replayDriver) {
+            const refused = this._replayRefused;
+            this._stopReplay();
+            if (refused) this._refuseUnderNes();
+            refused?.(NES_NEEDS_JS);
+        }
+        if (this._directExploreActive) {
+            if (this.message === EXPLORING) this.message = '';
+            if (this._loopsDrivenAction) this._directExploreActive = false; // the walk is the queue's by now, and goes on
+            else this._endDirectExplore();
+        }
+        if (!this._loopsDrivenAction && v?.startedBy() !== 'bot' && (v?.isRunning() || v?.isWaiting())) v.endWalk();
+    }
+
+    /** ⛓ S21: the ROM's room was not the one shown here (the player played on the pad): panel and walker have it now. */
+    _takeRomRoom(room, regionId) {
+        if (!this.state) return;
+        Object.assign(this.state, room);
+        this.currentRegionId = regionId ?? this.currentRegionId;
+        this._agreedRoom = roomKeyOf(room);
     }
 
     _subscribeToRulesData() {
@@ -1064,6 +1089,7 @@ export class MazeRoomUI {
             this._cachedRulesPlayer = playerOfRawPayload(payload);
             if (this._seedlingArt?.status !== 'loading') this._seedlingArt = null;
             this._botLeg = null;
+            if (this._nesView) this._endWalkUnderWay(); // its console is closed, and only the player or a region load starts another
             this._unbindStaleRegion(payload?.rawJsonData ?? null, this._cachedRulesPlayer);
         };
         eventBus.subscribe('stateManager:rawJsonDataLoaded', handler, 'mazeRoom');
@@ -1156,7 +1182,8 @@ export class MazeRoomUI {
      */
     _finalizeVisitOnExit(departureExitId, { walked = false } = {}) {
         const rec = this._visitRecording;
-        if (!rec || !rec.regionName) {
+        // In the NES view (`canRecord`) the steps are the ROM's, and this queue has none of them.
+        if (!rec || !rec.regionName || this._nesView) {
             this._visitRecording = null;
             return;
         }
@@ -1335,11 +1362,7 @@ export class MazeRoomUI {
             this._publishLoopsCompleted(false);
             return;
         }
-        if (this._nesTakesTheRoom()) {
-            this._refuseUnderNes();
-            this._publishLoopsCompleted(false, { reason: NES_NEEDS_JS, retry: false });
-            return;
-        }
+        this._visualizer?.lookAtRom?.();
 
         const target = this._resolveLoopsActionTarget(action);
         if (!target) {
@@ -1436,6 +1459,16 @@ export class MazeRoomUI {
             if (action.type === 'locationCheck' && action.locationName) {
                 this._mazeQueue.add(locationCheckEntry(action.locationName));
             }
+            return;
+        }
+        // Out through the exit the player stands on: one step off it and one back on, as the walker plans it.
+        if (action.type === 'regionMove' && startPos.x === target.x && startPos.y === target.y) {
+            this._appendEntries(inputsToEntries(planOffAndOn(this.world, this.state, {
+                inventory: this.externalInventory ?? undefined,
+                clearanceOpts: this._planningClearanceOpts(),
+                checked: this._currentCheckedLocations(),
+                region: this.currentRegionId,
+            })));
             return;
         }
         // ⛓ ITEM ACTIONS (⚖ "Plan strikes"): the visualizer plans an
@@ -1718,11 +1751,10 @@ export class MazeRoomUI {
         return candidates[0];
     }
 
-    /** `more`: with `completed: false`, why (`reason`) and whether trying again can help (`retry: false`: it cannot). */
-    _publishLoopsCompleted(completed, more = {}) {
+    _publishLoopsCompleted(completed) {
         const bus = eventBus;
         if (!bus?.publish) return;
-        bus.publish('loops:substrateActionCompleted', { completed, ...more }, 'mazeRoom');
+        bus.publish('loops:substrateActionCompleted', { completed }, 'mazeRoom');
     }
 
     /** True when this region's mana hooks should fire on per-tile steps.
@@ -2136,11 +2168,13 @@ export class MazeRoomUI {
         const snapshot = stateManagerProxySingleton.getSnapshot();
         const staticData = stateManagerProxySingleton.getStaticData();
         if (!snapshot || !staticData) return null;
-        const snapshotInterface = createSnapshotInterface(snapshot, staticData);
         // The library's evaluator signature is (rule, inventory) — we
         // ignore the inventory argument here because the snapshot
         // interface already encapsulates the player's inventory.
-        return withRememberedNames((rule) => evaluateRule(rule, snapshotInterface), this._chestNames);
+        // A lock on an item answers for that item's location, as logic does.
+        const evaluator = withLockPlaces(evaluateRule, (context) => createSnapshotInterface(snapshot, staticData, context),
+            (name) => staticData.locations?.get?.(name) ?? null, () => this.world);
+        return withRememberedNames(evaluator, this._chestNames);
     }
 
     /**
@@ -2288,6 +2322,9 @@ export class MazeRoomUI {
                     // ⛓ S19: where a new ROM puts the player, and where its Reset does
                     getPlace: () => this._playersPlace(),
                     getResetPlace: () => this._resetSpot(),
+                    onCollected: (name) => this._visualizer?.noteHeldEvent?.(name),
+                    onBuilt: () => this._visualizer?.consoleBuilt?.(),
+                    isWalked: () => this._walkUnderWay() || !!this._replayDriver || !!this._visualizer?.isPlayingRom?.(),
                 });
                 this._nesNotice = null;
                 this._tellCanRecord();
@@ -2303,7 +2340,8 @@ export class MazeRoomUI {
             }
         })().finally(() => {
             this._viewSync = null;
-            if (!this._destroyed && this._nesView) this._haltInputDrivers(NES_NEEDS_JS);
+            if (!this._destroyed && this._nesView) this._nesViewStands();
+            if (!this._destroyed) this._visualizer?.consoleBuilt?.();
             // ⛓ S6b: the pending notice is hidden while a load switches; show what holds now.
             if (!this._destroyed && this._viewPendingNotice()) this.render();
         });
@@ -2571,6 +2609,7 @@ export class MazeRoomUI {
         if (this._nesView) {
             const v = this._nesView;
             this.rootElement.appendChild(v.rootElement);
+            v.showBuildButton();
             if (pending) this.rootElement.appendChild(pendingEl());
             const content = {
                 nesRom: ['NES ROM', v.controlsElement],
@@ -3020,10 +3059,7 @@ export class MazeRoomUI {
             this._refuseForRulesPending();
             return this._refuseWalkLate(target, RULES_PENDING_REFUSAL);
         }
-        if (this._nesTakesTheRoom()) {
-            this._refuseUnderNes();
-            return this._refuseWalkLate(target, NES_NEEDS_JS);
-        }
+        this._visualizer.lookAtRom?.(); // the player may have played on, on the pad
         const world = this.world;
         if (!world) {
             console.warn('[mazeRoom] walkTo received before world loaded; ignoring');
@@ -3196,7 +3232,7 @@ export class MazeRoomUI {
             if (this._loopsReplay === replay) onReplayComplete();
         } else {
             this._startReplayDriver({ onComplete: onReplayComplete });
-            this._replayRefused = onRefused; // the NES view can come up while it runs (`_haltInputDrivers`)
+            this._replayRefused = onRefused; // the NES view can come up while it runs (`_nesViewStands`)
         }
         this.render();
         return true;
@@ -3263,13 +3299,11 @@ export class MazeRoomUI {
      * keyboard `cross` — the walk itself never pauses, the world is the same.
      */
     _onVisualizerRegionCross(crossing) {
-        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         this.currentRegionId = crossing.targetRegion;
         this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(crossing), { initialTarget: 'bottom' });
     }
 
     _onVisualizerExitCross(exit, sourceRegion) {
-        if (this._nesView) return; // ⛓ S5: the NES view publishes; the JS engine does not
         const dispatcher = this.apis?.dispatcher;
         if (!dispatcher?.publish) return;
         if (!exit?.targetRegion) return;
@@ -3311,7 +3345,6 @@ export class MazeRoomUI {
      */
     _onVisualizerLocationCheck(locationName, itemId, regionId) {
         // `false`: nothing was sent, so the walker waits for no answer.
-        if (this._nesView) return false; // ⛓ S5: the NES view publishes; the JS engine does not
         const dispatcher = this.apis?.dispatcher;
         if (!dispatcher?.publish) return false;
         if (!locationName) return false;
@@ -5614,11 +5647,11 @@ export class MazeRoomUI {
 
     /**
      * The loop-mode gate an EXIT asks before its step (⚖ the maintainer 2026-12-16: a refused exit changes nothing), or
-     * `null` where nothing can refuse one: loop mode off, no loops module, no AP state, the NES view (which asks itself).
+     * `null` where nothing can refuse one: loop mode off, no loops module, no AP state.
      * The answer is `true` or the reason.
      */
     _exitGate() {
-        if (this._nesView || this.externalInventory === null || !this.apis?.dispatcher?.publish) return null;
+        if (this.externalInventory === null || !this.apis?.dispatcher?.publish) return null;
         const gate = centralRegistry?.getPublicFunction?.('loops', 'gateSubstrateAction');
         if (!this._loopModeOn() || typeof gate !== 'function') return null;
         return (exit, sourceRegion = null) => {

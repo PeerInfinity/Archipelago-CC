@@ -40,6 +40,10 @@ import {
   WORLDGEN_RULES_KEY,
   WORLDGEN_RULES_OMITTED_KEY,
 } from './localRulesOverlay.js';
+import { layOutEntrances } from '../../procgenCore/entranceLayout.js';
+import {
+  fitsRoomLayout, otherLayoutMessage, readRoomLayout, roomLayoutRefusalMessage, RoomLayoutRefusal, shuffledByOption, shuffledThings,
+} from './roomEntranceLayout.js';
 import { worldIdentity, worldIdentityDifference } from './roomRulesIdentity.js';
 import { applyReceivedItems, goalMet } from './goalCheck.js';
 import { readRoomSpoilerData } from './spoilerData.js';
@@ -547,6 +551,7 @@ export class MessageHandler {
         // already see the build as started.
         if (build && !build.connected) this._beginServerBuild(command);
         else if (verify && !verify.connected) this._beginSeedlessVerify(command);
+        else if (this._roomLayoutReplacesLoaded(command)) break;
         else if (this._roomRulesReplaceExactSeed(command)) break;
         else this._handleConnected(command);
         break;
@@ -1121,12 +1126,17 @@ export class MessageHandler {
    * (localRulesOverlay.isGeneratedWorldDoc): { doc, player, source }, else null.
    */
   _loadedGeneratedWorld(game) {
+    const loaded = this._loadedWorld(game);
+    return loaded && isGeneratedWorldDoc(loaded.doc, loaded.player) ? loaded : null;
+  }
+
+  /** The loaded rules document when it is `game`'s, whoever made it: { doc, player, source }, else null. */
+  _loadedWorld(game) {
     const raw = getLastRawJsonData?.();
     const doc = raw?.rawJsonData;
     const player = raw?.selectedPlayerInfo?.playerId;
     if (!doc || player === undefined || player === null) return null;
     if (doc.world?.[String(player)]?.game !== game) return null;
-    if (!isGeneratedWorldDoc(doc, player)) return null;
     return { doc, player: String(player), source: raw.source ?? 'loaded rules' };
   }
 
@@ -1190,17 +1200,21 @@ export class MessageHandler {
    * none and no local document was found): ask for them, and keep holding the
    * Connected and runtime-state packets (no checks are sent) until a document
    * of that game loads. A generated world's document is then overlaid as
-   * usual; any other document of the game is used as it is.
+   * usual; any other document of the game is used as it is, unless its entrances
+   * lead elsewhere than this room's (then it is laid out as the room's, or refused).
+   * `refusal`: the wait of a room that can't be played with the rules at hand
+   * (_refuseRoomLayout); the sentence is printed and shown instead of the request.
    * (⚖ b1, the maintainer 2026-11-06: this replaced holding Connect itself.)
    */
-  _awaitLocalRules(build) {
+  _awaitLocalRules(build, refusal = null) {
     this._cancelRulesWait();
     const { game } = build;
     const slotData = build.connected?.slot_data || {};
     const addonCould = slotData[WORLDGEN_RULES_KEY] === undefined && !slotData[WORLDGEN_RULES_OMITTED_KEY];
+    build.refusal = refusal;
     this._printToConsole(
-      rulesNeededMessage(game, this.roomInfo?.seed_name, build.presetsAtOtherSeeds, { addonCould }),
-      'warning'
+      refusal ?? rulesNeededMessage(game, this.roomInfo?.seed_name, build.presetsAtOtherSeeds, { addonCould }),
+      refusal ? 'error' : 'warning'
     );
     this.eventBus?.publish('client:rulesNeeded', { game });
     build.waiting = true;
@@ -1212,7 +1226,9 @@ export class MessageHandler {
       }
       if (this.getClientGameName() !== game) return;
       this._cancelRulesWait();
-      const local = this._loadedGeneratedWorld(game);
+      const loaded = this._loadedWorld(game);
+      const fits = loaded && fitsRoomLayout(loaded.doc, loaded.player, readRoomLayout(slotData));
+      const local = this._loadedGeneratedWorld(game) ?? (fits ? null : loaded);
       build.completing = false;
       if (local) {
         build.local = local;
@@ -2111,6 +2127,15 @@ export class MessageHandler {
       }
     }
     if (this._serverBuild !== build) return;
+    const layout = build.mode === 'overlay' ? readRoomLayout(data.slot_data) : null;
+    if (error && (layout || error instanceof RoomLayoutRefusal)) {
+      // Never "staying connected with the rules already loaded": their entrances may lead elsewhere.
+      log('error', '[MessageHandler] This room\'s entrances:', error);
+      this._awaitLocalRules(build, layout
+        ? roomLayoutRefusalMessage(build.game, layout.option, error.message)
+        : `This ${build.game} room can't be played with these rules: ${error.message}. Load this room's rules.json (the Files panel).`);
+      return;
+    }
     if (error) {
       log('error', `[MessageHandler] Building ${build.game} rules from server data failed:`, error);
       this._printToConsole(
@@ -2334,6 +2359,40 @@ export class MessageHandler {
   }
 
   /**
+   * ⛓ rules-er-layout-to-client: the room's entrances are shuffled and the loaded rules' don't lead where the room's
+   * do (or the other way round): those rules are not kept. An overlay build begins from this Connected: the room's own
+   * document, else the loaded one laid out as the room's, else a refusal by name.
+   *
+   * @returns {boolean} whether the build has begun
+   */
+  _roomLayoutReplacesLoaded(connected) {
+    const game = connected.slot_info?.[String(connected.slot)]?.game ?? this.clientGameName;
+    const local = this._loadedWorld(game);
+    const layout = readRoomLayout(connected.slot_data);
+    if (local ? fitsRoomLayout(local.doc, local.player, layout) : !layout) return false;
+    this._exactSeedRules = null;
+    const things = shuffledThings(layout?.option ?? shuffledByOption(local?.doc, local?.player));
+    this._printToConsole(`The ${things} of the loaded ${game} rules don't lead where this room's do, so those rules are not used as they are.`, 'warning');
+    this._setServerBuild({ game, mode: 'overlay', local, presetsAtOtherSeeds: null, connected: null, held: [], timer: null });
+    this._beginServerBuild(connected);
+    return true;
+  }
+
+  /** A local document for a room: laid out as the room's entrances are, or refused (RoomLayoutRefusal). */
+  _localForRoomLayout({ doc, player }, layout) {
+    if (fitsRoomLayout(doc, player, layout)) return doc;
+    if (!layout) throw new RoomLayoutRefusal(otherLayoutMessage(shuffledByOption(doc, player)));
+    try {
+      const laidOut = layOutEntrances(doc, player, layout);
+      const options = laidOut.world?.[player]?.options;
+      if (options && layout.option in options) options[layout.option] = true;
+      return laidOut;
+    } catch (e) {
+      throw new RoomLayoutRefusal(`the local ${doc.game_name} rules can't be changed to match (${e.message})`);
+    }
+  }
+
+  /**
    * The room's rules for an overlay build: the document the server sent
    * (slot_data.worldgen_rules), else the local generated world's, each
    * checked against the room first; the server's placements and slot_data are
@@ -2347,6 +2406,8 @@ export class MessageHandler {
     const room = this._roomForWorldCheck(build.game, connected);
     if (!room) throw new Error(`the server's DataPackage has no ${build.game}`);
     const slotData = connected.slot_data || {};
+    const layout = readRoomLayout(slotData);
+    if (layout?.refusal) throw new RoomLayoutRefusal(layout.refusal);
     let chosen = null;
     if (slotData[WORLDGEN_RULES_KEY] !== undefined && !build.skipServer) {
       const server = readWorldgenRules(slotData[WORLDGEN_RULES_KEY]);
@@ -2354,6 +2415,10 @@ export class MessageHandler {
         this._printToConsole(`Not using the rules the server sent: ${server.refusal}.`, 'warning');
       } else {
         const check = checkLocalWorld(server.doc, server.player, room);
+        if (check.ok && layout && !fitsRoomLayout(server.doc, server.player, layout)) {
+          check.ok = false;
+          check.problems.push(`their ${shuffledThings(layout.option)} don't lead where the room says`);
+        }
         if (check.ok) {
           chosen = { doc: server.doc, player: server.player, source: 'server', from: server.source };
         } else {
@@ -2365,13 +2430,14 @@ export class MessageHandler {
         }
       }
     } else if (slotData[WORLDGEN_RULES_OMITTED_KEY]) {
-      this._printToConsole(omittedRulesMessage(slotData[WORLDGEN_RULES_OMITTED_KEY]), 'info');
+      this._printToConsole(omittedRulesMessage(slotData[WORLDGEN_RULES_OMITTED_KEY]) + (layout
+        ? ` It did send where the ${shuffledThings(layout.option)} lead, so any ${build.game} rules.json can be used here.` : ''), 'info');
     }
     if (!chosen && build.local) {
       const { doc, player } = build.local;
       const check = checkLocalWorld(doc, player, room);
       if (!check.ok) throw new Error(`the file doesn't match this room: ${check.problems.join('; ')}`);
-      chosen = { doc, player, source: 'local' };
+      chosen = { doc: this._localForRoomLayout({ doc, player }, layout), player, source: 'local' };
     }
     if (!chosen) return null;
     build.overlaySource = chosen.source;
@@ -2509,8 +2575,8 @@ export class MessageHandler {
   _publishSlotRulesPending() {
     const build = this._serverBuild;
     if (build) {
-      const kind = build.waiting ? 'wait' : build.mode === 'overlay' ? 'overlay' : 'builder';
-      setSlotRulesPending({ game: build.game ?? null, kind });
+      const kind = build.waiting ? (build.refusal ? 'refused' : 'wait') : build.mode === 'overlay' ? 'overlay' : 'builder';
+      setSlotRulesPending({ game: build.game ?? null, kind, why: build.refusal });
       this.eventBus?.publish('client:slotRulesPending', { ...getSlotRulesPending() });
     } else if (getSlotRulesPending()) {
       setSlotRulesPending(null);

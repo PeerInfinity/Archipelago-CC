@@ -66,9 +66,13 @@ const BASE = [
     //   (atlas id 90cd68d6 -> dde5fd62); the other five hold.
     // ⛓ the L3 + L37 level tiles (⚖ the maintainer 2026-12-20): the same three rows move (atlas id dde5fd62 -> 26b2a4a2);
     //   the other five hold.
-    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '997561475e00bbc9', 'seedlingJsSave_f33f7fe458622c2f'],
-    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', '247574911d0ad22c', 'seedlingJsSave_0c34580030e85d53'],
-    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '89f01626fe1066fe', 'seedlingJsSave_2557b37a7d2d20f9'],
+    // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): the same three rows move (atlas id 26b2a4a2 -> 570f47e8); the other
+    //   five hold.
+    // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): the same three rows move (atlas id 570f47e8 -> ee892e00); the other
+    //   five hold.
+    ['frontend/presets/seedling_er/AP_1/AP_1_rules.json', '9a79604a0a99e3c8', 'seedlingJsSave_4587afe9b401508c'],
+    ['frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', 'ebdffbafba8f1be9', 'seedlingJsSave_1fd45f3ba9e7ae86'],
+    ['frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', '4a1958b62887b7ce', 'seedlingJsSave_b3461cb5f56d820c'],
     ['frontend/presets/seedling_sphere_room/AP_1/AP_1_rules.json', 'f2647945cec94156', 'seedlingJsSave_3b35e90c86c174f1'],
     ['frontend/presets/seedling_spiral_room/AP_1/AP_1_rules.json', '1bf561d73a81adad', 'seedlingJsSave_41513aef0ee6808e'],
 ];

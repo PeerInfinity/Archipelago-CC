@@ -33,7 +33,7 @@ const EXIT_NAME = 'level_12__r0c37 -> level_21';
 const R0C37 = PT.preset_sidecars['1'].level_12__r0c37.playable_payload;
 const EXIT = R0C37.exits.find((x) => x.exitName === EXIT_NAME);
 const R0C19_DOOR = PT.preset_sidecars['1'].level_12__r0c19.playable_payload.exits
-    .find((x) => x.exitName === 'level_12__r0c19 -> level_0__r11c19').entrance_spawn;
+    .find((x) => x.exitName === 'level_12__r0c19 -> level_0__r11c18').entrance_spawn;
 const ENTRY = new URL('./jsRuntimeSolveWorker.js', import.meta.url).href;
 const SETTLED = [WALK_STATES.DONE, WALK_STATES.FAILED];
 

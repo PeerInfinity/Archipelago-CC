@@ -160,6 +160,7 @@ import './modules/tests/testCases/coreTests.js';
 import './modules/tests/testCases/locationPanelTests.js';
 import './modules/tests/testCases/exitPanelTests.js';
 import './modules/tests/testCases/regionPanelTests.js';
+import './modules/tests/testCases/regionsWholeLevelsTests.js';
 import './modules/tests/testCases/regionGraphPanelTests.js';
 import './modules/tests/testCases/regionMapTests.js';
 import './modules/tests/testCases/loopsPanelTests.js';

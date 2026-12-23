@@ -22,7 +22,8 @@ export const RULES_PENDING_NOTICE_CLASS = 'rules-pending-notice';
 /**
  * `kind` 'lookup' (sdc-waiting-screen-3 (d)): a pending state carried across a socket opening / RoomInfo while
  * the client looks for the new room's rules; its game is not known yet (`game: null`).
- * @type {{game: string|null, kind: 'builder'|'overlay'|'wait'|'lookup'}|null}
+ * `kind` 'refused': this room can't be played with any rules at hand; `why` is the whole sentence the client printed.
+ * @type {{game: string|null, kind: 'builder'|'overlay'|'wait'|'lookup'|'refused', why?: string}|null}
  */
 let pending = null;
 
@@ -33,11 +34,14 @@ export function getSlotRulesPending() {
 
 /** Set by the client only (MessageHandler._setServerBuild). `null` clears it. */
 export function setSlotRulesPending(value) {
-  pending = value ? { game: value.game ?? null, kind: value.kind ?? 'builder' } : null;
+  pending = value ? {
+    game: value.game ?? null, kind: value.kind ?? 'builder', ...(value.why ? { why: value.why } : {}),
+  } : null;
 }
 
 /** The notice's text for a pending state. */
 export function rulesPendingText(p = pending) {
+  if (p?.kind === 'refused') return p.why;
   const game = p?.game ? `${p.game} ` : '';
   const why =
     p?.kind === 'lookup'

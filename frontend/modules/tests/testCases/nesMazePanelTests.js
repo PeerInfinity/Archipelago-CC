@@ -67,13 +67,17 @@
  *     the room the console is in (a pushed block is back), then into another one by a move with no exit name. After each,
  *     the app, the panel and the console have the same region and cell. The console then leaves by an exit: one move is
  *     published, from the room it is in.
+ *
+ * Slice S21 (⚖ the maintainer 2026-12-21 5dddbe40, 2026-12-22 b8e6fefa):
+ *   nes-maze-bot-plays — the Playback Bot walks to a check across a split level's border, out of an exit and back, in both
+ *     views: the same moves and checks, each told once, and the same cells. Build ROM is off while it walks.
  */
 import { registerTest } from '../testRegistry.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../../procgenCore/playbackEvents.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import {
-    MAZE_VIEW_SETTING, MAZE_NES_FALLBACK_CLASS, MAZE_VIEW_PENDING_CLASS, MAZE_NES_SECTIONS, NES_NEEDS_JS, NES_VIEW_REFUSAL,
+    MAZE_VIEW_SETTING, MAZE_NES_FALLBACK_CLASS, MAZE_VIEW_PENDING_CLASS, MAZE_NES_SECTIONS,
 } from '../../mazeRoom/mazeRoomUI.js';
 import { romFileName, fetchEngineRelease, checkNesBuildable, NesRomRefusal } from '../../nesMaze/nesMazeRom.js';
 import { evaluateRuleWithInventory } from '../../shared/procgen/library.js';
@@ -88,7 +92,7 @@ import { EXIT_NAMES, WAYS, refusedExitRules } from '../../nesRom/refusedExit.tes
 import { trapFixtureRules } from '../../nesRom/trapWorld.testkit.js';
 import { LANE_ARMED_NES, NES_MASTER_RGB, parseCssColour, quantise } from '../../nesRom/chr.js';
 import { KEY as SMALL_KEY } from '../../nesRom/blockWorld.testkit.js';
-import { crossGateRules } from '../../mazeRoom/crossGateWorld.testkit.js';
+import { crossGateRules, ITEM_LOCATION } from '../../mazeRoom/crossGateWorld.testkit.js';
 import { pullFixtureRules } from '../../nesRom/pullWorld.testkit.js';
 import { ROPE_COLOUR, ROPE_EVENT, ropeAndHall, SPEAR } from '../../nesRom/ropeWorld.testkit.js';
 import { COLORS as MAZE_COLOURS } from '../../mazeRoom/mazeRoomRender.js';
@@ -1199,18 +1203,69 @@ async function appGoesWithTheConsole(tc) {
             if (!await press('Build ROM', view.buildButton, 'Out', outStart, [])) return;
             tc.reportCondition('it is a new console', view.session !== old);
 
-            const js = cell(panel.state.player_pos), bot = panel.getPlaybackController();
+            moves.length = 0;
+            const bot = panel.getPlaybackController();
             bot.walkTo({ kind: 'exit', name: 'Out -> B' });
             bot.play(20);
-            await tc.pollForCondition(() => false, 'a second for a walk', 1000, 100);
-            tc.assertEqual('the bot is told once that the walk needs the JS view', JSON.stringify([NES_NEEDS_JS]), JSON.stringify(walks.map((d) => d.reason)));
-            tc.assertEqual('the NES view says so', NES_VIEW_REFUSAL, view.messageEl.textContent);
-            tc.reportCondition('and nothing has walked', cell(panel.state.player_pos) === js && !panel._visualizer.isRunning() && gs.getCurrentRegion() === 'Out');
+            if (!await agreed('the bot leaves by the exit', 'B', door)) return;
+            tc.assertEqual('by one move, and it was told of no failure', JSON.stringify([['Out > B by Out -> B'], []]), JSON.stringify([moves, walks.map((d) => d.reason)]));
         } finally {
             dispatcher.publish = publish;
             tc.eventBus.unsubscribe(PLAYBACK_WALK_FAILED_EVENT, heard, 'tests');
         }
     });
+    return tc.getOverallResult();
+}
+
+/** The Playback Bot's walk through the same rooms in both views: a split level, a check, two exits. */
+async function botPlays(tc) {
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const gs = getGameStateSingleton(), rules = crossGateRules(), said = {};
+    const LEGS = [['location', ITEM_LOCATION, 'B'], ['exit', 'B -> Out', 'Out'], ['exit', 'Out -> B', 'B']];
+    for (const view of ['js', 'nes']) {
+        await withView(tc, view, async () => {
+            await loadFresh(tc, rules, `nes-maze-bot-plays-${view}`);
+            const start = rules.preset_sidecars['1'].A.playable_payload.entrance;
+            const up = await tc.pollForCondition(() => !!getPanelInstance()?._nesView === (view === 'nes') && placeIn(getPanelInstance()) === `${start.x},${start.y}`,
+                `${view}: the player stands on the start`, 30000, 50);
+            tc.reportCondition(`${view}: the view is up`, !!up);
+            if (!up) return;
+            const panel = getPanelInstance(), bot = panel.getPlaybackController(), button = panel._nesView?.buildButton;
+            const { dispatcher } = panel.apis, { publish } = dispatcher, told = [], failed = [];
+            const heard = (d) => failed.push(d.reason);
+            dispatcher.publish = function (event, data, ...rest) {
+                if (event === 'user:regionMove') told.push(`${data.sourceRegion} > ${data.targetRegion} by ${data.exitName}`);
+                if (event.endsWith(':locationCheck')) told.push(`check ${data.locationName}`);
+                return publish.call(this, event, data, ...rest);
+            };
+            tc.eventBus.subscribe(PLAYBACK_WALK_FAILED_EVENT, heard, 'tests');
+            try {
+                for (const [kind, name, region] of LEGS) {
+                    const free = button?.disabled;
+                    bot.walkTo({ kind, name });
+                    bot.play(10);
+                    if (button) {
+                        const off = await tc.pollForCondition(() => button.disabled, `nes: Build ROM is off on the way to ${name}`, 5000, 10);
+                        tc.reportCondition(`nes: Build ROM works before the walk to ${name}, and not during it`, free === false && !!off);
+                    }
+                    const there = await tc.pollForCondition(() => gs.getCurrentRegion() === region && !panel._visualizer.getState().target && !panel._visualizer.isPlayingRom()
+                        && placeIn(panel) !== null && (kind !== 'location' || checkedSet(snapshotOf(tc)).has(name)), `${view}: the bot is at ${name}`, 20000, 20);
+                    tc.reportCondition(`${view}: the bot is at ${name} (${gs.getCurrentRegion()} ${placeIn(panel)}; ${failed.join(' / ') || 'no failure'})`, !!there);
+                    if (!there) return;
+                    bot.stop();
+                    if (button) tc.reportCondition('nes: Build ROM works again', !!await tc.pollForCondition(() => !button.disabled, 'nes: Build ROM is on', 5000, 20));
+                    told.push(`at ${placeIn(panel)}`);
+                }
+                tc.reportCondition(`${view}: no failure was told (${failed.join(' / ')})`, failed.length === 0);
+                said[view] = JSON.stringify([told, [...checkedSet(snapshotOf(tc))].sort()]);
+            } finally {
+                bot.stop();
+                dispatcher.publish = publish;
+                tc.eventBus.unsubscribe(PLAYBACK_WALK_FAILED_EVENT, heard, 'tests');
+            }
+        });
+    }
+    tc.reportCondition(`both views say the same (js ${said.js}; nes ${said.nes})`, !!said.js && said.js === said.nes);
     return tc.getOverallResult();
 }
 
@@ -1262,7 +1317,10 @@ const ROWS = [
         + 'one with no exit named; app, panel and console agree on region and cell, and the console\'s next exit is one move from the right room.'],
     ['nes-maze-app-goes-with-the-console', 'Maze NES view: after Reset, Load state and Build ROM the app and the console are in the same room', appGoesWithTheConsole,
         'On a small world made in memory: Load state and Reset move the app\'s player to the console\'s room, by one move each; a new ROM starts in the '
-        + 'player\'s room; and the Playback Bot\'s walk is refused once, by name, with nothing walked.'],
+        + 'player\'s room; and the Playback Bot walks on from there, out of the exit.'],
+    ['nes-maze-bot-plays', 'Maze NES view: the Playback Bot plays the ROM and ends as in the JS view', botPlays,
+        'The same three goals in both views, on a small world made in memory: a check across a split level\'s border, an exit, and the exit back. Moves, '
+        + 'checks, cells and AP state are the same, each told once; Build ROM is off while the bot walks and on again after.'],
 ];
 for (const [id, name, testFunction, description] of ROWS) {
     registerTest({ id, name, description, testFunction, category: 'NES Maze view', enabled: false });

@@ -634,13 +634,16 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
             expect([moves(), panel.currentRegionId]).toEqual([[MOVE_OUT], 'Out']);
         });
 
-        it('standing on the exit already: a refused one stops the walk, an allowed one is taken', () => {
+        it('standing on the exit already: a refused one stops the walk where it stands, an allowed one is taken by a step off and on', () => {
             parkOn('A');
             const v = walkFrom(5, 'B', []);
             v.walkToTile({ ...EXIT });
             expect([v.isStuck(), v._awaitingRegionLoad, published]).toEqual([true, false, []]);
             loops.livePlayRegion.mockReturnValue('B');
             v.walkToTile({ ...EXIT });
+            expect(moves()).toEqual([]);
+            v.step();
+            v.step();
             expect(moves()).toEqual([MOVE_OUT]);
         });
 
@@ -654,9 +657,12 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
             expect(panel._loopsDrivenAction).toBeNull();
             expect([v._state.player_pos, v.isStuck(), v._awaitingRegionLoad, swallowed]).toEqual([EXIT, true, false, []]);
             expect(v.getState().log.some((l) => l.reason === 'gated')).toBe(true);
-            // the queue's next action is the exit: it is taken where the walker stands
+            // the queue's next action is the exit: a step off it and one back on
             panel._loopsDrivenAction = { type: 'regionMove' };
             v.walkToTile({ ...EXIT });
+            expect(moves()).toEqual([]);
+            v.step();
+            v.step();
             expect(moves()).toEqual([{ ...MOVE_OUT, fromLoop: true }]);
         });
 

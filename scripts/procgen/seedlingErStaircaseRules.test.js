@@ -1,5 +1,5 @@
 /**
- * ⛓⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21: L5 "No new tiles", L16 "Free both ways") — **NO SHUFFLED STAIRCASE
+ * ⛓⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21: L5 "No new tiles") — **NO SHUFFLED STAIRCASE
  * CARRIES A RULE THAT BELONGS TO THE PLACE IT LANDS ON.** Three layouts of the whole pool through the producer's compile
  * (vanilla and two cyclic matchings, so every arrival is landed on by three different staircases): each staircase's rule is
  * the same in all of them. Every pairing (25 matchings) is the train tier's, `seedlingErStaircaseRules.train.test.js`.
@@ -16,9 +16,12 @@ import { staircaseContext, cyclicMatching, compileMatching, staircaseRules, arri
 const RULES = JSON.parse(readFileSync(new URL('../../frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json', import.meta.url), 'utf8'));
 const TRUE = { rule: 'True_' };
 const SWIM = { rule: 'Has', args: { item_name: 'Progressive Swim' } };
-const CUT = { rule: 'Has', args: { item_name: 'L16 flag 0: rope@32,16 cleared' } };
 const L5 = { from: 12, door: 'stairsdown@96,240', level: 5, x: 16, y: 32 };
-const L16 = { from: 17, door: 'stairsup@32,48', level: 16, x: 112, y: 48 };
+/**
+ * L17's stairs landing in L16's armed lane, PLANTED: tile (7,3), where the game landed them until slice rules-l16-stairs-moved
+ * (⚖ the maintainer 2026-12-22) moved L16's stairs outside the lane. No landing of the delivered map stands in a lane now.
+ */
+const IN_LANE = { from: 17, door: 'stairsup@32,48', level: 16, x: 112, y: 48 };
 
 let ctx;
 let layouts;
@@ -58,10 +61,11 @@ describe('every shuffled staircase\'s rule is its departure part, whatever it is
         expect(charges.length).toBeGreaterThan(0);
         for (const c of charges) expect(c).toMatch(/^the ARRIVAL beside L5:out_stairsup_16_16 charges the staircase that lands on it: \S+ costs .*Progressive Swim/);
     });
-    it('MUTANT: the rope lane\'s charge back on L16\'s arrival names it; the twin on its own door is a departure part, not a finding', () => {
-        const charges = arrivalCharges(withGates((doc) => ctx.P.playthroughRopeEvents(doc, { turnRound: never }).exitGates));
+    it('MUTANT: a landing back in the rope lane names L16\'s arrival; the twin on its own door is a departure part, not a finding', () => {
+        for (const l of layouts) expect(ctx.P.playthroughRopeEvents(l.doc, { turnRound: never }).exitGates).toEqual([]);
+        const charges = arrivalCharges(withGates((doc) => ctx.P.playthroughRopeEvents(doc, { turnRound: never, landings: [IN_LANE] }).exitGates));
         expect(charges.length).toBeGreaterThan(0);
-        for (const c of charges) expect(c).toMatch(/^the ARRIVAL beside L16:out_stairsdown_112_64 charges .*rope@32,16 cleared/);
+        for (const c of charges) expect(c).toMatch(/^the ARRIVAL beside L16:out_stairsdown_128_112 charges .*rope@32,16 cleared/);
     });
     it('a FUTURE staircase whose arrival needs its own charge fails by name, and so does one that could only hide it', () => {
         const row = (id, partner, rule) => ({ id, partner, name: id, rule });
@@ -77,9 +81,8 @@ describe('every shuffled staircase\'s rule is its departure part, whatever it is
 describe('the condition that frees an arrival (arrivalTurnsRound)', () => {
     it('frees exactly the staircase arrivals it fits, each by the walk the game witnessed', () => {
         expect(turned.map((r) => [r.writer, `L${r.landing.from}->L${r.landing.level}`, r.charge]).sort())
-            .toEqual([['landing', 'L12->L5', SWIM], ['rope', 'L17->L16', CUT]]);
+            .toEqual([['landing', 'L12->L5', SWIM]]);
         expect(turned.find((r) => r.writer === 'landing').why).toMatch(/`up` is back out of out_stairsup_16_16 at t8, unhurt/);
-        expect(turned.find((r) => r.writer === 'rope').why).toMatch(/`down` is back out of out_stairsdown_112_64 at t6, unhurt/);
     });
     it('the arrivals outside the pool that fit it are listed, and keep their charge', () => {
         expect(outside.length).toBeGreaterThan(0);
@@ -95,7 +98,7 @@ describe('the condition that frees an arrival (arrivalTurnsRound)', () => {
 
     const edit = (level, f) => { const d = structuredClone(ctx.atlas); f(d.regions.find((r) => r.region_id === level)); return d; };
     const ask = (doc, L, g, o) => ctx.P.arrivalTurnsRound(doc, L, g, o);
-    it.each([['L5', L5, SWIM, 'level_5'], ['L16', L16, CUT, 'level_16']])('%s: a room edit that opens a way past the hazard is refused, by name', (_n, L, g, level) => {
+    it.each([['L5', L5, SWIM, 'level_5']])('%s: a room edit that opens a way past the hazard is refused, by name', (_n, L, g, level) => {
         expect(ask(ctx.atlas, L, g)).toMatchObject({ fits: true, inPool: true });
         const sub = ask(ctx.atlas, L, g).sub_region;
         const crossing = edit(level, (r) => { r.subgraph.internal_exits.find((e) => e.from === sub || e.to === sub).access_rule = TRUE; });
@@ -112,11 +115,11 @@ describe('the condition that frees an arrival (arrivalTurnsRound)', () => {
         expect(ctx.P.unsealedTurnRounds(van, turned)).toEqual([]);
         const open = structuredClone(van);
         open.regions['1'].level_5__r1c1.exits.find((e) => e.connected_region === 'level_5__r1c5').access_rule = TRUE;
-        open.regions['1'].level_16__r3c7.locations.push({ name: 'a mutant event', access_rule: TRUE });
+        open.regions['1'].level_5__r1c1.locations.push({ name: 'a mutant event', access_rule: TRUE });
         const lines = ctx.P.unsealedTurnRounds(open, turned);
         expect(lines).toHaveLength(2);
         expect(lines.join('\n')).toMatch(/the arrival from L12 stairsdown@96,240\) is free, but "level_5__r1c1 -> level_5__r1c5" costs less/);
-        expect(lines.join('\n')).toMatch(/the arrival from L17 stairsup@32,48\) is free, but "a mutant event" costs less/);
+        expect(lines.join('\n')).toMatch(/the arrival from L12 stairsdown@96,240\) is free, but "a mutant event" costs less/);
     });
     it('no rule reads a region\'s reachability, so a freed region grants nothing by itself', () => {
         expect(JSON.stringify(layouts.map((l) => l.rules.regions))).not.toMatch(/"rule":"CanReach/);

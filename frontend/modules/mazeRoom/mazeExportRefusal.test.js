@@ -153,13 +153,13 @@ describe('⛓⛓ the allowlist: fail closed, declared, and never the census\'s t
 });
 
 describe('⛓⛓ what EXPRESSES exports exactly as before', () => {
-    /** The grid exactly as `mazeGridFor` built it before this slice: wall stays wall, everything else opens. */
+    /** The grid as `mazeGridFor` builds it: wall stays wall, everything else opens, and play starts at the room's entrance. */
     const baseGridFor = (payload) => ({
         width: payload.width, height: payload.height,
         cells: payload.tiles.map((t) => ({
             kind: t === TILE_WALL ? 'wall' : 'open', conditions: [], faces: {}, dirs: {}, manual: [], labels: [],
         })),
-        origin: { x: 0, y: 0 }, unclassified: [], review: [], sinks: [],
+        origin: { x: 0, y: 0 }, entrance: { x: payload.entrance.x, y: payload.entrance.y }, unclassified: [], review: [], sinks: [],
     });
 
     /** ⛔ MUTANT: a plain room refused (the predicate inverted, or `>= 0` for `> 0`). */

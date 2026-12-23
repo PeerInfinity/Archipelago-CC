@@ -66,6 +66,7 @@ import {
 import { knockedBlocks, knockingItems } from './mazeForcedPush.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { derivationViewOf } from './mazeDerivedCopy.js';
+import { GATE_NOTE_KIND, gateRuleSentence, gateRulesOf } from './mazeGateRules.js';
 import { hazardExportRules } from './mazeHazardRule.js';
 import { rulesWithoutLocalNames } from './mazeLibraryEntry.js';
 import {
@@ -739,11 +740,12 @@ function withEngineRule(own, engine) {
  * ⛓⛓ NO CLOCK (lab-maze-export-worker; ⚖ the maintainer da13fd05 Q1, design-16 E1, js-40 E3). The export's result is a
  * function of the set's content and this code only: no time limit, for every caller. Every run is finite by the
  * engine's own COUNTED bounds (the block-world axis and state caps, the hazard and hand-check caps); the lab runs it in
- * a worker the reader can cancel (`mazeExportDerivations.js`). There are two options: `ignoreStamps` (the Full check)
- * and `onProgress` (the lab worker's progress listener: counts only, output-only, `tell`). Any other key — a caller
+ * a worker the reader can cancel (`mazeExportDerivations.js`). There are three options: `ignoreStamps` (the Full check),
+ * `onProgress` (the lab worker's progress listener: counts only, output-only, `tell`) and `gatesOnly` (a world's maze part:
+ * the items' gates in rooms with no feature; a room with one stays as it is and is refused by the compile). Any other key — a caller
  * still passing a clock — refuses by name, so a test that injects one cannot pass while testing nothing.
  */
-export const EXPORT_DERIVATION_OPTIONS = Object.freeze(['ignoreStamps', 'onProgress']);
+export const EXPORT_DERIVATION_OPTIONS = Object.freeze(['ignoreStamps', 'onProgress', 'gatesOnly']);
 
 /**
  * ⛓ lab-maze-export-worker (⚖ the maintainer 49d38b7b Q2 "show progress", 5ba9428d the line): a progress listener is
@@ -768,8 +770,44 @@ function tell(listener, event) {
  *   leaves the rules; old button and guard-door records nothing uses are not judged.
  * ⛓ 6: F5's second landing — in a room with no button, block or strike item a pulser waiting for any one-sided lock refuses.
  * ⛓ 7: F6 lab-maze-pull-tool — a trap that pulls you in still refuses, with a new sentence (`PULL_NEEDS_HAND_RULE`); no rule moves.
+ * ⛓ 8: maze-finished-promises — an exit or check behind an item's gate also asks for what opens it.
+ * ⛓ 9: lab-item-rules — a rule typed on a marked item reaches the file.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 7;
+export const MAZE_EXPORT_DERIVATION_VERSION = 9;
+
+/**
+ * ⛓ `region` with its rules, each target's also asking for the item gates in its way in the finished room
+ * (`mazeGateRules`, ⚖ the maintainer 2026-12-23), and REPORT's lines. `rules` = the engine's, by exit id and cell; null
+ * for a room exported with no rules of the engine's.
+ */
+function withGateRules(region, payload, overlay, origins, rules) {
+    const leaves = new Set((overlay?.links ?? []).flatMap((l) => (l.one_way === true ? [l.from] : [l.from, l.to]))
+        .filter(([room]) => room === region.map_ref).map(([, id]) => id));
+    const cell = (loc) => `${loc.tile[0]},${loc.tile[1]}`;
+    const laid = (own, engine) => (engine === undefined ? own : withEngineRule(own, engine));
+    const more = gateRulesOf({
+        payload,
+        exits: region.exits.map((e) => ({
+            id: e.exit_id, x: e.entrance_tile[0], y: e.entrance_tile[1], rule: laid(e.access_rule, rules?.exits.get(e.exit_id)), leaves: leaves.has(e.exit_id),
+        })),
+        items: region.locations.map((l) => ({ name: l.name, x: l.tile[0], y: l.tile[1], rule: laid(l.access_rule, rules?.locations.get(cell(l))) })),
+        entrance: payload.entrance,
+        arrivals: origins,
+    });
+    const and = (engine, extra) => (extra === undefined ? engine : withEngineRule(engine?.rule === 'True_' ? undefined : engine, extra.rule));
+    const at = new Map(region.locations.map((l) => [cell(l), more.items.get(l.name)]));
+    return {
+        rules: rules && {
+            ...rules,
+            exits: new Map([...rules.exits].map(([id, r]) => [id, and(r, more.exits.get(id))])),
+            locations: new Map([...rules.locations].map(([k, r]) => [k, and(r, at.get(k))])),
+        },
+        more,
+        notes: [['exit', more.exits], ['check', more.items]].flatMap(([kind, asks]) => [...asks].map(([id, m]) => ({
+            kind: GATE_NOTE_KIND, region_id: region.region_id, id, message: gateRuleSentence(kind, id, m),
+        }))),
+    };
+}
 
 /** The arrival cells of room `index`, `{x, y, exitId}`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). The export's search and the hand-rule check both start there. */
 function arrivalsOf(entries, overlay, index) {
@@ -817,7 +855,15 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
         const room = region.region_id;
         // ⛔ A room Refuse-now already exports is NOT re-derived: its export stays byte-equal to base (the licence).
         //   Phase 0 § 1.4: the extractor's dead-end exits would turn 5 such committed rooms' True_ into False_.
-        if (inexpressibleFeaturesOf(payload).length === 0) return region;
+        //   Only the gate of an item with a rule of its author's is asked for, as in every room.
+        if (inexpressibleFeaturesOf(payload).length === 0) {
+            const { more, notes: gateNotes } = withGateRules(region, payload, overlay, arrivalsOf(entries, overlay, index), null);
+            if (gateNotes.length === 0) return region;
+            notes.push(...gateNotes);
+            const also = (list, id, asks) => list.map((t) => (asks.has(t[id]) ? { ...t, access_rule: withEngineRule(t.access_rule, asks.get(t[id]).rule) } : t));
+            return { ...region, exits: also(region.exits, 'exit_id', more.exits), locations: also(region.locations, 'name', more.items) };
+        }
+        if (options.gatesOnly) return region;
         const { refusals, stricter, priced: roomPriced, hand } = exportVerdictsOf(payload, { gameItems });
         if (refusals.length > 0) fail(exportRefusalSentence(room, refusals));
         for (const id of hand.unused) {
@@ -868,6 +914,11 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
         if (projected) {
             const sub = (m) => new Map([...m].map(([k, r]) => [k, substituteTokens(r, projected.tokens)]));
             rules = { ...rules, exits: sub(rules.exits), locations: sub(rules.locations) };
+        }
+        const gated = withGateRules(region, payload, overlay, origins, rules);
+        rules = gated.rules;
+        notes.push(...gated.notes);
+        if (projected) {
             const world = deserializeMazeWorld(payload);
             const exitTile = new Map([...world.exits.values()].map((e) => [e.exit_id, `${e.x},${e.y}`]));
             const exported = [
@@ -938,7 +989,7 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
 
 /** The structural half: a well-formed payload's wall/open cells. */
 function structuralGridOf(payload) {
-    const { width, height, tiles } = payload ?? {};
+    const { width, height, tiles, entrance } = payload ?? {};
     if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
         fail('mazeAtlasDerivation: a payload needs integer width/height, got '
             + `${JSON.stringify({ width, height })}`);
@@ -959,6 +1010,8 @@ function structuralGridOf(payload) {
             labels: [],
         })),
         origin: { x: 0, y: 0 },
+        // the finished room starts where the author's does: the rules are worked out from there
+        ...(Number.isInteger(entrance?.x) && Number.isInteger(entrance?.y) ? { entrance: { x: entrance.x, y: entrance.y } } : {}),
         unclassified: [],
         review: [],
         sinks: [],
@@ -1216,6 +1269,8 @@ export function deriveAtlas(entries, overlay = {}, deps = {}) {
                 name: row.name,
                 tile: [item.x, item.y],
                 vanilla_item: row.vanilla_item,
+                // ⛓ lab-item-rules (⚖ the maintainer 2026-12-23): the rule typed on the item, like an exit's
+                access_rule: overlay.rooms[String(index)].rules?.[locationRuleKey(row.name)],
             });
         }
     });

@@ -481,14 +481,16 @@ The panel then prints one of three answers, each derived rather than typed:
   null, so `importSphereEnvelope` would reconstruct an append-ready envelope;
 - **top-down from this** — it would not, but the document names regions for the
   slot, which is all `layoutTopDown` reads. The engine's refusal is **quoted**,
-  not summarised: "zone world" is one of four reasons and the other three are
-  not it;
+  not summarised: rooms that can't be read back are one of its reasons, not the
+  only one. A world with rooms of a region atlas is told this too: it opens, but
+  the panel can't load the map an append would need;
 - **nothing** — no regions for the slot, so neither driver has an input.
 
 `sphereRebuildRefusal` shares its strings with `rebuildEnvelopeFromRulesJson`'s
 throws (`SPHERE_REBUILD_REFUSALS`), so what the panel shows is the engine's own
 sentence. An *unregistered* substrate returns `getAdapter`'s message verbatim
-rather than being translated into "zone substrate": those are different problems.
+rather than being called a room that can't be read back: those are different
+problems.
 
 ⛓ **PRESET SIDECARS M1 — which slot, and what top-down costs.** Both of the
 pipeline's routes build **one** slot, `HANDOFF_REALISED_SLOT` (`'1'`, exported

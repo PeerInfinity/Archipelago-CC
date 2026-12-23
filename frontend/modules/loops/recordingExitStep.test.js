@@ -733,3 +733,14 @@ it('a saved path played from the maze\'s own list ends with the room too', () =>
   run(6000);
   expect([log, at(), p._replayDriver, p._mazeQueue.isExhausted()]).toEqual([['player A>B', 'player B>C'], 'C 1,4', null, true]);
 });
+
+it.each([[false, 'E7'], [true, '']])('a Record room an automatic walk leaves; the NES view plays it: %s', (nes, saved) => {
+  atB('record');
+  press('RRRRRR');
+  const exit = [...worlds.B.exits.values()].find((e) => e.targetRegion === 'D');
+  p._noteWalkedStep({ input: 'E', crossing: null });
+  if (nes) p._nesView = { destroy() {}, follow() {} };
+  p._onVisualizerExitCross(exit, 'B');
+  p._nesView = null;
+  expect([gs.getCurrentRegion(), recorded(), mode()]).toEqual(['D', saved, saved ? 'playback' : 'record']);
+});
