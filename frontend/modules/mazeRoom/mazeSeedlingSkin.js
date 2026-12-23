@@ -96,7 +96,7 @@ export function editedTiles(mazeWorld, baseTiles) {
 /**
  * ⛓ WHAT THE BAKED LAYER DEPENDS ON, as one string: the level, the cells the maze models (left out of the bake) and
  * the edited tiles (painted over it). The panel keeps a layer only while this key is unchanged — an IN-PLACE edit of
- * the same world object (`mazeRoomUI._applyEditAt`; an entry that hands back the same object, changed) changes the
+ * the same world object (`mazeRoomUI.adoptRoomFromLab`; an entry that hands back the same object, changed) changes the
  * key and rebakes, where S1's cache keyed on the object alone kept the stale room. Play never changes it: a push or a
  * break is `state`, not `world`.
  */

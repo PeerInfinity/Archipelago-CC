@@ -6,8 +6,8 @@
  * ⛔ THE OP IS CLOSED HERE: ids are resolved off the world before the op is built.
  * ⛔ TEXTS: M1–M10 are here, the ops' in `MECHANISM_TEXTS`; all approved exactly as written (⚖ the maintainer
  *   51dff996-aeb7-48ca-a7ac-0705973cb38f, 2026-12-17). `Signal`, `new signal`, `same as …` and `Other item…` are F4's.
- * ⛓ The Button tool replaces the older Button brush in the lab's two palettes (⚖ 1f216e17 Q3): `LAB_PALETTE_ENTRIES`. The Maze Room
- *   panel keeps the brush, and its op replays as before.
+ * ⛓ The Button tool replaces the older Button brush in the lab's two palettes (⚖ 1f216e17 Q3): `LAB_PALETTE_ENTRIES`. The
+ *   brush's op replays as before.
  */
 import { actionItems, getButton, isFloor } from './mazeRoomEngine.js';
 import { PALETTE_ENTRIES, PALETTE_TYPES, indexOfGuardId } from './mazeRoomEditor.js';

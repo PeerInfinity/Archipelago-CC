@@ -62,12 +62,28 @@ const REFUSED_PER_PRESET = Object.freeze({
 const ROOMS_PER_REFUSAL = Object.freeze({ shared_world: 67, tileKinds: 5, rule_gate: 8, lava_pull: 4 });
 /** The whole-preset saves that are won't-play drafts naming a refused room. Refuse-now: 26 presets. */
 const WHOLE_SET_REFUSED = Object.freeze([]);
-/** Whole-set exits of derived rooms unreachable under the full inventory — each one under a `False_` gate. */
-const WHOLE_SET_UNREACHABLE = Object.freeze({ 'procgen_topdown/AP_7': 5, 'procgen_topdown/AP_8': 5, 'procgen_topdown/AP_9': 5 });
-const WHOLE_SET_UNDECIDABLE = 192;
 
 const SAYS = /cannot be exported: it carries .* LOOSER than the room/s;
 const TRUE = { rule: 'True_' };
+/** Does `exit` ask that the very room it leads to is in logic (a way back; `procgenPipeline/waysBack.js`)? */
+const asksForItsTarget = (exit) => [exit?.access_rule, ...(exit?.access_rule?.children ?? [])]
+    .some((c) => c?.rule === 'CanReachRegion' && c.args.region_name === exit.connected_region);
+/** `rule` with every "that room is in logic" answered from `reached`. */
+const regionsAnswered = (rule, reached) => {
+    if (rule?.rule === 'CanReachRegion') return { rule: reached.has(rule.args.region_name) ? 'True_' : 'False_' };
+    return rule?.children ? { ...rule, children: rule.children.map((c) => regionsAnswered(c, reached)) } : rule;
+};
+/** What a rule says to a player with every item of `full` and every region they can reach: true, false (nobody can ever meet it), or undefined (a helper). */
+const judgeOf = (rules, full) => {
+    const says = (rule, reached) => evaluateRuleWithInventory(regionsAnswered(rule ?? TRUE, reached), full);
+    const starts = rules.start_regions?.['1'];
+    const reached = new Set(Array.isArray(starts) ? starts : starts?.default ?? []);
+    for (let before = -1; before !== reached.size;) {
+        before = reached.size;
+        for (const name of [...reached]) for (const e of rules.regions['1'][name]?.exits ?? []) if (says(e.access_rule, reached) !== false) reached.add(e.connected_region);
+    }
+    return (rule) => says(rule, reached);
+};
 
 /** A one-room region library holding `payload`, with the library fields a save validates. */
 const oneRoomLibrary = (region, payload) => ({
@@ -103,7 +119,7 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
         const saved = { version: 0, refusedDraft: 0, otherDraft: 0 };
         const wholeRefused = [];
         const wholeCompiled = [];
-        const whole = { unreachable: {}, ungated: [], undecidable: 0 };
+        const whole = { ungated: [], undecidable: [], wantUndecidable: [], waysBack: 0, notAsEntrance: [], never: [], wantNever: [] };
         const weaker = [];
         let derivedRooms = 0;
         const notDerived = []; // compiled and holds a feature, yet exported without the engine's rules
@@ -173,7 +189,7 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
             const wholeSave = librarySaveOf({ library: gen.library, overlay: gen.overlay }, 'version');
             if (wholeSave?.draft && SAYS.test(wholeSave.wontPlay)) wholeRefused.push(name);
             // ⛓ design-11 S2 (i): NO TARGET IS UNREACHABLE BUT BY ITS ROOM'S OWN GATE. Under the set's full inventory, a
-            //   derived room's exit that is decidably unreachable must stand under a gate whose rule is `False_` (the
+            //   derived room's exit that is decidably unreachable must stand under a gate nobody can ever meet (the
             //   procgen_topdown generator lowers a source-world "never" to such a logic gate on the exit tile), never
             //   an arrival cell priced as a dead end. Helper rules (`can_lift_rocks` …) are undecidable here; counted.
             //   The atlas is the version's own member (the save compiled it; no second compile here).
@@ -182,18 +198,37 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
             wholeCompiled.push(name);
             const full = new Map();
             for (const r of atlas.regions) for (const t of [...r.exits, ...r.locations]) itemsOf(t.access_rule, full);
+            for (const r of Object.values(rules.regions['1'])) for (const e of r.exits ?? []) itemsOf(e.access_rule, full); // the document's rules may name others
+            const says = judgeOf(rules, full);
             for (const r of atlas.regions) {
                 if (inexpressibleFeaturesOf(gen.library.entries[r.map_ref].payload).length === 0) continue;
                 const payload = gen.library.entries[r.map_ref].payload;
+                const room = gen.library.entries[r.map_ref].name;
+                const documentExit = (region, id) => rules.regions['1'][region]?.exits.find((e) => e.name === id);
+                // Which entrance an exit answers: a library's entry has no wiring, the preset's room has.
+                const answers = new Map(rules.preset_sidecars['1'][room].playable_payload.exits.map((x) => [x.exit_id, x.targetExitId]));
                 for (const exit of r.exits) {
-                    const v = evaluateRuleWithInventory(exit.access_rule ?? TRUE, full);
-                    if (v === undefined) { whole.undecidable += 1; continue; }
-                    if (v === true) continue;
-                    whole.unreachable[name] = (whole.unreachable[name] ?? 0) + 1;
+                    const id = `${name} ${room} ${exit.exit_id}`;
                     const cell = payload.exits.find((x) => x.exit_id === exit.exit_id);
+                    const own = documentExit(room, exit.exit_id);
+                    const v = says(exit.access_rule);
+                    // ⛓ topdown-way-back: a way back asks that the room it leads to is in logic. It opens exactly when the
+                    //   entrance it answers can be used, so what it should say is read off that ENTRANCE's rule.
+                    const entrance = asksForItsTarget(own) ? documentExit(own.connected_region, answers.get(exit.exit_id)) : null;
+                    const want = says((entrance ?? own)?.access_rule);
+                    if (entrance) {
+                        whole.waysBack += 1;
+                        if (v !== want) whole.notAsEntrance.push(id);
+                    } else if (v === undefined) whole.undecidable.push(id);
+                    // A room's only door is where you arrive: its own lock keeps nobody in.
+                    const onlyDoor = payload.exits.length === 1 && cell.x === payload.entrance.x && cell.y === payload.entrance.y;
+                    if (!entrance && want === undefined && !onlyDoor) whole.wantUndecidable.push(id);
+                    if (want === false) whole.wantNever.push(id);
+                    if (v !== false) continue;
+                    whole.never.push(id);
                     const gated = (payload.obstacles ?? []).some((o) => o.x === cell?.x && o.y === cell?.y
-                        && payload.obstacleLib?.[o.id]?.clear_rule?.rule === 'False_');
-                    if (!gated) whole.ungated.push(`${name} ${r.region_id} ${exit.exit_id}`);
+                        && says(payload.obstacleLib?.[o.id]?.clear_rule) === false);
+                    if (!gated) whole.ungated.push(id);
                 }
             }
         }
@@ -223,7 +258,13 @@ describe('⛓⛓ every committed maze payload: it exports with the engine\'s rul
         expect(wholeRefused.sort()).toEqual([...WHOLE_SET_REFUSED].sort());
         expect(wholeCompiled.length).toBeGreaterThanOrEqual(20);
         expect(whole.ungated).toEqual([]);
-        expect(whole.unreachable).toEqual(WHOLE_SET_UNREACHABLE);
-        expect(whole.undecidable).toBe(WHOLE_SET_UNDECIDABLE);
+        // ⛓ topdown-way-back: which exits nobody can ever use is counted from the presets, not a number.
+        expect(whole.waysBack).toBeGreaterThan(0);
+        expect(whole.notAsEntrance).toEqual([]);
+        expect(whole.never.length).toBeGreaterThan(0);
+        expect(whole.never).toEqual(whole.wantNever);
+        // …and which ones a helper leaves open: 192 before the exits back had locks, 228 with them (12 more in each of AP_7 to 9).
+        expect(whole.undecidable.length).toBeGreaterThan(0);
+        expect(whole.undecidable).toEqual(whole.wantUndecidable);
     });
 });

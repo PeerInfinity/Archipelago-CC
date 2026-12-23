@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { canonicalLayout, layoutCensus } from '../procgenCore/setMapLayout.js';
+import { canonicalLayout, layoutCensus, OPPOSITE } from '../procgenCore/setMapLayout.js';
 import { validateRegionLibrary } from '../procgenPipeline/regionLibraryValidator.js';
 import { emptyMazeOverlay } from './mazeAtlasDerivation.js';
 import { createMazeSetAdapter, exitsOfRoom, setRecord } from './mazeSetAdapter.js';
@@ -150,8 +150,23 @@ describe('THE MAP — the committed pack and a generated library', () => {
         const gen = generatedMazeLibrary(read('../../presets/procgen_topdown/AP_4/AP_4_rules.json'));
         const rec = setRecord(gen.library, gen.overlay);
         const { links } = mazeMapLinksOf(rec);
-        const c = layoutCensus(mazeLayoutGraphOf(rec, links), layoutOf(rec));
-        expect(c.directed).toBe(links.length);
+        const graph = mazeLayoutGraphOf(rec, links);
+        expect(layoutCensus(graph, layoutOf(rec)).directed).toBe(links.length);
+        // Every door is judged, except the pairs a way back made that don't face each other (42 of its 44 pairs on 2026-12-23):
+        // a way back stands on any free cell, and no map can lead straight through both doors of such a pair.
+        const exitOf = (room, id) => rec.library.entries[room].payload.exits.find((e) => e.exit_id === id);
+        const isWayBack = (room, id) => {
+            const { obstacles, obstacleLib } = rec.library.entries[room].payload;
+            const { x, y } = exitOf(room, id);
+            return obstacles.some((o) => o.x === x && o.y === y && JSON.stringify(obstacleLib[o.id]).includes('"CanReachRegion"'));
+        };
+        const doors = links.filter((l) => l.from !== l.to);
+        const faces = (l) => exitOf(l.to, l.toExit).side === OPPOSITE[l.dir];
+        const made = new Set(doors.filter((l) => isWayBack(l.from, l.exit_id) || isWayBack(l.to, l.toExit)));
+        expect(made.size).toBeGreaterThan(0);
+        expect(doors.filter((l) => !made.has(l) && !faces(l))).toEqual([]);
+        const judged = doors.filter((l) => !made.has(l) || faces(l));
+        const c = layoutCensus({ ...graph, links: judged }, layoutOf(rec));
         expect(c.honoured * 2).toBeGreaterThan(c.directed);
         expect(c.consistent * 10).toBeGreaterThan(c.directed * 9);
     });

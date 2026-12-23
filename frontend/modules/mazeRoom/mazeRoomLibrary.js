@@ -27,6 +27,7 @@ import {
     tileGridDeserializer,
 } from '../shared/procgen/adapterPrimitives.js';
 import {
+    addFreeRow,
     captureTileGridLibraryEntry,
     instantiateTileGridLibraryEntry,
     instantiateTileGridLibraryEntryForSpecs,
@@ -53,6 +54,7 @@ import {
 import { tilePacksOfRooms } from './mazeTilePacks.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { TILE_GRID_SIDECAR_FIELDS, tileGridApLocationNames, tileGridApExitNames } from './mazeSerializer.js';
+import { hazardsBlock } from './mazeHazardLaw.js';
 import { mazeCapacityAt } from './mazeLocationCapacity.js';
 import { MAZE_CONCEPT_REALISATIONS } from './mazeConcepts.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
@@ -426,6 +428,10 @@ export const substrateRegistryEntry = Object.freeze({
     }),
     // The plan's lock on a door of a ready-made room (library or atlas), as `placeFromRules` writes one in a generated room.
     lockExit,
+    // A free row at the bottom, for a room that locks and ways back cut in parts (`procgenPipeline/waysBack.js`).
+    addFreeRow,
+    // Do the room's moving hazards keep someone from an exit or a place? Asked before a way back is added (`waysBack.js`).
+    hazardsBlock,
 });
 
 // Side-effect on import: register the maze substrate so any caller

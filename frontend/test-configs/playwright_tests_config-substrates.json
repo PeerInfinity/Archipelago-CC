@@ -823,6 +823,12 @@
             "_comment": "maze-queue-explore-ends: the world of maze-queue-walk-exit-click, Loop mode on, an unseen exit three steps from the entrance: an Explore block and a second one, then an Explore and a move out, by the Loops panel's Start button. The Explore stays in the room, and the queue runs to its end. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
         },
         {
+            "id": "topdown-way-back",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "topdown-way-back: a small world made by the top-down pipeline in the page, a maze room entered two ways. The Playback Bot, the Explore and Reset Player buttons, then the Loops queue: the exit back whose key is missing is locked, the way back to the room the player came from is open, and with the key the lock opens. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-queue-walk-exit-click",
             "enabled": true,
             "category": "Maze crossing gate",

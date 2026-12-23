@@ -298,7 +298,9 @@ A **region library** stores a generated region as an entry and re-instantiates i
 | `tilePacksOf(payload)` | The packs of the special tiles in a room's payload, `[]` when none. The world's file names those it doesn't name anyway, for their pictures only (`procgen_metadata[p].tilePacks`, `concepts.md`). |
 | `validateLibraryEntry(entry)` | Refuse an entry this substrate cannot instantiate. |
 | `instantiateAtlasEntryForSpecs(entry, ctx)` | Instantiate a region-atlas entry (a piece of a real map): rules come with the entry, surplus exits are pruned, locations keep their names. |
-| `lockExit(world, exit_id, rule)` | Put `rule` as a lock on an exit's cell of a placed library or atlas room. Sphere growth calls it for every exit the plan charges for (`lockPlannedExits`). Without it the rule stands in the world's file only. Returns the lock, or `null` when the cell has it already or holds a thing that stays. |
+| `lockExit(world, exit_id, rule)` | Put `rule` as a lock on an exit's cell of a placed library or atlas room. Sphere growth calls it for every exit the plan charges for (`lockPlannedExits`), top-down for the exits back ([locks and ways back](./stepped-pipeline.md#locks-and-ways-back)). Without it the rule stands in the world's file only. Returns the lock, or `null` when the cell has it already or holds a thing that stays. |
+| `addFreeRow(world)` | Add one row of free floor under a placed room; every cell there was stays. Top-down calls it for a room cut in parts by its locks. Returns a function that takes the row away again. |
+| `hazardsBlock(world)` | Do the room's moving hazards keep someone who comes in from an exit or a place they could walk to without them? Top-down asks it before it adds a way back to a room with hazards. A condition the hazard law can't read counts as an item that is there or not; a lock on an exit's own cell is not asked about, because nobody walks on over an exit. Over 10 items it answers `false`. |
 
 `regionLibraryValidator.js` keeps its own `LIBRARY_V1_SUBSTRATES` list because it runs with nothing registered; `procgenCore/sidecarFieldsRegistry.test.js` checks it against the registry.
 
@@ -334,7 +336,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 136 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 138 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -520,7 +522,9 @@ Groups are this document's own § headings, matched to a field by the section th
 
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| `addFreeRow` | — | — | — | — | — | — | fn | — | — | — | — |
 | `captureLibraryEntry` | — | fn | fn | — | — | — | fn | — | — | — | — |
+| `hazardsBlock` | — | — | — | — | — | — | fn | — | — | — | — |
 | `instantiateAtlasEntryForSpecs` | — | — | — | — | — | — | fn | — | — | — | — |
 | `instantiateLibraryEntry` | — | fn | fn | — | — | — | fn | — | — | — | — |
 | `instantiateLibraryEntryForSpecs` | — | fn | fn | — | — | — | fn | — | — | — | — |
