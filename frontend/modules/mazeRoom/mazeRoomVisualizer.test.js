@@ -451,7 +451,7 @@ describe('MazeRoomVisualizer — walkToTile (external control)', () => {
         expect(v.isExternallyControlled()).toBe(true);
     });
 
-    it('fires onExitCross when target equals current pos AND tile is an exit', () => {
+    it('leaves by the exit it stands on: a step off and a step back on', () => {
         // Bot regression: the procgen pipeline mirrors a region's
         // back-exit to the entrance tile, so when the bot wants to
         // leave a region via the back-exit, walkToTile finds itself
@@ -474,6 +474,9 @@ describe('MazeRoomVisualizer — walkToTile (external control)', () => {
         // Entrance is (0,1) and the back-exit is also (0,1) — same as
         // procgen pipeline does. Walker is parked there on spawn.
         v.walkToTile({ x: 0, y: 1, name: 'back' });
+        expect(events).toEqual([]);
+        v.step();
+        v.step();
         expect(events).toEqual([{ exit_id: 'back', regionId: 'child' }]);
         // The visualizer should also log the exit-cross so the user
         // can see it in the trace, and pause for region load.
@@ -556,12 +559,12 @@ describe('MazeRoomVisualizer — walkToTile (external control)', () => {
     it('preserves a target set by onExitCross-triggered chain', () => {
         // Cross-region routing regression: the bot's flow is
         //   walkTo back-exit (same tile as spawn)
-        //     → onExitCross fires synchronously
+        //     → the step back onto it fires onExitCross synchronously
         //       → maze:loadRegion changes the world
         //       → bot.onRegionMove → bot publishes the next walkTo
         //         → inner walkToTile sets _target/_plan in the new world
-        //   ← chain returns to outer walkToTile
-        // The outer walkToTile must NOT then wipe _target/_plan/
+        //   ← chain returns to the outer step
+        // The outer step must NOT then wipe _target/_plan/
         // _planIdx, or the bot's next leg is silently dropped and the
         // visualizer sits idle forever in the new region.
         const world = createWorld(4, 3, {
@@ -588,11 +591,13 @@ describe('MazeRoomVisualizer — walkToTile (external control)', () => {
             },
         });
         v.setWorld(world, 'child');
-        // Trigger the same-tile exit-cross at (0,1).
+        // Out by the exit it stands on, (0,1): off and on again.
         v.walkToTile({ x: 0, y: 1, name: 'back' });
+        v.step();
+        v.step();
         const s = v.getState();
-        // The follow-up walkTo set the target to (3, 1). Outer
-        // walkToTile must not have nulled it.
+        // The follow-up walkTo set the target to (3, 1). The outer
+        // step must not have nulled it.
         expect(s.target).toMatchObject({ x: 3, y: 1, name: 'next_target' });
     });
 

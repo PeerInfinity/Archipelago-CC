@@ -32,7 +32,7 @@ import {
     whyBlocked,
 } from './mazeRoomEngine.js';
 import { PlaybackClock } from '../shared/playbackClock.js';
-import { findPath, stepsToInputs, plansByStates, stateWalkPlanner } from './mazeAutopather.js';
+import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner } from './mazeAutopather.js';
 import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
 
 const STEP_DELTAS = {
@@ -43,6 +43,9 @@ const STEP_DELTAS = {
 };
 
 const DEFAULT_RATE_HZ = 4;
+
+/** Why a walk out by the exit the player stands on stops (⚖ the maintainer 2026-12-22); the Bot's status line ends with it. */
+export const CANT_STEP_OFF = "the player stands on that exit and can't step off it and on again.";
 
 // The fields of an engine state that stay the walker's own; every other one is the ROOM's (cell, facing, blocks, …), a
 // field the engine gains later included.
@@ -555,7 +558,8 @@ export class MazeRoomVisualizer {
      *
      * No-op when the world or state isn't ready (silent return), or
      * when (x, y) equals the current position (target cleared so the
-     * caller's "we're already there" check sees a null target). Sets
+     * caller's "we're already there" check sees a null target), except
+     * on an exit: that walk steps off and on again (`planOffAndOn`). Sets
      * _stuck when the tile is unreachable under the current inventory.
      */
     walkToTile({ x, y, name = null, by = null } = {}) {
@@ -572,20 +576,14 @@ export class MazeRoomVisualizer {
             //     Clear the target so the caller's "we're already
             //     there" check sees null and moves on.
             //   - It's an exit tile with a targetRegion: the caller
-            //     (typically the bot) wants us to *cross*, but we
-            //     can't trigger an exit_cross by stepping in place —
-            //     detectStepEvents needs a movement to fire. The
-            //     procgen pipeline mirrors back-exit tiles to the
-            //     entrance, so this case happens every time the bot
-            //     wants to leave a region the same way it arrived.
-            //     Fire the cross callback directly so the panel
-            //     publishes user:regionMove and the chain advances.
-            //     Do NOT reset _target/_plan/_planIdx in this branch:
-            //     onExitCross runs synchronously and the inner chain
-            //     (region transition → bot's follow-up walkTo →
-            //     inner walkToTile call) may have set fresh state.
-            //     Wiping it here clobbers the bot's next leg and the
-            //     visualizer sits idle until the bot times out.
+            //     (typically the bot) wants us to *cross*. The procgen
+            //     pipeline mirrors back-exit tiles to the entrance, so
+            //     this happens every time somebody leaves a region the
+            //     way they came. An exit is taken by stepping onto it,
+            //     so the walk is one step off and one back on, as by
+            //     hand: ordinary planned steps, and the target stays
+            //     until the exit is taken. Where the player can't do
+            //     that, the walk is stuck and says so.
             const exit = getExitAt(this._world, x, y);
             if (exit?.targetRegion && this._onExitCross) {
                 const verdict = this._exitGate?.()?.(exit, this._regionId) ?? true;
@@ -594,17 +592,13 @@ export class MazeRoomVisualizer {
                     this._notifyChange();
                     return;
                 }
-                this._visitedExits.add(exit.exit_id);
-                this._log.push({
-                    type: 'exit_cross',
-                    exit_id: exit.exit_id,
-                    exitName: exit.exitName ?? null,
-                    targetRegion: exit.targetRegion ?? null,
-                    description: `Crossed exit ${exit.exitName ?? exit.exit_id} → ${exit.targetRegion} (in place — caller redirected to back-exit on entrance tile).`,
+                const offAndOn = planOffAndOn(this._world, this._state, {
+                    inventory: this._inventory,
+                    clearanceOpts: this._clearanceOpts ?? undefined,
+                    checked: this._checkedLocations,
+                    region: this._regionId,
                 });
-                this._awaitingRegionLoad = true;
-                this._onExitCross(exit, this._regionId);
-                this._notifyChange();
+                this._takePlan({ x, y, name, by }, offAndOn, CANT_STEP_OFF);
                 return;
             }
             this._target = null;
@@ -613,8 +607,13 @@ export class MazeRoomVisualizer {
             this._notifyChange();
             return;
         }
+        this._takePlan({ x, y, name, by }, this._planTilePath({ x, y, kind: 'walkTo', name }),
+            `walkToTile: no path from (${this._state.player_pos.x},${this._state.player_pos.y}) to (${x},${y}) under current inventory.`);
+    }
+
+    /** Walk by `plan`; with none, wait for Archipelago's open answers, or be stuck, and say `why`. */
+    _takePlan({ x, y, name, by }, plan, why) {
         const target = { x, y, kind: 'walkTo', name };
-        const plan = this._planTilePath(target);
         if (plan === null) {
             this._target = target;
             this._plan = [];
@@ -634,7 +633,7 @@ export class MazeRoomVisualizer {
                 obstacleRule: null,
                 inventory: [...this._inventory.keys()],
                 reason: 'unreachable',
-                description: `walkToTile: no path from (${this._state.player_pos.x},${this._state.player_pos.y}) to (${x},${y}) under current inventory.`,
+                description: why,
             });
             this._notifyChange();
             return;

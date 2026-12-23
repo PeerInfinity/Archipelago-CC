@@ -805,6 +805,12 @@
             "_comment": "maze-explore-then-play: a generated maze world, Loop mode off, the real buttons: Explore and Stop, Explore to its end, the Playback Bot's Play and Stop; each time Explore and Play can be pressed again and Play walks the room and goes out. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-bot-straight-back",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-exit-needs-step: a generated maze world, Loop mode off: the Playback Bot is sent through an exit and straight back; the player steps off the exit they stand on and on again, and is back, once. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-queue-explore-stays",
             "enabled": true,
             "category": "Maze crossing gate",

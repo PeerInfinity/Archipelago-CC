@@ -44,7 +44,7 @@ import {
     grantItem,
     fireLoopResetTeleport,
 } from '../resourceChannels/resourceChannelsLibrary.js';
-import { findPath, stepsToActions, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
+import { findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
@@ -1423,6 +1423,16 @@ export class MazeRoomUI {
             if (action.type === 'locationCheck' && action.locationName) {
                 this._mazeQueue.add(locationCheckEntry(action.locationName));
             }
+            return;
+        }
+        // Out through the exit the player stands on: one step off it and one back on, as the walker plans it.
+        if (action.type === 'regionMove' && startPos.x === target.x && startPos.y === target.y) {
+            this._appendEntries(inputsToEntries(planOffAndOn(this.world, this.state, {
+                inventory: this.externalInventory ?? undefined,
+                clearanceOpts: this._planningClearanceOpts(),
+                checked: this._currentCheckedLocations(),
+                region: this.currentRegionId,
+            })));
             return;
         }
         // ⛓ ITEM ACTIONS (⚖ "Plan strikes"): the visualizer plans an
