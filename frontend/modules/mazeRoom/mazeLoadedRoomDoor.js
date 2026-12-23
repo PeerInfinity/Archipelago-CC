@@ -459,7 +459,12 @@ export function loadedRoomDoneText({ ok, regionId, changed, why }) {
 export async function pressEditInLab(panel, { host = {}, ...o } = {}) {
     const early = refusalWhileConnected(panel);
     if (early) return early;
-    const ready = await ensureRoomEditorHost(SUBSTRATE, host);
+    let ready;
+    try {
+        ready = await ensureRoomEditorHost(SUBSTRATE, host);
+    } catch (e) {
+        return refuse(e.message); // creating the tab threw: an answer, never a press that says nothing
+    }
     return ready.ok ? openLoadedRoomInLab(panel, o) : ready;
 }
 

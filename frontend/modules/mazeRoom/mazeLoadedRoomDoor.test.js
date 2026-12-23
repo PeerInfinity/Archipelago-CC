@@ -961,6 +961,9 @@ describe('⛓⛓ S5 maze-panel-edit-in-lab: the press, the connection and anothe
         expect(enableModule).toHaveBeenCalledTimes(1);
         expect(res.ok).toBe(false); // the row's module manager mounts nothing, and that is said
         expect(res.why).toMatch(/did not appear/);
+        // creating the tab throws: still an answer
+        enableModule.mockRejectedValueOnce(new Error('no layout'));
+        expect(await pressEditInLab(panel, { host })).toMatchObject({ ok: false, why: 'no layout' });
     });
 });
 
