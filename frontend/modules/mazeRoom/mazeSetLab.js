@@ -31,7 +31,7 @@
  * driven that way.
  */
 
-import { gateReportRows } from './mazeGateRules.js';
+import { noteReportRows } from './mazeGateRules.js';
 import { exitPocketRefusalOf } from './mazeExitPocket.js';
 import { classifyDocument } from '../presets/documentBundle.js';
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
@@ -486,8 +486,8 @@ export function mazeSetBindings({
          * makes rather than a silence.
          */
         sourceKind: () => 'record',
-        /** The gates in the way, one row each: the REPORT box prints rows, and never the compile's own notes. */
-        reportRows: (_record, report) => gateReportRows(report?.report),
+        /** The gates in the way and the hand rules' notes, one row each: the REPORT box prints rows, and never the compile's own notes. */
+        reportRows: (_record, report) => noteReportRows(report?.report),
         drawRoomStill,
         /**
          * ⛓⛓⛓ **ADD ROOM, AND THE WHOLE OP IS THE BINDING'S** (EDITOR v3 E6b).
@@ -1059,7 +1059,7 @@ export function worldSetBindings({
          * the refusal: whether a `rules.json` may be exported is `reportOver`'s
          * alone.
          */
-        reportRows: (record, report) => [...gateReportRows(report?.report), ...worldPartReportRows(record, parts, deps, {
+        reportRows: (record, report) => [...noteReportRows(report?.report), ...worldPartReportRows(record, parts, deps, {
             derivedParts: report?.derivedParts ?? null,
         })],
         /** ⛓ …and the identity line names the parts, where a set names its overlay. */

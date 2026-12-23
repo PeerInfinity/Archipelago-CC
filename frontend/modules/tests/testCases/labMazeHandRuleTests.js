@@ -6,7 +6,7 @@
 // Checking… → Verified, and the save lands in the library. The library read back from the database is pasted again
 // (the reload): its list row is Verified, REPORT + rules.json carry `provenance["1"].hand_rules` = verified and no S15
 // note. Then the same hand rule is edited to Has('Progressive Shield'): the badge goes Looser than the room, the export
-// still writes a file, its verdict is looser, the REPORT carries the `hand_rule_looser` note, and the S15 note reads
+// still writes a file, its verdict is looser, the REPORT carries the `hand_rule_looser` note and its box the line, and the S15 note reads
 // `1 hand rule in this export is LOOSER than the room. It is listed in the report.`
 //
 // ⛓ The row SETS its own state (⚖): its own database, the caches emptied first, the frame put back on its boot `src`,
@@ -25,6 +25,9 @@ const S2 = 'Click a lock, trap or pull that blocks the rules export, then type w
 const S15_LOOSER = '1 hand rule in this export is LOOSER than the room. It is listed in the report.';
 /** The hand rule's cell: the trap's first lane cell (the room's location). */
 const AT = Object.freeze({ x: 3, y: 1 });
+
+/** What a person reads about the hand rules in REPORT's box, line by line. */
+const reportLines = (doc) => [...(doc?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent).filter((t) => t.includes('hand rule "'));
 
 const appUrl = (rel) => new URL(rel, document.baseURI).href;
 const json = (v) => JSON.stringify(v);
@@ -47,7 +50,7 @@ async function testMazeLabHandRuleTrap(tc) {
   const H = () => S()?.handRules ?? null;
   const status = () => doc()?.getElementById('status')?.textContent ?? '';
   try {
-    const [{ HAND_RULE_FIXTURES, oneRoomLibrary }, { stampLibraryIdentity }, { memberReadsOf }] = await Promise.all([
+    const [{ HAND_RULE_FIXTURES, HAND_RULE_REPORT_LINES, handRuleReportRooms, oneRoomLibrary }, { stampLibraryIdentity }, { memberReadsOf }] = await Promise.all([
       import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeHandRule.fixtures.js')),
       import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionLibraryValidator.js')),
       import(/* @vite-ignore */ appUrl('./modules/procgenCore/labSetList.js')),
@@ -218,6 +221,7 @@ async function testMazeLabHandRuleTrap(tc) {
     const verifiedRules = await reportAndDownload('verified');
     tc.assertEqual('verified: rules.provenance["1"].hand_rules',
       json([{ room: 'hand_rule_trap', id: 'hand_rule_1', verdict: 'verified', source: 'export' }]), json(handProvenance(verifiedRules)));
+    tc.assertEqual('verified: REPORT\'s box has no line about it', json([]), json(reportLines(doc())));
     tc.assertEqual('verified: no S15 note', null, H()?.downloadNote ?? null);
     tc.assertEqual('verified: the S15 box is empty', '', doc()?.getElementById('labHandRuleDownloadNote')?.textContent ?? null);
 
@@ -240,8 +244,31 @@ async function testMazeLabHandRuleTrap(tc) {
       json([{ room: 'hand_rule_trap', id: 'hand_rule_1', verdict: 'looser', reason: 'reach', source: 'export' }]), json(handProvenance(looserRules)));
     tc.assertEqual('looser: the REPORT carries the hand_rule_looser note',
       json([{ kind: 'hand_rule_looser', region_id: 'hand_rule_trap', id: 'hand_rule_1' }]), json(H()?.reportNotes ?? null));
+    // ⛔ MUTANT: `hand_rule_looser` left out of `REPORT_NOTE_KINDS`: the note above is in the data, and "It is listed in the report." is not true
+    tc.assertEqual('looser: REPORT\'s box has its line', json(['[hand_rule_looser] hand_rule_trap: hand rule "hand_rule_1" is LOOSER than the room (exported, tracked): '
+      + 'exit "exit_0" holds under {Progressive Shield} and the room does not reach it']), json(reportLines(doc())));
     tc.assertEqual('looser: the S15 note', S15_LOOSER, H()?.downloadNote ?? null);
     tc.assertEqual('looser: the S15 note is shown', S15_LOOSER, doc()?.getElementById('labHandRuleDownloadNote')?.textContent ?? null);
+
+    // ── 4. one room per thing REPORT can say, and a verified one: a line each, once, also after the REPORT that runs by itself ──
+    const rooms = Object.entries(handRuleReportRooms());
+    const four = stampLibraryIdentity({ ...oneRoomLibrary('hand_rule_lines', rooms[0][1]), name: 'F7 hand rule row: REPORT\'s lines',
+      entries: rooms.map(([id, room]) => oneRoomLibrary(id, room).entries[0]) });
+    if (!await paste(four, () => S()?.library_id === four.library_id && S()?.mounted === true, 'the SET arm holds the four rooms')) return tc.getOverallResult();
+    const press = () => doc().getElementById('editSetReport').click();
+    press();
+    await tc.pollForCondition(() => reportLines(doc()).length > 0, 'lines: REPORT\'s box has them', WAIT, 50);
+    tc.assertEqual('lines: one for the looser, the unverified and the unused rule, none for the verified one', json(HAND_RULE_REPORT_LINES), json(reportLines(doc())));
+    press();
+    tc.assertEqual('lines: REPORT again, and each is there once', json(HAND_RULE_REPORT_LINES), json(reportLines(doc())));
+    // ⛓ the verified room removed and REPORT pressed at once: the background check has not answered, so REPORT says that, and then runs again by itself
+    const byItself = () => S()?.exportWorker?.autoReports ?? 0;
+    const auto = byItself();
+    doc().getElementById('editSetRowRemove_3').click();
+    press();
+    tc.reportCondition('lines: REPORT is waiting for the background check', /Working out the export's rules/.test(doc().getElementById('editSetReportOut').textContent));
+    tc.reportCondition('lines: REPORT ran again by itself', !!await tc.pollForCondition(() => byItself() > auto, 'lines: REPORT ran again by itself', WAIT, 50));
+    tc.assertEqual('lines: …and each is there once', json(HAND_RULE_REPORT_LINES), json(reportLines(doc())));
   } catch (e) {
     tc.reportCondition(`the hand-rule row ran without throwing: ${e.message}`, false);
   } finally {
@@ -263,8 +290,8 @@ registerTest({
     + '(the trap_false_verified fixture room without its hand rule, its exit on the east edge): the Hand rule tool opens a '
     + 'hand rule at the trap\'s lane cell covering the trap row and its trapLib entry; Save → Checking… → Verified (the worker), '
     + 'saved to Lab sets; the saved library read back and pasted again exports provenance verified, no S15 note. Edited to '
-    + 'Has(Progressive Shield): Looser than the room; the export still writes rules.json, verdict looser, the report note, '
-    + 'and the S15 note. Frame put back; world reloaded; database deleted.',
+    + 'Has(Progressive Shield): Looser than the room; the export still writes rules.json, verdict looser, the report note and its line in the box, '
+    + 'and the S15 note. Then four pasted rooms: one line each for a looser, an unverified and an unused rule, none for a verified one, also after REPORT runs again by itself. Frame put back; world reloaded; database deleted.',
   testFunction: testMazeLabHandRuleTrap,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
@@ -385,6 +412,7 @@ async function testMazeLabHandRuleLinked(tc) {
     await listSays('after CONNECT', 'Looser than the room', false);
     $('editSetReport').click();
     await poll('REPORT carries the hand_rule_looser note', () => json(H()?.reportNotes?.map((n) => n.kind)) === json(['hand_rule_looser']));
+    tc.assertEqual('…and its box says it once', json(['[hand_rule_looser]']), json(reportLines(doc()).map((l) => l.split(' ')[0])));
     await listSays('after REPORT', 'Looser than the room', false);
 
     // ── 4. the link taken away: the saved result counts again ──
