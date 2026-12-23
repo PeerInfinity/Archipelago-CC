@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 132,
+        "fields": 133,
         "fieldsRead": 42,
-        "fieldsUnread": 87,
+        "fieldsUnread": 88,
         "statements": 32,
         "substrates": 11
     },
@@ -6281,6 +6281,7 @@ export const CAPABILITIES = frz({
         }
     ],
     "uncovered": [
+        "addFreeRow",
         "applyContentModules",
         "applyPipelineConfig",
         "backPortalGated",

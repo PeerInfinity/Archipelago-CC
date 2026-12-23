@@ -20,6 +20,7 @@ import {
     SLOT_MISS, firstWayThatFits, floorBeside, lockMayReplace, placeInSlot, ruleHolds, slotMissSentence,
 } from '../procgenPipeline/librarySlotFit.js';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
+import { TILE_FLOOR } from '../shared/procgen/mazeAlgorithms/gridTiles.js';
 import { compileAccessRule } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
@@ -847,6 +848,19 @@ function tileSlotFit(entry, ctx, deps) {
         return { miss: SLOT_MISS.back };
     });
     return fit.miss ? fit : { wayIn: fit.way, exits: fit.exits, places: fit.places };
+}
+
+/**
+ * One row of free floor under a placed room; everything in it keeps its cell. Draws no rng.
+ * @param {object} world the room's world
+ * @returns {() => void} takes the row away again
+ */
+export function addFreeRow(world) {
+    const { height, tiles } = world;
+    world.height = height + 1;
+    world.tiles = new tiles.constructor(world.width * world.height).fill(TILE_FLOOR);
+    tiles.forEach((tile, i) => { world.tiles[i] = tile; });
+    return () => Object.assign(world, { height, tiles });
 }
 
 /**

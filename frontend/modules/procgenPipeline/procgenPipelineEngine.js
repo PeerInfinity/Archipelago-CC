@@ -43,6 +43,7 @@ import { ROUND_TRIP_RULES, roundTripRulesOf } from '../procgenCore/roundTripRule
 import { extractItemRequirementFromRule } from './ruleRequirements.js';
 import { LOSS_PLACES, libraryEntryLossSentence, noRoomSuitsSentence, regionLossSentence } from './libraryEntryLoss.js';
 import { SLOT_MISS, slotMissSentence, sphereSlot } from './librarySlotFit.js';
+import { addWaysBack } from './waysBack.js';
 import { declareReturnToMenu } from '../procgenCore/restartWarp.js';
 import { authoredRuleOf } from '../procgenCore/authoredRule.js';
 import {
@@ -1975,6 +1976,8 @@ export function layoutTopDown(rulesJson, opts, rng) {
         // ③ attributes a wave to each placed region → compact sphere_tree +
         // sphere_plan (driver 'top-down-sphere'). null → plain 'top-down'.
         sphereLog = null,
+        // false: ③ adds no locks and no ways back (a caller that writes the exits and rules itself).
+        waysBack = true,
     } = opts;
 
     const grid = new Grid(gridDims);
@@ -2192,6 +2195,7 @@ export function layoutTopDown(rulesJson, opts, rng) {
         sourceRegions, stats, uniformSize, menuName, menuRoots, actualStartName,
         assumeBidirectional, playerId, seed, logEntries,
         substrateByRegion: resolvedSubstrates, subSeedByRegion,
+        ...(waysBack === false ? { waysBack } : {}),
     };
 }
 
@@ -2590,6 +2594,39 @@ export function finalizeTopDown(layout) {
                 break;
             }
         }
+    }
+
+    // ----- Phase 5b: locks on the back-exits, and a way back for every other entrance (`waysBack.js`) -----
+    if (assumeBidirectional && layout.waysBack !== false) {
+        const placed = new Map(placementOrder
+            .map(({ name, cell }) => [name, grid.getRegion(cell)])
+            .filter(([, region]) => region?.playable_payload));
+        for (const region of placed.values()) {
+            // An envelope saved and loaded holds the exits twice; the region's are the ones that count (`buildPresetSidecars`).
+            if (carriesExitTiles(region.substrate)) region.playable_payload.exits = getRegionExits(region);
+        }
+        stats.waysBack = addWaysBack({
+            start: layout.menuName ?? layout.actualStartName,
+            sourceRegions,
+            regions: placed,
+            exitsOf: getRegionExits,
+            entranceOf: getRegionEntrance,
+            link: (region, exit) => {
+                const to = placed.get(exit.targetRegion).cell;
+                exit.isTeleporter = !linkIsAdjacentOnSide(grid, region.cell, exit.side, to);
+                if (exit.isTeleporter) grid.setTeleporter(region.cell, exit.exit_id, to);
+            },
+            hooksOf: (region) => {
+                const entry = substrateRegistry.get(region.substrate);
+                const lockExit = carriesExitTiles(region.substrate) ? entry?.lockExit : undefined;
+                return {
+                    lockExit,
+                    addFreeRow: entry?.addFreeRow,
+                    takesExit: !!lockExit || (roundTripRulesOf(entry) === ROUND_TRIP_RULES.AUTHORED
+                        && !carriesExitTiles(region.substrate) && !realisesThroughZonePath(region.substrate)),
+                };
+            },
+        });
     }
 
     if (!stats.stopReason) {

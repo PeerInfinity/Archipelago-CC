@@ -52,10 +52,22 @@ Why the phase split preserves byte-identity is covered in [Sphere-Driven Growth]
 |---|---|
 | ① layout | Places each source region in a grid cell by BFS and assigns each region a substrate and a sub-seed |
 | ② realise | Builds each region from its own sub-seed, yielding once per region so the panel's progress repaints |
-| ③ finalize | Teleporters, back exits, wall-off, entrance resolution, sphere-log metadata; no rng |
+| ③ finalize | Teleporters, back exits, wall-off, entrance resolution, locks and ways back (below), sphere-log metadata; no rng |
 | ④ compile | Writes `rules.json`; no rng |
 
 Because ② never draws from ①'s rng stream, re-running ② after a hand edit is deterministic without restoring any rng state.
+
+### Locks and ways back
+
+③ adds one back exit per room, to the room the layout reached it from, and ④ copies the forward exit's rule onto it. On a maze floor that rule showed nowhere, so a player who came in by another entrance could walk out through it before logic allowed it; and with a lock there alone, they would be shut in. `procgenPipeline/waysBack.js` settles both (⚖ the maintainer 2026-12-23: "You always return to the room you came from"), in a world where a maze room has a back exit with a rule:
+
+- **Locks.** Each of those back exits gets its rule as a lock on its cell, through the substrate's `lockExit`.
+- **Ways back.** An entrance needs one of its own unless its room has an exit back that whoever came that way surely opens: what every way into the first room proves, and what the entrance asks, covers all that exit asks. The new exit's rule is the entrance's rule AND `CanReachRegion` of the room it leads to, in logic and as its lock, so logic never gets looser. Entrances from one room with one rule share it. It is linked with its entrance, so the player arrives on it.
+- **A row of floor.** Where locked places and exits keep some arrival from a place or an exit of a maze room, the room gets one row of free floor at the bottom (`addFreeRow`), kept only if more can be walked to then. A way back that finds no cell gets a row too. At most two rows a room, and every cell there was stays as it was.
+
+A second run of ③ adds nothing, also on rooms saved and loaded: each part is read off the rooms and the source. `stats.waysBack` counts the locks, exits and rows, and names under `unfit` a way back with no cell. `layoutTopDown`'s `waysBack: false` leaves the step out; the APWorld Editor's initialise op does, because it writes the exits and rules itself.
+
+**Limits.** Only maze and text-adventure rooms get ways back. In a mixed world a room of another substrate stays as it was, so a player may still get stuck there. A world without a locked maze back exit is left as it is, byte for byte.
 
 ## Spiral mode — four steps
 

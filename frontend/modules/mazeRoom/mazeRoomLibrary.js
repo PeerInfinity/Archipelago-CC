@@ -27,6 +27,7 @@ import {
     tileGridDeserializer,
 } from '../shared/procgen/adapterPrimitives.js';
 import {
+    addFreeRow,
     captureTileGridLibraryEntry,
     instantiateTileGridLibraryEntry,
     instantiateTileGridLibraryEntryForSpecs,
@@ -426,6 +427,8 @@ export const substrateRegistryEntry = Object.freeze({
     }),
     // The plan's lock on a door of a ready-made room (library or atlas), as `placeFromRules` writes one in a generated room.
     lockExit,
+    // A free row at the bottom, for a room that locks and ways back cut in parts (`procgenPipeline/waysBack.js`).
+    addFreeRow,
 });
 
 // Side-effect on import: register the maze substrate so any caller
