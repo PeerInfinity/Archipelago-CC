@@ -152,3 +152,17 @@ describe('after Append sphere', () => {
         expect(ctx.result.rulesJson).toBe(ctx._stepState.compile.rulesJson);
     });
 });
+
+describe('loading a finished world', () => {
+    const load = (json) => {
+        const ctx = panel({ config: { regionSize: {} }, plan: null });
+        ctx._applyImportedEnvelope(JSON.parse(JSON.stringify(json)));
+        return ctx;
+    };
+    it.each(['unwinnable', 'missed'])('%s: saved steps and rules.json', async (kind) => {
+        const env = await runToStep(await edited(found[kind].seed, found[kind].key), 'compile');
+        const want = kind === 'unwinnable' ? TEXT : '';
+        expect(load(serializeEnvelope(env)).warning).toBe(want);
+        expect(load(env.compile.rulesJson).warning).toBe(want);
+    });
+});
