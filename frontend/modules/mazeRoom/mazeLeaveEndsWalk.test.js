@@ -6,6 +6,8 @@ import { createGameStateSingleton, _testOnly_resetGameStateSingleton } from '../
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { createWorld, SHARED_WORLD_ALPHABET } from './mazeRoomEngine.js';
+import { applyEditOp } from './mazeRoomEditor.js';
+import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 
 beforeAll(installRafShim);
 afterAll(uninstallRafShim);
@@ -284,5 +286,36 @@ describe('a walk the Loops queue drives', () => {
         move({ targetRegion: 'A' });
         vi.advanceTimersByTime(20000);
         expect([answers, at(p), told]).toEqual([[false], '1,2', []]);
+    });
+});
+
+/** CLOSE in the maze lab: the same world object takes the edited room. */
+const closeWithWalls = (cells) => {
+    const { world } = p;
+    const next = structuredClone(world);
+    for (const [x, y] of cells) expect(applyEditOp(next, { op: 'setTile', x, y, tile: 'wall' }).ok).toBe(true);
+    expect([p.adoptRoomFromLab(world, next), p.world === world]).toEqual([true, true]);
+};
+
+describe('CLOSE in the maze lab brings a changed room in under a walk (S5 maze-panel-edit-in-lab)', () => {
+    const CUT = [0, 1, 2, 3, 4].map((y) => [7, y]); // nothing reaches the exit at 8,2 any more
+    describe.each([['▶', play], ['the Playback Bot', bot], ['the Bot without a list', botWithoutList]])('%s', (_who, start) => {
+        it.each([['its way is cut off', CUT, '6,2'], ['a wall on its way, with a way round', [[6, 2]], '5,2']])('%s: it stops before the wall', (_what, walls, cell) => {
+            underWay(start);
+            const failed = [];
+            eventBus.registerPublisher(PLAYBACK_WALK_FAILED_EVENT, 'mazeRoom');
+            on(PLAYBACK_WALK_FAILED_EVENT, (d) => failed.push(d.target.name));
+            closeWithWalls(walls);
+            vi.advanceTimersByTime(20000);
+            expect([told, gs.getCurrentRegion(), at(p), p._visualizer.isRunning(), p._visualizer.isStuck()]).toEqual([[], 'A', cell, false, true]);
+            expect(failed).toEqual(start === bot ? ['to B'] : []); // the Bot is told of the leg it gave
+        });
+
+        it('a wall off its way: it goes on and out', () => {
+            underWay(start);
+            closeWithWalls([[4, 0]]);
+            for (let i = 0; i < 200 && !told.length; i++) vi.advanceTimersByTime(50);
+            expect(told[0]).toBe('B');
+        });
     });
 });

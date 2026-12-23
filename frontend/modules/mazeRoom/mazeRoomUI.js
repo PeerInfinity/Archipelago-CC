@@ -33,7 +33,7 @@ import { getDiscoverySettings } from '../discovery/index.js';
 import eventBus from '../../app/core/eventBus.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { createTilePacks } from './mazeTilePacks.js';
-import { MazeRoomEditor, PALETTE_ENTRIES, PALETTE_TYPES } from './mazeRoomEditor.js';
+import { VIEW_ONLY_ROOM_TEXT, loadedRoomDoneText, pressEditInLab } from './mazeLoadedRoomDoor.js';
 import { MazeRoomVisualizer, roomKeyOf } from './mazeRoomVisualizer.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
@@ -100,7 +100,7 @@ import {
 import { mazeSpawn, sharedWorldResetCell } from './mazeArrival.js';
 import { createObstacleEventCollector, obstacleEventsOpened } from './mazeObstacleEvents.js';
 import {
-    isChestGate, mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
+    mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
 } from './mazeObstacleMemory.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import settingsManager from '../../app/core/settingsManager.js';
@@ -116,7 +116,6 @@ import {
  * lab page's canvas has used it since editor v3; the panel divided by the
  * INTRINSIC `TILE_PX` instead, which is a live bug under any CSS scaling.
  */
-import { tileAtPoint } from '../procgenCore/labView.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 import { placedItemName, worldWithOwnItems } from '../procgenCore/placedMazeItems.js';
 import {
@@ -218,8 +217,7 @@ export function mazeViewNotice({ setting, showing, syncing = false, fallback = f
     if (want === 'nes' && fallback) return null;
     return want === 'nes' ? 'NES view starts at the next region' : 'NES view ends at the next region';
 }
-// Display / view settings: the view row's toggles, Edit mode and the
-// sections' folds.
+// Display / view settings: the view row's toggles and the sections' folds.
 const LS_VIEW_KEY = 'mazeRoom_view';
 /** The Playback Bot's module id and component type: what the "Whole world: Playback Bot ▸" link opens. */
 export const PLAYBACK_BOT_MODULE = 'playbackBot';
@@ -392,16 +390,11 @@ export class MazeRoomUI {
         // its element after clearing the panel's innerHTML.
         this._playbackBar = null;
 
-        // Tile editor — Phase 2. Edit mode persists to mazeRoom_view
-        // alongside fog. When enabled, the panel renders a palette
-        // and attaches a click handler to the canvas. The verifier
-        // section reports rules.json-shaped access rules computed from
-        // the current world; auto-runs after each edit.
-        this.editMode = false;
-        this._editor = null;
         this._tilePacks = createTilePacks({ io: () => this._currentTileArtIo(), contentRoles: substrateRegistryEntry.contentRoles ?? null });
         this._redrawTilePacks = () => { if (this._tileKindsShown()) this.render(); };
-        this._editorMessage = '';
+        // "Edit this room": what the press or the lab's CLOSE said last (`mazeLoadedRoomDoor`'s sentences), and the Verifier's
+        // last result, which belongs to `this.world`.
+        this._labText = '';
         this._verifierResult = null;
 
         // Playthrough visualizer — Phase 3. Owns its own clock, state
@@ -1089,6 +1082,7 @@ export class MazeRoomUI {
             this._cachedRulesPlayer = playerOfRawPayload(payload);
             if (this._seedlingArt?.status !== 'loading') this._seedlingArt = null;
             this._botLeg = null;
+            this._labText = ''; // changes from the lab went with the old world
             if (this._nesView) this._endWalkUnderWay(); // its console is closed, and only the player or a region load starts another
             this._unbindStaleRegion(payload?.rawJsonData ?? null, this._cachedRulesPlayer);
         };
@@ -2428,6 +2422,10 @@ export class MazeRoomUI {
         this._invalidateRulesReadout();
         if (payload.world === this.world && (payload.region_id ?? null) === this.currentRegionId) this._endWalkUnderWay();
         else this._endWalkOfTheRoomLeft();
+        if (payload.world !== this.world) {
+            this._verifierResult = null;
+            if (this._labText === VIEW_ONLY_ROOM_TEXT) this._labText = ''; // it says "This room" and names none
+        }
         this.world = payload.world;
         this.state = this._freshState(this.world, payload.region_id ?? null);
         this._takeChestNames(payload.region_id ?? null);
@@ -2653,7 +2651,7 @@ export class MazeRoomUI {
             'play', 'Play this room', () => this._renderPlaySection(),
         ));
         this.rootElement.appendChild(this._renderCollapsibleSection(
-            'edit', this.editMode ? 'Edit this room (editing)' : 'Edit this room', () => this._renderEditSection(),
+            'edit', 'Edit this room', () => this._renderEditSection(),
         ));
         this.rootElement.appendChild(this._renderCollapsibleSection(
             'rules', 'Rules as data', () => this._renderRules(),
@@ -2981,30 +2979,38 @@ export class MazeRoomUI {
         return block?.type === 'customAction' && block.actionName === 'explore' ? () => this._chainExploreOrComplete() : undefined;
     }
 
-    /** "Edit this room": the Edit mode checkbox, then the palette + Verifier. */
+    /** "Edit this room": the way into the Maze Lab with what came of it, then the Verifier. */
     _renderEditSection() {
         const wrap = document.createElement('div');
         wrap.className = 'maze-room-edit';
-        const editLabel = document.createElement('label');
-        editLabel.className = 'maze-room-view-toggle';
-        const editInput = document.createElement('input');
-        editInput.type = 'checkbox';
-        editInput.checked = this.editMode;
-        editInput.addEventListener('change', () => {
-            this.editMode = editInput.checked;
-            this._saveViewSettings();
-            if (this.editMode && this.world) {
-                // Auto-run the verifier on entering edit mode so the
-                // initial state is visible without requiring an edit.
-                this._runVerifier();
-            }
-            this.render();
-        });
-        editLabel.appendChild(editInput);
-        editLabel.appendChild(document.createTextNode(' Edit mode'));
-        wrap.appendChild(editLabel);
-        wrap.appendChild(this._renderEditor());
+        if (!this.world) return wrap;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'maze-room-btn maze-room-edit-in-lab';
+        btn.textContent = 'Edit in Maze Lab ▸';
+        btn.addEventListener('click', () => { void this._editInLab(); });
+        wrap.appendChild(btn);
+        if (this._labText) {
+            const text = document.createElement('div');
+            text.className = 'maze-room-lab-text';
+            text.textContent = this._labText;
+            wrap.appendChild(text);
+        }
+        wrap.appendChild(this._renderVerifier());
         return wrap;
+    }
+
+    /** The press. After a CLOSE that changed the room this panel comes to the front (⚖ the maintainer 2026-12-23). */
+    async _editInLab() {
+        const res = await pressEditInLab(this, {
+            onDone: (r) => {
+                this._labText = loadedRoomDoneText(r);
+                this.render();
+                if (r.ok && r.changed) eventBus?.publish?.('ui:activatePanel', { panelId: 'mazeRoomPanel' }, 'mazeRoom');
+            },
+        });
+        this._labText = res.ok ? res.text : res.why;
+        this.render();
     }
 
     /**
@@ -4287,75 +4293,9 @@ export class MazeRoomUI {
         const tilePx = seedlingSkin ? SEEDLING_CELL_PX : TILE_PX;
         canvas.width = this.world.width * tilePx;
         canvas.height = this.world.height * tilePx;
-        if (this.editMode) {
-            canvas.classList.add('maze-room-canvas-editing');
-            canvas.addEventListener('click', (e) => this._handleCanvasClick(e, canvas));
-        }
         this._drawWorld(canvas, seedlingSkin);
         section.appendChild(canvas);
         return section;
-    }
-
-    /**
-     * ⛓⛓⛓ DEDUP M6 — **WHICH TILE A CLICK LANDED ON IS `labView.tileAtPoint`'S
-     * ANSWER**, derived from the ROOM's dimensions and the ELEMENT's on-screen
-     * size — never from `TILE_PX`, which is the canvas's INTRINSIC scale and
-     * says nothing about how the browser is presenting it.
-     *
-     * ⛔ THE OLD LINE WAS A LIVE BUG, MEASURED not reasoned: with the canvas
-     * presented at 2x its intrinsic size (CSS width, browser zoom or a
-     * device-pixel ratio all do it), a click at the visual centre of tile
-     * (3,2) mapped to (6,4) — the editor painted a cell four tiles away from
-     * the one the person clicked. `mazeRoomUI.test.js` drives exactly that.
-     *
-     * ⛓ AND THE 1 px BORDER IS SUBTRACTED. `.maze-room-canvas` has
-     * `border: 1px solid #333` (`mazeRoom.css`) and `getBoundingClientRect`
-     * is the BORDER box, so both the origin and the size are one border too
-     * big. ⛔ It is read off the COMPUTED STYLE rather than restated as a
-     * constant here: a second spelling of a CSS value in JS is the drift this
-     * whole rung is removing, and a border the stylesheet changes would
-     * silently move every click. A run with no stylesheet (jsdom, the tests)
-     * reads `0`, which is the honest answer for a canvas with no border.
-     *
-     * ⛔ AN OUT-OF-RANGE POINT STILL RETURNS SILENTLY — the panel is not a lab
-     * and has no refusal box — but the ANSWER is `tileAtPoint`'s own, so the
-     * two callers cannot disagree about where the room ends.
-     */
-    _handleCanvasClick(event, canvas) {
-        if (!this.world || !this.editMode) return;
-        const rect = canvas.getBoundingClientRect();
-        const px = (v) => (Number.parseFloat(v) || 0);
-        const cs = canvas.ownerDocument?.defaultView?.getComputedStyle?.(canvas) ?? null;
-        const border = {
-            left: px(cs?.borderLeftWidth), top: px(cs?.borderTopWidth),
-            right: px(cs?.borderRightWidth), bottom: px(cs?.borderBottomWidth),
-        };
-        let x;
-        let y;
-        try {
-            ({ tx: x, ty: y } = tileAtPoint({
-                x: event.clientX - rect.left - border.left,
-                y: event.clientY - rect.top - border.top,
-                width: rect.width - border.left - border.right,
-                height: rect.height - border.top - border.bottom,
-                cols: this.world.width,
-                rows: this.world.height,
-            }));
-        } catch {
-            return;
-        }
-
-        this._applyEditAt(x, y);
-    }
-
-    /** Apply the editor's selected op at tile (x, y) and re-verify. */
-    _applyEditAt(x, y) {
-        const editor = this._ensureEditor();
-        this._noteSeedlingBaseTiles(this.world);
-        const result = editor.applyAt(this.world, x, y);
-        this._editorMessage = result.description;
-        if (result.ok && result.type !== 'noop') this._afterRoomEdit();
-        this.render();
     }
 
     /** Before a room's first edit: keep its unedited tiles for the Seedling art. */
@@ -4365,7 +4305,7 @@ export class MazeRoomUI {
         }
     }
 
-    /** After an edit mutated this.world in place: the cached readout is stale, and the Verifier re-runs. */
+    /** After a change to this.world in place: the cached readout is stale, and the Verifier re-runs. */
     _afterRoomEdit() {
         this._invalidateRulesReadout();
         this._runVerifier();
@@ -4381,7 +4321,7 @@ export class MazeRoomUI {
     }
 
     /**
-     * ⛓ maze panel redesign S4 — the Maze Lab door's save, adopted the way `_applyEditAt` adopts an edit: `world` (the
+     * ⛓ maze panel redesign S4 — the Maze Lab door's save: `world` (the
      * warehouse's object the door opened) takes `next`'s fields IN PLACE, so the room keeps its identity and the player,
      * fog and inventory (`this.state`) are untouched. The readout and Verifier refresh when it is the room on screen.
      */
@@ -4397,114 +4337,10 @@ export class MazeRoomUI {
         return true;
     }
 
-    /** The room's obstacles an editor can place; the same object when the room has no chest gate. */
-    _placeableObstacles() {
-        const lib = this.world?.obstacleLib ?? DEFAULT_OBSTACLES;
-        return Object.values(lib).some(isChestGate)
-            ? Object.fromEntries(Object.entries(lib).filter(([, entry]) => !isChestGate(entry))) : lib;
-    }
-
-    _ensureEditor() {
-        if (!this._editor) {
-            this._editor = new MazeRoomEditor({
-                itemLib: this.world?.itemLib ?? DEFAULT_ITEMS,
-                obstacleLib: this._placeableObstacles(),
-            });
-        } else {
-            // World may have been regenerated; refresh library refs.
-            this._editor.setLibraries(
-                this.world?.itemLib ?? DEFAULT_ITEMS,
-                this._placeableObstacles(),
-            );
-        }
-        return this._editor;
-    }
-
-    _renderEditor() {
-        if (!this.editMode || !this.world) {
-            const empty = document.createElement('div');
-            empty.style.display = 'none';
-            return empty;
-        }
-        const section = document.createElement('div');
-        section.className = 'maze-room-editor';
-
-        section.appendChild(this._renderEditorPalette());
-        section.appendChild(this._renderVerifier());
-        return section;
-    }
-
-    _renderEditorPalette() {
-        const editor = this._ensureEditor();
-        const wrap = document.createElement('div');
-        wrap.className = 'maze-room-editor-palette';
-
-        const title = document.createElement('div');
-        title.className = 'maze-room-section-title';
-        title.textContent = 'Palette';
-        wrap.appendChild(title);
-
-        const swatches = document.createElement('div');
-        swatches.className = 'maze-room-editor-swatches';
-        // ⛓ CONTENT SETS TILE-3 — the TILE KIND entry is the maze LAB's (it needs a kind picker over the loaded packs'
-        //   declared kinds); the panel's editor does not offer it.
-        for (const entry of PALETTE_ENTRIES.filter((e) => e.type !== PALETTE_TYPES.TILE_KIND)) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'maze-room-editor-swatch';
-            if (entry.type === editor.selectedType) btn.classList.add('is-selected');
-            btn.textContent = `${entry.glyph} ${entry.label}`;
-            btn.addEventListener('click', () => {
-                editor.selectType(entry.type);
-                this.render();
-            });
-            swatches.appendChild(btn);
-        }
-        wrap.appendChild(swatches);
-
-        // Item / obstacle ID pickers — visible only when relevant.
-        if (editor.selectedType === PALETTE_TYPES.ITEM) {
-            wrap.appendChild(this._renderIdPicker(
-                'Item id',
-                Object.keys(this.world.itemLib ?? DEFAULT_ITEMS),
-                editor.selectedItemId,
-                (id) => { editor.selectItemId(id); this.render(); },
-            ));
-        } else if (editor.selectedType === PALETTE_TYPES.OBSTACLE) {
-            wrap.appendChild(this._renderIdPicker(
-                'Obstacle id',
-                Object.keys(this._placeableObstacles()),
-                editor.selectedObstacleId,
-                (id) => { editor.selectObstacleId(id); this.render(); },
-            ));
-        }
-
-        if (this._editorMessage) {
-            const msg = document.createElement('div');
-            msg.className = 'maze-room-editor-message';
-            msg.textContent = this._editorMessage;
-            wrap.appendChild(msg);
-        }
-        return wrap;
-    }
-
-    _renderIdPicker(label, ids, selectedId, onChange) {
-        const row = document.createElement('div');
-        row.className = 'maze-room-editor-id-picker';
-        const lbl = document.createElement('label');
-        lbl.textContent = label;
-        const select = document.createElement('select');
-        for (const id of ids) {
-            const opt = document.createElement('option');
-            opt.value = id;
-            opt.textContent = id;
-            if (id === selectedId) opt.selected = true;
-            select.appendChild(opt);
-        }
-        select.addEventListener('change', () => onChange(select.value));
-        lbl.appendChild(select);
-        row.appendChild(lbl);
-        return row;
+    /** Does the loaded world still hold this room object? The Maze Lab door asks at CLOSE. */
+    holdsLoadedWorld(world) {
+        const regions = centralRegistry.getPublicFunction?.('procgenPlayer', 'getWarehouse')?.()?.regions;
+        return [...(regions?.values?.() ?? [])].some((entry) => entry.world === world);
     }
 
     _runVerifier() {
@@ -4552,7 +4388,7 @@ export class MazeRoomUI {
         if (!result) {
             const hint = document.createElement('div');
             hint.className = 'maze-room-hint';
-            hint.textContent = 'Click an edit or press Rerun to run the verifier.';
+            hint.textContent = 'Press Rerun to check this room.';
             wrap.appendChild(hint);
             return wrap;
         }
@@ -4653,7 +4489,7 @@ export class MazeRoomUI {
         fogLabel.appendChild(document.createTextNode(' Fog of war'));
         row.appendChild(fogLabel);
 
-        // Edit mode lives in "Edit this room", Explore in "Play this room".
+        // Explore lives in "Play this room".
 
         // ⛓ SEEDLING ART — shown only for a Seedling-atlas world; every other
         // world's row is unchanged.
@@ -6152,7 +5988,6 @@ export class MazeRoomUI {
             if (view) {
                 const parsed = JSON.parse(view);
                 this.fogEnabled = !!parsed?.fogEnabled;
-                this.editMode = !!parsed?.editMode;
                 if (typeof parsed?.seedlingArt === 'boolean') this.seedlingArtEnabled = parsed.seedlingArt;
                 // A stored genControlsVisible (the retired toggle) is ignored
                 // and dropped by the next save. Stored section ids this panel
@@ -6173,7 +6008,6 @@ export class MazeRoomUI {
         try {
             localStorage.setItem(LS_VIEW_KEY, JSON.stringify({
                 fogEnabled: this.fogEnabled,
-                editMode: this.editMode,
                 seedlingArt: this.seedlingArtEnabled,
                 collapsedSections: Array.from(this.collapsedSections),
                 expandedSections: Array.from(this.expandedSections),

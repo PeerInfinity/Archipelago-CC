@@ -1,8 +1,8 @@
 /**
  * ⛓⛓ F3 lab-maze-exits-entry-gates — **THE LAB'S EXIT AND ENTRY-GATE TOOLS** (⚖ the maintainer dabab599 Q4: the labels #8).
  *
- * Two tools beside the room palette, in the lab only (`mazeLabView` mounts them in their OWN box: the browser rows
- * enumerate `#labPalette` one button per `PALETTE_ENTRIES` row, and the Maze Room panel's editor is not this page's):
+ * Two tools beside the room palette, in the lab (`mazeLabView` mounts them in their OWN box: the browser rows enumerate
+ * `#labPalette` one button per `PALETTE_ENTRIES` row):
  *
  *  · **Exit (interior)** — click an empty floor cell to place a new interior exit; click an interior exit to select it;
  *    with one selected, click an empty floor cell to MOVE it (its `exit_id` kept, so the set's links follow it).

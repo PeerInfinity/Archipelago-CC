@@ -23,7 +23,7 @@ import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
 //   bundled boot a document-relative import evaluates a SECOND module graph with its own, EMPTY copies of both (measured:
 //   registry 0 entries, 0 lab panels → "the maze substrate is not registered…"). Pinned by
 //   `testCaseUrlImports.test.js`.
-import { openLoadedRoomInLab } from '../../mazeRoom/mazeLoadedRoomDoor.js';
+import { changedText, openInLabText, openLoadedRoomInLab } from '../../mazeRoom/mazeLoadedRoomDoor.js';
 import { atlasCache } from '../../procgenCore/atlasCache.js';
 import { closeRegionMap, regionMapStats, restoreWorld } from './labApworldDoorTests.js';
 import { clearCaches, dbNameOf, endRowDb, startRowDb, withLibrary } from './labLibraryPlayTests.js';
@@ -319,10 +319,11 @@ registerTest({
  * maze panel redesign S4 — THE DOOR FOR A LOADED WORLD'S CURRENT ROOM
  * ══════════════════════════════════════════════════════════════════════
  *
- * Load `procgen_maze` AP_1; the maze panel stands in its start room; `openLoadedRoomInLab(panel)` (the app path: the
- * mounted maze lab panel, the app's bus) hands that room to the hosted maze lab, which opens it in its SET arm; one
- * wall is painted on a free floor cell; CLOSE → the panel's world (the SAME object) has that one tile changed, the
- * player stands where it stood, the Verifier re-ran. ⛓ The frame runs on the row's OWN library database (asserted
+ * Load `procgen_maze` AP_1; the maze panel stands in its start room; its real button "Edit in Maze Lab ▸" (S5
+ * maze-panel-edit-in-lab) hands that room to the hosted maze lab, which opens it in its SET arm; one wall is painted on
+ * a free floor cell; the lab's real CLOSE → the panel's world (the SAME object) has that one tile changed, the player
+ * stands where it stood, the Verifier re-ran, and the Maze Room panel is in front with its sentence. After it the player
+ * goes to another room: the Verifier is empty there, and the sentence is still shown. ⛓ The frame runs on the row's OWN library database (asserted
  * absent, deleted at the end), so the lab writer's room-close save never reaches the reader's library.
  */
 const DOOR_ROW_ID = 'maze-loaded-room-lab-door';
@@ -352,6 +353,7 @@ async function testMazeLoadedRoomLabDoor(tc) {
   tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
   if (!lab) return tc.getOverallResult();
   const bootSrc = lab.initialSrc;
+  let editWasOpen = true;
   const win = () => lab.iframe?.contentWindow ?? null;
   const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
   const S = () => win()?.__mazeLab?.set ?? null;
@@ -398,15 +400,20 @@ async function testMazeLoadedRoomLabDoor(tc) {
     const playerBefore = json(panel.state.player_pos);
     const verifierBefore = panel._verifierResult ?? null;
 
-    // ── the door ──
-    const results = [];
-    const res = openLoadedRoomInLab(panel, { onDone: (r) => results.push(r) });
-    tc.reportCondition(`the door opened ${region} (${res.why ?? 'ok'})`, res.ok === true && res.regionId === region);
-    if (!res.ok) return tc.getOverallResult();
+    // ── the button ──
+    editWasOpen = panel.expandedSections.has('edit');
+    panel.expandedSections.add('edit');
+    panel.render();
+    const inPanel = (sel) => panel.rootElement.querySelector(sel);
+    const says = () => inPanel('.maze-room-lab-text')?.textContent ?? null;
+    const shown = (el) => !!el && el.getClientRects().length > 0;
+    inPanel('.maze-room-edit-in-lab').click();
     const opened = await tc.pollForCondition(() => S()?.openRoom === 0 && S()?.mounted === true,
       'the lab holds the room and has it OPEN', WAIT, 100);
     tc.reportCondition(`the lab opened ${region} in its SET arm (room 0 of the door's one-room library)`, !!opened);
+    tc.assertEqual('the panel says where the room is open', openInLabText(region), says());
     if (!opened) return tc.getOverallResult();
+    tc.reportCondition('the lab is in front', !!await tc.pollForCondition(() => shown(lab.iframe), 'the lab is in front', WAIT, 50));
 
     // ⛓ The door's `navigate ?source=set&room=0` keeps the row's `?libraryDb=` (lab-maze-small-fixes), and the writer
     //   fixes its database at its FIRST save (this close), so the close lands in the row's database (asserted below).
@@ -428,15 +435,25 @@ async function testMazeLoadedRoomLabDoor(tc) {
     doc().getElementById('editRoomClose').click();
 
     // ── the panel's room is the edited one ──
-    const back = await tc.pollForValue(() => (results.length ? results[0] : null), 'the door adopted the close', WAIT, 50);
-    tc.assertEqual('the close came back as ONE change to the room', `true/true/${region}`,
-      `${back?.ok}/${back?.changed}/${back?.regionId}`);
+    await tc.pollForCondition(() => says() !== openInLabText(region), 'the panel answered the close', WAIT, 50);
+    tc.assertEqual('the panel says that the room has the changes', changedText(region), says());
+    tc.reportCondition('the Maze Room panel is in front again',
+      !!await tc.pollForCondition(() => shown(panel.rootElement), 'the Maze Room panel is in front again', WAIT, 50));
     const changed = Array.from(world.tiles).map((t, i) => (t !== tilesBefore[i] ? i : -1)).filter((i) => i >= 0);
     tc.assertEqual('exactly the painted tile changed in the panel\'s room', json([cell.at]), json(changed));
     tc.assertEqual('…in the SAME world object the panel plays (and procgenPlayer holds)', true, panel.world === world);
     tc.assertEqual('the player stands where it stood', playerBefore, json(panel.state.player_pos));
     tc.reportCondition('the Verifier re-ran on the edited room',
       !!panel._verifierResult && panel._verifierResult !== verifierBefore && !panel._verifierResult.error);
+    tc.reportCondition('…and shows it', shown(inPanel('.maze-room-verifier-summary')));
+    const next = [...world.exits.values()].map((e) => e.targetRegion).find((r2) => r2 && r2 !== region
+      && rawRules()?.preset_sidecars?.['1']?.[r2]?.substrate === 'maze') ?? null;
+    window.eventDispatcher?.publish(DOOR_ROW_ID, 'user:regionMove',
+      { sourceRegion: region, targetRegion: next, exitName: null }, { initialTarget: 'bottom' });
+    await tc.pollForCondition(() => panel.currentRegionId === next && panel.world !== world, 'the player is in another room', WAIT, 50);
+    tc.assertEqual('in another room the Verifier is empty, and the sentence about the changes stays',
+      json([next, 'Press Rerun to check this room.', changedText(region)]),
+      json([panel.currentRegionId, inPanel('.maze-room-verifier .maze-room-hint')?.textContent ?? null, says()]));
 
     // ── ⚖ the maintainer 2026-12-04 (A), "Yes, like every lab door": the lab's writer FILES the close, as at every lab door.
     //    MEASURED: a lone room (a one-entry library, no links) derives no atlas, so the writer files it as a WON'T-PLAY
@@ -463,6 +480,7 @@ async function testMazeLoadedRoomLabDoor(tc) {
   } catch (e) {
     tc.reportCondition(`the maze loaded-room door row ran without throwing: ${e.message}`, false);
   } finally {
+    if (!editWasOpen) mazePanelInstance()?.expandedSections.delete('edit');
     try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
     await tc.pollForCondition(() => {
       try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
@@ -476,11 +494,11 @@ async function testMazeLoadedRoomLabDoor(tc) {
 
 registerTest({
   id: DOOR_ROW_ID,
-  name: 'Maze panel → Maze Lab door: the loaded world\'s current room opens in the lab, and one edit comes back',
-  description: 'maze panel redesign S4: procgen_maze AP_1 loaded, the maze panel in its start room; the door hands '
+  name: 'Maze panel → "Edit in Maze Lab ▸": the loaded world\'s current room opens in the lab, and one edit comes back',
+  description: 'maze panel redesign S4, S5: procgen_maze AP_1 loaded, the maze panel in its start room; its real button hands '
     + 'that room to the hosted maze lab (on the row\'s own database), one wall is painted and the room CLOSEd; the '
-    + 'panel\'s world (the same object) has exactly that tile changed, the player unmoved, the Verifier re-run, and the '
-    + 'lab filed the close (a lone room: a won\'t-play draft) in the row\'s database. The frame is put back, the world '
+    + 'panel\'s world (the same object) has exactly that tile changed, the player unmoved, the Verifier re-run, '
+    + 'the panel in front with its sentence, and the lab filed the close (a lone room: a won\'t-play draft) in the row\'s database. The frame is put back, the world '
     + 'reloaded, the database deleted.',
   testFunction: testMazeLoadedRoomLabDoor,
   category: 'Lab sets: maze',

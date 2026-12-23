@@ -18,7 +18,7 @@
  * Mutants run on mazeRoomUI.js (each red, file restored and `cmp`-checked after):
  *  M1 the message shown only with a section open           → the status-line row red.
  *  M2 a folded section's builder called anyway            → the default-view and round-trip rows red.
- *  M3 an Edit mode label put first in the view row        → the view-row row red.
+ *  M3 another label put first in the view row             → the view-row row red.
  *  M4 `_saveViewSettings` still writes genControlsVisible → the old-value migration row red.
  *  M5 `play` open by default                              → three rows red.
  *  M6 the bot link activating 'loopsPanel'                → the bot-link row red.
@@ -94,7 +94,7 @@ function panel({ message = '', seedling = false } = {}) {
     ui.collapsedSections = new Set();
     ui.expandedSections = new Set();
     ui.fogEnabled = true;
-    ui.editMode = false;
+    ui._labText = '';
     ui.seedlingArtEnabled = true;
     ui.message = message;
     ui.world = { width: 3, height: 2, actionLib: null };
@@ -110,7 +110,7 @@ function panel({ message = '', seedling = false } = {}) {
     ui._applyRulesPending = () => {};
     // The section builders: real names, spied, so the test sees which ran.
     ui._renderActionQueue = vi.fn(marker('queue'));
-    ui._renderEditor = vi.fn(marker('editor'));
+    ui._renderVerifier = vi.fn(marker('verifier'));
     ui._renderPlaybackBar = vi.fn(marker('bar'));
     ui._renderPlaybackLogSection = vi.fn(marker('log'));
     ui._renderRules = vi.fn(marker('rules'));
@@ -138,7 +138,7 @@ describe('Maze Room panel layout (maze-panel-s1-relayout)', () => {
         expect(isOpen(ui, 'actionQueue')).toBe(true);
         for (const id of ['play', 'edit', 'rules']) expect(isOpen(ui, id)).toBe(false);
         expect(ui._renderActionQueue).toHaveBeenCalledTimes(1);
-        for (const fn of ['_renderPlaybackBar', '_renderPlaybackLogSection', '_renderEditor', '_renderRules']) {
+        for (const fn of ['_renderPlaybackBar', '_renderPlaybackLogSection', '_renderVerifier', '_renderRules']) {
             expect(ui[fn], fn).not.toHaveBeenCalled();
         }
         expect(MAZE_SECTION_DEFAULT_OPEN).toEqual({
@@ -164,26 +164,29 @@ describe('Maze Room panel layout (maze-panel-s1-relayout)', () => {
         expect(at('maze-room-reset-player-btn')).toBe(at('maze-room-explore-btn') + 1);
     });
 
-    it('the view row: Fog of war FIRST, Seedling art keeps its data-toggle; no Edit mode, no Explore', () => {
+    it('the view row: Fog of war FIRST, Seedling art keeps its data-toggle; no Explore', () => {
         const ui = panel({ seedling: true });
         ui._renderNow();
         const row = ui.rootElement.children.find((c) => cls(c).includes('maze-room-view-toggles'));
         expect(row.children[0].tagName).toBe('LABEL');
         expect(text(row.children[0])).toContain('Fog of war');
         expect(row.children[1].dataset.toggle).toBe('seedling-art');
-        expect(text(row)).not.toContain('Edit mode');
         expect(byClass(row, 'maze-room-explore-btn')).toHaveLength(0);
     });
 
-    it('Edit this room holds the Edit mode checkbox; its header says (editing) while Edit mode is on', () => {
+    it('Edit this room: the button first, what it said last under it, then the Verifier; its header is the plain title', () => {
         const ui = panel();
-        ui.editMode = true;
         ui._renderNow();
-        expect(text(section(ui, 'edit').children[0])).toContain('Edit this room (editing)');
-        expect(ui._renderEditor).not.toHaveBeenCalled();
+        expect(ui._renderVerifier).not.toHaveBeenCalled();
         section(ui, 'edit').children[0].fire('click');
-        expect(text(section(ui, 'edit'))).toContain('Edit mode');
-        expect(ui._renderEditor).toHaveBeenCalled();
+        const parts = () => byClass(section(ui, 'edit'), 'maze-room-edit')[0].children.map((c) => cls(c).at(-1));
+        expect(parts()).toEqual(['maze-room-edit-in-lab', 'stub-verifier']);
+        ui._labText = 'what the lab said';
+        ui._renderNow();
+        expect(parts()).toEqual(['maze-room-edit-in-lab', 'maze-room-lab-text', 'stub-verifier']);
+        expect(text(section(ui, 'edit').children[0])).toMatch(/Edit this room$/);
+        expect(byClass(section(ui, 'edit'), 'maze-room-edit-in-lab')[0].textContent).toBe('Edit in Maze Lab ▸');
+        expect(byClass(section(ui, 'edit'), 'maze-room-lab-text')[0].textContent).toBe('what the lab said');
     });
 
     it('the message ("Loaded region: …") is on the status line with every section folded', () => {
@@ -206,7 +209,7 @@ describe('Maze Room panel layout (maze-panel-s1-relayout)', () => {
 describe('mazeRoom_view: default-folded sections and the genControlsVisible drop', () => {
     it('an OLD stored value loads cleanly: the toggle and the retired ids are dropped, actionQueue keeps its fold', () => {
         store.set('mazeRoom_view', JSON.stringify({
-            fogEnabled: true, editMode: false, seedlingArt: false,
+            fogEnabled: true, editMode: true, seedlingArt: false,
             genControlsVisible: false, collapsedSections: ['parameters', 'playback', 'editor', 'actionQueue'],
         }));
         const ui = panel();
@@ -219,9 +222,8 @@ describe('mazeRoom_view: default-folded sections and the genControlsVisible drop
             .toEqual([false, false, false, false]);
         ui._saveViewSettings();
         const saved = JSON.parse(store.get('mazeRoom_view'));
-        expect(saved).not.toHaveProperty('genControlsVisible');
         expect(saved).toEqual({
-            fogEnabled: true, editMode: false, seedlingArt: false,
+            fogEnabled: true, seedlingArt: false,
             collapsedSections: ['actionQueue'], expandedSections: [],
         });
     });
