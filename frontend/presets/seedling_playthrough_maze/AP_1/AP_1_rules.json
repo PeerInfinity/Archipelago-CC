@@ -343,6 +343,39 @@
         "name": "level_3__r0c4",
         "exits": [
           {
+            "name": "level_3__r0c4 -> level_3__r4c0",
+            "connected_region": "level_3__r4c0",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Swim"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Sword Fusion"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                }
+              ]
+            }
+          },
+          {
             "name": "level_3__r0c4 -> level_3__r8c6",
             "connected_region": "level_3__r8c6",
             "access_rule": {
@@ -370,44 +403,6 @@
             }
           },
           {
-            "name": "level_3__r0c4 -> level_111",
-            "connected_region": "level_111",
-            "access_rule": {
-              "rule": "And",
-              "children": [
-                {
-                  "rule": "And",
-                  "children": [
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Ghost Sword Fusion"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Progressive Sword"
-                      }
-                    }
-                  ]
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Progressive Swim"
-                  }
-                }
-              ]
-            }
-          },
-          {
             "name": "level_3__r0c4 -> level_2",
             "connected_region": "level_2",
             "access_rule": {
@@ -424,9 +419,121 @@
         ],
         "locations": []
       },
+      "level_3__r4c0": {
+        "name": "level_3__r4c0",
+        "exits": [
+          {
+            "name": "level_3__r4c0 -> level_3__r0c4",
+            "connected_region": "level_3__r0c4",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Swim"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Sword Fusion"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "level_3__r4c0 -> level_3__r8c6",
+            "connected_region": "level_3__r8c6",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Swim"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Sword Fusion"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "level_3__r4c0 -> level_111",
+            "connected_region": "level_111",
+            "access_rule": {
+              "rule": "True_"
+            }
+          }
+        ],
+        "locations": []
+      },
       "level_3__r8c6": {
         "name": "level_3__r8c6",
         "exits": [
+          {
+            "name": "level_3__r8c6 -> level_3__r4c0",
+            "connected_region": "level_3__r4c0",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Swim"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Sword Fusion"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
+                }
+              ]
+            }
+          },
           {
             "name": "level_3__r8c6 -> level_3__r0c4",
             "connected_region": "level_3__r0c4",
@@ -14669,13 +14776,10 @@
             }
           },
           {
-            "name": "level_111 -> level_3__r0c4",
-            "connected_region": "level_3__r0c4",
+            "name": "level_111 -> level_3__r4c0",
+            "connected_region": "level_3__r4c0",
             "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "Progressive Swim"
-              }
+              "rule": "True_"
             }
           }
         ],
@@ -15841,7 +15945,7 @@
   },
   "region_atlas": {
     "1": {
-      "atlas_id": "seedling-b5163ead",
+      "atlas_id": "seedling-f0b7b480",
       "game": "seedling",
       "map_document": "seedling-map.json"
     }
@@ -17014,18 +17118,18 @@
         "playable_payload": {
           "width": 9,
           "height": 9,
-          "tiles": [1,1,1,1,0,1,1,1,1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,1],
+          "tiles": [1,1,1,1,0,1,1,1,1,1,1,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,1,0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,1,1,1,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,1],
           "entrance": {
             "x": 4,
             "y": 1
           },
           "exits": [
             {
-              "exit_id": "level_3__r0c4 -> level_111",
+              "exit_id": "level_3__r4c0 -> level_111",
               "x": 0,
               "y": 4,
               "side": null,
-              "exitName": "level_3__r0c4 -> level_111",
+              "exitName": "level_3__r4c0 -> level_111",
               "targetRegion": "level_111",
               "targetExitId": null,
               "isTeleporter": true,
@@ -17083,11 +17187,6 @@
           ],
           "obstacles": [
             {
-              "x": 1,
-              "y": 1,
-              "id": "atlas_gate_0"
-            },
-            {
               "x": 2,
               "y": 1,
               "id": "atlas_gate_0"
@@ -17113,7 +17212,7 @@
               "id": "atlas_gate_0"
             },
             {
-              "x": 1,
+              "x": 2,
               "y": 2,
               "id": "atlas_gate_0"
             },
@@ -17133,12 +17232,7 @@
               "id": "atlas_gate_0"
             },
             {
-              "x": 1,
-              "y": 3,
-              "id": "atlas_gate_0"
-            },
-            {
-              "x": 3,
+              "x": 2,
               "y": 3,
               "id": "atlas_gate_0"
             },
@@ -17153,17 +17247,12 @@
               "id": "atlas_gate_0"
             },
             {
-              "x": 0,
+              "x": 1,
               "y": 4,
               "id": "rock_ghostsword"
             },
             {
-              "x": 1,
-              "y": 4,
-              "id": "atlas_gate_0"
-            },
-            {
-              "x": 3,
+              "x": 2,
               "y": 4,
               "id": "atlas_gate_0"
             },
@@ -17178,12 +17267,7 @@
               "id": "atlas_gate_0"
             },
             {
-              "x": 1,
-              "y": 5,
-              "id": "atlas_gate_0"
-            },
-            {
-              "x": 3,
+              "x": 2,
               "y": 5,
               "id": "atlas_gate_0"
             },
@@ -17203,18 +17287,13 @@
               "id": "atlas_gate_0"
             },
             {
-              "x": 1,
+              "x": 2,
               "y": 6,
               "id": "atlas_gate_0"
             },
             {
               "x": 7,
               "y": 6,
-              "id": "atlas_gate_0"
-            },
-            {
-              "x": 1,
-              "y": 7,
               "id": "atlas_gate_0"
             },
             {
@@ -17714,23 +17793,28 @@
             "key": "level_3",
             "regions": [
               "level_3__r0c4",
+              "level_3__r4c0",
               "level_3__r8c6"
             ],
             "rows": [
               "....A....",
               "....A....",
-              "..AAA....",
-              "..A...AAA",
-              "A.A...A..",
-              "..A...A..",
-              "..AAAAA..",
+              "...AA....",
+              "...A..AAA",
+              "B..A..A..",
+              "B..A..A..",
+              "...AAAA..",
               ".........",
-              "......BB."
+              "......CC."
             ],
             "entrances": {
               "level_3__r0c4": {
                 "x": 4,
                 "y": 1
+              },
+              "level_3__r4c0": {
+                "x": 0,
+                "y": 4
               },
               "level_3__r8c6": {
                 "x": 6,
@@ -17738,7 +17822,11 @@
               }
             },
             "links": {
+              "level_3__r0c4>level_3__r4c0": "level_3__r0c4 -> level_3__r4c0",
+              "level_3__r4c0>level_3__r0c4": "level_3__r4c0 -> level_3__r0c4",
               "level_3__r0c4>level_3__r8c6": "level_3__r0c4 -> level_3__r8c6",
+              "level_3__r4c0>level_3__r8c6": "level_3__r4c0 -> level_3__r8c6",
+              "level_3__r8c6>level_3__r4c0": "level_3__r8c6 -> level_3__r4c0",
               "level_3__r8c6>level_3__r0c4": "level_3__r8c6 -> level_3__r0c4"
             }
           },
@@ -17750,6 +17838,10 @@
             "y": 0
           }
         }
+      },
+      "level_3__r4c0": {
+        "substrate": "maze",
+        "shared_world": "level_3"
       },
       "level_3__r8c6": {
         "substrate": "maze",
@@ -86001,17 +86093,17 @@
               }
             },
             {
-              "exit_id": "level_111 -> level_3__r0c4",
+              "exit_id": "level_111 -> level_3__r4c0",
               "x": 19,
               "y": 11,
               "side": null,
-              "exitName": "level_111 -> level_3__r0c4",
-              "targetRegion": "level_3__r0c4",
+              "exitName": "level_111 -> level_3__r4c0",
+              "targetRegion": "level_3__r4c0",
               "targetExitId": null,
               "isTeleporter": true,
               "atlas_exit_id": "out_teleporter_304_176",
               "arrivalTile": {
-                "x": 1,
+                "x": 0,
                 "y": 4
               }
             }
@@ -89652,7 +89744,8 @@
             "level_112__r0c7",
             "level_112__r2c2",
             "level_113",
-            "level_114"
+            "level_114",
+            "level_3__r4c0"
           ],
           "sphere_locations": [
             "Level 106 - Ghostsword"

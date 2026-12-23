@@ -22,9 +22,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { SeedlingRegionBinding, bootSpawnIn, resolveArrivalSpawn, seedlingStartSpawn } from './seedlingRegionBinding.js';
 import { BUILD_SPAWN } from '../seedlingDemo/seedlingBootSpawn.js';
 import { SeedlingRegionGlue } from './seedlingRegionGlue.js';
-import { returnSpawnTable } from './seedlingReturnSpawns.js';
+import { playedRoomsOf } from '../../../scripts/procgen/seedlingPlayedRooms.js';
 import { resetTargetFor } from './seedlingRandomizerWiring.js';
-import { mapDocumentPath } from './mapDocumentPath.js';
 import { substrateRegistryEntry as seedlingEntry, FLASH_SEEDLING_LOAD_REGION_EVENT, FLASH_SEEDLING_SUBSTRATE_ID } from './flashSeedlingLibrary.js';
 import { FLASH_SEEDLING_GEN_SUBSTRATE_ID } from './flashSeedlingGenLibrary.js';
 import { RESTARTED_EVENT } from '../menuPanel/menuPanelEngine.js';
@@ -74,11 +73,10 @@ describe('the covered presets — DERIVED from the committed presets', () => {
     });
 });
 
-describe('seedlingStartSpawn — the one start', () => {
+describe('seedlingStartSpawn — the one start', async () => {
     const rules = rulesOf('seedling_playthrough');
     const world = seedlingEntry.deserializeWorld(rules.preset_sidecars['1'].level_0__r7c6.playable_payload);
-    const map = JSON.parse(readFileSync(`${FRONTEND}${mapDocumentPath(rules, '1').path}`, 'utf8'));
-    const returnSpawns = returnSpawnTable(map);
+    const { returnSpawns } = await playedRoomsOf(rules);
     const partition = PARTITION;
 
     it('⚖ START IN FRONT (2026-10-28): the playthrough starts where the GAME boots — Main.as:51, level 0 at (80, 128)', () => {

@@ -234,7 +234,7 @@ ENTRANCE_SHUFFLE: Dict[str, Any] = {
         {'exit': 'level_0__r7c6 -> level_2', 'reverse': 'level_2 -> level_0__r7c6', 'group': 'stairsdown'},
         {'exit': 'level_2 -> level_0__r7c6', 'reverse': 'level_0__r7c6 -> level_2', 'group': 'stairsup'},
     ],
-    'source': {'atlas_id': 'seedling-ee892e00'},
+    'source': {'atlas_id': 'seedling-2fdbeddb'},
 }
 
 

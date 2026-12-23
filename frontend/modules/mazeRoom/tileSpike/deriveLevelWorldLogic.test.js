@@ -243,6 +243,8 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
             'level_98__r3c3', 'level_99__r2c4', 'level_99__r7c5'];
         // ⛓ tile-t-every-trap: rule T gates L108's discs: r11c8 splits off r14c8 (none freed)
         const SPHERE116_WEAPON_GATED = ['level_107', 'level_108__r11c8', 'level_108__r14c8', 'level_108__r2c0', 'level_108__r5c8', 'level_108__r8c8', 'level_109',
+            // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): + L3's west exit, a region of its own entered from L111 (none freed)
+            'level_3__r4c0',
             'level_111', 'level_112__r0c7', 'level_112__r2c2', 'level_113', 'level_114'];
         const SPHERE122_WEAPON_GATED = ['level_110', 'level_115__r4c4',
             'level_115__r9c4'];

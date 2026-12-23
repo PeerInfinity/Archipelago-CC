@@ -53,7 +53,8 @@ describe('the oracle is a recording of THIS delivery', () => {
         // 23510f80 → 7b1d4437: the table gained L3's and L37's tile rows (fidelity leveltiles; re-recorded on p4g, every arm identical, only the ids moved)
         // 7b1d4437 → 416c4c0f: the table gained L16's stairs move (rules l16-stairs-moved; re-recorded on p4g, every arm identical, only the ids moved)
         // 416c4c0f → bf11c94c: the table gained L0's east rock, one tile left (rules l0-rock-west; re-recorded, p4g).
-        expect(ORACLE.delivered_set_id).toBe('seedling-vanilla-record-bf11c94c');
+        // bf11c94c → c3e6e5b1: the table gained L3's west shift (rules l3-west-shift; re-recorded on p4g, every arm identical, only the ids moved).
+        expect(ORACLE.delivered_set_id).toBe('seedling-vanilla-record-c3e6e5b1');
         for (const [world, id] of Object.entries(ORACLE.variant_set_ids)) {
             const v = world === 'delivered' ? 'table' : world.slice('delivered:'.length);
             expect(deliveredMoonrockSet(ROOT, v).set.set_id, world).toBe(id);

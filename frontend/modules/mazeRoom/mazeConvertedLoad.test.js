@@ -80,7 +80,8 @@ describe('maze converted load: which object is the level', () => {
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 260/116/144 -> 262/116/146 — L40 + r8c10, r8c12 (the pusher plugs the corridor), both room-less.
         // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): 262/116/146 -> 254/116/138, every room stays.
         // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 254/116/138 -> 253/116/137, L16's r3c7 (room-less) is gone.
-        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([253, 116, 137]);
+        // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): 253/116/137 -> 254/116/138, L3's west exit is its own region (r4c0, room-less).
+        expect([SIDECARS.length, ROOMS.length, SHARED.length]).toEqual([254, 116, 138]);
     });
     it('a sidecar envelope and its bare playable_payload load the same level', () => {
         const s = room('level_16');

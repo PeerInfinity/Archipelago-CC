@@ -49,6 +49,7 @@ import { initialLatch, playerBoxAt } from './playerPhysicsV2.js';
 import { spawnFromBoot } from './playerPhysicsV1.js';
 import { rectsOverlap, TILE_SIZE } from './levelWorld.js';
 import { returnSpawnTable } from '../flashPanel/seedlingReturnSpawns.js';
+import { playedRoomsOf } from '../../../scripts/procgen/seedlingPlayedRooms.js';
 import { resolveArrivalSpawn } from '../flashPanel/seedlingRegionBinding.js';
 import { IDLE_REASK_CAP_TICKS, withDeclineIdleReask } from './declineIdleReask.js';
 
@@ -78,6 +79,7 @@ const ARRIVALS_ON_A_DOOR = {
     '37|576|144': 'closed',      // L97's stairs → L37: ringed by lava (the solver's NAME: `hazard-floor`, below)
     '87|432|304': 'crosses',
     '102|224|96': 'crosses',
+    '3|0|64': 'crosses',         // L111 → L3's west exit, in the DELIVERED rooms only (`rules-l3-west-shift`)
 };
 
 /**
@@ -96,31 +98,42 @@ const STAGED_ON_A_DOOR = ['101|96|16', '106|64|48', '109|160|48'];
  * the next arrival is tried. Null only while no arrival of it has booted.
  */
 const worlds = new Map();
-function worldOf(level, x, y) {
-    if (!worlds.get(level)) {
+const worldKey = (level, doc) => `${doc === MAP ? 'built-in' : 'delivered'}|${level}`;
+function worldOf(level, x, y, doc = MAP) {
+    const k = worldKey(level, doc);
+    if (!worlds.get(k)) {
         const rt = createJsRuntime();
-        rt.setVanilla(MAP);
+        rt.setVanilla(doc);
         rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [level, x, y] }]);
         rt.tick();
-        worlds.set(level, rt.run && rt.halted === null ? rt.run.world : null);
+        worlds.set(k, rt.run && rt.halted === null ? rt.run.world : null);
     }
-    return worlds.get(level);
+    return worlds.get(k);
 }
 
-/** Every Seedling vanilla arrival of every committed preset: `{key, preset, region, exitId, level, x, y}`. */
-function committedArrivals() {
+/**
+ * Every Seedling vanilla arrival of every committed preset: `{key, preset, region, exitId, level, x, y, doc}`. This file's
+ * rooms are the built-in map (`doc` = MAP). ⛓ rules-l3-app-landing: a preset that DELIVERS changed rooms lands the
+ * player where those say (`playedRoomsOf`, the panel's own load); an arrival they move is ALSO enrolled, on them.
+ */
+async function committedArrivals() {
     const out = [];
     const dir = join(ROOT, 'frontend/presets');
     for (const preset of readdirSync(dir)) {
         const f = join(dir, preset, 'AP_1/AP_1_rules.json');
         if (!existsSync(f)) continue;
-        const side = JSON.parse(readFileSync(f, 'utf8')).preset_sidecars?.['1'] ?? {};
+        const rules = JSON.parse(readFileSync(f, 'utf8'));
+        const side = rules.preset_sidecars?.['1'] ?? {};
+        const played = rules.region_atlas ? await playedRoomsOf(rules) : null;
         for (const [region, v] of Object.entries(side)) {
             const pl = v?.playable_payload;
             if (!pl || pl.gameId !== 'seedling' || pl.generated) continue;
             for (const ex of pl.exits ?? []) {
                 const s = resolveArrivalSpawn(pl, { exit_id: ex.exit_id }, RETURNS);
-                if (s) out.push({ key: `${s.level}|${s.x}|${s.y}`, preset, region, exitId: ex.exit_id, payload: pl, ...s });
+                const enrol = (at, doc) => out.push({ key: `${at.level}|${at.x}|${at.y}`, preset, region, exitId: ex.exit_id, payload: pl, doc, ...at });
+                if (s) enrol(s, MAP);
+                const d = played?.set ? resolveArrivalSpawn(pl, { exit_id: ex.exit_id }, played.returnSpawns) : null;
+                if (d && (d.x !== s?.x || d.y !== s?.y)) enrol(d, played.mapDoc);
             }
         }
     }
@@ -128,9 +141,9 @@ function committedArrivals() {
 }
 
 /** A runtime booted at an OEL spawn, optionally with items. */
-function bootAt(level, x, y, items = []) {
+function bootAt(level, x, y, items = [], doc = MAP) {
     const rt = createJsRuntime();
-    rt.setVanilla(MAP);
+    rt.setVanilla(doc);
     if (items.length) rt.queueItems(items.map((p) => ({ class: 'Main', property: p, value: true })));
     rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [level, x, y] }]);
     rt.tick();
@@ -158,16 +171,19 @@ function latchedDoorGoal(rt) {
     return { tp, goal: { kind: 'exit', level: rt.run.level, tiles: [[Math.floor(tp.x / TILE_SIZE), Math.floor(tp.y / TILE_SIZE)]] } };
 }
 
-const ARRIVALS = committedArrivals();
+const ARRIVALS = await committedArrivals();
 const ON_A_DOOR = new Map();
 const HALTED = new Set();
-for (const a of ARRIVALS) worldOf(a.level, a.x, a.y);
+for (const a of ARRIVALS) worldOf(a.level, a.x, a.y, a.doc);
 for (const a of ARRIVALS) {
-    const world = worlds.get(a.level);
+    const world = worlds.get(worldKey(a.level, a.doc));
     if (!world) { HALTED.add(a.level); continue; }
     const spawn = spawnFromBoot(a);
     if (initialLatch(world, spawn.x, spawn.y).size > 0 && !ON_A_DOOR.has(a.key)) ON_A_DOOR.set(a.key, a);
 }
+
+/** The rooms an arrival (or a STAGED boot) is played on. */
+const docOf = (key) => ON_A_DOOR.get(key)?.doc ?? MAP;
 
 describe('S5 — the committed arrivals that land ON a door (derived)', () => {
     it('the set is exactly ARRIVALS_ON_A_DOOR (a new one enrols here)', () => {
@@ -197,7 +213,7 @@ describe('S5 — step off and back on: the bot crosses from the arrival', () => 
         for (const solver of [false, true]) {
             it(`${key}${STAGED_ON_A_DOOR.includes(key) ? ' (STAGED)' : ''} → the latched door, solver ${solver ? 'ON' : 'OFF'}`, () => {
                 const [level, x, y] = key.split('|').map(Number);
-                const rt = bootAt(level, x, y);
+                const rt = bootAt(level, x, y, [], docOf(key));
                 const { tp, goal } = latchedDoorGoal(rt);
                 const { crossings } = walk(rt, goal, solver);
                 expect(rt.playback.state, rt.playback.reason).toBe(WALK_STATES.DONE);
@@ -208,7 +224,7 @@ describe('S5 — step off and back on: the bot crosses from the arrival', () => 
                 expect(rt.halted).toBeNull();
                 expect(rt.deaths).toHaveLength(0);
                 // The live run is still its own session's tape replayed.
-                expect(runDigest(replayShadow(rt.session, SRC))).toBe(runDigest(rt.run));
+                expect(runDigest(replayShadow(rt.session, docOf(key) === MAP ? SRC : levelSourceFromAtlas(indexLevels(docOf(key)))))).toBe(runDigest(rt.run));
                 const s = rt.playback.solverStats;
                 if (solver) {
                     // The step-off AND the walk back are the solver's: one plan from the arrival.
@@ -228,7 +244,7 @@ describe('S5 — step off and back on: the bot crosses from the arrival', () => 
     it('no step-off cell overlaps a teleporter, and each is off its own door', () => {
         for (const key of crossing) {
             const [level, x, y] = key.split('|').map(Number);
-            const rt = bootAt(level, x, y);
+            const rt = bootAt(level, x, y, [], docOf(key));
             const [index] = [...rt.run.state.latched];
             const p = stepOffPoint(rt.run, index);
             expect(p, key).not.toBeNull();

@@ -24,8 +24,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { ARRIVAL_ECHO_TIMEOUT_MS, PLAYER_LANDING_OFFSET, seedlingStartSpawn } from './seedlingRegionBinding.js';
 import { SeedlingRegionGlue, LOOP_RESET_EVENT, LOOP_RESET_MOVE_SOURCE } from './seedlingRegionGlue.js';
-import { returnSpawnTable } from './seedlingReturnSpawns.js';
-import { mapDocumentPath } from './mapDocumentPath.js';
+import { playedRoomsOf } from '../../../scripts/procgen/seedlingPlayedRooms.js';
 import { substrateRegistryEntry as seedlingEntry, FLASH_SEEDLING_LOAD_REGION_EVENT, FLASH_SEEDLING_SUBSTRATE_ID } from './flashSeedlingLibrary.js';
 import { FLASH_SEEDLING_GEN_SUBSTRATE_ID } from './flashSeedlingGenLibrary.js';
 import { register, initialize, _testOnly_resetModuleState } from '../procgenPlayer/index.js';
@@ -166,9 +165,8 @@ describe('the glue — handleLoopReset decides (stubbed procgen + loop)', () => 
  * END TO END over the REAL procgenPlayer and the REAL binding: the playthrough's sidecars warehoused, the glue on the
  * same bus, the dispatcher handing `user:regionMove` to procgenPlayer's receiver, and the game's teleports counted.
  */
-describe('end to end — procgenPlayer + glue + binding on the playthrough\'s rooms', () => {
-    const map = JSON.parse(readFileSync(`${FRONTEND}${mapDocumentPath(PLAYTHROUGH, '1').path}`, 'utf8'));
-    const returnSpawns = returnSpawnTable(map);
+describe('end to end — procgenPlayer + glue + binding on the playthrough\'s rooms', async () => {
+    const { returnSpawns } = await playedRoomsOf(PLAYTHROUGH);
     const startWorld = seedlingEntry.deserializeWorld(PLAYTHROUGH.preset_sidecars['1'][START].playable_payload);
     const SPAWN = seedlingStartSpawn({ world: startWorld, returnSpawns });
 

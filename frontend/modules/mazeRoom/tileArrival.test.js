@@ -173,9 +173,10 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
         // ⛓ tile-base-walls (the LavaChain and BombPusher BASES are walls): 144 -> 146 — L40 + r8c10, r8c12 (the pusher plugs the corridor).
         // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): 146 -> 138, every one still lands in its own region.
         // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 138 -> 137, L16's r3c7 is gone.
-        expect(members.length).toBe(137);
+        // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): 137 -> 138, L3's west exit is its own region (r4c0).
+        expect(members.length).toBe(138);
         // ⛓ tile-dead-prune (59 dead sub-regions pruned; 8 dead members kept because the maze would project differently without them): measured 144, every member (was >= 199 of 203); tile-base-walls: 146, every member.
-        expect(wasElsewhere).toBeGreaterThanOrEqual(137);
+        expect(wasElsewhere).toBeGreaterThanOrEqual(138);
         // a plain world keeps createState's entrance
         const plain = WAREHOUSE.keys().find((r) => !WAREHOUSE.get(r).world.sharedWorld);
         expect(sharedWorldResetCell(WAREHOUSE.get(plain).world, plain, { x: 0, y: 0 })).toBeNull();
