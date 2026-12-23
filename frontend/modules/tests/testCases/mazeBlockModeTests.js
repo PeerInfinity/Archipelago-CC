@@ -7,7 +7,10 @@
  * `maze-playback-leaves-into-another-game`: the exit leads to an Omsi room, which loads nothing in the maze panel. The playback
  * ends with the room all the same: by its last step, and by a step in the middle, whose rest is dropped.
  *
- * Reuses the omsi_substrate_test preset (two maze regions + omsi) — the
+ * `maze-bot-block-check-again`: a Bot block in the start room begins with a check. In the second and third loop the check is given
+ * already, and the block ends all the same. Its world is cloudberry_maze_mix_worldgen, generated with mana in the start room.
+ *
+ * The others reuse the omsi_substrate_test preset (two maze regions + omsi) — the
  * same fixture the maze consumable-tile suite stands in. region_0_0's
  * single exit `'exit'` → region_1_0 is ungated (access_rule True_), so the
  * visualizer can always route to it.
@@ -17,6 +20,9 @@ import { registerTest } from '../testRegistry.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { findPath, stepsToActions } from '../../mazeRoom/mazeAutopather.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
+import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { buildContext } from '../../tutorials/tutorialContext.js';
+import discoveryStateSingleton from '../../discovery/singleton.js';
 import {
     OMSI_TEST_PRESET_PATH,
     OMSI_TEST_MAZE_REGION,
@@ -279,6 +285,88 @@ registerTest({
     description: 'Plays a recording out of a maze whose exit leads to an Omsi room: by its last step, and by a step in the middle (normal and '
                + 'Instant). The player moves once, the rest is dropped, and the maze says nothing of a playback that stopped.',
     testFunction: playbackIntoAnotherGame,
+    category: 'Maze block modes',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+const MANA_MAZE_PRESET = './presets/cloudberry_maze_mix_worldgen/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+
+async function botBlockCheckAgain(tc) {
+    const L = (await import('../../loops/loopStateSingleton.js')).default;
+    const gs = getGameStateSingleton();
+    const ctx = buildContext({ eventBus: tc.eventBus });
+    const [autoRestart, speed] = [L.autoRestartQueue, L.gameSpeed];
+    let ends = 0;
+    const ended = (d) => { if (d?.reason === 'queueEnd') ends += 1; };
+    const p = () => getPanelInstance();
+    try {
+        await ctx.setSetting(MAZE_VIEW_SETTING, 'js');
+        if (gs.isLoopModeActive) gs.setLoopModeActive(false); // so that Loop mode on says the load is through
+        await tc.loadRulesFromFile(MANA_MAZE_PRESET);
+        await tc.stateManager.pingWorker('after-rules-load', 5000);
+        const loopOn = await tc.pollForCondition(() => gs.isLoopModeActive === true, 'the world turns Loop mode on', 15000, 50);
+        tc.reportCondition('the world turns Loop mode on', !!loopOn);
+        if (!loopOn) return tc.getOverallResult();
+        await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
+        for (const [region, data] of tc.stateManager.getStaticData().regions) {
+            discoveryStateSingleton.discoverRegion(region);
+            for (const exit of data.exits ?? []) discoveryStateSingleton.discoverExit(region, exit.name);
+        }
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+        const { centralRegistry } = await import('../../../app/core/centralRegistry.js');
+        const start = centralRegistry.getPublicFunction('procgenPlayer', 'getResolvedStartRegion')?.();
+        const home = await tc.pollForCondition(() => !!p()?.world && p().currentRegionId === start && gs.getCurrentRegion() === start && p().externalInventory !== null, `the player is in the start room ${start}`, 15000, 50);
+        tc.reportCondition(`the player is in the start room ${start}`, !!home);
+        if (!home) return tc.getOverallResult();
+        tc.assertEqual('the room was generated with mana, so its solver is the maze', 'true delegation', `${p().world.manaEnabled} ${L.regionSolver(start)}`);
+        const exit = pickExit(p().world);
+        const check = [...(p().world.itemLocationNames ?? [])].map(([key, name]) => ({ name, x: Number(key.split(',')[0]), y: Number(key.split(',')[1]) }))
+            .find((c) => findPath(p().world, p().state.player_pos, { kind: 'tile', x: c.x, y: c.y }, { inventory: new Set() })?.steps?.length > 0);
+        tc.reportCondition(`the room holds a check in reach (${check?.name}) and leads to another maze (${exit?.targetRegion})`, !!check && !!exit);
+        if (!check || !exit) return tc.getOverallResult();
+        const given = () => (tc.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []).includes(check.name);
+        tc.assertEqual('nobody has given the check yet', false, given());
+
+        L.setAutoRestartQueue(false);
+        L.setGameSpeed(100);
+        L.clearQueue();
+        gs.maxMana = gs.currentMana = 5000; // no walk here runs out
+        gs.addLocationCheck(check.name, start);
+        gs.updatePath(exit.targetRegion, exit.id, start);
+        L.setBlockMode(start, 1, 'bot');
+        tc.assertEqual('the queue begins with the check, on Bot', 'locationCheck bot', `${L.getActionQueue().find((a) => a.type !== 'regionMove' || a.sourceRegion)?.type} ${L.getBlockMode(start, 1)}`);
+        tc.eventBus.subscribe('loopState:queueCompleted', ended, 'tests');
+        for (let loop = 1; loop <= 3; loop++) {
+            const before = ends;
+            if (loop === 1) L.startProcessing(); else L.restartFromStart({ autoStart: true });
+            const done = await tc.pollForCondition(() => ends > before && gs.getCurrentRegion() === exit.targetRegion, `loop ${loop}: the queue is done`, 15000, 25);
+            tc.reportCondition(`loop ${loop}: the queue is done, the player is in ${exit.targetRegion}${done ? '' : ` (at ${gs.getCurrentRegion()} ${p().state?.player_pos?.x},${p().state?.player_pos?.y}, step ${L.currentActionIndex})`}`, !!done);
+            await tc.stateManager.pingWorker(`loop-${loop}`, 3000);
+            tc.assertEqual(`loop ${loop}: the check is given, no step is left open`, 'true false', `${given()} ${!!p()._loopsDrivenAction}`);
+            if (!done) break;
+        }
+    } catch (error) {
+        tc.reportCondition(`error-free: ${error.message}`, false);
+    } finally {
+        tc.eventBus.unsubscribe('loopState:queueCompleted', ended);
+        L.stopProcessing();
+        L.setAutoRestartQueue(autoRestart);
+        L.setGameSpeed(speed);
+        L.clearQueue();
+        p()?._visualizer?.stop();
+        gs.setLoopModeActive(false);
+        await ctx.restoreSettings();
+        ctx.dispose();
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'maze-bot-block-check-again',
+    name: 'Maze: a Bot block that begins with a check ends in every loop',
+    description: 'A committed world generated with mana. The start room\'s Bot block begins with a check and goes on to the next room. In the '
+               + 'second and third loop the check is given already: the walk goes to its cell, the block ends, and the queue is done.',
+    testFunction: botBlockCheckAgain,
     category: 'Maze block modes',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
