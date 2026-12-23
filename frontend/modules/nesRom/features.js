@@ -28,7 +28,7 @@ export const ENGINE_FEATURES_V1 = Object.freeze(['walls', 'moves', 'rule_gates',
 export const SCREEN_CELLS = Object.freeze({ width: 15, height: 14 });
 
 /**
- * The largest room the NES plays at all: the largest one it was MEASURED on, Seedling's level 12 (60×58; S22, engine
+ * The largest room the NES plays at all: the largest one it was MEASURED on, Seedling's level 40 (60×58; S22, engine
  * 0.16.0, ⚖ the maintainer 2026-12-23 "A: the whole world"; from S10 to S21 it was 1,200 cells, 2026-12-15 92620a11). Every
  * step there ends inside its frame. Not a property of the data format (`ENGINE_MAX_CELLS`), so nothing derives it: a
  * bigger room is refused by name until one is measured. It needs `room_size`, a feature no engine lists.

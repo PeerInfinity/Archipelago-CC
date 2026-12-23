@@ -5,11 +5,17 @@
  */
 import { describe, expect, it } from 'vitest';
 import { sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
+import { loadEngineRelease } from '../../../scripts/nesrom/engineRelease.mjs';
+import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
 import { worldFeatures } from './features.js';
+import { KIND_GATE } from './packWorld.js';
+import { stepPacked } from './packedStepper.js';
+import { buildRomImage } from './romImage.js';
+import { scrollRig } from './scroll.testkit.js';
 import { loopWalks, packS9, playthroughRules, S20_FEATURES, s22Levels, sharedDifferential } from './sharedWorld.harness.testkit.js';
 import { levelRules } from './sharedWorld.testkit.js';
 
-const LEVELS = s22Levels();
+const rel = loadEngineRelease(), LEVELS = s22Levels();
 const payloadOf = (rules) => rules.preset_sidecars['1'][rules.carrier].playable_payload;
 const stackOf = (rules) => Object.values(payloadOf(rules).obstacleLib).find((e) => (e.events ?? []).length > 1);
 const STACKED = LEVELS.filter((L) => stackOf(levelRules(playthroughRules(), L)));
@@ -28,6 +34,58 @@ describe('the big levels', () => {
             loopWalks(rules, p, { walks: 3, inputs: 300, vanilla: true, give: rules.granted });
         }
     }, 120_000);
+});
+
+describe('a gate run over wall cells', () => {
+    it('opens none of them: with everything held each refuses from every side, in the model and on the ROM', () => {
+        let covered = 0, pressed = 0;
+        for (const L of LEVELS) {
+            const rules = levelRules(playthroughRules(), L);
+            const s = scrollRig(rules, { rig: { exits: 'vanilla-arrive' } }), { t } = s;
+            for (const name of rules.granted) s.rig.grant(s.world.built.packed.ids.items.get(name));
+            const m = s.rig.model, room = t.rooms[m.room - 1], W = room.width;
+            const walls = new Set([...room.overlay.cell].filter((c, i) => room.overlay.kind[i] === KIND_GATE && room.walls[c]));
+            covered += walls.size;
+            const at = (x, y) => ({ room: m.room, x, y, turn: 0, facing: m.facing, broken: m.broken, blocks: m.blocks, latched: m.latched, armed: m.armed });
+            for (const c of walls) [[0, 1], [-1, 0], [0, -1], [1, 0]].forEach(([dx, dy], d) => { // where the move N, E, S, W into it starts
+                const x = c % W + dx, y = Math.floor(c / W) + dy;
+                if (x < 0 || y < 0 || x >= W || y >= room.height || room.walls[y * W + x]) return;
+                expect(stepPacked(t, at(x, y), d, m.counts), `${L} ${x},${y} ${d}`).toBeNull();
+            });
+            // on the ROM: walked there from the start
+            const seen = new Set([`${m.x},${m.y}`]), queue = [[at(m.x, m.y), []]];
+            let way = null;
+            for (let q = 0; q < queue.length && !way; q++) for (let d = 0; d < 4 && !way; d++) {
+                const [st, path] = queue[q], [dx, dy] = [[0, -1], [1, 0], [0, 1], [-1, 0]][d];
+                if (walls.has((st.y + dy) * W + st.x + dx)) { way = [...path, d]; break; }
+                const r = stepPacked(t, st, d, m.counts);
+                if (!r || r.exit || seen.has(`${r.x},${r.y}`)) continue;
+                seen.add(`${r.x},${r.y}`);
+                queue.push([{ ...r, room: r.cross || st.room, turn: 0 }, [...path, d]]);
+            }
+            if (!way) continue;
+            const last = way.pop();
+            for (const d of way) s.rig.press(d);
+            const [x, y] = [s.mb(0x25), s.mb(0x26)];
+            s.rig.press(last);
+            expect([s.mb(0x25), s.mb(0x26)], L).toEqual([x, y]);
+            expect(s.rig.divergences).toEqual([]);
+            pressed += 1;
+        }
+        expect(covered).toBeGreaterThan(0);
+        console.log('wall cells under a gate run', covered, 'levels walked to one on the ROM', pressed);
+        expect(pressed).toBeGreaterThan(0);
+    }, 60_000);
+});
+
+describe('the whole world', () => {
+    it('no room of it asks for a feature the engine lacks; what refuses it, if anything does, is named: its colours or its size', () => {
+        const rules = playthroughRules();
+        expect(worldFeatures(rules.preset_sidecars['1']).filter((f) => !rel.layout.features.includes(f.feature))).toEqual([]);
+        let refusal = null;
+        try { buildRomImage({ engine: rel.engine, layout: rel.layout, rules, art: nesArtSourcesSync(rules) }); } catch (e) { refusal = e.message; }
+        if (refusal !== null) expect(refusal).toMatch(/do not fit the NES palettes|the data slot holds/);
+    }, 60_000);
 });
 
 describe('two locks on one cell', () => {
