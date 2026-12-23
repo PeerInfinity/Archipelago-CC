@@ -841,33 +841,66 @@ describe('appendSphere keeps the world when the grown one would be wrong', () =>
         }
     });
 
-    it('Append with no items, twice, with rooms of a real map: a dropped one may be placed again in another cell', async () => {
-        const items = { key_red: 1, key_green: 1, key_blue: 1, key_yellow: 1, victory: 1 };
-        const env = newEnvelope(makeConfig({
-            itemPool: items, fillerCount: 3, substrateQuotas: { maze: 6, 'atlas:seedling': MAPS.entries.length },
-            substrateConfig: { seedling: { atlasDoc: MAPS } },
-        }));
-        await runStep('plan', env);
-        const { spheres } = planSpheres({ itemPool: items, sphereCount: 3, victoryItem: 'victory', seed: 1 });
-        env.config.atlasAssignments = sortAtlasRegionsIntoSpheres({ seed: 1, spheres }, MAPS, { quota: MAPS.entries.length }).assignments;
-        env.draft.spheres = [[], ...spheres.map((x) => x.items)];
-        await runToStep(env);
-        env.config.atlasAssignments = [];
-        for (let press = 0; press < 2; press += 1) {
-            const [was, before] = [cellsOf(env), env.nodes];
-            await appendSphere(env, { items: [] }); // eslint-disable-line no-await-in-loop
-            const now = cellsOf(env);
-            const kept = before.filter((n) => n.wave < env.plan.spheres.length - 1).map((n) => n.region_id);
-            expect(kept.length).toBeGreaterThan(5);
-            for (const id of kept) expect(now[id]).toEqual(was[id]);
-            // Premise: the case is there.
-            expect(Object.keys(now).some((id) => was[id] && !kept.includes(id) && JSON.stringify(now[id]) !== JSON.stringify(was[id]))).toBe(true);
-        }
+    describe('with rooms of a real map', () => {
+        const mapWorld = async () => {
+            const items = { key_red: 1, key_green: 1, key_blue: 1, key_yellow: 1, victory: 1 };
+            const env = newEnvelope(makeConfig({
+                itemPool: items, fillerCount: 3, substrateQuotas: { maze: 6, 'atlas:seedling': MAPS.entries.length },
+                substrateConfig: { seedling: { atlasDoc: MAPS } },
+            }));
+            await runStep('plan', env);
+            const { spheres } = planSpheres({ itemPool: items, sphereCount: 3, victoryItem: 'victory', seed: 1 });
+            env.config.atlasAssignments = sortAtlasRegionsIntoSpheres({ seed: 1, spheres }, MAPS, { quota: MAPS.entries.length }).assignments;
+            env.draft.spheres = [[], ...spheres.map((x) => x.items)];
+            await runToStep(env);
+            env.config.atlasAssignments = [];
+            return env;
+        };
+        const keptOf = (nodes, env) => nodes.filter((n) => n.wave < env.plan.spheres.length - 1).map((n) => n.region_id);
+
+        it('Append with no items, twice: a dropped one may be placed again in another cell', async () => {
+            const env = await mapWorld();
+            for (let press = 0; press < 2; press += 1) {
+                const [was, before] = [cellsOf(env), env.nodes];
+                await appendSphere(env, { items: [] }); // eslint-disable-line no-await-in-loop
+                const now = cellsOf(env);
+                const kept = keptOf(before, env);
+                expect(kept.length).toBeGreaterThan(5);
+                for (const id of kept) expect(now[id]).toEqual(was[id]);
+                // Premise: the case is there.
+                expect(Object.keys(now).some((id) => was[id] && !kept.includes(id) && JSON.stringify(now[id]) !== JSON.stringify(was[id]))).toBe(true);
+            }
+        });
+
+        it('a kept one swapped by hand with another kept room: both stay where they were put, or the append is refused', async () => {
+            const { nodes } = await mapWorld();
+            const kept = nodes.filter((n) => n.wave < 2);
+            const isMap = (n) => n.substrate === 'atlas:seedling';
+            let done = 0;
+            for (const node of kept.filter(isMap)) {
+                const env = await mapWorld(); // eslint-disable-line no-await-in-loop
+                const other = kept.findLast((n) => !isMap(n) && n.parent != null);
+                expect(pushLayoutEdit(env, { op: 'swap-regions', a: node.cell, b: other.cell }, SPHERE_EDIT_BINDING).ok).toBe(true);
+                invalidateSphereFrom(env, 'compile');
+                await runToStep(env); // eslint-disable-line no-await-in-loop
+                const [was, before, state] = [cellsOf(env), env.nodes, stateOf(env)];
+                expect(was[node.region_id]).toEqual(other.cell);
+                // eslint-disable-next-line no-await-in-loop
+                const error = await appendSphere(env, { items: [] }).then(() => null, (e) => e);
+                if (error) expect(stateOf(env)).toBe(state);
+                else {
+                    done += 1;
+                    const now = cellsOf(env);
+                    for (const id of keptOf(before, env)) expect(now[id]).toEqual(was[id]);
+                }
+            }
+            expect(done).toBeGreaterThan(0);
+        });
     });
 
     it('a kept room that is gone, stands in another cell or stands there twice: refused, though the plan is met', async () => {
         let last = 0;
-        await appendSphere(await runToStep(newEnvelope(makeConfig({ fillerCount: 3 }))), { items: ['key_red'] }, { onProgress: () => { last += 1; } });
+        await appendSphere(await runToStep(newEnvelope(makeConfig({ seed: 2, fillerCount: 3 }))), { items: ['key_red'] }, { onProgress: () => { last += 1; } });
         for (const [change, wrong] of [
             [() => {}, false],
             [(grid, cell) => grid.removeRegion(cell), true],
@@ -877,7 +910,7 @@ describe('appendSphere keeps the world when the grown one would be wrong', () =>
             }, true],
             [(grid, cell) => { const to = emptyCell(grid); grid.placeRegion(to, { ...grid.getRegion(cell), cell: to }); }, true],
         ]) {
-            const env = await runToStep(newEnvelope(makeConfig({ fillerCount: 3 }))); // eslint-disable-line no-await-in-loop
+            const env = await runToStep(newEnvelope(makeConfig({ seed: 2, fillerCount: 3 }))); // eslint-disable-line no-await-in-loop
             // A kept room without a child and without a plan item: nothing but its own place tells that it is wrong.
             const planned = new Set(env.plan.spheres.flatMap((x) => x.items));
             const node = env.nodes.find((n) => n.wave < 2 && !env.nodes.some((c) => c.parent === n.index)
@@ -896,6 +929,8 @@ describe('appendSphere keeps the world when the grown one would be wrong', () =>
             expect(steps).toBe(last);
             expect(error?.message).toBe(wrong ? WRONG : undefined);
             if (wrong) expect(stateOf(env)).toBe(before);
+            // Premise: the new sphere isn't built onto that room, or the plan would tell too.
+            else expect(env.nodes.some((c) => c.parent === node.index)).toBe(false);
         }
     });
 
