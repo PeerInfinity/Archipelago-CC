@@ -202,6 +202,22 @@ const testSet = (tc) => inMazeLab(tc, {
   clickCell(LOCK.x, LOCK.y);
   tc.assertEqual('…and the room opened again has the saved rule', 'Wand', form.item()?.value);
   await closeRoom('unchanged');
+
+  // ── a counted lock beside a button: the note on the export, but not when a hand rule covers the lock ──
+  const NOTE = 'The room can be played, but not exported';
+  for (const covered of [false, true]) {
+    const next = structuredClone(kept);
+    const { payload } = next.entries[0];
+    const id = payload.obstacles.find((o) => o.x === LOCK.x).id;
+    payload.obstacleLib[id].clear_rule.args.count = 2;
+    Object.assign(payload, { buttons: [{ x: 2, y: 1, id: 'b' }], buttonLib: { b: { kind: 'button', holds: 'sw_A0' } } });
+    if (covered) payload.hand_rules = [{ id: 'row_rule', at: { ...LOCK }, opens_from: null, covers: [{ lib: 'obstacleLib', id }], rule: has('Wand') }];
+    if (!await paste(stampLibraryIdentity(next), `a counted lock, ${covered ? 'with' : 'without'} a hand rule`) || !await openRoom('counted')) return;
+    arm('ruleLock');
+    clickCell(LOCK.x, LOCK.y);
+    tc.assertEqual('…the form shows its count, and the note only without a hand rule', JSON.stringify(['2', !covered]), JSON.stringify([form.count()?.value, form.text('ruleLockNotes').includes(NOTE)]));
+    await closeRoom('counted, unchanged');
+  }
 });
 
 registerTest({

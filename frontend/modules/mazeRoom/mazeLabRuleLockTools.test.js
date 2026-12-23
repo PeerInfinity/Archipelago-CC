@@ -5,6 +5,8 @@ import { applyEditOp } from './mazeRoomEditor.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { createEditSession } from '../procgenCore/editCore.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
+import { exportVerdictsOf } from './mazeAtlasDerivation.js';
+import { serializeMazeLevel } from './procgenMaze.js';
 import { MECHANISM_TOOLS } from './mazeLabMechanismTools.js';
 import { createLabFeatureTool } from './mazeLabFeatureTools.js';
 import { PLACES_LABEL, RULE_LOCK_FORM_TEXTS as T, RULE_LOCK_TOOL, createLabRuleLockTool, placesChoices, stillPlaced } from './mazeLabRuleLockTools.js';
@@ -189,6 +191,42 @@ describe('what the form shows', () => {
             expect(notes.includes(T.notExported)).toBe(said);
             expect(notes.includes(T.notAHandRule)).toBe(!alone);
         }
+    });
+});
+
+describe('the "not exported" note and hand rules', () => {
+    const PRICED = { buttons: [{ x: 2, y: 2, id: 'b' }], buttonLib: { b: { kind: 'button', holds: 'sw_A0' } } };
+    const cover = (id, n = 0) => ({ id: `h${n}`, at: { x: 4, y: 1 }, opens_from: null, covers: [{ lib: 'obstacleLib', id }], rule: has('a') });
+    const exported = (w, handRules) => exportVerdictsOf({ ...serializeMazeLevel(w), hand_rules: handRules }).refusals.length === 0;
+    const COUNTED = { clear_rule: has('a', 2) };
+
+    /** ⛔ MUTANT: `staysCovered` always false, or always true. The note and the export are asked about the same room. */
+    it.each([
+        ['one tile, covered', (s) => s.apply({ op: 'clearEntity', x: 4, y: 2, thingsFirst: true }), COUNTED, ['M'], false],
+        ['one tile, no hand rule', (s) => s.apply({ op: 'clearEntity', x: 4, y: 2, thingsFirst: true }), COUNTED, [], false],
+        ['changed together, covered', () => {}, { ...COUNTED, events: [{ name: 'ev' }] }, ['M'], true],
+        ['one tile, covered, but another lock of the room is not', (s) => { s.apply({ op: 'clearEntity', x: 4, y: 2, thingsFirst: true }); s.apply({ op: 'setRuleLock', x: 2, y: 1, rule: has('k'), id: 'rule_lock_1', all: false }); }, COUNTED, ['M'], false],
+    ])('%s: the note is there exactly when the changed room is not exported', (_what, prepare, more, ids, all) => {
+        const s = open(more, PRICED);
+        prepare(s);
+        const handRules = ids.map(cover);
+        const t = armed();
+        click(t, s, 4, 1);
+        t.selected.rule = has('b', 3);
+        const noted = t.formIn(s.record(), { handRules }).notes.includes(T.notExported);
+        expect(s.apply(t.changeOp(s.record(), all)).ok).toBe(true);
+        expect(noted).toBe(!(ids.length > 0 && exported(s.record(), handRules)));
+    });
+
+    it('several tiles: the note stays, because one tile changed on its own is not covered; so does a new lock\'s', () => {
+        const s = open(COUNTED, PRICED);
+        const t = armed();
+        t.brush.rule = has('b', 2);
+        expect(t.formIn(s.record(), { handRules: [cover('M')] }).notes).toContain(T.notExported);
+        click(t, s, 4, 1);
+        expect(t.formIn(s.record(), { handRules: [cover('M')] }).notes).toContain(T.notExported);
+        s.apply({ op: 'setRuleLock', x: 4, y: 1, rule: has('b', 3), id: 'rule_lock_1', all: false });
+        expect(exported(s.record(), [cover('M')])).toBe(false);
     });
 });
 

@@ -1403,7 +1403,7 @@ export function main() {
      * builds an op the canvas click applies through the arm's session; Delete exit applies one here, through the same
      * session (`apply`), so its sentence and its undo are the editor's.
      */
-    const renderFeatureBox = (box, feature, current, apply, { ruleBox, alone }) => {
+    const renderFeatureBox = (box, feature, current, apply, { ruleBox, alone, handRules = () => [] }) => {
         if (!box) return;
         const world = current();
         box.textContent = '';
@@ -1471,7 +1471,7 @@ export function main() {
         renderMechanismForm(box, feature.mechanism, current, applyHere);
         for (const h of HAZARD_TOOLS) box.appendChild(toolButton(h));
         renderHazardForm(box, feature.hazard, current, applyHere);
-        renderRuleLockForm(ruleBox, feature.ruleLock, current, applyHere, alone);
+        renderRuleLockForm(ruleBox, feature.ruleLock, current, applyHere, alone, handRules);
     };
 
     /**
@@ -1479,8 +1479,8 @@ export function main() {
      * changes: a rebuilt rule editor would lose the field being typed in. Its notes and buttons follow every keystroke.
      */
     const ruleLockForms = new WeakMap();
-    const renderRuleLockForm = (box, tool, current, apply, alone) => {
-        const shown = tool.formIn(current(), { alone });
+    const renderRuleLockForm = (box, tool, current, apply, alone, handRules) => {
+        const shown = tool.formIn(current(), { alone, handRules: handRules() });
         box.hidden = shown === null;
         const { on } = shown ?? {};
         const key = shown && JSON.stringify([tool.rev, on?.x, on?.y, shown.changeThis, shown.changeAll]);
@@ -1511,7 +1511,7 @@ export function main() {
         ] : [];
         if (on) button('ruleLockCancel', RULE_LOCK_FORM_TEXTS.cancel, () => { tool.drop(); render(); });
         const refresh = () => {
-            const now = tool.formIn(current(), { alone });
+            const now = tool.formIn(current(), { alone, handRules: handRules() });
             notes.replaceChildren(...(now?.notes ?? []).map((n) => el('div', null, n)));
             for (const b of changes) b.disabled = now?.on?.changed !== true;
         };
@@ -4233,6 +4233,9 @@ export function main() {
     const handPayloadOf = (room) => (heldWorld || !setSession || room === null ? null
         : setSession.record()?.library?.entries?.[room]?.payload ?? null);
 
+    /** ⛓ F8: the open room's hand rules (they are the set's; an edit of the room does not touch them). */
+    const openHandRules = () => handRulesOf(handPayloadOf(setRoomNow()));
+
     /** ⛓ lab-maze-export-worker: the page's export runs (one warm worker), made once, on the first SET-arm mount. */
     function ensureExportRuns() {
         exportRuns ??= createExportDerivations({
@@ -4708,7 +4711,7 @@ export function main() {
             return b;
         });
         renderFeatureBox($('labSetFeatureTools'), setFeature, () => setRoomSess?.record() ?? null, (op) => setRoomSess.apply(op),
-            { ruleBox: $('labSetRuleLockForm'), alone: false });
+            { ruleBox: $('labSetRuleLockForm'), alone: false, handRules: openHandRules });
         renderHandRuleBox(); // ⛓ F7
         const tools = $('labSetTools');
         tools.textContent = '';

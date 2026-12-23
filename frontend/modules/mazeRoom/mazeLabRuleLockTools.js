@@ -9,6 +9,8 @@
  */
 import { getObstacle } from './mazeRoomEngine.js';
 import { isCountedRule, worldIsPriced } from './mazeDerivationStatus.js';
+import { HAND_RULES_FIELD, coveredFeaturesOf } from './mazeHandRule.js';
+import { serializeMazeLevel } from './procgenMaze.js';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { RULE_LOCK_TEXTS, hasPicture, nextRuleLockId, onlyTogether, plainRule, ruleLockAt, ruleLockRefusal, sameRule } from './mazeRuleLocks.js';
 
@@ -33,6 +35,13 @@ const tileOf = (key) => key.split(',').map(Number);
 
 /** Does a side of (x, y) ask for something other than the tile's own lock? A closed side asks for nothing. */
 const asksElsewhere = (world, x, y, id) => ['N', 'E', 'S', 'W'].some((dir) => ![undefined, null, id].includes(world.entryGates?.get(`${x},${y},${dir}`)));
+
+/**
+ * Do the room's `handRules` cover every rule lock it has now? Only then does the export take them in place of a counted rule.
+ * ⛓ Asked of the room as it is saved: in the lab its library also holds the built-in records, which no save writes.
+ */
+const coveredByHand = (world, handRules) => handRules.length > 0
+    && coveredFeaturesOf({ ...serializeMazeLevel(world), [HAND_RULES_FIELD]: handRules }).has('rule_gate');
 
 /** One tool state for one room editor. */
 export function createLabRuleLockTool() {
@@ -109,18 +118,20 @@ export function createLabRuleLockTool() {
 
         /**
          * What the form shows for `world`: its heading, the notes under the rule, and which buttons it has. `alone`: the
-         * single-room page, which has no hand rules and no export.
+         * single-room page, which has no hand rules and no export. `handRules`: the open room's.
          */
-        formIn(world, { alone = false } = {}) {
+        formIn(world, { alone = false, handRules = [] } = {}) {
             const on = t.selectedIn(world);
             if (t.armed === null && !on?.changed) return null;
             const together = on !== null && onlyTogether(on);
+            // ⛓ a new lock, and one tile of several, get a record no hand rule covers
+            const staysCovered = on !== null && (on.tiles === 1 || together) && coveredByHand(world, handRules);
             const notes = [
                 on?.tiles > 1 ? RULE_LOCK_FORM_TEXTS.shared(on.tiles) : null,
                 together ? RULE_LOCK_TEXTS.onlyTogether() : null,
                 on && hasPicture(on.entry) ? RULE_LOCK_FORM_TEXTS.losesPicture : null,
                 on && asksElsewhere(world, on.x, on.y, on.id) ? RULE_LOCK_FORM_TEXTS.otherSides : null,
-                !alone && worldIsPriced(world) && isCountedRule(t.holder(world).rule) ? RULE_LOCK_FORM_TEXTS.notExported : null,
+                !alone && !staysCovered && worldIsPriced(world) && isCountedRule(t.holder(world).rule) ? RULE_LOCK_FORM_TEXTS.notExported : null,
                 alone ? null : RULE_LOCK_FORM_TEXTS.notAHandRule,
             ].filter(Boolean);
             return {
