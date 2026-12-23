@@ -113,31 +113,42 @@ describe('after Compile (Generate, Run next step, Previous sphere)', () => {
 });
 
 describe('after Append sphere', () => {
-    // Append works out the rules of the room it attaches to afresh, and with them goes a rule planted there by hand. So
-    // the worlds are sorted by what Append made of them, not by what they were before.
-    const appended = async ({ seed, key }) => (await appendSphere(
-        await runToStep(await edited(seed, key), 'compile'), { items: ['key_yellow'] })).compile;
-    const after = {};
+    // Only a world that came out right replaces the open one (⚖ the maintainer 2026-12-23). Append works out the rules of
+    // the room it attaches to afresh, and with them can go a rule planted there by hand: such a world is appended to.
+    const kindOf = ({ rulesJson, oracleErrors }) => (!collectsVictory(rulesJson) ? 'unwinnable' : oracleErrors.length > 0 ? 'missed' : 'realised');
+    const cases = {};
     beforeAll(async () => {
-        for (let seed = 1; seed <= 40 && !(after.unwinnable && after.missed && after.realised); seed++) {
-            for (const key of KEYS) {
-                const { rulesJson, oracleErrors } = await appended({ seed, key });
-                const kind = !collectsVictory(rulesJson) ? 'unwinnable' : oracleErrors.length > 0 ? 'missed' : 'realised';
-                after[kind] ??= { seed, key, oracleErrors };
+        const wanted = ['unwinnable refused', 'missed refused', 'realised appended'];
+        for (let seed = 1; seed <= 40 && !wanted.every((k) => cases[k]); seed++) {
+            for (const key of [...KEYS, null]) {
+                const env = await runToStep(await edited(seed, key), 'compile');
+                const before = kindOf(env.compile);
+                const appended = await appendSphere(env, { items: ['key_yellow'] }).then(() => true, () => false);
+                if (appended) expect(kindOf(env.compile)).toBe('realised');
+                cases[`${before} ${appended ? 'appended' : 'refused'}`] ??= { seed, key };
             }
         }
     });
-
-    it.each([
-        ['unwinnable', () => TEXT],
-        ['missed', (errors) => `SPHERE ORACLE MISMATCH: ${errors[0]}`],
-        ['realised', () => expect.stringMatching(/^Appended sphere: /)],
-    ])('a world that is %s after the append: the line says so, and the world is offered', async (kind, line) => {
-        const { seed, key, oracleErrors } = after[kind];
+    const press = async ({ seed, key }) => {
         const ctx = panel(await runToStep(await edited(seed, key), 'compile'));
+        const before = JSON.stringify(serializeEnvelope(ctx._stepState));
         ctx._appendItemsDraft = 'key_yellow';
         await ctx._appendSphere();
-        expect(ctx.message).toEqual(line(oracleErrors));
+        return { ctx, same: JSON.stringify(serializeEnvelope(ctx._stepState)) === before };
+    };
+
+    it.each(['unwinnable', 'missed'])('a world that is %s before and would be wrong after: the line says why, and the world stays', async (kind) => {
+        const { ctx, same } = await press(cases[`${kind} refused`]);
+        expect(ctx.message).toBe("This sphere couldn't be appended, so your world is still as it was. "
+            + "It didn't follow its own sphere plan before either.");
+        expect(same).toBe(true);
+        expect(ctx.result).toBe(null);
+    });
+
+    it('a world that is right after the append is offered', async () => {
+        const { ctx, same } = await press(cases['realised appended']);
+        expect(ctx.message).toMatch(/^Appended sphere: /);
+        expect(same).toBe(false);
         expect(ctx.result.rulesJson).toBe(ctx._stepState.compile.rulesJson);
     });
 });

@@ -267,7 +267,7 @@ describe('Append that can\'t give a right world keeps the open one', () => {
         }
     });
 
-    it('two exits of a room swapped by hand, world open: the kept room keeps them so', async () => {
+    it('exits of a room swapped by hand, world open: the kept room keeps them so', async () => {
         const p = panel();
         Object.assign(p, {
             params: { ...panelDefaultParams(), spheresPerBatch: null, regionWidth: 8, regionHeight: 6, startSubstrate: 'auto', fillerCount: 3, seed: 2 },

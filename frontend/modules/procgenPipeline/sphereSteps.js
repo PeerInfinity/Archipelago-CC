@@ -59,7 +59,7 @@ import {
     recordedConceptsOf,
     reRollSphereRegion,
     getRegionExits,
-    parentExitIdTowardChild, sphereTreeMatchesGrid, dropRebuiltExitsPlaced,
+    parentExitIdTowardChild, sphereTreeMatchesGrid, dropRebuiltExitsPlaced, nodeRegionId,
 } from './procgenPipelineEngine.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { recordedContentOf } from './worldContent.js';
@@ -1169,16 +1169,20 @@ function copyForAppend(env) {
     return { ...env, ...Object.fromEntries(CHANGED_IN_PLACE.map((k) => [k, copyOf(env[k], seen)])) };
 }
 
-/** What the sphere plan doesn't show: a room nobody can walk to, or one that is no longer where it was. */
-function hasLostRoom(before, { grow: { grid, startCell }, compile: { rulesJson } }) {
+/**
+ * What the sphere plan doesn't show: a room nobody can walk to, two rooms of one name, or a kept room that is gone or
+ * no longer where it was. A room of the dropped last sphere may come back anywhere: a map room is named after its map.
+ */
+function hasLostRoom(before, { plan, grow: { grid, startCell }, compile: { rulesJson } }) {
     const [regions] = Object.values(rulesJson.regions);
     const reached = new Set([grid.getRegion(startCell)?.region_id]);
     for (const id of reached) {
         for (const e of regions[id]?.exits ?? []) if (e.connected_region) reached.add(e.connected_region);
     }
-    const cells = new Map(before.grow.grid.allRegions().map((r) => [r.region_id, r.cell]));
-    return grid.allRegions().some(({ region_id: id, cell }) => !reached.has(id)
-        || (cells.has(id) && (cells.get(id).gx !== cell.gx || cells.get(id).gy !== cell.gy)));
+    const ids = grid.allRegions().map((r) => r.region_id);
+    const dropped = new Set(before.nodes.filter((n) => n.wave >= plan.spheres.length - 1).map(nodeRegionId));
+    return ids.some((id) => !reached.has(id)) || new Set(ids).size < ids.length
+        || before.grow.grid.allRegions().some(({ region_id: id, cell }) => !dropped.has(id) && grid.getRegion(cell)?.region_id !== id);
 }
 
 /**
