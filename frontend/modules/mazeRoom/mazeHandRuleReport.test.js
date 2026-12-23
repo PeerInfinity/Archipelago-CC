@@ -55,7 +55,7 @@ describe('REPORT\'s box and the hand rules of a set', () => {
 });
 
 describe('a room with a hand rule in a world', () => {
-    /** ⛔ MUTANT: `deriveExportAtlas` with `gatesOnly` going on to the hand rules. A world that starts to export them must show their lines. */
+    /** ⛔ MUTANT: `mazeGridFor` without its refusal. A world that starts to export them must show their lines. */
     it('is refused by name, in REPORT and by the all-maze download, so there is no verdict to list', () => {
         const ctx = membersContextOf({ atlasSchema: loadAtlasSchema(), rulesSchema });
         for (const [id, payload] of Object.entries(handRuleReportRooms())) {

@@ -255,17 +255,20 @@ async function testMazeLabHandRuleTrap(tc) {
     const four = stampLibraryIdentity({ ...oneRoomLibrary('hand_rule_lines', rooms[0][1]), name: 'F7 hand rule row: REPORT\'s lines',
       entries: rooms.map(([id, room]) => oneRoomLibrary(id, room).entries[0]) });
     if (!await paste(four, () => S()?.library_id === four.library_id && S()?.mounted === true, 'the SET arm holds the four rooms')) return tc.getOverallResult();
-    const byItself = () => S()?.exportWorker?.autoReports ?? 0;
-    const auto = byItself();
-    doc().getElementById('editSetReport').click();
-    // ⛓ pressed before the background check has settled, the report says so, and then runs again by itself
-    if (S()?.exportWorker && /Working out the export/.test(doc().getElementById('editSetReportOut').textContent)) {
-      tc.reportCondition('lines: REPORT ran again by itself', !!await tc.pollForCondition(() => byItself() > auto, 'lines: REPORT ran again by itself', WAIT, 50));
-    }
+    const press = () => doc().getElementById('editSetReport').click();
+    press();
     await tc.pollForCondition(() => reportLines(doc()).length > 0, 'lines: REPORT\'s box has them', WAIT, 50);
     tc.assertEqual('lines: one for the looser, the unverified and the unused rule, none for the verified one', json(HAND_RULE_REPORT_LINES), json(reportLines(doc())));
-    doc().getElementById('editSetReport').click();
+    press();
     tc.assertEqual('lines: REPORT again, and each is there once', json(HAND_RULE_REPORT_LINES), json(reportLines(doc())));
+    // ⛓ a room added and REPORT pressed at once: the background check has not answered, so REPORT says that, and then runs again by itself
+    const byItself = () => S()?.exportWorker?.autoReports ?? 0;
+    const auto = byItself();
+    doc().getElementById('editSetAddRoom').click();
+    press();
+    tc.reportCondition('lines: REPORT is waiting for the background check', /Working out the export's rules/.test(doc().getElementById('editSetReportOut').textContent));
+    tc.reportCondition('lines: REPORT ran again by itself', !!await tc.pollForCondition(() => byItself() > auto, 'lines: REPORT ran again by itself', WAIT, 50));
+    tc.assertEqual('lines: …and each is there once', json(HAND_RULE_REPORT_LINES), json(reportLines(doc())));
   } catch (e) {
     tc.reportCondition(`the hand-rule row ran without throwing: ${e.message}`, false);
   } finally {
@@ -288,7 +291,7 @@ registerTest({
     + 'hand rule at the trap\'s lane cell covering the trap row and its trapLib entry; Save → Checking… → Verified (the worker), '
     + 'saved to Lab sets; the saved library read back and pasted again exports provenance verified, no S15 note. Edited to '
     + 'Has(Progressive Shield): Looser than the room; the export still writes rules.json, verdict looser, the report note and its line in the box, '
-    + 'and the S15 note. Then four pasted rooms: one line each for a looser, an unverified and an unused rule, none for a verified one. Frame put back; world reloaded; database deleted.',
+    + 'and the S15 note. Then four pasted rooms: one line each for a looser, an unverified and an unused rule, none for a verified one, also after REPORT runs again by itself. Frame put back; world reloaded; database deleted.',
   testFunction: testMazeLabHandRuleTrap,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
