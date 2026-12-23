@@ -816,6 +816,40 @@ describe('⛓⛓ S5 maze-panel-edit-in-lab: the press, the connection and anothe
         expect(world.tiles[at]).toBe(asLoaded.tiles[at]);
     });
 
+    it('changed, connected, disconnected, changed again, connected again: the loaded room is back, byte for byte', () => {
+        const rules = rulesOf(PM);
+        const region = pmRegions().find((r) => payloadIn(rules, r).obstacles?.length > 0);
+        const original = payloadIn(rules, region);
+        const panel = onlinePanel(PM, region);
+        const { world } = panel;
+        const fresh = deserialize(original);
+        const captured = (w) => bytes(LAB_CAPTURE_DEPS.serialize(w, LAB_CAPTURE_DEPS.extract(w, { regionId: region })));
+        const loaded = captured(fresh);
+        const expectLoaded = () => {
+            expect(captured(world)).toBe(loaded);
+            for (const k of Object.keys(fresh)) if (!k.startsWith('_')) expect(world[k], k).toEqual(fresh[k]);
+        };
+        const cells = [freeFloorCell(original)];
+        cells.push(freeFloorCell(original, [`${cells[0].x},${cells[0].y}`]));
+        const door = original.obstacles[0];
+        const edits = [
+            // a tile, and an entry of a map the loaded world holds
+            (room) => {
+                paintWall(cells[0].x, cells[0].y)(room);
+                expect(room.apply({ op: 'clearEntity', x: door.x, y: door.y }).ok).toBe(true);
+            },
+            paintWall(cells[1].x, cells[1].y),
+        ];
+        for (const edit of edits) {
+            panel.net.on = false;
+            expect(drive(panel, edit).results).toEqual([{ ok: true, regionId: region, changed: true }]);
+            expect(captured(world)).not.toBe(loaded);
+            panel.net.on = true;
+            expect(putBackChangedRooms(panel)).toHaveLength(1);
+            expectLoaded();
+        }
+    });
+
     it('connected while the room is open in the lab: CLOSE uses nothing and keeps the work', () => {
         const [region] = pmRegions();
         const panel = onlinePanel(PM, region);
