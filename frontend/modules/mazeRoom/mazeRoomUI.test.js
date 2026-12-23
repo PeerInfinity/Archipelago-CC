@@ -2265,19 +2265,19 @@ describe('MazeRoomUI — hazard runtime integration (Phase 2e)', () => {
         expect(panel.state.player_pos).toEqual({ x: 4, y: 4 });
     });
 
-    it('_fireHazardTeleport clears pending queue actions + stops replay', () => {
+    it('_fireHazardTeleport clears the pending queue actions, but a replay and its actions go on', () => {
         const haz = makeHazardLinear([{ x: 0, y: 0 }, { x: 1, y: 0 }], 0);
         const world = makeWorldWithHazards([haz], { width: 5, height: 5 });
         world.entrance = { x: 0, y: 0 };
         const panel = makePanelOnWorld(world, { playerPos: { x: 2, y: 2 } });
-        // Populate the queue with some pending and start a fake replay.
         panel._mazeQueue.add(moveEntry('N'));
         panel._mazeQueue.add(moveEntry('E'));
         panel._startReplayDriver();
-        expect(panel._replayDriver).not.toBeNull();
-        expect(panel._mazeQueue.length).toBeGreaterThan(0);
+        const driver = panel._replayDriver;
         panel._fireHazardTeleport();
-        expect(panel._replayDriver).toBeNull();
+        expect([panel._replayDriver === driver, panel._mazeQueue.length]).toEqual([true, 2]);
+        panel._stopReplay();
+        panel._fireHazardTeleport();
         expect(panel._mazeQueue.length).toBe(0);
     });
 
