@@ -3595,7 +3595,7 @@
             1
           ],
           "entrance": {
-            "x": 13,
+            "x": 14,
             "y": 2
           },
           "exits": [
@@ -3612,7 +3612,7 @@
             },
             {
               "exit_id": "overworld_start__r8c0",
-              "x": 13,
+              "x": 14,
               "y": 2,
               "side": "S",
               "exitName": "overworld_start__r8c0",
@@ -3684,7 +3684,7 @@
             }
           },
           "itemLib": {},
-          "longestShortestPath": 1,
+          "longestShortestPath": 2,
           "fogEnabled": true
         }
       },

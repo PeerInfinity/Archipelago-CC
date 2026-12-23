@@ -607,7 +607,7 @@ describe('appendSphere (envelope path)', () => {
             itemPool: { 'Right arrow': 1, Springs: 1, Jetpacks: 1, Victory: 1 },
         })));
         expect(() => rebuildEnvelopeFromRulesJson(src.compile.rulesJson))
-            .toThrow(/zone substrate|can't be reconstructed/);
+            .toThrow('This world has Bounce Demo rooms, and those can\'t be read back from a finished file yet, so it can\'t be opened here.');
     });
 
     // §3: a non-procgen world enriched via top-down + a sphere log loads in

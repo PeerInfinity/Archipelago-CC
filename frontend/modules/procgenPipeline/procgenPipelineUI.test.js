@@ -253,15 +253,15 @@ describe('_handoffAnswer — the three things a handed-over document can be', ()
         expect(said).toContain(sphereRebuildRefusal({ regions: { 2: { Menu: {} } } }));
     });
 
-    it('⛔ and an UNREGISTERED substrate is not reported as a ZONE substrate', () => {
-        const doc = preset('seedling_atlas_sphere/AP_1/AP_1_rules.json');
-        // `atlas:seedling` is a real substrate this file does not import; the
-        // refusal must be `getAdapter`'s own sentence, which names the id and
-        // the missing import — not "zone substrate", which would send a reader
+    it('⛔ and an UNREGISTERED substrate is not reported as one that can\'t be read back', () => {
+        const doc = structuredClone(preset('concept_maze/AP_1/AP_1_rules.json'));
+        doc.procgen_metadata['1'].sphere_tree.nodes[0].substrate = 'not_imported';
+        // The refusal must be `getAdapter`'s own sentence, which names the id and
+        // the missing import — not the "can't be read back" one, which would send a reader
         // looking for a geometry problem that does not exist.
         const refusal = sphereRebuildRefusal(doc);
-        expect(refusal).toContain("no substrate registered for id 'atlas:seedling'");
-        expect(refusal).not.toContain('zone substrate');
+        expect(refusal).toContain("no substrate registered for id 'not_imported'");
+        expect(refusal).not.toContain('read back');
         expect(answerFor(doc)).toContain('TOP-DOWN FROM THIS');
     });
 });

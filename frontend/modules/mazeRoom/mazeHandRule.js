@@ -41,13 +41,11 @@
  * player carries, `askedItems`, and every item the hand rules and the exported rules name), so for any whole inventory J, reach(J) = reach(J ∩ A) and every exported rule's
  * truth on J is its truth on J ∩ A; the check visits every J ∩ A.
  *
- * ⛔ OUTSIDE THE ENGINE CLOSURE: it only CALLS `step` (through the oracle) and `resolveMazeArrival`; nothing in the
- * closure imports it. Monotone rule kinds only (S9): AP's fill assumes monotone access.
+ * ⛔ OUTSIDE THE ENGINE CLOSURE: it only CALLS `step` (through the oracle); nothing in the closure imports it. Monotone rule kinds only (S9): AP's fill assumes monotone access.
  */
 import { actionItems, createState, deserializeMazeWorld, isFloor, latchCells, ropeLatch, sidedOpeners } from './mazeRoomEngine.js';
 import { HAZARD_RULE_MAX_STATES, hazardReachCells, readableHazards } from './mazeHazardRule.js';
 import { HAZARD_LAW_MAX_AXIS, HAZARD_ROOM_SKIPS, hazardLawAxis, lawHeldSignals } from './mazeHazardLaw.js';
-import { mazeSpawn } from './mazeArrival.js';
 import { carriedClosingNames, mazeFeaturesOfRecord } from './mazeDerivationStatus.js';
 import { knockingItems } from './mazeForcedPush.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
@@ -59,7 +57,10 @@ import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
  * version is stale. `mazeHandRule.test.js` holds the source md5 of the check's modules against the version: a source
  * change without a bump is a red row.
  */
-export const HAND_RULE_VERIFIER_VERSION = 6;
+export const HAND_RULE_VERIFIER_VERSION = 8;
+// ⛓ 8 (maze-finished-promises, 2026-12-23): the check is unchanged; the rules it judges also ask for the item gates in the way.
+// ⛓ 7 (lab-hand-rule-landing, 2026-12-22; ⚖ the maintainer 70d9b1cb): the check starts where the FINISHED world puts the player (a linked
+//   exit's own tile, the tiles the export's search starts from), and a saved result counts only for the starts it was checked from.
 // ⛓ 6 (lab-maze-older-issues, 2026-12-21): a rule the check cannot read is its own reason (`rule`); before, it was said to be too many
 //   items (`axis`). No verdict changes; the bump makes a saved result say the true reason too.
 // ⛓ 5 (hand-rule-check-pulls, 2026-12-20): two ways to a wrong "verified" are closed. The check tries every item the engine can ask
@@ -89,7 +90,9 @@ export const HAND_RULE_VERIFIER_VERSION = 6;
 //   places (an event's CREDIT, `credit_of`). The hand-rule check does not call the certifier, so no stored verdict can move.
 // ⛓ rules-pole-credits (2026-12-22): c3d08d8e… → d0aa3581…, `tileSpike/certifyPlaythroughMaze.js` reads a CREDIT as the place a struck
 //   pole's event is earned at, and one comment in `mazeRoomEngine.js` changed. The same: no stored verdict can move.
-export const HAND_RULE_ENGINE_MD5 = 'd0aa35811f5d63e8549f7038f9ae7016';
+// ⛓ maze-exit-free-tile (2026-12-22): d0aa3581… → ab05d5c8…, the placer in `mazeRoomEngine.js` keeps a locked check off the last free
+//   tile beside an exit. The hand-rule check never places anything, so no stored verdict can move.
+export const HAND_RULE_ENGINE_MD5 = 'ab05d5c873bec5982616326dc151027c';
 
 /** ⛓ The payload field. */
 export const HAND_RULES_FIELD = 'hand_rules';
@@ -483,16 +486,15 @@ export function handRuleInventories(items) {
 const inventoryText = (inv) => `{${(inv instanceof Map ? [...inv].map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)) : [...inv]).sort().join(', ')}}`;
 
 /**
- * ⛓ The STARTS of a room in a set (design-16 E2 / Q-D1: "start exactly where play starts"): its entrance, then, per
- * linked arrival, the cell play spawns on — `mazeArrival.mazeSpawn`, the SAME function the panel's load calls
- * (`resolveMazeArrival`'s cell, else the entrance). `arrivals` is `[{exitId, arrivedFrom}]` (the export builds it from the
- * overlay's links). A spawn cell play could not stand on (a wall) is UNKNOWN: `{starts, unknown: exitId|null}`.
+ * ⛓ The STARTS of a room in a set (design-16 E2 / Q-D1: "start exactly where play starts"): its entrance, then every
+ * linked arrival's tile. `arrivals` is `[{x, y, exitId}]`, the SAME list the export's own search starts from: in the finished
+ * world the player lands on the linked exit's own tile (`regionAtlasCompiler`'s `wiredExit`), whatever landing tile a copy of
+ * a Seedling room still carries. A tile play could not stand on (a wall) is UNKNOWN: `{starts, unknown: exitId|null}`.
  */
 export function handRuleStartsOf(world, arrivals = []) {
     const starts = new Map([[cellKey(world.entrance.x, world.entrance.y), { x: world.entrance.x, y: world.entrance.y }]]);
-    for (const a of arrivals) {
-        const at = mazeSpawn(world, a.arrivedFrom, null).spawnAt ?? world.entrance;
-        if (!isFloor(world, at.x, at.y)) return { starts: [...starts.values()], unknown: a.exitId ?? null };
+    for (const at of arrivals) {
+        if (!isFloor(world, at.x, at.y)) return { starts: [...starts.values()], unknown: at.exitId ?? null };
         if (!starts.has(cellKey(at.x, at.y))) starts.set(cellKey(at.x, at.y), { x: at.x, y: at.y });
     }
     return { starts: [...starts.values()], unknown: null };
@@ -760,27 +762,36 @@ export function handRuleStampKey(payload) {
     return `v${HAND_RULE_VERIFIER_VERSION}:${HAND_RULE_ENGINE_MD5}:${fnv1a32(stableStringify(unstamped(payload)))}`;
 }
 
+/** ⛓ The starts as a saved result keeps them (`handRuleStartsOf`'s answer): the tiles "x,y", sorted; an unknown one is "?<exit id>". */
+export function savedStartsOf({ starts, unknown }) {
+    return [...starts.map((s) => cellKey(s.x, s.y)).sort(), ...(unknown === null ? [] : [`?${unknown}`])];
+}
+
 /** What the report's note says of a check result (`handRuleVerdictNote`): the witness of a looser rule, beside the detail. */
 const WITNESS_FIELDS = Object.freeze(['target', 'items', 'exit']);
 
-/** ⛓ What is KEPT of a check result, in a stamp and in the lab worker's answer: all its note says, and no counts. */
+/** ⛓ What is KEPT of a check result, in a stamp and in the lab worker's answer: all its note says, the starts it was checked from, and no counts. */
 export function keptResultOf(result) {
     return {
         verdict: result.verdict, ...(result.reason ? { reason: result.reason } : {}), detail: result.detail ?? '',
         ...Object.fromEntries(WITNESS_FIELDS.filter((f) => result[f] !== undefined).map((f) => [f, result[f]])),
+        ...(result.starts ? { starts: result.starts } : {}),
     };
 }
 
 /**
- * ⛓ The verdict a room's stamps carry, when EVERY hand rule carries a stamp under the current key, else null (the
- * export re-checks). `{verdict, reason?, detail, target?, items?, exit?}`.
+ * ⛓ The verdict a room's stamps carry, when EVERY hand rule carries a stamp under the current key, checked from the starts
+ * the room has NOW (`startsNow`, `savedStartsOf`: a link made or taken away since moves them), else null (the export
+ * re-checks). `{verdict, reason?, detail, target?, items?, exit?, starts}`.
  */
-export function trustedStampOf(payload) {
+export function trustedStampOf(payload, startsNow) {
     const rules = handRulesOf(payload);
     if (rules.length === 0) return null;
     const key = handRuleStampKey(payload);
     const stamps = rules.map((h) => h?.checked);
     if (!stamps.every((s) => isPlainObject(s) && s.key === key && HAND_RULE_VERDICTS.includes(s.verdict))) return null;
+    const now = stableStringify(startsNow);
+    if (!stamps.every((s) => stableStringify(s.starts ?? null) === now)) return null;
     const [first] = stamps;
     if (!stamps.every((s) => s.verdict === first.verdict)) return null;
     return keptResultOf(first);

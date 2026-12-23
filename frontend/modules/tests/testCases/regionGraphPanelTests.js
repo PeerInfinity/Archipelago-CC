@@ -246,8 +246,12 @@ export async function testGraphDataLoading(testController) {
     testController.reportCondition('the graph is built before the rules load', built);
     // A node of the graph as it is now: a rebuild removes every element.
     const oldNode = graphCy() ? regionNodes(graphCy())[0] : null;
+    // The map look counts its model builds over the page's life: a world with art that an earlier row opened is in it.
+    const buildsBefore = graphUi()?.mapLook?.getDebugState?.().modelBuilds ?? 0;
 
-    await testController.loadALTTPRules();
+    // The app's own load path: `loadALTTPRules` leaves `getLastRawJsonData` on the world before, which the map look reads.
+    await ctx.loadRulesPath('./presets/alttp/AP_14089154938208861744/AP_14089154938208861744_rules.json');
+    await testController.stateManager.pingWorker('after-rules-load', 5000);
     const rebuilt = await testController.pollForCondition(
       () => !!oldNode?.removed() && graphShowsWorld(),
       'the graph rebuilt for the ALTTP rules', MAX_WAIT_TIME, 100);
@@ -270,10 +274,10 @@ export async function testGraphDataLoading(testController) {
     'ALTTP: the no-art hint shows', MAX_WAIT_TIME, 50);
     const dbg = rg?.mapLook?.getDebugState?.();
     testController.reportCondition(`ALTTP (no Region Map art) draws graph nodes: art "${dbg?.artCoverage}", map look on ${dbg?.on}, `
-      + `${dbg?.nodes} cell(s), map canvas ${!!panelElement.querySelector('.rg-map-look-canvas')}, model builds ${dbg?.modelBuilds}, `
+      + `${dbg?.nodes} cell(s), map canvas ${!!panelElement.querySelector('.rg-map-look-canvas')}, model builds ${dbg?.modelBuilds} (${buildsBefore} before the load), `
       + `Node look select "${rg?.controlPanel?.querySelector('#nodeLook')?.value}", hint "${hintEl()?.textContent}"`,
       noArt && dbg?.on === false && dbg?.nodes === 0 && !panelElement.querySelector('.rg-map-look-canvas')
-      && dbg?.modelBuilds === 0 && rg?.controlPanel?.querySelector('#nodeLook')?.value === 'map');
+      && dbg?.modelBuilds === buildsBefore && rg?.controlPanel?.querySelector('#nodeLook')?.value === 'map');
     const cy = graphCy();
     testController.log(`${cy ? regionNodes(cy).length : 0} region node(s), ${cy?.edges().length ?? 0} edge(s) for `
       + `${stateManagerProxySingleton.getStaticData?.()?.regions?.size ?? 0} region(s)`);

@@ -7,6 +7,8 @@ with the game's named functions kept as helpers. A rule the reader can't read st
 
 If that makes the player's file too large (`largest_allowed`), only the visibly incomplete rules are read again,
 unless that would leave a rule the page can't read: large and right is better than small and wrong.
+
+`reread_goal` does the same for the player's goal, after all rules: it changes no rule and no helper.
 """
 
 import json
@@ -14,7 +16,10 @@ import logging
 from collections import Counter
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
+from BaseClasses import CollectionState
+
 from .analyzer.built_rules import BuiltRuleReader, Unreadable
+from .analyzer.built_rules.held_items import for_held_items
 from .analyzer.built_rules.named import NamedFunctions, helper_table, texts
 from .analyzer.rule_completeness import PAGE_HELPERS, PAGE_RULES, RuleCompleteness
 
@@ -299,3 +304,37 @@ def reread_rules(export_data: Dict[str, Any], sources: RuleSources, player: int,
     if done['read'] or done['refused']:
         logger.info(f"Rules of player {player} read from the game's own code: {dict(done)}")
     return done
+
+
+def reread_goal(export_data: Dict[str, Any], player: int, world: Any, goal: Callable[[Any], Any]) -> bool:
+    """
+    Replace the player's goal by what the game's own function `goal` says, where the reader can read it.
+
+    It is written without helpers, for the page checks it against the held items alone. A goal that is reached from
+    the start has none in the export, and that stays so. Returns whether the goal is now the one read here.
+    """
+    from .exporter import sort_rule_for_consistency
+    slot = str(player)
+    info = (export_data.get('game_info') or {}).get(slot)
+    if info is None:
+        return False
+    today = info.get('completion_condition')
+    if isinstance(today, dict) and 'rule' in today:
+        return False  # a Rule Builder rule says itself what it is
+    try:
+        if today is None and goal(CollectionState(world.multiworld)):
+            return False
+        resolved = texts([(export_data.get('progression_mapping') or {}).get(slot) or {}, info])
+        new = sort_rule_for_consistency(BuiltRuleReader(player, None, world, resolved).read(goal))
+        if new.get('type') == 'constant':
+            return False
+        items = (export_data.get('items') or {}).get(slot) or {}
+        info['completion_condition'] = for_held_items(
+            new, lambda group: [name for name, item in items.items() if group in (item.get('groups') or [])])
+    except Unreadable as e:
+        logger.debug(f"Kept the goal of player {player}: {e}")
+        return False
+    except Exception as e:
+        logger.warning(f"Reading the goal of player {player} failed, kept as it is: {type(e).__name__}: {e}")
+        return False
+    return True

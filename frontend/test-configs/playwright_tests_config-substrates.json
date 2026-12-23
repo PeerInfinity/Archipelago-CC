@@ -709,6 +709,24 @@
             "category": "Seedling atlas maze"
         },
         {
+            "id": "regions-whole-levels-click",
+            "enabled": true,
+            "category": "Regions: whole levels",
+            "_comment": "regions-panel-levels1 (⚖ the maintainer 2026-12-23): on seedling_atlas_maze, one block per split level in the Regions panel; an outer exit of a part the player is not in is clicked and the player and the maze arrive. Loads its own rules, sets and restores its own settings. No batch claims the category, so its three rows ride `fast`."
+        },
+        {
+            "id": "regions-whole-levels-switches",
+            "enabled": true,
+            "category": "Regions: whole levels",
+            "_comment": "regions-panel-levels1: 'Whole regions' / 'Subregions' and 'Show Exits Inside a Region' by their own controls, there and back."
+        },
+        {
+            "id": "regions-whole-levels-graph-click",
+            "enabled": true,
+            "category": "Regions: whole levels",
+            "_comment": "regions-panel-levels1: a click on the Region Graph's node of a split level opens the level's block."
+        },
+        {
             "id": "seedling-playthrough-maze-l15-level-world",
             "enabled": true,
             "category": "Seedling atlas maze",
@@ -815,6 +833,12 @@
             "enabled": true,
             "category": "Maze crossing gate",
             "_comment": "maze-record-exit1: the same world: a Bot block walks the first maze into the second, on Record; key presses walk it to its door and it is saved with those steps. Loads its own rules, sets its own settings, removes what it saved. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-bot-moved-by-panel",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "bot-planned-room1: the same world, Loop mode on, one location the Playback Bot can check: while the bot walks the second maze of its plan, the exit back to the first is clicked in the Regions panel. The bot says the player left its plan, begins one new loop and checks its location. Loads its own rules, sets its own settings, puts the bot's source back. JS view only. Rides `fast`."
         },
         {
             "id": "maze-seedling-art-static-room",
@@ -1429,6 +1453,18 @@
             "_comment": "F7 lab-maze-hand-rules (⚖ the maintainer R8, 9696ab76 S1–S16). The hosted maze lab on the row's own library database (asserted absent). A one-room library (HAND_RULE_FIXTURES.trap_false_verified's always-armed arrow trap, without its hand rule, its exit on the east edge): the Hand rule tool opens a hand rule at the trap's lane cell covering the trap row and its trapLib entry; Save → Checking… → Verified (the module worker), saved to Lab sets; the saved library read back and pasted again exports provenance verified with no S15 note. Edited to Has(Progressive Shield): Looser than the room; rules.json is still written, its verdict looser, the REPORT carries hand_rule_looser, and the S15 note is shown. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-hand-rule-linked",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-hand-rule-landing (⚖ the maintainer 2026-12-22, 70d9b1cb). The hosted maze lab on the row's own library database (asserted absent). Two pasted rooms, a corridor and a 2x3 one with two edge exits; by the lab's own clicks in the second: a trap that pulls you in with one tile taken out, a hand rule set to always open, Full check: Verified, saved. CONNECT room 0 to it: the list says Looser than the room from a fresh check, and REPORT carries hand_rule_looser. DISCONNECT: Verified again, the saved result. At base the list still said Verified after CONNECT. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-gate-in-the-way",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "maze-finished-promises (⚖ the maintainer 2026-12-23). The hosted maze lab on the row's own library database (asserted absent). Three pasted rooms, linked: an item that needs the Key lies between two exits. The REPORT box shows the approved line for the exit behind it, rules.json asks for the Key there, and the finished room starts at the author's entrance. Before the row's slice the box printed none of the export's notes. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-strike-rock",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1535,6 +1571,18 @@
             "enabled": true,
             "category": "Lab sets: maze",
             "_comment": "maze-room-page-things. The hosted maze lab, single-room page, in EDIT: after Open, Load from box, Upload, SEND and a box loaded twice, one press paints one tile of the loaded room as one edit, Download has it once, and UNDO right after a load has nothing to undo. Frame put back. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-rule-lock-room-page",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-rule-locks (⚖ the maintainer 2026-12-22). The hosted maze lab, single-room page: the list of the Obstacle brush; a lock with a rule placed on a character's tile; a lock on two tiles changed on one, undone, and on both; a changed rule stops the SOURCE menu, Open, Load from box, an upload and SEND until it is saved or cancelled; the downloaded file gives the same room. Frame put back. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-rule-lock-set",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-maze-rule-locks. The hosted maze lab on the row's own library database (asserted absent): a lock with a rule placed and changed; a changed rule stops CLOSE, opening the other room and the SOURCE menu; the export asks for the item; the saved set pasted again has the lock. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-attempt-undo",
@@ -2611,6 +2659,12 @@
             "_comment": "save-to-library-rugs (the maintainer, 2026-12-22): Maze demo (sphere growth) with the furniture pack and Randomly placed tiles. Both Save to library buttons are clicked; each entry holds the tiles, rugs and pillars of the compiled file, and the world compiles the same afterwards. Runs in fast."
         },
         {
+            "id": "procgen-pipeline-append-asks-for-the-pack",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "pack-world-import (the maintainer, 2026-12-22): a finished world with rooms of the Demo Maze Pack is loaded and compiled; Append sphere asks for the pack and changes nothing; ticked, Append works, and the player takes a step in the grown world. Runs in fast."
+        },
+        {
             "id": "procgen-pipeline-lab-pages-report-the-opening",
             "enabled": true,
             "category": "procgenPipeline",
@@ -3288,6 +3342,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "bot-discovery-mode (⚖ the user 2026-11-30T02:26:21Z): Adventure in direct play, discovery mode on with walk-to-reveal (session overrides the row sets and clears), target source discovery: the bot checks what it has found and takes exits it has not taken, never reading the sphere log, until its stop status; every location checked, every region found. Batch playback-bot (on push)."
+        },
+        {
+            "id": "playback-bot-discovery-boss",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "maze-boss-locks (⚖ the maintainer 2026-12-23, \"A: repair the Bot too\"): a top-down A Link to the Past world, every item held, the player in a boss's maze room, discovery mode on with nothing revealed by itself (session overrides the row sets and clears). The discovery source leaves the undiscovered boss alone; once it is discovered the bot walks onto it, the check is made, and only then it says nothing reachable is left. Batch playback-bot (on push)."
         },
         {
             "id": "playback-bot-plan-path-adventure",
