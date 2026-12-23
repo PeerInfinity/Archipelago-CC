@@ -142,11 +142,11 @@ describe('what is written', () => {
 
 describe('refused by name, never guessed', () => {
     const world = (rule) => regionRules({ Menu: [['A', rule]], A: [['B', has('K')]], B: [] }, { items: ['K'] });
-    const WAY = (region, asks) => `lock: the way into region "${region}" asks "${asks}", which is not compiled`;
+    const WAY = (region, asks) => `lock: the NES game can't check "${asks}", which a way into region "${region}" needs`;
     for (const [what, rule, asks] of [
         ['a helper', { rule: 'can_use_hat' }, 'can_use_hat'], ['deep in an Or beside an open way', or(TRUE_(), and(has('K'), { rule: 'can_use_hat' })), 'can_use_hat'],
         ['Not', { rule: 'Not', child: has('K') }, 'Not'], ['another CanReach', { rule: 'CanReachLocation', args: { location_name: 'x' } }, 'CanReachLocation'],
-        ['a count over a byte', has('K', 500), 'Has(K) count 500'], ['a count that is a rule', has('K', { rule: 'OptionValue' }), 'Has(K) count {"rule":"OptionValue"}'],
+        ['a count over a byte', has('K', 500), 'Has(K) count 500'], ['a count that is a rule', has('K', { rule: 'OptionValue' }), 'Has(K) with a count that is a rule'],
         ['an AST node', { type: 'helper' }, 'helper'], ['an unknown argument', { rule: 'Has', args: { item_name: 'K', player: 2 } }, 'Has with player'],
         ['a region with an unknown argument', { rule: 'CanReachRegion', args: { region_name: 'B', player: 2 } }, 'CanReachRegion with player'],
     ]) {
@@ -180,12 +180,12 @@ describe('refused by name, never guessed', () => {
     it('through the converter: the message names the room and the lock', () => {
         const rules = twoWaysRules();
         rules.regions['1'].Hub.exits[0].access_rule = { rule: 'can_use_hat' };
-        expect(() => readMazeRules(rules)).toThrow(new Error('room T obstacle logic_gate_1: the way into region "A" asks "can_use_hat", which is not compiled'));
+        expect(() => readMazeRules(rules)).toThrow(new Error('room T obstacle logic_gate_1: the NES game can\'t check "can_use_hat", which a way into region "A" needs'));
     });
 });
 
 describe('too big', () => {
-    const TOO_BIG = (r) => new Error(`lock: the rule for region "${r}" being in logic, written out, is too big for the NES game`);
+    const TOO_BIG = (r) => new Error(`lock: the rule for reaching region "${r}" is too big for the NES game`);
     /** Rows of three keys in line: the terms are 3^rows, the rule itself is short. */
     const rows = (n) => {
         const names = ['Menu', ...Array.from({ length: n }, (_, i) => `R${i}`)], items = Array.from({ length: 3 * n }, (_, i) => `K${i}`);
@@ -217,7 +217,7 @@ describe('too big', () => {
         const items = Array.from({ length: 70 }, (_, i) => `K${i}`), pairs = items.flatMap((a, i) => items.slice(i + 1).map((b) => [a, b]));
         const world = (n) => regionRules({ Menu: pairs.slice(0, n).map(([a, b], i) => ['A', and(has(a), has(b, 1 + (i % 200)))]), A: [] }, { items });
         expect(() => writeOut(world(20), reached('A'))).not.toThrow();
-        expect(() => writeOut(world(pairs.length), reached('A'))).toThrow(TOO_BIG('A'));
+        expect(() => writeOut(world(pairs.length), reached('A'))).toThrow(new Error('lock: the rule for reaching region "A" is too big for the NES game'));
     });
 });
 

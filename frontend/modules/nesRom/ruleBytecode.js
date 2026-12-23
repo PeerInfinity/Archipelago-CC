@@ -118,7 +118,7 @@ export function walkRule(node, who, visit, { reached = false } = {}) {
         const item = node.args?.item_name;
         if (typeof item !== 'string' || item === '') refuse(who, 'Has without item_name', 'Has without item_name');
         const count = node.args.count ?? 1;
-        if (!Number.isInteger(count) || count < 0 || count > 255) refuse(who, `Has(${item}) count ${count} is not 0..255`, `Has(${item}) count ${JSON.stringify(count)}`);
+        if (!Number.isInteger(count) || count < 0 || count > 255) refuse(who, `Has(${item}) count ${count} is not 0..255`, `Has(${item}) ${typeof count === 'object' ? 'with a count that is a rule' : `count ${count}`}`);
         visit('HAS', { item, count });
         return;
     }

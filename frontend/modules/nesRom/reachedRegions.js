@@ -154,7 +154,7 @@ export function createReachedRegions(rules, player = '1') {
                 if (rule) {
                     try { asked = regionsNamed(rule, who); } catch (e) {
                         if (e.asks === undefined) throw e;
-                        throw new Error(`${who}: the way into region "${r}" asks "${e.asks}", which is not compiled`);
+                        throw new Error(`${who}: the NES game can't check "${e.asks}", which a way into region "${r}" needs`);
                     }
                 }
                 for (const d of [from, ...asked]) {
@@ -233,7 +233,7 @@ export function createReachedRegions(rules, player = '1') {
                 return isAlways(terms) ? { rule: 'True_' } : written(tree(terms));
             } catch (e) {
                 if (!(e instanceof TooBig)) throw e;
-                throw new Error(`${who}: the rule for region "${region}" being in logic, written out, is too big for the NES game`);
+                throw new Error(`${who}: the rule for reaching region "${region}" is too big for the NES game`);
             }
         },
     };
