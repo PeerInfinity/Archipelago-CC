@@ -34,7 +34,8 @@ it('the entrance click moves back through the return exit, tagged as the Regions
     Next: { name: 'Next', exits: [{ name: 'In', connected_region: 'Hub' }] },
   }));
   const snapshot = { regionReachability: { Hub: 'reachable', Next: 'reachable' } };
-  new RegionBlockBuilder({ rootElement: null }).addEntrances(element(), 'Hub', { regions }, snapshot, {}, false);
+  const ui = { rootElement: null };
+  new RegionBlockBuilder(ui).addEntrances(element(), [{ name: 'Hub', data: regions.get('Hub') }], { regions }, snapshot, {}, false);
   const clickable = made.filter((el) => el.on.click);
   expect(clickable).toHaveLength(1);
   clickable[0].on.click({ target: { classList: { contains: () => false } } });
