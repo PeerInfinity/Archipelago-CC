@@ -108,6 +108,15 @@ describe('an automatic walk on the NES view (S21)', () => {
         expect(at).toEqual([[null, null]]);
     });
 
+    it('the view goes under a walk (the JS view is back): the walk is told once, after it is over', () => {
+        const { view } = viewed(), at = [];
+        Object.assign(view, { _unsubs: [], stop() {} });
+        view.startWalk({ gone: () => at.push(view.walk) });
+        view.destroy();
+        view.destroy();
+        expect(at).toEqual([null]);
+    });
+
     it('an Instant draws once, when the ROM is at rest', () => {
         const { view, calls } = viewed();
         view.startWalk({});

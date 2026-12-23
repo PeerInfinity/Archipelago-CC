@@ -99,10 +99,13 @@ export class MazeRoomVisualizer {
         takeHandPlay = null,
         // THE NES VIEW: `() => the view | null`. While it answers one, the ROM makes the steps (`mazeRomWalk.js`).
         romDrive = null,
+        // True while the host may still build a console for that view, or give the view up: a walk waits meanwhile.
+        romComing = null,
         // Called with (roomState, regionId) when the ROM's room was another one than this walker's, and is taken over.
         onRoomRead = null,
     } = {}) {
         this._romDrive = romDrive;
+        this._romComing = romComing;
         this._onRoomRead = onRoomRead;
         this._romWalk = new RomWalk(this);
         this._room = {}; // another object after every load, restart and reset
@@ -557,8 +560,7 @@ export class MazeRoomVisualizer {
      */
     consoleBuilt() {
         const rom = this._romDrive?.() ?? null;
-        if (rom?.building) return;
-        this._romWalk.consoleBuilt(rom);
+        if (!this._romWalk.comes(rom)) this._romWalk.consoleBuilt(rom);
     }
 
     isRunning() { return this._clock.isRunning(); }

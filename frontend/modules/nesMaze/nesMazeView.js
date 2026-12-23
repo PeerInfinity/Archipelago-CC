@@ -62,7 +62,7 @@ export const otherRoomRefusal = (region) => `Not loaded: in loop mode you stay i
  *                   what a step of the walk set off, for the host to publish as its own walk's; `false` = the view publishes it
  *   walk.mayMove(move)
  *                   the walk's own answer to "may the player leave by this exit?"; undefined = the view asks the gate
- *   walk.gone()     the console was closed (a new world, a new ROM): the walk is over
+ *   walk.gone()     the console was closed (a new world, a new ROM, the JS view): no press of it is answered any more
  *   whenReady(fn)   the drive's, with the frame loop on: a walk that needs its next press starts a paused console, as the press
  *                   itself closes the pause menu (⚖ the maintainer 2026-12-22 68f00246, "Go on by itself"). Nothing is said for it
  *   instant()       the press and what follows it, now, in frames nobody sees; the last one is drawn
@@ -523,7 +523,9 @@ export class NesMazeView {
     destroy() {
         this._destroyed = true;
         this.stop();
+        const { walk } = this;
         this.endWalk();
+        walk?.gone?.(); // it can go on in the JS view, and on the next console, but not on this one
         for (const u of this._unsubs) u();
         this._unsubs = [];
         if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);

@@ -5,7 +5,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CANT_STEP_OFF, MazeRoomVisualizer } from './mazeRoomVisualizer.js';
 import { ROM_NO_ANSWER, ROM_NOT_STARTED } from './mazeRomWalk.js';
-import { createState, createWorld, sharedWorldCrossing, setTile, SHARED_WORLD_ALPHABET, step, TILE_WALL } from './mazeRoomEngine.js';
+import { createState, createWorld, setTile, SHARED_WORLD_ALPHABET, TILE_WALL } from './mazeRoomEngine.js';
+import { makeRomConsole } from './romConsole.testkit.js';
 
 const EXIT = { exit_id: 'x', x: 6, y: 1, side: 'E', exitName: 'out', targetRegion: 'B' };
 /** A 7x3 open room, in at 1,1, out at 6,1, a check at 3,1. */
@@ -13,63 +14,9 @@ const room = (more = {}) => Object.assign(createWorld(7, 3, { entrance: { x: 1, 
     { items: new Map([['3,1', 'Gem']]), itemLocationNames: new Map([['3,1', 'Spot']]) }, more);
 
 let v, rom, told, notes, gate, crossGate, ap, load, onCheck;
-/** The view and its console. It steps by the engine; `rom.next`: what becomes of the next presses instead ('refused', 'lost', 'late'). */
-function console_(world, region = 'A') {
-    const c = { state: createState(world), region, world, checked: new Set(), pressed: [], next: [], flight: null, ready: true, turns: 0, asker: null, walks: 0 };
-    const drive = {
-        canRead: () => c.ready && !c.flight,
-        readRoom: () => (c.ready ? { region: c.region, state: structuredClone(c.state), inventory: new Map() } : null),
-        turns: () => c.turns,
-        press: (input, done) => { if (c.flight || !c.ready) throw new Error('not ready'); c.pressed.push(input); c.flight = { input, done }; },
-    };
-    /** The ROM's half of the step under way: what the session tells, and the answer. */
-    c.make = (input) => {
-        const to = step(c.world, c.state, input, new Map());
-        if (!to) { c.turns += 1; return 'refused'; }
-        const { x, y } = to.player_pos, w = c.world;
-        const over = sharedWorldCrossing(w, c.region, x, y);
-        if (over) {
-            const { boundary, ...m } = over;
-            void boundary; // the session names no boundary
-            if (c.view.walk?.move({ ...m, crossing: true }) === false) throw new Error('the view had to publish');
-            if (told.at(-1) !== `cross ${m.sourceRegion}>${m.targetRegion}`) { c.turns += 1; return 'refused'; }
-            c.region = m.targetRegion;
-        }
-        const exit = [...w.exits.values()].find((e) => e.x === x && e.y === y && e.targetRegion);
-        const move = exit && { sourceRegion: c.region, targetRegion: exit.targetRegion, exitName: exit.exitName };
-        if (exit && c.view.walk?.mayMove(move) !== true) { c.turns += 1; return 'refused'; }
-        c.turns += 1;
-        c.state = to;
-        const name = w.itemLocationNames.get(`${x},${y}`);
-        if (name && !c.checked.has(name)) { c.checked.add(name); if (c.view.walk?.check({ locationName: name, regionName: c.region }) === false) notes.push(`view checks ${name}`); }
-        if (exit && c.view.walk?.move({ ...move, crossing: false }) === false) notes.push('view moves');
-        return 'taken';
-    };
-    c.answer = () => {
-        const f = c.flight;
-        if (!f) return;
-        const how = c.next.shift() ?? 'made';
-        let a = how;
-        if (how === 'made') a = c.make(f.input);
-        if (how === 'late') { c.flight = null; c.view.walk = null; const to = step(c.world, c.state, f.input, new Map()); c.state = to ?? c.state; c.turns += 1; a = 'lost'; c.view.walk = c.walk; }
-        c.flight = null;
-        f.done({ how: a, answers: [] });
-        c.wake();
-    };
-    c.wake = () => { const fn = c.asker; if (fn && c.ready && !c.flight) { c.asker = null; fn(''); } };
-    c.view = {
-        building: false,
-        session: { reader: () => drive },
-        walk: null,
-        startWalk(walk) { if (!this.session) return null; c.walks += 1; this.walk = c.walk = walk; return drive; },
-        endWalk() { this.walk = null; c.flight = null; c.asker = null; c.ended = (c.ended ?? 0) + 1; },
-        whenReady(fn) { c.asker = fn; c.wake(); },
-        instant() { for (let i = 0; i < 9 && c.flight; i++) c.answer(); return !c.flight && c.ready; },
-    };
-    return c;
-}
 function start(world = room(), { js = false } = {}) {
-    rom = console_(world);
+    rom = makeRomConsole(world, 'A', { published: (what, data) => notes.push(what === 'check' ? `view checks ${data.locationName}` : 'view moves'),
+        crossed: (m) => told.at(-1) === `cross ${m.sourceRegion}>${m.targetRegion}` });
     v = new MazeRoomVisualizer({
         romDrive: () => (js ? null : rom.view),
         apState: () => ap,
@@ -356,10 +303,9 @@ describe('starting and stopping', () => {
     it.each(['step', 'instant'])('no console yet: %s waits for it, and begins when it is there', (how) => {
         start();
         const { session } = rom.view;
-        rom.view.session = null;
+        Object.assign(rom.view, { session: null, building: true });
         v.walkToTile({ x: 5, y: 1 });
         v[how]();
-        rom.view.building = true;
         v.consoleBuilt();
         expect([rom.pressed, v.isStuck()]).toEqual([[], false]);
         Object.assign(rom.view, { session, building: false });
@@ -372,21 +318,59 @@ describe('starting and stopping', () => {
         rom.view.session = null;
         v.consoleBuilt();
         expect(v.isStuck()).toBe(false);
+        rom.view.building = true;
         v.walkToTile({ x: 5, y: 1 });
         v.step();
+        expect(v.isStuck()).toBe(false);
+        rom.view.building = false;
         v.consoleBuilt();
         expect([v.isStuck(), why()]).toEqual([true, ROM_NOT_STARTED]);
+    });
+    it('there is none and none is being built: the walk ends at once with the reason, and a new start tries anew', () => {
+        start();
+        const { session } = rom.view;
+        rom.view.session = null;
+        v.walkToTile({ x: 2, y: 1 });
+        v.step();
+        expect([v.isStuck(), why()]).toEqual([true, ROM_NOT_STARTED]);
+        rom.view.session = session;
+        v.step();
+        rom.answer();
+        expect([at(), v.isStuck()]).toEqual(['2,1', false]);
+    });
+    it('the host has not settled which view plays: the walk waits, and goes on in the JS view when that is the answer', () => {
+        start();
+        let settled = false;
+        rom.view.session = null;
+        v._romComing = () => !settled;
+        v.walkToTile({ x: 3, y: 1 });
+        v.step();
+        v.consoleBuilt(); // the console's own word, before the host's
+        expect([v.isStuck(), at()]).toEqual([false, '1,1']);
+        settled = true;
+        rom.view = null;
+        v.consoleBuilt();
+        expect([v.isStuck(), at()]).toEqual([false, '2,1']);
+    });
+    it('a full reset between the telling of a step and its answer: the new session\'s log is empty', () => {
+        start();
+        v.walkToTile({ x: 6, y: 1 });
+        for (let i = 0; i < 4; i++) { v.step(); rom.answer(); }
+        v.step();
+        load = () => v.reset({ silent: true });
+        rom.answer();
+        expect([told.at(-1), v.getState().log]).toEqual(['exit A>B', []]);
     });
     it('the console goes in the middle of a press: the walk waits for the next one', () => {
         start();
         v.walkToTile({ x: 3, y: 1 });
         v.step();
         const { session, walk } = rom.view;
-        rom.view.session = null;
+        Object.assign(rom.view, { session: null, building: true });
         rom.flight = null;
         walk.gone();
         v.step();
-        rom.view.session = session;
+        Object.assign(rom.view, { session, building: false });
         v.consoleBuilt();
         rom.answer();
         run();

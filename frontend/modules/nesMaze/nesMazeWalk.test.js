@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadEngineRelease } from '../../../scripts/nesrom/engineRelease.mjs';
 import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
 import * as gameState from '../gameState/singleton.js';
+import { obstacleEventsOpened } from '../mazeRoom/mazeObstacleEvents.js';
 import { MazeRoomVisualizer, roomKeyOf } from '../mazeRoom/mazeRoomVisualizer.js';
 import { loadJsnes } from '../nesEmulator/nesEmulator.js';
 import { blockFixtureRules } from '../nesRom/blockWorld.testkit.js';
@@ -26,7 +27,8 @@ const WORLDS = { ...blockFixtureRules(), ...strikeFixtureRules(), ...pullFixture
 function app(rules, rom, nes, gate = () => true) {
     const { input } = rom.packed, worldOf = (region) => input.rooms.get(input.carrier?.get(region) ?? region) ?? null;
     const itemOf = new Map(Object.values(rules.regions['1']).flatMap((r) => (r.locations ?? []).map((l) => [l.name, l.item?.name])));
-    const a = { told: [], region: null, inventory: new Map(), checked: new Set(), presses: 0 };
+    const a = { told: [], region: null, inventory: new Map(), checked: new Set(), presses: 0, events: [] };
+    const collect = (name) => { a.events.push(name); a.v.noteHeldEvent(name); };
     let s = null, view = null, news = false;
     const got = (name) => {
         a.told.push(`check ${name}`);
@@ -54,6 +56,8 @@ function app(rules, rom, nes, gate = () => true) {
     };
     a.v = new MazeRoomVisualizer({
         romDrive: () => view, apState: () => a, exitGate: () => (exit) => gate(exit),
+        // the JS view reports what a step opened (`_reportOpenedObstacles`); the ROM's session tells its own
+        onStep: (w, before, after) => { if (nes) a.told.push('VIEW onStep'); for (const e of obstacleEventsOpened(w, before, after)) if (!a.events.includes(e)) collect(e); }, // once, as its collector
         onLocationCheck: (name) => got(name), onExitCross: (exit, from) => move(from, exit.targetRegion),
         onRegionCross: (c) => move(c.sourceRegion, c.targetRegion),
     });
@@ -64,7 +68,7 @@ function app(rules, rom, nes, gate = () => true) {
             draw() {}, _renderStatus() {}, _say() {}, start() { this.running = true; } });
         const adapter = view._app();
         s = view.session = createNesMazeSession({ rom: rom.bytes, built: rom, layout: rel.layout,
-            app: { ...adapter, collectEvent: (name) => a.v.noteHeldEvent(name), remember: () => true, remembered: () => false } });
+            app: { ...adapter, collectEvent: collect, remember: () => true, remembered: () => false } });
         const { press } = s.reader();
         s.reader().press = (...args) => { a.presses += 1; press(...args); };
     }
@@ -103,6 +107,7 @@ function tour(a) {
 }
 afterEach(() => vi.restoreAllMocks());
 
+let withEvents = 0;
 describe('the walk on the ROM ends as the walk on the maze engine', () => {
     it.each(Object.entries(WORLDS))('%s', (_name, rules) => {
         const rom = buildRomImage({ engine: rel.engine, layout: rel.layout, rules, art: nesArtSourcesSync(rules) });
@@ -110,12 +115,16 @@ describe('the walk on the ROM ends as the walk on the maze engine', () => {
         expect(js.length).toBeGreaterThan(0);
         expect(nes).toEqual(js);
         expect(a.told.filter((t) => t.startsWith('VIEW'))).toEqual([]);
+        expect([...a.events].sort()).toEqual([...j.events].sort()); // an opened obstacle's event: neither lost nor told twice
+        withEvents += j.events.length > 0;
         const log = (q) => q.v.getState().log.map(({ events, ...e }) => e);
         expect(log(a)).toEqual(log(j));
         // one press a step, and two for a step the room refuses: planned again once, then stuck
         const refused = log(j).filter((e) => e.type === 'blocked' && e.input !== undefined && e.input !== null).length;
         expect(a.presses).toBe(log(j).filter((e) => e.type === 'step').length + 2 * refused);
     });
+
+    it('and some of these worlds have an obstacle whose event is told', () => expect(withEvents).toBeGreaterThan(0));
 
     it.each(WAYS)('$name, refused by the gate: stuck beside it for the same reason, one press', (way) => {
         const rules = refusedExitRules(way), rom = buildRomImage({ engine: rel.engine, layout: rel.layout, rules, art: nesArtSourcesSync(rules) });

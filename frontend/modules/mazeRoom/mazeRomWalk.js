@@ -87,7 +87,11 @@ export class RomWalk {
         }
         if (w._waiting || (w._externallyControlled && !w._target)) return;
         this.drive ??= rom.startWalk(this._walk());
-        if (!this.drive) { this.wanted ??= 'tick'; return; }
+        if (!this.drive) {
+            if (this.comes(rom)) this.wanted ??= 'tick';
+            else this.fail(ROM_NOT_STARTED);
+            return;
+        }
         this.wanted = null;
         this.asked = true;
         rom.whenReady((why) => {
@@ -104,7 +108,7 @@ export class RomWalk {
         // what `_nextInput` told may have pressed, stopped or closed the console already
         if (input === null || this.flight || this.drive !== drive) { this.rest(); return; }
         const f = {
-            input, before: w._state, plan: w._plan, room: w._room, loop: w._loop, turns: drive.turns(), told: false, gated: null,
+            input, before: w._state, plan: w._plan, room: w._room, loop: w._loop, log: w._log, turns: drive.turns(), told: false, gated: null,
             expected: step(w._world, w._state, input, w._inventory, w._clearanceOpts ?? undefined),
         };
         this.flight = f;
@@ -260,6 +264,7 @@ export class RomWalk {
 
     _note(f, to, turn) {
         const { _log, _target } = this.w;
+        if (_log !== f.log) return; // a full reset since: the log is a new session's
         _log.push({ type: 'step', input: f.input, from: { ...f.before.player_pos }, to, turn, events: [], target: _target ? { ..._target } : null });
     }
 
@@ -291,6 +296,9 @@ export class RomWalk {
         this.instantly = false;
         this.rest();
     }
+
+    /** A console is being built, or the host has not settled which view plays. */
+    comes(rom) { return !!rom?.building || this.w._romComing?.() === true; }
 
     /** There is a console now, or there will be none (`rom` null: the JS view is back). A walk that waited begins, or ends. */
     consoleBuilt(rom) {
