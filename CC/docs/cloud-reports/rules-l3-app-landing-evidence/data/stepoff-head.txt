@@ -1,0 +1,8 @@
+census-seedling-stepoff — 363 boots (game landings + preset arrivals), items: none; 5 latched (boot, door) rows; 358 boots not latched, 0 unbootable
+102|224|96     teleporter@224,96    -> L107  SOLVES 12 t (step-off left 9 t) [step-off,walk]
+37|576|144     stairs@576,144       -> L97   REFUSES hazard-floor
+3|0|64|delivered teleporter@0,64      -> L111  SOLVES 12 t (step-off down 9 t) [step-off,walk]
+3|96|128       teleporter@96,128    -> L11   REFUSES closed
+87|432|304     teleporter@432,304   -> L88   SOLVES 13 t (step-off up 10 t) [step-off,walk]
+TALLY {"SOLVES":3,"REFUSES hazard-floor":1,"REFUSES closed":1}
+TICKS solved: mean 12.3, max 13

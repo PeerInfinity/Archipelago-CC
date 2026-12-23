@@ -1,0 +1,52 @@
+CHANNEL: headless logic-only — __swfGpu = {"lost":1,"stalls":0} (device lost at the first present, as asked; no pixels, no texFail, no stalls)
+{
+ "start": {
+  "binding": "level_0__r7c6",
+  "level": 0,
+  "x": 88,
+  "y": 136,
+  "ctor": [
+   80,
+   128
+  ],
+  "noSword": true
+ },
+ "reached111": true,
+ "reached3": true,
+ "landed": {
+  "binding": "level_3__r4c0",
+  "level": 3,
+  "x": 24,
+  "y": 72,
+  "ctor": [
+   16,
+   64
+  ],
+  "noSword": true
+ },
+ "steppedDown": false,
+ "afterDown": {
+  "binding": "level_3__r4c0",
+  "level": 3,
+  "x": 24,
+  "y": 72,
+  "ctor": [
+   16,
+   64
+  ],
+  "noSword": true
+ },
+ "crossedUp": false,
+ "end": {
+  "binding": "level_3__r4c0",
+  "level": 3,
+  "x": 24,
+  "y": 72,
+  "ctor": [
+   16,
+   64
+  ],
+  "noSword": true
+ }
+}
+

@@ -1,0 +1,8 @@
+== legs.jsonl, base vs head
+base 915 keys, head 915; gone 0, new 0
+  level_3__r4c0 <- in_L111_304_176 -> exit:out_teleporter_0_64: fields arrive; boot (16,64) -> (0,64)
+1 leg(s) differ
+== legs-carry.jsonl, base vs head
+base 915 keys, head 915; gone 0, new 0
+  level_3__r4c0 <- in_L111_304_176 -> exit:out_teleporter_0_64: fields arrive; boot (16,64) -> (0,64)
+1 leg(s) differ

@@ -1,0 +1,74 @@
+seedling_atlas/AP_1 slot 1 js: arm atlas · delivers nothing (built-in map) · 6 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: transport: the Seedling JS runtime (seedlingDemo/jsRuntime.html) — no wasm build is consulted · capability: the JS runtime declares apitem · generated: no generated-room census was supplied — the vani
+seedling_atlas/AP_1 slot 1 wasm: arm atlas · delivers nothing (built-in map) · 6 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: transport: wasm transport, build page seedling_bot_ap_p4h/game.html · capability: build seedling_bot_ap_p4h declares apitem · generated: no generated-room census was supplied — the vanilla facts decid
+seedling_atlas_host/AP_1 slot 1 js: arm atlas · delivers nothing (built-in map) · 2 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: transport: the Seedling JS runtime (seedlingDemo/jsRuntime.html) — no wasm build is consulted · capability: the JS runtime declares apitem · generated: no generated-room census was supplied — the vani
+seedling_atlas_host/AP_1 slot 1 wasm: arm atlas · delivers nothing (built-in map) · 2 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: transport: wasm transport, build page seedling_bot_ap_p4h/game.html · capability: build seedling_bot_ap_p4h declares apitem · generated: no generated-room census was supplied — the vanilla facts decid
+seedling_atlas_location/AP_1 slot 1 js: arm atlas · delivers nothing (built-in map) · 1 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: transport: the Seedling JS runtime (seedlingDemo/jsRuntime.html) — no wasm build is consulted · capability: the JS runtime declares apitem · generated: no generated-room census was supplied — the vani
+seedling_atlas_location/AP_1 slot 1 wasm: arm atlas · delivers nothing (built-in map) · 1 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: transport: wasm transport, build page seedling_bot_ap_p4h/game.html · capability: build seedling_bot_ap_p4h declares apitem · generated: no generated-room census was supplied — the vanilla facts decid
+seedling_atlas_maze/AP_1 slot 1 js: arm none · delivers nothing (built-in map) · 20 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: no flash_panel
+seedling_atlas_maze/AP_1 slot 1 wasm: arm none · delivers nothing (built-in map) · 20 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: no flash_panel
+seedling_er/AP_1 slot 1 js: arm vanilla · DELIVERS 116 rooms · 640 exits
+    patched map: 2 change(s) level_3__r4c0/out_teleporter_0_64 (16,64)->(0,64); level_3__r4c0/in_L111_304_176 (16,64)->(0,64)
+    played rooms: 2 change(s) level_3__r4c0/out_teleporter_0_64 (16,64)->(0,64); level_3__r4c0/in_L111_304_176 (16,64)->(0,64)
+seedling_er/AP_1 slot 1 wasm: arm vanilla · DELIVERS 116 rooms · 640 exits
+    patched map: 2 change(s) level_3__r4c0/out_teleporter_0_64 (16,64)->(0,64); level_3__r4c0/in_L111_304_176 (16,64)->(0,64)
+    played rooms: 2 change(s) level_3__r4c0/out_teleporter_0_64 (16,64)->(0,64); level_3__r4c0/in_L111_304_176 (16,64)->(0,64)
+seedling_playthrough/AP_1 slot 1 js: arm vanilla · DELIVERS 116 rooms · 640 exits
+    patched map: 2 change(s) level_3__r4c0/out_teleporter_0_64 (16,64)->(0,64); level_3__r4c0/in_L111_304_176 (16,64)->(0,64)
+    played rooms: 2 change(s) level_3__r4c0/out_teleporter_0_64 (16,64)->(0,64); level_3__r4c0/in_L111_304_176 (16,64)->(0,64)
+seedling_playthrough/AP_1 slot 1 wasm: arm vanilla · DELIVERS 116 rooms · 640 exits
+    patched map: 2 change(s) level_3__r4c0/out_teleporter_0_64 (16,64)->(0,64); level_3__r4c0/in_L111_304_176 (16,64)->(0,64)
+    played rooms: 2 change(s) level_3__r4c0/out_teleporter_0_64 (16,64)->(0,64); level_3__r4c0/in_L111_304_176 (16,64)->(0,64)
+seedling_playthrough/AP_14089154938208861744 slot 1 js: arm vanilla · DELIVERS 116 rooms · 640 exits
+    patched map: 2 change(s) level_3__r4c0/out_teleporter_0_64 (16,64)->(0,64); level_3__r4c0/in_L111_304_176 (16,64)->(0,64)
+    played rooms: 2 change(s) level_3__r4c0/out_teleporter_0_64 (16,64)->(0,64); level_3__r4c0/in_L111_304_176 (16,64)->(0,64)
+seedling_playthrough/AP_14089154938208861744 slot 1 wasm: arm vanilla · DELIVERS 116 rooms · 640 exits
+    patched map: 2 change(s) level_3__r4c0/out_teleporter_0_64 (16,64)->(0,64); level_3__r4c0/in_L111_304_176 (16,64)->(0,64)
+    played rooms: 2 change(s) level_3__r4c0/out_teleporter_0_64 (16,64)->(0,64); level_3__r4c0/in_L111_304_176 (16,64)->(0,64)
+seedling_playthrough_maze/AP_1 slot 1 js: arm none · delivers nothing (built-in map) · 322 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: no flash_panel
+seedling_playthrough_maze/AP_1 slot 1 wasm: arm none · delivers nothing (built-in map) · 322 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: no flash_panel
+seedling_sphere_room/AP_1 slot 1 js: arm atlas · delivers nothing (built-in map) · 1 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: transport: the Seedling JS runtime (seedlingDemo/jsRuntime.html) — no wasm build is consulted · capability: the JS runtime declares apitem · generated: no generated-room census was supplied — the vani
+seedling_sphere_room/AP_1 slot 1 wasm: arm atlas · delivers nothing (built-in map) · 1 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: transport: wasm transport, build page seedling_bot_ap_p4h/game.html · capability: build seedling_bot_ap_p4h declares apitem · generated: no generated-room census was supplied — the vanilla facts decid
+seedling_spiral_room/AP_1 slot 1 js: arm atlas · delivers nothing (built-in map) · 2 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: transport: the Seedling JS runtime (seedlingDemo/jsRuntime.html) — no wasm build is consulted · capability: the JS runtime declares apitem · generated: no generated-room census was supplied — the vani
+seedling_spiral_room/AP_1 slot 1 wasm: arm atlas · delivers nothing (built-in map) · 2 exits
+    patched map: 0 change(s) 
+    played rooms: 0 change(s) 
+    why: transport: wasm transport, build page seedling_bot_ap_p4h/game.html · capability: build seedling_bot_ap_p4h declares apitem · generated: no generated-room census was supplied — the vanilla facts decid

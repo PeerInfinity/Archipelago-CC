@@ -1,0 +1,18 @@
+[31m     [31m×[31m 'presets/seedling_er/AP_1/AP_1_rules.j…'[39m[33m 569[2mms[22m[39m
+[31m     [31m×[31m 'presets/seedling_playthrough/AP_1/AP_…'[39m[33m 557[2mms[22m[39m
+[31m     [31m×[31m 'presets/seedling_playthrough/AP_14089…'[39m[33m 468[2mms[22m[39m
+[31m     [31m×[31m a delivered set: its records by position, the rest of the document kept[39m[32m 9[2mms[22m[39m
+[31m     [31m×[31m the map first, then the delivery; and the delivery first, then the map[39m[33m 1844[2mms[22m[39m
+[31m     [31m×[31m the same rooms through the helper[39m[32m 1[2mms[22m[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 6 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m frontend/modules/flashPanel/playedMapDocument.test.js[2m > [22mthe app's landings are the played rooms' own[2m > [22m'presets/seedling_er/AP_1/AP_1_rules.j…'
+[41m[1m FAIL [22m[49m frontend/modules/flashPanel/playedMapDocument.test.js[2m > [22mthe app's landings are the played rooms' own[2m > [22m'presets/seedling_playthrough/AP_1/AP_…'
+[41m[1m FAIL [22m[49m frontend/modules/flashPanel/playedMapDocument.test.js[2m > [22mthe app's landings are the played rooms' own[2m > [22m'presets/seedling_playthrough/AP_14089…'
+[31m[1mAssertionError[22m: the delivered rooms move a landing (else this row proves nothing): expected 0 to be greater than 0[39m
+[41m[1m FAIL [22m[49m frontend/modules/flashPanel/playedMapDocument.test.js[2m > [22mplayedMapDocument[2m > [22ma delivered set: its records by position, the rest of the document kept
+[31m[1mAssertionError[22m: expected { tile_size: 16, levels: [ { …(2) } ] } to deeply equal { tile_size: 16, levels: [ { …(2) } ] }[39m
+[41m[1m FAIL [22m[49m frontend/modules/flashPanel/playedMapDocument.test.js[2m > [22mthe panel hands the binding the played rooms' table[2m > [22mthe map first, then the delivery; and the delivery first, then the map
+[31m[1mAssertionError[22m: expected 16 to be +0 // Object.is equality[39m
+[41m[1m FAIL [22m[49m frontend/modules/flashPanel/playedMapDocument.test.js[2m > [22mthe panel hands the binding the played rooms' table[2m > [22mthe same rooms through the helper
+[31m[1mAssertionError[22m: expected 16 to be +0 // Object.is equality[39m
+[2m      Tests [22m [1m[31m6 failed[39m[22m[2m | [22m[1m[32m9 passed[39m[22m[90m (15)[39m

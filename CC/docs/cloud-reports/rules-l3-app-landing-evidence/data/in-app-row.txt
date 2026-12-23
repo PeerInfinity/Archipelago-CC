@@ -1,0 +1,10 @@
+# in-app row; port 8000 = this slice, port 8123 = base code + the row
+plain 1: [PROGRESS 1/1] seedling-js-runtime-app-move-lands-on-door PASSED 8.5s
+plain 2: [PROGRESS 1/1] seedling-js-runtime-app-move-lands-on-door PASSED 10.7s
+plain 3: [PROGRESS 1/1] seedling-js-runtime-app-move-lands-on-door PASSED 10.8s
+plain 4: [PROGRESS 1/1] seedling-js-runtime-app-move-lands-on-door PASSED 9.8s
+plain 5: [PROGRESS 1/1] seedling-js-runtime-app-move-lands-on-door PASSED 11.1s
+bundled 1: [PROGRESS 1/1] seedling-js-runtime-app-move-lands-on-door PASSED 20.6s
+bundled 2: [PROGRESS 1/1] seedling-js-runtime-app-move-lands-on-door PASSED 18.3s
+BASE: [PROGRESS 1/1] seedling-js-runtime-app-move-lands-on-door FAILED 14.9s
+BASE: Assertion mismatch for "a move through the door lands on the door's own landing": expected "3:0,64", got "3:16,64"

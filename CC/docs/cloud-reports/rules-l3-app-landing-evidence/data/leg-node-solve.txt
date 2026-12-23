@@ -1,0 +1,5 @@
+# bare pass in node, delivered rooms, no items
+== base legs
+ROW {"id":48,"key":"level_3__r4c0 <- in_L111_304_176 -> exit:out_teleporter_0_64","level":3,"arrive":[16,64],"goal":"level_3__r4c0 -> level_111","kind":"exit","pitSiblings":0,"mapped":"reach-exit","outcome":"refused","refusalKind":"refusal","err":"wasm-arrival-solve: arrival-inside-solid — the run's box
+== head legs
+ROW {"id":48,"key":"level_3__r4c0 <- in_L111_304_176 -> exit:out_teleporter_0_64","level":3,"arrive":[0,64],"goal":"level_3__r4c0 -> level_111","kind":"exit","pitSiblings":0,"mapped":"reach-exit","outcome":"solved","producer":"solver","ticks":12,"verbs":["step-off","walk"],"end":{"level":111,"x":296,"y"
