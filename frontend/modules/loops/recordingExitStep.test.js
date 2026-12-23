@@ -7,6 +7,7 @@
  * A → B → D; A is left by hand, the block under test is B, at queue index 1.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flatStepPrices } from '../mazeRoom/mazeStepCharge.fixtures.js';
 
 const held = vi.hoisted(() => ({ ls: null }));
 vi.mock('./loopStateSingleton.js', () => ({ default: new Proxy({}, {
@@ -96,7 +97,7 @@ beforeEach(async () => {
   p = new MazeRoomUI(null, {});
   p.render = noop;
   p._isLoopModeActive = true;
-  p._perTileMoveCost = () => 3;
+  flatStepPrices({ tile: 3 });
 
   const [text, button] = [element(), element()];
   els = { '#loop-feedback-banner': element(), '#loop-state-banner': element(), '#loop-playback-stopped': element({ span: text, button }), '#loop-playback-stopped button': button, text, button };
@@ -749,14 +750,14 @@ describe('the maze walks by itself on a Record block (⚖ the maintainer 2026-12
     expect([gs.getCurrentRegion(), recorded(), mode(), ls._queuePausedUntilReset]).toEqual(['C', '', 'record', true]);
   });
 
-  it('a walked step is only written down: it runs once, costs what it cost, and a check on the way is told once', () => {
+  it('a walked step is only written down: it runs once, costs what a key press costs, and a check on the way is told once', () => {
     atB('record');
     const stepped = vi.spyOn(p, '_executeMoveAction');
     const mana = gs.getCurrentMana();
     botWalk(4, 2);
     run(3000);
     const spent = mana - gs.getCurrentMana();
-    expect([at(), list(), p._mazeQueue.cursor, stepped.mock.calls.length, spent]).toEqual(['B 4,2', Array(3).fill('E completed'), 3, 0, 0]);
+    expect([at(), list(), p._mazeQueue.cursor, stepped.mock.calls.length, spent]).toEqual(['B 4,2', Array(3).fill('E completed'), 3, 0, 3 * 3]);
   });
 
   it('a step the walker is refused is not written down', () => {
