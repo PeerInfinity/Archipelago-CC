@@ -424,7 +424,7 @@ export class MazeRoomUI {
             crossGate: (crossing) => this._crossGate()?.(crossing) ?? true,
             // a walk the loop queue drives is the queue's own: its exit is never refused
             exitGate: () => (this._loopsDrivenAction ? null : this._exitGate()),
-            onRegionCross: (crossing) => this._onVisualizerRegionCross(crossing),
+            onRegionCross: (crossing, beforeStep) => this._onVisualizerRegionCross(crossing, beforeStep),
             onStep: (world, before, after, walked) => {
                 this._noteWalkedStep(walked);
                 this._reportOpenedObstacles(world, before, after);
@@ -1277,7 +1277,7 @@ export class MazeRoomUI {
     _closeVisitHere() {
         const told = this._crossingBeforeStep;
         this._crossingBeforeStep = null;
-        if (told) this._noteWalkedStep({ input: told.beforeStep, crossing: told });
+        if (told) this._noteWalkedStep(told);
         this._finalizeVisitOnExit(null);
     }
 
@@ -3347,9 +3347,9 @@ export class MazeRoomUI {
      * crossed into another AP region of the same world. Same publish as a
      * keyboard `cross` — the walk itself never pauses, the world is the same.
      */
-    _onVisualizerRegionCross(crossing) {
+    _onVisualizerRegionCross(crossing, beforeStep = null) {
         this.currentRegionId = crossing.targetRegion;
-        this._crossingBeforeStep = crossing.beforeStep ? crossing : null;
+        this._crossingBeforeStep = beforeStep ? { input: beforeStep, crossing } : null;
         try {
             this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(crossing), { initialTarget: 'bottom' });
         } finally { this._crossingBeforeStep = null; }
