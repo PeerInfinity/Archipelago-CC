@@ -288,11 +288,12 @@ export function askCarrier(reg, slot, payload) {
 /**
  * The region's location names against the ones the payload carries, both
  * ways: a carried name the document lacks is dangling; a document location
- * the payload lacks is one whose check cannot fire from this room.
+ * the payload lacks is one whose check cannot fire from this room. `earnedHere`
+ * are the events the region holds a CREDIT of: a room may carry them, need not.
  */
-function locationCrossCheck(region, carried, docNames) {
+function locationCrossCheck(region, carried, docNames, earnedHere = []) {
     const out = [];
-    const docSet = new Set(docNames);
+    const docSet = new Set([...docNames, ...earnedHere]);
     const carriedSet = new Set(carried);
     for (const name of carriedSet) {
         if (!docSet.has(name)) {
@@ -409,9 +410,11 @@ function computeEntryIssues(player, region, entry, docRegion) {
     const docExits = (Array.isArray(docRegion.exits) ? docRegion.exits : [])
         .map((e) => e?.name).filter((n) => typeof n === 'string');
     // ⛓ rules-near-side-fixes: an event's CREDIT (`credit_of`, a second place to earn the same flag) is no check of its own.
-    //   Its event fires at its own location, and every runtime reads that one (`runtimeEventsOf` skips credits), so no payload
-    //   carries a credit and none is asked to.
-    const docLocations = (Array.isArray(docRegion.locations) ? docRegion.locations : [])
+    //   What is reported is always the event's own name (`runtimeEventsOf` skips credits), so no payload carries a credit and
+    //   none is asked to. ⛓ rules-pole-credits: a room that holds the credit MAY report the event itself (a struck pole does).
+    const regionLocations = Array.isArray(docRegion.locations) ? docRegion.locations : [];
+    const earnedHere = regionLocations.map((l) => l?.credit_of).filter((n) => typeof n === 'string');
+    const docLocations = regionLocations
         .filter((l) => l?.credit_of === undefined)
         .map((l) => l?.name).filter((n) => typeof n === 'string');
     const exitSpellings = (name) => apExitNameCandidates(region, name);
@@ -455,7 +458,7 @@ function computeEntryIssues(player, region, entry, docRegion) {
     else if (locations.absent) unchecked.locations = 'absent';
     else if (locations.notCarried) unchecked.locations = 'notCarried';
     else {
-        issues.push(...locationCrossCheck(region, locations.names, docLocations));
+        issues.push(...locationCrossCheck(region, locations.names, docLocations, earnedHere));
     }
     return { issues, unchecked };
 }
