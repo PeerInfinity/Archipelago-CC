@@ -6069,6 +6069,7 @@ export async function seedlingJsRuntimeShuffledStaircases(tc) {
         tc.log(`[js] ${out.exit}: the original leads to ${out.from.door.targetRegion}, this layout to ${out.to.region} (level ${out.to.level})`);
 
         const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+        const staleLoad = getActivePanelInstance()?._apLoadResult ?? null; // the panel keeps the last row's until the new load lands
         await settingsManager.updateSetting(RUNTIME_KEY, 'js', { persist: false });
         const loaded = tc.waitForEvent('stateManager:rulesLoaded', 30000); // a large preset
         tc.eventBus.publish('files:jsonLoaded', { jsonData: layOutEntrances(committed, '1', layout), selectedPlayerId: '1', sourceName: SHUFFLED_PATH });
@@ -6077,7 +6078,8 @@ export async function seedlingJsRuntimeShuffledStaircases(tc) {
         tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
         const panel = await tc.pollForValue(() => {
             const p = getActivePanelInstance();
-            return p?.transport === 'js' && p.adapter && p.adapter !== staleAdapter && p._initRuntime === 'js' && p._apLoadResult ? p : null;
+            return p?.transport === 'js' && p.adapter && p.adapter !== staleAdapter && p._initRuntime === 'js'
+                && p._apLoadResult && p._apLoadResult !== staleLoad ? p : null;
         }, '[js] the flash panel mounted the JS runtime page and finished its AP load', 40000, 250);
         tc.assertEqual('[js] the AP load is ok (the rooms, laid out, were delivered)', true, panel?._apLoadResult?.ok === true && !!panel._seedlingRealSet);
         if (!panel?._apLoadResult?.ok) return;
