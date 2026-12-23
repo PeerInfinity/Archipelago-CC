@@ -1136,7 +1136,7 @@ function regionIdForCell(cell) {
 // is only a fallback for nodes/old data that never stamped one. Decouples
 // identity (region_id) from geometry (cell) so both drivers flow through one
 // path — see sphere-growth-apworld-integration.md (region-naming).
-function nodeRegionId(node) {
+export function nodeRegionId(node) {
     return node.region_id ?? regionIdForCell(node.cell);
 }
 
