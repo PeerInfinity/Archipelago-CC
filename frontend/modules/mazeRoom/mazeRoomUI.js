@@ -3086,6 +3086,8 @@ export class MazeRoomUI {
                 // optional slot: is a walk under way in `region`? undefined for a region this panel does not show
                 hasGoal: (region) => (region === this.currentRegionId ? !!this._visualizer?.getState().target : undefined),
                 replayActions: (actions, opts) => this._replaySavedActions(actions, opts),
+                // optional slot: false once a replay ended, stopped at a wall or never started
+                isReplaying: () => !!this._replayDriver,
                 // X1: optional slot — lets a collect-policy-driven bot
                 // find detour targets without knowing it drives a maze.
                 listUncollectedConsumables: () => this.listUncollectedConsumables(),
