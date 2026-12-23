@@ -766,19 +766,25 @@
             "id": "maze-cross-gate-loops-replay",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "tile-cross-gate-name: a visit that crosses between two regions of one level is recorded in loop mode and its block played back (Playback, Instant, a custom-queue entry): the block finishes where the recorded moves can be made. An ordinary recording of this kind does not replay (a known problem, pinned as it is). JS view only. Rides `fast`."
+            "_comment": "tile-cross-gate-name: a visit that crosses between two regions of one level is recorded in loop mode and the level's one block played back (Playback, Instant, a custom-queue entry): the whole walk is one recording, and the block finishes (level-blocks1). JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-level-is-one-block",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "level-blocks1 (⚖ the maintainer 2026-12-22): a level of two parts on one Manual block, by key presses over the line, back, over it again and out: no pause, one block under the level's name that lists both parts, the step over the line at 0. Loads its own rules. JS view only. Rides `fast`."
         },
         {
             "id": "maze-exit-gate-refused-changes-nothing",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "tile-refused-exits: on the same small world, an exit cell with a chest and an item is pressed in loop mode with nothing parked: refused, and nothing changes; with loop mode off it is taken. One step that crosses a border and lands on the exit: the crossing counts, the player stays one step before the exit, and once the queue is parked there the next press takes it. JS view only. Rides `fast`."
+            "_comment": "tile-refused-exits: on the same small world, an exit cell with a chest and an item is pressed in loop mode with nothing parked: refused, and nothing changes; with loop mode off it is taken. One step that crosses a border and lands on the exit, on the level's own block: both are taken when the way out is queued, the crossing only when the queue ends at the border (level-blocks1). JS view only. Rides `fast`."
         },
         {
             "id": "maze-exit-gate-recording",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "tile-refused-exits: a visit whose crossing also led onto a refused exit is recorded in loop mode and its block played back (Playback, Instant): the recording says so and the block finishes. JS view only. Rides `fast`."
+            "_comment": "tile-refused-exits: a visit whose last step crosses a border and takes the exit behind it is recorded in loop mode and its block played back (Playback, Instant): the block finishes. JS view only. Rides `fast`."
         },
         {
             "id": "maze-reset-player-level-entrance",
@@ -970,7 +976,7 @@
             "id": "nes-maze-refused-exit-changes-nothing",
             "enabled": true,
             "category": "NES Maze view",
-            "_comment": "nes-maze-rom S12 (⚖ the maintainer 2026-12-16 691fd225, 2026-12-17 452d67bc): an exit the loop-mode gate refuses changes nothing in both views (player, facing, block, AP state); one step that crosses a border and lands on the exit keeps the crossing only, and the next accepted press takes the exit with its checks. Rides `fast`."
+            "_comment": "nes-maze-rom S12 (⚖ the maintainer 2026-12-16 691fd225, 2026-12-17 452d67bc): an exit the loop-mode gate refuses changes nothing in both views (player, facing, block, AP state); one step that crosses a border and lands on the exit, on the level's own block of the Loops queue, takes both, with the exit's checks, and the crossing only when the queue ends at the border (level-blocks1). Rides `fast`."
         },
         {
             "id": "nes-maze-remembered-rock-and-chest",
