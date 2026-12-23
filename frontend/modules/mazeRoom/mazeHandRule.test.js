@@ -506,8 +506,9 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ rules-pole-credits (2026-12-22): RE-RECORDED WITHOUT A BUMP — the same two lines, for the same reason (the certifier's reader).
  * ⛓ lab-hand-rule-landing (2026-12-22): version 7 — the check starts on the linked exit's own tile, where the finished world puts the player, and a saved
  *   result keeps the starts it was checked from and counts only while they are the room's.
+ * ⛓ maze-exit-free-tile (2026-12-22): RE-RECORDED WITHOUT A BUMP — the same two lines (the placer changed; the check never places).
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 7, md5: 'f4ff50da7d7fa683a4c6f85f3b7ed346' });
+const VERIFIER_SOURCE = Object.freeze({ version: 7, md5: 'ef332502fb4e4e3790084af691c8f9b9' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({
