@@ -604,6 +604,16 @@ describe('deriveRequires — R3, what the walk had to be carrying', () => {
         expect(deriveRequires(w, startStateFor(w, ['key_red']), bumped).requires).toEqual(['key_red']);
     });
 
+    it('after a hazard trap a door the walk never came to is not named', () => {
+        // The key held; E and trapped, back on the entrance; S. Without the mark S is read as a step from (1,0) into the door.
+        const w = createWorld(3, 3, { entrance: { x: 0, y: 0 } });
+        setObstacle(w, 1, 1, 'door_red');
+        const walk = moves('E', 'S');
+        expect(deriveRequires(w, startStateFor(w, ['key_red']), walk).requires).toEqual(['key_red']);
+        walk[0].params = { trapped: true };
+        expect(deriveRequires(w, startStateFor(w, ['key_red']), walk)).toEqual({ requires: [], why: null });
+    });
+
     /**
      * ⛔ A `rule`-TYPED GATE IS NOT DERIVABLE AND SAYS SO. `clear_set_type:
      * 'rule'` is a Rule Builder expression against an inventory; there is no

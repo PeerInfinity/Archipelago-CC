@@ -24,7 +24,7 @@ const { LoopUI } = await import('./loopUI.js');
 const { LoopBlockBuilder } = await import('./loopBlockBuilder.js');
 const { _testOnly_clearAll } = await import('./savedQueueStore.js');
 const { makeStubStateManager } = await import('./testHarness.js');
-const { MazeRoomUI, REPLAY_ENDED_IN_ROOM, REPLAY_MISSED_TRAP } = await import('../mazeRoom/mazeRoomUI.js');
+const { MazeRoomUI, REPLAY_ENDED_IN_ROOM } = await import('../mazeRoom/mazeRoomUI.js');
 const { substrateRegistryEntry: mazeEntry } = await import('../mazeRoom/mazeRoomLibrary.js');
 const { _testOnly_resetModuleState } = await import('../mazeRoom/index.js');
 const { moveEntry } = await import('../mazeRoom/mazeKeys.js');
@@ -432,30 +432,43 @@ describe('a moving hazard traps the player: back to the arrival', () => {
       expect(gs.getCurrentMana()).toBe(mana);
     });
 
-    it('a trap the recording has not: Loops is told once, the room is the player\'s, and the key stays, marked', () => {
+    it('a trap the recording has not: the replay goes on with its next step, to the exit', () => {
       beside();
       record('UURRRRRRR');
       replays([moveEntry('N'), { ...moveEntry('N'), params: { refused: true } }, moveEntry('E', 7)]);
       newLoop();
+      const hits = traps();
       run(6000);
-      expect([at(), ls.livePlayRegion(), mode(), line(), tellings()]).toEqual(['B 1,2', 'B', 'playback', `${LINE} [button]`, 1]);
-      expect([p._mazeQueue.isExhausted(), p._mazeQueue.length, p._replayDriver]).toEqual([true, 2, null]);
-      press('RRRRRRR');
+      expect([log, queueState(), line(), tellings(), hits()]).toEqual([['player A>B', 'queue B>D'], DONE, null, 0, 1]);
+      expect(short(p._lastVisitRecording.actions)).toBe('N N!^ E7');
+    });
+
+    it('a trap the recording has not, and the steps end in the room: Loops is told once, the room is the player\'s', () => {
+      beside();
+      record('UURRRRRRR');
+      replays([moveEntry('N'), { ...moveEntry('N'), params: { refused: true } }, moveEntry('E', 3)]);
+      newLoop();
+      const hits = traps();
+      run(6000);
+      expect([at(), hits(), p.message, ls.livePlayRegion(), mode(), line(), tellings()]).toEqual(['B 4,2', 1, REPLAY_ENDED_IN_ROOM, 'B', 'playback', `${LINE} [button]`, 1]);
+      expect([p._mazeQueue.isExhausted(), p._mazeQueue.length, p._replayDriver]).toEqual([true, 5, null]);
+      press('RRRR');
       run(300);
       expect([queueState(), short(p._lastVisitRecording.actions)]).toEqual([DONE, 'N N!^ E7']);
     });
 
-    it('no trap where the recording has one: the replay stops there in the same way, and the key loses its mark', () => {
-      deadEnd();
-      record('URRURRRRRRR');
+    it('no trap where the recording has one: the replay goes on with its next step, and the key loses its mark', () => {
+      beside();
+      record('U_RRRRRRR');
       worlds.B.hazards = [];
       replays();
       newLoop();
+      const hits = traps();
       run(6000);
-      expect([at(), p.message, ls.livePlayRegion(), line(), tellings()]).toEqual(['B 3,0', REPLAY_MISSED_TRAP, 'B', `${LINE} [button]`, 1]);
-      press('DDRRRRR');
+      expect([at(), hits(), p.message, line(), tellings()]).toEqual(['B 8,1', 0, REPLAY_ENDED_IN_ROOM, `${LINE} [button]`, 1]);
+      press('D');
       run(300);
-      expect([queueState(), short(p._lastVisitRecording.actions)]).toEqual([DONE, 'N E2 N S2 E5']);
+      expect([queueState(), short(p._lastVisitRecording.actions)]).toEqual([DONE, 'N null E7 S']);
     });
 
     it('played where every step costs: the replay costs what the recording cost', () => {
@@ -485,7 +498,7 @@ describe('a moving hazard traps the player: back to the arrival', () => {
       gs.currentMana = 12;
       p._replaySavedActions(actions, { instant: isInstant });
       run(900);
-      expect([at(), hits(), p._mazeQueue.length, p._replayDriver, p.message === REPLAY_MISSED_TRAP]).toEqual(['A 1,2', 0, 0, null, false]);
+      expect([at(), hits(), p._mazeQueue.length, p._replayDriver]).toEqual(['A 1,2', 0, 0, null]);
     });
   });
 
@@ -510,15 +523,12 @@ describe('a moving hazard traps the player: back to the arrival', () => {
     expect(p._mazeQueue.length).toBe(0);
   });
 
-  it('a step that brings another replay with it does not end that one', () => {
-    beside();
-    record('UURRRRRRR');
-    newLoop();
-    const other = { onStopped: vi.fn() };
-    vi.spyOn(p, '_executeQueueAction').mockImplementation(() => { p._mazeQueue.clear(); p._loopsReplay = other; return null; });
-    const entry = p._mazeQueue.add({ ...moveEntry('N'), params: { trapped: true } }, p._mazeQueue.cursor);
-    p._mazeQueue.stepOne(p._runEntry);
-    expect([entry.params.trapped, p._loopsReplay, other.onStopped.mock.calls.length]).toEqual([undefined, other, 0]);
+  it('a trap by hand drops what was still pending, and keeps the key', () => {
+    deadEnd();
+    atB('manual');
+    for (const k of 'NEENEE') p._mazeQueue.add(moveEntry(k));
+    for (let n = 0; n < 4; n++) p._mazeQueue.stepOne(p._runEntry);
+    expect([at(), short(p._mazeQueue.getEntries())]).toEqual(['B 1,2', 'N E E N^']);
   });
 });
 

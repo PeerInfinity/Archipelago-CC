@@ -24,8 +24,7 @@
  *
  * A moving hazard that trapped the player at an entry puts them back at the
  * arrival. The entry is kept with `params.trapped`, beside `refused` when it
- * was both: the replay needs the turn, and goes on only through a trap its
- * recording has.
+ * was both: the replay needs the turn, and `deriveRequires` the way back.
  */
 
 import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
