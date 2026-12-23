@@ -2783,8 +2783,8 @@ export const TERMS = Object.freeze([
         area: 'pages',
         plain: 'The saved file that IS a hand-built level — because once you have edited '
             + 'something, a link can no longer describe it.',
-        detail: '**The payload is the construction**: `directives` + `edits`, in that order, '
-            + 'replayed by `?gen=` and by the host\'s `procgenLab:load` on BOTH lab pages. So '
+        detail: '**The payload is the construction**: `directives` + `edits`, in that order (on the '
+            + 'maze page a directive also lists the edits it was made on), replayed by `?gen=` and by the host\'s `procgenLab:load` on BOTH lab pages. So '
             + 'the identity of a level that was directed or edited is a FILE, and the page '
             + 'says so where it states the identity — *"⚠ the URL is NOT a reproduction of '
             + 'this construction — it names the LADDER alone; the PAYLOAD is"*. `?gen=PATH` is '

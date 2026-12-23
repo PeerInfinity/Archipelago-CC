@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "atlas_id": "seedling-26b2a4a2",
+  "atlas_id": "seedling-2fdbeddb",
   "game": "seedling",
   "name": "Seedling — the honest playthrough (rules v1)",
   "description": "GENERATED — do not edit. One region per level for all 116 levels, sub-regions and their crossing rules computed by the Phase-5a reachability analyzer over seedlingSemantics' transcription, with seedlingPlaythroughOverlay supplying the item rulings the transcription refuses and the physics model's own pixel masks supplying the building outlines. Every link is ONE-WAY, because the game has exactly one transition primitive and it is a one-way jump. Regenerate with scripts/procgen/make-seedling-playthrough-rules.mjs.",
-  "provenance": { "generator": "region-marking-tool", "content_hash": "26b2a4a2" },
+  "provenance": { "generator": "region-marking-tool", "content_hash": "2fdbeddb" },
   "tile_space": { "tile_size": 16, "map_source": "ogmo-extract", "map_document": "seedling-map.json" },
   "regions": [
     {
@@ -69,7 +69,7 @@
           "kind": "teleporter",
           "exit_tiles": [[19,11]],
           "entrance_tile": [19,11],
-          "sub_region": "r11c19"
+          "sub_region": "r11c18"
         },
         {
           "exit_id": "in_L1_64_112",
@@ -90,7 +90,7 @@
           "kind": "teleporter",
           "exit_tiles": [[18,11]],
           "entrance_tile": [18,11],
-          "sub_region": "r11c19"
+          "sub_region": "r11c18"
         },
         {
           "exit_id": "in_L13_64_144",
@@ -131,35 +131,19 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r2c13","r6c5","r7c6","r11c19"],
+        "sub_regions": ["r2c13","r6c5","r7c6","r11c18"],
         "internal_exits": [
           {
-            "from": "r11c19",
+            "from": "r11c18",
             "to": "r7c6",
-            "bidirectional": false,
+            "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
-              "rule": "And",
+              "rule": "Or",
               "children": [
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Fire" } }
-                  ]
-                },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    {
-                      "rule": "Has",
-                      "args": { "item_name": "L0 flag 1: breakablerock@288,176 cleared" }
-                    }
-                  ]
-                }
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Fire" } }
               ]
             }
           },
@@ -197,20 +181,6 @@
                     }
                   ]
                 }
-              ]
-            }
-          },
-          {
-            "from": "r7c6",
-            "to": "r11c19",
-            "bidirectional": false,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                { "rule": "Has", "args": { "item_name": "Fire" } }
               ]
             }
           },
@@ -326,21 +296,7 @@
           "kind": "teleporter",
           "exit_tiles": [[0,4]],
           "entrance_tile": [0,4],
-          "sub_region": "r0c4",
-          "access_rule": {
-            "rule": "And",
-            "children": [
-              {
-                "rule": "And",
-                "children": [
-                  { "rule": "Has", "args": { "item_name": "Ghost Sword Fusion" } },
-                  { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                  { "rule": "Has", "args": { "item_name": "Progressive Sword" } }
-                ]
-              },
-              { "rule": "Has", "args": { "item_name": "Progressive Swim" } }
-            ]
-          }
+          "sub_region": "r4c0"
         },
         {
           "exit_id": "out_teleporter_64_0",
@@ -380,16 +336,31 @@
         {
           "exit_id": "in_L111_304_176",
           "kind": "teleporter",
-          "exit_tiles": [[1,4]],
-          "entrance_tile": [1,4],
-          "sub_region": "r0c4"
+          "exit_tiles": [[0,4]],
+          "entrance_tile": [0,4],
+          "sub_region": "r4c0"
         }
       ],
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r0c4","r8c6"],
+        "sub_regions": ["r0c4","r4c0","r8c6"],
         "internal_exits": [
+          {
+            "from": "r0c4",
+            "to": "r4c0",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Swim" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Sword Fusion" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } }
+              ]
+            }
+          },
           {
             "from": "r0c4",
             "to": "r8c6",
@@ -401,6 +372,21 @@
                 { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
                 { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
                 { "rule": "Has", "args": { "item_name": "Fire" } }
+              ]
+            }
+          },
+          {
+            "from": "r4c0",
+            "to": "r8c6",
+            "bidirectional": true,
+            "source": "analyzer",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                { "rule": "Has", "args": { "item_name": "Progressive Swim" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Sword Fusion" } },
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } }
               ]
             }
           },
@@ -1295,11 +1281,11 @@
           "sub_region": "r1c1"
         },
         {
-          "exit_id": "out_stairsdown_112_64",
+          "exit_id": "out_stairsdown_128_112",
           "kind": "teleporter",
-          "exit_tiles": [[7,4]],
-          "entrance_tile": [7,4],
-          "sub_region": "r3c7"
+          "exit_tiles": [[8,7]],
+          "entrance_tile": [8,7],
+          "sub_region": "r1c1"
         },
         {
           "exit_id": "out_stairsup_352_80",
@@ -1360,9 +1346,9 @@
         {
           "exit_id": "in_L17_32_48",
           "kind": "teleporter",
-          "exit_tiles": [[7,3]],
-          "entrance_tile": [7,3],
-          "sub_region": "r3c7"
+          "exit_tiles": [[7,7]],
+          "entrance_tile": [7,7],
+          "sub_region": "r1c1"
         },
         {
           "exit_id": "in_L18_16_16",
@@ -1375,25 +1361,11 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r1c1","r1c9","r3c7","r4c21"],
+        "sub_regions": ["r1c1","r1c9","r4c21"],
         "internal_exits": [
           {
             "from": "r1c1",
             "to": "r1c9",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": { "rule": "Has", "args": { "item_name": "L16 flag 0: rope@32,16 cleared" } }
-          },
-          {
-            "from": "r1c1",
-            "to": "r3c7",
-            "bidirectional": true,
-            "source": "analyzer",
-            "access_rule": { "rule": "Has", "args": { "item_name": "L16 flag 0: rope@32,16 cleared" } }
-          },
-          {
-            "from": "r1c9",
-            "to": "r3c7",
             "bidirectional": true,
             "source": "analyzer",
             "access_rule": { "rule": "Has", "args": { "item_name": "L16 flag 0: rope@32,16 cleared" } }
@@ -1411,9 +1383,6 @@
               ]
             }
           }
-        ],
-        "pruned_sub_regions": [
-          { "sub_region": "r6c8", "index": 4 }
         ]
       }
     },
@@ -1425,7 +1394,7 @@
       "substrate": "flash_seedling",
       "exits": [
         {
-          "exit_id": "in_L16_112_64",
+          "exit_id": "in_L16_128_112",
           "kind": "teleporter",
           "exit_tiles": [[3,3]],
           "entrance_tile": [3,3]
@@ -9341,8 +9310,8 @@
         "one_way": true
       },
       {
-        "from": ["level_16","out_stairsdown_112_64"],
-        "to": ["level_17","in_L16_112_64"],
+        "from": ["level_16","out_stairsdown_128_112"],
+        "to": ["level_17","in_L16_128_112"],
         "one_way": true
       },
       {

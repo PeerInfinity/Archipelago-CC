@@ -1,26 +1,14 @@
 /**
- * In-app test for the Loops region-block M2 "maze Playback departure
- * crossing" fix (session 63).
+ * In-app tests of the maze's Loops blocks.
  *
- * A maze region recording captures only the INTERIOR moves — the
- * exit-crossing move is excluded from _finalizeVisitOnExit's slice (the
- * same shape as textAdventure recordings, which exclude their departure).
- * Before the fix, Playback replayed the interior moves and stopped one
- * tile before the exit, so the region never changed and a parked loops
- * block never departed. The fix threads `departureExitId` into
- * _replaySavedActions → _crossRecordedDeparture, which physically walks
- * the visualizer across the recorded exit tile after the interior replay
- * drains, so _onVisualizerExitCross fires user:regionMove and the region
- * changes.
+ * `maze-bot-block-check-again`: a Bot block in the start room begins with a check. In the second and third loop the check is given
+ * already, and the block ends all the same. Its own world: cloudberry_maze_mix_worldgen, generated with mana in the start room.
  *
- * This test exercises the fix through the REAL components the unit tests
- * (which stub the visualizer) cannot: the live pathfinder + tick loop,
- * the real onExitCross callback, and the real gameState region
- * transition. It replays a recording carrying a departure exit id and
- * asserts the player physically crosses that exit so the region changes —
- * and that the visit the crossing produces is itself an interior-only
- * recording carrying the same departure id (the record→playback shape,
- * closing the round-trip).
+ * `maze-record-playback-crosses-exit`: a recording whose last step goes onto the exit is replayed through the real substrate
+ * controller, and the region changes through the real dispatcher, gameState and procgen region load.
+ *
+ * `maze-playback-leaves-into-another-game`: the exit leads to an Omsi room, which loads nothing in the maze panel. The playback
+ * ends with the room all the same: by its last step, and by a step in the middle, whose rest is dropped.
  *
  * Reuses the omsi_substrate_test preset (two maze regions + omsi) — the
  * same fixture the maze consumable-tile suite stands in. region_0_0's
@@ -30,31 +18,36 @@
 
 import { registerTest } from '../testRegistry.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
+import { findPath, stepsToActions } from '../../mazeRoom/mazeAutopather.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
+import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { buildContext } from '../../tutorials/tutorialContext.js';
+import discoveryStateSingleton from '../../discovery/singleton.js';
 import {
     OMSI_TEST_PRESET_PATH,
     OMSI_TEST_MAZE_REGION,
+    OMSI_TEST_REGION,
     moveToRegion,
     readCurrentRegion,
     eventually,
 } from '../../omsiSubstrateWrapper/test-helpers.js';
 
 /** Load the preset and stand in a maze region with a live panel + world. */
-async function enterMazeRegion(testController) {
+async function enterMazeRegion(testController, region = OMSI_TEST_MAZE_REGION) {
     testController.log('Loading omsi_substrate_test preset (2 maze regions + omsi)…');
     await testController.loadRulesFromFile(OMSI_TEST_PRESET_PATH);
     await testController.stateManager.pingWorker('after-rules-load', 3000);
     testController.reportCondition('rules loaded', true);
 
     testController.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
-    moveToRegion(OMSI_TEST_MAZE_REGION, null);
+    moveToRegion(region, null);
 
     const panel = await testController.pollForValue(
         () => {
             const p = getPanelInstance();
-            return (p?.world && p.currentRegionId === OMSI_TEST_MAZE_REGION) ? p : null;
+            return (p?.world && p.currentRegionId === region) ? p : null;
         },
-        `maze panel mounted with a world in ${OMSI_TEST_MAZE_REGION}`,
+        `maze panel mounted with a world in ${region}`,
         15000, 250);
     testController.reportCondition('maze panel active with a world', !!panel?.world);
     return panel?.world ? panel : null;
@@ -87,18 +80,13 @@ async function playbackCrossesRecordedExit(testController) {
         + `at (${exit.exit.x},${exit.exit.y}) → '${exit.targetRegion}'`);
     testController.assertEqual('start in the recorded region', startRegion, readCurrentRegion());
 
-    // Replay a recording carrying the departure exit id. The recording
-    // excludes the exit-crossing move (empty interior here is the degenerate
-    // shape), so the fix's departure step is what must cross: after the
-    // interior replay drains, _crossRecordedDeparture ISSUES the region
-    // transition directly (mirroring textAdventure) rather than re-walking
-    // the visualizer — which would double-walk the region from the
-    // visualizer's stale entrance position. We assert the region actually
-    // changes through the real substrate controller, dispatcher, gameState
-    // and procgen region load.
+    // The steps from here onto the exit, as a visit by hand would have been recorded.
+    const way = stepsToActions(findPath(panel.world, pos, { kind: 'tile', x: exit.exit.x, y: exit.exit.y }, { inventory: new Set() })?.steps);
+    testController.assertEqual('there is a way to the exit', true, way.length > 0);
+    if (!way.length) return testController.getOverallResult();
     refillMana();
     const controller = panel.getPlaybackController();
-    const started = controller.replayActions([], { departureExitId: exit.id });
+    const started = controller.replayActions(way, { departureExitId: exit.id });
     testController.assertEqual('replayActions accepted the recording', true, !!started);
 
     const crossed = await eventually(testController,
@@ -109,8 +97,7 @@ async function playbackCrossesRecordedExit(testController) {
         testController.log(`DIAG: current region '${readCurrentRegion()}', expected '${exit.targetRegion}'`);
     }
     testController.assertEqual(
-        'replaying the recording crossed the recorded exit so the region changed '
-        + '(the M2 Playback departure-crossing fix)', true, !!crossed);
+        'the last recorded step crossed the exit, so the region changed', true, !!crossed);
 
     return testController.getOverallResult();
 }
@@ -118,11 +105,8 @@ async function playbackCrossesRecordedExit(testController) {
 registerTest({
     id: 'maze-record-playback-crosses-exit',
     name: 'Maze: replaying a recording crosses its recorded exit',
-    description: 'Replays a recording carrying a departure exit id in a maze region '
-               + 'and asserts the region changes through the real substrate '
-               + 'controller / dispatcher / gameState — the M2 Playback '
-               + 'departure-crossing fix (issue the transition after the interior '
-               + 'replay drains, without re-walking the visualizer).',
+    description: 'Replays a recording whose last step goes onto the exit of a maze region and asserts that the region '
+               + 'changes through the real substrate controller / dispatcher / gameState.',
     testFunction: playbackCrossesRecordedExit,
     category: 'Maze block modes',
     enabled: false, // off by default — runs only in the test-substrates mode
@@ -255,6 +239,134 @@ registerTest({
                + 'while parked on a Manual block drains the shared pool through the '
                + "maze's own per-tile charging (loops' livePlayRegion() consult).",
     testFunction: parkedLivePlayDrains,
+    category: 'Maze block modes',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+const MANA_MAZE_PRESET = './presets/cloudberry_maze_mix_worldgen/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+
+async function botBlockCheckAgain(tc) {
+    const L = (await import('../../loops/loopStateSingleton.js')).default;
+    const gs = getGameStateSingleton();
+    const ctx = buildContext({ eventBus: tc.eventBus });
+    const [autoRestart, speed] = [L.autoRestartQueue, L.gameSpeed];
+    let ends = 0;
+    const ended = (d) => { if (d?.reason === 'queueEnd') ends += 1; };
+    const p = () => getPanelInstance();
+    try {
+        await ctx.setSetting(MAZE_VIEW_SETTING, 'js');
+        if (gs.isLoopModeActive) gs.setLoopModeActive(false); // so that Loop mode on says the load is through
+        await tc.loadRulesFromFile(MANA_MAZE_PRESET);
+        await tc.stateManager.pingWorker('after-rules-load', 5000);
+        const loopOn = await tc.pollForCondition(() => gs.isLoopModeActive === true, 'the world turns Loop mode on', 15000, 50);
+        tc.reportCondition('the world turns Loop mode on', !!loopOn);
+        if (!loopOn) return tc.getOverallResult();
+        await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
+        for (const [region, data] of tc.stateManager.getStaticData().regions) {
+            discoveryStateSingleton.discoverRegion(region);
+            for (const exit of data.exits ?? []) discoveryStateSingleton.discoverExit(region, exit.name);
+        }
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+        const { centralRegistry } = await import('../../../app/core/centralRegistry.js');
+        const start = centralRegistry.getPublicFunction('procgenPlayer', 'getResolvedStartRegion')?.();
+        const home = await tc.pollForCondition(() => !!p()?.world && p().currentRegionId === start && gs.getCurrentRegion() === start && p().externalInventory !== null, `the player is in the start room ${start}`, 15000, 50);
+        tc.reportCondition(`the player is in the start room ${start}`, !!home);
+        if (!home) return tc.getOverallResult();
+        tc.assertEqual('the room was generated with mana, so its solver is the maze', 'true delegation', `${p().world.manaEnabled} ${L.regionSolver(start)}`);
+        const exit = pickExit(p().world);
+        const check = [...(p().world.itemLocationNames ?? [])].map(([key, name]) => ({ name, x: Number(key.split(',')[0]), y: Number(key.split(',')[1]) }))
+            .find((c) => findPath(p().world, p().state.player_pos, { kind: 'tile', x: c.x, y: c.y }, { inventory: new Set() })?.steps?.length > 0);
+        tc.reportCondition(`the room holds a check in reach (${check?.name}) and leads to another maze (${exit?.targetRegion})`, !!check && !!exit);
+        if (!check || !exit) return tc.getOverallResult();
+        const given = () => (tc.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []).includes(check.name);
+        tc.assertEqual('nobody has given the check yet', false, given());
+
+        L.setAutoRestartQueue(false);
+        L.setGameSpeed(100);
+        L.clearQueue();
+        gs.maxMana = gs.currentMana = 5000; // no walk here runs out
+        gs.addLocationCheck(check.name, start);
+        gs.updatePath(exit.targetRegion, exit.id, start);
+        L.setBlockMode(start, 1, 'bot');
+        tc.assertEqual('the queue begins with the check, on Bot', 'locationCheck bot', `${L.getActionQueue().find((a) => a.type !== 'regionMove' || a.sourceRegion)?.type} ${L.getBlockMode(start, 1)}`);
+        tc.eventBus.subscribe('loopState:queueCompleted', ended, 'tests');
+        for (let loop = 1; loop <= 3; loop++) {
+            const before = ends;
+            if (loop === 1) L.startProcessing(); else L.restartFromStart({ autoStart: true });
+            const done = await tc.pollForCondition(() => ends > before && gs.getCurrentRegion() === exit.targetRegion, `loop ${loop}: the queue is done`, 15000, 25);
+            tc.reportCondition(`loop ${loop}: the queue is done, the player is in ${exit.targetRegion}${done ? '' : ` (at ${gs.getCurrentRegion()} ${p().state?.player_pos?.x},${p().state?.player_pos?.y}, step ${L.currentActionIndex})`}`, !!done);
+            await tc.stateManager.pingWorker(`loop-${loop}`, 3000);
+            tc.assertEqual(`loop ${loop}: the check is given, no step is left open`, 'true false', `${given()} ${!!p()._loopsDrivenAction}`);
+            if (!done) break;
+        }
+    } catch (error) {
+        tc.reportCondition(`error-free: ${error.message}`, false);
+    } finally {
+        tc.eventBus.unsubscribe('loopState:queueCompleted', ended);
+        L.stopProcessing();
+        L.setAutoRestartQueue(autoRestart);
+        L.setGameSpeed(speed);
+        L.clearQueue();
+        p()?._visualizer?.stop();
+        gs.setLoopModeActive(false);
+        await ctx.restoreSettings();
+        ctx.dispose();
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'maze-bot-block-check-again',
+    name: 'Maze: a Bot block that begins with a check ends in every loop',
+    description: 'A committed world generated with mana. The start room\'s Bot block begins with a check and goes on to the next room. In the '
+               + 'second and third loop the check is given already: the walk goes to its cell, the block ends, and the queue is done.',
+    testFunction: botBlockCheckAgain,
+    category: 'Maze block modes',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+async function playbackIntoAnotherGame(testController) {
+    const room = 'region_1_0'; // its exit_0 leads to the Omsi room
+    for (const [how, instant, more] of [['by the last step', false, []], ['in the middle', false, ['back']], ['in the middle, Instant', true, ['back']]]) {
+        const panel = await enterMazeRegion(testController, room);
+        if (!panel) return testController.getOverallResult();
+        const exit = [...panel.world.exits.values()].find((e) => e.targetRegion === OMSI_TEST_REGION);
+        const steps = findPath(panel.world, panel.state.player_pos, { kind: 'tile', x: exit.x, y: exit.y }, { inventory: new Set() })?.steps ?? [];
+        const back = more.length ? stepsToActions([...steps].reverse()) : [];
+        testController.reportCondition(`${how}: there is a way to the exit (${steps.length} cells)`, steps.length > 1);
+        if (steps.length < 2) return testController.getOverallResult();
+        refillMana();
+        const moves = [];
+        // A `resync` is no move: each embedded game that gets ready has the player's room announced again.
+        let announced = 0;
+        const heard = (d) => { if (d?.resync) announced += 1; else moves.push(d?.newRegion); };
+        testController.eventBus.subscribe('gameState:regionChanged', heard);
+        let stops = 0;
+        try {
+            const actions = [...stepsToActions(steps), ...back];
+            panel.getPlaybackController().replayActions(actions, { departureExitId: exit.exit_id, instant, onStopped: () => { stops += 1; } });
+            // One such announcement on purpose, so that every run has it: at normal speed it comes while the recording plays.
+            testController.eventBus.publishAs('iframe:appReady', { iframeId: 'another-game-is-ready', timestamp: Date.now() }, 'iframeAdapter');
+            testController.reportCondition(`${how}: premise, the room was announced again`, announced > 0);
+            const out = await eventually(testController, () => readCurrentRegion() === OMSI_TEST_REGION && !panel._replayDriver, `${how}: out, and the playback is over`, 15000);
+            testController.assertEqual(`${how}: out, and the playback is over`, true, !!out);
+            await new Promise((r) => { setTimeout(r, 1000); }); // the rest would play in this time
+            testController.assertEqual(`${how}: one move, nothing left to play`, `${OMSI_TEST_REGION}, 0`,
+                `${moves.join(' ')}, ${panel._mazeQueue.length - panel._mazeQueue.cursor}`);
+            testController.reportCondition(`${how}: no word of a stop (${panel.message})`, stops === 0 && !/Replay stopped/.test(panel.message ?? ''));
+        } finally {
+            testController.eventBus.unsubscribe('gameState:regionChanged', heard);
+        }
+    }
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'maze-playback-leaves-into-another-game',
+    name: 'Maze: a playback that leaves into another game\'s room is over there',
+    description: 'Plays a recording out of a maze whose exit leads to an Omsi room: by its last step, and by a step in the middle (normal and '
+               + 'Instant). The player moves once, the rest is dropped, and the maze says nothing of a playback that stopped.',
+    testFunction: playbackIntoAnotherGame,
     category: 'Maze block modes',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

@@ -31,6 +31,7 @@
  * driven that way.
  */
 
+import { gateReportRows } from './mazeGateRules.js';
 import { exitPocketRefusalOf } from './mazeExitPocket.js';
 import { classifyDocument } from '../presets/documentBundle.js';
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
@@ -51,7 +52,7 @@ import { slotName } from './mazeLibraryEntry.js';
 import { drawWorld, plainView } from './mazeRoomRender.js';
 import { drawRoomExtras } from './mazeLabExtras.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
-import { MazeAtlasDerivationError, deriveExportAtlasOf, emptyMazeOverlay } from './mazeAtlasDerivation.js';
+import { MazeAtlasDerivationError, deriveExportAtlas, deriveExportAtlasOf, emptyMazeOverlay } from './mazeAtlasDerivation.js';
 import { interiorExitCount } from './mazeLibraryEntry.js';
 import {
     LIBRARY_FIELDS, ROOM_FIELDS, SET_OP_KINDS as MAZE_SET_OP_KINDS, blankMazeRoomPayload,
@@ -485,6 +486,8 @@ export function mazeSetBindings({
          * makes rather than a silence.
          */
         sourceKind: () => 'record',
+        /** The gates in the way, one row each: the REPORT box prints rows, and never the compile's own notes. */
+        reportRows: (_record, report) => gateReportRows(report?.report),
         drawRoomStill,
         /**
          * ⛓⛓⛓ **ADD ROOM, AND THE WHOLE OP IS THE BINDING'S** (EDITOR v3 E6b).
@@ -926,12 +929,13 @@ export function worldSetBindings({
             validateForDownload: (session) => validateWorldForDownload(session, parts),
             deriveAtlasOf: (record, d) => deriveWorldAtlasOf(record, {
                 deps: d ?? deps,
-                parts: withWorldRoomNumbers(record, parts),
+                parts: gatedParts(record, parts).parts,
             }),
             rulesJsonOf: (session, d, { compileRegionAtlas } = {}) => {
                 // ⛓ F1 (⚖ the maintainer 920710cc): a world holding a maze room with interior exits is refused by name too
                 for (const span of partSpans(session.record(), parts)) refuseInterior(span.record?.library?.entries);
-                return worldRulesJsonOf(session, d ?? deps, { compileRegionAtlas, parts, gameName, compileOptions });
+                const gated = gatedParts(session.record(), parts);
+                return gated.noted(worldRulesJsonOf(session, d ?? deps, { compileRegionAtlas, parts: gated.parts, gameName, compileOptions }));
             },
             /**
              * ⛓⛓⛓ **A ROOM CLOSES INTO ITS OWN PART, THROUGH THE PART'S OWN
@@ -1055,9 +1059,9 @@ export function worldSetBindings({
          * the refusal: whether a `rules.json` may be exported is `reportOver`'s
          * alone.
          */
-        reportRows: (record, report) => worldPartReportRows(record, parts, deps, {
+        reportRows: (record, report) => [...gateReportRows(report?.report), ...worldPartReportRows(record, parts, deps, {
             derivedParts: report?.derivedParts ?? null,
-        }),
+        })],
         /** ⛓ …and the identity line names the parts, where a set names its overlay. */
         identityOf: (record) => `${parts.length} part(s): ${parts
             .map((p) => `${p.id} (${p.kind}, ${p.bounds(partRecordOf(record, p)).w} room(s))`)
@@ -1102,6 +1106,25 @@ const withWorldRoomNumbers = (record, parts) => partSpans(record, parts).map(({ 
         }
     },
 }));
+
+/**
+ * ⛓ lab-item-rules (⚖ the maintainer 2026-12-23) — the parts, a maze part's atlas with its items' gates (`mazeGateRules.js`),
+ * the world's own links counted as ways into its rooms. REPORT, the world's rules and the all-maze download all derive
+ * through it. `noted` adds REPORT's lines to a compile report; the all-maze download leaves them out, because the lab's
+ * message there counts `maze_notes` and explains them as doors on one tile. The door lists read no rule and don't need it.
+ */
+const gatedParts = (record, parts) => {
+    const notes = [];
+    const gated = withWorldRoomNumbers(record, parts).map((part) => (part.kind !== 'region-library' ? part : { ...part, deriveAtlasOf: (own, d) => {
+        const derived = part.deriveAtlasOf(own, d);
+        const end = (e) => (e.part === part.id ? [e.room, e.exit] : [-1, '']);
+        const links = [...(own.overlay?.links ?? []), ...(record.world.links ?? []).map((l) => ({ ...l, from: end(l.from), to: end(l.to) }))];
+        const out = deriveExportAtlas(derived.atlas, own.library.entries, { ...own.overlay, links }, { gatesOnly: true });
+        notes.push(...out.notes.map((n) => ({ ...n, region_id: `${part.id}.${n.region_id}` })));
+        return { ...derived, atlas: out.atlas };
+    } }));
+    return { parts: gated, noted: (out) => { if (Array.isArray(out.report?.maze_notes)) out.report.maze_notes.push(...notes); return out; } };
+};
 
 /** ⛓ lab-maze-small-fixes — what the maze lab says when a room's CLOSE is refused (`mazeCloseRefusal.js`). */
 function closeRefusalText(error, setSession, roomSession, room, shown = room) {
@@ -1480,7 +1503,7 @@ export function worldAllMazeRulesJson(session, deps, {
     for (const span of partSpans(session.record(), parts)) refuseInterior(span.record?.library?.entries);
     return worldRulesJsonOf(session, deps, {
         compileRegionAtlas,
-        parts,
+        parts: gatedParts(session.record(), parts).parts,
         gameName,
         compileOptions: { sidecarFlavor: MAZE_SUBSTRATE, mazeProjection },
         /**

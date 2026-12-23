@@ -18,6 +18,7 @@ carried out. Anything else raises Unreadable, and the caller keeps the rule it h
 - values.py: values that depend on the state
 - plain.py: values that don't
 - source.py: the source of a function
+- held_items.py: a finished rule in shapes that need only the held items (for the goal)
 """
 
 from ..custom_rules import Unreadable

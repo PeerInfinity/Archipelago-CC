@@ -9,8 +9,10 @@
  * column 32, `Dungeon1/1.oel`). `Player.as:1456` starts the drown on water without `canSwim` (10 frames,
  * `drownTimerMax`, `:312`), and the walk is 0.8 px/frame (`dMS`, `:73`). The rock is staged CLEARED (`{3,1}`:
  * `BreakableRock.check` removes it, `BreakableRock.as:50`), so the water is the one variable:
- *   l3-noswim   boot [2,4] (32,64), nothing held, hold LEFT: the door is never touched (the rules are LOOSER)
+ *   l3-noswim   boot on the dry lane, nothing held, hold LEFT: the door is never touched (the rules are LOOSER)
  *   l3-swim     the same with the Conch (the control): the door takes the player to L111
+ * ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): the delivered room's west part stands one tile right now — the rock is
+ * `breakablerockghost@16,64`, the water tile [2,4], and the tapes boot on [3,4] (48,64); the same question, one tile over.
  * (`probe-seedling-l3-water-door.mjs` measured the same pair, never asserted: CI run 40425654108, dry 0/3, wet 3/3.)
  *
  * PART D — "Level 025 - Chest" (`chest@96,96`, tag 0) on the CURRENT build, where the AP delivery writes it as an
@@ -46,7 +48,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..');
 /** Where L3's `out_teleporter_0_64` leads (`to="111"`). */
 export const L3_DOOR_TO = 111;
-/** L3's `breakablerockghost@0,64` persistence slot, staged cleared. */
+/** L3's `breakablerockghost@16,64` persistence slot, staged cleared. */
 export const L3_GHOST_ROCK = { level: 3, tag: 1 };
 /** "Level 025 - Chest": its persistence slot. */
 export const L25_CHEST = '25,0';
@@ -61,8 +63,8 @@ export function tailTapes() {
         name: `certifier-tail-${name}`, description: `probe-seedling-certifier-tail: ${name}`,
         boot, grants: items.length ? [{ level: boot.level, items }] : [], tick_count: ticks, inputs,
     });
-    const rock = [{ ...L3_GHOST_ROCK, note: 'breakablerockghost@0,64 staged broken: the water is the one variable' }];
-    const l3 = { level: 3, x: 32, y: 64 };
+    const rock = [{ ...L3_GHOST_ROCK, note: 'breakablerockghost@16,64 staged broken: the water is the one variable' }];
+    const l3 = { level: 3, x: 48, y: 64 };
     const l3Inputs = [{ key: 'left', from: 0, to: 240 }];
     // From (128,32): W one tile onto column 7, S down column 7 to row 6, then W onto the apitem's tile.
     const mainInputs = [{ key: 'left', from: 0, to: 20 }, { key: 'down', from: 24, to: 110 }, { key: 'left', from: 114, to: 160 }];
@@ -100,7 +102,7 @@ export function expectRun(name, r) {
 }
 
 export const WHAT = Object.freeze({
-    'l3-noswim': 'with the ghost rock gone and NO Swim, the water at [1,4] keeps the player off L3\'s door to L111',
+    'l3-noswim': 'with the ghost rock gone and NO Swim, the water at [2,4] keeps the player off L3\'s door to L111',
     'l3-swim': 'the CONTROL: with the Conch the same walk takes the door into L111',
     'l25-ap-main': 'the AP delivery\'s L25 apitem is taken from L25\'s MAIN area (L22\'s landing): {25,0}',
     'l25-ap-pocket': 'the AP delivery\'s L25 apitem is taken from the L28 pocket too: {25,0}',

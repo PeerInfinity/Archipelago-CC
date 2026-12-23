@@ -33,6 +33,11 @@
         "run": 51033173932,
         "job": 157562157838,
         "ms": 1292
+      },
+      "scripts/procgen/seedlingErStaircaseRules.train.test.js": {
+        "run": 51112299079,
+        "job": 157835581084,
+        "ms": 86641
       }
     }
   },
@@ -79,6 +84,7 @@
     "frontend/modules/seedlingDemo/hammerOppPressFallback.train.test.js": 113,
     "scripts/procgen/seedlingPitHitlessCostWitness.train.test.js": 111,
     "frontend/modules/seedlingDemo/hammerLatchedHoldMove.train.test.js": 87,
+    "scripts/procgen/seedlingErStaircaseRules.train.test.js": 87,
     "frontend/modules/seedlingDemo/hammerApitemStartWait.train.test.js": 86,
     "frontend/modules/seedlingDemo/hammerWallFlyerDrillKill.train.test.js": 81,
     "frontend/modules/seedlingDemo/hammerOpportunisticStrike.train.test.js": 80,

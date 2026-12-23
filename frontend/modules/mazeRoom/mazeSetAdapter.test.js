@@ -886,8 +886,9 @@ describe('⛓⛓⛓ a maze ROOM session closes into the library as ONE `replace-
             const region = pick ?? Object.keys(sidecars).find((r) => sidecars[r].substrate === 'maze');
             const world = deserializeMazeWorldWithKinds(sidecars[region].playable_payload);
             const today = extractPathsAndObstacles(world, { regionId: region });
-            expect(canonicalJson(MAZE_CAPTURE_DEPS.extract(world, { regionId: region })), region).toBe(canonicalJson(today));
-            const lab = MAZE_CAPTURE_DEPS.serialize(world, today);
+            // ⛓ S5: what the lab SAVES is pinned, not the in-between extraction (names only on a Seedling level's room)
+            const lab = MAZE_CAPTURE_DEPS.serialize(world, MAZE_CAPTURE_DEPS.extract(world, { regionId: region }));
+            expect(JSON.stringify(lab), region).toBe(JSON.stringify(MAZE_CAPTURE_DEPS.serialize(world, today)));
             const was = serializeMazeWorld(world, today);
             if (region === 'level_62') {
                 // ⛓ the action_lib case: today's bytes, plus the document's whole action_lib (its pole's struck_from)

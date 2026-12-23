@@ -127,6 +127,8 @@ export function register(registrationApi) {
       showPaths: { type: 'boolean', default: true, label: 'Show paths' },
       showEntrances: { type: 'boolean', default: true, label: 'Show entrances' },
       showExits: { type: 'boolean', default: true, label: 'Show exits' },
+      wholeRegions: { type: 'boolean', default: true, label: 'Whole regions' },
+      showInnerExits: { type: 'boolean', default: false, label: 'Show exits inside a region' },
       showLocations: { type: 'boolean', default: true, label: 'Show locations' },
       showLogicTrees: { type: 'boolean', default: true, label: 'Show logic trees' },
       showUndiscovered: { type: 'boolean', default: true, label: 'Show undiscovered' },

@@ -48,7 +48,7 @@
  * ⛔ OUTSIDE THE ENGINE CLOSURE: it only CALLS `step` and the hazard runtime; nothing in the closure imports it.
  */
 import { INPUT_WAIT, INPUTS, createState, deserializeMazeWorld, getExitAt, mazeVisitedKey, step, worldInputs } from './mazeRoomEngine.js';
-import { HAZARD_LAW_MAX_AXIS, axisInventories, hazardLawAxis } from './mazeHazardLaw.js';
+import { HAZARD_LAW_MAX_AXIS, axisInventories, conditionItems, hazardLawAxis } from './mazeHazardLaw.js';
 import { worldIsPriced } from './mazeDerivationStatus.js';
 import { intendedTileFor } from './mazeQueueExecutor.js';
 import { hasAnyValidMove, isPlayerStomped, validateMove } from '../shared/procgen/contentModules/hazardRuntime.js';
@@ -303,19 +303,34 @@ export function withHazardRule(engine, hazard, axis, inventories) {
  * ⛓⛓⛓ **THE EXPORT'S HAZARD STEP** for one room (`deriveExportAtlas`): the engine's rules (`engineRulesOf`) with
  * the hazard rule ANDed on, VERIFIED. `{exits, locations}` (the engine's maps, rewritten), or `{refusals}` (by name).
  * A room without hazards comes back unchanged.
+ *
+ * ⛓ A condition the axis can't read (`CanReachRegion`, a counted `Has`, a game's helper) is one item, there or not, in the
+ * room, the engine's rules and the hazard rule alike; the conditions come back only after the verification. Left as it
+ * stands in a rule it would count as unmet, and the verification would pass without checking anything.
  */
 export function hazardExportRules(payload, engine, { origins = [] } = {}) {
-    const world = deserializeMazeWorld(payload);
-    if (!(world.hazards?.length > 0)) return engine;
+    const real = deserializeMazeWorld(payload);
+    if (!(real.hazards?.length > 0)) return engine;
+    const items = conditionItems();
+    const world = items.swapIn(real);
     const h = hazardReachRule(world, { origins });
     if (h.refusal) return { refusals: [h.refusal] };
     const exitTile = new Map([...world.exits.values()].map((e) => [e.exit_id, key(e.x, e.y)]));
+    const asked = { exits: new Map(), locations: new Map() };
+    for (const kind of ['exits', 'locations']) {
+        for (const [id, rule] of engine[kind]) {
+            const swapped = items.swap(rule);
+            const stray = items.offAxis(swapped, h.axis);
+            if (stray) return { refusals: [refusal(`the engine's rule asks for a condition no lock of the room holds: ${JSON.stringify(stray)}`)] };
+            asked[kind].set(id, swapped);
+        }
+    }
     const rewrite = (map, tileOf) => new Map([...map].map(([id, rule]) => {
         const hazard = h.rules.get(tileOf(id));
         return [id, hazard === undefined ? rule : withHazardRule(rule, hazard, h.axis, h.inventories)];
     }));
-    const exits = rewrite(engine.exits, (id) => exitTile.get(id));
-    const locations = rewrite(engine.locations, (k) => k);
+    const exits = rewrite(asked.exits, (id) => exitTile.get(id));
+    const locations = rewrite(asked.locations, (k) => k);
     const looser = verifyHazardRules(h, [
         ...[...exits].map(([id, rule]) => [exitTile.get(id), rule, `exit "${id}"`]),
         ...[...locations].map(([k, rule]) => [k, rule, `location [${k}]`]),
@@ -323,7 +338,8 @@ export function hazardExportRules(payload, engine, { origins = [] } = {}) {
     if (looser.length > 0) {
         return { refusals: [refusal(`the verification found the exported rule LOOSER than the room: ${looser[0]}`, { count: looser.length })] };
     }
-    return { ...engine, exits, locations };
+    const withConditions = (map) => new Map([...map].map(([id, rule]) => [id, items.back(rule)]));
+    return { ...engine, exits: withConditions(exits), locations: withConditions(locations) };
 }
 
 /**

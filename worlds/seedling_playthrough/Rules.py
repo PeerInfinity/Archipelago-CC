@@ -38,7 +38,7 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_0__r7c6 -> level_0__r11c19", player),
+        multiworld.get_entrance("level_0__r7c6 -> level_0__r11c18", player),
         HasAny('Progressive Sword', 'Ghost Spear', 'Fire')
     )
 
@@ -53,8 +53,8 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_0__r11c19 -> level_0__r7c6", player),
-        And(HasAny('Progressive Sword', 'Ghost Spear', 'Fire'), HasAny('Progressive Sword', 'Ghost Spear', 'L0 flag 1: breakablerock@288,176 cleared'))
+        multiworld.get_entrance("level_0__r11c18 -> level_0__r7c6", player),
+        HasAny('Progressive Sword', 'Ghost Spear', 'Fire')
     )
 
     world.set_rule(
@@ -63,13 +63,28 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
+        multiworld.get_entrance("level_3__r0c4 -> level_3__r4c0", player),
+        HasAll('Progressive Swim', 'Ghost Sword Fusion', 'Ghost Spear', 'Progressive Sword')
+    )
+
+    world.set_rule(
         multiworld.get_entrance("level_3__r0c4 -> level_3__r8c6", player),
         HasAny('Progressive Sword', 'Ghost Spear', 'Fire')
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_3__r0c4 -> level_111", player),
-        And(HasAll('Ghost Sword Fusion', 'Ghost Spear', 'Progressive Sword'), Has('Progressive Swim'))
+        multiworld.get_entrance("level_3__r4c0 -> level_3__r0c4", player),
+        HasAll('Progressive Swim', 'Ghost Sword Fusion', 'Ghost Spear', 'Progressive Sword')
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_3__r4c0 -> level_3__r8c6", player),
+        HasAll('Progressive Swim', 'Ghost Spear', 'Ghost Sword Fusion', 'Progressive Sword')
+    )
+
+    world.set_rule(
+        multiworld.get_entrance("level_3__r8c6 -> level_3__r4c0", player),
+        HasAll('Progressive Swim', 'Ghost Spear', 'Ghost Sword Fusion', 'Progressive Sword')
     )
 
     world.set_rule(
@@ -115,11 +130,6 @@ def set_rules(world: "World") -> None:
     world.set_rule(
         multiworld.get_entrance("level_12__r0c19 -> level_12__r43c21", player),
         Has('Progressive Shield', 1)
-    )
-
-    world.set_rule(
-        multiworld.get_entrance("level_12__r0c19 -> level_0__r11c19", player),
-        Has('L0 flag 1: breakablerock@288,176 cleared', 1)
     )
 
     world.set_rule(
@@ -203,33 +213,13 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_16__r1c1 -> level_16__r3c7", player),
-        Has('L16 flag 0: rope@32,16 cleared', 1)
-    )
-
-    world.set_rule(
         multiworld.get_entrance("level_16__r1c9 -> level_16__r1c1", player),
-        Has('L16 flag 0: rope@32,16 cleared', 1)
-    )
-
-    world.set_rule(
-        multiworld.get_entrance("level_16__r1c9 -> level_16__r3c7", player),
         Has('L16 flag 0: rope@32,16 cleared', 1)
     )
 
     world.set_rule(
         multiworld.get_entrance("level_16__r1c9 -> level_16__r4c21", player),
         HasAny('Progressive Sword', 'Ghost Spear')
-    )
-
-    world.set_rule(
-        multiworld.get_entrance("level_16__r3c7 -> level_16__r1c1", player),
-        Has('L16 flag 0: rope@32,16 cleared', 1)
-    )
-
-    world.set_rule(
-        multiworld.get_entrance("level_16__r3c7 -> level_16__r1c9", player),
-        Has('L16 flag 0: rope@32,16 cleared', 1)
     )
 
     world.set_rule(
@@ -1863,11 +1853,6 @@ def set_rules(world: "World") -> None:
     )
 
     world.set_rule(
-        multiworld.get_entrance("level_111 -> level_3__r0c4", player),
-        Has('Progressive Swim', 1)
-    )
-
-    world.set_rule(
         multiworld.get_entrance("level_112__r0c7 -> level_112__r2c2", player),
         HasAny('Progressive Sword', 'Ghost Spear')
     )
@@ -1917,11 +1902,6 @@ def set_rules(world: "World") -> None:
         Has('L113 flag 0: finaldoor@112,0 cleared', 1)
     )
     # Location rules
-    world.set_rule(
-        multiworld.get_location("L0 flag 1: breakablerock@288,176 cleared", player),
-        HasAny('Progressive Sword', 'Ghost Spear', 'Fire')
-    )
-
     world.set_rule(
         multiworld.get_location("L0 flag 4: breakablerock@80,112 cleared", player),
         HasAny('Progressive Sword', 'Ghost Spear', 'Fire')
@@ -2074,6 +2054,16 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_location("L60 flag 0: lock@128,80 cleared (from level_60__r5c9)", player),
+        Has('Ghost Spear', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_location("L62 flag 0: lightpole@120,200 cleared (from level_62)", player),
+        Has('Ghost Spear', 1)
+    )
+
+    world.set_rule(
+        multiworld.get_location("L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)", player),
         Has('Ghost Spear', 1)
     )
 

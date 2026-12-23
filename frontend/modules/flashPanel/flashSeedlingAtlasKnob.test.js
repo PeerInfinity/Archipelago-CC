@@ -171,6 +171,8 @@ describe('flash_seedling — the atlas install knob (S2 D1)', () => {
         // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): 196 -> 197 (measured per room) — L40's L39/L43 doors and stair stand in r35c20, a
         //   zone of its own (r26c13 keeps the pits); L98's one zone re-keys level_98 -> level_98__r3c3. Six new door-less
         //   sub-regions (L40 r30c10/r31c8/r48c46/r51c46, L54 r20c6, L98 r2c4) are no zones.
+        // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 197 -> 196, L16's r3c7 is gone.
+        // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): 196 -> 197, L3's west exit is its own region (r4c0).
         expect(entry.zoneCount).toBe(197);
         entry.prepareSphereGrowth({ params: {} });
         expect(entry.rulesJsonBlocks().region_atlas.atlas_id).toBe(SEEDLING_STARTER_ATLAS.atlas_id);

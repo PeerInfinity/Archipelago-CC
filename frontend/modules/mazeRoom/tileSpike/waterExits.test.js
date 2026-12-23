@@ -100,11 +100,11 @@ describe('L0: the islands are one world', () => {
         }
     });
 
-    it('certifies clean, r11c19 striking its event rock from the arrival exit', () => {
+    it('certifies clean, r11c18 striking its rock beside the arrival exit', () => {
         const out = certify(['level_0']);
         expect(out.problems).toEqual([]);
-        // the arrival IS r11c19's exit to L12; a strike there is not a walk onto it
-        expect(JSON.parse(line(out, 'level_0__r11c19>level_0__r7c6='))).toContainEqual(['Ghost Spear']);
+        // the arrival IS r11c18's exit to L12; a strike there is not a walk onto it
+        expect(JSON.parse(line(out, 'level_0__r11c18>level_0__r7c6='))).toContainEqual(['Ghost Spear']);
     });
 
     // ⛓ tile-primitives-pixelmask-l86: building1's Pixelmask leaves its doorway clear, so the door is floor — nothing is carved.

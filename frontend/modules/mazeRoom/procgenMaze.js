@@ -1202,9 +1202,9 @@ export const SITE_MARGIN = 4;
  * ⛓⛓ SLICE 4 MOVED THE DEFINITION to `procgenCore/elements.js` and left this
  * RE-EXPORT, so nothing that imported it from here changed. The forcing line is
  * the lab page's EDIT PALETTE: it allocates the same three ids for a
- * hand-placed button, and `mazeRoomEditor.js` is the PANEL's editor too — an
- * import of this file would put the whole generator (the loop, the area graph,
- * the elements) into the panel's module graph for three template strings.
+ * hand-placed button, in `mazeRoomEditor.js`, and an import of this file there
+ * would put the whole generator (the loop, the area graph, the elements) into
+ * the editor's module graph for three template strings.
  */
 export { guardIdsFor };
 

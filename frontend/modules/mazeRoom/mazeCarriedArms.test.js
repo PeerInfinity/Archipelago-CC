@@ -114,6 +114,9 @@ describe('a carried name that closes the way is refused, and the rule it would h
     });
 });
 
+/** `p` with a saved Verified, checked from its entrance: the tile `twoRooms`' link lands on too. */
+const stampedAlone = (p) => stampHandRules(p, { verdict: 'verified', detail: 'the room alone', starts: [`${p.entrance.x},${p.entrance.y}`] });
+
 /** Two linked rooms; room 0 places `item`. */
 const twoRooms = (trapRoom, item) => {
     const payloads = [room(['P.L.X', '#####']), { ...trapRoom, exits: [...trapRoom.exits, { exit_id: 'back', ...trapRoom.entrance }] }];
@@ -244,7 +247,7 @@ describe('the hand-rule check tries the carried names', () => {
         // refused in both sets (Shield opens it too), so the hand rule is used in both
         const handRulesWith = (item) => {
             const record = twoRooms(signalLock({ rule: OR }), item);
-            record.library.entries[1].payload = stampHandRules(record.library.entries[1].payload, { verdict: 'verified', detail: 'the room alone' });
+            record.library.entries[1].payload = stampedAlone(record.library.entries[1].payload);
             const { derivation } = deriveExportAtlasOf(record);
             expect(derivation.refused).toBe(null);
             return derivation.handRules.map(({ verdict, source }) => ({ verdict, source }));
@@ -258,7 +261,7 @@ describe('the hand-rule check tries the carried names', () => {
         const handRulesWith = (item) => {
             const record = twoRooms(withHandRule({ active: 'Coin', priced: false }), item);
             // ⛔ stamped LAST: a stamp is keyed on the room as it is exported, or it is never trusted at all
-            record.library.entries[1].payload = stampHandRules(record.library.entries[1].payload, { verdict: 'verified', detail: 'the room alone' });
+            record.library.entries[1].payload = stampedAlone(record.library.entries[1].payload);
             const { derivation } = deriveExportAtlasOf(record);
             expect(derivation.refused).toBe(null);
             return derivation.handRules.map(({ verdict, source }) => ({ verdict, source }));

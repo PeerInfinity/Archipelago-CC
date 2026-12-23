@@ -47,7 +47,7 @@
  */
 
 import {
-    isFloor, getObstacle, getExitAt, unposKey,
+    isFloor, getObstacle, getExitAt, getItem, posKey, unposKey, sharedWorldCrossing,
     INPUT_N, INPUT_S, INPUT_E, INPUT_W, INPUT_WAIT,
     TURN_PREFIX, USE_PREFIX, hasItemActions, mazeVisitedKey, step, worldInputs,
 } from './mazeRoomEngine.js';
@@ -283,6 +283,79 @@ export function stateWalkPlanner(world, state, opts = {}) {
         const path = findPath(world, state.player_pos, target, opts);
         return path ? { inputs: stepsToInputs(path.steps), length: path.length, end: path.steps.at(-1) } : null;
     };
+}
+
+/** `planOffAndOn`'s answer where the player stands on an exit and no neighbour will do: as `findPath`, no plan. */
+export const NO_STEP_OFF = null;
+
+/** The ways off a tile and back, in the order that settles a tie: the first of equals is taken. */
+const OFF_AND_ON = Object.freeze([[INPUT_N, INPUT_S], [INPUT_S, INPUT_N], [INPUT_E, INPUT_W], [INPUT_W, INPUT_E]]);
+
+/**
+ * ⛓ The walk out through the exit the player STANDS ON (⚖ the maintainer 2026-12-22): one step off it and one back on, as a
+ * player does by hand. An exit is taken by stepping onto it.
+ *
+ * It goes to a neighbour the player can enter and come straight back from, and that is no exit to another room. An exit to
+ * the SAME room will do: the first step takes it. Of those it takes one where no moving hazard hits the player, before
+ * anything else; then the one that touches the fewest of: a check not made yet, a mana tile, a consumable tile, the line
+ * into another region of a shared level; then the shorter plan; then the first in `OFF_AND_ON`. Where a hazard would hit
+ * the player, it waits one turn first if that helps.
+ *
+ * It reads the world and the state as they are now and changes neither, so no walk has to be under way.
+ *
+ * @param {object} world
+ * @param {object} state the engine state; the player stands on the exit
+ * @param {object} [opts] `inventory` and `clearanceOpts` as `step` takes them; `checked`: names of the checks made (a Set);
+ *   `region`: the region the player is in (only a shared level needs it)
+ * @returns {Array<string>|null} engine inputs, or `NO_STEP_OFF`; on no exit there is nothing to step off, the same answer
+ */
+export function planOffAndOn(world, state, { inventory, clearanceOpts, checked = null, region = null } = {}) {
+    const here = state?.player_pos;
+    const exit = here ? getExitAt(world, here.x, here.y) : null;
+    if (!exit) return NO_STEP_OFF;
+    const hazards = world.hazards?.length > 0 ? world.hazards : null;
+    const go = (from, input) => step(world, from, input, inventory, clearanceOpts);
+    const isHere = (p) => p.x === here.x && p.y === here.y;
+    // from `start`, with the hazards `t` turns on: `{at, hit}`, or null where the two steps can't be made
+    const tryFrom = (start, t, off, on) => {
+        const away = go(start, off);
+        if (!away || isHere(away.player_pos)) return null;
+        const at = away.player_pos;
+        const other = getExitAt(world, at.x, at.y);
+        if (other?.targetRegion && other.targetRegion !== exit.targetRegion) return null;
+        const back = go(away, on);
+        if (!back || !isHere(back.player_pos)) return null;
+        const hit = !!hazards && !(validateMoveAgainstHazards(_hazardsAtTurn(hazards, t), here, at)
+            && validateMoveAgainstHazards(_hazardsAtTurn(hazards, t + 1), at, here));
+        return { at, hit };
+    };
+    let best = null;
+    for (const [off, on] of OFF_AND_ON) {
+        let way = tryFrom(state, 0, off, on);
+        if (!way) continue;
+        let inputs = [off, on];
+        if (way.hit && validateMoveAgainstHazards(hazards, here, here)) {
+            const waited = go(state, INPUT_WAIT);
+            const later = waited && isHere(waited.player_pos) ? tryFrom(waited, 1, off, on) : null;
+            if (later && !later.hit) {
+                way = later;
+                inputs = [INPUT_WAIT, off, on];
+            }
+        }
+        const { x, y } = way.at;
+        const key = posKey(x, y);
+        const check = world.itemLocationNames?.get(key);
+        const touches = [
+            check ? !checked?.has(check) : !!getItem(world, x, y),
+            !!world.manaTiles?.has(key),
+            !!world.consumableTiles?.has(key),
+            !!sharedWorldCrossing(world, region, x, y),
+        ].filter(Boolean).length;
+        const rank = [Number(way.hit), touches, inputs.length];
+        const differs = best ? rank.findIndex((n, i) => n !== best.rank[i]) : 0;
+        if (!best || (differs >= 0 && rank[differs] < best.rank[differs])) best = { rank, inputs };
+    }
+    return best?.inputs ?? NO_STEP_OFF;
 }
 
 /**

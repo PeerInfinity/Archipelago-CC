@@ -95,6 +95,8 @@ import {
     LAB_PALETTE_ENTRIES, MECHANISM_TOOLS, MECHANISM_TOOL_LABELS, buttonSignalChoices, doorSourceChoices, lockItemChoices, pulserSourceChoices,
 } from './mazeLabMechanismTools.js';
 import { LOCK_SIDES, MECHANISM_TEXTS, brushObstacles } from './mazeMechanisms.js';
+import { PLACES_LABEL, RULE_LOCK_FORM_TEXTS, RULE_LOCK_TOOL, placesChoices, stillPlaced } from './mazeLabRuleLockTools.js';
+import { RULE_LOCK_KINDS, RULE_LOCK_TEXTS } from './mazeRuleLocks.js';
 import { strikeItemText } from './mazeStrikeFeatures.js';
 import {
     HAND_RULE_KINDS, handRuleDownloadNote, handRuleShapeErrors, handRuleStampKey, handRulesOf, stampHandRules,
@@ -112,14 +114,15 @@ import RuleTreeEditor from '../apworldEditor/ruleTreeEditor.js';
 import {
     DEFAULT_MAZE_BIOME, DIRECTED_ANCHOR_TRIES, MAZE_BIOME_NAMES, MAZE_DEFAULTS,
     MazeRoomEditor, PALETTE_TYPES,
-    SOURCES, agreementWithPayload, applyDirective, applyEdits, certifyInto, describeState,
+    SOURCES, agreementWithPayload, applyEdits, certifyInto, describeState,
     framesForActions, generateStep, generateWithDirectives, labCatalogue,
     labPayload, labReadoutIdentity, labUrlFields,
-    convertedFromOfState, levelOfPayload, loadPayload, openEditSession, planFrames, projectSession,
+    convertedFromOfState, levelOfPayload, loadPayload, planFrames, projectSession,
     readLabParams,
     savedLevelOf, skeletonCatalogue, stepFromParams, withConvertedFrom, writeLabParams,
     DEFAULT_WALL_MAZE_BIOME, WALL_MAZE_KNOBS, generateWallMaze, wallMazeOfState, wallMazeStatsLine,
 } from './mazeLab.js';
+import { ATTEMPT_UNDO_TEXTS, arrive, attemptOn, noEditsText, redoCountOf, redoOn, undoOn } from './mazeLabAttemptUndo.js';
 import { describePresetLink, openPresetRegion } from './mazeLabPreset.js';
 import { seedlingLinkFor, seedlingOriginOf } from './mazeSeedlingLink.js';
 /**
@@ -425,6 +428,8 @@ export function main() {
      * yesterday's presses onto today's room.
      */
     let session = null;
+    /** The ATTEMPT that UNDO took back last, for REDO (`mazeLabAttemptUndo`), or null. */
+    let takenBack = null;
     /** ⛓ `procgenCore/editorView`'s mount, alive only while the EDIT arm is. */
     let tool = null;
     let message = '';
@@ -673,11 +678,11 @@ export function main() {
      * is this page editing* and one moment at which the op list is allowed to
      * reset.
      */
-    const adopt = (next) => {
-        state = next;
-        session = openEditSession(state, { adapter: labEditAdapter });
-        state = projectSession(state, session);
-        return state;
+    const put = (at) => { ({ state, session, takenBack } = at); return state; };
+    const adopt = (next) => put(arrive(next, { adapter: labEditAdapter }));
+    /** The EDIT tool's session: always the current one, so the armed tool and the clip outlive an UNDO of an ATTEMPT. */
+    const toolSession = {
+        apply: (op) => session.apply(op), ops: () => session.ops(), record: () => session.record(),
     };
 
     /** ⛓ THE SESSION CHANGED — put its three answers back on the state. ⛔ The
@@ -770,15 +775,17 @@ export function main() {
         label: 'UNDO one edit',
         key: 'u',
         run: () => {
-            if (!session.undo()) {
+            const undone = undoOn({ state, session, takenBack }, { adapter: labEditAdapter });
+            if (undone === null) {
                 say('nothing to undo — this level carries no manual edit');
                 render();
                 return;
             }
-            sync();
+            put(undone.at);
             lastSolve = null;
             clearPlay();
-            say('undid one edit — UNDO is the FOLD over a shorter list, not a stack pop, so '
+            say(undone.attempt ? ATTEMPT_UNDO_TEXTS.undone(undone.attempt)
+                : 'undid one edit — UNDO is the FOLD over a shorter list, not a stack pop, so '
                 + 'the level is byte-identical to one that never had it. Still UNCERTIFIED '
                 + '(nothing has solved the world on screen)');
             render();
@@ -794,15 +801,17 @@ export function main() {
         id: REDO_COMMAND_ID,
         label: 'REDO one edit',
         run: () => {
-            if (!session.redo()) {
+            const redone = redoOn({ state, session, takenBack }, { adapter: labEditAdapter });
+            if (redone === null) {
                 say('nothing to redo — no edit has been undone since the last one');
                 render();
                 return;
             }
-            sync();
+            put(redone.at);
             lastSolve = null;
             clearPlay();
-            say(`redid one edit — ${session.redoCount()} more can be redone. Still UNCERTIFIED`);
+            say(redone.attempt ? ATTEMPT_UNDO_TEXTS.redone(redone.attempt)
+                : `redid one edit — ${redoCountOf(redone.at)} more can be redone. Still UNCERTIFIED`);
             render();
         },
     };
@@ -1004,13 +1013,14 @@ export function main() {
             const feat = params.source === SOURCES.SET ? (setRoomSess ? setFeature : null)
                 : params.source === SOURCES.EDIT ? editFeature : null;
             lastToolDraw = null;
-            if (feat?.armed) {
+            if (feat?.armed || feat?.ruleLock.waits(w)) { // ⛓ F8: a changed rule that waits keeps its lock marked
                 const gates = params.source === SOURCES.EDIT && feat.armed === 'gate'
                     ? drawEntryGates(ctx, w, { tilePx: TILE_PX }) : null;
                 const sel = feat.armed === 'exit' ? feat.selectedIn(w) : null;
                 drawSelectedExit(ctx, sel, { tilePx: TILE_PX });
                 // ⛓ F4 — the selected strike feature's outline, and the tiles a rock or pole is struck from.
-                const struck = feat.strike.selectedIn(w) ?? feat.mechanism.selectedIn(w); // ⛓ F5: or the selected button, trap or pulser
+                const struck = feat.strike.selectedIn(w) ?? feat.mechanism.selectedIn(w) // ⛓ F5: or the selected button, trap or pulser
+                    ?? feat.ruleLock.selectedIn(w);
                 drawSelectedExit(ctx, struck, { tilePx: TILE_PX });
                 lastToolDraw = {
                     armed: feat.armed, selectedExit: sel?.exit_id ?? null, gatesDrawn: gates,
@@ -1256,12 +1266,12 @@ export function main() {
             }
             const before = state.record;
             try {
-                adopt(applyDirective(state, {
+                put(attemptOn({ state, session, takenBack }, {
                     template: t.name,
                     params: values,
                     anchor: null,
                     bound: DIRECTED_ANCHOR_TRIES,
-                }, (state.directives ?? []).length));
+                }, { adapter: labEditAdapter }));
                 const d = state.directives[state.directives.length - 1];
                 const said = `${d.instance}: ${d.outcome}`
                     + (d.at ? ` at (${d.at.tx},${d.at.ty})` : '')
@@ -1400,7 +1410,7 @@ export function main() {
      * builds an op the canvas click applies through the arm's session; Delete exit applies one here, through the same
      * session (`apply`), so its sentence and its undo are the editor's.
      */
-    const renderFeatureBox = (box, feature, current, apply) => {
+    const renderFeatureBox = (box, feature, current, apply, { ruleBox, alone, handRules = () => [] }) => {
         if (!box) return;
         const world = current();
         box.textContent = '';
@@ -1461,10 +1471,124 @@ export function main() {
         box.appendChild(gateSel);
         for (const s of STRIKE_TOOLS) box.appendChild(toolButton(s));
         renderStrikeForm(box, feature.strike, current, applyHere);
-        for (const m of MECHANISM_TOOLS) box.appendChild(toolButton(m));
+        for (const m of MECHANISM_TOOLS) {
+            box.appendChild(toolButton(m));
+            if (m.kind === 'mechLock') box.appendChild(toolButton(RULE_LOCK_TOOL)); // ⛓ F8
+        }
         renderMechanismForm(box, feature.mechanism, current, applyHere);
         for (const h of HAZARD_TOOLS) box.appendChild(toolButton(h));
         renderHazardForm(box, feature.hazard, current, applyHere);
+        renderRuleLockForm(ruleBox, feature.ruleLock, current, applyHere, alone, handRules);
+    };
+
+    /**
+     * ⛓ F8 lab-maze-rule-locks — the form of "Lock with a rule", in a box of its own. ⛔ Built again only when what it holds
+     * changes: a rebuilt rule editor would lose the field being typed in. Its notes and buttons follow every keystroke.
+     */
+    const ruleLockForms = new WeakMap();
+    const renderRuleLockForm = (box, tool, current, apply, alone, handRules) => {
+        const shown = tool.formIn(current(), { alone, handRules: handRules() });
+        box.hidden = shown === null;
+        const { on } = shown ?? {};
+        const key = shown && JSON.stringify([tool.rev, on?.x, on?.y, shown.changeThis, shown.changeAll]);
+        const held = ruleLockForms.get(box);
+        const lifetime = lifetimes.current();
+        if (held?.tool === tool && held.key === key && held.lifetime === lifetime) { held.refresh(); return; }
+        box.textContent = '';
+        ruleLockForms.delete(box);
+        if (shown === null) return;
+        const holder = tool.holder(current());
+        const editorBox = new RuleTreeEditor(holder, 'rule', { getItemNames: () => lockItemChoices(current()) }, { ruleTypes: RULE_LOCK_KINDS }).getRootElement();
+        const heading = el('div', null, shown.heading);
+        heading.dataset.feature = 'ruleLockHeading';
+        const notes = el('div', 'note');
+        notes.dataset.feature = 'ruleLockNotes';
+        const buttons = el('div');
+        const button = (name, label, press) => {
+            const b = el('button', 'toolBtn', label);
+            b.dataset.feature = name;
+            lifetime.on(b, 'click', press);
+            buttons.appendChild(b);
+            return b;
+        };
+        const change = (all) => () => apply(tool.changeOp(current(), all));
+        const changes = on ? [
+            ...(shown.changeThis ? [button('ruleLockThis', RULE_LOCK_FORM_TEXTS.changeThis, change(false))] : []),
+            ...(shown.changeAll > 0 ? [button('ruleLockAll', RULE_LOCK_FORM_TEXTS.changeAll(shown.changeAll), change(true))] : []),
+        ] : [];
+        if (on) button('ruleLockCancel', RULE_LOCK_FORM_TEXTS.cancel, () => { tool.drop(); render(); });
+        const refresh = () => {
+            const now = tool.formIn(current(), { alone, handRules: handRules() });
+            notes.replaceChildren(...(now?.notes ?? []).map((n) => el('div', null, n)));
+            for (const b of changes) b.disabled = now?.on?.changed !== true;
+        };
+        // ⛓ the shared editor reads a count of 1.5 as 1, and keeps the last JSON it could read: what is on the screen decides
+        const read = () => {
+            if (current() === null) return; // the room went while a field had the focus: its `change` comes afterwards
+            const badCount = [...editorBox.querySelectorAll('input[type="number"]')].some((i) => !/^\d+$/.test(i.value) || Number(i.value) < 1);
+            const badText = [...editorBox.querySelectorAll('textarea')].some((a) => { try { return typeof JSON.parse(a.value)?.rule !== 'string'; } catch { return true; } });
+            tool.unread = badText ? RULE_LOCK_TEXTS.otherKind() : badCount ? RULE_LOCK_TEXTS.badCount() : null;
+            refresh();
+            draw();
+        };
+        for (const type of ['input', 'change', 'click']) lifetime.on(editorBox, type, read);
+        box.append(heading, editorBox, notes, buttons);
+        ruleLockForms.set(box, { tool, key, lifetime, refresh });
+        refresh();
+    };
+
+    /** ⛓ F8 — a changed rule of a lock waits in the form: `what` is refused, and the page says so. */
+    const ruleLockWaits = () => {
+        const [tool, world] = params.source === SOURCES.SET ? [setFeature.ruleLock, setRoomSess?.record()]
+            : params.source === SOURCES.EDIT ? [editFeature.ruleLock, session?.record()] : [];
+        return tool?.waits(world) === true;
+    };
+    const refusedOverRuleLock = () => {
+        if (!ruleLockWaits()) return false;
+        say(RULE_LOCK_FORM_TEXTS.unsaved, true);
+        render();
+        return true;
+    };
+
+    /**
+     * ⛓ F8 — the list beside the Item and the Obstacle brush (⚖ the maintainer 2026-12-22, 21ddceee item 2). The select is
+     * kept while the palette around it is rebuilt, and keeps the focus, so the arrow keys can walk through it.
+     */
+    const placesLists = new Map();
+    const appendPlaces = (box, type, ed, world) => {
+        const pick = type === PALETTE_TYPES.ITEM ? 'selectedItemId' : 'selectedObstacleId';
+        const choices = placesChoices(type, world, ed?.[pick]);
+        if (choices === null) return null;
+        const name = `${box.id}:${type}`;
+        if (!placesLists.has(name)) {
+            const wrap = el('label', 'note', `${PLACES_LABEL} `);
+            const sel = document.createElement('select');
+            sel.dataset.places = type;
+            wrap.appendChild(sel);
+            const list = { wrap, sel, ed: null, key: null, chosen: false };
+            sel.addEventListener('change', () => { list.ed[pick] = sel.value; list.chosen = true; });
+            placesLists.set(name, list);
+        }
+        const list = placesLists.get(name);
+        if (list.ed !== ed) { list.ed = ed; list.chosen = false; }
+        ed[pick] = stillPlaced(choices, ed[pick], list.chosen, new MazeRoomEditor()[pick]);
+        const key = JSON.stringify(choices);
+        if (list.key !== key) {
+            list.sel.replaceChildren(...choices.map((c) => new Option(c.label, c.value)));
+            list.key = key;
+        }
+        list.sel.value = ed[pick];
+        box.appendChild(list.wrap);
+        return list.sel;
+    };
+    /** The palette box: one button per entry, `button(entry)`, with the lists beside two of them. */
+    const renderPalette = (box, ed, world, button) => {
+        const focused = box.contains(document.activeElement) ? document.activeElement : null;
+        box.textContent = '';
+        for (const e of LAB_PALETTE_ENTRIES) {
+            box.appendChild(button(e));
+            if (appendPlaces(box, e.type, ed, world) === focused && focused !== null) focused.focus();
+        }
     };
 
     const OTHER = Symbol('other');
@@ -1637,9 +1761,7 @@ export function main() {
 
     const renderEditPanel = () => {
         renderTileKindPick();
-        const box = $('labPalette');
-        box.textContent = '';
-        for (const e of LAB_PALETTE_ENTRIES) {
+        renderPalette($('labPalette'), ensureEditor(), canvasWorld(), (e) => {
             const b = el('button', 'paletteBtn', `${e.glyph} ${e.label}`);
             b.dataset.type = e.type;
             if (editor?.selectedType === e.type && !editFeature.armed) b.classList.add('armed');
@@ -1649,14 +1771,14 @@ export function main() {
                 say(`palette: ${e.label} — click a tile`);
                 render();
             });
-            box.appendChild(b);
-        }
+            return b;
+        });
         renderFeatureBox($('labFeatureTools'), editFeature, canvasWorld, (op) => {
             const res = session.apply(op);
             sync();
             if (res.applied) { lastSolve = null; clearPlay(); }
             return res;
-        });
+        }, { ruleBox: $('labRuleLockForm'), alone: true });
         /**
          * ⛓⛓ SLICE A2 — **THE TOOL BUTTONS ARE A VIEW OF `editorView`'s COMMAND
          * TABLE**, in its own order, each carrying the key the table declares.
@@ -1685,7 +1807,7 @@ export function main() {
         $('editNote').textContent = (state.edits ?? []).length
             ? `${describeOps(state.edits.map((e) => e.op))}: `
                 + state.edits.map((e) => `#${e.n} ${e.description}`).join(' · ')
-            : 'no manual edits yet.';
+            : noEditsText(state);
         $('clipNote').textContent = tool?.clip
             ? `clip: ${tool.clip.w}x${tool.clip.h}`
                 + (clipWarnings(tool.clip).length
@@ -2460,13 +2582,17 @@ export function main() {
     };
 
     /**
-     * Shows a room that was just loaded. In EDIT the arm is mounted again, as a mode switch does it: the tool holds the
-     * session it was mounted on, and `adopt` has made a new one.
+     * Shows a room that was just loaded. In EDIT the arm is mounted again, as a mode switch does it, so the armed tool, a
+     * marked area and the clip of the room before don't come along.
      */
-    const renderLoaded = () => (params.source === SOURCES.EDIT ? mount(SOURCES.EDIT, 'a room was loaded') : render());
+    const renderLoaded = () => {
+        editFeature.ruleLock.drop(); // ⛓ F8: a draft belongs to the room it was made in
+        if (params.source === SOURCES.EDIT) mount(SOURCES.EDIT, 'a room was loaded'); else render();
+    };
 
     /** The LOAD area's "open a preset room" line: the same route as the URL, and the bar says so on success. */
     const openPresetFromBox = async () => {
+        if (refusedOverRuleLock()) return; // ⛓ F8
         const q = new URLSearchParams(window.location.search);
         q.set('preset', $('labPresetName').value.trim());
         q.set('region', $('labPresetRegion').value.trim());
@@ -2816,6 +2942,7 @@ export function main() {
         return {
             room: setRoomIndex, ops: setRoomSess.ops().length, session: setRoomSess, gone,
             name: setRoomFollow.name(), canReturn: setRoomFollow.canReturn, closing: setRoomFollow.closing,
+            closeRefusal: () => (ruleLockWaits() ? RULE_LOCK_FORM_TEXTS.unsaved : null), // ⛓ F8
         };
     };
 
@@ -2917,6 +3044,7 @@ export function main() {
         // ⛓ THE NO-OP SUCCESS, which is not a refusal: this room is ALREADY the
         //   one open in the other page, so there is nothing to open.
         if (foreignRoom !== null && foreignNow()?.index === index) return true;
+        if (refusedOverRuleLock()) return false; // ⛓ F8
         const can = canOpenRoom(index);
         if (!can.ok) {
             say(can.why === 'foreign'
@@ -3093,6 +3221,7 @@ export function main() {
         if (heldWorld && openCell && openCell.substrate !== LAB_SUBSTRATE) {
             return openForeignRoomAt(index, openCell);
         }
+        if (setRoomNow() !== index && refusedOverRuleLock()) return false; // ⛓ F8
         /**
          * ⛔⛔ §9.6 #3 — **A SEEDLING ROOM OPEN IN THE OTHER PAGE BLOCKS THIS
          * ONE, AND THE STRIP SAYS SO BEFORE IT OPENS.** Each page refuses a
@@ -3171,6 +3300,7 @@ export function main() {
         });
         setRoomEditor.setTileKinds(labTileKinds);
         setFeature = createLabFeatureTool();
+        setFeature.ruleLock.viewOnly = viewOnly !== null;
         resetHandTool();
         if (editor?.selectedTileKind) setRoomEditor.selectTileKind(editor.selectedTileKind);
         setRoomLt = createLifetime('maze-lab-set-room', ++setRoomLtGen);
@@ -3764,6 +3894,13 @@ export function main() {
         return true;
     };
 
+    /** ⛓ F8 (⚖ the maintainer 2026-12-23) — nor over a lock's changed rule, in a room without other edits. */
+    const loadRefusedOverRuleLock = () => {
+        if (!ruleLockWaits()) return false;
+        setNote(RULE_LOCK_FORM_TEXTS.unsaved, true);
+        return refusedOverRuleLock();
+    };
+
     /** ⚖ the maintainer 2026-12-20 — a host's room replaces a changed set only once that set is in the library. */
     const keepOwnWork = async () => {
         const safe = await keepUntilSaved({
@@ -3782,7 +3919,7 @@ export function main() {
      * have opened in between. ⛔ Never asked for the HOST's own document (`loadFromHost`).
      */
     const loadRefusedWhileOpen = () => {
-        if (!opening.waits()) return loadRefusedOverEdits();
+        if (!opening.waits()) return loadRefusedOverEdits() || loadRefusedOverRuleLock();
         const index = opening.waitingRoom();
         const entry = setSession?.record().library?.entries?.[index];
         setNote(setRoomGoneNow() ?? loadRefusedText(entry?.entry_id ?? `room ${index}`), true);
@@ -4109,6 +4246,9 @@ export function main() {
     /** The payload of SET room `room` (a plain region library only: a WORLD's hand rules are not this tool's). */
     const handPayloadOf = (room) => (heldWorld || !setSession || room === null ? null
         : setSession.record()?.library?.entries?.[room]?.payload ?? null);
+
+    /** ⛓ F8: the open room's hand rules (they are the set's; an edit of the room does not touch them). */
+    const openHandRules = () => handRulesOf(handPayloadOf(setRoomNow()));
 
     /** ⛓ lab-maze-export-worker: the page's export runs (one warm worker), made once, on the first SET-arm mount. */
     function ensureExportRuns() {
@@ -4571,9 +4711,7 @@ export function main() {
         }
         if (setRoomSess === null) return;
         renderTileKindPick();
-        const pal = $('labSetPalette');
-        pal.textContent = '';
-        for (const e of LAB_PALETTE_ENTRIES) {
+        renderPalette($('labSetPalette'), setRoomEditor, setRoomSess.record(), (e) => {
             const b = el('button', 'paletteBtn', `${e.glyph} ${e.label}`);
             b.dataset.type = e.type;
             if (setRoomEditor?.selectedType === e.type && !setFeature.armed) b.classList.add('armed');
@@ -4584,9 +4722,10 @@ export function main() {
                 say(`palette: ${e.label} — click a tile of ${setRoomLabel()}`);
                 render();
             });
-            pal.appendChild(b);
-        }
-        renderFeatureBox($('labSetFeatureTools'), setFeature, () => setRoomSess.record(), (op) => setRoomSess.apply(op));
+            return b;
+        });
+        renderFeatureBox($('labSetFeatureTools'), setFeature, () => setRoomSess?.record() ?? null, (op) => setRoomSess.apply(op),
+            { ruleBox: $('labSetRuleLockForm'), alone: false, handRules: openHandRules });
         renderHandRuleBox(); // ⛓ F7
         const tools = $('labSetTools');
         tools.textContent = '';
@@ -5523,6 +5662,7 @@ export function main() {
         const lt = lifetimes.start(source, why);
 
         lt.on($('source'), 'change', () => {
+            if (refusedOverRuleLock()) return; // ⛓ F8: nor over a lock's changed rule
             // ⚖ the maintainer 2026-12-21: not over a room with edits. `render` puts the menu back
             if (ownRoomEdits() > 0) {
                 const gone = ownRoomGone();
@@ -5874,11 +6014,12 @@ export function main() {
         if ($('labShowLinks')) lt.on($('labShowLinks'), 'change', () => render());
         if ($('labRedo')) lt.on($('labRedo'), 'click', redoCommand.run);
         lt.on($('labDownload'), 'click', download);
-        lt.on($('labLoad'), 'click', loadFromBox);
+        lt.on($('labLoad'), 'click', () => { if (!refusedOverRuleLock()) loadFromBox(); }); // ⛓ F8
         if ($('labPresetOpen')) lt.on($('labPresetOpen'), 'click', () => { openPresetFromBox(); });
         lt.on($('labUpload'), 'change', (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
+            if (refusedOverRuleLock()) { e.target.value = ''; return; } // ⛓ F8: emptied, so the same file can be chosen again
             const r = new FileReader();
             r.onload = () => lt.report('an upload finished after the arm was retired', () => {
                 $('labText').value = String(r.result);
@@ -5934,7 +6075,7 @@ export function main() {
             ensureEditor();
             tool = mountEditorView({
                 canvas,
-                session,
+                session: toolSession,
                 adapter: labEditAdapter,
                 // ⛔ THE GEOMETRY STAYS THIS PAGE'S — `check-maze-lab` claim 5
                 //   computes the target cell independently and asserts the tile
@@ -6430,7 +6571,9 @@ export function main() {
      * make the host's next navigate a second, contradictory decision about what
      * the reader is looking at.
      */
-    const loadFromHost = (payload, { original = null, destination = null } = {}) => {
+    const loadFromHost = (payload, { original = null, destination = null, send = undefined } = {}) => {
+        // ⛓ F8: only a press of the panel's SEND is refused, and the panel points at the status line. The host's own loads never are
+        if (send !== undefined && refusedOverRuleLock()) return { refused: REFUSED_UNSAVED_WORK };
         const sniff = sniffSetDocument(payload);
         if (sniff.kind === 'library' || sniff.kind === 'overlay') {
             // ⚖ the maintainer 2026-12-21 — the lab panel's SEND is a person's own load too. A panel's Edit ▸ was asked by the bridge
@@ -6440,6 +6583,7 @@ export function main() {
             // ⛓ The promise and the verdict are the bridge's: an opening begins when the document is HELD, not before
             return ensureSetSchemas().then(() => {
                 if (loadRefusedOverEdits()) return refusedWord(); // edited while the schemas were on their way
+                if (send !== undefined && loadRefusedOverRuleLock()) return { refused: REFUSED_UNSAVED_WORK };
                 // ⛓ F2 — a VIEW-ONLY room's original, beside the document: held by `holdLibrary` for THIS load only
                 pendingOriginal = sniff.kind === 'library' ? original : null;
                 pendingDestination = sniff.kind === 'library' ? destination : null;

@@ -59,14 +59,16 @@ import {
     recordedConceptsOf,
     reRollSphereRegion,
     getRegionExits,
-    parentExitIdTowardChild,
+    parentExitIdTowardChild, sphereTreeMatchesGrid, dropRebuiltExitsPlaced, nodeRegionId,
 } from './procgenPipelineEngine.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { recordedContentOf } from './worldContent.js';
+import { nodeWithItsRoom, recordedRoomSettingsOf, withoutSign } from './openedRooms.js';
 import {
     planSpheres,
     computeItemSpheres,
     compareSpheresToPlan,
+    sphereWorldProblem,
 } from './spherePlanner.js';
 // Generic stepped-pipeline machinery — the driver/resume/serde skeleton shared
 // with top-down (and spiral). This module supplies the sphere DESCRIPTOR; the
@@ -288,6 +290,7 @@ function stepTopology(env) {
     let resume;
     let prevCount;
     if (batchStart === 0) {
+        env.config = withoutSign(env.config, 'openedFromFile');
         rng = buildSphereAllocation(growConfigFrom(env.config, env.plan)).rng;
         resume = null;
         prevCount = 0;
@@ -357,6 +360,7 @@ async function stepRegions(env, { onProgress = null } = {}) {
     // stale — restart at batch 0 rather than take the carry-forward path with
     // no grid to carry.
     const batchStart = env.grow?.grid ? (env.batchStart ?? 0) : 0;
+    if (batchStart === 0) env.config = withoutSign(env.config, 'openedRooms');
     const {
         regionSize, itemLib = DEFAULT_ITEMS, obstacleLib = DEFAULT_OBSTACLES,
         regionParams = {}, consumableTileOpts = null,
@@ -417,7 +421,10 @@ async function stepRegions(env, { onProgress = null } = {}) {
         // grow-only + lossless, so this no-ops in the normal batch loop (sized
         // up front from the full allocation) and only fires for append.
         if (sizing.dims.width > grid.width || sizing.dims.height > grid.height) {
-            grid.resize(sizing.dims);
+            // A loaded grid needn't be square: one side can already be longer than the new size.
+            grid.resize({
+                width: Math.max(sizing.dims.width, grid.width), height: Math.max(sizing.dims.height, grid.height),
+            });
         }
     }
     const placed = env.placed instanceof Set ? env.placed : new Set(env.placed ?? []);
@@ -502,6 +509,7 @@ function stepCompile(env) {
         regionXpEffect: c.regionXpEffect,
         discoveryMode: c.discoveryMode ?? 'follow',
         procgenParams: c.procgenParams ?? null,
+        keptBlocks: c.openedRooms?.keptBlocks ?? null,
         completionConditionItem: c.victoryItem,
         procgenMetadata: {
             driver: 'sphere-growth',
@@ -524,6 +532,8 @@ function stepCompile(env) {
             ...recordedConceptsOf(c.regionParams),
             // ⛓ CONTENT SETS C3 — the world's own content stack (omitted when it names none).
             ...recordedContentOf(c.regionParams),
+            // the settings the rooms without a floor were made with (omitted when there are none)
+            ...recordedRoomSettingsOf(env.nodes, c),
         },
     });
     const oracleErrors = compareSpheresToPlan(computeItemSpheres(rulesJson), env.plan);
@@ -655,9 +665,8 @@ export function deserializeEnvelope(obj) {
  *     no `config`) → rebuildEnvelopeFromRulesJson, which reconstructs an
  *     append-ready envelope from sphere_tree/sphere_plan + preset_sidecars.
  *     This is what the APWorld Editor emits, so an edited world can be grown
- *     further without a saved envelope. Procedural substrates only — a zone
- *     substrate (bounce) throws (no path extractor; append from a saved
- *     envelope instead).
+ *     further without a saved envelope. Rooms without a floor to read come
+ *     back from the file's region and its recorded settings (`openedRooms.js`).
  *
  * Returns { env, fromRulesJson } so callers can label the source.
  */
@@ -778,7 +787,8 @@ function sphereAfterLayout(env, grid) {
 function sphereReRoll(env, edit) {
     const grid = env.grow?.grid;
     if (!grid) throw new Error('re-roll: no grown grid (run 3 Build regions first)');
-    const node = resolveSphereNode(env, edit.region_id);
+    const found = resolveSphereNode(env, edit.region_id);
+    const node = nodeWithItsRoom(found, grid.getRegion(found.cell));
     const growConfig = growConfigFrom(env.config, env.plan);
     reRollSphereRegion(grid, node, env.tree, {
         // The panel's own expression, from the module that owns it. `n` comes
@@ -1034,15 +1044,14 @@ export function truncateSphereWorld(env, keepWaves) {
  *     takes its place — the goal ends up alongside the new content gated on the
  *     real prior sphere.
  *   - Otherwise the goal is simply moved out of the (multi-item) final sphere
- *     into the appended one (depth + 1).
+ *     into the appended one (depth + 1); its old room is built again without it.
  *   - `opts.truncateToWave` overrides the kept-wave count explicitly — throw
  *     away spheres at/after it and continue from there ("rewind and regrow").
  *
  * Diverges from a fresh generation by design (a fresh rng grows just the new
- * wave); the oracle still holds. Throws if the kept final sphere has no gating
- * item left. `runOpts` is forwarded to the step runner (e.g. onProgress).
+ * wave). Throws if the kept final sphere has no gating item left.
  */
-export async function appendSphere(env, { items = [], truncateToWave = null, seed = null } = {}, runOpts = {}) {
+async function growOneSphere(env, { items = [], truncateToWave = null, seed = null } = {}, runOpts = {}) {
     if (!env?.plan?.spheres || !env.grow?.grid || !env.nodes || !env.tree) {
         throw new Error('appendSphere: env must be a completed sphere-growth run '
             + '(plan + grown grid + tree)');
@@ -1051,6 +1060,9 @@ export async function appendSphere(env, { items = [], truncateToWave = null, see
     if (!victory) {
         throw new Error('appendSphere: source world has no victory/completion item to relocate');
     }
+
+    // A loaded world whose rooms or exits were moved since stops below, as one saved after the move does.
+    if (!sphereTreeMatchesGrid(env.grow.grid, env.nodes)) dropRebuiltExitsPlaced(env.grow.grid);
 
     // 1. Decide how many leading waves to KEEP (K). Explicit override wins;
     //    otherwise auto: revert a goal-only final sphere (drop it), else keep all.
@@ -1075,6 +1087,12 @@ export async function appendSphere(env, { items = [], truncateToWave = null, see
         throw new Error('appendSphere: the kept final sphere has no non-goal item to gate the '
             + 'appended sphere. Provide new items, or keep fewer waves (truncateToWave) so the '
             + 'predecessor has progression items.');
+    }
+    // The goal leaves its old room, so that room is built again even when it comes before the rooms the new wave touches.
+    // Not when a room has no exit list (a loaded world that stops below): it would get past its stop and come out wrong.
+    const rooms = env.grow.grid.allRegions();
+    if (rooms.every((r) => Array.isArray(r.exits_placed))) {
+        for (const r of rooms) if (r.extracted_rules?.locations?.some((l) => l.item === victory)) r.holds_old_goal = true;
     }
     const newWave = keptSpheres.length; // 0-based wave index of the appended sphere
     const newSphere = { sphere: newWave + 1, items: [...items, victory] };
@@ -1112,6 +1130,83 @@ export async function appendSphere(env, { items = [], truncateToWave = null, see
     env.completed = 1; // allocate is "done" (we set the allocation); run ②b→④
 
     // 7. Grow the appended wave + recompile. The cursor reaches `total` after
-    //    the single wave, so it stops at ④.
+    //    the single wave, so it stops at ④. The recorded edits are in the kept rooms
+    //    already, and a swap made twice is undone. Only a re-roll is made again, for a
+    //    kept room: that one may be built again, and re-rolling twice gives the same room.
+    const { edits } = env;
+    env.edits = edits?.filter((e) => e.op === 're-roll' && env.nodes.some((n) => sphereNodeKey(n) === e.region_id));
+    await runToStep(env, 'regions', runOpts);
+    env.edits = edits;
     return runToStep(env, 'compile', runOpts);
+}
+
+/** The parts of an envelope an append changes in place; it replaces the others. */
+const CHANGED_IN_PLACE = ['grow', 'nodes', 'tree', 'placed', 'substrateCounts'];
+
+/** A deep copy that keeps classes, Maps and Sets, and what is shared inside it. Frozen values and functions stay the same. */
+function copyOf(value, seen) {
+    if (value === null || typeof value !== 'object' || Object.isFrozen(value)) return value;
+    if (seen.has(value)) return seen.get(value);
+    const keep = (copy) => { seen.set(value, copy); return copy; };
+    if (value instanceof Map) {
+        const copy = keep(new Map());
+        for (const [k, v] of value) copy.set(copyOf(k, seen), copyOf(v, seen));
+        return copy;
+    }
+    if (value instanceof Set) {
+        const copy = keep(new Set());
+        for (const v of value) copy.add(copyOf(v, seen));
+        return copy;
+    }
+    if (ArrayBuffer.isView(value)) return keep(value.slice());
+    const copy = keep(Array.isArray(value) ? new Array(value.length) : Object.create(Object.getPrototypeOf(value)));
+    for (const k of Object.keys(value)) copy[k] = copyOf(value[k], seen);
+    return copy;
+}
+
+function copyForAppend(env) {
+    const seen = new Map();
+    return { ...env, ...Object.fromEntries(CHANGED_IN_PLACE.map((k) => [k, copyOf(env[k], seen)])) };
+}
+
+/**
+ * What the sphere plan doesn't show: a room nobody can walk to, two rooms of one name, or a kept room that is gone or
+ * no longer where it was. A room of the dropped last sphere may come back anywhere: a map room is named after its map.
+ */
+function hasLostRoom(before, { plan, grow: { grid, startCell }, compile: { rulesJson } }) {
+    const [regions] = Object.values(rulesJson.regions);
+    const reached = new Set([grid.getRegion(startCell)?.region_id]);
+    for (const id of reached) {
+        for (const e of regions[id]?.exits ?? []) if (e.connected_region) reached.add(e.connected_region);
+    }
+    const ids = grid.allRegions().map((r) => r.region_id);
+    const dropped = new Set(before.nodes.filter((n) => n.wave >= plan.spheres.length - 1).map(nodeRegionId));
+    return ids.some((id) => !reached.has(id)) || new Set(ids).size < ids.length
+        || before.grow.grid.allRegions().some(({ region_id: id, cell }) => !dropped.has(id) && grid.getRegion(cell)?.region_id !== id);
+}
+
+/**
+ * Append a sphere (`growOneSphere`) on a copy. `env` becomes the grown world only when that one can be won, follows
+ * its sphere plan, and has every room reachable and in its place; otherwise it stays as it was and this throws, with
+ * the reason a person reads as its message (⚖ the maintainer 2026-12-23).
+ * `runOpts` is forwarded to the step runner (e.g. onProgress).
+ */
+export async function appendSphere(env, args, runOpts) {
+    const putBack = Object.values(env.librarySources ?? {}).map((source) => source.mark());
+    try {
+        const grown = await growOneSphere(copyForAppend(env), args, runOpts);
+        if (sphereWorldProblem(grown.compile) || hasLostRoom(env, grown)) {
+            throw new Error('The grown world would have come out wrong.');
+        }
+        return Object.assign(env, grown);
+    } catch (e) {
+        for (const back of putBack) back();
+        if (env.compile && sphereWorldProblem(env.compile)) {
+            throw new Error("It didn't follow its own sphere plan before either.", { cause: e });
+        }
+        if (env.grow?.grid && env.nodes && !sphereTreeMatchesGrid(env.grow.grid, env.nodes)) {
+            throw new Error("Rooms or exits were moved by hand, and the new sphere doesn't fit with that.", { cause: e });
+        }
+        throw e;
+    }
 }

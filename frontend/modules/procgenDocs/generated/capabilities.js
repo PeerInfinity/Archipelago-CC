@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 131,
+        "fields": 138,
         "fieldsRead": 42,
-        "fieldsUnread": 86,
+        "fieldsUnread": 93,
         "statements": 32,
         "substrates": 11
     },
@@ -6281,6 +6281,8 @@ export const CAPABILITIES = frz({
         }
     ],
     "uncovered": [
+        "addFreeRow",
+        "appendNeeds",
         "applyContentModules",
         "applyPipelineConfig",
         "backPortalGated",
@@ -6314,6 +6316,7 @@ export const CAPABILITIES = frz({
         "getSpiralContent",
         "goalContainer",
         "goalContainer.noteOf",
+        "hazardsBlock",
         "hostsSurplusExitsNatively",
         "id",
         "iframeId",
@@ -6328,6 +6331,7 @@ export const CAPABILITIES = frz({
         "libraryEntryRefusal",
         "librarySaveLeavesOut",
         "loadRegionEvent",
+        "lockExit",
         "loopBot",
         "loopSupport.actionGate",
         "loopSupport.authoredCosts",
@@ -6339,6 +6343,8 @@ export const CAPABILITIES = frz({
         "loopSupport.recordingNotSavedWhy",
         "loopSupport.strictQueueActions",
         "onContentEdit",
+        "openedFrom",
+        "openedRoomRefusals",
         "ownContentOnly",
         "pipelineConfigFromParams",
         "pipelineConfigKeys",
@@ -6356,6 +6362,7 @@ export const CAPABILITIES = frz({
         "regionSourceDefault",
         "renderLibraryProcgenParams",
         "restartWarp",
+        "roomSettingsIn",
         "rulesJsonBlocks",
         "serializeWorld",
         "settlePlayClock",

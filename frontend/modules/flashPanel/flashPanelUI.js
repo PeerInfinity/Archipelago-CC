@@ -28,7 +28,7 @@ import { createHeldKeyRelease, dispatchGameKey, focusGameCanvas } from './gameIn
 // ⛓ TOUCH CONTROLS — generic: the game's config declares its buttons (`touch_controls`).
 import { TOUCH_SETTING_KEY, mountTouchControls, parseTouchLayout, touchControlsVisible } from './touchControls.js';
 import { atlasIndexPath, mapDocumentPath, playerOfRawPayload, regionAtlasOf, rulesOfRawPayload } from './mapDocumentPath.js';
-import { returnSpawnTable } from './seedlingReturnSpawns.js';
+import { playedReturnSpawns } from './playedMapDocument.js';
 import { seedlingMountKey } from './seedlingMountKey.js';
 // ⛓ S4 — the host's held level sets and atlases: THESE instances (static, beside `presetUI.js`, their writer) are
 // the ones handed to the wiring, which is reached through a computed URL (a second instance in the bundled build).
@@ -831,7 +831,7 @@ export class FlashPanelUI {
     } catch (err) {
       return refuse(`the map ${path} did not load: ${err.message}`);
     }
-    const stage = solveDemoStage(mapDoc, id);
+    const stage = solveDemoStage(mapDoc, id, playedReturnSpawns(mapDoc, this._playedRealSet()));
     if (!stage.ok) return refuse(stage.why);
     // The view's feed re-resolves the page's solve service each second: resolve it NOW, so the solve below asks.
     this._solveProgressView?.feed.refresh();
@@ -2371,6 +2371,8 @@ export class FlashPanelUI {
       // ⛓ THE DELIVERED ROOMS FIRST — the delivery this load arms (null on an arm that only binds): the JS
       // runtime's walks wait until the page plays its set (`SeedlingPlaybackController._deliveredSetGate`).
       this._seedlingDelivery = loaded.delivery ?? null;
+      // ⛓ And they decide where a door puts the player (`_applyReturnSpawns`): before the load's reset asks.
+      this._applyReturnSpawns();
       // ⛓ S4 — a HELD custom set's rooms were delivered: Edit ▸ is offered for the room the game is in.
       this._setHeldSetEdit(loaded.assets?.recordSet?.held ?? null, { body: loaded.heldSet ?? null });
 
@@ -2403,6 +2405,8 @@ export class FlashPanelUI {
         overlay,
         log: (msg, cls) => this._panelLog(msg, cls),
       });
+      // ⛓ A refused delivery leaves the game on its built-in map: the doors land as that map says.
+      if (this.adapter === adapter && this._apLoadResult?.ok === false) this._applyReturnSpawns();
       // ⛓ RE2 — the rooms are mounted (a mount clears the JS save) and the player is at the start: this room's save.
       if (this.adapter === adapter && this.transport === 'js' && this._apLoadResult?.ok) await this._bindJsSave(adapter, glue);
       // ⛓ seedling-checkpoints-panel (S3) — and the room's checkpoint recorder (JS only; never applies anything)
@@ -3617,8 +3621,10 @@ export class FlashPanelUI {
    * the one the preset NAMES (`mapDocumentPath`); a preset without an atlas
    * fetches nothing. Until it is in, and if it fails, an arrival lands on the
    * door tile as before, and the log says so.
+   * ⛓ The document is kept, not the table: the rooms the game PLAYS decide it (`_applyReturnSpawns`).
    */
   async _loadReturnSpawns(adapter) {
+    this._returnSpawnMap = null;
     // ⛔ The catch-up payload is the EVENT's (`{source, rawJsonData, …}`);
     // the rules are its `rawJsonData` (measured: `region_atlas` is not on the
     // wrapper).
@@ -3626,19 +3632,45 @@ export class FlashPanelUI {
     const player = playerOfRawPayload(getLastRawJsonData?.());
     if (!raw?.region_atlas?.[player]) return;
     const { path, source } = mapDocumentPath(raw, player);
-    // ⛓ W2 — the wasm playback engine solves against the SAME document.
+    // ⛓ W2 — the wasm playback engine solves against this document when nothing was delivered; a delivered set
+    // reaches it as `wasm.deliveredSet`, which it reads first (`loadWasmPlaybackEngine`), so the path stays the raw one.
     this._atlasMapPath = path;
     try {
       const res = await fetch(new URL(path, document.baseURI).href);
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      const table = returnSpawnTable(await res.json());
+      const doc = await res.json();
       if (this._rulesDerivedStale(adapter, raw)) return;
-      getSeedlingRegionGlue()?.binding?.setReturnSpawns(table);
-      this._panelLog(`[region atlas] return spawns: ${table.size} door(s) from ${path} (${source})`);
+      this._returnSpawnMap = { doc, path, source };
+      this._applyReturnSpawns();
     } catch (err) {
       this._panelLog(`[region atlas] return spawns NOT loaded from ${path} — arrivals land on the door tile: `
         + err.message, 'error');
     }
+  }
+
+  /**
+   * ⛓ rules-l3-app-landing (⚖ the maintainer 2026-12-23) — hand the binding the return spawns of the rooms the game PLAYS:
+   * the set the AP load delivered (`_seedlingRealSet`), else, with none or a refused delivery, the map document
+   * itself. The document and the AP load arrive in either order, so both call this and the later one is complete.
+   * Read off the raw document alone, a move the app makes into L3's west exit put the player inside the moved rock.
+   */
+  _applyReturnSpawns() {
+    const map = this._returnSpawnMap;
+    if (!map) return;
+    const set = this._playedRealSet();
+    try {
+      const table = playedReturnSpawns(map.doc, set);
+      getSeedlingRegionGlue()?.binding?.setReturnSpawns(table);
+      this._panelLog(`[region atlas] return spawns: ${table.size} door(s) from `
+        + `${set ? `the delivered rooms (${set.set_id})` : `${map.path} (${map.source})`}`);
+    } catch (err) {
+      this._panelLog(`[region atlas] return spawns NOT read from the delivered rooms: ${err.message}`, 'error');
+    }
+  }
+
+  /** The real rooms the game plays when an arm delivered them; null = its built-in map (nothing delivered, or refused). */
+  _playedRealSet() {
+    return this._seedlingDelivery?.state === 'refused' ? null : (this._seedlingRealSet ?? null);
   }
 
   _detachRegionGlue() {

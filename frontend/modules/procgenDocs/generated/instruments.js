@@ -249,7 +249,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "browser": 0,
-            "count": 7,
+            "count": 8,
             "id": "sweep"
         },
         {
@@ -269,13 +269,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 559,
+        "blockStyle": 560,
         "browser": 243,
-        "cited": 304,
-        "files": 581,
+        "cited": 305,
+        "files": 582,
         "lineStyle": 22,
-        "withDocblock": 581,
-        "withFlags": 513
+        "withDocblock": 582,
+        "withFlags": 514
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -8318,6 +8318,7 @@ export const INSTRUMENTS = frz({
             "browser": false,
             "category": "make",
             "citedBy": [
+                "docs/json/developer/procgen/flash.md",
                 "docs/json/developer/procgen/gotchas.md",
                 "docs/json/developer/procgen/maze.md",
                 "docs/json/developer/procgen/pipeline-presets.md",
@@ -12214,7 +12215,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "Seedling ARRIVAL INSIDE A SOLID → its WAY OUT (fidelity wave 6 ARRIVAL; ⚖ the user: no swing from inside) — the player enters level 0 through L12's `teleporter@0,80`, whose landing (288,176) is INSIDE `breakablerock@288,176` while its saved flag holds (the out-of-order arrival; the sweep's #2, `arrival-solid-edges.j…",
+            "oneLiner": "Seedling ARRIVAL INSIDE A SOLID → its WAY OUT (fidelity wave 6 ARRIVAL; ⚖ the user: no swing from inside) — the player enters level 0 through L1's `teleporter@64,112`, whose landing (80,112) is INSIDE `breakablerock@80,112` while its saved flag holds (the out-of-order arrival, `arrival-solid-edges.json`; until slice…",
             "path": "scripts/procgen/probe-seedling-arrival-escape.mjs"
         },
         {
@@ -15789,7 +15790,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "Seedling's L0 WAY UP to `out_teleporter_240_0` (tile [15,0], the L89 door), ON THE GAME (slice rules-l0-tighter-probe): can the player reach it from `level_0__r7c6` or `level_0__r11c19` WITHOUT the Feather?",
+            "oneLiner": "Seedling's L0 WAY UP to `out_teleporter_240_0` (tile [15,0], the L89 door), ON THE GAME (slice rules-l0-tighter-probe): can the player reach it from `level_0__r7c6` or `level_0__r11c18` WITHOUT the Feather?",
             "path": "scripts/procgen/probe-seedling-l0-tighter.mjs"
         },
         {
@@ -25505,6 +25506,70 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "⛔⛔⛔ **RETIRED — PROCGEN ELEMENTS arc 3, slice 4c (2026-08-17).** ⚖ The user retired the three door TEMPLATES into the room-aware ELEMENTS, and this instrument's SUBJECT went with them: its whole question is *does a WIDER anchor walk recover discharges the one-anchor bound was losing* — and `discharge` is a property …",
             "path": "scripts/procgen/sweep-seedling-anchor-search.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "positive"
+            ],
+            "browser": false,
+            "category": "sweep",
+            "citedBy": [
+                "docs/json/developer/procgen/flash.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [
+                "certify",
+                "first",
+                "out",
+                "seeds",
+                "shards"
+            ],
+            "file": "sweep-seedling-apworld-shuffle.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg",
+                        "positive"
+                    ],
+                    "name": "certify"
+                },
+                {
+                    "how": [
+                        "arg",
+                        "positive"
+                    ],
+                    "name": "first"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "arg",
+                        "positive"
+                    ],
+                    "name": "seeds"
+                },
+                {
+                    "how": [
+                        "arg",
+                        "positive"
+                    ],
+                    "name": "shards"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                }
+            ],
+            "oneLiner": "sweep-seedling-apworld-shuffle — **THE SAMPLE CHECK OF THE APWORLD'S STAIRCASE SHUFFLE** (slice rules-er-apworld-shuffle; ⚖ the maintainer 2026-12-22 \"Sample in CI\"): generate N seeds of the world with `shuffle_staircases` on and check each one with the tools that exist.",
+            "path": "scripts/procgen/sweep-seedling-apworld-shuffle.mjs"
         },
         {
             "argvHelpers": [

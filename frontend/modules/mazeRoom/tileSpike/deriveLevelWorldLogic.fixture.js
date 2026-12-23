@@ -76,20 +76,15 @@ export const SAMPLE = ['level_14', 'level_15__r1c5', 'level_15__r1c9', 'level_15
  */
 export const OPEN_WALK_INS = Object.freeze([]);
 /**
- * ⛓ `OPEN_TURN_ROUNDS` (slice rules-er-arrival-charges; ⚖ the maintainer 2026-12-21, L5 "No new tiles", L16 "Free both ways"): the
- * AP rules free two staircase arrivals, L12 → L5's water and L17 → L16's armed lane, because a player without the item is back
- * out of the door before the drown or the volley (`arrivalTurnsRound`). The certifier does not count that turn-round: it
- * treats the arrival cell as shut, so it reports both crossings as STRICTER rows. No check depends on them: the AP region they
- * reach gives nothing without the charge (`unsealedTurnRounds` holds that on every compile).
- * ⚠ In PLAY the maze refuses neither crossing: at L5 the player steps back onto the stairs, as in the game; at L16 with the rope
- * uncut every step is refused, the one back to the stairs too, so the player is stuck. No preset reaches that today (every AP
- * way into L17 needs the cut; `seedling_er` has no maze regions); a maze preset with shuffled stairs must fix it first. The L16 r3c7 → L17 [Fire] walk-in row above is CLOSED by the same
- * slice: the AP rule no longer names the cut.
- * L12's one world asks its door from r13c6 and from each sibling's walk-in, at the smallest inventory that gets there; L17's is
- * refused at every subset of the lane's items, because no real item silences the trap from inside the lane.
+ * ⛓ `OPEN_TURN_ROUNDS` (slice rules-er-arrival-charges; ⚖ the maintainer 2026-12-21, L5 "No new tiles"): the AP rules free the
+ * staircase arrival L12 → L5's water, because a player without the Swim is back out of the door before the drown
+ * (`arrivalTurnsRound`). The certifier does not count that turn-round: it treats the arrival cell as shut, so it reports the
+ * crossing as STRICTER rows. No check depends on it: the AP region it reaches gives nothing without the charge
+ * (`unsealedTurnRounds` holds that on every compile). In PLAY the maze player steps back onto the stairs, as in the game.
+ * ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): L17 → L16's armed lane was the other freed arrival, 16 rows here (one
+ * per subset of the lane's items). L16's stairs stand outside the lane now, so those rows are CLOSED.
+ * L12's one world asks its door from r13c6 and from each sibling's walk-in, at the smallest inventory that gets there.
  */
-const LANE_ITEMS = ['Fire', 'Ghost Spear', 'Progressive Swim', 'Progressive Sword'];
-const laneSubsets = LANE_ITEMS.reduce((all, item) => all.flatMap((s) => [s, [...s, item]]), [[]]);
 export const OPEN_TURN_ROUNDS = Object.freeze([
     'level_12__r13c6 → level_5__r1c1 holding []: derived false, atlas true',
     ...[
@@ -100,7 +95,6 @@ export const OPEN_TURN_ROUNDS = Object.freeze([
             + 'L12 flag 7: magicallock@32,864 cleared,Red Key,Wand,Yellow Key'],
         ['r43c21', 'L12 flag 10: shieldlocknorm@288,704 cleared,L12 flag 11: bosslock@112,192 cleared,Progressive Shield,Yellow Key'],
     ].map(([from, held]) => `level_12__r13c6 → level_5__r1c1 (walk-in from level_12__${from}) holding [${held}]: derived false, atlas true`),
-    ...laneSubsets.map((held) => `level_17 → level_16__r3c7 holding [${held.join(',')}]: AP enters, but the arrival stands in an armed lane`),
 ]);
 /** Every row the preset's certifier reports today, by name: a test filters this to the regions it certifies. */
 export const OPEN_ROWS = Object.freeze([...OPEN_WALK_INS, ...OPEN_TURN_ROUNDS]);
@@ -111,7 +105,8 @@ export const CLOSED_L60 = 'level_60__r5c9 → level_60__r5c0 holding [Ghost Spea
  * swim, and the rules should model that"), is GONE: `level_3__r0c4 → level_111 holding [Ghost Spear,Ghost Sword Fusion,Progressive
  * Sword]: derived false, atlas true` closed when ⛓ RULES rules-certifier-tail landed (⚖ 2026-11-02 "Yes, land it"). A door now costs
  * what EVERY way onto its tile pays (`chargeNecessaryApproaches`), and the only way onto L3's teleporter (0,4) is the water at (1,4),
- * so the rules charge the Swim the world always did. Its pin and both expectations were removed with it.
+ * so the rules charge the Swim the world always did. Its pin and both expectations were removed with it. (⛓ rules-l3-west-shift,
+ * ⚖ the maintainer 2026-12-23: the exit stands on floor of its own now, level_3__r4c0, and the water is charged on the way into it.)
  */
 export const PERMISSIVE = playthroughPermissiveLocations();
 

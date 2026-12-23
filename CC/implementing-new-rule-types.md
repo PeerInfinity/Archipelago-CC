@@ -496,7 +496,7 @@ for (item_name, weight) in additive_reqs:
 return False
 ```
 
-**Exporter generates** (from `exporter/games/overcooked2.py`):
+**Exporter generated** (from the exporter file that Overcooked! 2 had until December 2026):
 ```python
 return {
     'type': 'helper',

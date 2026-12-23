@@ -106,8 +106,9 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
     });
 
     it('(A) the producer\'s link readers are scanned, none unmeasured; the stairs-exposed ones are named', () => {
+        // ⛓ rules-er-apworld-shuffle: + `censusErDoorways` (`staircaseShuffleEffect`: the pool the APWorld shuffles, on the vanilla compile only).
         // ⛓ tile-fire-breaks-rocks: + `buildRockFireSides` / `doorLandingTiles` (the flame-stance census, `rockFireSides`).
-        expect(c.scan.readers).toEqual(['arrivalSolidCensus', 'buildLevelWorld', 'buildRockFireSides', 'censusFallsOntoDoors',
+        expect(c.scan.readers).toEqual(['arrivalSolidCensus', 'buildLevelWorld', 'buildRockFireSides', 'censusErDoorways', 'censusFallsOntoDoors',
             'deriveAtlas', 'doorLandingTiles', 'gameLandings', 'poleKillsOf', 'returnSpawnTable',
             'turnRoundWalk']); // ⛓ rules-er-arrival-charges: the walk back out of a charged arrival's door
         expect(c.exposure.unmeasured).toEqual([]);
@@ -130,12 +131,13 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
             // ⛓ rules-er-arrival-charges: the landing gates look up each arrival's own landing row for `arrivalTurnsRound` (ARRIVAL-side:
             // whatever staircase the doc connects to it), whose walk (`turnRoundWalk`) reads only the landed room.
             'playthroughLandingGates:gameLandings', 'playthroughLandingGates:returnSpawnTable',
+            'staircaseShuffleEffect:censusErDoorways', 'staircaseShuffleEffect:returnSpawnTable', // the pool itself, asked of the vanilla atlas
         ]);
         // ⛓ RULES l16-l17-trap-transition: `doorwaysBesideLanding` pairs a rope-lane landing with the door of the SAME level
         // it stands beside (the map's return spawns). Its stairs rows are L16's own three stairs: departure side, so a
         // coupled shuffle (which retargets where a door leads, never where it stands) recomputes nothing for it.
         expect(c.exposure.rows.find((r) => r.fn === 'doorwaysBesideLanding').stairsLandings)
-            .toEqual(['L16 stairsdown@112,64 -> L17', 'L16 stairsup@16,64 -> L15', 'L16 stairsup@352,80 -> L18']);
+            .toEqual(['L16 stairsdown@128,112 -> L17', 'L16 stairsup@16,64 -> L15', 'L16 stairsup@352,80 -> L18']);
     });
 
     // History of `gated`: rules-certifier-tail charged L54 r1c8 -> L53 r14c9 and L91 -> L89 r1c10 with Swim (+2);
@@ -143,8 +145,11 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
     // ⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21): L101's stairs are free both ways (-2), and the LANDING one,
     //   L102 r5c9 -> L101 r4c9, was the landing-event row that goes (gatedLandingEvent 17 -> 16).
     // ⛓ rules-er-arrival-charges: L12 -> L5 (terrain), L17 -> L16 (event) and L16 -> L17 are free (-3).
+    // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): L12 -> L0 r11c18 lands beside the rock and is free, so its landing-event row goes (-1).
     it('(B) the gated cross-level AP exits are counted; the ones on a stairs doorway are named, each conjunct owned by rule', () => {
-        expect(c.gates).toMatchObject({ crossLevel: 320, gated: 61, gatedLandingEvent: 15, gatedLandingTerrain: 14 });
+        // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): gated 60 -> 58, gatedLandingTerrain 14 -> 13 — L3's west exit is free both ways from its
+        //   own region: L111's door lands on it dry, and its door to L111 no longer costs the rock and the Swim.
+        expect(c.gates).toMatchObject({ crossLevel: 320, gated: 58, gatedLandingEvent: 14, gatedLandingTerrain: 13 });
         expect(c.gates.apExitsWithNoConnection).toEqual([]);
         expect(c.gates.stairsRows.map((r) => `${r.apExit} ${r.owners.map((o) => o.owner).join('+')}`)).toEqual([
             // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L5 "No new tiles", L16 "Free both ways"): the two LANDING rows

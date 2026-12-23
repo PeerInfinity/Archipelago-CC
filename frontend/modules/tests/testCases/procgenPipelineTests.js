@@ -27,8 +27,19 @@ import { makeSetRecordEnvelope } from '../../procgenCore/labRoomEnvelope.js';
 import { stubOpening } from '../labStubPage.js';
 import appEventBus from '../../../app/core/eventBus.js';
 import {
-    declaredDefaultContentPacks, defaultContentPreloadCalls, preloadedDefaultContentPacks,
+    browserPackIo, declaredDefaultContentPacks, defaultContentPreloadCalls, preloadedDefaultContentPacks,
 } from '../../procgenPipeline/worldContent.js';
+import { prepareRunFromState, runPresetHeadless } from '../../procgenPipeline/presetRun.js';
+import { pushLayoutEdit } from '../../procgenPipeline/layoutEdits.js';
+import {
+    invalidateSphereFrom, newEnvelope, runToStep, serializeEnvelope, SPHERE_EDIT_BINDING,
+} from '../../procgenPipeline/sphereSteps.js';
+import { loadServedLibrary } from '../../procgenPipeline/regionLibraryLoader.js';
+import settingsManager from '../../../app/core/settingsManager.js';
+import { getGameStateSingleton } from '../../gameState/singleton.js';
+import { getPanelInstance as mazePanelInstance } from '../../mazeRoom/index.js';
+import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { INPUT_N, INPUT_S, INPUT_E, INPUT_W, getExitAt, step } from '../../mazeRoom/mazeRoomEngine.js';
 import { getPanelInstance as bounceEditorInstance } from '../../bounceRegionEditor/index.js';
 
 const PANEL_SELECTOR = '.procgen-pipeline-panel';
@@ -984,6 +995,308 @@ registerTest({
                + 'region\'s own Edit ▸ → the tab is re-made and the Bounce Region Editor holds region_3_2 in pipeline mode and reads it "✓ valid" (the readout derives under the zone\'s dj physics, as the save does) → its Save → the pipeline wrote it back and '
                + 'invalidated 4 → Run all compiles with the oracle clean.',
     testFunction: procgenPipelineBounceEditStillOpens,
+    category: 'procgenPipeline',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/** The page's own presses for a finished world: load its file and compile it; type an item and press Append sphere. */
+function finishedWorldPresses(tc, panel) {
+    const root = () => document.querySelector(PANEL_SELECTOR);
+    const button = (text) => [...(root()?.querySelectorAll('button') ?? [])].find((b) => b.textContent === text) ?? null;
+    return {
+        load: async (file) => {
+            panel.mode = 'sphereGrowth';
+            panel.regionLibraries = [];
+            panel._stepState = null;
+            panel.result = null;
+            panel.collapsedSections.clear();
+            panel.render();
+            const input = root().querySelector('.procgen-pipeline-envelope-input');
+            const files = new DataTransfer();
+            files.items.add(new File([JSON.stringify(file)], 'world_rules.json', { type: 'application/json' }));
+            input.files = files.files;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            const isLoaded = await tc.pollForCondition(() => !!panel._stepState?.grow, 'the file is loaded', 10000, 50);
+            tc.reportCondition(`the file is loaded (${panel.message})`, !!isLoaded);
+            if (!isLoaded) return false;
+            button('Run 4 Compile')?.click();
+            const compiled = await tc.pollForCondition(() => !!button('Append sphere') && !panel.isGenerating, '4 Compile ran, Append sphere is shown', 20000, 50);
+            tc.reportCondition(`4 Compile ran, Append sphere is shown (${panel.message})`, !!compiled);
+            return !!compiled;
+        },
+        pressAppend: async (label) => {
+            const items = root().querySelector('.procgen-pipeline-append-items');
+            items.value = 'key_purple';
+            items.dispatchEvent(new Event('input', { bubbles: true }));
+            panel.message = '';
+            button('Append sphere').click();
+            await tc.pollForCondition(() => !panel.isGenerating && !!panel.message, label, 30000, 50);
+        },
+    };
+}
+
+/**
+ * ⚖ the maintainer 2026-12-22 — a finished world with rooms from the Demo Maze Pack: its file is loaded and compiled in the
+ * panel; Append sphere asks for the pack and changes nothing; the pack is ticked in the list and Append works; the world is
+ * loaded into the game and the player takes a step in the maze. Every press is on the page's own control.
+ */
+async function procgenPipelineAppendAsksForThePack(testController) {
+    const tc = testController;
+    const KEPT = ['mode', 'params', 'scenario', 'substrateMix', 'substrateQuotas', 'substrateMode', 'regionLibraries'];
+    const PACK = 'demo-maze-pack.json';
+    const root = () => document.querySelector(PANEL_SELECTOR);
+    const button = (text) => [...(root()?.querySelectorAll('button') ?? [])].find((b) => b.textContent === text) ?? null;
+    let panel = null;
+    let before = null;
+    let view = 'js';
+    try { view = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
+    try {
+        await settingsManager.updateSetting(MAZE_VIEW_SETTING, 'js', { persist: false });
+        const gs = getGameStateSingleton();
+        if (gs.isLoopModeActive) gs.setLoopModeActive(false);
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'procgenPipelinePanel' });
+        panel = await tc.pollForValue(() => root()?.__panel ?? null, 'the Procgen Pipeline panel', 8000, 50);
+        tc.reportCondition('the Procgen Pipeline panel is mounted', !!panel);
+        if (!panel) return tc.getOverallResult();
+        before = { collapsed: [...panel.collapsedSections], settings: Object.fromEntries(KEPT.map((k) => [k, panel[k]])) };
+
+        /* ── the finished file, made here ── */
+        const { library } = await loadServedLibrary(window.fetch.bind(window), PACK, { basePath: panel._libraryBasePath() });
+        const { rulesJson: file } = await runPresetHeadless(await prepareRunFromState({
+            mode: 'sphereGrowth', params: { seed: 1, regionWidth: 11, regionHeight: 11 },
+            scenario: { items: { key_red: 1, key_blue: 1, key_green: 1, key_yellow: 1, victory: 1 }, obstacles: {} },
+            substrateQuotas: {}, substrateMix: {}, substrateMode: 'quotas',
+        }, { io: browserPackIo(), resolvedLibraries: [{ library, count: 4, source: 'adhoc' }] }));
+        const nodes = file.procgen_metadata['1'].sphere_tree.nodes;
+        tc.reportCondition(`premise: the world has rooms from the pack (${nodes.map((n) => n.substrate).join(', ')})`,
+            nodes.some((n) => n.substrate === `library:${library.library_id}`));
+
+        /* ── load it, 4 Compile ── */
+        const { load, pressAppend } = finishedWorldPresses(tc, panel);
+        if (!await load(file)) return tc.getOverallResult();
+
+        /* ── Append asks for the pack ── */
+        const world = () => JSON.stringify([panel._stepState.compile?.rulesJson ?? null, panel._stepState.completed, panel._stepState.plan]);
+        const was = world();
+        await pressAppend('Append answered');
+        const asks = 'This world has rooms from the room pack "Demo Maze Pack". Tick that pack under Region libraries, or load its file there, '
+            + 'then press Append sphere again.';
+        tc.assertEqual('Append asks for the pack', asks, panel.message);
+        tc.reportCondition('the sentence is on the page', root().textContent.includes(asks));
+        tc.reportCondition('the world is as it was, and the button is still there', world() === was && !!button('Append sphere'));
+
+        /* ── tick it, Append again ── */
+        const tick = await tc.pollForValue(() => root().querySelector(`.procgen-pipeline-served-library-cb[data-file="${PACK}"]`), 'the pack is in the list', 10000, 50);
+        tick?.click();
+        const ticked = await tc.pollForCondition(() => panel.regionLibraries.length === 1, 'the pack is ticked', 10000, 50);
+        tc.reportCondition('the pack is ticked', !!ticked);
+        await pressAppend('Append ran');
+        tc.reportCondition(`Append works (${panel.message})`, panel.message.startsWith('Appended sphere: '));
+        const grown = panel._stepState.compile?.rulesJson;
+        tc.assertEqual('one sphere more, with the item and the goal', JSON.stringify(['key_purple', 'Victory']),
+            JSON.stringify(panel._stepState.plan.spheres.at(-1).items));
+        if (!grown) return tc.getOverallResult();
+
+        /* ── into the game, one step ── */
+        button('Load into frontend')?.click();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+        const maze = () => mazePanelInstance();
+        const start = panel._stepState.nodes[0].region_id ?? panel._stepState.grow.grid.getRegion(panel._stepState.nodes[0].cell).region_id;
+        const inGame = () => {
+            const p = maze();
+            return !!p?.world && !!p.state && p.externalInventory !== null && p.currentRegionId === start
+                && JSON.stringify([...p.world.tiles]) === JSON.stringify([...grown.preset_sidecars['1'][start].playable_payload.tiles]);
+        };
+        const up = await tc.pollForCondition(inGame, `the maze shows ${start}`, 20000, 50);
+        tc.reportCondition(`the maze shows the grown world's ${start}`, !!up);
+        if (!up) return tc.getOverallResult();
+        const at = () => { const { x, y } = maze().state.player_pos; return `${x},${y}`; };
+        const from = at();
+        const keys = { [INPUT_N]: 'ArrowUp', [INPUT_S]: 'ArrowDown', [INPUT_E]: 'ArrowRight', [INPUT_W]: 'ArrowLeft' };
+        const free = Object.keys(keys).find((k) => {
+            const to = step(maze().world, maze().state, k, maze().externalInventory)?.player_pos;
+            return to && `${to.x},${to.y}` !== from && !getExitAt(maze().world, to.x, to.y);
+        });
+        maze().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: keys[free], bubbles: true }));
+        const moved = await tc.pollForCondition(() => at() !== from, 'the player took a step', 5000, 50);
+        tc.reportCondition(`the player took a step (${from} to ${at()})`, !!moved);
+    } catch (error) {
+        tc.reportCondition(`Test error: ${error.message}`, false);
+    } finally {
+        if (panel && before) {
+            Object.assign(panel, before.settings);
+            panel.collapsedSections = new Set(before.collapsed);
+            panel._appendItemsDraft = '';
+            panel.result = null;
+            panel._stepState = null;
+            panel.message = '';
+            panel.warning = '';
+            panel._saveToLocalStorage();
+            panel.render();
+        }
+        try { await settingsManager.updateSetting(MAZE_VIEW_SETTING, view, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'procgen-pipeline-append-asks-for-the-pack',
+    name: 'Procgen Pipeline: Append sphere on a loaded world asks for its room pack, then works with it',
+    description: 'A finished world with rooms from the Demo Maze Pack is loaded and compiled. Append sphere asks for the pack and changes '
+        + 'nothing; the pack is ticked, Append works, and the grown world is loaded into the game, where the player takes a step.',
+    testFunction: procgenPipelineAppendAsksForThePack,
+    category: 'procgenPipeline',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/**
+ * ⚖ the maintainer 2026-12-23 — a finished world in which two rooms were swapped by hand is loaded and compiled in the panel;
+ * Append sphere can't fit a sphere to it, says so on the page, and leaves the world and its button as they were. The same
+ * world without the swap is loaded next, and Append works. Every press is on the page's own control.
+ */
+async function procgenPipelineAppendKeepsTheWorld(testController) {
+    const tc = testController;
+    const KEPT = ['mode', 'params', 'scenario', 'substrateMix', 'substrateQuotas', 'substrateMode', 'regionLibraries'];
+    const root = () => document.querySelector(PANEL_SELECTOR);
+    let panel = null;
+    let before = null;
+    try {
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'procgenPipelinePanel' });
+        panel = await tc.pollForValue(() => root()?.__panel ?? null, 'the Procgen Pipeline panel', 8000, 50);
+        tc.reportCondition('the Procgen Pipeline panel is mounted', !!panel);
+        if (!panel) return tc.getOverallResult();
+        before = { collapsed: [...panel.collapsedSections], settings: Object.fromEntries(KEPT.map((k) => [k, panel[k]])) };
+
+        /* ── the two files, made here ── */
+        const { run } = await prepareRunFromState({
+            mode: 'sphereGrowth', params: { seed: 2, regionWidth: 8, regionHeight: 6 },
+            scenario: { items: { key_red: 1, key_blue: 1, key_green: 1, key_yellow: 1, victory: 1 }, obstacles: {} },
+            substrateQuotas: { maze: 9 }, substrateMix: {}, substrateMode: 'quotas',
+        }, { io: browserPackIo() });
+        const env = await runToStep(newEnvelope(run.config));
+        const plain = JSON.parse(JSON.stringify(env.compile.rulesJson));
+        const swap = { op: 'swap-regions', a: env.nodes[1].cell, b: env.nodes.at(-1).cell };
+        tc.reportCondition('premise: two rooms were swapped', pushLayoutEdit(env, swap, SPHERE_EDIT_BINDING).ok);
+        invalidateSphereFrom(env, 'compile');
+        await runToStep(env);
+
+        /* ── the swapped one: Append says no, and nothing changes ── */
+        const { load, pressAppend } = finishedWorldPresses(tc, panel);
+        if (!await load(env.compile.rulesJson)) return tc.getOverallResult();
+        const world = () => JSON.stringify(serializeEnvelope(panel._stepState));
+        const button = () => [...root().querySelectorAll('button')].find((b) => b.textContent === 'Append sphere') ?? null;
+        const was = world();
+        await pressAppend('Append answered');
+        const line = "This sphere couldn't be appended, so your world is still as it was. "
+            + "Rooms or exits were moved by hand, and the new sphere doesn't fit with that.";
+        tc.assertEqual('Append says why', line, panel.message);
+        tc.reportCondition('the line is on the page', root().textContent.includes(line));
+        tc.reportCondition('the world is as it was, and the button is still there', world() === was && !!button());
+
+        /* ── the one without the swap: Append works ── */
+        if (!await load(plain)) return tc.getOverallResult();
+        await pressAppend('Append ran');
+        tc.reportCondition(`Append works (${panel.message})`, panel.message.startsWith('Appended sphere: '));
+        tc.reportCondition('the new item is in the last sphere', panel._stepState.plan.spheres.at(-1).items.includes('key_purple'));
+        tc.reportCondition('the button is still there', !!button());
+    } catch (error) {
+        tc.reportCondition(`Test error: ${error.message}`, false);
+    } finally {
+        if (panel && before) {
+            Object.assign(panel, before.settings);
+            panel.collapsedSections = new Set(before.collapsed);
+            panel._appendItemsDraft = '';
+            panel.result = null;
+            panel._stepState = null;
+            panel.message = '';
+            panel.warning = '';
+            panel._saveToLocalStorage();
+            panel.render();
+        }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'procgen-pipeline-append-keeps-the-world',
+    name: 'Procgen Pipeline: an Append sphere that can\'t give a right world says why and leaves the open one as it was',
+    description: 'A finished world with two rooms swapped by hand is loaded and compiled. Append sphere says that it doesn\'t fit, and the world '
+        + 'and the button stay; the same world without the swap is loaded, and Append works.',
+    testFunction: procgenPipelineAppendKeepsTheWorld,
+    category: 'procgenPipeline',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/**
+ * ⚖ the maintainer 2026-12-23 — a committed finished world with a room of the real Seedling map opens in the panel and
+ * compiles; Append sphere and step 3's kind menu each say why not, on the page, and change nothing.
+ */
+async function procgenPipelineOpensAFinishedSeedlingWorld(testController) {
+    const tc = testController;
+    const KEPT = ['mode', 'params', 'scenario', 'substrateMix', 'substrateQuotas', 'substrateMode', 'regionLibraries'];
+    const root = () => document.querySelector(PANEL_SELECTOR);
+    let panel = null;
+    let before = null;
+    try {
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'procgenPipelinePanel' });
+        panel = await tc.pollForValue(() => root()?.__panel ?? null, 'the Procgen Pipeline panel', 8000, 50);
+        tc.reportCondition('the Procgen Pipeline panel is mounted', !!panel);
+        if (!panel) return tc.getOverallResult();
+        before = { collapsed: [...panel.collapsedSections], settings: Object.fromEntries(KEPT.map((k) => [k, panel[k]])) };
+        const file = await (await fetch('./presets/seedling_atlas_host/AP_1/AP_1_rules.json')).json();
+        const rooms = (f) => JSON.stringify(Object.values(f.preset_sidecars['1']).filter((s) => s.substrate === 'flash_seedling'));
+        tc.reportCondition('premise: the world has a room of the real Seedling map', rooms(file) !== '[]');
+
+        const { load, pressAppend } = finishedWorldPresses(tc, panel);
+        if (!await load(file)) return tc.getOverallResult();
+        const { compile } = panel._stepState;
+        tc.assertEqual('the plan holds', '[]', JSON.stringify(compile.oracleErrors));
+        tc.assertEqual('the Seedling room is the file\'s', rooms(file), rooms(JSON.parse(JSON.stringify(compile.rulesJson))));
+        const world = () => JSON.stringify([panel._stepState.compile?.rulesJson ?? null, panel._stepState.completed, panel._stepState.edits ?? []]);
+        const was = world();
+
+        await pressAppend('Append answered');
+        const once = 'This world has rooms of the real Seedling map. Each can be used only once, and the panel can\'t tell from the file '
+            + 'which ones are used, so a sphere can\'t be appended to it.';
+        tc.assertEqual('Append says why not', once, panel.message);
+        tc.reportCondition('…on the page, and the world is as it was', root().textContent.includes(once) && world() === was);
+
+        const menu = () => root().querySelector('.procgen-pipeline-region-substrate[data-index="1"]');
+        const kind = menu()?.value;
+        const other = [...(menu()?.options ?? [])].map((o) => o.value).find((v) => v !== kind);
+        tc.reportCondition(`premise: the room's kind menu offers another kind (${kind}, ${other})`, !!kind && !!other);
+        if (!other) return tc.getOverallResult();
+        menu().value = other;
+        menu().dispatchEvent(new Event('change', { bubbles: true }));
+        const kept = 'This world was opened from its finished file, so a room\'s kind can\'t be changed here. An envelope saved when '
+            + 'the world was made still allows it.';
+        tc.assertEqual('the kind menu says why not', kept, panel.message);
+        tc.reportCondition('…on the page, and the world is as it was', root().textContent.includes(kept) && world() === was);
+        tc.assertEqual('the menu shows the old kind again', kind, String(menu()?.value));
+    } catch (error) {
+        tc.reportCondition(`Test error: ${error.message}`, false);
+    } finally {
+        if (panel && before) {
+            Object.assign(panel, before.settings);
+            panel.collapsedSections = new Set(before.collapsed);
+            panel._appendItemsDraft = '';
+            panel.result = null;
+            panel._stepState = null;
+            panel.message = '';
+            panel.warning = '';
+            panel._saveToLocalStorage();
+            panel.render();
+        }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'procgen-pipeline-opens-a-finished-seedling-world',
+    name: 'Procgen Pipeline: a finished world with a real Seedling room opens; Append and the kind menu say why not',
+    description: 'The committed seedling_atlas_host file is loaded and compiled on the page. Append sphere and the kind menu of step 3 each '
+        + 'show their sentence, the world stays as it was, and the menu shows the old kind again.',
+    testFunction: procgenPipelineOpensAFinishedSeedlingWorld,
     category: 'procgenPipeline',
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)
 });

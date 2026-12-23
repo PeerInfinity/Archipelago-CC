@@ -211,11 +211,6 @@ describe('MazeRoomUI: obstacle memory', () => {
             expect(plan()).toEqual(['E']);
         }
     });
-    it('the editor offers no chest gate', () => {
-        enter('level_17');
-        expect(Object.values(panel.world.obstacleLib).some(isChestGate)).toBe(true);
-        expect(Object.values(panel._ensureEditor().obstacleLib).some(isChestGate)).toBe(false);
-    });
     it('a recording says which rocks were open when it began, and nothing when none were', () => {
         const record = () => { enter(L16); panel._finalizeVisitOnExit('x'); return panel._takeLastRecording(); };
         expect(record()).not.toHaveProperty('openAtStart');

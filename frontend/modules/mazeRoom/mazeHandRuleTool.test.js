@@ -21,6 +21,8 @@ import { validateTileGridLibraryEntry } from './mazeLibraryEntry.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 
 const fixture = (name) => structuredClone(HAND_RULE_FIXTURES[name].payload);
+/** The starts of a room no link leads into, as a saved result keeps them. */
+const startsOf = (p) => [`${p.entrance.x},${p.entrance.y}`];
 const bare = (name) => {
     const p = fixture(name);
     delete p.hand_rules;
@@ -129,6 +131,7 @@ describe('the worker\'s answer → the list rows and badges (the export\'s own p
         expect(roomVerdictOf(result, 1)).toEqual({
             verdict: 'looser', reason: 'reach', target: 'exit "exit_0"', items: '{Progressive Shield}',
             detail: 'exit "exit_0" holds under {Progressive Shield} and the room does not reach it',
+            starts: startsOf(fixture('trap_shield_looser')),
         });
         expect(roomVerdictOf(result, 2)).toBeNull();
     });
@@ -144,7 +147,7 @@ describe('the worker\'s answer → the list rows and badges (the export\'s own p
         const payload = fixture('trap_shield_looser');
         const full = handRuleVerdictsOf(recordOf([['a', payload]]), FULL_CHECK_OPTIONS);
         const stamped = stampHandRules(payload, roomVerdictOf(full, 0));
-        expect(trustedStampOf(stamped)).toMatchObject({ verdict: 'looser', reason: 'reach' });
+        expect(trustedStampOf(stamped, startsOf(payload))).toMatchObject({ verdict: 'looser', reason: 'reach' });
         const again = handRuleVerdictsOf(recordOf([['a', stamped]]));
         expect(again.handRules).toEqual([{ room: 'a', id: 'trap_rule', verdict: 'looser', reason: 'reach', source: 'stamp' }]);
     });

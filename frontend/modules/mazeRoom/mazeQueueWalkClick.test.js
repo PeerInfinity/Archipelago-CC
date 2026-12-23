@@ -14,6 +14,7 @@ import { substrateRegistryEntry as mazeProcgenEntry } from './mazeRoomLibrary.js
 import { _testOnly_resetModuleState } from './index.js';
 import { moveEntry } from './mazeKeys.js';
 import { createWorld, SHARED_WORLD_ALPHABET, TILE_WALL } from './mazeRoomEngine.js';
+import { applyEditOp } from './mazeRoomEditor.js';
 
 /** A 9x5 open room, entrance 1,2. `exits`: exit id to `[x, y, the region behind it]`. */
 const room = (exits, more = {}) => Object.assign(createWorld(9, 5, { entrance: { x: 1, y: 2 }, manaEnabled: true,
@@ -272,14 +273,14 @@ it('Step: the wanted exit is the one entry, and the queue stands paused after it
 });
 
 it.each(['B', 'C'])('a Playback block with a recording: a click on %s is refused, and the replay goes on', (to) => {
-    vi.spyOn(ls, '_lookupBoundRecording').mockReturnValue({ actions: Array.from({ length: 6 }, () => moveEntry('E')) /* the move out is not recorded */, departureExitId: 'E' });
+    vi.spyOn(ls, '_lookupBoundRecording').mockReturnValue({ actions: Array.from({ length: 7 }, () => moveEntry('E')), departureExitId: 'E' });
     queue({ mode: 'playback' });
     ls.startProcessing();
     run(700);
     expect([ls._manualActionEntered, p.state.player_pos.x > 1, !!ls._delegatedAction]).toEqual([true, true, false]);
     click(to);
     run(30000);
-    expect(log).toEqual([`click A>${to} refused: notStarted`, 'walk A>B', 'handed over B', 'walk B>D', 'answered true']);
+    expect(log).toEqual([`click A>${to} refused: playingRoom`, 'walk A>B', 'handed over B', 'walk B>D', 'answered true']);
     expect(queueState()).toEqual(['D', 'completed', 2, false]);
 });
 
@@ -325,6 +326,20 @@ describe('an Explore block stays in its room (⚖ the maintainer 2026-12-22)', (
         play();
         expect([log, queueState()]).toEqual([[...EXPLORED, 'handed over A', ...after], [end, 'completed', 2, false]]);
     });
+    it.each([['a corner and the other exit are unseen: it sees both, and stops beside that exit', EXIT_FIRST.seen, { x: 1, y: 3 }], ['all is seen: it stays where it is', cells(), { x: 8, y: 2 }]])(
+        'the player stands on an exit, %s; the move out after it steps onto the exit and leaves once', (_n, seen, end) => {
+            worlds.A.entrance = { x: 8, y: 2 };
+            blocks(['explore', 'B'], { seen });
+            expect(p.state.player_pos).toEqual({ x: 8, y: 2 });
+            const ended = [];
+            bus.subscribe('loops:substrateActionCompleted', () => ended.push([gs.getCurrentRegion(), { ...p.state.player_pos }]));
+            const after = new Set(); // where in the room the player was, once the Explore was over
+            ls.startProcessing();
+            for (let i = 0; i < 4000; i++) { run(15); if (ended.length === 1 && gs.getCurrentRegion() === 'A') after.add(`${p.state.player_pos.x},${p.state.player_pos.y}`); }
+            expect([log, queueState()]).toEqual([[...EXPLORED, 'handed over A', 'walk A>B', 'answered true'], ['B', 'completed', 2, false]]);
+            expect(ended[0]).toEqual(['A', end]);
+            expect([...after].some((k) => k !== '8,2')).toBe(true);
+        });
     it('the next loop: it explores again what is still unseen, and stays', () => {
         blocks(['explore', 'explore']);
         play();
@@ -371,4 +386,19 @@ describe('an Explore block stays in its room (⚖ the maintainer 2026-12-22)', (
         play();
         expect([log, hit.mock.calls.length, phases.size]).toEqual([[...EXPLORED, 'handed over A', 'walk A>B', 'answered true'], 0, 8]);
     });
+});
+
+/** CLOSE in the maze lab: the same world object takes the edited room. */
+const closeWithWalls = (cells) => {
+    const { world } = p;
+    const next = structuredClone(world);
+    for (const [x, y] of cells) expect(applyEditOp(next, { op: 'setTile', x, y, tile: 'wall' }).ok).toBe(true);
+    expect([p.adoptRoomFromLab(world, next), p.world === world]).toEqual([true, true]);
+};
+
+it('CLOSE in the maze lab cuts the queue\'s walk off: it ends, the queue is answered once, the player stays (S5 maze-panel-edit-in-lab)', () => {
+    underWay();
+    closeWithWalls([0, 1, 2, 3, 4].map((y) => [7, y]));
+    run(30000);
+    expect([log, queueState(), mazeState().slice(0, 2)]).toEqual([['answered false'], ['A', 'idle', 0, false], [false, false]]);
 });

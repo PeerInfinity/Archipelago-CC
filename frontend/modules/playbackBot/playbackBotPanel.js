@@ -472,11 +472,13 @@ export class PlaybackBotPanel {
         return {
             isActive: () => active,
             state: () => discoveryStateSingleton,
-            ruleHolds: (rule) => {
+            // A location's rule may ask about "this location", so it is asked with its place, as logic asks it.
+            ruleHolds: (rule, locationName = null) => {
                 const staticData = stateManager?.getStaticData?.();
                 const snapshot = stateManager?.getLatestStateSnapshot?.();
                 if (!staticData || !snapshot) return false;
-                return evaluateRule(rule, createSnapshotInterface(snapshot, staticData)) === true;
+                const location = locationName === null ? null : staticData.locations?.get?.(locationName) ?? null;
+                return evaluateRule(rule, createSnapshotInterface(snapshot, staticData, location ? { location } : {})) === true;
             },
             contentSettings: () => (content.autoDiscoverLocations === null && content.autoDiscoverExits === null
                 ? null : { ...content }),

@@ -1,6 +1,6 @@
 /**
  * maze-seedling-art-2 — THE STALE-ART DEFECT S1 reported: the panel's baked Seedling room was cached per world
- * OBJECT, so an in-place edit (`_applyEditAt`) with the art on kept the room baked for the world BEFORE the edit:
+ * OBJECT, so an in-place edit (`adoptRoomFromLab`) with the art on kept the room baked for the world BEFORE the edit:
  * a rock the editor erased stayed out of the room (nothing drew it), and a wall the editor drew was invisible (the
  * art is the level's tiles, not the maze's). The layer is now kept only while
  * `seedlingLayerKey` (level, modelled cells, edited tiles) is unchanged.
@@ -17,7 +17,7 @@ import { loadPackStack } from '../contentPacks/contentPacks.js';
 import { createArtLibrary } from '../artLibrary/artLibrary.js';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
-import { PALETTE_TYPES } from './mazeRoomEditor.js';
+import { applyEditOp } from './mazeRoomEditor.js';
 import { TILE_WALL, createState, deserializeMazeWorld, getTile } from './mazeRoomEngine.js';
 import { COLORS } from './mazeRoomRender.js';
 import { SEEDLING_CELL_PX } from './mazeSeedlingSkin.js';
@@ -82,6 +82,13 @@ function panelOnL0() {
     return { panel, canvases };
 }
 
+/** The maze lab's save, with one edit in it. */
+function adoptEdit(panel, op) {
+    const next = structuredClone(panel.world);
+    expect(applyEditOp(next, op).ok).toBe(true);
+    panel.adoptRoomFromLab(panel.world, next);
+}
+
 describe('maze-seedling-art-2: an in-place edit rebakes the Seedling room', () => {
     it('a render without an edit is a hit (one bake per world)', () => {
         const { panel } = panelOnL0();
@@ -96,9 +103,7 @@ describe('maze-seedling-art-2: an in-place edit rebakes the Seedling room', () =
         const before = panel.getSeedlingArtStatus().last.ops;
         const [cell] = [...panel.world.obstacles].find(([, id]) => panel.world.obstacleLib[id]?.kind === 'rock');
         const [x, y] = cell.split(',').map(Number);
-        const editor = panel._ensureEditor();
-        editor.selectType(PALETTE_TYPES.ERASE);
-        panel._applyEditAt(x, y);
+        adoptEdit(panel, { op: 'clearEntity', x, y });
         expect(panel.world.obstacles.has(cell)).toBe(false);
         panel._seedlingSkinView();
         const after = panel.getSeedlingArtStatus();
@@ -106,15 +111,13 @@ describe('maze-seedling-art-2: an in-place edit rebakes the Seedling room', () =
         expect(after.last.ops).toBe(before + 1);
     });
 
-    it('a wall drawn by the editor is painted over the art; erasing it again rebakes clean', () => {
+    it('a wall drawn in the maze lab is painted over the art; erasing it again rebakes clean', () => {
         const { panel, canvases } = panelOnL0();
         panel._seedlingSkinView();
         const { x, y } = panel.world.entrance;
         const target = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]
             .find(([cx, cy]) => getTile(panel.world, cx, cy) !== TILE_WALL);
-        const editor = panel._ensureEditor();
-        editor.selectType(PALETTE_TYPES.WALL);
-        panel._applyEditAt(...target);
+        adoptEdit(panel, { op: 'setTile', x: target[0], y: target[1], tile: 'wall' });
         panel._seedlingSkinView();
         expect(panel.getSeedlingArtStatus()).toMatchObject({ builds: 2, last: { edits: 1 } });
         const fill = canvases.at(-1).ctx.fills.at(-1);
@@ -122,8 +125,7 @@ describe('maze-seedling-art-2: an in-place edit rebakes the Seedling room', () =
             style: COLORS.wall, x: target[0] * SEEDLING_CELL_PX, y: target[1] * SEEDLING_CELL_PX,
             w: SEEDLING_CELL_PX, h: SEEDLING_CELL_PX,
         });
-        editor.selectType(PALETTE_TYPES.FLOOR);
-        panel._applyEditAt(...target);
+        adoptEdit(panel, { op: 'setTile', x: target[0], y: target[1], tile: 'floor' });
         panel._seedlingSkinView();
         expect(panel.getSeedlingArtStatus()).toMatchObject({ builds: 3, last: { edits: 0 } });
     });

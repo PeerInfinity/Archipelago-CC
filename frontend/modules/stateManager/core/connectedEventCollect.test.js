@@ -85,7 +85,7 @@ describe('Seedling: a connected event collect on the server-sent document', () =
  * document overlaid for the room's slot, as `messageHandler._overlayRulesForSlot` does): the event comes back with
  * its item once, a re-apply of an event it still has is `already_checked`, and a /sync never doubles it.
  */
-const ROCK = 'L0 flag 1: breakablerock@288,176 cleared';
+const ROCK = 'L0 flag 4: breakablerock@80,112 cleared';
 
 const slotDoc = async (slot) => {
   const { doc, player } = serverDoc();

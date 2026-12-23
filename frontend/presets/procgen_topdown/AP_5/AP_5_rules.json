@@ -671,6 +671,33 @@
                 ]
               }
             }
+          },
+          {
+            "name": "Region 2",
+            "connected_region": "Region 2",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAll",
+                  "args": {
+                    "item_names": [
+                      "Button: -",
+                      "Button: 3",
+                      "Button: 4",
+                      "Button: 5",
+                      "Button: 9"
+                    ]
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 2"
+                  }
+                }
+              ]
+            }
           }
         ],
         "locations": [
@@ -1905,6 +1932,34 @@
                 }
               }
             }
+          },
+          {
+            "name": "Region 7",
+            "connected_region": "Region 7",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 1,
+                      "Button: +": 1,
+                      "Button: 0": 1,
+                      "Button: 3": 3,
+                      "Button: 4": 1,
+                      "Button: 5": 1
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 7"
+                  }
+                }
+              ]
+            }
           }
         ],
         "locations": [
@@ -2070,6 +2125,35 @@
                 }
               }
             }
+          },
+          {
+            "name": "Region 9",
+            "connected_region": "Region 9",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 1,
+                      "Button: -": 1,
+                      "Button: 0": 2,
+                      "Button: 1": 1,
+                      "Button: 2": 1,
+                      "Button: 3": 1,
+                      "Button: 5": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 9"
+                  }
+                }
+              ]
+            }
           }
         ],
         "locations": [
@@ -2166,6 +2250,158 @@
                 }
               }
             }
+          },
+          {
+            "name": "Region 20",
+            "connected_region": "Region 20",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 1,
+                      "Button: +": 1,
+                      "Button: -": 1,
+                      "Button: 0": 2,
+                      "Button: 1": 1,
+                      "Button: 2": 1,
+                      "Button: 3": 2,
+                      "Button: 5": 2,
+                      "Button: 6": 1,
+                      "Button: 7": 1,
+                      "Button: 8": 2,
+                      "Button: 9": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 20"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "Region 27",
+            "connected_region": "Region 27",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 1,
+                      "Button: +": 1,
+                      "Button: -": 1,
+                      "Button: 0": 3,
+                      "Button: 3": 1,
+                      "Button: 4": 1,
+                      "Button: 8": 2,
+                      "Button: 9": 1
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 27"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "Region 15",
+            "connected_region": "Region 15",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 2,
+                      "Button: -": 1,
+                      "Button: 0": 2,
+                      "Button: 3": 1,
+                      "Button: 5": 1,
+                      "Button: 8": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 15"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "Region 23",
+            "connected_region": "Region 23",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 2,
+                      "Button: +": 1,
+                      "Button: 0": 1,
+                      "Button: 3": 1,
+                      "Button: 4": 1,
+                      "Button: 5": 2,
+                      "Button: 6": 1,
+                      "Button: 9": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 23"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "Region 17",
+            "connected_region": "Region 17",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 2,
+                      "Button: +": 1,
+                      "Button: 0": 1,
+                      "Button: 3": 1,
+                      "Button: 4": 1,
+                      "Button: 5": 1,
+                      "Button: 8": 2,
+                      "Button: 9": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 17"
+                  }
+                }
+              ]
+            }
           }
         ],
         "locations": [
@@ -2243,6 +2479,97 @@
                   "Button: 9": 1
                 }
               }
+            }
+          },
+          {
+            "name": "Region 21",
+            "connected_region": "Region 21",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 2,
+                      "Button: +": 1,
+                      "Button: -": 1,
+                      "Button: 0": 3,
+                      "Button: 3": 3,
+                      "Button: 5": 2,
+                      "Button: 8": 2,
+                      "Button: 9": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 21"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "Region 22",
+            "connected_region": "Region 22",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 2,
+                      "Button: +": 1,
+                      "Button: -": 1,
+                      "Button: 0": 3,
+                      "Button: 4": 1,
+                      "Button: 5": 2,
+                      "Button: 8": 1,
+                      "Button: 9": 1
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 22"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "Region 18",
+            "connected_region": "Region 18",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 2,
+                      "Button: +": 1,
+                      "Button: -": 1,
+                      "Button: 0": 3,
+                      "Button: 3": 2,
+                      "Button: 4": 1,
+                      "Button: 5": 2,
+                      "Button: 8": 2,
+                      "Button: 9": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 18"
+                  }
+                }
+              ]
             }
           }
         ],
@@ -2482,6 +2809,35 @@
                   "Button: 9": 1
                 }
               }
+            }
+          },
+          {
+            "name": "Region 8",
+            "connected_region": "Region 8",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 1,
+                      "Button: +": 1,
+                      "Button: 3": 1,
+                      "Button: 4": 1,
+                      "Button: 5": 2,
+                      "Button: 6": 1,
+                      "Button: 9": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 8"
+                  }
+                }
+              ]
             }
           }
         ],
@@ -2845,6 +3201,59 @@
                 }
               }
             }
+          },
+          {
+            "name": "Region 3",
+            "connected_region": "Region 3",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: +": 1,
+                      "Button: 2": 1,
+                      "Button: 3": 2,
+                      "Button: 9": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 3"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "Region 4",
+            "connected_region": "Region 4",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: +": 1,
+                      "Button: 1": 1,
+                      "Button: 3": 1,
+                      "Button: 4": 1,
+                      "Button: 9": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 4"
+                  }
+                }
+              ]
+            }
           }
         ],
         "locations": [
@@ -2943,6 +3352,35 @@
                   "Button: 9": 2
                 }
               }
+            }
+          },
+          {
+            "name": "Region 19",
+            "connected_region": "Region 19",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 1,
+                      "Button: -": 1,
+                      "Button: 0": 2,
+                      "Button: 3": 2,
+                      "Button: 5": 2,
+                      "Button: 8": 1,
+                      "Button: 9": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 19"
+                  }
+                }
+              ]
             }
           }
         ],
@@ -3704,6 +4142,32 @@
                 ]
               }
             }
+          },
+          {
+            "name": "Region 2",
+            "connected_region": "Region 2",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAll",
+                  "args": {
+                    "item_names": [
+                      "Button: +",
+                      "Button: 3",
+                      "Button: 5",
+                      "Button: 9"
+                    ]
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 2"
+                  }
+                }
+              ]
+            }
           }
         ],
         "locations": [
@@ -4161,6 +4625,31 @@
                 ]
               }
             }
+          },
+          {
+            "name": "Region 3",
+            "connected_region": "Region 3",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAll",
+                  "args": {
+                    "item_names": [
+                      "Button: +",
+                      "Button: 2",
+                      "Button: 3"
+                    ]
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 3"
+                  }
+                }
+              ]
+            }
           }
         ],
         "locations": [
@@ -4232,6 +4721,124 @@
                   "Button: 9": 1
                 }
               }
+            }
+          },
+          {
+            "name": "Region 9",
+            "connected_region": "Region 9",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: +": 1,
+                      "Button: -": 1,
+                      "Button: 2": 1,
+                      "Button: 3": 2,
+                      "Button: 6": 2,
+                      "Button: 9": 1
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 9"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "Region 14",
+            "connected_region": "Region 14",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 1,
+                      "Button: -": 1,
+                      "Button: 2": 1,
+                      "Button: 3": 1,
+                      "Button: 4": 1,
+                      "Button: 5": 1,
+                      "Button: 6": 1,
+                      "Button: 8": 2,
+                      "Button: 9": 1
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 14"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "Region 26",
+            "connected_region": "Region 26",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: +": 1,
+                      "Button: -": 1,
+                      "Button: 0": 2,
+                      "Button: 3": 1,
+                      "Button: 4": 1,
+                      "Button: 8": 2,
+                      "Button: 9": 1
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 26"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "Region 19",
+            "connected_region": "Region 19",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: +": 1,
+                      "Button: -": 1,
+                      "Button: 0": 1,
+                      "Button: 2": 1,
+                      "Button: 3": 1,
+                      "Button: 5": 2,
+                      "Button: 6": 2,
+                      "Button: 9": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 19"
+                  }
+                }
+              ]
             }
           }
         ],
@@ -4480,6 +5087,60 @@
                 ]
               }
             }
+          },
+          {
+            "name": "Region 2",
+            "connected_region": "Region 2",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAll",
+                  "args": {
+                    "item_names": [
+                      "Button: +",
+                      "Button: 4",
+                      "Button: 6",
+                      "Button: 7",
+                      "Button: 9"
+                    ]
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 2"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "Region 3",
+            "connected_region": "Region 3",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAll",
+                  "args": {
+                    "item_names": [
+                      "Button: +",
+                      "Button: 2",
+                      "Button: 3",
+                      "Button: 4",
+                      "Button: 8"
+                    ]
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 3"
+                  }
+                }
+              ]
+            }
           }
         ],
         "locations": [
@@ -4675,6 +5336,66 @@
                   "Button: 8": 2
                 }
               }
+            }
+          },
+          {
+            "name": "Region 14",
+            "connected_region": "Region 14",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 1,
+                      "Button: +": 1,
+                      "Button: 0": 1,
+                      "Button: 4": 1,
+                      "Button: 5": 2,
+                      "Button: 8": 1,
+                      "Button: 9": 1
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 14"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "name": "Region 19",
+            "connected_region": "Region 19",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: +": 1,
+                      "Button: -": 1,
+                      "Button: 0": 3,
+                      "Button: 1": 1,
+                      "Button: 2": 1,
+                      "Button: 3": 1,
+                      "Button: 4": 1,
+                      "Button: 5": 1,
+                      "Button: 9": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 19"
+                  }
+                }
+              ]
             }
           }
         ],
@@ -5228,6 +5949,35 @@
                   "Button: 9": 2
                 }
               }
+            }
+          },
+          {
+            "name": "Region 8",
+            "connected_region": "Region 8",
+            "access_rule": {
+              "rule": "And",
+              "children": [
+                {
+                  "rule": "HasAllCounts",
+                  "args": {
+                    "item_counts": {
+                      "Button: *": 1,
+                      "Button: +": 1,
+                      "Button: 3": 1,
+                      "Button: 4": 1,
+                      "Button: 5": 1,
+                      "Button: 8": 2,
+                      "Button: 9": 2
+                    }
+                  }
+                },
+                {
+                  "rule": "CanReachRegion",
+                  "args": {
+                    "region_name": "Region 8"
+                  }
+                }
+              ]
             }
           }
         ],
@@ -15137,6 +15887,11 @@
               "x": 7,
               "y": 3,
               "id": "logic_gate_4"
+            },
+            {
+              "x": 0,
+              "y": 1,
+              "id": "logic_gate_5"
             }
           ],
           "items": [
@@ -15260,6 +16015,22 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_5": {
+              "name": "Logic Gate",
+              "id": "logic_gate_5",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "Button: 5"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -15304,7 +16075,7 @@
               "side": "E",
               "exitName": "Region 2 to Region 6",
               "targetRegion": "Region 6",
-              "targetExitId": null,
+              "targetExitId": "Region 2",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -15315,7 +16086,7 @@
               "side": "E",
               "exitName": "Region 2 to Region 10",
               "targetRegion": "Region 10",
-              "targetExitId": null,
+              "targetExitId": "Region 2",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -15348,7 +16119,7 @@
               "side": "E",
               "exitName": "Region 2 to Region 12",
               "targetRegion": "Region 12",
-              "targetExitId": null,
+              "targetExitId": "Region 2",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -15389,6 +16160,11 @@
               "x": 7,
               "y": 4,
               "id": "logic_gate_4"
+            },
+            {
+              "x": 7,
+              "y": 2,
+              "id": "logic_gate_5"
             }
           ],
           "items": [
@@ -15514,6 +16290,22 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_5": {
+              "name": "Logic Gate",
+              "id": "logic_gate_5",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "Button: 9"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -15580,7 +16372,7 @@
               "side": "E",
               "exitName": "Region 3 to Region 5",
               "targetRegion": "Region 5",
-              "targetExitId": null,
+              "targetExitId": "Region 3",
               "isBackExit": false,
               "isTeleporter": false
             },
@@ -15591,7 +16383,7 @@
               "side": "E",
               "exitName": "Region 3 to Region 12",
               "targetRegion": "Region 12",
-              "targetExitId": null,
+              "targetExitId": "Region 3",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -15602,7 +16394,7 @@
               "side": "E",
               "exitName": "Region 3 to Region 9",
               "targetRegion": "Region 9",
-              "targetExitId": null,
+              "targetExitId": "Region 3",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -15643,6 +16435,11 @@
               "x": 7,
               "y": 4,
               "id": "logic_gate_4"
+            },
+            {
+              "x": 5,
+              "y": 5,
+              "id": "logic_gate_5"
             }
           ],
           "items": [
@@ -15765,6 +16562,22 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_5": {
+              "name": "Logic Gate",
+              "id": "logic_gate_5",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "Button: 3"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -15831,7 +16644,7 @@
               "side": "E",
               "exitName": "Region 4 to Region 5",
               "targetRegion": "Region 5",
-              "targetExitId": null,
+              "targetExitId": "Region 4",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -15862,6 +16675,11 @@
               "x": 7,
               "y": 1,
               "id": "logic_gate_2"
+            },
+            {
+              "x": 4,
+              "y": 0,
+              "id": "logic_gate_3"
             }
           ],
           "items": [
@@ -15944,6 +16762,22 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "Button: 4"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -16013,6 +16847,28 @@
               "targetExitId": "Region 1 to Region 5",
               "isBackExit": true,
               "isTeleporter": false
+            },
+            {
+              "exit_id": "Region 3",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 3",
+              "targetRegion": "Region 3",
+              "targetExitId": "Region 3 to Region 5",
+              "isBackExit": false,
+              "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 4",
+              "x": 2,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 4",
+              "targetRegion": "Region 4",
+              "targetExitId": "Region 4 to Region 5",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
           "obstacles": [
@@ -16025,6 +16881,21 @@
               "x": 7,
               "y": 2,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 1,
+              "y": 5,
+              "id": "logic_gate_2"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_3"
+            },
+            {
+              "x": 2,
+              "y": 0,
+              "id": "logic_gate_4"
             }
           ],
           "items": [
@@ -16093,6 +16964,93 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: +": 1,
+                    "Button: 0": 1,
+                    "Button: 3": 1,
+                    "Button: 5": 1,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: +": 1,
+                        "Button: 2": 1,
+                        "Button: 3": 2,
+                        "Button: 9": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 3"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_4": {
+              "name": "Logic Gate",
+              "id": "logic_gate_4",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: +": 1,
+                        "Button: 1": 1,
+                        "Button: 3": 1,
+                        "Button: 4": 1,
+                        "Button: 9": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 4"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -16151,6 +17109,17 @@
               "targetExitId": "Region 1 to Region 6",
               "isBackExit": true,
               "isTeleporter": false
+            },
+            {
+              "exit_id": "Region 2",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 2",
+              "targetRegion": "Region 2",
+              "targetExitId": "Region 2 to Region 6",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
           "obstacles": [
@@ -16158,6 +17127,16 @@
               "x": 6,
               "y": 5,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 1,
+              "id": "logic_gate_1"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_2"
             }
           ],
           "items": [
@@ -16198,10 +17177,63 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAll",
+                "args": {
+                  "item_names": [
+                    "Button: +",
+                    "Button: 3",
+                    "Button: 5",
+                    "Button: 9"
+                  ]
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAll",
+                    "args": {
+                      "item_names": [
+                        "Button: +",
+                        "Button: 3",
+                        "Button: 5",
+                        "Button: 9"
+                      ]
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 2"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
-          "longestShortestPath": 10,
+          "longestShortestPath": 11,
           "fogEnabled": true
         },
         "biome": {
@@ -16253,7 +17285,7 @@
               "side": "E",
               "exitName": "Region 9 to Region 27",
               "targetRegion": "Region 27",
-              "targetExitId": null,
+              "targetExitId": "Region 9",
               "isBackExit": false,
               "isTeleporter": false
             },
@@ -16264,7 +17296,7 @@
               "side": "E",
               "exitName": "Region 9 to Region 13",
               "targetRegion": "Region 13",
-              "targetExitId": null,
+              "targetExitId": "Region 9",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -16278,6 +17310,17 @@
               "targetExitId": "Region 1 to Region 9",
               "isBackExit": true,
               "isTeleporter": false
+            },
+            {
+              "exit_id": "Region 3",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 3",
+              "targetRegion": "Region 3",
+              "targetExitId": "Region 3 to Region 9",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
           "obstacles": [
@@ -16295,6 +17338,16 @@
               "x": 7,
               "y": 1,
               "id": "logic_gate_2"
+            },
+            {
+              "x": 1,
+              "y": 0,
+              "id": "logic_gate_3"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_4"
             }
           ],
           "items": [
@@ -16381,10 +17434,61 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAll",
+                "args": {
+                  "item_names": [
+                    "Button: -",
+                    "Button: 0",
+                    "Button: 5"
+                  ]
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_4": {
+              "name": "Logic Gate",
+              "id": "logic_gate_4",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAll",
+                    "args": {
+                      "item_names": [
+                        "Button: +",
+                        "Button: 2",
+                        "Button: 3"
+                      ]
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 3"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
-          "longestShortestPath": 9,
+          "longestShortestPath": 10,
           "fogEnabled": true
         },
         "biome": {
@@ -16428,9 +17532,47 @@
               "targetExitId": "Region 1 to Region 12",
               "isBackExit": true,
               "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 2",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 2",
+              "targetRegion": "Region 2",
+              "targetExitId": "Region 2 to Region 12",
+              "isBackExit": false,
+              "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 3",
+              "x": 1,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 3",
+              "targetRegion": "Region 3",
+              "targetExitId": "Region 3 to Region 12",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 2,
+              "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_1"
+            },
+            {
+              "x": 1,
+              "y": 0,
+              "id": "logic_gate_2"
+            }
+          ],
           "items": [
             {
               "x": 2,
@@ -16445,9 +17587,98 @@
               "locationName": "Checked 12"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAll",
+                "args": {
+                  "item_names": [
+                    "Button: +",
+                    "Button: 0",
+                    "Button: 4",
+                    "Button: 5",
+                    "Button: 8"
+                  ]
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAll",
+                    "args": {
+                      "item_names": [
+                        "Button: +",
+                        "Button: 4",
+                        "Button: 6",
+                        "Button: 7",
+                        "Button: 9"
+                      ]
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 2"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAll",
+                    "args": {
+                      "item_names": [
+                        "Button: +",
+                        "Button: 2",
+                        "Button: 3",
+                        "Button: 4",
+                        "Button: 8"
+                      ]
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 3"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
-          "longestShortestPath": 1,
+          "longestShortestPath": 3,
           "fogEnabled": true
         },
         "biome": {
@@ -16491,9 +17722,31 @@
               "targetExitId": "Region 1 to Region 10",
               "isBackExit": true,
               "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 2",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 2",
+              "targetRegion": "Region 2",
+              "targetExitId": "Region 2 to Region 10",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 3,
+              "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_1"
+            }
+          ],
           "items": [
             {
               "x": 2,
@@ -16508,9 +17761,65 @@
               "locationName": "Checked 10"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAll",
+                "args": {
+                  "item_names": [
+                    "Button: -",
+                    "Button: 1",
+                    "Button: 3",
+                    "Button: 4",
+                    "Button: 5"
+                  ]
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAll",
+                    "args": {
+                      "item_names": [
+                        "Button: -",
+                        "Button: 3",
+                        "Button: 4",
+                        "Button: 5",
+                        "Button: 9"
+                      ]
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 2"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
-          "longestShortestPath": 1,
+          "longestShortestPath": 3,
           "fogEnabled": true
         },
         "biome": {
@@ -16551,7 +17860,7 @@
               "side": "E",
               "exitName": "Region 14 to Region 15",
               "targetRegion": "Region 15",
-              "targetExitId": null,
+              "targetExitId": "Region 14",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -16562,7 +17871,7 @@
               "side": "E",
               "exitName": "Region 14 to Region 27",
               "targetRegion": "Region 27",
-              "targetExitId": null,
+              "targetExitId": "Region 14",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -16636,6 +17945,11 @@
               "x": 7,
               "y": 3,
               "id": "logic_gate_4"
+            },
+            {
+              "x": 1,
+              "y": 5,
+              "id": "logic_gate_5"
             }
           ],
           "items": [
@@ -16781,6 +18095,28 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_5": {
+              "name": "Logic Gate",
+              "id": "logic_gate_5",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAll",
+                "args": {
+                  "item_names": [
+                    "Button: *",
+                    "Button: 4",
+                    "Button: 5",
+                    "Button: 8",
+                    "Button: 9"
+                  ]
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -16825,7 +18161,7 @@
               "side": "E",
               "exitName": "Region 26 to Region 27",
               "targetRegion": "Region 27",
-              "targetExitId": null,
+              "targetExitId": "Region 26",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -16846,6 +18182,11 @@
               "x": 7,
               "y": 1,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 7,
+              "y": 2,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -16877,6 +18218,28 @@
                     "Button: 3": 1,
                     "Button: 4": 1,
                     "Button: 8": 2,
+                    "Button: 9": 1
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: -": 1,
+                    "Button: 0": 2,
+                    "Button: 4": 1,
+                    "Button: 8": 1,
                     "Button: 9": 1
                   }
                 }
@@ -16935,7 +18298,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 3,
+              "y": 5,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 5,
@@ -16950,7 +18319,29 @@
               "locationName": "Checked 11"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAll",
+                "args": {
+                  "item_names": [
+                    "Button: -",
+                    "Button: 0",
+                    "Button: 3",
+                    "Button: 4"
+                  ]
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -16993,7 +18384,7 @@
               "side": "E",
               "exitName": "Region 19 to Region 20",
               "targetRegion": "Region 20",
-              "targetExitId": null,
+              "targetExitId": "Region 19",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -17015,7 +18406,7 @@
               "side": "E",
               "exitName": "Region 19 to Region 15",
               "targetRegion": "Region 15",
-              "targetExitId": null,
+              "targetExitId": "Region 19",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -17026,7 +18417,7 @@
               "side": "E",
               "exitName": "Region 19 to Region 27",
               "targetRegion": "Region 27",
-              "targetExitId": null,
+              "targetExitId": "Region 19",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -17078,6 +18469,11 @@
               "x": 6,
               "y": 0,
               "id": "logic_gate_4"
+            },
+            {
+              "x": 0,
+              "y": 1,
+              "id": "logic_gate_5"
             }
           ],
           "items": [
@@ -17220,6 +18616,28 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_5": {
+              "name": "Logic Gate",
+              "id": "logic_gate_5",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: -": 1,
+                    "Button: 0": 1,
+                    "Button: 3": 1,
+                    "Button: 5": 1,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -17264,7 +18682,7 @@
               "side": "E",
               "exitName": "Region 7 to Region 16",
               "targetRegion": "Region 16",
-              "targetExitId": null,
+              "targetExitId": "Region 7",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -17301,6 +18719,11 @@
               "x": 1,
               "y": 5,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 2,
+              "y": 0,
+              "id": "logic_gate_2"
             }
           ],
           "items": [
@@ -17364,6 +18787,28 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAll",
+                "args": {
+                  "item_names": [
+                    "Button: +",
+                    "Button: 0",
+                    "Button: 3",
+                    "Button: 4",
+                    "Button: 5"
+                  ]
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -17408,7 +18853,7 @@
               "side": "E",
               "exitName": "Region 8 to Region 17",
               "targetRegion": "Region 17",
-              "targetExitId": null,
+              "targetExitId": "Region 8",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -17419,7 +18864,7 @@
               "side": "E",
               "exitName": "Region 8 to Region 23",
               "targetRegion": "Region 23",
-              "targetExitId": null,
+              "targetExitId": "Region 8",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -17445,6 +18890,11 @@
               "x": 7,
               "y": 2,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 7,
+              "y": 3,
+              "id": "logic_gate_2"
             }
           ],
           "items": [
@@ -17500,6 +18950,28 @@
                     "Button: 4": 1,
                     "Button: 5": 2,
                     "Button: 6": 1,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: +": 1,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 1,
                     "Button: 9": 2
                   }
                 }
@@ -17589,6 +19061,17 @@
               "targetExitId": "Region 5 to Region 13",
               "isBackExit": true,
               "isTeleporter": false
+            },
+            {
+              "exit_id": "Region 9",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 9",
+              "targetRegion": "Region 9",
+              "targetExitId": "Region 9 to Region 13",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
           "obstacles": [
@@ -17606,6 +19089,16 @@
               "x": 7,
               "y": 1,
               "id": "logic_gate_2"
+            },
+            {
+              "x": 1,
+              "y": 5,
+              "id": "logic_gate_3"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_4"
             }
           ],
           "items": [
@@ -17702,10 +19195,69 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: 0": 1,
+                    "Button: 3": 1,
+                    "Button: 5": 1,
+                    "Button: 8": 1,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_4": {
+              "name": "Logic Gate",
+              "id": "logic_gate_4",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 1,
+                        "Button: -": 1,
+                        "Button: 0": 2,
+                        "Button: 1": 1,
+                        "Button: 2": 1,
+                        "Button: 3": 1,
+                        "Button: 5": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 9"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
-          "longestShortestPath": 10,
+          "longestShortestPath": 11,
           "fogEnabled": true
         },
         "biome": {
@@ -17757,7 +19309,7 @@
               "side": "N",
               "exitName": "Region 20 to Region 28",
               "targetRegion": "Region 28",
-              "targetExitId": null,
+              "targetExitId": "Region 20",
               "isBackExit": false,
               "isTeleporter": false
             },
@@ -17771,6 +19323,17 @@
               "targetExitId": "Region 5 to Region 20",
               "isBackExit": true,
               "isTeleporter": false
+            },
+            {
+              "exit_id": "Region 19",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 19",
+              "targetRegion": "Region 19",
+              "targetExitId": "Region 19 to Region 20",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
           "obstacles": [
@@ -17783,6 +19346,16 @@
               "x": 1,
               "y": 0,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 0,
+              "y": 2,
+              "id": "logic_gate_2"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_3"
             }
           ],
           "items": [
@@ -17853,10 +19426,73 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 1,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 2,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 1,
+                        "Button: -": 1,
+                        "Button: 0": 2,
+                        "Button: 3": 2,
+                        "Button: 5": 2,
+                        "Button: 8": 1,
+                        "Button: 9": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 19"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
-          "longestShortestPath": 8,
+          "longestShortestPath": 9,
           "fogEnabled": true
         },
         "biome": {
@@ -17897,7 +19533,7 @@
               "side": "E",
               "exitName": "Region 27 to Region 28",
               "targetRegion": "Region 28",
-              "targetExitId": null,
+              "targetExitId": "Region 27",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -17911,6 +19547,50 @@
               "targetExitId": "Region 6 to Region 27",
               "isBackExit": true,
               "isTeleporter": false
+            },
+            {
+              "exit_id": "Region 9",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 9",
+              "targetRegion": "Region 9",
+              "targetExitId": "Region 9 to Region 27",
+              "isBackExit": false,
+              "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 14",
+              "x": 1,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 14",
+              "targetRegion": "Region 14",
+              "targetExitId": "Region 14 to Region 27",
+              "isBackExit": false,
+              "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 26",
+              "x": 2,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 26",
+              "targetRegion": "Region 26",
+              "targetExitId": "Region 26 to Region 27",
+              "isBackExit": false,
+              "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 19",
+              "x": 3,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 19",
+              "targetRegion": "Region 19",
+              "targetExitId": "Region 19 to Region 27",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
           "obstacles": [
@@ -17918,6 +19598,31 @@
               "x": 7,
               "y": 1,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "id": "logic_gate_1"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_2"
+            },
+            {
+              "x": 1,
+              "y": 0,
+              "id": "logic_gate_3"
+            },
+            {
+              "x": 2,
+              "y": 0,
+              "id": "logic_gate_4"
+            },
+            {
+              "x": 3,
+              "y": 0,
+              "id": "logic_gate_5"
             }
           ],
           "items": [
@@ -17959,10 +19664,176 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 2,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 9": 1
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: +": 1,
+                        "Button: -": 1,
+                        "Button: 2": 1,
+                        "Button: 3": 2,
+                        "Button: 6": 2,
+                        "Button: 9": 1
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 9"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 1,
+                        "Button: -": 1,
+                        "Button: 2": 1,
+                        "Button: 3": 1,
+                        "Button: 4": 1,
+                        "Button: 5": 1,
+                        "Button: 6": 1,
+                        "Button: 8": 2,
+                        "Button: 9": 1
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 14"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_4": {
+              "name": "Logic Gate",
+              "id": "logic_gate_4",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: +": 1,
+                        "Button: -": 1,
+                        "Button: 0": 2,
+                        "Button: 3": 1,
+                        "Button: 4": 1,
+                        "Button: 8": 2,
+                        "Button: 9": 1
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 26"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_5": {
+              "name": "Logic Gate",
+              "id": "logic_gate_5",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: +": 1,
+                        "Button: -": 1,
+                        "Button: 0": 1,
+                        "Button: 2": 1,
+                        "Button: 3": 1,
+                        "Button: 5": 2,
+                        "Button: 6": 2,
+                        "Button: 9": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 19"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
-          "longestShortestPath": 2,
+          "longestShortestPath": 8,
           "fogEnabled": true
         },
         "biome": {
@@ -18014,7 +19885,7 @@
               "side": "E",
               "exitName": "Region 15 to Region 28",
               "targetRegion": "Region 28",
-              "targetExitId": null,
+              "targetExitId": "Region 15",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -18039,6 +19910,28 @@
               "targetExitId": "Region 9 to Region 15",
               "isBackExit": true,
               "isTeleporter": false
+            },
+            {
+              "exit_id": "Region 14",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 14",
+              "targetRegion": "Region 14",
+              "targetExitId": "Region 14 to Region 15",
+              "isBackExit": false,
+              "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 19",
+              "x": 1,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 19",
+              "targetRegion": "Region 19",
+              "targetExitId": "Region 19 to Region 15",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
           "obstacles": [
@@ -18056,6 +19949,21 @@
               "x": 7,
               "y": 3,
               "id": "logic_gate_2"
+            },
+            {
+              "x": 3,
+              "y": 0,
+              "id": "logic_gate_3"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_4"
+            },
+            {
+              "x": 1,
+              "y": 0,
+              "id": "logic_gate_5"
             }
           ],
           "items": [
@@ -18148,10 +20056,105 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: -": 1,
+                    "Button: 0": 1,
+                    "Button: 3": 1,
+                    "Button: 5": 1,
+                    "Button: 8": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_4": {
+              "name": "Logic Gate",
+              "id": "logic_gate_4",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 1,
+                        "Button: +": 1,
+                        "Button: 0": 1,
+                        "Button: 4": 1,
+                        "Button: 5": 2,
+                        "Button: 8": 1,
+                        "Button: 9": 1
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 14"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_5": {
+              "name": "Logic Gate",
+              "id": "logic_gate_5",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: +": 1,
+                        "Button: -": 1,
+                        "Button: 0": 3,
+                        "Button: 1": 1,
+                        "Button: 2": 1,
+                        "Button: 3": 1,
+                        "Button: 4": 1,
+                        "Button: 5": 1,
+                        "Button: 9": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 19"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
-          "longestShortestPath": 7,
+          "longestShortestPath": 10,
           "fogEnabled": true
         },
         "biome": {
@@ -18203,7 +20206,7 @@
               "side": "E",
               "exitName": "Region 23 to Region 28",
               "targetRegion": "Region 28",
-              "targetExitId": null,
+              "targetExitId": "Region 23",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -18217,6 +20220,17 @@
               "targetExitId": "Region 14 to Region 23",
               "isBackExit": true,
               "isTeleporter": false
+            },
+            {
+              "exit_id": "Region 8",
+              "x": 1,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 8",
+              "targetRegion": "Region 8",
+              "targetExitId": "Region 8 to Region 23",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
           "obstacles": [
@@ -18229,6 +20243,16 @@
               "x": 7,
               "y": 2,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 7,
+              "y": 1,
+              "id": "logic_gate_2"
+            },
+            {
+              "x": 1,
+              "y": 0,
+              "id": "logic_gate_3"
             }
           ],
           "items": [
@@ -18297,10 +20321,72 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: 0": 1,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
+                    "Button: 7": 1,
+                    "Button: 8": 1,
+                    "Button: 9": 1
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 1,
+                        "Button: +": 1,
+                        "Button: 3": 1,
+                        "Button: 4": 1,
+                        "Button: 5": 2,
+                        "Button: 6": 1,
+                        "Button: 9": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 8"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
-          "longestShortestPath": 7,
+          "longestShortestPath": 8,
           "fogEnabled": true
         },
         "biome": {
@@ -18344,9 +20430,31 @@
               "targetExitId": "Region 14 to Region 16",
               "isBackExit": true,
               "isTeleporter": false
+            },
+            {
+              "exit_id": "Region 7",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 7",
+              "targetRegion": "Region 7",
+              "targetExitId": "Region 7 to Region 16",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 2,
+              "y": 5,
+              "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_1"
+            }
+          ],
           "items": [
             {
               "x": 2,
@@ -18361,9 +20469,71 @@
               "locationName": "Checked 16"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 1,
+                    "Button: 9": 1
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 1,
+                        "Button: +": 1,
+                        "Button: 0": 1,
+                        "Button: 3": 3,
+                        "Button: 4": 1,
+                        "Button: 5": 1
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 7"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
-          "longestShortestPath": 1,
+          "longestShortestPath": 7,
           "fogEnabled": true
         },
         "biome": {
@@ -18425,6 +20595,11 @@
               "x": 2,
               "y": 5,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 3,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -18460,6 +20635,31 @@
                     "Button: 6": 2,
                     "Button: 8": 1,
                     "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: -": 1,
+                    "Button: 1": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
+                    "Button: 8": 1,
+                    "Button: 9": 1
                   }
                 }
               },
@@ -18523,7 +20723,7 @@
               "side": "E",
               "exitName": "Region 17 to Region 28",
               "targetRegion": "Region 28",
-              "targetExitId": null,
+              "targetExitId": "Region 17",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -18537,6 +20737,17 @@
               "targetExitId": "Region 19 to Region 17",
               "isBackExit": true,
               "isTeleporter": false
+            },
+            {
+              "exit_id": "Region 8",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 8",
+              "targetRegion": "Region 8",
+              "targetExitId": "Region 8 to Region 17",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
           "obstacles": [
@@ -18549,6 +20760,16 @@
               "x": 7,
               "y": 1,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 7,
+              "y": 2,
+              "id": "logic_gate_2"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_3"
             }
           ],
           "items": [
@@ -18616,10 +20837,72 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 1,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 8": 1,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 1,
+                        "Button: +": 1,
+                        "Button: 3": 1,
+                        "Button: 4": 1,
+                        "Button: 5": 1,
+                        "Button: 8": 2,
+                        "Button: 9": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 8"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
-          "longestShortestPath": 5,
+          "longestShortestPath": 11,
           "fogEnabled": true
         },
         "biome": {
@@ -18697,6 +20980,11 @@
               "x": 7,
               "y": 1,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 6,
+              "y": 5,
+              "id": "logic_gate_2"
             }
           ],
           "items": [
@@ -18766,6 +21054,30 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: -": 2,
+                    "Button: 0": 2,
+                    "Button: 1": 1,
+                    "Button: 3": 1,
+                    "Button: 5": 1,
+                    "Button: 6": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -18815,7 +21127,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 1,
+              "y": 0,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 1,
@@ -18830,7 +21148,32 @@
               "locationName": "Checked 57"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 1,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -18910,6 +21253,11 @@
               "x": 0,
               "y": 1,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 5,
+              "y": 5,
+              "id": "logic_gate_2"
             }
           ],
           "items": [
@@ -18973,6 +21321,32 @@
                     "Button: 5": 2,
                     "Button: 6": 1,
                     "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: /": 1,
+                    "Button: 0": 1,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 1,
+                    "Button: 8": 1,
                     "Button: 9": 2
                   }
                 }
@@ -19051,6 +21425,61 @@
               "targetExitId": "Region 13 to Region 28",
               "isBackExit": true,
               "isTeleporter": false
+            },
+            {
+              "exit_id": "Region 20",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 20",
+              "targetRegion": "Region 20",
+              "targetExitId": "Region 20 to Region 28",
+              "isBackExit": false,
+              "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 27",
+              "x": 1,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 27",
+              "targetRegion": "Region 27",
+              "targetExitId": "Region 27 to Region 28",
+              "isBackExit": false,
+              "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 15",
+              "x": 2,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 15",
+              "targetRegion": "Region 15",
+              "targetExitId": "Region 15 to Region 28",
+              "isBackExit": false,
+              "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 23",
+              "x": 3,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 23",
+              "targetRegion": "Region 23",
+              "targetExitId": "Region 23 to Region 28",
+              "isBackExit": false,
+              "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 17",
+              "x": 4,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 17",
+              "targetRegion": "Region 17",
+              "targetExitId": "Region 17 to Region 28",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
           "obstacles": [
@@ -19063,6 +21492,36 @@
               "x": 6,
               "y": 0,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 0,
+              "y": 4,
+              "id": "logic_gate_2"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_3"
+            },
+            {
+              "x": 1,
+              "y": 0,
+              "id": "logic_gate_4"
+            },
+            {
+              "x": 2,
+              "y": 0,
+              "id": "logic_gate_5"
+            },
+            {
+              "x": 3,
+              "y": 0,
+              "id": "logic_gate_6"
+            },
+            {
+              "x": 4,
+              "y": 0,
+              "id": "logic_gate_7"
             }
           ],
           "items": [
@@ -19124,6 +21583,216 @@
                     "Button: 8": 2
                   }
                 }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 2,
+                    "Button: 1": 1,
+                    "Button: 3": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
+                    "Button: 7": 1,
+                    "Button: 8": 1,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 1,
+                        "Button: +": 1,
+                        "Button: -": 1,
+                        "Button: 0": 2,
+                        "Button: 1": 1,
+                        "Button: 2": 1,
+                        "Button: 3": 2,
+                        "Button: 5": 2,
+                        "Button: 6": 1,
+                        "Button: 7": 1,
+                        "Button: 8": 2,
+                        "Button: 9": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 20"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_4": {
+              "name": "Logic Gate",
+              "id": "logic_gate_4",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 1,
+                        "Button: +": 1,
+                        "Button: -": 1,
+                        "Button: 0": 3,
+                        "Button: 3": 1,
+                        "Button: 4": 1,
+                        "Button: 8": 2,
+                        "Button: 9": 1
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 27"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_5": {
+              "name": "Logic Gate",
+              "id": "logic_gate_5",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 2,
+                        "Button: -": 1,
+                        "Button: 0": 2,
+                        "Button: 3": 1,
+                        "Button: 5": 1,
+                        "Button: 8": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 15"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_6": {
+              "name": "Logic Gate",
+              "id": "logic_gate_6",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 2,
+                        "Button: +": 1,
+                        "Button: 0": 1,
+                        "Button: 3": 1,
+                        "Button: 4": 1,
+                        "Button: 5": 2,
+                        "Button: 6": 1,
+                        "Button: 9": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 23"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_7": {
+              "name": "Logic Gate",
+              "id": "logic_gate_7",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 2,
+                        "Button: +": 1,
+                        "Button: 0": 1,
+                        "Button: 3": 1,
+                        "Button: 4": 1,
+                        "Button: 5": 1,
+                        "Button: 8": 2,
+                        "Button: 9": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 17"
+                    }
+                  }
+                ]
               },
               "color": "#b06eb8",
               "display": {
@@ -19195,6 +21864,11 @@
               "x": 0,
               "y": 3,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 1,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -19231,6 +21905,32 @@
                     "Button: 6": 2,
                     "Button: 7": 1,
                     "Button: 9": 1
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 1,
+                    "Button: 5": 2,
+                    "Button: 7": 1
                   }
                 }
               },
@@ -19283,7 +21983,7 @@
               "side": "N",
               "exitName": "Region 21 to Region 29",
               "targetRegion": "Region 29",
-              "targetExitId": null,
+              "targetExitId": "Region 21",
               "isBackExit": false,
               "isTeleporter": false
             },
@@ -19304,6 +22004,11 @@
               "x": 2,
               "y": 0,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 2,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -19333,6 +22038,31 @@
                     "Button: +": 1,
                     "Button: -": 1,
                     "Button: 0": 3,
+                    "Button: 3": 3,
+                    "Button: 5": 2,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 2,
                     "Button: 3": 3,
                     "Button: 5": 2,
                     "Button: 8": 2,
@@ -19389,7 +22119,7 @@
               "side": "E",
               "exitName": "Region 22 to Region 29",
               "targetRegion": "Region 29",
-              "targetExitId": null,
+              "targetExitId": "Region 22",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -19426,6 +22156,11 @@
               "x": 7,
               "y": 2,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 0,
+              "y": 1,
+              "id": "logic_gate_2"
             }
           ],
           "items": [
@@ -19482,6 +22217,31 @@
                     "Button: 0": 3,
                     "Button: 1": 1,
                     "Button: 2": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 8": 1,
+                    "Button: 9": 1
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 2,
                     "Button: 4": 1,
                     "Button: 5": 2,
                     "Button: 8": 1,
@@ -19559,6 +22319,11 @@
               "x": 7,
               "y": 2,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 3,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -19595,6 +22360,34 @@
                     "Button: 6": 1,
                     "Button: 7": 1,
                     "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 1,
+                    "Button: 2": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
+                    "Button: 7": 1,
+                    "Button: 8": 1,
                     "Button: 9": 2
                   }
                 }
@@ -19685,6 +22478,11 @@
               "x": 0,
               "y": 3,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 2,
+              "y": 5,
+              "id": "logic_gate_2"
             }
           ],
           "items": [
@@ -19748,6 +22546,33 @@
                     "Button: 5": 2,
                     "Button: 6": 1,
                     "Button: 7": 1,
+                    "Button: 8": 1,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 3,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
                     "Button: 8": 1,
                     "Button: 9": 2
                   }
@@ -19823,6 +22648,11 @@
               "x": 7,
               "y": 3,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 2,
+              "y": 0,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -19860,6 +22690,33 @@
                     "Button: 6": 2,
                     "Button: 7": 1,
                     "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: -": 2,
+                    "Button: 0": 1,
+                    "Button: 1": 1,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 8": 1,
                     "Button: 9": 2
                   }
                 }
@@ -19913,7 +22770,7 @@
               "side": "E",
               "exitName": "Region 18 to Region 29",
               "targetRegion": "Region 29",
-              "targetExitId": null,
+              "targetExitId": "Region 18",
               "isBackExit": false,
               "isTeleporter": true
             },
@@ -19950,6 +22807,11 @@
               "x": 4,
               "y": 5,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 6,
+              "y": 0,
+              "id": "logic_gate_2"
             }
           ],
           "items": [
@@ -20020,6 +22882,32 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 2,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -20069,7 +22957,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 3,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 7,
@@ -20084,7 +22978,34 @@
               "locationName": "Checked 39"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: 0": 2,
+                    "Button: 1": 1,
+                    "Button: 3": 2,
+                    "Button: 5": 1,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -20132,7 +23053,13 @@
               "isTeleporter": true
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 1,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 3,
@@ -20147,7 +23074,35 @@
               "locationName": "Checked 64"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: 0": 2,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -20211,6 +23166,11 @@
               "x": 0,
               "y": 1,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 2,
+              "y": 5,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -20245,6 +23205,34 @@
                     "Button: 4": 1,
                     "Button: 5": 2,
                     "Button: 6": 2,
+                    "Button: 8": 1,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: /": 1,
+                    "Button: 0": 2,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 1,
+                    "Button: 6": 1,
                     "Button: 8": 1,
                     "Button: 9": 2
                   }
@@ -20352,6 +23340,11 @@
               "x": 7,
               "y": 3,
               "id": "logic_gate_2"
+            },
+            {
+              "x": 7,
+              "y": 1,
+              "id": "logic_gate_3"
             }
           ],
           "items": [
@@ -20455,6 +23448,34 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: /": 1,
+                    "Button: 0": 1,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -20513,6 +23534,39 @@
               "targetExitId": "Region 28 to Region 29",
               "isBackExit": true,
               "isTeleporter": false
+            },
+            {
+              "exit_id": "Region 21",
+              "x": 0,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 21",
+              "targetRegion": "Region 21",
+              "targetExitId": "Region 21 to Region 29",
+              "isBackExit": false,
+              "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 22",
+              "x": 1,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 22",
+              "targetRegion": "Region 22",
+              "targetExitId": "Region 22 to Region 29",
+              "isBackExit": false,
+              "isTeleporter": true
+            },
+            {
+              "exit_id": "Region 18",
+              "x": 2,
+              "y": 0,
+              "side": "N",
+              "exitName": "Region 18",
+              "targetRegion": "Region 18",
+              "targetExitId": "Region 18 to Region 29",
+              "isBackExit": false,
+              "isTeleporter": true
             }
           ],
           "obstacles": [
@@ -20520,6 +23574,26 @@
               "x": 3,
               "y": 0,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 2,
+              "id": "logic_gate_1"
+            },
+            {
+              "x": 0,
+              "y": 0,
+              "id": "logic_gate_2"
+            },
+            {
+              "x": 1,
+              "y": 0,
+              "id": "logic_gate_3"
+            },
+            {
+              "x": 2,
+              "y": 0,
+              "id": "logic_gate_4"
             }
           ],
           "items": [
@@ -20558,6 +23632,142 @@
                     "Button: 9": 2
                   }
                 }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: /": 1,
+                    "Button: 0": 3,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 6": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 1
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 2,
+                        "Button: +": 1,
+                        "Button: -": 1,
+                        "Button: 0": 3,
+                        "Button: 3": 3,
+                        "Button: 5": 2,
+                        "Button: 8": 2,
+                        "Button: 9": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 21"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 2,
+                        "Button: +": 1,
+                        "Button: -": 1,
+                        "Button: 0": 3,
+                        "Button: 4": 1,
+                        "Button: 5": 2,
+                        "Button: 8": 1,
+                        "Button: 9": 1
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 22"
+                    }
+                  }
+                ]
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_4": {
+              "name": "Logic Gate",
+              "id": "logic_gate_4",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "And",
+                "children": [
+                  {
+                    "rule": "HasAllCounts",
+                    "args": {
+                      "item_counts": {
+                        "Button: *": 2,
+                        "Button: +": 1,
+                        "Button: -": 1,
+                        "Button: 0": 3,
+                        "Button: 3": 2,
+                        "Button: 4": 1,
+                        "Button: 5": 2,
+                        "Button: 8": 2,
+                        "Button: 9": 2
+                      }
+                    }
+                  },
+                  {
+                    "rule": "CanReachRegion",
+                    "args": {
+                      "region_name": "Region 18"
+                    }
+                  }
+                ]
               },
               "color": "#b06eb8",
               "display": {
@@ -20629,6 +23839,11 @@
               "x": 2,
               "y": 0,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 6,
+              "y": 5,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -20660,6 +23875,30 @@
                     "Button: 0": 2,
                     "Button: 3": 1,
                     "Button: 4": 1,
+                    "Button: 5": 1,
+                    "Button: 7": 1,
+                    "Button: 8": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: -": 2,
+                    "Button: 0": 2,
+                    "Button: 3": 1,
                     "Button: 5": 1,
                     "Button: 7": 1,
                     "Button: 8": 2
@@ -20720,7 +23959,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 7,
+              "y": 3,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 5,
@@ -20735,7 +23980,36 @@
               "locationName": "Checked 45"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 9": 1
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -20815,6 +24089,11 @@
               "x": 3,
               "y": 0,
               "id": "logic_gate_1"
+            },
+            {
+              "x": 0,
+              "y": 2,
+              "id": "logic_gate_2"
             }
           ],
           "items": [
@@ -20890,6 +24169,33 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_2": {
+              "name": "Logic Gate",
+              "id": "logic_gate_2",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 8": 1,
+                    "Button: 9": 1
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -20939,7 +24245,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 2,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 4,
@@ -20954,7 +24266,37 @@
               "locationName": "Checked 49"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: 0": 1,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -21050,6 +24392,11 @@
               "x": 7,
               "y": 1,
               "id": "logic_gate_2"
+            },
+            {
+              "x": 4,
+              "y": 5,
+              "id": "logic_gate_3"
             }
           ],
           "items": [
@@ -21153,6 +24500,34 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: /": 1,
+                    "Button: 0": 3,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -21218,6 +24593,11 @@
               "x": 0,
               "y": 3,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 7,
+              "y": 3,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -21253,6 +24633,35 @@
                     "Button: 4": 1,
                     "Button: 5": 2,
                     "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 1,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 3,
+                    "Button: 2": 1,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
                     "Button: 7": 1,
                     "Button: 8": 1,
                     "Button: 9": 2
@@ -21329,6 +24738,11 @@
               "x": 4,
               "y": 0,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 3,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -21361,6 +24775,36 @@
                     "Button: 1": 1,
                     "Button: 2": 1,
                     "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: 0": 1,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 2,
                     "Button: 4": 1,
                     "Button: 5": 2,
                     "Button: 6": 2,
@@ -21440,6 +24884,11 @@
               "x": 7,
               "y": 3,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 4,
+              "y": 0,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -21472,6 +24921,34 @@
                     "Button: 0": 3,
                     "Button: 1": 1,
                     "Button: 2": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
                     "Button: 3": 3,
                     "Button: 4": 1,
                     "Button: 5": 2,
@@ -21551,6 +25028,11 @@
               "x": 0,
               "y": 2,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 7,
+              "y": 1,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -21582,6 +25064,34 @@
                     "Button: /": 2,
                     "Button: 0": 3,
                     "Button: 1": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 8": 1,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: /": 1,
+                    "Button: 0": 3,
                     "Button: 3": 3,
                     "Button: 4": 1,
                     "Button: 5": 2,
@@ -21693,6 +25203,11 @@
               "x": 7,
               "y": 3,
               "id": "logic_gate_2"
+            },
+            {
+              "x": 7,
+              "y": 4,
+              "id": "logic_gate_3"
             }
           ],
           "items": [
@@ -21795,6 +25310,34 @@
                 "mode": "tree"
               },
               "feature": "logic_gate"
+            },
+            "logic_gate_3": {
+              "name": "Logic Gate",
+              "id": "logic_gate_3",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: /": 1,
+                    "Button: 0": 2,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
             }
           },
           "itemLib": {},
@@ -21860,6 +25403,11 @@
               "x": 5,
               "y": 0,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 2,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -21895,6 +25443,36 @@
                     "Button: 4": 1,
                     "Button: 5": 2,
                     "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 1,
+                    "Button: 0": 1,
+                    "Button: 1": 1,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
                     "Button: 7": 1,
                     "Button: 8": 2,
                     "Button: 9": 2
@@ -21971,6 +25549,11 @@
               "x": 0,
               "y": 1,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 3,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -22006,6 +25589,35 @@
                     "Button: 4": 1,
                     "Button: 5": 2,
                     "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 1,
+                    "Button: 0": 2,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
                     "Button: 7": 1,
                     "Button: 8": 2,
                     "Button: 9": 2
@@ -22066,7 +25678,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 3,
+              "y": 5,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 3,
@@ -22081,7 +25699,36 @@
               "locationName": "Checked 37"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -22129,7 +25776,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 2,
+              "y": 5,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 4,
@@ -22144,7 +25797,34 @@
               "locationName": "Checked 53"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: 0": 2,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 1,
+                    "Button: 7": 1,
+                    "Button: 8": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -22192,7 +25872,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 1,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 7,
@@ -22207,7 +25893,38 @@
               "locationName": "Checked 43"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 1,
+                    "Button: 9": 1
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -22255,7 +25972,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 3,
+              "y": 5,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 5,
@@ -22270,7 +25993,37 @@
               "locationName": "Checked 58"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 1,
+                    "Button: 9": 1
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -22334,6 +26087,11 @@
               "x": 0,
               "y": 1,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 6,
+              "y": 5,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -22370,6 +26128,34 @@
                     "Button: 5": 2,
                     "Button: 6": 2,
                     "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: /": 1,
+                    "Button: 0": 3,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
                     "Button: 8": 2,
                     "Button: 9": 2
                   }
@@ -22429,7 +26215,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 7,
+              "y": 4,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 3,
@@ -22444,7 +26236,37 @@
               "locationName": "Checked 62"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: /": 1,
+                    "Button: 0": 3,
+                    "Button: 2": 1,
+                    "Button: 3": 1,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -22492,7 +26314,13 @@
               "isTeleporter": true
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 1,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 2,
@@ -22507,7 +26335,38 @@
               "locationName": "Checked 65"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 1,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 1,
+                    "Button: 0": 3,
+                    "Button: 2": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 1,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -22571,6 +26430,11 @@
               "x": 2,
               "y": 5,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 7,
+              "y": 3,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -22609,6 +26473,36 @@
                     "Button: 6": 2,
                     "Button: 7": 1,
                     "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: /": 1,
+                    "Button: 0": 3,
+                    "Button: 2": 1,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 1,
                     "Button: 9": 2
                   }
                 }
@@ -22667,7 +26561,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 4,
+              "y": 5,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 2,
@@ -22682,7 +26582,38 @@
               "locationName": "Checked 69"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: 0": 2,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -22746,6 +26677,11 @@
               "x": 7,
               "y": 2,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 0,
+              "y": 3,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -22782,6 +26718,36 @@
                     "Button: 4": 1,
                     "Button: 5": 2,
                     "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: /": 1,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
                     "Button: 7": 1,
                     "Button: 8": 2,
                     "Button: 9": 2
@@ -22842,7 +26808,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 7,
+              "y": 2,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 4,
@@ -22857,7 +26829,37 @@
               "locationName": "Checked 34"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 1,
+                    "Button: /": 2,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 8": 1,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -22905,7 +26907,13 @@
               "isTeleporter": true
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 1,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 0,
@@ -22920,7 +26928,38 @@
               "locationName": "Checked 46"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 1,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -22968,7 +27007,13 @@
               "isTeleporter": true
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 2,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 2,
@@ -22983,7 +27028,36 @@
               "locationName": "Checked 47"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 1,
+                    "Button: 0": 3,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -23031,7 +27105,13 @@
               "isTeleporter": true
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 3,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 4,
@@ -23046,7 +27126,36 @@
               "locationName": "Checked 61"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 1,
+                    "Button: 0": 2,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -23110,6 +27219,11 @@
               "x": 7,
               "y": 1,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 5,
+              "y": 5,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -23142,6 +27256,36 @@
                     "Button: 0": 3,
                     "Button: 1": 1,
                     "Button: 2": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 1,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
                     "Button: 3": 3,
                     "Button: 4": 1,
                     "Button: 5": 2,
@@ -23222,6 +27366,11 @@
               "x": 6,
               "y": 5,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 7,
+              "y": 1,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -23253,6 +27402,36 @@
                     "Button: /": 2,
                     "Button: 0": 3,
                     "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 1,
+                    "Button: 0": 3,
                     "Button: 2": 1,
                     "Button: 3": 3,
                     "Button: 4": 1,
@@ -23334,6 +27513,11 @@
               "x": 7,
               "y": 2,
               "id": "logic_gate_0"
+            },
+            {
+              "x": 7,
+              "y": 1,
+              "id": "logic_gate_1"
             }
           ],
           "items": [
@@ -23365,6 +27549,36 @@
                     "Button: /": 2,
                     "Button: 0": 3,
                     "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 1,
+                    "Button: 0": 3,
                     "Button: 2": 1,
                     "Button: 3": 3,
                     "Button: 4": 1,
@@ -23430,7 +27644,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 2,
+              "y": 0,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 1,
@@ -23445,7 +27665,39 @@
               "locationName": "Checked 70"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 1,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 2,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -23493,7 +27745,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 2,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 1,
@@ -23508,7 +27766,39 @@
               "locationName": "Checked 63"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 1,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -23556,7 +27846,13 @@
               "isTeleporter": true
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 1,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 1,
@@ -23571,7 +27867,39 @@
               "locationName": "Checked 56"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 2,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -23619,7 +27947,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 6,
+              "y": 0,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 1,
@@ -23634,7 +27968,39 @@
               "locationName": "Checked 73"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 2,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true
@@ -23682,7 +28048,13 @@
               "isTeleporter": true
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 0,
+              "y": 2,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 6,
@@ -23697,7 +28069,39 @@
               "locationName": "Checked 60"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "HasAllCounts",
+                "args": {
+                  "item_counts": {
+                    "Button: *": 2,
+                    "Button: +": 1,
+                    "Button: -": 2,
+                    "Button: /": 2,
+                    "Button: 0": 3,
+                    "Button: 1": 1,
+                    "Button: 2": 1,
+                    "Button: 3": 3,
+                    "Button: 4": 1,
+                    "Button: 5": 2,
+                    "Button: 6": 2,
+                    "Button: 7": 1,
+                    "Button: 8": 2,
+                    "Button: 9": 2
+                  }
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 1,
           "fogEnabled": true

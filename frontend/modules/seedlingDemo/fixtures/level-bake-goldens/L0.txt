@@ -445,7 +445,7 @@ drawImage(seedling/Pole, 64, 0, 304, 144)
 drawImage(seedling/Pole, 32, 0, 304, 160)
 drawImage(seedling/Pole, 16, 0, 288, 160)
 drawImage(seedling/Tree2, 0, 0, 256, 144)
-fillRect(#a8703a, 288, 176, 16, 16)
+fillRect(#a8703a, 272, 176, 16, 16)
 drawImage(seedling/Tree2, 128, 0, 32, 160)
 drawImage(seedling/Tree2, 416, 0, 0, 160)
 drawImage(seedling/Stairs, 16, 0, 32, 192) flipX

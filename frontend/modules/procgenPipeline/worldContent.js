@@ -385,7 +385,8 @@ export function envelopeSubstrateIds(env) {
 
 /**
  * ⛓ **A RESUMED OR REBUILT ENVELOPE, READY TO GENERATE.** Loads the envelope's
- * effective stack (its `regionParams.content` over `envelopeSubstrateIds`) and
+ * effective stack (its `regionParams.exists`, then `content`, over
+ * `envelopeSubstrateIds`: `attachContentSet`'s stack) and
  * sets the set on its `regionParams` IN PLACE (`env.config.regionParams`; the
  * rebuild aliases it as `env.opts.regionParams`, and the panel's `growConfig`
  * holds it too, so every alias sees the set). An empty stack, or a set already
@@ -397,13 +398,16 @@ export function envelopeSubstrateIds(env) {
 export async function attachEnvelopeContent(env, io = {}) {
     const holders = [env?.config, env?.opts].filter((h) => h && typeof h === 'object');
     const regionParams = holders.find((h) => h.regionParams)?.regionParams;
+    const exists = regionParams?.[RECORDED_EXISTS_KEY] ?? [];
     const stack = effectiveContentStack({
-        substrateIds: envelopeSubstrateIds(env), content: regionParams?.[RECORDED_CONTENT_KEY] ?? [],
+        substrateIds: envelopeSubstrateIds(env), exists, content: regionParams?.[RECORDED_CONTENT_KEY] ?? [],
     });
     if (!stack.length) return env;
     const held = regionParams?.[CONTENT_SET_KEY];
-    if (isContentSet(held) && stack.every((id) => held.ids.includes(id))) return env;
-    const contentSet = await loadContentSet(stack, io);
+    // A set read without `exists` holds the packs' words but not their `structure`, so it is not this world's set.
+    if (isContentSet(held) && stack.every((id) => held.ids.includes(id))
+            && exists.every((id) => held.structureIds.includes(id))) return env;
+    const contentSet = await loadContentSet(stack, { ...io, exists });
     if (regionParams) regionParams[CONTENT_SET_KEY] = contentSet;
     else env.config.regionParams = { [CONTENT_SET_KEY]: contentSet };
     return env;

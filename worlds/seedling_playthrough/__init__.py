@@ -11,7 +11,7 @@ from typing import ClassVar, Dict, List, Set, Any, TYPE_CHECKING
 from BaseClasses import Item, ItemClassification, Tutorial
 from worlds.AutoWorld import WebWorld, World
 from ._ext import RuleWorldMixin
-from . import _spoiler_hook_client
+from . import _entrance_shuffle, _spoiler_hook_client
 
 if TYPE_CHECKING:
     from BaseClasses import CollectionState, MultiWorld
@@ -49,7 +49,6 @@ ITEMPOOL_COUNTS: Dict[str, int] = {
 
 # Locked placements - items that must be placed via place_locked_item
 LOCKED_PLACEMENTS: Dict[str, str] = {
-    "L0 flag 1: breakablerock@288,176 cleared": "L0 flag 1: breakablerock@288,176 cleared",
     "L0 flag 4: breakablerock@80,112 cleared": "L0 flag 4: breakablerock@80,112 cleared",
     "L11 flag 0: chest@32,48 cleared": "L11 flag 0: chest@32,48 cleared",
     "L12 flag 4: bosslock@416,240 cleared": "L12 flag 4: bosslock@416,240 cleared",
@@ -83,7 +82,9 @@ LOCKED_PLACEMENTS: Dict[str, str] = {
     "L60 flag 0: lock@128,80 cleared": "L60 flag 0: lock@128,80 cleared",
     "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)": "L60 flag 0: lock@128,80 cleared",
     "L63 flag 1: lightpole@64,88 cleared": "L63 flag 1: lightpole@64,88 cleared",
+    "L62 flag 0: lightpole@120,200 cleared (from level_62)": "L62 flag 0: lightpole@120,200 cleared",
     "L62 flag 0: lightpole@120,200 cleared": "L62 flag 0: lightpole@120,200 cleared",
+    "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)": "L63 flag 1: lightpole@64,88 cleared",
     "L63 flag 7: lightpole@112,272 cleared": "L63 flag 7: lightpole@112,272 cleared",
     "L63 flag 6: lightpole@48,272 cleared": "L63 flag 6: lightpole@48,272 cleared",
     "L65 flag 0: lightpole@128,168 cleared": "L65 flag 0: lightpole@128,168 cleared",
@@ -121,6 +122,120 @@ OPTION_LOCATION_ITEMS: List[tuple] = [
         'Level 112 - Owl',
     ]),
 ]
+
+
+# Option effect: while shuffle_staircases is on, these entrances are shuffled in pairs (_entrance_shuffle.py)
+ENTRANCE_SHUFFLE: Dict[str, Any] = {
+    'option': 'shuffle_staircases',
+    'target_groups': {'stairsdown': ['stairsup'], 'stairsup': ['stairsdown']},
+    'exits': [
+        {'exit': 'level_0__r7c6 -> level_13', 'reverse': 'level_13 -> level_0__r7c6',
+         'group': 'stairsdown', 'place': 'level_0', 'label': 'Level 000 - stairs down at 32,192'},
+        {'exit': 'level_4 -> level_5__r1c5', 'reverse': 'level_5__r1c5 -> level_4',
+         'group': 'stairsdown', 'place': 'level_4', 'label': 'Level 004 - stairs down at 64,16'},
+        {'exit': 'level_5__r1c1 -> level_12__r13c6', 'reverse': 'level_12__r13c6 -> level_5__r1c1',
+         'group': 'stairsup', 'place': 'level_5', 'label': 'Level 005 - stairs up at 16,16'},
+        {'exit': 'level_5__r1c5 -> level_4', 'reverse': 'level_4 -> level_5__r1c5',
+         'group': 'stairsup', 'place': 'level_5', 'label': 'Level 005 - stairs up at 80,16'},
+        {'exit': 'level_6 -> level_7', 'reverse': 'level_7 -> level_6',
+         'group': 'stairsup', 'place': 'level_6', 'label': 'Level 006 - stairs up at 224,32'},
+        {'exit': 'level_7 -> level_6', 'reverse': 'level_6 -> level_7',
+         'group': 'stairsdown', 'place': 'level_7', 'label': 'Level 007 - stairs down at 16,32'},
+        {'exit': 'level_7 -> level_8', 'reverse': 'level_8 -> level_7',
+         'group': 'stairsdown', 'place': 'level_7', 'label': 'Level 007 - stairs down at 192,32'},
+        {'exit': 'level_8 -> level_7', 'reverse': 'level_7 -> level_8',
+         'group': 'stairsup', 'place': 'level_8', 'label': 'Level 008 - stairs up at 144,32'},
+        {'exit': 'level_10 -> level_11__r4c2', 'reverse': 'level_11__r4c2 -> level_10',
+         'group': 'stairsup', 'place': 'level_10', 'label': 'Level 010 - stairs up at 48,16'},
+        {'exit': 'level_11__r4c2 -> level_10', 'reverse': 'level_10 -> level_11__r4c2',
+         'group': 'stairsdown', 'place': 'level_11', 'label': 'Level 011 - stairs down at 32,80'},
+        {'exit': 'level_12__r13c6 -> level_5__r1c1', 'reverse': 'level_5__r1c1 -> level_12__r13c6',
+         'group': 'stairsdown', 'place': 'level_12', 'label': 'Level 012 - stairs down at 96,240'},
+        {'exit': 'level_13 -> level_14', 'reverse': 'level_14 -> level_13',
+         'group': 'stairsdown', 'place': 'level_13', 'label': 'Level 013 - stairs down at 32,32'},
+        {'exit': 'level_13 -> level_20__r3c1', 'reverse': 'level_20__r3c1 -> level_13',
+         'group': 'stairsdown', 'place': 'level_13', 'label': 'Level 013 - stairs down at 96,32'},
+        {'exit': 'level_13 -> level_0__r7c6', 'reverse': 'level_0__r7c6 -> level_13',
+         'group': 'stairsup', 'place': 'level_13', 'label': 'Level 013 - stairs up at 64,144'},
+        {'exit': 'level_14 -> level_15__r1c5', 'reverse': 'level_15__r1c5 -> level_14',
+         'group': 'stairsdown', 'place': 'level_14', 'label': 'Level 014 - stairs down at 32,64'},
+        {'exit': 'level_14 -> level_13', 'reverse': 'level_13 -> level_14',
+         'group': 'stairsup', 'place': 'level_14', 'label': 'Level 014 - stairs up at 176,64'},
+        {'exit': 'level_15__r1c9 -> level_16__r1c1', 'reverse': 'level_16__r1c1 -> level_15__r1c9',
+         'group': 'stairsdown', 'place': 'level_15', 'label': 'Level 015 - stairs down at 144,16'},
+        {'exit': 'level_15__r1c5 -> level_14', 'reverse': 'level_14 -> level_15__r1c5',
+         'group': 'stairsup', 'place': 'level_15', 'label': 'Level 015 - stairs up at 32,64'},
+        {'exit': 'level_16__r1c1 -> level_17', 'reverse': 'level_17 -> level_16__r1c1',
+         'group': 'stairsdown', 'place': 'level_16', 'label': 'Level 016 - stairs down at 128,112'},
+        {'exit': 'level_16__r1c1 -> level_15__r1c9', 'reverse': 'level_15__r1c9 -> level_16__r1c1',
+         'group': 'stairsup', 'place': 'level_16', 'label': 'Level 016 - stairs up at 16,64'},
+        {'exit': 'level_16__r4c21 -> level_18__r1c1', 'reverse': 'level_18__r1c1 -> level_16__r4c21',
+         'group': 'stairsup', 'place': 'level_16', 'label': 'Level 016 - stairs up at 352,80'},
+        {'exit': 'level_17 -> level_16__r1c1', 'reverse': 'level_16__r1c1 -> level_17',
+         'group': 'stairsup', 'place': 'level_17', 'label': 'Level 017 - stairs up at 32,48'},
+        {'exit': 'level_18__r1c1 -> level_16__r4c21', 'reverse': 'level_16__r4c21 -> level_18__r1c1',
+         'group': 'stairsdown', 'place': 'level_18', 'label': 'Level 018 - stairs down at 16,16'},
+        {'exit': 'level_19__r1c1 -> level_20__r1c4', 'reverse': 'level_20__r1c4 -> level_19__r1c1',
+         'group': 'stairsup', 'place': 'level_19', 'label': 'Level 019 - stairs up at 16,96'},
+        {'exit': 'level_20__r1c4 -> level_19__r1c1', 'reverse': 'level_19__r1c1 -> level_20__r1c4',
+         'group': 'stairsdown', 'place': 'level_20', 'label': 'Level 020 - stairs down at 192,48'},
+        {'exit': 'level_20__r3c1 -> level_13', 'reverse': 'level_13 -> level_20__r3c1',
+         'group': 'stairsup', 'place': 'level_20', 'label': 'Level 020 - stairs up at 16,48'},
+        {'exit': 'level_23 -> level_24', 'reverse': 'level_24 -> level_23',
+         'group': 'stairsup', 'place': 'level_23', 'label': 'Level 023 - stairs up at 32,32'},
+        {'exit': 'level_24 -> level_23', 'reverse': 'level_23 -> level_24',
+         'group': 'stairsdown', 'place': 'level_24', 'label': 'Level 024 - stairs down at 96,96'},
+        {'exit': 'level_29__r2c2 -> level_31__r5c24', 'reverse': 'level_31__r5c24 -> level_29__r2c2',
+         'group': 'stairsdown', 'place': 'level_29', 'label': 'Level 029 - stairs down at 112,32'},
+        {'exit': 'level_30__r2c10 -> level_31__r24c10', 'reverse': 'level_31__r24c10 -> level_30__r2c10',
+         'group': 'stairsdown', 'place': 'level_30', 'label': 'Level 030 - stairs down at 192,48'},
+        {'exit': 'level_30__r8c13 -> level_32', 'reverse': 'level_32 -> level_30__r8c13',
+         'group': 'stairsup', 'place': 'level_30', 'label': 'Level 030 - stairs up at 224,160'},
+        {'exit': 'level_31__r24c10 -> level_30__r2c10', 'reverse': 'level_30__r2c10 -> level_31__r24c10',
+         'group': 'stairsup', 'place': 'level_31', 'label': 'Level 031 - stairs up at 160,384'},
+        {'exit': 'level_31__r5c24 -> level_29__r2c2', 'reverse': 'level_29__r2c2 -> level_31__r5c24',
+         'group': 'stairsup', 'place': 'level_31', 'label': 'Level 031 - stairs up at 384,96'},
+        {'exit': 'level_32 -> level_30__r8c13', 'reverse': 'level_30__r8c13 -> level_32',
+         'group': 'stairsdown', 'place': 'level_32', 'label': 'Level 032 - stairs down at 72,136'},
+        {'exit': 'level_37__r8c36 -> level_97', 'reverse': 'level_97 -> level_37__r8c36',
+         'group': 'stairsdown', 'place': 'level_37', 'label': 'Level 037 - stairs down at 576,144'},
+        {'exit': 'level_40__r35c20 -> level_43__r13c7', 'reverse': 'level_43__r13c7 -> level_40__r35c20',
+         'group': 'stairsdown', 'place': 'level_40', 'label': 'Level 040 - stairs down at 320,576'},
+        {'exit': 'level_43__r13c7 -> level_40__r35c20', 'reverse': 'level_40__r35c20 -> level_43__r13c7',
+         'group': 'stairsup', 'place': 'level_43', 'label': 'Level 043 - stairs up at 176,464'},
+        {'exit': 'level_51__r3c10 -> level_53__r2c2', 'reverse': 'level_53__r2c2 -> level_51__r3c10',
+         'group': 'stairsup', 'place': 'level_51', 'label': 'Level 051 - stairs up at 176,144'},
+        {'exit': 'level_53__r2c2 -> level_51__r3c10', 'reverse': 'level_51__r3c10 -> level_53__r2c2',
+         'group': 'stairsdown', 'place': 'level_53', 'label': 'Level 053 - stairs down at 32,144'},
+        {'exit': 'level_96 -> level_97', 'reverse': 'level_97 -> level_96',
+         'group': 'stairsup', 'place': 'level_96', 'label': 'Level 096 - stairs up at 32,32'},
+        {'exit': 'level_97 -> level_96', 'reverse': 'level_96 -> level_97',
+         'group': 'stairsdown', 'place': 'level_97', 'label': 'Level 097 - stairs down at 32,48'},
+        {'exit': 'level_97 -> level_37__r8c36', 'reverse': 'level_37__r8c36 -> level_97',
+         'group': 'stairsup', 'place': 'level_97', 'label': 'Level 097 - stairs up at 32,16'},
+        {'exit': 'level_98__r3c3 -> level_99__r7c5', 'reverse': 'level_99__r7c5 -> level_98__r3c3',
+         'group': 'stairsup', 'place': 'level_98', 'label': 'Level 098 - stairs up at 112,112'},
+        {'exit': 'level_99__r7c5 -> level_98__r3c3', 'reverse': 'level_98__r3c3 -> level_99__r7c5',
+         'group': 'stairsdown', 'place': 'level_99', 'label': 'Level 099 - stairs down at 112,112'},
+        {'exit': 'level_99__r2c4 -> level_100__r2c3', 'reverse': 'level_100__r2c3 -> level_99__r2c4',
+         'group': 'stairsup', 'place': 'level_99', 'label': 'Level 099 - stairs up at 48,96'},
+        {'exit': 'level_100__r2c3 -> level_99__r2c4', 'reverse': 'level_99__r2c4 -> level_100__r2c3',
+         'group': 'stairsdown', 'place': 'level_100', 'label': 'Level 100 - stairs down at 48,96'},
+        {'exit': 'level_101__r4c9 -> level_102__r5c9', 'reverse': 'level_102__r5c9 -> level_101__r4c9',
+         'group': 'stairsup', 'place': 'level_101', 'label': 'Level 101 - stairs up at 144,96'},
+        {'exit': 'level_101__r4c2 -> level_102__r5c3', 'reverse': 'level_102__r5c3 -> level_101__r4c2',
+         'group': 'stairsup', 'place': 'level_101', 'label': 'Level 101 - stairs up at 48,96'},
+        {'exit': 'level_102__r5c9 -> level_101__r4c9', 'reverse': 'level_101__r4c9 -> level_102__r5c9',
+         'group': 'stairsdown', 'place': 'level_102', 'label': 'Level 102 - stairs down at 160,96'},
+        {'exit': 'level_102__r5c3 -> level_101__r4c2', 'reverse': 'level_101__r4c2 -> level_102__r5c3',
+         'group': 'stairsdown', 'place': 'level_102', 'label': 'Level 102 - stairs down at 64,96'},
+    ],
+    'fixed': [
+        {'exit': 'level_0__r7c6 -> level_2', 'reverse': 'level_2 -> level_0__r7c6', 'group': 'stairsdown'},
+        {'exit': 'level_2 -> level_0__r7c6', 'reverse': 'level_0__r7c6 -> level_2', 'group': 'stairsup'},
+    ],
+    'source': {'atlas_id': 'seedling-2fdbeddb'},
+}
 
 
 class SeedlingPlaythroughWeb(WebWorld):
@@ -182,7 +297,6 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
     # Canonical item placements - where items belong in the "vanilla" game
     # Used by exporter to distinguish canonical placements from always-locked items
     canonical_placements: ClassVar[Dict[str, str]] = {
-        "L0 flag 1: breakablerock@288,176 cleared": "L0 flag 1: breakablerock@288,176 cleared",
         "L0 flag 4: breakablerock@80,112 cleared": "L0 flag 4: breakablerock@80,112 cleared",
         "Level 010 - Sword": "Progressive Sword",
         "Level 012 - Witch": "Progressive Sword",
@@ -257,7 +371,9 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
         "L60 flag 0: lock@128,80 cleared": "L60 flag 0: lock@128,80 cleared",
         "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)": "L60 flag 0: lock@128,80 cleared",
         "L63 flag 1: lightpole@64,88 cleared": "L63 flag 1: lightpole@64,88 cleared",
+        "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)": "L63 flag 1: lightpole@64,88 cleared",
         "L62 flag 0: lightpole@120,200 cleared": "L62 flag 0: lightpole@120,200 cleared",
+        "L62 flag 0: lightpole@120,200 cleared (from level_62)": "L62 flag 0: lightpole@120,200 cleared",
         "L63 flag 7: lightpole@112,272 cleared": "L63 flag 7: lightpole@112,272 cleared",
         "L63 flag 6: lightpole@48,272 cleared": "L63 flag 6: lightpole@48,272 cleared",
         "Level 064 - Ghostspear": "Ghost Spear",
@@ -281,7 +397,6 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
     # Original seed placements - actual item placements from the original seed generation
     # Used by _place_original_items() to reproduce exact original item placement
     original_seed_placements: ClassVar[Dict[str, str]] = {
-        "L0 flag 1: breakablerock@288,176 cleared": "L0 flag 1: breakablerock@288,176 cleared",
         "L0 flag 4: breakablerock@80,112 cleared": "L0 flag 4: breakablerock@80,112 cleared",
         "Level 010 - Sword": "Progressive Sword",
         "Level 012 - Witch": "Progressive Sword",
@@ -356,7 +471,9 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
         "L60 flag 0: lock@128,80 cleared": "L60 flag 0: lock@128,80 cleared",
         "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)": "L60 flag 0: lock@128,80 cleared",
         "L63 flag 1: lightpole@64,88 cleared": "L63 flag 1: lightpole@64,88 cleared",
+        "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)": "L63 flag 1: lightpole@64,88 cleared",
         "L62 flag 0: lightpole@120,200 cleared": "L62 flag 0: lightpole@120,200 cleared",
+        "L62 flag 0: lightpole@120,200 cleared (from level_62)": "L62 flag 0: lightpole@120,200 cleared",
         "L63 flag 7: lightpole@112,272 cleared": "L63 flag 7: lightpole@112,272 cleared",
         "L63 flag 6: lightpole@48,272 cleared": "L63 flag 6: lightpole@48,272 cleared",
         "Level 064 - Ghostspear": "Ghost Spear",
@@ -380,7 +497,6 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
     # Canonical placement advancement status - for items with mixed classifications
     # True = progression, False = useful/filler. Used to select correct item copy during placement.
     canonical_placement_advancements: ClassVar[Dict[str, bool]] = {
-        "L0 flag 1: breakablerock@288,176 cleared": True,
         "L0 flag 4: breakablerock@80,112 cleared": True,
         "Level 010 - Sword": True,
         "Level 011 - Chest": True,
@@ -444,7 +560,9 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
         "L60 flag 0: lock@128,80 cleared": True,
         "L60 flag 0: lock@128,80 cleared (from level_60__r5c9)": True,
         "L63 flag 1: lightpole@64,88 cleared": True,
+        "L62 flag 0: lightpole@120,200 cleared (from level_62)": True,
         "L62 flag 0: lightpole@120,200 cleared": True,
+        "L63 flag 1: lightpole@64,88 cleared (from level_63__r0c1)": True,
         "L63 flag 7: lightpole@112,272 cleared": True,
         "Level 063 - Chest": True,
         "L63 flag 6: lightpole@48,272 cleared": True,
@@ -498,6 +616,7 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
             if self.options.use_canonical_options.value:
                 self._load_canonical_options()
         self._check_option_effects()
+        _entrance_shuffle.check_options(self, ENTRANCE_SHUFFLE)
 
     def _load_canonical_options(self) -> None:
         """Load options from _worldgen_options.json for canonical seed generation.
@@ -612,6 +731,21 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
     def set_rules(self) -> None:
         """Set access rules."""
         set_rules(self)
+
+    _entrance_shuffle_pairs: List[tuple] = []  # none until connect_entrances draws a layout
+
+    def connect_entrances(self) -> None:
+        """Shuffle the entrances ENTRANCE_SHUFFLE lists, while its option is on; a tracked room's are its own."""
+        self._entrance_shuffle_pairs = _entrance_shuffle.connect_layout(self, ENTRANCE_SHUFFLE)
+
+    def interpret_slot_data(self, slot_data: Dict[str, Any]) -> Any:
+        """Universal Tracker: generate again with the room's own layout (a new draw would be another one)."""
+        shuffled = self.options.shuffle_staircases.value or _entrance_shuffle.LAYOUT_KEY in slot_data
+        return slot_data if shuffled else None
+
+    def export_entrance_layout(self, export_data: Dict[str, Any], player: str) -> Dict[str, Any]:
+        """The rules export's part of the layout (exporter/games/base/handler.py asks for it)."""
+        return _entrance_shuffle.export_layout(self, ENTRANCE_SHUFFLE, export_data, player)
 
     def create_items(self) -> None:
         """Create randomized item pool."""
@@ -805,9 +939,16 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
         sent: a warning, and `worldgen_rules_omitted` names the size and the cap. 0 never sends it.
         """
         cap_kb = self.options.rules_in_slot_data_max_kb.value
+        if self._entrance_shuffle_pairs:
+            # Sent whatever the cap: a client with rules of its own for this world lays them out as this room's.
+            data[_entrance_shuffle.LAYOUT_KEY] = _entrance_shuffle.layout(ENTRANCE_SHUFFLE, self._entrance_shuffle_pairs)
+            if not cap_kb:
+                data["worldgen_rules_omitted"] = {"cap_kb": cap_kb, "reason": "over_cap"}
         if not cap_kb:
             return data
         raw = pkgutil.get_data(__name__, "_worldgen_rules.json")
+        if self._entrance_shuffle_pairs:
+            raw = _entrance_shuffle.laid_out_rules_file(raw, ENTRANCE_SHUFFLE, self._entrance_shuffle_pairs)
         size_kb = -(-len(raw) // 1024)
         if size_kb > cap_kb:
             logging.warning(f"{self.player_name} ({self.game}): the rules document is {size_kb} KB, over "

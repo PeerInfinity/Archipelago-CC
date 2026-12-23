@@ -138,7 +138,10 @@ describe('2. the hooks for steps 2–3', () => {
         //   L38 flag 1: chest@144,112 cleared; each chest stands in its own level, so none is residue)
         // ⛓ rules-near-side-fixes: event 41 -> 43, the two event CREDITS (L60 flag 0 from level_60__r5c9, L101 flag 0 from
         //   level_101__r4c9): each is an AP location of its own, on its event's obstacle, which stands in its own level
-        expect(kinds).toEqual({ item: 48, event: 43 });
+        // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): event 43 -> 42, L0's east rock has no event now (no door lands inside it)
+        // ⛓ rules-pole-credits: event 43 -> 45, the credits of L62 flag 0 and L63 flag 1: each pole stands in the credit's own
+        //   level. Their events stay residue below: those stand at the button, in the other level
+        expect(kinds).toEqual({ item: 48, event: 44 });
         // ⛓ the three events whose obstacle is in ANOTHER level than the region listing them (a remote effect)
         expect(residue.sort()).toEqual(['L39 flag 8: wandlock@144,592 cleared', 'L62 flag 0: lightpole@120,200 cleared',
             'L63 flag 1: lightpole@64,88 cleared'].sort());

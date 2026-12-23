@@ -1,33 +1,61 @@
 /**
- * nes-maze-rom S19 (⚖ the maintainer 2026-12-21 662fd934, f177db48): the Playback Bot and the Loops queue walk on the JS engine,
- * so while the NES view plays the room their walks stop once, by name, and a walk started by hand ends without a word.
+ * nes-maze-rom S21 (⚖ the maintainer 2026-12-21 5dddbe40, f177db48): in the NES view the Playback Bot's and the Loops queue's walks
+ * play the ROM and end as in the JS view; a walk started by hand ends there without a word, and a replay is still refused.
  *
  * Real: `MazeRoomUI` with its walker, `LoopState`, `GameState`, `PlaybackBotUI` with its `LoopModeRunner`, the event bus.
- * Stand-ins: the NES view (`views`: its line, and a build the test can hold), and the chain that loads a room at a move.
+ * Stand-ins: the NES view (its line, a build the test can hold, the made-up console of romConsole.testkit.js), and the chain
+ * that loads a room at a move.
+ *
+ * ⚠ The rooms say `manaEnabled`, or Loops would give the maze no Bot block. The ROM builder refuses such a world, so the queue's
+ * rows under the NES view hold what the panel does, not something a player can meet today (nesMaze/nesMazeMana.test.js). What a
+ * player can meet is in 'a world without mana'.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const settings = vi.hoisted(() => ({ view: 'nes', async getSetting(_k, d) { return this.view ?? d; }, async updateSetting() { return true; } }));
 vi.mock('../../app/core/settingsManager.js', () => ({ default: settings }));
-const nes = vi.hoisted(() => ({ views: [], hold: null, refuse: null }));
-vi.mock('../nesMaze/nesMazeView.js', () => ({
-    NesMazeView: class {
-        constructor(opts) { Object.assign(this, { opts, said: [], session: null, building: false, lastRefusal: null, followed: [] }); nes.views.push(this); }
+const nes = vi.hoisted(() => ({ views: [], hold: null, refuse: null, broken: false, worldOf: null, checked: null, next: [], silent: false }));
+vi.mock('../nesMaze/nesMazeView.js', async () => {
+    const { makeRomConsole } = await import('./romConsole.testkit.js');
+    return { NesMazeView: class {
+        constructor(opts) {
+            Object.assign(this, { opts, said: [], session: null, building: false, lastRefusal: null, followed: [], rom: null, published: [] });
+            nes.views.push(this);
+        }
         async buildRom() {
             this.building = true;
+            this._closeConsole();
             await nes.hold;
             this.building = false;
             this.lastRefusal = nes.refuse;
-            this.session = nes.refuse ? null : { finishStep() {} };
+            if (!nes.refuse && !nes.broken) {
+                const at = this.opts.getPlace();
+                this.rom = makeRomConsole(nes.worldOf(at.region), at.region, { published: (...told) => this.published.push(told) });
+                this.rom.goTo(null, at.region, at);
+                this.rom.auto(30);
+                Object.assign(this.rom, { next: nes.next, ready: !nes.silent, checked: new Set(nes.checked()) }); // the AP state tells a ROM what is done
+                this.session = this.rom.view.session;
+            }
+            this.opts.onBuilt?.();
             return this.session;
         }
-        follow(at) { this.followed.push(at); }
+        _closeConsole() {
+            const walk = this.rom?.view.walk;
+            this.rom?.view.endWalk();
+            this.rom = this.session = null;
+            walk?.gone();
+        }
+        startWalk(walk) { return this.rom?.view.startWalk(walk) ?? null; }
+        endWalk() { this.rom?.view.endWalk(); }
+        whenReady(fn) { this.rom?.view.whenReady(fn); if (nes.silent) setTimeout(() => fn('scrolling'), 100); }
+        instant() { return this.rom.view.instant(); }
+        follow(at) { this.followed.push(at); this.rom?.goTo(nes.worldOf(at.region), at.region, at); }
         _say(text, refusal) { this.said.push([text, refusal]); }
-        destroy() {}
+        destroy() { this._closeConsole(); }
         releaseKeys() {}
         handleKey() {}
-    },
-}));
+    } };
+});
 
 const { installRafShim, uninstallRafShim, makeStubStateManager } = await import('../loops/testHarness.js');
 const { default: eventBus } = await import('../../app/core/eventBus.js');
@@ -38,8 +66,9 @@ const { LoopState } = await import('../loops/loopState.js');
 const { blockKeyOf, resolveQueueBlocks } = await import('../loops/blockIdentity.js');
 const { PlaybackBotUI } = await import('../playbackBot/playbackBotUI.js');
 const { PLAYBACK_WALK_FAILED_EVENT } = await import('../procgenCore/playbackEvents.js');
-const { MazeRoomUI, NES_NEEDS_JS, NES_VIEW_REFUSAL, RULES_PENDING_REFUSAL } = await import('./mazeRoomUI.js');
+const { MazeRoomUI, NES_NEEDS_JS, RULES_PENDING_REFUSAL } = await import('./mazeRoomUI.js');
 const { _testOnly_resetModuleState } = await import('./index.js');
+const { ROM_NO_ANSWER, ROM_NOT_STARTED } = await import('./mazeRomWalk.js');
 const { createWorld } = await import('./mazeRoomEngine.js');
 const { moveEntry } = await import('./mazeKeys.js');
 await import('../nesMaze/nesMazeView.js'); // the panel's first import of it must not outlast `settle`
@@ -56,13 +85,13 @@ function room(id) {
     return w;
 }
 
-let p, gs, loops, bot, heard, offs, checked, mazes, worlds;
+let p, gs, loops, bot, heard, offs, checked, mazes, worlds, mana;
 const on = (event, handler) => { eventBus.subscribe(event, handler, 'test'); offs.push(() => eventBus.unsubscribe(event, handler, 'test')); };
 const PUBLISHERS = {
     gameState: ['gameState:regionChanged', 'gameState:loopReset', 'gameState:manaChanged'],
     loops: ['loops:substrateActionBegan', 'loops:actionRefused', 'loopState:botWalkFailed', 'loopState:loopReset', 'loopState:queueCompleted',
         'loopState:actionCompleted', 'loopState:manualEntered', 'loopState:pauseStateChanged', 'loopState:queuePausedUntilReset'],
-    mazeRoom: ['loops:substrateActionCompleted', PLAYBACK_WALK_FAILED_EVENT],
+    mazeRoom: ['loops:substrateActionCompleted', 'loops:canRecordChanged', PLAYBACK_WALK_FAILED_EVENT],
     playbackBot: ['playbackBot:loopRunFailed'],
 };
 const count = (event) => heard.filter(([e]) => e === event).length;
@@ -70,6 +99,15 @@ const of = (event) => heard.filter(([e]) => e === event).map(([, d]) => d);
 const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
 const at = () => `${p.state.player_pos.x},${p.state.player_pos.y}`;
 const said = () => nes.views.flatMap((v) => v.said);
+/** What the ROM was given to do, and what the NES view published itself instead of the walk. */
+const pressed = () => nes.views.flatMap((v) => v.rom?.pressed ?? []).join('');
+const published = () => nes.views.flatMap((v) => v.published);
+/** App, panel and console have the player in the same room, and panel, walker and console on the same cell. */
+function agreed(region) {
+    const { rom } = nes.views.at(-1), cell = ({ x, y }) => `${x},${y}`;
+    expect([gs.getCurrentRegion(), p.currentRegionId, rom.region]).toEqual([region, region, region]);
+    expect([at(), cell(p._visualizer.getState().player_pos)]).toEqual([cell(rom.state.player_pos), cell(rom.state.player_pos)]);
+}
 
 /** One `user:regionMove`, as the app plays it: the room is loaded first, then gameState takes the region. */
 function move({ targetRegion, exitName = null, fromReset = false }) {
@@ -88,8 +126,8 @@ beforeEach(() => {
     substrateRegistry.clear();
     centralRegistry.publicFunctions.clear();
     Object.assign(settings, { view: 'nes' });
-    Object.assign(nes, { views: [], hold: null, refuse: null });
-    [heard, offs, checked, mazes] = [[], [], [], [...ROOMS]];
+    Object.assign(nes, { views: [], hold: null, refuse: null, broken: false, next: [], silent: false, worldOf: (id) => worlds[id], checked: () => checked });
+    [heard, offs, checked, mazes, mana] = [[], [], [], [...ROOMS], true];
     worlds = Object.fromEntries(ROOMS.map((id) => [id, room(id)]));
     for (const [module, events] of Object.entries(PUBLISHERS)) for (const e of events) { eventBus.registerPublisher(e, module); on(e, (d) => heard.push([e, d])); }
     const as = (module) => ({ subscribe: (e, h) => { eventBus.subscribe(e, h, module); offs.push(() => eventBus.unsubscribe(e, h, module)); return () => eventBus.unsubscribe(e, h, module); },
@@ -107,7 +145,7 @@ beforeEach(() => {
         getPlaybackController: () => p.getPlaybackController(), takeLastRecording: () => null,
         loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true, customQueues: true } });
     const reg = (m, n, f) => centralRegistry.registerPublicFunction(m, n, f);
-    reg('procgenPlayer', 'getRegionInfo', (r) => (mazes.includes(r) ? { substrate: 'maze', manaEnabled: true } : null));
+    reg('procgenPlayer', 'getRegionInfo', (r) => (mazes.includes(r) ? { substrate: 'maze', manaEnabled: mana } : null));
     reg('loops', 'getLoopStartRegion', () => 'S');
     const stateManager = { ...makeStubStateManager(), getLatestStateSnapshot: () => ({ checkedLocations: [...checked], inventory: {} }) };
     loops = new LoopState();
@@ -156,60 +194,93 @@ function startQueue(mode = 'bot') {
     heard.length = 0;
     loops.restartFromStart({ autoStart: true });
 }
-/** Loops and the NES view say it once each, and nothing walks or waits for an answer. */
+/** The NES view's line for a recording, written out: the player reads these words (⚖ the maintainer 2026-12-23). */
+const RECORDINGS_NEED_JS = 'Recordings need the JS view for now. Pick JS under Runtime in the Maze panel; it takes over at the next room load '
+    + '(go to another region, or in loop mode reset the loop). Then press Play or Start again.';
+/** A replay: Loops and the NES view say it once each, and nothing walks or waits for an answer. */
 function refusedOnce(region) {
     expect(of('loops:actionRefused').map((d) => [d.region, d.reason])).toEqual([[region, NES_NEEDS_JS]]);
-    expect(said()).toEqual([[NES_VIEW_REFUSAL, true]]);
+    expect(said()).toEqual([[RECORDINGS_NEED_JS, true]]);
     expect([loops.isProcessing, loops._delegatedAction, p._loopsDrivenAction, p._visualizer.isRunning()]).toEqual([false, null, null, false]);
 }
 
 describe('the Bot in Loop mode, real panel and real runner', () => {
-    it.each([['the start room', 'S'], ['the next room', 'A']])('JS control, the first maze block in %s: the bot walks the loop and finishes', async (_n, first) => {
+    const PRESSES = { S: 'EEEEEEE' + 'EEEEEEE' + 'EEE', A: 'EEEEEEE' + 'EEE' };
+    it.each([['js', 'S'], ['js', 'A'], ['nes', 'S'], ['nes', 'A']])('%s view, the first maze block in %s: the bot walks the loop and finishes', async (view, first) => {
         mazes = ROOMS.slice(ROOMS.indexOf(first));
-        settings.view = 'js';
+        settings.view = view;
         gs.setLoopModeActive(true);
         await enter('S');
         await bot._playLoops();
         await settle(60000);
         expect([checked, bot.getStatus(), count('gameState:loopReset'), count('loops:actionRefused')]).toEqual([['Spot'], 'finished — 1 loop', 1, 0]);
-    });
-
-    it.each([['the start room', 'S'], ['the next room', 'A']])('NES, refused in %s: one try, one new loop, the bot off with the reason, and nothing after it', async (_n, first) => {
-        mazes = ROOMS.slice(ROOMS.indexOf(first));
-        gs.setLoopModeActive(true);
-        await enter('S');
-        await bot._playLoops();
-        await settle(3000);
-        const once = () => {
-            refusedOnce(first);
-            expect([count('gameState:loopReset'), count('loopState:botWalkFailed'), count('playbackBot:loopRunFailed')]).toEqual([1, 1, 1]);
-            expect([bot.getStatus(), bot._isActive, bot.getLoopRunner().isActive()]).toEqual([`stopped — the Bot block in ${first}: ${NES_NEEDS_JS}`, false, false]);
-        };
-        once();
-        const moves = count('move');
-        await settle(60000);
-        once();
-        expect([count('move'), checked]).toEqual([moves, []]);
+        expect([of('move'), pressed(), published(), said()]).toEqual([['S', 'A', 'B'], view === 'nes' ? PRESSES[first] : '', [], []]);
+        expect(of('loops:substrateActionCompleted')).toEqual(Array(first === 'S' ? 3 : 2).fill({ completed: true }));
+        if (view === 'nes') agreed('B');
     });
 });
 
 describe('the bot outside Loop mode', () => {
     const TO_NEXT = { kind: 'exit', name: 'to A' };
-    it('walkTo, play, step and instant under the NES view: the JS player stays, the bot is told once, late and by name', async () => {
+    /** The bot under the NES view, walking to the exit of S. What it was told, and its line. */
+    async function walks(...cmds) {
         await enter('S');
-        const c = p.getPlaybackController();
-        const answers = [];
-        on(PLAYBACK_WALK_FAILED_EVENT, (d) => { answers.push(d); bot.onWalkFailed(d); });
+        const c = p.getPlaybackController(), answers = [];
+        on(PLAYBACK_WALK_FAILED_EVENT, (d) => { answers.push(d.reason); bot.onWalkFailed(d); });
         bot._currentRegion = 'S';
-        expect([c.walkTo(TO_NEXT), answers]).toEqual([true, []]);
-        c.play(4);
-        c.step();
-        c.instant();
+        expect([c.walkTo(TO_NEXT), pressed()]).toEqual([true, '']);
+        for (const [cmd, ...args] of cmds) c[cmd](...args);
         await settle(20000);
-        expect(answers).toEqual([{ substrate: 'maze', target: TO_NEXT, reason: NES_NEEDS_JS }]);
-        expect([at(), count('move'), p._visualizer.isRunning()]).toEqual(['1,2', 0, false]);
-        expect(bot.getStatus()).toBe(`error: S: the bot cannot walk to exit "to A" — ${NES_NEEDS_JS}`);
-        expect(said().every(([t, refusal]) => t === NES_VIEW_REFUSAL && refusal)).toBe(true);
+        return answers;
+    }
+
+    it.each([['play', [['play', 4]]], ['instant', [['instant']]]])('%s under the NES view: the walk plays the ROM, out of the exit, and moves the app once', async (_n, cmds) => {
+        expect(await walks(...cmds)).toEqual([]);
+        expect([of('move'), pressed(), published(), said()]).toEqual([['A'], 'EEEEEEE', [], []]);
+        agreed('A');
+    });
+
+    it('step under the NES view: one press', async () => {
+        await walks(['step']);
+        expect([pressed(), at(), of('move')]).toEqual(['E', '2,2', []]);
+        agreed('S');
+    });
+
+    it('the player played on, on the pad: the walk goes on from the ROM\'s cell, and the panel has it before the goal is looked up', async () => {
+        await enter('S');
+        const { rom } = nes.views[0], c = p.getPlaybackController();
+        rom.goTo(null, 'S', { x: 6, y: 3 });
+        const from = [], resolve = p._resolveWalkToTile;
+        p._resolveWalkToTile = function (...args) { from.push(at()); return resolve.apply(this, args); };
+        c.walkTo(TO_NEXT);
+        c.play(4);
+        await settle(20000);
+        expect([from, of('move'), [...pressed()].sort().join('')]).toEqual([['6,3'], ['A'], 'EEN']);
+    });
+
+    it.each([['a console', false, 'EEEEEEE', []], ['none', true, '', [ROM_NOT_STARTED]]])('the player presses Build ROM, then Play: the walk waits, and begins with the new console or says why; it gets %s', async (_n, broken, presses, told) => {
+        await enter('S');
+        let built;
+        nes.hold = new Promise((r) => { built = r; });
+        nes.broken = broken;
+        nes.views[0].buildRom();
+        const answers = walks(['play', 4]);
+        await settle(1000);
+        expect([at(), pressed()]).toEqual(['1,2', '']);
+        built();
+        expect(await answers).toEqual(told);
+        expect([pressed(), said()]).toEqual([presses, []]);
+    });
+
+    it.each([
+        ['does not answer', { silent: true }, ROM_NO_ANSWER],
+        ['reads no press', { next: Array(99).fill('lost') }, ROM_NO_ANSWER],
+        ['did not start', { broken: true }, ROM_NOT_STARTED],
+    ])('the NES game %s: the bot stops with the reason, once', async (_n, how, reason) => {
+        Object.assign(nes, how);
+        expect(await walks(['play', 4])).toEqual([reason]);
+        expect([at(), count('move'), p._visualizer.isRunning(), said()]).toEqual(['1,2', 0, false, []]);
+        expect(bot.getStatus()).toBe(`error: S: the bot cannot walk to exit "to A" — ${reason}`);
     });
 
     it('JS control: the same walk goes out', async () => {
@@ -221,20 +292,24 @@ describe('the bot outside Loop mode', () => {
         expect(of('move')[0]).toBe('A');
     });
 
-    it('its walk through the exit is done: the NES view coming up in the next room has nothing to tell it', async () => {
+    it('its walk through the exit is done: the NES view coming up in the next room has nothing to tell it, and the bot walks on there', async () => {
         settings.view = 'js';
         await enter('S');
         p.getPlaybackController().walkTo(TO_NEXT);
         p.getPlaybackController().play(4);
         settings.view = 'nes';
         await settle(20000);
-        expect([of('move'), count(PLAYBACK_WALK_FAILED_EVENT), said(), p._visualizer.isRunning()]).toEqual([['A'], 0, [], false]);
+        expect([of('move'), count(PLAYBACK_WALK_FAILED_EVENT), said(), pressed()]).toEqual([['A'], 0, [], '']);
+        p.getPlaybackController().walkTo({ kind: 'exit', name: 'to B' }); // its clock still runs, as in the JS view
+        await settle(20000);
+        expect([of('move'), pressed()]).toEqual([['A', 'B'], 'EEEEEEE']);
+        agreed('B');
     });
 });
 
-describe('the NES view comes up at a region load: a walk ends once, with one answer', () => {
+describe('the NES view comes up at a region load, or is still being built', () => {
     /** `start` a walk in S in the JS view, then the NES setting, then `load`. */
-    async function overtaken(start, load) {
+    async function overtaken(start, load, runs = false) {
         settings.view = 'js';
         await enter('S');
         start();
@@ -245,7 +320,7 @@ describe('the NES view comes up at a region load: a walk ends once, with one ans
         load();
         const atTheLoad = ends.mock.calls.length;
         await settle(20000);
-        expect([p._visualizer.isRunning(), p._visualizer.getState().target]).toEqual([false, null]);
+        expect([p._visualizer.isRunning(), p._visualizer.getState().target]).toEqual([runs, null]);
         return [atTheLoad, ends.mock.calls.length];
     }
     const elsewhere = () => move({ targetRegion: 'B' });
@@ -256,18 +331,17 @@ describe('the NES view comes up at a region load: a walk ends once, with one ans
         expect([said(), of('loops:substrateActionCompleted'), count(PLAYBACK_WALK_FAILED_EVENT)]).toEqual([[], [], 0]);
     });
 
-    it('the bot\'s walk, which leaving does not end: the NES view ends it. Its goal went with the room, so the bot is told at its next walk', async () => {
+    it('the bot\'s walk, which leaving does not end: it goes on in the NES view, with its next goal', async () => {
         const c = p.getPlaybackController();
-        expect(await overtaken(() => { c.walkTo({ kind: 'exit', name: 'to A' }); c.play(4); }, elsewhere)).toEqual([0, 1]);
-        expect([count(PLAYBACK_WALK_FAILED_EVENT), said()]).toEqual([0, []]);
+        expect(await overtaken(() => { c.walkTo({ kind: 'exit', name: 'to A' }); c.play(4); }, elsewhere, true)).toEqual([0, 0]);
+        expect([count(PLAYBACK_WALK_FAILED_EVENT), said(), pressed()]).toEqual([0, [], '']);
         c.walkTo({ kind: 'location', name: 'Spot' });
-        c.play(4);
         await settle(20000);
-        expect(of(PLAYBACK_WALK_FAILED_EVENT).map((d) => [d.target.name, d.reason])).toEqual([['Spot', NES_NEEDS_JS]]);
-        expect([at(), checked]).toEqual(['1,2', []]);
+        expect([count(PLAYBACK_WALK_FAILED_EVENT), at(), checked, pressed(), published()]).toEqual([0, '4,2', ['Spot'], 'EEE', []]);
+        agreed('B');
     });
 
-    it('the bot begins while the ROM is built: told once, when it stands', async () => {
+    it('the bot begins while the ROM is built: nobody moves until it stands, then the ROM is played', async () => {
         let built;
         nes.hold = new Promise((r) => { built = r; });
         move({ targetRegion: 'B' });
@@ -276,12 +350,29 @@ describe('the NES view comes up at a region load: a walk ends once, with one ans
         c.walkTo({ kind: 'exit', name: 'to S' });
         c.play(4);
         await settle(500);
-        expect([p._visualizer.isRunning(), said()]).toEqual([true, []]);
+        expect([p._visualizer.isRunning(), at(), said()]).toEqual([true, '1,2', []]);
+        heard.length = 0;
         built();
         await settle(20000);
-        expect(of(PLAYBACK_WALK_FAILED_EVENT).map((d) => [d.target.name, d.reason])).toEqual([['to S', NES_NEEDS_JS]]);
-        expect([said(), p._visualizer.isRunning()]).toEqual([[[NES_VIEW_REFUSAL, true]], false]);
-        expect([p.message, p._queueRefusal].includes(RULES_PENDING_REFUSAL)).toBe(false); // the JS view keeps no word of it
+        expect([count(PLAYBACK_WALK_FAILED_EVENT), said(), of('move'), pressed(), published()]).toEqual([0, [], ['S'], 'EEEEEEE', []]);
+        agreed('S');
+    });
+
+    // Neither has a clock that would ask again: only the word that the ROM stands begins them.
+    it.each(['Build ROM', 'the view'].flatMap((by) => [[by, 'step', 'E'], [by, 'instant', 'EEEEEEE']]))('%s builds the ROM and the bot is asked for one %s meanwhile: it waits, and is made when the ROM stands', async (by, cmd, presses) => {
+        let built;
+        if (by === 'the view') { settings.view = 'js'; await enter('B'); settings.view = 'nes'; } else await enter('S');
+        nes.hold = new Promise((r) => { built = r; });
+        if (by === 'the view') { move({ targetRegion: 'S' }); await settle(); } else nes.views[0].buildRom();
+        const c = p.getPlaybackController();
+        c.walkTo({ kind: 'exit', name: 'to A' });
+        c[cmd]();
+        await settle(5000);
+        expect([at(), pressed(), p._visualizer.isPlayingRom()]).toEqual(['1,2', '', true]);
+        heard.length = 0;
+        built();
+        await settle(5000);
+        expect([pressed(), of('move'), said(), p._visualizer.isPlayingRom()]).toEqual([presses, cmd === 'step' ? [] : ['A'], [], false]);
     });
 
     it('the queue\'s walk: leaving the room drops it with no answer (Loops hears of the move itself), and the NES view has none to give', async () => {
@@ -289,6 +380,15 @@ describe('the NES view comes up at a region load: a walk ends once, with one ans
         const load = () => p.applyLoadedRegion({ region_id: 'B', world: worlds.B, arrivedFrom: null });
         expect(await overtaken(drive, load)).toEqual([1, 1]);
         expect([of('loops:substrateActionCompleted'), count('loops:actionRefused'), said(), p._loopsDrivenAction]).toEqual([[], 0, [], null]);
+    });
+
+    it('the queue\'s walk after play on the pad starts at the ROM\'s cell', async () => {
+        await enter('S');
+        nes.views[0].rom.goTo(null, 'S', { x: 6, y: 3 });
+        gs.setLoopModeActive(true); loops.currentAction = { ...MOVES[0], pathIndex: 0 }; loops.isProcessing = true; loops._beginDelegatedAction();
+        expect(p._loopsDrivenSteps).toEqual([{ x: 6, y: 3 }]);
+        await settle(5000);
+        expect([of('loops:substrateActionCompleted'), [...pressed()].sort().join('')]).toEqual([[{ completed: true }], 'EEN']);
     });
 
     /** The real queue walks in S, in the JS view; the NES setting; then `leave`, or its own way out. How the queue was answered, and where it stands. */
@@ -306,9 +406,9 @@ describe('the NES view comes up at a region load: a walk ends once, with one ans
         return [of('gameState:regionChanged').map((d) => d.newRegion), of('loops:substrateActionCompleted').map((d) => d.completed), loops.currentActionIndex, progress];
     }
 
-    it('the queue\'s walk goes out by the exit its block wants: that block is done, and the next one is refused by name', async () => {
-        expect(await queueLeaves()).toEqual([['A'], [true, false], 1, [100, 0]]);
-        refusedOnce('A');
+    it('the queue\'s walk goes out by the exit its block wants: that block is done, and the next one plays the ROM', async () => {
+        expect(await queueLeaves()).toEqual([['A', 'B'], [true, true], 2, [100, 100]]);
+        expect([pressed(), published(), said(), count('loops:actionRefused')]).toEqual(['EEEEEEE', [], [], 0]);
     });
 
     it('another panel moves the player to another room: the queue pauses until the next loop, and the NES view refuses nothing', async () => {
@@ -317,10 +417,9 @@ describe('the NES view comes up at a region load: a walk ends once, with one ans
         expect([count('loops:actionRefused'), said(), loops.isProcessing, loops._delegatedAction, p._loopsDrivenAction, p._visualizer.isRunning()]).toEqual([0, [], false, null, null, false]);
     });
 
-    it('another panel moves the player to the room its block wants: that block is done, and the next one is refused by name', async () => {
-        expect(await queueLeaves(() => move({ targetRegion: 'A', exitName: 'to A' }))).toEqual([['A'], [false], 1, [100, 0]]);
-        expect(count('loopState:queuePausedUntilReset')).toBe(0);
-        refusedOnce('A');
+    it('another panel moves the player to the room its block wants: that block is done, and the next one plays the ROM', async () => {
+        expect(await queueLeaves(() => move({ targetRegion: 'A', exitName: 'to A' }))).toEqual([['A', 'B'], [true], 2, [100, 100]]);
+        expect([count('loopState:queuePausedUntilReset'), pressed(), published(), said()]).toEqual([0, 'EEEEEEE', [], []]);
     });
 
     it('the queue\'s walk, its own room loaded again: that load ends it with today\'s answer, the NES view adds none', async () => {
@@ -340,8 +439,8 @@ describe('the NES view comes up at a region load: a walk ends once, with one ans
         move({ targetRegion: 'A' });
         await settle();
         play();
-        await settle(20000); // it walks out of the exit unseen, and waits there for a load that does not come
-        expect(p._visualizer.isRunning()).toBe(true);
+        await settle(20000); // nobody moves until the console stands
+        expect([p._visualizer.isRunning(), at()]).toEqual([true, '1,2']);
         built();
         await settle();
         expect([p._visualizer.isRunning(), said()]).toEqual([false, []]);
@@ -352,26 +451,165 @@ describe('the NES view comes up at a region load: a walk ends once, with one ans
         expect([of('move'), checked, at()]).toEqual([['B'], [], '1,2']);
     });
 
-    it('the queue begins while the ROM is built: answered once, when it stands', async () => {
+    it('the queue begins while the ROM is built: nobody moves until it stands, then it plays both blocks', async () => {
         let built;
         nes.hold = new Promise((r) => { built = r; });
         move({ targetRegion: 'S' });
         await settle();
         startQueue();
         await settle(20000);
-        expect(count('loops:actionRefused')).toBe(0);
+        expect([count('loops:substrateActionCompleted'), at()]).toEqual([0, '1,2']);
         built();
         await settle(20000);
-        refusedOnce('S');
+        expect([of('loops:substrateActionCompleted'), gs.getCurrentRegion(), pressed(), said()]).toEqual([[{ completed: true }, { completed: true }], 'B', 'EEEEEEEEEEEEEE', []]);
     });
 
-    it('a world the ROM cannot hold: the JS view is back, and the queue\'s walk goes on', async () => {
+    it.each([['before the walk', false], ['while it waits', true]])('a world the ROM cannot hold, found out %s: the JS view is back, and the queue\'s walk goes on', async (_n, waits) => {
         nes.refuse = 'too big';
-        settings.view = 'nes';
+        let built;
+        if (waits) nes.hold = new Promise((r) => { built = r; });
         await enter('S');
         startQueue();
+        await settle(500);
+        if (waits) expect([p._visualizer.isRunning(), at()]).toEqual([true, '1,2']);
+        nes.hold = null;
+        built?.();
         await settle(60000);
         expect([count('loops:actionRefused'), said(), gs.getCurrentRegion()]).toEqual([0, [], 'B']);
+    });
+});
+
+describe('the view changes in the middle of a walk (⚖ the maintainer 2026-12-22: it goes on in the new view)', () => {
+    /** The bot goes round, room after room. */
+    function goRound() {
+        const c = p.getPlaybackController();
+        on('gameState:regionChanged', ({ newRegion }) => setTimeout(() => c.walkTo({ kind: 'exit', name: `to ${NEXT[newRegion]}` }), 50));
+        c.walkTo({ kind: 'exit', name: `to ${NEXT[gs.getCurrentRegion()]}` });
+        c.play(4);
+    }
+    const lap = () => settle(3000);
+
+    it('Runtime from NES to JS and back again: each room is walked in the view it was entered in, and the walk never ends', async () => {
+        const failed = [];
+        on(PLAYBACK_WALK_FAILED_EVENT, (d) => failed.push(d.reason));
+        await enter('S');
+        goRound();
+        await settle(700);
+        const first = nes.views[0].rom;
+        settings.view = 'js';
+        await lap();
+        expect([first.pressed.join(''), p._nesView]).toEqual(['EEEEEEE', null]); // the room it was in is played to its exit
+        const [js, before] = [of('move').length, nes.views.length];
+        expect(js).toBeGreaterThan(0);
+        settings.view = 'nes';
+        await settle(12000);
+        expect([failed, published(), said(), nes.views.length]).toEqual([[], [], [], before + 1]);
+        expect(of('move').length).toBeGreaterThan(js + 2);
+        expect(nes.views.at(-1).rom.pressed.length).toBeGreaterThan(14);
+    });
+
+    it('a console that was closed while the walk waited for it leaves nothing behind that holds up the next one', async () => {
+        await enter('S');
+        goRound();
+        await settle(400);
+        nes.views[0].rom.ready = false; // on its way somewhere: the walk waits
+        await settle(1000);
+        expect(p._visualizer._romWalk.asked).toBe(true);
+        settings.view = 'js';
+        move({ targetRegion: 'A' });
+        await settle(1000);
+        settings.view = 'nes';
+        await settle(8000);
+        expect(nes.views.length).toBe(2);
+        expect(nes.views[1].rom.pressed.length).toBeGreaterThan(7);
+    });
+
+    it('a new world is loaded: the walk is over without a word', async () => {
+        eventBus.registerPublisher('stateManager:rawJsonDataLoaded', 'test');
+        await enter('S');
+        p.getPlaybackController().walkTo({ kind: 'exit', name: 'to A' });
+        p.getPlaybackController().play(4);
+        await settle(700);
+        const n = pressed().length;
+        expect(n).toBeGreaterThan(0);
+        const rom = nes.views[0].rom;
+        nes.views[0]._closeConsole(); // the view hears of it first
+        eventBus.publish('stateManager:rawJsonDataLoaded', { rawJsonData: { preset_sidecars: { 1: { S: {} } } }, selectedPlayerInfo: { playerId: '1' } }, 'test');
+        await settle(5000);
+        expect([p._visualizer.isRunning(), p._visualizer.isStuck(), count(PLAYBACK_WALK_FAILED_EVENT), count('move'), rom.pressed.length]).toEqual([false, false, 0, 0, n]);
+    });
+});
+
+describe('Build ROM is off while somebody walks for the player (⚖ the maintainer 2026-12-22)', () => {
+    const off = () => nes.views.at(-1).opts.isWalked();
+    const TO_NEXT = { kind: 'exit', name: 'to A' };
+    /** The bot on its way in S. */
+    async function walking(...cmd) {
+        await enter('S');
+        expect(off()).toBe(false);
+        const c = p.getPlaybackController();
+        c.walkTo(TO_NEXT);
+        expect(off()).toBe(false); // it has not begun
+        c[cmd[0]](...cmd.slice(1));
+        return c;
+    }
+
+    it('the bot walks: off until it is there', async () => {
+        await walking('play', 4);
+        await settle(700);
+        expect([off(), gs.getCurrentRegion()]).toEqual([true, 'S']);
+        await settle(5000);
+        expect([off(), gs.getCurrentRegion()]).toEqual([false, 'A']);
+    });
+
+    it('Stop, or Pause: on again, once the step under way is made', async () => {
+        const c = await walking('play', 4);
+        for (let i = 0; i < 100 && !nes.views[0].rom.flight; i++) await settle(5);
+        c.stop();
+        expect(off()).toBe(true);
+        await settle(1000);
+        expect([off(), pressed().length]).toEqual([false, 1]);
+    });
+
+    it('one Step: off while it is made', async () => {
+        await walking('step');
+        expect(off()).toBe(true);
+        await settle(1000);
+        expect([off(), pressed()]).toEqual([false, 'E']);
+    });
+
+    it.each([['does not answer', { silent: true }], ['did not start', { broken: true }]])('the NES game %s: on again', async (_n, how) => {
+        Object.assign(nes, how);
+        await walking('play', 4);
+        await settle(5000);
+        expect([off(), p._visualizer.isStuck()]).toEqual([false, true]);
+    });
+
+    it('the queue walks: off until it is done', async () => {
+        await enter('S');
+        startQueue();
+        await settle(700);
+        expect(off()).toBe(true);
+        await settle(20000);
+        expect([off(), gs.getCurrentRegion()]).toEqual([false, 'B']);
+    });
+
+    it('the queue is paused during a walk: the maze ends the action it is in, then Build ROM is on again', async () => {
+        await enter('S');
+        startQueue();
+        await settle(700);
+        expect(off()).toBe(true);
+        loops.setPaused(true);
+        await settle(20000);
+        expect([off(), loops.isPaused, gs.getCurrentRegion()]).toEqual([false, true, 'A']);
+    });
+
+    it('a recording runs: off', async () => {
+        await enter('S');
+        p._replayDriver = setInterval(() => {}, 1000);
+        expect(off()).toBe(true);
+        p._stopReplay();
+        expect(off()).toBe(false);
     });
 });
 
@@ -380,7 +618,7 @@ describe('Explore, ▶ and the Bot\'s kept goal (slice maze-explore-then-play)',
     /** Nothing seen but the exit and where the player stands. */
     const explore = () => { p.fogEnabled = true; p.seenTilesByRegion.set(p._seenSetKey(), new Set(['8,2', at()])); p._onExploreButtonClick(); };
     /** In the JS view: `start` a walk while the ROM of A is built; the ROM then stands, or the caller goes on. */
-    async function whileBuilding(start) {
+    async function whileBuilding(start) { // and nobody moves until then
         settings.view = 'js';
         await enter('S');
         let built;
@@ -390,16 +628,15 @@ describe('Explore, ▶ and the Bot\'s kept goal (slice maze-explore-then-play)',
         await settle();
         start();
         await settle(700);
-        expect([p._visualizer.isRunning(), at() === '1,2']).toEqual([true, false]);
+        expect([p._visualizer.isRunning(), at()]).toEqual([true, '1,2']);
         return async () => { built(); await settle(); };
     }
 
     it('an Explore that began while the ROM was built: it ends when the ROM stands, with no word, and its message goes', async () => {
         const stands = await whileBuilding(explore);
         await stands();
-        const here = at();
         await settle(20000);
-        expect([p._directExploreActive, p._visualizer.isRunning(), p.message, said(), at() === here]).toEqual([false, false, '', [], true]);
+        expect([p._directExploreActive, p._visualizer.isRunning(), p.message, said(), at(), pressed()]).toEqual([false, false, '', [], '1,2', '']);
     });
 
     it('▶, Step, Instant and Explore under the NES view: nothing walks, and the walker keeps what it was doing', async () => {
@@ -409,31 +646,38 @@ describe('Explore, ▶ and the Bot\'s kept goal (slice maze-explore-then-play)',
         for (const cmd of ['play', 'step', 'instant']) p._playByHand(cmd);
         p._onExploreButtonClick();
         await settle(20000);
-        expect([at() === here, own.mock.calls.length, p._goalsFrom, p._directExploreActive, count('move')]).toEqual([true, 0, 'explore', false, 1]);
+        expect([at() === here, pressed(), own.mock.calls.length, p._goalsFrom, p._directExploreActive, count('move')]).toEqual([true, '', 0, 'explore', false, 1]);
     });
 
-    it('the Bot under the NES view: Play, Step and Instant take up no goal and make the walker pick none', async () => {
+    it('the Bot under the NES view after an Explore: with no goal of its own it plays the room, with a kept one it goes on to that', async () => {
         const stands = await whileBuilding(explore);
         await stands();
         const [own, waits] = [vi.spyOn(p._visualizer, 'pickOwnGoals'), vi.spyOn(p._visualizer, 'awaitGoal')];
-        const here = at();
-        for (const leg of [null, { target: TO_NEXT, world: p.world, region: p.currentRegionId, over: false }]) {
-            p._botLeg = leg;
-            for (const cmd of ['play', 'step', 'instant']) p._botWalk(cmd);
-            await settle(5000);
-        }
-        expect([own.mock.calls.length, waits.mock.calls.length, count(PLAYBACK_WALK_FAILED_EVENT), at() === here]).toEqual([0, 0, 0, true]);
+        p._botLeg = null;
+        p._botWalk('step');
+        await settle(5000);
+        expect([own.mock.calls.length, pressed()]).toEqual([1, 'E']);
+        p._goalsFrom = 'explore';
+        p._botLeg = { target: { kind: 'exit', name: 'to B' }, world: p.world, region: p.currentRegionId, over: false };
+        p._botWalk('play', 4);
+        await settle(5000);
+        expect([own.mock.calls.length, waits.mock.calls.length, pressed(), of('move').at(-1), count(PLAYBACK_WALK_FAILED_EVENT)]).toEqual([1, 0, 'EEEEEEE', 'B', 0]);
     });
 
-    it.each([['walking', false], ['stopped', true]])('the Bot\'s goal, %s, is over once the NES view stands: told once, and not taken up again', async (_n, stopped) => {
+    it.each([['walking', false], ['stopped', true]])('the Bot\'s goal, given while the ROM was built and %s: it lives on, and the ROM is played when the bot walks', async (_n, stopped) => {
         const c = p.getPlaybackController();
         const stands = await whileBuilding(() => { c.walkTo({ kind: 'exit', name: 'to B' }); c.play(4); });
         if (stopped) c.stop();
         await stands();
-        expect([p._botLeg.over, count(PLAYBACK_WALK_FAILED_EVENT), p._visualizer.isRunning()]).toEqual([true, 1, false]);
+        expect([!!p._botLeg.over, count(PLAYBACK_WALK_FAILED_EVENT), p._visualizer.isRunning()]).toEqual([false, 0, !stopped]);
+        await settle(5000);
+        expect(pressed()).toBe(stopped ? '' : 'EEEEEEE');
+        if (stopped) { c.play(4); await settle(5000); }
+        expect([pressed(), of('move').at(-1)]).toEqual(['EEEEEEE', 'B']);
+        agreed('B');
     });
 
-    it.each([['the NES view', NES_NEEDS_JS], ['pending rules', RULES_PENDING_REFUSAL]])('the queue took an Explore over, then %s: the queue is answered once', async (_n, reason) => {
+    it.each([['the NES view stands: its walk goes on', false], ['pending rules: it is answered once', true]])('the queue took an Explore over, then %s', async (_n, pending) => {
         settings.view = 'js';
         await enter('S');
         explore();
@@ -443,46 +687,68 @@ describe('Explore, ▶ and the Bot\'s kept goal (slice maze-explore-then-play)',
         p._directExploreActive = true; // as when the queue's walk took it over
         expect(p._loopsDrivenAction).not.toBe(null);
         heard.length = 0;
-        p._haltInputDrivers(reason);
-        expect(of('loops:substrateActionCompleted').map((d) => d.completed)).toEqual([false]);
-        expect([p._directExploreActive, p._visualizer.isRunning()]).toEqual([false, false]);
+        if (pending) p._haltInputDrivers();
+        else { settings.view = 'nes'; await p.syncView(); expect(p._visualizer.isRunning()).toBe(true); await settle(20000); }
+        expect(of('loops:substrateActionCompleted').map((d) => d.completed)).toEqual(pending ? [false] : [true, true]);
+        expect(p._directExploreActive).toBe(false);
+        if (pending) expect(p._visualizer.isRunning()).toBe(false);
+        else expect([gs.getCurrentRegion(), pressed().endsWith('EEEEEEE'), published()]).toEqual(['B', true, []]);
     });
 });
 
 describe('the Loops queue by itself', () => {
-    it.each([['on', true], ['off', false]])('refused in the start room, Auto-restart %s: it stops and does not circle', async (_n, auto) => {
+    it.each([['js', ''], ['nes', 'EEEEEEEEEEEEEE']])('%s view: Start plays both blocks, each answered once', async (view, presses) => {
+        settings.view = view;
         await enter('S');
+        startQueue();
+        await settle(60000);
+        expect([of('loops:substrateActionCompleted'), of('move'), pressed(), published(), said()])
+            .toEqual([[{ completed: true }, { completed: true }], ['S', 'A', 'B'], presses, [], []]);
+    });
+
+    it.each([['on', true], ['off', false]])('the NES game does not answer, Auto-restart %s: the queue stops, once, does not circle, and gives no reason', async (_n, auto) => {
+        await enter('S');
+        nes.views[0].rom.ready = false;
+        nes.silent = true;
         loops.setAutoRestartQueue(auto);
         startQueue();
         await settle(60000);
-        refusedOnce('S');
-        expect(count('gameState:loopReset')).toBe(1);
+        expect(of('loops:substrateActionCompleted')).toEqual([{ completed: false }]);
+        expect([count('gameState:loopReset'), count('loops:actionRefused'), count('move'), said()]).toEqual([1, 0, 1, []]);
+        expect([loops.isProcessing, loops._delegatedAction, p._loopsDrivenAction, p._visualizer.isRunning()]).toEqual([false, null, null, false]);
     });
 
-    it('a new loop takes the refusal away, and in the JS view Start walks the block', async () => {
-        await enter('S');
-        startQueue();
-        await settle(1000);
-        expect(loops.lastActionRefusal.reason).toBe(NES_NEEDS_JS);
-        settings.view = 'js';
-        loops.restartFromStart({ autoStart: false });
-        expect(loops.lastActionRefusal).toBe(null);
-        await settle(1000);
-        loops.setPaused(false); // Start
-        await settle(60000);
-        expect([gs.getCurrentRegion(), count('loops:actionRefused')]).toEqual(['B', 1]);
-    });
-
-    it('Step: refused once, and it lands paused', async () => {
+    it.each([['js', ''], ['nes', 'EEEEEEE']])('%s view, Step: one block, and it lands paused', async (view, presses) => {
+        settings.view = view;
         await enter('S');
         gs.setLoopModeActive(true);
         gs.setPath(MOVES.map((m) => ({ ...m })));
         loops.setBlockMode('S', 1, 'bot');
         heard.length = 0;
         loops.stepForward?.() ?? loops.step();
-        await settle(5000);
-        refusedOnce('S');
-        expect([loops.isPaused, loops._stepMode]).toEqual([true, false]);
+        await settle(20000);
+        expect([of('move'), pressed(), loops.isPaused, loops._stepMode, loops.currentActionIndex]).toEqual([['A'], presses, true, false, 1]);
+    });
+
+    const QUEUES = {
+        moves: MOVES,
+        'a check': [{ type: 'locationCheck', sourceRegion: 'S', locationName: 'Spot', instanceNumber: 1 }, ...MOVES],
+        'an Explore': [{ type: 'customAction', actionName: 'explore', sourceRegion: 'S', instanceNumber: 1 }, ...MOVES],
+    };
+    it.each(['bot', 'manual', 'record'].flatMap((mode) => Object.keys(QUEUES).map((what) => [mode, what])))('a world without mana, the NES game silent, a %s block with %s: it waits for the player, nothing asks the ROM, no banner comes', async (mode, what) => {
+        mana = false;
+        await enter('S');
+        nes.views[0].rom.ready = false;
+        nes.silent = true;
+        gs.setLoopModeActive(true);
+        gs.setPath(QUEUES[what].map((m) => ({ ...m })));
+        loops.setBlockMode('S', 1, mode);
+        expect(loops.getBlockMode('S', 1)).toBe(mode);
+        heard.length = 0;
+        loops.restartFromStart({ autoStart: true });
+        await settle(20000);
+        expect([count('loops:substrateActionBegan'), count('loops:substrateActionCompleted'), count('loops:actionRefused'), count('loopState:botWalkFailed')]).toEqual([0, 0, 0, 0]);
+        expect([loops.livePlayRegion(), pressed(), said(), loops.lastActionRefusal]).toEqual(['S', '', [], null]);
     });
 
     it('a block played by hand is not refused: it waits for the player, who plays it on the pad', async () => {
@@ -497,7 +763,7 @@ describe('the Loops queue by itself', () => {
 });
 
 describe('a recorded walk (a Playback block)', () => {
-    const RECORDING = { actions: Array.from({ length: 6 }, () => moveEntry('E')), departureExitId: 'S-E' };
+    const RECORDING = { actions: Array.from({ length: 7 }, () => moveEntry('E')), departureExitId: 'S-E' };
     beforeEach(() => {
         vi.spyOn(loops, '_captureShapeForRegion').mockReturnValue('fine');
         vi.spyOn(loops, '_lookupBoundRecording').mockImplementation((r) => (r === 'S' ? RECORDING : null));
@@ -544,6 +810,51 @@ describe('a recorded walk (a Playback block)', () => {
         refusedOnce('S');
         givenUp();
         expect(count('loopState:botWalkFailed')).toBe(0);
+    });
+
+    it('its refusal is all the caller hears: a replay the NES view ends is not told as stopped, nor is one refused before', async () => {
+        settings.view = 'js';
+        await enter('S');
+        const heardBy = { onStopped: vi.fn(), onRefused: vi.fn() };
+        p.getPlaybackController().replayActions(RECORDING.actions, heardBy);
+        await settle(500);
+        settings.view = 'nes';
+        p.syncView();
+        await settle(1000);
+        const calls = () => [heardBy.onStopped.mock.calls.length, heardBy.onRefused.mock.calls];
+        expect([p._replayDriver, ...calls()]).toEqual([null, 0, [[NES_NEEDS_JS]]]);
+        p.getPlaybackController().replayActions(RECORDING.actions, heardBy);
+        expect(calls()).toEqual([0, [[NES_NEEDS_JS], [NES_NEEDS_JS]]]);
+    });
+
+    it('_stopReplay by itself tells nobody', async () => {
+        settings.view = 'js';
+        await enter('S');
+        const onStopped = vi.fn();
+        p.getPlaybackController().replayActions(RECORDING.actions, { onStopped });
+        await settle(500);
+        p._stopReplay();
+        await settle(3000);
+        expect([p._replayDriver, onStopped.mock.calls.length]).toEqual([null, 0]);
+    });
+
+    it('canRecord: not from the moment the NES view is up, its first ROM still being built; again when the build is refused', async () => {
+        settings.view = 'js';
+        await enter('S');
+        const told = [];
+        on('loops:canRecordChanged', () => told.push(p.getPlaybackController().canRecord()));
+        expect(p.getPlaybackController().canRecord()).toBe(true);
+        let built;
+        nes.hold = new Promise((r) => { built = r; });
+        settings.view = 'nes';
+        expect(p.getPlaybackController().canRecord()).toBe(true); // the setting counts from the next room
+        p.syncView();
+        await settle();
+        expect([nes.views[0].building, told]).toEqual([true, [false]]);
+        nes.refuse = 'too big';
+        built();
+        await settle();
+        expect(told).toEqual([false, true]);
     });
 
     it('a custom queue is refused the same way', async () => {

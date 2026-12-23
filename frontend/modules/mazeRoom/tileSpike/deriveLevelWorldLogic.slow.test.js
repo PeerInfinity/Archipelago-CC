@@ -84,8 +84,8 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         expect(lines.length).toBeGreaterThan(0);
         expect(accepted.map((a) => `${a.label} | ${a.by}`).sort()).toEqual([
             // ⛓ tile-dead-kept-cleanup (⚖ the maintainer 2026-12-16 "Remove all 8", uuid 516f339f): `level_0__r2c13 → level_0__r1c6 | Progressive Swim` went with r1c6 (15 -> 14).
-            // ⛓ rules-er-arrival-charges (32 -> 33): the freed L17 → L16 r3c7 stairs; every AP way into L17 needs the cut.
-            'level_17 → level_16__r3c7 (landing 3,3) | L16 flag 0: rope@32,16 cleared',
+            // ⛓ rules-l16-stairs-moved (33 -> 32): the freed L17 → L16 stairs land outside the arrow lane, so that crossing is no
+            //   longer stricter than its AP rule and its accepted row goes.
             'level_39__r25c9 → level_39__r0c9 | L39 flag 8: wandlock@144,592 cleared',
             'level_39__r25c9 → level_39__r2c11 | L39 flag 8: wandlock@144,592 cleared',
             'level_57 @ Level 057 - Tentacled Beast | Progressive Swim',
@@ -178,6 +178,12 @@ describe('seedling_playthrough_maze — every region certified against the atlas
         //   L98's landing member's new name (L98 split in two; level_98 → level_98__r3c3), still 4/12. Measured at CI 655922372d.
         // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways", L5 "No new tiles"): three rows go — the L16 ↔ L17
         //   stairs and L12 → L5 are free, so L17's landing (3,3) and L5's (1,2) are admitted with nothing and compared at every point.
+        // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 110 → 108. L12's west door lands beside L0's east rock, not in it, so the
+        //   rock's event is minted no more: its own row and L0's landing (18,11) row go, and the event leaves the axis of L0
+        //   (96 → 48 points) and of L12's entry pricing (262,144 → 131,072). No row comes, and none turns into a problem.
+        // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): five rows go — L111's door lands ON L3's west exit, dry and in a region of
+        //   its own (level_3__r4c0), so L3's three rows from the water landing (1,4) and L111's two from (18,11) are admitted
+        //   with nothing and compared at every point. No row comes, and none turns into a problem.
         expect(skipped.map((k) => `${k.label} | ${k.points}/${k.of}${k.partial ? ' (problem)' : ''}${k.why ? ` [${k.why}]` : ''}`)).toEqual([
             // ⛓ tile-door-sink (⚖ design-15 / rules-17 "N4"): door sinks moved entrances off their doors onto the game landing
             //   beside them, and a landing on the entrance folds into it, so 6 rows lose their "(landing x,y)" label (same
@@ -188,26 +194,21 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             // ⛓ tile-maze-obstacle-memory: both counts of the 19 rows of L12, L17 and L71 doubled. Each level has a remembered chest,
             //   whose name ("L17 chest 8,1 open") joins the item axis with two values, held or not, so every item list is counted
             //   twice. No rule reads the name: these levels' lines, problems and accepted rows are the same as without the marks.
-            'level_0__r2c13 → level_89__r11c12 (landing 15,1) | 29/96',
-            'level_0__r6c5 → level_1 (landing 5,7) | 45/96',
-            'level_0__r7c6 @ L0 flag 4: breakablerock@80,112 cleared | 42/96 [own event]',
-            'level_0__r7c6 @ L0 flag 1: breakablerock@288,176 cleared | 42/96 [own event]',
-            'level_0__r11c19 → level_12__r0c19 (landing 18,11) | 45/96',
-            'level_3__r0c4 → level_111 (landing 1,4) | 16/32',
-            'level_3__r0c4 → level_2 (landing 1,4) | 16/32',
-            'level_3__r0c4 → level_4 (landing 1,4) | 16/32',
+            'level_0__r2c13 → level_89__r11c12 (landing 15,1) | 15/48',
+            'level_0__r6c5 → level_1 (landing 5,7) | 24/48',
+            'level_0__r7c6 @ L0 flag 4: breakablerock@80,112 cleared | 21/48 [own event]',
             'level_11__r4c2 @ L11 flag 0: chest@32,48 cleared | 2/4 [own event]',
-            'level_12__r0c19 @ L12 flag 4: bosslock@416,240 cleared | 10800/262144 [own event]',
-            'level_12__r0c19 @ L12 flag 5: bosslock@432,240 cleared | 10800/262144 [own event]',
-            'level_12__r0c19 @ L12 flag 10: shieldlocknorm@288,704 cleared | 9000/262144 [own event]',
-            'level_12__r13c6 @ L12 flag 11: bosslock@112,192 cleared | 10800/262144 [own event]',
-            'level_12__r40c4 @ L12 flag 3: bosslock@80,656 cleared | 9000/262144 [own event]',
-            'level_12__r42c28 @ Level 012 - Chest (landing 2,54) | 23400/262144',
-            'level_12__r42c28 @ L12 flag 7: magicallock@32,864 cleared (landing 2,54) | 23400/262144',
-            'level_12__r42c28 @ L12 flag 7: magicallock@32,864 cleared (landing 2,54) | 3600/262144 [own event]',
-            'level_12__r42c28 @ L12 flag 12: bosslock@32,864 cleared (landing 2,54) | 23400/262144',
-            'level_12__r42c28 @ L12 flag 12: bosslock@32,864 cleared (landing 2,54) | 3600/262144 [own event]',
-            'level_12__r42c28 → level_83 (landing 2,54) | 23400/262144',
+            'level_12__r0c19 @ L12 flag 4: bosslock@416,240 cleared | 6480/131072 [own event]',
+            'level_12__r0c19 @ L12 flag 5: bosslock@432,240 cleared | 6480/131072 [own event]',
+            'level_12__r0c19 @ L12 flag 10: shieldlocknorm@288,704 cleared | 5400/131072 [own event]',
+            'level_12__r13c6 @ L12 flag 11: bosslock@112,192 cleared | 6480/131072 [own event]',
+            'level_12__r40c4 @ L12 flag 3: bosslock@80,656 cleared | 5400/131072 [own event]',
+            'level_12__r42c28 @ Level 012 - Chest (landing 2,54) | 14040/131072',
+            'level_12__r42c28 @ L12 flag 7: magicallock@32,864 cleared (landing 2,54) | 14040/131072',
+            'level_12__r42c28 @ L12 flag 7: magicallock@32,864 cleared (landing 2,54) | 2160/131072 [own event]',
+            'level_12__r42c28 @ L12 flag 12: bosslock@32,864 cleared (landing 2,54) | 14040/131072',
+            'level_12__r42c28 @ L12 flag 12: bosslock@32,864 cleared (landing 2,54) | 2160/131072 [own event]',
+            'level_12__r42c28 → level_83 (landing 2,54) | 14040/131072',
             'level_16__r1c1 @ L16 flag 0: rope@32,16 cleared | 14/32 [own event]',
             'level_18__r1c1 @ L18 flag 0: lock@144,112 cleared | 40/96 [own event]',
             'level_20__r1c4 @ L20 flag 0: shieldlocknorm@176,16 cleared | 4/16 [own event]',
@@ -257,11 +258,19 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             //   places, so 12 points that held the event without Swim + a weapon are no longer impossible: they are own-event
             //   skips now (certifyEventCredits.test.js pins that move; the row's total of dropped points is the same).
             'level_60__r5c0 @ L60 flag 0: lock@128,80 cleared | 56/144 [own event]',
+            // ⛓ rules-pole-credits: + 6 rows, the two poles' own-room CREDITS: not asked holding their own event, and at the landings
+            //   (7,5) and (4,1) the same unadmitted points as those landings' other rows (4/16, 24/768).
+            'level_62 @ L62 flag 0: lightpole@120,200 cleared | 8/16 [own event]',
+            'level_62 @ L62 flag 0: lightpole@120,200 cleared (landing 7,5) | 4/16',
+            'level_62 @ L62 flag 0: lightpole@120,200 cleared (landing 7,5) | 8/16 [own event]',
             'level_62 → level_61__r0c7 (landing 7,5) | 4/16',
             'level_62 → level_61__r0c10 (landing 7,5) | 4/16',
             'level_62 → level_64 (landing 7,5) | 4/16',
             'level_62 → level_63__r0c1 (landing 7,5) | 8/32',
+            'level_63__r0c1 @ L63 flag 1: lightpole@64,88 cleared | 216/768 [own event]',
             'level_63__r0c1 @ L62 flag 0: lightpole@120,200 cleared (landing 4,1) | 24/768',
+            'level_63__r0c1 @ L63 flag 1: lightpole@64,88 cleared (landing 4,1) | 24/768',
+            'level_63__r0c1 @ L63 flag 1: lightpole@64,88 cleared (landing 4,1) | 216/768 [own event]',
             'level_63__r0c1 → level_61__r0c10 (landing 4,1) | 24/768',
             'level_63__r0c1 → level_61__r6c12 (landing 4,1) | 24/768',
             'level_63__r0c1 → level_62 (landing 4,1) | 24/768',
@@ -301,8 +310,6 @@ describe('seedling_playthrough_maze — every region certified against the atlas
             //   so the region's item set loses it.
             'level_99__r7c5 @ L99 flag 0: lock@80,96 cleared | 18/48 [own event]',
             'level_101__r4c2 @ L101 flag 0: lightpole@144,64 cleared | 32/128 [own event]',
-            'level_111 → level_112__r2c2 (landing 18,11) | 1/2',
-            'level_111 → level_3__r0c4 (landing 18,11) | 1/2',
             'level_112__r0c7 → level_113 (landing 7,1) | 8/16',
             'level_112__r2c2 @ L112 flag 1: rocklock@112,16 cleared | 6/16 [own event]',
             'level_113 @ L113 flag 0: finaldoor@112,0 cleared | 14/192 [own event]',

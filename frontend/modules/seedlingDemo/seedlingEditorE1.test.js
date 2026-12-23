@@ -50,8 +50,11 @@ const cell = (r, x, y) => adapter.readCell(r, x, y);
  * ⛓ rules-remerge-fireguard: 5f49b4cd… → 476f8944…; the L73 lavarunner move patch is the only cause (with main's seedlingSetPatches.js this tree gives the old digest).
  * ⛓ fidelity leveltiles: 476f8944… → da7beaf5…; L3's two tile rows (⚖ the maintainer 2026-12-20) are the only cause (the derived `vanillaRecordSet`).
  * ⛓ fidelity leveltiles: da7beaf5… → 9367f137…; L37's four tile rows (the same ruling) are the only cause.
+ * ⛓ rules-l16-stairs-moved: 9367f137… → 6cd1f341…; L16's moved stairs, its three walls and L17's landing (⚖ the maintainer 2026-12-22) are the only cause.
+ * ⛓ rules-l0-rock-west: 6cd1f341… → 3bb1fd96…; L0's east rock, one tile left (⚖ the maintainer 2026-12-22), is the only cause.
+ * ⛓ rules-l3-west-shift: 3bb1fd96… → 224531d8…; L3's west part one tile right and L111's landing (⚖ the maintainer 2026-12-23) are the only cause.
  */
-const IDENTITY_DIGEST = '9367f137d59cd489343e5f7f7fa576864155a03f0b555221389ff1949f621240';
+const IDENTITY_DIGEST = '224531d8fb3ec96d88578cedd6454ac4c5b308e4f611381cf8327afc56e2fcad';
 
 describe('⛓⛓⛓ IDENTITY — load/fold/save is byte-identical to main', () => {
     it('the vanilla 116, the record set and a pre-E1 op list digest exactly as on main', () => {

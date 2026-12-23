@@ -57,6 +57,9 @@ export function installCloudberryGenerator(generator, { store = null } = {}) {
 
 export function cloudberryGenerator() { return _generator; }
 
+/** Can a new level be generated? The browser's generator is installed without a build too and says so (`hasBuild`). */
+export function cloudberryGameIsLoaded() { return _generator !== null && (_generator.hasBuild?.() ?? true); }
+
 /** Counters for instruments: generations, cache hits, refusals, ms per generation. */
 export function cloudberryGenerationStats() {
     return { ..._stats, generateMs: [..._stats.generateMs] };

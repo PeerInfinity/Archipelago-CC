@@ -98,12 +98,12 @@ describe('1. ⚖ ruling 5 — the census: one entity per maze object, refused by
         // ⛓ tile-fire-breaks-rocks: L0's rocks are per-rock entries now (`rock_<x>_<y>`, Fire from their stances); any rock entry will do.
         const rockId = plainRock(world);
         setObstacle(world, world.entrance.x, world.entrance.y, rockId);
-        setObstacle(world, 1, 1, 'gate_far~x: breakablerock@288,176 cleared');
-        world.obstacleLib['gate_far~x: breakablerock@288,176 cleared'] = world.obstacleLib.gate_far;
+        setObstacle(world, 1, 1, 'gate_far~x: breakablerock@272,176 cleared');
+        world.obstacleLib['gate_far~x: breakablerock@272,176 cleared'] = world.obstacleLib.gate_far;
         setObstacle(world, 2, 1, 'odd');
         const { refusals } = seedlingCensus(world, RECORDS.get(0));
         expect(refusals.join('\n')).toMatch(new RegExp(`rock ${rockId} at ${world.entrance.x},${world.entrance.y}: no entity of BreakableRock`));
-        expect(refusals.join('\n')).toMatch(/at 1,1: names breakablerock@288,176, whose footprint is not on the cell/);
+        expect(refusals.join('\n')).toMatch(/at 1,1: names breakablerock@272,176, whose footprint is not on the cell/);
         expect(refusals.join('\n')).toMatch(/odd at 2,1: kind "catapult" has no drawn class/);
     });
 });

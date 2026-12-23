@@ -1,4 +1,5 @@
 {
   "boss_location_items": 0,
-  "seals_required": 16
+  "seals_required": 16,
+  "shuffle_staircases": false
 }

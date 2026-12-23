@@ -63,6 +63,26 @@ export function goalItemPool(itemPool = {}, itemLib = {}, hasGoal = false) {
 }
 
 /**
+ * How many copies of its item an `item_check` asks for: its `count`, a number or the exporter's
+ * `{type: 'constant', value}`; 1 without one, and null for a count that is no fixed number.
+ */
+export function goalCountOf(cond) {
+    const count = cond?.count ?? 1;
+    const n = count?.type === 'constant' ? count.value : count;
+    return typeof n === 'number' ? n : null;
+}
+
+/** How many copies of `item` a player of this world can have: placed at a location, or held from the start. */
+export function copiesOf(rulesJson, item, playerId = '1') {
+    const p = String(playerId);
+    const nameOf = (held) => (typeof held === 'string' ? held : held?.name);
+    const placed = Object.values(rulesJson?.regions?.[p] ?? {})
+        .flatMap((region) => (region?.locations ?? []).map((loc) => nameOf(loc?.item)));
+    const starting = rulesJson?.starting_items?.[p] ?? [];
+    return [...placed, ...(Array.isArray(starting) ? starting.map(nameOf) : [])].filter((name) => name === item).length;
+}
+
+/**
  * The goal invariant: a world whose completion condition names an item must hold that item at a location (or start
  * with it). Returns null when it holds, else a sentence naming the item. Reads only the compiled rules.json.
  *

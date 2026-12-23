@@ -5,6 +5,10 @@ These constants define limits and thresholds used throughout the export process
 to prevent infinite loops and runaway resource usage.
 """
 
+# The `newline` of every file that belongs to an export. Without it Windows writes "\r\n", so the same seed gives
+# other bytes there, and more of them than the size limit was worked out with.
+LINE_ENDS = "\n"
+
 # =============================================================================
 # Analysis Safety Limits
 # =============================================================================

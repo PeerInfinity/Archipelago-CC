@@ -62,10 +62,12 @@ describe('landings on lethal terrain', () => {
         }
         for (const door of ['level_49/out_teleporter_32_128', 'level_50/out_teleporter_32_0', 'level_50/out_teleporter_48_304',
             'level_51/out_teleporter_144_0', 'level_53/out_teleporter_208_64', 'level_0/out_teleporter_240_0',
-            'level_89/out_teleporter_160_304', 'level_111/out_teleporter_304_176', 'level_113/out_teleporter_112_0',
+            'level_89/out_teleporter_160_304', 'level_113/out_teleporter_112_0',
             'level_113/out_teleporter_128_0']) {
             expect(gated.has(door), door).toBe(true);
         }
+        // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): L111's door into L3 lands ON the exit now, dry: no gate.
+        expect(gated.has('level_111/out_teleporter_304_176')).toBe(false);
     });
 
     // ⛓ RULES waterfall-door: + L89's door to L91, charged the Feather (Swim x2) by its climb, which implies the Swim

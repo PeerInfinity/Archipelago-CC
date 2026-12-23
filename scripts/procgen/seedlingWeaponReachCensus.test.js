@@ -57,7 +57,7 @@ describe('the weapon reach census', () => {
     it('every bridge run opens from the same banks with either weapon; every ghost rock has a swing stance', () => {
         expect(rows.filter((r) => r.kind === 'bridge').map((r) => r.verdict)).toEqual(['same', 'same', 'same', 'same']);
         expect(rows.filter((r) => r.kind === 'rock').map((r) => [name(r), r.swing.length > 0]))
-            .toEqual([['L3 breakablerockghost@0,64', true], ['L101 breakablerockghost@224,96', true]]);
+            .toEqual([['L3 breakablerockghost@16,64', true], ['L101 breakablerockghost@224,96', true]]);
     });
 
     it('the probe\'s scenes are census stances, each mix lit or not as the census says', () => {

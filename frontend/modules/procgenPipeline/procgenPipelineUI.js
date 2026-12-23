@@ -17,6 +17,7 @@ import {
     regionLossRefusal,
     buildTopDownRegionContract,
     sphereRebuildRefusal,
+    unreadableRoomsSentence,
     Grid,
     DEFAULT_SUBSTRATE_ID,
     discoveryModeConfig,
@@ -31,6 +32,8 @@ import {
 } from './sphereSteps.js';
 import { sphereWorldProblem, unwinnableWorldSentence } from './spherePlanner.js';
 import { sphereFillInLine } from './libraryFillIn.js';
+import { changeKindRefusal, openedRoomsRefusal, roomsRefusal, unsaidSettingsSentence } from './openedRooms.js';
+import { appendStop, attachTickedPacks, unloadableMapSentence } from './appendPacks.js';
 import { leftOutSentence } from './libraryEntryLoss.js';
 // The top-down pipeline steps live in their own shared runner (same pattern as
 // sphereSteps): layout → realise (streamed) → finalize → compile.
@@ -920,7 +923,9 @@ export class ProcgenPipelineUI {
             return regions && typeof regions === 'object' ? Object.keys(regions).length : 0;
         };
         const regionCount = countOf(playerId);
-        const refusal = sphereRebuildRefusal(jsonData, { playerId });
+        const refusal = sphereRebuildRefusal(jsonData, { playerId, taken: true })
+            ?? unloadableMapSentence((jsonData.procgen_metadata[playerId].sphere_tree.nodes ?? []).map((n) => n.substrate), { handedOver: true })
+            ?? roomsRefusal((jsonData.procgen_metadata[playerId].sphere_tree.nodes ?? []).map((n) => n.substrate), 'handOver');
         const carried = carriedPlayer == null ? null : String(carriedPlayer);
         const adopted = `Adopted ${this.topDownSourceLabel}`;
         const lead = carried !== null && carried !== playerId
@@ -1643,6 +1648,16 @@ export class ProcgenPipelineUI {
             .then((libs) => { this._servedLibraryIndex = libs; this._servedLibraryError = null; })
             .catch((e) => { this._servedLibraryIndex = []; this._servedLibraryError = e.message; })
             .finally(() => { this._servedLibraryFetching = false; this.render(); });
+    }
+
+    /** The packs the site offers (their titles); none when the list can't be read. */
+    async _offeredLibraries() {
+        if (this._servedLibraryIndex?.length) return this._servedLibraryIndex;
+        try {
+            return await loadServedIndex(window.fetch.bind(window), this._libraryBasePath());
+        } catch {
+            return [];
+        }
     }
 
     // A user gesture is authoritative over any in-flight restore, so clear
@@ -2509,7 +2524,7 @@ export class ProcgenPipelineUI {
             });
             const loadBtn = this._btn('Load envelope / rules.json', () => envInput.click());
             loadBtn.title = 'Load a saved envelope, or a finalized sphere-growth '
-                + 'rules.json to reconstruct and grow further (procedural substrates only)';
+                + 'rules.json to reconstruct and grow further';
             btnRow.appendChild(loadBtn);
             btnRow.appendChild(envInput);
             section.appendChild(btnRow);
@@ -3369,6 +3384,8 @@ export class ProcgenPipelineUI {
     // stitching — stays consistent (the reason maze isn't safe to re-roll alone).
     _changeRegionSubstrate(node, value) {
         if (!node || value === node.substrate) return;
+        const refusal = changeKindRefusal(this._stepState?.config);
+        if (refusal) return this._sayOnly(refusal); // the redraw sets the menu back
         // A RECORDED op staged at ②c (the node it writes is ②b's, which is
         // where an undo rewinds to). The old body — mutate + _invalidateFrom(3)
         // — is exactly what the binding + the derived stage now do.
@@ -3498,6 +3515,12 @@ export class ProcgenPipelineUI {
         return true;
     }
 
+    _sayOnly(message) {
+        this.message = message;
+        this.warning = '';
+        this.render();
+    }
+
     _showEditRefusal(why, what = 'Edit') {
         this.message = '';
         this.warning = `${what} refused: ${why}`;
@@ -3562,6 +3585,8 @@ export class ProcgenPipelineUI {
             this.render();
             return;
         }
+        const refusal = openedRoomsRefusal(st.config, 'reRoll', [nd.substrate]);
+        if (refusal) return this._sayOnly(refusal);
         // `n` comes from the RECORDING, not a session counter: that is what
         // makes the re-roll reproducible from `config + seed + edits` and what
         // makes undo rewind the count. The seed derivation itself was already
@@ -4779,6 +4804,8 @@ export class ProcgenPipelineUI {
         const st = this._stepState;
         const built = st?.batchStart ?? 0;
         if (!st || built < 1 || !st.grow?.grid) return;
+        const refusal = openedRoomsRefusal(st.config, 'previousSphere');
+        if (refusal) { this._sayOnly(refusal); return; }
         const target = built - 1; // keep waves [0, target); drop wave `target`+
         truncateSphereWorld(st, target);
         st.batchStart = target;
@@ -4809,16 +4836,23 @@ export class ProcgenPipelineUI {
         this.message = '';
         this.warning = '';
         this.render();
+        const st = this._stepState;
+        const { config, librarySources } = st;
         try {
-            const st = this._stepState;
+            const stop = appendStop(st, this.regionLibraries)
+                && appendStop(st, this.regionLibraries, await this._offeredLibraries());
+            if (stop) {
+                this.message = stop;
+                return;
+            }
+            attachTickedPacks(st, this.regionLibraries, this.params);
             await this._loadWorldContent();
             await appendSphere(st, { items }, {
                 onProgress: (ev) => this._onGenerationProgress(ev),
             });
             const { grid, stats } = st.grow;
             const { rulesJson } = st.compile;
-            this.message = sphereWorldProblem(st.compile)
-                ?? `Appended sphere: ${st.plan.spheres
+            this.message = `Appended sphere: ${st.plan.spheres
                     .map((s) => `S${s.sphere}=[${s.items.join(', ')}]`).join('  ')}`;
             this.result = {
                 grid,
@@ -4830,11 +4864,14 @@ export class ProcgenPipelineUI {
             };
             this._appendItemsDraft = '';
         } catch (e) {
-            this.message = `ERROR: ${e.message}`;
+            // The packs handed over for this append go back too.
+            Object.assign(st, { config, librarySources });
+            this.message = `This sphere couldn't be appended, so your world is still as it was. ${e.message}`;
+        } finally {
+            this.isGenerating = false;
+            this._progressState = null;
+            this.render();
         }
-        this.isGenerating = false;
-        this._progressState = null;
-        this.render();
     }
 
     // Editing the OUTPUT of step `stepIdx` invalidates every later step:
@@ -4982,8 +5019,6 @@ export class ProcgenPipelineUI {
     //     `config`) — reconstructed into an append-ready envelope via
     //     rebuildEnvelopeFromRulesJson. This is what the APWorld Editor emits,
     //     so an edited world can be grown further without a saved envelope.
-    //     Procedural substrates only; a zone substrate (bounce) throws with a
-    //     clear message (no path extractor — append from a saved envelope).
     _applyImportedEnvelope(rawJson) {
         const { env, fromRulesJson: isRulesJson } = importSphereEnvelope(
             rawJson, { itemLib: DEFAULT_ITEMS, obstacleLib: DEFAULT_OBSTACLES, playerId: HANDOFF_REALISED_SLOT });
@@ -5073,7 +5108,8 @@ export class ProcgenPipelineUI {
             ? `${srcLabel} — all 6 steps present (pipeline complete).`
             : `${srcLabel} — ${completed + 1}/6 steps present; resume from `
                 + `${SPHERE_STEPS[next]} (next step).`;
-        this.warning = unwinnableWorldSentence(env.compile?.rulesJson ?? (isRulesJson ? rawJson : null)) ?? '';
+        this.warning = [unwinnableWorldSentence(env.compile?.rulesJson ?? (isRulesJson ? rawJson : null)),
+            unsaidSettingsSentence(config)].filter(Boolean).join(' ');
         this.render();
     }
 
@@ -5090,10 +5126,13 @@ export class ProcgenPipelineUI {
     }
 
     _loadEnvelopeFile(text, name) {
+        let json = null;
         try {
-            this._applyImportedEnvelope(JSON.parse(text));
+            json = JSON.parse(text);
+            this._applyImportedEnvelope(json);
         } catch (e) {
-            this.message = `ERROR loading ${name || 'file'}: ${e.message}`;
+            const plain = unreadableRoomsSentence(json, { playerId: HANDOFF_REALISED_SLOT });
+            this.message = e.message === plain ? plain : `ERROR loading ${name || 'file'}: ${e.message}`;
             this.render();
         }
     }
