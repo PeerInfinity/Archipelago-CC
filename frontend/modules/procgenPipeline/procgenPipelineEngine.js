@@ -5343,6 +5343,38 @@ export function dropRebuiltExitsPlaced(grid) {
 }
 
 /**
+ * The substrate a node's room is really in. A room from a pack or a region atlas has its source's id in the tree
+ * (`library:<id>`, `atlas:<game>`), which no substrate has: the room's own is in its sidecar.
+ */
+const isSourceRoom = (node) => isLibrarySourceId(node.substrate) || isAtlasSourceId(node.substrate);
+const roomSubstrateOf = (node, sidecar) => (isSourceRoom(node) ? sidecar.substrate : node.substrate);
+
+/**
+ * Give a rebuilt pack or atlas room back what its payload doesn't hold: each place's name and item, and the rules of its
+ * places and exits (a gate is laid over such a room, not built into it). Names and rules come from the file's region;
+ * items from `canonical_placements`, which agrees with what the other rooms of the file read from their payloads, and
+ * from the file's region where that has no entry. A place or exit the file doesn't name keeps what the room says.
+ */
+function restoreSourceRoomRules(extracted, sidecar, fileRegion, placements) {
+    const nameAt = new Map((sidecar.playable_payload?.items ?? []).map((i) => [`${i.x},${i.y}`, i.locationName]));
+    const places = new Map((fileRegion?.locations ?? []).map((l) => [l.name, l]));
+    const exits = new Map((fileRegion?.exits ?? []).map((e) => [e.name, e]));
+    for (const loc of extracted.locations) {
+        const name = nameAt.get(`${loc.position?.x},${loc.position?.y}`)
+            ?? loc.global_name ?? makeLocationName(extracted.region_id, loc.id, loc.position);
+        const place = places.get(name);
+        if (!place) continue;
+        loc.global_name = name;
+        loc.item = placements?.[name] ?? place.item?.name ?? null;
+        if (place.access_rule) loc.access_rule = place.access_rule;
+    }
+    for (const exit of extracted.exits) {
+        const rule = exits.get(exit.id)?.access_rule;
+        if (rule) exit.access_rule = rule;
+    }
+}
+
+/**
  * ⛓⛓ **WHY THIS DOCUMENT CANNOT BE APPENDED TO, OR `null` WHEN IT CAN.** Pure,
  * cheap (it deserializes nothing — it only asks each placed node's adapter
  * whether it declares the two functions the rebuild calls), and it is the
@@ -5370,9 +5402,10 @@ export function sphereRebuildRefusal(rulesJson, opts = {}) {
         if (!node.cell) continue;
         const region_id = nodeRegionId(node);
         if (!sidecars[region_id]) return SPHERE_REBUILD_REFUSALS.missingSidecar(region_id);
+        const substrate = roomSubstrateOf(node, sidecars[region_id]);
         let adapter = null;
         try {
-            adapter = getAdapter(node.substrate);
+            adapter = getAdapter(substrate);
         } catch (e) {
             // ⛔ VERBATIM, not translated. An UNREGISTERED substrate is not a
             //   ZONE substrate — the first is "nobody imported that library",
@@ -5382,7 +5415,7 @@ export function sphereRebuildRefusal(rulesJson, opts = {}) {
         }
         if (typeof adapter.deserializeWorld !== 'function'
                 || typeof adapter.extractPathsAndObstacles !== 'function') {
-            return SPHERE_REBUILD_REFUSALS.zoneSubstrate(node.substrate);
+            return SPHERE_REBUILD_REFUSALS.zoneSubstrate(substrate);
         }
     }
     return null;
@@ -5480,18 +5513,23 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
         const region_id = nodeRegionId(node);
         const sc = sidecars[region_id];
         if (!sc) throw new Error(SPHERE_REBUILD_REFUSALS.missingSidecar(region_id));
-        const adapter = getAdapter(node.substrate);
+        const substrate = roomSubstrateOf(node, sc);
+        const adapter = getAdapter(substrate);
         if (typeof adapter.deserializeWorld !== 'function'
                 || typeof adapter.extractPathsAndObstacles !== 'function') {
-            throw new Error(SPHERE_REBUILD_REFUSALS.zoneSubstrate(node.substrate));
+            throw new Error(SPHERE_REBUILD_REFUSALS.zoneSubstrate(substrate));
         }
         const read = deserializeOrRefuse(adapter, sc.playable_payload, {
-            regionId: region_id, substrate: node.substrate,
+            regionId: region_id, substrate,
             opts: { baseItemLib: itemLib, baseObstacleLib: obstacleLib },
         });
         if (read.refusal) throw new Error(SPHERE_REBUILD_REFUSALS.unreadablePayload(read.refusal));
         const world = read.world;
         const extracted_rules = adapter.extractPathsAndObstacles(world, { regionId: region_id });
+        if (isSourceRoom(node)) {
+            restoreSourceRoomRules(extracted_rules, sc, regionsOf(rulesJson, playerId)[region_id],
+                rulesJson.canonical_placements?.[playerId]);
+        }
         // ⛓ G2a: the size comes off the first world that HAS one — a SIDES room
         // (the text adventure's) has no width/height, and a rebuild rooted at
         // one would otherwise carry `{width: undefined, height: undefined}`.
@@ -5499,7 +5537,7 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
             regionSize = { width: world.width, height: world.height };
         }
         grid.placeRegion(node.cell, {
-            region_id, substrate: node.substrate, cell: { gx: node.cell.gx, gy: node.cell.gy },
+            region_id, substrate, cell: { gx: node.cell.gx, gy: node.cell.gy },
             playable_payload: world, extracted_rules,
             exits: world.exits, entrance: world.entrance,
             ...(sc.render_hint ? { render_hint: sc.render_hint } : {}),
