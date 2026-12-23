@@ -64,6 +64,7 @@ import { CUSTOM_SET_NOT_PLAYABLE, unservedAtlasWhy } from '../../flashPanel/seed
 import { writeBundle } from '../../presets/documentBundle.js';
 import { atlasCache } from '../../procgenCore/atlasCache.js';
 import { levelSetCache } from '../../procgenCore/levelSetCache.js';
+import { layOutEntrances } from '../../procgenCore/entranceLayout.js';
 import { LAB_EVENTS } from '../../procgenCore/labProtocol.js';
 
 /**
@@ -6031,6 +6032,96 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── rules-er-layout-to-client: a room's shuffled staircases, laid out over the committed Seedling Playthrough ─────
+
+const SHUFFLED_PATH = './presets/seedling_playthrough/AP_1/AP_1_rules.json';
+
+/** A layout of the pool the rules themselves declare: each down joined to the up `by` further on, no place to itself. */
+function someStaircaseLayout(rules) {
+    const effect = rules.world['1'].option_effects.find((e) => e.kind === 'entrance_shuffle');
+    const [downs, ups] = Object.keys(effect.target_groups).map((g) => effect.exits.filter((e) => e.group === g));
+    const by = ups.findIndex((_, k) => k > 0 && downs.every((d, i) => d.place !== ups[(i + k) % ups.length].place));
+    const er = Object.fromEntries([...effect.exits, ...effect.fixed].map((e) => [e.exit,
+        { group: e.group, type: 'two_way', reverse: e.reverse, shuffle: effect.exits.includes(e) }]));
+    return { er, block: { algorithm: 'ger', coupled: true, target_group_lookup: effect.target_groups,
+        source: { ...effect.source, option: effect.option },
+        placements: downs.flatMap((d, i) => { const u = ups[(i + by) % ups.length]; return [{ exit: d.exit, target: u.exit }, { exit: u.exit, target: d.exit }]; }) } };
+}
+
+export async function seedlingJsRuntimeShuffledStaircases(tc) {
+    return withRuntimeRestored(tc, async () => {
+        const committed = await (await fetch(SHUFFLED_PATH)).json();
+        const layout = someStaircaseLayout(committed);
+        const doorIn = (doc, name) => {
+            for (const [region, s] of Object.entries(doc.preset_sidecars['1'])) {
+                const door = s.playable_payload?.exits?.find((d) => d.exitName === name);
+                if (door) return { region, level: s.playable_payload.level, door };
+            }
+            return null;
+        };
+        const start = committed.start_regions['1'].default[0];
+        const startRegion = committed.preset_sidecars['1'][start] ? start
+            : committed.regions['1'][start].exits[0].connected_region;
+        // The staircase of the start's own level: out through it, and back through the one it is joined to.
+        const startLevel = committed.preset_sidecars['1'][startRegion].playable_payload.level;
+        const out = layout.block.placements.map((p) => ({ ...p, from: doorIn(committed, p.exit), to: doorIn(committed, p.target) })).find((p) => p.from.level === startLevel);
+        const beside = doorIn(committed, layout.er[out.exit].reverse).door.target_spawn; // the original way back lands beside it
+        tc.log(`[js] ${out.exit}: the original leads to ${out.from.door.targetRegion}, this layout to ${out.to.region} (level ${out.to.level})`);
+
+        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+        const staleLoad = getActivePanelInstance()?._apLoadResult ?? null; // the panel keeps the last row's until the new load lands
+        await settingsManager.updateSetting(RUNTIME_KEY, 'js', { persist: false });
+        const loaded = tc.waitForEvent('stateManager:rulesLoaded', 30000); // a large preset
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: layOutEntrances(committed, '1', layout), selectedPlayerId: '1', sourceName: SHUFFLED_PATH });
+        await loaded;
+        await tc.stateManager.pingWorker('after-rules-load', 5000);
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+        const panel = await tc.pollForValue(() => {
+            const p = getActivePanelInstance();
+            return p?.transport === 'js' && p.adapter && p.adapter !== staleAdapter && p._initRuntime === 'js'
+                && p._apLoadResult && p._apLoadResult !== staleLoad ? p : null;
+        }, '[js] the flash panel mounted the JS runtime page and finished its AP load', 40000, 250);
+        tc.assertEqual('[js] the AP load is ok (the rooms, laid out, were delivered)', true, panel?._apLoadResult?.ok === true && !!panel._seedlingRealSet);
+        if (!panel?._apLoadResult?.ok) return;
+        const rt = await tc.pollForValue(() => { const x = frameOf(panel)?.__seedlingJsRuntime ?? null; return x?.run ? x : null; },
+            '[js] the JS runtime page is running', 15000, 200);
+        const at = await tc.pollForCondition(() => readCurrentRegion() === startRegion && !!rt?.run, `[js] gameState is in ${startRegion}`, 15000, 200);
+        tc.reportCondition(`[js] the game runs and gameState is in ${startRegion}`, !!at);
+        if (!at) return;
+        const up = { panel, rt };
+        const exits = tc.stateManager.getStaticData()?.regions?.get?.(out.from.region)?.exits ?? [];
+        tc.assertEqual('[js] the logic leads the staircase where the layout does', out.to.region, exits.find((e) => e.name === out.exit)?.connected_region ?? null);
+        const glue = getSeedlingRegionGlue();
+        const stood = glue.teleportTool({ region: out.from.region, level: out.from.level, ...beside });
+        tc.reportCondition(`[js] the player stands beside the staircase of level ${out.from.level} (${stood?.why ?? 'placed'})`,
+            stood?.taken === true && !!await toolsSettledIn(tc, '[js] beside the staircase', out.from.region, out.from.level));
+        const recorder = toolsMoveRecorder();
+        try {
+            await toolsWalkInto(tc, up.panel, ...out.from.door.exit_tiles[0]);
+            const there = await toolsSettledIn(tc, `[js] through the staircase into ${out.to.region}`, out.to.region, out.to.level);
+            tc.reportCondition(`[js] the game loaded level ${out.to.level} and the region is ${out.to.region}: the layout's, not the original's`, !!there);
+            if (!there) return;
+            await toolsWalkInto(tc, up.panel, ...out.to.door.exit_tiles[0]);
+            tc.reportCondition(`[js] the way back leads back to ${out.from.region}`,
+                !!await toolsSettledIn(tc, `[js] back in ${out.from.region}`, out.from.region, out.from.level));
+            tc.assertEqual('[js] two region moves, through the two joined staircases', JSON.stringify([out.exit, out.target]),
+                JSON.stringify(recorder.moves.map((m) => m.exitName)));
+        } finally { recorder.stop(); }
+        assertNoDeathNoHalt(tc, 'js', up.rt);
+    });
+}
+
+registerTest({
+    id: 'seedling-js-runtime-shuffled-staircases',
+    name: 'Seedling JS runtime: rules laid out with a room\'s shuffled staircases play with them, both ways',
+    description: 'On seedling_playthrough (JS): the committed rules, laid out with a layout made from the pool they declare '
+        + '(what the client does for a room whose option is on). The logic leads the start level\'s staircase where the layout '
+        + 'does; walked by keys, the game loads that room and the way back leads back.',
+    testFunction: seedlingJsRuntimeShuffledStaircases,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── ⛔ THE RESTART HOLD: a Restart with no walk arms nothing, so a hand walk after it moves (wasm) ─────────────────
 //
 // `handleMenuRestart` used to arm the wasm engine's arrival watch (`expectBotArrivals`) unconditionally. The watch
@@ -8010,8 +8101,8 @@ registerTest({
 
 // ── ⛓⛓ seedling-checkpoint-deep-resume (⚖ the maintainer 2026-12-07, "Retry until settled"): A DEEP CHECKPOINT, A FRESH PAGE ─
 //
-// The record is hammer-l69-s2's: taken on seedling_playthrough seed 1 (JS) at the level_70 → level_69 pit arrival, 64
-// checks (31 item locations, 33 events) at sphere 9.1. Its `ap.checked` is SORTED (`makeCheckpointRecord`), and four
+// The record is hammer-l69-s2's: taken on seedling_playthrough seed 1 (JS) at the level_70 → level_69 pit arrival, 63
+// checks (31 item locations, 32 events; `L0 flag 1` left with its event, slice rules-l0-rock-west) at sphere 9.1. Its `ap.checked` is SORTED (`makeCheckpointRecord`), and four
 // chests (L12/L15/L46/L48) sort before the checks that open them: a single sorted publish is rejected `not_accessible`
 // and the resume refused at 'ap'. The resume now re-sends the still-missing names in passes until a pass lands none.
 // The fixture trims `mountKey` (~389 KB of the preset's own rooms) to its sha256: the row checks the page's key against
@@ -8087,7 +8178,7 @@ export async function seedlingJsRuntimeCheckpointDeepResume(tc) {
 
 registerTest({
     id: 'seedling-js-runtime-checkpoint-deep-resume',
-    name: 'Seedling JS runtime: a deep checkpoint (L69, 64 checks, sorted order not an accessible one) resumes on a fresh page',
+    name: 'Seedling JS runtime: a deep checkpoint (L69, 63 checks, sorted order not an accessible one) resumes on a fresh page',
     description: 'On seedling_playthrough seed 1 (JS): the L69 pit-arrival checkpoint record (a fixture; its mount key checked '
         + 'by sha256 against the page\'s), resumed on a FRESH page. Its sorted checks put four chests before what opens them; '
         + 'the resume re-sends the rejected ones in passes until a pass lands none, and takes all six steps: the checked set '

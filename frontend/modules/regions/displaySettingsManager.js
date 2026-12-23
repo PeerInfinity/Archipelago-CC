@@ -22,6 +22,8 @@ const DEFAULTS = {
   showPaths: true,
   showEntrances: true,
   showExits: true,
+  wholeRegions: true, // a split level is one block; false = one block per subregion
+  showInnerExits: false, // … and its block lists the exits between its own parts
   showLocations: true,
   showLogicTrees: true,
   // How the regions panel renders undiscovered content. Doesn't
@@ -75,10 +77,13 @@ export class DisplaySettingsManager extends DisplaySettingsBase {
     this.settings.showPaths        = root.querySelector('#show-paths')?.checked               ?? this.settings.showPaths;
     this.settings.showEntrances    = root.querySelector('#show-entrances')?.checked           ?? this.settings.showEntrances;
     this.settings.showExits        = root.querySelector('#show-exits')?.checked               ?? this.settings.showExits;
+    this.settings.showInnerExits   = root.querySelector('#show-inner-exits')?.checked         ?? this.settings.showInnerExits;
     this.settings.showLocations    = root.querySelector('#show-locations')?.checked           ?? this.settings.showLocations;
     this.settings.showLogicTrees   = root.querySelector('#show-logic-trees')?.checked         ?? this.settings.showLogicTrees;
     this.settings.showUndiscovered = root.querySelector('#region-show-undiscovered')?.checked ?? this.settings.showUndiscovered;
     // Selects
+    const levels = root.querySelector('#region-levels-select')?.value;
+    if (levels) this.settings.wholeRegions = levels === 'whole';
     this.settings.sectionOrder     = root.querySelector('#section-order-select')?.value       ?? this.settings.sectionOrder;
     this.settings.sortMethod       = root.querySelector('#region-sort-select')?.value         ?? this.settings.sortMethod;
     logger.debug('Settings synced from UI');
@@ -104,9 +109,11 @@ export class DisplaySettingsManager extends DisplaySettingsBase {
     setChecked('#show-paths',               this.settings.showPaths);
     setChecked('#show-entrances',           this.settings.showEntrances);
     setChecked('#show-exits',               this.settings.showExits);
+    setChecked('#show-inner-exits',         this.settings.showInnerExits);
     setChecked('#show-locations',           this.settings.showLocations);
     setChecked('#show-logic-trees',         this.settings.showLogicTrees);
     setChecked('#region-show-undiscovered', this.settings.showUndiscovered);
+    setValue  ('#region-levels-select',     this.settings.wholeRegions ? 'whole' : 'parts');
     setValue  ('#section-order-select',     this.settings.sectionOrder);
     setValue  ('#region-sort-select',       this.settings.sortMethod);
     logger.debug('Settings synced to UI');

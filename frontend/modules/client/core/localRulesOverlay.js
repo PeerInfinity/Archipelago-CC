@@ -148,9 +148,13 @@ export function readWorldgenRules(envelope) {
 /**
  * slot_data without what the server carries for the client rather than for the
  * world: the rules document, the room's spoiler data (client/core/spoilerData.js),
- * and each one's note. They are not the world's slot_data.
+ * and each one's note; and the layout of its shuffled entrances (roomEntranceLayout.js),
+ * which the document says in its own `entrance_randomization`. They are not the
+ * world's slot_data.
  */
-const TRANSPORT_KEYS = [WORLDGEN_RULES_KEY, WORLDGEN_RULES_OMITTED_KEY, SPOILER_DATA_KEY, SPOILER_DATA_OMITTED_KEY];
+const TRANSPORT_KEYS = [
+  WORLDGEN_RULES_KEY, WORLDGEN_RULES_OMITTED_KEY, SPOILER_DATA_KEY, SPOILER_DATA_OMITTED_KEY, 'entrance_layout',
+];
 export function slotDataWithoutRules(slotData) {
   if (!isPlainObject(slotData)) return slotData;
   if (!TRANSPORT_KEYS.some((key) => key in slotData)) return slotData;

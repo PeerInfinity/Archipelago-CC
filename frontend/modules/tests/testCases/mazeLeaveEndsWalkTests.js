@@ -10,6 +10,9 @@
  *
  * Each of these rows loads its own world and puts back the view setting and the Play section's fold.
  *
+ *   maze-bot-straight-back — a committed generated maze world. The Playback Bot walks to an exit it is sent to, and is sent straight
+ *     back: the player steps off the exit they stand on, back on, and is out (⚖ the maintainer 2026-12-22).
+ *
  *   maze-queue-walk-exit-click — the same world with mana in every room and loop costs, Loop mode on. The queue walks the first
  *     room, and an exit is clicked: on its line in the Regions panel and on its card in the Exits panel. The exit the queue
  *     wants: the queue goes on to its end. Another one: it pauses until the next loop, and the player stays there.
@@ -22,6 +25,7 @@ import { getPanelInstance } from '../../mazeRoom/index.js';
 import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { moveToRegion } from '../../omsiSubstrateWrapper/test-helpers.js';
+import { getActivePanel as getBotPanel } from '../../playbackBot/index.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
@@ -202,6 +206,70 @@ registerTest({
     description: 'A generated maze world, the real buttons: Explore and Stop, Explore until nothing is left, and the Playback Bot\'s Play and Stop. '
         + 'Each time Explore and Play can be pressed again, nothing runs, and Play walks the room and goes out.',
     testFunction: playAfterExplore,
+    category: 'Maze crossing gate',
+    enabled: false,
+});
+
+async function botStraightBack(tc) {
+    const gs = getGameStateSingleton();
+    const p = () => getPanelInstance();
+    const at = () => `${p().currentRegionId} ${p().state.player_pos.x},${p().state.player_pos.y}`;
+    const [FROM, INTO] = ['region_1_0', 'region_2_0'];
+    const inRoom = (name) => tc.pollForCondition(() => !!p()?.world && p().externalInventory !== null && p().currentRegionId === name
+        && gs.getCurrentRegion() === name, `the player is in ${name}`, 20000, 5);
+    const moves = [];
+    const onMove = (d) => { if (!d?.resync) moves.push(d.newRegion); };
+    let view = 'js';
+    let bot = null;
+    try { view = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
+    try {
+        await settingsManager.updateSetting(MAZE_VIEW_SETTING, 'js', { persist: false });
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+        bot = (await tc.pollForValue(() => getBotPanel(), 'the Playback Bot panel', 5000, 100))?.getBot?.();
+        tc.reportCondition('the Playback Bot is there', !!bot);
+        if (!bot) return tc.getOverallResult();
+        bot.reset();
+        await tc.loadRulesFromFile('./presets/procgen_maze/AP_1/AP_1_rules.json');
+        await tc.stateManager.pingWorker('after-rules-load', 5000);
+        if (gs.isLoopModeActive) gs.setLoopModeActive(false);
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+        if (gs.getCurrentRegion() !== FROM) moveToRegion(FROM, gs.getCurrentRegion());
+        if (!await inRoom(FROM)) { tc.reportCondition(`the player is in ${FROM}`, false); return tc.getOverallResult(); }
+        bot.refresh();
+        tc.eventBus.subscribe('gameState:regionChanged', onMove);
+
+        const { exits } = tc.stateManager.getStaticData().regions.get(FROM);
+        const there = bot.sendByClick({ kind: 'exit', name: exits.find((e) => e.connected_region === INTO).name, regionName: FROM });
+        tc.reportCondition(`the Bot takes the walk to ${INTO} (${JSON.stringify(there)})`, there.ok);
+        tc.reportCondition(`the Bot walks to ${INTO}`, !!await inRoom(INTO));
+        const arrived = at();
+        const { x, y } = p().state.player_pos;
+        const door = [...p().world.exits.values()].find((e) => e.x === x && e.y === y);
+        tc.assertEqual('the player stands on the exit back', FROM, door?.targetRegion);
+
+        const back = tc.stateManager.getStaticData().regions.get(INTO).exits.find((e) => e.connected_region === FROM);
+        const sent = bot.sendByClick({ kind: 'exit', name: back.name, regionName: INTO });
+        tc.reportCondition(`the Bot takes the walk back (${JSON.stringify(sent)})`, sent.ok);
+        const beside = await tc.pollForCondition(() => p().currentRegionId === INTO && at() !== arrived, 'the player steps off the exit', 5000, 5);
+        tc.reportCondition('the player steps off the exit, still in the room', !!beside);
+        tc.reportCondition(`and is back in ${FROM}`, !!await inRoom(FROM));
+        await new Promise((resolve) => { setTimeout(resolve, 1500); });
+        tc.assertEqual('one move there, one back, and none after', `${INTO} ${FROM}`, moves.join(' '));
+    } finally {
+        tc.eventBus.unsubscribe?.('gameState:regionChanged', onMove);
+        bot?.stop?.();
+        p()?._visualizer?.stop();
+        try { await settingsManager.updateSetting(MAZE_VIEW_SETTING, view, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'maze-bot-straight-back',
+    name: 'Maze: the Bot leaves by the exit it stands on',
+    description: 'A generated maze world, Loop mode off. The Playback Bot is sent through an exit and straight back: the player steps off the exit '
+        + 'they stand on and on again, and is back, once.',
+    testFunction: botStraightBack,
     category: 'Maze crossing gate',
     enabled: false,
 });

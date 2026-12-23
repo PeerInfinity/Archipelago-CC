@@ -2,12 +2,12 @@
   "source": "probe-seedling-l25-apitem.mjs --record (seedling fidelity L25APITEM)",
   "build": "seedling_bot_ap_p4g",
   "tape": "frontend/modules/seedlingDemo/fixtures/l25apitem-witness/step34-on.tape.json",
-  "delivered_set": "seedling-ap-record-cf2f9f98",
-  "vanilla_set": "seedling-vanilla-record-7b1d4437",
+  "delivered_set": "seedling-ap-record-a7a0ea4f",
+  "vanilla_set": "seedling-vanilla-record-bf11c94c",
   "slot": "25,0",
   "takenAt": 48,
   "delivered": {
-    "mounted": "seedling-ap-record-cf2f9f98",
+    "mounted": "seedling-ap-record-a7a0ea4f",
     "observations": 109,
     "cleared": true,
     "end": {
@@ -35,7 +35,7 @@
     "y": 99.07297077300917
   },
   "vanilla": {
-    "mounted": "seedling-vanilla-record-7b1d4437",
+    "mounted": "seedling-vanilla-record-bf11c94c",
     "observations": 109,
     "cleared": false,
     "end": {

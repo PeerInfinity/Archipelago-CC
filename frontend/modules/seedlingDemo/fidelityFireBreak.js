@@ -73,7 +73,7 @@ const landing = (level, x, y) => Object.freeze({ level, x, y });
  * proved on the solver only, each the solver's plan with Fire and NO Sword from the game's own landing (`arrival: true`,
  * `fidelityArrival.arrivalStaging`), played on the game by `probe-seedling-fire-break.mjs --set=rules` (the same staging,
  * comparison and recording as `FIREBREAK_WITNESSES`, and replayed by the same test).
- *   rules-l0-east-cross   L0 r7c6 -> r11c19 through `@288,176`, out to L12
+ *   rules-l0-east-cross   L0 r7c6 -> r11c19 through `@288,176`, out to L12 (the raw map's rock and region names)
  *   rules-l0-west-cross   L0 r7c6 -> r6c5 through `@80,112`, out to L1
  *   rules-l0-north-rock   L0 r2c13 -> r1c6: `@192,32` from the L89 landing, with swim (the rules charge Swim on every way
  *                         into r2c13: the landing stands in water). r1c6 has no door, so the break is the reading.

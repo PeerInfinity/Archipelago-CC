@@ -1,6 +1,7 @@
 // navigationManager.js
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import { isRegionReachable } from '../regionView/regionViewModel.js';
+import { NO_FOLD, foldAll, foldPath } from './levelFold.js';
 
 const logger = createUniversalLogger('regionUI:Navigation');
 
@@ -73,10 +74,23 @@ export class NavigationManager {
    * @param {Object} staticData - Static game data
    * @param {Object} snapshot - Current state snapshot
    * @param {string} navigationTarget - Target region for navigation (optional)
-   * @returns {Array} Array of region objects to render
+   * @param {Object} fold - The split levels shown as one block each (`levelFold.js`)
+   * @returns {Array} Array of region objects to render; one with `parts` is a whole level
    */
-  computeRegionsToRender(visitedRegions, showAll, showPaths, staticData, snapshot, navigationTarget = null) {
+  computeRegionsToRender(visitedRegions, showAll, showPaths, staticData, snapshot, navigationTarget = null, fold = NO_FOLD) {
     let regionsToRender = [];
+    const path = foldPath(visitedRegions, fold);
+    const entryOf = (vr) => ({
+      name: vr.level ?? vr.name,
+      isVisited: true,
+      uid: vr.uid,
+      mode: 'navigation',
+      instanceNumber: vr.instanceNumber,
+      exitUsed: vr.exitUsed,
+      isReachable: (vr.parts ?? [vr.name]).some((name) => isRegionReachable(snapshot, name)),
+      // Open or closed is kept for the visit the block stands for.
+      ...(vr.parts ? { parts: vr.parts, visitName: vr.name, stay: vr.stay, innerExitsUsed: vr.innerExitsUsed } : {}),
+    });
 
     if (showAll) {
       // Show all regions from static data
@@ -87,10 +101,11 @@ export class NavigationManager {
         mode: 'showAll',
         isReachable: isRegionReachable(snapshot, name),
       }));
+      regionsToRender = foldAll(regionsToRender, fold, snapshot);
     } else if (showPaths) {
       // Show full path (with truncation if needed)
       const totalRegions = staticData.regions.size;
-      const visiblePath = this.computeVisiblePath(visitedRegions, totalRegions);
+      const visiblePath = this.computeVisiblePath(path, totalRegions);
 
       regionsToRender = visiblePath.map((vr) => {
         if (vr.isSkipIndicator) {
@@ -105,30 +120,11 @@ export class NavigationManager {
           };
         }
 
-        return {
-          name: vr.name,
-          isVisited: true,
-          uid: vr.uid,
-          mode: 'navigation',
-          instanceNumber: vr.instanceNumber,
-          exitUsed: vr.exitUsed,
-          isReachable: isRegionReachable(snapshot, vr.name),
-        };
+        return entryOf(vr);
       });
     } else {
       // Show only last region
-      if (visitedRegions.length > 0) {
-        const lastRegion = visitedRegions[visitedRegions.length - 1];
-        regionsToRender = [{
-          name: lastRegion.name,
-          isVisited: true,
-          uid: lastRegion.uid,
-          mode: 'navigation',
-          instanceNumber: lastRegion.instanceNumber,
-          exitUsed: lastRegion.exitUsed,
-          isReachable: isRegionReachable(snapshot, lastRegion.name),
-        }];
-      }
+      if (path.length > 0) regionsToRender = [entryOf(path[path.length - 1])];
     }
 
     logger.debug(`Computed ${regionsToRender.length} regions to render (showAll: ${showAll}, showPaths: ${showPaths})`);

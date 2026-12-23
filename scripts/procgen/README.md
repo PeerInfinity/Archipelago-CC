@@ -23,9 +23,9 @@ byte-deterministic. They share these conventions:
   |---|---|---|
   | 0 | `ok` | |
   | 1 | `usage` | bad or unknown flag / value (a non-integer `--seed`, `--quota maze=x`, a flag with no value), a substrate that is not registered or that the driver's layout cannot place, missing or unknown subcommand, a step without `-i` — refused before any work |
-  | 2 | `oracle_mismatch` | the world was built and its outputs written, but the sphere oracle disagrees with the plan (`sphere-step` compile/run/append, `dump-sphere-growth`). This was exit 1 before 2026-10-18 |
+  | 2 | `oracle_mismatch` | the world was built and its outputs written, but the sphere oracle disagrees with the plan (`sphere-step` compile/run, `dump-sphere-growth`). This was exit 1 before 2026-10-18 |
   | 3 | `input` | an input file (`-i`, `--config`, `--source`, `--params`, `--sphere-log`, `--atlas`, `--jta-dataset-file`) is missing, is not JSON, fails its schema (`--config`), or is an envelope of another kind / a newer version |
-  | 4 | `internal` | anything else thrown while the pipeline ran |
+  | 4 | `internal` | anything else thrown while the pipeline ran, and a `sphere-step append` whose world would come out wrong: the message is the reason, and nothing is written |
 
   A crash while a module is still loading exits 1 (Node owns that exit).
 - **`--json-status PATH`** writes one JSON object when the run ends, failures

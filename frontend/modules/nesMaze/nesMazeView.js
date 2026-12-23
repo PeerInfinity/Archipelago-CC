@@ -47,15 +47,36 @@ export const NES_KEY_MAP = Object.freeze({
 });
 export const keyButton = (key) => NES_KEY_MAP[key] ?? NES_KEY_MAP[String(key).toLowerCase()] ?? null;
 
+/** S21: what the ROM reports now is the doing of a walk's press: the walk's answer to it, or undefined when it has none. */
+const askWalk = (view, what, data) => (view.session?.drive?.pressing === true ? view.walk?.[what]?.({ ...data }) : undefined);
+
 /** S19: Load state in loop mode, a state saved in another room. */
 export const otherRoomRefusal = (region) => `Not loaded: in loop mode you stay in the loop's room, and this state was saved in ${region}.`;
 
+/**
+ * ⛓ S21 (⚖ the maintainer 2026-12-21 5dddbe40 Q2, "Make them play the ROM"): AN AUTOMATIC WALK ON THE ROM. The host's walker
+ * plans; the view presses (nesMazeDrive.js):
+ *
+ *   startWalk(walk) → the session's drive, or null with no console; endWalk()
+ *   walk.check({ locationName, regionName }) / walk.move({ sourceRegion, targetRegion, exitName, crossing })
+ *                   what a step of the walk set off, for the host to publish as its own walk's; `false` = the view publishes it
+ *   walk.mayMove(move)
+ *                   the walk's own answer to "may the player leave by this exit?"; undefined = the view asks the gate
+ *   walk.gone()     the console was closed (a new world, a new ROM, the JS view): no press of it is answered any more
+ *   whenReady(fn)   the drive's, with the frame loop on: a walk that needs its next press starts a paused console, as the press
+ *                   itself closes the pause menu (⚖ the maintainer 2026-12-22 68f00246, "Go on by itself"). Nothing is said for it
+ *   instant()       the press and what follows it, now, in frames nobody sees; the last one is drawn
+ *
+ * A region load inside `walk.move` is the console's news as any other: the host tells `follow` of it.
+ */
 export class NesMazeView {
     /**
      * `getPlace`: where the host's player is (their region and cell), or null. `getResetPlace`: where the host's own Reset
      * Player puts them; null, or a place in another region: their region's own entrance. Read in loop mode only.
      * @param {{ getDispatcher: () => object|null, getPlace?: () => ({ region: string, x: number, y: number }|null),
-     *   getResetPlace?: () => ({ region: string, x: number, y: number }|null), ownKeys?: boolean }} opts
+     *   getResetPlace?: () => ({ region: string, x: number, y: number }|null), ownKeys?: boolean,
+     *   onCollected?: (name: string) => void, onBuilt?: () => void, isWalked?: () => boolean }} opts   S21: an obstacle's event was collected; a build ended;
+     *   somebody walks for the player now, so Build ROM is off (`showBuildButton` after a change)
      */
     constructor(opts = {}) {
         if (typeof opts.getDispatcher !== 'function') throw new Error('NesMazeView: needs getDispatcher()');
@@ -63,6 +84,9 @@ export class NesMazeView {
         this.getPlace = opts.getPlace ?? (() => null);
         this.getResetPlace = opts.getResetPlace ?? (() => null);
         this.ownKeys = opts.ownKeys !== false;
+        this.onCollected = opts.onCollected ?? null;
+        this.onBuilt = opts.onBuilt ?? null;
+        this.isWalked = opts.isWalked ?? (() => false);
         this.lastRefusal = null;
         this.session = null;
         this.rom = null; // { bytes, built, fileName }
@@ -79,6 +103,7 @@ export class NesMazeView {
         this.message = '';
         this.refusal = false;
         this.building = false;
+        this.walk = null; // S21: the automatic walk that plays the console
         this.placeIsOld = false; // a world was loaded, and no region of it yet: the host's place is the old world's
         this._destroyed = false;
         this._unsubs = [];
@@ -177,6 +202,7 @@ export class NesMazeView {
         const events = createObstacleEventCollector({
             checkLocation: (...args) => stateManagerProxySingleton.checkLocation(...args),
             getSnapshot: () => stateManagerProxySingleton.getLatestStateSnapshot?.() ?? null,
+            onCollected: this.onCollected,
         });
         return {
             collectEvent: (name) => events.collect([name]),
@@ -188,17 +214,20 @@ export class NesMazeView {
             },
             remembered: (place) => mazeObstacleMemory.has(place),
             checkLocation: ({ locationName, regionName }) => {
+                if ((askWalk(this, 'check', { locationName, regionName }) ?? false) !== false) return;
                 dispatcher?.publish?.('system:locationCheck', { locationName, regionName }, { initialTarget: 'bottom' });
             },
             // S12 (⚖ the maintainer 2026-12-16 691fd225): the loop-mode gate, asked before an exit's move with the move's own
             // data, as the maze panel asks it (mazeRoomUI `_exitGate`); without the exit's name it would always say yes. No
             // loops module: nothing refuses.
             mayMove: (move) => {
+                const answer = askWalk(this, 'mayMove', move);
+                if (answer !== undefined) return answer;
                 const gate = centralRegistry?.getPublicFunction?.('loops', 'gateSubstrateAction');
                 return typeof gate !== 'function' || gate({ kind: 'move', regionName: move.sourceRegion, data: { ...move } }) !== false;
             },
-            moveRegion: (move) => {
-                dispatcher?.publish?.('user:regionMove', { ...move }, { initialTarget: 'bottom' });
+            moveRegion: (move, { crossing = false } = {}) => {
+                if ((askWalk(this, 'move', { ...move, crossing }) ?? false) === false) dispatcher?.publish?.('user:regionMove', { ...move }, { initialTarget: 'bottom' });
                 // the dispatcher chain runs synchronously: the app's answer is where it has the player now
                 return getGameStateSingleton()?.getCurrentRegion?.() ?? null;
             },
@@ -217,6 +246,32 @@ export class NesMazeView {
             },
             goal: () => this._say('Goal reached.'),
         };
+    }
+
+    startWalk(walk) {
+        if (!this.session) return null;
+        this.walk = walk;
+        return this.session.startDrive();
+    }
+
+    endWalk() {
+        this.walk = null;
+        this.session?.endDrive();
+    }
+
+    whenReady(fn) {
+        if (!this.walk) return;
+        this.start();
+        this.session.drive.whenReady(fn);
+    }
+
+    /** False: the ROM did not come to rest. */
+    instant() {
+        if (!this.walk) return false;
+        const rest = this.session.drive.run();
+        this.draw();
+        this._renderStatus();
+        return rest;
     }
 
     /**
@@ -293,8 +348,8 @@ export class NesMazeView {
             return null;
         } finally {
             this.building = false;
-            this.buildButton.disabled = false;
             this._renderStatus();
+            this.onBuilt?.();
         }
     }
 
@@ -308,7 +363,10 @@ export class NesMazeView {
 
     _endSession() {
         this.stop();
+        const { walk } = this;
+        this.endWalk();
         this.session = null;
+        walk?.gone?.();
         this.saved = null;
         this.fb = null;
     }
@@ -401,8 +459,12 @@ export class NesMazeView {
         return result;
     }
 
+    /** ⚖ the maintainer 2026-12-22: no new ROM under a walk of the Bot, the queue or a recording. The view's own builds go on. */
+    showBuildButton() { this.buildButton.disabled = this.building || this.isWalked(); }
+
     _renderStatus() {
         const s = this.session;
+        this.showBuildButton();
         if (!s) {
             const loaded = (this.rulesPayload ?? getLastRawJsonData())?.rawJsonData?.game_name;
             this.statusEl.textContent = loaded ? `Loaded world: ${loaded}. Press Build ROM to play it as an NES ROM.` : 'No world loaded.';
@@ -466,6 +528,9 @@ export class NesMazeView {
     destroy() {
         this._destroyed = true;
         this.stop();
+        const { walk } = this;
+        this.endWalk();
+        walk?.gone?.(); // it can go on in the JS view, and on the next console, but not on this one
         for (const u of this._unsubs) u();
         this._unsubs = [];
         if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);

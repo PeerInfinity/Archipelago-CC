@@ -272,7 +272,7 @@ it('Step: the wanted exit is the one entry, and the queue stands paused after it
 });
 
 it.each(['B', 'C'])('a Playback block with a recording: a click on %s is refused, and the replay goes on', (to) => {
-    vi.spyOn(ls, '_lookupBoundRecording').mockReturnValue({ actions: Array.from({ length: 6 }, () => moveEntry('E')) /* the move out is not recorded */, departureExitId: 'E' });
+    vi.spyOn(ls, '_lookupBoundRecording').mockReturnValue({ actions: Array.from({ length: 7 }, () => moveEntry('E')), departureExitId: 'E' });
     queue({ mode: 'playback' });
     ls.startProcessing();
     run(700);
@@ -325,6 +325,20 @@ describe('an Explore block stays in its room (⚖ the maintainer 2026-12-22)', (
         play();
         expect([log, queueState()]).toEqual([[...EXPLORED, 'handed over A', ...after], [end, 'completed', 2, false]]);
     });
+    it.each([['a corner and the other exit are unseen: it sees both, and stops beside that exit', EXIT_FIRST.seen, { x: 1, y: 3 }], ['all is seen: it stays where it is', cells(), { x: 8, y: 2 }]])(
+        'the player stands on an exit, %s; the move out after it steps onto the exit and leaves once', (_n, seen, end) => {
+            worlds.A.entrance = { x: 8, y: 2 };
+            blocks(['explore', 'B'], { seen });
+            expect(p.state.player_pos).toEqual({ x: 8, y: 2 });
+            const ended = [];
+            bus.subscribe('loops:substrateActionCompleted', () => ended.push([gs.getCurrentRegion(), { ...p.state.player_pos }]));
+            const after = new Set(); // where in the room the player was, once the Explore was over
+            ls.startProcessing();
+            for (let i = 0; i < 4000; i++) { run(15); if (ended.length === 1 && gs.getCurrentRegion() === 'A') after.add(`${p.state.player_pos.x},${p.state.player_pos.y}`); }
+            expect([log, queueState()]).toEqual([[...EXPLORED, 'handed over A', 'walk A>B', 'answered true'], ['B', 'completed', 2, false]]);
+            expect(ended[0]).toEqual(['A', end]);
+            expect([...after].some((k) => k !== '8,2')).toBe(true);
+        });
     it('the next loop: it explores again what is still unseen, and stays', () => {
         blocks(['explore', 'explore']);
         play();

@@ -25379,13 +25379,13 @@
               "id": "logic_gate_25"
             },
             {
-              "x": 20,
-              "y": 17,
+              "x": 9,
+              "y": 5,
               "id": "logic_gate_26"
             },
             {
-              "x": 19,
-              "y": 5,
+              "x": 2,
+              "y": 2,
               "id": "logic_gate_27"
             },
             {
@@ -25414,14 +25414,14 @@
               "locationName": "Flute Spot"
             },
             {
-              "x": 20,
-              "y": 17,
+              "x": 9,
+              "y": 5,
               "id": "Rupees (20)",
               "locationName": "Sunken Treasure"
             },
             {
-              "x": 19,
-              "y": 5,
+              "x": 2,
+              "y": 2,
               "id": "Progressive Mail",
               "locationName": "Purple Chest"
             },

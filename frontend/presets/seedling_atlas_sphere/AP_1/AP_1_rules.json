@@ -1833,7 +1833,13 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 3,
+              "y": 4,
+              "id": "logic_gate_0"
+            }
+          ],
           "items": [
             {
               "x": 3,
@@ -1842,7 +1848,24 @@
               "locationName": "Starting House - Chest"
             }
           ],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "key_yellow"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 4,
           "fogEnabled": true
@@ -1948,9 +1971,53 @@
               "isTeleporter": false
             }
           ],
-          "obstacles": [],
+          "obstacles": [
+            {
+              "x": 3,
+              "y": 1,
+              "id": "logic_gate_0"
+            },
+            {
+              "x": 3,
+              "y": 6,
+              "id": "logic_gate_1"
+            }
+          ],
           "items": [],
-          "obstacleLib": {},
+          "obstacleLib": {
+            "logic_gate_0": {
+              "name": "Logic Gate",
+              "id": "logic_gate_0",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "key_red"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            },
+            "logic_gate_1": {
+              "name": "Logic Gate",
+              "id": "logic_gate_1",
+              "clear_set_type": "rule",
+              "clear_rule": {
+                "rule": "Has",
+                "args": {
+                  "item_name": "key_red"
+                }
+              },
+              "color": "#b06eb8",
+              "display": {
+                "mode": "tree"
+              },
+              "feature": "logic_gate"
+            }
+          },
           "itemLib": {},
           "longestShortestPath": 6,
           "fogEnabled": true

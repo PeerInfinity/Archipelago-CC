@@ -26,6 +26,7 @@ vi.mock('../stateManager/index.js', () => ({
     getStaticData: () => ({ regions: sm.regions, items: new Map() }),
     getOriginalRegionOrder: () => [],
   },
+  getLastRawJsonData: () => null,
 }));
 vi.mock('../pathAnalyzer/index.js', () => ({ PathAnalyzerUI: class {} }));
 vi.mock('../commonUI/index.js', () => ({
@@ -71,7 +72,7 @@ function regionsDom(regions) {
   const ui = Object.create(RegionUI.prototype);
   Object.assign(ui, {
     rootElement: root, regionsContainer: container, isInitialized: true, showAll: false, visitedRegions: [],
-    renderAllRegions: vi.fn(), navigationTarget: null,
+    renderAllRegions: vi.fn(), navigationTarget: null, displaySettings: { getSetting: () => undefined },
   });
   return { doc, ui, blocks, links, items };
 }

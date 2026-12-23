@@ -60,6 +60,7 @@ import {
 import { goalContainerReportOfSidecars } from '../procgenCore/goalContainer.js';
 import { scheduleSphereIntroductions } from './sphereIntroductions.js';
 import { assertContentLoaded, RECORDED_CONTENT_KEY, recordedContentOf, recordedRegionParamKeys, recordedWorldSettingsOf, TILE_PACKS_KEY, tilePacksToRecord } from './worldContent.js';
+import { openRoomsOfFile, roomRulesFromFile } from './openedRooms.js';
 
 /** The registry entry for an id, or `undefined` (a library / atlas source id): the planner's lookup. */
 const registryEntryOf = (substrateId) => substrateRegistry.get(substrateId);
@@ -1136,7 +1137,7 @@ function regionIdForCell(cell) {
 // is only a fallback for nodes/old data that never stamped one. Decouples
 // identity (region_id) from geometry (cell) so both drivers flow through one
 // path — see sphere-growth-apworld-integration.md (region-naming).
-function nodeRegionId(node) {
+export function nodeRegionId(node) {
     return node.region_id ?? regionIdForCell(node.cell);
 }
 
@@ -4966,9 +4967,9 @@ function createSphereWiringContext(plan, allocation, opts = {}, rng, resume = nu
     const canHost = (host, gateTerms) => {
         if (host.usedSides.size >= 4) return false;
         // A library content source (region-library F6a) hosts ANY gate — the gate
-        // rides as an access_rule OVERLAY on the exit (logic-looser-than-physics),
-        // which no fixed geometry can veto. Bounded only by the 4-side budget
-        // above. (Physical enforcement / capability negotiation is F6b.)
+        // rides as an access_rule OVERLAY on the exit, and a maze room gets it as a
+        // lock on its floor too (`lockPlannedExits`). Bounded here only by the
+        // 4-side budget above; the entry choice refuses a room it can't suit.
         if (isLibrarySourceId(host.substrate)) return true;
         // An ATLAS region hosts children ON THE REAL MAP'S OWN DOORS. v1 declined
         // outright, because the planner could not know which exit the
@@ -5073,6 +5074,8 @@ function createSphereWiringContext(plan, allocation, opts = {}, rng, resume = nu
             if (!fixedGate && slot.access_rule != null && slot.wave === gateWave) {
                 return [{ gate: slot.gate, rule: slot.access_rule, counts: slot.gateCounts }];
             }
+            // The plan may add no lock to this door (`envelopeFor`): only a child that brings none may hang here.
+            if (slot.ownRuleOnly) return gateChoices.filter((c) => c.gate.length === 0 || (c.rule && rulesEqual(c.rule, slot.access_rule)));
             return gateChoices;
         };
         const eligible = nodes.filter((h) => h.usedSides.size < 4
@@ -5214,10 +5217,8 @@ export function placeSphereTreeItems(plan, nodes) {
  * size) from the rules.json. The returned envelope is marked complete, so
  * appendSphere can grow straight onto it.
  *
- * Only PROCEDURAL substrates round-trip this way; a ZONE substrate (e.g. bounce)
- * has no extractPathsAndObstacles, so its geometry can't be recovered from the
- * compiled form — those worlds throw here and must be appended from a saved
- * envelope. `opts` overrides recovered/defaulted config (regionSize,
+ * A ZONE substrate (e.g. bounce) has no extractPathsAndObstacles: its rooms take their places, exits and rules from the
+ * file's region, and their settings as `openedRooms.openRoomsOfFile` finds them. `opts` overrides recovered/defaulted config (regionSize,
  * regionParams, substrateQuotas, maxItemsPerRegion, …).
  */
 /**
@@ -5238,9 +5239,15 @@ const SPHERE_REBUILD_REFUSALS = Object.freeze({
         + 'from a saved envelope',
     missingSidecar: (regionId) => `rebuildEnvelopeFromRulesJson: region ${regionId} `
         + 'missing from preset_sidecars',
-    zoneSubstrate: (substrate) => `rebuildEnvelopeFromRulesJson: substrate '${substrate}' `
-        + "can't be reconstructed from compiled rules.json (zone substrate — no path "
-        + 'extractor). Append from the saved envelope instead.',
+    /**
+     * ⚖ the maintainer 2026-12-22 ("say it plainly"): shown as it is, so it carries no function name. `taken`: said after
+     * a dash about a world the panel does take (the hand-off), so it doesn't say that the world can't be opened.
+     */
+    unreadableRooms: (labels, taken = false) => {
+        const kinds = labels.length < 2 ? labels.join('') : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`;
+        return `${taken ? 'this' : 'This'} world has ${kinds} rooms, and those can't be read back from a finished file yet${
+            taken ? '' : ', so it can\'t be opened here'}.`;
+    },
     /**
      * ⛓ C1 — the region's own substrate REFUSED its payload (its
      * `deserializeWorld` threw; the sentence is the entry's, through
@@ -5343,6 +5350,57 @@ export function dropRebuiltExitsPlaced(grid) {
 }
 
 /**
+ * The substrate a node's room is really in. A room from a pack or a region atlas has its source's id in the tree
+ * (`library:<id>`, `atlas:<game>`), which no substrate has: the room's own is in its sidecar (undefined in a damaged
+ * file without it; the rebuild refuses that by name).
+ */
+const isSourceRoom = (node) => isLibrarySourceId(node.substrate) || isAtlasSourceId(node.substrate);
+const roomSubstrateOf = (node, sidecar) => (isSourceRoom(node) ? sidecar?.substrate : node.substrate);
+
+/**
+ * Give a rebuilt pack or atlas room back what its payload doesn't hold: each place's name and item, and the rules of its
+ * places and exits (a gate is laid over such a room, not built into it). Names and rules come from the file's region;
+ * items from `canonical_placements`, which agrees with what the other rooms of the file read from their payloads, and
+ * from the file's region where that has no entry. A place or exit the file doesn't name keeps what the room says.
+ */
+function restoreSourceRoomRules(extracted, sidecar, fileRegion, placements) {
+    const nameAt = new Map((sidecar.playable_payload?.items ?? []).map((i) => [`${i.x},${i.y}`, i.locationName]));
+    const places = new Map((fileRegion?.locations ?? []).map((l) => [l.name, l]));
+    const exits = new Map((fileRegion?.exits ?? []).map((e) => [e.name, e]));
+    for (const loc of extracted.locations) {
+        const name = nameAt.get(`${loc.position?.x},${loc.position?.y}`)
+            ?? loc.global_name ?? makeLocationName(extracted.region_id, loc.id, loc.position);
+        const place = places.get(name);
+        if (!place) continue;
+        loc.global_name = name;
+        loc.item = placements?.[name] ?? place.item?.name ?? null;
+        if (place.access_rule) loc.access_rule = place.access_rule;
+    }
+    for (const exit of extracted.exits) {
+        const rule = exits.get(exit.id)?.access_rule;
+        if (rule) exit.access_rule = rule;
+    }
+}
+
+/**
+ * The sentence for a world with rooms that can't be read back from its file (their substrate has no
+ * `deserializeWorld`), naming every such kind by its registry label; null when there is none.
+ * `opts.taken`: the short form, for a world that is taken all the same (`SPHERE_REBUILD_REFUSALS.unreadableRooms`).
+ */
+export function unreadableRoomsSentence(rulesJson, opts = {}) {
+    const playerId = opts.playerId ?? '1';
+    const sidecars = rulesJson?.preset_sidecars?.[playerId] ?? {};
+    const labels = new Set();
+    for (const node of rulesJson?.procgen_metadata?.[playerId]?.sphere_tree?.nodes ?? []) {
+        const entry = node.cell ? substrateRegistry.get(roomSubstrateOf(node, sidecars[nodeRegionId(node)])) : null;
+        if (entry && typeof entry.deserializeWorld !== 'function') {
+            labels.add(entry.label ?? entry.id);
+        }
+    }
+    return labels.size > 0 ? SPHERE_REBUILD_REFUSALS.unreadableRooms([...labels], opts.taken) : null;
+}
+
+/**
  * ⛓⛓ **WHY THIS DOCUMENT CANNOT BE APPENDED TO, OR `null` WHEN IT CAN.** Pure,
  * cheap (it deserializes nothing — it only asks each placed node's adapter
  * whether it declares the two functions the rebuild calls), and it is the
@@ -5353,8 +5411,8 @@ export function dropRebuiltExitsPlaced(grid) {
  * off the `regions` block and never reads a sidecar.
  *
  * @param {object} rulesJson
- * @param {{playerId?: string}} [opts]
- * @returns {string|null} the refusal, verbatim as the rebuild would throw it
+ * @param {{playerId?: string, taken?: boolean}} [opts] `taken`: see `unreadableRoomsSentence`
+ * @returns {string|null} the refusal, verbatim as the rebuild would throw it (without `taken`)
  */
 export function sphereRebuildRefusal(rulesJson, opts = {}) {
     const playerId = opts.playerId ?? '1';
@@ -5370,9 +5428,8 @@ export function sphereRebuildRefusal(rulesJson, opts = {}) {
         if (!node.cell) continue;
         const region_id = nodeRegionId(node);
         if (!sidecars[region_id]) return SPHERE_REBUILD_REFUSALS.missingSidecar(region_id);
-        let adapter = null;
         try {
-            adapter = getAdapter(node.substrate);
+            getAdapter(roomSubstrateOf(node, sidecars[region_id]));
         } catch (e) {
             // ⛔ VERBATIM, not translated. An UNREGISTERED substrate is not a
             //   ZONE substrate — the first is "nobody imported that library",
@@ -5380,12 +5437,8 @@ export function sphereRebuildRefusal(rulesJson, opts = {}) {
             //   and the rebuild would surface `getAdapter`'s own sentence here.
             return e.message;
         }
-        if (typeof adapter.deserializeWorld !== 'function'
-                || typeof adapter.extractPathsAndObstacles !== 'function') {
-            return SPHERE_REBUILD_REFUSALS.zoneSubstrate(node.substrate);
-        }
     }
-    return null;
+    return unreadableRoomsSentence(rulesJson, { playerId, taken: opts.taken });
 }
 
 /**
@@ -5436,14 +5489,8 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
     // metadata from an authoritative sphere log (§3) — it carries the same
     // sphere_tree + sphere_plan + procedural (maze) substrates this path
     // needs, so accept it alongside born sphere-growth.
-    if (meta?.driver !== 'sphere-growth' && meta?.driver !== 'top-down-sphere') {
-        throw new Error(SPHERE_REBUILD_REFUSALS.notSphere());
-    }
-    if (!meta.sphere_tree || !meta.sphere_plan) {
-        throw new Error(SPHERE_REBUILD_REFUSALS.noTree());
-    }
-    const roots = sphereTreeRootCount(meta.sphere_tree);
-    if (roots > 1) throw new Error(SPHERE_REBUILD_REFUSALS.multiRoot(roots));
+    const refusal = sphereRebuildRefusal(rulesJson, { playerId });
+    if (refusal) throw new Error(refusal);
     const plan = meta.sphere_plan;
     const treeMeta = meta.sphere_tree;
     const sidecars = rulesJson.preset_sidecars?.[playerId] ?? {};
@@ -5451,7 +5498,9 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
     const obstacleLib = opts.obstacleLib ?? DEFAULT_OBSTACLES;
 
     // Rehydrate nodes (usedSides Set; cell carried in the compact tree).
-    const nodes = treeMeta.nodes.map((n) => ({ ...n, usedSides: new Set(n.usedSides ?? []) }));
+    const nodes = treeMeta.nodes.map((n) => ({
+        ...n, usedSides: new Set(n.usedSides ?? []), ...(n.cell ? { region_id: nodeRegionId(n) } : {}),
+    }));
 
     // Size the grid from grid_dims (or the node cells), then rebuild each region.
     // ⛓ S2: the box is anchored at the slot's `grid_origin` (else (0,0), as `grid_dims` is written), spans
@@ -5479,19 +5528,22 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
         // region names; born sphere-growth falls back to the cell id).
         const region_id = nodeRegionId(node);
         const sc = sidecars[region_id];
-        if (!sc) throw new Error(SPHERE_REBUILD_REFUSALS.missingSidecar(region_id));
-        const adapter = getAdapter(node.substrate);
-        if (typeof adapter.deserializeWorld !== 'function'
-                || typeof adapter.extractPathsAndObstacles !== 'function') {
-            throw new Error(SPHERE_REBUILD_REFUSALS.zoneSubstrate(node.substrate));
-        }
+        const substrate = roomSubstrateOf(node, sc);
+        const adapter = getAdapter(substrate);
         const read = deserializeOrRefuse(adapter, sc.playable_payload, {
-            regionId: region_id, substrate: node.substrate,
+            regionId: region_id, substrate,
             opts: { baseItemLib: itemLib, baseObstacleLib: obstacleLib },
         });
         if (read.refusal) throw new Error(SPHERE_REBUILD_REFUSALS.unreadablePayload(read.refusal));
         const world = read.world;
-        const extracted_rules = adapter.extractPathsAndObstacles(world, { regionId: region_id });
+        const readsFloor = typeof adapter.extractPathsAndObstacles === 'function';
+        const extracted_rules = readsFloor ? adapter.extractPathsAndObstacles(world, { regionId: region_id })
+            : roomRulesFromFile(region_id, regionsOf(rulesJson, playerId)[region_id],
+                rulesJson.canonical_placements?.[playerId]);
+        if (readsFloor && isSourceRoom(node)) {
+            restoreSourceRoomRules(extracted_rules, sc, regionsOf(rulesJson, playerId)[region_id],
+                rulesJson.canonical_placements?.[playerId]);
+        }
         // ⛓ G2a: the size comes off the first world that HAS one — a SIDES room
         // (the text adventure's) has no width/height, and a rebuild rooted at
         // one would otherwise carry `{width: undefined, height: undefined}`.
@@ -5499,7 +5551,7 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
             regionSize = { width: world.width, height: world.height };
         }
         grid.placeRegion(node.cell, {
-            region_id, substrate: node.substrate, cell: { gx: node.cell.gx, gy: node.cell.gy },
+            region_id, substrate, cell: { gx: node.cell.gx, gy: node.cell.gy },
             playable_payload: world, extracted_rules,
             exits: world.exits, entrance: world.entrance,
             ...(sc.render_hint ? { render_hint: sc.render_hint } : {}),
@@ -5521,6 +5573,7 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
     // A `top-down-sphere` world gets no list, so an append to it stops: once loaded it doesn't match its own sphere
     // plan, before anything is appended (why is not known yet), and an append past that point comes out wrong.
     if (meta.driver === 'sphere-growth' && sphereTreeMatchesGrid(grid, nodes)) restoreExitsPlaced(grid, nodes);
+    const opened = openRoomsOfFile(rulesJson, playerId, nodes, nodeRegionId);
     const root = nodes.find((n) => n.parent == null);
     const startCell = root?.cell
         ?? { gx: grid.minX + Math.floor(grid.width / 2), gy: grid.minY + Math.floor(grid.height / 2) };
@@ -5540,13 +5593,20 @@ export function rebuildEnvelopeFromRulesJson(rulesJson, opts = {}) {
         regionSize: regionSize ?? { ...DEFAULT_REGION_SIZE },
         itemLib,
         // ⛓ T0b — the world's recorded concepts come back (`rebuildRegionParams`).
-        regionParams: rebuildRegionParams(meta, opts.regionParams),
+        regionParams: opened
+            ? { ...opened.regionParams, ...rebuildRegionParams(meta, opts.regionParams) }
+            : rebuildRegionParams(meta, opts.regionParams),
+        ...(opened?.procgenParams ? { procgenParams: opened.procgenParams } : {}),
+        ...(opened ? { openedRooms: opened.openedRooms } : {}),
+        // stays with the world, in its saved envelopes too: `openedRooms.changeKindRefusal`
+        openedFromFile: true,
         consumableTileOpts: opts.consumableTileOpts ?? undefined,
         maxItemsPerRegion,
         fillerCount: opts.fillerCount ?? 0,
         revisitRatio: opts.revisitRatio ?? 0.25,
         substrateQuotas,
-        startSubstrate: root?.substrate ?? null,
+        // a kind of room, as the panel's own setting is: not the pack a start room came from
+        startSubstrate: (root?.cell ? roomSubstrateOf(root, sidecars[nodeRegionId(root)]) : root?.substrate) ?? null,
         sphereCount: plan.spheres.length,
         victoryItem,
         exclusiveSpheres: {},
@@ -5930,6 +5990,11 @@ function buildSphereLibrarySource(sourceId, doc) {
     return {
         poolSize: entries.length,
         name: doc.name ?? doc.library_id,
+        /** Remembers which rooms were handed out how often; the function it returns puts that back. */
+        mark: () => {
+            const was = new Map(usage);
+            return () => { usage.clear(); for (const [id, times] of was) usage.set(id, times); };
+        },
         /**
          * The room of this pack that fills the slot, or why none does.
          * @returns {{region: object} | {lossy: string[], misses: {stage: number, sentence: string}[]}}
@@ -6014,6 +6079,19 @@ function roomRuleOf(region, ex) {
     return own?.rule === 'True_' ? null : own;
 }
 
+// The plan's locks on a ready-made room's floor (⚖ the maintainer 2026-12-23): `placeFromRules` puts them there for a
+// generated room, and a ready-made one never goes through it. Each exit the plan charges for gets its FINISHED rule (the
+// room's own and the plan's) as a lock on its cell, by the substrate's `lockExit`; one without the hook keeps the rule alone.
+// `rulesByExit`: exit id → that rule. Draws no rng.
+function lockPlannedExits(adapter, region, rulesByExit) {
+    region.placed_logic_gates = region.placed_logic_gates ?? [];
+    if (typeof adapter.lockExit !== 'function') return;
+    for (const [exit_id, rule] of rulesByExit) {
+        const lock = rule.rule === 'True_' ? null : adapter.lockExit(region.playable_payload, exit_id, rule);
+        if (lock) region.placed_logic_gates.push(lock);
+    }
+}
+
 // Realise ONE sphere library node: call the entry's requirement-aware substrate
 // hook for geometry, OVERLAY each gate as an access_rule (the driver's gate,
 // composed engine-side), then assemble the descriptor via the shared
@@ -6035,8 +6113,8 @@ function buildSphereLibraryRegion(sourceId, entry, {
     // needed sides at captured tiles); a ZONE substrate (bounce/runner) returns
     // GEOMETRY-only zoneRules that assembleZoneRegion turns into synthetic-exit
     // descriptors. Both overlay the DRIVER's per-child gate as an access_rule
-    // (logic-looser-than-physics) — the tile branch onto the extracted exits
-    // directly, the zone branch via the zoneRules → assembleZoneRegion attach.
+    // — the tile branch onto the extracted exits directly, with a lock on the
+    // floor (`lockPlannedExits`), the zone branch via the zoneRules → assembleZoneRegion attach.
     if (isTileLibraryAdapter(adapter)) {
         const region = adapter.instantiateLibraryEntryForSpecs(entry, {
             region_id,
@@ -6054,15 +6132,18 @@ function buildSphereLibraryRegion(sourceId, entry, {
         // and buildRulesJson's post-pass copies the forward gate's rule onto it.
         const sideToExitId = new Map((region.exits_placed ?? []).map((e) => [e.side, e.exit_id]));
         const exitById = new Map((region.extracted_rules?.exits ?? []).map((e) => [e.id, e]));
+        const locks = new Map();
         for (const e of exitPlans) {
             // The plan's own rule when it has one (an atlas child's AUTHORED
             // gate); otherwise the item-name gate synthesised here as before.
             const r = e.rule ?? sphereGateRule(e.gate, e.gateCounts ?? {});
             if (!r) continue;
             const ex = exitById.get(sideToExitId.get(e.side));
-            if (ex) ex.access_rule = andComposeRules(r, roomRuleOf(region, ex));
+            if (!ex) continue;
+            ex.access_rule = andComposeRules(r, roomRuleOf(region, ex));
+            locks.set(ex.id, ex.access_rule);
         }
-        region.placed_logic_gates = region.placed_logic_gates ?? [];
+        lockPlannedExits(adapter, region, locks);
         return region;
     }
 
@@ -6212,6 +6293,11 @@ function buildSphereAtlasSource(sourceId, doc) {
     return {
         poolSize: entries.length,
         doc,
+        /** Remembers which rooms are placed; the function it returns puts that back. */
+        mark: () => {
+            const was = [...used];
+            return () => { used.clear(); for (const id of was) used.add(id); };
+        },
         /**
          * Claim an entry for a node and return its id, which becomes the placed
          * region's name. Idempotent per node (a re-realised host keeps its
@@ -6375,13 +6461,16 @@ function buildSphereAtlasRegion(sourceId, entry, {
         byTile.set(key, ex.exit_id);
     }
 
+    const locks = new Map();
     for (const e of exitPlans) {
         const gate = e.rule ?? sphereGateRule(e.gate, e.gateCounts ?? {});
         if (!gate) continue;
         const ex = exitById.get(sideToExitId.get(e.side));
-        if (ex) ex.access_rule = andComposeRules(ex.access_rule ?? null, gate);
+        if (!ex) continue;
+        ex.access_rule = andComposeRules(ex.access_rule ?? null, gate);
+        locks.set(ex.id, ex.access_rule);
     }
-    region.placed_logic_gates = region.placed_logic_gates ?? [];
+    lockPlannedExits(adapter, region, locks);
     return { region, notes: notes ?? [] };
 }
 
@@ -8128,6 +8217,9 @@ export function buildRulesJson(grid, opts = {}) {
         // substrate's `priceRegions` hook when loop mode prices the world (bulletml N5:
         // Noiz2sa's `noiz2saFinalSpan`). null — the hooks' defaults.
         procgenParams = null,
+        // `{<substrate id>: blocks}` to write in place of what the substrate's `rulesJsonBlocks` says now: a file opened
+        // again keeps the blocks its substrate can't build any more (`openedRooms.openRoomsOfFile`).
+        keptBlocks = null,
     } = opts;
 
     if (!startCell) throw new Error('buildRulesJson: startCell required');
@@ -8335,7 +8427,7 @@ export function buildRulesJson(grid, opts = {}) {
         if (!realisedSubstrates.includes(id)) realisedSubstrates.push(id);
     }
     for (const id of realisedSubstrates) {
-        const blocks = substrateRegistry.get(id)?.rulesJsonBlocks?.() ?? {};
+        const blocks = keptBlocks?.[id] ?? substrateRegistry.get(id)?.rulesJsonBlocks?.() ?? {};
         for (const [key, value] of Object.entries(blocks)) {
             if (Object.hasOwn(scaffold, key)) {
                 throw new Error(`buildRulesJson: substrate '${id}' asks for a top-level '${key}' block, `

@@ -32,7 +32,7 @@ vi.mock('../../stateManager/index.js', () => {
 // The DataPackage holds only the ID-bearing names; the loaded rules map an event to `id: null`, which
 // getServerLocationId turns into 0 (Number(null)) — the real shape that used to reach the send filter.
 const SERVER_IDS = { 'Level 010 - Sword': 30000000, 'Level 011 - Chest': 30000001 };
-const RULES_IDS = { ...SERVER_IDS, 'L16 flag 0: rope@32,16 cleared': 0, 'L0 flag 1: breakablerock@288,176 cleared': 0 };
+const RULES_IDS = { ...SERVER_IDS, 'L16 flag 0: rope@32,16 cleared': 0, 'L0 flag 4: breakablerock@80,112 cleared': 0 };
 const ID_TO_NAME = Object.fromEntries(Object.entries(SERVER_IDS).map(([n, i]) => [i, n]));
 vi.mock('../utils/idMapping.js', () => ({
   getItemNameFromServerId: () => null,
@@ -54,7 +54,7 @@ import { goalMet } from './goalCheck.js';
 import { GENERATED_WORLD_OPTION } from './localRulesOverlay.js';
 
 const ROPE = 'L16 flag 0: rope@32,16 cleared';
-const ROCK = 'L0 flag 1: breakablerock@288,176 cleared';
+const ROCK = 'L0 flag 4: breakablerock@80,112 cleared';
 const CARD = (locationName) => ({ locationName, originator: 'LocationCardClick', originalDOMEvent: true });
 const GAME = (locationName) => ({ locationName, originator: 'FlashPanel', originalDOMEvent: false, reportedByGame: true });
 

@@ -182,11 +182,20 @@ describe('the committed playthrough\'s leg list', () => {
         expect(all.every((l, i) => l.id === i)).toBe(true);
     });
 
-    it('rank 1 (`level_0__r11c19 -> level_12__r0c19`, 51): its arrival into L0\'s rock STAGES flag:L0:1 — a normal leg', () => {
-        const l = legs.find((x) => x.key === 'level_0__r11c19 <- in_L12_0_80 -> exit:out_teleporter_304_176');
+    // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): L0's east rock stands one tile off this landing now (r11c19 -> r11c18),
+    //   so the arrival stages nothing; until then it staged flag:L0:1.
+    it('rank 1 (`level_0__r11c18 -> level_12__r0c19`, 51): its arrival beside L0\'s rock stages NOTHING — a plain leg', () => {
+        const l = legs.find((x) => x.key === 'level_0__r11c18 <- in_L12_0_80 -> exit:out_teleporter_304_176');
         expect(l.skip).toBeUndefined();
-        expect(l.stagedEvents).toEqual([{ eventId: 'flag:L0:1', level: 0, tag: 1, otherLevel: false }]);
+        expect(l.stagedEvents).toBeUndefined();
         expect([l.arrive.x, l.arrive.y, l.targetRegion]).toEqual([288, 176, 'level_12__r0c19']);
+    });
+
+    it('L1 → L0\'s arrival into the west rock STAGES flag:L0:4 — a normal leg', () => {
+        const l = legs.find((x) => x.key === 'level_0__r6c5 <- in_L1_64_112 -> exit:out_teleporter_80_96');
+        expect(l.skip).toBeUndefined();
+        expect(l.stagedEvents).toEqual([{ eventId: 'flag:L0:4', level: 0, tag: 4, otherLevel: false }]);
+        expect([l.arrive.x, l.arrive.y, l.targetRegion]).toEqual([80, 112, 'level_1']);
     });
 
     it('rank 6 (`level_12__r42c28 -> level_83`, 12): L83 → L12\'s arrival stages BOTH its flags (the magical lock and the boss lock)', () => {
@@ -235,9 +244,11 @@ describe('the committed playthrough\'s leg list', () => {
         //   free both ways, so L102's arrival through in_L101_144_96 is no longer gated by flag:L101:0: its two legs go.
         // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways"): 39 -> 36 (staged 32 -> 29) — the L16 ↔ L17
         //   stairs are free both ways, so neither L16 r3c7's arrival (one leg) nor L17's through in_L16_112_64 (two) is gated by flag:L16:0.
-        expect(gated.length).toBe(36);
+        // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 36 -> 35 (staged 29 -> 28) — L12's landing in L0 is free, so r11c18's
+        //   one leg (back to L12) is no longer gated by flag:L0:1.
+        expect(gated.length).toBe(35);
         expect(gated.every((l) => (l.stagedEvents?.length > 0) !== Boolean(l.skip))).toBe(true);
-        expect(gated.filter((l) => l.stagedEvents).length).toBe(29); // er-arrival-charges: 32 -> 29; l63-pole-crossings: 40 -> 37 (+ 2 skips gone); l112-owl-rocklock: 37 -> 35; l16-l17-trap-transition: 35 -> 37; ap-chest-solid: 37 -> 35; remerge-axe: 35 -> 34; near-side-fixes: 34 -> 32
+        expect(gated.filter((l) => l.stagedEvents).length).toBe(28); // er-arrival-charges: 32 -> 29; l63-pole-crossings: 40 -> 37 (+ 2 skips gone); l112-owl-rocklock: 37 -> 35; l16-l17-trap-transition: 35 -> 37; ap-chest-solid: 37 -> 35; remerge-axe: 35 -> 34; near-side-fixes: 34 -> 32
         expect(gated.filter((l) => l.skip).every((l) => /^goal-is-a-staged-event: /.test(l.skip))).toBe(true);
         const plain = legs.filter((l) => !l.arrive.events && !l.goalEvents);
         expect(plain.every((l) => !('stagedEvents' in l) && !('skip' in l))).toBe(true);
@@ -331,24 +342,30 @@ describe('the committed playthrough\'s leg list', () => {
         //   gained or lost a goal event.
         // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L16 "Free both ways"): the SAME legs by key and id, 64 -> 57
         //   goal-event legs — flag:L16:0's seven (L17's pit arrivals back up its own stairs) go: the stairs are free now.
+        // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): the SAME legs by key, every id from 479 on shifted by +3 —
+        //   L16's stairs stand in r1c1 now, so its two arrivals share the room and its three goals (3 legs more; r3c7 is gone).
+        // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 57 -> 50 goal-event legs — flag:L0:1's seven (L12 r0c19's arrivals to
+        //   the L0 door) go: that landing is free now. The others are the SAME legs by key, every id shifted by -6: L0 r7c6's
+        //   six location legs to `L0 flag 1` go with the event.
         // ⛓ rules-pole-credits (⚖ the maintainer 2026-12-22, "Fix it"): the SAME 57 goal-event legs by key, ids shifted — each
         //   arrival of L62 (five) and of L63 r0c1 (four) gains a leg to its room's pole CREDIT, +1 after each. No leg goes.
+        // Both together: the 50 goal-event legs of the pair by key; each pole credit's leg shifts the ids after it by +1.
         expect(by).toEqual({
-            'flag:L0:4': [45], 'flag:L0:1': [95, 106, 117, 128, 139, 150, 161], 'flag:L24:0': [178],
-            'flag:L62:0': [479, 485, 491, 497, 503, 539], 'flag:L63:1': [481, 487, 493, 499, 505, 510, 516, 522, 528],
-            'flag:L63:6': [542, 544], 'flag:L63:7': [545],
-            'flag:L71:2': [579, 581], 'flag:L12:7+flag:L12:12': [597],
-            'flag:L112:1': [750, 751, 757, 758, 764, 765, 771, 772, 778, 779],
-            'flag:L114:0': [752, 753, 754, 759, 760, 761, 766, 767, 768, 773, 774, 780, 781],
-            'flag:L113:0': [789, 790, 791, 792],
+            'flag:L0:4': [39], 'flag:L24:0': [172],
+            'flag:L62:0': [476, 482, 488, 494, 500, 536], 'flag:L63:1': [478, 484, 490, 496, 502, 507, 513, 519, 525],
+            'flag:L63:6': [539, 541], 'flag:L63:7': [542],
+            'flag:L71:2': [576, 578], 'flag:L12:7+flag:L12:12': [594],
+            'flag:L112:1': [747, 748, 754, 755, 761, 762, 768, 769, 775, 776],
+            'flag:L114:0': [749, 750, 751, 756, 757, 758, 763, 764, 765, 770, 771, 777, 778],
+            'flag:L113:0': [786, 787, 788, 789],
         });
         // staged through the arrival's own channel: every goal event is in stagedEvents, after the arrival's
         for (const l of goal) expect(l.stagedEvents.slice(-l.goalEvents.length).map((e) => e.eventId), l.key).toEqual(l.goalEvents);
         // the Watcher's talk (`flag:L114:0`) is in another level than the FinalDoor's L113: otherLevel
-        expect(legs[768].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
+        expect(legs[765].stagedEvents).toEqual([{ eventId: 'flag:L114:0', level: 114, tag: 0, otherLevel: true }]);
         // the Or: no Ghost Spear at sphere 5.x, so the lit pole stages; L63's pole for an L62 exit is otherLevel
-        expect(legs[479].sphere.inventory).not.toContain('Ghost Spear');
-        expect(legs[481].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);
+        expect(legs[476].sphere.inventory).not.toContain('Ghost Spear');
+        expect(legs[478].stagedEvents).toEqual([{ eventId: 'flag:L63:1', level: 63, tag: 1, otherLevel: true }]);
         // a goal that needs no event keeps no goalEvents key at all (its row is byte-identical)
         expect(legs.filter((l) => !l.goalEvents).every((l) => !('goalEvents' in l))).toBe(true);
     });
@@ -390,14 +407,14 @@ describe('the committed playthrough\'s leg list', () => {
         for (const l of pressed) expect(inside(l, []), l.key).toBeNull();
         const byArrival = new Map(arrivalStaged.filter((l) => !pressed.includes(l))
             .map((l) => [`${l.level},${l.arrive.x},${l.arrive.y}`, l]));
-        expect(byArrival.size).toBe(8);
+        expect(byArrival.size).toBe(7); // rules-l0-rock-west: - L0 (288,176), beside the rock now
         const dropped = {};
         for (const [k, l] of byArrival) {
             expect(inside(l, l.stagedEvents.map(({ level, tag }) => ({ level, tag }))), k).toBeNull();
             dropped[k] = inside(l, [])?.solids.map((s) => s.id) ?? null;
         }
         expect(dropped).toEqual({
-            '0,80,112': ['breakablerock@80,112'], '0,288,176': ['breakablerock@288,176'],
+            '0,80,112': ['breakablerock@80,112'],
             '12,32,864': ['magicallock@32,864', 'bosslock@32,864'], '24,48,128': ['burnabletree@32,128'],
             '71,288,256': ['shieldlock@288,256'], '112,112,16': ['rocklock@112,16'],
             '113,112,16': ['finaldoor@112,0'], '113,128,16': ['finaldoor@112,0'],
@@ -503,7 +520,7 @@ describe('⛓ the committed leg list\'s DOOR-LESS sub-region legs (§5.126) — 
     it('L16\'s r1c9 (the seven pits into L17) is walked from BOTH arrivals across the rope link, its cut staged', () => {
         const l16 = legs.filter((l) => l.region === 'level_16__r1c9');
         expect(l16.map((l) => l.goal.exit_id).filter((x, i, a) => a.indexOf(x) === i).length).toBe(7);
-        expect([...new Set(l16.map((l) => l.arrive.via))]).toEqual(['in_L15_144_16 ~> level_16__r1c1', 'in_L17_32_48 ~> level_16__r3c7']);
+        expect([...new Set(l16.map((l) => l.arrive.via))]).toEqual(['in_L15_144_16 ~> level_16__r1c1', 'in_L17_32_48 ~> level_16__r1c1']);
         for (const l of l16) expect(l.stagedEvents, l.key).toEqual([{ eventId: 'flag:L16:0', level: 16, tag: 0, otherLevel: false }]);
     });
 

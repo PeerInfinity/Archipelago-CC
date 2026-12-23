@@ -31,6 +31,7 @@ import {
     instantiateTileGridLibraryEntry,
     instantiateTileGridLibraryEntryForSpecs,
     instantiateAtlasEntryForSpecs,
+    lockExit,
     validateTileGridLibraryEntry,
     tileGridLibraryEntryRefusal,
 } from './mazeLibraryEntry.js';
@@ -423,6 +424,8 @@ export const substrateRegistryEntry = Object.freeze({
         extract: tileGridPathExtractor,
         substrate: 'maze',
     }),
+    // The plan's lock on a door of a ready-made room (library or atlas), as `placeFromRules` writes one in a generated room.
+    lockExit,
 });
 
 // Side-effect on import: register the maze substrate so any caller
