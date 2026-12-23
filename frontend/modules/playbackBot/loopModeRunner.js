@@ -146,6 +146,16 @@ export class LoopModeRunner {
         this._noYield = new Set();
         this._lastPlan = null;
         this._replans = 0;
+        // ⛓ THE RUN (BOT-STOP-START; ⚖ the maintainer 2026-12-23, bd61fad4: "Build it now"). Every start and stop begins a new
+        // run number; a step deferred behind a flush (a promise: not cancellable like the timer) goes on only in the run
+        // that made it. A Stop and a new Start while one was pending left two plan chains running.
+        this._run = 0;
+    }
+
+    /** `fn`, to be called later, wrapped so it runs only while this same run is active (see `_run`). */
+    _inThisRun(fn) {
+        const run = this._run;
+        return (...args) => { if (this._active && this._run === run) fn(...args); };
     }
 
     isActive() { return this._active; }
@@ -157,6 +167,7 @@ export class LoopModeRunner {
     /** Start playing loops; `{once: true}` plays exactly one (the bot's Step). */
     start({ once = false } = {}) {
         if (this._active) return;
+        this._run += 1;
         this._active = true;
         this._freshLoopMana = null;
         this._once = once;
@@ -172,6 +183,7 @@ export class LoopModeRunner {
     stop() {
         const wasActive = this._active;
         this._active = false;
+        this._run += 1;
         this._clearWait();
         if (this._timer) clearTimeout(this._timer);
         this._timer = null;
@@ -216,8 +228,7 @@ export class LoopModeRunner {
             }
         };
         const until = now() + ANSWER_WAIT_MS;
-        const step = () => {
-            if (!this._active) return;
+        const step = this._inThisRun(() => {
             if (!owes() || now() >= until) { then(); return; }
             this._timer = setTimeout(() => {
                 this._timer = null;
@@ -225,7 +236,7 @@ export class LoopModeRunner {
                 if (flush && typeof flush.then === 'function') flush.then(step, step);
                 else step();
             }, ANSWER_POLL_MS);
-        };
+        });
         step();
     }
 
@@ -510,9 +521,9 @@ export class LoopModeRunner {
             if (why) this._status(`loop ${this._loops} ended early (${why}): ${plan.reason}`);
             // Deferred: the out-of-mana reset publishes BEFORE loops pauses itself. And planned only once the
             // worker's snapshot holds this loop's check — planned at once, the same check came round again.
-            const next = () => { this._timer = setTimeout(() => { this._timer = null; this._runLoop(); }, 0); };
+            const next = this._inThisRun(() => { this._timer = setTimeout(() => { this._timer = null; this._runLoop(); }, 0); });
             const flush = d.flush?.();
-            const answered = () => this._whenAnswered(next);
+            const answered = this._inThisRun(() => this._whenAnswered(next));
             if (flush && typeof flush.then === 'function') flush.then(answered, answered);
             else answered();
         };
@@ -522,8 +533,7 @@ export class LoopModeRunner {
             if (!this._active) return;
             this._freshLoopMana = null; // a queue that ran to its end was played
             if (!substrate) { ended(); return; }
-            const decide = () => {
-                if (!this._active) return;
+            const decide = this._inThisRun(() => {
                 let next = null;
                 try {
                     next = this._continuation(substrate, gameState, plan);
@@ -539,7 +549,7 @@ export class LoopModeRunner {
                 shown = this._progressText(plan, loopState, gameState);
                 this._status(shown);
                 loopState.resumeProcessing?.();
-            };
+            });
             const flush = d.flush?.();
             if (flush && typeof flush.then === 'function') flush.then(decide, decide);
             else decide();
