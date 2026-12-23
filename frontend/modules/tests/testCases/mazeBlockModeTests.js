@@ -249,12 +249,17 @@ async function playbackIntoAnotherGame(testController) {
         if (steps.length < 2) return testController.getOverallResult();
         refillMana();
         const moves = [];
-        const heard = (d) => moves.push(d?.newRegion);
+        // A `resync` is no move: each embedded game that gets ready has the player's room announced again.
+        let announced = 0;
+        const heard = (d) => { if (d?.resync) announced += 1; else moves.push(d?.newRegion); };
         testController.eventBus.subscribe('gameState:regionChanged', heard);
         let stops = 0;
         try {
             const actions = [...stepsToActions(steps), ...back];
             panel.getPlaybackController().replayActions(actions, { departureExitId: exit.exit_id, instant, onStopped: () => { stops += 1; } });
+            // One such announcement on purpose, so that every run has it: at normal speed it comes while the recording plays.
+            testController.eventBus.publishAs('iframe:appReady', { iframeId: 'another-game-is-ready', timestamp: Date.now() }, 'iframeAdapter');
+            testController.reportCondition(`${how}: premise, the room was announced again`, announced > 0);
             const out = await eventually(testController, () => readCurrentRegion() === OMSI_TEST_REGION && !panel._replayDriver, `${how}: out, and the playback is over`, 15000);
             testController.assertEqual(`${how}: out, and the playback is over`, true, !!out);
             await new Promise((r) => { setTimeout(r, 1000); }); // the rest would play in this time

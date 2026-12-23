@@ -695,6 +695,18 @@ describe.each([
     expect([log, p.message]).toEqual([['player A>B', 'queue B>D'], expect.stringMatching(OUT)]);
   });
 
+  it.each(['B', 'D'])('a room announced again (`resync`, %s) while it plays is no move: it plays on and out', (announced) => {
+    record('RRRRRRR');
+    noMazes();
+    newLoop();
+    run(300);
+    expect(p._replayDriver).not.toBeNull();
+    gs.eventBus.publish('gameState:regionChanged', { newRegion: announced, oldRegion: null, resync: true }, 'gameState');
+    expect(p._replayDriver).not.toBeNull();
+    run(6000);
+    expect([log, p.message]).toEqual([['player A>B', 'queue B>D'], expect.stringMatching(OUT)]);
+  });
+
   it('a new loop while it plays, and a move between two rooms that are not shown here, do what they did', () => {
     record('RRRRRRR');
     noMazes();
