@@ -21,7 +21,7 @@ const stackOf = (rules) => Object.values(payloadOf(rules).obstacleLib).find((e) 
 const STACKED = LEVELS.filter((L) => stackOf(levelRules(playthroughRules(), L)));
 
 describe('the big levels', () => {
-    it('there are some, one with two locks on one cell, and each packs', () => {
+    it('there are some, a cell with stacked locks among them, and each packs', () => {
         expect(LEVELS.length).toBeGreaterThan(0);
         expect(STACKED.length).toBeGreaterThan(0);
         for (const L of LEVELS) expect(() => packS9(levelRules(playthroughRules(), L), S20_FEATURES), L).not.toThrow();
