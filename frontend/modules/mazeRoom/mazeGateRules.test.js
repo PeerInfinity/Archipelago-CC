@@ -127,6 +127,23 @@ describe('a gate that can never open', () => {
         expect(row({ items: { i: [6, or(NEVER, has('P'))] }, arrivals: [0] }).exits.B).toContain('P');
     });
 
+    /** Seventeen ways with one gate each and one with two; `rule` on the seventeen. The gates stand in a row, the last way is longer. */
+    const manyWays = (rule) => {
+        const at = (x, y) => ({ x, y });
+        const width = 19;
+        return gateRulesOf({
+            payload: { width, height: 4, tiles: [...Array(width).fill(0), ...Array(17).fill(0), 1, 0, ...Array(17).fill(0), 1, 0, ...Array(width).fill(0)] },
+            exits: [{ id: 'B', ...at(0, 3), leaves: true }], entrance: at(0, 0), arrivals: [],
+            items: [...Array.from({ length: 17 }, (_, x) => ({ name: `i${x}`, ...at(x, 1), rule })),
+                { name: 'k', ...at(18, 1), rule: has('K1') }, { name: 'l', ...at(18, 2), rule: has('K2') }],
+        }).exits.get('B');
+    };
+    /** ⛔ MUTANT: `least` puts no way last (`late` is 0). */
+    it('more ways than are kept, all but the longest never: the target asks for that one', () => {
+        expect(text(manyWays(NEVER).rule).match(/K\d/g).sort()).toEqual(['K1', 'K2']);
+        expect(manyWays(NEVER).ways).toEqual([['k', 'l']]);
+    });
+
     it('it changes nothing where another way leads round it', () => {
         const at = (x, y) => ({ x, y });
         const out = gateRulesOf({
@@ -251,8 +268,14 @@ describe('through the export', () => {
             atlas.regions[at].locations[0].access_rule = has('Typed');
             return deriveExportAtlas(atlas, record.library.entries, record.overlay).atlas.regions[at].exits.find((e) => e.exit_id === 'B').access_rule;
         };
-        const { rules } = rulesJsonOf({ record: () => linking(false) }, {}, { compileRegionAtlas });
-        expect(reach(rules.preset_sidecars['1'].r.playable_payload, room.entrance).has('5,1')).toBe(true);
+        // …and no gate of its own stands there, though the author gave it a rule; a linked one has it
+        const exported = (x) => {
+            const record = linking(x);
+            record.overlay.rooms[0].rules = { 'exit:X': has('Own') };
+            return rulesJsonOf({ record: () => record }, {}, { compileRegionAtlas }).rules.preset_sidecars['1'].r.playable_payload;
+        };
+        expect([exported(false), exported(true)].map((p) => p.obstacles.map(key))).toEqual([[], ['2,0']]);
+        expect(reach(exported(false), room.entrance).has('5,1')).toBe(true);
         expect(ruleB(linking(false))).toEqual(has('Typed'));
         expect(ruleB(linking(true))).toBeUndefined();
     });

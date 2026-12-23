@@ -22,7 +22,8 @@ import { smallestSets } from './mazeRuleSets.js';
 
 const FALSE = Object.freeze({ rule: 'False_' });
 const NEIGHBOURS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-/** Ways kept to one target: a room with more keeps the ones with the fewest gates, which only makes a rule stricter. */
+/** Ways kept to one target: a room with more keeps the ones with the fewest gates, those with a gate that never opens last. That
+ * only makes a rule stricter, and never "never". */
 const MAX_WAYS = 16;
 
 /** Can `rule` never hold, whatever is held: `False_`, one inside an `And`, an `Or` of nothing else, too few left of an `AtLeast`. */
@@ -40,10 +41,11 @@ const setOf = (bits) => { let size = 0; for (let b = bits; b > 0n; b &= b - 1n) 
 const union = (a, b) => ((a.bits | b.bits) === a.bits ? a : setOf(a.bits | b.bits));
 const without = (s, g) => (g !== null && (s.bits >> BigInt(g)) & 1n ? setOf(s.bits ^ (1n << BigInt(g))) : s);
 const numbersOf = ({ bits }) => { const out = []; for (let b = bits, g = 0; b > 0n; b >>= 1n, g += 1) if (b & 1n) out.push(g); return out; };
-/** The sets none of the others is part of, the smallest first. */
-function least(sets) {
+/** The sets none of the others is part of, the smallest first; the ones with a gate of `dead` after all others. */
+function least(sets, dead = 0n) {
     const out = [];
-    for (const s of [...sets].sort((a, b) => a.size - b.size)) {
+    const late = (s) => ((s.bits & dead) === 0n ? 0 : 1);
+    for (const s of [...sets].sort((a, b) => late(a) - late(b) || a.size - b.size)) {
         if (out.some((o) => (o.bits & s.bits) === o.bits)) continue;
         out.push(s);
         if (out.length === MAX_WAYS) break;
@@ -114,6 +116,13 @@ function asked({ payload, exits, items, entrance, arrivals }, gated) {
     }
     const beside = places.map((cells, p) => [...new Set(cells.flatMap(next).map((c) => placeOf.get(c)))].filter((q) => q !== p));
 
+    const home = at(entrance);
+    const starts = [...new Set([entrance, ...arrivals].map(at))];
+
+    // Ways with a gate that never opens are kept last. The ones shut by their own rule are enough: where another way with
+    // gates that open leads to the target, a gate that never opens only for what lies before it is behind one of those.
+    const deadBits = [...shut].reduce((bits, n) => bits | (1n << BigInt(n)), 0n);
+
     /** The least sets of gates on the ways from `start` to each place, its own included. An exit ends the way. */
     const waysFrom = (start) => {
         const first = placeOf.get(start);
@@ -126,7 +135,7 @@ function asked({ payload, exits, items, entrance, arrivals }, gated) {
                 if (q === first) continue;
                 const had = ways.get(q) ?? [];
                 const own = passing(places[q][0]);
-                const now = least([...had, ...ways.get(p).map((s) => union(s, own))]);
+                const now = least([...had, ...ways.get(p).map((s) => union(s, own))], deadBits);
                 if (sameSets(had, now)) continue;
                 ways.set(q, now);
                 queue.add(q);
@@ -134,9 +143,7 @@ function asked({ payload, exits, items, entrance, arrivals }, gated) {
         }
         return ways;
     };
-    const home = at(entrance);
-    const from = new Map([entrance, ...arrivals].map((s) => [at(s), null]));
-    for (const start of from.keys()) from.set(start, waysFrom(start));
+    const from = new Map(starts.map((start) => [start, waysFrom(start)]));
 
     /** The gates on the ways from `start` to `cell`, or null: no way, or none is needed. */
     const waysBetween = (start, ways, cell, own) => {
@@ -150,7 +157,7 @@ function asked({ payload, exits, items, entrance, arrivals }, gated) {
     const askedOn = (here, own, asks) => least(here.flatMap((set) => {
         const others = without(set, own);
         const gatesOnIt = numbersOf(others);
-        if (gatesOnIt.some((g) => shut.has(g))) return [];
+        if ((others.bits & deadBits) !== 0n) return [];
         return gatesOnIt.reduce((way, g) => both(way, asks[g]), [others]);
     }));
     const waysTo = (cell, own, asks) => {
