@@ -42,9 +42,10 @@ export const SOLVE_DEMOS = Object.freeze({
 
 /**
  * Where a demo starts and what it walks to, read off the map document → `{ok: true, level, spawn: {x, y}, goal}`
- * or `{ok: false, why}`. `goal` is the page's `walkTo` goal.
+ * or `{ok: false, why}`. `goal` is the page's `walkTo` goal. `returnSpawns`: the table of the rooms the page plays
+ * (`playedMapDocument.playedReturnSpawns`; default: the document's own).
  */
-export function solveDemoStage(mapDoc, id) {
+export function solveDemoStage(mapDoc, id, returnSpawns = returnSpawnTable(mapDoc)) {
     const demo = SOLVE_DEMOS[id];
     if (!demo) return { ok: false, why: `no solve demo '${id}' (known: ${Object.keys(SOLVE_DEMOS).join(', ')})` };
     const size = mapDoc?.tile_size;
@@ -54,7 +55,7 @@ export function solveDemoStage(mapDoc, id) {
     const door = (room.entities ?? []).find((e) => Number(e.attrs?.to) === demo.from);
     const exit = (room.entities ?? []).find((e) => e.x === demo.exit.x && e.y === demo.exit.y);
     if (!door || !exit) return { ok: false, why: `level ${demo.level} lacks its door from ${demo.from} or its exit` };
-    const spawn = returnSpawnTable(mapDoc).get(returnKey(demo.level, ...tile(door)));
+    const spawn = returnSpawns.get(returnKey(demo.level, ...tile(door)));
     if (!spawn) return { ok: false, why: `level ${demo.level}'s door from ${demo.from} has no return spawn` };
     return { ok: true, level: demo.level, spawn: { x: spawn.x, y: spawn.y },
         goal: { kind: 'exit', level: demo.level, tiles: [tile(exit)] } };
