@@ -42,6 +42,10 @@ const DOORS = Object.freeze({ L2: { x: 64, y: 0 }, L4: { x: 128, y: 48 }, L11: {
 export const GHOST = Object.freeze(['hasSword', 'hasSpear', 'hasGhostSword']);
 const SWIM = 'canSwim';
 
+const THROUGH = Object.freeze({ items: [...GHOST, SWIM], breaks: true });
+/** Where L111's door lands the player. */
+const LANDING = Object.freeze({ new: EXIT, old: at(16, 64) });
+
 const FROM_L111 = [['right', 7]];
 const IDLE_60 = [['none', 60]];
 /** Every direction on the exit tile, then down and every direction on the tile under it, never leaving and re-entering the exit. */
@@ -102,6 +106,13 @@ export const L3_WEST_ARMS = Object.freeze([
     ...solve('L2-L4-sword', FROM_L2, 'L4', 4, { items: ['hasSword'], breaksSouth: true }),
     ...solve('L2-L11-sword', FROM_L2, 'L11', 11, { items: ['hasSword'], breaksSouth: true }),
     ...solve('L11-L2-sword', FROM_L11, 'L2', 2, { items: ['hasSword'], breaksSouth: true }),
+    // the crossings between the west exit and the room, the solver's own, with the rule's items: no leg of the leg list crosses the rock now
+    ...solve('L2-L111', FROM_L2, 'L111', 111, THROUGH), ...solve('L4-L111', FROM_L4, 'L111', 111, THROUGH),
+    ...both('L111-L2', (room) => ({ boot: LANDING[room], solver: DOORS.L2, crossings: [[3, 2]], ...THROUGH })),
+    ...both('L111-L4', (room) => ({ boot: LANDING[room], solver: DOORS.L4, crossings: [[3, 4]], ...THROUGH })),
+    // the flash panel's own spot for a move the app makes into the west exit (the raw map's landing): in the new room it is inside the rock
+    { id: 'panel-landing', boot: at(16, 64), steps: ['right', 'left', 'down', 'up', 'right+down', 'left+up'].map((k) => [k, 20]), crossings: [] },
+    { id: 'panel-landing-ghost', items: GHOST, boot: at(16, 64), steps: [['left', 2], ['tap', 'left'], ['none', 14], ['left', 30]], crossings: [[3, 111]], breaks: true },
     { id: 'pole-dash', items: ['hasSword'], boot: PATH.new, breaksSouth: true,
         steps: [...dashes('right', 2), ['to', 56, 104], ...dashes('right', 1), ['to', 104, 104]], crossings: [] },
     { id: 'path-dash', items: ['hasSword'], boot: at(48, 32), steps: [...dashes('down', 1), ['to', 56, 104], ['to', 72, 104]], crossings: [] },
