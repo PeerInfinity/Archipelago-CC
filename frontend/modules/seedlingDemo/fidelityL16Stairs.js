@@ -9,6 +9,9 @@
  *   · `down-up-down`     L17 → L16 → right → L17
  *   · `L17-to-L15`       L17 → L16 → west along row 7 → up → L15
  *   · `L15-to-L17`       L15 → L16 → down → right along row 7 → L17
+ *   · `L15-to-L17-wait<n>`  the same keys, after standing still for n ticks on the L16 landing (10 and 20), and `-wait40-return`:
+ *                        40 ticks there, back up to L15, down again and straight on to L17. No item, no Swim (rules-l0-rock-west,
+ *                        for ⚖ the maintainer 2026-12-22 "Keep it free. Swim shouldn't be required. Test it first.")
  *   · `pit-fall`         from L16's east side, no weapon, rope uncut, into a pit, L17, its stairs and back into L16 on row 7
  *                        (`route`: waypoints `[level, x, y]`, driven on the model into held keys; the last waypoint of a
  *                        room is held until the room is left). L17's three Bobs meet the fall. The model and the game part
@@ -46,11 +49,19 @@ const WALKS = [
     walk('L17-to-L15', L17_LANDING, 136, [['left', 0, 100], ['up', 98, 136]], [[17, 16], [16, 15]]),
     walk('L15-to-L17', L15_LANDING, 125, [['up', 0, 7], ['down', 7, 52], ['right', 52, 125]], [[15, 16], [16, 17]]),
 ];
+/** `L15-to-L17` after `wait` ticks on L16's landing. */
+const downAfter = (wait) => [['up', 0, 7], ['down', 7 + wait, 52 + wait], ['right', 52 + wait, 125 + wait]];
+const WAITS = [
+    ...[10, 20].map((n) => walk(`L15-to-L17-wait${n}`, L15_LANDING, 125 + n, downAfter(n), [[15, 16], [16, 17]])),
+    walk('L15-to-L17-wait40-return', L15_LANDING, 179, [['up', 0, 7], ['left', 47, 54], ['up', 54, 61], ['down', 61, 106], ['right', 106, 179]],
+        [[15, 16], [16, 15], [15, 16], [16, 17]]),
+];
 const stand = (tile, room, rocks) => ({ id: `stand-${tile.join('-')}-${room}-rocks-${rocks}`, boot: { level: 16, x: tile[0] * 16, y: tile[1] * 16 },
     ticks: room === 'no-walls' ? 60 : 240, inputs: [], crossings: [], room, rocks, hit: room === 'no-walls' && rocks === 'broken' });
 
 export const L16_STAIRS_ARMS = Object.freeze([
     ...WALKS.flatMap((w) => [{ ...w, items: [] }, { ...w, id: `${w.id}-sword`, items: ['hasSword'] }]),
+    ...WAITS,
     { id: 'pit-fall', boot: { level: 16, x: 144, y: 32 }, room: 'delivered', crossings: [[16, 17], [17, 16]], hit: true, heldTo: 'first-hit',
         route: [[16, 168, 56], [16, 200, 56], [17, 56, 56], [17, 40, 56], [16, 96, 120]] },
     { id: 'pit-landing', boot: { level: 17, x: 112, y: 32 }, room: 'delivered', crossings: [[17, 16], [16, 15]],
