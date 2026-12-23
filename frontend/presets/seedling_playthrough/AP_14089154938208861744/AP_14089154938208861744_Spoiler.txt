@@ -25,7 +25,6 @@ Seals Required:                  16
 
 Locations:
 
-L0 flag 1: breakablerock@288,176 cleared: L0 flag 1: breakablerock@288,176 cleared
 L0 flag 4: breakablerock@80,112 cleared: L0 flag 4: breakablerock@80,112 cleared
 Level 010 - Sword: Progressive Sword
 Level 011 - Chest: Seal
@@ -132,7 +131,6 @@ Playthrough:
   Level 086 - Chest: Seal
 }
 2: {
-  L0 flag 1: breakablerock@288,176 cleared: L0 flag 1: breakablerock@288,176 cleared
   L0 flag 4: breakablerock@80,112 cleared: L0 flag 4: breakablerock@80,112 cleared
   L16 flag 0: rope@32,16 cleared: L16 flag 0: rope@32,16 cleared
   Level 017 - Chest: Seal

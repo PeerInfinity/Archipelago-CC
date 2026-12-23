@@ -108,8 +108,8 @@
         "name": "level_0__r7c6",
         "exits": [
           {
-            "name": "level_0__r7c6 -> level_0__r11c19",
-            "connected_region": "level_0__r11c19",
+            "name": "level_0__r7c6 -> level_0__r11c18",
+            "connected_region": "level_0__r11c18",
             "access_rule": {
               "rule": "Or",
               "children": [
@@ -210,58 +210,6 @@
         ],
         "locations": [
           {
-            "name": "L0 flag 1: breakablerock@288,176 cleared",
-            "id": null,
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Progressive Sword"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Ghost Spear"
-                  }
-                },
-                {
-                  "rule": "Has",
-                  "args": {
-                    "item_name": "Fire"
-                  }
-                }
-              ]
-            },
-            "item": {
-              "name": "L0 flag 1: breakablerock@288,176 cleared",
-              "player": 1,
-              "advancement": true,
-              "type": "Event"
-            },
-            "locked": true,
-            "event": true,
-            "event_id": "flag:L0:1",
-            "event_kind": "game_state",
-            "obstacle": {
-              "level": 0,
-              "tag": 1,
-              "class": "breakablerock",
-              "x": 288,
-              "y": 176
-            },
-            "action": {
-              "verb": "broken by a sword strike",
-              "item": "hasSword"
-            },
-            "side": "level_0__r7c6",
-            "across": [
-              "level_0__r11c19"
-            ]
-          },
-          {
             "name": "L0 flag 4: breakablerock@80,112 cleared",
             "id": null,
             "access_rule": {
@@ -315,66 +263,38 @@
           }
         ]
       },
-      "level_0__r11c19": {
-        "name": "level_0__r11c19",
+      "level_0__r11c18": {
+        "name": "level_0__r11c18",
         "exits": [
           {
-            "name": "level_0__r11c19 -> level_0__r7c6",
+            "name": "level_0__r11c18 -> level_0__r7c6",
             "connected_region": "level_0__r7c6",
             "access_rule": {
-              "rule": "And",
+              "rule": "Or",
               "children": [
                 {
-                  "rule": "Or",
-                  "children": [
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Progressive Sword"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Fire"
-                      }
-                    }
-                  ]
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Progressive Sword"
+                  }
                 },
                 {
-                  "rule": "Or",
-                  "children": [
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Progressive Sword"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "Ghost Spear"
-                      }
-                    },
-                    {
-                      "rule": "Has",
-                      "args": {
-                        "item_name": "L0 flag 1: breakablerock@288,176 cleared"
-                      }
-                    }
-                  ]
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Ghost Spear"
+                  }
+                },
+                {
+                  "rule": "Has",
+                  "args": {
+                    "item_name": "Fire"
+                  }
                 }
               ]
             }
           },
           {
-            "name": "level_0__r11c19 -> level_12__r0c19",
+            "name": "level_0__r11c18 -> level_12__r0c19",
             "connected_region": "level_12__r0c19",
             "access_rule": {
               "rule": "True_"
@@ -901,13 +821,10 @@
             }
           },
           {
-            "name": "level_12__r0c19 -> level_0__r11c19",
-            "connected_region": "level_0__r11c19",
+            "name": "level_12__r0c19 -> level_0__r11c18",
+            "connected_region": "level_0__r11c18",
             "access_rule": {
-              "rule": "Has",
-              "args": {
-                "item_name": "L0 flag 1: breakablerock@288,176 cleared"
-              }
+              "rule": "True_"
             }
           },
           {
@@ -15282,17 +15199,6 @@
         "type": null,
         "max_count": 1
       },
-      "L0 flag 1: breakablerock@288,176 cleared": {
-        "name": "L0 flag 1: breakablerock@288,176 cleared",
-        "id": null,
-        "groups": [
-          "Event"
-        ],
-        "classification": "progression",
-        "event": true,
-        "type": "Event",
-        "max_count": 1
-      },
       "L0 flag 4: breakablerock@80,112 cleared": {
         "name": "L0 flag 4: breakablerock@80,112 cleared",
         "id": null,
@@ -15792,7 +15698,6 @@
       "Ghost Sword Fusion": 1,
       "Fire Wand Fusion": 1,
       "The Seed": 1,
-      "L0 flag 1: breakablerock@288,176 cleared": 1,
       "L0 flag 4: breakablerock@80,112 cleared": 1,
       "L12 flag 7: magicallock@32,864 cleared": 1,
       "L12 flag 12: bosslock@32,864 cleared": 1,
@@ -15867,7 +15772,7 @@
   },
   "region_atlas": {
     "1": {
-      "atlas_id": "seedling-3261ca25",
+      "atlas_id": "seedling-b5163ead",
       "game": "seedling",
       "map_document": "seedling-map.json"
     }
@@ -15992,11 +15897,11 @@
               }
             },
             {
-              "exit_id": "level_0__r11c19 -> level_12__r0c19",
+              "exit_id": "level_0__r11c18 -> level_12__r0c19",
               "x": 19,
               "y": 11,
               "side": null,
-              "exitName": "level_0__r11c19 -> level_12__r0c19",
+              "exitName": "level_0__r11c18 -> level_12__r0c19",
               "targetRegion": "level_12__r0c19",
               "targetExitId": null,
               "isTeleporter": true,
@@ -16134,9 +16039,9 @@
               "id": "atlas_gate_0"
             },
             {
-              "x": 18,
+              "x": 17,
               "y": 11,
-              "id": "rock_18_11~L0 flag 1: breakablerock@288,176 cleared"
+              "id": "rock_17_11"
             },
             {
               "x": 7,
@@ -16409,8 +16314,8 @@
               "color": "#7a6a55",
               "memory": true
             },
-            "rock_18_11": {
-              "id": "rock_18_11",
+            "rock_17_11": {
+              "id": "rock_17_11",
               "name": "rock (sword or spear or fire)",
               "kind": "rock",
               "clear_set": [],
@@ -16421,14 +16326,23 @@
               ],
               "struck_from": {
                 "fire": [
-                  "17,11,N",
-                  "17,11,E",
-                  "17,11,S",
-                  "17,11,W"
+                  "16,11,N",
+                  "16,11,E",
+                  "16,11,S",
+                  "16,11,W",
+                  "18,11,N",
+                  "18,11,E",
+                  "18,11,S",
+                  "18,11,W",
+                  "16,12,N",
+                  "16,12,E",
+                  "16,12,S",
+                  "16,12,W"
                 ]
               },
-              "at": "18,11",
-              "color": "#7a6a55"
+              "at": "17,11",
+              "color": "#7a6a55",
+              "memory": true
             },
             "rock_5_7": {
               "id": "rock_5_7",
@@ -16477,37 +16391,6 @@
               "display": {
                 "mode": "tree"
               }
-            },
-            "rock_18_11~L0 flag 1: breakablerock@288,176 cleared": {
-              "id": "rock_18_11~L0 flag 1: breakablerock@288,176 cleared",
-              "name": "rock (sword or spear or fire): L0 flag 1: breakablerock@288,176 cleared",
-              "kind": "rock",
-              "clear_set": [
-                [
-                  "L0 flag 1: breakablerock@288,176 cleared"
-                ]
-              ],
-              "struck_by": [
-                "sword",
-                "spear",
-                "fire"
-              ],
-              "struck_from": {
-                "fire": [
-                  "17,11,N",
-                  "17,11,E",
-                  "17,11,S",
-                  "17,11,W"
-                ]
-              },
-              "at": "18,11",
-              "color": "#7a6a55",
-              "events": [
-                {
-                  "name": "L0 flag 1: breakablerock@288,176 cleared",
-                  "side": "level_0__r7c6"
-                }
-              ]
             },
             "rock_5_7~L0 flag 4: breakablerock@80,112 cleared": {
               "id": "rock_5_7~L0 flag 4: breakablerock@80,112 cleared",
@@ -16891,7 +16774,7 @@
               "level_0__r2c13",
               "level_0__r6c5",
               "level_0__r7c6",
-              "level_0__r11c19"
+              "level_0__r11c18"
             ],
             "rows": [
               "...............A....",
@@ -16905,7 +16788,7 @@
               "CCCCCCCCC...........",
               "CCCCCCCC..CCCCCC....",
               "....CCC..CCC..CC....",
-              "....CCCCCCCCCCCCCC.D",
+              "....CCCCCCCCCCCCC.DD",
               "..CCCCC.CCCCCCC.C...",
               "..CCCCC..CCCCCCCCC..",
               "..CCCC....CCCCCCCC..",
@@ -16928,16 +16811,16 @@
                 "x": 16,
                 "y": 16
               },
-              "level_0__r11c19": {
-                "x": 19,
+              "level_0__r11c18": {
+                "x": 18,
                 "y": 11
               }
             },
             "links": {
-              "level_0__r11c19>level_0__r7c6": "level_0__r11c19 -> level_0__r7c6",
+              "level_0__r11c18>level_0__r7c6": "level_0__r11c18 -> level_0__r7c6",
+              "level_0__r7c6>level_0__r11c18": "level_0__r7c6 -> level_0__r11c18",
               "level_0__r2c13>level_0__r7c6": "level_0__r2c13 -> level_0__r7c6",
               "level_0__r6c5>level_0__r7c6": "level_0__r6c5 -> level_0__r7c6",
-              "level_0__r7c6>level_0__r11c19": "level_0__r7c6 -> level_0__r11c19",
               "level_0__r7c6>level_0__r2c13": "level_0__r7c6 -> level_0__r2c13",
               "level_0__r7c6>level_0__r6c5": "level_0__r7c6 -> level_0__r6c5"
             }
@@ -16959,7 +16842,7 @@
         "substrate": "maze",
         "shared_world": "level_0"
       },
-      "level_0__r11c19": {
+      "level_0__r11c18": {
         "substrate": "maze",
         "shared_world": "level_0"
       },
@@ -19394,12 +19277,12 @@
           },
           "exits": [
             {
-              "exit_id": "level_12__r0c19 -> level_0__r11c19",
+              "exit_id": "level_12__r0c19 -> level_0__r11c18",
               "x": 0,
               "y": 5,
               "side": null,
-              "exitName": "level_12__r0c19 -> level_0__r11c19",
-              "targetRegion": "level_0__r11c19",
+              "exitName": "level_12__r0c19 -> level_0__r11c18",
+              "targetRegion": "level_0__r11c18",
               "targetExitId": null,
               "isTeleporter": true,
               "atlas_exit_id": "out_teleporter_0_80",
@@ -87534,14 +87417,13 @@
             }
           },
           "new_accessible_locations": [
-            "L0 flag 1: breakablerock@288,176 cleared",
             "L0 flag 4: breakablerock@80,112 cleared",
             "L16 flag 0: rope@32,16 cleared",
             "Level 017 - Chest",
             "Level 036 - Chest"
           ],
           "new_accessible_regions": [
-            "level_0__r11c19",
+            "level_0__r11c18",
             "level_0__r6c5",
             "level_1",
             "level_12__r0c19",
@@ -87618,27 +87500,6 @@
         "1": {
           "new_inventory_details": {
             "base_items": {
-              "L0 flag 1: breakablerock@288,176 cleared": 1
-            },
-            "resolved_items": {
-              "L0 flag 1: breakablerock@288,176 cleared": 1
-            }
-          },
-          "new_accessible_locations": [],
-          "new_accessible_regions": [],
-          "sphere_locations": [
-            "L0 flag 1: breakablerock@288,176 cleared"
-          ]
-        }
-      }
-    },
-    {
-      "type": "state_update",
-      "sphere_index": "1.2",
-      "player_data": {
-        "1": {
-          "new_inventory_details": {
-            "base_items": {
               "L0 flag 4: breakablerock@80,112 cleared": 1
             },
             "resolved_items": {
@@ -87655,7 +87516,7 @@
     },
     {
       "type": "state_update",
-      "sphere_index": "1.3",
+      "sphere_index": "1.2",
       "player_data": {
         "1": {
           "new_inventory_details": {
@@ -87688,7 +87549,7 @@
     },
     {
       "type": "state_update",
-      "sphere_index": "1.4",
+      "sphere_index": "1.3",
       "player_data": {
         "1": {
           "new_inventory_details": {
@@ -87709,7 +87570,7 @@
     },
     {
       "type": "state_update",
-      "sphere_index": "1.5",
+      "sphere_index": "1.4",
       "player_data": {
         "1": {
           "new_inventory_details": {

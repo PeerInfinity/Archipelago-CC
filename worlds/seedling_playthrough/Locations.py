@@ -30,7 +30,6 @@ class LocationData:
 
 
 location_table: Dict[str, LocationData] = {
-    "L0 flag 1: breakablerock@288,176 cleared": LocationData("level_0__r7c6", "L0 flag 1: breakablerock@288,176 cleared", None, True, extra_attributes={"event_id": "flag:L0:1", "event_kind": "game_state", "obstacle": {"level": 0, "tag": 1, "class": "breakablerock", "x": 288, "y": 176}, "action": {"verb": "broken by a sword strike", "item": "hasSword"}, "side": "level_0__r7c6", "across": ["level_0__r11c19"]}),
     "L0 flag 4: breakablerock@80,112 cleared": LocationData("level_0__r7c6", "L0 flag 4: breakablerock@80,112 cleared", None, True, extra_attributes={"event_id": "flag:L0:4", "event_kind": "game_state", "obstacle": {"level": 0, "tag": 4, "class": "breakablerock", "x": 80, "y": 112}, "action": {"verb": "broken by a sword strike", "item": "hasSword"}, "side": "level_0__r7c6", "across": ["level_0__r6c5"]}),
     "Level 010 - Sword": LocationData("level_10", "Level 010 - Sword", 30000000, False),
     "Level 011 - Chest": LocationData("level_11__r4c2", "Level 011 - Chest", 30000001, False),

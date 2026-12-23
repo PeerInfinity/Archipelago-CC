@@ -181,9 +181,9 @@
  *      (17,11). L12's `teleporter@0,80` still lands at (288,176), now free floor beside `teleporter@304,176` → L12, so
  *      a bare player steps right and is back in L12. The rock still closes the one-tile corridor of row 11: the
  *      `tree@256,144` stands above its new tile and the `pole@272,192` below. The door's generated region re-keys
- *      (`level_0__r11c19` → `level_0__r11c18`) and the rock's event name follows its placement
- *      (`L0 flag 1: breakablerock@272,176 cleared`; the flag and the event id stay). Game witness:
- *      `fixtures/l0rock-witness/` (`fidelityL0Rock.js`).
+ *      (`level_0__r11c19` → `level_0__r11c18`), and `L0 flag 1: breakablerock@288,176 cleared` leaves the rules: a rock
+ *      has an event only where a landing is inside it, and none is inside this one now. The game still writes the
+ *      flag. Game witness: `fixtures/l0rock-witness/` (`fidelityL0Rock.js`).
  *
  * ── ⛔ WHERE THIS APPLIES, AND WHERE IT DOES NOT ─────────────────────────────
  *

@@ -49,7 +49,6 @@ ITEMPOOL_COUNTS: Dict[str, int] = {
 
 # Locked placements - items that must be placed via place_locked_item
 LOCKED_PLACEMENTS: Dict[str, str] = {
-    "L0 flag 1: breakablerock@288,176 cleared": "L0 flag 1: breakablerock@288,176 cleared",
     "L0 flag 4: breakablerock@80,112 cleared": "L0 flag 4: breakablerock@80,112 cleared",
     "L11 flag 0: chest@32,48 cleared": "L11 flag 0: chest@32,48 cleared",
     "L12 flag 4: bosslock@416,240 cleared": "L12 flag 4: bosslock@416,240 cleared",
@@ -182,7 +181,6 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
     # Canonical item placements - where items belong in the "vanilla" game
     # Used by exporter to distinguish canonical placements from always-locked items
     canonical_placements: ClassVar[Dict[str, str]] = {
-        "L0 flag 1: breakablerock@288,176 cleared": "L0 flag 1: breakablerock@288,176 cleared",
         "L0 flag 4: breakablerock@80,112 cleared": "L0 flag 4: breakablerock@80,112 cleared",
         "Level 010 - Sword": "Progressive Sword",
         "Level 012 - Witch": "Progressive Sword",
@@ -281,7 +279,6 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
     # Original seed placements - actual item placements from the original seed generation
     # Used by _place_original_items() to reproduce exact original item placement
     original_seed_placements: ClassVar[Dict[str, str]] = {
-        "L0 flag 1: breakablerock@288,176 cleared": "L0 flag 1: breakablerock@288,176 cleared",
         "L0 flag 4: breakablerock@80,112 cleared": "L0 flag 4: breakablerock@80,112 cleared",
         "Level 010 - Sword": "Progressive Sword",
         "Level 012 - Witch": "Progressive Sword",
@@ -380,7 +377,6 @@ class SeedlingPlaythroughWorld(RuleWorldMixin, World):
     # Canonical placement advancement status - for items with mixed classifications
     # True = progression, False = useful/filler. Used to select correct item copy during placement.
     canonical_placement_advancements: ClassVar[Dict[str, bool]] = {
-        "L0 flag 1: breakablerock@288,176 cleared": True,
         "L0 flag 4: breakablerock@80,112 cleared": True,
         "Level 010 - Sword": True,
         "Level 011 - Chest": True,

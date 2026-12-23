@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "atlas_id": "seedling-570f47e8",
+  "atlas_id": "seedling-ee892e00",
   "game": "seedling",
   "name": "Seedling — the honest playthrough (rules v1)",
   "description": "GENERATED — do not edit. One region per level for all 116 levels, sub-regions and their crossing rules computed by the Phase-5a reachability analyzer over seedlingSemantics' transcription, with seedlingPlaythroughOverlay supplying the item rulings the transcription refuses and the physics model's own pixel masks supplying the building outlines. Every link is ONE-WAY, because the game has exactly one transition primitive and it is a one-way jump. Regenerate with scripts/procgen/make-seedling-playthrough-rules.mjs.",
-  "provenance": { "generator": "region-marking-tool", "content_hash": "570f47e8" },
+  "provenance": { "generator": "region-marking-tool", "content_hash": "ee892e00" },
   "tile_space": { "tile_size": 16, "map_source": "ogmo-extract", "map_document": "seedling-map.json" },
   "regions": [
     {
@@ -69,7 +69,7 @@
           "kind": "teleporter",
           "exit_tiles": [[19,11]],
           "entrance_tile": [19,11],
-          "sub_region": "r11c19"
+          "sub_region": "r11c18"
         },
         {
           "exit_id": "in_L1_64_112",
@@ -90,7 +90,7 @@
           "kind": "teleporter",
           "exit_tiles": [[18,11]],
           "entrance_tile": [18,11],
-          "sub_region": "r11c19"
+          "sub_region": "r11c18"
         },
         {
           "exit_id": "in_L13_64_144",
@@ -131,35 +131,19 @@
       "locations": [],
       "annotations": { "rules_source": "analyzer" },
       "subgraph": {
-        "sub_regions": ["r2c13","r6c5","r7c6","r11c19"],
+        "sub_regions": ["r2c13","r6c5","r7c6","r11c18"],
         "internal_exits": [
           {
-            "from": "r11c19",
+            "from": "r11c18",
             "to": "r7c6",
-            "bidirectional": false,
+            "bidirectional": true,
             "source": "analyzer",
             "access_rule": {
-              "rule": "And",
+              "rule": "Or",
               "children": [
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    { "rule": "Has", "args": { "item_name": "Fire" } }
-                  ]
-                },
-                {
-                  "rule": "Or",
-                  "children": [
-                    { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                    { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                    {
-                      "rule": "Has",
-                      "args": { "item_name": "L0 flag 1: breakablerock@288,176 cleared" }
-                    }
-                  ]
-                }
+                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
+                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
+                { "rule": "Has", "args": { "item_name": "Fire" } }
               ]
             }
           },
@@ -197,20 +181,6 @@
                     }
                   ]
                 }
-              ]
-            }
-          },
-          {
-            "from": "r7c6",
-            "to": "r11c19",
-            "bidirectional": false,
-            "source": "analyzer",
-            "access_rule": {
-              "rule": "Or",
-              "children": [
-                { "rule": "Has", "args": { "item_name": "Progressive Sword" } },
-                { "rule": "Has", "args": { "item_name": "Ghost Spear" } },
-                { "rule": "Has", "args": { "item_name": "Fire" } }
               ]
             }
           },
