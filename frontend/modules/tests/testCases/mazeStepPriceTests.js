@@ -3,8 +3,8 @@
  * 2026-12-23, 105c8f91-6c5a-499e-9758-f5bd3821dc75; a recording that plays: e4774c5f-dcdb-4c6c-a5d6-64a007179d10).
  *
  *   maze-steps-cost-the-same — two rooms, a tile costs 7 in the first and 20 in the second. The first is left through the same exit
- *     by key presses, by the real Play button, by the Playback Bot, by a Bot block, and by the recording at normal speed and on
- *     Instant: each time its steps are paid at its own price, with its own experience.
+ *     by key presses, by the Playback Bot, by a Bot block, and by the recording at normal speed and on Instant: each time its steps
+ *     are paid at its own price, with its own experience. The real Play button, which picks its own exit, pays the same price.
  *
  *   maze-explore-out-of-mana — the real Explore button in a Manual block until the mana is gone: a new loop, the player at the
  *     start, and nothing walks or pays any more.
@@ -22,6 +22,21 @@ const NEXT = WANTED.to;
 const KEYS = WAY[ROOM];
 const [TILE, NEXT_TILE] = [7, 20];
 const COST = KEYS.length * TILE;
+/** The exit the Play button takes from the entrance, and the steps to it. */
+const PLAY_WAY = { to: 'region_3_2', steps: 4 };
+
+/** The Play section open while `use(button)` runs, with the button of `selector` in it. */
+async function withPlayButton(tc, p, what, selector, use) {
+    const wasOpen = p().expandedSections.has('play');
+    p().expandedSections.add('play');
+    p().render();
+    const button = p().rootElement.querySelector(selector);
+    tc.reportCondition(`${what} can be pressed`, !!button && !button.disabled);
+    try { await use(button); } finally {
+        if (!wasOpen) p().expandedSections.delete('play');
+        p().render();
+    }
+}
 
 const prices = (rules) => {
     for (const [room, tile] of [[ROOM, TILE], [NEXT, NEXT_TILE]]) {
@@ -35,27 +50,21 @@ const quiet = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 const sameCost = (tc) => inLoopWorld(tc, 'maze-steps-cost-the-same', async (rig) => {
     const { gs, p, loops, press, start } = rig;
-    const WANT = `${COST} mana, XP ${COST} and 0`;
-    const out = async (how) => {
-        const there = await tc.pollForCondition(() => gs.getCurrentRegion() === NEXT && p().currentRegionId === NEXT, `${how}: in the next room`, 25000, 10);
+    const out = async (how, { to, steps } = { to: NEXT, steps: KEYS.length }) => {
+        const there = await tc.pollForCondition(() => gs.getCurrentRegion() === to && p().currentRegionId === to, `${how}: in the next room`, 25000, 10);
         p()._visualizer.stop();
         tc.reportCondition(`${how}: in the next room`, !!there);
         await quiet(300); // the arrival costs nothing
-        tc.assertEqual(`${how}: ${KEYS.length} steps at ${TILE}, paid in the room they were made in`, WANT, paid(gs));
+        tc.assertEqual(`${how}: ${steps} steps at ${TILE}, paid in the room they were made in`, `${steps * TILE} mana, XP ${steps * TILE} and 0`, paid(gs));
     };
     const begin = (how, mode, at = ROOM) => { gs.regionXP.clear(); return start(how, [mode, 'manual'], at); };
 
     if (await begin('key presses', 'manual')) { press(KEYS); await out('key presses'); }
     if (await begin('the Play button', 'manual')) {
-        const wasOpen = p().expandedSections.has('play');
-        p().expandedSections.add('play');
-        p().render();
-        const button = p().rootElement.querySelector('.playback-control-bar-button-play');
-        tc.reportCondition('the Play button can be pressed', !!button && !button.disabled);
-        button?.click();
-        await out('the Play button');
-        if (!wasOpen) p().expandedSections.delete('play');
-        p().render();
+        await withPlayButton(tc, p, 'the Play button', '.playback-control-bar-button-play', async (button) => {
+            button?.click();
+            await out('the Play button', PLAY_WAY);
+        });
     }
     if (await begin('the Playback Bot', 'manual')) {
         const bot = p().getPlaybackController();
@@ -89,9 +98,7 @@ const exploreOut = (tc) => inLoopWorld(tc, 'maze-explore-out-of-mana', async ({ 
         gs.currentMana = steps * TILE - 1;
         const loop = gs.getLoopResetCount();
         const entrance = `${p().state.player_pos.x},${p().state.player_pos.y}`;
-        const button = p().rootElement.querySelector('.maze-room-explore-btn');
-        tc.reportCondition('Explore can be pressed', !!button && !button.disabled);
-        button?.click();
+        await withPlayButton(tc, p, 'Explore', '.maze-room-explore-btn', async (button) => button?.click());
         const over = await tc.pollForCondition(() => gs.getLoopResetCount() > loop, 'the mana runs out and a new loop begins', 15000, 10);
         tc.reportCondition('the mana runs out and a new loop begins', !!over);
         const said = () => `${gs.getLoopResetCount() - loop} new loop, at ${p().currentRegionId} ${p().state.player_pos.x},${p().state.player_pos.y}, `
@@ -145,8 +152,8 @@ const tooDear = (tc) => inLoopWorld(tc, 'maze-playback-dearer-than-the-mana', as
 registerTest({
     id: 'maze-steps-cost-the-same',
     name: 'Maze in Loop mode: a step costs the same, whoever makes it',
-    description: 'A generated maze world, two rooms with different prices. The first is left by key presses, the Play button, the Playback Bot, a Bot '
-        + 'block and the recording at normal speed and on Instant: each time the same mana, and the experience goes to that room.',
+    description: 'A generated maze world, two rooms with different prices. The first is left by key presses, the Playback Bot, a Bot block and the '
+        + 'recording at normal speed and on Instant: each time the same mana, its experience to that room. The Play button pays the same price.',
     testFunction: sameCost,
     category: 'Maze crossing gate',
     enabled: false,

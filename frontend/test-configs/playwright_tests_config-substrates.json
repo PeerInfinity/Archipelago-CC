@@ -898,7 +898,7 @@
             "id": "maze-steps-cost-the-same",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "step-charge1: the same world, Loop mode on: two rooms at 7 and 20 a tile: the first is left by keys, the Play button, the Playback Bot, a Bot block and the recording (normal and Instant): each time the same mana, its experience to that room. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+            "_comment": "step-charge1: the same world, Loop mode on: two rooms at 7 and 20 a tile: the first is left by keys, the Playback Bot, a Bot block and the recording (normal and Instant): each time the same mana, its experience to that room; the Play button pays the same price. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
         },
         {
             "id": "maze-explore-out-of-mana",
