@@ -16,7 +16,7 @@ import { installCloudberryGenerator } from '../cloudberryDemo/cloudberryGenerati
 import { cloudberryTestGenerator } from '../cloudberryDemo/cloudberryTestGenerator.js';
 import { nodePackIo } from '../contentPacks/nodePackIo.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { ROOM_SETTINGS_KEY } from './openedRooms.js';
+import { recordedRoomSettingsOf, ROOM_SETTINGS_KEY } from './openedRooms.js';
 import { prepareRunFromState } from './presetRun.js';
 import * as presetDefs from './presetDefs.js';
 import { ProcgenPipelineUI } from './procgenPipelineUI.js';
@@ -132,6 +132,7 @@ describe('the settings in the file', () => {
         expect(settingsIn(worlds.flash_seedling.file)).toBeUndefined();
         const entry = substrateRegistry.get('noiz2sa');
         expect(settingsIn(worlds.noiz2sa.file).noiz2sa).toEqual(entry.defaultProcgenParams);
+        expect(recordedRoomSettingsOf([{ cell: {}, substrate: 'noiz2sa' }], {})[ROOM_SETTINGS_KEY].noiz2sa).toEqual(entry.defaultProcgenParams);
     });
 
     it.each([

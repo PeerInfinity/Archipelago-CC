@@ -42,7 +42,8 @@ export function roomRulesFromFile(region_id, fileRegion, placements) {
 /** The settings of a kind, out of the config: every one, the defaults too. */
 function settingsOf(entry, config) {
     const defaults = entry.defaultProcgenParams ?? {};
-    const from = config[entry.roomSettingsIn] ?? {};
+    // a run without `procgenParams` prices with the entry's defaults
+    const from = { ...(entry.roomSettingsIn === 'procgenParams' ? defaults : {}), ...config[entry.roomSettingsIn] };
     const keys = entry.roomSettingsIn === 'regionParams'
         ? Object.keys(entry.buildRegionParams({ params: defaults, mode: 'sphere' })) : Object.keys(defaults);
     return jsonCopy(Object.fromEntries(keys.filter((k) => from[k] !== undefined).map((k) => [k, from[k]])));
