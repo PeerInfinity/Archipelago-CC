@@ -44,7 +44,7 @@ def set_rules(world: "World") -> None:
 
     world.set_rule(
         multiworld.get_entrance("level_0__r7c6 -> level_0__r2c13", player),
-        Has('Progressive Swim', 2)
+        Has('Progressive Swim', 1)
     )
 
     world.set_rule(
