@@ -96,7 +96,7 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
             const at = landOf(c);
             const w = WAREHOUSE.get(c.target).world;
             // On an unowned seam cell the nearest owned cells may be two regions': there the landing must be the
-            // landing OBSTACLE the game puts the crossing on (L0's rocks, L71's shield lock, L112's rock lock), and the
+            // landing OBSTACLE the game puts the crossing on (L0's west rock, L71's shield lock, L112's rock lock), and the
             // panel's region is the arrival's until a step onto an owned cell crosses.
             const o = owner(c, at);
             if (o === null && w.sharedWorld && sharedWorldOwnerAt(w, at.x, at.y) === null && getObstacle(w, at.x, at.y)) seam += 1;
@@ -104,7 +104,8 @@ describe('tile-arrival-fix — play lands on the game\'s tile', () => {
             else if (!isFloor(w, at.x, at.y)) bad.push(`${c.exitName}: (${at.x},${at.y}) is not floor`);
         }
         expect(bad).toEqual([]);
-        expect(seam).toBe(5);
+        // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 5 -> 4, L12's door lands on open floor beside L0's east rock.
+        expect(seam).toBe(4);
     });
 
     it('mutant: play back to the first-exit pick (no tile, no region) misses G and the arrival region', () => {

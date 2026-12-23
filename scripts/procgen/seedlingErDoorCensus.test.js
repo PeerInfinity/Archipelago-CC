@@ -143,8 +143,9 @@ describe('census-seedling-er-doorways — the committed playthrough atlas', () =
     // ⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21): L101's stairs are free both ways (-2), and the LANDING one,
     //   L102 r5c9 -> L101 r4c9, was the landing-event row that goes (gatedLandingEvent 17 -> 16).
     // ⛓ rules-er-arrival-charges: L12 -> L5 (terrain), L17 -> L16 (event) and L16 -> L17 are free (-3).
+    // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): L12 -> L0 r11c18 lands beside the rock and is free, so its landing-event row goes (-1).
     it('(B) the gated cross-level AP exits are counted; the ones on a stairs doorway are named, each conjunct owned by rule', () => {
-        expect(c.gates).toMatchObject({ crossLevel: 320, gated: 61, gatedLandingEvent: 15, gatedLandingTerrain: 14 });
+        expect(c.gates).toMatchObject({ crossLevel: 320, gated: 60, gatedLandingEvent: 14, gatedLandingTerrain: 14 });
         expect(c.gates.apExitsWithNoConnection).toEqual([]);
         expect(c.gates.stairsRows.map((r) => `${r.apExit} ${r.owners.map((o) => o.owner).join('+')}`)).toEqual([
             // ⛓ rules-er-arrival-charges (⚖ the maintainer 2026-12-21, L5 "No new tiles", L16 "Free both ways"): the two LANDING rows
