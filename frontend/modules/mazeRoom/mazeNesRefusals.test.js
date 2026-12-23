@@ -355,6 +355,23 @@ describe('the NES view comes up at a region load, or is still being built', () =
         agreed('S');
     });
 
+    // Neither has a clock that would ask again: only the word that the ROM stands begins them.
+    it.each(['Build ROM', 'the view'].flatMap((by) => [[by, 'step', 'E'], [by, 'instant', 'EEEEEEE']]))('%s builds the ROM and the bot is asked for one %s meanwhile: it waits, and is made when the ROM stands', async (by, cmd, presses) => {
+        let built;
+        if (by === 'the view') { settings.view = 'js'; await enter('B'); settings.view = 'nes'; } else await enter('S');
+        nes.hold = new Promise((r) => { built = r; });
+        if (by === 'the view') { move({ targetRegion: 'S' }); await settle(); } else nes.views[0].buildRom();
+        const c = p.getPlaybackController();
+        c.walkTo({ kind: 'exit', name: 'to A' });
+        c[cmd]();
+        await settle(5000);
+        expect([at(), pressed(), p._visualizer.isPlayingRom()]).toEqual(['1,2', '', true]);
+        heard.length = 0;
+        built();
+        await settle(5000);
+        expect([pressed(), of('move'), said(), p._visualizer.isPlayingRom()]).toEqual([presses, cmd === 'step' ? [] : ['A'], [], false]);
+    });
+
     it('the queue\'s walk: leaving the room drops it with no answer (Loops hears of the move itself), and the NES view has none to give', async () => {
         const drive = () => { gs.setLoopModeActive(true); loops.currentAction = { ...MOVES[0], pathIndex: 0 }; loops.isProcessing = true; loops._beginDelegatedAction(); };
         const load = () => p.applyLoadedRegion({ region_id: 'B', world: worlds.B, arrivedFrom: null });
