@@ -141,7 +141,7 @@ let builder;
 let snapshotInterface;
 beforeAll(async () => {
   const { RegionBlockBuilder } = await import('./regionBlockBuilder.js');
-  builder = new RegionBlockBuilder({ visitedRegions: [], showAll: true, nextUID: 1, rootElement: null, displaySettings: { getSetting: () => undefined } });
+  builder = new RegionBlockBuilder({ visitedRegions: [], showAll: true, nextUID: 1, rootElement: null, displaySettings: { getSetting: () => undefined }, staysInLevel: () => false });
   snapshotInterface = createSnapshotInterface(SNAPSHOT, STATIC);
 });
 

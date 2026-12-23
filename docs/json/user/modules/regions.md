@@ -43,7 +43,8 @@ With **Whole regions**:
 - A click on an exit or location acts on the part it belongs to, also when you are in another part of the level.
 - Going from part to part inside a level stays in one block. If you leave the level and come back, it gets a second one, with "(2)" after its name.
 - **Analyze Paths** looks at the part you can reach most directly. To analyze another part, choose **Subregions**.
-- To move from part to part, or to see what the way between them needs, turn on **Show Exits Inside a Region** or choose **Subregions**.
+- To see what the way between two parts needs, turn on **Show Exits Inside a Region**. A click on one of these exits doesn't move you. To move from part to part by a click, choose **Subregions**.
+- "Not reachable yet: ..." on a red exit or location means that its own rule is met, but you can't reach its part of the level yet. The line names that part.
 
 ## Controls
 

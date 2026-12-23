@@ -506,6 +506,12 @@ export class RegionUI {
     return this._fold.fold;
   }
 
+  /** Is `to` another part of `from`'s level, in a view that shows the level as one block? A click on such an exit doesn't move the player. */
+  staysInLevel(from, to) {
+    const fold = this.levelFold();
+    return from !== to && fold.keyOf(from) === fold.keyOf(to);
+  }
+
   /** `levelFold.js` `mostDirectPart` over the world as it is now. */
   mostDirectPart(parts) {
     const snapshot = stateManager.getLatestStateSnapshot();

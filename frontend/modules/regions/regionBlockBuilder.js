@@ -733,16 +733,25 @@ export class RegionBlockBuilder {
     const rows = parts.flatMap((part) => (part.data.exits ?? []).map((exitDef) => ({ part, exitDef })));
     const inner = this.showInnerExits() ? rows.filter((row) => isInner(row.exitDef)) : [];
     const usedOutside = navigationContext?.exitUsedFromHere;
-    this.addExitList(contentEl, 'Exits:', rows.filter((row) => !isInner(row.exitDef)), usedOutside ? [usedOutside] : [],
+    this.addExitList(contentEl, 'Exits:', rows.filter((row) => !isInner(row.exitDef)), usedOutside ? [usedOutside] : [], partNames.size > 1,
       snapshot, snapshotInterface, useColorblind, uid, isDiscoveryModeActive, discoverySettings);
     if (inner.length > 0) {
-      this.addExitList(contentEl, INSIDE_HEADING, inner, navigationContext?.innerExitsUsed ?? [],
+      this.addExitList(contentEl, INSIDE_HEADING, inner, navigationContext?.innerExitsUsed ?? [], true,
         snapshot, snapshotInterface, useColorblind, uid, isDiscoveryModeActive, discoverySettings);
     }
   }
 
-  /** One list of exits under its heading. `rows`: [{ part, exitDef }]; `usedExits`: the names the path went through. */
-  addExitList(contentEl, heading, rows, usedExits, snapshot, snapshotInterface, useColorblind, uid, isDiscoveryModeActive,
+  /** Why an exit or a location of a whole level is red though its own rule is met: its part can't be reached. */
+  partNotReachableLine(partName) {
+    const line = document.createElement('div');
+    line.classList.add('part-not-reachable');
+    line.style.marginTop = '4px';
+    line.textContent = `Not reachable yet: ${partName}`;
+    return line;
+  }
+
+  /** One list of exits under its heading. `rows`: [{ part, exitDef }]; `usedExits`: the names the path went through; `ofParts`: is this the block of a level with several parts? */
+  addExitList(contentEl, heading, rows, usedExits, ofParts, snapshot, snapshotInterface, useColorblind, uid, isDiscoveryModeActive,
     discoverySettings) {
     const exitsHeader = document.createElement('h4');
     exitsHeader.textContent = heading;
@@ -865,6 +874,9 @@ export class RegionBlockBuilder {
         }
 
         exitWrapper.appendChild(headerRow);
+        if (ofParts && exitAccessible && !regionIsReachable && !showAsPlaceholder) {
+          exitWrapper.appendChild(this.partNotReachableLine(regionName));
+        }
 
         // Apply classes and styling
         li.classList.toggle('accessible', isTraversable);
@@ -888,12 +900,15 @@ export class RegionBlockBuilder {
         exitWrapper.style.borderRadius = '4px';
         exitWrapper.style.padding = '8px 12px';
         exitWrapper.style.margin = '4px 0';
-        exitWrapper.style.cursor = isTraversable && connectedRegionName && !showAsPlaceholder ? 'pointer' : 'default';
+        // ⚖ the maintainer 2026-12-23 (0b5e9d81): no travel by a click on an exit between two parts of a whole level
+        const isClickable = isTraversable && connectedRegionName && !showAsPlaceholder
+          && !this.regionUI.staysInLevel(regionName, connectedRegionName);
+        exitWrapper.style.cursor = isClickable ? 'pointer' : 'default';
         exitWrapper.style.display = 'block';
         exitWrapper.style.transition = 'all 0.2s ease';
         
         // Add hover effect for traversable exits
-        if (isTraversable && connectedRegionName && !showAsPlaceholder) {
+        if (isClickable) {
           exitWrapper.addEventListener('mouseenter', () => {
             exitWrapper.style.transform = 'translateX(4px)';
             exitWrapper.style.boxShadow = '0 2px 4px rgba(0,0,0,0.2)';
@@ -1031,6 +1046,7 @@ export class RegionBlockBuilder {
             locAccessible = false;
           }
         }
+        const locRuleMet = locAccessible;
         locAccessible = regionIsReachable && locAccessible;
 
         const locChecked = snapshot.checkedLocations?.includes(locationDef.name) ?? false;
@@ -1152,6 +1168,9 @@ export class RegionBlockBuilder {
         }
         headerRow.appendChild(statusIndicator);
         locationWrapper.appendChild(headerRow);
+        if (parts.length > 1 && locRuleMet && !regionIsReachable && !locChecked && !showAsPlaceholder) {
+          locationWrapper.appendChild(this.partNotReachableLine(regionName));
+        }
 
         // Apply classes and styling
         li.classList.toggle('accessible', locAccessible && !locChecked);

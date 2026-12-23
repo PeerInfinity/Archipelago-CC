@@ -104,6 +104,8 @@ const switches = (tc) => inSplitWorld(tc, async ({ ctx, regions, groups, setShow
     await is(`"Whole regions": ${folded} blocks, ${level} among them, no inner exits`, () => names().length === folded && names().includes(level) && inside() === 0);
     innerBox().click();
     await is(`"Show Exits Inside a Region" on: ${level} lists them`, () => inside() === 1);
+    const innerRow = [...block(level).querySelectorAll('.exit-wrapper')].at(-1); // the inner exits are the last list
+    tc.assertEqual(`… and a click on one doesn't move the player: it is no button`, 'default', innerRow.style.cursor);
     tc.assertEqual('… and the setting is on', true, await ctx.getSetting(SETTING('showInnerExits')));
     choose('parts');
     await is(`"Subregions": ${regions.size} blocks, one per part`, () => names().length === regions.size && !names().includes(level) && parts.every((p) => names().includes(p)));

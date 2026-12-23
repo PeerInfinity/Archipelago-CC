@@ -8,7 +8,7 @@
  *
  * Mutants (each red): inner exits listed with the switch off; an outer exit left out; the header green by the first part
  * only; an exit's or a check's click sent to the first part; checks counted twice; "Subregions" folding; a second visit
- * merged into the first; `navigateToRegion` of a part finding no block; the fold kept over a load.
+ * merged into the first; an inner exit that takes a click; `navigateToRegion` of a part finding no block; the fold kept over a load.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fakeDocument, el, installGlobals, FakeEl } from '../commonUI/cssSelectorDom.testkit.js';
@@ -215,6 +215,17 @@ describe('clicks go to the exact part', () => {
     expect(w.moves[0]).toEqual(['user:regionMove', expect.objectContaining({ sourceRegion: 'level_1__a', exitName: 'level_1__b -> level_2', targetRegion: 'level_2' })]);
   });
 
+  it('an exit between two parts takes no click and doesn\'t look clickable; an outer one does; in "Subregions" both do', () => {
+    load(SPLIT()); settings.showInnerExits = true; walk('level_0', 'level_1__a');
+    const looks = (b, name) => { const e = exitRow(b, name); return [e.style.cursor, Object.keys(e.handlers ?? {})]; };
+    const clickable = ['pointer', ['mouseenter', 'mouseleave', 'click']];
+    expect(looks(block('level_1'), 'level_1__a -> level_1__b')).toEqual(['default', []]);
+    expect(exitRow(block('level_1'), 'level_1__a -> level_1__b').textContent).toContain('Available');
+    expect(looks(block('level_1'), 'level_1__b -> level_2')).toEqual(clickable);
+    settings.wholeRegions = false; walk('level_0', 'level_1__a');
+    expect(looks(block('level_1__a'), 'level_1__a -> level_1__b')).toEqual(clickable);
+  });
+
   it('a check of another part: that part\'s region', () => {
     load(SPLIT()); walk('level_0', 'level_1__a');
     click(block('level_1').querySelectorAll('.location-wrapper').find((l) => l.textContent.includes('Check B')));
@@ -303,5 +314,44 @@ describe('mostDirectPart', () => {
     expect(mostDirectPart(parts, world)).toBe('p3');
     expect(mostDirectPart(parts, { ...world, openExitsOf: () => [], isReachable: (n) => n === 'p2' })).toBe('p2');
     expect(mostDirectPart(parts, { ...world, openExitsOf: () => [] })).toBe('p1');
+  });
+});
+
+describe('"Not reachable yet": why an item is red though its own rule is met', () => {
+  const LINE = 'Not reachable yet: level_1__b';
+  const lines = () => ui.regionsContainer.querySelectorAll('.part-not-reachable').map((l) => [l.parentElement.classList.contains('exit-wrapper') ? 'exit' : 'check', l.textContent]);
+  const no = { value: false };
+
+  it('on the exits and checks of a part that can\'t be reached, and on no others', () => {
+    load(SPLIT(), { unreachable: ['level_1__b'] }); showAll();
+    expect(lines()).toEqual([['exit', LINE], ['check', LINE]]);
+    expect(exitRow(block('level_1'), 'level_1__b -> level_2').textContent).toContain(LINE);
+    load(SPLIT()); ui.renderAllRegions();
+    expect(lines()).toEqual([]);
+  });
+
+  it('not where the item\'s own rule is not met, and not on a checked location', () => {
+    const world = SPLIT();
+    world.get('level_1__b').exits[2].access_rule = no;
+    world.get('level_1__b').locations[0].access_rule = no;
+    load(world, { unreachable: ['level_1__b'] }); showAll();
+    expect(lines()).toEqual([]);
+    load(SPLIT(), { unreachable: ['level_1__b'], checked: ['Check B'] }); ui.renderAllRegions();
+    expect(lines()).toEqual([['exit', LINE]]);
+  });
+
+  it('not in "Subregions", and not in the block of a level that is one region', () => {
+    load(SPLIT(), { unreachable: ['level_1__b', 'level_2'] }); settings.wholeRegions = false; showAll();
+    expect(lines()).toEqual([]);
+    settings.wholeRegions = true; ui.renderAllRegions();
+    expect(lines()).toEqual([['exit', LINE], ['check', LINE]]);
+  });
+
+  it('not on a "???" item: it would name an undiscovered part', () => {
+    load(SPLIT(), { unreachable: ['level_1__b'] }); ui.isDiscoveryModeActive = true; w.discovered = new Set(['level_1__a']);
+    ui.discoverySettings.undiscoveredDisplay = 'placeholder';
+    showAll();
+    expect(block('level_1').textContent).toContain('???');
+    expect(ui.regionsContainer.textContent).not.toContain('level_1__b');
   });
 });
