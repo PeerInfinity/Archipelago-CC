@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import '../mazeRoom/mazeRoomLibrary.js';
 import '../textAdventureSubstrateWrapper/textAdventureSubstrateWrapperLibrary.js';
 import { buildRulesJson, deserializeGrid, serializeGrid, finalizeTopDown, getRegionExits, rebuildEnvelopeFromRulesJson } from './procgenPipelineEngine.js';
-import { createWorld, setTile, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
+import { createState, createWorld, getExitAt, INPUT_E, INPUT_N, INPUT_S, setTile, step, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
+import { mazeSpawn } from '../mazeRoom/mazeArrival.js';
 import { addFreeRow, lockExit } from '../mazeRoom/mazeLibraryEntry.js';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { addWaysBack, MOST_ROWS } from './waysBack.js';
@@ -204,6 +205,7 @@ describe('a row of free floor for a room cut in parts', () => {
             if (c === '#') setTile(world, x, y, TILE_WALL);
             if (c === 'L') world.obstacles.set(`${x},${y}`, 'shut');
             if (c === 'i') world.items.set(`${x},${y}`, 'Lamp');
+            if (c === 'E') world.exits.set('cave', { exit_id: 'cave', x, y, side: 'S', exitName: 'cave', targetRegion: 'Cave', targetExitId: null });
         }));
         const others = Array.from({ length: ways }, (_, i) => `Shed ${i + 1}`);
         const plain = (name, exits) => [name, { region_id: name, playable_payload: createWorld(4, 4, { exits: exits.map((e, i) => ({ exit_id: e.name, x: i, y: 0, targetRegion: e.connected_region })) }), extracted_rules: { exits: [] } }];
@@ -237,6 +239,23 @@ describe('a row of free floor for a room cut in parts', () => {
         expect(JSON.stringify([[...world.items], [...world.exits.values()].map((e) => [e.x, e.y])])).toBe(things);
         expect(step()).toEqual({ locks: 0, added: 0, rows: 0, unfit: [] });
         expect(world.height).toBe(3);
+    });
+
+    it('an exit on the old bottom border still leads out, also from the new row, and whoever comes in by it can walk on', () => {
+        const { world, step: repair } = cellar(['..L.i', '.EL..']);
+        expect(repair()).toMatchObject({ rows: 1 });
+        const cave = world.exits.get('cave');
+        expect([cave.x, cave.y, world.height]).toEqual([1, 1, 3]);
+        const walks = [[INPUT_N, 0, 1], [INPUT_S, 0, -1], [INPUT_E, -1, 0]]; // the lock is on the fourth side
+        for (const [input, dx, dy] of walks) {
+            const beside = { ...createState(world), player_pos: { x: cave.x + dx, y: cave.y + dy } };
+            const { x, y } = step(world, beside, input, new Map()).player_pos;
+            expect(getExitAt(world, x, y)?.exit_id).toBe('cave');
+        }
+        const { spawnAt } = mazeSpawn(world, { exit_id: 'cave' }, 'Cellar');
+        expect(spawnAt).toEqual({ x: cave.x, y: cave.y });
+        const inside = { ...createState(world), player_pos: { ...spawnAt } };
+        expect(step(world, inside, INPUT_S, new Map()).player_pos).toMatchObject({ x: cave.x, y: 2 });
     });
 
     it('a room without closed parts gets none', () => {

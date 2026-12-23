@@ -69,12 +69,17 @@ function floorOf(world) {
     const cellOf = (key) => { const [x, y] = key.split(',').map(Number); return at(x, y); };
     const exits = new Set([...world.exits.values()].map((e) => at(e.x, e.y)));
     const locks = new Set([...(world.obstacles?.keys() ?? [])].map(cellOf));
+    const near = new Map(); // the floor doesn't change while it is read
     const beside = (cell) => {
+        const known = near.get(cell);
+        if (known) return known;
         const x = cell % width;
         const y = (cell - x) / width;
-        return [[x, y + 1], [x, y - 1], [x + 1, y], [x - 1, y]]
+        const cells = [[x, y + 1], [x, y - 1], [x + 1, y], [x - 1, y]]
             .filter(([i, j]) => i >= 0 && j >= 0 && i < width && j < height && tiles[at(i, j)] === 0)
             .map(([i, j]) => at(i, j));
+        near.set(cell, cells);
+        return cells;
     };
     const stops = (cell) => exits.has(cell) || locks.has(cell);
     // `without`: a cell that isn't passed either.
