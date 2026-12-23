@@ -114,14 +114,15 @@ import RuleTreeEditor from '../apworldEditor/ruleTreeEditor.js';
 import {
     DEFAULT_MAZE_BIOME, DIRECTED_ANCHOR_TRIES, MAZE_BIOME_NAMES, MAZE_DEFAULTS,
     MazeRoomEditor, PALETTE_TYPES,
-    SOURCES, agreementWithPayload, applyDirective, applyEdits, certifyInto, describeState,
+    SOURCES, agreementWithPayload, applyEdits, certifyInto, describeState,
     framesForActions, generateStep, generateWithDirectives, labCatalogue,
     labPayload, labReadoutIdentity, labUrlFields,
-    convertedFromOfState, levelOfPayload, loadPayload, openEditSession, planFrames, projectSession,
+    convertedFromOfState, levelOfPayload, loadPayload, planFrames, projectSession,
     readLabParams,
     savedLevelOf, skeletonCatalogue, stepFromParams, withConvertedFrom, writeLabParams,
     DEFAULT_WALL_MAZE_BIOME, WALL_MAZE_KNOBS, generateWallMaze, wallMazeOfState, wallMazeStatsLine,
 } from './mazeLab.js';
+import { ATTEMPT_UNDO_TEXTS, arrive, attemptOn, noEditsText, redoCountOf, redoOn, undoOn } from './mazeLabAttemptUndo.js';
 import { describePresetLink, openPresetRegion } from './mazeLabPreset.js';
 import { seedlingLinkFor, seedlingOriginOf } from './mazeSeedlingLink.js';
 /**
@@ -427,6 +428,8 @@ export function main() {
      * yesterday's presses onto today's room.
      */
     let session = null;
+    /** The ATTEMPT that UNDO took back last, for REDO (`mazeLabAttemptUndo`), or null. */
+    let takenBack = null;
     /** ⛓ `procgenCore/editorView`'s mount, alive only while the EDIT arm is. */
     let tool = null;
     let message = '';
@@ -675,11 +678,11 @@ export function main() {
      * is this page editing* and one moment at which the op list is allowed to
      * reset.
      */
-    const adopt = (next) => {
-        state = next;
-        session = openEditSession(state, { adapter: labEditAdapter });
-        state = projectSession(state, session);
-        return state;
+    const put = (at) => { ({ state, session, takenBack } = at); return state; };
+    const adopt = (next) => put(arrive(next, { adapter: labEditAdapter }));
+    /** The EDIT tool's session: always the current one, so the armed tool and the clip outlive an UNDO of an ATTEMPT. */
+    const toolSession = {
+        apply: (op) => session.apply(op), ops: () => session.ops(), record: () => session.record(),
     };
 
     /** ⛓ THE SESSION CHANGED — put its three answers back on the state. ⛔ The
@@ -772,15 +775,17 @@ export function main() {
         label: 'UNDO one edit',
         key: 'u',
         run: () => {
-            if (!session.undo()) {
+            const undone = undoOn({ state, session, takenBack }, { adapter: labEditAdapter });
+            if (undone === null) {
                 say('nothing to undo — this level carries no manual edit');
                 render();
                 return;
             }
-            sync();
+            put(undone.at);
             lastSolve = null;
             clearPlay();
-            say('undid one edit — UNDO is the FOLD over a shorter list, not a stack pop, so '
+            say(undone.attempt ? ATTEMPT_UNDO_TEXTS.undone(undone.attempt)
+                : 'undid one edit — UNDO is the FOLD over a shorter list, not a stack pop, so '
                 + 'the level is byte-identical to one that never had it. Still UNCERTIFIED '
                 + '(nothing has solved the world on screen)');
             render();
@@ -796,15 +801,17 @@ export function main() {
         id: REDO_COMMAND_ID,
         label: 'REDO one edit',
         run: () => {
-            if (!session.redo()) {
+            const redone = redoOn({ state, session, takenBack }, { adapter: labEditAdapter });
+            if (redone === null) {
                 say('nothing to redo — no edit has been undone since the last one');
                 render();
                 return;
             }
-            sync();
+            put(redone.at);
             lastSolve = null;
             clearPlay();
-            say(`redid one edit — ${session.redoCount()} more can be redone. Still UNCERTIFIED`);
+            say(redone.attempt ? ATTEMPT_UNDO_TEXTS.redone(redone.attempt)
+                : `redid one edit — ${redoCountOf(redone.at)} more can be redone. Still UNCERTIFIED`);
             render();
         },
     };
@@ -1259,12 +1266,12 @@ export function main() {
             }
             const before = state.record;
             try {
-                adopt(applyDirective(state, {
+                put(attemptOn({ state, session, takenBack }, {
                     template: t.name,
                     params: values,
                     anchor: null,
                     bound: DIRECTED_ANCHOR_TRIES,
-                }, (state.directives ?? []).length));
+                }, { adapter: labEditAdapter }));
                 const d = state.directives[state.directives.length - 1];
                 const said = `${d.instance}: ${d.outcome}`
                     + (d.at ? ` at (${d.at.tx},${d.at.ty})` : '')
@@ -1800,7 +1807,7 @@ export function main() {
         $('editNote').textContent = (state.edits ?? []).length
             ? `${describeOps(state.edits.map((e) => e.op))}: `
                 + state.edits.map((e) => `#${e.n} ${e.description}`).join(' · ')
-            : 'no manual edits yet.';
+            : noEditsText(state);
         $('clipNote').textContent = tool?.clip
             ? `clip: ${tool.clip.w}x${tool.clip.h}`
                 + (clipWarnings(tool.clip).length
@@ -2575,8 +2582,8 @@ export function main() {
     };
 
     /**
-     * Shows a room that was just loaded. In EDIT the arm is mounted again, as a mode switch does it: the tool holds the
-     * session it was mounted on, and `adopt` has made a new one.
+     * Shows a room that was just loaded. In EDIT the arm is mounted again, as a mode switch does it, so the armed tool, a
+     * marked area and the clip of the room before don't come along.
      */
     const renderLoaded = () => {
         editFeature.ruleLock.drop(); // ⛓ F8: a draft belongs to the room it was made in
@@ -6068,7 +6075,7 @@ export function main() {
             ensureEditor();
             tool = mountEditorView({
                 canvas,
-                session,
+                session: toolSession,
                 adapter: labEditAdapter,
                 // ⛔ THE GEOMETRY STAYS THIS PAGE'S — `check-maze-lab` claim 5
                 //   computes the target cell independently and asserts the tile

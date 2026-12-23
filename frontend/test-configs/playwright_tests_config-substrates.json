@@ -721,6 +721,12 @@
             "_comment": "tile-maze-obstacle-events: on seedling_playthrough_maze, one obstacle of each kind the maze knows (struck rope or pole, struck rock, latching button, key-side lock, step-onto obstacle, pick-up cell; the smallest room of each, read off the live world) is opened with real key presses, its event collected; the room is left and re-entered and a fresh visit finds it open; then save, rules loaded again (none held), save loaded. Loads its own rules. Batch fast (on push, normal + bundled)."
         },
         {
+            "id": "maze-struck-poles-stay-lit",
+            "enabled": true,
+            "category": "Seedling atlas maze",
+            "_comment": "rules-pole-credits: on seedling_playthrough_maze, every light pole (read off the live world) is struck with real key presses, the two a button in another room also lights (L62 (7,12), L63 (4,5)) among them; the room is left and re-entered: each event reported once, the darktraps gone, the same after Reset Player and in a new loop. Loads its own rules and loads them again at the end. Batch fast (on push, normal + bundled)."
+        },
+        {
             "id": "maze-obstacle-memory-stays-open",
             "enabled": true,
             "category": "Seedling atlas maze",
@@ -1535,6 +1541,12 @@
             "enabled": true,
             "category": "Lab sets: maze",
             "_comment": "lab-maze-rule-locks. The hosted maze lab on the row's own library database (asserted absent): a lock with a rule placed and changed; a changed rule stops CLOSE, opening the other room and the SOURCE menu; the export asks for the item; the saved set pasted again has the lock. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-attempt-undo",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "maze-lab-attempt-undo. The hosted maze lab, single-room page, a room without things and one with a character: UNDO takes back a kept ATTEMPT and then the edits before it, REDO brings it back, its wall stands where a wall and floor were painted before, the armed tool then paints the room on screen, and the file holds that room. Frame put back. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-export-worker",

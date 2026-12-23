@@ -7,6 +7,8 @@ import { createEditSession } from '../procgenCore/editCore.js';
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { exportVerdictsOf } from './mazeAtlasDerivation.js';
 import { serializeMazeLevel } from './procgenMaze.js';
+import { agreementWithPayload, applyEdits, generateStep, generateWithDirectives, labPayload, loadPayload, projectSession, savedLevelOf } from './mazeLab.js';
+import { arrive, attemptOn, redoOn, undoOn } from './mazeLabAttemptUndo.js';
 import { MECHANISM_TOOLS } from './mazeLabMechanismTools.js';
 import { createLabFeatureTool } from './mazeLabFeatureTools.js';
 import { PLACES_LABEL, RULE_LOCK_FORM_TEXTS as T, RULE_LOCK_TOOL, createLabRuleLockTool, placesChoices, stillPlaced } from './mazeLabRuleLockTools.js';
@@ -310,5 +312,61 @@ describe('the lists beside the Item and Obstacle brushes (item 2)', () => {
         expect(ids('item', w, 'victory')).toContain('victory');
         expect(ids('obstacle', w, 'M')).toContain('M');
         expect(ids('obstacle', w, 'door_red')).not.toContain('M');
+    });
+});
+
+describe('beside ATTEMPT, on the single-room page', () => {
+    const [P, Q] = [[4, 5], [2, 3]];
+    const text = (v) => JSON.parse(JSON.stringify(v));
+    const lock = ([x, y], rule, more = {}) => ({ op: 'setRuleLock', x, y, rule, id: 'rule_lock_1', all: false, ...more });
+    const press = (at, op) => { expect(at.session.apply(op).ok).toBe(true); return at; };
+    /** What the page's buttons do: `at` as it is after the edits. */
+    const attempt = (at) => {
+        const out = attemptOn(at, { template: 'wall-segment', params: { ori: 'h', len: 1 }, bound: 1, anchor: { tx: Q[0], ty: Q[1] } });
+        expect(out.state.directives.at(-1).outcome).toBe('KEPT');
+        return out;
+    };
+    const synced = (at) => ({ ...at, state: projectSession(at.state, at.session) });
+    const lockAt = (level, [x, y]) => { const o = level.obstacles.find((c) => c.x === x && c.y === y); return [o?.id, level.obstacleLib?.[o?.id]?.clear_rule]; };
+    /** What `?gen=` does with the file. */
+    const replay = (p) => {
+        const state = generateWithDirectives({
+            seed: p.seed, biome: p.biome, step: p.bounds.obstacleTarget, bounds: p.bounds, budget: p.budget, width: p.width, height: p.height, directed: p.directives,
+        });
+        return p.edits.length ? applyEdits(state, p.edits) : state;
+    };
+    const start = () => arrive(generateStep({ seed: 6, step: 0, width: 9, height: 7 }));
+
+    it.each([[false], [true]])('a changed rule survives a kept ATTEMPT, the save and the load (all tiles: %s)', (all) => {
+        const at = synced(press(press(start(), lock(P, has('Sword'))), lock(P, has('Bow', 2), { all })));
+        const kept = attempt(at);
+        const want = ['rule_lock_1', has('Bow', 2)];
+        expect(lockAt(savedLevelOf(kept.state.record), P)).toEqual(want);
+        const file = text(labPayload(kept.state));
+        expect(agreementWithPayload(file, replay(file)).differences).toEqual([]);
+        expect(lockAt(savedLevelOf(replay(file).record), P)).toEqual(want);
+        const loaded = arrive(loadPayload(file));
+        expect(lockAt(savedLevelOf(loaded.session.record()), P)).toEqual(want);
+    });
+
+    it('the open form: a changed rule stays over ATTEMPT, its UNDO and its REDO, and goes with the lock', () => {
+        let at = synced(press(start(), lock(P, has('Sword'))));
+        const t = armed();
+        t.opAt(at.session.record(), ...P);
+        t.selected.rule = has('Bow');
+        const draft = () => { const on = t.selectedIn(at.session.record()); return on && [on.changed, t.selected.rule]; };
+        const waits = [true, has('Bow')];
+        expect(draft()).toEqual(waits);
+        at = attempt(at);
+        expect(draft()).toEqual(waits);
+        at = undoOn(at).at; // the ATTEMPT
+        expect(draft()).toEqual(waits);
+        at = redoOn(at).at;
+        expect(draft()).toEqual(waits);
+        expect(at.session.apply(t.changeOp(at.session.record(), false)).ok).toBe(true);
+        expect(at.session.record().obstacleLib.rule_lock_1.clear_rule).toEqual(has('Bow'));
+        at.session.undo();
+        at = undoOn(undoOn(at).at).at; // the ATTEMPT, then the lock
+        expect(draft()).toBeNull();
     });
 });
