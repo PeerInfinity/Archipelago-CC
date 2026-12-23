@@ -248,3 +248,9 @@ export function gateRuleSentence(kind, name, { rule, ways }) {
     return gates.length === 1 ? `the gate on check ${quoted(gates)} stands in the way: ${target} now also asks for what opens it`
         : `${target} now also asks for what opens the gates on checks ${quoted(gates)}`;
 }
+
+export const GATE_NOTE_KIND = 'item_gate_in_the_way';
+
+/** REPORT's rows for a compile report's gate notes: `[kind] room: line`, as a compile report prints a note. */
+export const gateReportRows = (report) => (report?.maze_notes ?? []).filter((n) => n.kind === GATE_NOTE_KIND)
+    .map((n) => ({ severity: 'warn', kind: n.kind, text: `${n.region_id}: ${n.message}` }));

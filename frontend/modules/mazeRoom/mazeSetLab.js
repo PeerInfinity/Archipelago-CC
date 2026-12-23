@@ -31,6 +31,7 @@
  * driven that way.
  */
 
+import { gateReportRows } from './mazeGateRules.js';
 import { exitPocketRefusalOf } from './mazeExitPocket.js';
 import { classifyDocument } from '../presets/documentBundle.js';
 import { stampIdentity } from '../procgenCore/contentIdentity.js';
@@ -485,6 +486,8 @@ export function mazeSetBindings({
          * makes rather than a silence.
          */
         sourceKind: () => 'record',
+        /** The gates in the way, one row each: the REPORT box prints rows, and never the compile's own notes. */
+        reportRows: (_record, report) => gateReportRows(report?.report),
         drawRoomStill,
         /**
          * ⛓⛓⛓ **ADD ROOM, AND THE WHOLE OP IS THE BINDING'S** (EDITOR v3 E6b).

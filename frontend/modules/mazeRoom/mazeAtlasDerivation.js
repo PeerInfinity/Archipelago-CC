@@ -66,7 +66,7 @@ import {
 import { knockedBlocks, knockingItems } from './mazeForcedPush.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { derivationViewOf } from './mazeDerivedCopy.js';
-import { gateRuleSentence, gateRulesOf } from './mazeGateRules.js';
+import { GATE_NOTE_KIND, gateRuleSentence, gateRulesOf } from './mazeGateRules.js';
 import { hazardExportRules } from './mazeHazardRule.js';
 import { rulesWithoutLocalNames } from './mazeLibraryEntry.js';
 import {
@@ -802,7 +802,7 @@ function withGateRules(region, payload, overlay, origins, rules) {
         },
         more,
         notes: [['exit', more.exits], ['check', more.items]].flatMap(([kind, asks]) => [...asks].map(([id, m]) => ({
-            kind: 'item_gate_in_the_way', region_id: region.region_id, id, message: gateRuleSentence(kind, id, m),
+            kind: GATE_NOTE_KIND, region_id: region.region_id, id, message: gateRuleSentence(kind, id, m),
         }))),
     };
 }

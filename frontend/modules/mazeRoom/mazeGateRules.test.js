@@ -12,7 +12,7 @@ import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { deserializeMazeWorld } from './mazeRoomEngine.js';
 import { hazardReachCells } from './mazeHazardRule.js';
 import { deriveAtlasOf, deriveExportAtlas, emptyMazeOverlay, rulesJsonOf } from './mazeAtlasDerivation.js';
-import { gateRuleSentence, gateRulesOf, neverHolds } from './mazeGateRules.js';
+import { gateReportRows, gateRuleSentence, gateRulesOf, neverHolds } from './mazeGateRules.js';
 
 const NEVER = { rule: 'False_' };
 const has = (item_name) => ({ rule: 'Has', args: { item_name } });
@@ -249,6 +249,7 @@ describe('through the export', () => {
         const out = finish(STEP(KEYED));
         expect(ruleOfB(out)).toEqual(has('Key'));
         expect(notesOf(out)).toEqual(['the gate on check "loc0" stands in the way: exit "B" now also asks for what opens it']);
+        expect(gateReportRows(out.report)).toEqual([{ severity: 'warn', kind: 'item_gate_in_the_way', text: `r: ${notesOf(out)[0]}` }]);
         expect(reach(out.payload, { x: 0, y: 1 }, ['Key']).has('5,1')).toBe(true);
         expect(reach(out.payload, { x: 0, y: 1 }).has('5,1')).toBe(false);
     });
