@@ -11,6 +11,7 @@ import * as gameStateModule from '../gameState/index.js';
 import { getGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
 import { CostDataManager } from '../loops/costDataManager.js';
 import { LoopState } from '../loops/loopState.js';
+import { _testOnly_clearAll, getSavedQueues } from '../loops/savedQueueStore.js';
 import { makeStubStateManager } from '../loops/testHarness.js';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { substrateRegistryEntry as mazeProcgenEntry } from './mazeRoomLibrary.js';
@@ -276,15 +277,6 @@ describe('recorded, played back, and played by the Bot', () => {
         expect(log.filter((l) => /refused|paused/.test(l))).toEqual([]);
     });
 
-    it('on Record, a queue that ends with the step over the line saves nothing: the visit is not over', () => {
-        queue('record', ['A', 'A2']);
-        intoTheLevel();
-        east(4);
-        run(300);
-        expect([gs.getCurrentRegion(), done(), ls.isProcessing, ls.livePlayRegion()]).toEqual(['A2', '11', false, null]);
-        expect([store, ls.getBlockMode('L', 1)]).toEqual([{}, 'record']);
-    });
-
     for (const instant of [false, true]) it(`a recording that leaves, on a queue that ends with the step over the line${instant ? ' (Instant)' : ''}`, () => {
         vi.spyOn(ls, '_currentBlockIsInstant').mockReturnValue(instant);
         queue('record', ...FULL);
@@ -335,5 +327,169 @@ describe('recorded, played back, and played by the Bot', () => {
         intoTheLevel();
         run(9000);
         expect([gs.getCurrentRegion(), done().slice(0, hops.length).includes('0'), ls._queuePausedUntilReset]).toEqual(['B', false, false]);
+    });
+});
+
+/** ⚖ the maintainer 2026-12-23 (105c8f91, bf71e608): the visit is saved up to the step over the line; the newest replaces an older one. */
+describe('a queue that ends with the step over the line, on Record', () => {
+    const LINE = ['A', 'A2'];
+    let saves, notSaved;
+    beforeEach(() => {
+        const mem = {};
+        vi.stubGlobal('localStorage', { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; }, removeItem: (k) => { delete mem[k]; } });
+        _testOnly_clearAll();
+        vi.spyOn(ls, '_rulesHash').mockReturnValue('level-blocks');
+        [saves, notSaved] = [vi.spyOn(ls, '_persistRecordingForBlock'), []];
+        bus.subscribe('loops:recordingNotSaved', (d) => notSaved.push(d.region));
+    });
+    afterEach(() => _testOnly_clearAll());
+
+    const short = (actions) => actions.map((a) => `${a.actionType === 'cross' ? 'over ' : ''}${a.actionId}${a.loops > 1 ? a.loops : ''}`).join(', ');
+    const saved = (name = 'L') => getSavedQueues('level-blocks', name, 'maze').map((q) => `${q.name}: ${short(q.actions)}`);
+    const instant = (on) => vi.spyOn(ls, '_currentBlockIsInstant').mockReturnValue(on);
+    /** Record `hops` with the hand play `play`, from the start of the level. */
+    const record = (hops, play = () => east(4)) => { queue('record', ...hops); intoTheLevel(); play(); run(300); };
+    /** The same or another queue in a new loop, the level in `mode`, up to where it waits or ends. */
+    const again = (mode, ...hops) => {
+        ls.stopProcessing();
+        ls._resetLoop();
+        run(50);
+        gs.setPath([]);
+        gs.setCurrentRegion('C');
+        queue(mode, ...hops);
+        ls.startProcessing();
+        run(300);
+        log.length = 0;
+        east(7);
+        run(9000);
+    };
+    const at = () => `${gs.getCurrentRegion()} ${p.state.player_pos.x},${p.state.player_pos.y}`;
+    /** The level with an exit to B on the first cell behind the line, in row 1: one step crosses and lands on it. */
+    const exitOnTheLine = () => {
+        const w = Object.assign(level(), { manaEnabled: true, longestShortestPath: 8 });
+        w.exits.set('X', { exit_id: 'X', x: 5, y: 1, side: 'E', exitName: 'to B', targetRegion: 'B' });
+        w.tiles[9 + 5] = w.tiles[2 * 9 + 8];
+        worlds.A = worlds.A2 = w;
+    };
+
+    it('the visit is saved once, up to that step, with no way out, and the block goes to Playback', () => {
+        record([LINE]);
+        expect(saved()).toEqual(['auto: to A→?: E3, over E']);
+        expect(saves).toHaveBeenCalledTimes(1);
+        expect(getSavedQueues('level-blocks', 'L', 'maze')[0].departureExitId).toBe(null);
+        expect([at(), done(), ls.isProcessing, ls.livePlayRegion(), ls.getBlockMode('L', 1)]).toEqual(['A2 5,2', '11', false, null, 'playback']);
+    });
+
+    for (const on of [false, true]) describe(on ? 'played back, Instant' : 'played back', () => {
+        it('with the same queue: to the line, and the queue is finished', () => {
+            record([LINE]);
+            instant(on);
+            again('playback', LINE);
+            expect([at(), done(), ls.isProcessing, ls.livePlayRegion(), ls._queuePausedUntilReset, ls.stoppedPlayback()]).toEqual(['A2 5,2', '11', false, null, false, null]);
+            expect(log).toEqual(['click C>A', 'walk A>A2']);
+        });
+
+        it('with a longer queue: to the line, the rest by hand, and the queue goes on', () => {
+            record([LINE]);
+            instant(on);
+            again('playback', ...FULL);
+            expect([at(), done(), ls.livePlayRegion()]).toEqual(['A2 5,2', '1100', 'A2']);
+            expect(ls.stoppedPlayback()).toMatchObject({ region: 'L', instance: 1 }); // what the Loops panel's line is read from
+            east(3);
+            run(500);
+            expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '1110', false]);
+            expect(saved()).toEqual(['auto: to A→?: E3, over E']);
+        });
+
+        it('over the line, back and over it again', () => {
+            const hops = [LINE, ['A2', 'A'], LINE];
+            record(hops, () => { east(4); west(1); east(1); });
+            expect(saved()).toEqual(['auto: to A→?: E3, over E, over W, over E']);
+            expect(saves).toHaveBeenCalledTimes(1);
+            instant(on);
+            again('playback', ...hops);
+            expect([at(), done(), ls._queuePausedUntilReset]).toEqual(['A2 5,2', '1111', false]);
+        });
+
+        for (const [who, play] of Object.entries({
+            'a key press': () => { keys('ArrowUp', 1); east(4); },
+            'the walker': () => { keys('ArrowUp', 1); p._visualizer.walkToTile({ x: 5, y: 1 }); p._playByHand('play', 60); run(2000); },
+        })) it(`the last step crosses and lands on an exit, by ${who}: one recording, with that step`, () => {
+            exitOnTheLine();
+            record([LINE], play);
+            expect(at()).toBe('A2 4,1'); // the crossing counts; the exit is refused, so the step is not made
+            expect(saved()).toEqual(['auto: to A→?: N, E3, over E']);
+            expect(saves).toHaveBeenCalledTimes(1);
+            instant(on);
+            again('playback', ...FULL);
+            expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '1110', false]);
+            again('playback', LINE); // the step is played as any step: it takes the exit
+            expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '11', false]);
+        });
+    });
+
+    it('it replaces a complete recording of the same visit, and a complete one replaces it', () => {
+        record(FULL, () => east(7));
+        expect(saved()).toEqual(['auto: to A→E: E3, over E, E3']);
+        again('record', LINE);
+        east(4);
+        run(300);
+        expect(saved()).toEqual(['auto: to A→?: E3, over E']);
+        again('record', ...FULL);
+        east(7);
+        run(300);
+        expect(saved()).toEqual(['auto: to A→E: E3, over E, E3']);
+    });
+
+    it('in a queue that goes on nothing is saved at the line, and the visit is whole at its exit', () => {
+        record(FULL);
+        expect([saved(), saves.mock.calls.length, p._visitRecording === null]).toEqual([[], 0, false]);
+        east(3);
+        run(300);
+        expect(saved()).toEqual(['auto: to A→E: E3, over E, E3']);
+        expect(saves).toHaveBeenCalledTimes(1);
+    });
+
+    it('with "switch to Playback after a recording" off the block stays on Record', () => {
+        ls.autoSwitchToPlaybackAfterRecord = false;
+        record([LINE]);
+        expect([saved().length, ls.getBlockMode('L', 1)]).toEqual([1, 'record']);
+    });
+
+    it('nothing is saved: the step took the last mana, a panel made the move, the room is in the NES view', () => {
+        record([LINE], () => { east(3); gs.currentMana = 5; east(1); });
+        expect([saved(), at(), ls.getBlockMode('L', 1)]).toEqual([[], 'C 1,2', 'record']);
+        again('record', LINE);
+        move({ sourceRegion: 'A', targetRegion: 'A2', exitName: 'to A2', source: 'regionBlockBuilder' });
+        run(300);
+        expect([saved(), notSaved, ls.getBlockMode('L', 1)]).toEqual([[], ['L'], 'record']);
+        again('record', LINE);
+        east(3);
+        p._nesView = { destroy() {} };
+        substrateRegistry.get('maze').closeVisitHere();
+        p._nesView = null;
+        expect(p._takeLastRecording()).toBe(null);
+    });
+
+    it('a substrate that declares no `closeVisitHere` saves nothing there, and the queue is finished all the same', () => {
+        const { closeVisitHere, ...without } = substrateRegistry.get('maze');
+        expect(typeof closeVisitHere).toBe('function');
+        substrateRegistry.clear();
+        substrateRegistry.register(without);
+        record([LINE]);
+        expect([saved(), done(), ls.currentActionIndex, ls.livePlayRegion(), ls.getBlockMode('L', 1)]).toEqual([[], '11', 2, null, 'record']);
+    });
+
+    it('an unsplit room is never closed this way', () => {
+        const close = vi.spyOn(p, '_closeVisitHere');
+        queue('manual', ...FULL);
+        ls.setBlockMode('B', 1, 'record');
+        intoTheLevel();
+        east(7);
+        run(300);
+        east(7);
+        run(300);
+        expect([gs.getCurrentRegion(), close.mock.calls.length]).toEqual(['D', 0]);
+        expect(saved('B')).toEqual(['auto: to B→E: E7']);
     });
 });

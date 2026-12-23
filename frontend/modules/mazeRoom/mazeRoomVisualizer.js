@@ -785,7 +785,7 @@ export class MazeRoomVisualizer {
         if (askExit) {
             if (crossing) {
                 const { _world: world, _state: state, _plan: plan } = this;
-                this._crossInto(crossing);
+                this._crossInto({ ...crossing, beforeStep: input });
                 // whoever heard it may have loaded a world or planned a new walk: this step belongs to the old one
                 if (this._world !== world || this._state !== state || this._plan !== plan) return;
             }

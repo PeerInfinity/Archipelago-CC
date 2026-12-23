@@ -1271,6 +1271,17 @@ export class MazeRoomUI {
     }
 
     /**
+     * The Loops queue ends with the crossing that is being told now: the visit is recorded up to that step, with no
+     * departure. A walker's step that also lands on an exit is told before it is noted, so it is noted here.
+     */
+    _closeVisitHere() {
+        const told = this._crossingBeforeStep;
+        this._crossingBeforeStep = null;
+        if (told) this._noteWalkedStep({ input: told.beforeStep, crossing: told });
+        this._finalizeVisitOnExit(null);
+    }
+
+    /**
      * Pull-and-clear the last finalized visit recording (loops' sole
      * persister protocol). Returns the stashed SavedQueue-shaped payload
      * or null. Clearing on read makes a second pull for the same visit a
@@ -3338,7 +3349,10 @@ export class MazeRoomUI {
      */
     _onVisualizerRegionCross(crossing) {
         this.currentRegionId = crossing.targetRegion;
-        this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(crossing), { initialTarget: 'bottom' });
+        this._crossingBeforeStep = crossing.beforeStep ? crossing : null;
+        try {
+            this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(crossing), { initialTarget: 'bottom' });
+        } finally { this._crossingBeforeStep = null; }
     }
 
     _onVisualizerExitCross(exit, sourceRegion) {

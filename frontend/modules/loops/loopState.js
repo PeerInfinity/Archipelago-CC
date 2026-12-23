@@ -3676,6 +3676,9 @@ export class LoopState {
         // recording needs it to replay the departure (M5); resolve it
         // BEFORE _completeManualRegionSegment moves the cursor past the
         // queued regionMove the fallback reads.
+        // The queue ends at a line inside the level: no exit closes the visit, so the substrate is asked to
+        // (⚖ the maintainer 2026-12-23, 105c8f91).
+        if (inside === 'finished') this._entryFor(recordingBlock.region)?.closeVisitHere?.();
         this._finalizeRecordBlock(
           recordingBlock.region,
           recordingBlock.instance,
