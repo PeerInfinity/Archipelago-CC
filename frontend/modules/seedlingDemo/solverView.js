@@ -43,8 +43,10 @@ export {
     fallRocksArmedBy, groupResponders, KEY_RESPONDERS, keyLineTouches, localPublish, opensOnKeyTick,
     opensOnTick, RESPONDERS, TOUCH_RESPONDERS, touchApproachKey,
 } from './activators.js';
-// arrowTrap.js — dangerMap, solverBot · seedling 6
-export { ARROW, arrowLaneForPlacement, arrowLaneRect, arrowRect, arrowTrapFires, stepArrow } from './arrowTrap.js';
+// arrowTrap.js — arrowLaneWalls, dangerMap, solverBot · seedling 8
+export {
+    ARROW, ARROW_TRAP, arrowLaneForPlacement, arrowLaneRect, arrowRect, arrowTrapFires, createArrow, stepArrow,
+} from './arrowTrap.js';
 // bobBossFight.js — solverBot, pressKillGuards · seedling 2 (hammer-phase B2: the fight forbids a shield bump; SPIN: the
 // escape's shield envelope; BULB KNOCKBACK REACH: bulbPlacement steps the shield's shove)
 export { bobBossRockArms, enemyKnockbackV, playerShieldRect, SHIELD_FORCE, shieldBumpTouches } from './bobBossFight.js';
