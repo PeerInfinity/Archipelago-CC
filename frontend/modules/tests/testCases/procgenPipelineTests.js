@@ -27,8 +27,15 @@ import { makeSetRecordEnvelope } from '../../procgenCore/labRoomEnvelope.js';
 import { stubOpening } from '../labStubPage.js';
 import appEventBus from '../../../app/core/eventBus.js';
 import {
-    declaredDefaultContentPacks, defaultContentPreloadCalls, preloadedDefaultContentPacks,
+    browserPackIo, declaredDefaultContentPacks, defaultContentPreloadCalls, preloadedDefaultContentPacks,
 } from '../../procgenPipeline/worldContent.js';
+import { prepareRunFromState, runPresetHeadless } from '../../procgenPipeline/presetRun.js';
+import { loadServedLibrary } from '../../procgenPipeline/regionLibraryLoader.js';
+import settingsManager from '../../../app/core/settingsManager.js';
+import { getGameStateSingleton } from '../../gameState/singleton.js';
+import { getPanelInstance as mazePanelInstance } from '../../mazeRoom/index.js';
+import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { INPUT_N, INPUT_S, INPUT_E, INPUT_W, getExitAt, step } from '../../mazeRoom/mazeRoomEngine.js';
 import { getPanelInstance as bounceEditorInstance } from '../../bounceRegionEditor/index.js';
 
 const PANEL_SELECTOR = '.procgen-pipeline-panel';
@@ -984,6 +991,144 @@ registerTest({
                + 'region\'s own Edit ▸ → the tab is re-made and the Bounce Region Editor holds region_3_2 in pipeline mode and reads it "✓ valid" (the readout derives under the zone\'s dj physics, as the save does) → its Save → the pipeline wrote it back and '
                + 'invalidated 4 → Run all compiles with the oracle clean.',
     testFunction: procgenPipelineBounceEditStillOpens,
+    category: 'procgenPipeline',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+/**
+ * ⚖ the maintainer 2026-12-22 — a finished world with rooms from the Demo Maze Pack: its file is loaded and compiled in the
+ * panel; Append sphere asks for the pack and changes nothing; the pack is ticked in the list and Append works; the world is
+ * loaded into the game and the player takes a step in the maze. Every press is on the page's own control.
+ */
+async function procgenPipelineAppendAsksForThePack(testController) {
+    const tc = testController;
+    const KEPT = ['mode', 'params', 'scenario', 'substrateMix', 'substrateQuotas', 'substrateMode', 'regionLibraries'];
+    const PACK = 'demo-maze-pack.json';
+    const root = () => document.querySelector(PANEL_SELECTOR);
+    const button = (text) => [...(root()?.querySelectorAll('button') ?? [])].find((b) => b.textContent === text) ?? null;
+    let panel = null;
+    let before = null;
+    let view = 'js';
+    try { view = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
+    try {
+        await settingsManager.updateSetting(MAZE_VIEW_SETTING, 'js', { persist: false });
+        const gs = getGameStateSingleton();
+        if (gs.isLoopModeActive) gs.setLoopModeActive(false);
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'procgenPipelinePanel' });
+        panel = await tc.pollForValue(() => root()?.__panel ?? null, 'the Procgen Pipeline panel', 8000, 50);
+        tc.reportCondition('the Procgen Pipeline panel is mounted', !!panel);
+        if (!panel) return tc.getOverallResult();
+        before = { collapsed: [...panel.collapsedSections], settings: Object.fromEntries(KEPT.map((k) => [k, panel[k]])) };
+
+        /* ── the finished file, made here ── */
+        const { library } = await loadServedLibrary(window.fetch.bind(window), PACK, { basePath: panel._libraryBasePath() });
+        const { rulesJson: file } = await runPresetHeadless(await prepareRunFromState({
+            mode: 'sphereGrowth', params: { seed: 1, regionWidth: 11, regionHeight: 11 },
+            scenario: { items: { key_red: 1, key_blue: 1, key_green: 1, key_yellow: 1, victory: 1 }, obstacles: {} },
+            substrateQuotas: {}, substrateMix: {}, substrateMode: 'quotas',
+        }, { io: browserPackIo(), resolvedLibraries: [{ library, count: 4, source: 'adhoc' }] }));
+        const nodes = file.procgen_metadata['1'].sphere_tree.nodes;
+        tc.reportCondition(`premise: the world has rooms from the pack (${nodes.map((n) => n.substrate).join(', ')})`,
+            nodes.some((n) => n.substrate === `library:${library.library_id}`));
+
+        /* ── load it, 4 Compile ── */
+        panel.mode = 'sphereGrowth';
+        panel.regionLibraries = [];
+        panel._stepState = null;
+        panel.result = null;
+        panel.collapsedSections.clear();
+        panel.render();
+        const input = root().querySelector('.procgen-pipeline-envelope-input');
+        const files = new DataTransfer();
+        files.items.add(new File([JSON.stringify(file)], 'world_rules.json', { type: 'application/json' }));
+        input.files = files.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        const isLoaded = await tc.pollForCondition(() => !!panel._stepState?.grow, 'the file is loaded', 10000, 50);
+        tc.reportCondition(`the file is loaded (${panel.message})`, !!isLoaded);
+        if (!isLoaded) return tc.getOverallResult();
+        button('Run 4 Compile')?.click();
+        const compiled = await tc.pollForCondition(() => !!button('Append sphere') && !panel.isGenerating, '4 Compile ran, Append sphere is shown', 20000, 50);
+        tc.reportCondition(`4 Compile ran, Append sphere is shown (${panel.message})`, !!compiled);
+        if (!compiled) return tc.getOverallResult();
+
+        /* ── Append asks for the pack ── */
+        const pressAppend = async (label) => {
+            const items = root().querySelector('.procgen-pipeline-append-items');
+            items.value = 'key_purple';
+            items.dispatchEvent(new Event('input', { bubbles: true }));
+            panel.message = '';
+            button('Append sphere').click();
+            await tc.pollForCondition(() => !panel.isGenerating && !!panel.message, label, 30000, 50);
+        };
+        const world = () => JSON.stringify([panel._stepState.compile?.rulesJson ?? null, panel._stepState.completed, panel._stepState.plan]);
+        const was = world();
+        await pressAppend('Append answered');
+        const asks = 'This world has rooms from the room pack "Demo Maze Pack". Tick that pack under Region libraries, or load its file there, '
+            + 'then press Append sphere again.';
+        tc.assertEqual('Append asks for the pack', asks, panel.message);
+        tc.reportCondition('the sentence is on the page', root().textContent.includes(asks));
+        tc.reportCondition('the world is as it was, and the button is still there', world() === was && !!button('Append sphere'));
+
+        /* ── tick it, Append again ── */
+        const tick = await tc.pollForValue(() => root().querySelector(`.procgen-pipeline-served-library-cb[data-file="${PACK}"]`), 'the pack is in the list', 10000, 50);
+        tick?.click();
+        const ticked = await tc.pollForCondition(() => panel.regionLibraries.length === 1, 'the pack is ticked', 10000, 50);
+        tc.reportCondition('the pack is ticked', !!ticked);
+        await pressAppend('Append ran');
+        tc.reportCondition(`Append works (${panel.message})`, panel.message.startsWith('Appended sphere: '));
+        const grown = panel._stepState.compile?.rulesJson;
+        tc.assertEqual('one sphere more, with the item and the goal', JSON.stringify(['key_purple', 'Victory']),
+            JSON.stringify(panel._stepState.plan.spheres.at(-1).items));
+        if (!grown) return tc.getOverallResult();
+
+        /* ── into the game, one step ── */
+        button('Load into frontend')?.click();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+        const maze = () => mazePanelInstance();
+        const start = panel._stepState.nodes[0].region_id ?? panel._stepState.grow.grid.getRegion(panel._stepState.nodes[0].cell).region_id;
+        const inGame = () => {
+            const p = maze();
+            return !!p?.world && !!p.state && p.externalInventory !== null && p.currentRegionId === start
+                && JSON.stringify([...p.world.tiles]) === JSON.stringify([...grown.preset_sidecars['1'][start].playable_payload.tiles]);
+        };
+        const up = await tc.pollForCondition(inGame, `the maze shows ${start}`, 20000, 50);
+        tc.reportCondition(`the maze shows the grown world's ${start}`, !!up);
+        if (!up) return tc.getOverallResult();
+        const at = () => { const { x, y } = maze().state.player_pos; return `${x},${y}`; };
+        const from = at();
+        const keys = { [INPUT_N]: 'ArrowUp', [INPUT_S]: 'ArrowDown', [INPUT_E]: 'ArrowRight', [INPUT_W]: 'ArrowLeft' };
+        const free = Object.keys(keys).find((k) => {
+            const to = step(maze().world, maze().state, k, maze().externalInventory)?.player_pos;
+            return to && `${to.x},${to.y}` !== from && !getExitAt(maze().world, to.x, to.y);
+        });
+        maze().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: keys[free], bubbles: true }));
+        const moved = await tc.pollForCondition(() => at() !== from, 'the player took a step', 5000, 50);
+        tc.reportCondition(`the player took a step (${from} to ${at()})`, !!moved);
+    } catch (error) {
+        tc.reportCondition(`Test error: ${error.message}`, false);
+    } finally {
+        if (panel && before) {
+            Object.assign(panel, before.settings);
+            panel.collapsedSections = new Set(before.collapsed);
+            panel._appendItemsDraft = '';
+            panel.result = null;
+            panel._stepState = null;
+            panel.message = '';
+            panel.warning = '';
+            panel._saveToLocalStorage();
+            panel.render();
+        }
+        try { await settingsManager.updateSetting(MAZE_VIEW_SETTING, view, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'procgen-pipeline-append-asks-for-the-pack',
+    name: 'Procgen Pipeline: Append sphere on a loaded world asks for its room pack, then works with it',
+    description: 'A finished world with rooms from the Demo Maze Pack is loaded and compiled. Append sphere asks for the pack and changes '
+        + 'nothing; the pack is ticked, Append works, and the grown world is loaded into the game, where the player takes a step.',
+    testFunction: procgenPipelineAppendAsksForThePack,
     category: 'procgenPipeline',
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)
 });
