@@ -10,6 +10,7 @@ import json
 import logging
 import math
 import operator
+import random
 import re
 from collections import Counter
 from pathlib import Path
@@ -417,6 +418,70 @@ def test_one_reader_gives_the_same_rules_as_a_new_one_for_each():
     reader = BuiltRuleReader(P)
     for rule in [*READABLE.values(), *READABLE.values()]:
         assert reader.read(rule) == BuiltRuleReader(P).read(rule)
+
+
+def walk_with_a_list(state, here, ways, visited):
+    if here in visited:
+        return False
+    visited.append(here)
+    for item, there in ways[here]:
+        if there is None:
+            if state.has(item, P):
+                return True
+        elif state.has(item, P) and walk_with_a_list(state, there, ways, visited):
+            return True
+    return False
+
+
+def walk_with_a_set(state, here, ways, visited):
+    if here not in visited:
+        visited.add(here)
+        for item, there in ways[here]:
+            if there is None:
+                if state.has(item, P):
+                    return True
+            elif walk_with_a_set(state, there, ways, visited) and state.has(item, P):
+                return True
+    return False
+
+
+def walk_that_asks_again_later(state, here, ways, visited):
+    """It remembers a place only with an item, and asks for it after that branch has ended."""
+    if state.has(ways[here][0][0], P):
+        visited.append(here)
+    for item, there in ways[here]:
+        if there is None:
+            if state.has(item, P):
+                return True
+        elif there not in visited and len(visited) < 4 and state.has(item, P):
+            visited.append(there)
+            if walk_that_asks_again_later(state, there, ways, visited):
+                return True
+    return here in visited and state.has("D", P)
+
+
+def walk(function, ways, state):
+    return function(state, 0, ways, set() if function is walk_with_a_set else [])
+
+
+@pytest.mark.parametrize("function", [walk_with_a_list, walk_with_a_set, walk_that_asks_again_later])
+def test_a_walk_that_remembers_where_it_was(function):
+    """Overcooked! 2 goes over its map so. The maps are drawn at random, with ways that lead back."""
+    draw, refused = random.Random(7), []
+    for _ in range(60):
+        places = range(draw.randint(2, 5))
+        ways = [[(draw.choice("ABCD"), None if draw.random() < 0.3 else draw.choice(places))
+                 for _ in range(draw.randint(1, 3))] for _ in places]
+        try:
+            node = BuiltRuleReader(P).read(functools.partial(walk, function, ways))
+        except Unreadable as e:
+            refused.append(str(e))
+            continue
+        for items in INVENTORIES:
+            assert bool(answer(node, Inventory(items))) == walk(function, ways, Inventory(items)), (ways, items, node)
+    # a walk may grow too large, but it always ends
+    assert "nested too deep" not in refused
+    assert len(refused) <= (6 if function is walk_that_asks_again_later else 0), refused
 
 
 def test_turning_a_condition_twice_gives_it_back():

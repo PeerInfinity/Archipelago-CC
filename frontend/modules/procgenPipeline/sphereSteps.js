@@ -59,7 +59,7 @@ import {
     recordedConceptsOf,
     reRollSphereRegion,
     getRegionExits,
-    parentExitIdTowardChild,
+    parentExitIdTowardChild, sphereTreeMatchesGrid, dropRebuiltExitsPlaced,
 } from './procgenPipelineEngine.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { recordedContentOf } from './worldContent.js';
@@ -1034,7 +1034,7 @@ export function truncateSphereWorld(env, keepWaves) {
  *     takes its place — the goal ends up alongside the new content gated on the
  *     real prior sphere.
  *   - Otherwise the goal is simply moved out of the (multi-item) final sphere
- *     into the appended one (depth + 1).
+ *     into the appended one (depth + 1); its old room is built again without it.
  *   - `opts.truncateToWave` overrides the kept-wave count explicitly — throw
  *     away spheres at/after it and continue from there ("rewind and regrow").
  *
@@ -1051,6 +1051,9 @@ export async function appendSphere(env, { items = [], truncateToWave = null, see
     if (!victory) {
         throw new Error('appendSphere: source world has no victory/completion item to relocate');
     }
+
+    // A loaded world whose rooms or exits were moved since stops below, as one saved after the move does.
+    if (!sphereTreeMatchesGrid(env.grow.grid, env.nodes)) dropRebuiltExitsPlaced(env.grow.grid);
 
     // 1. Decide how many leading waves to KEEP (K). Explicit override wins;
     //    otherwise auto: revert a goal-only final sphere (drop it), else keep all.
@@ -1075,6 +1078,12 @@ export async function appendSphere(env, { items = [], truncateToWave = null, see
         throw new Error('appendSphere: the kept final sphere has no non-goal item to gate the '
             + 'appended sphere. Provide new items, or keep fewer waves (truncateToWave) so the '
             + 'predecessor has progression items.');
+    }
+    // The goal leaves its old room, so that room is built again even when it comes before the rooms the new wave touches.
+    // Not when a room has no exit list (a loaded world that stops below): it would get past its stop and come out wrong.
+    const rooms = env.grow.grid.allRegions();
+    if (rooms.every((r) => Array.isArray(r.exits_placed))) {
+        for (const r of rooms) if (r.extracted_rules?.locations?.some((l) => l.item === victory)) r.holds_old_goal = true;
     }
     const newWave = keptSpheres.length; // 0-based wave index of the appended sphere
     const newSphere = { sphere: newWave + 1, items: [...items, victory] };

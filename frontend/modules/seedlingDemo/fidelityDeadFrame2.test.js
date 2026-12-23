@@ -70,7 +70,7 @@ describe('DEADFRAME2 — the keys', () => {
     it('the keys ship as flipped (the Pulser\'s OFF), appended last in this order, each with a worker env name', () => {
         for (const k of KEYS) expect([k, CONTACT_FIDELITY_DEFAULTS[k]]).toEqual([k, SHIPS[k]]);
         // WANDCHASERHIT (wave 74) appends `wandShotChaserHit` after these three.
-        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('wandShotEnemyBodies') + 1)).toEqual([...KEYS, 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware']);
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('wandShotEnemyBodies') + 1)).toEqual([...KEYS, 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount']);
         for (const n of ['SEEDLING_FREEZE_FRAMES_STEP_RESPONDERS', 'SEEDLING_PULSER_DEAD_FRAME_UPDATE',
             'SEEDLING_BLOCK_PRESSES_FALL_ROCK_BUTTON_SAME_FRAME']) expect(SOLVER_ENV_NAMES).toContain(n);
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
@@ -175,19 +175,21 @@ describe('DEADFRAME2 — the committed tapes the Pulser moves', () => {
     const TAPES = ['fixtures/hammer-d-ghostwall-witness/hammer-d-l39-ghostwall.tape.json', 'fixtures/tapes/prox-l38-chest.json',
         'fixtures/tapes/prox-l38-reach-l39.json', 'fixtures/tapes/r5-shaft-control.json', 'fixtures/tapes/r5-shaft.json',
         'fixtures/tapes/r5-totem-entrance-control.json', 'fixtures/tapes/r5-totem-entrance.json'];
+    /** ⛓ PULSERSPAN: their only dead span is a rope rock's, which the pull steps the group's Pulser through in both arms. */
+    const ROPE_ONLY = ['fixtures/hammer-d-ghostwall-witness/hammer-d-l39-ghostwall.tape.json', 'fixtures/tapes/r5-shaft-control.json'];
     const go = (p, over) => withContactFidelity(over, () => runTape(JSON.parse(readFileSync(join(HERE, p), 'utf8')), { levelSource: VANILLA }));
-    it('move only the Pulser\'s ledger (and r5-shaft-control\'s spinner write), never a stream or a hit', () => {
+    it('move only the Pulser\'s ledger, never a stream or a hit; a rope rock\'s span alone moves nothing', () => {
         for (const p of TAPES) {
             const off = go(p, OFF3);
             const on = go(p, ALL_ON);
             const moved = Object.keys(off).filter((k) => JSON.stringify(off[k]) !== JSON.stringify(on[k]));
-            expect([p, moved]).toEqual([p, p.endsWith('r5-shaft-control.json') ? ['pulserHits', 'spinnerWrites'] : ['pulserHits']]);
+            expect([p, moved]).toEqual([p, ROPE_ONLY.includes(p) ? [] : ['pulserHits']]);
         }
     });
-    // ⛓ wave 72 (SPINNERPULSE): the 1643 witness runs the PATCHED vanilla L39 (no rope rock); on the atlas the game kills at 1396 and OFF stamps 1397, so OFF is the game. ON's 1207 is the rope rock's span stepped twice (`fidelitySpinnerPulse.test.js`).
-    it('r5-shaft-control: the spinner\'s pulse kill — the rockless-set game writes (39,4) at 1643; the atlas model OFF 1397 (the game\'s, wave 72), ON 1207 (the double-stepped rope-rock span)', () => {
+    // ⛓ wave 72 (SPINNERPULSE): the 1643 witness runs the PATCHED vanilla L39 (no rope rock); on the atlas the game kills at 1396 and OFF stamps 1397, so OFF is the game, and ON is OFF's (PULSERSPAN; the span was stepped twice before it, 1207: `fidelitySpinnerPulse.test.js`).
+    it('r5-shaft-control: the spinner\'s pulse kill — the rockless-set game writes (39,4) at 1643; the atlas model 1397 in both arms (the game\'s, wave 72)', () => {
         const g = readJson(`${W69}/witness-shaft-control.json`).shapes[0].whole.ledger.find((l) => l.newCleared.includes('39:4'));
         const t = (over) => go('fixtures/tapes/r5-shaft-control.json', over).spinnerWrites.map((w) => [w.t, w.flag.tag]);
-        expect([g.tick, t(OFF3), t({ ...OFF3, [PULSE]: true })]).toEqual([1643, [[1397, 4]], [[1207, 4]]]);
+        expect([g.tick, t(OFF3), t({ ...OFF3, [PULSE]: true })]).toEqual([1643, [[1397, 4]], [[1397, 4]]]);
     });
 });

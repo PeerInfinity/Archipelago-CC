@@ -48,13 +48,16 @@ export const BINDING_WITNESSES = Object.freeze([
         event: 'L63 flag 1: lightpole@64,88 cleared' }),
 ]);
 
-/** `flag:L<level>:<tag>` → the event the compiled rules document (player '1') places for it. */
+/**
+ * `flag:L<level>:<tag>` → the event the compiled rules document (player '1') places for it, at the event's OWN place: a
+ * second place that earns it (a CREDIT, `credit_of`) holds the same flag and has an action of its own.
+ */
 export function eventLayerFlags(rules) {
     const out = new Map();
     for (const r of Object.values(rules.regions['1'])) {
         for (const l of r.locations ?? []) {
             const m = /^flag:L(\d+):(\d+)$/.exec(l.event_id ?? '');
-            if (l.event && m) out.set(`${Number(m[1])}:${Number(m[2])}`, { name: l.item?.name ?? l.name, location: l });
+            if (l.event && !l.credit_of && m) out.set(`${Number(m[1])}:${Number(m[2])}`, { name: l.item?.name ?? l.name, location: l });
         }
     }
     return out;

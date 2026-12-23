@@ -208,6 +208,19 @@ const exitCandidates = (regionName, e) => apExitNameCandidates(regionName, e.id)
 const locCandidates = (regionName, l) => apLocationNameCandidates(regionName, l.id, l.position);
 
 /**
+ * ⛓ rules-pole-credits: an event CREDIT (`credit_of`, a second place to earn an event) is the document's own line: the room
+ * raises the EVENT, and no round trip gives the credit an endpoint. So a room without one has lost nothing, no payload can
+ * prove its rule, and an op carries that rule as the document has it (frozen).
+ */
+export const isEventCredit = (location) => location?.credit_of !== undefined;
+
+/** `mapEndpoints` over a region's locations; a credit the room does not name is not `unmatched`. */
+function mapLocations(regionName, compiled, docList) {
+    const mapped = mapEndpoints(regionName, compiled, docList, locCandidates);
+    return { ...mapped, unmatched: mapped.unmatched.filter((l) => !isEventCredit(l)) };
+}
+
+/**
  * ⛓ What a round trip is handed for ONE region of ONE document — shared by the
  * Edit door (`inspectRegionRoom`) and the re-derivation (`deriveRegionRules`),
  * so the two cannot derive a room under different item pools.
@@ -292,7 +305,7 @@ export async function inspectRegionRoom(doc, player, name) {
 
     /* ⛓ (2) every endpoint has to map to a document name, and back. */
     const ex = mapEndpoints(name, baseline.exits ?? [], region.exits ?? [], exitCandidates);
-    const lo = mapEndpoints(name, baseline.locations ?? [], region.locations ?? [], locCandidates);
+    const lo = mapLocations(name, baseline.locations ?? [], region.locations ?? []);
     if (ex.unnamed.length || lo.unnamed.length || ex.unmatched.length || lo.unmatched.length) {
         const bits = [
             ...ex.unnamed.map((e) => `the room's exit \`${e.id}\` is not named by the document`),
@@ -319,7 +332,7 @@ export async function inspectRegionRoom(doc, player, name) {
     }
     const movableLocations = new Set();
     for (const l of region.locations ?? []) {
-        if (sameRule(lo.byName.get(l.name)?.rule, l.access_rule)) movableLocations.add(l.name);
+        if (lo.byName.has(l.name) && sameRule(lo.byName.get(l.name).rule, l.access_rule)) movableLocations.add(l.name);
         else frozen.push(`location "${l.name}"`);
     }
 
@@ -397,7 +410,7 @@ export async function deriveRegionRules(doc, player, name) {
         };
     }
     const ex = mapEndpoints(name, out.exits ?? [], region.exits ?? [], exitCandidates);
-    const lo = mapEndpoints(name, out.locations ?? [], region.locations ?? [], locCandidates);
+    const lo = mapLocations(name, out.locations ?? [], region.locations ?? []);
     const rulesOf = (mapped) => new Map([...mapped.byName].map(([n, end]) => [n, end.rule]));
     return {
         ok: true,
@@ -443,7 +456,7 @@ export async function buildSidecarOp({ saved, inspection }) {
         };
     }
     const ex = mapEndpoints(name, out.exits ?? [], region.exits ?? [], exitCandidates);
-    const lo = mapEndpoints(name, out.locations ?? [], region.locations ?? [], locCandidates);
+    const lo = mapLocations(name, out.locations ?? [], region.locations ?? []);
     if (ex.unnamed.length || lo.unnamed.length) {
         const bits = [
             ...ex.unnamed.map((e) => `a new exit \`${e.id}\``),
@@ -461,8 +474,8 @@ export async function buildSidecarOp({ saved, inspection }) {
     const fill = (list, mapped, movable, into) => {
         for (const entry of list) {
             const derived = mapped.byName.get(entry.name)?.rule;
-            if (derived === undefined) continue;         // the room lost it: the OP refuses
-            const may = movable.has(entry.name);
+            if (derived === undefined && !isEventCredit(entry)) continue; // the room lost it: the OP refuses
+            const may = derived !== undefined && movable.has(entry.name);
             into[entry.name] = may ? derived : entry.access_rule;
             if (may && bytes(derived) !== bytes(entry.access_rule)) moved += 1;
         }

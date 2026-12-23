@@ -89,6 +89,12 @@ describe('substrateLoopPlannerOf — the rule', () => {
         expect(substrateLoopPlannerOf(world({ x: 'a' }), 1, withStop)?.onStop).toBe(onStop);
         expect(substrateLoopPlannerOf(world({ x: 'a' }), 1, reg)).not.toHaveProperty('onStop');
     });
+    it('MYSTERY-BOT-WAITS: an entry\'s optional loopBot.owesAnswer is handed on; without one, the result has none', () => {
+        const owesAnswer = () => false;
+        const withHook = { get: (id) => (id === 'a' ? { loopBot: { planLoop: () => ({}), owesAnswer } } : undefined) };
+        expect(substrateLoopPlannerOf(world({ x: 'a' }), 1, withHook)?.owesAnswer).toBe(owesAnswer);
+        expect(substrateLoopPlannerOf(world({ x: 'a' }), 1, reg)).not.toHaveProperty('owesAnswer');
+    });
     it('no world, or no sidecars at all: null', () => {
         expect(substrateLoopPlannerOf(null, 1, reg)).toBeNull();
         expect(substrateLoopPlannerOf(world({}), 1, reg)).toBeNull();

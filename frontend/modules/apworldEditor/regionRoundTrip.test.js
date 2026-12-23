@@ -41,6 +41,7 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { createEditSession } from '../procgenCore/editCore.js';
 import { rulesEditAdapter } from './rulesEditAdapter.js';
 import { applyRulesDocOp } from './rulesDocOps.js';
+import { rederiveRegionRules } from './regionRederive.js';
 import {
     buildSidecarOp, inspectRegionRoom, JSON_BLOCK_INDENT, regionRoundTripOf, sameRule,
     sidecarEntryFacts, sidecarOf,
@@ -250,6 +251,32 @@ describe('inspectRegionRoom — what the Edit button knows before it is pressed'
         const saved = await r.rt.save(r.unedited, r.ctx);
         expect(JSON.stringify(saved.payload)).toBe(JSON.stringify(payload));
         expect(saved.payload).not.toBe(payload); // a copy: the document is never aliased
+    });
+
+    /** ⛓ rules-pole-credits: L62's document lists an event CREDIT, which no room emits an endpoint for. The door opens, the
+     *  op keeps the credit's rule as the document has it, and a missing ORDINARY check still refuses by name. */
+    it('an event credit is the document\'s own line: frozen, never "not in the room"', async () => {
+        const doc = read(join(PRESETS, 'seedling_playthrough_maze', 'AP_1', 'AP_1_rules.json'));
+        const credit = doc.regions['1'].level_62.locations.find((l) => l.credit_of !== undefined);
+        for (const rule of [credit.access_rule, null]) {
+            credit.access_rule = rule;
+            const r = await inspectRegionRoom(doc, '1', 'level_62');
+            expect(r.ok, r.why).toBe(true);
+            expect(r.frozen).toContain(`location "${credit.name}"`);
+            expect(r.movableLocations.has(credit.name)).toBe(false);
+            const built = await buildSidecarOp({ saved: r.unedited, inspection: r });
+            expect(built.moved).toBe(0);
+            expect(built.op.rules.locations[credit.name]).toEqual(rule);
+            expect(applyRulesDocOp(doc, built.op).ok).toBe(true);
+            const again = await rederiveRegionRules({ base: doc, ops: [], doc }, '1', 'level_62');
+            expect(again.error).toBeUndefined();
+            expect(again.frozen).toContain(`location "${credit.name}"`);
+            expect(again.op.rules.locations[credit.name]).toEqual(rule);
+        }
+        delete credit.credit_of;
+        const plain = await inspectRegionRoom(doc, '1', 'level_62');
+        expect(plain.ok).toBe(false);
+        expect(plain.why).toContain(`the document's location "${credit.name}" is not in the room`);
     });
 
     /** ⛔ check (1) lives: the SAME room with its exits given an edge side is no longer view-only, and its capture

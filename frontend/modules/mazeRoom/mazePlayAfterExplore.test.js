@@ -300,7 +300,7 @@ describe('the Explore button stays in the room', () => {
             expect(shownTiles()).toContain('4,1');
         });
 
-        // ONLY THE PICTURE is shared: what is discovered, and the queue's Explore with its cost, go by each region's own tiles.
+        // What is discovered goes by each region's own tiles; only the picture and an Explore's goals are shared.
         it('exits and checks are discovered as each region sees them itself', () => {
             const found = [];
             vi.spyOn(discoveryStateSingleton, 'discoverExit').mockImplementation((region, name) => found.push(`${region}: ${name}`));
@@ -314,37 +314,28 @@ describe('the Explore button stays in the room', () => {
             expect([at(), found.slice(2)]).toEqual(['4,4', ['A2: chest at the line', 'A: chest at the line']]);
         });
 
-        it('the Loops queue\'s Explore has the same goals, steps and mana as without the shared picture', () => {
-            const walk = (shared) => {
+        it('the Loops queue\'s Explore has the button\'s goals, and ends: one answer, the whole level seen', () => {
+            const goalsOf = (start) => {
                 enter();
                 p._visualizer.reset();
                 move({ targetRegion: 'A' });
-                p.world.manaEnabled = true;
-                p.world.exits.clear();
-                p._perTileMoveCost = () => 1;
                 fresh();
-                if (!shared) p._seenByLevel = { get: () => undefined, set() {} };
-                gs.currentMana = gs.getMaxMana();
-                const mana = gs.getCurrentMana();
-                const [goals, seenBefore] = [[], []];
+                const goals = [];
                 const walkTo = vi.spyOn(p._visualizer, 'walkToTile').mockImplementation(function (goal) {
-                    const k = `${goal.x},${goal.y}`;
-                    goals.push(`${p.currentRegionId}: ${k}`);
-                    seenBefore.push(p._seenInLevel().has(k));
+                    goals.push(`${p.currentRegionId}: ${goal.x},${goal.y}`);
                     return Object.getPrototypeOf(this).walkToTile.call(this, goal);
                 });
-                p._onLoopsSubstrateActionBegan({ action: { type: 'customAction', actionName: 'explore', sourceRegion: 'A' } });
-                run(20000);
-                const paid = mana - gs.getCurrentMana();
+                start();
+                run(60000);
                 walkTo.mockRestore();
-                p._endWalkUnderWay();
-                return { goals, paid, seenBefore };
+                return goals;
             };
-            const [now, before] = [walk(true), walk(false)];
-            expect([now.goals, now.paid]).toEqual([before.goals, before.paid]);
-            expect(now.paid).toBeGreaterThan(20);
-            // it still goes back for tiles that only the other region has seen
-            expect(now.seenBefore).toContain(true);
+            const answers = [];
+            on('loops:substrateActionCompleted', (d) => answers.push(d.completed));
+            const queued = goalsOf(() => p._onLoopsSubstrateActionBegan({ action: { type: 'customAction', actionName: 'explore', sourceRegion: 'A' } }));
+            expect([answers, p._loopsDrivenAction, shownTiles(), told.filter((r) => !r.startsWith('A'))]).toEqual([[true], null, ALL, []]);
+            expect(queued.some((g) => g.startsWith('A2'))).toBe(true);
+            expect(goalsOf(() => p._onExploreButtonClick())).toEqual(queued);
         });
     });
 });
@@ -409,7 +400,7 @@ describe('what goes on as before', () => {
         expect([at(), shown()[2]]).toEqual([here, 'Stuck — reset to retry.']);
     });
 
-    it('"Done." stays "Done.", also when Explore was pressed and stopped after it', () => {
+    it('"Done." stays "Done." when ▶ is pressed again', () => {
         worlds.A.exits.clear();
         move({ targetRegion: 'A' });
         PRESS['▶']();
@@ -687,12 +678,13 @@ describe('the Loops queue', () => {
         expect([answers, told]).toEqual([[true], []]);
     });
 
-    it('its Explore still goes for an exit it has not seen', () => {
+    it('its Explore stops beside an exit it has not seen, and answers once', () => {
         p.fogEnabled = true;
         p.seenTilesByRegion.set('A', new Set(ALL.filter((k) => k !== '8,2')));
         queue(EXPLORE);
-        until(() => told.length > 0);
-        expect([told[0], answers]).toEqual(['B', [true]]);
+        until(() => answers.length > 0);
+        run(5000);
+        expect([at(), told, answers]).toEqual(['7,2', [], [true]]);
     });
 
     it.each([['in one piece', (k) => k !== '4,2'], ['in several', (k) => ['8,2', '1,2'].includes(k)]])('a walk of the queue that ended, %s, leaves ▶ as it was: it picks no goal', (_n, seen) => {

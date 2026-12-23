@@ -148,8 +148,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 168,
-            "count": 222,
+            "browser": 170,
+            "count": 224,
             "id": "probe"
         },
         {
@@ -269,13 +269,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 557,
-        "browser": 241,
+        "blockStyle": 559,
+        "browser": 243,
         "cited": 304,
-        "files": 579,
+        "files": 581,
         "lineStyle": 22,
-        "withDocblock": 579,
-        "withFlags": 511
+        "withDocblock": 581,
+        "withFlags": 513
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -15196,6 +15196,66 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "arg",
+                "flag"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-grenadecount.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "page"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "runs"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "probe-seedling-wandchaserkill.mjs",
+                    "name": "dump"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-grenadecount — ⛓ SEEDLING FIDELITY GRENADECOUNT: WHEN A KILL LOCK OPENS IN A ROOM WITH A PLACED GRENADE, ON THE GAME, TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-grenadecount.mjs"
+        },
+        {
+            "argvHelpers": [
                 "arg"
             ],
             "browser": false,
@@ -18118,6 +18178,43 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "Seedling's PIT DOORS, ON THE GAME (fidelity PITPORT D1; `CONTACT_FIDELITY.pitTeleporterCrossing`).",
             "path": "scripts/procgen/probe-seedling-pit-doors.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-pulserseal.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-pulserseal — ⛓ SEEDLING FIDELITY PULSERSEAL: A PULSER THROUGH A SEAL PIECE'S DEAD FRAMES, ON THE GAME, AGAINST THE MODEL WITH `pulserDeadFrameUpdate` OFF AND ON.",
+            "path": "scripts/procgen/probe-seedling-pulserseal.mjs"
         },
         {
             "argvHelpers": [],

@@ -14,11 +14,11 @@
  * On the same set the model OFF is exact at every tick (position, `hits`, `hitsTimer`), in both sets
  * (`d1/game-rockless-set.json.gz`, `d1/game-rock-set.json.gz`; `set-with-rock.mjs` puts the one patched entity back).
  *
- * ⛔ NAMED, NOT FIXED (a STOP: it is an existing key's ON branch): with `pulserDeadFrameUpdate` ON the rope rock's
- * span is stepped TWICE — `publishRopeGroup`'s own pre-step (both arms) and `dropRock`'s
- * `queueDeadPulserFramesNow(frames, 'a rope\'s rock')` (ON). 2 x 197 mod 51 = 37, so ON is 7 ticks late on every
- * pulse after the pull, and the kill lands at 1207 against the game's 1396. Rows below pin the current values, so a
- * licensed fix of that branch turns them red on purpose.
+ * ⛓ PULSERSPAN (the ON branch's fix; ⚖ the maintainer 2026-12-22): with `pulserDeadFrameUpdate` ON the rope rock's span
+ * was stepped TWICE — `publishRopeGroup`'s own pre-step (both arms) and `dropRock`'s queue (ON) — so ON was 7 ticks late
+ * on every pulse after the pull and the kill landed at 1207 against the game's 1396. The queue now leaves out the pulled
+ * group; a Pulser outside it still runs through the span in the game (`Pulser.as:51-83` has no freeze test) and is
+ * queued. No committed room holds one beside a rope's rock, so the last rows stage it.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -115,23 +115,79 @@ describe('SPINNERPULSE — r5-shaft-control, the model OFF against the game, on 
     });
 });
 
-describe('SPINNERPULSE — the four arms of the kill tick, and the named ON defect', () => {
+describe('SPINNERPULSE — the four arms of the kill tick, and one span counted once', () => {
     it('kill write: [rock OFF, rock pulserDeadFrameUpdate ON, rockless OFF, rockless ON]; the game: 1396 and 1643', () => {
         const w = (set, on) => modelRows(SOURCES[set], { [PULSE]: on }).writes;
         expect([w('rock', false), w('rock', true), w('rockless', false), w('rockless', true)])
-            .toEqual([[[1397, 4]], [[1207, 4]], [[1644, 4]], [[1644, 4]]]);
+            .toEqual([[[1397, 4]], [[1397, 4]], [[1644, 4]], [[1644, 4]]]);
     });
-    it('the double step: ON queues the rope rock\'s 197 frames that the pull already stepped (pulse phase +7)', () => {
+    it('the span once: ON queues nothing for the group the pull already stepped, and its first pulse is OFF\'s', () => {
         const off = modelRows(SOURCES.rock);
         const on = modelRows(SOURCES.rock, { [PULSE]: true });
         const none = modelRows(SOURCES.rockless);
         // the Pulser's first pulse hit: no span (rockless, the game's 191 by its 51-frame phase), the span once
-        // (OFF, the game's rock set), the span twice (ON)
-        expect([none.firstPulse, off.firstPulse, on.firstPulse]).toEqual([191, 198, 205]);
-        expect([off.deadPulserFrames, on.deadPulserFrames.map((q) => [q.why, q.frames])])
-            .toEqual([[], [['a rope\'s rock', 197]]]);
+        // (both arms, the game's rock set)
+        expect([none.firstPulse, off.firstPulse, on.firstPulse]).toEqual([191, 198, 198]);
+        expect([off.deadPulserFrames, on.deadPulserFrames]).toEqual([[], []]);
     });
     it('runTape (the committed-tape replay) is the atlas arm: its write is the rock set\'s', () => {
         expect(runTape(TAPE, { levelSource: SOURCES.rock }).spinnerWrites.map((w) => [w.t, w.flag.tag])).toEqual([[1397, 4]]);
+    });
+});
+
+/**
+ * The staged room: L39 with a second Pulser in a group of its own, latched from the boot by a ButtonRoom under the
+ * player and out of reach of everything the tape touches. The same tape cuts the rope.
+ */
+const OTHER = { group: '9', at: { x: 288, y: 16 }, id: 'pulser@288,16' };
+const GROUP_ID = 'pulser@64,96';
+function stagedRun(set, on) {
+    const cell = (v) => Math.floor(v / 16) * 16;
+    const source = (n) => {
+        const rec = SOURCES[set](n);
+        if (n !== TAPE.boot.level) return rec;
+        return { ...rec, entities: [...rec.entities,
+            { type: 'buttonroom', x: cell(TAPE.boot.x), y: cell(TAPE.boot.y), attrs: { tset: OTHER.group, tag: '30', flip: '0', room: '-1' } },
+            { type: 'pulser', ...OTHER.at, attrs: { tset: OTHER.group } }] };
+    };
+    return withContactFidelity({ [PULSE]: on }, () => {
+        const run = createRunForStaging(stagingFromTape(TAPE), source, { scratchPersistence: true });
+        for (let t = 0; t < TAPE.tick_count; t += 1) run.advance(heldKeysAt(TAPE, t));
+        return { pull: run.ropePulls[0].t, frames: run.rockFalls.map((r) => r.deadFrames), dead: run.deadPulserFrames,
+            hits: (id) => run.pulserHits.filter((h) => h.id === id).map((h) => h.t) };
+    });
+}
+/** How many dead frames (mod the Pulser's own cycle) `rock`'s hits are ahead of `rockless`'s after the pull. */
+function phaseShift(rock, rockless, from, to) {
+    const starts = (hits) => hits.filter((t, i) => t > from && t <= to && hits[i - 1] !== t - 1);
+    const a = starts(rock);
+    const b = starts(rockless);
+    const cycle = b[1] - b[0];
+    const shifts = new Set(a.map((t) => (((b[0] - t) % cycle) + cycle) % cycle));
+    return { cycle, shifts: [...shifts] };
+}
+
+describe('PULSERSPAN — a rope rock\'s span runs every Pulser of the room through it once', () => {
+    it('ON: the pulled group\'s Pulser and one outside it are both one span ahead of the rockless room', () => {
+        const rock = stagedRun('rock', true);
+        const none = stagedRun('rockless', true);
+        expect([rock.pull === none.pull, rock.frames.length, none.frames]).toEqual([true, 1, []]);
+        const span = rock.frames[0];
+        for (const id of [GROUP_ID, OTHER.id]) {
+            const { cycle, shifts } = phaseShift(rock.hits(id), none.hits(id), rock.pull + 1, TAPE.tick_count);
+            expect([id, shifts]).toEqual([id, [span % cycle]]);
+            // the row can tell once from never and from twice
+            expect(new Set([0, span % cycle, (2 * span) % cycle]).size).toBe(3);
+        }
+        expect(rock.dead.map((q) => [q.why, q.frames])).toEqual([['a rope\'s rock', span]]);
+        // the queue ran the outside Pulser alone: one changed Pulser per frame at the most
+        expect(rock.dead[0].changed).toBeLessThanOrEqual(span);
+    });
+    it('OFF: the pull steps its own group alone; the one outside keeps the rockless phase', () => {
+        const rock = stagedRun('rock', false);
+        const none = stagedRun('rockless', false);
+        const shift = (id) => phaseShift(rock.hits(id), none.hits(id), rock.pull + 1, TAPE.tick_count);
+        const g = shift(GROUP_ID);
+        expect([g.shifts, shift(OTHER.id).shifts, rock.dead]).toEqual([[rock.frames[0] % g.cycle], [0], []]);
     });
 });

@@ -612,7 +612,7 @@ export function applyOne(adapter, record, op, { depth = 0 } = {}) {
 }
 
 /** ⛓ Two sentences in a row; a group's own line has no full stop. */
-const besides = (said, note) => `${said}${/[.!?]$/.test(said) ? '' : '.'} ${note}`;
+export const besides = (said, note) => `${said}${/[.!?]$/.test(said) ? '' : '.'} ${note}`;
 
 /**
  * ⛓ THE ADAPTER'S ANSWER ABOUT A FINISHED PRESS (`pressRefusal`), in a refusal's shape, or null. ⛔ Never a silent pass: a

@@ -318,6 +318,21 @@ describe('the document layer — locations, through the DECLARED carrier', () =>
             expect(issues.find((i) => i.kind === K.LOCATION_UNKNOWN).message).toContain(docLoc);
         });
 
+    it('⛓ an event\'s CREDIT (rules-pole-credits): its room may carry the EVENT\'s name, need not, and no other\'s', () => {
+        const region = locatedRegion(FOUR, TILE_SLOT);
+        const docLoc = FOUR.regions[TILE_SLOT][region].locations[0].name;
+        const credited = (event) => {
+            const doc = clone(FOUR);
+            Object.assign(doc.regions[TILE_SLOT][region].locations[0], { name: `${event} (from ${region})`, credit_of: event });
+            return doc;
+        };
+        expect(sidecarIssues(credited(docLoc), TILE_SLOT)).toEqual([]);
+        const silent = credited(docLoc);
+        silent.preset_sidecars[TILE_SLOT][region].playable_payload.items.find((i) => i.locationName === docLoc).locationName = null;
+        expect(sidecarIssues(silent, TILE_SLOT)).toEqual([]);
+        expect(sidecarIssues(credited('Another event'), TILE_SLOT).map((i) => i.kind)).toEqual([K.LOCATION_UNKNOWN]);
+    });
+
     it('⛓ a substrate with no carrier gets ONE warning per slot, saying so — and a payload whose '
         + 'reader answers null likewise', () => {
         const slot = Object.keys(SEEDLING.preset_sidecars)[0];
