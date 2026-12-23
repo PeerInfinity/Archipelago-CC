@@ -1779,14 +1779,15 @@ export class MazeRoomUI {
     /**
      * Does this room charge for a step now? The one place that says so.
      *   - A walk of the Loops queue (a Bot block): yes. The queue's own _processFrame is parked, so nothing is paid twice.
-     *   - Loop mode on: in the block the player plays (Manual or Record). NOT while Playback replays a recording:
-     *     `livePlayRegion()` names no region then, so a replayed step is free.
+     *   - A recording that a Playback block replays: yes, each step as when it was made (⚖ the maintainer 2026-12-23,
+     *     e4774c5f-dcdb-4c6c-a5d6-64a007179d10). `livePlayRegion()` names no region then, so it is asked before.
+     *   - Loop mode on: in the block the player plays (Manual or Record).
      *   - Loop mode off: yes, by hand. (A walker's steps are free there: `_payWalkedStep`.)
      *   - A world without mana: never; Loops charges its queue entries itself.
      */
     _shouldDeductMazeMana() {
         if (!this.world?.manaEnabled) return false;
-        if (this._loopsDrivenAction) return true;
+        if (this._loopsDrivenAction || this._loopsReplay) return true;
         if (this._isLoopModeActive) {
             // M3b rule 2 (session 66b): parked Manual/Record live play
             // drains, and the maze — a fine-grained substrate — owns its

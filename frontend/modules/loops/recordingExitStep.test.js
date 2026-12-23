@@ -180,7 +180,7 @@ describe.each([['at normal speed', false], ['Instant', true]])('a recording play
     const mana = gs.getCurrentMana();
     run(6000);
     expect([log, queueState()]).toEqual([['player A>B', 'queue B>D'], DONE]);
-    expect(gs.getCurrentMana()).toBe(mana); // a replayed step costs nothing, the exit's neither
+    expect(mana - gs.getCurrentMana()).toBe(3 * keys.length); // every replayed step is paid, the exit's too
     expect([line(), mode()]).toEqual([null, 'playback']);
   });
 
@@ -427,11 +427,12 @@ describe('a moving hazard traps the player: back to the arrival', () => {
       hazard();
       record(keys);
       expect(recorded()).toBe(want);
+      const visit = ls._lookupBoundRecording('B', 1);
       newLoop();
       const [mana, hits] = [gs.getCurrentMana(), traps()];
       run(9000);
       expect([log, queueState(), line(), tellings(), hits()]).toEqual([['player A>B', 'queue B>D'], DONE, null, 0, want.split('^').length - 1]);
-      expect(gs.getCurrentMana()).toBe(mana);
+      expect(mana - gs.getCurrentMana(), 'what the visit cost').toBe(visit.manaAtEntry - visit.manaAtExit);
     });
 
     it('a trap the recording has not: the replay goes on with its next step, to the exit', () => {

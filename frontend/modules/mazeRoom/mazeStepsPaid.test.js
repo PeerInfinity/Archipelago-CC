@@ -39,7 +39,7 @@ function makeWorlds() {
     // a moving hazard in a one-cell gap: the way out has a wait in it
     const H = room({ E: [8, 2, 'B'] });
     for (const y of [0, 1, 3, 4]) setTile(H, 5, y, TILE_WALL);
-    H.hazards = [{ id: 'h', shape: 'linear', tiles: [0, 1, 2, 3, 4].map((y) => ({ x: 6, y })), cycleLength: 8, phase: 0 }];
+    H.hazards = [{ id: 'h', shape: 'linear', tiles: [1, 2, 3].map((y) => ({ x: 6, y })), cycleLength: 4, phase: 0 }];
     // a rock in the only way: a turn and a use of the sword
     const I = itemActionPicture(['######', '#.r..X', '#.P..#', '######']);
     Object.assign(I.exits.get('exit'), { targetRegion: 'B', exitName: 'to B', side: 'E' });
@@ -204,7 +204,8 @@ const BY = {
 const WALKS = {
     M: ['7 M', '7 M', '11 M', '7 M', '7 M', '7 M', '7 M'],
     A: ['10 A', '10 A', '10 A', '10 A2', '11 A2', '10 A2', '10 A2'], // the step over the line: in the part it arrives in
-    I: Array(6).fill('7 I'),
+    H: Array(8).fill('7 H'), // seven steps and a wait
+    I: Array(6).fill('7 I'), // a turn, a use, four steps
     P: Array(7).fill('7 P'),
 };
 
@@ -221,15 +222,6 @@ describe('the same way out costs the same, in the room where each step was made'
             expect([steps(), p.currentRegionId, loops()]).toEqual([want, 'B', 0]);
         });
     }
-    it('past a moving hazard: the wait is paid too, by a Bot block and by the panel\'s ▶', async () => {
-        await begin('H', { mode: 'bot' });
-        await go(9000);
-        const bot = steps();
-        expect([new Set(bot), p.currentRegionId]).toEqual([new Set(['7 H']), 'B']);
-        await begin('H');
-        await BY['▶ of the panel']('H');
-        expect(steps()).toEqual(bot);
-    });
     it('the XP goes to the room, at its factor: the walker\'s steps, a wait and a turn', async () => {
         await begin('M', { mode: 'bot' });
         await go(9000);
@@ -350,21 +342,6 @@ describe('what stays free', () => {
         await go(8000);
         expect(pays).toEqual([]);
     });
-    /** Playback of a maze recording is free: the one condition is `_shouldDeductMazeMana` (`livePlayRegion()` names no region). */
-    it.each([['at normal speed', false], ['Instant', true]])('Playback of a recording, %s; recorded, the visit was paid', async (_how, instant) => {
-        await begin('M', { mode: 'record' });
-        press(WAY.M);
-        await go(500);
-        const recording = ls._lookupBoundRecording('M', 1);
-        expect([total(), RICH - recording.manaAtExit, RICH - recording.manaMin]).toEqual([53, 53, 53]);
-        ls.stopProcessing();
-        pays.length = log.length = 0;
-        expect(ls.getBlockMode('M', 1)).toBe('playback');
-        if (instant) vi.spyOn(ls, '_currentBlockIsInstant').mockImplementation(() => true);
-        ls.restartFromStart({ autoStart: true });
-        await go(5000);
-        expect([log.at(-1), pays]).toEqual(['M>B', []]);
-    });
     it('a walk in the NES view: the ROM makes the steps, and the maze charges for none', async () => {
         await begin('M');
         const ticked = vi.spyOn(p._visualizer._romWalk, 'tick').mockImplementation(() => {});
@@ -386,5 +363,89 @@ describe('a recording of a visit walked by Explore', () => {
         const recording = ls._lookupBoundRecording('M', 1);
         expect(total()).toBeGreaterThan(53);
         expect([recording.manaAtEntry, +(RICH - recording.manaAtExit).toFixed(2)]).toEqual([RICH, total()]);
+    });
+});
+
+/** ⚖ the maintainer 2026-12-23, e4774c5f-dcdb-4c6c-a5d6-64a007179d10: "playback pays too: each step costs the same as when it was made." */
+describe.each([['at normal speed', false], ['Instant', true]])('Playback of a recording, %s', (_how, instant) => {
+    /** The visit is recorded, then a new loop plays it back with `mana` in the pool. No XP and no checks from the visit. */
+    async function record(r, make = async () => press(WAY[r])) {
+        await begin(r, { mode: 'record' });
+        await make();
+        await go(500);
+        const visit = steps();
+        ls.stopProcessing();
+        expect(ls.getBlockMode(ls.blockNameOf(r), 1)).toBe('playback');
+        gs.regionXP.clear();
+        checked.clear();
+        p.externalCheckedLocations = new Set();
+        if (instant) vi.spyOn(ls, '_currentBlockIsInstant').mockImplementation(() => p.currentRegionId !== 'B');
+        return visit;
+    }
+    async function playBack(mana, autoRestart) {
+        gs.defaultMaxMana = gs.maxMana = gs.currentMana = mana;
+        ls.setAutoRestartQueue(autoRestart);
+        pays.length = log.length = 0;
+        ls.restartFromStart({ autoStart: true });
+        await go(10);
+        return loops();
+    }
+    const exploreThenOut = async () => { fog(); p._onExploreButtonClick(); await go(15000); await BY['the Playback Bot, playing'](); };
+
+    it.each(Object.keys(WAY))('%s: it costs what its visit cost, in the same rooms', async (r) => {
+        const visit = await record(r);
+        const before = await playBack(RICH, false);
+        await go(8000);
+        expect([steps(), p.currentRegionId, loops() - before]).toEqual([visit, 'B', 0]);
+    });
+    it('a visit walked by Explore too', async () => {
+        const visit = await record('M', exploreThenOut);
+        expect(visit.length).toBeGreaterThan(20);
+        await playBack(RICH, false);
+        await go(12000);
+        expect([steps(), p.currentRegionId]).toEqual([visit, 'B']);
+    });
+    it('a check that is taken by then costs a tile, as for a key press', async () => {
+        await record('M');
+        checked.add('Spot');
+        p.externalCheckedLocations = new Set(checked);
+        await playBack(RICH, false);
+        await go(8000);
+        expect([steps(), p.currentRegionId]).toEqual([Array(7).fill('7 M'), 'B']);
+    });
+    it('dearer than the mana, auto-restart off: a new loop, and the queue stops at the start', async () => {
+        await record('M');
+        await playBack(40, false);
+        await go(9000);
+        // six steps of the seven; the check on the way counts
+        expect([total(), at(), ls.isProcessing, gs.getCurrentMana(), [...checked]]).toEqual([46, 'M 1,2', false, 40, ['Spot']]);
+        expect(log.filter((l) => l.startsWith('new loop') || l === 'M>B')).toEqual(['new loop at M', 'new loop at M']);
+    });
+    it('dearer than the mana, auto-restart on: it goes on until the XP makes it cheap enough', async () => {
+        await record('M');
+        const before = await playBack(40, true);
+        await go(120000);
+        expect([p.currentRegionId, log.at(-1)]).toEqual(['B', 'M>B']);
+        expect(loops() - before).toBeGreaterThan(3);
+        expect(total() / (loops() - before + 1)).toBeLessThanOrEqual(47);
+    });
+    it('dearer than the mana, auto-restart on: Pause ends it', async () => {
+        await record('M', exploreThenOut);
+        await playBack(40, true);
+        await go(4000);
+        ls.setPaused(true);
+        await go(3000); // the playback under way walks to the end of its mana
+        const then = [loops(), pays.length];
+        expect(then[0]).toBeGreaterThan(2);
+        await go(20000);
+        expect([loops(), pays.length, at(), ls.getProcessingState()]).toEqual([...then, 'M 1,2', 'paused']);
+    });
+    it('one that stops before the exit is paid up to there', async () => {
+        await record('M');
+        setTile(worlds.M, 6, 2, TILE_WALL);
+        vi.spyOn(p, '_refuseReplayPreconditions').mockReturnValue(null); // the changed room is let through
+        await playBack(RICH, false);
+        await go(8000);
+        expect([steps(), at(), log.filter((l) => l === 'M>B')]).toEqual([['7 M', '7 M', '11 M', '7 M'], 'M 5,2', []]);
     });
 });
