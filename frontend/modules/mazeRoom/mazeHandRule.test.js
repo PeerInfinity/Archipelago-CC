@@ -500,8 +500,9 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  *   (`deriveTileLogic.js` reads an event's `raised_from`); the check's code is token-identical, so no verdict can move.
  *   Part 2 re-records it again, the same way (`certifyPlaythroughMaze.js` reads an event's credits).
  * ⛓ rules-pole-credits (2026-12-22): RE-RECORDED WITHOUT A BUMP — the same two lines, for the same reason (the certifier's reader).
+ * ⛓ maze-exit-free-tile (2026-12-22): RE-RECORDED WITHOUT A BUMP — the same two lines (the placer changed; the check never places).
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 6, md5: 'e6440d98f4f63eae9d727be4d0992ca9' });
+const VERIFIER_SOURCE = Object.freeze({ version: 6, md5: 'e82bb086933faf5bd1bb4f52fca2b511' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({
