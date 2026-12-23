@@ -263,7 +263,7 @@ An obstacle of a Seedling-derived maze can carry an EVENT: an AP location with `
 
 ### Obstacle memory
 
-The original game also saves 20 rocks and 7 chests that carry no event. The maze remembers those in a list of its own, `mazeObstacleMemory.js`: never an AP location or item, so the server, the tracker and the item list do not see it, and no rule reads it (⚖ the maintainer 2026-12-16).
+The original game also saves 21 rocks and 7 chests that carry no event. The maze remembers those in a list of its own, `mazeObstacleMemory.js`: never an AP location or item, so the server, the tracker and the item list do not see it, and no rule reads it (⚖ the maintainer 2026-12-16).
 
 - **The mark** is `memory: true` on an `obstacleLib` entry, written by `make-seedling-playthrough-maze.mjs` `markRememberedObstacles` from the map's own save flags (`tag` 0 or more; the two rocks of level 92 have -1 and come back). It stands on a rock's entry, or on a side gate of a chest's cell: a `Has` of a name only the memory answers. It is not `local: true` (a room's own names inside `events`), and it never stands inside an event. Every compile of that maker is marked, an entrance-shuffled one too.
 - **A place** is `<shared world's key, or the region>|<x>,<y>`, so rocks that share one library entry stay apart.
