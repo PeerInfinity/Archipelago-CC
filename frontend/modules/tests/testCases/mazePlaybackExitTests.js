@@ -13,12 +13,17 @@
  *   maze-record-left-by-a-walk — the first maze on Record, two key presses, and the maze walks the rest by itself, out through the
  *     exit (⚖ the maintainer 2026-12-23): the visit is saved whole, the green line says what is going on, and it plays and leaves.
  *
+ *   maze-hazards-start-on-arrival — every room gets a moving hazard, and the player comes into the next one by the Play button, by
+ *     keys, by a click on the exit's card, by the Playback Bot, by the Bot block and by the recording, at normal speed and on
+ *     Instant: the hazard stands at its start each time (⚖ the maintainer 2026-12-23).
+ *
  * World, settings, panels and their restoring are `inLoopWorld`'s.
  */
 import { registerTest } from '../testRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { getSavedQueues, saveQueue } from '../../loops/savedQueueStore.js';
 import { moveEntry } from '../../mazeRoom/mazeKeys.js';
+import { TILE_WALL } from '../../mazeRoom/mazeRoomEngine.js';
 import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
 import { inLoopWorld, WAY } from './mazeRecordLeftByPanelTests.js';
 import { ROOM, WANTED } from './mazeLeaveEndsWalkTests.js';
@@ -123,6 +128,70 @@ const leftByAWalk = (tc) => inLoopWorld(tc, 'maze-record-left-by-a-walk', async 
     const next = await tc.pollForCondition(() => green().startsWith(`Manual region — play ${NEXT} by hand; `), 'the green line is the next room\'s', 5000, 20);
     tc.reportCondition(`the green line is the next room's: ${green()}`, !!next);
     tc.assertEqual('nothing stopped', '', stopped().text);
+});
+
+/** A hazard in every room, on three wall cells: it is in nobody's way, and its place in the round can be read. */
+function hazardsInTheWalls(rules) {
+    for (const { playable_payload: room } of Object.values(rules.preset_sidecars['1'])) {
+        const walls = room.tiles.flatMap((t, i) => (t === TILE_WALL ? [{ x: i % room.width, y: Math.floor(i / room.width) }] : [])).slice(0, 3);
+        room.hazards = [{ shape: 'linear', length: 3, tiles: walls, cycleLength: 4 }];
+    }
+}
+
+const hazardsStartOnArrival = (tc) => inLoopWorld(tc, 'maze-hazards-start-on-arrival', async (rig) => {
+    const { gs, p, loops, press, start, open } = rig;
+    const arrived = async (how) => {
+        const out = await tc.pollForCondition(() => p().currentRegionId !== ROOM && gs.getCurrentRegion() === p().currentRegionId, `${how}: in another room`, 25000, 5);
+        p()._visualizer.stop();
+        tc.reportCondition(`${how}: in another room`, !!out);
+        tc.assertEqual(`${how}: the hazard stands at its start`, 0, p().world.hazards?.[0]?.phase);
+    };
+    const byHand = (how) => start(how, ['manual', 'manual'], ROOM);
+    if (await byHand('the Play button')) {
+        const wasOpen = p().expandedSections.has('play');
+        p().expandedSections.add('play');
+        p().render();
+        const button = p().rootElement.querySelector('.playback-control-bar-button-play');
+        tc.reportCondition('the Play button is on the page and enabled', !!button && !button.disabled);
+        button?.click();
+        await arrived('the Play button');
+        if (!wasOpen) p().expandedSections.delete('play');
+        p().render();
+    }
+    if (await byHand('the exit card')) {
+        open('exitsPanel');
+        const card = await tc.pollForValue(() => [...document.querySelectorAll('.exit-card[data-exit]')]
+            .find((el) => JSON.parse(decodeURIComponent(el.dataset.exit)).name === WANTED.name), 'the exit card is shown', 10000, 50);
+        card?.click();
+        await arrived('the exit card');
+    }
+    if (await byHand('the Playback Bot')) {
+        const bot = p().getPlaybackController();
+        bot.walkTo({ kind: 'exit', name: WANTED.name, region: ROOM });
+        bot.play();
+        await arrived('the Playback Bot');
+        bot.stop();
+    }
+    if (await start('the Bot block', ['bot', 'manual'], NEXT)) await arrived('the Bot block');
+    if (!await start('keys, on Record', ['record', 'manual'], ROOM)) return;
+    press(KEYS);
+    await arrived('keys, on Record');
+    for (const instant of [false, true]) {
+        const how = `the recording${instant ? ' on Instant' : ''}`;
+        loops().setBlockInstant(ROOM, 1, instant);
+        if (await start(how, ['playback', 'manual'], NEXT)) await arrived(how);
+    }
+    loops().setBlockInstant(ROOM, 1, false);
+}, { prepare: hazardsInTheWalls });
+
+registerTest({
+    id: 'maze-hazards-start-on-arrival',
+    name: 'Maze: the hazards stand at their start on arrival, whatever the way in',
+    description: 'A generated maze world in Loop mode with a moving hazard in every room. The next room is entered by the Play button, the exit card, the '
+        + 'Playback Bot, the Bot block, keys, and the recording at normal speed and on Instant: the hazard has made no step yet.',
+    testFunction: hazardsStartOnArrival,
+    category: 'Maze crossing gate',
+    enabled: false,
 });
 
 registerTest({

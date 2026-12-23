@@ -2279,7 +2279,8 @@ export class MazeRoomUI {
      * (via constructor) on initial mount with any buffered payload.
      */
     applyLoadedRegion(payload) {
-        this._adoptLoadedRegion(payload);
+        this._loadingRoom = true;
+        try { this._adoptLoadedRegion(payload); } finally { this._loadingRoom = false; }
         // ⛓ nes-maze-rom S18 (⚖ the maintainer 2026-12-20 4d84b897): the NES console goes where this load put the player
         if (payload?.sameWorld !== true && this._nesView && this.state?.player_pos) {
             const { x, y } = this.state.player_pos;
@@ -3647,7 +3648,8 @@ export class MazeRoomUI {
             // limitation), so if a delegated walk ends in a doomed
             // position, _fireHazardTeleport will fire below via
             // _tickAndCheckHazards and clear the loops walk cleanly.
-            this._tickAndCheckHazards();
+            // Not while a room loads: the walker reports the arrival (`setWorld`), which is no turn there.
+            if (!this._loadingRoom) this._tickAndCheckHazards();
             // If teleport fired, _loopsDrivenAction is cleared by
             // _fireHazardTeleport and the rest of this handler can
             // exit early — no more chaining to do.
@@ -3680,7 +3682,7 @@ export class MazeRoomUI {
                 this._loopsDrivenCost += cost;
             }
             this._advanceWalkedEntry();
-            this._tickAndCheckHazards();
+            if (!this._loadingRoom) this._tickAndCheckHazards();
             if (!this._loopsDrivenAction) {
                 this._pendingFreshLocationCheck = null;
                 this.render();
@@ -5709,6 +5711,7 @@ export class MazeRoomUI {
         // playback inventory the override is undefined and step keeps its
         // historical pickup-into-state.inventory behavior.
         const oldPos = { x: this.state.player_pos.x, y: this.state.player_pos.y };
+        let stepped = null; // the state this step made
 
         // Hazard validation: if any hazard would be stepped into
         // ("Rule 1" — next-turn tile) or approached head-on ("Rule 2"),
@@ -5768,7 +5771,7 @@ export class MazeRoomUI {
                 if (faced) this.state = faced;
             } else {
                 const before = this.state;
-                this.state = next;
+                this.state = stepped = next;
                 // before the playback events: an exit cell's region move must come after it
                 this._reportOpenedObstacles(this.world, before, next);
                 if (this.externalInventory !== null) {
@@ -5821,7 +5824,9 @@ export class MazeRoomUI {
         // hazards and check for the no-valid-moves teleport. For
         // loops-delegated walks the tick happens in
         // _onVisualizerChange instead (per tile-step there).
-        if (!this._loopsDrivenAction) {
+        // A step out of the room has loaded the next one by now (a new
+        // state): its hazards wait at their start.
+        if (!this._loopsDrivenAction && (stepped === null || this.state === stepped)) {
             this._tickAndCheckHazards();
         }
         return refusal;
