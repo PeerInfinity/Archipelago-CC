@@ -709,6 +709,24 @@
             "category": "Seedling atlas maze"
         },
         {
+            "id": "regions-whole-levels-click",
+            "enabled": true,
+            "category": "Regions: whole levels",
+            "_comment": "regions-panel-levels1 (⚖ the maintainer 2026-12-23): on seedling_atlas_maze, one block per split level in the Regions panel; an outer exit of a part the player is not in is clicked and the player and the maze arrive. Loads its own rules, sets and restores its own settings. No batch claims the category, so its three rows ride `fast`."
+        },
+        {
+            "id": "regions-whole-levels-switches",
+            "enabled": true,
+            "category": "Regions: whole levels",
+            "_comment": "regions-panel-levels1: 'Whole regions' / 'Subregions' and 'Show Exits Inside a Region' by their own controls, there and back."
+        },
+        {
+            "id": "regions-whole-levels-graph-click",
+            "enabled": true,
+            "category": "Regions: whole levels",
+            "_comment": "regions-panel-levels1: a click on the Region Graph's node of a split level opens the level's block."
+        },
+        {
             "id": "seedling-playthrough-maze-l15-level-world",
             "enabled": true,
             "category": "Seedling atlas maze",

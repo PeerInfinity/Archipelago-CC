@@ -28,13 +28,31 @@ Check **Show All Regions** to display every region in the game at once, sorted a
 
 When enabled (default), the full path history is visible. Uncheck to show only the current region for a cleaner view.
 
+### Whole regions and Subregions
+
+Some worlds split one level into several regions, for example the Seedling worlds, where a level can have parts that need an item to get from one to the next. The menu beside **Show Paths** says how the panel shows such a level:
+
+- **Whole regions** (the default) — one block for the level, with the exits, locations and entrances of all its parts. Exits between its parts are not shown.
+- **Subregions** — one block for each part, with all its exits.
+
+In a world without such levels, both look the same.
+
+With **Whole regions**:
+
+- The level's header is green as soon as you can reach one of its parts. An exit or location in a part you can't reach yet stays red.
+- A click on an exit or location acts on the part it belongs to, also when you are in another part of the level.
+- Going from part to part inside a level stays in one block. If you leave the level and come back, it gets a second one, with "(2)" after its name.
+- **Analyze Paths** looks at the part you can reach most directly. To analyze another part, choose **Subregions**.
+- To move from part to part, or to see what the way between them needs, turn on **Show Exits Inside a Region** or choose **Subregions**.
+
 ## Controls
 
-- **Search** — Filter regions by name.
+- **Search** — Filter regions by name. A level is also found by the name of one of its parts.
 - **Sort** — Original Order, Alphabetical, Sort by Accessibility (Original), or Sort by Accessibility (Name).
 - **Show Reachable / Show Unreachable** — Filter by accessibility status.
 - **Show All Regions** — Toggle between navigation mode and full-map mode.
 - **Show Paths** — Toggle path history visibility.
+- **Whole regions / Subregions** — One block for each level, or one for each of its parts (see above).
 - **Show Undiscovered** — Discovery mode filter (only visible when discovery mode is active).
 - **Expand All / Collapse All** — Toggle all region blocks.
 
@@ -43,6 +61,7 @@ When enabled (default), the full path history is visible. Uncheck to show only t
 Control which sections appear inside each region block:
 - **Show Entrances** — Entrances into this region from other regions
 - **Show Exits** — Exits leading out of this region
+- **Show Exits Inside a Region** — Off at first. With **Whole regions**, a level's block also lists the exits between its own parts, under "Inside this region:". Needs **Show Exits**.
 - **Show Locations** — Item locations within this region
 - **Show Logic Trees** — Access rule details for exits and locations
 
@@ -70,8 +89,8 @@ Each region block contains:
 
 ## Cross-Panel Navigation
 
-Other panels can send you to a specific region — when they do, the Regions panel activates, switches to show-all mode if needed, expands the target region, scrolls it into view, and briefly highlights it. The same works for navigating to a specific location within a region.
+Other panels can send you to a specific region — when they do, the Regions panel activates, switches to show-all mode if the region isn't in your path, expands the target region (with **Whole regions**, the block of its level), scrolls it into view, and briefly highlights it. The same works for navigating to a specific location within a region.
 
 ## Discovery Mode
 
-When discovery mode is active, undiscovered items are hidden or shown as placeholders depending on the [Discovery](discoveryPanel.md) panel settings. Expanding a region header can optionally discover that region (if "Click Discovers Region" is enabled).
+When discovery mode is active, undiscovered items are hidden or shown as placeholders depending on the [Discovery](discoveryPanel.md) panel settings. Expanding a region header can optionally discover that region (if "Click Discovers Region" is enabled); the header of a whole level discovers all its parts. A level counts as discovered when one of its parts is.
