@@ -1084,6 +1084,7 @@ export class MazeRoomUI {
             this._cachedRulesPlayer = playerOfRawPayload(payload);
             if (this._seedlingArt?.status !== 'loading') this._seedlingArt = null;
             this._botLeg = null;
+            this._visualizer?.forgetChecks(); // another world's, or this one's from its start
             if (this._nesView) this._endWalkUnderWay(); // its console is closed, and only the player or a region load starts another
             this._unbindStaleRegion(payload?.rawJsonData ?? null, this._cachedRulesPlayer);
         };

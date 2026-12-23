@@ -333,11 +333,10 @@ export class MazeRoomVisualizer {
         this._halt();
         this._endWaiting();
         this._openChecks.clear();
-        this._triedChecks.clear();
         this._state = this._world ? this._freshState(this._world, this._regionId) : null;
         this._inventory = new Map();
         this.takeApInventory();
-        this._checkedLocations = new Set();
+        this.forgetChecks();
         this._visitedItemPositions = new Set();
         this._visitedExits = new Set();
         // X1: a full reset starts a clean session, so collected
@@ -356,6 +355,12 @@ export class MazeRoomVisualizer {
         this._externallyControlled = false;
         this._publishSnapshot();
         if (!silent) this._notifyChange();
+    }
+
+    /** What this walker knows of checks, given and tried, is over: a reset, or new rules. */
+    forgetChecks() {
+        this._checkedLocations = new Set();
+        this._triedChecks.clear();
     }
 
     /** The clock stops and the walk is nobody's any more: every new start says who it is for (`by`). */

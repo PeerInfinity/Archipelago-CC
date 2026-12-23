@@ -169,10 +169,12 @@ describe('a check the app refused, on the ROM as on the maze engine', () => {
                 a.rest();
                 const before = counted();
                 expect(before).toEqual([{ done: 1, total: 1 }, [1]]);
-                s.powerCycle();
-                a.rest();
-                for (let i = 0; i < 120; i++) s.frame();
-                expect(counted()).toEqual(before);
+                for (const again of ['powerCycle', 'reset']) {
+                    s[again]();
+                    a.rest();
+                    for (let i = 0; i < 120; i++) s.frame();
+                    expect([again, counted()]).toEqual([again, before]);
+                }
             }
             return [legs, a.told, [...a.checked]];
         });

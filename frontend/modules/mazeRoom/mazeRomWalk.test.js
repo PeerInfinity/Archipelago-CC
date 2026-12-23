@@ -113,7 +113,7 @@ describe('a walk in the NES view', () => {
         v._checkedLocations.add('Spot');
         v.walkToTile({ x: 3, y: 1 });
         run();
-        expect([told, notes]).toEqual([[], ['view checks Spot']]);
+        expect([told, notes]).toEqual([[], ['view checks Spot', 'quiet Spot']]);
     });
 });
 
@@ -428,11 +428,18 @@ describe('a check the app refused, stepped on again', () => {
         go(4);
         expect([told, notes]).toEqual([['check Spot'], []]);
     });
-    it('the ROM tells of it itself while its rule does not hold: the view passes it on, once', () => {
+    it('the ROM tells of it itself while its rule does not hold: the view passes it on, once, and the walk is there', () => {
         refused();
         rom.checked.clear();
         go(4);
-        expect([told, notes]).toEqual([[], ['view checks Spot']]);
+        expect([told, notes]).toEqual([[], ['view checks Spot', 'quiet Spot']]);
+    });
+    it('the view passes it on, and that very word makes its rule hold: the walk does not tell it too', () => {
+        refused();
+        rom.checked.clear();
+        notes.push = (note) => { holds = true; return Array.prototype.push.call(notes, note); };
+        go(3);
+        expect([told, notes, holds]).toEqual([[], ['view checks Spot', 'quiet Spot'], true]);
     });
     it.each([['refused', 2], ['lost', 2], ['void', 2], ['late', 1]])('a press onto its cell that ends "%s" tells nothing; the next one that is taken does', (how, x) => {
         refused();
@@ -442,13 +449,26 @@ describe('a check the app refused, stepped on again', () => {
         v.walkToTile({ x: 3, y: 1 });
         v.step();
         rom.answer();
-        expect([told, at()]).toEqual([[], how === 'late' ? '3,1' : '2,1']);
+        expect([told, notes, at()]).toEqual([[], how === 'late' ? ['read A 3,1', 'quiet Spot'] : [], how === 'late' ? '3,1' : '2,1']);
         run();
         if (how === 'late') { // read late: whether the ROM told of it meanwhile is not known here
             go(x);
             go(3);
         }
         expect([told, at()]).toEqual([['check Spot'], '3,1']);
+    });
+    it('read late each time: the walk comes back for it once, then it is no goal', () => {
+        refused();
+        holds = true;
+        const goal = [2, 1].map((x) => {
+            go(x === 2 ? 2 : 4);
+            rom.next = ['late'];
+            v.walkToTile({ x: 3, y: 1 });
+            v.step();
+            rom.answer();
+            return v.tellsCheck('Spot');
+        });
+        expect([told, goal]).toEqual([[], [true, false]]);
     });
     it('the step onto its cell led out of the room: nothing is told', () => {
         ap = { inventory: new Map(), checked: new Set() };

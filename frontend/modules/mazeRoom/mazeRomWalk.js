@@ -110,7 +110,8 @@ export class RomWalk {
         // what `_nextInput` told may have pressed, stopped or closed the console already
         if (input === null || this.flight || this.drive !== drive) { this.rest(); return; }
         const f = {
-            input, before: w._state, plan: w._plan, room: w._room, loop: w._loop, log: w._log, turns: drive.turns(), told: false, gated: null, checks: [],
+            input, before: w._state, plan: w._plan, room: w._room, loop: w._loop, log: w._log, turns: drive.turns(), told: false, gated: null,
+            checks: new Map(), // the checks the ROM told of in this press: did the walk tell of it, or leave it to the view?
             expected: step(w._world, w._state, input, w._inventory, w._clearanceOpts ?? undefined),
         };
         this.flight = f;
@@ -139,10 +140,11 @@ export class RomWalk {
             check: ({ locationName }) => {
                 const f = this.flight;
                 if (!this._sameRoom(f)) return false;
-                f.checks.push(locationName);
+                f.checks.set(locationName, false);
                 const key = [...(w._world.itemLocationNames ?? [])].find(([, name]) => name === locationName)?.[0];
                 // one the walker would not tell of itself is not told on by it, but the ROM's word must not be lost
                 if (key === undefined || !w.tellsCheck(locationName)) return false;
+                f.checks.set(locationName, true);
                 const [x, y] = key.split(',').map(Number);
                 this._made(f, { x, y });
                 w._handleEvent({ type: 'pickup', itemId: w._world.items.get(key), position: { x, y } });
@@ -257,7 +259,7 @@ export class RomWalk {
             // a check or an exit into another room is the ROM's to tell; only what it has nothing to say about is noted here
             if (ev.type === 'pickup') {
                 w._visitedItemPositions.add(`${w._regionId ?? '?'}|${ev.position.x},${ev.position.y}`);
-                if (room && !f.late) this._silentCheck(f, ev);
+                if (room) this._onCheckCell(f, ev);
                 if (!this._sameRoom(f)) { this._note(f, to, f.before.turn + 1); return; } // a check told can end the loop
             } else if (ev.type === 'exit_cross' && !w._world.exits.get(ev.exit_id)?.targetRegion) w._handleEvent(ev);
         }
@@ -269,15 +271,18 @@ export class RomWalk {
     }
 
     /**
-     * The player stands on a check's cell and the ROM told nothing of it: it tells of each check once. One the app refused is
-     * told by the walk when its rule holds by now; any other is no goal from here on.
+     * The player stands on a check's cell and the walk has told nobody of it. The ROM tells of each check once: when it was
+     * silent, one the app refused is told by the walk if its rule holds by now, and any other is no goal from here on. After a
+     * press read late nobody knows what the ROM told, so the walk tells nothing; it comes back for the check once.
      */
-    _silentCheck(f, ev) {
+    _onCheckCell(f, ev) {
         const { w } = this;
         const name = w._world.itemLocationNames?.get(`${ev.position.x},${ev.position.y}`);
-        if (!name || f.checks.includes(name)) return;
-        if (w._mayTryAgain(name)) { w._handleEvent(ev); return; }
-        if (w.tellsCheck(name)) w.passOver(name);
+        if (!name || f.checks.get(name)) return;
+        const tried = !f.checks.has(name) && w._mayTryAgain(name) ? w._triedChecks.get(name) : null;
+        if (tried && !f.late) { w._handleEvent(ev); return; }
+        if (tried && !tried.late) tried.late = true;
+        else if (w.tellsCheck(name)) w.passOver(name);
         w._onQuietCheck?.(name);
     }
 

@@ -44,7 +44,7 @@ function mount() {
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'] });
     _testOnly_resetModuleState();
-    for (const [event, module] of [['stateManager:snapshotUpdated', 'stateManager'], ['playback:snapshotUpdated', 'mazeRoom'], ['loops:substrateActionCompleted', 'mazeRoom']]) eventBus.registerPublisher(event, module);
+    for (const [event, module] of [['stateManager:snapshotUpdated', 'stateManager'], ['stateManager:rawJsonDataLoaded', 'stateManager'], ['playback:snapshotUpdated', 'mazeRoom'], ['loops:substrateActionCompleted', 'mazeRoom']]) eventBus.registerPublisher(event, module);
     vi.spyOn(stateManagerProxySingleton, 'pingWorker').mockImplementation(() => Promise.resolve());
     vi.spyOn(stateManagerProxySingleton, 'getSnapshot').mockImplementation(snapshot);
     vi.spyOn(stateManagerProxySingleton, 'getLatestStateSnapshot').mockImplementation(snapshot);
@@ -172,6 +172,23 @@ describe('the answer goes back and forth', () => {
             panel._onResetPlayerClick();
         }
         expect([sent.length, walker().isRunning()]).toEqual([2, false]);
+    });
+});
+
+describe('a rules file is loaded, with no Reset', () => {
+    it.each([['given', true], ['refused', false]])('a check of the same name, %s in the world before, is walked to and told again', async (_n, first) => {
+        holds = first;
+        until(() => sent.length === 0);
+        await answer();
+        until(() => !walker()._completed && !walker()._stuck);
+        expect([sent, ap.checked]).toEqual([['loc'], first ? ['loc'] : []]);
+        ap = { inventory: {}, checked: [] };
+        holds = false; // so a refused one is tried as new, not because its rule has come to hold
+        eventBus.publish('stateManager:rawJsonDataLoaded', { rawJsonData: null }, 'stateManager');
+        panel.applyLoadedRegion({ region_id: 'R', world: corridor() });
+        say();
+        for (let i = 0; i < 20 && sent.length < 2; i++) { panel._playByHand('step'); await answer(); }
+        expect(sent).toEqual(['loc', 'loc']);
     });
 });
 
