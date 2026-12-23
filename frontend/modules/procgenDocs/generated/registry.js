@@ -60,7 +60,7 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js"
         },
         {
-            "fields": 44,
+            "fields": 45,
             "id": "maze",
             "label": "Maze",
             "registeredBy": "frontend/modules/mazeRoom/mazeRoomLibrary.js"
@@ -274,6 +274,7 @@ export const REGISTRY = frz({
                 "instantiateLibraryEntryForSpecs",
                 "libraryEntryLoss",
                 "libraryEntryRefusal",
+                "librarySaveLeavesOut",
                 "regionLoss",
                 "tilePacksOf",
                 "validateLibraryEntry"
@@ -6320,6 +6321,93 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "maze"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
+                    "value": null
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Build-time — region library entries (capture / instantiate / validate)",
+            "name": "librarySaveLeavesOut"
+        },
+        {
+            "carriedBy": [
                 "action_nodes",
                 "bounce",
                 "cloudberry",
@@ -6520,10 +6608,11 @@ export const REGISTRY = frz({
                 {
                     "id": "action_nodes",
                     "present": true,
-                    "short": "{onStop, planLoop}",
+                    "short": "{onStop, owesAnswer, planLoop}",
                     "type": "object",
                     "value": [
                         "onStop",
+                        "owesAnswer",
                         "planLoop"
                     ]
                 },

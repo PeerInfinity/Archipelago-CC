@@ -10,11 +10,14 @@ import { thingsDeserializer, thingsSerializer, thingsWithoutCell } from './mazeT
 import { tileKindsDeserializer } from './mazeTileKinds.js';
 import { tileKindsSerializer } from './mazeTileKindsGen.js';
 
+/** The engine's serializer, then each thing given its tile. */
+export const seatThings = thingsSerializer(tileGridSerializer);
+
 /**
  * ⛓ CONTENT SETS S2 — the engine's serializer, then each thing given a free floor cell and written as `things`.
  * ⛓ CONTENT SETS GEN-1 — OUTERMOST: with a plan, the kinds placed under the law after the things are seated.
  */
-export const writeMazeWorld = tileKindsSerializer(thingsSerializer(tileGridSerializer));
+export const writeMazeWorld = tileKindsSerializer(seatThings);
 /** The engine's deserializer, then the region's `things` and placed tile kinds copied back. */
 export const readMazeWorld = tileKindsDeserializer(thingsDeserializer(tileGridDeserializer));
 

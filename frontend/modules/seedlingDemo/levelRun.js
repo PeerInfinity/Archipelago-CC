@@ -4809,8 +4809,9 @@ export function createLevelRun({
             if (r.unfroze) break;
         }
         spendFrozen(frames, 'fallrock');
-        // ⛓ fidelity DEADFRAME2 D2 (ON only): and the Pulsers, through the span.
-        queueDeadPulserFramesNow(frames, 'a rope\'s rock');
+        // ⛓ fidelity DEADFRAME2 D2 (ON only): and the Pulsers, through the span — all but the pulled group's, which
+        // `publishRopeGroup` (the only caller) steps through it itself (both arms). PULSERSPAN: one span, once.
+        queueDeadPulserFramesNow(frames, 'a rope\'s rock', rockState.t);
         rockFalls.push({
             id,
             level,
@@ -17091,7 +17092,8 @@ export function createLevelRun({
     };
     /**
      * ⛓ fidelity DEADFRAME2 D2 (`CONTACT_FIDELITY.pulserDeadFrameUpdate`, OFF never written): the dead frames a site
-     * collapses, queued for the Pulsers — `{t, level, state, n, why}`, `t` the advance that queued them. They lie after
+     * collapses, queued for the Pulsers — `{t, level, state, n, why, except}` (`except`: a group the site has stepped
+     * through the span itself, or `null`), `t` the advance that queued them. They lie after
      * that advance's own frame, so a queue made BEFORE this advance's live Pulser step (a seal piece) runs right after
      * it (`'after'`), and one made after it (a pickup, a span) runs at the next advance, before its live step
      * (`'before'`). A frozen tick (`runFrozenTick`) steps none (measured: a texted pickup's dialogue ticks run no Pulser
@@ -17100,20 +17102,20 @@ export function createLevelRun({
     let pendingDeadPulserFrames = [];
     /** ⛓ fidelity DEADFRAME2 D2: every flushed queue, `{t, level, why, frames, hits, changed}`. OFF: empty. */
     const deadPulserFrames = [];
-    const queueDeadPulserFramesNow = (n, why) => {
+    const queueDeadPulserFramesNow = (n, why, except = null) => {
         if (!CONTACT_FIDELITY.pulserDeadFrameUpdate || noclip || n <= 0) return;
         const st = pulserStateFor(level);
-        if (st.size === 0) return;
-        pendingDeadPulserFrames.push({ t: ticksCompleted, level, state: st, n, why });
+        if (![...st.values()].some((p) => p.t !== except)) return;
+        pendingDeadPulserFrames.push({ t: ticksCompleted, level, state: st, n, why, except });
     };
     /**
      * `n` freeze frames of every Pulser of the level (`Pulser.update` carries no `Game.freezeObjects` test:
      * `Puzzlements/Pulser.as:51-83`). Armed as the live step arms it (the player is frozen, so the press holds). A hit
      * on the player or an enemy is inert (`Player.hit`'s and `Enemy.hit`'s `!Game.freezeObjects`, `Player.as:1382`,
      * `Enemies/Enemy.as:147`); one that reaches a fire block is REFUSED by name (the block's glide through the dead
-     * frames is not interleaved per frame, `frozenTickUngated`).
+     * frames is not interleaved per frame, `frozenTickUngated`). A Pulser of group `except` is not stepped.
      */
-    const stepPulsersFrozenNow = (activators, n, why) => {
+    const stepPulsersFrozenNow = (activators, n, why, except = null) => {
         const st = pulserStateFor(level);
         if (st.size === 0) return null;
         const pressed = pressedGroups(world, playerBoxAt(state.x, state.y), movingSolidsNow());
@@ -17125,6 +17127,7 @@ export function createLevelRun({
         let changed = 0;
         for (let k = 0; k < n; k += 1) {
             for (const [id, p] of st) {
+                if (p.t === except) continue;
                 const pressedNow = pressed.has(p.t);
                 const armed = order ? (read.pressed.has(p.t) || read.latched.get(p.t) === true)
                     : ((lag ? p.pressedLast === true : pressedNow) || activators.latched.get(p.t) === true);
@@ -17162,7 +17165,7 @@ export function createLevelRun({
         for (const q of due) {
             // A queue whose world a level change or a rebuild tore down: that world runs no later frame.
             if (q.level !== level || pulserStateFor(level) !== q.state) continue;
-            const r = stepPulsersFrozenNow(activators, q.n, q.why);
+            const r = stepPulsersFrozenNow(activators, q.n, q.why, q.except);
             deadPulserFrames.push({ t: ticksCompleted, level, why: q.why, frames: q.n, ...r });
         }
     };

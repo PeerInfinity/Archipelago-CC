@@ -2712,8 +2712,13 @@ export const CONTACT_FIDELITY = {
      * `run.deadPulserFrames` is written ON only. OFF: nothing read or written, byte-identical. Not modelled, named: a
      * button rock's frame A (a frozen tick: `p-span` agrees with and without a step there; the source says the Pulser
      * runs on it); an inventory hold (refused in a room with a Pulser already).
-     * MOVES 7 committed tapes, ledgers only (`pulserHits`; `r5-shaft-control`'s `spinnerWrites[0]` t1397 → 1207, the
-     * game's is t1643: the spinner's pulse kill is already 246 ticks off OFF). Needs `pulserPublishLag` (ON by default);
+     * ⛓ PULSERSPAN: a rope's rock queues only the Pulsers OUTSIDE the pulled group. `publishRopeGroup` steps the group's
+     * through the span itself (both arms), and queueing them again ran the span twice (`r5-shaft-control`'s kill at 1207,
+     * where the game with the rock has 1396 and both arms now stamp 1397; `fidelitySpinnerPulse.test.js`).
+     * ⛓ PULSERSEAL: a seal piece's 331 are MEASURED on the game too (p4g, staged L38, `fidelityPulserSeal.test.js`): ON is
+     * the game at every tick, OFF hits as if there were no seal piece (first at t53, the game at t48), the control agrees in both.
+     * MOVES 5 committed tapes, ledgers only (`pulserHits`: L38's through a seal piece, `r5-shaft` through the totem part's
+     * lump). Needs `pulserPublishLag` (ON by default);
      * composes with `deadFrameResponderStep` and both `responderStepAfterReaders` arms. `SEEDLING_PULSER_DEAD_FRAME_UPDATE=0|1`.
      * ⛔ OFF by default (no flip licence).
      */

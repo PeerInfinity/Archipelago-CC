@@ -2,7 +2,9 @@
  * ⛓⛓ rules-near-side-fixes (⚖ the maintainer 2026-12-21, "All three") — an event earned in TWO places. L60's lock and L101's pole are
  * set by the game from a second sub-region too (slice rules-strict-walkins: L60 from r5c9 with the Ghost Spear alone, tick 479;
  * L101 from r4c9 by one Spear thrust, tick 18), so the rules carry a CREDIT there (`seedlingObstacleEvents.eventCreditAt`: its own
- * name, the SAME item and flag, `credit_of`). The pins, each with the mutant that undoes it:
+ * name, the SAME item and flag, `credit_of`). ⛓ rules-pole-credits (⚖ the maintainer 2026-12-22 "Fix it"): L62's (7,12) and L63's
+ * (4,5) pole, lit by a button in another level AND by a thrust where they stand, have one too: the maze raises the event
+ * there, and `locationHere` reads the credit as its place. The pins, each with the mutant that undoes it:
  *   - the certifier asks an event's row whether the walk reaches ANY of its places (`creditPlacesOf`): with the credits, the two
  *     walk-in rows the slice rules-checker-fixes left OPEN close; the same document without its credits reopens them by name;
  *   - a credit is priced by its event's own rows (`pricedAsCredit`): never "not priced";
@@ -35,9 +37,11 @@ const REOPENED = {
 };
 
 describe('an event earned in two places', () => {
-    it('the maze preset carries the two credits, each holding its event\'s item', () => {
+    it('the maze preset carries the credits, each holding its event\'s item', () => {
         expect(credits(RULES).map((c) => [c.region, c.item.name, c.event_id])).toEqual([
             ['level_60__r5c9', 'L60 flag 0: lock@128,80 cleared', 'flag:L60:0'],
+            ['level_62', 'L62 flag 0: lightpole@120,200 cleared', 'flag:L62:0'],
+            ['level_63__r0c1', 'L63 flag 1: lightpole@64,88 cleared', 'flag:L63:1'],
             ['level_101__r4c9', 'L101 flag 0: lightpole@144,64 cleared', 'flag:L101:0'],
         ]);
     });
@@ -48,6 +52,22 @@ describe('an event earned in two places', () => {
             expect(certify(withoutCredits(), n).problems).toEqual([REOPENED[n]]);
         });
     }
+
+    // The event's first place is a button in ANOTHER level, so the pole's own cut is priced at the credit, or at nothing.
+    const POLE_ROOMS = { 62: 'L62 flag 0: lightpole@120,200 cleared', 63: 'L63 flag 1: lightpole@64,88 cleared' };
+    const certifyAll = (doc) => certifyPlaythroughMaze(doc, HELPERS, { native: true, atlas: ATLAS, rows: true,
+        regions: [61, 62, 63].flatMap((n) => levelRegions(doc, n)) });
+    it('L62, L63: the struck pole is judged at its credit, agreeing with the Spear; the same rules without it name the pole\'s event', () => {
+        const { problems, rows } = certifyAll(RULES);
+        expect(problems).toEqual([]);
+        const without = certifyAll(withoutCredits()).problems;
+        for (const [n, event] of Object.entries(POLE_ROOMS)) {
+            const credit = credits(RULES).find((c) => c.credit_of === event);
+            const judged = rows.filter((r) => JSON.stringify(r).includes(credit.name));
+            expect(judged.length, credit.name).toBeGreaterThan(0);
+            expect(without.filter((p) => p.startsWith(`level_${n}`) && p.includes(event) && p.includes('no AP location of that name')).length, event).toBeGreaterThan(0);
+        }
+    });
 
     it('a credit ADDS a place: holding the event is possible where EITHER place\'s rule held (the Or), never only the credit\'s', () => {
         // An inventory that holds an event whose rule it fails is no AP state (`impossibleSkipped`). With the credit, the

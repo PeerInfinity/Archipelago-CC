@@ -114,6 +114,14 @@ Files modified from their upstream versions (commit `e6e0bc30`).
 
   [Diff](../diff-files/world-init-files.diff)
 
+## `worlds/kh2/` (1 files)
+
+- `worlds/kh2/OpenKH.py`
+
+  The description of the generated mod no longer contains the date and time, for deterministic JSON export.
+
+  [Diff](../diff-files/world-minor-fixes.diff)
+
 ## `worlds/landstalker/` (1 files)
 
 - `worlds/landstalker/Hints.py`

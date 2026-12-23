@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 130,
+        "fields": 131,
         "fieldsRead": 42,
-        "fieldsUnread": 85,
+        "fieldsUnread": 86,
         "statements": 32,
         "substrates": 11
     },
@@ -6326,6 +6326,7 @@ export const CAPABILITIES = frz({
         "label",
         "libraryEntryLoss",
         "libraryEntryRefusal",
+        "librarySaveLeavesOut",
         "loadRegionEvent",
         "loopBot",
         "loopSupport.actionGate",

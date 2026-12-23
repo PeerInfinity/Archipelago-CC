@@ -108,9 +108,11 @@ const testMazeLabOwnWorkKept = (tc) => inMazeLab(tc, {
     const saved = saves().filter((s) => s.status === 'saved');
     tc.assertEqual('the person\'s set was saved once, as a draft', 'draft', saved.map((s) => s.kind).join());
     doc().getElementById('labSetRecent').click();
+    doc().getElementById('labSetRecent').click(); // ⚖ the maintainer 2026-12-22: each set once, however often it is pressed
     const listed = () => [...doc().querySelectorAll('#labSetRecentList .recentSet')].map((l) => l.dataset.lineage);
     await wait(() => listed().length > 0, 'Recent sets lists it');
-    tc.assertEqual('…and Recent sets lists it', saved.map((s) => s.lineage_id).join(), listed().join());
+    await new Promise((r) => setTimeout(r, 500)); // the other press's reading has ended too
+    tc.assertEqual('…and Recent sets, pressed twice, lists it once', saved.map((s) => s.lineage_id).join(), listed().join());
 
     /* ── 3. an own room with an edit ── */
     await editorGivesUpItsRoom(tc, hub);

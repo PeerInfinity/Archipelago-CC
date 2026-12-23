@@ -365,7 +365,14 @@ export function eventLayerFor(atlas, levels, { minted = [], rooms = atlas } = {}
     for (const e of out.world.filter((w) => w.mode === 'press')) {
         if (!atlas.regions.some((r) => r.map_ref === e.obstacle.level && keep.has(r.region_id))) continue;
         if (e.obstacle.class === 'lightpole') {
-            out.world.push({ name: e.name, side: null, mode: 'lit', obstacle: e.obstacle, rule: null });
+            // ⛓ rules-pole-credits (⚖ the maintainer 2026-12-22 "Fix it"): a pole its own room's thrust also earns the event at (a
+            // CREDIT there) reports the event when struck, exactly as an in-room pole does (mode 'pole': the cut IS the event), and
+            // the event, whoever earned it, lights it on every later visit. A pole with no credit is only lit by the press.
+            const credits = layer.buttons.credits.filter((c) => c.fields.credit_of === e.name && keep.has(c.region_id));
+            if (credits.length > 1) throw new Error(`events: ${e.name} is earned at ${credits.map((c) => c.fields.side).join(', ')} — one pole reports from one place`);
+            out.world.push(credits.length === 1
+                ? { name: e.name, side: credits[0].fields.side, mode: 'pole', obstacle: e.obstacle, rule: credits[0].access_rule }
+                : { name: e.name, side: null, mode: 'lit', obstacle: e.obstacle, rule: null });
             continue;
         }
         if (!opens(e.obstacle)) continue;

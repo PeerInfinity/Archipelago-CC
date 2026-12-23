@@ -3,7 +3,7 @@
  * The maintainer's ruling 20abbdf8: "Allow it; fix the test"), for the typed record rows (`typedRecordByPage`).
  *
  * The record holds the visits the run made. A visit it never made (its first loop known only from its paper,
- * `byPaper` in `mysteryFirstLoops.js`) is allowed only when the case was won in the last loop played, so no loop was
+ * `byPaper` in `mysteryFirstLoops.js`, or not at all: its paper not held either) is allowed only when the case was won in the last loop played, so no loop was
  * left for it. The won-at loop is the run's own: the host's loop when the goal question's `questionSolved` came. A run
  * that skips a visit without being won, or plays on past the win, is refused.
  *
