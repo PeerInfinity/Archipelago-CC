@@ -310,7 +310,7 @@ Optional hooks the sphere-growth driver and the Procgen Pipeline panel read, so 
 - **Gate vetoes and hints:** `canHostExitGates`, `canHostExitGatesBraid`, `exitGateVeto`, `backPortalGated`, `hostsSurplusExitsNatively`, `gateHostingHint`.
 - **Region contract:** `buildRegionContract`, used by the panel's Edit flow.
 - **Panel parameters:** `defaultProcgenParams`, `prepareSphereGrowth`, `buildRegionParams`, `renderProcgenParams`; for a selected region library, `buildLibraryRegionParams` and `renderLibraryProcgenParams`. `procgenParamsFromPayload(payload)` recovers the params an existing payload records.
-- **A finished world opened again** (all optional, for a substrate without `extractPathsAndObstacles`; [Sphere-Driven Growth](./sphere-growth.md#rooms-without-a-floor-to-read)): `roomSettingsIn` names where the substrate's settings live in the config (`'regionParams'` or `'procgenParams'`), and compile then records them. `openedFrom({blocks})` answers `{params}` the file's own blocks give, or `{keepBlocks: true}` to write those blocks back as they are. `openedRoomRefusals` holds sentences for what such a world can't do (`append`, `reRoll`, `handOver`). `appendNeeds()` answers what is missing before a sphere can be appended, or `null`.
+- **A finished world opened again** (all optional, for a substrate without `extractPathsAndObstacles`; [Sphere-Driven Growth](./sphere-growth.md#rooms-without-a-floor-to-read)): `roomSettingsIn` names where the substrate's settings live in the config (`'regionParams'` or `'procgenParams'`), and compile then records them. `openedFrom({blocks})` answers `{params}` the file's own blocks give, or `{keepBlocks: true}` to write those blocks back as they are. `openedRoomRefusals` holds sentences for what such a world can't do (`append`, `reRoll`, `previousSphere`, `handOver`). `appendNeeds()` answers what is missing before a sphere can be appended, or `null`.
 - **Placement vocabulary:** `driftItems` (items a driver may put on a surplus exit) and `libraryItems` (merged by the pipeline's `mergedItemLib`).
 
 | slot | kind | declared by | consumer |
@@ -552,7 +552,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `hostsSurplusExitsNatively` | — | fn | fn | — | — | — | — | — | — | — | — |
 | `libraryItems` | — | 7 keys | 13 keys | — | 3 keys | 48 keys | — | {} | {Noiz2sa Star, Victory} | {Victory} | — |
 | `openedFrom` | — | — | — | fn | — | — | — | — | — | — | — |
-| `openedRoomRefusals` | — | — | — | {append, handOver, reRoll} | — | — | — | — | — | — | — |
+| `openedRoomRefusals` | — | — | — | {append, handOver, previousSphere, reRoll} | — | — | — | — | — | — | — |
 | `ownContentOnly` | — | — | — | — | — | — | — | yes | — | — | — |
 | `prepareSphereGrowth` | — | fn | — | fn | — | — | — | — | — | — | — |
 | `procgenParamsFromPayload` | — | fn | fn | — | fn | — | — | — | — | — | — |

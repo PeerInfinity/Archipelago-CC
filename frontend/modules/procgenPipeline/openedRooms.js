@@ -159,7 +159,7 @@ export function unsaidSettingsSentence(config) {
 
 /**
  * What these kinds' rooms don't let an opened world do (`openedRoomRefusals[action]` of their registry entries), or null:
- * `append` a sphere, `reRoll` such a room; `handOver` is `append` as the APWorld editor's line ends.
+ * `append` a sphere, `reRoll` such a room, drop the last sphere to build it again (`previousSphere`); `handOver` is `append` as the APWorld editor's line ends.
  */
 export function roomsRefusal(kinds, action) {
     for (const id of kinds) {

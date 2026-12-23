@@ -272,6 +272,32 @@ describe('real Seedling rooms of an opened world', () => {
         expect(live._stepState.edits).toHaveLength(1);
     });
 
+    it('Previous sphere says why not and changes nothing, also in an envelope saved after opening', async () => {
+        const p = await opened(worlds.flash_seedling.file);
+        const q = panel();
+        q._loadEnvelopeFile(JSON.stringify(p._envelopeFromStepState()), 'envelope.json');
+        for (const c of [p, q]) {
+            const before = JSON.stringify(serializeEnvelope(c._stepState));
+            c._stepBackSphere();
+            expect(c.message).toBe(`${ONCE}, so its last sphere can't be built again.`);
+            expect(JSON.stringify(serializeEnvelope(c._stepState))).toBe(before);
+        }
+    });
+
+    it('Previous sphere goes on in a world just made, in one whose rooms were all built again, and in a Bounce world', async () => {
+        const live = panel();
+        live._applyImportedEnvelope(jsonCopy(serializeEnvelope(worlds.flash_seedling.env)));
+        const rebuilt = await opened(worlds.flash_seedling.file);
+        rebuilt._applyTopologyEdit();
+        await rebuilt._runSphereGrowth();
+        for (const p of [live, rebuilt, await opened(worlds.bounce.file)]) {
+            const count = p._stepState.nodes.length;
+            p._stepBackSphere();
+            expect(p.message).toMatch(/^Stepped back: dropped sphere /);
+            expect(p._stepState.nodes.length).toBeLessThan(count);
+        }
+    });
+
     it('the hand-over line from the APWorld editor ends with the same reason', () => {
         const p = panel();
         p.topDownSourceLabel = 'hand-off';

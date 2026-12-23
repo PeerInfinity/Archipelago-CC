@@ -4804,6 +4804,8 @@ export class ProcgenPipelineUI {
         const st = this._stepState;
         const built = st?.batchStart ?? 0;
         if (!st || built < 1 || !st.grow?.grid) return;
+        const refusal = openedRoomsRefusal(st.config, 'previousSphere');
+        if (refusal) { this._sayOnly(refusal); return; }
         const target = built - 1; // keep waves [0, target); drop wave `target`+
         truncateSphereWorld(st, target);
         st.batchStart = target;

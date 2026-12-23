@@ -8845,11 +8845,12 @@ export const REGISTRY = frz({
                 {
                     "id": "flash_seedling",
                     "present": true,
-                    "short": "{append, handOver, reRoll}",
+                    "short": "{append, handOver, previousSphere, reRoll}",
                     "type": "object",
                     "value": [
                         "append",
                         "handOver",
+                        "previousSphere",
                         "reRoll"
                     ]
                 },

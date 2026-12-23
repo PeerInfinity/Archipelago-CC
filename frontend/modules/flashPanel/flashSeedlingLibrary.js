@@ -974,6 +974,7 @@ export const substrateRegistryEntry = Object.freeze({
         // ⚖ the maintainer 2026-12-23
         append: `${ONE_ROOM_ONCE}, so a sphere can't be appended to it.`,
         reRoll: `${ONE_ROOM_ONCE}, so this room can't be re-rolled.`,
+        previousSphere: `${ONE_ROOM_ONCE}, so its last sphere can't be built again.`,
         // follows "It cannot be appended to — "
         handOver: `${ONE_ROOM_ONCE.replace(/^T/, 't')}.`,
     }),
