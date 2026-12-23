@@ -59,10 +59,9 @@ import {
     sinksBlock,
 } from './mazeRoomEngine.js';
 /**
- * ⛔ `procgenCore/elements.js` AND NOT `procgenMaze.js`: this file is the
- * PANEL's editor as well as the lab page's, and importing the generator for
- * three template strings would put the loop, the area graph and every element
- * module into `mazeRoomUI`'s graph. The definitions moved to `procgenCore/`
+ * ⛔ `procgenCore/elements.js` AND NOT `procgenMaze.js`: this file is an
+ * editor, and importing the generator for three template strings would put the
+ * loop, the area graph and every element module into its importers' graph. The definitions moved to `procgenCore/`
  * (which imports nothing substrate-side) and `procgenMaze` re-exports them.
  */
 import { flagIdFor, guardIdsFor } from '../procgenCore/elements.js';

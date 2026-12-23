@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import './mazeRoomLibrary.js'; // registers the maze substrate (its `deserializeWorld` and `roomEditor`)
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
@@ -54,6 +55,8 @@ function panelOn(rules, region, { world = null } = {}) {
     panel.applyLoadedRegion({ region_id: region, world: w });
     panel._cachedRulesData = rules;
     panel._cachedRulesPlayer = '1';
+    centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getWarehouse');
+    centralRegistry.registerPublicFunction('procgenPlayer', 'getWarehouse', () => ({ regions: new Map([[region, { world: w }]]) }));
     return panel;
 }
 
@@ -65,6 +68,7 @@ function panelOn(rules, region, { world = null } = {}) {
 const stubPanel = (rules, regionId, world = {}) => ({
     loadedRoomForLab: () => ({ world, regionId, rules, player: '1' }),
     adoptRoomFromLab: () => true,
+    holdsLoadedWorld: () => true,
 });
 
 /** ⛓ The lab page, faked on the W4 page transport: it holds what it is handed and announces envelopes. */
@@ -684,7 +688,7 @@ describe('F6 lab-maze-hazards: a block and a place where it sinks, made in the l
         expect([panel.state.player_pos, panel.state.blocks]).toEqual([{ x: ex, y }, [`${ex + 1},${y}`]]);
     };
 
-    it('through the loaded room\'s own door, which no button of the app calls yet', () => {
+    it('through the loaded room\'s own door', () => {
         const panel = panelOn(rules, R);
         const { res, results } = drive(panel, author);
         expect(res.ok, res.why).toBe(true);

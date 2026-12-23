@@ -10,9 +10,9 @@
  * opens rooms through): a one-entry region library, room 0. The door is `labRoomEditor.openLabRoomEditor` with the
  * registry entry's own `roomEditor` page and arm. No event, no stored key, no panel DOM.
  *
- * ── ⛓⛓⛓ WHAT A SAVE MEANS: PARITY WITH THE PANEL'S OWN EDITOR (⚖ lab-14 / js-32, 2026-12-04) ─────
- * The panel's world IS the procgenPlayer warehouse's object (`publishLoadRegion` hands it over), and today's editor
- * mutates it in place: an edit lasts for the session, every shared-world alias sees it, and nothing else moves. The
+ * ── ⛓⛓⛓ WHAT A SAVE MEANS: PARITY WITH THE EDITOR THE PANEL HAD UNTIL S5 (⚖ lab-14 / js-32, 2026-12-04) ─────
+ * The panel's world IS the procgenPlayer warehouse's object (`publishLoadRegion` hands it over), and that editor
+ * mutated it in place: an edit lasts for the session, every shared-world alias sees it, and nothing else moves. The
  * door does exactly that and no more:
  *   · the save's PAYLOAD is deserialized with the registry's `deserializeWorld` and adopted IN PLACE (same object);
  *   · the save's derived `exits` / `locations` are DROPPED — the world's rules, the state manager, storage, the library,
@@ -23,7 +23,7 @@
  * `mazeRegionRoundTrip.save` writes the serializer's form. MEASURED over the 1,198 committed maze payloads, that form
  * differs from a room's own in three ways nobody edited:
  *   (a) **`longestShortestPath`** — loop-mode mana per tile, computed at write and TRUSTED at play. The atlas projection
- *       omits it and `save` recomputes it. The panel's editor never recomputes it, so the door keeps the room's OWN value
+ *       omits it and `save` recomputes it. The panel's old editor never recomputed it, so the door keeps the room's OWN value
  *       (or its absence): recomputing would change what an edit means for the game.
  *   (b) **an empty `itemLib`** the room did not carry — the serializer's empty diff against the defaults. Dropped. A
  *       non-empty one (an edit placed an item the defaults lack) is kept.
@@ -103,9 +103,6 @@ const lastSaved = new WeakMap();
 
 /** ⛓ The room open in the lab through this door: `{world, res}`, or null. The lab holds one room at a time. */
 let openRoom = null;
-
-/** ⛓ The panel's answer: does the loaded world still hold this room object? A panel without one: yes. */
-const isStillLoaded = (panel, world) => panel.holdsLoadedWorld?.(world) !== false;
 
 /* ── The panel's sentences (⚖ the maintainer 2026-12-23, exactly these) ── */
 export const LAB_NOT_OPENED_TEXT = 'The maze lab did not open. Open "Maze Procgen Lab" from the Modules panel, '
@@ -276,7 +273,7 @@ function carrierOf(sidecars, regionId) {
  *
  * ⛔ IT REFUSES, IT DOES NOT THROW (the `openLabRoomEditor` contract, one caller up).
  *
- * @param {object} panel  the Maze Room panel (`loadedRoomForLab()`, `adoptRoomFromLab(world, next)`)
+ * @param {object} panel  the Maze Room panel (`loadedRoomForLab()`, `adoptRoomFromLab(world, next)`, `holdsLoadedWorld(world)`)
  * @param {object} [o]
  * @param {object} [o.bus]        passed to `openLabRoomEditor` (absent: the app's registered bus)
  * @param {object} [o.transport]  passed to `openLabRoomEditor` (absent: the mounted maze lab panel)
@@ -285,9 +282,6 @@ function carrierOf(sidecars, regionId) {
  *   adopted (or refused); `loadedRoomDoneText(r)` is its sentence
  * @returns {{ok: boolean, why?: string, regionId?: string, note?: string, text?: string, again?: boolean, close: () => void}}
  *   `text`: the panel's sentence while the room is open. `again`: that room was open already, and the lab came forward.
- *
- * ⛓ The panel answers one more question, optional: `holdsLoadedWorld(world)`, does the loaded world still hold this room
- * object?
  */
 export function openLoadedRoomInLab(panel, {
     bus = null, transport = null, registry = substrateRegistry, onDone = null,
@@ -370,7 +364,7 @@ export function openLoadedRoomInLab(panel, {
                 done({ ok: true, regionId, changed: false });
                 return;
             }
-            if (!isStillLoaded(panel, world)) {
+            if (!panel.holdsLoadedWorld(world)) {
                 done({ ok: false, regionId, why: otherWorldText(regionId) });
                 return;
             }

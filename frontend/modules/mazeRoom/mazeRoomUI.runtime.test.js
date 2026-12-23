@@ -101,7 +101,6 @@ function panel({ nes = false } = {}) {
     ui._viewSetting = nes ? 'nes' : 'js';
     ui._nesNotice = null;
     ui._viewSync = null;
-    ui.editMode = false;
     const marker = (name) => () => { const el = fakeEl('div'); el.className = `stub-${name}`; return el; };
     ui._renderMaze = marker('maze');
     ui._renderViewToggles = marker('toggles');
