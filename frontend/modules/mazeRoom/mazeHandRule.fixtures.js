@@ -178,6 +178,21 @@ export const HAND_RULE_FIXTURES = Object.freeze(FIXTURES);
 /** ⛓ The smallest fixture (the CLI's default-tier row runs only this one). */
 export const SMALLEST_HAND_RULE_FIXTURE = 'trap_false_verified';
 
+/** ⛓ One room per thing REPORT can say of a hand rule, and a verified one it says nothing of (`mazeHandRuleReport.test.js`, the in-app row). */
+export function handRuleReportRooms() {
+    const rooms = Object.fromEntries([['looser', 'trap_shield_looser'], ['unverified', 'trap_false_verified'], ['unused', 'trap_priced_unused'], ['verified', 'trap_false_verified']]
+        .map(([room, fixture]) => [room, structuredClone(HAND_RULE_FIXTURES[fixture].payload)]));
+    rooms.unverified.hand_rules[0].rule = { rule: 'Or', children: Array.from({ length: 11 }, (_, i) => ({ rule: 'Has', args: { item_name: `Item ${i}` } })) };
+    return rooms;
+}
+
+/** ⛓ …and REPORT's lines for them, in the approved words (⚖ the maintainer 9696ab76, 2026-12-11: S7b, S14, S4). */
+export const HAND_RULE_REPORT_LINES = Object.freeze([
+    '[hand_rule_looser] looser: hand rule "trap_rule" is LOOSER than the room (exported, tracked): exit "exit_0" holds under {Progressive Shield} and the room does not reach it',
+    '[hand_rule_unverified] unverified: hand rule "trap_rule" in room "unverified" exported UNVERIFIED: too many items to check (more than 10) (11 items > 10)',
+    '[hand_rule_unused] unused: hand rule "trap_rule" in room "unused" is not used: the feature it covers now has a derived rule (derived replaces hand).',
+]);
+
 /** A one-room region library holding `payload` (the shape the lab downloads), for the real loader. */
 export function oneRoomLibrary(name, payload) {
     return {
