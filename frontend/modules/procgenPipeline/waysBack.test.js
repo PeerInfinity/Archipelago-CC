@@ -9,7 +9,7 @@ import { buildRulesJson, deserializeGrid, serializeGrid, finalizeTopDown, getReg
 import { createState, createWorld, getExitAt, INPUT_E, INPUT_N, INPUT_S, setTile, step, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
 import { mazeSpawn } from '../mazeRoom/mazeArrival.js';
 import { addFreeRow, lockExit } from '../mazeRoom/mazeLibraryEntry.js';
-import { hazardsBlock } from '../mazeRoom/mazeHazardLaw.js';
+import { HAZARD_LAW_MAX_AXIS, hazardLawAxis, hazardsBlock } from '../mazeRoom/mazeHazardLaw.js';
 import { hazardReachCells, readableHazards } from '../mazeRoom/mazeHazardRule.js';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { addWaysBack, MOST_ROWS } from './waysBack.js';
@@ -313,6 +313,20 @@ describe('a row of free floor for a room cut in parts', () => {
             expect(wayOf(free.world)).toEqual({ x: 4, y: 0 });
             const { world, step } = cellar(rows, { ways: 1, hazard: row(0, 2, 3) });
             expect(step()).toMatchObject({ added: 1, rows: 0, unfit: [] });
+            expect(passes(world)).toEqual([true, true]);
+        });
+
+        it('nor there in a room whose exits ask for more things than the hazard law counts: a lock on an exit is in nobody\'s way', () => {
+            const wide = (row) => row.padEnd(2 * HAZARD_LAW_MAX_AXIS + 3, '#');
+            const { world, step } = cellar([wide('.....'), wide('#.###'), wide(''), wide('').replace(/##/g, '.#'), wide('')], { ways: 1, hazard: row(0, 2, 3) });
+            for (let i = 0; i <= HAZARD_LAW_MAX_AXIS; i += 1) {
+                world.exits.set(`door ${i}`, { exit_id: `door ${i}`, x: 2 * i, y: 3, side: 'S', exitName: `door ${i}`, targetRegion: 'Cave', targetExitId: null });
+                world.obstacleLib[`lock ${i}`] = { ...world.obstacleLib.shut, id: `lock ${i}`, clear_rule: { rule: 'Has', args: { item_name: `Pass ${i}` } } };
+                world.obstacles.set(`${2 * i},3`, `lock ${i}`);
+            }
+            expect(hazardLawAxis(world).size).toBe(HAZARD_LAW_MAX_AXIS + 1);
+            expect(step()).toMatchObject({ added: 1, rows: 0, unfit: [] });
+            expect(wayOf(world)).not.toEqual({ x: 4, y: 0 });
             expect(passes(world)).toEqual([true, true]);
         });
 

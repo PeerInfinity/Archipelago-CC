@@ -511,7 +511,7 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ topdown-way-back (2026-12-23): RE-RECORDED WITHOUT A BUMP — `mazeHazardLaw.js` got a question of its own for ways back (`hazardsBlock`);
  *   nothing the check calls changed.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 8, md5: 'd0a3705260293325d193c22bbf8599a4' });
+const VERIFIER_SOURCE = Object.freeze({ version: 8, md5: '1472d494ffa4de3ef397cb447ccc4214' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({

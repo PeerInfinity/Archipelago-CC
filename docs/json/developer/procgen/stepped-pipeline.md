@@ -68,7 +68,7 @@ Because ② never draws from ①'s rng stream, re-running ② after a hand edit 
 
 A second run of ③ adds nothing, also on rooms saved and loaded: each part is read off the rooms and the source. `stats.waysBack` counts the locks, exits and rows, and names under `unfit` a way back with no cell. `layoutTopDown`'s `waysBack: false` leaves the step out; the APWorld Editor's initialise op does, because it writes the exits and rules itself.
 
-**Limits.** Only maze and text-adventure rooms get ways back. In a mixed world a room of another substrate stays as it was, so a player may still get stuck there. In a room whose locks ask for more than 10 different things, a way back only keeps off the hazards' paths. A world without a locked maze back exit is left as it is, byte for byte.
+**Limits.** Only maze and text-adventure rooms get ways back. In a mixed world a room of another substrate stays as it was, so a player may still get stuck there. In a room whose locks inside (not on an exit) ask for more than 10 different things, a way back only keeps off the hazards' paths. A world without a locked maze back exit is left as it is, byte for byte.
 
 ## Spiral mode — four steps
 

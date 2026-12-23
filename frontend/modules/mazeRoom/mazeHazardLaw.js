@@ -207,11 +207,16 @@ function asItem(rule) {
  * Do the room's hazards keep someone who comes in by the entrance or an exit from an exit or a place they could walk to
  * without them (the law above)? A condition the law can't read counts as an item that is there or not. False for a room
  * the law skips all the same: priced, or more than `HAZARD_LAW_MAX_AXIS` items.
+ *
+ * A lock on an exit's own cell is not asked about: the search never walks on over an exit, so it decides only whether that
+ * exit can be entered. If nobody is kept from anything with it open, nobody is with it shut.
  */
 export function hazardsBlock(world) {
     if (!world.hazards?.length) return false;
     const obstacleLib = Object.fromEntries(Object.entries(world.obstacleLib ?? {})
         .map(([id, e]) => [id, e?.clear_rule ? { ...e, clear_rule: asItem(e.clear_rule) } : e]));
-    const law = hazardLawContext({ ...world, obstacleLib });
+    const onExit = new Set([...(world.exits?.values() ?? [])].map((e) => key(e.x, e.y)));
+    const obstacles = new Map([...(world.obstacles ?? [])].filter(([cell]) => !onExit.has(cell)));
+    const law = hazardLawContext({ ...world, obstacles, obstacleLib });
     return !law.skip && !law.neutral(world.hazards);
 }
