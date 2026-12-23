@@ -1,6 +1,9 @@
 // regionUI.js
 import { subscribeWithReplay } from '../../app/core/eventBus.js';
-import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
+import { stateManagerProxySingleton as stateManager, getLastRawJsonData } from '../stateManager/index.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { evaluateRule } from '../shared/ruleEngine.js';
+import { isRegionReachable } from '../regionView/regionViewModel.js';
 import { PathAnalyzerUI } from '../pathAnalyzer/index.js';
 import commonUI from '../commonUI/index.js';
 import messageHandler from '../client/core/messageHandler.js';
@@ -21,6 +24,7 @@ import {
 import { RegionBlockBuilder } from './regionBlockBuilder.js';
 import { DisplaySettingsManager } from './displaySettingsManager.js';
 import { ExpansionStateManager } from './expansionStateManager.js';
+import { NO_FOLD, levelFoldOf, mostDirectPart } from './levelFold.js';
 import { NavigationManager } from './navigationManager.js';
 import { RegionRenderer } from './regionRenderer.js';
 import { EventCoordinator } from './eventCoordinator.js';
@@ -246,6 +250,10 @@ export class RegionUI {
               <input type="checkbox" id="show-paths" checked />
               Show Paths
             </label>
+            <select id="region-levels-select" style="margin-right: 10px;">
+              <option value="whole">Whole regions</option>
+              <option value="parts">Subregions</option>
+            </select>
             <label style="margin-right: 10px; display: none;"> <!-- Controlled by discovery mode -->
               <input type="checkbox" id="region-show-undiscovered" checked />
               Show Undiscovered
@@ -260,6 +268,10 @@ export class RegionUI {
             <label style="margin-right: 10px;">
               <input type="checkbox" id="show-exits" checked />
               Show Exits
+            </label>
+            <label style="margin-right: 10px;">
+              <input type="checkbox" id="show-inner-exits" />
+              Show Exits Inside a Region
             </label>
             <label style="margin-right: 10px;">
               <input type="checkbox" id="show-locations" checked />
@@ -427,6 +439,15 @@ export class RegionUI {
       });
     }
 
+    this.rootElement.querySelector('#show-inner-exits')?.addEventListener('change', (e) => {
+      this.displaySettings.setSetting('showInnerExits', e.target.checked, true);
+      this.renderAllRegions();
+    });
+    this.rootElement.querySelector('#region-levels-select')?.addEventListener('change', (e) => {
+      this.displaySettings.setSetting('wholeRegions', e.target.value === 'whole', true);
+      this.renderAllRegions();
+    });
+
     const showLocationsCheckbox = this.rootElement.querySelector('#show-locations');
     if (showLocationsCheckbox) {
       showLocationsCheckbox.addEventListener('change', (e) => {
@@ -466,6 +487,44 @@ export class RegionUI {
         }
       });
     }
+  }
+
+  /**
+   * The split levels this panel shows as one block each: none in its "Subregions" setting. Kept for the loaded world:
+   * other rules are another regions Map or another raw payload, so a load drops it.
+   */
+  levelFold() {
+    const regions = stateManager.getStaticData()?.regions;
+    if (!regions || this.displaySettings.getSetting('wholeRegions') === false) return NO_FOLD;
+    const raw = getLastRawJsonData();
+    if (this._fold?.regions !== regions || this._fold.raw !== raw) {
+      const fold = levelFoldOf(regions.keys(), {
+        rules: raw?.rawJsonData ?? null, playerId: raw?.selectedPlayerInfo?.playerId ?? '1', registry: substrateRegistry,
+      });
+      this._fold = { regions, raw, fold };
+    }
+    return this._fold.fold;
+  }
+
+  /** `levelFold.js` `mostDirectPart` over the world as it is now. */
+  mostDirectPart(parts) {
+    const snapshot = stateManager.getLatestStateSnapshot();
+    const openExitsOf = this._openExits();
+    return mostDirectPart(parts, {
+      current: getGameStateSingleton().getCurrentRegion(),
+      isReachable: (name) => isRegionReachable(snapshot, name),
+      openExitsOf: (name) => openExitsOf(name).map((exit) => exit.connected_region),
+    });
+  }
+
+  /** region → its exits whose own rule is met now. */
+  _openExits() {
+    const staticData = stateManager.getStaticData();
+    const si = createSnapshotInterface(stateManager.getLatestStateSnapshot(), staticData);
+    const open = (exit) => {
+      try { return !exit.access_rule || evaluateRule(exit.access_rule, si) === true; } catch { return false; }
+    };
+    return (name) => (staticData.regions.get(name)?.exits ?? []).filter(open);
   }
 
   clear() {
@@ -705,7 +764,8 @@ export class RegionUI {
         return;
       }
       // Use expansion state manager for "Show All" mode
-      const regionNames = Array.from(staticData.regions.keys());
+      const fold = this.levelFold();
+      const regionNames = Array.from(new Set(Array.from(staticData.regions.keys(), fold.keyOf)));
       this.expansionState.expandAll(regionNames, 'showAll');
     } else {
       // Navigation mode - expand each instance individually to avoid duplicate name overwrites
@@ -734,7 +794,8 @@ export class RegionUI {
         return;
       }
       // Use expansion state manager for "Show All" mode
-      const regionNames = Array.from(staticData.regions.keys());
+      const fold = this.levelFold();
+      const regionNames = Array.from(new Set(Array.from(staticData.regions.keys(), fold.keyOf)));
       this.expansionState.collapseAll(regionNames, 'showAll');
     } else {
       // Navigation mode - collapse each instance individually to avoid duplicate name overwrites
@@ -841,6 +902,7 @@ export class RegionUI {
     const showReachable = this.rootElement.querySelector('#region-show-reachable').checked;
     const showUnreachable = this.rootElement.querySelector('#region-show-unreachable').checked;
 
+    const fold = this.levelFold();
     // Use navigation manager to compute regions to render
     let regionsToRender = this.navigationManager.computeRegionsToRender(
       this.visitedRegions,
@@ -848,7 +910,8 @@ export class RegionUI {
       this.showPaths,
       staticData,
       snapshot,
-      this.navigationTarget
+      this.navigationTarget,
+      fold
     );
 
     // Add expansion state to each region
@@ -865,7 +928,7 @@ export class RegionUI {
         expanded: region.name === this.navigationTarget ||
                  (mode === 'showAll'
                    ? this.expansionState.isExpanded(region.name, 'showAll')
-                   : this.expansionState.isExpanded(region.name, 'navigation', instanceNumber))
+                   : this.expansionState.isExpanded(region.visitName ?? region.name, 'navigation', instanceNumber))
       };
     });
 
@@ -881,14 +944,15 @@ export class RegionUI {
           this.showPaths,
           staticData,
           snapshot,
-          this.navigationTarget
+          this.navigationTarget,
+          fold
         );
 
         // Add expansion state
         regionsToRender = regionsToRender.map(region => ({
           ...region,
           expanded: region.name === this.navigationTarget ||
-                   this.expansionState.isExpanded(region.name, 'navigation', region.instanceNumber || region.uid)
+                   this.expansionState.isExpanded(region.visitName ?? region.name, 'navigation', region.instanceNumber || region.uid)
         }));
       } else {
         log(
@@ -904,7 +968,7 @@ export class RegionUI {
 
     // Filter out regions that don't exist in static data (e.g. placeholder region before rules load)
     regionsToRender = regionsToRender.filter(region =>
-      region.isSkipIndicator || staticData.regions.has(region.name)
+      region.isSkipIndicator || region.parts || staticData.regions.has(region.name)
     );
 
     // Delegate rendering to RegionRenderer
@@ -953,6 +1017,8 @@ export class RegionUI {
       return;
     }
 
+    const fold = this.levelFold();
+    regionName = fold.keyOf(regionName); // a part of a level that is one block here: that block
     this.navigationTarget = regionName; // Set navigation target
 
     if (!this.regionsContainer) {
@@ -966,7 +1032,7 @@ export class RegionUI {
 
     if (showAllCheckbox && !this.showAll) {
       const isRegionInVisitedPath = this.visitedRegions.some(
-        (r) => r.name === regionName
+        (r) => fold.keyOf(r.name) === regionName
       );
       if (!isRegionInVisitedPath) {
         log(
@@ -1040,7 +1106,7 @@ export class RegionUI {
    */
   navigateToLocation(locationName, regionName) {
     const regionBlock = this.regionsContainer.querySelector(
-      `.region-block[data-region="${CSS.escape(regionName)}"]`
+      `.region-block[data-region="${CSS.escape(this.levelFold().keyOf(regionName))}"]`
     );
 
     if (!regionBlock) {

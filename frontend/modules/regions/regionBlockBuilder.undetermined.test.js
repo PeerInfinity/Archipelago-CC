@@ -141,7 +141,7 @@ let builder;
 let snapshotInterface;
 beforeAll(async () => {
   const { RegionBlockBuilder } = await import('./regionBlockBuilder.js');
-  builder = new RegionBlockBuilder({ visitedRegions: [], showAll: true, nextUID: 1, rootElement: null });
+  builder = new RegionBlockBuilder({ visitedRegions: [], showAll: true, nextUID: 1, rootElement: null, displaySettings: { getSetting: () => undefined } });
   snapshotInterface = createSnapshotInterface(SNAPSHOT, STATIC);
 });
 
@@ -180,12 +180,13 @@ describe('ruleMet', () => {
 describe('Regions panel rows: one presentation per verdict', () => {
   const build = (method) => {
     const content = new FakeElement('div');
+    const parts = [{ name: 'Hub', data: REGIONS.Hub, reachable: true, discovered: true }];
     if (method === 'exits') {
-      builder.addExits(content, 'Hub', REGIONS.Hub, SNAPSHOT, snapshotInterface, true, false, 1, false, true, {}, null);
+      builder.addExits(content, parts, SNAPSHOT, snapshotInterface, false, 1, false, {}, null);
     } else if (method === 'locations') {
-      builder.addLocations(content, 'Hub', REGIONS.Hub, SNAPSHOT, snapshotInterface, true, false, false, STATIC, true, {});
+      builder.addLocations(content, parts, SNAPSHOT, snapshotInterface, false, false, STATIC, {});
     } else {
-      builder.addEntrances(content, 'Hub', STATIC, SNAPSHOT, snapshotInterface, false, null, false, {});
+      builder.addEntrances(content, parts, STATIC, SNAPSHOT, snapshotInterface, false, null, false, {});
     }
     return content;
   };

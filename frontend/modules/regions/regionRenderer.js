@@ -47,8 +47,8 @@ export class RegionRenderer {
       // Sort by original order
       if (originalRegionOrder && originalRegionOrder.length > 0) {
         sorted.sort((a, b) => {
-          const indexA = originalRegionOrder.indexOf(a.name);
-          const indexB = originalRegionOrder.indexOf(b.name);
+          const indexA = originalRegionOrder.indexOf(a.orderName ?? a.name);
+          const indexB = originalRegionOrder.indexOf(b.orderName ?? b.name);
           return indexA - indexB;
         });
       }
@@ -75,8 +75,9 @@ export class RegionRenderer {
   filterBySearch(regions, searchTerm) {
     if (!searchTerm || searchTerm.trim() === '') return regions;
 
+    const term = searchTerm.toLowerCase();
     return regions.filter(region =>
-      region.name.toLowerCase().includes(searchTerm.toLowerCase())
+      [region.name, ...(region.parts ?? [])].some(name => name.toLowerCase().includes(term))
     );
   }
 
@@ -136,7 +137,9 @@ export class RegionRenderer {
       // Build navigation context for path-based highlighting
       const navigationContext = regionInfo.mode === 'navigation' ? {
         exitUsed: regionInfo.exitUsed || null,
-        exitUsedFromHere: exitUsedFromHereMap.get(regionInfo.uid) || null
+        exitUsedFromHere: exitUsedFromHereMap.get(regionInfo.uid) || null,
+        innerExitsUsed: regionInfo.innerExitsUsed ?? [],
+        stay: regionInfo.stay ?? null
       } : null;
 
       if (regionInfo.isSkipIndicator) {
@@ -158,7 +161,8 @@ export class RegionRenderer {
         );
       } else {
         // Get static region data
-        const regionData = staticData.regions.get(regionInfo.name);
+        // (a split level is no region of the rules: its block gets its parts)
+        const regionData = regionInfo.parts ? { name: regionInfo.name } : staticData.regions.get(regionInfo.name);
         if (!regionData) {
           logger.warn(`Region data not found for: ${regionInfo.name}`);
           return;
@@ -178,7 +182,8 @@ export class RegionRenderer {
           false, // Not a skip indicator
           sectionOrder,
           discoverySettings,
-          navigationContext
+          navigationContext,
+          regionInfo.parts ?? null
         );
 
         if (!regionBlock) {

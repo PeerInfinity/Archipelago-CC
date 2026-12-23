@@ -1,0 +1,307 @@
+/**
+ * WHOLE REGIONS (REGIONS-PANEL-LEVELS-1): the Regions panel shows a level that the rules split into several regions as
+ * one block. The real panel code renders into the fake DOM of `cssSelectorDom.testkit.js`: `RegionUI.renderAllRegions`,
+ * the navigation manager, the renderer and the block builder. Stubbed: the state, the dispatcher, the links.
+ *
+ * The world: level_0 and level_2 are whole; level_1 has three parts, a, b and c. Only a leads to level_0, only b to
+ * level_2; c has nothing but its way back to b.
+ *
+ * Mutants (each red): inner exits listed with the switch off; an outer exit left out; the header green by the first part
+ * only; an exit's or a check's click sent to the first part; checks counted twice; "Subregions" folding; a second visit
+ * merged into the first; `navigateToRegion` of a part finding no block; the fold kept over a load.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { fakeDocument, el, installGlobals, FakeEl } from '../commonUI/cssSelectorDom.testkit.js';
+
+for (const m of ['log', 'info', 'warn', 'debug', 'error']) vi.spyOn(console, m).mockImplementation(() => {});
+
+const w = vi.hoisted(() => ({
+  raw: null, regions: new Map(), snapshot: null, current: null, moves: [], published: [], hookCalls: 0, discovered: null,
+}));
+vi.mock('../stateManager/index.js', () => ({
+  stateManagerProxySingleton: {
+    getLatestStateSnapshot: () => w.snapshot,
+    getStaticData: () => ({ regions: w.regions, items: new Map() }),
+    getOriginalRegionOrder: () => [...w.regions.keys()],
+    getEffectiveBidirectionalSetting: () => ({ assumeBidirectional: false }),
+  },
+  getLastRawJsonData: () => w.raw,
+}));
+vi.mock('../shared/procgen/substrateRegistry.js', () => ({
+  substrateRegistry: { get: (id) => (id === 'levels' ? { compositeMap: { displayRegionOf: (name) => { w.hookCalls++; return name.replace(/__.*/, ''); } } } : null) },
+}));
+vi.mock('../pathAnalyzer/index.js', () => ({ PathAnalyzerUI: class {} }));
+vi.mock('../commonUI/index.js', () => {
+  const link = (text) => { const s = globalThis.document.createElement('span'); s.textContent = String(text); return s; };
+  return {
+    default: { createRegionLink: link, createLocationLink: link },
+    renderLogicTree: () => globalThis.document.createElement('div'),
+    debounce: (fn) => fn,
+    resetUnknownEvaluationCounter: () => {},
+    logAndGetUnknownEvaluationCounter: () => 0,
+  };
+});
+vi.mock('../client/core/messageHandler.js', () => ({ default: {} }));
+vi.mock('../discovery/singleton.js', () => ({
+  default: {
+    isRegionDiscovered: (n) => !w.discovered || w.discovered.has(n),
+    isExitDiscovered: (n) => !w.discovered || w.discovered.has(n),
+    isLocationDiscovered: () => !w.discovered,
+  },
+}));
+vi.mock('../../app/core/settingsManager.js', () => ({ default: { getSetting: async () => undefined, getSettings: async () => ({}) } }));
+vi.mock('../gameState/singleton.js', () => ({ getGameStateSingleton: () => ({ getCurrentRegion: () => w.current }) }));
+vi.mock('./index.js', () => ({
+  getModuleEventBus: () => ({ publish: (name, data) => w.published.push([name, data]) }),
+  moduleDispatcher: { publish: (name, data) => w.moves.push([name, data]) },
+}));
+vi.mock('../shared/snapshotInterface.js', () => ({ createSnapshotInterface: () => ({}) }));
+vi.mock('../shared/ruleEngine.js', () => ({ evaluateRule: (rule) => rule.value }));
+
+const { RegionUI } = await import('./regionUI.js');
+const { RegionBlockBuilder, INSIDE_HEADING } = await import('./regionBlockBuilder.js');
+const { RegionRenderer } = await import('./regionRenderer.js');
+const { NavigationManager } = await import('./navigationManager.js');
+const { ExpansionStateManager } = await import('./expansionStateManager.js');
+const { levelFoldOf, mostDirectPart, NO_FOLD } = await import('./levelFold.js');
+
+// what the builder needs of an element beyond the testkit's selectors
+FakeEl.prototype.addEventListener = function on(type, fn) { (this.handlers ??= {})[type] = fn; };
+FakeEl.prototype.insertBefore = function before(c, ref) { this.appendChild(c); if (ref) { this.childNodes.pop(); this.childNodes.splice(this.childNodes.indexOf(ref), 0, c); } return c; };
+Object.defineProperty(FakeEl.prototype, 'firstChild', { get() { return this.childNodes[0] ?? null; }, configurable: true });
+const click = (e) => e.handlers.click({ target: e, preventDefault() {}, stopPropagation() {} });
+
+const yes = { value: true };
+const exit = (from, to, rule = yes) => ({ name: `${from} -> ${to}`, connected_region: to, access_rule: rule });
+const region = (name, exits, locations = []) => [name, { name, exits: exits.map((e) => exit(name, ...[e].flat())), locations: locations.map((l) => ({ name: l, access_rule: yes })) }];
+const SPLIT = () => new Map([
+  region('level_0', ['level_1__a']),
+  region('level_1__a', ['level_0', 'level_1__b'], ['Check A']),
+  region('level_1__b', ['level_1__a', 'level_1__c', 'level_2'], ['Check B']),
+  region('level_1__c', ['level_1__b']),
+  region('level_2', ['level_1__b'], ['Check 2']),
+]);
+const PLAIN = () => new Map([region('Hub', ['Next'], ['Chest']), region('Next', ['Hub'])]);
+
+let restore; let ui; let settings;
+function load(regions, { unreachable = [], checked = [] } = {}) {
+  w.regions = regions;
+  w.raw = { rawJsonData: { preset_sidecars: { 1: Object.fromEntries([...regions.keys()].map((n) => [n, { substrate: 'levels' }])) } }, selectedPlayerInfo: { playerId: '1' } };
+  w.snapshot = {
+    inventory: {}, checkedLocations: checked,
+    regionReachability: Object.fromEntries([...regions.keys()].map((n) => [n, unreachable.includes(n) ? 'unreachable' : 'reachable'])),
+  };
+}
+beforeEach(() => {
+  Object.assign(w, { moves: [], published: [], hookCalls: 0, discovered: null, current: null });
+  const doc = fakeDocument();
+  doc.createDocumentFragment = () => new FakeEl(doc, 'fragment');
+  restore = installGlobals(doc);
+  const root = el(doc, doc.body, 'div', 'regions-panel');
+  const control = (id, values) => Object.assign(el(doc, root, 'input', '', { id }), values);
+  control('region-sort-select', { value: 'original' });
+  control('region-search', { value: '' });
+  control('region-show-reachable', { checked: true });
+  control('region-show-unreachable', { checked: true });
+  control('show-all-regions', { checked: false });
+  const container = el(doc, root, 'div', '', { id: 'region-details-container' });
+  for (const id of ['accessibility-sorted-sections', 'available-content', 'unavailable-content', 'available-regions-section',
+    'unavailable-regions-section', 'general-sorted-list-section', 'general-sorted-list-content']) el(doc, container, 'div', '', { id });
+  settings = { wholeRegions: true, showInnerExits: false };
+  ui = Object.create(RegionUI.prototype);
+  Object.assign(ui, {
+    rootElement: root, regionsContainer: container, isInitialized: true, showAll: false, showPaths: true, visitedRegions: [], nextUID: 1,
+    navigationTarget: null, isDiscoveryModeActive: false, originalRegionOrder: [], stateManager: { getStartRegions: () => [], getStaticData: () => ({ regions: w.regions }) },
+    discoverySettings: { undiscoveredDisplay: 'hidden', clickDiscoversLocation: true, showUndiscoveredDetails: false },
+    displaySettings: { getSetting: (k) => settings[k], getRegionDisplayElements: (r) => [{ type: 'name', text: r.name ?? r }] },
+    expansionState: new ExpansionStateManager(), navigationManager: new NavigationManager(null), pathAnalyzer: null,
+    clicks: { run: vi.fn(), putsChecksInQueue: () => false },
+  });
+  Object.defineProperty(ui, 'eventBus', { value: null });
+  ui.regionBlockBuilder = new RegionBlockBuilder(ui);
+  ui.regionRenderer = new RegionRenderer(ui.regionBlockBuilder);
+});
+afterEach(() => { restore(); vi.useRealTimers(); });
+
+const blocks = () => ui.regionsContainer.querySelectorAll('.region-block');
+const block = (name) => blocks().filter((b) => b.dataset.region === name).at(-1);
+const names = () => blocks().map((b) => b.dataset.region);
+const exitsOf = (b) => b.querySelectorAll('.exit-wrapper').map((e) => /level_\S+ -> level_\w+|\w+ -> \w+/.exec(e.textContent)[0]);
+const exitRow = (b, name) => b.querySelectorAll('.exit-wrapper').find((e) => e.textContent.includes(name));
+const header = (b) => b.querySelector('.region-header');
+const isGreen = (b) => header(b).classList.contains('accessible');
+const showAll = () => { ui.showAll = true; ui.expandAllRegions(); };
+/** Walk the path through `route`, as gameState reports it; each region with its own instance number. */
+function walk(...route) {
+  const seen = {};
+  const path = route.slice(1).map((to, i) => ({
+    type: 'regionMove', sourceRegion: route[i], destinationRegion: to, exitUsed: `${route[i]} -> ${to}`, instanceNumber: (seen[to] = (seen[to] ?? 0) + 1),
+  }));
+  w.current = route.at(-1);
+  ui.updateFromGameStatePath(path, new Map());
+}
+
+describe('one block per level', () => {
+  it('Show All: a split level is one block at the place of its first part; the others are as they were', () => {
+    load(SPLIT()); showAll();
+    expect(names()).toEqual(['level_0', 'level_1', 'level_2']);
+  });
+
+  it('its exits are the outer ones of ALL parts; none between its parts, and no heading for them', () => {
+    load(SPLIT()); showAll();
+    expect(exitsOf(block('level_1'))).toEqual(['level_1__a -> level_0', 'level_1__b -> level_2']);
+    expect(block('level_1').textContent).not.toContain(INSIDE_HEADING);
+  });
+
+  it('the second switch lists the inner exits under their own heading, and never the inner entrances', () => {
+    load(SPLIT()); settings.showInnerExits = true; showAll();
+    expect(exitsOf(block('level_1'))).toEqual(['level_1__a -> level_0', 'level_1__b -> level_2',
+      'level_1__a -> level_1__b', 'level_1__b -> level_1__a', 'level_1__b -> level_1__c', 'level_1__c -> level_1__b']);
+    expect(block('level_1').querySelectorAll('h4').filter((h) => h.textContent === INSIDE_HEADING)).toHaveLength(1);
+    expect(block('level_1').querySelectorAll('.entrance-wrapper')).toHaveLength(2); // from level_0 and level_2
+  });
+
+  it('its checks are those of all parts, each counted once', () => {
+    load(SPLIT(), { checked: ['Check B'] }); showAll();
+    expect(block('level_1').querySelectorAll('.location-item').map((l) => /Check \w/.exec(l.textContent)[0])).toEqual(['Check A', 'Check B']);
+    expect(header(block('level_1')).textContent).toMatch(/1\s*\/\s*2/);
+  });
+
+  it('the header is green as soon as ANY part can be reached; what belongs to the others stays red', () => {
+    load(SPLIT(), { unreachable: ['level_1__a'] }); showAll();
+    expect(isGreen(block('level_1'))).toBe(true);
+    const red = (name) => exitRow(block('level_1'), name).parentElement.classList.contains('inaccessible');
+    expect([red('level_1__a -> level_0'), red('level_1__b -> level_2')]).toEqual([true, false]);
+    load(SPLIT(), { unreachable: ['level_1__a', 'level_1__b', 'level_1__c'] }); ui.renderAllRegions();
+    expect(isGreen(block('level_1'))).toBe(false);
+  });
+
+  it('the search finds a level by its own name and by a part\'s', () => {
+    load(SPLIT()); showAll();
+    const search = ui.rootElement.querySelector('#region-search');
+    for (const term of ['level_1', 'level_1__c']) { search.value = term; ui.renderAllRegions(); expect(names()).toEqual(['level_1']); }
+  });
+});
+
+describe('the path', () => {
+  it('steps inside a level are one block, open when the path ends there', () => {
+    load(SPLIT()); walk('level_0', 'level_1__a', 'level_1__b');
+    expect(names()).toEqual(['level_0', 'level_1']);
+    expect(block('level_1').classList.contains('expanded')).toBe(true);
+  });
+
+  it('leaving and coming back is a second block, "(2)"', () => {
+    load(SPLIT()); walk('level_0', 'level_1__a', 'level_1__b', 'level_2', 'level_1__b');
+    expect(names()).toEqual(['level_0', 'level_1', 'level_2', 'level_1']);
+    const [first, , second] = blocks().slice(1);
+    expect(header(first).textContent).not.toContain('(2)');
+    expect(header(second).textContent).toContain('(2)');
+    expect([first, second].map((b) => b.classList.contains('expanded'))).toEqual([false, true]);
+  });
+
+  it('the header opens and closes the block, and tells Discovery about every part', () => {
+    load(SPLIT()); walk('level_0', 'level_1__a', 'level_1__b');
+    click(header(block('level_1')));
+    expect(block('level_1').classList.contains('expanded')).toBe(false);
+    expect(w.published.filter(([n]) => n === 'ui:regionHeaderClicked').map(([, d]) => d.regionName)).toEqual(['level_1__a', 'level_1__b', 'level_1__c']);
+  });
+});
+
+describe('clicks go to the exact part', () => {
+  it('an exit of another part: its own name and target', async () => {
+    load(SPLIT()); walk('level_0', 'level_1__a');
+    click(exitRow(block('level_1'), 'level_1__b -> level_2'));
+    await vi.waitFor(() => expect(w.moves).toHaveLength(1));
+    expect(w.moves[0]).toEqual(['user:regionMove', expect.objectContaining({ sourceRegion: 'level_1__a', exitName: 'level_1__b -> level_2', targetRegion: 'level_2' })]);
+  });
+
+  it('a check of another part: that part\'s region', () => {
+    load(SPLIT()); walk('level_0', 'level_1__a');
+    click(block('level_1').querySelectorAll('.location-wrapper').find((l) => l.textContent.includes('Check B')));
+    expect(ui.clicks.run).toHaveBeenCalledWith({ regionName: 'level_1__b', locationName: 'Check B' }, expect.anything());
+  });
+
+  it('another panel asks for a part: the level\'s block opens; Show All stays off when the level is in the path', () => {
+    vi.useFakeTimers();
+    load(SPLIT()); walk('level_0', 'level_1__a', 'level_1__b', 'level_2');
+    ui.navigateToRegion('level_1__c'); vi.advanceTimersByTime(0);
+    expect(ui.showAll).toBe(false);
+    expect(block('level_1').classList.contains('expanded')).toBe(true);
+    expect(block('level_1').scrolledIntoView).toBe(1);
+  });
+
+  it('… and with the level not in the path, Show All goes on and its block opens', () => {
+    vi.useFakeTimers();
+    load(SPLIT()); walk('level_2', 'level_0');
+    ui.navigateToRegion('level_1__b'); vi.advanceTimersByTime(0);
+    expect(ui.showAll).toBe(true);
+    expect(block('level_1').classList.contains('expanded')).toBe(true);
+  });
+});
+
+describe('Discovery mode', () => {
+  it('a level is discovered when one part is; the undiscovered parts\' exits stay hidden or "???"', () => {
+    load(SPLIT()); ui.isDiscoveryModeActive = true; w.discovered = new Set(['level_1__b']);
+    showAll();
+    expect(header(block('level_1')).textContent).toContain('level_1');
+    expect(block('level_1').textContent).not.toContain('level_1__a -> level_0');
+    expect(block('level_1').textContent).toContain('level_1__b -> level_2');
+    expect(header(block('level_2')).textContent).not.toContain('level_2');
+  });
+});
+
+describe('Subregions, and worlds without split levels', () => {
+  it('"Subregions": one block per part, with its inner exits, whatever the second switch says', () => {
+    load(SPLIT()); settings.wholeRegions = false; showAll();
+    expect(names()).toEqual([...w.regions.keys()]);
+    expect(exitsOf(block('level_1__b'))).toEqual(['level_1__b -> level_1__a', 'level_1__b -> level_1__c', 'level_1__b -> level_2']);
+    expect(block('level_1__b').querySelectorAll('.entrance-wrapper')).toHaveLength(3);
+    const off = ui.regionsContainer.textContent;
+    settings.showInnerExits = true; ui.renderAllRegions();
+    expect(ui.regionsContainer.textContent).toBe(off);
+  });
+
+  it('a world without split levels looks the same in every setting', () => {
+    const seen = new Set();
+    for (const wholeRegions of [true, false]) for (const showInnerExits of [true, false]) {
+      load(PLAIN()); Object.assign(settings, { wholeRegions, showInnerExits }); showAll();
+      expect(names()).toEqual(['Hub', 'Next']);
+      seen.add(ui.regionsContainer.textContent);
+    }
+    expect(seen.size).toBe(1);
+    expect(ui.levelFold()).toBe(NO_FOLD);
+  });
+});
+
+describe('the fold', () => {
+  it('is worked out once for the loaded world, and again after a load', () => {
+    load(SPLIT()); ui.levelFold();
+    const calls = w.hookCalls;
+    expect(calls).toBeGreaterThan(0);
+    ui.levelFold(); ui.renderAllRegions();
+    expect(w.hookCalls).toBe(calls);
+    load(PLAIN());
+    expect(ui.levelFold()).toBe(NO_FOLD);
+    load(SPLIT());
+    expect([...ui.levelFold().groups.keys()]).toEqual(['level_1']);
+  });
+
+  it('takes no group that the Region Graph always draws as a box', () => {
+    const rules = { preset_sidecars: { 1: { 'x__1': { substrate: 's' }, 'x__2': { substrate: 's' } } } };
+    const registry = (alwaysBoxed) => ({ get: () => ({ compositeMap: { displayRegionOf: () => 'x', alwaysBoxed } }) });
+    expect(levelFoldOf(['x__1', 'x__2'], { rules, registry: registry(true) })).toBe(NO_FOLD);
+    expect([...levelFoldOf(['x__1', 'x__2'], { rules, registry: registry(false) }).groups]).toEqual([['x', ['x__1', 'x__2']]]);
+  });
+});
+
+describe('mostDirectPart', () => {
+  const ways = { s: ['m', 'p3'], m: ['p1'], p3: [] };
+  const world = { current: 's', isReachable: () => false, openExitsOf: (n) => ways[n] ?? [] };
+  it('the player\'s own part, else the fewest open exits, else the first reachable, else the first', () => {
+    const parts = ['p1', 'p2', 'p3'];
+    expect(mostDirectPart(parts, { ...world, current: 'p2' })).toBe('p2');
+    expect(mostDirectPart(parts, world)).toBe('p3');
+    expect(mostDirectPart(parts, { ...world, openExitsOf: () => [], isReachable: (n) => n === 'p2' })).toBe('p2');
+    expect(mostDirectPart(parts, { ...world, openExitsOf: () => [] })).toBe('p1');
+  });
+});
