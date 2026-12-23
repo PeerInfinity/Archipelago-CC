@@ -14,6 +14,7 @@ import { hashRulesData } from '../shared/rulesHash.js';
 import {
   manaColorClass,
   formatTime,
+  getActionDescription,
 } from '../shared/queueAnalysis.js';
 import { applyRegionXpCostEffect } from './xpFormulas.js';
 import {
@@ -1121,7 +1122,9 @@ export class LoopBlockBuilder {
     const maxMana = this.loopUI?.gameStateAPI?.getState?.()?.maxMana || 100;
 
     if (analysisEntry) {
-      actionName = analysisEntry.description;
+      actionName = pathEntry.type === 'customQueue' // named after its block: a level, not the part it was added in
+        ? getActionDescription({ ...pathEntry, sourceRegion: loopState.blockNameOf(pathEntry.sourceRegion) })
+        : analysisEntry.description;
       manaCost = analysisEntry.finalCost;
       manaRemaining = analysisEntry.manaAfterAction;
       timeStr = formatTime(analysisEntry.predictedTime);

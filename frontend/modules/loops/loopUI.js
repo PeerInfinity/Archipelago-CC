@@ -2650,7 +2650,7 @@ export class LoopUI {
       case 'manual':
         return `Manual in ${action.sourceRegion}`;
       case 'customQueue':
-        return `Replay "${action.queueName ?? 'queue'}" in ${action.sourceRegion}`;
+        return `Replay "${action.queueName ?? 'queue'}" in ${loopState.blockNameOf(action.sourceRegion)}`;
       default:
         return `${action.type}`;
     }

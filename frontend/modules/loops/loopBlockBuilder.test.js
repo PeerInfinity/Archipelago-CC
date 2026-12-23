@@ -8,6 +8,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { LoopBlockBuilder } from './loopBlockBuilder.js';
+import { LoopUI } from './loopUI.js';
+import { getActionDescription } from '../shared/queueAnalysis.js';
 import loopState from './loopStateSingleton.js';
 import { NO_LEVELS } from './levelBlocks.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
@@ -480,5 +482,28 @@ describe('LoopBlockBuilder.buildContent — the order in an opened block', () =>
     it('a level: what is the block\'s once, then each part under its name', () => {
         loopState._setLevels({ groups: new Map([['L', ['A', 'A2']]]), keyOf: (n) => (/^A/.test(n) ? 'L' : n), partsOf: (n) => (n === 'L' ? ['A', 'A2'] : [n]) });
         expect(orderOf('L', ['A', 'A2'])).toEqual(['Mode L', 'badges L', 'custom queue L', 'A', 'Explore A', 'exits A', 'locations A', 'A2', 'Explore A2', 'exits A2', 'locations A2']);
+    });
+});
+
+describe('a custom-queue entry is named after its block: the queue row and the status line', () => {
+    afterEach(() => { loopState._setLevels(NO_LEVELS); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+    /** Both texts of an entry added in `region`, with the shared analysis the panel hands to the row. */
+    const textsOf = (region) => {
+        const entry = { type: 'customQueue', sourceRegion: region, queueName: 'q', queueRef: { recordedAt: 1 }, instanceNumber: 1 };
+        vi.stubGlobal('document', { createElement: () => ({ dataset: {}, classList: { add() {} }, querySelector: () => null }) });
+        const row = new LoopBlockBuilder({}).createActionEntry(entry, 0,
+            { description: getActionDescription(entry), finalCost: 0, manaAfterAction: 1, predictedTime: 0 });
+        expect(entry.sourceRegion).toBe(region);
+        return [/<span class="loop-action-name" title="(.*)">(.*)<\/span>/.exec(row.innerHTML).slice(1), LoopUI.prototype._getActionDisplayName(entry)];
+    };
+
+    it('a split level: the level, not the part', () => {
+        loopState._setLevels({ groups: new Map([['L', ['A', 'A2']]]), keyOf: (n) => (/^A/.test(n) ? 'L' : n), partsOf: (n) => (n === 'L' ? ['A', 'A2'] : [n]) });
+        expect(textsOf('A2')).toEqual([['customQueue: L', 'customQueue: L'], 'Replay "q" in L']);
+    });
+
+    it('an unsplit region: its own name, as ever', () => {
+        expect(textsOf('R')).toEqual([['customQueue: R', 'customQueue: R'], 'Replay "q" in R']);
     });
 });
