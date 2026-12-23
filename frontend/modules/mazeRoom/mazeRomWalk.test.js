@@ -439,7 +439,7 @@ describe('a check the app refused, stepped on again', () => {
         rom.checked.clear();
         notes.push = (note) => { holds = true; return Array.prototype.push.call(notes, note); };
         go(3);
-        expect([told, notes, holds]).toEqual([[], ['view checks Spot', 'quiet Spot'], true]);
+        expect([told, [...notes], holds]).toEqual([[], ['view checks Spot', 'quiet Spot'], true]);
     });
     it.each([['refused', 2], ['lost', 2], ['void', 2], ['late', 1]])('a press onto its cell that ends "%s" tells nothing; the next one that is taken does', (how, x) => {
         refused();
