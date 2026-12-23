@@ -2900,6 +2900,11 @@ export class MazeRoomUI {
      * (`_handleDelegatedWake_regionChanged`), and a `false` from here would stop it also at the exit it wanted.
      */
     _endWalkOfTheRoomLeft() {
+        // A replay is over too, its own way out included: a room that is no maze loads nothing here that would end it.
+        if (this._loopsReplay || this._replayDriver) {
+            this._stopReplay();
+            this._clearPendingEntries();
+        }
         if (this._loopsDrivenAction) this._dropQueueWalk();
         else if (this._visualizer?.startedBy() !== 'bot') this._endWalkUnderWay();
     }
@@ -3166,7 +3171,7 @@ export class MazeRoomUI {
         const replay = { onStopped };
         this._loopsReplay = replay;
         const onReplayComplete = () => {
-            // The last step took the player out: the region load has ended this replay (`_stopReplay`).
+            // The last step took the player out: the region load or the region change has ended this replay (`_stopReplay`).
             if (this._loopsReplay === replay) {
                 this.message = REPLAY_ENDED_IN_ROOM;
                 this._endReplayInRoom();

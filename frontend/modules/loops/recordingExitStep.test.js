@@ -635,3 +635,89 @@ describe('the maze walks by itself on a Record block (⚖ the maintainer 2026-12
     expect([at(), list(), p._mazeQueue.cursor]).toEqual(['B 6,1', ['E completed', 'E completed'], 2]);
   });
 });
+
+describe.each([
+  ['a text adventure room', { substrate: 'textAdventure', manaEnabled: true }],
+  ['a room without a game of its own', null],
+])('the exits lead to %s: nothing is loaded here', (_behind, info) => {
+  const E7 = moveEntry('E', 7);
+  const [OUT, IN_ROOM] = [/^Reached exit in \d+ steps\.$/, /still in the room/];
+  /** C and D are no mazes from now on. */
+  const noMazes = () => {
+    delete worlds.C;
+    delete worlds.D;
+    publicFunction('procgenPlayer', 'getRegionInfo', (r) => (worlds[r] ? { substrate: 'maze', manaEnabled: true } : info));
+  };
+  /** Back in B, as from the room behind the exit. */
+  const comeBack = () => {
+    p.applyLoadedRegion({ region_id: 'B', world: worlds.B, arrivedFrom: null });
+    gs.setCurrentRegion('B');
+  };
+
+  describe.each([['at normal speed', false], ['Instant', true]])('played %s', (_how, isInstant) => {
+    it.each([
+      ['by the last step', [E7], 'D'],
+      ['by the wanted exit, in the middle', [E7, moveEntry('W', 3), moveEntry('E', 3)], 'D'],
+      ['by the wanted exit, inside a folded run', [moveEntry('E', 9)], 'D'],
+      ['by another exit, in the middle', [moveEntry('S', 2), moveEntry('N', 2), E7], 'C'],
+    ])('%s: one move, the rest is dropped, no word of a stop, and the room is clean when the player comes back', (_what, actions, to) => {
+      record('RRRRRRR');
+      noMazes();
+      replays(actions);
+      instant = isInstant;
+      newLoop();
+      run(6000);
+      expect(log).toEqual(['player A>B', `queue B>${to}`]);
+      expect([gs.getCurrentRegion(), ls._queuePausedUntilReset, p._replayDriver, p._mazeQueue.isExhausted()]).toEqual([to, to === 'C', null, true]);
+      expect([p.message, line(), told.filter((t) => t.startsWith('playbackStopped'))]).toEqual([expect.stringMatching(OUT), null, []]);
+
+      comeBack();
+      press('R');
+      run(3000);
+      expect([at(), p._mazeQueue.length, p._mazeQueue.cursor, log.length]).toEqual(['B 2,2', 1, 1, 2]);
+      expect(p.message).not.toMatch(IN_ROOM);
+    });
+  });
+
+  it.each([
+    ['keys', () => press('RRRRRRR')],
+    ['keys, then a walk of its own', () => { press('RR'); p._visualizer.walkToTile({ x: 8, y: 2 }); p._ensureVisualizerPlaying(); }],
+  ])('recorded by %s: saved once and whole, and it plays out of the room', (_who, go) => {
+    noMazes();
+    atB('record');
+    const kept = vi.spyOn(p, '_finalizeVisitOnExit');
+    go();
+    run(4000);
+    p._visualizer.stop();
+    expect([gs.getCurrentRegion(), recorded(), mode(), kept.mock.calls.filter(([exit]) => exit === 'E').length]).toEqual(['D', 'E7', 'playback', 1]);
+    newLoop();
+    run(6000);
+    expect([log, p.message]).toEqual([['player A>B', 'queue B>D'], expect.stringMatching(OUT)]);
+  });
+
+  it('a new loop while it plays, and a move between two rooms that are not shown here, do what they did', () => {
+    record('RRRRRRR');
+    noMazes();
+    newLoop();
+    run(300);
+    expect(p._replayDriver).not.toBeNull();
+    ls.restartFromStart();
+    run(300);
+    expect([at(), p._replayDriver, p._mazeQueue.length, told.filter((t) => t.startsWith('playbackStopped'))]).toEqual(['A 1,2', null, 0, []]);
+
+    newLoop();
+    run(6000);
+    const [before, message] = [p._mazeQueue.length, p.message];
+    gs.setCurrentRegion('C'); // from D
+    expect([p.currentRegionId, p._mazeQueue.length, p.message, p._replayDriver]).toEqual(['B', before, message, null]);
+  });
+});
+
+it('a saved path played from the maze\'s own list ends with the room too', () => {
+  delete worlds.C;
+  atB('manual');
+  p._appendEntries([...Array(2).fill('S'), ...Array(2).fill('N'), ...Array(7).fill('E')].map((d) => moveEntry(d)));
+  p._startReplayDriver();
+  run(6000);
+  expect([log, at(), p._replayDriver, p._mazeQueue.isExhausted()]).toEqual([['player A>B', 'player B>C'], 'C 1,4', null, true]);
+});
