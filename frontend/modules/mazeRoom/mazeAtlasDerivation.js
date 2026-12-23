@@ -772,8 +772,9 @@ function tell(listener, event) {
  * ⛓ 7: F6 lab-maze-pull-tool — a trap that pulls you in still refuses, with a new sentence (`PULL_NEEDS_HAND_RULE`); no rule moves.
  * ⛓ 8: maze-finished-promises — an exit or check behind an item's gate also asks for what opens it.
  * ⛓ 9: lab-item-rules — a rule typed on a marked item reaches the file.
+ * ⛓ 10: topdown-way-back — a room with moving hazards and a lock condition the hazard law can't read exports.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 9;
+export const MAZE_EXPORT_DERIVATION_VERSION = 10;
 
 /**
  * ⛓ `region` with its rules, each target's also asking for the item gates in its way in the finished room

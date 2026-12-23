@@ -196,11 +196,50 @@ export function placeNeutralHazards(world, opts, rng) {
     return { hazards, stopReason, rejectedByLaw };
 }
 
-/** A condition the law can't read, as an item of its own: the same condition, the same item. */
-function asItem(rule) {
-    // An And or Or can carry its parts under `args` instead: one thing, like any other the law can't read.
-    if ((rule?.rule === 'And' || rule?.rule === 'Or') && Array.isArray(rule.children)) return { ...rule, children: rule.children.map(asItem) };
-    return rule?.rule !== 'And' && rule?.rule !== 'Or' && ruleItems(rule, new Set()) ? rule : { rule: 'Has', args: { item_name: JSON.stringify(rule) } };
+/** No item is spelt with it. */
+const CONDITION = '\u00a7condition ';
+
+/**
+ * Conditions the law can't read, each as an item of its own that is there or not; the same condition, the same item.
+ *   · `swap(rule)` / `swapIn(world)` put the items in (`swapIn` returns a copy with its own `obstacleLib`);
+ *   · `back(rule)` puts the conditions back;
+ *   · `offAxis(rule, axis)` is the first condition in a swapped rule that the axis does not hold, or null.
+ */
+export function conditionItems() {
+    const names = new Map(); // the condition as text → its item
+    const conditions = new Map(); // the item → the condition
+    // An And or Or can carry its parts under `args` instead of `children`: one condition, like any other the law can't read.
+    const parts = (rule) => ((rule?.rule === 'And' || rule?.rule === 'Or') && Array.isArray(rule.children) ? rule.children : null);
+    const read = (rule) => rule.rule !== 'And' && rule.rule !== 'Or' && ruleItems(rule, new Set()) !== null;
+    const swap = (rule) => {
+        if (parts(rule)) return { ...rule, children: parts(rule).map(swap) };
+        if (!rule || read(rule)) return rule;
+        const text = JSON.stringify(rule);
+        if (!names.has(text)) {
+            names.set(text, `${CONDITION}${names.size}`);
+            conditions.set(names.get(text), rule);
+        }
+        return { rule: 'Has', args: { item_name: names.get(text) } };
+    };
+    const back = (rule) => {
+        if (parts(rule)) return { ...rule, children: parts(rule).map(back) };
+        const condition = rule?.rule === 'Has' ? conditions.get(rule.args.item_name) : undefined;
+        return condition ? structuredClone(condition) : rule;
+    };
+    const offAxis = (rule, axis) => {
+        for (const part of parts(rule) ?? []) {
+            const found = offAxis(part, axis);
+            if (found) return found;
+        }
+        const name = rule?.rule === 'Has' ? rule.args.item_name : null;
+        return conditions.has(name) && !axis.includes(name) ? conditions.get(name) : null;
+    };
+    const swapIn = (world) => ({
+        ...world,
+        obstacleLib: Object.fromEntries(Object.entries(world.obstacleLib ?? {})
+            .map(([id, e]) => [id, e?.clear_rule ? { ...e, clear_rule: swap(e.clear_rule) } : e])),
+    });
+    return { swap, swapIn, back, offAxis };
 }
 
 /**
@@ -213,10 +252,8 @@ function asItem(rule) {
  */
 export function hazardsBlock(world) {
     if (!world.hazards?.length) return false;
-    const obstacleLib = Object.fromEntries(Object.entries(world.obstacleLib ?? {})
-        .map(([id, e]) => [id, e?.clear_rule ? { ...e, clear_rule: asItem(e.clear_rule) } : e]));
     const onExit = new Set([...(world.exits?.values() ?? [])].map((e) => key(e.x, e.y)));
     const obstacles = new Map([...(world.obstacles ?? [])].filter(([cell]) => !onExit.has(cell)));
-    const law = hazardLawContext({ ...world, obstacles, obstacleLib });
+    const law = hazardLawContext(conditionItems().swapIn({ ...world, obstacles }));
     return !law.skip && !law.neutral(world.hazards);
 }
