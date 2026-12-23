@@ -23,7 +23,7 @@
  *
  *   a. **arrows** — `run.arrowsInFlight` (position + lifetime, no pricing:
  *      R7's carried debt) and `arrowTrap.arrowLaneForPlacement` +
- *      `arrowTrap.arrowLaneRect` for the ARMED traps' columns. The lane is a
+ *      `arrowLaneWalls.dangerLaneRects` for the ARMED traps' columns. The lane is a
  *      PLAN-time shape and the flight is a LIVE one; this is the first
  *      consumer that needs both at once.
  *      ⛓ Both adapters are `arrowTrap`'s BECAUSE OF THIS MODULE: the four
@@ -63,8 +63,9 @@
  * absence.
  */
 
+import { dangerLaneRects, weaponLaneRects } from './arrowLaneWalls.js';
 import {
-    arrowLaneForPlacement, arrowLaneRect, arrowRect, ARROW, stepArrow,
+    arrowRect, ARROW, stepArrow,
     contactPricing, contactRect, ENEMY_CLASSES, plannerContactFree, stepBoundFor,
     chaserBoxAt, chaserHasSword, collideLineSolid, isBridgedChaser, chaserDropOf,
     rect, rectsOverlap,
@@ -257,9 +258,7 @@ export function arrowDanger(run, box, horizon) {
         const world = run.worldFor(run.level);
         for (const trap of (world.arrowTraps ?? [])) {
             if (!armed.has(trap.id)) continue;
-            const lane = arrowLaneForPlacement(trap);
-            const laneRect = arrowLaneRect(lane, world.world.height);
-            if (rectsOverlap(box, laneRect)) {
+            if (dangerLaneRects(world, trap).some((r) => rectsOverlap(box, r))) {
                 out.push({ kind: 'arrowLane', id: trap.id,
                     why: 'an ARMED trap\'s lane — dangerous at horizon 0, because the '
                         + 'volley that has not fired yet is the one a policy needs '
@@ -368,9 +367,7 @@ export function arrowDangerDuringTransit(run, box, horizon, arrows = null) {
         const world = run.worldFor(run.level);
         for (const trap of (world.arrowTraps ?? [])) {
             if (!armed.has(trap.id)) continue;
-            const lane = arrowLaneForPlacement(trap);
-            const laneRect = arrowLaneRect(lane, world.world.height);
-            if (rectsOverlap(box, laneRect)) {
+            if (dangerLaneRects(world, trap).some((r) => rectsOverlap(box, r))) {
                 out.push({ kind: 'arrowLane', id: trap.id,
                     why: 'an ARMED trap\'s lane — a STATE question, and still danger at '
                         + 'every horizon: the volley that has not fired yet is the one a '
@@ -1803,12 +1800,9 @@ export function dangerVolumes(run, horizon = 0) {
     if (armed) {
         for (const trap of (world.arrowTraps ?? [])) {
             if (!armed.has(trap.id)) continue;
-            const lane = arrowLaneForPlacement(trap);
-            out.push({
-                level, kind: 'danger', id: trap.id,
-                rect: arrowLaneRect(lane, world.world.height),
-                why: 'an ARMED trap\'s lane',
-            });
+            for (const r of dangerLaneRects(world, trap)) {
+                out.push({ level, kind: 'danger', id: trap.id, rect: r, why: 'an ARMED trap\'s lane' });
+            }
         }
     }
     for (const a of (run.entities('arrowsInFlight') ?? [])) {
@@ -1919,12 +1913,10 @@ export function bodyKillRegions(run) {
     if (armed) {
         for (const trap of (world.arrowTraps ?? [])) {
             if (!armed.has(trap.id)) continue;
-            const lane = arrowLaneForPlacement(trap);
-            out.push({
-                kind: 'arrowLane', id: trap.id,
-                rect: arrowLaneRect(lane, world.world.height),
-                why: 'an ARMED trap\'s lane — `Enemy.hit` through `hitsMax` i-frames',
-            });
+            for (const r of weaponLaneRects(run, trap)) {
+                out.push({ kind: 'arrowLane', id: trap.id, rect: r,
+                    why: 'an ARMED trap\'s lane — `Enemy.hit` through `hitsMax` i-frames' });
+            }
         }
     }
     for (const t of (world.lethalTerrainTiles ?? [])) {
