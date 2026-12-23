@@ -347,6 +347,9 @@ export class MazeRoomVisualizer {
         if (!silent) this._notifyChange();
     }
 
+    /** Other rules are loaded: the checks made were another world's. */
+    forgetChecks() { this._checkedLocations = new Set(); }
+
     /** The clock stops and the walk is nobody's any more: every new start says who it is for (`by`). */
     _halt() {
         this._clock.stop();
