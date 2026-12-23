@@ -70,7 +70,7 @@ import { hazardExportRules } from './mazeHazardRule.js';
 import { rulesWithoutLocalNames } from './mazeLibraryEntry.js';
 import {
     HAND_RULES_FIELD, askedNames, checkHandRuleRoom, coveredFeaturesOf, handRuleShapeErrors, handRuleStartsOf, handRulesOf,
-    handRuleUnusedNote, handRuleVerdictNote, hasToken, keptResultOf, projectHandRules, substituteTokens, trustedStampOf,
+    handRuleUnusedNote, handRuleVerdictNote, hasToken, keptResultOf, projectHandRules, savedStartsOf, substituteTokens, trustedStampOf,
 } from './mazeHandRule.js';
 import {
     BASE_LOCATION_FIELDS, OVERLAY_SCHEMA_VERSION, ROOM_OVERLAY_FIELDS, RULE_TARGET_PREFIXES,
@@ -771,7 +771,7 @@ function tell(listener, event) {
  */
 export const MAZE_EXPORT_DERIVATION_VERSION = 7;
 
-/** The arrival cells of room `index`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). */
+/** The arrival cells of room `index`, `{x, y, exitId}`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). The export's search and the hand-rule check both start there. */
 function arrivalsOf(entries, overlay, index) {
     const exitsById = new Map((entries[index]?.payload?.exits ?? []).map((e) => [e.exit_id, e]));
     const out = [];
@@ -779,30 +779,7 @@ function arrivalsOf(entries, overlay, index) {
         const ends = link.one_way === true ? [link.to] : [link.from, link.to];
         for (const [room, exitId] of ends) {
             const e = room === index ? exitsById.get(exitId) : null;
-            if (e) out.push({ x: e.x, y: e.y });
-        }
-    }
-    return out;
-}
-
-/**
- * ⛓ F7: the ARRIVALS of room `index` as play hands them to `resolveMazeArrival`: per link end landing here,
- * `{exitId, arrivedFrom: {exit_id, source_region, arrival_tile?}}` (the source exit's landing tile, when it carries one).
- */
-function handRuleArrivalsOf(entries, overlay, index, regionIdOf) {
-    const out = [];
-    for (const link of overlay?.links ?? []) {
-        const pairs = link.one_way === true ? [[link.from, link.to]] : [[link.from, link.to], [link.to, link.from]];
-        for (const [[srcRoom, srcExit], [room, exitId]] of pairs) {
-            if (room !== index) continue;
-            const src = (entries[srcRoom]?.payload?.exits ?? []).find((e) => e.exit_id === srcExit);
-            out.push({
-                exitId,
-                arrivedFrom: {
-                    exit_id: exitId, source_region: regionIdOf(srcRoom),
-                    ...(src?.arrivalTile ? { arrival_tile: { x: src.arrivalTile.x, y: src.arrivalTile.y } } : {}),
-                },
-            });
+            if (e) out.push({ x: e.x, y: e.y, exitId });
         }
     }
     return out;
@@ -834,7 +811,6 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
     const handResults = {}; // room → its check's result, for the lab to save (`handRules` goes into rules.json, this does not)
     // ⛓ every item the exported game has: `compileRegionAtlas` makes them from these and nothing else
     const gameItems = [...new Set(atlas.regions.flatMap((g) => g.locations ?? []).map((l) => l.vanilla_item).filter((n) => typeof n === 'string' && n !== ''))];
-    const regionIdOf = (i) => atlas.regions.find((r) => r.map_ref === i)?.region_id ?? null;
     const regions = atlas.regions.map((region) => {
         const index = region.map_ref;
         const payload = entries[index]?.payload;
@@ -904,20 +880,22 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
             //   to the same counted bounds; a trusted stamp is the only difference.
             const foreign = [carriedClosingNames, knockingItems, askedNames].some((f) => f(world, { gameItems }).length > f(world).length);
             // ⛓ a stamp's key is the room alone: when ANOTHER room's item can set a trap off, open a block's way or be what a gate asks for, the stamp never saw it
-            const stamped = ignoreStamps || foreign ? null : trustedStampOf(payload);
+            // ⛓ …nor the room's links: a stamp says which starts it was checked from, and counts only while they are today's
+            const { starts, unknown } = handRuleStartsOf(world, origins);
+            const startsNow = savedStartsOf({ starts, unknown });
+            const stamped = ignoreStamps || foreign ? null : trustedStampOf(payload, startsNow);
             let result;
             let source = 'stamp';
             if (stamped) {
                 result = stamped;
             } else {
                 source = 'export';
-                const { starts, unknown } = handRuleStartsOf(world, handRuleArrivalsOf(entries, overlay, index, regionIdOf));
                 result = checkHandRuleRoom(payload, exported, {
                     starts, unknownArrival: unknown, gameItems,
                     ...(onProgress ? { onInventory: ({ i, I }) => tell(onProgress, { ...at, step: 'hand', i, I }) } : {}),
                 });
             }
-            handResults[room] = keptResultOf(result);
+            handResults[room] = keptResultOf({ ...result, starts: startsNow });
             for (const id of used) {
                 handRules.push({ room, id, verdict: result.verdict, ...(result.reason ? { reason: result.reason } : {}), source });
                 if (result.verdict === 'verified') continue;

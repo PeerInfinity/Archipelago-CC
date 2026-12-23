@@ -179,9 +179,14 @@ class {class_name}(DefaultOnToggle):
             default_repr = 'False'
         else:
             default_repr = 'True'
+        # A definition may carry its own text for the player's template; without one, the generic line.
+        description = option_def.get('description') or f'Option for {display_name}.'
+        lines = description.split('\n')
+        docstring = lines[0] if len(lines) == 1 else '\n'.join(
+            [lines[0], *(f'    {line}' if line else '' for line in lines[1:]), '    '])
         class_code = f'''
 class {class_name}(Toggle):
-    """Option for {display_name}."""
+    """{docstring}"""
 {display_name_line}    default = {default_repr}
 '''
         return class_code, f'    {setting_name}: {class_name}', 'Toggle', None

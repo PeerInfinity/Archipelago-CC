@@ -8,6 +8,7 @@ This document describes the GitHub Actions workflows used for testing and CI/CD 
 |----------|---------|---------|----------------|
 | [Test ALTTP Spoiler](#test-alttp-spoiler) | Push/PR/Manual | ALTTP spoiler and regression tests | N/A |
 | [Multiclient — nightly full sweep](#multiclient-on-push-adventure--nightly-full-sweep) | Schedule/Manual | Every default template generated at seed 1 and played by two clients on one slot; a drift signal at `main` | N/A (pushes nothing) |
+| [Seedling staircase shuffle — sample check](#seedling-staircase-shuffle--sample-check) | Schedule/`js-land/**` push (what the check reads only)/Manual | A sample of shuffled Seedling seeds, generated and checked; at `main` a drift signal | N/A (pushes nothing) |
 | [Test All Sequential](#test-all-sequential) | Manual | Comprehensive sequential testing | `test-results-original` / `test-results-worldgen` / `test-results-apworld` |
 | [Test Spoiler Fuzz](#test-spoiler-fuzz) | Manual | Fuzz testing for spoiler generation | `test-results-spoiler-fuzz` / `test-results-spoiler-fuzz-apworlds` |
 | [Test UT Fuzz](#test-ut-fuzz) | Manual | Universal Tracker fuzz testing | `test-results-ut-fuzz-{mode}` / `test-results-ut-fuzz-apworlds-{mode}` |
@@ -152,6 +153,27 @@ Its own concurrency group means a second nightly waits behind the first.
 ```bash
 id=$(gh run list -R PeerInfinity/Archipelago-CC -w test-substrates-nightly.yml -b main -e schedule -L 1 --json databaseId -q '.[0].databaseId'); d=$(mktemp -d); gh run download "$id" -R PeerInfinity/Archipelago-CC -n nightly-manual-summary -D "$d" && jq '{runId, sha, red, redBatches, checks: .checks.conclusion, handRules: .handRules.conclusion, batches: (.batches | map_values({result, passed, total, failing}))}' "$d/nightly-manual-summary.json"
 ```
+
+### Seedling staircase shuffle — sample check
+
+**File:** `seedling-shuffle-sample.yml`
+
+⚖ the maintainer 2026-12-22 ("Sample in CI"): "A set of shuffled seeds is generated and checked every night and whenever the rules change. A rare layout outside the sample could still have a problem nobody has seen." Nothing checks a seed when it is loaded, so this sample is the guard. The check is `scripts/procgen/sweep-seedling-apworld-shuffle.mjs`: per seed it generates the world with the shuffle on, then checks the layout, every rule against the JS recompile of the same layout, and that the seed can be finished; the certified ones also go through the whole-game maze certifier. It needs no browser and no wasm.
+
+| Trigger | Seeds | Certified |
+|---|---|---|
+| Nightly at `main`, `schedule` `9 12 * * *` (12:09 UTC = 04:09 PST / 05:09 PDT, after the two other nightlies) | 12, from `2 + 12 × run number`, so no two nights share a seed | the first 3 |
+| Push to `js-land/**` when a path the check reads moved | 2 to 5, always | seed 2 |
+| `workflow_dispatch` (`seeds`, `first`, `certify`; an empty `first` is the nightly's formula) | yours | yours |
+
+- **When the rules change** means the landing train: every change reaches `main` through one. A slice push doesn't run it; a slice that wants the answer early dispatches it by hand. A direct push to `main` is seen by the nightly only.
+- **The path list** comes from a trace of what the check opened (one seed, one shard of the certifier), as folder globs. The workflow's comment names what is left out on purpose. A new folder the check starts to read has to be added by hand; until then only the nightly sees a change there.
+- **Reading a run.** The job is red exactly when the script exits non-zero. The job summary has one line per seed with the command to repeat it, the problems of a red seed, and the command to run the whole sample again in CI. Each seed's files, the results JSON and the log are in the artifact `seedling-shuffle-sample` (30 days).
+- **Excused by name.** The certifier's known, stricter-side rows are excused by the script. The summary prints the names and marks one that is not in the workflow's `KNOWN_EXCUSED` list as **NEW**: not red, but a question for the rules owner. Drop a name from that list once the script no longer needs it.
+- **Cost.** Measured 2026-12-22 (run 51213180014, the push sample): 124 s for the check, under 3 min for the job. From its per-seed times the nightly's 12 seeds should take about 6 min; the cap is 60 min.
+- Re-running a red night (`gh run rerun`) keeps its seeds. By dispatch: `gh workflow run seedling-shuffle-sample.yml -R PeerInfinity/Archipelago-CC --ref <branch> -f seeds=12 -f first=<n> -f certify=3`.
+
+The nightly is a signal, never landing evidence, like the two other nightlies.
 
 ### After-hours bulk runs (B1, convention; ⚖ the maintainer 2026-11-11)
 
