@@ -579,6 +579,23 @@ describe('a cross-room press that LIGHTS a pole (deriveButtonEvents ctx.kills / 
             .toEqual([{ rule: 'Has', args: { item_name: NAME } }, { rule: 'Has', args: { item_name: NAME } }]);
     });
 
+    // ⛓ rules-pole-credits: the pole's own room sets the same flag.
+    it('ctx.credits: each place the pole is struck from is a CREDIT of the button\'s event, at its own rule and deed; the event\'s own place is none', () => {
+        const action = { verb: 'lit by a Spear thrust', item: 'hasSpear' };
+        const at = (side, more) => ({ region_id: 'level_62', side, reach: SPEAR, action, ...more });
+        const run = (places) => deriveButtonEvents([button()], bctx({ credits: () => places }));
+        const out = run([at('level_62__a', { sub_region: 'a' }), at('level_62__a', { sub_region: 'a' }), at('level_63__r0c1')]);
+        expect(out.events.map((e) => e.name)).toEqual([NAME]);
+        expect(out.credits).toEqual([{
+            region_id: 'level_62', sub_region: 'a', name: `${NAME} (from level_62__a)`, item: NAME, access_rule: SPEAR,
+            fields: { ...out.events[0].fields, side: 'level_62__a', across: [], action, credit_of: NAME },
+        }]);
+        expect(run([]).credits).toEqual([]);
+        expect(deriveButtonEvents([button()], bctx()).credits).toEqual([]);
+        // the gates are the event's, credit or not
+        expect(out.exitGates).toEqual(run([]).exitGates);
+    });
+
     it('a pole that kills nothing (or no ctx.kills at all) stays skipped as cosmetic; a SET that would light it is refused', () => {
         for (const kills of [() => null, () => ({ bodies: [], why: '' }), undefined]) {
             const out = deriveButtonEvents([button()], bctx({ kills }));

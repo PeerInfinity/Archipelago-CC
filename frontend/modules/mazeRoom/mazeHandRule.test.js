@@ -501,10 +501,11 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ rules-near-side-fixes (2026-12-21): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value and its comment changed
  *   (`deriveTileLogic.js` reads an event's `raised_from`); the check's code is token-identical, so no verdict can move.
  *   Part 2 re-records it again, the same way (`certifyPlaythroughMaze.js` reads an event's credits).
+ * ⛓ rules-pole-credits (2026-12-22): RE-RECORDED WITHOUT A BUMP — the same two lines, for the same reason (the certifier's reader).
  * ⛓ lab-hand-rule-landing (2026-12-22): version 7 — the check starts on the linked exit's own tile, where the finished world puts the player, and a saved
  *   result keeps the starts it was checked from and counts only while they are the room's.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 7, md5: 'adc1a84d0c7ab8d3778ec5fcf0bdc02f' });
+const VERIFIER_SOURCE = Object.freeze({ version: 7, md5: 'f4ff50da7d7fa683a4c6f85f3b7ed346' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({

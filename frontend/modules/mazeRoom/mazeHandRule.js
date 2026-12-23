@@ -87,7 +87,9 @@ export const HAND_RULE_VERIFIER_VERSION = 7;
 //   payload that does is a new payload (its stamp key differs anyway), so HAND_RULE_VERIFIER_VERSION stays.
 // ⛓ rules-near-side-fixes Part 2: bed98efe… → c3d08d8e…, `tileSpike/certifyPlaythroughMaze.js` judges an event's row at any of its
 //   places (an event's CREDIT, `credit_of`). The hand-rule check does not call the certifier, so no stored verdict can move.
-export const HAND_RULE_ENGINE_MD5 = 'c3d08d8ecbc40798ea7890e77250bb79';
+// ⛓ rules-pole-credits (2026-12-22): c3d08d8e… → d0aa3581…, `tileSpike/certifyPlaythroughMaze.js` reads a CREDIT as the place a struck
+//   pole's event is earned at, and one comment in `mazeRoomEngine.js` changed. The same: no stored verdict can move.
+export const HAND_RULE_ENGINE_MD5 = 'd0aa35811f5d63e8549f7038f9ae7016';
 
 /** ⛓ The payload field. */
 export const HAND_RULES_FIELD = 'hand_rules';

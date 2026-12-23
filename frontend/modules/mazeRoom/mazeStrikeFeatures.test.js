@@ -637,7 +637,18 @@ describe('a second strike item, added and removed (⚖ 0a8311ba)', () => {
 });
 
 describe('Add and Remove on the rocks, poles and ropes of the committed Seedling-derived rooms', () => {
-    const THINGS = seedlingDerivedRooms().flatMap((payload) => {
+    // ⛓ rules-pole-credits: every pole of the game reports its own event now, so no committed thing is only `opened_by` one.
+    //   The name stays part of the format: one committed pole, with its event read as another place's, keeps it covered.
+    const COMMITTED = seedlingDerivedRooms();
+    const litElsewhere = () => {
+        const isPole = (o) => o.kind === 'pole' && o.event !== undefined;
+        const payload = structuredClone(COMMITTED.find((p) => Object.values(p.obstacleLib ?? {}).some(isPole)));
+        const pole = Object.values(payload.obstacleLib).find(isPole);
+        pole.opened_by = pole.event;
+        delete pole.event;
+        return payload;
+    };
+    const THINGS = [...COMMITTED, litElsewhere()].flatMap((payload) => {
         const w = deserializeMazeWorld(payload);
         return [...new Set(w.obstacles.values())].filter((id) => isStruckRecord(w.obstacleLib[id]))
             .map((id) => ({ payload, id, level: payload.level, kind: w.obstacleLib[id].kind, cells: cellsOfObstacle(w, id), entry: w.obstacleLib[id] }));

@@ -51,7 +51,7 @@
 import { foldEdits } from '../procgenCore/editCore.js';
 import { applyRulesDocOp } from './rulesDocOps.js';
 import { rulesEditAdapter } from './rulesEditAdapter.js';
-import { deriveRegionRules, prettyBytes, sameRule, sidecarOf } from './regionRoundTrip.js';
+import { deriveRegionRules, isEventCredit, prettyBytes, sameRule, sidecarOf } from './regionRoundTrip.js';
 
 const bytes = (v) => JSON.stringify(v ?? null);
 
@@ -163,9 +163,12 @@ export async function rederiveRegionRules(history, player, name) {
     const fill = (list0, derivedNow, derivedBefore, into, what) => {
         for (const entry of list0) {
             const derived = derivedNow.get(entry.name);
-            if (derived === undefined) continue;          // the room lost it: the OP refuses
+            if (derived === undefined && !isEventCredit(entry)) continue; // the room lost it: the OP refuses
             const label = `${what} "${entry.name}"`;
-            if (sameRule(derived, entry.access_rule)) {
+            if (derived === undefined) {
+                into[entry.name] = entry.access_rule;      // a credit: the document's own line
+                frozen.push(label);
+            } else if (sameRule(derived, entry.access_rule)) {
                 into[entry.name] = entry.access_rule;
                 agreed.push(label);
             } else if (derivedBefore && sameRule(derivedBefore.get(entry.name), entry.access_rule)) {
