@@ -44,6 +44,13 @@ function pack(name, rows, tokens = {}, extra = {}) {
 /** Two openings side by side on the west wall, a red door on the only other step off the upper one. */
 const PINCH = pack('pinch', ['#######', 'Xr.P.L#', 'X.....#', '#.....#', '#.L...#', '#.....#', '###X###'], { r: { obstacle: 'door_red' } });
 
+/**
+ * The same with a red door behind both openings, and one on the south exit: whichever of the two west openings the player
+ * comes in by, the other is the only free step, and the south exit is no way in without the red key.
+ */
+const TWIN = pack('twin', ['#######', 'Xr.P.L#', 'Xr....#', '#.....#', '#.L...#', '#.....#', '###X###'], { r: { obstacle: 'door_red' } },
+    { obstacles: [{ x: 3, y: 6, id: 'door_red' }] });
+
 /** A room whose east exit has `door` on its own cell. */
 const EAST = { x: 6, y: 5 };
 const withEastDoor = (name, rows, door, tokens, extra) => pack(name, rows, tokens, {
@@ -242,6 +249,35 @@ describe('the doors of pack rooms', () => {
             expect(faults(checkMazeDoors(doc)), `seed ${s}`).toEqual(clean);
         }
         expect(placed).toBeGreaterThan(20);
+    });
+
+    it('a way on never takes the only free step off the way in while another opening can have it', async () => {
+        const refusal = (sides) => MAZE.libraryEntryRefusal(TWIN.entries[0], {
+            entranceSide: 'W', locationSpecs: [], exitPlans: sides.map((side) => ({ side, gate: ['key_blue'], held: new Map([['key_red', 1], ['key_blue', 1]]) })),
+            slot: { held: new Map([['key_red', 1]]), sure: new Map(), world: new Map([['key_red', 1], ['key_blue', 1]]) },
+        });
+        expect(refusal(['N'])).toBeNull();
+        expect(refusal(['N', 'E'])).toEqual(SLOT_MISS.back); // two ways on do need the free step
+        let shared = 0;
+        for (const s of seeds(40)) {
+            let doc;
+            try {
+                doc = await packWorld(s, TWIN, { params: { sphereCount: 4, fillerCount: 1 } });
+            } catch (e) {
+                expect(e.message, `seed ${s}`).toMatch(/^No room in "twin" suits /);
+                expect(e.message, `seed ${s}`).not.toContain(SLOT_MISS.back.reason);
+                continue;
+            }
+            expect(faults(checkMazeDoors(doc)), `seed ${s}`).toEqual(clean);
+            for (const [name, { playable_payload: p }] of Object.entries(doc.preset_sidecars['1'])) {
+                if (!ofPack(TWIN)(name, p) || !p.exits.some((e) => !e.isBackExit && e.y === 6)) continue;
+                const { x, y } = p.exits.find((e) => e.isBackExit);
+                const free = floorBeside(p, { x, y }).filter((c) => !p.obstacles.some((o) => `${o.x},${o.y}` === c));
+                expect(free, `seed ${s} ${name}`).toHaveLength(1);
+                shared += 1;
+            }
+        }
+        expect(shared).toBeGreaterThan(0);
     });
 
     it('an item door on the exit\'s own cell gives way to a lock that asks for its key too', async () => {
