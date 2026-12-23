@@ -3887,6 +3887,13 @@ export function main() {
         return true;
     };
 
+    /** ⛓ F8 (⚖ the maintainer 2026-12-23) — nor over a lock's changed rule, in a room without other edits. */
+    const loadRefusedOverRuleLock = () => {
+        if (!ruleLockWaits()) return false;
+        setNote(RULE_LOCK_FORM_TEXTS.unsaved, true);
+        return refusedOverRuleLock();
+    };
+
     /** ⚖ the maintainer 2026-12-20 — a host's room replaces a changed set only once that set is in the library. */
     const keepOwnWork = async () => {
         const safe = await keepUntilSaved({
@@ -3905,7 +3912,7 @@ export function main() {
      * have opened in between. ⛔ Never asked for the HOST's own document (`loadFromHost`).
      */
     const loadRefusedWhileOpen = () => {
-        if (!opening.waits()) return loadRefusedOverEdits();
+        if (!opening.waits()) return loadRefusedOverEdits() || loadRefusedOverRuleLock();
         const index = opening.waitingRoom();
         const entry = setSession?.record().library?.entries?.[index];
         setNote(setRoomGoneNow() ?? loadRefusedText(entry?.entry_id ?? `room ${index}`), true);
@@ -6569,6 +6576,7 @@ export function main() {
             // ⛓ The promise and the verdict are the bridge's: an opening begins when the document is HELD, not before
             return ensureSetSchemas().then(() => {
                 if (loadRefusedOverEdits()) return refusedWord(); // edited while the schemas were on their way
+                if (send !== undefined && loadRefusedOverRuleLock()) return { refused: REFUSED_UNSAVED_WORK };
                 // ⛓ F2 — a VIEW-ONLY room's original, beside the document: held by `holdLibrary` for THIS load only
                 pendingOriginal = sniff.kind === 'library' ? original : null;
                 pendingDestination = sniff.kind === 'library' ? destination : null;

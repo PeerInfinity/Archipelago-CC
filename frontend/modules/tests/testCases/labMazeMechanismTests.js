@@ -170,7 +170,7 @@ export async function inMazeLab(tc, spec, body) {
     };
 
     await body({
-      library, paste, reportRules, openRoom, closeRoom, arm, pick, field, change, clickCell, says, doc, ops: () => S()?.openRoomOps ?? null,
+      library, paste, reportRules, openRoom, closeRoom, arm, pick, field, change, clickCell, says, doc, lab, ops: () => S()?.openRoomOps ?? null,
     });
   } catch (e) {
     tc.reportCondition(`the mechanism row ran without throwing: ${e.message}`, false);

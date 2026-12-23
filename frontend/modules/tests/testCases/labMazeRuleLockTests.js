@@ -90,6 +90,7 @@ const testRoomPage = (tc) => inRoomPage(tc, async ({ lab, at, said, level, thing
   const ways = [
     ['the SOURCE menu', () => source('generate')], ['"Open"', open], ['Load from box', () => { at('labText').value = JSON.stringify(OTHER); at('labLoad').click(); }],
     ['an upload', () => upload(JSON.stringify(OTHER))], ['SEND', () => send(OTHER)],
+    ['a click on another lock', () => clickCell(NEW)],
   ];
   for (const [way, press] of ways) {
     at('status').textContent = '';
@@ -98,6 +99,9 @@ const testRoomPage = (tc) => inRoomPage(tc, async ({ lab, at, said, level, thing
       `${way} is refused, with the sentence; room and form stay`);
   }
   await wait(() => lab.noteEl.textContent === 'The lab did not load this. Its status line says why.', 'the panel says that its SEND was not loaded');
+  at('status').textContent = '';
+  clickCell(LOCK);
+  tc.assertEqual('a click on the same lock keeps the change, without a message', JSON.stringify(['Wand', '—']), JSON.stringify([form.item().value, said()]));
   form.type(form.item(), 'Shield');
   tc.reportCondition('the old rule typed again is no change', form.button('ruleLockThis').disabled);
   form.type(form.item(), 'Wand');
@@ -139,7 +143,7 @@ const testRoomPage = (tc) => inRoomPage(tc, async ({ lab, at, said, level, thing
 const testSet = (tc) => inMazeLab(tc, {
   rowId: SET_ROW, libraryId: 'rule_locks', name: 'F8 rule lock row: a corridor', rows: ['#########', '#........', '#########'],
   item: { x: 7, y: 1, name: 'Past the lock' }, exit: { x: 8, y: 1 },
-}, async ({ library, paste, reportRules, openRoom, closeRoom, arm, clickCell, says, doc, ops }) => {
+}, async ({ library, paste, reportRules, openRoom, closeRoom, arm, clickCell, says, doc, lab, ops }) => {
   const at = (id) => doc().getElementById(id);
   const form = formOf(at, 'labSetRuleLockForm', 'labSetPalette');
   const { stampLibraryIdentity } = await import(/* @vite-ignore */ new URL('./modules/procgenPipeline/regionLibraryValidator.js', document.baseURI).href);
@@ -183,25 +187,66 @@ const testSet = (tc) => inMazeLab(tc, {
   clickCell(LOCK.x, LOCK.y);
   tc.assertEqual('…has the lock with its rule', 'Wand', form.item()?.value);
 
-  // ── a set load is not refused by a changed rule, and a field that had the focus says nothing to a room that is gone ──
+  // ── ⚖ the maintainer 2026-12-23: a changed rule stops every way a person has to load a set; after "Cancel" the same press loads ──
+  const view = doc().defaultView;
+  const held = () => view.__mazeLab.set;
+  const note = () => at('labSetLoadNote').textContent;
+  const [{ writeBundle }, { loadJSZipBrowser, JSZIP_SCRIPT }] = await Promise.all(['documentBundle', 'loadJSZipBrowser']
+    .map((name) => import(/* @vite-ignore */ new URL(`./modules/presets/${name}.js`, document.baseURI).href)));
+  const zip = await writeBundle([{ kind: 'region-library', doc: kept }], { jszip: await loadJSZipBrowser({ src: JSZIP_SCRIPT }) });
+  const upload = (content, name) => {
+    const files = new view.DataTransfer();
+    files.items.add(new view.File([content], name));
+    at('labSetUpload').files = files.files;
+    at('labSetUpload').dispatchEvent(new view.Event('change', { bubbles: true }));
+  };
+  const select = () => { if (!form.shown()) arm('ruleLock'); clickCell(LOCK.x, LOCK.y); };
+  const loads = [
+    ['the box', () => { at('labSetText').value = JSON.stringify(kept); at('labSetLoad').click(); }],
+    ['a file', () => upload(JSON.stringify(kept), 'set.json')],
+    ['a bundle', () => upload(zip, 'set.zip')],
+    ['the panel\'s SEND', () => { lab.box.value = JSON.stringify(kept); lab.sendButton.click(); }],
+    ['Recent sets', async () => {
+      at('labSetRecentList').textContent = '';
+      at('labSetRecent').click();
+      (await tc.pollForValue(() => at('labSetRecentList').querySelector('.recentSet button'), 'Recent sets lists a set', 20000, 50))?.click();
+    }],
+    ['a served pack', () => at('labLibraryLoad').click()],
+  ];
+  for (const [way, press] of loads) {
+    form.type(form.item(), 'Bow');
+    at('status').textContent = '';
+    at('labSetLoadNote').textContent = '';
+    await press();
+    await says(`a set from ${way} is refused`, UNSAVED);
+    tc.assertEqual('…set, room and form stay, and the upload field is empty', JSON.stringify([kept.library_id, 0, 0, 'Bow', '']),
+      JSON.stringify([held().library_id, held().openRoom, ops(), form.item()?.value, at('labSetUpload').value]));
+    if (!way.includes('SEND')) tc.assertEqual('…and the note beside the load says so', UNSAVED, note());
+    form.button('ruleLockCancel')?.click();
+    await press();
+    const loaded = !!await tc.pollForCondition(() => held()?.openRoom === null && held().mounted === true && note() !== UNSAVED, `after "Cancel", ${way} loads`, 30000, 50);
+    tc.reportCondition(`after "Cancel" the same press loads the set from ${way}`, loaded);
+    if (!loaded || !await paste(kept, 'the saved set again') || !await openRoom(`after ${way}`)) return;
+    select();
+    tc.assertEqual('…the room opened again has the saved rule', 'Wand', form.item()?.value);
+  }
+  if (!await paste(kept, 'an unchanged form does not stop a set') || !await openRoom('for the app')) return;
+
+  // ── the app's own load is not refused, and a field that had the focus says nothing to a room that is gone ──
   // ⛓ typed as a person types: only then does the browser send the field's `change` when the field goes away
+  select();
   form.item().focus();
   form.item().select();
   doc().execCommand('insertText', false, 'Bow');
   tc.assertEqual('…typed into the field', 'Bow', form.item().value);
-  const view = doc().defaultView;
   const thrown = [];
-  const note = (e) => thrown.push(e.message);
-  view.addEventListener('error', note);
+  const heard = (e) => thrown.push(e.message);
+  view.addEventListener('error', heard);
   try {
-    if (!await paste(kept, 'the set loaded again over the changed rule')) return;
-    tc.assertEqual('…closes the room, without an error', JSON.stringify([null, []]), JSON.stringify([view.__mazeLab.set.openRoom ?? null, thrown]));
-  } finally { view.removeEventListener('error', note); }
-  if (!await openRoom('after the load')) return;
-  arm('ruleLock');
-  clickCell(LOCK.x, LOCK.y);
-  tc.assertEqual('…and the room opened again has the saved rule', 'Wand', form.item()?.value);
-  await closeRoom('unchanged');
+    lab.load(kept);
+    await tc.pollForCondition(() => held()?.openRoom === null, 'a load by the app closes the room', 30000, 50);
+    tc.assertEqual('a load by the app goes through, without an error', JSON.stringify([null, []]), JSON.stringify([held().openRoom ?? null, thrown]));
+  } finally { view.removeEventListener('error', heard); }
 
   // ── a counted lock beside a button: the note on the export, but not when a hand rule covers the lock ──
   const NOTE = 'The room can be played, but not exported';
@@ -225,7 +270,7 @@ registerTest({
   name: 'Maze lab: a lock with its own rule on the single-room page, and the lists of the Obstacle and Item brushes',
   description: 'F8 lab-maze-rule-locks (⚖ the maintainer 2026-12-22): the hosted maze lab, single-room page. The brush places the door chosen in '
     + 'its list; a lock with a rule is placed on a character\'s tile; a lock on two tiles is changed on one, undone, and on both; while a changed '
-    + 'rule waits, the SOURCE menu, "Open", Load from box, an upload and SEND are refused with the sentence, and after "Cancel" SEND goes '
+    + 'rule waits, the SOURCE menu, "Open", Load from box, an upload, SEND and a click on another lock are refused with the sentence, and after "Cancel" SEND goes '
     + 'through; a count of 1.5 is refused; the downloaded file gives the same room. Frame put back.',
   testFunction: testRoomPage,
   category: 'Lab sets: maze',
@@ -236,7 +281,7 @@ registerTest({
   id: SET_ROW,
   name: 'Maze lab: a lock with its own rule in a room of a set, saved, exported and pasted again',
   description: 'F8 lab-maze-rule-locks (⚖ the maintainer 2026-12-22): the hosted maze lab on the row\'s own database (asserted absent). A lock with '
-    + 'a rule is placed and changed; while the changed rule waits, CLOSE, opening the other room and the SOURCE menu are refused with the '
+    + 'a rule is placed and changed; while the changed rule waits, CLOSE, opening the other room, the SOURCE menu and every way to load a set are refused with the '
     + 'sentence; after "Cancel" the room closes, rules.json asks for the item, and the saved set pasted again has the lock. Frame put back; '
     + 'world reloaded; database deleted.',
   testFunction: testSet,

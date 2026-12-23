@@ -94,6 +94,55 @@ describe('the draft of a selected lock', () => {
         expect(t.formIn(s.record())).toBeNull();
     });
 
+    /** A lock N of its own beside the shared M. */
+    const other = (t, s) => { s.apply({ op: 'setRuleLock', x: 2, y: 1, rule: has('n'), id: 'N', all: false }); return t.selectedIn(s.record()); };
+
+    it('⚖ a click on another lock is refused, and draft and tile stay; after Cancel it selects that lock', () => {
+        const { t, s } = drafted();
+        other(t, s);
+        const ops = s.ops().length;
+        const { rev, brush } = t;
+        expect(click(t, s, 2, 1)).toEqual({ refused: T.unsaved });
+        expect(t.selectedIn(s.record())).toMatchObject({ x: 4, y: 1, id: 'M', changed: true });
+        expect([t.holder(s.record()).rule, t.rev, t.brush, s.ops().length]).toEqual([has('b'), rev, brush, ops]);
+        t.drop();
+        expect(click(t, s, 2, 1).refused).toBeUndefined();
+        expect(t.selectedIn(s.record())).toMatchObject({ x: 2, y: 1, id: 'N', changed: false });
+    });
+
+    it('…so is a lock this tool can\'t change, with its own reason', () => {
+        const { t, s } = drafted();
+        expect(click(t, s, 7, 1).refused).toEqual(expect.any(String));
+        expect(t.selectedIn(s.record())).toMatchObject({ x: 4, y: 1, changed: true });
+    });
+
+    it('⚖ a click on the same lock keeps the draft, without a message, also with a field that holds no value', () => {
+        for (const unread of [null, 'why']) {
+            const { t, s } = drafted();
+            t.unread = unread;
+            const { rev } = t;
+            const res = click(t, s, 4, 1);
+            expect([res.ok, res.description, s.ops()]).toEqual([true, '', []]);
+            expect([t.selected.rule, t.unread, t.rev, t.waits(s.record())]).toEqual([has('b'), unread, rev, true]);
+        }
+    });
+
+    it('a click on the same lock\'s other tile keeps the draft too, and "Change this tile" is about the tile clicked last', () => {
+        const { t, s } = drafted();
+        expect(click(t, s, 4, 2)).toMatchObject({ ok: true, description: '' });
+        expect(t.selectedIn(s.record())).toMatchObject({ x: 4, y: 2, id: 'M', changed: true });
+        s.apply(t.changeOp(s.record(), false));
+        const rule = (at) => s.record().obstacleLib[s.record().obstacles.get(at)].clear_rule;
+        expect([rule('4,1'), rule('4,2')]).toEqual([has('a'), has('b')]);
+    });
+
+    it('an unchanged form stops nothing: a click on another lock selects it', () => {
+        const { t, s } = selected();
+        other(t, s);
+        click(t, s, 2, 1);
+        expect(t.selectedIn(s.record())).toMatchObject({ x: 2, y: 1, id: 'N' });
+    });
+
     it('an unchanged one goes with the tool, and typing the old rule again is no change', () => {
         const { t, s } = drafted(has('a', 1));
         expect(t.waits(s.record())).toBe(false);

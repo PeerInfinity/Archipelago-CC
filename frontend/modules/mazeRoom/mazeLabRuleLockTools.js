@@ -91,7 +91,7 @@ export function createLabRuleLockTool() {
 
         /**
          * The op a click at (x, y) builds. On a lock it selects it, and the op changes nothing; `{refused}` says why it can't be
-         * changed. On any other tile it is a new lock with the rule in the form.
+         * changed, or that another lock's changed rule waits. On any other tile it is a new lock with the rule in the form.
          */
         opAt(world, x, y) {
             if (t.armed === null) return null;
@@ -99,9 +99,16 @@ export function createLabRuleLockTool() {
                 const no = ruleLockRefusal(world, x, y);
                 if (no) return { refused: no.description };
                 const { id, entry } = ruleLockAt(world, x, y);
-                if (!t.viewOnly) {
+                const key = `${x},${y}`;
+                const on = t.selectedIn(world);
+                if (on?.changed) {
+                    // ⛓ ⚖ the maintainer 2026-12-23: another lock waits for "save or Cancel", the same lock keeps the change. The same
+                    //   lock's other tile is then the one "Change this tile" is about.
+                    if (on.id !== id) return { refused: RULE_LOCK_FORM_TEXTS.unsaved };
+                    t.selected.key = key;
+                } else if (!t.viewOnly) {
                     t.drop();
-                    t.selected = { key: `${x},${y}`, rule: copyOf(entry.clear_rule), seen: copyOf(entry.clear_rule) };
+                    t.selected = { key, rule: copyOf(entry.clear_rule), seen: copyOf(entry.clear_rule) };
                 }
                 return { op: 'setRuleLock', x, y, rule: entry.clear_rule, id, all: false };
             }
