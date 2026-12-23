@@ -960,7 +960,7 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
 
 /** The structural half: a well-formed payload's wall/open cells. */
 function structuralGridOf(payload) {
-    const { width, height, tiles } = payload ?? {};
+    const { width, height, tiles, entrance } = payload ?? {};
     if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
         fail('mazeAtlasDerivation: a payload needs integer width/height, got '
             + `${JSON.stringify({ width, height })}`);
@@ -981,6 +981,8 @@ function structuralGridOf(payload) {
             labels: [],
         })),
         origin: { x: 0, y: 0 },
+        // the finished room starts where the author's does: the rules are worked out from there
+        ...(Number.isInteger(entrance?.x) && Number.isInteger(entrance?.y) ? { entrance: { x: entrance.x, y: entrance.y } } : {}),
         unclassified: [],
         review: [],
         sinks: [],
