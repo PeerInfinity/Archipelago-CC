@@ -1,26 +1,8 @@
 /**
- * In-app test for the Loops region-block M2 "maze Playback departure
- * crossing" fix (session 63).
+ * In-app tests of the maze's Loops blocks.
  *
- * A maze region recording captures only the INTERIOR moves — the
- * exit-crossing move is excluded from _finalizeVisitOnExit's slice (the
- * same shape as textAdventure recordings, which exclude their departure).
- * Before the fix, Playback replayed the interior moves and stopped one
- * tile before the exit, so the region never changed and a parked loops
- * block never departed. The fix threads `departureExitId` into
- * _replaySavedActions → _crossRecordedDeparture, which physically walks
- * the visualizer across the recorded exit tile after the interior replay
- * drains, so _onVisualizerExitCross fires user:regionMove and the region
- * changes.
- *
- * This test exercises the fix through the REAL components the unit tests
- * (which stub the visualizer) cannot: the live pathfinder + tick loop,
- * the real onExitCross callback, and the real gameState region
- * transition. It replays a recording carrying a departure exit id and
- * asserts the player physically crosses that exit so the region changes —
- * and that the visit the crossing produces is itself an interior-only
- * recording carrying the same departure id (the record→playback shape,
- * closing the round-trip).
+ * `maze-record-playback-crosses-exit`: a recording whose last step goes onto the exit is replayed through the real substrate
+ * controller, and the region changes through the real dispatcher, gameState and procgen region load.
  *
  * Reuses the omsi_substrate_test preset (two maze regions + omsi) — the
  * same fixture the maze consumable-tile suite stands in. region_0_0's
@@ -30,6 +12,7 @@
 
 import { registerTest } from '../testRegistry.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
+import { findPath, stepsToActions } from '../../mazeRoom/mazeAutopather.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import {
     OMSI_TEST_PRESET_PATH,
@@ -87,18 +70,13 @@ async function playbackCrossesRecordedExit(testController) {
         + `at (${exit.exit.x},${exit.exit.y}) → '${exit.targetRegion}'`);
     testController.assertEqual('start in the recorded region', startRegion, readCurrentRegion());
 
-    // Replay a recording carrying the departure exit id. The recording
-    // excludes the exit-crossing move (empty interior here is the degenerate
-    // shape), so the fix's departure step is what must cross: after the
-    // interior replay drains, _crossRecordedDeparture ISSUES the region
-    // transition directly (mirroring textAdventure) rather than re-walking
-    // the visualizer — which would double-walk the region from the
-    // visualizer's stale entrance position. We assert the region actually
-    // changes through the real substrate controller, dispatcher, gameState
-    // and procgen region load.
+    // The steps from here onto the exit, as a visit by hand would have been recorded.
+    const way = stepsToActions(findPath(panel.world, pos, { kind: 'tile', x: exit.exit.x, y: exit.exit.y }, { inventory: new Set() })?.steps);
+    testController.assertEqual('there is a way to the exit', true, way.length > 0);
+    if (!way.length) return testController.getOverallResult();
     refillMana();
     const controller = panel.getPlaybackController();
-    const started = controller.replayActions([], { departureExitId: exit.id });
+    const started = controller.replayActions(way, { departureExitId: exit.id });
     testController.assertEqual('replayActions accepted the recording', true, !!started);
 
     const crossed = await eventually(testController,
@@ -109,8 +87,7 @@ async function playbackCrossesRecordedExit(testController) {
         testController.log(`DIAG: current region '${readCurrentRegion()}', expected '${exit.targetRegion}'`);
     }
     testController.assertEqual(
-        'replaying the recording crossed the recorded exit so the region changed '
-        + '(the M2 Playback departure-crossing fix)', true, !!crossed);
+        'the last recorded step crossed the exit, so the region changed', true, !!crossed);
 
     return testController.getOverallResult();
 }
@@ -118,11 +95,8 @@ async function playbackCrossesRecordedExit(testController) {
 registerTest({
     id: 'maze-record-playback-crosses-exit',
     name: 'Maze: replaying a recording crosses its recorded exit',
-    description: 'Replays a recording carrying a departure exit id in a maze region '
-               + 'and asserts the region changes through the real substrate '
-               + 'controller / dispatcher / gameState — the M2 Playback '
-               + 'departure-crossing fix (issue the transition after the interior '
-               + 'replay drains, without re-walking the visualizer).',
+    description: 'Replays a recording whose last step goes onto the exit of a maze region and asserts that the region '
+               + 'changes through the real substrate controller / dispatcher / gameState.',
     testFunction: playbackCrossesRecordedExit,
     category: 'Maze block modes',
     enabled: false, // off by default — runs only in the test-substrates mode
