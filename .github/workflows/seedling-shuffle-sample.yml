@@ -21,7 +21,7 @@ on:
     # The landing trains only: every rules change reaches main through one, so
     # main (the same SHA again) and slice branches don't run it. A direct push
     # to main is seen by the nightly only.
-    branches: ['js-land/**']
+    branches: ['js-land/**', 'proof/shuffle-*']
     # ⛓ WHAT THE CHECK READS, as folder globs (an exact file list would go stale
     # at the next new import). From a trace (2026-12-22) of every file Node and
     # Python opened over ONE seed, plus ONE 1/60 shard of the certifier's
