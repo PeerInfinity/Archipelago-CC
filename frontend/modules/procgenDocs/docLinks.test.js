@@ -410,15 +410,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   484 → 486  new-loop-resets1 (2026-12-21): playback-and-debugging.md's bullet on the Bot's loops and jta.md's walks that span resets → loop-recording.md § A new loop (doc 364 → 366)
          *   486 → 488  lab-maze-wrong-room (2026-12-21): seedling-editor.md § A room stays open when the set around it changes, linked from maze-lab (doc 366 → 367) and from its own keys paragraph (`same-doc` 52 → 53)
          *   488 → 489  maze-walk-click1 (2026-12-21): playback-and-debugging.md's bullet on leaving the room → loop-recording.md § Resets (doc 367 → 368)
+         *   489 → 491  recordings-exit-step1 (2026-12-23): maze.md's refused-entry paragraph and substrate-registry.md's `onStopped` → loop-recording.md § The Playback flow (doc 368 → 370)
          */
         expect(by).toEqual({
             'same-doc': 53,
-            doc: 368,
+            doc: 370,
             external: 24,
             repo: 44,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(489);
+        expect(CORPUS.length).toBe(491);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -452,7 +453,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   364 → 366: new-loop-resets1 (2026-12-21): playback-and-debugging.md's bullet on the Bot's loops and jta.md's walks that span resets → loop-recording.md § A new loop
         //   366 → 367: lab-maze-wrong-room (2026-12-21): seedling-editor.md § A room stays open when the set around it changes, linked from maze-lab
         //   367 → 368: maze-walk-click1 (2026-12-21): playback-and-debugging.md's bullet on leaving the room → loop-recording.md § Resets
-        expect(docs).toHaveLength(368);
+        //   368 → 370: recordings-exit-step1 (2026-12-23): maze.md's refused-entry paragraph and substrate-registry.md's `onStopped` → loop-recording.md § The Playback flow
+        expect(docs).toHaveLength(370);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);

@@ -122,7 +122,7 @@ The channel is the bridge's existing iframe-to-host eventBus relay (`publishEven
 
 **Coarse substrates.** While parked on the block, loops observes each gate-allowed `user:locationCheck` and `loop:exploreCompleted` in that region (`observeParkedLiveAction`), charges it, and appends it to `_liveCaptureBuffer`. On a successful exit the buffer becomes the block interior; only annotations go to the store.
 
-**Fine-grained substrates.** The substrate recorder never writes the store. It stashes its finished capture in a pull-once slot exposed as the registry entry's `takeLastRecording()`. Loops empties the slot when a Record block parks, so what it holds later is of this visit. It pulls the stash only when the block completes through its expected exit, saves it under the block's tag, and rewrites the interior.
+**Fine-grained substrates.** The substrate recorder never writes the store. The maze closes the visit while the step onto the exit is still running, and counts that step: telling the exit opens the next visit, and Loops pulls the stash during it. The recorder stashes its finished capture in a pull-once slot exposed as the registry entry's `takeLastRecording()`. Loops empties the slot when a Record block parks, so what it holds later is of this visit. It pulls the stash only when the block completes through its expected exit, saves it under the block's tag, and rewrites the interior.
 
 **Summary substrates.** Loops observes live play as for a coarse substrate, and also counts the drain seconds and the explicitly costed actions. On a successful exit these become the `summary`, written to the store even if the visit moved no economy (the duration alone is a real recording). The departure is the exit the player actually crossed, falling back to the queued exit.
 
@@ -136,7 +136,18 @@ The **coarse replacement** (`_applyCoarseReplacement`) rewrites the interior thr
 
 **Coarse substrates.** No store lookup. The generic executor runs the block's own interior, dispatching the same events live play produces (`loop:exploreCompleted`, `user:locationCheck`, `user:regionMove`), all with `fromLoop: true`.
 
-**Fine-grained substrates.** Loops looks up the bound recording by tag, parks the queue, and calls the substrate controller's `replayActions(actions, { departureExitId, instant, recording })`. `recording` is the whole entry, so a substrate can refuse a stale recording before the first step (the maze does). Recordings exclude the departing move: the substrate replays the interior, then crosses `departureExitId` itself, and the parked block advances on the resulting region change, as in Manual. With no bound recording the block parks for live play.
+**Fine-grained substrates.** Loops looks up the bound recording by tag, parks the queue, and calls the substrate controller's `replayActions(actions, { departureExitId, instant, recording })`. `recording` is the whole entry, so a substrate can refuse a stale recording before the first step (the maze does). The parked block advances on the region change that ends the replay, as in Manual. How the exit is taken is the substrate's:
+
+- **The maze** records every step, the one onto the exit included, and the last recorded step leaves the room. A played step onto an open exit takes the player out as a step by hand does, also in the middle of a recording: the wanted exit lets the queue go on, another one pauses it until the next loop, and the unplayed rest is dropped. The maze ignores `departureExitId`.
+- **JtA and omsi** record the departure apart from the actions, replay the actions, then cross `departureExitId` themselves.
+
+**A replay that ends before the exit.** The controller calls `onStopped()` once: a step was refused, the player pressed a key or "Stop replay", the recording could not start, or all steps are done and the player is still in the room. For the rest of that visit the block then acts like Manual: `livePlayRegion()` names the region, the unplayed rest of the recording leaves the maze's list, and the wanted exit lets the queue go on. The block's mode stays Playback and is not written, so the next loop plays the recording again. The Loops panel says *The recording of … stopped before the exit. …* with the button **Record next time** (`loopState.stoppedPlayback()`, `loops:playbackStopped`). The button sets the block to Record: this visit is not recorded, the next one is, and the old recording stays until then. A controller whose optional `canRecord()` answers `false` (the maze under the NES view) gets the line without the button, and publishes `loops:canRecordChanged` when that changes.
+
+Loops keeps one object per replay it starts (`_runningReplay`). While it is there the queue plays the room: a click there is refused with *the queue is playing this room*, one in another room with *the queue is playing …*, naming the played room. A second `onStopped`, or one that comes after the block was left, does nothing. A controller that never calls it keeps the block shut until the player leaves or a new loop begins.
+
+**No bound recording.** The block parks and acts like Manual for that visit, with no line. This holds for summary substrates too, and only where the substrate declares `loopSupport.manual`; any other stays shut.
+
+**Start, Resume, Step and a new queue entry leave a parked block alone** (`_beginProcessing`), whichever mode it has and also while its recording plays: the cursor, the mana tally and the replay stay as they are. Restart, a depleted pool and a game's own reset give the block up and begin a new loop.
 
 **Summary substrates.** Loops looks up the bound summary and applies it at once (`_handleSummaryApplyEntry`): price it at the current XP level, spend the mana, refire the recorded checks, dispatch the recorded departure. The mana is spent first, and the apply stops if the park was released, because spending can trigger the depletion reset synchronously and the rest would then advance a block nobody paid for.
 
@@ -149,7 +160,7 @@ On a `requiresLoopMode` substrate a replay often costs more than one mana pool, 
 That puts three requirements on every fine-grained substrate:
 
 1. **Installing a replay must be idempotent.** `replayActions` is called again from the top with the same recording each run. It must land in the same state each time, not append or resume a half-consumed script.
-2. **The recorded departure is the termination condition.** A replay that cannot resolve its departure must be refused, not started, or it drains the pool forever. (A departure whose gate is not open yet may park, like Manual.) A timeout teleport is not a substitute: it "completes" a replay that replayed nothing.
+2. **The recorded departure is the termination condition.** A replay that cannot resolve its departure must be refused, not started, or it drains the pool forever. (The maze's departure is its last step; a recording that ends in the room calls `onStopped`.) (A departure whose gate is not open yet may park, like Manual.) A timeout teleport is not a substitute: it "completes" a replay that replayed nothing.
 3. **The queue needs a route back from the reset target.** The restart re-drives from index 0, so the Playback block must be reachable from where the teleport lands. That routing is the queue's job.
 
 On omsi a loop also ends when its own queue is exhausted, so every omsi departure is followed at once by a loop end and a teleport. See [omsi.md](./omsi.md).
