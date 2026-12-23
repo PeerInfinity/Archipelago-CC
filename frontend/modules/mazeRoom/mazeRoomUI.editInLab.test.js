@@ -65,6 +65,15 @@ describe('the line under the button', () => {
         eventBus.publish('stateManager:rawJsonDataLoaded', { rawJsonData: {}, selectedPlayerInfo: { playerId: '1' } }, 'stateManager');
         expect(p._labText).toBe('');
     });
+
+    it('"This room comes from a Seedling level…" names no room, so it stays for this room only', async () => {
+        const seedling = p.world;
+        await press({ ok: true, text: VIEW_ONLY_ROOM_TEXT });
+        enter('another region of the same room', seedling);
+        expect(p._labText).toBe(VIEW_ONLY_ROOM_TEXT);
+        enter('B', room());
+        expect(p._labText).toBe('');
+    });
 });
 
 describe('the Verifier', () => {

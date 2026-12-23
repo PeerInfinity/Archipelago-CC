@@ -33,7 +33,7 @@ import { getDiscoverySettings } from '../discovery/index.js';
 import eventBus from '../../app/core/eventBus.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { createTilePacks } from './mazeTilePacks.js';
-import { loadedRoomDoneText, pressEditInLab } from './mazeLoadedRoomDoor.js';
+import { VIEW_ONLY_ROOM_TEXT, loadedRoomDoneText, pressEditInLab } from './mazeLoadedRoomDoor.js';
 import { MazeRoomVisualizer, roomKeyOf } from './mazeRoomVisualizer.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
@@ -2422,7 +2422,10 @@ export class MazeRoomUI {
         this._invalidateRulesReadout();
         if (payload.world === this.world && (payload.region_id ?? null) === this.currentRegionId) this._endWalkUnderWay();
         else this._endWalkOfTheRoomLeft();
-        if (payload.world !== this.world) this._verifierResult = null;
+        if (payload.world !== this.world) {
+            this._verifierResult = null;
+            if (this._labText === VIEW_ONLY_ROOM_TEXT) this._labText = ''; // it says "This room" and names none
+        }
         this.world = payload.world;
         this.state = this._freshState(this.world, payload.region_id ?? null);
         this._takeChestNames(payload.region_id ?? null);
