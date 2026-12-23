@@ -1514,9 +1514,9 @@
         "crusherBait.js": 8,
         "dangerMap.js": 2,
         "lightsVerb.js": 7,
-        "solverBot.js": 831
+        "solverBot.js": 832
       },
-      "sites": 978,
+      "sites": 979,
       "seen": "both",
       "via": [
         "direct",
@@ -6497,12 +6497,12 @@
         "botDriverV2.js": 1,
         "lavaBossPolicy.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 29,
+        "solverBot.js": 30,
         "strikePolicy.js": 2,
         "tbWeaponArms.js": 1,
         "tentacleBeastPolicy.js": 1
       },
-      "sites": 36,
+      "sites": 37,
       "seen": "static",
       "via": [
         "import"
