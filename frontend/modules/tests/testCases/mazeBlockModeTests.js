@@ -30,8 +30,6 @@
 
 import { registerTest } from '../testRegistry.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
-import { wayOntoExit } from '../../mazeRoom/mazeQueueExecutor.js';
-import { isFloor } from '../../mazeRoom/mazeRoomEngine.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import {
     OMSI_TEST_PRESET_PATH,
@@ -88,16 +86,6 @@ async function playbackCrossesRecordedExit(testController) {
     testController.log(`in '${startRegion}' at (${pos?.x},${pos?.y}); exit '${exit.id}' `
         + `at (${exit.exit.x},${exit.exit.y}) → '${exit.targetRegion}'`);
     testController.assertEqual('start in the recorded region', startRegion, readCurrentRegion());
-
-    // A recording ends beside its exit, and a replay leaves only from there: put the player on such a cell.
-    const { world } = panel;
-    const beside = [...Array(world.width * world.height).keys()]
-        .map((i) => ({ x: i % world.width, y: Math.floor(i / world.width) }))
-        .find((c) => isFloor(world, c.x, c.y)
-            && wayOntoExit(world, { ...panel.state, player_pos: c }, exit.exit, { inventoryOverride: panel.externalInventory ?? undefined }).way === 'leaves');
-    testController.assertEqual('the exit has a cell beside it', true, !!beside);
-    if (!beside) return testController.getOverallResult();
-    panel.state = { ...panel.state, player_pos: beside };
 
     // Replay a recording carrying the departure exit id. The recording
     // excludes the exit-crossing move (empty interior here is the degenerate

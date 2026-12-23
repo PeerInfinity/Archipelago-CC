@@ -78,7 +78,6 @@ import {
     projectActions,
     refuseReplayPreconditions,
     stampRecordingPreconditions,
-    wayOntoExit,
 } from './mazeQueueExecutor.js';
 // ⛓ CONSTRUCTIVE-MODE slice 3 (⚖ kickoff §3.5): the canvas draw, the tile
 // size and the palette left this file so `mazeRoom/lab.html` can draw the
@@ -3159,20 +3158,8 @@ export class MazeRoomUI {
         // So after the interior moves drain we must physically cross the
         // recorded departure exit, or Playback stalls one tile short and the
         // parked loops block never departs. Cross it in the completion.
-        // Another room can have an exit of the same id, so the exit is this room's, looked up before the first step.
-        const room = this.currentRegionId, { world } = this;
-        const exit = departureExitId ? this._recordedExit(departureExitId) : null;
         const onReplayComplete = () => {
-            if (departureExitId) {
-                // Not where the exit can be stepped onto: the replay stops here and the block stays parked (`_abortReplay`).
-                const elsewhere = this.world !== world && this.currentRegionId !== room;
-                const why = exit ? this._cannotLeaveBy(exit, { elsewhere }) : null;
-                if (why !== null) {
-                    this._stopReplayAtExit(why);
-                    return;
-                }
-                this._crossRecordedDeparture(departureExitId);
-            }
+            if (departureExitId) this._crossRecordedDeparture(departureExitId);
             if (typeof onComplete === 'function') {
                 try { onComplete(); } catch { /* best-effort UI signal */ }
             }
@@ -3249,37 +3236,16 @@ export class MazeRoomUI {
         if (!departureExitId || !this.world) return false;
         const dispatcher = this.apis?.dispatcher;
         if (!dispatcher?.publish) return false;
-        const exit = this._recordedExit(departureExitId);
-        if (!exit) {
+        const exits = this.world.exits;
+        const exit = exits?.get?.(departureExitId)
+            ?? [...(exits?.values?.() ?? [])].find(
+                (e) => e.exit_id === departureExitId || e.exitName === departureExitId);
+        if (!exit?.targetRegion) {
             console.warn('[mazeRoom] playback departure: no target region for exit', departureExitId);
             return false;
         }
         dispatcher.publish('user:regionMove', this._exitMoveData(exit, { fromLoop: true }), { initialTarget: 'bottom' });
         return true;
-    }
-
-    /** The exit of this room a recording left by, when it leads to a region; else null. */
-    _recordedExit(departureExitId) {
-        const exits = this.world?.exits;
-        const exit = exits?.get?.(departureExitId)
-            ?? [...(exits?.values?.() ?? [])].find(
-                (e) => e.exit_id === departureExitId || e.exitName === departureExitId);
-        return exit?.targetRegion ? exit : null;
-    }
-
-    /**
-     * ⚖ the maintainer 2026-12-22: a replay leaves by the recorded exit only from where the player can step onto it (or stands
-     * on it). Null when so; else why not, for the player. `elsewhere`: an earlier step took them into another room.
-     */
-    _cannotLeaveBy(exit, { elsewhere = false } = {}) {
-        const evaluateRule = this._currentRuleEvaluator();
-        const { way } = elsewhere ? { way: 'apart' } : wayOntoExit(this.world, this.state, exit, {
-            inventoryOverride: this.externalInventory ?? undefined,
-            clearanceOpts: evaluateRule ? { evaluateRule } : undefined,
-        });
-        const name = `"${exit.exitName ?? exit.exit_id}"`;
-        if (way === 'apart') return `the player isn't next to ${name}.`;
-        return way === 'blocked' ? `${name} is blocked.` : null;
     }
 
     _resolveWalkToTile(target, world) {
@@ -5404,16 +5370,6 @@ export class MazeRoomUI {
         const label = describeMazeAction(out?.entry) || `action ${index}`;
         this._queueRefusal = reason;
         this.message = `Replay stopped at action ${index} (${label}): ${reason}`;
-        // eslint-disable-next-line no-console
-        console.warn(`[mazeRoom] ${this.message}`);
-        this.render();
-    }
-
-    /** The recorded steps are done, but the player cannot leave from here: as `_abortReplay`, no move and no completion. */
-    _stopReplayAtExit(why) {
-        this._stopReplay();
-        this._queueRefusal = null; // an earlier replay's: it is not why this one stopped
-        this.message = `Replay stopped at the exit: ${why}`;
         // eslint-disable-next-line no-console
         console.warn(`[mazeRoom] ${this.message}`);
         this.render();
