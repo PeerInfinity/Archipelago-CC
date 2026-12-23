@@ -28,7 +28,9 @@ const ATLAS_POOL = JSON.parse(readFileSync(new URL('../../atlas-pools/seedling-a
 const KEYS = { key_red: 1, key_blue: 1, key_green: 1, key_yellow: 1, victory: 1 };
 const ASK = (names) => `This world has rooms from the room pack "${names}". Tick that pack under Region libraries, or load its file there, then press Append sphere again.`;
 const MAP = 'This world has rooms cut from a real game\'s map (seedling), and the panel can\'t load that map, so a sphere can\'t be appended to it.';
+const MAP_HANDED_OVER = 'this world has rooms cut from a real game\'s map (seedling), and the panel can\'t load that map.';
 const CANT_OPEN = (kinds) => `This world has ${kinds} rooms, and those can't be read back from a finished file yet, so it can't be opened here.`;
+const preset = (rel) => JSON.parse(readFileSync(new URL(`../../presets/${rel}_rules.json`, import.meta.url), 'utf8'));
 
 const jsonCopy = (x) => JSON.parse(JSON.stringify(x));
 async function world(seed, packs, { quotas = { maze: 3 }, items = KEYS, atlas = 0, count = 2 } = {}) {
@@ -261,8 +263,18 @@ describe('which packs are asked for', () => {
         // the hand-off doesn't offer what Append refuses
         p.topDownSourceLabel = 'hand-off';
         const answer = p._handoffAnswer(p._stepState.compile.rulesJson);
-        expect(answer).toContain(`It cannot be appended to — ${MAP}`);
+        expect(answer.endsWith(`It cannot be appended to — ${MAP_HANDED_OVER}`)).toBe(true);
         expect(answer).not.toContain('APPEND A SPHERE');
+    });
+
+    it('the hand-off gives the map as the reason in the short form too when nothing can be built', () => {
+        const file = structuredClone(preset('seedling_atlas_sphere/AP_1/AP_1'));
+        file.regions['1'] = {};
+        const p = panel();
+        p.topDownSourceLabel = 'hand-off';
+        const answer = p._handoffAnswer(file);
+        expect(answer).toContain('NOTHING can be built from it');
+        expect(answer.endsWith(`it cannot be appended to either — ${MAP_HANDED_OVER}`)).toBe(true);
     });
 
     it('a world with its packs in it is not asked, and one without a pack takes nothing from the ticked ones', async () => {
@@ -279,7 +291,6 @@ describe('which packs are asked for', () => {
 });
 
 describe('a world with rooms that can\'t be read back', () => {
-    const preset = (rel) => JSON.parse(readFileSync(new URL(`../../presets/${rel}_rules.json`, import.meta.url), 'utf8'));
     const load = (file) => { const p = panel(); p._loadEnvelopeFile(JSON.stringify(file), 'world.json'); return p; };
 
     it('says which kind, plainly, by the panel\'s own name; from a pack or not', async () => {
