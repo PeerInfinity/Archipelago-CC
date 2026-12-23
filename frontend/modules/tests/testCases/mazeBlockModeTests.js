@@ -300,14 +300,19 @@ function pocketBeside(world, { x, y }) {
 }
 
 async function recordingKeepsAHazardTrap(testController) {
+    const gs = getGameStateSingleton();
+    gs.setLoopModeActive(false); // so that the wait below sees this world's own switch
     let panel = await enterMazeRegion(testController);
     if (!panel) return testController.getOverallResult();
-    const gs = getGameStateSingleton();
-    const loopWasOn = gs.isLoopModeActive;
+    // Loops reads the preset's `loop_costs` again and then turns Loop mode on, any time after the rules are there. Turned off
+    // before that, it came on in the middle of the row, and its gate refused the exit to every key.
+    const loopOn = await testController.pollForCondition(() => gs.isLoopModeActive === true, 'Loops has turned Loop mode on for this world', 15000, 50);
+    testController.reportCondition('premise: Loops has turned Loop mode on for this world', !!loopOn);
+    if (!loopOn) return testController.getOverallResult();
     const { world, currentRegionId: room } = panel;
     const [hazardsBefore, tilesBefore] = [world.hazards, [...world.tiles]];
+    const traps = (recording) => (recording?.actions ?? []).filter((a) => a.params?.trapped).length;
     try {
-        gs.setLoopModeActive(false); // the exit is taken by hand, with no queue
         const exit = pickExit(world);
         const cells = pocketBeside(world, panel.state.player_pos);
         testController.reportCondition('premise: an exit, and room for a side pocket at the arrival', !!exit && !!cells);
@@ -317,8 +322,10 @@ async function recordingKeepsAHazardTrap(testController) {
         for (const instant of [false, true]) {
             const how = instant ? 'Instant' : 'normal';
             // The visit by keys: onto the hazard's way until it traps, then out.
+            gs.setLoopModeActive(false); // the exit is taken by hand, with no queue
             moveToRegion(room, null);
             panel = getPanelInstance();
+            panel._takeLastRecording(); // an earlier visit's
             refillMana();
             const press = (step) => panel._handleKeydown({ key: KEY_OF[step] ?? ' ', preventDefault: () => {} });
             const near = stepsToActions(findPath(world, panel.state.player_pos, { kind: 'tile', ...cells[1] }, { inventory: new Set() }).steps)[0].actionId;
@@ -334,7 +341,7 @@ async function recordingKeepsAHazardTrap(testController) {
             }
             testController.assertEqual(`${how}: premise, out by the exit`, exit.targetRegion, readCurrentRegion());
             const recording = panel._takeLastRecording();
-            testController.assertEqual(`${how}: the recording has the trap`, 1, (recording?.actions ?? []).filter((a) => a.params?.trapped).length);
+            testController.assertEqual(`${how}: the recording has the trap`, 1, traps(recording));
             if (!recording) return testController.getOverallResult();
 
             moveToRegion(room, null);
@@ -344,11 +351,12 @@ async function recordingKeepsAHazardTrap(testController) {
             const out = await eventually(testController, () => readCurrentRegion() === exit.targetRegion, `${how}: the replay is out by the same exit`, 20000);
             testController.assertEqual(`${how}: the replay is out by the same exit`, true, !!out);
             testController.assertEqual(`${how}: it was not stopped`, 0, stops);
+            testController.assertEqual(`${how}: the replay went through the trap`, 1, traps(panel._takeLastRecording()));
         }
     } finally {
         world.hazards = hazardsBefore;
         tilesBefore.forEach((t, i) => { world.tiles[i] = t; });
-        gs.setLoopModeActive(loopWasOn);
+        gs.setLoopModeActive(false); // as the row above leaves it
     }
     return testController.getOverallResult();
 }
