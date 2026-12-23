@@ -1150,7 +1150,7 @@ export class MazeRoomUI {
      * The stash carries substrate-native fields; the persistent recording
      * tag (arrivalKey, ordinal) is stamped by loopState at persist time.
      */
-    _finalizeVisitOnExit(departureExitId) {
+    _finalizeVisitOnExit(departureExitId, { walked = false } = {}) {
         const rec = this._visitRecording;
         if (!rec || !rec.regionName) {
             this._visitRecording = null;
@@ -1165,7 +1165,9 @@ export class MazeRoomUI {
         const sliceStart = Math.min(rec.actionsAtStart ?? 0, snap.cursor);
         // The step onto the exit is still running here, before the cursor: it belongs to the visit. (Not closed after the
         // step instead: telling the exit clears this queue and opens the next visit, and Loops takes the recording in it.)
-        const running = snap.entries[snap.cursor]?.status?.state === ActionState.ACTIVE ? 1 : 0;
+        // The queue's walk (`walked`) runs no entry: it ticks the entry off when the step is over, so here it is still pending.
+        const at = snap.entries[snap.cursor];
+        const running = at && (walked || at.status?.state === ActionState.ACTIVE) ? 1 : 0;
         const actions = projectActions(snap.entries, sliceStart, snap.cursor + running);
         const locationsChecked = actions
             .filter((a) => a.actionType === ACTION_LOCATION_CHECK && a.actionId)
@@ -3271,7 +3273,7 @@ export class MazeRoomUI {
 
         // When the move loaded a room here, that room's visit is open by now, and it stays open. (The visit is
         // compared, not the region: an exit can lead back to its own room.)
-        if (this._visitRecording === visit) this._finalizeVisitOnExit(exit.exit_id ?? exit.exitName ?? null);
+        if (this._visitRecording === visit) this._finalizeVisitOnExit(exit.exit_id ?? exit.exitName ?? null, { walked: fromLoop });
 
         // Hand control back to the loops queue. Clear the queue-driven
         // marker BEFORE publishing completion so any re-entrant flows

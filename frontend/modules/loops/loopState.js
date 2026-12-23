@@ -2189,6 +2189,7 @@ export class LoopState {
     }
     this.stopProcessing();
 
+    const index = this.currentActionIndex;
     const replay = {};
     this._runningReplay = replay;
     const controller = substrateRegistry?.get?.(this._lookupSubstrateId(region))?.getPlaybackController?.();
@@ -2218,7 +2219,8 @@ export class LoopState {
         log('warn', '[LoopState] playback replayActions threw:', err);
       }
     }
-    if (refusal.refused) return;
+    // Refused, or played out of the room in this call (Instant), by whichever exit: the block waits for nobody.
+    if (!this._manualActionEntered || this._queuePausedUntilReset || this.currentActionIndex !== index) return;
 
     if (this.eventBus?.publish) {
       this.eventBus.publish('loopState:manualEntered', {
@@ -2808,7 +2810,18 @@ export class LoopState {
     if (!this._manualActionEntered || this._runningReplay !== replay) return;
     this._runningReplay = null;
     this._replayStopped = true;
-    this.eventBus?.publish?.('loops:playbackStopped', { region: this._manualRegionName });
+    this.eventBus?.publish?.('loops:playbackStopped', {
+      region: this._manualRegionName, expectedNextRegion: this._getExpectedNextRegion(this.currentActionIndex),
+    });
+  }
+
+  /** How the player plays the waiting block by hand: 'record' (it is being recorded) or 'manual'; null while a recording plays, or none waits. */
+  handPlay() {
+    if (!this._manualActionEntered || !this._manualRegionName || this._queuePausedUntilReset || this._runningReplay) return null;
+    if (this._recordingBlock?.region === this._manualRegionName) return 'record';
+    const block = this._blockForCurrentAction();
+    const mode = block && this.getBlockMode(block.region, block.instance);
+    return mode === 'playback' && !this._playbackIsByHand() ? null : 'manual';
   }
 
   /** Is the waiting Playback block the player's: nothing replays in it, and its game can be played by hand? */

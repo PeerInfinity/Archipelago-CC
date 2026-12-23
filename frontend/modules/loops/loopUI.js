@@ -463,13 +463,19 @@ export class LoopUI {
         const exitText = expectedNextRegion
           ? `exit to ${expectedNextRegion} to resume the queue`
           : 'cross an exit';
+        const how = loopState.handPlay();
+        if (manualRegion && !how) { // its recording plays
+          hideStateBanner();
+          return;
+        }
         showStateBanner(
           manualRegion
-            ? `Manual region — play ${regionName} by hand; ${exitText} (any other exit pauses the queue until reset).`
+            ? `${how === 'record' ? `Recording ${regionName} — play it by hand` : `Manual region — play ${regionName} by hand`}; ${exitText} (any other exit pauses the queue until reset).`
             : `Manual mode — finish in the ${regionName} panel (run out of ${poolWord()} or cross an exit).`,
           'info',
         );
       };
+      const onPlaybackStopped = ({ region, expectedNextRegion }) => onManualEntered({ regionName: region, expectedNextRegion, manualRegion: true });
       const onManualResumed = () => {
         hideStateBanner();
       };
@@ -501,11 +507,13 @@ export class LoopUI {
         () => this.eventBus.unsubscribe?.('loops:actionRefused', onActionRefused),
       );
       this.eventBus.subscribe('loopState:manualEntered', onManualEntered);
+      this.eventBus.subscribe('loops:playbackStopped', onPlaybackStopped);
       this.eventBus.subscribe('loopState:manualResumed', onManualResumed);
       this.eventBus.subscribe('loopState:queuePausedUntilReset', onQueuePaused);
       this.eventBus.subscribe('loopState:loopReset', onLoopReset);
       this._stateBannerUnsubscribes.push(
         () => this.eventBus.unsubscribe?.('loopState:manualEntered', onManualEntered),
+        () => this.eventBus.unsubscribe?.('loops:playbackStopped', onPlaybackStopped),
         () => this.eventBus.unsubscribe?.('loopState:manualResumed', onManualResumed),
         () => this.eventBus.unsubscribe?.('loopState:queuePausedUntilReset', onQueuePaused),
         () => this.eventBus.unsubscribe?.('loopState:loopReset', onLoopReset),

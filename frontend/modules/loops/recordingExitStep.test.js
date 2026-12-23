@@ -122,6 +122,9 @@ const press = (keys) => { for (const k of keys) p._handleKeydown({ key: { U: 'Ar
 const short = (actions) => (actions ?? []).map((a) => `${a.actionId}${a.loops > 1 ? a.loops : ''}${a.params?.refused ? '!' : ''}`).join(' ');
 const at = () => `${gs.getCurrentRegion()} ${p.state.player_pos.x},${p.state.player_pos.y}`;
 const recorded = () => short(ls._lookupBoundRecording('B', 1)?.actions);
+/** The green line, or the line about a paused queue. */
+const banner = () => (els['#loop-state-banner'].style.display === 'block' ? els['#loop-state-banner'].textContent : null);
+const REST = '; exit to D to resume the queue (any other exit pauses the queue until reset).';
 const mode = () => ls.getBlockMode('B', 1);
 const line = () => (els['#loop-playback-stopped'].style.display === 'none' ? null : `${els.text.textContent}${els.button.style.display === 'none' ? '' : ' [button]'}`);
 const LINE = 'The recording of B stopped before the exit. Play the rest by hand; the next loop plays the recording again.';
@@ -138,7 +141,7 @@ function atB(m) {
   run(300);
   press('RRRRRRR');
   run(300);
-  expect(at()).toBe('B 1,2');
+  if (m !== 'bot') expect(at()).toBe('B 1,2');
 }
 /** B recorded by keys, then a new loop with the queue at B again. */
 function record(keys = 'URRRRRRRD') {
@@ -149,6 +152,7 @@ function record(keys = 'URRRRRRRD') {
 }
 /** What is replayed in B instead of what was recorded, without its digest. */
 const replays = (actions) => {
+  ls._lookupBoundRecording.mockRestore?.();
   const real = ls._lookupBoundRecording.bind(ls);
   vi.spyOn(ls, '_lookupBoundRecording').mockImplementation((r, i) => (r === 'B' ? { ...real(r, i), actions: actions ?? real(r, i).actions, worldDigest: undefined, requires: undefined } : null));
 };
@@ -433,6 +437,19 @@ describe('onStopped', () => {
     expect(ls.livePlayRegion()).toBe('B');
   });
 
+  it('is told once when new rules are being built while it plays', () => {
+    record();
+    newLoop();
+    run(300);
+    expect([p._replayDriver !== null, ls.livePlayRegion()]).toEqual([true, null]);
+    vi.spyOn(p, '_inputBlockedByRulesPending').mockReturnValue(true);
+    expect(() => p._haltInputDrivers()).not.toThrow();
+    expect(() => p._haltInputDrivers()).not.toThrow();
+    run(3000);
+    expect([told.filter((t) => t.startsWith('playbackStopped')), p._replayDriver, ls.livePlayRegion(), gs.getCurrentRegion()])
+      .toEqual([['playbackStopped B'], null, 'B', 'B']);
+  });
+
   it('called during replayActions counts', () => {
     record();
     substrateRegistry.clear();
@@ -440,5 +457,76 @@ describe('onStopped', () => {
     newLoop();
     run(300);
     expect([ls.livePlayRegion(), line()]).toEqual(['B', `${LINE} [button]`]);
+  });
+});
+
+it('the queue\'s own walk: what the maze keeps of the visit holds the step onto the exit too, and plays out of the room', () => {
+  delete worlds.D; // a maze loaded there would open the next visit first
+  atB('bot');
+  run(6000);
+  expect(log).toEqual(['player A>B', 'queue B>D']);
+  const { actions, departureExitId } = p._lastVisitRecording;
+  expect([short(actions), departureExitId]).toEqual(['E7', 'E']);
+});
+
+describe('the green line (⚖ the maintainer 2026-12-23: 265725e7, 6c7d3575)', () => {
+  const PAUSED = /^Loop queue paused — you exited to C, but the queue expected D\./;
+
+  it.each([['manual', `Manual region — play B by hand${REST}`], ['record', `Recording B — play it by hand${REST}`],
+    ['playback', `Manual region — play B by hand${REST}`]])('a block on %s that the player plays: until the room is left, by either exit', (m, text) => {
+    atB(m);
+    expect(banner()).toBe(text);
+    press('RRRRRRR');
+    run(300);
+    expect([gs.getCurrentRegion(), banner()]).toEqual(['D', null]);
+    ls.setBlockMode('B', 1, m);
+    newLoop();
+    run(300);
+    expect(banner()).toBe(text);
+  });
+
+  it.each([['manual'], ['record'], ['playback']])('a block on %s left by another exit: the paused queue\'s line instead', (m) => {
+    atB(m);
+    press('DD');
+    run(300);
+    expect([gs.getCurrentRegion(), banner()]).toEqual(['C', expect.stringMatching(PAUSED)]);
+  });
+
+  it('at the end of the queue it names no room', () => {
+    atB('record');
+    vi.spyOn(ls, '_getExpectedNextRegion').mockImplementation((i) => (i === 1 ? null : 'B'));
+    newLoop();
+    run(300);
+    expect(banner()).toBe('Recording B — play it by hand; cross an exit (any other exit pauses the queue until reset).');
+  });
+
+  it.each([['at normal speed', false], ['Instant', true]])('none while a recording plays %s, by the wanted exit or another; the Manual one when it stops', (_how, isInstant) => {
+    record();
+    instant = isInstant;
+    newLoop();
+    const seen = [];
+    for (let i = 0; i < 40; i += 1) { run(100); if (gs.getCurrentRegion() === 'B') seen.push(banner()); }
+    expect([[...new Set(seen)].filter(Boolean), gs.getCurrentRegion(), banner()]).toEqual([[], 'D', null]);
+
+    replays([moveEntry('S', 2)]);
+    newLoop();
+    run(3000);
+    expect([gs.getCurrentRegion(), banner()]).toEqual(['C', expect.stringMatching(PAUSED)]);
+
+    replays([moveEntry('E', 2)]);
+    newLoop();
+    run(3000);
+    expect([at(), banner(), line()]).toEqual(['B 3,2', `Manual region — play B by hand${REST}`, `${LINE} [button]`]);
+    els.button.click(); // this visit is not recorded: still the Manual line
+    expect([mode(), banner()]).toEqual(['record', `Manual region — play B by hand${REST}`]);
+    press('RRRRR');
+    run(300);
+    expect([gs.getCurrentRegion(), banner()]).toEqual(['D', null]);
+  });
+
+  it('none in a game that cannot be played by hand and has no recording', () => {
+    vi.spyOn(ls, '_regionSupportsManual').mockImplementation((r) => r !== 'B');
+    atB('playback');
+    expect([ls.livePlayRegion(), banner()]).toEqual([null, null]);
   });
 });
