@@ -7,6 +7,9 @@
  * `maze-playback-leaves-into-another-game`: the exit leads to an Omsi room, which loads nothing in the maze panel. The playback
  * ends with the room all the same: by its last step, and by a step in the middle, whose rest is dropped.
  *
+ * `maze-recording-keeps-a-hazard-trap`: a visit in which a moving hazard traps the player, played by keys, replays through the
+ * trap and out by the same exit.
+ *
  * Reuses the omsi_substrate_test preset (two maze regions + omsi) — the
  * same fixture the maze consumable-tile suite stands in. region_0_0's
  * single exit `'exit'` → region_1_0 is ungated (access_rule True_), so the
@@ -279,6 +282,78 @@ registerTest({
     description: 'Plays a recording out of a maze whose exit leads to an Omsi room: by its last step, and by a step in the middle (normal and '
                + 'Instant). The player moves once, the rest is dropped, and the maze says nothing of a playback that stopped.',
     testFunction: playbackIntoAnotherGame,
+    category: 'Maze block modes',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+const KEY_OF = { N: 'ArrowUp', S: 'ArrowDown', E: 'ArrowRight', W: 'ArrowLeft' };
+
+/** A hazard that goes to and fro on two cells beside the player's: `[the farther, the nearer]`, no exit and no item on either. */
+function patrolBeside(world, pos) {
+    const taken = new Set([`${pos.x},${pos.y}`, ...[...world.exits.values()].map((e) => `${e.x},${e.y}`), ...(world.itemLocationNames?.keys() ?? [])]);
+    const free = ({ x, y }) => findPath(world, pos, { kind: 'tile', x, y }, { inventory: new Set() }) && !taken.has(`${x},${y}`);
+    const beside = ({ x, y }) => [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => ({ x: x + dx, y: y + dy })).filter(free);
+    for (const near of beside(pos)) for (const far of beside(near)) return [far, near];
+    return null;
+}
+
+async function recordingKeepsAHazardTrap(testController) {
+    let panel = await enterMazeRegion(testController);
+    if (!panel) return testController.getOverallResult();
+    const gs = getGameStateSingleton();
+    const loopWasOn = gs.isLoopModeActive;
+    const { world, currentRegionId: room } = panel;
+    const hazardsBefore = world.hazards;
+    try {
+        gs.setLoopModeActive(false); // the exit is taken by hand, with no queue
+        const exit = pickExit(world);
+        const cells = patrolBeside(world, panel.state.player_pos);
+        testController.reportCondition('premise: an exit, and two free cells beside the arrival', !!exit && !!cells);
+        if (!exit || !cells) return testController.getOverallResult();
+        world.hazards = [{ shape: 'linear', length: 2, tiles: cells, cycleLength: 2, phase: 0 }];
+        for (const instant of [false, true]) {
+            const how = instant ? 'Instant' : 'normal';
+            // The visit by keys: onto the hazard's way until it traps, then out.
+            moveToRegion(room, null);
+            panel = getPanelInstance();
+            refillMana();
+            const press = (step) => panel._handleKeydown({ key: KEY_OF[step] ?? ' ', preventDefault: () => {} });
+            const near = stepsToActions(findPath(world, panel.state.player_pos, { kind: 'tile', ...cells[1] }, { inventory: new Set() }).steps)[0].actionId;
+            const trapped = () => /Hazard-trapped/.test(panel.message ?? '');
+            panel.message = '';
+            for (let n = 0; n < 8 && !trapped(); n++) press(panel.state.player_pos.x === cells[1].x && panel.state.player_pos.y === cells[1].y ? 'WAIT' : near);
+            testController.reportCondition(`${how}: premise, the hazard trapped the player`, trapped());
+            for (let n = 0; n < 200 && readCurrentRegion() === room; n++) {
+                const [next] = stepsToActions(findPath(world, panel.state.player_pos, { kind: 'tile', x: exit.exit.x, y: exit.exit.y },
+                    { inventory: new Set(), hazards: world.hazards, allowWait: true })?.steps ?? []);
+                if (!next) break;
+                press(next.actionId ?? 'WAIT');
+            }
+            testController.assertEqual(`${how}: premise, out by the exit`, exit.targetRegion, readCurrentRegion());
+            const recording = panel._takeLastRecording();
+            testController.assertEqual(`${how}: the recording has the trap`, 1, (recording?.actions ?? []).filter((a) => a.params?.trapped).length);
+
+            moveToRegion(room, null);
+            refillMana();
+            let stops = 0;
+            panel.getPlaybackController().replayActions(recording.actions, { departureExitId: recording.departureExitId, recording, instant, onStopped: () => { stops += 1; } });
+            const out = await eventually(testController, () => readCurrentRegion() === exit.targetRegion, `${how}: the replay is out by the same exit`, 20000);
+            testController.assertEqual(`${how}: the replay is out by the same exit`, true, !!out);
+            testController.assertEqual(`${how}: it was not stopped`, 0, stops);
+        }
+    } finally {
+        world.hazards = hazardsBefore;
+        gs.setLoopModeActive(loopWasOn);
+    }
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'maze-recording-keeps-a-hazard-trap',
+    name: 'Maze: a visit with a hazard trap in it replays through the trap and out',
+    description: 'Puts a moving hazard beside the arrival, plays the room by keys into the trap and out, and replays that recording at normal '
+               + 'speed and Instant: it goes through the trap and leaves by the same exit, with no word of a stop.',
+    testFunction: recordingKeepsAHazardTrap,
     category: 'Maze block modes',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
