@@ -689,11 +689,13 @@ describe('F6 lab-maze-hazards: a block and a place where it sinks, made in the l
     };
 
     it('through the loaded room\'s own door', () => {
+        const before = bytes(rules);
         const panel = panelOn(rules, R);
         const { res, results } = drive(panel, author);
         expect(res.ok, res.why).toBe(true);
         expect(results).toEqual([{ ok: true, regionId: R, changed: true }]);
         plays(panel);
+        expect(bytes(rules)).toBe(before); // ⛓ for the session only: the world's file and its rules know nothing of it
     });
 
     /** The APWorld Editor's Edit ▸ on `region`, the lab's own close, and the one op the editor makes of it: the changed world. */
