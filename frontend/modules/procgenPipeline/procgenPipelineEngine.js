@@ -5238,10 +5238,14 @@ const SPHERE_REBUILD_REFUSALS = Object.freeze({
         + 'from a saved envelope',
     missingSidecar: (regionId) => `rebuildEnvelopeFromRulesJson: region ${regionId} `
         + 'missing from preset_sidecars',
-    /** ⚖ the maintainer 2026-12-22 ("say it plainly"): shown as it is, so it carries no function name. */
-    unreadableRooms: (labels) => {
+    /**
+     * ⚖ the maintainer 2026-12-22 ("say it plainly"): shown as it is, so it carries no function name. `taken`: said after
+     * a dash about a world the panel does take (the hand-off), so it doesn't say that the world can't be opened.
+     */
+    unreadableRooms: (labels, taken = false) => {
         const kinds = labels.length < 2 ? labels.join('') : `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`;
-        return `This world has ${kinds} rooms, and those can't be read back from a finished file yet, so it can't be opened here.`;
+        return `${taken ? 'this' : 'This'} world has ${kinds} rooms, and those can't be read back from a finished file yet${
+            taken ? '' : ', so it can\'t be opened here'}.`;
     },
     /**
      * ⛓ C1 — the region's own substrate REFUSED its payload (its
@@ -5379,6 +5383,7 @@ function restoreSourceRoomRules(extracted, sidecar, fileRegion, placements) {
 /**
  * The sentence for a world with rooms that can't be read back from its file (their substrate has no `deserializeWorld`
  * or no `extractPathsAndObstacles`), naming every such kind by its registry label; null when there is none.
+ * `opts.taken`: the short form, for a world that is taken all the same (`SPHERE_REBUILD_REFUSALS.unreadableRooms`).
  */
 export function unreadableRoomsSentence(rulesJson, opts = {}) {
     const playerId = opts.playerId ?? '1';
@@ -5390,7 +5395,7 @@ export function unreadableRoomsSentence(rulesJson, opts = {}) {
             labels.add(entry.label ?? entry.id);
         }
     }
-    return labels.size > 0 ? SPHERE_REBUILD_REFUSALS.unreadableRooms([...labels]) : null;
+    return labels.size > 0 ? SPHERE_REBUILD_REFUSALS.unreadableRooms([...labels], opts.taken) : null;
 }
 
 /**
@@ -5404,8 +5409,8 @@ export function unreadableRoomsSentence(rulesJson, opts = {}) {
  * off the `regions` block and never reads a sidecar.
  *
  * @param {object} rulesJson
- * @param {{playerId?: string}} [opts]
- * @returns {string|null} the refusal, verbatim as the rebuild would throw it
+ * @param {{playerId?: string, taken?: boolean}} [opts] `taken`: see `unreadableRoomsSentence`
+ * @returns {string|null} the refusal, verbatim as the rebuild would throw it (without `taken`)
  */
 export function sphereRebuildRefusal(rulesJson, opts = {}) {
     const playerId = opts.playerId ?? '1';
@@ -5431,7 +5436,7 @@ export function sphereRebuildRefusal(rulesJson, opts = {}) {
             return e.message;
         }
     }
-    return unreadableRoomsSentence(rulesJson, { playerId });
+    return unreadableRoomsSentence(rulesJson, { playerId, taken: opts.taken });
 }
 
 /**

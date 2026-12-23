@@ -295,7 +295,7 @@ describe('a world with rooms that can\'t be read back', () => {
         expect(load(cloudberry).message).toBe(CANT_OPEN('Cloudberry Kingdom'));
     });
 
-    it('names every such kind once, and the hand-off says the same', () => {
+    it('names every such kind once, and the hand-off gives the same reason', () => {
         const file = structuredClone(preset('concept_maze/AP_1/AP_1'));
         const nodes = file.procgen_metadata['1'].sphere_tree.nodes;
         expect(nodes.length).toBeGreaterThan(3);
@@ -304,7 +304,7 @@ describe('a world with rooms that can\'t be read back', () => {
         expect(load(file).message).toBe(both);
         const p = panel();
         p.topDownSourceLabel = 'hand-off';
-        expect(p._handoffAnswer(file)).toContain(`It cannot be appended to — ${both}`);
+        expect(p._handoffAnswer(file)).toMatch(/It cannot be appended to — this world has Bounce Demo and Cloudberry Kingdom rooms, and those can't be read back from a finished file yet\.$/);
     });
 
     it('another reason keeps its own line', () => {
