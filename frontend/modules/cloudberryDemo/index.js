@@ -263,6 +263,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
         // No build → NoCloudberryBuildError, in words ("No Cloudberry build loaded. Drop your build ZIP…").
         siteUrl: () => _controller.requireSite(),
         buildId: () => _controller.buildId(),
+        hasBuild: () => _controller.state().resolved.kind !== 'none',
         packsUrl: abs('./packs/'),
         log: (m) => console.log(`[cloudberryDemo] ${m}`),
     }), { store });

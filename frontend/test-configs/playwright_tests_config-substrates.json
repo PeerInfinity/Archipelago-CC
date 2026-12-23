@@ -2683,6 +2683,12 @@
             "_comment": "append-keeps-world (the maintainer, 2026-12-23): a finished world with two rooms swapped by hand is loaded; Append sphere says why it doesn't fit, and the world and the button stay; without the swap, Append works. Runs in fast."
         },
         {
+            "id": "procgen-pipeline-opens-a-finished-seedling-world",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "open-zone-rooms (the maintainer, 2026-12-23): the committed seedling_atlas_host file is loaded and compiled on the page; Append sphere and step 3's kind menu each show their sentence, the world stays as it was, and the menu shows the old kind again. Runs in fast."
+        },
+        {
             "id": "procgen-pipeline-lab-pages-report-the-opening",
             "enabled": true,
             "category": "procgenPipeline",

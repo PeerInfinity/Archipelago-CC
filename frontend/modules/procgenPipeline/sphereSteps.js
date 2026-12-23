@@ -63,6 +63,7 @@ import {
 } from './procgenPipelineEngine.js';
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { recordedContentOf } from './worldContent.js';
+import { nodeWithItsRoom, recordedRoomSettingsOf, withoutSign } from './openedRooms.js';
 import {
     planSpheres,
     computeItemSpheres,
@@ -289,6 +290,7 @@ function stepTopology(env) {
     let resume;
     let prevCount;
     if (batchStart === 0) {
+        env.config = withoutSign(env.config, 'openedFromFile');
         rng = buildSphereAllocation(growConfigFrom(env.config, env.plan)).rng;
         resume = null;
         prevCount = 0;
@@ -358,6 +360,7 @@ async function stepRegions(env, { onProgress = null } = {}) {
     // stale — restart at batch 0 rather than take the carry-forward path with
     // no grid to carry.
     const batchStart = env.grow?.grid ? (env.batchStart ?? 0) : 0;
+    if (batchStart === 0) env.config = withoutSign(env.config, 'openedRooms');
     const {
         regionSize, itemLib = DEFAULT_ITEMS, obstacleLib = DEFAULT_OBSTACLES,
         regionParams = {}, consumableTileOpts = null,
@@ -506,6 +509,7 @@ function stepCompile(env) {
         regionXpEffect: c.regionXpEffect,
         discoveryMode: c.discoveryMode ?? 'follow',
         procgenParams: c.procgenParams ?? null,
+        keptBlocks: c.openedRooms?.keptBlocks ?? null,
         completionConditionItem: c.victoryItem,
         procgenMetadata: {
             driver: 'sphere-growth',
@@ -528,6 +532,8 @@ function stepCompile(env) {
             ...recordedConceptsOf(c.regionParams),
             // ⛓ CONTENT SETS C3 — the world's own content stack (omitted when it names none).
             ...recordedContentOf(c.regionParams),
+            // the settings the rooms without a floor were made with (omitted when there are none)
+            ...recordedRoomSettingsOf(env.nodes, c),
         },
     });
     const oracleErrors = compareSpheresToPlan(computeItemSpheres(rulesJson), env.plan);
@@ -659,9 +665,8 @@ export function deserializeEnvelope(obj) {
  *     no `config`) → rebuildEnvelopeFromRulesJson, which reconstructs an
  *     append-ready envelope from sphere_tree/sphere_plan + preset_sidecars.
  *     This is what the APWorld Editor emits, so an edited world can be grown
- *     further without a saved envelope. Procedural substrates only — a zone
- *     substrate (bounce) throws (no path extractor; append from a saved
- *     envelope instead).
+ *     further without a saved envelope. Rooms without a floor to read come
+ *     back from the file's region and its recorded settings (`openedRooms.js`).
  *
  * Returns { env, fromRulesJson } so callers can label the source.
  */
@@ -782,7 +787,8 @@ function sphereAfterLayout(env, grid) {
 function sphereReRoll(env, edit) {
     const grid = env.grow?.grid;
     if (!grid) throw new Error('re-roll: no grown grid (run 3 Build regions first)');
-    const node = resolveSphereNode(env, edit.region_id);
+    const found = resolveSphereNode(env, edit.region_id);
+    const node = nodeWithItsRoom(found, grid.getRegion(found.cell));
     const growConfig = growConfigFrom(env.config, env.plan);
     reRollSphereRegion(grid, node, env.tree, {
         // The panel's own expression, from the module that owns it. `n` comes

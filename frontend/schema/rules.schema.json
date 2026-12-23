@@ -468,6 +468,13 @@
                 "notPlaced": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}}
               }
             },
+            "room_settings": {
+              "type": "object",
+              "description": "The settings a sphere-grown world's rooms were made with, by substrate id, defaults included. Only for substrates whose rooms have no floor to read back (their registry entry names `roomSettingsIn`) and only when the sphere tree has a room the substrate built itself. Producer: procgenPipeline/sphereSteps.js `stepCompile` (procgenPipeline/openedRooms.js). A sphere-grown file with such rooms and no entry for them was made before this was recorded, or grown from such a file. Consumer: the sphere-growth rebuild.",
+              "additionalProperties": {
+                "type": "object"
+              }
+            },
             "substrate_configs": {
               "type": "object",
               "description": "The config each content source was installed with, by substrate id (APWORLD SUBSTRATE CHANGE R6b). Producer: procgenPipeline/procgenPipelineEngine.js `buildRulesJson` — for every registry entry that declares `recordablePipelineConfig` AND realised a region of the grid, whenever the compile writes procgen_metadata (procgenCore/substrateConfigRecord.js). Absent when no declaring source was realised. Consumer: the APWorld hub's zone read-back (apworldEditor/regionContent.js), which prefers a recorded field over its assumption.",

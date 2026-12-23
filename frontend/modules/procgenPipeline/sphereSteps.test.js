@@ -11,6 +11,7 @@ import {
 } from './procgenPipelineEngine.js';
 import { planSpheres } from './spherePlanner.js';
 import { DEFAULT_ITEMS } from '../shared/procgen/library.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { createHash } from 'node:crypto';
 import {
     SPHERE_STEPS, runStep, runToStep, nextSphereStep,
@@ -20,9 +21,14 @@ import {
     SPHERE_EDIT_BINDING, invalidateSphereFrom, sphereUndoStep, sphereNodeKey,
 } from './sphereSteps.js';
 import { applyLayoutEdit, pushLayoutEdit, popLayoutEdit } from './layoutEdits.js';
+import { recordedRoomSettingsOf } from './openedRooms.js';
 import { sortAtlasRegionsIntoSpheres } from './sphereAtlasSorter.js';
 
 const MAPS = JSON.parse(readFileSync(new URL('../../atlas-pools/seedling-atlas-pool.json', import.meta.url), 'utf8'));
+
+/** A made-up kind whose rooms can't be read back: every real one can. */
+const UNREADABLE = 'sealed_test_kind';
+substrateRegistry.register({ id: UNREADABLE, label: 'Sealed' });
 
 function makeConfig(overrides = {}) {
     return {
@@ -81,6 +87,7 @@ function monolithic(config) {
         procgenMetadata: {
             driver: 'sphere-growth', stop_reason: stats.stopReason, sphere_plan: plan,
             sphere_tree: compactSphereTree(tree),
+            ...recordedRoomSettingsOf(tree.nodes, config),
         },
     });
 }
@@ -126,6 +133,7 @@ function monolithicBatched(config, spheresPerBatch) {
         procgenMetadata: {
             driver: 'sphere-growth', stop_reason: stats.stopReason, sphere_plan: plan,
             sphere_tree: compactSphereTree(tree),
+            ...recordedRoomSettingsOf(tree.nodes, config),
         },
     });
 }
@@ -585,6 +593,7 @@ describe('appendSphere (envelope path)', () => {
             exclusiveSpheres: { 2: ['Springs', 'Victory'] },
             itemPool: { 'Right arrow': 1, Springs: 1, Jetpacks: 1, Victory: 1 },
         })));
+        zone.compile.rulesJson.procgen_metadata['1'].sphere_tree.nodes[0].substrate = UNREADABLE;
         for (const doc of [zone.compile.rulesJson, { regions: { 1: {} } }, {}]) {
             const said = sphereRebuildRefusal(doc);
             expect(said).toBeTruthy();
@@ -603,15 +612,17 @@ describe('appendSphere (envelope path)', () => {
         expect(() => rebuildEnvelopeFromRulesJson(doc)).toThrow(firstRegion);
     });
 
-    it('rebuild throws for a zone substrate (bounce) — needs the saved envelope', async () => {
+    it('rebuild opens a world of a zone substrate (bounce), and throws for a kind that reads nothing back', async () => {
         const src = await runToStep(newEnvelope(makeConfig({
             substrateQuotas: { bounce: 99 }, startSubstrate: 'bounce',
             sphereCount: 2, maxItemsPerRegion: 4, victoryItem: 'Victory',
             exclusiveSpheres: { 2: ['Springs', 'Victory'] },
             itemPool: { 'Right arrow': 1, Springs: 1, Jetpacks: 1, Victory: 1 },
         })));
+        expect(rebuildEnvelopeFromRulesJson(src.compile.rulesJson).nodes).toHaveLength(src.nodes.length);
+        src.compile.rulesJson.procgen_metadata['1'].sphere_tree.nodes[0].substrate = UNREADABLE;
         expect(() => rebuildEnvelopeFromRulesJson(src.compile.rulesJson))
-            .toThrow('This world has Bounce Demo rooms, and those can\'t be read back from a finished file yet, so it can\'t be opened here.');
+            .toThrow('This world has Sealed rooms, and those can\'t be read back from a finished file yet, so it can\'t be opened here.');
     });
 
     // §3: a non-procgen world enriched via top-down + a sphere log loads in

@@ -203,6 +203,25 @@ describe.concurrent('the CLI contract', () => {
         }
     }, T);
 
+    it('sphere-step append on a finished file with rooms of the real Seedling map: refused in one sentence, nothing written', async () => {
+        const file = join(REPO, 'frontend/presets/seedling_atlas_host/AP_1/AP_1_rules.json');
+        const r = await cli('sphere-step', ['append', '-i', file, '--items', 'key_red=1', '-o', tmp('seedling-append.json')]);
+        expect(r.code, r.stderr).toBe(EXIT.usage);
+        expect(r.stderr).toContain('Each can be used only once, and the panel can\'t tell from the file which ones are used, so a sphere can\'t be appended to it.');
+        expect(() => readJson(tmp('seedling-append.json'))).toThrow(/ENOENT/);
+    }, T);
+
+    it('sphere-step: a finished Bounce world is appended to; its file and envelopes match their schemas', async () => {
+        const grown = await cli('sphere-step', ['run', '--from', 'plan', '--to', 'compile', '--seed', '1', '--quota', 'bounce=99', '--start', 'bounce',
+            ...['Right arrow', 'Left arrow', 'Springs', 'Jetpacks', 'Blue platforms', 'Brown platforms', 'Victory'].flatMap((i) => ['--items', `${i}=1`]), '--victory', 'Victory', '-o', tmp('bounce.json'), '--rules-out', tmp('bounce-rules.json')]);
+        expect(grown.code, grown.stderr).toBe(EXIT.ok);
+        expect(Object.keys(readJson(tmp('bounce-rules.json')).procgen_metadata['1'].room_settings)).toEqual(['bounce']);
+        const a = await cli('sphere-step', ['append', '-i', tmp('bounce-rules.json'), '--items', 'Springs=1', '-o', tmp('bounce-append.json'), '--rules-out', tmp('bounce-append-rules.json')]);
+        expect(a.code, a.stderr).toBe(EXIT.ok);
+        expectEnvelope(readJson(tmp('bounce-append.json')), 'sphere-envelope', 'append');
+        expectRules(readJson(tmp('bounce-append-rules.json')));
+    }, T);
+
     it('list-substrates --json: every registered entry with its layouts', async () => {
         const r = await cli('list-substrates', ['--json']);
         expect(r.code).toBe(EXIT.ok);

@@ -335,7 +335,7 @@ describe('which packs are asked for', () => {
 
     it('one pack filled in for another: the file names only that one, and with both ticked the append works', async () => {
         const file = await worldWith([MAZE, BOUNCE], (f) => sourcesIn(f).has(idOf(BOUNCE)) && !sourcesIn(f).has(idOf(MAZE))
-            && sphereRebuildRefusal(f) === null);
+            && Object.values(f.preset_sidecars['1']).every((s) => s.substrate === 'maze'));
         const p = await loaded(file);
         await press(p);
         expect(p.message).toBe(ASK('Demo Bounce Pack'));
@@ -387,31 +387,21 @@ describe('which packs are asked for', () => {
 });
 
 describe('a world with rooms that can\'t be read back', () => {
+    // made-up kinds: every real one can be read back
+    beforeAll(() => { for (const [id, label] of [['sealed_a', 'Sealed A'], ['sealed_b', 'Sealed B']]) substrateRegistry.register({ id, label }); });
     const load = (file) => { const p = panel(); p._loadEnvelopeFile(JSON.stringify(file), 'world.json'); return p; };
-
-    it('says which kind, plainly, by the panel\'s own name; from a pack or not', async () => {
-        const items = { 'Right arrow': 1, 'Left arrow': 1, Springs: 1, Jetpacks: 1, 'Blue platforms': 1, 'Brown platforms': 1, Victory: 1 };
-        const bounce = substrateRegistry.get('bounce').label;
-        for (const packs of [[], [BOUNCE]]) {
-            // eslint-disable-next-line no-await-in-loop
-            const p = load(await world(1, packs, { quotas: { bounce: 2 }, items }));
-            expect(p.message).toBe(CANT_OPEN(bounce));
-            expect(p._stepState).toBeUndefined();
-        }
-        const cloudberry = preset('cloudberry_sphere_worldgen/AP_14089154938208861744/AP_14089154938208861744');
-        expect(load(cloudberry).message).toBe(CANT_OPEN('Cloudberry Kingdom'));
-    });
 
     it('names every such kind once, and the hand-off gives the same reason', () => {
         const file = structuredClone(preset('concept_maze/AP_1/AP_1'));
         const nodes = file.procgen_metadata['1'].sphere_tree.nodes;
         expect(nodes.length).toBeGreaterThan(3);
-        nodes.slice(0, 3).forEach((n, i) => { n.substrate = ['bounce', 'cloudberry', 'bounce'][i]; });
-        const both = CANT_OPEN(`${substrateRegistry.get('bounce').label} and Cloudberry Kingdom`);
+        expect(load(file)._stepState).toBeDefined();
+        nodes.slice(0, 3).forEach((n, i) => { n.substrate = ['sealed_a', 'sealed_b', 'sealed_a'][i]; });
+        const both = CANT_OPEN('Sealed A and Sealed B');
         expect(load(file).message).toBe(both);
         const p = panel();
         p.topDownSourceLabel = 'hand-off';
-        expect(p._handoffAnswer(file)).toMatch(/It cannot be appended to — this world has Bounce Demo and Cloudberry Kingdom rooms, and those can't be read back from a finished file yet\.$/);
+        expect(p._handoffAnswer(file)).toMatch(/It cannot be appended to — this world has Sealed A and Sealed B rooms, and those can't be read back from a finished file yet\.$/);
     });
 
     it('a damaged file is refused with a line of its own, in loading and in the hand-off', async () => {
@@ -427,7 +417,7 @@ describe('a world with rooms that can\'t be read back', () => {
         expect(p._handoffAnswer(file)).toContain(`It cannot be appended to — rebuildEnvelopeFromRulesJson: ${missing}`);
         // beside a room that can't be read back, the missing one is still what is said
         const beside = structuredClone(file);
-        beside.procgen_metadata['1'].sphere_tree.nodes.find((n) => n.cell && n.substrate === 'maze').substrate = 'bounce';
+        beside.procgen_metadata['1'].sphere_tree.nodes.find((n) => n.cell && n.substrate === 'maze').substrate = 'sealed_a';
         expect(load(beside).message).toContain(missing);
     });
 

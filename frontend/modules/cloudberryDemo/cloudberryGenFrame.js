@@ -29,10 +29,11 @@ function hex(buffer) {
  * @param {() => Promise<string>} opts.siteUrl  the site base (absolute, ending in '/'); throws when no build is loaded
  * @param {() => Promise<string>} [opts.buildId] the build id (a stored build's play/ folder is served only to
  *                                               its own pages, so the app page cannot fetch its build-info.json)
+ * @param {() => boolean} [opts.hasBuild]       is a build chosen now? (absent: taken as yes)
  * @param {string} [opts.packsUrl]               the art library base the page reads
  * @param {(msg: string) => void} [opts.log]
  */
-export function createFrameGenerator({ siteUrl, buildId = null, packsUrl = '', log = () => {} }) {
+export function createFrameGenerator({ siteUrl, buildId = null, hasBuild = () => true, packsUrl = '', log = () => {} }) {
     let frame = null;
     let ready = null;
     let idleTimer = null;
@@ -86,6 +87,7 @@ export function createFrameGenerator({ siteUrl, buildId = null, packsUrl = '', l
 
     return {
         get build() { return build; },
+        hasBuild,
         close,
         /** The page's feature flags (`__cloudberryEmbed.features`, e.g. doubleJump): opens the page if needed. */
         async features() {
