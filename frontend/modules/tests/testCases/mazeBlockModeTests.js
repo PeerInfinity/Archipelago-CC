@@ -1,16 +1,16 @@
 /**
  * In-app tests of the maze's Loops blocks.
  *
+ * `maze-bot-block-check-again`: a Bot block in the start room begins with a check. In the second and third loop the check is given
+ * already, and the block ends all the same. Its own world: cloudberry_maze_mix_worldgen, generated with mana in the start room.
+ *
  * `maze-record-playback-crosses-exit`: a recording whose last step goes onto the exit is replayed through the real substrate
  * controller, and the region changes through the real dispatcher, gameState and procgen region load.
  *
  * `maze-playback-leaves-into-another-game`: the exit leads to an Omsi room, which loads nothing in the maze panel. The playback
  * ends with the room all the same: by its last step, and by a step in the middle, whose rest is dropped.
  *
- * `maze-bot-block-check-again`: a Bot block in the start room begins with a check. In the second and third loop the check is given
- * already, and the block ends all the same. Its world is cloudberry_maze_mix_worldgen, generated with mana in the start room.
- *
- * The others reuse the omsi_substrate_test preset (two maze regions + omsi) — the
+ * Reuses the omsi_substrate_test preset (two maze regions + omsi) — the
  * same fixture the maze consumable-tile suite stands in. region_0_0's
  * single exit `'exit'` → region_1_0 is ungated (access_rule True_), so the
  * visualizer can always route to it.
@@ -243,52 +243,6 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
-async function playbackIntoAnotherGame(testController) {
-    const room = 'region_1_0'; // its exit_0 leads to the Omsi room
-    for (const [how, instant, more] of [['by the last step', false, []], ['in the middle', false, ['back']], ['in the middle, Instant', true, ['back']]]) {
-        const panel = await enterMazeRegion(testController, room);
-        if (!panel) return testController.getOverallResult();
-        const exit = [...panel.world.exits.values()].find((e) => e.targetRegion === OMSI_TEST_REGION);
-        const steps = findPath(panel.world, panel.state.player_pos, { kind: 'tile', x: exit.x, y: exit.y }, { inventory: new Set() })?.steps ?? [];
-        const back = more.length ? stepsToActions([...steps].reverse()) : [];
-        testController.reportCondition(`${how}: there is a way to the exit (${steps.length} cells)`, steps.length > 1);
-        if (steps.length < 2) return testController.getOverallResult();
-        refillMana();
-        const moves = [];
-        // A `resync` is no move: each embedded game that gets ready has the player's room announced again.
-        let announced = 0;
-        const heard = (d) => { if (d?.resync) announced += 1; else moves.push(d?.newRegion); };
-        testController.eventBus.subscribe('gameState:regionChanged', heard);
-        let stops = 0;
-        try {
-            const actions = [...stepsToActions(steps), ...back];
-            panel.getPlaybackController().replayActions(actions, { departureExitId: exit.exit_id, instant, onStopped: () => { stops += 1; } });
-            // One such announcement on purpose, so that every run has it: at normal speed it comes while the recording plays.
-            testController.eventBus.publishAs('iframe:appReady', { iframeId: 'another-game-is-ready', timestamp: Date.now() }, 'iframeAdapter');
-            testController.reportCondition(`${how}: premise, the room was announced again`, announced > 0);
-            const out = await eventually(testController, () => readCurrentRegion() === OMSI_TEST_REGION && !panel._replayDriver, `${how}: out, and the playback is over`, 15000);
-            testController.assertEqual(`${how}: out, and the playback is over`, true, !!out);
-            await new Promise((r) => { setTimeout(r, 1000); }); // the rest would play in this time
-            testController.assertEqual(`${how}: one move, nothing left to play`, `${OMSI_TEST_REGION}, 0`,
-                `${moves.join(' ')}, ${panel._mazeQueue.length - panel._mazeQueue.cursor}`);
-            testController.reportCondition(`${how}: no word of a stop (${panel.message})`, stops === 0 && !/Replay stopped/.test(panel.message ?? ''));
-        } finally {
-            testController.eventBus.unsubscribe('gameState:regionChanged', heard);
-        }
-    }
-    return testController.getOverallResult();
-}
-
-registerTest({
-    id: 'maze-playback-leaves-into-another-game',
-    name: 'Maze: a playback that leaves into another game\'s room is over there',
-    description: 'Plays a recording out of a maze whose exit leads to an Omsi room: by its last step, and by a step in the middle (normal and '
-               + 'Instant). The player moves once, the rest is dropped, and the maze says nothing of a playback that stopped.',
-    testFunction: playbackIntoAnotherGame,
-    category: 'Maze block modes',
-    enabled: false, // off by default — runs only in the test-substrates mode
-});
-
 const MANA_MAZE_PRESET = './presets/cloudberry_maze_mix_worldgen/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 
 async function botBlockCheckAgain(tc) {
@@ -367,6 +321,52 @@ registerTest({
     description: 'A committed world generated with mana. The start room\'s Bot block begins with a check and goes on to the next room. In the '
                + 'second and third loop the check is given already: the walk goes to its cell, the block ends, and the queue is done.',
     testFunction: botBlockCheckAgain,
+    category: 'Maze block modes',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+async function playbackIntoAnotherGame(testController) {
+    const room = 'region_1_0'; // its exit_0 leads to the Omsi room
+    for (const [how, instant, more] of [['by the last step', false, []], ['in the middle', false, ['back']], ['in the middle, Instant', true, ['back']]]) {
+        const panel = await enterMazeRegion(testController, room);
+        if (!panel) return testController.getOverallResult();
+        const exit = [...panel.world.exits.values()].find((e) => e.targetRegion === OMSI_TEST_REGION);
+        const steps = findPath(panel.world, panel.state.player_pos, { kind: 'tile', x: exit.x, y: exit.y }, { inventory: new Set() })?.steps ?? [];
+        const back = more.length ? stepsToActions([...steps].reverse()) : [];
+        testController.reportCondition(`${how}: there is a way to the exit (${steps.length} cells)`, steps.length > 1);
+        if (steps.length < 2) return testController.getOverallResult();
+        refillMana();
+        const moves = [];
+        // A `resync` is no move: each embedded game that gets ready has the player's room announced again.
+        let announced = 0;
+        const heard = (d) => { if (d?.resync) announced += 1; else moves.push(d?.newRegion); };
+        testController.eventBus.subscribe('gameState:regionChanged', heard);
+        let stops = 0;
+        try {
+            const actions = [...stepsToActions(steps), ...back];
+            panel.getPlaybackController().replayActions(actions, { departureExitId: exit.exit_id, instant, onStopped: () => { stops += 1; } });
+            // One such announcement on purpose, so that every run has it: at normal speed it comes while the recording plays.
+            testController.eventBus.publishAs('iframe:appReady', { iframeId: 'another-game-is-ready', timestamp: Date.now() }, 'iframeAdapter');
+            testController.reportCondition(`${how}: premise, the room was announced again`, announced > 0);
+            const out = await eventually(testController, () => readCurrentRegion() === OMSI_TEST_REGION && !panel._replayDriver, `${how}: out, and the playback is over`, 15000);
+            testController.assertEqual(`${how}: out, and the playback is over`, true, !!out);
+            await new Promise((r) => { setTimeout(r, 1000); }); // the rest would play in this time
+            testController.assertEqual(`${how}: one move, nothing left to play`, `${OMSI_TEST_REGION}, 0`,
+                `${moves.join(' ')}, ${panel._mazeQueue.length - panel._mazeQueue.cursor}`);
+            testController.reportCondition(`${how}: no word of a stop (${panel.message})`, stops === 0 && !/Replay stopped/.test(panel.message ?? ''));
+        } finally {
+            testController.eventBus.unsubscribe('gameState:regionChanged', heard);
+        }
+    }
+    return testController.getOverallResult();
+}
+
+registerTest({
+    id: 'maze-playback-leaves-into-another-game',
+    name: 'Maze: a playback that leaves into another game\'s room is over there',
+    description: 'Plays a recording out of a maze whose exit leads to an Omsi room: by its last step, and by a step in the middle (normal and '
+               + 'Instant). The player moves once, the rest is dropped, and the maze says nothing of a playback that stopped.',
+    testFunction: playbackIntoAnotherGame,
     category: 'Maze block modes',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
