@@ -71,14 +71,14 @@
 236 L38 Player.as:790 "Sword" -1 1.000 0.000
 240 L38 Puzzlements/Pulser.as:65 "Energy Pulse" -1 0.036 -0.798
 249 L38 Chest.as:77 "Chest" -1 1.000 0.000
-291 L38 Puzzlements/Pulser.as:65 "Energy Pulse" -1 0.000 -0.798
+266 L38 Puzzlements/Pulser.as:65 "Energy Pulse" -1 0.000 -0.798
+317 L38 Puzzlements/Pulser.as:65 "Energy Pulse" -1 0.000 -0.798
 320 L38 Player.as:797 "Sword" -1 1.000 0.000
 322 L38 Player.as:790 "Sword" -1 1.000 0.000
 328 L38 Player.as:790 "Sword" -1 1.000 0.000
 334 L38 Player.as:790 "Sword" -1 1.000 0.000
 340 L38 Player.as:797 "Sword" -1 1.000 0.000
 342 L38 Player.as:790 "Sword" -1 1.000 0.000
-342 L38 Puzzlements/Pulser.as:65 "Energy Pulse" -1 0.000 -0.798
 348 L38 Player.as:790 "Sword" -1 1.000 0.000
 354 L38 Player.as:790 "Sword" -1 1.000 0.000
 358 L39 Teleporter.as:109 "Room" 0 1.000 0.000
