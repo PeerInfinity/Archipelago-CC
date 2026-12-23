@@ -350,7 +350,7 @@ The visit recording keys on `arrivedFrom.exit_id ?? 'entrance'`, matching `loops
 Around the panel:
 
 - The **playthrough visualizer** (`mazeRoomVisualizer.js`) auto-walks the region from where the player stands, with a state of its own that is kept in step with the panel's; see [Playback and Debugging Tools](./playback-and-debugging.md#per-substrate-visualizers).
-- The **editor** (`mazeRoomEditor.js`) edits a loaded region in place: floor/wall, entrance, items (with AP-canonical location names), obstacles, block, button (with its `buttonLib` entry and `door_A{n}` registration) and flag. Every brush produces a closed op (`applyEditOp`), so an edit list replays. Exits and logic gates are not in its palette.
+- The **editor** (`mazeRoomEditor.js`) edits a room in place, for the [maze lab](./maze-lab.md) and its tools; the Maze Room panel opens its room there (**Edit in Maze Lab ▸**): floor/wall, entrance, items (with AP-canonical location names), obstacles, block, button (with its `buttonLib` entry and `door_A{n}` registration) and flag. Every brush produces a closed op (`applyEditOp`), so an edit list replays. Exits and logic gates are not in its palette.
 - The canvas draw is `mazeRoomRender.drawWorld`, shared with the lab page; see [its `view` contract](./maze-lab.md#drawworlds-view-contract).
 
 ## Tile art from a content pack (`mazeTileArt.js`)

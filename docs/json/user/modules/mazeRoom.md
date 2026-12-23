@@ -60,7 +60,7 @@ The map comes first. Under it are the view switches and a status line, then sect
 ### Under the map
 
 - **Fog of war** hides what you have not seen yet. You see your own tile and its four neighbours. In a Seedling level that is split into several regions, a tile you have seen stays shown when you walk on into another region of the level.
-- **Seedling art** (shown only in a Seedling world, such as the Seedling playthrough maze presets): draws the room in the original Seedling graphics, from the same art library the Seedling JS runtime uses. The maze is then drawn at 32 pixels a tile, and the marks above sit on top of the picture, slightly see-through. It is on by default. Untick it for the plain grid. The picture has no animation. The things the maze tracks are drawn as their own sprites, as they stand right now: you, facing the way you last moved or turned; rocks, locks, burnable trees and dark traps until you clear them; pushed blocks where you pushed them, each kind as its own sprite (an ice turret you strike turns into its broken shell); pulsers; buttons pressed while you or a block stand on them; arrow traps; and each item as its own Seedling picture (the Archipelago logo for an item with no Seedling picture), gone once you take it. Anything with no picture in the art library, such as a rope, keeps its mark. A wall you add or remove in **Edit mode** is drawn as a plain wall or floor tile. Hover the checkbox for the art's credit. A few doors, landings and items sit half a tile off Seedling's grid. With the art on, they are drawn where the game has them: the mark of such a door covers the door's own spot, an item is pictured on its spot, and when you land on such a spot you are drawn there until your first move. The tile you stand on and step onto is still the whole tile underneath, as in the plain grid, which keeps every mark on its tile.
+- **Seedling art** (shown only in a Seedling world, such as the Seedling playthrough maze presets): draws the room in the original Seedling graphics, from the same art library the Seedling JS runtime uses. The maze is then drawn at 32 pixels a tile, and the marks above sit on top of the picture, slightly see-through. It is on by default. Untick it for the plain grid. The picture has no animation. The things the maze tracks are drawn as their own sprites, as they stand right now: you, facing the way you last moved or turned; rocks, locks, burnable trees and dark traps until you clear them; pushed blocks where you pushed them, each kind as its own sprite (an ice turret you strike turns into its broken shell); pulsers; buttons pressed while you or a block stand on them; arrow traps; and each item as its own Seedling picture (the Archipelago logo for an item with no Seedling picture), gone once you take it. Anything with no picture in the art library, such as a rope, keeps its mark. Hover the checkbox for the art's credit. A few doors, landings and items sit half a tile off Seedling's grid. With the art on, they are drawn where the game has them: the mark of such a door covers the door's own spot, an item is pictured on its spot, and when you land on such a spot you are drawn there until your first move. The tile you stand on and step onto is still the whole tile underneath, as in the plain grid, which keeps every mark on its tile.
 - The **status line** names the region you are in ("Loaded region: …"). In a world with item actions it also holds their buttons: the turn arrows and one button per action (such as **Z: sword**), then the way you face. Your inventory follows.
 
 ### Runtime
@@ -80,7 +80,8 @@ Every move you make is an entry here: ↑ ↓ → ← for moves, ◌ for waits, 
 
 ### Edit this room
 
-- **Edit mode** lets you paint the room: choose a tile in the palette — floor, wall, entrance, item, obstacle, block, button, flag — and click the map. Its **Verifier** checks that every exit and location can still be reached. Tick **Edit mode** here; while it is on, the section's title reads **Edit this room (editing)**.
+- **Edit in Maze Lab ▸** opens the room you are playing in the [maze lab](procgenLab.md). Change it there and press **CLOSE**: the room in your game changes, and you go on from where you stand. The changes last until a world is loaded again. They don't change the world's logic, so a wall in the wrong place can cut off a check. A room made from a Seedling level is only shown; change it in the Seedling editor, or make a copy.
+- The **Verifier** lists the room's exits and locations with what each one needs, and warns when one can't be reached from the room's entrance. It checks by itself when a change comes back from the lab, and when you press **Rerun**. In another room it is empty until you press **Rerun** there.
 
 ### Rules as data
 
@@ -92,7 +93,7 @@ To build a maze of its own, outside any world (for trying the wall biomes), use 
 
 In a world built with **Enable loop mode**, a **Mana** line appears: every step and wait costs mana, and when it runs out the loop starts over. While the [Loops](loops.md) panel is running its queue, it drives the maze — your keys, the queue and **Explore** wait until it stops. An **Explore Region** of that queue does what **Explore** does here: it uncovers the room and stays in it.
 
-The panel remembers fog, Seedling art, edit mode, and which sections you opened or folded.
+The panel remembers fog, Seedling art, and which sections you opened or folded.
 
 ## The NES view
 
