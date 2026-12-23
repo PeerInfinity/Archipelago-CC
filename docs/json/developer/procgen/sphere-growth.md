@@ -65,7 +65,7 @@ An atlas entry differs from a library entry in ways that are all consequences of
 
 - It is placed **at most once** per world (two copies of the starting house would duplicate its location identity), and the placed region takes the **map's own name**.
 - Its access rules are **authored**, carried in with the entry, and the driver's gate is **AND-composed** onto them rather than replacing them — overwriting would hand the player a route the real game charges for.
-- Surplus exits are **pruned** (a real region has more ways out than a cell has sides) and the arrival is retargeted to the projection's own entrance tile, because the grid-mirror tile is very likely a wall.
+- Surplus exits are **pruned** (a real region has more ways out than a cell has sides) and the arrival is retargeted to the projection's own entrance tile, because the grid-mirror tile is very likely a wall. The back-exit stands on that tile, so if it is the last free tile beside an exit this world uses, the arrival moves to the nearest free tile that closes no used exit (`arrivalClosingNoExit`, `mazeLibraryEntry.js`). In a room without such a tile it stays, and the generator's `stats.atlasNotes` says so.
 - It offers exactly the locations the map was marked with, and they keep their in-game names.
 - **An atlas region hosts no children.** Its exits are gated by the map's own rules, and the planner assigns child gates before the entry is fit-selected, so it cannot know whether an ungated exit will be available — declining keeps the stratification invariant exact.
 
@@ -105,7 +105,7 @@ The panel and both headless CLIs build a sphere-growth config the same way: merg
 
 ## Editing and round-tripping grown worlds
 
-A compiled sphere-growth `rules.json` carries enough structure in its slot's `procgen_metadata[p]` (`sphere_tree`, `sphere_plan`) to rebuild a stepped-pipeline envelope from it (`rebuildEnvelopeFromRulesJson`), which is what enables re-growing and appending spheres to an existing world. Consumers that edit such a file must preserve those keys untouched — the APWorld Editor clones the full document rather than rebuilding from known fields for exactly this reason (`frontend/modules/apworldEditor/rulesUtils.js`).
+A compiled sphere-growth `rules.json` carries enough structure in its slot's `procgen_metadata[p]` (`sphere_tree`, `sphere_plan`) to rebuild a stepped-pipeline envelope from it (`rebuildEnvelopeFromRulesJson`), which is what enables re-growing and appending spheres to an existing world. A room from a library pack or a region atlas is read back by the substrate its sidecar names. Its items and gates are not in its payload, so they come from the file: items from `canonical_placements` (the region's own locations where that has no entry), rules from `regions`. The tree node keeps the source id. A room whose substrate has no path extractor (bounce, Cloudberry) is refused, from a pack or not. Before the panel appends to such a world it asks for the packs its file names and that aren't ticked (`appendPacks.js`), and changes nothing until they are; the other ticked packs can only fill in. Consumers that edit such a file must preserve those keys untouched — the APWorld Editor clones the full document rather than rebuilding from known fields for exactly this reason (`frontend/modules/apworldEditor/rulesUtils.js`).
 
 ## CLI
 

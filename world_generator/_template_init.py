@@ -5,7 +5,7 @@ Contains the __init__.py generator (the largest single template function).
 
 from typing import Any, Dict, Optional
 
-from ._template_option_effects import apply_option_effects
+from ._template_option_effects import apply_option_effects, check_entrance_shuffle
 from ._template_utils import _format_dict_repr, is_valid_identifier
 from .extractors import ExtractedData
 from ._sanitization import sanitize_for_class_name
@@ -1385,5 +1385,6 @@ class {world_class}(RuleWorldMixin, World):
 {create_item_body}
 
 {collect_item_section}{fill_slot_data_section}'''
-    # world[p].option_effects (opt-in): the world's own options act on its pool and placements
+    # world[p].option_effects (opt-in): the world's own options act on its pool, placements and entrances
+    check_entrance_shuffle(data.metadata.option_effects, data.exits)
     return apply_option_effects(init_py, data.metadata.option_effects, class_name)

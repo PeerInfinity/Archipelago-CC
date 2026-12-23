@@ -16,7 +16,7 @@ import Utils
 from .analyzer import analyze_rule, reset_analyze_rule_counter
 from .analyzer.cache import clear_caches as clear_analyzer_caches, closure_func_identity_cache
 from .games import get_game_export_handler, clear_handler_cache
-from .rule_repair import RuleSources, reread_rules
+from .rule_repair import RuleSources, reread_goal, reread_rules
 from . import format_fallback
 # The import failure, kept AS TEXT: when it is set, a rule_builder/both export
 # falls back to AST format and says why (format_fallback.py).
@@ -44,7 +44,7 @@ from .constants import (
     MAX_RULE_SIZE_KB,
     MAX_INTERIM_EXPORT_SIZE_MB_BASE, MAX_INTERIM_EXPORT_SIZE_MB_PER_EXTRA_GAME,
     MAX_FINAL_EXPORT_SIZE_MB_BASE, MAX_FINAL_EXPORT_SIZE_MB_PER_EXTRA_GAME,
-    SAFE_TO_SORT_KEYS, SAFE_TO_SORT_DICT_KEYS
+    SAFE_TO_SORT_KEYS, SAFE_TO_SORT_DICT_KEYS, LINE_ENDS
 )
 from .profiling import profiler, auto_enable_from_env
 from .games.base.utilities import int_id_or_none
@@ -1052,7 +1052,7 @@ def write_field_by_field(export_data, filepath):
     
     # Write what we have
     try:
-        with open(filepath, 'w', encoding='utf-8') as f:
+        with open(filepath, 'w', encoding='utf-8', newline=LINE_ENDS) as f:
             json.dump(serializable_data, f, indent=2)
         return True
     except Exception as e:
@@ -1450,6 +1450,9 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
         for player in multiworld.player_ids:
             reread_rules(export_data, rule_sources, player, multiworld.worlds[player],
                          lambda player=player: _player_file_size(export_data, multiworld, player))
+        for player in multiworld.player_ids:
+            if multiworld.completion_condition.get(player) is not None:
+                reread_goal(export_data, player, multiworld.worlds[player], multiworld.completion_condition[player])
 
     return export_data
 
@@ -3134,7 +3137,7 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
             # something a person asked for, per output.
             # ⛓ encoding='utf-8' below is what makes `ensure_ascii=False` safe.
             # ⛓ encoding='utf-8' below is what makes `ensure_ascii=False` safe.
-            with open(filepath, 'w', encoding='utf-8') as f:
+            with open(filepath, 'w', encoding='utf-8', newline=LINE_ENDS) as f:
                 f.write(_dump_with_compact_sidecar_tiles(
                     filtered_data, indent=_rules_json_indent()))
 
@@ -3300,7 +3303,7 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
                     with open(preset_index_path, 'r', encoding='utf-8') as f:
                         preset_index = json.load(f)
                     metadata = preset_index.get('metadata', {})
-                    with open(preset_index_path, 'w', encoding='utf-8') as f:
+                    with open(preset_index_path, 'w', encoding='utf-8', newline=LINE_ENDS) as f:
                         json.dump({'metadata': metadata} if metadata else {}, f, indent=2)
                     logger.info("Cleared preset_files.json (preserving metadata)")
                 except Exception as e:
@@ -3347,7 +3350,7 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
                             "name": game_name,
                             "folders": {}
                         }
-                        with open(preset_index_path, 'w', encoding='utf-8') as f:
+                        with open(preset_index_path, 'w', encoding='utf-8', newline=LINE_ENDS) as f:
                             json.dump(preset_index, f, indent=2)
                         logger.info(f"Cleared {clean_game_name} entry in preset_files.json")
                 except Exception as e:
@@ -3503,7 +3506,7 @@ def export_game_rules(multiworld, output_dir: str, filename_base: str, save_pres
             
             # Write updated index
             try:
-                with open(preset_index_path, 'w', encoding='utf-8') as f:
+                with open(preset_index_path, 'w', encoding='utf-8', newline=LINE_ENDS) as f:
                     json.dump(preset_index, f, indent=2)
                 logger.info(f"Updated preset_files.json with {len(preset_files)} files for {clean_game_name}/{filename_base}")
             except Exception as e:

@@ -491,14 +491,30 @@ describe('the all-maze rules.json names the maze lab\'s atlas', () => {
         expect(maskReport(stamped.report).atlas_warnings).toEqual(maskReport(raw.report).atlas_warnings);
     });
     it('the raw-compile paths are byte-equal to before (design-10 condition 4: measured at origin/main 06ff24b174)', () => {
+        // ⛓ maze-finished-promises: a finished maze room starts at its entrance now. With every start put back on the room's
+        //   first floor cell the bytes are the ones from before: nothing else moved.
+        const startsAsBefore = (rules) => {
+            const copy = structuredClone(rules);
+            let moved = 0;
+            for (const s of Object.values(copy.preset_sidecars['1'])) {
+                const p = s.playable_payload;
+                if (s.substrate !== 'maze' || !Array.isArray(p?.tiles)) continue;
+                const first = p.tiles.findIndex((t) => t !== 1);
+                const cell = { x: first % p.width, y: Math.floor(first / p.width) };
+                if (cell.x !== p.entrance.x || cell.y !== p.entrance.y) moved += 1;
+                p.entrance = cell;
+            }
+            expect(moved).toBeGreaterThan(0);
+            return copy;
+        };
         const raw = allMaze(w4Record(), { door: false });
         expect(raw.id).toBe('world-of-seed+mz');
         // ⛓ tile-d3-exit-pocket re-pin 0998442f… → b2e8b8de…: the W4 world holds the pack's mz_cross and mz_hub, whose
         //   exit pockets the repair carved open (slot_0 / exit_0 / exit_3 no longer False_; longestShortestPath moves)
-        expect(md5(bytesOf(raw.rules))).toBe('b2e8b8de090381cfa37c0a8a20554592');
+        expect(md5(bytesOf(startsAsBefore(raw.rules)))).toBe('b2e8b8de090381cfa37c0a8a20554592');
         const flash = raw.arm.bindings.adapterFns.rulesJsonOf(raw.arm.session, raw.arm.deps, { compileRegionAtlas });
         expect(flash.rules.region_atlas['1'].atlas_id).toBe('world-of-seed+mz');
         // ⛓ tile-d3-exit-pocket re-pin 0c504956… → 0414c8ad…: the same two repaired rooms, through the flash path
-        expect(md5(bytesOf(flash.rules))).toBe('0414c8ad4c80e3b6c214f293e603356b');
+        expect(md5(bytesOf(startsAsBefore(flash.rules)))).toBe('0414c8ad4c80e3b6c214f293e603356b');
     });
 });

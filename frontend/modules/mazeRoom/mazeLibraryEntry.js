@@ -502,6 +502,54 @@ export function instantiateTileGridLibraryEntryForSpecs(entry, ctx = {}, deps) {
     };
 }
 
+const FOUR_SIDES = [[0, -1], [-1, 0], [1, 0], [0, 1]]; // row-major, the order the projection scans a sub-region in
+
+/**
+ * ⛓ maze-ledge-arrival (⚖ the maintainer 2026-12-22) — WHERE A PLACED ATLAS ROOM IS ENTERED, once its arrival becomes an
+ * exit too (the driver's back-exit stands on it). The projection's arrival is a sub-region's first tile; if that tile is
+ * the last free one beside a WIRED exit, a player on that exit could only step onto another exit, so the nearest free
+ * tile that closes no wired exit is taken instead (equally near: the projection's own order, row by row). The search
+ * walks free floor only (no exit, obstacle or entry gate), so what the room's rules say doesn't change. An exit this
+ * world pruned is plain floor: it closes nothing and is not closed. The new arrival is never such an exit, nor an item.
+ *
+ * @param world         the room, its unused exits already pruned
+ * @param doorwayCells  Set of 'x,y': every exit tile the map gave the room, wired or not
+ * @returns {{x: number, y: number}|null} the arrival; null = it closes an exit and no other tile will do
+ */
+export function arrivalClosingNoExit(world, doorwayCells = new Set()) {
+    const key = (x, y) => `${x},${y}`;
+    const wired = new Set([...world.exits.values()].map((e) => key(e.x, e.y)));
+    // An entry gate is kept per cell AND direction ('x,y,dir'): a cell gated from any side is not free.
+    const entryGated = new Set([...(world.entryGates?.keys() ?? [])].map((k) => k.split(',').slice(0, 2).join(',')));
+    const free = (x, y) => x >= 0 && y >= 0 && x < world.width && y < world.height
+        && world.tiles[y * world.width + x] === 0 && !wired.has(key(x, y))
+        && !world.obstacles.has(key(x, y)) && !entryGated.has(key(x, y));
+    const closes = (at) => FOUR_SIDES.some(([dx, dy]) => {
+        const [ex, ey] = [at.x + dx, at.y + dy];
+        return wired.has(key(ex, ey)) && !FOUR_SIDES.some(([fx, fy]) => free(ex + fx, ey + fy)
+            && !(ex + fx === at.x && ey + fy === at.y));
+    });
+    const start = { x: world.entrance.x, y: world.entrance.y };
+    if (!closes(start)) return start;
+    const seen = new Set([key(start.x, start.y)]);
+    for (let ring = [start]; ring.length > 0;) {
+        const next = [];
+        for (const { x, y } of ring) {
+            for (const [dx, dy] of FOUR_SIDES) {
+                const k = key(x + dx, y + dy);
+                if (seen.has(k) || !free(x + dx, y + dy)) continue;
+                seen.add(k);
+                next.push({ x: x + dx, y: y + dy });
+            }
+        }
+        next.sort((a, b) => (a.y - b.y) || (a.x - b.x));
+        const pick = next.find((t) => !doorwayCells.has(key(t.x, t.y)) && !world.items.has(key(t.x, t.y)) && !closes(t));
+        if (pick) return pick;
+        ring = next;
+    }
+    return null;
+}
+
 /**
  * Requirement-aware sphere instantiate for a REGION-ATLAS entry
  * (CC/docs/plans/region-atlas-plan.md, Phase 6). The atlas analogue of
@@ -600,6 +648,18 @@ export function instantiateAtlasEntryForSpecs(entry, ctx = {}, deps) {
                 + 'world (a sphere cell has four sides) — its routing is dropped; the tile stays '
                 + 'walkable and keeps its gate',
         });
+    }
+
+    // Before the extraction, which walks from the arrival.
+    if (ctx.arrivalIsExit) {
+        const at = arrivalClosingNoExit(world, new Set(capturedExits.map((e) => `${e.x},${e.y}`)));
+        if (at === null) {
+            notes.push({
+                kind: 'arrival_closes_exit', region_id, tile: [world.entrance.x, world.entrance.y],
+                message: `"${entry.entry_id}" is entered at [${world.entrance.x},${world.entrance.y}], the last free `
+                    + 'tile beside one of its exits, and no other tile will do',
+            });
+        } else world.entrance = at;
     }
 
     const extracted = extract(world, { regionId: region_id });

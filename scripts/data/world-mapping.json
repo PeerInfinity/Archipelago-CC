@@ -12,7 +12,7 @@
   },
   "A Link to the Past": {
     "exporter_path": "exporter/games/official/alttp.py",
-    "exporter_size": 6306,
+    "exporter_size": 2547,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "A Link to the Past",
@@ -528,12 +528,12 @@
     "world_directory": "hylics2"
   },
   "Inscryption": {
-    "exporter_path": "exporter/games/official/inscryption.py",
-    "exporter_size": 8180,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Inscryption",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Inscryption.yaml",
     "world_directory": "inscryption"
@@ -792,12 +792,12 @@
     "world_directory": "osrs"
   },
   "Overcooked! 2": {
-    "exporter_path": "exporter/games/official/overcooked2.py",
-    "exporter_size": 29232,
+    "exporter_path": null,
+    "exporter_size": 0,
     "game_logic_path": null,
     "game_logic_size": 0,
     "game_name": "Overcooked! 2",
-    "has_custom_exporter": true,
+    "has_custom_exporter": false,
     "has_custom_game_logic": false,
     "template_file": "Overcooked! 2.yaml",
     "world_directory": "overcooked2"

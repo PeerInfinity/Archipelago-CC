@@ -279,7 +279,7 @@ it.each(['B', 'C'])('a Playback block with a recording: a click on %s is refused
     expect([ls._manualActionEntered, p.state.player_pos.x > 1, !!ls._delegatedAction]).toEqual([true, true, false]);
     click(to);
     run(30000);
-    expect(log).toEqual([`click A>${to} refused: notStarted`, 'walk A>B', 'handed over B', 'walk B>D', 'answered true']);
+    expect(log).toEqual([`click A>${to} refused: playingRoom`, 'walk A>B', 'handed over B', 'walk B>D', 'answered true']);
     expect(queueState()).toEqual(['D', 'completed', 2, false]);
 });
 

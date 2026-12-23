@@ -14,7 +14,8 @@
  * ⛔ Only `Has` (+ `count`), `HasAll`, `HasAny`, `And`, `Or`, `True_` and
  * `False_` compile. Every other rule kind, an AST `type` node, an unknown
  * argument or an item the manifest does not list is REFUSED BY NAME: a new rule
- * kind breaks every evaluator that does not know it, so the ROM never guesses.
+ * kind breaks every evaluator that does not know it, so the ROM never guesses. (`CanReachRegion` on a lock is written out as
+ * an item rule before it gets here: `reachedRegions.js`.)
  *
  * ── Encoding (postfix, one byte opcode, little-endian operands) ──
  *
@@ -49,9 +50,11 @@ export const COMPILED_RULE_KINDS = Object.freeze(['Has', 'HasAll', 'HasAny', 'An
 const HAS_ARGS = new Set(['item_name', 'count']);
 const LIST_ARGS = new Set(['items', 'item_names']);
 const LOGIC_ARGS = new Set(['rules']);
+const REGION_ARGS = new Set(['region_name']);
 
-function refuse(who, msg) {
-    throw new Error(`${who}: ${msg}`);
+/** `asks`: what of the rule does not compile, for a refusal in other words (`reachedRegions.js`). */
+function refuse(who, msg, asks = undefined) {
+    throw Object.assign(new Error(`${who}: ${msg}`), asks === undefined ? {} : { asks });
 }
 
 /**
@@ -80,7 +83,7 @@ export function clearanceRule(entry, who = 'clearanceRule') {
 
 function checkArgs(node, allowed, who) {
     for (const k of Object.keys(node.args ?? {})) {
-        if (!allowed.has(k)) refuse(who, `rule kind "${node.rule}" with argument "${k}" is not compiled`);
+        if (!allowed.has(k)) refuse(who, `rule kind "${node.rule}" with argument "${k}" is not compiled`, `${node.rule} with ${k}`);
     }
 }
 
@@ -98,12 +101,14 @@ function logicChildren(node) {
 
 /**
  * Walk a rule tree and call `visit(kind, payload)` in postfix order. The one
- * place the accepted vocabulary lives; compile and `ruleItemCounts` both walk it.
+ * place the accepted vocabulary lives; compile, `ruleItemCounts` and `reachedRegions.js` walk it. Only the last one takes
+ * `CanReachRegion` (`reached`): it writes it out, so no bytecode ever asks for a region.
  */
-function walk(node, who, visit) {
-    if (!node || typeof node !== 'object') refuse(who, 'rule is not an object');
+export function walkRule(node, who, visit, { reached = false } = {}) {
+    const walk = (child) => walkRule(child, who, visit, { reached });
+    if (!node || typeof node !== 'object') refuse(who, 'rule is not an object', String(node));
     if (node.rule === undefined) {
-        refuse(who, `rule node ${node.type !== undefined ? `of AST type "${node.type}"` : 'without a "rule" kind'} is not compiled`);
+        refuse(who, `rule node ${node.type !== undefined ? `of AST type "${node.type}"` : 'without a "rule" kind'} is not compiled`, String(node.type));
     }
     switch (node.rule) {
     case 'True_': visit('TRUE'); return;
@@ -111,9 +116,9 @@ function walk(node, who, visit) {
     case 'Has': {
         checkArgs(node, HAS_ARGS, who);
         const item = node.args?.item_name;
-        if (typeof item !== 'string' || item === '') refuse(who, 'Has without item_name');
+        if (typeof item !== 'string' || item === '') refuse(who, 'Has without item_name', 'Has without item_name');
         const count = node.args.count ?? 1;
-        if (!Number.isInteger(count) || count < 0 || count > 255) refuse(who, `Has(${item}) count ${count} is not 0..255`);
+        if (!Number.isInteger(count) || count < 0 || count > 255) refuse(who, `Has(${item}) count ${count} is not 0..255`, `Has(${item}) ${typeof count === 'object' ? 'with a count that is a rule' : `count ${count}`}`);
         visit('HAS', { item, count });
         return;
     }
@@ -121,9 +126,9 @@ function walk(node, who, visit) {
     case 'HasAny': {
         checkArgs(node, LIST_ARGS, who);
         const items = listItems(node);
-        if (!Array.isArray(items)) refuse(who, `${node.rule} items are not a list`);
+        if (!Array.isArray(items)) refuse(who, `${node.rule} items are not a list`, node.rule);
         for (const item of items) {
-            if (typeof item !== 'string' || item === '') refuse(who, `${node.rule} names a non-string item`);
+            if (typeof item !== 'string' || item === '') refuse(who, `${node.rule} names a non-string item`, node.rule);
             visit('HAS', { item, count: 1 });
         }
         visit(node.rule === 'HasAll' ? 'AND' : 'OR', { n: items.length });
@@ -133,12 +138,21 @@ function walk(node, who, visit) {
     case 'Or': {
         checkArgs(node, LOGIC_ARGS, who);
         const kids = logicChildren(node);
-        for (const k of kids) walk(k, who, visit);
+        for (const k of kids) walk(k);
         visit(node.rule === 'And' ? 'AND' : 'OR', { n: kids.length });
         return;
     }
+    case 'CanReachRegion':
+        if (reached) {
+            checkArgs(node, REGION_ARGS, who);
+            const region = node.args?.region_name;
+            if (typeof region !== 'string' || region === '') refuse(who, 'CanReachRegion without region_name', 'CanReachRegion without region_name');
+            visit('REACHED', { region });
+            return;
+        }
+        // falls through
     default:
-        refuse(who, `rule kind "${node.rule}" is not compiled (compiled: ${COMPILED_RULE_KINDS.join(', ')})`);
+        refuse(who, `rule kind "${node.rule}" is not compiled (compiled: ${COMPILED_RULE_KINDS.join(', ')})`, node.rule);
     }
 }
 
@@ -153,7 +167,7 @@ export function compileRule(rule, itemIdOf, who = 'compileRule', altIdOf = () =>
     let depth = 0;
     let maxDepth = 0;
     const push = () => { depth += 1; if (depth > maxDepth) maxDepth = depth; };
-    walk(rule, who, (kind, p) => {
+    walkRule(rule, who, (kind, p) => {
         if (kind === 'TRUE') { out.push(OP_TRUE); push(); return; }
         if (kind === 'FALSE') { out.push(OP_FALSE); push(); return; }
         if (kind === 'HAS') {
@@ -187,7 +201,7 @@ export function compileRule(rule, itemIdOf, who = 'compileRule', altIdOf = () =>
  * The exhaustive lattice the tests walk is counts 0..maxCount per item.
  */
 export function ruleItemCounts(rule, who = 'ruleItemCounts', into = new Map()) {
-    walk(rule, who, (kind, p) => {
+    walkRule(rule, who, (kind, p) => {
         if (kind === 'HAS') into.set(p.item, Math.max(into.get(p.item) ?? 0, p.count));
     });
     return into;

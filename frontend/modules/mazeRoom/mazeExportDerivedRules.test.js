@@ -14,6 +14,8 @@
  *
  * ⛓ EVERY CLAIM NAMES ITS MUTANT.
  */
+import { applyEditOp } from './mazeRoomEditor.js';
+import { ruleLockRefusal } from './mazeRuleLocks.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -374,7 +376,8 @@ describe('⛓⛓ D4 (lab-maze-export-worker; ⚖ the maintainer da13fd05, 49d38b
      * rooms turns this red — and owes the re-measure first: real arrivals, the stranding check and the never-looser
      * comparison (⚖ the maintainer 49d38b7b, with design-16's commitment).
      */
-    it('⛔ C3 guard: no committed priced room with a linked arrival exports without an earlier refusal', () => {
+    /** Every committed derived room whose editable copy is priced, `[region, library entry]`. */
+    const pricedRooms = () => {
         const rules = read('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json');
         const seen = new Set();
         const priced = [];
@@ -389,22 +392,65 @@ describe('⛓⛓ D4 (lab-maze-export-worker; ⚖ the maintainer da13fd05, 49d38b
                 if (exportVerdictsOf(copy.entry.payload).priced) priced.push([region, copy.entry]);
             }
         }
+        return priced;
+    };
+    // ⛓ the earlier refusals, by their own sentences: shared_world / rule_gate (the export's verdicts), or a floor the
+    //   derivation cannot read as one room (a split level world); through the lab, interior exits (E5) come first
+    const EARLIER = /cannot be exported: it carries .*(shared_world|rule_gate)|floor splits into more than one component/s;
+    const EARLIER_OR_INTERIOR = new RegExp(`cannot be exported: it carries interior exits|${EARLIER.source}`, 's');
+    /** The room, linked to a corridor: the derivation's refusal and the one of the lab's binding (null: it exports). */
+    const linkedRefusals = (entry) => {
+        const corridor = CORRIDOR();
+        const library = { ...libraryOf([entry.payload, corridor]), entries: [{ ...entry, entry_id: 'r0' }, libraryOf([entry.payload, corridor]).entries[1]] };
+        const overlay = { ...emptyMazeOverlay(), start: 1, links: [{ from: [0, entry.payload.exits[0].exit_id], to: [1, 'exit_0'], one_way: false }] };
+        return {
+            derived: refusalOf(() => rulesJsonOf(sessionOf(library, overlay), {}, { compileRegionAtlas })),
+            viaLab: refusalOf(() => mazeSetBindings({}).adapterFns.rulesJsonOf(sessionOf(library, overlay), {}, { compileRegionAtlas })),
+        };
+    };
+
+    it('⛔ C3 guard: no committed priced room with a linked arrival exports without an earlier refusal', () => {
+        const priced = pricedRooms();
         expect(priced).toHaveLength(27); // ⛓ measured at 6e7b2f3f62 (Phase 0 § 4)
-        // ⛓ the earlier refusals, by their own sentences: shared_world / rule_gate (the export's verdicts), or a floor the
-        //   derivation cannot read as one room (a split level world); through the lab, interior exits (E5) come first
-        const EARLIER = /cannot be exported: it carries .*(shared_world|rule_gate)|floor splits into more than one component/s;
-        const EARLIER_OR_INTERIOR = new RegExp(`cannot be exported: it carries interior exits|${EARLIER.source}`, 's');
-        const bind = mazeSetBindings({});
         for (const [region, entry] of priced) {
-            const corridor = CORRIDOR();
-            const rooms = [entry.payload, corridor];
-            const library = { ...libraryOf(rooms), entries: [{ ...entry, entry_id: 'r0' }, libraryOf(rooms).entries[1]] };
-            const overlay = { ...emptyMazeOverlay(), start: 1, links: [{ from: [0, entry.payload.exits[0].exit_id], to: [1, 'exit_0'], one_way: false }] };
-            const derived = refusalOf(() => rulesJsonOf(sessionOf(library, overlay), {}, { compileRegionAtlas }));
+            const { derived, viaLab } = linkedRefusals(entry);
             expect(derived, `${region}: derivation`).toMatch(EARLIER);
-            const viaLab = refusalOf(() => bind.adapterFns.rulesJsonOf(sessionOf(library, overlay), {}, { compileRegionAtlas }));
             expect(viaLab, `${region}: the lab's binding`).toMatch(EARLIER_OR_INTERIOR);
         }
+    });
+
+    /**
+     * ⛓ F8 lab-maze-rule-locks — the same rooms after "Lock with a rule" changed their locks: a changed rule lets none of them
+     * out. A room that exports unchanged is the guard's above, so it is left out here by that check, not by its name.
+     * ⛔ MUTANT: `shared_world` lifted from the verdicts → a counted room exports once its locks ask for one key: red.
+     */
+    it('⛔ C3 guard, changed locks: a priced room the export refuses is still refused after its locks were changed', () => {
+        const RULES = { 'one key': { rule: 'Has', args: { item_name: 'row key' } }, 'always open': { rule: 'True_' } };
+        const seen = { changed: 0, uncounted: 0 };
+        for (const [region, entry] of pricedRooms()) {
+            const unchanged = linkedRefusals(entry);
+            const counted = exportVerdictsOf(entry.payload).refusals.some((f) => f.feature === 'rule_gate');
+            for (const [what, rule] of Object.entries(RULES)) {
+                const world = deserializeMazeWorld(clone(entry.payload));
+                const done = new Set();
+                for (const [key, id] of world.obstacles) {
+                    const [x, y] = key.split(',').map(Number);
+                    if (done.has(id) || ruleLockRefusal(world, x, y) !== null) continue;
+                    done.add(id);
+                    expect(applyEditOp(world, { op: 'setRuleLock', x, y, rule, all: true }).ok, `${region} ${key}`).toBe(true);
+                }
+                if (done.size === 0) continue;
+                seen.changed += 1;
+                const payload = { ...clone(entry.payload), obstacleLib: clone(world.obstacleLib) };
+                if (counted && !exportVerdictsOf(payload).refusals.some((f) => f.feature === 'rule_gate')) seen.uncounted += 1;
+                const now = linkedRefusals({ ...entry, payload });
+                if (unchanged.derived !== null) expect(now.derived, `${region}, ${what}: derivation`).toMatch(EARLIER);
+                if (unchanged.viaLab !== null) expect(now.viaLab, `${region}, ${what}: the lab's binding`).toMatch(EARLIER_OR_INTERIOR);
+            }
+        }
+        // ⛓ not vacuous: locks were changed, and in some rooms the change took away the reason that was the lock's own
+        expect(seen.changed).toBeGreaterThan(0);
+        expect(seen.uncounted).toBeGreaterThan(0);
     });
 });
 
