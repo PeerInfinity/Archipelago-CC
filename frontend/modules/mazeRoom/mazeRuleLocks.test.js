@@ -243,6 +243,38 @@ describe('locks the tool refuses, by property', () => {
     });
 });
 
+describe('a hand rule on a lock (its `covers` names the record)', () => {
+    const BUTTON = { buttons: [{ x: 2, y: 2, id: 'b' }], buttonLib: { b: { kind: 'button', holds: 'sw_A0' } } };
+    const handRule = (id, n = 0) => ({ id: `h${n}`, at: { x: 4, y: 2 - n }, opens_from: null, covers: [{ lib: 'obstacleLib', id }], rule: has('a') });
+    /** The room as a CLOSE writes it: its hand rules are the set's, untouched by an edit of the room. */
+    const verdicts = (w, ...ids) => exportVerdictsOf({ ...serializeMazeLevel(w), hand_rules: ids.map(handRule) });
+    const refused = (w, ...ids) => verdicts(w, ...ids).refusals.map((f) => f.feature);
+
+    it('one tile of a covered lock changed: that tile is not covered, so the export is refused by name until a hand rule covers it too', () => {
+        for (const rule of [has('b'), has('b', 2)]) {
+            const w = load(PAYLOAD({ clear_rule: has('a', 2) }, BUTTON));
+            expect(refused(w, 'M')).toEqual([]);
+            ok(w, set(4, 1, rule));
+            expect(refused(w, 'M')).toEqual(['rule_gate']);
+            expect(refused(w, 'M', 'rule_lock_1')).toEqual([]);
+            expect(verdicts(w, 'M', 'rule_lock_1').hand.used).toContain('h0'); // the others are still the first one's
+        }
+        const all = load(PAYLOAD({ clear_rule: has('a', 2) }, BUTTON));
+        ok(all, set(4, 1, has('b', 2), { all: true }));
+        expect(refused(all, 'M')).toEqual([]); // the record itself changed, and stays covered
+    });
+
+    it('the covered lock itself gone with its last tile: the export is refused, and names the hand rule', () => {
+        const w = load(EMPTY(BUTTON));
+        ok(w, set(4, 1, has('a', 2)));
+        expect(refused(w, 'rule_lock_1')).toEqual([]);
+        ok(w, { op: 'clearEntity', x: 4, y: 1, thingsFirst: true });
+        const [only, ...more] = verdicts(w, 'rule_lock_1').refusals;
+        expect([only.feature, more]).toEqual(['hand_rules', []]);
+        expect(only.detail).toContain('hand rule "h0" covers {"lib":"obstacleLib","id":"rule_lock_1"}, which the room does not hold');
+    });
+});
+
 describe('with copy, paste, erase and UNDO', () => {
     const session = (p) => createEditSession(mazeEditAdapter, load(p));
     const paste = (s, x, y) => s.apply(rectPasteOps(mazeEditAdapter, s.record(), rectCopy(mazeEditAdapter, s.record(), { x: 4, y: 1, w: 1, h: 1 }), x, y));

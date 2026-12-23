@@ -1517,6 +1517,7 @@ export function main() {
         };
         // ⛓ the shared editor reads a count of 1.5 as 1, and keeps the last JSON it could read: what is on the screen decides
         const read = () => {
+            if (current() === null) return; // the room went while a field had the focus: its `change` comes afterwards
             const badCount = [...editorBox.querySelectorAll('input[type="number"]')].some((i) => !/^\d+$/.test(i.value) || Number(i.value) < 1);
             const badText = [...editorBox.querySelectorAll('textarea')].some((a) => { try { return typeof JSON.parse(a.value)?.rule !== 'string'; } catch { return true; } });
             tool.unread = badText ? RULE_LOCK_TEXTS.otherKind() : badCount ? RULE_LOCK_TEXTS.badCount() : null;
@@ -4706,7 +4707,7 @@ export function main() {
             });
             return b;
         });
-        renderFeatureBox($('labSetFeatureTools'), setFeature, () => setRoomSess.record(), (op) => setRoomSess.apply(op),
+        renderFeatureBox($('labSetFeatureTools'), setFeature, () => setRoomSess?.record() ?? null, (op) => setRoomSess.apply(op),
             { ruleBox: $('labSetRuleLockForm'), alone: false });
         renderHandRuleBox(); // ⛓ F7
         const tools = $('labSetTools');

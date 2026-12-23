@@ -182,6 +182,25 @@ const testSet = (tc) => inMazeLab(tc, {
   arm('ruleLock');
   clickCell(LOCK.x, LOCK.y);
   tc.assertEqual('…has the lock with its rule', 'Wand', form.item()?.value);
+
+  // ── a set load is not refused by a changed rule, and a field that had the focus says nothing to a room that is gone ──
+  // ⛓ typed as a person types: only then does the browser send the field's `change` when the field goes away
+  form.item().focus();
+  form.item().select();
+  doc().execCommand('insertText', false, 'Bow');
+  tc.assertEqual('…typed into the field', 'Bow', form.item().value);
+  const view = doc().defaultView;
+  const thrown = [];
+  const note = (e) => thrown.push(e.message);
+  view.addEventListener('error', note);
+  try {
+    if (!await paste(kept, 'the set loaded again over the changed rule')) return;
+    tc.assertEqual('…closes the room, without an error', JSON.stringify([null, []]), JSON.stringify([view.__mazeLab.set.openRoom ?? null, thrown]));
+  } finally { view.removeEventListener('error', note); }
+  if (!await openRoom('after the load')) return;
+  arm('ruleLock');
+  clickCell(LOCK.x, LOCK.y);
+  tc.assertEqual('…and the room opened again has the saved rule', 'Wand', form.item()?.value);
   await closeRoom('unchanged');
 });
 
