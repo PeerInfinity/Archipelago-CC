@@ -991,6 +991,12 @@
             "_comment": "Content sets S2: a maze region's thing (not an AP check) on the committed meta_trial world. Walked onto with key presses: its name and lines show under the canvas and content:thingExamined is published; the player walks on and back (read again); drawn only where seen and not under the player; no location checked. No batch claims the category, so it rides `fast`."
         },
         {
+            "id": "maze-refused-check",
+            "enabled": true,
+            "category": "Maze things",
+            "_comment": "walker-refused-check (⚖ the maintainer 2026-12-22). A committed world (seedling_atlas_sphere), offline, Loop mode off, JS view. In a room logic can't reach yet the real Step button walks onto its one check and the real state manager refuses it; the other items come in; Step again, with no Reset, steps off and on and the check is given. Before the slice the walk never tried it again. No batch claims the category, so it rides `fast` (on push)."
+        },
+        {
             "id": "seedling-atlas-sphere-placed-region",
             "enabled": true,
             "category": "Seedling atlas maze",

@@ -198,6 +198,7 @@ import './modules/tests/testCases/newLoopResetsTests.js';
 import './modules/tests/testCases/mazeTileArtTests.js';
 import './modules/tests/testCases/mazeRoomPanelTests.js';
 import './modules/tests/testCases/mazeThingTests.js';
+import './modules/tests/testCases/mazeRefusedCheckTests.js';
 import './modules/tests/testCases/mazeBlockModeTests.js';
 import './modules/tests/testCases/manaDepletionFlagTests.js';
 import './modules/tests/testCases/seedlingAtlasMazeTests.js';
