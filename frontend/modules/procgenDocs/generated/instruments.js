@@ -12214,7 +12214,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "Seedling ARRIVAL INSIDE A SOLID → its WAY OUT (fidelity wave 6 ARRIVAL; ⚖ the user: no swing from inside) — the player enters level 0 through L12's `teleporter@0,80`, whose landing (288,176) is INSIDE `breakablerock@288,176` while its saved flag holds (the out-of-order arrival; the sweep's #2, `arrival-solid-edges.j…",
+            "oneLiner": "Seedling ARRIVAL INSIDE A SOLID → its WAY OUT (fidelity wave 6 ARRIVAL; ⚖ the user: no swing from inside) — the player enters level 0 through L1's `teleporter@64,112`, whose landing (80,112) is INSIDE `breakablerock@80,112` while its saved flag holds (the out-of-order arrival, `arrival-solid-edges.json`; until slice…",
             "path": "scripts/procgen/probe-seedling-arrival-escape.mjs"
         },
         {
@@ -15729,7 +15729,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "Seedling's L0 WAY UP to `out_teleporter_240_0` (tile [15,0], the L89 door), ON THE GAME (slice rules-l0-tighter-probe): can the player reach it from `level_0__r7c6` or `level_0__r11c19` WITHOUT the Feather?",
+            "oneLiner": "Seedling's L0 WAY UP to `out_teleporter_240_0` (tile [15,0], the L89 door), ON THE GAME (slice rules-l0-tighter-probe): can the player reach it from `level_0__r7c6` or `level_0__r11c18` WITHOUT the Feather?",
             "path": "scripts/procgen/probe-seedling-l0-tighter.mjs"
         },
         {

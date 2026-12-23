@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /**
  * Seedling ARRIVAL INSIDE A SOLID → its WAY OUT (fidelity wave 6 ARRIVAL; ⚖ the user: no swing from inside) — the
- * player enters level 0 through L12's `teleporter@0,80`, whose landing (288,176) is INSIDE `breakablerock@288,176`
- * while its saved flag holds (the out-of-order arrival; the sweep's #2, `arrival-solid-edges.json`). The solver
+ * player enters level 0 through L1's `teleporter@64,112`, whose landing (80,112) is INSIDE `breakablerock@80,112`
+ * while its saved flag holds (the out-of-order arrival, `arrival-solid-edges.json`; until slice rules-l0-rock-west
+ * moved that rock one tile left, this probe used L12's door and `breakablerock@288,176`). The solver
  * refuses `arrival-inside-solid` with a `wayOut`; the runtime surfaces it by NAME, and the Playback Bot takes the
  * EXISTING Restart step (`procgenCore/restartRoute.js`, §5.29's) when the slot declares `return_to_menu`, then
  * routes on AROUND that entrance (the refusal's other arrivals). `seedling_playthrough` by `?rules=`, headless
  * logic-only, under the box lock; every session on a FRESH page.
  *
  *   W / J  (wasm / JS — the same rows):
- *     1. the new game; an AP move into `level_12__r0c19`, then the crossing `level_12__r0c19 -> level_0__r11c19`
- *        (the binding's arrival puts the game at the landing, (288,176), inside the rock);
+ *     1. the new game; an AP move into `level_1`, then the crossing `level_1 -> level_0__r6c5` (the binding's
+ *        arrival puts the game at the landing, (80,112), inside the rock);
  *     2. the bot is asked the landing room's back door (`walkToExit`, no route asked — from here AP reachability
  *        leaves the sphere queue no walk at all, so §5.29's planner would Restart before any solve): the leg is
  *        refused `arrival-inside-solid` (the controller's `lastObstacle`, with a Restart in its `wayOut`);
@@ -47,14 +48,16 @@ argvHelp(import.meta.url);
 
 /** The preset, by its rules file (served path relative to `frontend/`). */
 export const RULES_PATH = './presets/seedling_playthrough/AP_1/AP_1_rules.json';
-/** The edge under test: L12's `teleporter@0,80` into level 0, landing at (288,176) inside the rock. */
-export const VIA = 'level_12__r0c19';
-export const INTO = 'level_0__r11c19';
+/** The edge under test: L1's `teleporter@64,112` into level 0, landing at (80,112) inside the rock. */
+/** The level `VIA` is a region of. */
+export const VIA_LEVEL = 1;
+export const VIA = 'level_1';
+export const INTO = 'level_0__r6c5';
 export const ENTRANCE = `${VIA} -> ${INTO}`;
-/** The leg asked from inside: the landing room's back door to L12 (`teleporter@304,176`, rule `True`). */
+/** The leg asked from inside: the landing room's back door to L1 (`teleporter@80,96`, rule `True`). */
 export const BACK = `${INTO} -> ${VIA}`;
-export const LANDING = Object.freeze({ level: 0, x: 288, y: 176 });
-export const SOLID = 'breakablerock@288,176';
+export const LANDING = Object.freeze({ level: 0, x: 80, y: 112 });
+export const SOLID = 'breakablerock@80,112';
 /** The JS runtime's page (`flashPanelUI.JS_RUNTIME_PAGE`'s file name). */
 const JS_PAGE = 'jsRuntime.html';
 
@@ -187,7 +190,7 @@ async function main() {
                 return true;
             }), 20000);
 
-            // 1. THE NEW GAME, then IN THROUGH L12's DOOR (two AP moves; the binding's arrivals teleport the game).
+            // 1. THE NEW GAME, then IN THROUGH L1's DOOR (two AP moves; the binding's arrivals teleport the game).
             await settledAt((s) => s.binding?.region === START && s.game.level === 0 && s.game.x !== null,
                 'the new game stands in the start region', 60000);
             await page.waitForTimeout(1500);
@@ -201,7 +204,7 @@ async function main() {
             check(`${S}: the page's rules carry return_to_menu ${FLAG_ON ? 'ON' : 'ABSENT'}`, FLAG_ON ? flagSeen === true : flagSeen === null,
                 JSON.stringify(flagSeen));
             await regionMove(START, VIA, null);
-            await settledAt((s) => s.region === VIA && s.game.level === 12, `the player in ${VIA}`, 30000);
+            await settledAt((s) => s.region === VIA && s.game.level === VIA_LEVEL, `the player in ${VIA}`, 30000);
             await page.waitForTimeout(1000);
             await regionMove(VIA, INTO, ENTRANCE);
             const inside = await settledAt((s) => s.region === INTO && s.binding.region === INTO && s.game.level === LANDING.level

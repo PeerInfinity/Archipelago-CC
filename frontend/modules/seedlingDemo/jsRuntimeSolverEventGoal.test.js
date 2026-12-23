@@ -63,7 +63,7 @@ describe('⛓ EVENT GOALS — the census: every playthrough event is a clear-tag
     });
 
     it.each([
-        ['flag:L0:1', 'break'],
+        ['flag:L0:4', 'break'],
         ['flag:L12:4', 'keylock'],
         ['flag:L24:0', 'burn'],
         ['flag:L71:2', 'touch'],

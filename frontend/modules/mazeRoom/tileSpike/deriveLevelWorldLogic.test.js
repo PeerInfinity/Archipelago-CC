@@ -255,7 +255,8 @@ describe('L0 + L13–L20 — the doors and the second level world', () => {
                 unreached: [...RESTORED_REGIONS, ...RING2_WEAPON_GATED, ...SPHERE01_WEAPON_GATED, ...SPHERE45_WEAPON_GATED,
                     ...SPHERE53_WEAPON_GATED, ...SPHERE56_WEAPON_GATED, ...SPHERE8_WEAPON_GATED, ...SPHERE85_WEAPON_GATED,
                     ...SPHERE910_WEAPON_GATED, ...SPHERE102_WEAPON_GATED, ...SPHERE116_WEAPON_GATED, ...SPHERE122_WEAPON_GATED, ...UNENTERED].sort(),
-                unchecked: ['L0 flag 1: breakablerock@288,176 cleared', 'L0 flag 4: breakablerock@80,112 cleared',
+                // ⛓ rules-l0-rock-west: - L0 flag 1 (its rock stands beside L12's landing now, r11c18, and has no event)
+                unchecked: ['L0 flag 4: breakablerock@80,112 cleared',
                     'L101 flag 0: lightpole@144,64 cleared',
                     // ⛓ rules-near-side-fixes: the two event CREDITS cost the Ghost Spear, which this inventory lacks (+ L60's below)
                     'L101 flag 0: lightpole@144,64 cleared (from level_101__r4c9)',

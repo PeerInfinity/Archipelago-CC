@@ -37,11 +37,13 @@ const GEN = readJson('../../presets/seedling_generated_room/AP_1/AP_1_rules.json
 const MAP = readJson('../flashPanel/atlases/seedling-map.json');
 const PT = readJson('../../presets/seedling_playthrough/AP_1/AP_1_rules.json');
 // the L0 rock, as `jsRuntimeSave.test.js` walks it (the shipped playthrough's event record)
-const ROCK = runtimeEventsOf(PT).events.find((e) => e.eventId === 'flag:L0:1');
+const ROCK = runtimeEventsOf(PT).events.find((e) => e.eventId === 'flag:L0:4');
 const ROCK_ROOM = PT.preset_sidecars['1'][ROCK.side].playable_payload;
 const ROCK_GOAL = atlasEventGoal(ROCK, ROCK_ROOM.level);
-// another L0 rock, still standing once the first is broken
-const NEXT_GOAL = atlasEventGoal(runtimeEventsOf(PT).events.find((e) => e.eventId === 'flag:L0:4'), 0);
+// another L0 rock, still standing once the first is broken; written here, because the rules have no event for it (slice
+// rules-l0-rock-west) and the page plays the raw map, where it stands at (288,176)
+const NEXT_GOAL = atlasEventGoal({ ...ROCK, eventId: 'flag:L0:1', location: 'L0 flag 1: breakablerock@288,176 cleared', tag: 1,
+    obstacle: { ...ROCK.obstacle, tag: 1, x: 288, y: 176 } }, 0);
 const ROCK_SPAWN = ROCK_ROOM.exits.find((x) => x.entrance_spawn).entrance_spawn;
 const START = [0, 80, 128];   // `Main.as:51`
 
@@ -176,7 +178,7 @@ describe('⛓⛓ seedling-checkpoint-core — the arrival checkpoint', () => {
         const requestDigest = (r) => digestOfText(canonicalDigestText(solveRequestIdentity(r)));
         const at = [ROCK_ROOM.level, ROCK_SPAWN.x, ROCK_SPAWN.y];
 
-        // the page already carries a level-12 clear; the run then breaks the L0 rock, so the game's own list ends in 0:1
+        // the page already carries a level-12 clear; the run then breaks the L0 rock, so the game's own list ends in 0:4
         const a = vanillaPage(at);
         a.queueItems([flag('hasFire')]);
         a.tick();
@@ -189,10 +191,10 @@ describe('⛓⛓ seedling-checkpoint-core — the arrival checkpoint', () => {
         a.playback.stop();
         a.queueItems([teleport(at)]);
         a.tick();
-        const played = [{ level: 12, tag: 3 }, { level: 0, tag: 1 }];
+        const played = [{ level: 12, tag: 3 }, { level: 0, tag: 4 }];
         expect(a.session.staging.persistence, 'the game lists them as it cleared them').toEqual(played);
         const cp = a.exportCheckpoint();
-        expect(cp.carried, 'the checkpoint lists them sorted').toEqual([[0, 1], [12, 3]]);
+        expect(cp.carried, 'the checkpoint lists them sorted').toEqual([[0, 4], [12, 3]]);
         expect(a.session.staging.persistence, 'hashing reorders nothing the run uses').toEqual(played);
 
         // the first request from that arrival, on a page whose arrival staged the same two clears in the PLAYED order
@@ -203,7 +205,7 @@ describe('⛓⛓ seedling-checkpoint-core — the arrival checkpoint', () => {
             expect(rt.restoreCheckpoint(reloaded({ ...cp, carried }))).toMatchObject({ ok: true });
             return rt;
         };
-        const live = arriveWith([[12, 3], [0, 1]]);
+        const live = arriveWith([[12, 3], [0, 4]]);
         expect(live.session.staging).toEqual(a.session.staging);
         const recorded = askNext(live);
         expect(recorded.staging.persistence).toEqual(played);
@@ -238,7 +240,7 @@ describe('⛓⛓ seedling-checkpoint-core — the arrival checkpoint', () => {
         expect(b.playback.walkTo(ROCK_GOAL)).toEqual({ ok: true });
         b.playback.play();
         for (let t = 0; t < 4000 && ![WALK_STATES.DONE, WALK_STATES.FAILED].includes(b.playback.state); t += 1) b.tick();
-        expect(JSON.parse(b.game.botStatus()).persistence_cleared).toContainEqual({ level: 0, tag: 1 });
+        expect(JSON.parse(b.game.botStatus()).persistence_cleared).toContainEqual({ level: 0, tag: 4 });
         b.playback.stop();
         // (Fire is a HOST delivery: it stays, RE2's `reseatHostDeliveries` — the next row)
         expect(b.restoreCheckpoint(reloaded(cp)).ok).toBe(true);

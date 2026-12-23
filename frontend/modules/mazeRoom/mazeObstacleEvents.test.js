@@ -242,11 +242,11 @@ describe('what is not reported', () => {
         expect(obstacleEventsOpened(world, s, { ...s, turn: 1 })).toEqual([]);
     });
 
-    it('a struck rock the player only walks over (L0 flag 1, landed on from level 12\'s stairs)', () => {
-        const { world } = PLACES.get(eventNamed('L0 flag 1:').name);
+    it('a struck rock the player only walks over (L0 flag 4, landed on from level 1\'s door)', () => {
+        const { world } = PLACES.get(eventNamed('L0 flag 4:').name);
         const on = createState(world);
-        on.player_pos = { x: 18, y: 11 };
-        const off = { ...on, player_pos: { x: 17, y: 11 } };
+        on.player_pos = { x: 5, y: 7 };
+        const off = { ...on, player_pos: { x: 5, y: 8 } };
         expect(obstacleEventsOpened(world, off, on)).toEqual([]);
         expect(obstacleEventsOpened(world, on, off)).toEqual([]);
     });

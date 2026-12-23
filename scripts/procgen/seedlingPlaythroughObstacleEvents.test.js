@@ -1,6 +1,6 @@
 /**
  * ⛓ RULES obstacle-events — the playthrough's saved-obstacle EVENTS, end to end: the census the generator
- * runs over the delivered set agrees with the fidelity fixture; the committed rules carry exactly the
+ * runs over the delivered set agrees with the fidelity fixture (but the rock the delivery moved); the committed rules carry exactly the
  * events and gates a fresh derivation gives; the L0↔L1 binding is charged its rock; and the seed-1 export
  * (world_generator → Generate.py) carries every event field back.
  */
@@ -15,12 +15,18 @@ import {
     buildPlaythroughAtlas, playthroughEncounterLocks, playthroughButtonEvents, playthroughInRoomPoleEvents, playthroughLockEvents, playthroughObstacleEvents, playthroughRopeEvents, playthroughTalkEvents, pocketDoorsCharged, doorwaysBesideLanding,
     withEventGates, creditedRockEvents,
 } from './make-seedling-playthrough-rules.mjs';
+import { PATCH_L0_ROCK_WEST } from '../../frontend/modules/seedlingDemo/seedlingSetPatches.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (p) => JSON.parse(readFileSync(join(REPO, p), 'utf8'));
 const RULES = read('frontend/presets/seedling_playthrough/AP_1/AP_1_rules.json');
 const EXPORT = read('frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json');
-const FIXTURE = read('frontend/modules/seedlingDemo/fixtures/arrival-solid-edges.json');
+// ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): fidelity's census is of the raw map. The delivered set moves one of its
+//   solids off the landing (L0's east rock), so that solid's row and edge are left out here, read off the patch itself.
+const RAW_CENSUS = read('frontend/modules/seedlingDemo/fixtures/arrival-solid-edges.json');
+const MOVED_SOLID = { level: PATCH_L0_ROCK_WEST.level, id: `${PATCH_L0_ROCK_WEST.match.type}@${PATCH_L0_ROCK_WEST.match.x},${PATCH_L0_ROCK_WEST.match.y}` };
+const stays = (r) => !(r.flag.level === MOVED_SOLID.level && r.solid === MOVED_SOLID.id);
+const FIXTURE = { rows: RAW_CENSUS.rows.filter(stays), edges: RAW_CENSUS.edges.filter(stays) };
 const FIELDS = ['event_id', 'event_kind', 'obstacle', 'action', 'side', 'across'];
 
 const eventsOf = (rules) => Object.entries(rules.regions['1']).flatMap(([region, r]) => r.locations
@@ -56,8 +62,9 @@ beforeAll(() => {
 }, 180_000);
 
 describe('the playthrough\'s obstacle events', () => {
-    it('the generator\'s census (the delivered set) is the fidelity fixture\'s, row for row', () => {
+    it('the generator\'s census (the delivered set) is the fidelity fixture\'s, row for row, but the rock the delivery moved', () => {
         const key = (r) => `${r.landing.from}|${r.landing.door}|${r.solid}|${r.flag.level}:${r.flag.tag}`;
+        expect([RAW_CENSUS.rows.length - FIXTURE.rows.length, RAW_CENSUS.edges.length - FIXTURE.edges.length]).toEqual([1, 1]);
         const fromRules = derived.events.map((e) => e.fields.event_id).sort();
         expect(fromRules).toEqual([...new Set(FIXTURE.rows.map((r) => `flag:L${r.flag.level}:${r.flag.tag}`))].sort());
         expect(derived.exitGates.length).toBe(new Set(FIXTURE.rows.map(key).map((k) => k.split('|').slice(0, 2).join('|'))).size);
