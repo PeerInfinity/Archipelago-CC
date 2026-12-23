@@ -112,6 +112,7 @@ import { checkSubstrateIds, loadPipelineSubstrates } from './registerPipelineSub
 
 import { growSpheres, buildRulesJson, getRegionExits, compactSphereTree } from
     '../../frontend/modules/procgenPipeline/procgenPipelineEngine.js';
+import { recordedRoomSettingsOf } from '../../frontend/modules/procgenPipeline/openedRooms.js';
 import { planSpheres, computeItemSpheres, compareSpheresToPlan } from
     '../../frontend/modules/procgenPipeline/spherePlanner.js';
 import { DEFAULT_ITEMS } from
@@ -438,6 +439,7 @@ export async function build(config, { log = () => {} } = {}) {
             // Compact abstract tree (no grid) for sphere-append from a bare
             // rules.json — kept in parity with the panel/CLI stepCompile path.
             sphere_tree: compactSphereTree(tree),
+            ...recordedRoomSettingsOf(tree.nodes, { ...config, regionParams }),
         },
     });
 

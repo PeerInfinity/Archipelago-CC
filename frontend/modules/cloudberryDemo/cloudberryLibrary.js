@@ -35,7 +35,7 @@ import {
     planCloudberryLevel,
 } from './cloudberryZonePlan.js';
 import {
-    cloudberryGenerator, cloudberryRefusalMessage, ensureCloudberryLevel, lookupCloudberryLevel,
+    cloudberryGameIsLoaded, cloudberryGenerator, cloudberryRefusalMessage, ensureCloudberryLevel, lookupCloudberryLevel,
     settleCloudberryFailure, takeSettledCloudberryFailure,
 } from './cloudberryGeneration.js';
 import {
@@ -498,6 +498,10 @@ export function createCloudberrySubstrateEntry({ id = CLOUDBERRY_SUBSTRATE_ID, l
         buildRegionParams: buildCloudberryRegionParams,
         renderProcgenParams: renderCloudberryProcgenParams,
         procgenParamsFromPayload: cloudberryProcgenParamsFromPayload,
+        roomSettingsIn: 'regionParams',
+        // ⚖ the maintainer 2026-12-23: said before a sphere is appended to a world with these rooms
+        appendNeeds: () => (cloudberryGameIsLoaded() ? null : 'This world has Cloudberry Kingdom rooms, and new ones '
+            + 'need the game. Load your Cloudberry build in the Cloudberry Kingdom panel, then press Append sphere again.'),
     });
 }
 

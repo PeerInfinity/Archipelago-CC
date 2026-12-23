@@ -673,6 +673,12 @@
             "category": "Maze block modes"
         },
         {
+            "id": "maze-playback-leaves-into-another-game",
+            "enabled": true,
+            "category": "Maze block modes",
+            "_comment": "recordings-exit-step1: the exit leads to an Omsi room, so the maze panel loads nothing: the playback ends with the room all the same, and the rest is dropped (normal and Instant). Rides `fast`."
+        },
+        {
             "id": "maze-parked-live-drain",
             "enabled": true,
             "category": "Maze block modes"
@@ -839,6 +845,30 @@
             "enabled": true,
             "category": "Maze crossing gate",
             "_comment": "maze-record-exit1: the same world: a Bot block walks the first maze into the second, on Record; key presses walk it to its door and it is saved with those steps. Loads its own rules, sets its own settings, removes what it saved. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-playback-leaves-by-its-last-step",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "recordings-exit-step1: the same world, Loop mode on: the first room is recorded by key presses, the step onto the exit included, and in the next loop the recording plays and leaves by it. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
+        },
+        {
+            "id": "maze-playback-stops-before-the-exit",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "recordings-exit-step1: the same world, Loop mode on: a recording that runs into a wall: the Loops panel says so, the room stays on Playback, the Start button changes nothing, key presses walk out and the queue goes on. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
+        },
+        {
+            "id": "maze-playback-record-next-time",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "recordings-exit-step1: the same world, Loop mode on: the same stop: the button \"Record next time\" goes and comes back with the NES view; pressed, this visit is not saved and the next one is. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
+        },
+        {
+            "id": "maze-record-left-by-a-walk",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "recordings-exit-step1: the same world, Loop mode on: two real key presses on Record, then the maze walks out by itself: saved whole, the green line says Recording, and the recording plays and leaves. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
         },
         {
             "id": "maze-bot-moved-by-panel",
@@ -2681,6 +2711,18 @@
             "enabled": true,
             "category": "procgenPipeline",
             "_comment": "pack-world-import (the maintainer, 2026-12-22): a finished world with rooms of the Demo Maze Pack is loaded and compiled; Append sphere asks for the pack and changes nothing; ticked, Append works, and the player takes a step in the grown world. Runs in fast."
+        },
+        {
+            "id": "procgen-pipeline-append-keeps-the-world",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "append-keeps-world (the maintainer, 2026-12-23): a finished world with two rooms swapped by hand is loaded; Append sphere says why it doesn't fit, and the world and the button stay; without the swap, Append works. Runs in fast."
+        },
+        {
+            "id": "procgen-pipeline-opens-a-finished-seedling-world",
+            "enabled": true,
+            "category": "procgenPipeline",
+            "_comment": "open-zone-rooms (the maintainer, 2026-12-23): the committed seedling_atlas_host file is loaded and compiled on the page; Append sphere and step 3's kind menu each show their sentence, the world stays as it was, and the menu shows the old kind again. Runs in fast."
         },
         {
             "id": "procgen-pipeline-lab-pages-report-the-opening",

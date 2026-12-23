@@ -91,7 +91,7 @@ const PUBLISHERS = {
     gameState: ['gameState:regionChanged', 'gameState:loopReset', 'gameState:manaChanged'],
     loops: ['loops:substrateActionBegan', 'loops:actionRefused', 'loopState:botWalkFailed', 'loopState:loopReset', 'loopState:queueCompleted',
         'loopState:actionCompleted', 'loopState:manualEntered', 'loopState:pauseStateChanged', 'loopState:queuePausedUntilReset'],
-    mazeRoom: ['loops:substrateActionCompleted', PLAYBACK_WALK_FAILED_EVENT],
+    mazeRoom: ['loops:substrateActionCompleted', 'loops:canRecordChanged', PLAYBACK_WALK_FAILED_EVENT],
     playbackBot: ['playbackBot:loopRunFailed'],
 };
 const count = (event) => heard.filter(([e]) => e === event).length;
@@ -763,7 +763,7 @@ describe('the Loops queue by itself', () => {
 });
 
 describe('a recorded walk (a Playback block)', () => {
-    const RECORDING = { actions: Array.from({ length: 6 }, () => moveEntry('E')), departureExitId: 'S-E' };
+    const RECORDING = { actions: Array.from({ length: 7 }, () => moveEntry('E')), departureExitId: 'S-E' };
     beforeEach(() => {
         vi.spyOn(loops, '_captureShapeForRegion').mockReturnValue('fine');
         vi.spyOn(loops, '_lookupBoundRecording').mockImplementation((r) => (r === 'S' ? RECORDING : null));
@@ -810,6 +810,51 @@ describe('a recorded walk (a Playback block)', () => {
         refusedOnce('S');
         givenUp();
         expect(count('loopState:botWalkFailed')).toBe(0);
+    });
+
+    it('its refusal is all the caller hears: a replay the NES view ends is not told as stopped, nor is one refused before', async () => {
+        settings.view = 'js';
+        await enter('S');
+        const heardBy = { onStopped: vi.fn(), onRefused: vi.fn() };
+        p.getPlaybackController().replayActions(RECORDING.actions, heardBy);
+        await settle(500);
+        settings.view = 'nes';
+        p.syncView();
+        await settle(1000);
+        const calls = () => [heardBy.onStopped.mock.calls.length, heardBy.onRefused.mock.calls];
+        expect([p._replayDriver, ...calls()]).toEqual([null, 0, [[NES_NEEDS_JS]]]);
+        p.getPlaybackController().replayActions(RECORDING.actions, heardBy);
+        expect(calls()).toEqual([0, [[NES_NEEDS_JS], [NES_NEEDS_JS]]]);
+    });
+
+    it('_stopReplay by itself tells nobody', async () => {
+        settings.view = 'js';
+        await enter('S');
+        const onStopped = vi.fn();
+        p.getPlaybackController().replayActions(RECORDING.actions, { onStopped });
+        await settle(500);
+        p._stopReplay();
+        await settle(3000);
+        expect([p._replayDriver, onStopped.mock.calls.length]).toEqual([null, 0]);
+    });
+
+    it('canRecord: not from the moment the NES view is up, its first ROM still being built; again when the build is refused', async () => {
+        settings.view = 'js';
+        await enter('S');
+        const told = [];
+        on('loops:canRecordChanged', () => told.push(p.getPlaybackController().canRecord()));
+        expect(p.getPlaybackController().canRecord()).toBe(true);
+        let built;
+        nes.hold = new Promise((r) => { built = r; });
+        settings.view = 'nes';
+        expect(p.getPlaybackController().canRecord()).toBe(true); // the setting counts from the next room
+        p.syncView();
+        await settle();
+        expect([nes.views[0].building, told]).toEqual([true, [false]]);
+        nes.refuse = 'too big';
+        built();
+        await settle();
+        expect(told).toEqual([false, true]);
     });
 
     it('a custom queue is refused the same way', async () => {

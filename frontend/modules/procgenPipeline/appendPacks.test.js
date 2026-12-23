@@ -1,6 +1,7 @@
 /**
  * "Append sphere" on a loaded world with rooms from a room pack asks for the pack before it changes anything, and a world
- * with rooms that can't be read back says so (⚖ the maintainer 2026-12-22). Driven through the panel's own functions.
+ * with rooms that can't be read back says so (⚖ the maintainer 2026-12-22). An append that can't give a right world keeps
+ * the open one and says why (⚖ the maintainer 2026-12-23). Driven through the panel's own functions.
  */
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -12,8 +13,8 @@ import '../textAdventureSubstrateWrapper/textAdventureSubstrateWrapperLibrary.js
 import { nodePackIo } from '../contentPacks/nodePackIo.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { appendStop } from './appendPacks.js';
-import { prepareRunFromState, runPresetHeadless } from './presetRun.js';
-import { isLibrarySourceId, sphereRebuildRefusal } from './procgenPipelineEngine.js';
+import { panelDefaultParams, prepareRunFromState, runPresetHeadless } from './presetRun.js';
+import { getRegionExits, isLibrarySourceId, sphereRebuildRefusal } from './procgenPipelineEngine.js';
 import { ProcgenPipelineUI } from './procgenPipelineUI.js';
 import { parseRegionLibrary } from './regionLibraryLoader.js';
 import { stampLibraryIdentity } from './regionLibraryValidator.js';
@@ -145,6 +146,8 @@ describe('Append on a loaded world with rooms from a pack', () => {
             const start = p._stepState.compile.rulesJson;
             const old = p._stepState.nodes.filter((n) => isLibrarySourceId(n.substrate))
                 .map((n) => [n.index, n.substrate, p._stepState.grow.grid.getRegion(n.cell)]);
+            // Append works on a copy, which takes this mark along; a room that is built again has none.
+            for (const [, , room] of old) room.fromBefore = true;
             // eslint-disable-next-line no-await-in-loop
             await press(p, item);
             expect(p.message).toMatch(/^Appended sphere: /);
@@ -152,7 +155,7 @@ describe('Append on a loaded world with rooms from a pack', () => {
             const tree = doc.procgen_metadata['1'].sphere_tree.nodes;
             for (const [index, source, room] of old) {
                 const node = p._stepState.nodes.find((n) => n.index === index);
-                if (!node || p._stepState.grow.grid.getRegion(node.cell) !== room) continue; // removed or built again
+                if (!node || !p._stepState.grow.grid.getRegion(node.cell).fromBefore) continue; // removed or built again
                 compared += 1;
                 expect(tree.find((n) => n.index === index).substrate).toBe(source);
                 const now = looks(doc, room);
@@ -207,6 +210,99 @@ describe('Append on a loaded world with rooms from a pack', () => {
     });
 });
 
+describe('Append that can\'t give a right world keeps the open one', () => {
+    const STILL = 'This sphere couldn\'t be appended, so your world is still as it was. ';
+    const stopping = (p, at) => {
+        let steps = 0;
+        p._onGenerationProgress = () => { steps += 1; if (steps === at) throw new Error('stopped here'); };
+        return () => steps;
+    };
+
+    it('stopped at any step: world, packs, their used rooms, button and typed items as before; then the same world as without the stop', async () => {
+        const file = await worldWith([MAZE], (f) => sourcesIn(f).has(idOf(MAZE)));
+        const run = async (at, earlier) => {
+            const p = await loaded(file);
+            tick(p, MAZE);
+            if (earlier) await press(p, 'key_orange'); // then the pack's rooms already have counts
+            const before = stateOf(p);
+            const { librarySources } = p._stepState;
+            const steps = stopping(p, at);
+            await press(p);
+            if (at) {
+                expect(p.message).toBe(`${STILL}stopped here`);
+                expect(stateOf(p)).toBe(before);
+                expect(p._stepState.librarySources).toBe(librarySources);
+                expect(buttonShows(p)).toBe(true);
+                expect(p.isGenerating).toBe(false);
+                expect(p._appendItemsDraft).toBe('key_purple');
+                stopping(p, 0);
+                await press(p);
+            }
+            expect(p.message).toMatch(/^Appended sphere: /);
+            return { steps: steps(), world: stateOf(p) };
+        };
+        for (const earlier of [false, true]) {
+            // eslint-disable-next-line no-await-in-loop
+            const whole = await run(0, earlier);
+            expect(whole.steps).toBeGreaterThan(2);
+            // eslint-disable-next-line no-await-in-loop
+            for (let at = 1; at <= whole.steps; at++) expect((await run(at, earlier)).world).toBe(whole.world);
+        }
+    });
+
+    it('a finished top-down world, opened and saved again: it didn\'t follow its plan before', async () => {
+        for (const name of ['AP_1', 'AP_2']) {
+            const topDown = JSON.parse(readFileSync(new URL(`../../presets/procgen_topdown/${name}/${name}_rules.json`, import.meta.url), 'utf8'));
+            // eslint-disable-next-line no-await-in-loop
+            const first = await loaded(topDown);
+            // eslint-disable-next-line no-await-in-loop
+            for (const p of [first, await loaded(jsonCopy(first._stepState.compile.rulesJson))]) {
+                const before = stateOf(p);
+                // eslint-disable-next-line no-await-in-loop
+                await press(p);
+                expect(p.message).toBe(`${STILL}It didn't follow its own sphere plan before either.`);
+                expect(stateOf(p)).toBe(before);
+                expect(buttonShows(p)).toBe(true);
+            }
+        }
+    });
+
+    it('exits of a room swapped by hand, world open: the kept room keeps them so', async () => {
+        const p = panel();
+        Object.assign(p, {
+            params: { ...panelDefaultParams(), spheresPerBatch: null, regionWidth: 8, regionHeight: 6, startSubstrate: 'auto', fillerCount: 3, seed: 2 },
+            scenario: { items: { ...KEYS }, obstacles: {} }, substrateQuotas: { text_adventure: 9 }, substrateMode: 'quotas',
+        });
+        const sidesOf = (room) => Object.fromEntries([...getRegionExits(room).values()].map((e) => [e.exit_id, e.side]));
+        let kept = 0;
+        await p._runGeneration();
+        const rooms = p._stepState.nodes.length;
+        for (let i = 0; i < rooms; i++) {
+            p._stepState = null;
+            // eslint-disable-next-line no-await-in-loop
+            await p._runGeneration();
+            const { cell } = p._stepState.nodes[i];
+            const [a, b] = Object.keys(sidesOf(p._stepState.grow.grid.getRegion(cell)));
+            if (!b) continue;
+            p._recordEdit({ op: 'swap-exit-sides', cell, exitA: a, exitB: b });
+            // eslint-disable-next-line no-await-in-loop
+            await p._runGeneration();
+            const put = p._stepState.grow.grid.getRegion(cell);
+            const was = sidesOf(put);
+            put.fromBefore = true;
+            // eslint-disable-next-line no-await-in-loop
+            await press(p);
+            const now = p._stepState.grow.grid.getRegion(cell);
+            if (!p.message.startsWith('Appended sphere: ') || !now?.fromBefore) continue;
+            const both = [a, b].filter((id) => id in sidesOf(now));
+            if (both.length < 2) continue;
+            kept += 1;
+            expect(sidesOf(now)).toMatchObject({ [a]: was[a], [b]: was[b] });
+        }
+        expect(kept).toBeGreaterThan(0);
+    });
+});
+
 describe('which packs are asked for', () => {
     const OWN = pack({ plain: {}, other: { wall: true } });
     const OWN_2 = pack({ walled: { wall: true } });
@@ -239,7 +335,7 @@ describe('which packs are asked for', () => {
 
     it('one pack filled in for another: the file names only that one, and with both ticked the append works', async () => {
         const file = await worldWith([MAZE, BOUNCE], (f) => sourcesIn(f).has(idOf(BOUNCE)) && !sourcesIn(f).has(idOf(MAZE))
-            && sphereRebuildRefusal(f) === null);
+            && Object.values(f.preset_sidecars['1']).every((s) => s.substrate === 'maze'));
         const p = await loaded(file);
         await press(p);
         expect(p.message).toBe(ASK('Demo Bounce Pack'));
@@ -291,31 +387,21 @@ describe('which packs are asked for', () => {
 });
 
 describe('a world with rooms that can\'t be read back', () => {
+    // made-up kinds: every real one can be read back
+    beforeAll(() => { for (const [id, label] of [['sealed_a', 'Sealed A'], ['sealed_b', 'Sealed B']]) substrateRegistry.register({ id, label }); });
     const load = (file) => { const p = panel(); p._loadEnvelopeFile(JSON.stringify(file), 'world.json'); return p; };
-
-    it('says which kind, plainly, by the panel\'s own name; from a pack or not', async () => {
-        const items = { 'Right arrow': 1, 'Left arrow': 1, Springs: 1, Jetpacks: 1, 'Blue platforms': 1, 'Brown platforms': 1, Victory: 1 };
-        const bounce = substrateRegistry.get('bounce').label;
-        for (const packs of [[], [BOUNCE]]) {
-            // eslint-disable-next-line no-await-in-loop
-            const p = load(await world(1, packs, { quotas: { bounce: 2 }, items }));
-            expect(p.message).toBe(CANT_OPEN(bounce));
-            expect(p._stepState).toBeUndefined();
-        }
-        const cloudberry = preset('cloudberry_sphere_worldgen/AP_14089154938208861744/AP_14089154938208861744');
-        expect(load(cloudberry).message).toBe(CANT_OPEN('Cloudberry Kingdom'));
-    });
 
     it('names every such kind once, and the hand-off gives the same reason', () => {
         const file = structuredClone(preset('concept_maze/AP_1/AP_1'));
         const nodes = file.procgen_metadata['1'].sphere_tree.nodes;
         expect(nodes.length).toBeGreaterThan(3);
-        nodes.slice(0, 3).forEach((n, i) => { n.substrate = ['bounce', 'cloudberry', 'bounce'][i]; });
-        const both = CANT_OPEN(`${substrateRegistry.get('bounce').label} and Cloudberry Kingdom`);
+        expect(load(file)._stepState).toBeDefined();
+        nodes.slice(0, 3).forEach((n, i) => { n.substrate = ['sealed_a', 'sealed_b', 'sealed_a'][i]; });
+        const both = CANT_OPEN('Sealed A and Sealed B');
         expect(load(file).message).toBe(both);
         const p = panel();
         p.topDownSourceLabel = 'hand-off';
-        expect(p._handoffAnswer(file)).toMatch(/It cannot be appended to — this world has Bounce Demo and Cloudberry Kingdom rooms, and those can't be read back from a finished file yet\.$/);
+        expect(p._handoffAnswer(file)).toMatch(/It cannot be appended to — this world has Sealed A and Sealed B rooms, and those can't be read back from a finished file yet\.$/);
     });
 
     it('a damaged file is refused with a line of its own, in loading and in the hand-off', async () => {
@@ -331,7 +417,7 @@ describe('a world with rooms that can\'t be read back', () => {
         expect(p._handoffAnswer(file)).toContain(`It cannot be appended to — rebuildEnvelopeFromRulesJson: ${missing}`);
         // beside a room that can't be read back, the missing one is still what is said
         const beside = structuredClone(file);
-        beside.procgen_metadata['1'].sphere_tree.nodes.find((n) => n.cell && n.substrate === 'maze').substrate = 'bounce';
+        beside.procgen_metadata['1'].sphere_tree.nodes.find((n) => n.cell && n.substrate === 'maze').substrate = 'sealed_a';
         expect(load(beside).message).toContain(missing);
     });
 

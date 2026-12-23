@@ -171,7 +171,7 @@ describe('a maze on Record', () => {
         await recordA({ leftover });
         w.press(DOOR[to], 2);
         expect(w.gs.getCurrentRegion()).toBe(to);
-        expect(w.saved('A')).toEqual(wanted ? [[1, 'A -> B']] : []);
+        expect(w.saved('A')).toEqual(wanted ? [[2, 'A -> B']] : []);
         expect(w.loops.getBlockMode('A', 1)).toBe(wanted ? 'playback' : 'record');
         expect(w.message()).toEqual([]);
         expect(w.loops._queuePausedUntilReset).toBe(!wanted);
@@ -184,7 +184,7 @@ describe('a maze on Record', () => {
       await recordA({ leftover: 'Cave', east });
       w.press('ArrowRight', 2);
       expect(w.gs.getCurrentRegion()).toBe('B');
-      expect(w.saved('A')).toEqual([[1, 'A -> B']]);
+      expect(w.saved('A')).toEqual([[2, 'A -> B']]);
       expect(w.message()).toEqual([]);
     });
   }
@@ -235,7 +235,7 @@ describe('a maze on Record', () => {
     const { x } = w.panel.state.player_pos;
     w.press('ArrowRight', 5 - x);
     expect(w.gs.getCurrentRegion()).toBe('D');
-    expect(w.saved('B')).toEqual([[4 - x, 'B -> D']]);
+    expect(w.saved('B')).toEqual([[5 - x, 'B -> D']]);
   });
 });
 
@@ -318,7 +318,7 @@ describe('the room after one that a walker left', () => {
       const { x } = w.panel.state.player_pos;
       w.press('ArrowRight', 5 - x);
       expect(w.gs.getCurrentRegion()).toBe('D');
-      expect(w.saved('B')).toEqual([[4 - x, 'B -> D']]);
+      expect(w.saved('B')).toEqual([[5 - x, 'B -> D']]);
       expect(w.message()).toEqual([]);
     });
   }
@@ -385,7 +385,7 @@ describe('the sentence', () => {
     const els = { '#loop-feedback-banner': line(), '#loop-state-banner': line() };
     const subs = {};
     const ui = Object.create(LoopUI.prototype);
-    Object.assign(ui, { eventBus: { subscribe: (e, f) => { subs[e] = f; return () => { delete subs[e]; }; }, unsubscribe() {} },
+    Object.assign(ui, { eventBus: { subscribe: (e, f) => { const also = subs[e]; subs[e] = (d) => { also?.(d); f(d); }; return () => { delete subs[e]; }; }, unsubscribe() {} },
       rootElement: { querySelector: (s) => els[s] ?? null, querySelectorAll: () => [] }, ...settings });
     ui.loopBlockBuilder = new LoopBlockBuilder(ui);
     ui.attachInternalListeners();

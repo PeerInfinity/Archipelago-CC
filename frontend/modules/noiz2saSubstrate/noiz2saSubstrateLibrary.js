@@ -427,6 +427,7 @@ export const substrateRegistryEntry = Object.freeze({
     // from the generation form (`noiz2saFinalSpan`).
     priceRegions: priceNoiz2saRegions,
     defaultProcgenParams: NOIZ2SA_PROCGEN_PARAMS,
+    roomSettingsIn: 'procgenParams',
     renderProcgenParams: renderNoiz2saProcgenParams,
 
     victoryItem: NOIZ2SA_VICTORY_ITEM_NAME,

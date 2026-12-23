@@ -270,33 +270,59 @@ describe('the bot in a maze', () => {
     });
 });
 
+describe('a Playback block in the Playback Bot\'s plan that nothing plays any more', () => {
+    beforeEach(() => world('maze'));
+    const NOTHING = { 'no recording': null, 'a recording that stopped at the room\'s side': { actions: [moveEntry('W', 3)], departureExitId: 'to D' } };
+    for (const [what, recording] of Object.entries(NOTHING)) {
+        beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => {}));
+        const inB = async () => {
+            vi.spyOn(ls, '_lookupBoundRecording').mockImplementation((r) => (r === 'B' ? recording : null));
+            await playingB('maze', 'bot', { b: 'playback' });
+            await run(2000);
+            expect(ls.livePlayRegion()).toBe('B');
+        };
+        it(`${what}: the player leaves by the exit the Bot wants, and it goes on in the same loop`, async () => {
+            await inB();
+            door('D');
+            await run(3000);
+            expect([refusals, pauses, newLoops, gs.getCurrentRegion(), runner.getLoopCount(), statuses.at(-1)]).toEqual([[], [], 0, 'D', 1, expect.stringContaining('action 4 of 4')]);
+        });
+        it(`${what}: the player leaves for a room outside the plan, and the Bot begins one new loop`, async () => {
+            await inB();
+            door('C');
+            await until('the new loop is under way', () => newLoops > 0 && gs.getCurrentRegion() === 'A');
+            expect([refusals, pauses, newLoops, left()]).toEqual([[], ['manualWrongRegion C'], 1, ['left the plan for C']]);
+        });
+    }
+});
+
 describe('the Loops gate, a click while the queue plays the room by itself', () => {
     const says = (from) => ls.evaluateActionGate({ kind: 'move', regionName: from, data: { sourceRegion: from, targetRegion: 'x', exitName: 'to x', source: REGIONS_PANEL } }).reason;
     /** A recording of B: `steps` to the east, then its door to D. */
     const recorded = (steps) => vi.spyOn(ls, '_lookupBoundRecording')
         .mockImplementation((r) => (r === 'B' ? { actions: Array.from({ length: steps }, () => moveEntry('E')), departureExitId: 'to D' } : null));
 
-    it('a replay: the queue is playing this room, and no other', async () => {
+    it('a replay: the queue is playing this room, and says so of a click in another one', async () => {
         await world('maze');
         recorded(6);
         await playingB('maze', 'hand', { b: 'playback' });
-        expect([says('B'), says('A')]).toEqual(['playingRoom', 'notStarted']);
+        expect([says('B'), says('A')]).toEqual(['playingRoom', 'playingOtherRoom']);
     });
 
-    it('a replay that stopped at a wall: the queue plays nothing there', async () => {
+    it("a replay that stopped at a wall: the room is the player's", async () => {
         await world('maze');
         recorded(6);
         worlds.B.tiles[2 * worlds.B.width + 4] = 1;
         await playingB('maze', 'hand', { b: 'playback' });
         expect(says('B')).toBe('playingRoom');
         await run(5000);
-        expect([p.message, says('B'), gs.getCurrentRegion()]).toEqual([expect.stringContaining('Replay stopped'), 'notStarted', 'B']);
+        expect([p.message, says('B'), gs.getCurrentRegion()]).toEqual([expect.stringContaining('Replay stopped'), 'parkedLivePlay', 'B']);
     });
 
-    it('Playback without a recording waits for the player: not playing', async () => {
+    it("Playback without a recording: the room is the player's", async () => {
         await world('maze');
         await playingB('maze', 'hand', { b: 'playback' });
-        expect([says('B'), says('A')]).toEqual(['notStarted', 'notStarted']);
+        expect([says('B'), says('A')]).toEqual(['parkedLivePlay', 'wrongRegion']);
     });
 
     it('Manual: the room is open, another one is the wrong region', async () => {
@@ -318,7 +344,7 @@ describe('the Loops gate, a click while the queue plays the room by itself', () 
         ls.restartFromStart({ autoStart: true });
         await until('the queue is at A', () => gs.getCurrentRegion() === 'A');
         await run(50);
-        expect([says('A'), says('B')]).toEqual(['playingRoom', 'notStarted']);
+        expect([says('A'), says('B')]).toEqual(['playingRoom', 'playingOtherRoom']);
     });
 
     it('a queue that was never started is not running', async () => {

@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 134,
+        "fields": 138,
         "fieldsRead": 42,
-        "fieldsUnread": 89,
+        "fieldsUnread": 93,
         "statements": 32,
         "substrates": 11
     },
@@ -6282,6 +6282,7 @@ export const CAPABILITIES = frz({
     ],
     "uncovered": [
         "addFreeRow",
+        "appendNeeds",
         "applyContentModules",
         "applyPipelineConfig",
         "backPortalGated",
@@ -6342,6 +6343,8 @@ export const CAPABILITIES = frz({
         "loopSupport.recordingNotSavedWhy",
         "loopSupport.strictQueueActions",
         "onContentEdit",
+        "openedFrom",
+        "openedRoomRefusals",
         "ownContentOnly",
         "pipelineConfigFromParams",
         "pipelineConfigKeys",
@@ -6359,6 +6362,7 @@ export const CAPABILITIES = frz({
         "regionSourceDefault",
         "renderLibraryProcgenParams",
         "restartWarp",
+        "roomSettingsIn",
         "rulesJsonBlocks",
         "serializeWorld",
         "settlePlayClock",

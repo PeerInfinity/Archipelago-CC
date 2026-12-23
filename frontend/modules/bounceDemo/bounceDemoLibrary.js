@@ -1144,6 +1144,7 @@ export function createBounceSubstrateEntry({
         // What an existing payload records of those params (the per-region
         // generation form opens on it — apworld substrate R1).
         procgenParamsFromPayload: bounceProcgenParamsFromPayload,
+        roomSettingsIn: 'regionParams',
     });
 }
 

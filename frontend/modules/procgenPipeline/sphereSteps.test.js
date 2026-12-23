@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { describe, it, expect, vi } from 'vitest';
 
 // Side-effect: register substrates the steps dispatch through.
 import '../mazeRoom/mazeRoomLibrary.js';
@@ -10,6 +11,7 @@ import {
 } from './procgenPipelineEngine.js';
 import { planSpheres } from './spherePlanner.js';
 import { DEFAULT_ITEMS } from '../shared/procgen/library.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { createHash } from 'node:crypto';
 import {
     SPHERE_STEPS, runStep, runToStep, nextSphereStep,
@@ -18,7 +20,15 @@ import {
     appendSphere, truncateSphereWorld, importSphereEnvelope,
     SPHERE_EDIT_BINDING, invalidateSphereFrom, sphereUndoStep, sphereNodeKey,
 } from './sphereSteps.js';
-import { pushLayoutEdit, popLayoutEdit } from './layoutEdits.js';
+import { applyLayoutEdit, pushLayoutEdit, popLayoutEdit } from './layoutEdits.js';
+import { recordedRoomSettingsOf } from './openedRooms.js';
+import { sortAtlasRegionsIntoSpheres } from './sphereAtlasSorter.js';
+
+const MAPS = JSON.parse(readFileSync(new URL('../../atlas-pools/seedling-atlas-pool.json', import.meta.url), 'utf8'));
+
+/** A made-up kind whose rooms can't be read back: every real one can. */
+const UNREADABLE = 'sealed_test_kind';
+substrateRegistry.register({ id: UNREADABLE, label: 'Sealed' });
 
 function makeConfig(overrides = {}) {
     return {
@@ -77,6 +87,7 @@ function monolithic(config) {
         procgenMetadata: {
             driver: 'sphere-growth', stop_reason: stats.stopReason, sphere_plan: plan,
             sphere_tree: compactSphereTree(tree),
+            ...recordedRoomSettingsOf(tree.nodes, config),
         },
     });
 }
@@ -122,6 +133,7 @@ function monolithicBatched(config, spheresPerBatch) {
         procgenMetadata: {
             driver: 'sphere-growth', stop_reason: stats.stopReason, sphere_plan: plan,
             sphere_tree: compactSphereTree(tree),
+            ...recordedRoomSettingsOf(tree.nodes, config),
         },
     });
 }
@@ -581,6 +593,7 @@ describe('appendSphere (envelope path)', () => {
             exclusiveSpheres: { 2: ['Springs', 'Victory'] },
             itemPool: { 'Right arrow': 1, Springs: 1, Jetpacks: 1, Victory: 1 },
         })));
+        zone.compile.rulesJson.procgen_metadata['1'].sphere_tree.nodes[0].substrate = UNREADABLE;
         for (const doc of [zone.compile.rulesJson, { regions: { 1: {} } }, {}]) {
             const said = sphereRebuildRefusal(doc);
             expect(said).toBeTruthy();
@@ -599,15 +612,17 @@ describe('appendSphere (envelope path)', () => {
         expect(() => rebuildEnvelopeFromRulesJson(doc)).toThrow(firstRegion);
     });
 
-    it('rebuild throws for a zone substrate (bounce) — needs the saved envelope', async () => {
+    it('rebuild opens a world of a zone substrate (bounce), and throws for a kind that reads nothing back', async () => {
         const src = await runToStep(newEnvelope(makeConfig({
             substrateQuotas: { bounce: 99 }, startSubstrate: 'bounce',
             sphereCount: 2, maxItemsPerRegion: 4, victoryItem: 'Victory',
             exclusiveSpheres: { 2: ['Springs', 'Victory'] },
             itemPool: { 'Right arrow': 1, Springs: 1, Jetpacks: 1, Victory: 1 },
         })));
+        expect(rebuildEnvelopeFromRulesJson(src.compile.rulesJson).nodes).toHaveLength(src.nodes.length);
+        src.compile.rulesJson.procgen_metadata['1'].sphere_tree.nodes[0].substrate = UNREADABLE;
         expect(() => rebuildEnvelopeFromRulesJson(src.compile.rulesJson))
-            .toThrow('This world has Bounce Demo rooms, and those can\'t be read back from a finished file yet, so it can\'t be opened here.');
+            .toThrow('This world has Sealed rooms, and those can\'t be read back from a finished file yet, so it can\'t be opened here.');
     });
 
     // §3: a non-procgen world enriched via top-down + a sphere log loads in
@@ -716,6 +731,228 @@ describe('appendSphere (envelope path)', () => {
         const exit = getRegionExits(region).get('exit');
         expect(exit && { side: exit.side, target: exit.targetRegion })
             .toEqual({ side: 'E', target: 'region_7_5' });
+    });
+});
+
+// An append works on a copy: the world is replaced only by one that came out right (⚖ the maintainer 2026-12-23).
+describe('appendSphere keeps the world when the grown one would be wrong', () => {
+    const WRONG = 'The grown world would have come out wrong.';
+    const MOVED = "Rooms or exits were moved by hand, and the new sphere doesn't fit with that.";
+    const file = (env) => JSON.parse(JSON.stringify(env.compile.rulesJson));
+    const stateOf = (env) => JSON.stringify([serializeEnvelope(env), env.compile]);
+    const cellsOf = (env) => Object.fromEntries(env.grow.grid.allRegions().map((r) => [r.region_id, r.cell]));
+    const append = (env) => appendSphere(env, { items: ['key_red'] });
+    const loaded = async (rulesJson) => {
+        const env = rebuildEnvelopeFromRulesJson(rulesJson);
+        await runStep('compile', env);
+        return env;
+    };
+    const emptyCell = (grid) => Array.from({ length: grid.width * grid.height },
+        (_, i) => ({ gx: grid.minX + (i % grid.width), gy: grid.minY + Math.floor(i / grid.width) })).find((c) => !grid.hasRegion(c));
+    /** A world with one recorded edit; `edit` gets the rooms' cells and the first empty one. */
+    const edited = async (overrides, edit) => {
+        const env = await runToStep(newEnvelope(makeConfig(overrides)));
+        const e = edit(env.nodes.map((n) => n.cell), emptyCell(env.grow.grid), env);
+        expect(pushLayoutEdit(env, e, SPHERE_EDIT_BINDING).ok).toBe(true);
+        invalidateSphereFrom(env, 'compile');
+        return runToStep(env);
+    };
+    const refused = async (env, why, cause) => {
+        const before = stateOf(env);
+        const error = await append(env).then(() => null, (e) => e);
+        expect(error?.message).toBe(why);
+        if (cause) expect(error.cause.message).toMatch(cause);
+        expect(stateOf(env)).toBe(before);
+    };
+
+    it('stopped at any step of its progress: nothing changed, the error keeps its own text, and the next append gives the same world', async () => {
+        const run = async (stopAt) => {
+            const env = await runToStep(newEnvelope(makeConfig({ fillerCount: 2 })));
+            const before = stateOf(env);
+            let steps = 0;
+            const onProgress = () => { steps += 1; if (steps === stopAt) throw new Error('stopped here'); };
+            const result = await appendSphere(env, { items: ['key_red'] }, { onProgress }).then(() => 'done', (e) => e.message);
+            if (result !== 'done') {
+                expect(stateOf(env)).toBe(before);
+                await append(env);
+            }
+            return { result, steps, world: stateOf(env) };
+        };
+        const whole = await run(0);
+        expect(whole.result).toBe('done');
+        expect(whole.steps).toBeGreaterThan(2);
+        for (let at = 1; at <= whole.steps; at += 1) {
+            // eslint-disable-next-line no-await-in-loop
+            const { result, world } = await run(at);
+            expect(result).toBe('stopped here');
+            expect(world).toBe(whole.world);
+        }
+    });
+
+    it('a loaded world whose grid isn\'t square can be appended to', async () => {
+        let shapes = 0;
+        for (const seed of [3, 11, 13]) {
+            let env = await runToStep(newEnvelope(makeConfig({ seed, fillerCount: 8 })));
+            for (let k = 0; k < 3; k += 1) {
+                env = rebuildEnvelopeFromRulesJson(file(env)); // eslint-disable-line no-await-in-loop
+                const { width, height } = env.grow.grid;
+                await append(env); // eslint-disable-line no-await-in-loop
+                const now = env.grow.grid;
+                expect(now.width >= width && now.height >= height).toBe(true);
+                if (width !== height && (now.width > width || now.height > height)) shapes += 1;
+            }
+        }
+        expect(shapes).toBeGreaterThan(0);
+    });
+
+    it('open, two rooms swapped or one moved by hand: they stay where they were put, and the edit stays on record', async () => {
+        for (const [overrides, edit] of [
+            [{ fillerCount: 3 }, (cells) => ({ op: 'swap-regions', a: cells[0], b: cells[1] })],
+            [{ fillerCount: 3 }, (cells, empty) => ({ op: 'move-region', from: cells[3], to: empty })],
+        ]) {
+            const env = await edited(overrides, edit); // eslint-disable-line no-await-in-loop
+            const [was, edits] = [cellsOf(env), structuredClone(env.edits)];
+            await append(env); // eslint-disable-line no-await-in-loop
+            const now = cellsOf(env);
+            const kept = Object.keys(now).filter((id) => was[id]);
+            expect(kept.length).toBeGreaterThan(1);
+            for (const id of kept) expect(now[id]).toEqual(was[id]);
+            expect(env.edits).toEqual(edits);
+            expect(env.compile.rulesJson.procgen_metadata['1'].edits).toEqual(edits);
+        }
+    });
+
+    it('open, a re-rolled room that is built again for the new sphere is still the re-rolled one', async () => {
+        const env = await edited({
+            substrateQuotas: { bounce: 99 }, startSubstrate: 'bounce', sphereCount: 2, maxItemsPerRegion: 4, victoryItem: 'Victory',
+            exclusiveSpheres: { 2: ['Springs', 'Victory'] }, itemPool: { 'Right arrow': 1, Springs: 1, Jetpacks: 1, Victory: 1 },
+        }, () => ({ op: 're-roll', region_id: '#0', n: 1 }));
+        const room = () => env.grow.grid.getRegion(env.nodes[0].cell);
+        const exits = () => getRegionExits(room()).size;
+        const before = exits();
+        await appendSphere(env, { items: ['Jetpacks'] });
+        expect(exits()).toBeGreaterThan(before); // built again
+        const now = JSON.stringify(room().playable_payload);
+        applyLayoutEdit(env, env.edits[0], SPHERE_EDIT_BINDING);
+        expect(JSON.stringify(room().playable_payload)).toBe(now);
+    });
+
+    it('open, the goal\'s own room moved or swapped by hand: it is dropped and made anew, wherever; the kept rooms stay in place', async () => {
+        for (const edit of [
+            (cells, empty) => ({ op: 'move-region', from: cells[4], to: empty }),
+            (cells) => ({ op: 'swap-regions', a: cells[4], b: cells[5] }),
+        ]) {
+            const env = await edited({ fillerCount: 3, seed: 3 }, edit); // eslint-disable-line no-await-in-loop
+            const [was, dropped] = [cellsOf(env), env.nodes.filter((n) => n.wave === 2).map((n) => n.region_id)];
+            await append(env); // eslint-disable-line no-await-in-loop
+            const now = cellsOf(env);
+            // Premise: a dropped room's name is back, in another cell.
+            expect(dropped.some((id) => now[id] && JSON.stringify(now[id]) !== JSON.stringify(was[id]))).toBe(true);
+            for (const id of Object.keys(was)) if (!dropped.includes(id)) expect(now[id]).toEqual(was[id]);
+        }
+    });
+
+    describe('with rooms of a real map', () => {
+        const mapWorld = async () => {
+            const items = { key_red: 1, key_green: 1, key_blue: 1, key_yellow: 1, victory: 1 };
+            const env = newEnvelope(makeConfig({
+                itemPool: items, fillerCount: 3, substrateQuotas: { maze: 6, 'atlas:seedling': MAPS.entries.length },
+                substrateConfig: { seedling: { atlasDoc: MAPS } },
+            }));
+            await runStep('plan', env);
+            const { spheres } = planSpheres({ itemPool: items, sphereCount: 3, victoryItem: 'victory', seed: 1 });
+            env.config.atlasAssignments = sortAtlasRegionsIntoSpheres({ seed: 1, spheres }, MAPS, { quota: MAPS.entries.length }).assignments;
+            env.draft.spheres = [[], ...spheres.map((x) => x.items)];
+            await runToStep(env);
+            env.config.atlasAssignments = [];
+            return env;
+        };
+        const keptOf = (nodes, env) => nodes.filter((n) => n.wave < env.plan.spheres.length - 1).map((n) => n.region_id);
+
+        it('Append with no items, twice: a dropped one may be placed again in another cell', async () => {
+            const env = await mapWorld();
+            for (let press = 0; press < 2; press += 1) {
+                const [was, before] = [cellsOf(env), env.nodes];
+                await appendSphere(env, { items: [] }); // eslint-disable-line no-await-in-loop
+                const now = cellsOf(env);
+                const kept = keptOf(before, env);
+                expect(kept.length).toBeGreaterThan(5);
+                for (const id of kept) expect(now[id]).toEqual(was[id]);
+                // Premise: the case is there.
+                expect(Object.keys(now).some((id) => was[id] && !kept.includes(id) && JSON.stringify(now[id]) !== JSON.stringify(was[id]))).toBe(true);
+            }
+        });
+
+        it('a kept one swapped by hand with another kept room: both stay where they were put, or the append is refused', async () => {
+            const { nodes } = await mapWorld();
+            const kept = nodes.filter((n) => n.wave < 2);
+            const isMap = (n) => n.substrate === 'atlas:seedling';
+            let done = 0;
+            for (const node of kept.filter(isMap)) {
+                const env = await mapWorld(); // eslint-disable-line no-await-in-loop
+                const other = kept.findLast((n) => !isMap(n) && n.parent != null);
+                expect(pushLayoutEdit(env, { op: 'swap-regions', a: node.cell, b: other.cell }, SPHERE_EDIT_BINDING).ok).toBe(true);
+                invalidateSphereFrom(env, 'compile');
+                await runToStep(env); // eslint-disable-line no-await-in-loop
+                const [was, before, state] = [cellsOf(env), env.nodes, stateOf(env)];
+                expect(was[node.region_id]).toEqual(other.cell);
+                // eslint-disable-next-line no-await-in-loop
+                const error = await appendSphere(env, { items: [] }).then(() => null, (e) => e);
+                if (error) expect(stateOf(env)).toBe(state);
+                else {
+                    done += 1;
+                    const now = cellsOf(env);
+                    for (const id of keptOf(before, env)) expect(now[id]).toEqual(was[id]);
+                }
+            }
+            expect(done).toBeGreaterThan(0);
+        });
+    });
+
+    it('a kept room that is gone, stands in another cell or stands there twice: refused, though the plan is met', async () => {
+        let last = 0;
+        await appendSphere(await runToStep(newEnvelope(makeConfig({ seed: 2, fillerCount: 3 }))), { items: ['key_red'] }, { onProgress: () => { last += 1; } });
+        for (const [change, wrong] of [
+            [() => {}, false],
+            [(grid, cell) => grid.removeRegion(cell), true],
+            [(grid, cell, env) => {
+                const moved = applyLayoutEdit({ ...env, grow: { grid }, nodes: [] }, { op: 'move-region', from: cell, to: emptyCell(grid) }, SPHERE_EDIT_BINDING);
+                expect(moved.ok).toBe(true);
+            }, true],
+            [(grid, cell) => { const to = emptyCell(grid); grid.placeRegion(to, { ...grid.getRegion(cell), cell: to }); }, true],
+        ]) {
+            const env = await runToStep(newEnvelope(makeConfig({ seed: 2, fillerCount: 3 }))); // eslint-disable-line no-await-in-loop
+            // A kept room without a child and without a plan item: nothing but its own place tells that it is wrong.
+            const planned = new Set(env.plan.spheres.flatMap((x) => x.items));
+            const node = env.nodes.find((n) => n.wave < 2 && !env.nodes.some((c) => c.parent === n.index)
+                && !env.grow.grid.getRegion(n.cell).extracted_rules.locations.some((l) => planned.has(l.item)));
+            const before = stateOf(env);
+            // The copy's own map, changed after the new sphere is placed and before the check.
+            const seen = vi.spyOn(Grid.prototype, 'allRegions');
+            let steps = 0;
+            const onProgress = () => {
+                steps += 1;
+                if (steps === last) change(seen.mock.contexts.find((g) => g !== env.grow.grid), node.cell, env);
+            };
+            // eslint-disable-next-line no-await-in-loop
+            const error = await appendSphere(env, { items: ['key_red'] }, { onProgress }).then(() => null, (e) => e);
+            seen.mockRestore();
+            expect(steps).toBe(last);
+            expect(error?.message).toBe(wrong ? WRONG : undefined);
+            if (wrong) expect(stateOf(env)).toBe(before);
+            // Premise: the new sphere isn't built onto that room, or the plan would tell too.
+            else expect(env.nodes.some((c) => c.parent === node.index)).toBe(false);
+        }
+    });
+
+    it('loaded, rooms moved or swapped by hand: refused when the append stops, and when a room could no longer be entered', async () => {
+        const swap = (a, b) => (cells) => ({ op: 'swap-regions', a: cells[a], b: cells[b] });
+        const move = (a) => (cells, empty) => ({ op: 'move-region', from: cells[a], to: empty });
+        for (const [overrides, edit, cause] of [
+            [{ seed: 2 }, swap(1, 2)], [{ seed: 2 }, move(1)],
+            [{ fillerCount: 3 }, swap(1, 2), WRONG], [{ fillerCount: 3 }, move(3), WRONG],
+        // eslint-disable-next-line no-await-in-loop
+        ]) await refused(await loaded(file(await edited(overrides, edit))), MOVED, cause);
     });
 });
 

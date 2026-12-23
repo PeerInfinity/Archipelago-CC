@@ -309,6 +309,9 @@ export class LoopState {
     // when parked on a legacy 'manual' / 'customQueue' entry instead.
     // Discriminates the two modes inside the shared wake handlers.
     this._manualRegionName = null;
+    // One object per replay Loops started, while it runs in the parked block; null: nothing plays there.
+    this._runningReplay = null;
+    this._replayStopped = false;
     // Bot-backed queue execution (substrates whose loopSupport
     // declares executeVia: 'solver', e.g. bounce). The queue
     // parks on the action while the playback bot walks to the target
@@ -1160,6 +1163,12 @@ export class LoopState {
    */
   _beginProcessing({ resetIndex, publishProcessingStarted }) {
     if (this.isPaused || this.isProcessing) return;
+    // A block waits for the player, or its recording plays: Start, Resume and Step leave it alone (⚖ the maintainer
+    // 2026-12-22, 769d9b82). What begins a new loop has given the wait up before it comes here.
+    if (this._manualActionEntered) {
+      this.eventBus.publish('loopState:pauseStateChanged', { isPaused: this.isPaused, processingState: this.getProcessingState() });
+      return;
+    }
 
     const queue = this.getActionQueue();
     if (queue.length === 0) return;
@@ -2180,6 +2189,9 @@ export class LoopState {
     }
     this.stopProcessing();
 
+    const index = this.currentActionIndex;
+    const replay = {};
+    this._runningReplay = replay;
     const controller = substrateRegistry?.get?.(this._lookupSubstrateId(region))?.getPlaybackController?.();
     const refusal = this._replayRefusal();
     if (typeof controller?.replayActions === 'function') {
@@ -2187,11 +2199,11 @@ export class LoopState {
         controller.replayActions(saved.actions, {
           onComplete: () => { /* reserved for future UI */ },
           onRefused: refusal.onRefused,
-          // Recorded actions exclude the region-departure move, so the
-          // substrate uses this to cross the recorded exit after the interior
-          // replay drains (textAdventure issues the closing regionMove; maze
-          // physically walks its player across the exit tile) — the parked
-          // loops block advances on the resulting regionMove wake.
+          onStopped: () => this._onReplayStopped(replay),
+          // A substrate whose recorded actions exclude the departing move
+          // (JtA, omsi) crosses this exit after the interior replay drains;
+          // a maze recording holds the step onto the exit and needs no exit
+          // named. The parked block advances on the resulting regionMove wake.
           departureExitId: saved.departureExitId ?? null,
           // Instant (M3): drain the whole replay in one frame instead of
           // animating one action per clock tick.
@@ -2207,7 +2219,8 @@ export class LoopState {
         log('warn', '[LoopState] playback replayActions threw:', err);
       }
     }
-    if (refusal.refused) return;
+    // Refused, or played out of the room in this call (Instant), by whichever exit: the block waits for nobody.
+    if (!this._manualActionEntered || this._queuePausedUntilReset || this.currentActionIndex !== index) return;
 
     if (this.eventBus?.publish) {
       this.eventBus.publish('loopState:manualEntered', {
@@ -2258,6 +2271,7 @@ export class LoopState {
     if (this._manualActionEntered) return;
     this._manualActionEntered = true;
     this._manualRegionName = region;
+    this._runningReplay = {}; // Loops plays it, in this call
 
     const componentType = this._lookupSubstrateComponentType(region);
     const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
@@ -2691,10 +2705,11 @@ export class LoopState {
       // replay), which set the same _manualActionEntered/_manualRegionName
       // flags. Without 'bot' here the fallback park would be unplayable:
       // the strict gate would block the very hand-play it fell back to.
+      // A Playback block that plays nothing (no recording, or it stopped) is the player's too.
       const block = this._blockForCurrentAction();
       if (!block) return null;
       const mode = this.getBlockMode(block.region, block.instance);
-      return (mode === 'manual' || mode === 'record' || mode === 'bot')
+      return (mode === 'manual' || mode === 'record' || mode === 'bot' || this._playbackIsByHand())
         ? this._manualRegionName : null;
     }
     // Legacy parks: a 'manual' path entry is hand-play; 'customQueue'
@@ -2772,21 +2787,59 @@ export class LoopState {
     else if ((this.getActionQueue()?.length ?? 0) === 0) reason = 'emptyQueue';
     else if (this.isPaused) reason = 'paused';
     else if (liveRegion) reason = 'wrongRegion';
-    else reason = this._isPlayingRoom(region) ? 'playingRoom' : 'notStarted';
+    else {
+      const playing = this._playingRegion();
+      reason = !playing ? 'notStarted' : playing === region ? 'playingRoom' : 'playingOtherRoom';
+      if (reason === 'playingOtherRoom') return { allowed: false, reason, expectedRegion: playing };
+    }
     return { allowed: false, reason, expectedRegion: liveRegion ?? null };
   }
 
+  /** The region the queue itself plays now, running an entry of it or replaying its recording; null when it plays none. */
+  _playingRegion() {
+    if (this.isProcessing) return this.currentAction?.sourceRegion ?? null;
+    return this._manualActionEntered && this._runningReplay ? this._manualRegionName : null;
+  }
+
   /**
-   * Is the queue itself playing `region` now: running an entry of it, or replaying its recording? A controller with the
-   * optional `isReplaying` slot says when a replay has stopped (the maze, at a wall); without one the park counts.
+   * A replay ended before the exit was reached: the block is the player's for the rest of this visit, as on Manual. Its
+   * mode stays (⚖ the maintainer 2026-12-22, 252fd232). Told once, during `replayActions` or later; nothing
+   * happens once that replay is over or its block was left.
    */
-  _isPlayingRoom(region) {
-    if (this.isProcessing) return this.currentAction?.sourceRegion === region;
-    if (!this._manualActionEntered || this._manualRegionName !== region) return false;
+  _onReplayStopped(replay) {
+    if (!this._manualActionEntered || this._runningReplay !== replay) return;
+    this._runningReplay = null;
+    this._replayStopped = true;
+    this.eventBus?.publish?.('loops:playbackStopped', {
+      region: this._manualRegionName, expectedNextRegion: this._getExpectedNextRegion(this.currentActionIndex),
+    });
+  }
+
+  /** How the player plays the waiting block by hand: 'record' (it is being recorded) or 'manual'; null while a recording plays, or none waits. */
+  handPlay() {
+    if (!this._manualActionEntered || !this._manualRegionName || this._queuePausedUntilReset || this._runningReplay) return null;
+    if (this._recordingBlock?.region === this._manualRegionName) return 'record';
     const block = this._blockForCurrentAction();
-    if (!block || this.getBlockMode(block.region, block.instance) !== 'playback'
-        || !this._lookupBoundRecording(block.region, block.instance)) return false;
-    return this._entryFor(region)?.getPlaybackController?.()?.isReplaying?.() ?? true;
+    const mode = block && this.getBlockMode(block.region, block.instance);
+    return mode === 'playback' && !this._regionSupportsManual(this._manualRegionName) ? null : 'manual';
+  }
+
+  /** Is the waiting Playback block the player's: nothing replays in it, and its game can be played by hand? */
+  _playbackIsByHand() {
+    return !this._runningReplay && this._regionSupportsManual(this._manualRegionName);
+  }
+
+  /**
+   * The Playback block whose recording stopped before the exit and which now waits for the player:
+   * `{region, instance, canRecord}`; null when there is none, or its mode was changed since.
+   */
+  stoppedPlayback() {
+    if (!this._manualActionEntered || this._queuePausedUntilReset || !this._replayStopped || !this._playbackIsByHand()) return null;
+    const block = this._blockForCurrentAction();
+    if (!block || this.getBlockMode(block.region, block.instance) !== 'playback') return null;
+    const canRecord = this._regionSupportsRecord(block.region)
+      && this._entryFor(block.region)?.getPlaybackController?.()?.canRecord?.() !== false;
+    return { region: block.region, instance: block.instance, canRecord };
   }
 
   /**
@@ -2921,6 +2974,8 @@ export class LoopState {
     if (this._manualActionEntered) return;
     this._manualActionEntered = true;
     this._manualRegionName = regionName;
+    this._runningReplay = null;
+    this._replayStopped = false;
     // M5: the visit's duration and costed actions are counted from this
     // park (summary substrates only — they stay empty elsewhere).
     this._summaryDrainSeconds = 0;
@@ -4666,35 +4721,6 @@ export class LoopState {
         this.repeatExploreStates.set(regionName, false);
         log('info', `[LoopState] Disabled repeat-explore for fully explored region: ${regionName}`);
       }
-    }
-  }
-
-  /**
-   * Restart the queue from the beginning
-   */
-  restartQueue() {
-    // Don't restart if paused or already processing
-    if (this.isPaused) {
-      return;
-    }
-
-    // Stop current processing if active
-    if (this.isProcessing) {
-      this.stopProcessing();
-    }
-
-    // Reset action index to beginning
-    this.currentActionIndex = 0;
-
-    // Reset progress on all actions
-    this._resetActionsProgress();
-
-    // Get queue from gameState
-    const queue = this.getActionQueue();
-
-    // Start processing if there are actions
-    if (queue.length > 0) {
-      this.startProcessing();
     }
   }
 

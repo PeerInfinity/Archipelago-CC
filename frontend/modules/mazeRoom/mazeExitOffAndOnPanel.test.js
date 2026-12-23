@@ -139,13 +139,13 @@ describe('the Loops queue, in a generated maze walked straight back', () => {
         vi.advanceTimersByTime(3000);
         expect(moves).toEqual([`${ROOM}>${BEFORE}`]);
         const { actions, departureExitId } = panel._lastVisitRecording;
-        expect(actions.map((a) => `${a.actionType} ${a.actionId}`)).toEqual([entries[0]]);
+        expect(actions.map((a) => `${a.actionType} ${a.actionId}`)).toEqual(entries);
         expect(departureExitId).toBeTruthy();
         enter(BEFORE, ROOM, 'exit_1');
-        const done = vi.fn();
-        expect(panel._replaySavedActions(structuredClone(actions), { departureExitId, onComplete: done })).toBe(true);
+        const [done, stopped] = [vi.fn(), vi.fn()];
+        expect(panel._replaySavedActions(structuredClone(actions), { departureExitId, onComplete: done, onStopped: stopped })).toBe(true);
         vi.advanceTimersByTime(5000);
-        expect([moves, done.mock.calls.length]).toEqual([[`${ROOM}>${BEFORE}`], 1]);
+        expect([moves, done.mock.calls.length, stopped.mock.calls.length]).toEqual([[`${ROOM}>${BEFORE}`], 0, 0]);
     });
 
     it('no way off the exit: the queue shows no step, is answered "not done" once, and the player stays', () => {
