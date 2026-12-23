@@ -1471,6 +1471,12 @@
             "_comment": "maze-finished-promises (⚖ the maintainer 2026-12-23). The hosted maze lab on the row's own library database (asserted absent). Three pasted rooms, linked: an item that needs the Key lies between two exits. The REPORT box shows the approved line for the exit behind it, rules.json asks for the Key there, and the finished room starts at the author's entrance. Before the row's slice the box printed none of the export's notes. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-item-rule",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-item-rules (⚖ the maintainer 2026-12-23). The hosted maze lab on the row's own library database (asserted absent). Three pasted rooms, linked: an item lies in front of an exit. By the lab's own access-rule form Has(Lamp) is typed on the item: the REPORT box shows the approved line, the downloaded rules.json asks for the Lamp at the item and at the exit behind it, and the finished room has a gate there. Before the row's slice the file left the rule out. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-strike-rock",
             "enabled": true,
             "category": "Lab sets: maze",
