@@ -57,7 +57,7 @@ import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
  * version is stale. `mazeHandRule.test.js` holds the source md5 of the check's modules against the version: a source
  * change without a bump is a red row.
  */
-export const HAND_RULE_VERIFIER_VERSION = 7;
+export const HAND_RULE_VERIFIER_VERSION = 8;
 // ⛓ 7 (lab-hand-rule-landing, 2026-12-22; ⚖ the maintainer 70d9b1cb): the check starts where the FINISHED world puts the player (a linked
 //   exit's own tile, the tiles the export's search starts from), and a saved result counts only for the starts it was checked from.
 // ⛓ 6 (lab-maze-older-issues, 2026-12-21): a rule the check cannot read is its own reason (`rule`); before, it was said to be too many
