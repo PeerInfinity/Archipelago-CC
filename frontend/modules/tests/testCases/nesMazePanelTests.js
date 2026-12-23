@@ -672,10 +672,10 @@ async function openedInLoopMode(tc) {
                 gs.setLoopModeActive(true);
                 gs.refillMana?.();
                 gs.updatePath('B', 'A -> B', 'A');
-                const visit = [...resolveQueueBlocks(loops.getActionQueue()).visits].reverse().find((v) => v.name === 'A');
-                tc.reportCondition(`${view}: the queue has a block for A`, !!visit);
+                const visit = resolveQueueBlocks(loops.getActionQueue(), loops.levels()).visits.findLast((v) => v.name === loops.blockNameOf('A'));
+                tc.reportCondition(`${view}: the queue has a block for A's level`, !!visit);
                 if (!visit) return;
-                loops.setBlockMode('A', visit.instance, 'manual');
+                loops.setBlockMode(visit.name, visit.instance, 'manual');
                 loops.setGameSpeed(10000);
                 const loaded = romLoadsRoom(tc, getPanelInstance(), `${view}: the queue's own move into A`);
                 loops.startProcessing();
@@ -802,7 +802,9 @@ async function refusedExit(tc) {
         tc.reportCondition(`${view}: the queue is parked on ${region}'s Manual block`, !!ok);
         return !!ok;
     };
-    for (const way of WAYS) {
+    // a queue that ends at the border waits for nothing after it: there the exit is still refused
+    const ways = WAYS.flatMap((way) => (way.crosses ? [way, { ...way, name: `${way.name}, the queue ends at the border`, ends: true }] : [way]));
+    for (const way of ways) {
         const said = {};
         for (const view of ['js', 'nes']) {
             try {
@@ -822,10 +824,9 @@ async function refusedExit(tc) {
                         gs.setLoopModeActive(true);
                         gs.refillMana?.();
                         gs.updatePath('B', 'A -> B', 'A');
-                        gs.updatePath('Out', 'B -> Out', 'B');
-                        for (const region of ['A', 'B']) {
-                            const visit = [...resolveQueueBlocks(loops.getActionQueue()).visits].reverse().find((v) => v.name === region);
-                            loops.setBlockMode(region, visit?.instance, 'manual');
+                        if (!way.ends) gs.updatePath('Out', 'B -> Out', 'B');
+                        for (const v of resolveQueueBlocks(loops.getActionQueue(), loops.levels()).visits) {
+                            if (v.name === loops.blockNameOf('A')) loops.setBlockMode(v.name, v.instance, 'manual');
                         }
                         loops.setGameSpeed(10000);
                         const loaded = romLoadsRoom(tc, getPanelInstance(), `${what}: the queue's own move into A`);
@@ -838,6 +839,13 @@ async function refusedExit(tc) {
                     if (!way.crosses) gs.setLoopModeActive(true);
                     const panel = getPanelInstance();
                     const before = now();
+                    if (way.crosses && !way.ends) { // both parts are one block of the queue (⚖ the maintainer 2026-12-22, 9cbb9f2b): the step takes the exit too
+                        if (!await walkKeys(tc, view, `${way.name}: over the border and out`, [[KEYS[way.step], '1,1']])) return;
+                        await tc.pollForCondition(() => checked().length === EXIT_NAMES.length, `${what}: the checks arrive`, 10000, 50);
+                        tc.assertEqual(`${what}: the app is in Out and has all the checks`, `Out ${EXIT_NAMES}`, `${gs.getCurrentRegion()} ${checked()}`);
+                        said[view] = JSON.stringify([before, gs.getCurrentRegion(), checked(), queue()]);
+                        return;
+                    }
                     const answers = panel._nesView?.session.exitsAnswered.length ?? 0;
                     panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: KEYS[way.step], bubbles: true }));
                     const refused = await tc.pollForCondition(() => {
@@ -853,9 +861,8 @@ async function refusedExit(tc) {
                     const after = now();
                     tc.assertEqual(`${what}: the player, their facing, the block and the checks are as before`, JSON.stringify(before), JSON.stringify(after));
                     tc.assertEqual(`${what}: the app has the player in B`, 'B', gs.getCurrentRegion());
-                    if (way.crosses) { if (!await parkedOn(what, 'B')) return; }
                     const refusedQueue = queue();
-                    if (!way.crosses) gs.setLoopModeActive(false);
+                    gs.setLoopModeActive(false);
                     if (!await walkKeys(tc, view, `${way.name}: the next press takes the exit`, [[KEYS[way.step], '1,1']])) return;
                     await tc.pollForCondition(() => checked().length === EXIT_NAMES.length, `${what}: the checks arrive`, 10000, 50);
                     tc.assertEqual(`${what}: the app is in Out and has all the checks`, `Out ${EXIT_NAMES}`, `${gs.getCurrentRegion()} ${checked()}`);

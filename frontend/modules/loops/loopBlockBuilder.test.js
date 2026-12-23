@@ -5,10 +5,15 @@
  * for the substrate-aware region-block work, and on the loopSupport
  * capability lookups that gate the per-region loop-mode affordances.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { LoopBlockBuilder } from './loopBlockBuilder.js';
+import { LoopUI } from './loopUI.js';
+import { getActionDescription } from '../shared/queueAnalysis.js';
 import loopState from './loopStateSingleton.js';
+import { NO_LEVELS } from './levelBlocks.js';
+import discoveryStateSingleton from '../discovery/singleton.js';
+import { stateManagerProxySingleton } from '../stateManager/index.js';
 import { formatAnnotations } from './blockAnnotations.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
@@ -438,3 +443,67 @@ describe('M4 annotation display rule', () => {
     });
 });
 
+describe('LoopBlockBuilder.blockName — a level of several parts', () => {
+    afterEach(() => { loopState._setLevels(NO_LEVELS); vi.restoreAllMocks(); });
+
+    it('the level is named once a part is discovered; a part nobody discovered stays ???', () => {
+        loopState._setLevels({ groups: new Map([['L', ['A', 'A2']]]), keyOf: (n) => (/^A/.test(n) ? 'L' : n), partsOf: (n) => (n === 'L' ? ['A', 'A2'] : [n]) });
+        const known = new Set();
+        vi.spyOn(discoveryStateSingleton, 'isRegionDiscovered').mockImplementation((r) => known.has(r));
+        const builder = new LoopBlockBuilder({ isDiscoveryModeActive: true, discoverySettings: {} });
+        const names = () => ['L', 'A', 'A2'].map((n) => builder.blockName(n).displayName);
+        expect(names()).toEqual(['???', '???', '???']);
+        known.add('A2');
+        expect(names()).toEqual(['L', '???', 'A2']);
+    });
+});
+
+describe('LoopBlockBuilder.buildContent — the order in an opened block', () => {
+    afterEach(() => { loopState._setLevels(NO_LEVELS); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+    const orderOf = (block, parts) => {
+        const region = { exits: [{ name: 'e' }], locations: [{ name: 'l' }] };
+        vi.stubGlobal('document', { createElement: () => ({ appendChild(el) { if (el.className === 'region-part-header') order.push(el.textContent); } }) });
+        vi.spyOn(stateManagerProxySingleton, 'getStaticData').mockReturnValue({ regions: new Map(parts.map((p) => [p, region])) });
+        const builder = new LoopBlockBuilder({ isLoopModeActive: true });
+        const order = [];
+        builder._getLoopSupport = () => ({ manual: true, record: true, playback: true, customQueues: true, queueActions: ['explore'] });
+        for (const [name, what] of Object.entries({ addExploreButton: 'Explore', addModeRadios: 'Mode', addAnnotationBadges: 'badges', addCustomQueueDropdown: 'custom queue', addExits: 'exits', addLocations: 'locations' })) {
+            builder[name] = (_el, of) => order.push(parts.length > 1 ? `${what} ${of}` : what);
+        }
+        builder.buildContent(block, region, [], null, null, false, true, 0);
+        return order;
+    };
+
+    it('an unsplit region: Explore first, as before levels were one block', () => {
+        expect(orderOf('R', ['R'])).toEqual(['Explore', 'Mode', 'badges', 'custom queue', 'exits', 'locations']);
+    });
+
+    it('a level: what is the block\'s once, then each part under its name', () => {
+        loopState._setLevels({ groups: new Map([['L', ['A', 'A2']]]), keyOf: (n) => (/^A/.test(n) ? 'L' : n), partsOf: (n) => (n === 'L' ? ['A', 'A2'] : [n]) });
+        expect(orderOf('L', ['A', 'A2'])).toEqual(['Mode L', 'badges L', 'custom queue L', 'A', 'Explore A', 'exits A', 'locations A', 'A2', 'Explore A2', 'exits A2', 'locations A2']);
+    });
+});
+
+describe('a custom-queue entry is named after its block: the queue row and the status line', () => {
+    afterEach(() => { loopState._setLevels(NO_LEVELS); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+    /** Both texts of an entry added in `region`, with the shared analysis the panel hands to the row. */
+    const textsOf = (region) => {
+        const entry = { type: 'customQueue', sourceRegion: region, queueName: 'q', queueRef: { recordedAt: 1 }, instanceNumber: 1 };
+        vi.stubGlobal('document', { createElement: () => ({ dataset: {}, classList: { add() {} }, querySelector: () => null }) });
+        const row = new LoopBlockBuilder({}).createActionEntry(entry, 0,
+            { description: getActionDescription(entry), finalCost: 0, manaAfterAction: 1, predictedTime: 0 });
+        expect(entry.sourceRegion).toBe(region);
+        return [/<span class="loop-action-name" title="(.*)">(.*)<\/span>/.exec(row.innerHTML).slice(1), LoopUI.prototype._getActionDisplayName(entry)];
+    };
+
+    it('a split level: the level, not the part', () => {
+        loopState._setLevels({ groups: new Map([['L', ['A', 'A2']]]), keyOf: (n) => (/^A/.test(n) ? 'L' : n), partsOf: (n) => (n === 'L' ? ['A', 'A2'] : [n]) });
+        expect(textsOf('A2')).toEqual([['customQueue: L', 'customQueue: L'], 'Replay "q" in L']);
+    });
+
+    it('an unsplit region: its own name, as ever', () => {
+        expect(textsOf('R')).toEqual([['customQueue: R', 'customQueue: R'], 'Replay "q" in R']);
+    });
+});

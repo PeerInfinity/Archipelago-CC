@@ -357,7 +357,8 @@ describe('⛓ the links the render emits', () => {
         //   489 → 491: open-zone-rooms (2026-12-23): substrate-registry.md's bullet on opened worlds and sphere-growth.md's on rooms without a floor → sphere-growth.md § Rooms without a floor to read
         //   491 → 493: recordings-exit-step1 (2026-12-23): maze.md's refused-entry paragraph and substrate-registry.md's `onStopped` → loop-recording.md § The Playback flow (2 doc)
         //   493 → 495: topdown-way-back (2026-12-23): architecture.md and substrate-registry.md → stepped-pipeline.md § Locks and ways back (2 doc)
-        expect(checked).toBe(495);
+        //   495 → 497: level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks (2 doc)
+        expect(checked).toBe(497);
     });
 
     it('tags each link with the kind that produced it', () => {

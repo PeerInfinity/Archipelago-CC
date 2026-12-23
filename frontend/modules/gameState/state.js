@@ -445,11 +445,15 @@ export class GameState {
 
     // -------------------- Region XP API --------------------
 
+    /** Which pool a region's XP is in, `(region) => key`; null: its own. Loops sets it, for the parts of one level. */
+    setXpKeyOf(fn) { this._xpKeyOf = typeof fn === 'function' ? fn : null; }
+
     /**
-     * Get XP data for a region, initializing if absent.
+     * Get XP data for a region, initializing if absent. The parts of one level share a pool (`setXpKeyOf`).
      * @returns {{level: number, xp: number, xpForNextLevel: number}}
      */
-    getRegionXP(regionName) {
+    getRegionXP(region) {
+        const regionName = this._xpKeyOf?.(region) ?? region;
         if (!this.regionXP.has(regionName)) {
             this.regionXP.set(regionName, {
                 level: 0,
@@ -464,7 +468,8 @@ export class GameState {
      * Add XP to a region. Levels up while xp ≥ xpForNextLevel.
      * Emits `gameState:xpChanged` on each level-up (matches prior behavior).
      */
-    addRegionXP(regionName, amount) {
+    addRegionXP(region, amount) {
+        const regionName = this._xpKeyOf?.(region) ?? region;
         const xpData = this.getRegionXP(regionName);
         xpData.xp += amount;
         while (xpData.xp >= xpData.xpForNextLevel) {

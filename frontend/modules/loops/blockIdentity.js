@@ -109,7 +109,8 @@ export function assignRecordingTags(visits, warehouse) {
  *   `{ pathEntry, index, instanceNumber }`). `indexToBlock` maps each queue
  *   index to the block that owns it.
  */
-export function resolveQueueBlocks(actionQueue) {
+export function resolveQueueBlocks(actionQueue, levels = null) {
+  if (levels?.groups?.size) return resolveLevelBlocks(actionQueue, levels);
   const visits = [];
   const visitIndex = new Map(); // 'name#instance' -> index into visits
   const indexToBlock = new Map();
@@ -170,6 +171,48 @@ export function resolveQueueBlocks(actionQueue) {
     }
   });
 
+  return { visits, indexToBlock };
+}
+
+/**
+ * `resolveQueueBlocks` for a world with levels (`levelBlocks.js`). A level's visit goes on while the path stays in the level
+ * and is numbered per level; a move between two parts is an entry inside it. Every other block is keyed as above.
+ * A level's visit also carries `anchors`: where in the path each of its parts was entered (`{region, instance}`).
+ */
+function resolveLevelBlocks(actionQueue, { groups, keyOf }) {
+  const visits = [];
+  const byKey = new Map();
+  const count = new Map();
+  const indexToBlock = new Map();
+  let current = null;
+  const open = (region, instance, enteredVia = null) => {
+    const name = keyOf(region);
+    const level = groups.has(name);
+    if (level && current?.name === name) return current;
+    const n = level ? (enteredVia || !count.has(name) ? (count.get(name) ?? 0) + 1 : count.get(name)) : instance;
+    const key = blockKeyOf(name, n);
+    let visit = byKey.get(key);
+    if (!visit) {
+      visit = { key, name, instance: n, actions: [], enteredVia, ...(level ? { anchors: [] } : {}) };
+      byKey.set(key, visit);
+      visits.push(visit);
+      if (level) count.set(name, n);
+    }
+    return visit;
+  };
+  (actionQueue || []).forEach((pathEntry, index) => {
+    const instance = pathEntry.instanceNumber || 1;
+    const isMove = pathEntry.type === 'regionMove';
+    const here = keyOf(pathEntry.sourceRegion);
+    const visit = !isMove ? open(pathEntry.sourceRegion, instance)
+      : current?.name === here ? current : open(pathEntry.sourceRegion, 1);
+    visit.actions.push({ pathEntry, index, instanceNumber: instance });
+    indexToBlock.set(index, { region: visit.name, instance: visit.instance, key: visit.key });
+    current = visit;
+    if (!isMove) return;
+    current = open(pathEntry.destinationRegion, instance, { sourceRegion: pathEntry.sourceRegion, exitUsed: pathEntry.exitUsed ?? null });
+    current.anchors?.push({ region: pathEntry.destinationRegion, instance });
+  });
   return { visits, indexToBlock };
 }
 

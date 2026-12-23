@@ -294,11 +294,27 @@ describe('replays', () => {
             panel._replaySavedActions([{ ...cross(), params: { ...cross().params, boundary: `5,${LANE.exit}` } }], { instant });
             vi.advanceTimersByTime(1000);
             expect(gateAsked).toEqual([]);
-            // the app refuses the crossing itself, as it did before the panel asked by name; the exit is the queue's own
-            expect(swallowed).toEqual([MOVE_AB]);
-            expect(moves()).toEqual([{ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out', fromLoop: true }]);
+            // both are the queue's own: the app takes the crossing, so it knows the part the player is in
+            expect(swallowed).toEqual([]);
+            expect(moves()).toEqual([{ ...MOVE_AB, fromLoop: true }, { sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out', fromLoop: true }]);
         });
     }
+
+    it('the same crossing without the queue is a player\'s step: it asks the gate and is not marked as the queue\'s', () => {
+        standAt(LANE.block);
+        key('ArrowRight');
+        const told = moves();
+        expect(told).toEqual([MOVE_AB]);
+        expect(told[0]).not.toHaveProperty('fromLoop');
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        setUp();
+        gs.setLoopModeActive(true);
+        standAt(LANE.block);
+        const before = all();
+        key('ArrowRight');
+        expect(gateAsked.length).toBe(1);
+        expect(all()).toEqual(before);
+    });
 
     /** Ways a loops replay ends with one crossing still in the queue. */
     const ENDS = {
@@ -586,7 +602,7 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
                 }
                 expect(panel.state).toEqual(before);
                 expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['B', 'B']);
-                expect([moves(), opened]).toEqual([[MOVE_AB], []]);
+                expect([moves(), opened]).toEqual([[loopsReplay ? { ...MOVE_AB, fromLoop: true } : MOVE_AB], []]);
                 if (loopsReplay) expect(panel.message).toBe(REPLAY_ENDED_IN_ROOM);
                 else expect(panel.message ?? '').not.toMatch(/Replay stopped/);
             });

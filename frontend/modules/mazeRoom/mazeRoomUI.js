@@ -13,6 +13,7 @@ import {
     isExit,
     armedTraps,
     sharedWorldCrossing,
+    sharedWorldOwnerAt,
     INPUT_WAIT,
     posKey,
 } from './mazeRoomEngine.js';
@@ -1351,7 +1352,7 @@ export class MazeRoomUI {
         if (!action || !this.world || !this.currentRegionId) return;
         // Only the panel currently showing the action's region handles
         // it. Other instances ignore.
-        if (action.sourceRegion !== this.currentRegionId) return;
+        if (action.sourceRegion !== this.currentRegionId && !this._inThisWorld(action.sourceRegion)) return;
         // sdc-maze-cover-input: no walk under the cover. `completed: false` stops the loop queue AT this action (not
         // advanced; loopState._handleSubstrateActionCompleted), the same answer as an unresolvable target below.
         if (this._inputBlockedByRulesPending()) {
@@ -1578,6 +1579,16 @@ export class MazeRoomUI {
      */
     _resolveLoopsActionTarget(action) {
         if (!this.world) return null;
+        if (action.type === 'regionMove' && this._inThisWorld(action.destinationRegion)) {
+            // Over a line: the nearest cell of that part.
+            if (this.currentRegionId === action.destinationRegion) return { alreadyComplete: true };
+            const elsewhere = (key) => {
+                const [x, y] = key.split(',').map(Number);
+                return sharedWorldOwnerAt(this.world, x, y) !== action.destinationRegion;
+            };
+            const next = this._nearestTileNotIn({ has: elsewhere });
+            return next.alreadyComplete ? null : next;
+        }
         if (action.type === 'regionMove') {
             const candidates = [];
             for (const exit of this.world.exits.values()) {
@@ -1642,6 +1653,14 @@ export class MazeRoomUI {
             // rather than parking the queue.
             return { alreadyComplete: true };
         }
+        return this._nearestTileNotIn(seenTiles);
+    }
+
+    /** Is `region` a part of the level this panel shows? */
+    _inThisWorld(region) { return this.world?.sharedWorld?.regions?.includes(region) === true; }
+
+    /** The nearest cell the player can walk to that `seenTiles` has not, or `alreadyComplete`. */
+    _nearestTileNotIn(seenTiles) {
         const fromPos = this.state?.player_pos;
         if (!fromPos) return { alreadyComplete: true };
         if (this._plansByStates()) {
@@ -1706,7 +1725,7 @@ export class MazeRoomUI {
         if (this._cachedRulesData && this.currentRegionId) {
             const rulesHash = hashRulesData(this._cachedRulesData);
             if (rulesHash) {
-                const queues = getSavedQueues(rulesHash, this.currentRegionId, 'maze')
+                const queues = getSavedQueues(rulesHash, this._blockName(), 'maze')
                     .filter((q) => q.arrivalExitId === arrivedFrom && q.departureExitId);
                 let bestByCost = null;
                 let bestCost = Infinity;
@@ -1787,7 +1806,8 @@ export class MazeRoomUI {
             // anyway.
             try {
                 const livePlayRegion = centralRegistry.getPublicFunction?.('loops', 'livePlayRegion')?.();
-                return livePlayRegion != null && livePlayRegion === this.currentRegionId;
+                // by block: a step over a line is made between two parts of one
+                return livePlayRegion != null && this._blockName(livePlayRegion) === this._blockName();
             } catch {
                 return false;
             }
@@ -3708,6 +3728,14 @@ export class MazeRoomUI {
             }
         }
         this._pendingFreshLocationCheck = null;
+        // The queued step into another part is done when the walk stands there.
+        const driven = this._loopsDrivenAction;
+        if (stepHappened && driven?.type === 'regionMove' && this._inThisWorld(driven.destinationRegion)
+            && this.currentRegionId === driven.destinationRegion) {
+            this._mazeQueue?.drainPending();
+            this._clearLoopsDrivenTracking();
+            this._publishLoopsCompleted(true);
+        }
         // Fog of war: expand the seen-set on each visualizer step
         // the same way keyboard play does, so fog-on playback uncovers
         // tiles as the bot explores.
@@ -5176,11 +5204,17 @@ export class MazeRoomUI {
         return entries.length;
     }
 
+    /** The Loops block `region` is played in, which its recordings are stored under: the level's name for a part of one. */
+    _blockName(region = this.currentRegionId) {
+        const loopState = centralRegistry?.getPublicFunction?.('loops', 'getLoopState')?.();
+        return loopState?.blockNameOf?.(region) ?? region;
+    }
+
     _lookupSavedQueueByRecordedAt(recordedAt) {
         if (!this._cachedRulesData || !this.currentRegionId) return null;
         const rulesHash = hashRulesData(this._cachedRulesData);
         if (!rulesHash) return null;
-        const queues = getSavedQueues(rulesHash, this.currentRegionId, 'maze');
+        const queues = getSavedQueues(rulesHash, this._blockName(), 'maze');
         const target = String(recordedAt);
         return queues.find((q) => String(q.recordedAt) === target) ?? null;
     }
@@ -5271,7 +5305,7 @@ export class MazeRoomUI {
         const rulesHash = hashRulesData(this._cachedRulesData);
         if (!rulesHash) return [];
         const arrivalExitId = this.arrivedFromExitId ?? 'entrance';
-        const queues = getSavedQueues(rulesHash, this.currentRegionId, 'maze')
+        const queues = getSavedQueues(rulesHash, this._blockName(), 'maze')
             .filter((q) => q.arrivalExitId === arrivalExitId)
             .filter((q) => q.departureExitId);
         /**
@@ -5439,7 +5473,8 @@ export class MazeRoomUI {
         // A cross recorded as REFUSED never gets to the gate: the executor refuses it.
         // The entries of a replay the loops module started do not ask: the app refuses their region moves (a Playback
         // block is not live play) and the panel walks on to the recorded exit, which finishes the block.
-        const gate = this._loopsReplayEntries.has(entry) ? undefined : this._crossGate();
+        const replayed = this._loopsReplayEntries.has(entry);
+        const gate = replayed ? undefined : this._crossGate();
         const world = this.world;
         const loop = this._loopCount();
         let announced = false;
@@ -5448,7 +5483,7 @@ export class MazeRoomUI {
             if (announced || this.world !== world || this._loopCount() !== loop) return;
             announced = true;
             this._visualizer?.setRegion?.(p.targetRegion);
-            this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(p), { initialTarget: 'bottom' });
+            this.apis?.dispatcher?.publish?.('user:regionMove', { ...this._crossMoveData(p), ...(replayed ? { fromLoop: true } : {}) }, { initialTarget: 'bottom' });
         };
         // Region FIRST, so the step's own events (a check on the boundary
         // cell) are filed under the region the player arrives in; a refused
