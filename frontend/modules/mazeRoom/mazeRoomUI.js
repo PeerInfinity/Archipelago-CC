@@ -76,9 +76,11 @@ import {
     intendedTileFor,
     isExitRefused,
     isRefused,
+    isTrapped,
     mazeWorldDigest,
     projectActions,
     refuseReplayPreconditions,
+    setTrapped,
     stampRecordingPreconditions,
 } from './mazeQueueExecutor.js';
 // ⛓ CONSTRUCTIVE-MODE slice 3 (⚖ kickoff §3.5): the canvas draw, the tile
@@ -165,6 +167,8 @@ const RETIRED_PARAMS_KEY = 'mazeRoom_params';
 
 /** A replay that played every step and did not reach the exit (⚖ the maintainer 2026-12-22, acaf802a). */
 export const REPLAY_ENDED_IN_ROOM = 'Replay stopped: all recorded steps are done, but the player is still in the room.';
+/** A replay came to a step at which a hazard trapped the player when it was recorded, and none did now. */
+export const REPLAY_MISSED_TRAP = 'Replay stopped: a hazard trapped the player at this step in the recording, but not now.';
 /**
  * sdc-maze-cover-input: the refusal every game-input path gives while this slot's rules are pending (the notice's
  * own wording family). Shown under the queue's icon row (`_queueRefusal`) and on the message line.
@@ -1523,17 +1527,25 @@ export class MazeRoomUI {
     /**
      * Drop the PENDING entries, keeping the done region (the visit recorder
      * slices it on exit). `ActionQueue.clear()` would take the history with it,
-     * so this removes from the tail down to the cursor.
+     * so this removes from the tail down to the cursor. An entry that is running stands at the cursor: `keepRunning`
+     * keeps it, for who ends a replay in the middle of a step the visit has made.
      */
-    _clearPendingEntries() {
+    _clearPendingEntries({ keepRunning = false } = {}) {
         const q = this._mazeQueue;
         if (!q) return 0;
         let dropped = 0;
-        for (let i = q.length - 1; i >= q.cursor; i--) {
+        const from = q.cursor + (keepRunning && this._runningEntry() ? 1 : 0);
+        for (let i = q.length - 1; i >= from; i--) {
             if (q.removeAt(i)) dropped++;
         }
         this._editCursor = null;
         return dropped;
+    }
+
+    /** The queue's own entry that is running right now, or null. (The rows of a Loops walk are ticked off, not run.) */
+    _runningEntry() {
+        const entry = this._mazeQueue?.currentEntry?.() ?? null;
+        return entry && this._mazeQueue.getStatus(entry.entryId)?.state === ActionState.ACTIVE ? entry : null;
     }
 
     /**
@@ -5370,7 +5382,7 @@ export class MazeRoomUI {
         const replay = this._loopsReplay;
         this._stopReplay();
         if (!replay) return;
-        this._clearPendingEntries();
+        this._clearPendingEntries({ keepRunning: true });
         replay.onStopped?.();
     }
 
@@ -5472,11 +5484,21 @@ export class MazeRoomUI {
      * it completes rather than failing. A refusal on any OTHER entry means the
      * replay has left the route it was recorded on and the driver stops.
      *
+     * `params.trapped`: a hazard trapped the player at this entry when it was recorded. The mark says what happened when
+     * the entry last ran, so it comes off here and a trap puts it back (`_fireHazardTeleport`). A replay that meets no
+     * trap at a marked entry has left its route too, and ends here; the step itself was made, so it is no refusal.
+     *
      * Bound once (`_runEntry`) so `stepOne(this._runEntry)` keeps `this`.
      */
     _runEntry = (entry) => {
         const recorded = isRefused(entry) || isExitRefused(entry);
+        const trapRecorded = this._trapRecorded = isTrapped(entry);
+        if (trapRecorded) setTrapped(entry, false);
         const reason = this._executeQueueAction(entry);
+        if (trapRecorded && !isTrapped(entry) && this._runningEntry() === entry && (!reason || recorded)) {
+            this._endReplayInRoom();
+            this.message = REPLAY_MISSED_TRAP;
+        }
         this._queueRefusal = reason ?? null;
         if (reason && !recorded) throw new Error(reason);
         return { reason: reason ?? null };
@@ -5977,8 +5999,13 @@ export class MazeRoomUI {
      *   - player_pos → arrival exit tile (falls back to world.entrance)
      *   - hazards reset to phase 0
      *   - mana / XP / region untouched
-     *   - in-flight visualizer + replay are cancelled so they can't
+     *   - an in-flight visualizer walk is cancelled so it can't
      *     continue from a stale position
+     *   - the queue entry that was running stays in the list, marked
+     *     `params.trapped`: the turn was played, and a recording of the
+     *     visit needs it. A replay goes on through a trap its recording
+     *     has at this very entry; any other trap ends it, and Loops is
+     *     told (`_endReplayInRoom`)
      *   - if loops was driving, loops gets a completed:false so its
      *     queue stops cleanly
      *
@@ -5994,10 +6021,14 @@ export class MazeRoomUI {
             this._publishLoopsCompleted(false);
         }
         this._visualizer?.stop?.();
-        this._stopReplay?.();
-        this._clearPendingEntries();
         this.state.player_pos = { x: tile.x, y: tile.y };
         resetHazards(this.world.hazards);
+        const running = this._runningEntry();
+        if (running) setTrapped(running, true);
+        if (!(running && this._trapRecorded)) {
+            this._endReplayInRoom();
+            this._clearPendingEntries({ keepRunning: true });
+        }
         this.message = 'Hazard-trapped — teleported to entrance.';
     }
 

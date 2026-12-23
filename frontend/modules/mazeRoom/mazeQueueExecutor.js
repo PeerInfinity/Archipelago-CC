@@ -21,6 +21,11 @@
  *     dropping it would shift every later hazard phase; and
  *   - a refusal at REPLAY time on an entry NOT so marked is a divergence: the
  *     driver stops and names the index and the reason.
+ *
+ * A moving hazard that trapped the player at an entry puts them back at the
+ * arrival. The entry is kept with `params.trapped`, beside `refused` when it
+ * was both: the replay needs the turn, and goes on only through a trap its
+ * recording has.
  */
 
 import { fnv1a32, stableStringify } from '../procgenCore/contentIdentity.js';
@@ -248,9 +253,20 @@ export function isExitRefused(entry) {
     return entry?.params?.exitRefused === true;
 }
 
+/** True when a moving hazard trapped the player at this entry and put them back at the arrival. */
+export function isTrapped(entry) {
+    return entry?.params?.trapped === true;
+}
+
+/** Put that mark on the entry, or take it off. */
+export function setTrapped(entry, on) {
+    const { trapped: _was, ...params } = entry.params ?? {};
+    entry.params = on ? { ...params, trapped: true } : params;
+}
+
 /** The identity two adjacent entries must share to fold into one `loops`. */
 function foldKey(entry) {
-    return `${entry.actionType} ${entry.actionId ?? ''} ${isRefused(entry) ? '1' : isExitRefused(entry) ? 'exit' : '0'}`;
+    return `${entry.actionType} ${entry.actionId ?? ''} ${isRefused(entry) ? '1' : isExitRefused(entry) ? 'exit' : '0'}${isTrapped(entry) ? ' trapped' : ''}`;
 }
 
 /**
@@ -272,6 +288,7 @@ function storedEntry(entry, loops) {
     }
     if (isRefused(entry)) out.params = { ...(out.params ?? {}), refused: true };
     else if (isExitRefused(entry)) out.params = { ...(out.params ?? {}), exitRefused: true };
+    if (isTrapped(entry)) out.params = { ...(out.params ?? {}), trapped: true };
     out.loops = loops;
     return out;
 }
@@ -477,7 +494,9 @@ export function deriveRequires(world, startState, actions) {
         // move is attempted).
         const inv = effectiveInventory(world, engine.inventory, from, engine.blocks, engine.broken, engine.latched);
         const { next, faced } = executeMazeEntry(world, engine, entry);
-        if (next === null) { if (faced) engine = faced; turn += 1; continue; }
+        // A trap after this entry puts the walk back where it began.
+        const after = (s) => (isTrapped(entry) ? { ...s, player_pos: { ...startState.player_pos } } : s);
+        if (next === null) { engine = after(faced ?? engine); turn += 1; continue; }
         // ⛓ ITEM ACTIONS: an accepted USE needed its item in hand (a use is
         // refused without it), unless the walk picked it up or a button holds it.
         if (entry.actionType === ACTION_USE) {
@@ -519,7 +538,7 @@ export function deriveRequires(world, startState, actions) {
             const got = target ? getItem(world, target.x, target.y) : null;
             if (got) pickedUp.add(got);
         }
-        engine = next;
+        engine = after(next);
         turn += 1;
     }
     return { requires: [...requires].sort(), why: null };
