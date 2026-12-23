@@ -48,6 +48,7 @@
  * Pure: the caller supplies the queue, what is checked, what is accessible and the route price.
  */
 
+import { goalCountOf } from '../procgenCore/goalItem.js';
 import { DEFAULT_LOOKAHEAD, grabOnTheWay, rankCandidates, rankLookahead } from '../procgenCore/routeChooser.js';
 
 export const WALK_ORDERS = Object.freeze({
@@ -85,12 +86,12 @@ export function parseWalkOrder(order) {
 
 /**
  * The completion condition's item (`game_info[p].completion_condition`), or null: the exporter's `item_check`, or a
- * Rule Builder `Has` of ONE copy (apquest, toem_rule_builder). A `Has` of several copies (musedash's 7 Music Sheets)
+ * Rule Builder `Has`, of ONE copy (apquest, toem_rule_builder). A goal of several copies (musedash's 7 Music Sheets)
  * or any other shape has no single goal row, so it is null and no row is held back.
  */
 export function goalItemOf(rules, playerId = '1') {
     const cond = rules?.game_info?.[String(playerId)]?.completion_condition;
-    if (cond?.type === 'item_check') return typeof cond.item === 'string' ? cond.item : null;
+    if (cond?.type === 'item_check') return typeof cond.item === 'string' && goalCountOf(cond) === 1 ? cond.item : null;
     if (cond?.rule === 'Has' && typeof cond.args?.item_name === 'string' && (cond.args.count ?? 1) === 1) {
         return cond.args.item_name;
     }
