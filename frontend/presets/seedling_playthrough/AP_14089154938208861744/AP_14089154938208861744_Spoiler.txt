@@ -21,6 +21,7 @@ Use Canonical Options:           Yes
 Rules In Slot Data Max KB:       1024
 Boss Location Items:             Seal
 Seals Required:                  16
+Shuffle Staircases:              No
 
 
 Locations:

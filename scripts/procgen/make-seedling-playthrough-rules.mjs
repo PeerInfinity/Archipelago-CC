@@ -77,6 +77,7 @@ const { R7_GOAL_LEDGER } = await imp('frontend/modules/seedlingDemo/r7Acceptance
 //   now go through ONE `deriveAtlas`.
 const {
     deriveAtlas, regionIdFor, outExitId, inExitId, LINK_TAGS, VICTORY_ITEM, levelName, labelFor, BOSS_LOCATION_ITEM, BOSS_FILLER_ITEM,
+    TRIGGER_FOR_NAMED_ROOM,
 } = await imp('frontend/modules/seedlingDemo/seedlingAtlasDerivation.js');
 const { buildLevelWorld, ROLES, PERSISTENCE_RESPONSE, ACTIVATOR_PRESSERS, combatCensusOf, rectsOverlap } = await imp('frontend/modules/seedlingDemo/levelWorld.js');
 const { censusFallsOntoDoors } = await imp('frontend/modules/seedlingDemo/fidelityDescent.js');
@@ -90,7 +91,9 @@ const KG = await imp('scripts/procgen/seedlingChaserPursuitGuard.js');
 const { seedlingModelOracles, modelFloodTiles, modelFloodPoints, refuseUnboundMembers, seedlingArrivalSpawn } = await imp('frontend/modules/seedlingDemo/seedlingModelOracles.js');
 const { returnSpawnTable, returnKey } = await imp('frontend/modules/flashPanel/seedlingReturnSpawns.js');
 // ⛓ rules-er-arrival-charges: the entrance pool's classes (E1's), so an arrival's membership is read, never typed.
-const { IN_SCOPE_CLASSES, OPPOSITE } = await import('./seedlingErDoorCensus.js');
+const { IN_SCOPE_CLASSES, OPPOSITE, censusErDoorways } = await import('./seedlingErDoorCensus.js');
+// ⛓ rules-er-apworld-shuffle: the pool the APWorld shuffles is the ER mode's own classification (`staircaseShuffleEffect`).
+const { classifySeedlingEntrances } = await imp('frontend/modules/flashPanel/seedlingEntranceClassifier.js');
 const { lethalTerrainUnder, arrivalIsLethal, turnRoundWalk } = await imp('frontend/modules/seedlingDemo/seedlingLethalArrivals.js');
 
 const { patchedMapDocument, SEEDLING_SET_PATCHES } = await imp('frontend/modules/seedlingDemo/seedlingSetPatches.js');
@@ -4318,6 +4321,75 @@ function applyBossLocationOptions(rules) {
     ];
 }
 
+/** The APWorld option that shuffles the staircases (rules-er-apworld-shuffle). */
+export const STAIRCASE_SHUFFLE_OPTION = 'shuffle_staircases';
+/** How the spoiler names a staircase of each class. */
+const STAIRCASE_WORDS = Object.freeze({ stairsdown: 'stairs down', stairsup: 'stairs up' });
+
+/**
+ * ⛓⛓ rules-er-apworld-shuffle (⚖ the maintainer 2026-12-22) — **THE POOL THE APWORLD SHUFFLES**, as the `entrance_shuffle`
+ * option effect `world_generator` reads: every staircase the ER mode classifies as free (`classifySeedlingEntrances` over
+ * E1's census of this atlas: `IN_SCOPE_CLASSES`, `OPPOSITE`, the pins), named by the AP exit it compiled to. Nothing here
+ * is typed, so a room edit moves the pool with the atlas. The rules need no edit: a free staircase's rule is its departure
+ * part whatever it is joined to (`seedlingErStaircaseRules.js`), as long as the stairs are COUPLED.
+ *
+ * Refused by name: a staircase whose AP exit also carries another door (re-joining it would move that door too), and one
+ * whose exit does not land where its reverse leaves from (the coupled contract).
+ *
+ * @returns {{kind, option, target_groups, exits: Array<{exit, reverse, group, label, doorway}>, fixed: string[], why}}
+ */
+export function staircaseShuffleEffect(doc, rules) {
+    const census = censusErDoorways({
+        atlas: doc, mapDoc: MAP, returnTable: RETURN_SPAWNS, returnKey, pitChains, permissiveBindings: [...permissiveBindings],
+        triggerKeys: Object.fromEntries(Object.entries(TRIGGER_FOR_NAMED_ROOM).map(([key, t]) => [t, key])),
+    });
+    const { doorways, target_group_lookup: groups } = classifySeedlingEntrances(doc, { census, inScopeClasses: IN_SCOPE_CLASSES, opposite: OPPOSITE });
+    const names = apExitNamesByEndpoint(rules);
+    const carried = new Map();
+    for (const [end, name] of names) if (name) carried.set(name, [...(carried.get(name) ?? []), end]);
+    const exits = new Map(Object.entries(rules.regions['1']).flatMap(([region, r]) => (r.exits ?? []).map((e) => [e.name, { region, to: e.connected_region }])));
+    const nameOf = new Map(doorways.map((d) => [d.id, names.get(d.from.join('/'))]));
+    const free = doorways.filter((d) => !d.pinned);
+    const problems = [];
+    for (const d of free) {
+        const name = nameOf.get(d.id);
+        const [there, back] = [exits.get(name), exits.get(nameOf.get(d.reverse))];
+        if (!there || !back) { problems.push(`${d.id} or its reverse ${d.reverse} compiled to no AP exit`); continue; }
+        if (carried.get(name).length !== 1) problems.push(`${d.id}: its AP exit "${name}" also carries ${carried.get(name).filter((e) => e !== d.from.join('/')).join(', ')}`);
+        if (there.to !== back.region) problems.push(`${d.id}: "${name}" lands in ${there.to}, but its reverse leaves from ${back.region}`);
+    }
+    if (problems.length) throw new Error(`the staircase shuffle's pool: ${problems.join('; ')}`);
+    return {
+        kind: 'entrance_shuffle', option: STAIRCASE_SHUFFLE_OPTION, target_groups: groups,
+        exits: free.map((d) => {
+            const [, x, y] = /_(-?\d+)_(-?\d+)$/.exec(d.from[1]);
+            return {
+                exit: nameOf.get(d.id), reverse: nameOf.get(d.reverse), group: d.group, doorway: d.id,
+                label: `${levelName(Number(/\d+$/.exec(d.from[0])[0]))} - ${STAIRCASE_WORDS[d.group]} at ${x},${y}`,
+            };
+        }),
+        fixed: doorways.filter((d) => d.pinned).map((d) => nameOf.get(d.id)),
+        why: 'every staircase the entrance-shuffle classifier leaves free, in its pairs; the pinned ones stay',
+    };
+}
+
+/** The option and its effect onto the VANILLA compile (an entrance-randomized compile is already one layout). */
+function applyStaircaseShuffleOption(doc, rules) {
+    const world = rules.world['1'];
+    world.options = { ...world.options, [STAIRCASE_SHUFFLE_OPTION]: false };
+    world.option_definitions[STAIRCASE_SHUFFLE_OPTION] = {
+        type: 'toggle', default: false, display_name: 'Shuffle Staircases',
+        description: [
+            'Staircases lead to different places.',
+            '',
+            'Every staircase down is joined to a random staircase up, and going back always takes you where you came',
+            'from. One pair near the start stays as it is. The spoiler log lists where each staircase leads.',
+            'Needs randomize_items. Seed 1 always gives the original game. The web client can\'t play a shuffled seed yet.',
+        ].join('\n'),
+    };
+    world.option_effects.push(staircaseShuffleEffect(doc, rules));
+}
+
 /**
  * ⛓⛓ ER E4b — **THE PRODUCER'S COMPILE, ON ANY DOC `buildPlaythroughAtlas` RETURNED (OR A COUPLED RETARGET OF IT).**
  * Everything `main` did after the atlas: the event layer, the landing and rope gates, `compileRegionAtlas`, the boss
@@ -4378,6 +4450,7 @@ export function compilePlaythroughRules(doc, { table = DERIVED_TABLE, rekey = nu
         ...(roomsAtlas ? { roomsAtlasId: roomsAtlas.atlas_id, roomsAtlasOf: roomsAtlas } : {}),
     });
     applyBossLocationOptions(rules);
+    if (!rekey && !roomsAtlas) applyStaircaseShuffleOption(doc, rules);
     // ⛓⛓ THE DERIVED-RULE TABLE onto AP_1 (session tile-rules-automation-r-a3). Guard 2: the composed rule must equal the
     // table's, truth table for truth table (in the atlas rows before the override, and in the compiled rules, where an event
     // or landing gate ANDs onto the atlas row); the count is held at zero, each disagreement named with what to do.

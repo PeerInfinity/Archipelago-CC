@@ -15967,7 +15967,8 @@
       "world_class_name": "SeedlingPlaythroughWorld",
       "options": {
         "boss_location_items": 0,
-        "seals_required": 16
+        "seals_required": 16,
+        "shuffle_staircases": false
       },
       "world_directory": "seedlingplaythrough",
       "option_definitions": {
@@ -15986,6 +15987,12 @@
           "range_end": 23,
           "default": 16,
           "display_name": "Seals Required"
+        },
+        "shuffle_staircases": {
+          "type": "toggle",
+          "default": false,
+          "display_name": "Shuffle Staircases",
+          "description": "Staircases lead to different places.\n\nEvery staircase down is joined to a random staircase up, and going back always takes you where you came\nfrom. One pair near the start stays as it is. The spoiler log lists where each staircase leads.\nNeeds randomize_items. Seed 1 always gives the original game. The web client can't play a shuffled seed yet."
         }
       },
       "slot_data": {
@@ -16015,6 +16022,375 @@
             "Level 112 - Owl"
           ],
           "why": "with `filler`, the seven boss kills hold the filler and the pool keeps the 16 chest Seals"
+        },
+        {
+          "kind": "entrance_shuffle",
+          "option": "shuffle_staircases",
+          "target_groups": {
+            "stairsdown": [
+              "stairsup"
+            ],
+            "stairsup": [
+              "stairsdown"
+            ]
+          },
+          "exits": [
+            {
+              "exit": "level_0__r7c6 -> level_13",
+              "reverse": "level_13 -> level_0__r7c6",
+              "group": "stairsdown",
+              "doorway": "L0:out_stairsdown_32_192",
+              "label": "Level 000 - stairs down at 32,192"
+            },
+            {
+              "exit": "level_4 -> level_5__r1c5",
+              "reverse": "level_5__r1c5 -> level_4",
+              "group": "stairsdown",
+              "doorway": "L4:out_stairsdown_64_16",
+              "label": "Level 004 - stairs down at 64,16"
+            },
+            {
+              "exit": "level_5__r1c1 -> level_12__r13c6",
+              "reverse": "level_12__r13c6 -> level_5__r1c1",
+              "group": "stairsup",
+              "doorway": "L5:out_stairsup_16_16",
+              "label": "Level 005 - stairs up at 16,16"
+            },
+            {
+              "exit": "level_5__r1c5 -> level_4",
+              "reverse": "level_4 -> level_5__r1c5",
+              "group": "stairsup",
+              "doorway": "L5:out_stairsup_80_16",
+              "label": "Level 005 - stairs up at 80,16"
+            },
+            {
+              "exit": "level_6 -> level_7",
+              "reverse": "level_7 -> level_6",
+              "group": "stairsup",
+              "doorway": "L6:out_stairsup_224_32",
+              "label": "Level 006 - stairs up at 224,32"
+            },
+            {
+              "exit": "level_7 -> level_6",
+              "reverse": "level_6 -> level_7",
+              "group": "stairsdown",
+              "doorway": "L7:out_stairsdown_16_32",
+              "label": "Level 007 - stairs down at 16,32"
+            },
+            {
+              "exit": "level_7 -> level_8",
+              "reverse": "level_8 -> level_7",
+              "group": "stairsdown",
+              "doorway": "L7:out_stairsdown_192_32",
+              "label": "Level 007 - stairs down at 192,32"
+            },
+            {
+              "exit": "level_8 -> level_7",
+              "reverse": "level_7 -> level_8",
+              "group": "stairsup",
+              "doorway": "L8:out_stairsup_144_32",
+              "label": "Level 008 - stairs up at 144,32"
+            },
+            {
+              "exit": "level_10 -> level_11__r4c2",
+              "reverse": "level_11__r4c2 -> level_10",
+              "group": "stairsup",
+              "doorway": "L10:out_stairsup_48_16",
+              "label": "Level 010 - stairs up at 48,16"
+            },
+            {
+              "exit": "level_11__r4c2 -> level_10",
+              "reverse": "level_10 -> level_11__r4c2",
+              "group": "stairsdown",
+              "doorway": "L11:out_stairsdown_32_80",
+              "label": "Level 011 - stairs down at 32,80"
+            },
+            {
+              "exit": "level_12__r13c6 -> level_5__r1c1",
+              "reverse": "level_5__r1c1 -> level_12__r13c6",
+              "group": "stairsdown",
+              "doorway": "L12:out_stairsdown_96_240",
+              "label": "Level 012 - stairs down at 96,240"
+            },
+            {
+              "exit": "level_13 -> level_14",
+              "reverse": "level_14 -> level_13",
+              "group": "stairsdown",
+              "doorway": "L13:out_stairsdown_32_32",
+              "label": "Level 013 - stairs down at 32,32"
+            },
+            {
+              "exit": "level_13 -> level_20__r3c1",
+              "reverse": "level_20__r3c1 -> level_13",
+              "group": "stairsdown",
+              "doorway": "L13:out_stairsdown_96_32",
+              "label": "Level 013 - stairs down at 96,32"
+            },
+            {
+              "exit": "level_13 -> level_0__r7c6",
+              "reverse": "level_0__r7c6 -> level_13",
+              "group": "stairsup",
+              "doorway": "L13:out_stairsup_64_144",
+              "label": "Level 013 - stairs up at 64,144"
+            },
+            {
+              "exit": "level_14 -> level_15__r1c5",
+              "reverse": "level_15__r1c5 -> level_14",
+              "group": "stairsdown",
+              "doorway": "L14:out_stairsdown_32_64",
+              "label": "Level 014 - stairs down at 32,64"
+            },
+            {
+              "exit": "level_14 -> level_13",
+              "reverse": "level_13 -> level_14",
+              "group": "stairsup",
+              "doorway": "L14:out_stairsup_176_64",
+              "label": "Level 014 - stairs up at 176,64"
+            },
+            {
+              "exit": "level_15__r1c9 -> level_16__r1c1",
+              "reverse": "level_16__r1c1 -> level_15__r1c9",
+              "group": "stairsdown",
+              "doorway": "L15:out_stairsdown_144_16",
+              "label": "Level 015 - stairs down at 144,16"
+            },
+            {
+              "exit": "level_15__r1c5 -> level_14",
+              "reverse": "level_14 -> level_15__r1c5",
+              "group": "stairsup",
+              "doorway": "L15:out_stairsup_32_64",
+              "label": "Level 015 - stairs up at 32,64"
+            },
+            {
+              "exit": "level_16__r3c7 -> level_17",
+              "reverse": "level_17 -> level_16__r3c7",
+              "group": "stairsdown",
+              "doorway": "L16:out_stairsdown_112_64",
+              "label": "Level 016 - stairs down at 112,64"
+            },
+            {
+              "exit": "level_16__r1c1 -> level_15__r1c9",
+              "reverse": "level_15__r1c9 -> level_16__r1c1",
+              "group": "stairsup",
+              "doorway": "L16:out_stairsup_16_64",
+              "label": "Level 016 - stairs up at 16,64"
+            },
+            {
+              "exit": "level_16__r4c21 -> level_18__r1c1",
+              "reverse": "level_18__r1c1 -> level_16__r4c21",
+              "group": "stairsup",
+              "doorway": "L16:out_stairsup_352_80",
+              "label": "Level 016 - stairs up at 352,80"
+            },
+            {
+              "exit": "level_17 -> level_16__r3c7",
+              "reverse": "level_16__r3c7 -> level_17",
+              "group": "stairsup",
+              "doorway": "L17:out_stairsup_32_48",
+              "label": "Level 017 - stairs up at 32,48"
+            },
+            {
+              "exit": "level_18__r1c1 -> level_16__r4c21",
+              "reverse": "level_16__r4c21 -> level_18__r1c1",
+              "group": "stairsdown",
+              "doorway": "L18:out_stairsdown_16_16",
+              "label": "Level 018 - stairs down at 16,16"
+            },
+            {
+              "exit": "level_19__r1c1 -> level_20__r1c4",
+              "reverse": "level_20__r1c4 -> level_19__r1c1",
+              "group": "stairsup",
+              "doorway": "L19:out_stairsup_16_96",
+              "label": "Level 019 - stairs up at 16,96"
+            },
+            {
+              "exit": "level_20__r1c4 -> level_19__r1c1",
+              "reverse": "level_19__r1c1 -> level_20__r1c4",
+              "group": "stairsdown",
+              "doorway": "L20:out_stairsdown_192_48",
+              "label": "Level 020 - stairs down at 192,48"
+            },
+            {
+              "exit": "level_20__r3c1 -> level_13",
+              "reverse": "level_13 -> level_20__r3c1",
+              "group": "stairsup",
+              "doorway": "L20:out_stairsup_16_48",
+              "label": "Level 020 - stairs up at 16,48"
+            },
+            {
+              "exit": "level_23 -> level_24",
+              "reverse": "level_24 -> level_23",
+              "group": "stairsup",
+              "doorway": "L23:out_stairsup_32_32",
+              "label": "Level 023 - stairs up at 32,32"
+            },
+            {
+              "exit": "level_24 -> level_23",
+              "reverse": "level_23 -> level_24",
+              "group": "stairsdown",
+              "doorway": "L24:out_stairsdown_96_96",
+              "label": "Level 024 - stairs down at 96,96"
+            },
+            {
+              "exit": "level_29__r2c2 -> level_31__r5c24",
+              "reverse": "level_31__r5c24 -> level_29__r2c2",
+              "group": "stairsdown",
+              "doorway": "L29:out_stairsdown_112_32",
+              "label": "Level 029 - stairs down at 112,32"
+            },
+            {
+              "exit": "level_30__r2c10 -> level_31__r24c10",
+              "reverse": "level_31__r24c10 -> level_30__r2c10",
+              "group": "stairsdown",
+              "doorway": "L30:out_stairsdown_192_48",
+              "label": "Level 030 - stairs down at 192,48"
+            },
+            {
+              "exit": "level_30__r8c13 -> level_32",
+              "reverse": "level_32 -> level_30__r8c13",
+              "group": "stairsup",
+              "doorway": "L30:out_stairsup_224_160",
+              "label": "Level 030 - stairs up at 224,160"
+            },
+            {
+              "exit": "level_31__r24c10 -> level_30__r2c10",
+              "reverse": "level_30__r2c10 -> level_31__r24c10",
+              "group": "stairsup",
+              "doorway": "L31:out_stairsup_160_384",
+              "label": "Level 031 - stairs up at 160,384"
+            },
+            {
+              "exit": "level_31__r5c24 -> level_29__r2c2",
+              "reverse": "level_29__r2c2 -> level_31__r5c24",
+              "group": "stairsup",
+              "doorway": "L31:out_stairsup_384_96",
+              "label": "Level 031 - stairs up at 384,96"
+            },
+            {
+              "exit": "level_32 -> level_30__r8c13",
+              "reverse": "level_30__r8c13 -> level_32",
+              "group": "stairsdown",
+              "doorway": "L32:out_stairsdown_72_136",
+              "label": "Level 032 - stairs down at 72,136"
+            },
+            {
+              "exit": "level_37__r8c36 -> level_97",
+              "reverse": "level_97 -> level_37__r8c36",
+              "group": "stairsdown",
+              "doorway": "L37:out_stairsdown_576_144",
+              "label": "Level 037 - stairs down at 576,144"
+            },
+            {
+              "exit": "level_40__r35c20 -> level_43__r13c7",
+              "reverse": "level_43__r13c7 -> level_40__r35c20",
+              "group": "stairsdown",
+              "doorway": "L40:out_stairsdown_320_576",
+              "label": "Level 040 - stairs down at 320,576"
+            },
+            {
+              "exit": "level_43__r13c7 -> level_40__r35c20",
+              "reverse": "level_40__r35c20 -> level_43__r13c7",
+              "group": "stairsup",
+              "doorway": "L43:out_stairsup_176_464",
+              "label": "Level 043 - stairs up at 176,464"
+            },
+            {
+              "exit": "level_51__r3c10 -> level_53__r2c2",
+              "reverse": "level_53__r2c2 -> level_51__r3c10",
+              "group": "stairsup",
+              "doorway": "L51:out_stairsup_176_144",
+              "label": "Level 051 - stairs up at 176,144"
+            },
+            {
+              "exit": "level_53__r2c2 -> level_51__r3c10",
+              "reverse": "level_51__r3c10 -> level_53__r2c2",
+              "group": "stairsdown",
+              "doorway": "L53:out_stairsdown_32_144",
+              "label": "Level 053 - stairs down at 32,144"
+            },
+            {
+              "exit": "level_96 -> level_97",
+              "reverse": "level_97 -> level_96",
+              "group": "stairsup",
+              "doorway": "L96:out_stairsup_32_32",
+              "label": "Level 096 - stairs up at 32,32"
+            },
+            {
+              "exit": "level_97 -> level_96",
+              "reverse": "level_96 -> level_97",
+              "group": "stairsdown",
+              "doorway": "L97:out_stairsdown_32_48",
+              "label": "Level 097 - stairs down at 32,48"
+            },
+            {
+              "exit": "level_97 -> level_37__r8c36",
+              "reverse": "level_37__r8c36 -> level_97",
+              "group": "stairsup",
+              "doorway": "L97:out_stairsup_32_16",
+              "label": "Level 097 - stairs up at 32,16"
+            },
+            {
+              "exit": "level_98__r3c3 -> level_99__r7c5",
+              "reverse": "level_99__r7c5 -> level_98__r3c3",
+              "group": "stairsup",
+              "doorway": "L98:out_stairsup_112_112",
+              "label": "Level 098 - stairs up at 112,112"
+            },
+            {
+              "exit": "level_99__r7c5 -> level_98__r3c3",
+              "reverse": "level_98__r3c3 -> level_99__r7c5",
+              "group": "stairsdown",
+              "doorway": "L99:out_stairsdown_112_112",
+              "label": "Level 099 - stairs down at 112,112"
+            },
+            {
+              "exit": "level_99__r2c4 -> level_100__r2c3",
+              "reverse": "level_100__r2c3 -> level_99__r2c4",
+              "group": "stairsup",
+              "doorway": "L99:out_stairsup_48_96",
+              "label": "Level 099 - stairs up at 48,96"
+            },
+            {
+              "exit": "level_100__r2c3 -> level_99__r2c4",
+              "reverse": "level_99__r2c4 -> level_100__r2c3",
+              "group": "stairsdown",
+              "doorway": "L100:out_stairsdown_48_96",
+              "label": "Level 100 - stairs down at 48,96"
+            },
+            {
+              "exit": "level_101__r4c9 -> level_102__r5c9",
+              "reverse": "level_102__r5c9 -> level_101__r4c9",
+              "group": "stairsup",
+              "doorway": "L101:out_stairsup_144_96",
+              "label": "Level 101 - stairs up at 144,96"
+            },
+            {
+              "exit": "level_101__r4c2 -> level_102__r5c3",
+              "reverse": "level_102__r5c3 -> level_101__r4c2",
+              "group": "stairsup",
+              "doorway": "L101:out_stairsup_48_96",
+              "label": "Level 101 - stairs up at 48,96"
+            },
+            {
+              "exit": "level_102__r5c9 -> level_101__r4c9",
+              "reverse": "level_101__r4c9 -> level_102__r5c9",
+              "group": "stairsdown",
+              "doorway": "L102:out_stairsdown_160_96",
+              "label": "Level 102 - stairs down at 160,96"
+            },
+            {
+              "exit": "level_102__r5c3 -> level_101__r4c2",
+              "reverse": "level_101__r4c2 -> level_102__r5c3",
+              "group": "stairsdown",
+              "doorway": "L102:out_stairsdown_64_96",
+              "label": "Level 102 - stairs down at 64,96"
+            }
+          ],
+          "fixed": [
+            "level_0__r7c6 -> level_2",
+            "level_2 -> level_0__r7c6"
+          ],
+          "why": "every staircase the entrance-shuffle classifier leaves free, in its pairs; the pinned ones stay"
         }
       ]
     }
