@@ -28,7 +28,8 @@ import { rulesEditAdapter } from '../apworldEditor/rulesEditAdapter.js';
 import { applyRulesDocOp } from '../apworldEditor/rulesDocOps.js';
 import { EDITED_ROOM_WORDING, LOST_GOAL_WARNING, answerSaveCheck, looserRulesWarning, saveCheckJob, saveCheckWarnings } from '../apworldEditor/saveCheck.js';
 import { mazeSpawn } from './mazeArrival.js';
-import { heldToPlay } from './mazePlayStart.js';
+import { hazardReachCells } from './mazeHazardRule.js';
+import { PLAY_START_MAX_STATES, heldToPlay, playWalk } from './mazePlayStart.js';
 import {
     INPUT_WAIT, createState, deserializeMazeWorld, extractPathsAndObstacles, getExitAt, mazeVisitedKey, step, worldInputs,
 } from './mazeRoomEngine.js';
@@ -240,7 +241,7 @@ describe('heldToPlay', () => {
         expect(playCells(r.world, r.world.entrance, ['key_red']).has('0,5')).toBe(true);
         expect(playCells(r.world, r.world.entrance, []).has('0,5')).toBe(false);
         // ⛔ MUTANT: only the engine's own item sets are kept, no longer way looked for
-        const { heldToPlay: short } = await mutantOf('if (reaches(set, at)) kept.push(set);', '');
+        const { heldToPlay: short } = await mutantOf('const open = items.length <= BLOCK_WORLD_MAX_ITEMS ?', 'const open = false ?');
         expect(both(wayRound('door_red'), short).is('B')).toEqual(NEVER);
     });
 
@@ -288,7 +289,7 @@ describe('heldToPlay', () => {
         const r = both(plain);
         expect(r.held).toBe(r.engine);
         // ⛔ MUTANT: every room is asked
-        const { heldToPlay: all } = await mutantOf('if (!worldIsPriced(world)) return extracted;', '');
+        const { heldToPlay: all } = await mutantOf('if (!worldIsPriced(world) ||', 'if (');
         expect(() => both(plain, all)).toThrow();
     });
 
@@ -300,5 +301,118 @@ describe('heldToPlay', () => {
             const engine = extractPathsAndObstacles(world, { regionId: 'r' });
             expect(heldToPlay(world, engine)).toBe(engine);
         }
+    });
+
+    /**
+     * A hall between the start exit and the button's pocket. In play the pocket's way out is an entry gate asking for all of
+     * `GATE`; three doors of the button's stand before three exits (FIRST: the button; LAST: the button and the Lamp; the
+     * engine calls FIRST open). KEPT is behind a lock that has nothing to do with the button, so play keeps its rule.
+     */
+    const GATE = Array.from({ length: 8 }, (_, i) => `Item ${i}`);
+    const allOf = (names) => ({ rule: 'And', children: names.map(has) });
+    const costly = () => {
+        const W = 20;
+        const H = 9;
+        const tiles = Array.from({ length: W * H }, (_, i) => (i < W || i >= W * (H - 1) ? 1 : 0));
+        const open = (x, y) => { tiles[y * W + x] = 0; };
+        for (const x of [4, 3]) open(x, H - 1);
+        for (const x of [2, 8, 14]) open(x, 0);
+        const gate = (id, clear_rule) => ({ [id]: { id, name: id, kind: 'gate', clear_set_type: 'rule', clear_rule } });
+        const last = { id: 'DL', name: 'DL', kind: 'door', clear_set: [['sw', 'Lamp']] };
+        return {
+            width: W, height: H, tiles, entrance: { x: 4, y: H - 1 }, items: [],
+            exits: [{ exit_id: 'BACK', x: 4, y: H - 1, side: 'S' }, { exit_id: 'FIRST', x: 2, y: 0, side: 'N' },
+                { exit_id: 'KEPT', x: 8, y: 0, side: 'N' }, { exit_id: 'LAST', x: 14, y: 0, side: 'N' }],
+            buttons: [{ x: 3, y: H - 1, id: 'b' }], buttonLib: clone(LATCH),
+            obstacles: [{ x: 2, y: 0, id: 'D' }, { x: 8, y: 0, id: 'lamp' }, { x: 14, y: 0, id: 'DL' }],
+            obstacleLib: { ...clone(DOOR), DL: last, ...gate('all', allOf(GATE)), ...gate('lamp', has('Lamp')) },
+            entry_gates: [{ x: 3, y: H - 2, dir: 'N', gate: 'all' }],
+        };
+    };
+    /** The rules, and the states the walks took: without a budget, and within it. */
+    const counted = (fn, opts = {}) => {
+        const spent = { free: 0, budget: 0 };
+        const walk = (w, set, wanted, max) => {
+            const r = playWalk(w, set, wanted, max);
+            spent[max === undefined ? 'free' : 'budget'] += r.states;
+            return r;
+        };
+        return { ...both(costly(), (w, x) => fn(w, x, { walk, ...opts })), spent };
+    };
+
+    it('play\'s walk is the hazard rule\'s without hazards, and stops once it has what it was asked for', async () => {
+        const { playWalk: endless } = await mutantOf('if (missing.size === 0) return { cells, states: seen.size, whole: false };', '');
+        for (const payload of [column({ x: 0, y: 2 }), column({ x: 0, y: 5 }), wayRound('door_red'), costly()]) {
+            const world = deserializeMazeWorld(payload);
+            for (const names of [[], ['key_red'], [...GATE, 'Lamp']]) {
+                const set = names.map((n) => [n, 1]);
+                const all = hazardReachCells(world, world.entrance, new Map(set), []);
+                const mine = playWalk(world, set, ['nowhere']);
+                expect([mine.whole, mine.states, [...mine.cells].sort()]).toEqual([true, all.states, [...all.cells].sort()]);
+                expect([...mine.cells].sort()).toEqual([...playCells(world, world.entrance, new Map(set))].sort());
+            }
+        }
+        const world = deserializeMazeWorld(costly());
+        const near = [`${world.entrance.x},${world.entrance.y - 1}`];
+        const whole = playWalk(world, [], ['nowhere']).states;
+        expect(playWalk(world, [], near)).toMatchObject({ whole: false });
+        expect(playWalk(world, [], near).states).toBeLessThan(whole / 4);
+        // ⛔ MUTANT: it never stops early
+        expect(endless(world, [], near).states).toBe(whole);
+        // a walk that ends at its cap keeps what it found
+        expect(playWalk(world, [], ['nowhere'], 9)).toMatchObject({ whole: true, states: 9 });
+    });
+
+    it('a room whose start is no exit is not walked at all: its rules are play\'s already', async () => {
+        const p = wayRound('door_red');
+        p.entrance = { x: 1, y: 4 };
+        const walks = [];
+        const walk = (...a) => { walks.push(a); return playWalk(...a); };
+        const r = both(p, (w, x) => heldToPlay(w, x, { walk }));
+        expect(r.held).toBe(r.engine);
+        expect(walks).toEqual([]);
+        // ⛔ MUTANT: walked all the same (and nothing changes)
+        const { heldToPlay: asked } = await mutantOf('|| getExitAt(world, world.entrance.x, world.entrance.y) === null)', ')');
+        const again = both(p, (w, x) => asked(w, x, { walk }));
+        expect(again.held).toBe(again.engine);
+        expect(walks.length).toBeGreaterThan(0);
+    });
+
+    it('⛓ with no budget left a way that is there asks for everything, and never becomes "never"', async () => {
+        const all = allOf([...GATE, 'Lamp']);
+        expect(counted(heldToPlay, { budget: 0 }).is('FIRST')).toEqual(all);
+        expect(counted(heldToPlay, { budget: 0 }).is('KEPT')).toEqual(has('Lamp'));
+        // ⛔ MUTANT: the walk with all items is on the budget
+        const open = "    const open = items.length <= BLOCK_WORLD_MAX_ITEMS ?";
+        const src = readFileSync(join(HERE, 'mazePlayStart.js'), 'utf8');
+        const a = src.indexOf(open);
+        const b = src.indexOf('    left = budget;\n');
+        const { heldToPlay: billed } = await mutantOf(src.slice(a, b) + '    left = budget;\n', '    left = budget;\n' + src.slice(a, b));
+        expect(counted(billed, { budget: 0 }).is('FIRST')).toEqual(NEVER);
+    });
+
+    it('⛓ the budget: a rule play keeps stays, and every broken rule gets its smallest set, however costly the first one is', async () => {
+        const r = counted(heldToPlay);
+        expect([r.was('FIRST'), r.was('KEPT'), r.was('LAST')]).toEqual([TRUE, has('Lamp'), has('Lamp')]);
+        expect(r.held.exits.find((e) => e.id === 'KEPT')).toBe(r.engine.exits.find((e) => e.id === 'KEPT'));
+        expect(r.is('FIRST')).toEqual(allOf(GATE));
+        expect(r.is('LAST')).toEqual(allOf([...GATE, 'Lamp']));
+        expect(r.spent.budget).toBe(PLAY_START_MAX_STATES);
+
+        // ⛔ MUTANT: no budget
+        const { heldToPlay: endless } = await mutantOf('left = budget;', 'left = Infinity;');
+        expect(counted(endless).spent.budget).toBeGreaterThan(PLAY_START_MAX_STATES);
+
+        // ⛔ MUTANT: pass 3 before pass 2
+        const two = "    // pass 2: one smallest set for each broken rule\n";
+        const src = readFileSync(join(HERE, 'mazePlayStart.js'), 'utf8');
+        const [a, b, c] = [two, '    // pass 3: every set', '    const place ='].map((x) => src.indexOf(x));
+        const { heldToPlay: swapped } = await mutantOf(src.slice(a, c), src.slice(b, c) + src.slice(a, b));
+        const s = counted(swapped);
+        expect([s.is('FIRST'), s.is('LAST')]).not.toEqual([allOf(GATE), allOf([...GATE, 'Lamp'])]);
+
+        // ⛔ MUTANT: the budget starts before pass 1, and a costly rule stands first
+        const { heldToPlay: early } = await mutantOf('let left = null; // no budget yet', 'let left = 200;');
+        expect(counted(early).is('KEPT')).not.toEqual(has('Lamp'));
     });
 });
