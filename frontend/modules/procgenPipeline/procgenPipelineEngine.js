@@ -37,7 +37,7 @@ import { REGION_GEOMETRY, geometryOf } from '../procgenCore/regionGeometry.js';
 import { deserializeOrRefuse } from '../procgenCore/deserializeRefusal.js';
 import { exitSidesOf, sideMayHoldAnotherExit } from '../procgenCore/exitSides.js';
 import { itemNamesInDocument, undefinedRuleItems } from '../procgenCore/ruleItemNames.js';
-import { unplacedGoalSentence } from '../procgenCore/goalItem.js';
+import { copiesOf, goalCountOf } from '../procgenCore/goalItem.js';
 import { SUBSTRATE_CONFIGS_KEY, recordableConfigsFor } from '../procgenCore/substrateConfigRecord.js';
 import { ROUND_TRIP_RULES, roundTripRulesOf } from '../procgenCore/roundTripRules.js';
 import { extractItemRequirementFromRule } from './ruleRequirements.js';
@@ -7981,9 +7981,9 @@ export function priceSubstrateRegions(scaffold, { playerId = '1', params = null 
  * their own opts: `item_groups`, `starting_items`, `exporter`'s
  * `assume_bidirectional_exits`. `game_info`: the compile writes its own, but an
  * `item_check` completion condition of the source is carried onto it when the
- * compiled world holds that item (`sourceGoalItemOf`; ⚖ the maintainer 2026-12-08 —
+ * compiled world holds enough of that item (`sourceGoalOf`; ⚖ the maintainer 2026-12-08 —
  * Adventure/APCalc complete on `Victory`, ALttP on `Triforce`); a goal item the
- * layout did not place, or a non-item goal, keeps the scaffold's constant-true.
+ * layout did not place often enough, or a non-item goal, keeps the scaffold's constant-true.
  * The rest of `exporter` (alttp's
  * `use_auto_indirect_conditions`): a hint to the Python exporter about the
  * SOURCE world's entrances, which the compile re-cut.
@@ -7995,12 +7995,16 @@ export const TOPDOWN_SOURCE_CARRY = Object.freeze({
 });
 
 /**
- * The SOURCE world's goal item, when its completion condition is a plain `item_check` (`{type:'item_check', item}`);
+ * The SOURCE world's goal as a compiled world writes it, when its completion condition is a plain `item_check`:
+ * `{type: 'item_check', item}`, with `count` where it asks for more than one (⚖ the maintainer 2026-12-23).
  * null for no source, a constant goal, or any other rule shape. Read off the source, never named per game.
  */
-export function sourceGoalItemOf(source, playerId) {
+export function sourceGoalOf(source, playerId) {
     const cond = source?.game_info?.[String(playerId)]?.completion_condition;
-    return cond?.type === 'item_check' && typeof cond.item === 'string' ? cond.item : null;
+    if (cond?.type !== 'item_check' || typeof cond.item !== 'string') return null;
+    const count = goalCountOf(cond);
+    if (count === null) return null;
+    return { type: 'item_check', item: cond.item, ...(count > 1 ? { count } : {}) };
 }
 
 /** Write the `TOPDOWN_SOURCE_CARRY` blocks of `source` onto `scaffold` (slot `playerId`). */
@@ -8109,8 +8113,8 @@ export function buildRulesJson(grid, opts = {}) {
         // passes the scenario's victory item here so the generated
         // worldgen package satisfies AP's test_completion_condition.
         // Top-down leaves this null: with a `source`, the source's own
-        // `item_check` goal is carried instead (`sourceGoalItemOf`), when the
-        // compiled world holds that item; otherwise constant-true stays.
+        // `item_check` goal is carried instead (`sourceGoalOf`), when the
+        // compiled world holds enough of it; otherwise constant-true stays.
         completionConditionItem = null,
         // ⛓ M1 (R8) — the SOURCE Menu a top-down layout stripped
         // (`finalizeTopDown`'s `menuRegion`), emitted IN PLACE OF the synthetic
@@ -8220,16 +8224,12 @@ export function buildRulesJson(grid, opts = {}) {
     }
 
     // A top-down compile completes on its SOURCE's goal item (⚖ the maintainer 2026-12-08), written only now that the
-    // compiled regions and starting items are on the scaffold, so `unplacedGoalSentence` can tell whether this
-    // world holds it. Not held (a partial layout cut it off) → the scaffold's constant-true stands, as before.
+    // compiled regions and starting items are on the scaffold, so `copiesOf` can tell whether this
+    // world holds enough of it. Too few (a partial layout cut some off) → the scaffold's constant-true stands.
     // An explicit `completionConditionItem` (grid growth) was written above and is never overridden here.
-    const sourceGoal = completionConditionItem ? null : sourceGoalItemOf(source, playerId);
-    if (sourceGoal) {
-        const before = scaffold.game_info[playerId].completion_condition;
-        scaffold.game_info[playerId].completion_condition = { type: 'item_check', item: sourceGoal };
-        if (unplacedGoalSentence(scaffold, playerId) !== null) {
-            scaffold.game_info[playerId].completion_condition = before;
-        }
+    const sourceGoal = completionConditionItem ? null : sourceGoalOf(source, playerId);
+    if (sourceGoal && copiesOf(scaffold, sourceGoal.item, playerId) >= (sourceGoal.count ?? 1)) {
+        scaffold.game_info[playerId].completion_condition = sourceGoal;
     }
 
     // The slot's flag: every back-exit inherits the forward exit's rule.
