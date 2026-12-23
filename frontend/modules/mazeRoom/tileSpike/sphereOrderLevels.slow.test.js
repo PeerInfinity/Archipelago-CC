@@ -466,10 +466,10 @@ describe('L107–L114 — sphere 11.6 certifies, the water before L3\'s west exi
         expect(out.problems).toEqual(openRows(LV));
         expect(out.accepted).toEqual([]);
         const cost = JSON.stringify([['Ghost Spear', 'Ghost Sword Fusion', 'Progressive Swim', 'Progressive Sword']]);
-        expect(line(out, 'level_3__r0c4->level_3__r4c0=')).toBe(cost);
-        expect(line(out, 'level_3__r4c0->level_3__r0c4=')).toBe(cost);
+        expect(line(out, 'level_3__r0c4>level_3__r4c0=')).toBe(cost);
+        expect(line(out, 'level_3__r4c0>level_3__r0c4=')).toBe(cost);
         expect(line(out, 'level_3__r4c0->level_111=')).toBe(FREE);
-        expect(line(out, 'level_111->level_3__r4c0=')).toBe(FREE);
+        expect(line(out, 'level_111->level_3__r4c0<@18,11=')).toBe(FREE);
     }, 300_000);
 
     it('L107 lays no piece and both its crossings are free', () => {
