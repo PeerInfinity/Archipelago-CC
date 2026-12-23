@@ -17,6 +17,7 @@ import {
     regionLossRefusal,
     buildTopDownRegionContract,
     sphereRebuildRefusal,
+    unreadableRoomsSentence,
     Grid,
     DEFAULT_SUBSTRATE_ID,
     discoveryModeConfig,
@@ -31,6 +32,7 @@ import {
 } from './sphereSteps.js';
 import { sphereWorldProblem, unwinnableWorldSentence } from './spherePlanner.js';
 import { sphereFillInLine } from './libraryFillIn.js';
+import { appendStop, attachTickedPacks, unloadableMapSentence } from './appendPacks.js';
 import { leftOutSentence } from './libraryEntryLoss.js';
 // The top-down pipeline steps live in their own shared runner (same pattern as
 // sphereSteps): layout → realise (streamed) → finalize → compile.
@@ -920,7 +922,8 @@ export class ProcgenPipelineUI {
             return regions && typeof regions === 'object' ? Object.keys(regions).length : 0;
         };
         const regionCount = countOf(playerId);
-        const refusal = sphereRebuildRefusal(jsonData, { playerId });
+        const refusal = sphereRebuildRefusal(jsonData, { playerId, taken: true })
+            ?? unloadableMapSentence((jsonData.procgen_metadata[playerId].sphere_tree.nodes ?? []).map((n) => n.substrate));
         const carried = carriedPlayer == null ? null : String(carriedPlayer);
         const adopted = `Adopted ${this.topDownSourceLabel}`;
         const lead = carried !== null && carried !== playerId
@@ -1643,6 +1646,16 @@ export class ProcgenPipelineUI {
             .then((libs) => { this._servedLibraryIndex = libs; this._servedLibraryError = null; })
             .catch((e) => { this._servedLibraryIndex = []; this._servedLibraryError = e.message; })
             .finally(() => { this._servedLibraryFetching = false; this.render(); });
+    }
+
+    /** The packs the site offers (their titles); none when the list can't be read. */
+    async _offeredLibraries() {
+        if (this._servedLibraryIndex?.length) return this._servedLibraryIndex;
+        try {
+            return await loadServedIndex(window.fetch.bind(window), this._libraryBasePath());
+        } catch {
+            return [];
+        }
     }
 
     // A user gesture is authoritative over any in-flight restore, so clear
@@ -4811,6 +4824,14 @@ export class ProcgenPipelineUI {
         this.render();
         try {
             const st = this._stepState;
+            // Asked first: an append that stops later has already cut the world back.
+            const stop = appendStop(st, this.regionLibraries)
+                && appendStop(st, this.regionLibraries, await this._offeredLibraries());
+            if (stop) {
+                this.message = stop;
+                return;
+            }
+            attachTickedPacks(st, this.regionLibraries, this.params);
             await this._loadWorldContent();
             await appendSphere(st, { items }, {
                 onProgress: (ev) => this._onGenerationProgress(ev),
@@ -4831,10 +4852,11 @@ export class ProcgenPipelineUI {
             this._appendItemsDraft = '';
         } catch (e) {
             this.message = `ERROR: ${e.message}`;
+        } finally {
+            this.isGenerating = false;
+            this._progressState = null;
+            this.render();
         }
-        this.isGenerating = false;
-        this._progressState = null;
-        this.render();
     }
 
     // Editing the OUTPUT of step `stepIdx` invalidates every later step:
@@ -5090,10 +5112,13 @@ export class ProcgenPipelineUI {
     }
 
     _loadEnvelopeFile(text, name) {
+        let json = null;
         try {
-            this._applyImportedEnvelope(JSON.parse(text));
+            json = JSON.parse(text);
+            this._applyImportedEnvelope(json);
         } catch (e) {
-            this.message = `ERROR loading ${name || 'file'}: ${e.message}`;
+            const plain = unreadableRoomsSentence(json, { playerId: HANDOFF_REALISED_SLOT });
+            this.message = e.message === plain ? plain : `ERROR loading ${name || 'file'}: ${e.message}`;
             this.render();
         }
     }

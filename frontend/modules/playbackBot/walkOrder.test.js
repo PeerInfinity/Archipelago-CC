@@ -61,7 +61,20 @@ describe('walkOrder — pure', () => {
         expect(goalItemOf(cc({ rule: 'Has', args: { item_name: 'Victory', count: 1 } }))).toBe('Victory');
         expect(goalItemOf(cc({ rule: 'Has', args: { item_name: 'Music Sheet', count: 7 } }))).toBeNull();
         expect(goalItemOf(cc({ type: 'and', conditions: [] }))).toBeNull();
+        for (const one of [1, { type: 'constant', value: 1 }]) {
+            expect(goalItemOf(cc({ type: 'item_check', item: 'Victory', count: one }))).toBe('Victory');
+        }
+        for (const many of [46, { type: 'constant', value: 46 }]) {
+            expect(goalItemOf(cc({ type: 'item_check', item: 'Grub', count: many }))).toBeNull();
+        }
         expect(goalItemOf({})).toBeNull();
+    });
+    it('a goal of several copies holds no row back, a goal of one copy its one row', () => {
+        const rules = (count) => ({ regions: { 1: { R: { locations: ['L', 'M', 'N'].map((name) => ({ name, item: { name: name === 'N' ? 'Coin' : 'Grub' } })) } } },
+            game_info: { 1: { completion_condition: { type: 'item_check', item: count > 1 ? 'Grub' : 'Coin', count } } } });
+        const held = (count) => [...rowMetaOf(rules(count))].filter(([, meta]) => meta.goal).map(([name]) => name);
+        expect(held(2)).toEqual([]);
+        expect(held(1)).toEqual(['N']);
     });
     it('rowMetaOf / goalItemOf read the rules', () => {
         const rules = { regions: { 1: { R: { locations: [{ name: 'L', item: { name: 'Victory', advancement: true } }, { name: 'M', item: 'Coin' }] } } },

@@ -13,10 +13,13 @@
  *
  * ⛓ OBSTACLE MEMORY: the maze page's `memory` marks become named places here (`rememberedPlaces.js`), for every later pass.
  *
+ * ⛓ "THAT ROOM IS IN LOGIC": a lock's `CanReachRegion` is written out as an item rule here (`reachedRegions.js`), for every later pass.
+ *
  * ⛓ SHUFFLED ITEMS (S13): each cell holds the item AP placed there (`procgenCore/placedMazeItems.js`, the function the
  * app's play side uses), so every later pass, the JS reference included, sees the placed item.
  */
 import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
+import { writeOutReachedRegions } from './reachedRegions.js';
 import { readRoomWithPlaces } from './rememberedPlaces.js';
 
 /**
@@ -54,6 +57,7 @@ export function readMazeRules(document, player = '1') {
             if (carrier.get(r) !== c) throw new Error(`nesRom: shared world "${rooms.get(c).sharedWorld.key}" names region ${r}, which has no sidecar naming it`);
         }
     }
+    writeOutReachedRegions(rooms, rules, p);
     return {
         game: rules.game_name,
         player: p,

@@ -446,6 +446,8 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
         'frontend/modules/tests/testCases/labMazeExportWorkerTests.js',
         // a placed copy would not use them, so a room with hand rules is refused (⚖ the maintainer 2026-12-19)
         'frontend/modules/mazeRoom/mazeLostParts.test.js', 'frontend/modules/mazeRoom/mazeUnusedRecords.test.js', 'frontend/modules/procgenPipeline/libraryEntryLoss.test.js',
+        // ⛓ lab-maze-rule-locks: its rows give a room a hand rule and ask the export; the lab's form reads them by `HAND_RULES_FIELD`
+        'frontend/modules/mazeRoom/mazeRuleLocks.test.js', 'frontend/modules/mazeRoom/mazeLabRuleLockTools.test.js', 'frontend/modules/tests/testCases/labMazeRuleLockTests.js',
     ];
     // ⛓ `frontend/dist` is untracked build output (`npm run build`): a bundle names everything the sources do.
     it('the only files naming `hand_rules` are F7\'s own', () => {
@@ -505,8 +507,9 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ lab-hand-rule-landing (2026-12-22): version 7 — the check starts on the linked exit's own tile, where the finished world puts the player, and a saved
  *   result keeps the starts it was checked from and counts only while they are the room's.
  * ⛓ maze-exit-free-tile (2026-12-22): RE-RECORDED WITHOUT A BUMP — the same two lines (the placer changed; the check never places).
+ * ⛓ maze-finished-promises (2026-12-23): version 8 — the check's code is unchanged; the rules it judges now also ask for the item gates in the way.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 7, md5: 'ef332502fb4e4e3790084af691c8f9b9' });
+const VERIFIER_SOURCE = Object.freeze({ version: 8, md5: '13a667660a91f2416e348c319f56c84a' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({

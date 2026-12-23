@@ -71,6 +71,7 @@ import { COPY_PRESS, viewOnlyKindOf } from './mazeDerivedCopy.js';
 import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { reseatThings, savedThingsSerializer } from './mazeThings.js';
+import { heldToPlay } from './mazePlayStart.js';
 import { looserRulesOf } from './mazeRoomPromises.js';
 import { ONE_WAY_PASS, TILE_KINDS_FIELD, deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 
@@ -291,7 +292,7 @@ function savePayload(saved, { regionId, payload, captureDeps }) {
 function save(saved, ctx) {
     const { regionId } = ctx;
     const { payload: next, world } = savePayload(saved, ctx);
-    const extracted = extractPathsAndObstacles(world, { regionId });
+    const extracted = heldToPlay(world, extractPathsAndObstacles(world, { regionId }));
     const compiled = compileRegion(extracted, { obstacleLib: obstacleLibOf(next) });
     /**
      * ⛓⛓⛓ **THE PAYLOAD NAMES ITS OWN AP LOCATIONS, AND THAT IS WHAT MAKES A
