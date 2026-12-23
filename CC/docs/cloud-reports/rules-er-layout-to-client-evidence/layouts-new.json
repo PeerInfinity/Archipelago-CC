@@ -1,0 +1,6530 @@
+{
+"2": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_14 -> level_13"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_7 -> level_6",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_7 -> level_8",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_13 -> level_14",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_23 -> level_24"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_24 -> level_23",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_8 -> level_7"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_6 -> level_7"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_97 -> level_96",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_96 -> level_97"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 4
+},
+"self": [],
+"fill": "ok"
+},
+"3": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_7 -> level_6",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_7 -> level_8",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_13 -> level_14",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_23 -> level_24"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_24 -> level_23",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_14 -> level_13"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_6 -> level_7"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_8 -> level_7"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_97 -> level_96",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_96 -> level_97"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 7
+},
+"self": [],
+"fill": "ok"
+},
+"4": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_6 -> level_7"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_7 -> level_6",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_7 -> level_8",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_13 -> level_14",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_24 -> level_23",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_14 -> level_13"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_97 -> level_96",
+"level_23 -> level_24"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_96 -> level_97"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_8 -> level_7"
+]
+],
+"draws": {
+"an entrance leads back into the place it leaves": 1,
+"the start reaches fewer locations than without the shuffle": 1
+},
+"self": [],
+"fill": "ok"
+},
+"5": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_7 -> level_8",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_14 -> level_13"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_13 -> level_14",
+"level_96 -> level_97"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_23 -> level_24"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_24 -> level_23",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_6 -> level_7"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_97 -> level_96",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_98__r3c3 -> level_99__r7c5"
+]
+],
+"draws": {},
+"self": [],
+"fill": "ok"
+},
+"6": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_8 -> level_7"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_14 -> level_13"
+],
+[
+"level_7 -> level_6",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_7 -> level_8",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_13 -> level_14",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_23 -> level_24"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_24 -> level_23",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_6 -> level_7"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_97 -> level_96",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_96 -> level_97"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_20__r3c1 -> level_13"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 1
+},
+"self": [],
+"fill": "ok"
+},
+"7": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_7 -> level_6",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_7 -> level_8",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_13 -> level_14",
+"level_96 -> level_97"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_8 -> level_7"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_24 -> level_23",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_97 -> level_96",
+"level_23 -> level_24"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_14 -> level_13"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_6 -> level_7"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 2
+},
+"self": [],
+"fill": "ok"
+},
+"8": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_14 -> level_13"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_7 -> level_6",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_7 -> level_8",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_6 -> level_7"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_13 -> level_14",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_8 -> level_7"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_24 -> level_23",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_23 -> level_24"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_97 -> level_96",
+"level_96 -> level_97"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_101__r4c2 -> level_102__r5c3"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 2
+},
+"self": [],
+"fill": "ok"
+},
+"9": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_7 -> level_8",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_96 -> level_97"
+],
+[
+"level_13 -> level_14",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_23 -> level_24"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_24 -> level_23",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_97 -> level_96",
+"level_6 -> level_7"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_14 -> level_13"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_30__r8c13 -> level_32"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 5,
+"an entrance leads back into the place it leaves": 2
+},
+"self": [],
+"fill": "ok"
+},
+"10": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_14 -> level_13"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_7 -> level_6",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_7 -> level_8",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_23 -> level_24"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_13 -> level_14",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_6 -> level_7"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_96 -> level_97"
+],
+[
+"level_24 -> level_23",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_8 -> level_7"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_97 -> level_96",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_15__r1c5 -> level_14"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 8
+},
+"self": [],
+"fill": "ok"
+},
+"11": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_7 -> level_6",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_8",
+"level_6 -> level_7"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_13 -> level_14",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_14 -> level_13"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_96 -> level_97"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_24 -> level_23",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_97 -> level_96",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_23 -> level_24"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_17 -> level_16__r1c1"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 2
+},
+"self": [],
+"fill": "ok"
+},
+"12": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_7 -> level_8",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_13 -> level_14",
+"level_6 -> level_7"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_23 -> level_24"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_24 -> level_23",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_96 -> level_97"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_14 -> level_13"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_97 -> level_96",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_99__r2c4 -> level_100__r2c3"
+]
+],
+"draws": {},
+"self": [],
+"fill": "ok"
+},
+"13": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_23 -> level_24"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_7 -> level_6",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_7 -> level_8",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_6 -> level_7"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_13 -> level_14",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_24 -> level_23",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_14 -> level_13"
+],
+[
+"level_97 -> level_96",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_96 -> level_97"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_8 -> level_7"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_19__r1c1 -> level_20__r1c4"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 5
+},
+"self": [],
+"fill": "ok"
+},
+"14": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_7 -> level_8",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_13 -> level_14",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_96 -> level_97"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_24 -> level_23",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_23 -> level_24"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_6 -> level_7"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_97 -> level_96",
+"level_14 -> level_13"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_20__r3c1 -> level_13"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 13
+},
+"self": [],
+"fill": "ok"
+},
+"15": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_7 -> level_6",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_7 -> level_8",
+"level_96 -> level_97"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_23 -> level_24"
+],
+[
+"level_13 -> level_14",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_8 -> level_7"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_24 -> level_23",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_6 -> level_7"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_14 -> level_13"
+],
+[
+"level_97 -> level_96",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_31__r24c10 -> level_30__r2c10"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 18,
+"an entrance leads back into the place it leaves": 1
+},
+"self": [],
+"fill": "ok"
+},
+"16": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_8 -> level_7"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_7 -> level_6",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_7 -> level_8",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_13 -> level_14",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_6 -> level_7"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_24 -> level_23",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_14 -> level_13"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_97 -> level_96",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_23 -> level_24"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_96 -> level_97"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 3
+},
+"self": [],
+"fill": "ok"
+},
+"17": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_7 -> level_6",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_7 -> level_8",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_13 -> level_14",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_8 -> level_7"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_6 -> level_7"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_24 -> level_23",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_96 -> level_97"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_14 -> level_13"
+],
+[
+"level_97 -> level_96",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_23 -> level_24"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_31__r24c10 -> level_30__r2c10"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 2
+},
+"self": [],
+"fill": "ok"
+},
+"18": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_7 -> level_6",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_7 -> level_8",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_13 -> level_14",
+"level_14 -> level_13"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_24 -> level_23",
+"level_23 -> level_24"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_6 -> level_7"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_97 -> level_96",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_96 -> level_97"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_51__r3c10 -> level_53__r2c2"
+]
+],
+"draws": {},
+"self": [],
+"fill": "ok"
+},
+"19": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_14 -> level_13"
+],
+[
+"level_7 -> level_6",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_7 -> level_8",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_13 -> level_14",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_23 -> level_24"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_24 -> level_23",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_6 -> level_7"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_96 -> level_97"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_8 -> level_7"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_97 -> level_96",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_17 -> level_16__r1c1"
+]
+],
+"draws": {},
+"self": [],
+"fill": "ok"
+},
+"20": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_7 -> level_6",
+"level_14 -> level_13"
+],
+[
+"level_7 -> level_8",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_8 -> level_7"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_23 -> level_24"
+],
+[
+"level_13 -> level_14",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_96 -> level_97"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_24 -> level_23",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_6 -> level_7"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_97 -> level_96",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_5__r1c1 -> level_12__r13c6"
+]
+],
+"draws": {},
+"self": [],
+"fill": "ok"
+},
+"21": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_8 -> level_7"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_6 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_23 -> level_24"
+],
+[
+"level_7 -> level_8",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_13 -> level_14",
+"level_96 -> level_97"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_14 -> level_13"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_24 -> level_23",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_97 -> level_96",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_31__r5c24 -> level_29__r2c2"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 7
+},
+"self": [],
+"fill": "ok"
+},
+"22": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_7 -> level_8",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_13 -> level_14",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_24 -> level_23",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_96 -> level_97"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_6 -> level_7"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_14 -> level_13"
+],
+[
+"level_97 -> level_96",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_23 -> level_24"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_5__r1c5 -> level_4"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 17,
+"an entrance leads back into the place it leaves": 1
+},
+"self": [],
+"fill": "ok"
+},
+"23": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_8 -> level_7"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_7 -> level_6",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_7 -> level_8",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_14 -> level_13"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_6 -> level_7"
+],
+[
+"level_13 -> level_14",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_24 -> level_23",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_96 -> level_97"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_97 -> level_96",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_23 -> level_24"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 2
+},
+"self": [],
+"fill": "ok"
+},
+"24": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_7 -> level_6",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_7 -> level_8",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_13 -> level_14",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_6 -> level_7"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_23 -> level_24"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_24 -> level_23",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_97 -> level_96",
+"level_8 -> level_7"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_14 -> level_13"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_96 -> level_97"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_16__r4c21 -> level_18__r1c1"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 1
+},
+"self": [],
+"fill": "ok"
+},
+"25": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_7 -> level_6",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_7 -> level_8",
+"level_23 -> level_24"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_13 -> level_14",
+"level_6 -> level_7"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_8 -> level_7"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_24 -> level_23",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_14 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_97 -> level_96",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_96 -> level_97"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_31__r5c24 -> level_29__r2c2"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 3
+},
+"self": [],
+"fill": "ok"
+},
+"26": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_7 -> level_6",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_7 -> level_8",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_13 -> level_14",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_6 -> level_7"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_96 -> level_97"
+],
+[
+"level_24 -> level_23",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_8 -> level_7"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_14 -> level_13"
+],
+[
+"level_97 -> level_96",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_23 -> level_24"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_31__r5c24 -> level_29__r2c2"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 5
+},
+"self": [],
+"fill": "ok"
+},
+"27": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_7 -> level_6",
+"level_6 -> level_7"
+],
+[
+"level_7 -> level_8",
+"level_8 -> level_7"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_13 -> level_14",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_24 -> level_23",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_96 -> level_97"
+],
+[
+"level_97 -> level_96",
+"level_14 -> level_13"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_23 -> level_24"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_31__r5c24 -> level_29__r2c2"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 1
+},
+"self": [],
+"fill": "ok"
+},
+"28": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_7 -> level_6",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_7 -> level_8",
+"level_6 -> level_7"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_13 -> level_14",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_96 -> level_97"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_24 -> level_23",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_14 -> level_13"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_8 -> level_7"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_97 -> level_96",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_23 -> level_24"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_16__r1c1 -> level_15__r1c9"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 2
+},
+"self": [],
+"fill": "ok"
+},
+"29": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_8 -> level_7"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_7 -> level_6",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_7 -> level_8",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_14 -> level_13"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_6 -> level_7"
+],
+[
+"level_13 -> level_14",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_24 -> level_23",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_97 -> level_96",
+"level_23 -> level_24"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_96 -> level_97"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_16__r4c21 -> level_18__r1c1"
+]
+],
+"draws": {},
+"self": [],
+"fill": "ok"
+},
+"30": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_23 -> level_24"
+],
+[
+"level_7 -> level_6",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_7 -> level_8",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_6 -> level_7"
+],
+[
+"level_13 -> level_14",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_24 -> level_23",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_14 -> level_13"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_97 -> level_96",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_96 -> level_97"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_13 -> level_0__r7c6"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 3
+},
+"self": [],
+"fill": "ok"
+},
+"31": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_7 -> level_6",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_7 -> level_8",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_13 -> level_14",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_96 -> level_97"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_24 -> level_23",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_14 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_23 -> level_24"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_6 -> level_7"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_97 -> level_96",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_30__r8c13 -> level_32"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 4
+},
+"self": [],
+"fill": "ok"
+},
+"32": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_6 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_7 -> level_8",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_13 -> level_14",
+"level_14 -> level_13"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_23 -> level_24"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_96 -> level_97"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_24 -> level_23",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_97 -> level_96",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_8 -> level_7"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_99__r2c4 -> level_100__r2c3"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 1
+},
+"self": [],
+"fill": "ok"
+},
+"33": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_23 -> level_24"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_7 -> level_6",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_8",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_13 -> level_14",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_14 -> level_13"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_24 -> level_23",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_6 -> level_7"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_97 -> level_96",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_96 -> level_97"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_5__r1c5 -> level_4"
+]
+],
+"draws": {
+"an entrance leads back into the place it leaves": 1,
+"the start reaches fewer locations than without the shuffle": 2
+},
+"self": [],
+"fill": "ok"
+},
+"34": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_7 -> level_6",
+"level_23 -> level_24"
+],
+[
+"level_7 -> level_8",
+"level_8 -> level_7"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_13 -> level_14",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_6 -> level_7"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_96 -> level_97"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_24 -> level_23",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_97 -> level_96",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_14 -> level_13"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_16__r4c21 -> level_18__r1c1"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 1
+},
+"self": [],
+"fill": "ok"
+},
+"35": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_8 -> level_7"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_7 -> level_6",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_7 -> level_8",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_23 -> level_24"
+],
+[
+"level_13 -> level_14",
+"level_96 -> level_97"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_14 -> level_13"
+],
+[
+"level_24 -> level_23",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_97 -> level_96",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_6 -> level_7"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_30__r8c13 -> level_32"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 2
+},
+"self": [],
+"fill": "ok"
+},
+"36": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_7 -> level_8",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_13 -> level_14",
+"level_23 -> level_24"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_24 -> level_23",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_6 -> level_7"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_97 -> level_96",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_14 -> level_13"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_96 -> level_97"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_16__r1c1 -> level_15__r1c9"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 3,
+"an entrance leads back into the place it leaves": 1
+},
+"self": [],
+"fill": "ok"
+},
+"37": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_14 -> level_13"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_7 -> level_6",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_7 -> level_8",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_13 -> level_14",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_96 -> level_97"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_6 -> level_7"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_8 -> level_7"
+],
+[
+"level_24 -> level_23",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_97 -> level_96",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_23 -> level_24"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 1
+},
+"self": [],
+"fill": "ok"
+},
+"38": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_7 -> level_6",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_7 -> level_8",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_6 -> level_7"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_13 -> level_14",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_23 -> level_24"
+],
+[
+"level_24 -> level_23",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_14 -> level_13"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_8 -> level_7"
+],
+[
+"level_97 -> level_96",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_96 -> level_97"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_101__r4c2 -> level_102__r5c3"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 1
+},
+"self": [],
+"fill": "ok"
+},
+"39": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_7 -> level_6",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_7 -> level_8",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_13 -> level_14",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_23 -> level_24"
+],
+[
+"level_24 -> level_23",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_14 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_97 -> level_96",
+"level_96 -> level_97"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_6 -> level_7"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 9,
+"an entrance leads back into the place it leaves": 1
+},
+"self": [],
+"fill": "ok"
+},
+"40": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_14 -> level_13"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_6 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_7 -> level_8",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_13 -> level_14",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_96 -> level_97"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_23 -> level_24"
+],
+[
+"level_24 -> level_23",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_97 -> level_96",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_19__r1c1 -> level_20__r1c4"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 9
+},
+"self": [],
+"fill": "ok"
+},
+"41": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_23 -> level_24"
+],
+[
+"level_7 -> level_6",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_8",
+"level_96 -> level_97"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_13 -> level_14",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_24 -> level_23",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_14 -> level_13"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_6 -> level_7"
+],
+[
+"level_97 -> level_96",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_5__r1c1 -> level_12__r13c6"
+]
+],
+"draws": {},
+"self": [],
+"fill": "ok"
+},
+"42": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_8 -> level_7"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_23 -> level_24"
+],
+[
+"level_7 -> level_6",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_7 -> level_8",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_13 -> level_14",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_6 -> level_7"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_24 -> level_23",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_14 -> level_13"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_97 -> level_96",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_96 -> level_97"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 3
+},
+"self": [],
+"fill": "ok"
+},
+"43": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_6 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_7 -> level_8",
+"level_8 -> level_7"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_14 -> level_13"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_13 -> level_14",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_96 -> level_97"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_23 -> level_24"
+],
+[
+"level_24 -> level_23",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_97 -> level_96",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_31__r5c24 -> level_29__r2c2"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 1,
+"an entrance leads back into the place it leaves": 2
+},
+"self": [],
+"fill": "ok"
+},
+"44": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_23 -> level_24"
+],
+[
+"level_7 -> level_8",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_14 -> level_13"
+],
+[
+"level_13 -> level_14",
+"level_96 -> level_97"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_6 -> level_7"
+],
+[
+"level_24 -> level_23",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_97 -> level_96",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_101__r4c2 -> level_102__r5c3"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 3
+},
+"self": [],
+"fill": "ok"
+},
+"45": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_7 -> level_6",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_7 -> level_8",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_13 -> level_14",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_23 -> level_24"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_96 -> level_97"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_14 -> level_13"
+],
+[
+"level_24 -> level_23",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_8 -> level_7"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_97 -> level_96",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_6 -> level_7"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_31__r5c24 -> level_29__r2c2"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 4
+},
+"self": [],
+"fill": "ok"
+},
+"46": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_8 -> level_7"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_7 -> level_6",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_7 -> level_8",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_96 -> level_97"
+],
+[
+"level_13 -> level_14",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_6 -> level_7"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_24 -> level_23",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_14 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_97 -> level_96",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_23 -> level_24"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_5__r1c5 -> level_4"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 7
+},
+"self": [],
+"fill": "ok"
+},
+"47": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_96 -> level_97"
+],
+[
+"level_7 -> level_8",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_23 -> level_24"
+],
+[
+"level_13 -> level_14",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_6 -> level_7"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_24 -> level_23",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_14 -> level_13"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_97 -> level_96",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_98__r3c3 -> level_99__r7c5"
+]
+],
+"draws": {},
+"self": [],
+"fill": "ok"
+},
+"48": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_8 -> level_7"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_7 -> level_6",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_7 -> level_8",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_13 -> level_14",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_96 -> level_97"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_24 -> level_23",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_14 -> level_13"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_6 -> level_7"
+],
+[
+"level_97 -> level_96",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_23 -> level_24"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_101__r4c2 -> level_102__r5c3"
+]
+],
+"draws": {},
+"self": [],
+"fill": "ok"
+},
+"49": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_7 -> level_6",
+"level_6 -> level_7"
+],
+[
+"level_7 -> level_8",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_13 -> level_14",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_23 -> level_24"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_24 -> level_23",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_14 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_97 -> level_96",
+"level_8 -> level_7"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_96 -> level_97"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_43__r13c7 -> level_40__r35c20"
+]
+],
+"draws": {},
+"self": [],
+"fill": "ok"
+},
+"50": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_7 -> level_6",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_7 -> level_8",
+"level_14 -> level_13"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_96 -> level_97"
+],
+[
+"level_13 -> level_14",
+"level_8 -> level_7"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_24 -> level_23",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_6 -> level_7"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_97 -> level_96",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_23 -> level_24"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_5__r1c1 -> level_12__r13c6"
+]
+],
+"draws": {},
+"self": [],
+"fill": "ok"
+},
+"51": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_7 -> level_6",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_8",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_6 -> level_7"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_13 -> level_14",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_24 -> level_23",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_96 -> level_97"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_14 -> level_13"
+],
+[
+"level_97 -> level_96",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_23 -> level_24"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_31__r24c10 -> level_30__r2c10"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 5,
+"an entrance leads back into the place it leaves": 1
+},
+"self": [],
+"fill": "ok"
+},
+"52": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_7 -> level_6",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_7 -> level_8",
+"level_96 -> level_97"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_13 -> level_14",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_23 -> level_24"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_6 -> level_7"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_24 -> level_23",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_14 -> level_13"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_97 -> level_96",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_8 -> level_7"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_19__r1c1 -> level_20__r1c4"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 10
+},
+"self": [],
+"fill": "ok"
+},
+"53": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_23 -> level_24"
+],
+[
+"level_7 -> level_8",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_13 -> level_14",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_14 -> level_13"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_6 -> level_7"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_24 -> level_23",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_96 -> level_97"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_97 -> level_96",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_101__r4c9 -> level_102__r5c9"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 4,
+"an entrance leads back into the place it leaves": 1
+},
+"self": [],
+"fill": "ok"
+},
+"54": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_96 -> level_97"
+],
+[
+"level_7 -> level_6",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_7 -> level_8",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_13 -> level_14",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_23 -> level_24"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_6 -> level_7"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_24 -> level_23",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_8 -> level_7"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_14 -> level_13"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_97 -> level_96",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_20__r3c1 -> level_13"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 4
+},
+"self": [],
+"fill": "ok"
+},
+"55": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_7 -> level_6",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_7 -> level_8",
+"level_23 -> level_24"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_13 -> level_14",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_6 -> level_7"
+],
+[
+"level_24 -> level_23",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_14 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_97 -> level_96",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_96 -> level_97"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_30__r8c13 -> level_32"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 1
+},
+"self": [],
+"fill": "ok"
+},
+"56": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_7 -> level_8",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_13 -> level_14",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_14 -> level_13"
+],
+[
+"level_24 -> level_23",
+"level_6 -> level_7"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_96 -> level_97"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_97 -> level_96",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_23 -> level_24"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_10 -> level_11__r4c2"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 5
+},
+"self": [],
+"fill": "ok"
+},
+"57": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_7 -> level_6",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_7 -> level_8",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_13 -> level_14",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_23 -> level_24"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_6 -> level_7"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_96 -> level_97"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_24 -> level_23",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_8 -> level_7"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_14 -> level_13"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_97 -> level_96",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_31__r24c10 -> level_30__r2c10"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 5
+},
+"self": [],
+"fill": "ok"
+},
+"58": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_8 -> level_7"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_6 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_7 -> level_8",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_13 -> level_14",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_23 -> level_24"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_96 -> level_97"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_24 -> level_23",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_14 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_97 -> level_96",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_17 -> level_16__r1c1"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 7
+},
+"self": [],
+"fill": "ok"
+},
+"59": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_7 -> level_6",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_7 -> level_8",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_13 -> level_14",
+"level_6 -> level_7"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_23 -> level_24"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_14 -> level_13"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_8 -> level_7"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_24 -> level_23",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_96 -> level_97"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_97 -> level_96",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_16__r1c1 -> level_15__r1c9"
+]
+],
+"draws": {
+"an entrance leads back into the place it leaves": 1
+},
+"self": [],
+"fill": "ok"
+},
+"60": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_14 -> level_13"
+],
+[
+"level_7 -> level_6",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_7 -> level_8",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_6 -> level_7"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_23 -> level_24"
+],
+[
+"level_13 -> level_14",
+"level_96 -> level_97"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_16__r1c1 -> level_15__r1c9"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_24 -> level_23",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_8 -> level_7"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_97 -> level_96",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_13 -> level_0__r7c6"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 2
+},
+"self": [],
+"fill": "ok"
+},
+"61": {
+"pairs": [
+[
+"level_0__r7c6 -> level_13",
+"level_6 -> level_7"
+],
+[
+"level_4 -> level_5__r1c5",
+"level_8 -> level_7"
+],
+[
+"level_7 -> level_6",
+"level_15__r1c5 -> level_14"
+],
+[
+"level_7 -> level_8",
+"level_98__r3c3 -> level_99__r7c5"
+],
+[
+"level_11__r4c2 -> level_10",
+"level_99__r2c4 -> level_100__r2c3"
+],
+[
+"level_12__r13c6 -> level_5__r1c1",
+"level_31__r24c10 -> level_30__r2c10"
+],
+[
+"level_13 -> level_14",
+"level_97 -> level_37__r8c36"
+],
+[
+"level_13 -> level_20__r3c1",
+"level_10 -> level_11__r4c2"
+],
+[
+"level_14 -> level_15__r1c5",
+"level_19__r1c1 -> level_20__r1c4"
+],
+[
+"level_15__r1c9 -> level_16__r1c1",
+"level_96 -> level_97"
+],
+[
+"level_16__r1c1 -> level_17",
+"level_30__r8c13 -> level_32"
+],
+[
+"level_18__r1c1 -> level_16__r4c21",
+"level_31__r5c24 -> level_29__r2c2"
+],
+[
+"level_20__r1c4 -> level_19__r1c1",
+"level_43__r13c7 -> level_40__r35c20"
+],
+[
+"level_24 -> level_23",
+"level_51__r3c10 -> level_53__r2c2"
+],
+[
+"level_29__r2c2 -> level_31__r5c24",
+"level_20__r3c1 -> level_13"
+],
+[
+"level_30__r2c10 -> level_31__r24c10",
+"level_13 -> level_0__r7c6"
+],
+[
+"level_32 -> level_30__r8c13",
+"level_23 -> level_24"
+],
+[
+"level_37__r8c36 -> level_97",
+"level_5__r1c5 -> level_4"
+],
+[
+"level_40__r35c20 -> level_43__r13c7",
+"level_14 -> level_13"
+],
+[
+"level_53__r2c2 -> level_51__r3c10",
+"level_17 -> level_16__r1c1"
+],
+[
+"level_97 -> level_96",
+"level_101__r4c2 -> level_102__r5c3"
+],
+[
+"level_99__r7c5 -> level_98__r3c3",
+"level_16__r4c21 -> level_18__r1c1"
+],
+[
+"level_100__r2c3 -> level_99__r2c4",
+"level_101__r4c9 -> level_102__r5c9"
+],
+[
+"level_102__r5c9 -> level_101__r4c9",
+"level_5__r1c1 -> level_12__r13c6"
+],
+[
+"level_102__r5c3 -> level_101__r4c2",
+"level_16__r1c1 -> level_15__r1c9"
+]
+],
+"draws": {
+"the start reaches fewer locations than without the shuffle": 18
+},
+"self": [],
+"fill": "ok"
+}
+}

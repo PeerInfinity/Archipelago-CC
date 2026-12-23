@@ -1,0 +1,3 @@
+setup 31.2s; pool 25 pairs; seeds 9..9, 1 certified
+OK   seed 9: 7 redraw(s), 705 rules equal the recompile, certified (33 accepted); 121.7s (generate 3.9, beatable 0.1, recompile 5.9, compare 0.0, certify 111.7)
+ALL CHECKS PASSED: 1 seed(s)

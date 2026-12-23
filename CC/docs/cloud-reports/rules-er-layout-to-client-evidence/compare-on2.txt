@@ -1,0 +1,21 @@
+rules export: 434 difference(s)
+  /entrance_randomization: only in B
+  /preset_sidecars/1/level_0__r7c6/playable_payload/exits[2]/targetExitId: 'in_L0_32_192' | 'in_L13_32_32'
+  /preset_sidecars/1/level_0__r7c6/playable_payload/exits[2]/targetRegion: 'level_13' | 'level_14'
+  /preset_sidecars/1/level_0__r7c6/playable_payload/exits[2]/target_level: '13' | '14'
+  /preset_sidecars/1/level_0__r7c6/playable_payload/exits[2]/target_spawn/x: '64' | '160'
+  /preset_sidecars/1/level_0__r7c6/playable_payload/exits[2]/target_spawn/y: '128' | '64'
+  /preset_sidecars/1/level_0__r7c6/playable_payload/exits[6]/targetExitId: 'out_stairsup_64_144' | 'out_stairsup_176_64'
+  /preset_sidecars/1/level_0__r7c6/playable_payload/exits[6]/target_level: '13' | '14'
+  /preset_sidecars/1/level_0__r7c6/playable_payload/exits[6]/target_spawn/x: '64' | '176'
+  /preset_sidecars/1/level_0__r7c6/playable_payload/exits[6]/target_spawn/y: '144' | '64'
+  /preset_sidecars/1/level_10/playable_payload/exits[1]/targetExitId: 'in_L10_48_16' | 'in_L5_80_16'
+  /preset_sidecars/1/level_10/playable_payload/exits[1]/targetRegion: 'level_11__r4c2' | 'level_4'
+  /preset_sidecars/1/level_10/playable_payload/exits[1]/target_level: '11' | '4'
+  /preset_sidecars/1/level_10/playable_payload/exits[1]/target_spawn/x: '32' | '64'
+  /preset_sidecars/1/level_10/playable_payload/exits[1]/target_spawn/y: '64' | '32'
+multidata: 3 difference(s)
+  /slot_data/1/entrance_layout: only in B
+  /slot_data/1/worldgen_rules: only in B
+  /slot_data/1/worldgen_rules_omitted: only in A
+spoiler: the same

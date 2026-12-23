@@ -1,0 +1,18 @@
+rules export: 0 difference(s)
+multidata: 54 difference(s)
+  /slot_data/1/worldgen_rules/doc/world/1/option_definitions/shuffle_staircases/description: 'Staircases lead to different places.\n\nEvery staircase down is joined t' | 'Staircases lead to different places.\n\nEvery staircase down is joined t'
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[0]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[1]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[2]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[3]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[4]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[5]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[6]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[7]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[8]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[9]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[10]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[11]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[12]/place: only in B
+  /slot_data/1/worldgen_rules/doc/world/1/option_effects[2]/exits[13]/place: only in B
+spoiler: the same
