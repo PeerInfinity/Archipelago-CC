@@ -19,7 +19,8 @@
  *               `hasSpear` (no writer but the pickups, the cheats, the debug warps, the grant and the seam).
  *
  * Each scene is played with every mix, each on a FRESH page on the DELIVERED set, the items GRANTED on arrival:
- *   rock   L3 (28,64), the witness `ghostsword-l3-rockghost`'s stance: face W, one press, walk W — breakablerockghost@0,64
+ *   rock   L3 (44,64), the witness `ghostsword-l3-rockghost`'s stance one tile right, as the delivered room has it since
+ *          rules-l3-west-shift: face W, one press, walk W — breakablerockghost@16,64
  *          (tag 1, rockType 1) across the water; the teleporter under it takes the player into L111 only if it broke.
  *   pole   L63 (128,256), the column's north side [8,16] (`probe-seedling-l63-darktrap.mjs`): face W, one press —
  *          lightpole@112,272 (tag 7) lit = `{63,7}` cleared.
@@ -61,7 +62,7 @@ export const MIXES = Object.freeze({
 /** The same mixes as AP inventories, for the delivery layer. */
 const AP_NAME = Object.freeze({ ghostsword: 'Ghost Sword Fusion', spear: 'Ghost Spear', sword: 'Progressive Sword' });
 
-/** L3's ghost rock (`breakablerockghost@0,64`, tag 1) and where its teleporter leads. */
+/** L3's ghost rock (`breakablerockghost@16,64` in the delivered room, tag 1) and where its teleporter leads. */
 export const ROCK = Object.freeze({ level: 3, tag: 1, to: 111 });
 /** L63's lightpole@112,272 (tag 7). */
 export const POLE = Object.freeze({ level: 63, tag: 7 });
@@ -82,7 +83,7 @@ export function ghostswordTapes() {
     const press = (dir) => [{ key: dir, from: 0, to: 1 }, { key: 'primary', from: 4, to: 5 }];
     const out = {};
     for (const mix of Object.keys(MIXES)) {
-        out[`rock-${mix}`] = tape('rock', mix, { boot: { level: 3, x: 28, y: 64 }, extra: ['conch'],
+        out[`rock-${mix}`] = tape('rock', mix, { boot: { level: 3, x: 44, y: 64 }, extra: ['conch'],
             inputs: [...press('left'), { key: 'left', from: 30, to: 60 }], ticks: 90 });
         out[`pole-${mix}`] = tape('pole', mix, { boot: { level: 63, x: 128, y: 256 }, inputs: press('left'), ticks: 40 });
         out[`push-${mix}`] = tape('push', mix, { boot: { level: 63, x: 96, y: 96 }, inputs: press('right'), ticks: 60 });

@@ -185,6 +185,20 @@
  *      has an event only where a landing is inside it, and none is inside this one now. The game still writes the
  *      flag. Game witness: `fixtures/l0rock-witness/` (`fidelityL0Rock.js`).
  *
+ * ⚖ the maintainer 2026-12-23: *"Yes, let's build the shift."* — L111's door landed the player in L3's water at (16,64),
+ * beside a ghost rock that stood ON the exit back (`teleporter@0,64` → L111), so without the Swim that landing drowned:
+ *
+ *  24–39. `l3-west-*` — L3 (`Dungeon1/1`): the room's west part moves one tile right. Old columns 0 to 2 become columns 1 to
+ *      3, old column 3 goes, and the new column 0 is wall except floor at (0,4), the exit, and (0,5), the way off it.
+ *      Sixteen cells change (`L3_WEST_TILES`); the room keeps its size, its other exits and every arrival but one.
+ *  40. `l3-ghostrock-east` — L3's `breakablerockghost@0,64` (tag 1) moves with its column to (16,64), tile (1,4), so it
+ *      stands beside the exit and closes the way in. Its flag, `{3,1}`, stays.
+ *  41. `l111-door-landing` — L111 (`End/1`): `teleporter@304,176` → L3 lands at (0,64) instead of (16,64), ON the exit: a
+ *      door fires again only once the player's box has left its tile, so a bare player steps down to (0,5), back up, and
+ *      is in L111 again. Going further in takes the ghost rock (Ghost Sword Fusion, Ghost Spear and Sword) and the Swim
+ *      for the one water tile (2,4) behind it. The door's generated region re-keys (`level_3__r0c4` → `level_3__r4c0`).
+ *      Game witness: `fixtures/l3west-witness/` (`fidelityL3West.js`).
+ *
  * ── ⛔ WHERE THIS APPLIES, AND WHERE IT DOES NOT ─────────────────────────────
  *
  * ONE caller: `levelSetExporter.vanillaRecordSet`, the single source of the
@@ -252,6 +266,8 @@ export const SET_PATCH_IDS = Object.freeze({
     l16WallEast: 'l16-wall-east',
     l17StairsLanding: 'l17-stairs-landing',
     l0RockWest: 'l0-rock-west',
+    l3GhostrockEast: 'l3-ghostrock-east',
+    l111DoorLanding: 'l111-door-landing',
 });
 
 /**
@@ -487,6 +503,53 @@ export const PATCH_L0_ROCK_WEST = Object.freeze({
         + 'from L12 stands beside it, free to go back or to break it (⚖ the maintainer 2026-12-22)',
 });
 
+/**
+ * ⚖ the maintainer 2026-12-23 (header, edits 24–41): L3's west part one tile right, a way off the exit to L111, and L111's
+ * door landing on it. The cells are the extract's own columns: every cell of new columns 1, 2 and 3 holds what the
+ * column to its left held, and column 0 is the wall but for the exit (0,4) and the new floor under it.
+ */
+const L3_WATER = [32, 0];
+const L3_WALL = [48, 0];
+const L3_FLOOR = [96, 0];
+const l3WestRow = (x, y, before, after, why) => tileRow(`l3-west-${x}-${y}`, 3, 'tiles', x, y, before, after,
+    `${why} (⚖ the maintainer 2026-12-23)`);
+const L3_WHY_SHIFT = 'L3\'s west part moves one tile right, so the exit to L111 gets a tile to step off onto and the ghost '
+    + 'rock stands beside the exit instead of on it: this cell takes the tile left of it';
+
+/** The sixteen cells, by column. */
+export const L3_WEST_TILES = Object.freeze([
+    l3WestRow(0, 5, L3_WALL, L3_FLOOR, 'the way off the exit (0,4): a bare player who came from L111 steps down here and back '
+        + 'up onto the exit, and leaves; walls or the room\'s edge close every other side'),
+    ...[1, 2, 3, 5, 6, 7].map((y) => l3WestRow(1, y, L3_WATER, L3_WALL, L3_WHY_SHIFT)),
+    l3WestRow(1, 4, L3_WATER, L3_FLOOR, `${L3_WHY_SHIFT} (the exit's floor, now under the ghost rock)`),
+    ...[2, 3, 4, 5, 6].map((y) => l3WestRow(2, y, L3_FLOOR, L3_WATER, L3_WHY_SHIFT)),
+    ...[3, 4, 5].map((y) => l3WestRow(3, y, L3_WATER, L3_FLOOR, L3_WHY_SHIFT)),
+]);
+
+export const PATCH_L3_GHOSTROCK_EAST = Object.freeze({
+    id: SET_PATCH_IDS.l3GhostrockEast,
+    level: 3,
+    op: 'move',
+    match: Object.freeze({ type: 'breakablerockghost', x: 0, y: 64, attrs: Object.freeze({ tag: '1' }) }),
+    to: Object.freeze({ x: 16, y: 64 }),
+    why: 'the ghost rock stood on the exit to L111 itself; it moves right with the west part of the room, beside the exit, '
+        + 'and still closes the way between them (⚖ the maintainer 2026-12-23)',
+});
+
+export const PATCH_L111_DOOR_LANDING = Object.freeze({
+    id: SET_PATCH_IDS.l111DoorLanding,
+    level: 111,
+    op: 'set-attrs',
+    match: Object.freeze({ type: 'teleporter', x: 304, y: 176,
+        attrs: Object.freeze({ to: '3', playerx: '16', playery: '64', show: '0', tag: '-1', invert: '0' }) }),
+    attrs: Object.freeze({ playerx: '0' }),
+    why: 'L111\'s door landed at (16,64), in the water beside the rock, where a player without the Swim drowned again and '
+        + 'again; it lands on the exit back, on floor (⚖ the maintainer 2026-12-23)',
+});
+
+/** The eighteen rows of the L3 west shift, in the table's order. */
+export const L3_WEST_SHIFT = Object.freeze([...L3_WEST_TILES, PATCH_L3_GHOSTROCK_EAST, PATCH_L111_DOOR_LANDING]);
+
 /** L110's control, repointed so its pit's fall arrives at L2 (`x`, `y`) — `xOff`/`yOff` solved from (64,64). */
 const l110RepointTo = (id, x, y, why) => Object.freeze({
     id,
@@ -508,7 +571,7 @@ export const PATCH_L110_FALL_OFF_STAIRS = l110RepointTo(SET_PATCH_IDS.l110FallOf
     + 'fall-from-ceiling descent does not cross L2\'s `stairsup@48,16`');
 
 /**
- * ⚖ THE TABLE THE DELIVERY CARRIES. Edits 1, 3, 4–8, 9, 10, 11, 12–13, 14–17, 18–22 and 23: edit 2 is STOPPED (the
+ * ⚖ THE TABLE THE DELIVERY CARRIES. Edits 1, 3, 4–8, 9, 10, 11, 12–13, 14–17, 18–22, 23 and 24–41: edit 2 is STOPPED (the
  * header above) — `PATCH_L110_FALL_TO_L2` and `PATCH_L110_FALL_OFF_STAIRS` stand
  * ready for the user's choice.
  */
@@ -523,6 +586,7 @@ export const SEEDLING_SET_PATCHES = Object.freeze([
     ...L37_STAIRS_TILES,
     ...L16_STAIRS_MOVE,
     PATCH_L0_ROCK_WEST,
+    ...L3_WEST_SHIFT,
 ]);
 
 const sameAttrs = (have, want) => Object.entries(want)

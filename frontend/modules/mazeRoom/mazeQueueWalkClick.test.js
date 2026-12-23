@@ -14,6 +14,7 @@ import { substrateRegistryEntry as mazeProcgenEntry } from './mazeRoomLibrary.js
 import { _testOnly_resetModuleState } from './index.js';
 import { moveEntry } from './mazeKeys.js';
 import { createWorld, SHARED_WORLD_ALPHABET, TILE_WALL } from './mazeRoomEngine.js';
+import { applyEditOp } from './mazeRoomEditor.js';
 
 /** A 9x5 open room, entrance 1,2. `exits`: exit id to `[x, y, the region behind it]`. */
 const room = (exits, more = {}) => Object.assign(createWorld(9, 5, { entrance: { x: 1, y: 2 }, manaEnabled: true,
@@ -429,4 +430,19 @@ describe('an Explore block stays in its room (⚖ the maintainer 2026-12-22)', (
         play();
         expect([log, hit.mock.calls.length, phases.size]).toEqual([[...EXPLORED, 'handed over A', 'walk A>B', 'answered true'], 0, 8]);
     });
+});
+
+/** CLOSE in the maze lab: the same world object takes the edited room. */
+const closeWithWalls = (cells) => {
+    const { world } = p;
+    const next = structuredClone(world);
+    for (const [x, y] of cells) expect(applyEditOp(next, { op: 'setTile', x, y, tile: 'wall' }).ok).toBe(true);
+    expect([p.adoptRoomFromLab(world, next), p.world === world]).toEqual([true, true]);
+};
+
+it('CLOSE in the maze lab cuts the queue\'s walk off: it ends, the queue is answered once, the player stays (S5 maze-panel-edit-in-lab)', () => {
+    underWay();
+    closeWithWalls([0, 1, 2, 3, 4].map((y) => [7, y]));
+    run(30000);
+    expect([log, queueState(), mazeState().slice(0, 2)]).toEqual([['answered false'], ['A', 'idle', 0, false], [false, false]]);
 });

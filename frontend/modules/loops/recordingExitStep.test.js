@@ -29,6 +29,7 @@ const { substrateRegistryEntry: mazeEntry } = await import('../mazeRoom/mazeRoom
 const { _testOnly_resetModuleState } = await import('../mazeRoom/index.js');
 const { moveEntry, waitEntry } = await import('../mazeRoom/mazeKeys.js');
 const { createWorld, TILE_WALL } = await import('../mazeRoom/mazeRoomEngine.js');
+const { applyEditOp } = await import('../mazeRoom/mazeRoomEditor.js');
 
 /** A 9x5 open room, entrance 1,2. `exits`: exit id to `[x, y, the region behind it]`. */
 const room = (exits) => Object.assign(createWorld(9, 5, { entrance: { x: 1, y: 2 },
@@ -908,4 +909,39 @@ it.each([[false, 'E7'], [true, '']])('a Record room an automatic walk leaves; th
   p._onVisualizerExitCross(exit, 'B');
   p._nesView = null;
   expect([gs.getCurrentRegion(), recorded(), mode()]).toEqual(['D', saved, saved ? 'playback' : 'record']);
+});
+
+/** CLOSE in the maze lab: the same world object takes the edited room. */
+const closeWithWalls = (cells) => {
+  const { world } = p;
+  const next = structuredClone(world);
+  for (const [x, y] of cells) expect(applyEditOp(next, { op: 'setTile', x, y, tile: 'wall' }).ok).toBe(true);
+  expect([p.adoptRoomFromLab(world, next), p.world === world]).toEqual([true, true]);
+};
+
+describe('CLOSE in the maze lab brings a changed room in under a replay (S5 maze-panel-edit-in-lab)', () => {
+  /** B's recording goes along row 2 onto the exit at 8,2; the room changes with the player at 2,2 to 4,2. */
+  function inMidReplay(change) {
+    record('RRRRRRR');
+    newLoop();
+    run(500);
+    expect([!!p._replayDriver, p.state.player_pos.x > 1, p.state.player_pos.x < 5]).toEqual([true, true, true]);
+    change();
+    run(8000);
+  }
+
+  it.each([['further on', [5, 2], 'B 4,2'], ['on the last cell before the exit', [7, 2], 'B 6,2']])('a wall %s: the replay stops before it, the rest is the player\'s', (_where, cell, stands) => {
+    inMidReplay(() => closeWithWalls([cell]));
+    expect(p.message).toMatch(/^Replay stopped at action /);
+    expect([at(), log, ls.livePlayRegion(), line()]).toEqual([stands, ['player A>B'], 'B', `${LINE} [button]`]);
+  });
+
+  it('the exit is gone: all steps are played, nobody leaves, the room is the player\'s', () => {
+    inMidReplay(() => {
+      const next = structuredClone(p.world);
+      expect([...next.exits].filter(([, e]) => e.exit_id === 'E').map(([k]) => next.exits.delete(k))).toEqual([true]);
+      p.adoptRoomFromLab(p.world, next);
+    });
+    expect([p.message, at(), log, ls.livePlayRegion(), line()]).toEqual([REPLAY_ENDED_IN_ROOM, 'B 8,2', ['player A>B'], 'B', `${LINE} [button]`]);
+  });
 });

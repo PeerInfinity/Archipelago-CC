@@ -452,7 +452,7 @@ const CENSUS = {
     'modules/json/jsonUI.js': { focusOnly: 0, ensure: 1 },
     'modules/jtaSubstrateWrapper/jtaSubstrateWrapperPanel.js': { focusOnly: 0, ensure: 2 },
     'modules/locations/locationUI.js': { focusOnly: 0, ensure: 1 },
-    'modules/mazeRoom/mazeRoomUI.js': { focusOnly: 0, ensure: 3 },
+    'modules/mazeRoom/mazeRoomUI.js': { focusOnly: 0, ensure: 4 },
     'modules/metaGame/configs/progressBarTest.js': { focusOnly: 0, ensure: 1 },
     'modules/mysteryArchipelago/index.js': { focusOnly: 0, ensure: 1 },
     'modules/omsiSubstrateWrapper/omsiSubstrateWrapperPanel.js': { focusOnly: 0, ensure: 2 },

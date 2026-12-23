@@ -33,6 +33,7 @@ import {
 } from './seedlingModelOracles.js';
 import { compileRegionAtlas } from '../procgenPipeline/regionAtlasCompiler.js';
 import { returnKey, returnSpawnTable } from '../flashPanel/seedlingReturnSpawns.js';
+import { patchedMapDocument } from './seedlingSetPatches.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const readJson = (rel) => JSON.parse(readFileSync(join(ROOT, rel), 'utf8'));
@@ -131,13 +132,17 @@ describe('the committed playthrough sidecars (derived over every exit)', () => {
         expect(doors.length).toBeGreaterThan(300);
         const landedOn = new Set(exits.filter(({ e }) => e.exitName === null)
             .map(({ level, e }) => `${level}|${e.entrance_tile}`));
-        const back = returnSpawnTable(MAP);
+        // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): the preset is made from the DELIVERED rooms, so its spawns are asked
+        //   there: L3's west door is free floor in them, and a rock stands on it in the raw map.
+        const delivered = patchedMapDocument(MAP);
+        const back = returnSpawnTable(delivered);
+        const roomOf = (n) => delivered.levels.find((l) => l.level === n);
         const bad = [];
         for (const { level, e } of doors) {
             const s = e.entrance_spawn;
             const game = back.get(returnKey(level, e.entrance_tile[0], e.entrance_tile[1]));
             if (game && game.x === s.x && game.y === s.y) continue;
-            const why = arrivalStandRefusal(levelOf(level), s.x, s.y);
+            const why = arrivalStandRefusal(roomOf(level), s.x, s.y);
             const onOwnDoor = s.x === e.entrance_tile[0] * 16 && s.y === e.entrance_tile[1] * 16;
             if (why !== null) bad.push([level, e.exit_id, why]);
             else if (onOwnDoor && !landedOn.has(`${level}|${e.entrance_tile}`)) bad.push([level, e.exit_id, 'door tile, no landing']);
