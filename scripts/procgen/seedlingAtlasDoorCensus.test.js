@@ -158,7 +158,9 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 26b2a4a2 -> 570f47e8, re-recorded from the producers.
         // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 570f47e8 -> ee892e00 — L0's r11c19 re-keys to r11c18 and L12's landing
         //   there is no longer gated by the rock.
-        expect(c.atlasId).toBe('seedling-ee892e00');
+        // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): ee892e00 -> 2fdbeddb — L3's west exit is a region of its own (r4c0), free to and
+        //   from L111, behind the ghost rock and the water; re-recorded from the producers.
+        expect(c.atlasId).toBe('seedling-2fdbeddb');
         // ⛓ rules-block-path — swim 200 -> 201: L15 r1c5 -> r1c9 was True_ and is now Or(Sword, Spear, Swim)
         // (the block path's weapon OR the swim round the lock). Bare Has(Swim) 166 -> 165: the return
         // r1c9 -> r1c5 is now Or(Swim, And(weapon, Swim)) — the same condition, unabsorbed by the analyzer.
@@ -212,7 +214,9 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
         // ⛓ rules-l16-stairs-moved (⚖ the maintainer 2026-12-22): 202 -> 201 sub-regions and 217 -> 215 internal exits — L16's r3c7 (the stairs in
         //   the arrow lane) is gone with its two rope rows, r1c1 <-> r3c7 and r1c9 <-> r3c7; the stairs stand in r1c1.
         // ⛓ rules-l0-rock-west (⚖ the maintainer 2026-12-22): 215 -> 214 internal exits, L0 r7c6 <-> r11c18 is one two-way row.
-        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 201, 214, 45]);
+        // ⛓ rules-l3-west-shift (⚖ the maintainer 2026-12-23): 201 -> 202 sub-regions, 214 -> 216 internal exits, L3 r4c0 and its two rows; both cost the Swim,
+        //   45 -> 47 swim rows.
+        expect([c.regions, c.regionsWithSubgraph, c.subRegions, c.internalExits, c.swim]).toEqual([115, 63, 202, 216, 47]);
         // ⛓ tile-dead-prune: 24 -> 22, L30 and L45 have no swim row left (every one named a pruned sub-region).
         // ⛓ tile-dead-kept-cleanup: 22 -> 21, L47's one swim row led to its pruned islet.
         expect(c.swimLevels).toHaveLength(21);
@@ -252,12 +256,13 @@ describe('census-seedling-atlas-doors — the committed playthrough atlas', () =
 
     // ⛓ RULES logical-links: 18 -> 17, L93 has no swim row left (above). ⛓ RULES footprints: 17 -> 16, L94 neither.
     // ⛓ tile-dead-prune: 19 -> 17 uncertified (L30 and L45 have no swim row left).
-    it('the witnessed levels are derived from the tapes: 0, 37, 87, 115 — the other 17 are BOT-UNCERTIFIED', () => {
+    it('the witnessed levels are derived from the tapes: 0, 37, 87, 115 — the other 18 are BOT-UNCERTIFIED', () => {
         expect([...c.witnessedLevels].sort((a, b) => a - b)).toEqual([0, 37, 87, 115]); // ⛓ tile-dead-kept-cleanup: L47 has no swim row left to witness
         // ⛓ rules-l55-waterfall: 16 -> 17, L52's pools are swim rows now (uncertified: probe-seedling-l55-waterfall.mjs is a probe, not a tape).
         // ⛓ tile-primitives-pixelmask-l86: 17 -> 18, L93's door climb is a swim row again (witnessed by probe-seedling-l93-door.mjs, a probe).
         // ⛓ rules-ap-chest-solid: 18 -> 19, L11's new swim row (no tape crosses it).
-        expect(c.uncertifiedLevels).toHaveLength(17);
+        // ⛓ rules-l3-west-shift: 17 -> 18, L3's rows to its west exit (played on the game: `fidelityL3West.test.js`, no tape of the census's kind).
+        expect(c.uncertifiedLevels).toHaveLength(18);
         // (until tile-dead-kept-cleanup this read L47: two witnesses, and two armed-less tapes that only drown there)
         expect(c.swimLevels.find((r) => r.level === 87).witnesses).toEqual(['r5-feather.json']);
         expect(c.swimLevels.find((r) => r.level === 87).noSwimTapes).toEqual(['frontier3-l87-pocket.json']);

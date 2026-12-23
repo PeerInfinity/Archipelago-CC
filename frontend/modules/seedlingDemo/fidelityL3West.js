@@ -65,7 +65,7 @@ export const L3_WEST_ARMS = Object.freeze([
     { id: 'land-left-old', room: 'old', boot: L111_BY_THE_DOOR, steps: [...FROM_L111, ['left', 240]], crossings: [[111, 3]], drowns: true },
     { id: 'land-right-old', room: 'old', boot: L111_BY_THE_DOOR, steps: [...FROM_L111, ['right', 14], ['to', 40, 40], ['to', 72, 40], ['to', 72, 4]],
         crossings: [[111, 3], [3, 2]] },
-    { id: 'land-wait-right-old', room: 'old', boot: L111_BY_THE_DOOR, steps: [...FROM_L111, ['none', 60], ['right', 60], ['none', 20]], crossings: [[111, 3]], drowns: true },
+    { id: 'land-wait-right-old', room: 'old', boot: L111_BY_THE_DOOR, steps: [...FROM_L111, ['none', 60], ['right', 78], ['none', 30]], crossings: [[111, 3]], drowns: true },
     // 2: the pocket is closed without the ghost sword, with and without the Swim; the Sword's dash too
     { id: 'closed', boot: EXIT, steps: ALL_WAYS, crossings: [] },
     { id: 'closed-swim', items: [SWIM], boot: EXIT, steps: ALL_WAYS, crossings: [] },
