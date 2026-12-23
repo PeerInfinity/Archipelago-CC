@@ -2186,6 +2186,7 @@ class BaseGameExportHandler(
         self._inject_worldgen_loop_costs(world, export_data, player)
         self._inject_worldgen_page_blocks(world, export_data, player)
         self._load_worldgen_exit_er(world)
+        self._inject_entrance_layout(world, export_data, player)
 
     def _inject_worldgen_page_blocks(self, world, export_data: Dict[str, Any], player: int) -> None:
         """Load `_worldgen_flash_panel.json` / `_worldgen_region_atlas.json`
@@ -2221,6 +2222,14 @@ class BaseGameExportHandler(
         A package without the file carries none."""
         self._worldgen_exit_er = self._read_worldgen_package_json(
             world, '_worldgen_exit_er.json', 'worldgen exit er') or {}
+
+    def _inject_entrance_layout(self, world, export_data: Dict[str, Any], player: int) -> None:
+        """The layout of a world whose own option shuffled its entrances for this seed (world_generator's
+        ``entrance_shuffle`` option effect, `_entrance_shuffle.py`): the world writes its `entrance_randomization` block
+        and its rooms' doors into the export, and each exit's `er` joins `get_worldgen_exit_er`'s."""
+        export_layout = getattr(world, 'export_entrance_layout', None)
+        if callable(export_layout):
+            self._worldgen_exit_er.update(export_layout(export_data, str(player)))
 
     def get_worldgen_exit_er(self, exit_name: Optional[str]) -> Optional[Dict[str, Any]]:
         """The `er` block the worldgen package keeps for `exit_name`, or None."""

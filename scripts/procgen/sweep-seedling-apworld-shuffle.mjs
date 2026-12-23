@@ -239,7 +239,7 @@ async function main() {
     const regionOf = new Map(Object.entries(vanilla.regions['1']).flatMap(([region, r]) => (r.exits ?? []).map((e) => [e.name, region])));
     const setup = [
         ...effect.exits.filter((e) => doorway.get(e.exit) !== e.doorway).map((e) => `"${e.exit}" is ${e.doorway} in the world, ${doorway.get(e.exit) ?? 'no staircase'} in the atlas`),
-        ...[...doorway].filter(([exit]) => !effect.exits.some((e) => e.exit === exit) && !effect.fixed.includes(exit)).map(([exit, id]) => `${id} ("${exit}") is a staircase the world neither shuffles nor keeps`),
+        ...[...doorway].filter(([exit]) => !effect.exits.some((e) => e.exit === exit) && !effect.fixed.some((e) => e.exit === exit)).map(([exit, id]) => `${id} ("${exit}") is a staircase the world neither shuffles nor keeps`),
     ];
     for (const p of setup) console.log(`PROBLEM the pool: ${p}`);
     const dir = mkdtempSync(join(tmpdir(), 'seedling-apworld-shuffle-'));

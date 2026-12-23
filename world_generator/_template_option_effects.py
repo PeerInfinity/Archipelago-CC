@@ -20,12 +20,14 @@ Three kinds:
     of the location's canonical item and gains one ``item`` per location, and a non-randomized fill places
     ``item`` there.
 
-``entrance_shuffle`` ``{option, target_groups, exits, fixed}``
+``entrance_shuffle`` ``{option, target_groups, exits, fixed, source}``
     While ``option`` is on, ``connect_entrances`` shuffles the listed two-way exits among themselves with
-    Archipelago's generic entrance randomizer. ``exits`` is ``[{exit, reverse, group, label}]``: ``reverse`` is the
-    listed exit that leads back, ``label`` the spoiler's name for it. ``target_groups`` maps each group to the
-    groups it may join. ``fixed`` names the exits of the same kind that stay where they are. The package gets
-    ``_entrance_shuffle.py`` (``ext_template/``), which holds the mechanism. The shuffle is always coupled: there is
+    Archipelago's generic entrance randomizer. ``exits`` is ``[{exit, reverse, group, place, label}]``: ``reverse`` is
+    the listed exit that leads back, ``place`` the place it stands in (no pair joins a place to itself, whatever
+    regions the place is split into), ``label`` the spoiler's name for it. ``target_groups`` maps each group to the
+    groups it may join. ``fixed`` is ``[{exit, reverse, group}]``, the exits of the same kind that stay where they are.
+    ``source`` is what the layout's ``entrance_randomization`` block names as its own source. The package gets
+    ``_entrance_shuffle.py`` (``ext_template/``), which holds the mechanism, and sends the layout in slot_data. The shuffle is always coupled: there is
     no field for it, and an unknown field is refused. It needs randomized items, and ``generate_early`` says so.
 
 First user: Seedling Playthrough (``seals_required``, ``boss_location_items``, ``shuffle_staircases``).
@@ -38,7 +40,7 @@ KINDS = ('item_count', 'location_items', 'entrance_shuffle')
 #: The package file an ``entrance_shuffle`` world gets, copied from ``ext_template/``.
 ENTRANCE_SHUFFLE_FILE = '_entrance_shuffle.py'
 
-ENTRANCE_SHUFFLE_FIELDS = {'kind', 'option', 'why', 'target_groups', 'exits', 'fixed'}
+ENTRANCE_SHUFFLE_FIELDS = {'kind', 'option', 'why', 'target_groups', 'exits', 'fixed', 'source'}
 
 
 def option_class_name(option: str) -> str:
@@ -79,18 +81,24 @@ def entrance_shuffle_of(effects: List[Dict[str, Any]]) -> Optional[Dict[str, Any
         raise ValueError(f"option_effects: entrance_shuffle has no field {', '.join(map(repr, unknown))} "
                          f"(the shuffle is always coupled)")
     rows = {row['exit']: row for row in effect['exits']}
+    fixed = {row['exit']: row for row in effect['fixed']}
     groups = effect['target_groups']
     problems = []
     if len(rows) != len(effect['exits']):
         problems.append('an exit is listed twice')
     for name, row in rows.items():
         back = rows.get(row['reverse'])
-        if name in effect['fixed']:
+        if not row.get('place'):
+            problems.append(f'{name!r} names no place')
+        if name in fixed:
             problems.append(f'{name!r} is both shuffled and fixed')
         if back is None or back['reverse'] != name:
             problems.append(f"{name!r} and its reverse {row['reverse']!r} are not a listed pair")
         elif back['group'] not in groups.get(row['group'], []):
             problems.append(f"{name!r} ({row['group']}) may not join its own reverse's group {back['group']!r}")
+    for name, row in fixed.items():
+        if fixed.get(row['reverse'], {}).get('reverse') != name:
+            problems.append(f"the fixed {name!r} and its reverse {row['reverse']!r} are not a listed pair")
     if problems:
         raise ValueError('option_effects: entrance_shuffle: ' + '; '.join(problems))
     return effect
@@ -102,8 +110,7 @@ def check_entrance_shuffle(effects: List[Dict[str, Any]], exits: Mapping[str, An
     effect = entrance_shuffle_of(effects)
     if effect is None:
         return
-    problems = [f'no exit {name!r}' for name in [r['exit'] for r in effect['exits']] + list(effect['fixed'])
-                if name not in exits]
+    problems = [f"no exit {row['exit']!r}" for row in effect['exits'] + effect['fixed'] if row['exit'] not in exits]
     for row in effect['exits']:
         there, back = exits.get(row['exit']), exits.get(row['reverse'])
         if there and back and there.target_region != back.source_region:
@@ -113,10 +120,14 @@ def check_entrance_shuffle(effects: List[Dict[str, Any]], exits: Mapping[str, An
 
 
 def _weave_entrance_shuffle(text: str, effect: Dict[str, Any], class_name: str) -> str:
-    """``ENTRANCE_SHUFFLE``, the generate_early check, ``connect_entrances``, and no unshuffled rules document."""
+    """``ENTRANCE_SHUFFLE``, the generate_early check, ``connect_entrances``, and the layout in slot_data (in the rules
+    document too), in the rules export and from the tracker's slot_data."""
     option = effect['option']
     rows = ''.join(f"        {{'exit': {r['exit']!r}, 'reverse': {r['reverse']!r},\n"
-                   f"         'group': {r['group']!r}, 'label': {r['label']!r}}},\n" for r in effect['exits'])
+                   f"         'group': {r['group']!r}, 'place': {r['place']!r}, 'label': {r['label']!r}}},\n"
+                   for r in effect['exits'])
+    fixed = ''.join(f"        {{'exit': {r['exit']!r}, 'reverse': {r['reverse']!r}, 'group': {r['group']!r}}},\n"
+                    for r in effect['fixed'])
     constant = f'''
 # Option effect: while {option} is on, these entrances are shuffled in pairs (_entrance_shuffle.py)
 ENTRANCE_SHUFFLE: Dict[str, Any] = {{
@@ -124,7 +135,9 @@ ENTRANCE_SHUFFLE: Dict[str, Any] = {{
     'target_groups': {effect['target_groups']!r},
     'exits': [
 {rows}    ],
-    'fixed': {list(effect['fixed'])!r},
+    'fixed': [
+{fixed}    ],
+    'source': {effect.get('source') or {}!r},
 }}
 '''
     text = _replace_once(text, 'from . import _spoiler_hook_client\n',
@@ -134,22 +147,33 @@ ENTRANCE_SHUFFLE: Dict[str, Any] = {{
     text = _replace_once(text, '        self._check_option_effects()\n',
                          '        self._check_option_effects()\n'
                          '        _entrance_shuffle.check_options(self, ENTRANCE_SHUFFLE)\n', 'option effect check')
-    text = _replace_once(text, '    def create_items(self) -> None:', f'''    def connect_entrances(self) -> None:
-        """Shuffle the entrances ENTRANCE_SHUFFLE lists, while its option is on."""
-        self._entrance_shuffle_pairs: List[tuple] = []
-        if self.options.{option}.value:
-            # The randomizer asks whether the goal can be reached, and generate_basic, which says what the goal
-            # is, comes after this step. It may run twice.
-            self.generate_basic()
-            self._entrance_shuffle_pairs = _entrance_shuffle.shuffle_entrances(self, ENTRANCE_SHUFFLE)
+    text = _replace_once(text, '    def create_items(self) -> None:', f'''    _entrance_shuffle_pairs: List[tuple] = []  # none until connect_entrances draws a layout
+
+    def connect_entrances(self) -> None:
+        """Shuffle the entrances ENTRANCE_SHUFFLE lists, while its option is on; a tracked room's are its own."""
+        self._entrance_shuffle_pairs = _entrance_shuffle.connect_layout(self, ENTRANCE_SHUFFLE)
+
+    def interpret_slot_data(self, slot_data: Dict[str, Any]) -> Any:
+        """Universal Tracker: generate again with the room's own layout (a new draw would be another one)."""
+        shuffled = self.options.{option}.value or _entrance_shuffle.LAYOUT_KEY in slot_data
+        return slot_data if shuffled else None
+
+    def export_entrance_layout(self, export_data: Dict[str, Any], player: str) -> Dict[str, Any]:
+        """The rules export's part of the layout (exporter/games/base/handler.py asks for it)."""
+        return _entrance_shuffle.export_layout(self, ENTRANCE_SHUFFLE, export_data, player)
 
     def create_items(self) -> None:''', 'create_items')
-    return _replace_once(text, '        raw = pkgutil.get_data(__name__, "_worldgen_rules.json")\n', f'''        if self.options.{option}.value:
-            # The package's document has the entrances where they were: sent, it would give the client wrong logic.
-            data["worldgen_rules_omitted"] = {{"reason": "{option} is on, and this world's rules file has the "
-                                                        "entrances unshuffled"}}
+    text = _replace_once(text, '        if not cap_kb:\n            return data\n', '''        if self._entrance_shuffle_pairs:
+            # Sent whatever the cap: a client with rules of its own for this world lays them out as this room's.
+            data[_entrance_shuffle.LAYOUT_KEY] = _entrance_shuffle.layout(ENTRANCE_SHUFFLE, self._entrance_shuffle_pairs)
+            if not cap_kb:
+                data["worldgen_rules_omitted"] = {"cap_kb": cap_kb, "reason": "over_cap"}
+        if not cap_kb:
             return data
-        raw = pkgutil.get_data(__name__, "_worldgen_rules.json")
+''', 'embedded rules cap')
+    return _replace_once(text, '        raw = pkgutil.get_data(__name__, "_worldgen_rules.json")\n', '''        raw = pkgutil.get_data(__name__, "_worldgen_rules.json")
+        if self._entrance_shuffle_pairs:
+            raw = _entrance_shuffle.laid_out_rules_file(raw, ENTRANCE_SHUFFLE, self._entrance_shuffle_pairs)
 ''', 'embedded rules read')
 
 
