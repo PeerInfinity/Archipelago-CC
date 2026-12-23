@@ -249,6 +249,21 @@ export class LoopBlockBuilder {
 
       const staticData = stateManagerProxySingleton.getStaticData();
 
+      // A level lists every part of it, each under its own name and with
+      // its own Explore (⚖ the maintainer 2026-12-22, 9cbb9f2b).
+      const parts = loopState.levels().partsOf(regionName);
+      // Add explore button if in loop mode (but not for start regions,
+      // which are already fully explored, and not for substrates that
+      // declare no explore queue action — e.g. bounce).
+      const addExplore = (part) => {
+        const isStartRegion = this.loopUI.gameStateAPI?.isStartRegion?.(part) ?? false;
+        if (this.loopUI.isLoopModeActive && !isStartRegion &&
+            this._supportsQueueAction(part, 'explore')) {
+          this.addExploreButton(detailsEl, part);
+        }
+      };
+      if (parts.length === 1) addExplore(regionName);
+
       // Substrate loop-mode affordances, gated on the substrate's
       // registry-declared loopSupport. AP-native regions (no
       // substrate) get neither — there's no panel to hand off to and
@@ -272,8 +287,6 @@ export class LoopBlockBuilder {
         this.addCustomQueueDropdown(detailsEl, regionName);
       }
 
-      // A level lists every part of it, each under its own name (⚖ the maintainer 2026-12-22, 9cbb9f2b).
-      const parts = loopState.levels().partsOf(regionName);
       for (const part of parts) {
         const partData = parts.length > 1 ? staticData?.regions?.get(part) : regionStaticData;
         const reach = snapshot?.regionReachability?.[part];
@@ -284,14 +297,7 @@ export class LoopBlockBuilder {
           heading.textContent = this.blockName(part).displayName;
           detailsEl.appendChild(heading);
         }
-        // Add explore button if in loop mode (but not for start regions,
-        // which are already fully explored, and not for substrates that
-        // declare no explore queue action — e.g. bounce).
-        const isStartRegion = this.loopUI.gameStateAPI?.isStartRegion?.(part) ?? false;
-        if (this.loopUI.isLoopModeActive && !isStartRegion &&
-            this._supportsQueueAction(part, 'explore')) {
-          this.addExploreButton(detailsEl, part);
-        }
+        if (parts.length > 1) addExplore(part);
 
         // Compact display: exits then locations (no entrances)
         if (partData?.exits && partData.exits.length > 0) {

@@ -76,7 +76,7 @@ As you check locations and receive items, your max mana grows, letting you do mo
 
 ### XP and Leveling
 
-Each region tracks its own XP. Every mana point spent on an action in a region grants 1 XP to that region. A maze level split into several regions counts as one: one cost, one XP pool, one block in the queue, and moving between its parts is free (see [Level blocks](../developer/procgen/loop-recording.md#level-blocks)).
+Each region tracks its own XP. Every mana point spent on an action in a region grants 1 XP to that region. A maze level split into several regions counts as one: one cost, one XP pool, one block in the queue, and a queued move between its parts costs 0; where the maze charges mana per tile, the step itself costs what any step in the level does (see [Level blocks](../developer/procgen/loop-recording.md#level-blocks)).
 
 **XP thresholds:**
 

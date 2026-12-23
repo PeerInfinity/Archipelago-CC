@@ -11,6 +11,7 @@ import { LoopBlockBuilder } from './loopBlockBuilder.js';
 import loopState from './loopStateSingleton.js';
 import { NO_LEVELS } from './levelBlocks.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
+import { stateManagerProxySingleton } from '../stateManager/index.js';
 import { formatAnnotations } from './blockAnnotations.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
@@ -452,5 +453,32 @@ describe('LoopBlockBuilder.blockName — a level of several parts', () => {
         expect(names()).toEqual(['???', '???', '???']);
         known.add('A2');
         expect(names()).toEqual(['L', '???', 'A2']);
+    });
+});
+
+describe('LoopBlockBuilder.buildContent — the order in an opened block', () => {
+    afterEach(() => { loopState._setLevels(NO_LEVELS); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+    const orderOf = (block, parts) => {
+        const region = { exits: [{ name: 'e' }], locations: [{ name: 'l' }] };
+        vi.stubGlobal('document', { createElement: () => ({ appendChild(el) { if (el.className === 'region-part-header') order.push(el.textContent); } }) });
+        vi.spyOn(stateManagerProxySingleton, 'getStaticData').mockReturnValue({ regions: new Map(parts.map((p) => [p, region])) });
+        const builder = new LoopBlockBuilder({ isLoopModeActive: true });
+        const order = [];
+        builder._getLoopSupport = () => ({ manual: true, record: true, playback: true, customQueues: true, queueActions: ['explore'] });
+        for (const [name, what] of Object.entries({ addExploreButton: 'Explore', addModeRadios: 'Mode', addAnnotationBadges: 'badges', addCustomQueueDropdown: 'custom queue', addExits: 'exits', addLocations: 'locations' })) {
+            builder[name] = (_el, of) => order.push(parts.length > 1 ? `${what} ${of}` : what);
+        }
+        builder.buildContent(block, region, [], null, null, false, true, 0);
+        return order;
+    };
+
+    it('an unsplit region: Explore first, as before levels were one block', () => {
+        expect(orderOf('R', ['R'])).toEqual(['Explore', 'Mode', 'badges', 'custom queue', 'exits', 'locations']);
+    });
+
+    it('a level: what is the block\'s once, then each part under its name', () => {
+        loopState._setLevels({ groups: new Map([['L', ['A', 'A2']]]), keyOf: (n) => (/^A/.test(n) ? 'L' : n), partsOf: (n) => (n === 'L' ? ['A', 'A2'] : [n]) });
+        expect(orderOf('L', ['A', 'A2'])).toEqual(['Mode L', 'badges L', 'custom queue L', 'A', 'Explore A', 'exits A', 'locations A', 'A2', 'Explore A2', 'exits A2', 'locations A2']);
     });
 });
