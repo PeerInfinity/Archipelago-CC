@@ -261,10 +261,10 @@ async function testMazeLabHandRuleTrap(tc) {
     tc.assertEqual('lines: one for the looser, the unverified and the unused rule, none for the verified one', json(HAND_RULE_REPORT_LINES), json(reportLines(doc())));
     press();
     tc.assertEqual('lines: REPORT again, and each is there once', json(HAND_RULE_REPORT_LINES), json(reportLines(doc())));
-    // ⛓ a room added and REPORT pressed at once: the background check has not answered, so REPORT says that, and then runs again by itself
+    // ⛓ the verified room removed and REPORT pressed at once: the background check has not answered, so REPORT says that, and then runs again by itself
     const byItself = () => S()?.exportWorker?.autoReports ?? 0;
     const auto = byItself();
-    doc().getElementById('editSetAddRoom').click();
+    doc().getElementById('editSetRowRemove_3').click();
     press();
     tc.reportCondition('lines: REPORT is waiting for the background check', /Working out the export's rules/.test(doc().getElementById('editSetReportOut').textContent));
     tc.reportCondition('lines: REPORT ran again by itself', !!await tc.pollForCondition(() => byItself() > auto, 'lines: REPORT ran again by itself', WAIT, 50));
