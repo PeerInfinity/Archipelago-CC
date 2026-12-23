@@ -101,10 +101,18 @@ Pick **NES** in the **Runtime** section (or set **Maze Room › View** to **nes*
 The NES screen is at the top of the panel. Under it are three sections you can fold: **NES ROM** (open at first: Build ROM, Download .nes, Pause, Reset, Save state, Load state, and the ROM's status and message lines), **Keys** (the key help) and **Runtime** (the same chooser as in the JS view), both folded at first. The panel remembers which you opened or folded. A line between the screen and the sections says **NES view ends at the next region** while Runtime says JS.
 
 - **Keys** (click the screen first): arrows or WASD move, Space or Z waits (A), X is B, Enter is Start, Shift is Select. They work only while the panel has the keyboard.
-- **Build ROM** builds the ROM again for the loaded world (a world generated in the app included) and starts it in the room you are in, at the place where you entered it. **Download .nes** saves that ROM as `<game>-<rom id>.nes`, for any NES emulator.
+- **Build ROM** builds the ROM again for the loaded world (a world generated in the app included) and starts it in the room you are in, at the place where you entered it. It is greyed out while the Playback Bot, the Loops queue or a recording walks for you. **Download .nes** saves that ROM as `<game>-<rom id>.nes`, for any NES emulator.
 - **Pause**, **Reset** (a power cycle: the ROM asks again for every item it was given) and **Save state** / **Load state** (in this tab only). After Reset or Load state you are in the NES game's room everywhere in the app, not only on the NES screen. Checks stay checked.
   - **In loop mode** you stay in the loop's room. Reset restarts the NES game in the room you are in. Load state does not load a state that was saved in another room, and says so on the message line.
-- **The Playback Bot and the Loops queue** cannot play the NES view yet. When one of them has to walk in a maze room, it stops and says that it needs the JS view: pick **JS** under **Runtime**, go to another region (or, in loop mode, reset the loop), then press Play or Start again. A loop block that you play yourself works in the NES view. A walk you started with ▶ or Explore ends when the NES view comes up.
+- **The Playback Bot** plays the NES game by pressing its buttons. It walks as in the JS view, as fast as the game goes.
+  - While it walks, the arrows, A, B and Select do nothing. **Stop** ends the walk after the step it is in. You can hardly pause during a walk: the next step closes the pause menu and starts a paused game again.
+  - The item action the walk used last stays selected.
+  - While the NES game is being built, nobody moves. The walk begins when it is ready.
+  - If you change **Runtime** during a walk, the walk goes on in the new view from the next region on.
+  - If the NES game did not start, or no longer answers, the Bot stops and says so, and what to press.
+  - ▶, Step, Instant and Explore of the JS view do not play the NES game. A walk you started with one of them ends when the NES view comes up.
+- **A recording** (a Playback block of the Loops queue) cannot play the NES view yet. It stops and says that it needs the JS view: pick **JS** under **Runtime**, go to another region (or, in loop mode, reset the loop), then press Play or Start again. A loop block that you play yourself works in the NES view.
+- **A maze with mana** is not built as an NES game, so a Bot block of the Loops queue, which needs mana, walks in the JS view.
 - **Start** (Enter) opens the **pause menu**: the whole screen shows one picture for each kind of item you hold, in item order, without counts. Items that arrive still appear in it. Start again closes it and the room comes back. (The feature check **NES maze view** in the Tutorials panel shows it.)
 - **Item actions** (in a room where items can be used, such as a Seedling room with rocks):
   - You face a direction. Your picture has a small square on that side, as in the JS view.
