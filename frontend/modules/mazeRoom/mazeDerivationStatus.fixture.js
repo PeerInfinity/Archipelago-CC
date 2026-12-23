@@ -26,7 +26,7 @@ export function derive(world) {
   } catch (e) { return { ok: false, refused: e.message }; }
 }
 
-/** Engine truth: BFS over the real step, every input incl. WAIT, AP mode (pickups grant nothing), exits are dead ends. */
+/** Engine truth: BFS over the real step, every input incl. WAIT, AP mode (pickups grant nothing); a move onto any exit leaves the room, the start's own too. */
 export function truthCells(world, inventory, cap = 400000) {
   const w = { ...world, items: new Map() };
   const s0 = createState(w);
@@ -35,13 +35,13 @@ export function truthCells(world, inventory, cap = 400000) {
   const seen = new Set([mazeVisitedKey(s0)]);
   const cells = new Set([`${s0.player_pos.x},${s0.player_pos.y}`]);
   const q = [s0];
-  const start = s0.player_pos;
   for (let h = 0; h < q.length; h++) {
     const s = q[h];
-    if ((s.player_pos.x !== start.x || s.player_pos.y !== start.y) && getExitAt(w, s.player_pos.x, s.player_pos.y) !== null) continue;
     for (const inp of inputs) {
       const n = step(w, s, inp);
       if (!n) continue;
+      const moved = n.player_pos.x !== s.player_pos.x || n.player_pos.y !== s.player_pos.y;
+      if (moved && getExitAt(w, n.player_pos.x, n.player_pos.y) !== null) { cells.add(`${n.player_pos.x},${n.player_pos.y}`); continue; }
       const k = mazeVisitedKey(n);
       if (seen.has(k)) continue;
       seen.add(k); cells.add(`${n.player_pos.x},${n.player_pos.y}`); q.push(n);

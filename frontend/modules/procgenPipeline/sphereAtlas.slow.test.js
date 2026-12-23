@@ -29,8 +29,9 @@ import path from 'node:path';
 import '../mazeRoom/mazeRoomLibrary.js';
 import {
     growSpheres, buildRulesJson, resolveSphereAtlasSources,
-    getRegionExits, getRegionEntrance,
+    getRegionExits, getRegionEntrance, rebuildEnvelopeFromRulesJson,
 } from './procgenPipelineEngine.js';
+import { appendSphere, newEnvelope, runStep, runToStep } from './sphereSteps.js';
 import { planSpheres, computeItemSpheres, compareSpheresToPlan } from './spherePlanner.js';
 import { sortAtlasRegionsIntoSpheres } from './sphereAtlasSorter.js';
 import { requirementDnf } from './regionAtlasPool.js';
@@ -494,5 +495,91 @@ describe('the driver gate composes ONTO the atlas rule, never over it', () => {
         // A one-term gate collapses to the bare Has (makeAndRule's own rule) —
         // composing with "no constraint" is the identity, not an And of one.
         expect(compiled.access_rule).toEqual({ rule: 'Has', args: { item_name: 'key_red' } });
+    });
+});
+
+// maze-ledge-arrival (⚖ the maintainer 2026-12-22): the arrival of a placed map room becomes an exit (the driver's
+// back-exit), so it must not take the last free tile beside a wired exit. The tile rule has its own drawn rooms in
+// mazeRoom/mazeAtlasArrival.test.js; here it is asked of whole worlds.
+describe('a placed map room\'s arrival closes no wired exit', () => {
+    const SEEDS = [1, 2, 3, 4, 5, 6];
+    const cell = (t) => `${t.x},${t.y}`;
+    const entryOf = (id) => POOL.entries.find((e) => e.entry_id === id);
+    const beside = (w, t) => [[0, -1], [-1, 0], [1, 0], [0, 1]].map(([dx, dy]) => ({ x: t.x + dx, y: t.y + dy }))
+        .filter(({ x, y }) => x >= 0 && y >= 0 && x < w.width && y < w.height && w.tiles[y * w.width + x] === 0);
+
+    async function grown(seed) {
+        const p = { seed, spheres: planSpheres({ itemPool: ITEM_POOL, sphereCount: 3, victoryItem: 'victory', seed }).spheres };
+        const env = newEnvelope({
+            seed, regionSize: { width: 8, height: 6 }, itemPool: ITEM_POOL, victoryItem: 'victory', sphereCount: 3,
+            maxItemsPerRegion: 2, fillerCount: 3, revisitRatio: 0.25, startSubstrate: 'maze',
+            substrateQuotas: { maze: 6, 'atlas:seedling': POOL.entries.length }, ...ATLAS_CONFIG,
+        });
+        await runStep('plan', env);
+        env.config.atlasAssignments = sortAtlasRegionsIntoSpheres(p, POOL, { quota: POOL.entries.length }).assignments;
+        env.draft.spheres = [[], ...p.spheres.map((s) => s.items)];
+        return runToStep(env);
+    }
+    const rooms = (env) => env.nodes.filter((n) => n.atlasEntry && n.cell).map((n) => {
+        const region = env.grow.grid.getRegion(n.cell);
+        const exits = [...getRegionExits(region).values()];
+        return {
+            id: n.atlasEntry, region, at: cell(getRegionEntrance(region)), back: exits.filter((e) => e.isBackExit),
+            wired: exits.filter((e) => !e.isBackExit),
+        };
+    });
+    /** Entrance, back exit and rules name one tile; a wired exit is closed only in a room without a third tile. */
+    function check(env) {
+        for (const r of rooms(env)) {
+            expect(r.back.map(cell), r.id).toEqual([r.at]);
+            expect(cell(r.region.extracted_rules.entrance), r.id).toBe(r.at);
+            const w = r.region.playable_payload;
+            const taken = new Set([...r.wired.map(cell), r.at]);
+            const spare = [...w.tiles.keys()].filter((i) => w.tiles[i] === 0 && !taken.has(`${i % w.width},${Math.floor(i / w.width)}`));
+            if (spare.length === 0) continue;
+            for (const e of r.wired) expect(beside(w, e).some((t) => !taken.has(cell(t))), `${r.id} ${e.exit_id}`).toBe(true);
+        }
+    }
+    const moved = (r) => r.at !== cell(entryOf(r.id).entrance_tile);
+
+    it('in grown worlds, and after a sphere is appended; two builds agree', async () => {
+        let movedRooms = 0;
+        let rewired = 0;
+        for (const seed of SEEDS) {
+            const env = await grown(seed);
+            const first = rooms(env);
+            check(env);
+            movedRooms += first.filter(moved).length;
+            expect(rooms(await grown(seed)).map((r) => [r.id, r.at])).toEqual(first.map((r) => [r.id, r.at]));
+
+            env.config.atlasAssignments = [];
+            await appendSphere(env, { items: ['key_red'], truncateToWave: 2 });
+            check(env);
+            const before = new Map(first.map((r) => [r.id, r]));
+            for (const r of rooms(env)) {
+                const was = before.get(r.id);
+                const same = JSON.stringify(was?.wired.map(cell)) === JSON.stringify(r.wired.map(cell));
+                if (same) expect(r.at, r.id).toBe(was.at);
+                else rewired += 1;
+            }
+        }
+        // Neither half may pass by never happening.
+        expect(movedRooms).toBeGreaterThan(0);
+        expect(rewired).toBeGreaterThan(0);
+    });
+
+    it('a world read back from its rules file keeps the moved arrival', async () => {
+        const env = await grown(SEEDS[0]);
+        const doc = structuredClone(env.compile.rulesJson);
+        // The reader refuses the source id `atlas:<game>` before it reads a room, so the rooms go in as what they are.
+        for (const n of doc.procgen_metadata['1'].sphere_tree.nodes) if (n.substrate === 'atlas:seedling') n.substrate = 'maze';
+        const read = rebuildEnvelopeFromRulesJson(doc);
+        const want = rooms(env);
+        expect(want.some(moved)).toBe(true);
+        for (const r of want) {
+            const back = read.grow.grid.getRegion(env.nodes.find((n) => n.atlasEntry === r.id).cell);
+            expect(cell(getRegionEntrance(back)), r.id).toBe(r.at);
+            expect([...getRegionExits(back).values()].filter((e) => e.isBackExit).map(cell), r.id).toEqual([r.at]);
+        }
     });
 });

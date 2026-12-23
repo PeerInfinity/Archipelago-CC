@@ -203,8 +203,7 @@ jobs:
           SEEDS: ${{ steps.pick.outputs.seeds }}
           FIRST: ${{ steps.pick.outputs.first }}
           CERTIFY: ${{ steps.pick.outputs.certify }}
-          # rules-l16-stairs-moved removes the need for the second one.
-          KNOWN_EXCUSED: 'free arrival level_5__r1c1,free arrival level_16__r3c7'
+          KNOWN_EXCUSED: 'free arrival level_5__r1c1'
         run: |
           python - <<'PY'
           import json, os

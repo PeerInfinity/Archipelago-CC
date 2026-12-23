@@ -84,6 +84,7 @@ const SAMPLE_OPS = {
     toggleSink: { op: 'toggleSink', x: 3, y: 3 },
     setPull: { op: 'setPull', x: 3, y: 3, item: 'Dark Suit' },
     togglePull: { op: 'togglePull', x: 5, y: 3, of: '3,3' },
+    setRuleLock: { op: 'setRuleLock', x: 3, y: 3, rule: { rule: 'Has', args: { item_name: 'Sword' } }, id: 'rule_lock_1', all: false },
 };
 
 /** ⛓ F3 — the op or ops a clear's room is prepared with, through the same `applyEditOp` (asserted ok). */

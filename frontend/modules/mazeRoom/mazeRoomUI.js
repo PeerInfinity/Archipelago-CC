@@ -24,6 +24,7 @@ import stateManagerProxySingleton from '../stateManager/stateManagerProxySinglet
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
+import { withLockPlaces } from './mazeLockPlace.js';
 import { getDiscoverySettings } from '../discovery/index.js';
 // Imported directly so the panel can subscribe even when its
 // constructor runs before its module's initialize() (Golden Layout
@@ -43,7 +44,7 @@ import {
     grantItem,
     fireLoopResetTeleport,
 } from '../resourceChannels/resourceChannelsLibrary.js';
-import { findPath, stepsToActions, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
+import { findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
@@ -1424,6 +1425,16 @@ export class MazeRoomUI {
             }
             return;
         }
+        // Out through the exit the player stands on: one step off it and one back on, as the walker plans it.
+        if (action.type === 'regionMove' && startPos.x === target.x && startPos.y === target.y) {
+            this._appendEntries(inputsToEntries(planOffAndOn(this.world, this.state, {
+                inventory: this.externalInventory ?? undefined,
+                clearanceOpts: this._planningClearanceOpts(),
+                checked: this._currentCheckedLocations(),
+                region: this.currentRegionId,
+            })));
+            return;
+        }
         // ⛓ ITEM ACTIONS (⚖ "Plan strikes"): the visualizer plans an
         // item-action world over engine states (`_planTilePath`), so the queue
         // mirror is filled from the SAME planner, from the panel's own state —
@@ -2122,11 +2133,13 @@ export class MazeRoomUI {
         const snapshot = stateManagerProxySingleton.getSnapshot();
         const staticData = stateManagerProxySingleton.getStaticData();
         if (!snapshot || !staticData) return null;
-        const snapshotInterface = createSnapshotInterface(snapshot, staticData);
         // The library's evaluator signature is (rule, inventory) — we
         // ignore the inventory argument here because the snapshot
         // interface already encapsulates the player's inventory.
-        return withRememberedNames((rule) => evaluateRule(rule, snapshotInterface), this._chestNames);
+        // A lock on an item answers for that item's location, as logic does.
+        const evaluator = withLockPlaces(evaluateRule, (context) => createSnapshotInterface(snapshot, staticData, context),
+            (name) => staticData.locations?.get?.(name) ?? null, () => this.world);
+        return withRememberedNames(evaluator, this._chestNames);
     }
 
     /**
@@ -3086,6 +3099,8 @@ export class MazeRoomUI {
                 // optional slot: is a walk under way in `region`? undefined for a region this panel does not show
                 hasGoal: (region) => (region === this.currentRegionId ? !!this._visualizer?.getState().target : undefined),
                 replayActions: (actions, opts) => this._replaySavedActions(actions, opts),
+                // optional slot: false once a replay ended, stopped at a wall or never started
+                isReplaying: () => !!this._replayDriver,
                 // X1: optional slot — lets a collect-policy-driven bot
                 // find detour targets without knowing it drives a maze.
                 listUncollectedConsumables: () => this.listUncollectedConsumables(),

@@ -16,7 +16,7 @@ import Utils
 from .analyzer import analyze_rule, reset_analyze_rule_counter
 from .analyzer.cache import clear_caches as clear_analyzer_caches, closure_func_identity_cache
 from .games import get_game_export_handler, clear_handler_cache
-from .rule_repair import RuleSources, reread_rules
+from .rule_repair import RuleSources, reread_goal, reread_rules
 from . import format_fallback
 # The import failure, kept AS TEXT: when it is set, a rule_builder/both export
 # falls back to AST format and says why (format_fallback.py).
@@ -1450,6 +1450,9 @@ def _prepare_export_data_impl(multiworld) -> Dict[str, Any]:
         for player in multiworld.player_ids:
             reread_rules(export_data, rule_sources, player, multiworld.worlds[player],
                          lambda player=player: _player_file_size(export_data, multiworld, player))
+        for player in multiworld.player_ids:
+            if multiworld.completion_condition.get(player) is not None:
+                reread_goal(export_data, player, multiworld.worlds[player], multiworld.completion_condition[player])
 
     return export_data
 

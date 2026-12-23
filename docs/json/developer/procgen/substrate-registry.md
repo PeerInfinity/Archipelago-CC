@@ -48,7 +48,7 @@ Every group after Identity is optional; consumers check for the fields they need
 | `getPlaybackController` | `() → PlaybackController \| null` | Used by the playback bot and the loops `customQueue` action. `null` means no panel is mounted and the caller does nothing; an entry without the field has no bot. |
 | `playbackScope` | string (optional) | The condition the controller walks under, for an entry whose controller works only in some configurations. The capability chart's "The Playback Bot can walk it" cell is then ◐ with this text instead of ✓. `flash_seedling_gen`: `with the Flash Panel's JS runtime`. |
 
-A **PlaybackController** has `play(rateHz?)`, `stop()`, `step()`, `instant()`, `reset()`, `setRate(rateHz)`, `walkTo(target)` with target `{ kind: 'location'|'exit'|'tile', name?, region?, x?, y? }`, and optional `replayActions(actions, { onComplete, onRefused, departureExitId, instant })`, which replays a visit's interior and then crosses `departureExitId` itself. A controller that cannot play the recording may call `onRefused(reason)`, at once or later: the queue stops with the reason instead of waiting for the player. Optional `hasGoal(region)` (the maze has it): is a walk under way there; `undefined` for a region the controller doesn't show. Methods return `void` or `Promise<void>`; progress comes back as `user:locationCheck` / `user:regionMove` events. Iframe substrates implement it as a host-side proxy to a bridge in the iframe.
+A **PlaybackController** has `play(rateHz?)`, `stop()`, `step()`, `instant()`, `reset()`, `setRate(rateHz)`, `walkTo(target)` with target `{ kind: 'location'|'exit'|'tile', name?, region?, x?, y? }`, and optional `replayActions(actions, { onComplete, onRefused, departureExitId, instant })`, which replays a visit's interior and then crosses `departureExitId` itself. A controller that cannot play the recording may call `onRefused(reason)`, at once or later: the queue stops with the reason instead of waiting for the player. Optional `hasGoal(region)` (the maze has it): is a walk under way there; `undefined` for a region the controller doesn't show. Optional `isReplaying()` (the maze has it too): `false` once a replay has ended or stopped, so the Loops gate doesn't say that the queue is playing the room. Methods return `void` or `Promise<void>`; progress comes back as `user:locationCheck` / `user:regionMove` events. Iframe substrates implement it as a host-side proxy to a bridge in the iframe.
 
 An optional `setInstant(on)` is called by the Playback Bot before each `walkTo`, with `true` when the bot is in Instant mode. It is for a controller whose walk is a request to its game, which must know the pace when the request goes out: the mystery controller asks the page's careful reader for one question, in one burst when `on`. The clock commands (`instant()`, `step()`) only follow the walk. No other controller has it.
 
@@ -298,6 +298,7 @@ A **region library** stores a generated region as an entry and re-instantiates i
 | `tilePacksOf(payload)` | The packs of the special tiles in a room's payload, `[]` when none. The world's file names those it doesn't name anyway, for their pictures only (`procgen_metadata[p].tilePacks`, `concepts.md`). |
 | `validateLibraryEntry(entry)` | Refuse an entry this substrate cannot instantiate. |
 | `instantiateAtlasEntryForSpecs(entry, ctx)` | Instantiate a region-atlas entry (a piece of a real map): rules come with the entry, surplus exits are pruned, locations keep their names. |
+| `lockExit(world, exit_id, rule)` | Put `rule` as a lock on an exit's cell of a placed library or atlas room. Sphere growth calls it for every exit the plan charges for (`lockPlannedExits`). Without it the rule stands in the world's file only. Returns the lock, or `null` when the cell has it already or holds a thing that stays. |
 
 `regionLibraryValidator.js` keeps its own `LIBRARY_V1_SUBSTRATES` list because it runs with nothing registered; `procgenCore/sidecarFieldsRegistry.test.js` checks it against the registry.
 
@@ -332,7 +333,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 131 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 132 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -525,6 +526,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `libraryEntryLoss` | — | — | — | — | — | — | fn | — | — | — | — |
 | `libraryEntryRefusal` | — | fn | fn | — | — | — | fn | — | — | — | — |
 | `librarySaveLeavesOut` | — | — | — | — | — | — | fn | — | — | — | — |
+| `lockExit` | — | — | — | — | — | — | fn | — | — | — | — |
 | `regionLoss` | — | — | — | — | — | — | fn | — | — | — | — |
 | `tilePacksOf` | — | — | — | — | — | — | fn | — | — | — | — |
 | `validateLibraryEntry` | — | fn | fn | — | — | — | fn | — | — | — | — |
