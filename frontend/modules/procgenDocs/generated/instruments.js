@@ -148,8 +148,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 169,
-            "count": 223,
+            "browser": 170,
+            "count": 224,
             "id": "probe"
         },
         {
@@ -269,13 +269,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 558,
-        "browser": 242,
+        "blockStyle": 559,
+        "browser": 243,
         "cited": 304,
-        "files": 580,
+        "files": 581,
         "lineStyle": 22,
-        "withDocblock": 580,
-        "withFlags": 512
+        "withDocblock": 581,
+        "withFlags": 513
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -15193,6 +15193,66 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "The Ghost Sword Fusion ON ITS OWN (slice rules-ghostsword-probe): what does each mix of the Fusion, the Ghost Spear and the Sword let the player do, and do the playthrough rules agree?",
             "path": "scripts/procgen/probe-seedling-ghostsword-items.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "flag"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-grenadecount.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "page"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "runs"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "probe-seedling-wandchaserkill.mjs",
+                    "name": "dump"
+                },
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-grenadecount — ⛓ SEEDLING FIDELITY GRENADECOUNT: WHEN A KILL LOCK OPENS IN A ROOM WITH A PLACED GRENADE, ON THE GAME, TICK BY TICK.",
+            "path": "scripts/procgen/probe-seedling-grenadecount.mjs"
         },
         {
             "argvHelpers": [
