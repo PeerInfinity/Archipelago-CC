@@ -21,6 +21,7 @@ export const MINI_TEXT = Object.freeze({
     heading: 'Mini panels',
     desktopOnly: 'The mini row is part of the desktop layout.',
     state: {
+        mana: { off: 'off', mini: 'mini', waiting: 'no mana here' },
         bot: { closed: 'closed', full: 'full', mini: 'mini' },
         checks: { off: 'off', 'own-row': 'mini', 'in-bot': 'in the bot\'s row' },
         tutorial: { closed: 'closed', merged: 'merged', split: 'split' },
@@ -28,12 +29,14 @@ export const MINI_TEXT = Object.freeze({
     },
     /** Each row's tooltip: what the switch does. */
     title: {
+        mana: 'The mana bar as one row above the right column, whatever tab is open. It shows while the world has mana costs or Loop mode is on.',
         bot: 'The Playback Bot as one row above the middle column — its buttons and status line — or the full panel. ⤢ in the mini row expands it too.',
         checks: 'The "Checked: …" line in the mini row: a row of its own, or inside the Playback Bot\'s mini row while that is mini.',
         tutorial: 'The Tutorial panel in a stack of its own under the panels it shares a stack with (split), or back among them (merged).',
         locked: 'Locked: the mini row is a fixed strip (no tabs to drag or close). Draggable: each mini panel has a tab you can drag anywhere; it stays mini until expanded.',
     },
     button: {
+        mana: { off: 'Turn on', mini: 'Turn off', waiting: 'Turn off' },
         bot: { closed: 'Open mini', full: 'Make mini', mini: 'Expand' },
         checks: { off: 'Turn on', 'own-row': 'Turn off', 'in-bot': 'Turn off' },
         tutorial: { closed: 'Open split', merged: 'Split', split: 'Merge' },
@@ -69,6 +72,9 @@ export class MiniSection {
         if (!state.desktop) {
             rows.push(el('div', 'ql-mini-note', MINI_TEXT.desktopOnly));
         } else {
+            if (state.available.mana) {
+                rows.push(this._row('mana', 'Mana', state.mana, () => fn('setManaOn')?.(state.mana === 'off')));
+            }
             if (state.available.checks) {
                 rows.push(this._row('checks', 'Checks', state.checks, () => fn('setChecksOn')?.(state.checks === 'off')));
             }
