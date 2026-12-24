@@ -776,6 +776,32 @@
             "category": "Mana strip"
         },
         {
+            "id": "phone-lines-default",
+            "enabled": true,
+            "category": "Mini lines on the phone",
+            "_comment": "The mini lines at the top of the phone's screen (modules/miniPanels/phoneLines.js, set in the Mobile Layout panel; 2026-12-24). Batch incremental. Each row boots a phone-sized second copy of the app and sets its saved arrangement and world itself."
+        },
+        {
+            "id": "phone-lines-own-group",
+            "enabled": true,
+            "category": "Mini lines on the phone"
+        },
+        {
+            "id": "phone-lines-bot",
+            "enabled": true,
+            "category": "Mini lines on the phone"
+        },
+        {
+            "id": "phone-lines-reset-and-old-save",
+            "enabled": true,
+            "category": "Mini lines on the phone"
+        },
+        {
+            "id": "phone-lines-keep-the-focus",
+            "enabled": true,
+            "category": "Mini lines on the phone"
+        },
+        {
             "id": "seedling-atlas-maze-boundary-crossing",
             "enabled": true,
             "category": "Seedling atlas maze",
