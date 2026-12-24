@@ -16,7 +16,7 @@ import { evaluateRuleAgainstInventory } from '../shared/procgen/library.js';
 import { MAZE_CONDITION_DEPS, deriveExportAtlasOf, emptyMazeOverlay, mazeGridFor, rulesJsonOf } from './mazeAtlasDerivation.js';
 import { handRuleShapeErrors, handRuleStampKey, savedStartsOf, stampHandRules } from './mazeHandRule.js';
 import { HAND_RULE_FIXTURES, oneRoomLibrary } from './mazeHandRule.fixtures.js';
-import { FULL_CHECK_OPTIONS, roomVerdictOf, withHandRule } from './mazeHandRuleTool.js';
+import { FULL_CHECK_OPTIONS, handRuleDraftAt, roomVerdictOf, withHandRule } from './mazeHandRuleTool.js';
 import { handRuleVerdictsOf } from './mazeHandRuleWorker.js';
 import { armOf, membersContextOf } from './mazeLibraryMembers.js';
 import { partsAsChildren } from './mazeRuleParts.js';
@@ -227,5 +227,11 @@ describe('a rule committed in the lab', () => {
         expect(handRuleShapeErrors(save(WRONG))).toEqual([]);
         expect(handRuleShapeErrors(save(ar('And', { rule: 'Compare' })))).toEqual(handRuleShapeErrors(save(ch('And', { rule: 'Compare' }))));
         expect(handRuleShapeErrors(save(ar('And', { rule: 'Compare' }))).join()).toContain('uses Compare');
+    });
+
+    /** ⛔ MUTANT: `handRuleDraftAt` hands over the rule as loaded: the form shows an Or with nothing in it. */
+    it('the hand rule form opens a loaded rule with its parts under `children`', () => {
+        const { x, y } = trap(WRONG).hand_rules[0].at;
+        expect(handRuleDraftAt(trap(WRONG), x, y)).toMatchObject({ isNew: false, draft: { rule: RIGHT } });
     });
 });

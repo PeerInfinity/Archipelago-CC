@@ -109,7 +109,7 @@ const unstampedRule = ({ checked, ...rest }) => rest;
 export function handRuleDraftAt(payload, x, y) {
     if (payload?.level !== undefined) return { refusal: HAND_RULE_SEEDLING_REFUSAL };
     const existing = handRuleAt(payload, x, y);
-    if (existing) return { draft: structuredClone(unstampedRule(existing)), isNew: false };
+    if (existing) return { draft: partsAsChildren(structuredClone(unstampedRule(existing))), isNew: false }; // the form draws only `children`
     const covers = handRuleCoversAt(payload, x, y);
     if (covers.length === 0) {
         return { refusal: `no arrow trap, lava pull or rule gate at (${x},${y}): a hand rule covers one of those` };

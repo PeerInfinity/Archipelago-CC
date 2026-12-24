@@ -298,6 +298,7 @@ async function testMazeLabHandRuleTrap(tc) {
       json(handProvenance(await reportAndDownload('args'))));
 
     if (!await openRoom() || !await openDraft('args')) return tc.getOverallResult();
+    tc.assertEqual('args: the form shows the loaded Or and its two items', json(['Lamp', 'Rope']), json([...toolBox().querySelectorAll('[data-handrule="rule"] input[type="text"]')].map((i) => i.value)));
     setRuleType('__raw__');
     const raw = q('[data-handrule="rule"] textarea');
     raw.value = json(underArgs);
