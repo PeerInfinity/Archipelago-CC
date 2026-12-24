@@ -82,8 +82,8 @@ describe('in Loop mode: asked first, then each move queued as its own act, then 
         expect(customOf(s.g)).toEqual([[ACT_ACTION, 'go_town_quay'], [ACT_ACTION, 'notice']]);
         const move = s.g.path.find((e) => e.params?.exit === 'go_town_quay');
         expect(move).toMatchObject({ sourceRegion: 'go_town_quay', params: { label: 'Go to the quay', regionName: 'go_town_quay' } });
-        // the free hops: to the exit node (through the start), then on to the node
-        expect(s.g.path.filter((e) => e.type === 'regionMove').map((e) => e.destinationRegion)).toEqual(['square', 'go_town_quay', 'square', 'notice']);
+        // no step between nodes: the one into the world
+        expect(s.g.path.filter((e) => e.type === 'regionMove').map((e) => e.destinationRegion)).toEqual(['square']);
         expect(lastPerformResult()).toMatchObject({ ok: true, queued: 1, moved: 1 });
         // the queue, run by the gate: every entry starts
         for (const e of s.g.path.filter((x) => x.type === 'customAction')) {

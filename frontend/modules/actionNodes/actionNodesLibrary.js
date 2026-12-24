@@ -295,6 +295,10 @@ export const substrateRegistryEntry = Object.freeze({
         // ⚖ D6 (the maintainer 2026-11-16T19:59:48Z): no explore action in ActionNodes. The list above is ENFORCED: a custom
         // action it does not hold is refused at queue time and by the start gate (`loops/strictQueueActions.js`).
         strictQueueActions: true,
+        // ⚖ the maintainer 2026-12-23 (94a2d9ae, 25ae679d): actions are subregions of the region that holds them. A region is one block of
+        // the queue, each action with its own price and level; a move to another region (an act on an exit node) ends it.
+        oneBlockPerDisplayRegion: true,
+        endsBlock: (entry) => entry?.type === 'customAction' && entry.actionName === ACT_ACTION && !!entry.params?.exit,
         manual: false,
         authoredCosts: true,
         actionGate: (action) => getActionNodesRuntime().gate(action),
