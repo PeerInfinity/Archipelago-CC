@@ -319,7 +319,8 @@ export function assembleActionGraph(ctx) {
     return assertActionGraph(graph);
 }
 
-/** A place's word inside a sentence: with an article it is a description ("the village"), else a proper name. */
+/** A place's word inside a sentence: with an article it is a description ("the village"), else a proper name.
+ * A proper name inside such a phrase ("The Old Mill of Carrow") loses its capitals: a pack that needs one has to get a field for it then. */
 const inSentence = (name) => (/^The /.test(name) ? name.toLowerCase() : name);
 
 /** Drop empty groups and undefined values; null when nothing is left. */

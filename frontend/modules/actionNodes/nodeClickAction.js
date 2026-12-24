@@ -193,7 +193,7 @@ export function actClickActionDescriptor(deps) {
     return {
         id: ACT_CLICK_ID,
         owner: ACT_CLICK_OWNER,
-        label: 'Perform the node\'s action once (ActionNodes: in Loop mode it queues the route and the act)',
+        label: 'Perform the node\'s action once',
         summary: 'perform once',
         target: 'region',
         kind: 'toggle',
