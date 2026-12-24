@@ -55,6 +55,8 @@ const mechanismFormat = { modules: { mazeMechanisms: ['mechanismProblems'] } };
 const pullFormat = { modules: { mazePressRefusal: ['roomLoadError', 'setRoomLoadError'] } };
 /* ⛓ the check a save runs on a strike feature, for what the engine's loader accepts silently. */
 const strikeFormat = { modules: { mazeStrikeFeatures: ['strikeFeatureProblem'] } };
+/* ⛓ lab-moving-hazards: moving hazards. Their format check is the export's own (`readableHazards`). */
+const byMovingHazardTool = { modules: { mazeLabMovingHazardTool: ['createLabMovingHazardTool'], mazeLabFeatureTools: ['createLabFeatureTool'] } };
 const freezeSlot = (v) => (v === null ? null : freeze({ ...v, modules: freeze(Object.fromEntries(
     Object.entries(v.modules).map(([m, names]) => [m, freeze([...names])]))) }));
 
@@ -241,6 +243,7 @@ export const MAZE_FEATURE_REALISATIONS = freeze({
          * a no-op, no valid action sends the player back to the entrance; the autopather plans around them). */
         tile: null, exports: [], runtime: { module: 'hazardRuntime', exports: ['validateMove', 'tickHazards', 'hasAnyValidMove'] },
         claimsCells: true, derivation: 'moving_hazard', tools: 'F9',
+        tool: byMovingHazardTool, ops: ['setMovingHazard'], format: { modules: { mazeHazardRule: ['readableHazards'] } },
         draw: byWorld,
     }),
 });

@@ -12,6 +12,7 @@
  *   when the press made it, and only when its sentence is true; everything else says `unopenable`.
  * ⛓ `editCore`'s session asks this on the finished press (the adapter's `pressRefusal`); undo, redo and every replay do not.
  */
+import { pathRefusal } from './mazeMovingHazards.js';
 import { getTile, isFloor, pullMoveContested, TILE_WALL } from './mazeRoomEngine.js';
 import { captureSerialize } from './mazeLabCapture.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
@@ -92,9 +93,12 @@ export const setRoomLoadError = loadErrorBy((world) => captureSerialize(world, n
 
 /**
  * The adapter's `pressRefusal`, by `loadError` (one of the two above): null, or `{reason, description}` when the press
- * turned a room that opens into one that doesn't.
+ * put something on a moving hazard's path, or turned a room that opens into one that doesn't.
  */
 export const pressRefusalBy = (loadError) => function mazePressRefusal(before, after) {
+    // ⛓ lab-moving-hazards — nothing on a moving hazard's path, whatever tool put it there
+    const onPath = pathRefusal(before, after);
+    if (onPath) return onPath;
     const error = loadError(after);
     if (error === null || loadError(before) !== null) return null;
     const cause = pullCauseOf(before, after);

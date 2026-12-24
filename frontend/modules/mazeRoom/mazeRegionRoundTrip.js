@@ -354,10 +354,10 @@ function restamp(edited, original) {
     //   a serializer that stops emitting a second field cannot lose it silently.
     // ⛓ CONTENT SETS TILE-3 — EXCEPT the placed tile kinds: the LAB owns them (it shows and edits them), so an edit
     //   that removed the last one saves a payload with no `tileKinds`, and copying the document's back would undo it.
-    //   The same for its `things`: the lab's eraser takes a character.
+    //   The same for its `things`: the lab's eraser takes a character. And for its moving hazards: it takes those too.
     const gatesMerged = ownsGates(original, edited);
     for (const [k, v] of Object.entries(original ?? {})) {
-        if (!(k in next) && k !== TILE_KINDS_FIELD && k !== 'things' && !(k === ENTRY_GATES && gatesMerged)) next[k] = v;
+        if (!(k in next) && k !== TILE_KINDS_FIELD && k !== 'things' && k !== 'hazards' && !(k === ENTRY_GATES && gatesMerged)) next[k] = v;
     }
     // ⛓⛓ CONTENT SETS PASS-3 — ENTRY GATES, MERGED. The lab's library capture (`serializeMazeWorld`) keeps a world's
     //   `entry_gates` only when a placed one-way kind owns some, so the edit carries exactly ITS kinds' gates and none
