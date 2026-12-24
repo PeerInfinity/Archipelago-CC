@@ -3241,7 +3241,7 @@ export class MazeRoomUI {
     }
 
     _replaySavedActions(actions, {
-        onComplete, onRefused = null, onStopped = null, instant = false, recording = null,
+        onComplete, onRefused = null, onStopped = null, instant = false, recording = null, staysInside = false,
     } = {}) {
         if (!Array.isArray(actions) || actions.length === 0) return false;
         // sdc-maze-cover-input: "not started" — the loops block stays PARKED, the player's, with the reason shown.
@@ -3268,6 +3268,8 @@ export class MazeRoomUI {
         // A recording is run-length COMPRESSED (`loops: n`); the live
         // queue is one entry per turn, so expand before adding.
         this._appendEntries(expandEntries(actions), this._loopsReplayEntries);
+        // The queue ends with this visit, and the visit has no way out: its last step takes no exit (`_executeMoveAction`).
+        replay.noExitAt = staysInside && !recording?.departureExitId ? this._mazeQueue.length - 1 : null;
         if (instant) {
             // Instant (M3): the whole recording in this frame, by `stepOne` (which runs the executor; `drainPending`
             // would only move the cursor).
@@ -5648,6 +5650,10 @@ export class MazeRoomUI {
             // A replay the loops module started asks no gate.
             const exit = next !== null && !replayed ? this._exitTakenBy(oldPos, next.player_pos) : null;
             const askExit = exit ? this._exitGate() : null;
+            // The last step of such a visit, over the line and onto an exit: the player stays before it, and
+            // `_executeCrossAction` tells the crossing.
+            if (replayed && next !== null && this._loopsReplay?.noExitAt === this._mazeQueue.cursor
+                && this._exitTakenBy(oldPos, next.player_pos)) return null;
             if (askExit) {
                 const { world, state } = this;
                 beforeExit?.();

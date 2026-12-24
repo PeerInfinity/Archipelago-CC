@@ -2269,6 +2269,9 @@ export class LoopState {
           // step 0 and name what is missing. Substrates that stamp none
           // ignore the field, and so does everything in this file.
           recording: saved,
+          // Nothing left in the queue leaves this level: a visit saved without a way out ends where it was recorded to
+          // end, also when its last step leads onto an exit (⚖ the maintainer 2026-12-23, bf71e608).
+          staysInside: this.getActionQueue().slice(index).every((a) => a.type !== 'regionMove' || this.isInnerMove(a)),
         });
       } catch (err) {
         log('warn', '[LoopState] playback replayActions threw:', err);

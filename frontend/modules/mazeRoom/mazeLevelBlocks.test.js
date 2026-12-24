@@ -411,6 +411,14 @@ describe('a queue that ends with the step over the line, on Record', () => {
             expect([at(), done(), ls._queuePausedUntilReset]).toEqual(['A2 5,2', '1111', false]);
         });
 
+        it('a complete recording with a queue that ends at the line is played to its end', () => {
+            record(FULL, () => east(7));
+            expect(saved()).toEqual(['auto: to A→E: E3, over E, E3']);
+            instant(on);
+            again('playback', LINE);
+            expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '11', false]);
+        });
+
         for (const [who, play] of Object.entries({
             'a key press': () => { keys('ArrowUp', 1); east(4); },
             'the walker': () => { keys('ArrowUp', 1); p._visualizer.walkToTile({ x: 5, y: 1 }); p._playByHand('play', 60); run(2000); },
@@ -421,10 +429,14 @@ describe('a queue that ends with the step over the line, on Record', () => {
             expect(saved()).toEqual(['auto: to A→?: N, E3, over E']);
             expect(saves).toHaveBeenCalledTimes(1);
             instant(on);
-            again('playback', ...FULL);
-            expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '1110', false]);
-            again('playback', LINE); // the step is played as any step: it takes the exit
-            expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '11', false]);
+            for (let i = 0; i < 2; i++) {
+                again('playback', LINE); // the queue ends at the line: the player stands where the recording left them
+                expect([at(), done(), ls.isProcessing, ls.livePlayRegion(), ls._queuePausedUntilReset, ls.stoppedPlayback()])
+                    .toEqual(['A2 4,1', '11', false, null, false, null]);
+                expect(log).toEqual(['click C>A', 'walk A>A2']);
+                again('playback', ...FULL); // the queue goes on: the step takes the exit
+                expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '1110', false]);
+            }
         });
     });
 
