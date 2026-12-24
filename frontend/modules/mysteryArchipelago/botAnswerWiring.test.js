@@ -4,16 +4,21 @@
  * The bridge and the controller are the module's real ones, over a fake bus and dispatcher.
  */
 import { expect, it, vi } from 'vitest';
-import { stateManagerProxySingleton } from '../stateManager/index.js';
+import { getLastRawJsonData, stateManagerProxySingleton } from '../stateManager/index.js';
 import { finishCase, initialize, solveQuestion, stopSolving } from './index.js';
+
+// No rules file is loaded here: the bridge waits for one before it says what game this is.
+vi.mock('../stateManager/index.js', async (original) => ({ ...await original(), getLastRawJsonData: vi.fn(() => ({})) }));
 
 it('a check carries `fromBot` only while the page has a request of the bot\'s open', async () => {
   const block = { story: 's', version: 1, locations: { 'Question 1': 'q.1', 'Question 2': 'q.2', 'Question 3': 'q.3', 'Question 4': 'q.4' }, items: {} };
   vi.spyOn(stateManagerProxySingleton, 'getStaticData').mockReturnValue({ playerId: '1', world: { 1: { slot_data: { mystery: block } } } });
   vi.spyOn(stateManagerProxySingleton, 'getSnapshot').mockReturnValue({ inventory: {}, checkedLocations: [] });
   const handlers = new Map();
+  const asked = [];
+  const states = [];
   const bus = {
-    publish: () => {},
+    publish: (event, data) => { if (event === 'mystery:autoSolve') asked.push(data.question); if (event === 'mystery:state') states.push(data.newGame); },
     subscribe: (event, handler) => handlers.set(event, [...(handlers.get(event) ?? []), handler]),
     unsubscribe: () => {},
   };
@@ -21,7 +26,15 @@ it('a check carries `fromBot` only while the page has a request of the bot\'s op
   const checks = [];
   const dispatcher = { publish: (event, data) => { if (event === 'user:locationCheck') checks.push([data.locationName, data.fromBot === true]); } };
   await initialize('mysteryArchipelago', 0, { getEventBus: () => bus, getDispatcher: () => dispatcher });
+  expect(getLastRawJsonData()).not.toBeNull();
   fire('mystery:requestState', { story: 's', version: 1 });
+  // The page may be asking the player now: the bot's request waits until it has started.
+  expect(solveQuestion({ story: 's', question: 'q.4', instant: true })).toBe(true);
+  expect(asked).toEqual([]);
+  fire('mystery:requestState', { story: 's', version: 1, settled: true });
+  expect(states).toEqual([true, false]);
+  expect(asked).toEqual(['q.4']);
+  fire('mystery:autoSolveStatus', { story: 's', question: 'q.4', state: 'done' });
 
   fire('mystery:questionSolved', { story: 's', questionId: 'q.1' });      // the player's
   expect(solveQuestion({ story: 's', question: 'q.2', instant: true })).toBe(true);

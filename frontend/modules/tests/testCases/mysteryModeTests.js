@@ -18,6 +18,7 @@ import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { registerTest } from '../testRegistry.js';
 import { MYSTERY_CASE_PRESETS } from '../../../app/mode/mysteryCases.js';
 import { ROOT_CLASS as WELCOME_ROOT_CLASS } from '../../welcome/welcomeOverlay.js';
+import { MYSTERY_WALK_FAILURES } from '../../mysteryArchipelago/mysteryPlaybackController.js';
 import { BOT_SOLVE_PACE_SETTING } from '../../mysteryArchipelago/mysteryPage.js';
 import { layoutShape, snapshotStorage, restoreStorage } from './panelOpenOnDemandTests.js';
 
@@ -651,7 +652,157 @@ async function heldNamesNowhere(tc) {
     return tc.getOverallResult();
 }
 
+// ─── 7. A mystery played before: clear what was saved, or keep it (MYSTERY-CLEAR-1) ───
+
+/** What this browser holds of the mysteries' games: the pages' saves and the Action Nodes histories, as written. */
+const savedOfGames = () => Object.fromEntries(Object.keys(localStorage)
+    .filter((k) => /-world-ap-/.test(k) || k.startsWith('actionNodesHistory_v')).sort().map((k) => [k, localStorage.getItem(k)]));
+const pageSave = () => Object.entries(savedOfGames()).filter(([k]) => /-world-ap-/.test(k)).map(([, v]) => JSON.parse(v))[0] ?? null;
+const question = (w) => gamePage(w)?.querySelector('dialog.ask[open]') ?? null;
+const pageStarted = (w) => !!gamePage(w)?.getElementById('next') && !!gamePage(w)?.defaultView?.__ap?.onAutoSolve;
+
+/** The case's page is up in `w`, and asks (`wanted`) or starts without asking. */
+async function pageAsks(tc, w, wanted, when) {
+    const came = await tc.pollForCondition(() => (wanted ? !!question(w) : pageStarted(w)), `${when}: the page to ${wanted ? 'ask' : 'start'}`, SETTLE_TIMEOUT_MS, POLL_MS);
+    tc.reportCondition(`${when}: the page ${wanted ? 'asks whether to clear what was saved' : 'starts and asks nothing'}`,
+        came && !!question(w) === wanted && pageStarted(w) === !wanted);
+    return came && !!question(w) === wanted;
+}
+async function answer(tc, w, which, when) {
+    question(w)?.querySelector(`[data-answer="${which}"]`)?.click();
+    tc.reportCondition(`${when}: answered, the page starts`,
+        await tc.pollForCondition(() => pageStarted(w) && !question(w), `${when}: the page to start`, SETTLE_TIMEOUT_MS, POLL_MS));
+}
+
+async function clearSaved(tc) {
+    const id = 'same-monday';
+    const link = `mode=mystery&case=${id}`;
+    await withChildApps(tc, async (boot) => {
+        localStorage.clear();
+        sessionStorage.clear();
+        const open = async () => {
+            const w = await boot(link);
+            if (w) await tc.pollForCondition(() => loopModeOf(w) && anRuntime(w)?.isLoaded?.(), 'Loop mode and the world', SETTLE_TIMEOUT_MS, POLL_MS);
+            if (w) w.centralRegistry.getPublicFunction('loops', 'getLoopState')().setInstantMode(true);
+            return w;
+        };
+        const history = (w) => ({ loop: anRuntime(w).loopNumber, before: anRuntime(w).completedBefore().length });
+
+        let w = await open();
+        if (!w || !await pageAsks(tc, w, false, 'a first game')) return;
+        w = await open();
+        if (!w || !await pageAsks(tc, w, false, 'opened before, nothing done')) return;
+        playOneNode(tc, w, id);
+        await tc.pollForCondition(() => checkedOf(w).length > 0, 'the visit\'s check', SETTLE_TIMEOUT_MS, POLL_MS);
+
+        // The same case loaded again in the same app is a new game too: here with a visit made and nothing read.
+        const raw = await (await fetch(`./presets/${MYSTERY_CASE_PRESETS[id]}/AP_1/AP_1_rules.json`)).json();
+        const loadAgain = async (when) => {
+            const framed = gamePage(w);
+            // In the name of a module that may: the app's bus drops an event from any other.
+            const [loader] = w.eventBus.publishers['files:jsonLoaded']?.keys() ?? [];
+            w.eventBus.publish('files:jsonLoaded', { jsonData: raw, selectedPlayerId: '1', sourceName: 'mystery-clear-again' }, loader);
+            tc.reportCondition(`${when}: the page is framed anew`,
+                await tc.pollForCondition(() => gamePage(w) && gamePage(w) !== framed, `${when}: the page to be framed anew`, SETTLE_TIMEOUT_MS, POLL_MS));
+        };
+        await loadAgain('a visit made, loaded again');
+        if (!await pageAsks(tc, w, true, 'a visit made and nothing read, loaded again in the same app')) return;
+        await answer(tc, w, 'no', '"Keep it" after the visit');
+
+        // Opened again: nothing is checked, and there is something of the earlier game.
+        w = await open();
+        if (!w || !await pageAsks(tc, w, true, 'opened again')) return;
+        const before = savedOfGames();
+        const story = gamePage(w).getElementById('story')?.textContent.trim() ?? '';
+        tc.reportCondition('opened again: nothing of the story is on the page behind the question', story === '');
+        question(w).querySelector('[data-answer="no"]').click();
+        tc.reportCondition('"Keep it": both saves are byte for byte as they were', JSON.stringify(savedOfGames()) === JSON.stringify(before));
+        await answer(tc, w, 'no', '"Keep it"');
+        tc.reportCondition(`"Keep it": the earlier loop is still there (${JSON.stringify(history(w))})`, history(w).loop === 2 && history(w).before === 1);
+
+        await loadAgain('loaded again');
+        if (!await pageAsks(tc, w, true, 'loaded again in the same app')) return;
+        await answer(tc, w, 'yes', '"Clear it"');
+        tc.reportCondition(`"Clear it": no earlier loop is left, and this is loop 1 (${JSON.stringify(history(w))})`, history(w).loop === 1 && history(w).before === 0);
+        tc.reportCondition('"Clear it": no check was made or taken', checkedOf(w).length === 0);
+
+        // In mid-game, a page reload asks nothing, although nothing keeps the checks.
+        gamePage(w).getElementById('next').click();
+        playOneNode(tc, w, id);
+        await tc.pollForCondition(() => checkedOf(w).length > 0, 'the check', SETTLE_TIMEOUT_MS, POLL_MS);
+        const old = w.stateManagerProxy;
+        w.location.reload();
+        await tc.pollForCondition(() => w.stateManagerProxy && w.stateManagerProxy !== old && staticData(w)?.world && anRuntime(w)?.isLoaded?.(),
+            'the app to come up after a reload', CHILD_BOOT_TIMEOUT_MS, POLL_MS);
+        if (!await pageAsks(tc, w, false, 'after a page reload')) return;
+
+        // "Start over..." in the page's Settings, with a check made in this game.
+        playOneNode(tc, w, id);
+        await tc.pollForCondition(() => checkedOf(w).length > 0, 'the check', SETTLE_TIMEOUT_MS, POLL_MS);
+        const checks = JSON.stringify(checkedOf(w));
+        const settings = pageSave()?.layout;
+        const page = gamePage(w);
+        page.getElementById('start-over').click();
+        tc.reportCondition('"Start over…" asks in the page', !!question(w));
+        question(w)?.querySelector('[data-answer="yes"]').click();
+        await tc.pollForCondition(() => gamePage(w) && gamePage(w) !== page && pageStarted(w), 'the page to load again', SETTLE_TIMEOUT_MS, POLL_MS);
+        await tc.pollForCondition(() => history(w).loop === 1, 'loop 1', SETTLE_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition('"Start over…": the page starts again and asks nothing more', pageStarted(w) && !question(w));
+        tc.reportCondition(`"Start over…": loop 1 with no earlier one (${JSON.stringify(history(w))})`, history(w).loop === 1 && history(w).before === 0);
+        tc.reportCondition('"Start over…": the checks stay', JSON.stringify(checkedOf(w)) === checks);
+        tc.reportCondition('"Start over…": the page\'s settings stay', pageSave()?.layout === settings);
+        tc.reportCondition('the autoplay is not offered in the app', page.getElementById('autoplay-open')?.hidden === true);
+    });
+    return tc.getOverallResult();
+}
+
+/** A case whose only save is the page's own, and the Playback Bot while the question is open. */
+async function clearSavedAndTheBot(tc) {
+    const id = DEFAULT_CASE;
+    await withChildApps(tc, async (boot) => {
+        localStorage.clear();
+        sessionStorage.clear();
+        let w = await boot(`mode=mystery&case=${id}`);
+        if (!w || !await pageAsks(tc, w, false, 'a first game')) return;
+        for (let i = 0; i < 2; i++) gamePage(w).getElementById('next').click();
+        await sleep(200);
+        w = await boot(`mode=mystery&case=${id}`);
+        if (!w || !await pageAsks(tc, w, true, 'read on, then opened again')) return;
+        const asks = [];
+        w.eventBus.subscribe('mystery:autoSolve', (d) => { if (!d?.stop) asks.push(d); }, 'tests');
+        w.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' }, 'tests');
+        const play = await tc.pollForValue(() => w.document.querySelector('.playback-bot .playback-control-bar-button-play'), 'the bot\'s Play', SETTLE_TIMEOUT_MS, POLL_MS);
+        await tc.pollForCondition(() => /^Sphere log loaded: [1-9]/.test(botText(w, 'status')), 'the bot to have its steps', SETTLE_TIMEOUT_MS, POLL_MS);
+        w.document.querySelector('.playback-bot-instant-checkbox')?.click();
+        play?.click();
+        await sleep(1500);
+        tc.reportCondition(`with the question open the bot asks nothing of the page (${asks.length}) and checks nothing (${checkedOf(w).length})`,
+            asks.length === 0 && checkedOf(w).length === 0 && !!question(w));
+        await answer(tc, w, 'yes', '"Clear it"');
+        tc.reportCondition('answered, the bot goes on: a question is solved and checked',
+            await tc.pollForCondition(() => asks.length > 0 && checkedOf(w).length > 0, 'the bot\'s first check', BOT_FIRST_STEP_MS, POLL_MS));
+        // "Start over..." with the bot's request open on the page: the bot hears that its reader has ended.
+        const asked = asks.length;
+        await tc.pollForCondition(() => asks.length > asked, 'the bot\'s next request', BOT_FIRST_STEP_MS, 5);
+        gamePage(w).getElementById('start-over').click();
+        question(w)?.querySelector('[data-answer="yes"]').click();
+        tc.reportCondition(`"Start over…" while the bot plays: the bot ends by name ("${botText(w, 'status')}")`,
+            await tc.pollForCondition(() => botText(w, 'status').includes(MYSTERY_WALK_FAILURES.PAGE_STOPPED), 'the bot to say that the reader was stopped', SETTLE_TIMEOUT_MS, POLL_MS));
+        w.document.querySelector('.playback-bot .playback-control-bar-button-stop')?.click();
+    });
+    return tc.getOverallResult();
+}
+
 const TESTS = [
+    ['mystery-mode-clear-saved', 'Mystery mode: a case played before asks whether to clear what was saved (The Same Monday)',
+        'With empty storages, opens the link, opens it again with nothing done (no question), performs a node, opens it again: the '
+        + 'page asks. "Keep it" leaves both saves as they are; the case loaded again asks again, and "Clear it" leaves loop 1 and no earlier one; '
+        + 'a page reload asks nothing; "Start over…" clears in mid-game and keeps the checks. Storages and host layout put back.',
+        clearSaved],
+    ['mystery-mode-clear-saved-bot', 'Mystery mode: the Playback Bot waits while the page asks whether to clear what was saved',
+        'With empty storages, reads on in Custom House Fire, opens the link again and presses the bot\'s Play with the question open: nothing is '
+        + 'asked of the page until it is answered, then the bot plays on; "Start over…" in the page then ends its request by name. Storages and host layout put back.',
+        clearSavedAndTheBot],
     ['mystery-mode-held-names', 'Mystery mode: no panel names a visit, a question or a paper the case still keeps back',
         'Opens each Action Nodes case link with empty storages and reads the Locations, Inventory, Loops, Action Nodes, Playback '
         + 'Bot, Console and Region Graph panels (text, hover titles, pick lists, graph labels) at load and after one visit: no held name in '

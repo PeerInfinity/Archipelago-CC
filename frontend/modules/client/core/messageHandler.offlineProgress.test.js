@@ -315,6 +315,27 @@ describe('sent at connect without asking: exact identity only', () => {
   });
 });
 
+describe('offlineChecksToSend: read by another module at the join', () => {
+  it('counts what a pass would send (in logic), for this exact room only, and changes and sends nothing', async () => {
+    playOffline(questDoc(), '1', ['Bottom Left Chest', 'Top Middle Chest', GOAL]);
+    roomInfo();
+    messageHandler.clientSlot = 1;
+    messageHandler.slotInfo = connectedPacket().slot_info;
+    messageHandler.serverLocationNameToId = new Map(Object.entries(LOC_IDS));
+    messageHandler._roomCheckedIds = new Set();
+    smState.reachability = { 'Bottom Left Chest': 'reachable', 'Top Middle Chest': 'unreachable' };
+    const before = JSON.stringify([...messageHandler._offlineRecords.values()]);
+    expect(messageHandler.offlineChecksToSend()).toBe(1);
+    messageHandler._roomCheckedIds = new Set([1001]);
+    expect(messageHandler.offlineChecksToSend()).toBe(0);
+    messageHandler._roomCheckedIds = new Set();
+    messageHandler.roomInfo = { ...messageHandler.roomInfo, seed_name: 'another' };
+    expect(messageHandler.offlineChecksToSend()).toBe(0);
+    expect(JSON.stringify([...messageHandler._offlineRecords.values()])).toBe(before);
+    expect(sentIds()).toEqual([]);
+  });
+});
+
 describe('the send: passes through the ordinary path, never out of logic', () => {
   it('sends what is in logic now, keeps the rest, and sends it when a ReceivedItems puts it in logic', async () => {
     playOffline(questDoc(), 1, ['Bottom Left Chest', 'Top Middle Chest']);

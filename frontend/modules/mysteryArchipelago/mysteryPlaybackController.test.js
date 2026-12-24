@@ -18,7 +18,7 @@ const office = () => ({
 const Q2 = { kind: 'location', name: 'Question 02' };
 
 /** A controller over a fake bus, dispatcher and clock; `env.tick(ms)` runs the timers due. */
-function setup({ here = OFFICE, regions = [office()], pageAsked = true } = {}) {
+function setup({ here = OFFICE, regions = [office()], pageAsked = true, asksPlayer = false } = {}) {
     const env = { sent: [], moved: [], opened: 0, changes: 0, pageAsked, handlers: new Map(), timers: [], now: 0 };
     const eventBus = {
         publish: (event, payload) => env.sent.push({ event, payload }),
@@ -33,7 +33,8 @@ function setup({ here = OFFICE, regions = [office()], pageAsked = true } = {}) {
         eventBus, clock,
         getCaseRegions: () => regions,
         getActiveRegionId: () => here,
-        pageHasAsked: () => env.pageAsked,
+        pageHasStarted: () => env.pageAsked,
+        pageAsksPlayer: () => asksPlayer,
         openPanel: () => { env.opened += 1; },
         onWalkingChanged: () => { env.changes += 1; },
         substrateId: 'mystery', sourceModule: 'mysteryArchipelago',
@@ -89,13 +90,30 @@ describe('the mystery playback controller: a question', () => {
         expect(env.controller.perform({ kind: 'explore', region: OFFICE })).toBe(false);
     });
 
-    it('with no page there, it opens the panel and asks once the page asks for a state', () => {
+    it('with no page there, it opens the panel and asks once the page has started', () => {
         const env = setup({ pageAsked: false });
         expect(env.controller.walkTo(Q2)).toBe(true);
         expect([env.opened, env.asks().length, env.controller.walking()]).toEqual([1, 0, OFFICE]);
-        env.fire('mystery:requestState', { story: 's' });
-        env.fire('mystery:requestState', { story: 's' });
+        env.controller.pageStarted();
+        env.controller.pageStarted();
         expect(env.asks()).toEqual([{ story: 's', question: 'q.b' }]);
+    });
+
+    it('while the page asks the player, nothing is asked of it; it goes on when the page has started', () => {
+        const env = setup({ pageAsked: false, asksPlayer: true });
+        env.controller.walkTo(Q2);
+        env.tick(TIMINGS.pageMs - 1);
+        expect([env.asks().length, env.failures().length]).toEqual([0, 0]);
+        env.controller.pageStarted();
+        expect(env.asks()).toEqual([{ story: 's', question: 'q.b' }]);
+    });
+
+    it('an answer that never comes ends the walk with a reason of its own', () => {
+        const env = setup({ pageAsked: false, asksPlayer: true });
+        env.controller.walkTo(Q2);
+        env.tick(TIMINGS.pageMs);
+        expect(env.failures().map((f) => f.reason)).toEqual([FAILURES.PAGE_ASKS]);
+        expect(new Set(Object.values(FAILURES)).size).toBe(Object.keys(FAILURES).length);
     });
 
     it('a page that never opens ends the walk by name', () => {
@@ -111,7 +129,7 @@ describe('the mystery playback controller: a question', () => {
         env.controller.walkTo(Q2);
         env.tick(TIMINGS.answerMs);
         expect([env.opened, env.failures().length]).toEqual([1, 0]);
-        env.fire('mystery:requestState', { story: 's' });
+        env.controller.pageStarted();
         expect(env.asks()).toHaveLength(2);
         env.tick(TIMINGS.answerMs);
         expect(env.failures().map((f) => f.reason)).toEqual([FAILURES.NO_ANSWER]);
@@ -250,7 +268,7 @@ describe('the mystery playback controller: while the page is still ending a requ
         env.controller.pageGone();
         env.controller.walkTo(Q2);
         expect(env.opened).toBe(1);
-        env.fire('mystery:requestState', { story: 's' });
+        env.controller.pageStarted();
         expect(env.asks().filter((a) => !a.stop)).toHaveLength(2);
     });
 
