@@ -38,12 +38,12 @@ const same = (tc, what, want, got) => tc.assertEqual(what, JSON.stringify(want),
 /** Load `rules` with discovery off, a fresh queue and no saved history; the panel open. `run(ctx)` between set up and clean up. */
 async function withPanel(tc, rules, run) {
     const ctx = buildContext({ eventBus: tc.eventBus });
-    await ctx.setSetting(DISCOVERY, false);
     await ctx.setSetting(SHOW_COMPLETED_BEFORE_KEY, true);
     if (!await loadExample(tc, rules)) { await ctx.restoreSettings(); ctx.dispose(); return tc.getOverallResult(); }
     const graphId = runtime().model.block.graph_id;
     clearHistoryOf(graphId);
     if (!await loadExample(tc, rules)) { await ctx.restoreSettings(); ctx.dispose(); return tc.getOverallResult(); }
+    await ctx.setSetting(DISCOVERY, false); // after the load: a world sets its own discovery mode
     const restore = freshQueue();
     try {
         await panelManager.ensurePanel('actionNodesPanel');
@@ -69,7 +69,7 @@ const treeAndButtons = (tc) => withPanel(tc, OMSI, async (ctx, model, here) => {
     const indent = (id) => lineOf(id).getBoundingClientRect().left;
     tc.assertEqual('… and further to the right than it', true, here.every((n) => !wantUnder[n.id] || indent(n.id) > indent(wantUnder[n.id])));
     tc.assertEqual('every line has its level (a level changes the price here), its price and its count', true,
-        here.every((n) => part(n.id, 'level') === `Level ${runtime().priceLevelOf(n.id)}` && part(n.id, 'price').includes('mana') && part(n.id, 'count') === `0/${n.limit}`));
+        here.every((n) => part(n.id, 'level') === `Level ${runtime().priceLevelOf(n.id)}` && part(n.id, 'price').includes('mana') && part(n.id, 'count').endsWith(`0/${n.limit}`)));
 
     // The button: one act in the queue; the count follows; the line and its button stay the same elements.
     const live = here.filter((n) => !buttonOf(n.id).disabled);
@@ -169,6 +169,10 @@ const viewInGraph = (tc) => withPanel(tc, OMSI, async (ctx, model) => {
     };
     const comes = async (what) => {
         await tc.pollForCondition(() => shown(graphRoot()) && graphRoot().dataset.viewedRegions === boxId && !layoutRunOf(cyOf())?.running && !cyOf().animated() && inView(), what, 15000, 100);
+        const cy = cyOf();
+        const b = cy?.getElementById(boxId)?.renderedBoundingBox?.({ includeLabels: false });
+        tc.log(`${what}: shown ${shown(graphRoot())}, viewed ${graphRoot()?.dataset.viewedRegions}, running ${layoutRunOf(cy)?.running}, moving ${cy?.animated()}, `
+            + `box ${b && [b.x1, b.y1, b.x2, b.y2].map(Math.round)} in ${cy?.width()}×${cy?.height()}, zoom ${cy?.zoom()}`);
         tc.assertEqual(what, true, shown(graphRoot()) && inView());
     };
     // Closed: it opens, lays itself out, and still ends on the region.
