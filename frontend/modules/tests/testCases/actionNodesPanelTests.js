@@ -17,7 +17,7 @@ import { layoutRunOf } from '../../regionGraph/layoutRun.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import panelManager from '../../../app/core/panelManager.js';
 import settingsManager from '../../../app/core/settingsManager.js';
-import { clearHistoryOf, cyOf, freshQueue, loadExample, runQueue } from './actionNodesTests.js';
+import { clearHistoryOf, cyOf, freshQueue, holdsWorld, runQueue } from './actionNodesTests.js';
 
 const OMSI = './presets/action_nodes_omsi_town/AP_3/AP_3_rules.json';
 const TIDE = './presets/action_nodes_last_tide/AP_1/AP_1_rules.json';
@@ -39,10 +39,15 @@ const same = (tc, what, want, got) => tc.assertEqual(what, JSON.stringify(want),
 async function withPanel(tc, rules, run) {
     const ctx = buildContext({ eventBus: tc.eventBus });
     await ctx.setSetting(SHOW_COMPLETED_BEFORE_KEY, true);
-    if (!await loadExample(tc, rules)) { await ctx.restoreSettings(); ctx.dispose(); return tc.getOverallResult(); }
+    // As the app loads a file: the Region Graph boxes a region by the raw rules, which `tc.loadRulesFromFile` leaves as they were.
+    const load = async () => {
+        await ctx.loadRulesPath(rules);
+        return holdsWorld(tc);
+    };
+    if (!await load()) { await ctx.restoreSettings(); ctx.dispose(); return tc.getOverallResult(); }
     const graphId = runtime().model.block.graph_id;
     clearHistoryOf(graphId);
-    if (!await loadExample(tc, rules)) { await ctx.restoreSettings(); ctx.dispose(); return tc.getOverallResult(); }
+    if (!await load()) { await ctx.restoreSettings(); ctx.dispose(); return tc.getOverallResult(); }
     await ctx.setSetting(DISCOVERY, false); // after the load: a world sets its own discovery mode
     const restore = freshQueue();
     try {

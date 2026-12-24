@@ -78,7 +78,7 @@ export async function loadExample(tc, path = PRESET_RULES) {
     return holdsWorld(tc);
 }
 
-async function holdsWorld(tc) {
+export async function holdsWorld(tc) {
     await tc.stateManager.pingWorker('after-rules-load', 3000);
     const ok = await tc.pollForCondition(
         () => runtime().isLoaded() && gs()?.isLoopModeActive === true,

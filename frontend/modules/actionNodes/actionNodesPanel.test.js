@@ -143,6 +143,15 @@ describe('the panel model', () => {
         expect(after.lines.every((l) => model.nodes[model.nodeIx.get(l.id)].region === model.exits[exit].to)).toBe(true);
     });
 
+    it('with no way into the world from where the queue ends, every button is grey, as the click is refused', () => {
+        const w = worldOf(rulesOf('action_nodes_omsi_town'));
+        const live = w.panel().lines.filter((l) => l.canAct).map((l) => l.id);
+        expect(live.length).toBeGreaterThan(0);
+        w.deps.gameState().getLastRegionInPath = () => 'Elsewhere';
+        expect(w.panel().lines.filter((l) => l.canAct)).toEqual([]);
+        expect(live.map((id) => dryRun(w, id).ok)).toEqual(live.map(() => false));
+    });
+
     it('with no world it is empty', () => {
         const runtime = new ActionNodesRuntime({});
         expect(actionNodesPanelModel({ runtime, view: nodeCardView({ runtime }), loopMode: false }).empty).toBe(true);
