@@ -19,7 +19,9 @@ export const MINI_CONTROLS = Object.freeze({
 
 export const MINI_TEXT = Object.freeze({
     heading: 'Mini panels',
-    desktopOnly: 'The mini row is part of the desktop layout. On the phone, the Mobile Layout panel sets the mini panels.',
+    desktopOnly: 'The mini row is part of the desktop layout.',
+    /** After desktopOnly, where this mode has the Mobile Layout panel. */
+    phonePanel: 'On the phone, the Mobile Layout panel sets the mini panels.',
     state: {
         mana: { off: 'off', mini: 'mini', waiting: 'no mana here' },
         bot: { closed: 'closed', full: 'full', mini: 'mini' },
@@ -70,7 +72,8 @@ export class MiniSection {
         const summary = el('summary', null, MINI_TEXT.heading);
         const rows = [];
         if (!state.desktop) {
-            rows.push(el('div', 'ql-mini-note', MINI_TEXT.desktopOnly));
+            const hasPanel = centralRegistry.getAllPanelComponents?.()?.has?.('mobileLayoutPanel') === true;
+            rows.push(el('div', 'ql-mini-note', hasPanel ? `${MINI_TEXT.desktopOnly} ${MINI_TEXT.phonePanel}` : MINI_TEXT.desktopOnly));
         } else {
             if (state.available.mana) {
                 rows.push(this._row('mana', 'Mana', state.mana, () => fn('setManaOn')?.(state.mana === 'off')));
