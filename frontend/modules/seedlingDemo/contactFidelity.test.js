@@ -478,8 +478,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             wandShotKill: true, wandKillBlastBodies: true, wandShotChaserKill: true,
             // ⛓ fidelity CRUSHERJAM (wave 76): a crusher charge jammed by a pinned Solid is not a trigger — ON since the reprobe + jam flip.
             crusherJamAware: true,
-            // ⛓ fidelity GRENADECOUNT: a removed placed grenade leaves the kill-lock count — OFF.
-            placedGrenadeLeavesCount: false,
+            // ⛓ fidelity GRENADECOUNT: a removed placed grenade leaves the kill-lock count — ON since 2026-12-23.
+            placedGrenadeLeavesCount: true,
             // ⛓ fidelity CEILINGFALL: a fall from the ceiling holds the hit timer — ON.
             fallHoldsHitTimer: true,
             // ⛓ fidelity ROCKLEAVE: a rock whose break a crossing or a death cuts is whole again — ON (as the game; three tapes' ledgers move).

@@ -2985,9 +2985,10 @@ export const CONTACT_FIDELITY = {
      * wallflyer's and a static body's (DarkTrap, SandTrap, Turret, LavaTrap; by sword, wand, arrow, light or suit).
      * L78, the one atlas room with both a placed grenade and a `tset == -1` lock, holds no spinner, drill or wallflyer;
      * its only static bodies are three LavaTraps, which `totalEnemies()` does not count, so their deaths move no count.
-     * OFF: byte-identical. `SEEDLING_PLACED_GRENADE_LEAVES_COUNT=0|1`.
+     * ON by default since 2026-12-23 (⚖ the maintainer, *"turn both on now"*, with `solverBot.LAVATRAP_WAND`).
+     * `SEEDLING_PLACED_GRENADE_LEAVES_COUNT=0|1`.
      */
-    placedGrenadeLeavesCount: false,
+    placedGrenadeLeavesCount: true,
     /**
      * ⛓ fidelity CEILINGFALL — A FALL FROM THE CEILING HOLDS THE HIT TIMER. ⚖ the maintainer 2026-12-23 (find the cause in the
      * game's source and fix the model).
