@@ -42,7 +42,8 @@
  * a lane: an engaged walk is driven undashed (`planSwordDash` is not asked), so the certificate and the drive are the
  * same walk by construction.
  */
-import { CONTACT_FIDELITY, arrowLaneForPlacement, arrowLaneRect, rectsOverlap } from './solverView.js';
+import { CONTACT_FIDELITY, rectsOverlap } from './solverView.js';
+import { dangerLaneRects } from './arrowLaneWalls.js';
 
 /** The switch, read off `CONTACT_FIDELITY.arrowLaneCrossing` (`SEEDLING_ARROW_LANE_CROSSING=0|1` for a node run). */
 export const ARROW_LANE_CROSSING = {
@@ -67,15 +68,15 @@ export function withArrowLaneCrossing(enabled, fn) {
 }
 
 /**
- * The ARMED lanes of the run's current level, as the danger map prices them (`arrowLaneRect` to the level's floor):
- * `[{id, rect}]`. Empty under `noclip` (`armedArrowTraps` null) and in a room with no armed trap.
+ * The ARMED lanes of the run's current level, as the danger map prices them (`arrowLaneWalls.dangerLaneRects`):
+ * `[{id, rect}]`, several rows for a trap whose columns end apart. Empty under `noclip` (`armedArrowTraps` null) and in a room with no armed trap.
  */
 export function armedLanesOf(run) {
     const armed = run.entities('armedArrowTraps');
     if (!armed || armed.size === 0) return [];
     const world = run.worldFor(run.level);
     return (world.arrowTraps ?? []).filter((t) => armed.has(t.id))
-        .map((t) => ({ id: t.id, rect: arrowLaneRect(arrowLaneForPlacement(t), world.world.height) }));
+        .flatMap((t) => dangerLaneRects(world, t).map((rect) => ({ id: t.id, rect })));
 }
 
 /**
@@ -87,8 +88,9 @@ export function armedLanesOf(run) {
 export function laneCrossingFor(run, aim, { boxAt, separates, startOnly = false }) {
     const lanes = armedLanesOf(run);
     if (lanes.length === 0) return null;
-    const ids = lanes.map((l) => l.id);
-    const inLane = (box) => lanes.filter((l) => rectsOverlap(box, l.rect)).map((l) => l.id);
+    const idsOf = (rows) => [...new Set(rows.map((l) => l.id))];
+    const ids = idsOf(lanes);
+    const inLane = (box) => idsOf(lanes.filter((l) => rectsOverlap(box, l.rect)));
     const start = inLane(boxAt(run.state.x, run.state.y));
     if (start.length > 0) return { ids, why: 'start', lanes: start };
     if (startOnly) return null;

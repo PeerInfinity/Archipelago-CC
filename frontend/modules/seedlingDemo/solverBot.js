@@ -113,7 +113,7 @@ import {
      * wait has to be.
      */
     WAIT_AFTER_PRESS_TICKS, assertWaitCovers, rockBreaksUnder,
-    ARROW, arrowLaneForPlacement, arrowLaneRect, arrowTrapFires,
+    ARROW, arrowLaneForPlacement, arrowTrapFires,
     bridgedChaserTags, chaserBoxAt, chaserHasSword, killWindowTicks,
     // ⛓ fidelity RULESREF D1: a chaser whose class carries a timed attack (the puncher), for the walk's gate.
     chaserHasAttack,
@@ -293,6 +293,7 @@ import { AXE_PRICED_CROSSING, AXE_PRICED_TRACE, admitAxeCrossing } from './axePr
 // ⛓ seedling-fidelity-arrowlane D2 — the armed-lane crossing arm (`ARROW_LANE_CROSSING`, OFF).
 import { ARROW_LANE_CROSSING, ARROW_LANE_TRACE, LaneCrossingExcept, admitLaneCrossing, laneCrossingExcept,
     laneCrossingFor } from './arrowLaneCrossing.js';
+import { dangerLaneRects, weaponLaneRects } from './arrowLaneWalls.js';
 // ⛓⛓⛓ SEEDLING FIDELITY LIGHTS D3: the L69 fight's verb (`lights`, behind `CONTACT_FIDELITY.lightsBossFight`).
 import { execLights } from './lightsVerb.js';
 
@@ -20297,8 +20298,9 @@ function deriveCeilingWeapon(run, contacts) {
             + `(group t=${presser.t}, arming [${arms.map((t) => t.id).join(', ')}]) has no stance this `
             + `run can stand on — ${String(e.message).replace(/^solverBot: /, '')}` };
     }
-    const lanes = arms.map((t) => laneRectOf(run, t));
-    const over = lanes.filter((l) => rectsOverlapLocal(l, playerBoxAt(stance.x, stance.y)));
+    const lanes = arms.flatMap((t) => dangerLaneRects(run.world, t));
+    const standBox = playerBoxAt(stance.x, stance.y);
+    const over = arms.filter((t) => dangerLaneRects(run.world, t).some((l) => rectsOverlapLocal(l, standBox)));
     if (over.length > 0) {
         return { presser: null, why: `the only reachable stance inside `
             + `${presser.tag}@${presser.x},${presser.y} sits UNDER `
@@ -20326,14 +20328,14 @@ function deriveCeilingWeapon(run, contacts) {
  * it. (Trap 160's law read forwards: the STATE layer must not answer a
  * question about the GEOMETRY either.)
  */
-function ceilingKillRegions(run, weapon) {
-    return weapon.arms.map((t) => ({
+export function ceilingKillRegions(run, weapon) {
+    return weapon.arms.flatMap((t) => weaponLaneRects(run, t).map((r) => ({
         kind: 'ceiling-lane',
         id: t.id,
-        rect: laneRectOf(run, t),
+        rect: r,
         why: `\`${t.id}\` is in group t=${t.t}, which `
             + `${weapon.presser.tag}@${weapon.presser.x},${weapon.presser.y} arms`,
-    }));
+    })));
 }
 
 /**
@@ -20414,7 +20416,7 @@ function deriveCeilingBait(run, body, contacts, regions) {
     }
     return { stance: null, why: `no stance inside the level and within ${body.id}'s leash `
         + `(${leash}) pulls its straight line through one of this ceiling's `
-        + `${regions.length} lane(s) from a cell the union map calls calm: ${inLeash} `
+        + `${except.size} lane(s) from a cell the union map calls calm: ${inLeash} `
         + `cell(s) in leash, ${candidates.length} of them crossing, none reachable. `
         + '⛔ A stance safe to PASS is not safe to WAIT in (trap 154), and this rung asks '
         + 'the waiting question of everything except the lanes this order itself '
@@ -20471,7 +20473,7 @@ function drainCeiling(run, perTick, weapon, ctx) {
             why: 'the column was already empty when the hold ended — no volley was still '
                 + 'in the air, recorded as a ZERO rather than skipped' };
     }
-    const lanes = weapon.arms.map((t) => laneRectOf(run, t));
+    const lanes = weapon.arms.flatMap((t) => dangerLaneRects(run.world, t));
     const pitch = DEFAULT_LATTICE;
     const here = nodeAt(run.state.x, run.state.y, pitch);
     const w = run.world;
@@ -20500,7 +20502,7 @@ function drainCeiling(run, perTick, weapon, ctx) {
         throw new SolverRefusal(`${ctx.what}: the ceiling's column is still falling `
             + `(${inFlight()} arrow(s) in flight) and NO reachable cell within four tiles `
             + `of the button is both off ${weapon.presser.tag}@${weapon.presser.x},`
-            + `${weapon.presser.y} and outside all ${lanes.length} of its lanes. A wait `
+            + `${weapon.presser.y} and outside all ${weapon.arms.length} of its lanes. A wait `
             + 'that stays on the button refills the column it is waiting to drain.',
         { perTick: [...perTick] });
     }
@@ -31036,14 +31038,13 @@ function clearsOf(walk, run) {
     return gone;
 }
 
-function deriveKillByCeiling(run, body, contacts) {
+export function deriveKillByCeiling(run, body, contacts) {
     const world = run.world;
     const traps = world.arrowTraps ?? [];
     const options = [];
     for (const presser of (world.pressers ?? [])) {
         const covering = traps.filter((t) => t.t === presser.t).filter((t) => {
-            const lane = laneRectOf(run, t);
-            return rectsOverlapLocal(lane, bodyRectOf(body));
+            return weaponLaneRects(run, t).some((r) => rectsOverlapLocal(r, bodyRectOf(body)));
         });
         if (covering.length === 0) continue;
         options.push({ presser, covering });
@@ -31191,20 +31192,6 @@ function deriveLightPole(run, body, contacts, blocked = []) {
     return { pole: null, why: `no REACHABLE stance thrusts at [${poles.map((p) => p.id).join(', ')}] — ${tried} `
         + `stance/facing pair(s) put the spear on the pole's core; ${crowded} also hit another responder or body or stand in a solid, `
         + `${unsafe} stand inside ${body.id}, and ${unreached} plan no corridor from (${run.state.x},${run.state.y}).` };
-}
-
-/**
- * An armed-or-not trap's lane, as a rect, at THIS run's level height.
- *
- * ⚠ NAMED `laneRectOf` AND NOT `arrowLaneRect`: the geometry now lives in
- * `arrowTrap.arrowLaneRect(lane, levelHeight)` and this is only the height
- * lookup this module happens to repeat four times. Two identical names, one
- * imported and one declared, is an ESM duplicate declaration — so the name
- * going to the owner is not a style call.
- */
-function laneRectOf(run, trap) {
-    const world = run.world;
-    return arrowLaneRect(arrowLaneForPlacement(trap), world.world.height);
 }
 
 /** A live body's own box — `chasers.chaserBoxAt`, at the position the run has. */
@@ -36205,7 +36192,7 @@ function solveSegmentUnder({
                     const armed = run.entities('armedArrowTraps') ?? new Set();
                     const box = bodyRectOf(c);
                     const lanesNow = (run.world.arrowTraps ?? [])
-                        .filter((t) => armed.has(t.id) && rectsOverlapLocal(laneRectOf(run, t), box))
+                        .filter((t) => armed.has(t.id) && weaponLaneRects(run, t).some((r) => rectsOverlapLocal(r, box)))
                         .map((t) => t.id);
                     const volleys = (run.ledger('arrowVolleys') ?? [])
                         .filter((v) => v.t > (lastHitAt ?? holdFrom) && armed.has(v.id)).length;

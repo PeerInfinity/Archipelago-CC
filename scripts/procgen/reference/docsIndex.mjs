@@ -71,6 +71,7 @@ export const README_ORDER = Object.freeze([
     'text-adventure.md',
     'action-nodes.md',
     'seedling-bot.md',
+    'seedling-original-game-bugs.md',
     'seedling-solver-surface.md',
     'seedling-solve-progress.md',
     'seedling-solve-recording.md',

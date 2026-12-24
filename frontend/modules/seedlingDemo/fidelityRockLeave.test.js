@@ -22,8 +22,8 @@ import { runTape } from './tapeRunner.js';
 import { parseTape } from './tapeFormat.js';
 
 const KEY = 'rockLeftMidBreak';
-/** OFF: ON moves the ledgers of three committed tapes (a death that cuts two breaks). */
-const SHIPPED = false;
+/** ON, as the game plays it (⚖ the maintainer 2026-12-23). */
+const SHIPPED = true;
 const ENV = 'SEEDLING_ROCK_LEFT_MID_BREAK';
 const NAMES = Object.keys(ROCKLEAVE_TAPES);
 const game = (name) => JSON.parse(readFileSync(join(ROCKLEAVE_WITNESS_DIR, `${name}.json`), 'utf8'));

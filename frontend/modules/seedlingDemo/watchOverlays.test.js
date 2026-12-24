@@ -13,6 +13,7 @@
  * PATH to it; this file proves the derivation itself, in node, in CI.
  */
 
+import { dangerLaneRects, withArrowLaneWalls } from './arrowLaneWalls.js';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -932,10 +933,10 @@ describe('slice 8 — the armed arrow-trap LANES layer', () => {
         for (const lane of got.lanes) {
             const placement = world.arrowTraps.find((t) => t.id === lane.id);
             expect(placement).toBeTruthy();
-            expect(lane.rect).toEqual(
-                arrowLaneRect(arrowLaneForPlacement(placement), world.world.height));
-            // …and the lane really runs to the floor, which is the whole shape
-            expect(lane.rect.bottom).toBe(world.world.height);
+            // ⛓ ARROWLANE-WALLS: the lane the danger map prices, ended at the first wall
+            expect(dangerLaneRects(world, placement)).toEqual([lane.rect]);
+            expect(withArrowLaneWalls(false, () => sampleMovers(run)).lanes.find((l) => l.id === lane.id).rect)
+                .toEqual(arrowLaneRect(arrowLaneForPlacement(placement), world.world.height));
         }
     });
 
