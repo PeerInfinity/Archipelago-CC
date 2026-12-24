@@ -84,12 +84,14 @@ import { stampLibraryIdentity, validateRegionLibrary } from '../procgenPipeline/
 import { createEditSession } from '../procgenCore/editCore.js';
 import { ensureRoomEditorHost } from '../procgenPipeline/regionEditors.js';
 import { isDerivedPayload } from './mazeDerivedCopy.js';
+import { interiorExitCount } from './mazeLibraryEntry.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { closeRoomSession, createMazeSetAdapter, createSetSession } from './mazeSetAdapter.js';
 import { mazeSetRoomEditAdapter } from './mazeEditAdapter.js';
 import { LAB_CAPTURE_DEPS, countedRequirements, countedRequirementsNote } from './mazeLabCapture.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
-import { placedMazePayload } from '../procgenCore/placedMazeItems.js';
+import { reseatThings } from './mazeThings.js';
+import { isOtherPlayersItemId, placedMazePayload } from '../procgenCore/placedMazeItems.js';
 
 const SUBSTRATE = 'maze';
 const LSP = 'longestShortestPath';
@@ -112,6 +114,12 @@ export const VIEW_ONLY_ROOM_TEXT = 'This room comes from a Seedling level, so th
 export const openInLabText = (name) => `"${name}" is open in the maze lab. Press CLOSE there to bring your changes back.`;
 export const changedText = (name) => `"${name}" now has your changes from the maze lab. They last until a world is loaded again.`;
 export const unchangedText = (name) => `"${name}" was not changed.`;
+/* ⚖ the maintainer 2026-12-24 (059a7b85), exactly these: what a placed item does, and what happened to the checks */
+export const ITEMS_ONLY_DRAWN_TEXT = 'Items you placed are only drawn. Walking over them gives you nothing.';
+export const CHECK_KEEPS_ITEM_TEXT = 'A check keeps its own item, so it lies there again, with its lock if it had one.';
+export const coveredCheckText = (name) => `The check "${name}" can't be made in this room, because something stands in its place. `
+    + 'Clear that spot in the maze lab and its item comes back.';
+export const OTHER_PLAYER_WAITS_TEXT = 'Another player may be waiting for it.';
 export const otherWorldText = (name) => `Your changes to "${name}" were not used, because another world was loaded.`;
 
 /** ⛔ TEST-ONLY, and named so. */
@@ -164,6 +172,93 @@ export function correctSavedPayload(saved, original) {
     return out;
 }
 
+const cellOf = (it) => `${it.x},${it.y}`;
+const gateOf = (g) => `${cellOf(g)},${g.dir}`;
+const byKey = (list, key) => new Map((list ?? []).map((v) => [key(v), v]));
+/** A Map's entries, those `own` has first and in its order: what got everything back is byte for byte what it was, also at a second visit. */
+const inOrderOf = (map, own) => [...new Set([...own.keys(), ...map.keys()])].filter((k) => map.has(k)).map((k) => [k, map.get(k)]);
+
+/**
+ * ⛓⛓ lab-placed-items (⚖ the maintainer 2026-12-24, 059a7b85) — **A CHECK KEEPS ITS ITEM AND ITS LOCK.** Wherever the lab's own
+ * item tool lets an item lie on a check's tile, the tile gets the item and the lock of the LOADED room, whatever the edit left
+ * there; where it does not, the check is `covered`.
+ * ⛔ FROM THE LOADED RULES, not from what the door opened: a check covered at one CLOSE is back at the one that clears its spot.
+ * ⛔ THE LOCK WITH ITS RECORDS: the engine reads an obstacle it has no record of as open.
+ * @param {object} next    the payload of this close
+ * @param {object} loaded  the room's payload in the loaded rules
+ * @returns {{payload: object, back: Set<string>, covered: Set<string>}} `back`: the checks whose item or lock was put back
+ */
+export function keepChecks(next, loaded, regionId) {
+    const [items, ownItems] = [next, loaded].map((p) => byKey(p.items, cellOf));
+    const [locks, ownLocks] = [next, loaded].map((p) => byKey(p.obstacles, cellOf));
+    const [gates, ownGates] = [next, loaded].map((p) => byKey(p.entry_gates, gateOf));
+    const [records, ownRecords] = [next, loaded].map((p) => new Map(Object.entries(p.obstacleLib ?? {})));
+    const back = new Set();
+    const covered = new Set();
+    const put = (map, own, key, name) => {
+        if (!own.has(key) || bytes(map.get(key)) === bytes(own.get(key))) return;
+        map.set(key, own.get(key));
+        back.add(name);
+    };
+    let lab = null;
+    for (const [cell, it] of ownItems) {
+        const name = it.locationName;
+        if (!name) continue;
+        if (!items.has(cell)) {
+            lab ??= createEditSession(mazeSetRoomEditAdapter, deserializeMazeWorldWithKinds(next));
+            if (!lab.apply({ op: 'setItem', x: it.x, y: it.y, id: it.id }).ok) { covered.add(name); continue; }
+        }
+        put(items, ownItems, cell, name);
+        const lock = ownLocks.get(cell);
+        if (!lock) continue;
+        put(locks, ownLocks, cell, name);
+        put(records, ownRecords, lock.id, name);
+        for (const [slot, gate] of ownGates) {
+            if (cellOf(gate) !== cell) continue;
+            put(gates, ownGates, slot, name);
+            put(records, ownRecords, gate.gate, name);
+        }
+    }
+    const values = (map, own) => inOrderOf(map, own).map(([, v]) => v);
+    const payload = {
+        ...next,
+        items: values(items, ownItems),
+        ...(locks.size > 0 ? { obstacles: values(locks, ownLocks) } : {}),
+        ...(gates.size > 0 ? { entry_gates: values(gates, ownGates) } : {}),
+        ...(records.size > 0 ? { obstacleLib: Object.fromEntries(inOrderOf(records, ownRecords)) } : {}),
+        // ⛓ a lock that is struck names its strike's action
+        ...(back.size > 0 && loaded.action_lib ? { action_lib: { ...loaded.action_lib, ...next.action_lib } } : {}),
+    };
+    return { payload: correctSavedPayload(reseatThings(payload, regionId), loaded), back, covered };
+}
+
+/**
+ * ⛓ The sentences after CLOSE about placed items and checks: those that apply, in the approved order.
+ * @param {object} o
+ * @param {object} o.kept     `keepChecks`' answer
+ * @param {object[]} o.placed the lab's report: `[{tile: {tx, ty}, id}]`, the tiles whose item is not the one the room was opened with
+ * @param {object} o.shown    the loaded room with the items the world placed there (`placedMazePayload`)
+ * @param {Set<string>} o.checked  the checks made by now
+ */
+function checkSentences({ kept, placed, shown, checked }) {
+    const real = byKey((shown.items ?? []).filter((it) => it.locationName), cellOf);
+    const now = byKey(kept.payload.items, cellOf);
+    const back = new Set(kept.back);
+    let drawn = false;
+    for (const { tile, id } of placed) {
+        const cell = `${tile.tx},${tile.ty}`;
+        const check = real.get(cell);
+        if (!check) drawn ||= now.has(cell);
+        else if (id !== check.id) back.add(check.locationName);
+    }
+    return [
+        ...(drawn ? [ITEMS_ONLY_DRAWN_TEXT] : []),
+        ...([...back].some((name) => !checked.has(name)) ? [CHECK_KEEPS_ITEM_TEXT] : []),
+        ...[...real.values()].filter((it) => kept.covered.has(it.locationName) && !checked.has(it.locationName))
+            .flatMap((it) => [coveredCheckText(it.locationName), ...(isOtherPlayersItemId(it.id) ? [OTHER_PLAYER_WAITS_TEXT] : [])]),
+    ];
+}
+
 /**
  * ⛓ What the lab's close hands back — the REAL close path, not `opened.unedited`: the lab re-captures on every close.
  * `edit(roomSession, world)` (optional) runs before the close; without it, a session nobody edited.
@@ -194,13 +289,20 @@ const savesPayloadOnly = (payload) => isDerivedPayload(payload)
     || countedRequirements(deserializeMazeWorldWithKinds(payload)).length > 0;
 
 /**
+ * The room had no interior exit in the loaded rules, so the ones it has were placed in the lab: it stays editable
+ * (⚖ the maintainer 2026-12-24). A room of a Seedling level is not such a room.
+ */
+const nativeRoom = (payload, loaded) => !isDerivedPayload(payload)
+    && interiorExitCount(payload.exits) > 0 && interiorExitCount(loaded.exits) === 0;
+
+/**
  * ⛓⛓ THE ROOM'S ROUND TRIP, WITHOUT THE LAB'S LOAD CHECK: open (the lab's capture) → the lab's close (with `edit`, or
  * none) → the door's save → the corrections. The byte-level contract the capture owes every committed room, whether or
  * not the hosted lab can load its document today (a Seedling room cannot — `labLoadRefusal`).
  * @returns {object} the payload the door would adopt
  */
-export function labRoundTrip(regionId, payload, edit = null) {
-    const ctx = { regionId, payload, captureDeps: LAB_CAPTURE_DEPS };
+export function labRoundTrip(regionId, payload, edit = null, loaded = payload) {
+    const ctx = { regionId, payload, native: nativeRoom(payload, loaded), captureDeps: LAB_CAPTURE_DEPS };
     const opened = mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS });
     return savedPayloadOf(labClose(opened.session.record, edit), ctx, savesPayloadOnly(payload));
 }
@@ -228,8 +330,8 @@ export function labLoadRefusal(document, regionId, registry = substrateRegistry)
  * back `payload`, byte for byte?
  * @returns {{ok: true} | {ok: false, why: string}}
  */
-export function roomBaseline(regionId, payload, { registry = substrateRegistry } = {}) {
-    const ctx = { regionId, payload, captureDeps: LAB_CAPTURE_DEPS };
+export function roomBaseline(regionId, payload, { registry = substrateRegistry, loaded = payload } = {}) {
+    const ctx = { regionId, payload, native: nativeRoom(payload, loaded), captureDeps: LAB_CAPTURE_DEPS };
     let back;
     try {
         const opened = mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS });
@@ -278,7 +380,7 @@ function carrierOf(sidecars, regionId) {
  * @param {object} [o.bus]        passed to `openLabRoomEditor` (absent: the app's registered bus)
  * @param {object} [o.transport]  passed to `openLabRoomEditor` (absent: the mounted maze lab panel)
  * @param {object} [o.registry]   the substrate registry (tests)
- * @param {(r: {ok: boolean, regionId: string, changed?: boolean, why?: string}) => void} [o.onDone]  after the close is
+ * @param {(r: {ok: boolean, regionId: string, changed?: boolean, says?: string[], why?: string}) => void} [o.onDone]  after the close is
  *   adopted (or refused); `loadedRoomDoneText(r)` is its sentence
  * @returns {{ok: boolean, why?: string, regionId?: string, note?: string, text?: string, again?: boolean, close: () => void}}
  *   `text`: the panel's sentence while the room is open. `again`: that room was open already, and the lab came forward.
@@ -321,12 +423,12 @@ export function openLoadedRoomInLab(panel, {
     }
 
     const payload = lastSaved.get(world) ?? loaded;
-    const base = roomBaseline(carrier.regionId, payload, { registry });
+    const base = roomBaseline(carrier.regionId, payload, { registry, loaded });
     if (!base.ok) return refuse(base.why);
 
     // ⛓ F2 — the map the loaded rules declare for the player, beside a view-only room's original (the lab's link)
     const mapDocument = rules?.region_atlas?.[String(player ?? '1')]?.map_document ?? null;
-    const ctx = { regionId: carrier.regionId, payload, captureDeps: LAB_CAPTURE_DEPS, mapDocument };
+    const ctx = { regionId: carrier.regionId, payload, native: nativeRoom(payload, loaded), captureDeps: LAB_CAPTURE_DEPS, mapDocument };
     const opened = mazeRegionRoundTrip.open(ctx, { captureDeps: LAB_CAPTURE_DEPS });
     const payloadOnly = savesPayloadOnly(payload);
     const note = countedRequirementsNote(deserializeMazeWorldWithKinds(payload));
@@ -348,29 +450,36 @@ export function openLoadedRoomInLab(panel, {
         // ⛓ Nothing was saved, so the room being played stays as it is
         onLeft: ({ gone }) => done({ ok: false, regionId, why: leftWithoutCloseText(regionId, { reopen: false, gone }) }),
         onRefused: (why, page) => done({ ok: false, regionId, why: notOpenedText(regionId, page, why) }),
-        onSave(saved) {
+        onSave(saved, { placed = [] } = {}) {
             let next;
+            let kept;
             let nextWorld;
             try {
-                next = savedPayloadOf(saved, ctx, payloadOnly);
+                kept = keepChecks(savedPayloadOf(saved, ctx, payloadOnly), loaded, carrier.regionId);
+                next = kept.payload;
                 // play shows the items AP placed there; `next`, what a later open starts from, keeps the room's own
                 nextWorld = entry.deserializeWorld(placedMazePayload(rules, player ?? '1', next));
             } catch (e) {
                 done({ ok: false, regionId, why: `the Maze Lab's save of "${regionId}" was refused — ${e.message}` });
                 return;
             }
-            if (bytes(next) === bytes(payload)) {
+            const changed = bytes(next) !== bytes(payload);
+            const checked = panel.loadedRoomForLab()?.checked ?? new Set(); // ⛓ now, not when the room was opened
+            const says = checkSentences({ kept, placed, shown: placedMazePayload(rules, player ?? '1', loaded), checked });
+            if (!changed && says.length === 0) {
                 // ⛓ An unedited close is a NO-OP: the room is not touched at all.
-                done({ ok: true, regionId, changed: false });
+                done({ ok: true, regionId, changed });
                 return;
             }
             if (!panel.holdsLoadedWorld(world)) {
                 done({ ok: false, regionId, why: otherWorldText(regionId) });
                 return;
             }
-            panel.adoptRoomFromLab(world, nextWorld);
-            lastSaved.set(world, next);
-            done({ ok: true, regionId, changed: true });
+            if (changed) {
+                panel.adoptRoomFromLab(world, nextWorld);
+                lastSaved.set(world, next);
+            }
+            done({ ok: true, regionId, changed, ...(says.length > 0 ? { says } : {}) });
         },
     });
     // ⛓ Another room is open there: the same sentence as when the page says it
@@ -386,9 +495,10 @@ export function openLoadedRoomInLab(panel, {
 }
 
 /** ⛓ The panel's sentence for what `onDone` was told. */
-export function loadedRoomDoneText({ ok, regionId, changed, why }) {
+export function loadedRoomDoneText({ ok, regionId, changed, why, says = [] }) {
     if (!ok) return why;
-    return changed ? changedText(regionId) : unchangedText(regionId);
+    if (!changed && says.length === 0) return unchangedText(regionId);
+    return [...(changed ? [changedText(regionId)] : []), ...says].join(' ');
 }
 
 /**
