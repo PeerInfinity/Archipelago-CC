@@ -1339,6 +1339,7 @@ export class MazeRoomUI {
 
     /** Whatever walked here belongs to the loop before: it ends, and nobody is answered. */
     _endWalkOfTheOldLoop() {
+        this._walkTrapped = false;
         this._clearLoopsDrivenTracking();
         this._visualizer?.endWalk?.();
         this._clearPendingEntries();
@@ -5780,7 +5781,7 @@ export class MazeRoomUI {
             this._clearLoopsDrivenTracking();
             this._publishLoopsCompleted(false);
         }
-        this._visualizer?.stop?.();
+        this._visualizer?.breakOff?.();
         this.state.player_pos = { x: tile.x, y: tile.y };
         this._startHazardsOver();
         if (entry) setTrapped(entry, true);

@@ -624,6 +624,27 @@ describe('the hazards move once with every step, whoever makes it, and a walk is
             for (let i = 0; i < 40 && p.currentRegionId === 'H'; i++) c.step(); // it plans from there, with the hazard it knows by now
             expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['B', 1]);
         });
+        it.each([['the Playback Bot', () => toExit().instant()], ['▶ of the panel', () => p._playByHand('instant')]])('%s on Instant stops there too', async (_who, walk) => {
+            await watch('H');
+            const step = p._visualizer._onStep;
+            p._visualizer._onStep = (...a) => { if (at() === 'H 2,2' && worlds.H.hazards.length === 2) ambush(); step(...a); };
+            walk();
+            expect(now()).toEqual(caught);
+            p._visualizer._onStep = step;
+            for (let i = 0; i < 40 && p.currentRegionId === 'H'; i++) p._visualizer.step();
+            expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['B', 1]);
+        });
+        it('a new loop begins while the step is told: the player at the start is not taken back', async () => {
+            await watch('H', { change: (all) => { withCheck(all.H, '3,2', 'Spot'); counted('H')(all); } });
+            const c = toExit();
+            c.step();
+            ambush();
+            const tell = MazeRoomUI.moduleApis.dispatcher.publish;
+            MazeRoomUI.moduleApis.dispatcher.publish = (event, data, ...more) => { tell(event, data, ...more); if (/locationCheck$/.test(event)) { p._visualizer.resetCollectedConsumables(); p._endWalkOfTheOldLoop(); } };
+            c.step();
+            c.stop();
+            expect([hits.mock.calls.length, p._walkTrapped]).toEqual([0, false]);
+        });
         it('an Explore by the button is over, and can begin again', async () => {
             await watch('H');
             fog();

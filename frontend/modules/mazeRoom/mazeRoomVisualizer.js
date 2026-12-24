@@ -177,6 +177,7 @@ export class MazeRoomVisualizer {
         // construction.
         this._collectedConsumables = new Set(); // Set<"region|x,y">
         this._loop = 0; // counts the loop resets
+        this._brokenOff = false; // `breakOff` ends the Instant under way
         this._onConsumableGrant = onConsumableGrant ?? null;
         this._onManaGrant = onManaGrant ?? null;
         this._target = null;           // { x, y, kind, name }
@@ -376,6 +377,12 @@ export class MazeRoomVisualizer {
         this._notifyChange();
     }
 
+    /** The walk pauses where it is, on Instant too: a hazard caught the player. The next command goes on. */
+    breakOff() {
+        this._brokenOff = true;
+        this.stop();
+    }
+
     /** Stop, and the walk is over: no goal and no plan stay that a later load or press could take up again. */
     endWalk() {
         this._target = null;
@@ -426,13 +433,14 @@ export class MazeRoomVisualizer {
         this._catchUp();
         if (this._completed || this._stuck) return;
         this._startedBy = by;
+        this._brokenOff = false;
         const SAFETY = 5000;
         let i = 0;
         const wasRunning = this._clock.isRunning();
         if (wasRunning) this._clock.stop();
         const rom = this._romDrive?.() ?? null;
         if (rom) this._romWalk.instant(rom);
-        else while (!this._completed && !this._stuck && !this._waiting && i++ < SAFETY) {
+        else while (!this._completed && !this._stuck && !this._waiting && !this._brokenOff && i++ < SAFETY) {
             this._tick();
         }
         // It goes on, at once, when Archipelago answers.
