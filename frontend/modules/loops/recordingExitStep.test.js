@@ -679,6 +679,9 @@ describe('the green line (⚖ the maintainer 2026-12-23: 265725e7, 6c7d3575)', (
     for (const w of Object.values(worlds)) { delete w.manaEnabled; w.loopModeMana = true; }
     atB('manual');
     ls.setBlockMode('B', 1, 'bot');
+    // the view has been switched already; a switch would not end here, where no promise gets its turn
+    vi.spyOn(p, 'syncView').mockResolvedValue();
+    p._viewSync = null;
     p._nesView = { session: null, destroy() {}, follow() {} };
     ls.restartFromStart();
     run(300);
