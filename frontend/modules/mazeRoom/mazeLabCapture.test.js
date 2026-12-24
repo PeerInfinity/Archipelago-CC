@@ -291,7 +291,7 @@ describe('⛔ no derivation path accepts a counted room, and none reaches the na
         expect(code('frontend/modules/mazeRoom/mazeRegionRoundTrip.js').filter((l) => l.includes('LAB_CAPTURE_DEPS'))
             .map((l) => l.trim())).toEqual([
             "import { LAB_CAPTURE_DEPS, namesOnlyExtraction } from './mazeLabCapture.js';",
-            'function open({ regionId, payload, mapDocument = null }, { captureDeps = LAB_CAPTURE_DEPS } = {}) {',
+            'function open({ regionId, payload, mapDocument = null, native = false }, { captureDeps = LAB_CAPTURE_DEPS } = {}) {',
             'export function fieldsGiven(payload, { regionId, captureDeps = LAB_CAPTURE_DEPS }) {',
         ]);
         // ⛓ F2 (the press): the word "derived" as the view-only KIND (`'derived'`), in the ruled sentences ("derived from
