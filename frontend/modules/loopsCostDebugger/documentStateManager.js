@@ -98,6 +98,7 @@ export async function documentStateManager(jsonData, playerId) {
     const regionDrainRates = loopCostPlanner.regionDrainRatesFromRulesJson?.(jsonData, String(playerId)) ?? new Map();
     const elapsed = (typeof performance !== 'undefined' ? performance : Date).now() - started;
     return {
+        rules: jsonData, // what `CostPlanner.useOpenWays` reads the locks from
         getStaticData: () => staticData,
         getLatestStateSnapshot: () => sm.getSnapshot(),
         regionSubstrates,

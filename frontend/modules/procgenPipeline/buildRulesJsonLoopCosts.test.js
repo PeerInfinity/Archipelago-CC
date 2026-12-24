@@ -66,6 +66,31 @@ describe('buildRulesJson — loop_costs is deterministic', () => {
         expect(a.loop_costs['1']).not.toHaveProperty('generatedAt');
     });
 
+    it('the block and the `priceRegions` hooks are planned along open ways (procgenCore/openWays.js)', async () => {
+        vi.resetModules();
+        const prepared = [];
+        const prepare = ({ preparePlanner }) => { const planner = {}; preparePlanner(planner); prepared.push(typeof planner._findPath); };
+        vi.doMock('../shared/procgen/loopCostGenerator.js', async (importOriginal) => {
+            const real = await importOriginal();
+            return { ...real, generateLoopCosts: (args) => { prepare(args); return real.generateLoopCosts(args); } };
+        });
+        const { substrateRegistry } = await import('../shared/procgen/substrateRegistry.js');
+        await import('../mazeRoom/mazeRoomLibrary.js');
+        const { preloadDefaultContent } = await import('./worldContent.js');
+        const { nodePackIo } = await import('../contentPacks/nodePackIo.js');
+        await preloadDefaultContent(nodePackIo());
+        const engine = await import('./procgenPipelineEngine.js');
+        const { grid, startCell } = engine.growMaze({
+            gridDims: { width: 3, height: 3 }, regionSize: { width: 6, height: 6 }, itemPool: { key_red: 2 }, obstaclePool: { door_red: 2 },
+            seed: 5, regionParams: {},
+        });
+        const get = substrateRegistry.get.bind(substrateRegistry);
+        vi.spyOn(substrateRegistry, 'get').mockImplementation((id) => ({ ...get(id), priceRegions: prepare }));
+        const out = engine.buildRulesJson(grid, { startCell, enableLoopMode: true });
+        expect(out.loop_costs['1'].error).toBeUndefined();
+        expect(prepared).toEqual(['function', 'function']); // maze's hook, then the block
+    });
+
     it('the failure marker written when the generator throws carries no generatedAt either', async () => {
         vi.resetModules();
         vi.doMock('../shared/procgen/loopCostGenerator.js', async (importOriginal) => ({

@@ -45,6 +45,7 @@ import { LOSS_PLACES, libraryEntryLossSentence, noRoomSuitsSentence, regionLossS
 import { SLOT_MISS, slotMissSentence, sphereSlot } from './librarySlotFit.js';
 import { addWaysBack } from './waysBack.js';
 import { declareReturnToMenu } from '../procgenCore/restartWarp.js';
+import { openWaysFor } from '../procgenCore/openWays.js';
 import { authoredRuleOf } from '../procgenCore/authoredRule.js';
 import {
     GOAL_ITEM, isVictoryItem, goalItemPool, withGoalItemDef,
@@ -8069,7 +8070,7 @@ export function discoveryModeConfig(discoveryMode) {
 
 /**
  * ⛓ bulletml N5 — call every `priceRegions` registry hook of a substrate the slot
- * uses (sorted by id): `hook({rulesJson, sphereLog, playerId, params})` writes its
+ * uses (sorted by id): `hook({rulesJson, sphereLog, playerId, params, preparePlanner})` writes its
  * regions' payloads against the planned walk of the embedded sphere log. A hook
  * that throws leaves its payloads as they were (the world still builds; the
  * warning names the substrate). No substrate without the hook is touched.
@@ -8078,11 +8079,12 @@ export function priceSubstrateRegions(scaffold, { playerId = '1', params = null 
     const pid = String(playerId);
     const ids = new Set(Object.values(scaffold?.preset_sidecars?.[pid] ?? {})
         .map((sc) => sc?.substrate).filter(Boolean));
+    const preparePlanner = openWaysFor({ rulesJson: scaffold, sphereLog: scaffold?.sphere_log, playerId: pid });
     for (const id of [...ids].sort()) {
         const hook = substrateRegistry.get(id)?.priceRegions;
         if (typeof hook !== 'function') continue;
         try {
-            hook({ rulesJson: scaffold, sphereLog: scaffold.sphere_log, playerId: pid, params });
+            hook({ rulesJson: scaffold, sphereLog: scaffold.sphere_log, playerId: pid, params, preparePlanner });
         } catch (e) {
             console.warn(`[procgenPipeline] ${id}.priceRegions failed: ${e?.message ?? e}`);
         }
@@ -8605,6 +8607,7 @@ export function buildRulesJson(grid, opts = {}) {
                 playerId,
                 regionXpEffect,
                 sourceFileName: seedName || `seed_${seed}`,
+                preparePlanner: openWaysFor({ rulesJson: scaffold, sphereLog: scaffold.sphere_log, playerId }),
             });
             delete block.generatedAt;
         } catch (e) {
