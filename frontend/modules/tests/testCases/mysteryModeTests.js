@@ -3,9 +3,10 @@
  *
  * ⚖ the maintainer 2026-12-14 (f143f13d-3de1-42a3-8d07-b31c0f9cfdb4): the link shape `?mode=mystery&case=<game case
  * id>`; the panels Mystery Game, Action Nodes, Loops, Inventory, Locations, Console, Playback Bot and Region Graph, and
- * no other (Quick Launch joined them, second tab on the left: ⚖ the maintainer 2026-12-24, 4f1617a6, f8b7a02b, 181b6f8e); Loop mode on for the cases played on Action Nodes, off for Custom House Fire (from the world: an
+ * no other; Loop mode on for the cases played on Action Nodes, off for Custom House Fire (from the world: an
  * Action Nodes preset carries loop_costs, and the Loops module enters loop mode on such rules and leaves it on rules
  * without).
+ * ⚖ the maintainer 2026-12-24 (4f1617a6, f8b7a02b, 181b6f8e): and Quick Launch, the second tab on the left.
  *
  * MYSTERY-MODE-2 (⚖ the maintainer 2026-12-15, 57e95a4f-6f14-446f-b23f-33031e7ab1c6): the Playback Bot plays in these
  * links. Its steps are the world's sphere log, which the `sphereState` module loads (no panel of its own).
@@ -50,6 +51,10 @@ const HELPER_PANEL_MODULES = Object.freeze(['iframePanel', 'resourceChannels', '
     'manaPanel']); // the Mana line above the right column: a mini strip, no tab
 /** centralRegistry's line for a public function of a module that is not on. */
 const MISSING_MODULE_RE = /not found for module/;
+
+/** The tab of a panel in the app `w`, and whether it is the one in front of its stack. */
+const tabOf = (w, type) => w.goldenLayoutInstance.getAllContentItems().find((it) => it.isComponent && it.componentType === type) ?? null;
+const inFront = (w, type) => !!tabOf(w, type) && tabOf(w, type).parentItem.getActiveComponentItem() === tabOf(w, type);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const panelTypes = (w) => layoutShape(w.goldenLayoutInstance).stacks.flat();
@@ -607,7 +612,9 @@ async function heldNamesNowhere(tc) {
             const look = async (when) => {
                 tc.reportCondition(`[${id}] ${when}: something is held back (${heldNames(rt).length} names)`, heldNames(rt).length > 0);
                 for (const panelId of READ_PANELS) {
-                    w.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
+                    // ⛔ Not by `ui:activatePanel`: the child app has no tests module, so its bus drops that publish.
+                    await w.panelManager.ensurePanel(panelId);
+                    tc.reportCondition(`[${id}] ${when}: ${panelId} is in front`, inFront(w, panelId));
                     const leaks = () => {
                         // Read afresh each time: a paper the visit earned arrives a moment after it.
                         const held = heldNames(rt);
@@ -631,7 +638,7 @@ async function heldNamesNowhere(tc) {
             tc.reportCondition(`[${id}] a visit is named at load`, rt.model.nodes.some((n, i) => i !== rt.model.startIndex && rt.isNodeShown(n.id)));
             // With "Show unowned items" on, the papers are listed by name; a hidden question still is not. Not every question
             // has a "Solved: ..." item (only one that something needs solved), so the world's items say how many lines to expect.
-            w.eventBus.publish('ui:activatePanel', { panelId: 'inventoryPanel' }, 'tests');
+            await w.panelManager.ensurePanel('inventoryPanel');
             const box = await tc.pollForValue(() => w.document.querySelector('#show-unowned'), `[${id}] "Show unowned items"`, SETTLE_TIMEOUT_MS, POLL_MS);
             if (!box.checked) box.click();
             const lines = () => [...w.document.querySelectorAll('.item-button')].filter((e) => e.getClientRects().length);
@@ -808,21 +815,19 @@ async function quickLaunchInACase(tc) {
         const w = await boot(`mode=mystery&case=${id}`);
         if (!w || !await checkCase(tc, w, id)) return;
         const wait = async (what, cond) => tc.reportCondition(what, await tc.pollForCondition(cond, what, SETTLE_TIMEOUT_MS, POLL_MS));
-        const item = (type) => w.goldenLayoutInstance.getAllContentItems().find((it) => it.isComponent && it.componentType === type) ?? null;
-        const inFront = (type) => !!item(type) && item(type).parentItem.getActiveComponentItem() === item(type);
         const enabled = (m) => w.moduleManagerApi.getAllModuleStates()[m]?.enabled === true;
         const left = w.goldenLayoutInstance.rootItem.contentItems[0];
         tc.assertEqual('the left column', 'inventoryPanel, quickLaunchPanel', left.contentItems.map((it) => it.componentType).join(', '));
-        tc.reportCondition('Inventory is in front', inFront('inventoryPanel'));
+        tc.reportCondition('Inventory is in front', inFront(w, 'inventoryPanel'));
 
-        w.eventBus.publish('ui:activatePanel', { panelId: 'quickLaunchPanel' }, 'tests');
-        await wait('Quick Launch comes to the front', () => inFront('quickLaunchPanel'));
+        await w.panelManager.ensurePanel('quickLaunchPanel');
+        await wait('Quick Launch comes to the front', () => inFront(w, 'quickLaunchPanel'));
         const press = async (selector) => {
             const button = await tc.pollForValue(() => w.document.querySelector(`.quick-launch-panel ${selector}`), selector, SETTLE_TIMEOUT_MS, POLL_MS);
             tc.reportCondition(`Quick Launch has ${selector}`, !!button);
             button?.click();
         };
-        const lineHeight = () => item('manaPanel')?.parentItem.element.offsetHeight ?? null;
+        const lineHeight = () => tabOf(w, 'manaPanel')?.parentItem.element.offsetHeight ?? null;
         const MANA_SWITCH = '.ql-mini-row[data-mini="mana"] .ql-mini-toggle';
         await wait('the mana line shows above the right column', () => lineHeight() > 0);
         await press(MANA_SWITCH);
@@ -831,14 +836,14 @@ async function quickLaunchInACase(tc) {
         await wait('switched on again: the line is back', () => lineHeight() > 0);
 
         await press('.ql-panel[data-component-type="loopsCostDebuggerPanel"]');
-        await wait('the Loops Cost Debugger opens', () => inFront('loopsCostDebuggerPanel'));
+        await wait('the Loops Cost Debugger opens', () => inFront(w, 'loopsCostDebuggerPanel'));
         tc.reportCondition('Modules is off at the start', !enabled('modules'));
         await press('.ql-modules');
-        await wait('"Modules ⇄" opens the Modules panel', () => enabled('modules') && inFront('modulesPanel'));
+        await wait('"Modules ⇄" opens the Modules panel', () => enabled('modules') && inFront(w, 'modulesPanel'));
         const box = () => w.document.querySelector('.module-entry[data-module-id="events"] input[type="checkbox"]');
         await wait('it lists a module this mode has off', () => box()?.checked === false);
         box()?.click();
-        await wait('ticked there, the module is on and its panel opens', () => enabled('events') && !!item('eventsPanel'));
+        await wait('ticked there, the module is on and its panel opens', () => enabled('events') && !!tabOf(w, 'eventsPanel'));
         const missing = [...new Set(w.__missingModuleCalls ?? [])];
         tc.reportCondition(`no call to a module that is off ([${missing.join(' | ')}])`, missing.length === 0);
     });
