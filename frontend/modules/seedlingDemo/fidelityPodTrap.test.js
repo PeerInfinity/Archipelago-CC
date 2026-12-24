@@ -1,18 +1,19 @@
 /**
  * ⛓ SEEDLING FIDELITY PODTRAP — `CONTACT_FIDELITY.blockStopsOnSandTrap`: a live sand trap stops a pushed block, as in the
- * game. The key ships OFF.
+ * game; `podHoldsPlayer`: a pod closes on the player, holds them and hurts them. Both keys ship OFF.
  *
  * GAME ROWS: `fixtures/podtrap-witness/<shape>.json` (p4g, vanilla set, two fresh pages per shape,
  * `probe-seedling-podtrap.mjs --record`); the shapes are `fidelityPodTrap.js`.
  * MUTANTS THIS FILE KILLS: the trap dropped at the blow instead of at the end of "die"; the trap kept after its removal;
- * the row asked of the trap's damage state alone (an untouched trap has none).
+ * the row asked of the trap's damage state alone (an untouched trap has none); the pod's hit without its hold; the
+ * hold or the hit dropped while the Owl's intro is up; the pods asked only while the Owl is there.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS } from './contactFidelity.js';
+import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS, withContactFidelity } from './contactFidelity.js';
 import { l25Sets } from './fidelityL25ApItem.js';
 import { BLOCK_SWEEP_UNSEEN, PODTRAP_PAGE, PODTRAP_SHAPES, comparePodTrap, podTrapShape, replayPodTrap } from './fidelityPodTrap.js';
 import { createLevelRun } from './levelRun.js';
@@ -30,7 +31,7 @@ const against = (name, on) => {
 };
 const shapesOf = (key) => PODTRAP_SHAPES.filter((s) => s.key === key).map((s) => [s.name]);
 const SAME = { player: [], hits: [], blocks: [], pods: [], owl: [] };
-const KEYS = { blockStopsOnSandTrap: 'SEEDLING_BLOCK_STOPS_ON_SAND_TRAP' };
+const KEYS = { blockStopsOnSandTrap: 'SEEDLING_BLOCK_STOPS_ON_SAND_TRAP', podHoldsPlayer: 'SEEDLING_POD_HOLDS_PLAYER' };
 
 describe('PODTRAP — the keys and the recordings', () => {
     it('the keys are the last ones, OFF, and their env names are in the solver\'s table', () => {
@@ -50,7 +51,10 @@ describe('PODTRAP — the keys and the recordings', () => {
     it.each(PODTRAP_SHAPES.map((s) => [s.name]))('%s, ON: the game at every tick', (name) => {
         const { rec, model, diff } = against(name, true);
         expect(model.error).toBe(null);
-        expect(diff).toEqual({ compared: rec.tape.tick_count, ...SAME });
+        // A room built again after a death lists the Owl for its first tick, before his own `check()` removes him.
+        const rebuilt = rec.samples.filter((r, i) => i > 0 && r.hits < rec.samples[i - 1].hits
+            && r.bodies.some((b) => b.cls === 'FinalBoss' && b.anim === '')).map((r) => r.t);
+        expect(diff).toEqual({ compared: rec.tape.tick_count, ...SAME, owl: rebuilt });
     });
 });
 
@@ -106,5 +110,51 @@ describe('PODTRAP — `blockStopsOnSandTrap`', () => {
             if (names.length) found[n] = [...new Set(names)].sort();
         }
         expect(found).toEqual(BLOCK_SWEEP_UNSEEN);
+    });
+});
+
+describe('PODTRAP — `podHoldsPlayer`', () => {
+    /** The recorded ticks a pod shut on the player: closed on the tick before, and the player at its own point. */
+    const heldTicks = (rec) => {
+        const at = new Map(rec.stream.map(([t, , x, y]) => [t, { x, y }]));
+        return rec.samples.filter((r, i) => i > 0 && rec.samples[i - 1].pods.some((p) => p.anim === 'closed'
+            && p.x === at.get(r.t).x && p.y === at.get(r.t).y)).map((r) => r.t);
+    };
+    const hitTicks = (rec) => rec.samples.filter((r, i) => r.hits > (rec.samples[i - 1]?.hits ?? 0)).map((r) => r.t);
+
+    it.each(shapesOf('podHoldsPlayer'))('%s, OFF: the model leaves the game', (name) => {
+        const { model, diff } = against(name, false);
+        expect(diff.pods.length + diff.player.length).toBeGreaterThan(0);
+        if (model.error) expect(model.error.message).toContain('pod');
+    });
+    it('the level data has pods in one room only', () => {
+        const rooms = SETS.vanilla.rooms.map((_, n) => n).filter((n) => SETS.vanillaSource(n).entities.some((e) => e.type === 'pod'));
+        expect(rooms).toEqual([...new Set(PODTRAP_SHAPES.filter((s) => s.key === 'podHoldsPlayer').map((s) => s.boot.level))]);
+    });
+    it('pod-held: held keys move nobody out, and a heart goes each time the i-frames end', () => {
+        const { rec } = against('pod-held', true);
+        const held = heldTicks(rec);
+        const hits = hitTicks(rec);
+        expect(held).toEqual(Array.from({ length: rec.tape.tick_count - held[0] + 1 }, (_, i) => held[0] + i));
+        expect(hits[0]).toBe(held[0]);
+        expect(hits.length).toBeGreaterThan(2);
+        expect(new Set(hits.slice(1).map((t, i) => t - hits[i])).size).toBe(1);
+    });
+    it('pod-intro: the player is held and hurt while his intro is up', () => {
+        const { s, rec } = against('pod-intro', true);
+        const tap = s.runs.slice(0, 2).reduce((n, [, k]) => n + k, 0);
+        const held = heldTicks(rec);
+        expect(held[0]).toBeLessThan(tap);
+        expect(hitTicks(rec)[0]).toBe(held[0]);
+        expect(rec.samples[tap - 1].bodies.find((b) => b.cls === 'FinalBoss').anim).toBe('');
+    });
+    it('the pods the solver must not walk into are the same hazards on both arms', () => {
+        const hazards = [true, false].map((on) => withContactFidelity({ podHoldsPlayer: on }, () => {
+            const run = createLevelRun({ levelSource: SETS.vanillaSource, boot: { level: 112, x: 112, y: 160 }, noclip: false,
+                noDamage: false, roles: ROLES });
+            return JSON.stringify(run.world.proximityHazards.filter((h) => h.cls.type === 'Pod'));
+        }));
+        expect(JSON.parse(hazards[0]).length).toBe(SETS.vanillaSource(112).entities.filter((e) => e.type === 'pod').length);
+        expect(hazards[0]).toBe(hazards[1]);
     });
 });

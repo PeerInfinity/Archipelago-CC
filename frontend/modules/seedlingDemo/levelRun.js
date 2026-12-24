@@ -12204,9 +12204,33 @@ export function createLevelRun({
         }
     }
 
+    /**
+     * ⛓ fidelity PODTRAP D2 (`CONTACT_FIDELITY.podHoldsPlayer`, ON only) — `Pod.update` and the pod's graphic step
+     * (`Scenery/Pod.as:48-85`, the rule at the key). The Owl's intro does not stop the hit: `Game.update` ends every
+     * frame of it with `inventory.open = false` (`Game.as:1048-1051`), which lifts his freeze until he updates again,
+     * after the pods. A rock's freeze does (`applyPlayerHit`'s `frozen`).
+     */
+    function stepPodsNow(pods) {
+        for (const p of pods) {
+            const box = { x: p.x - 8, y: p.y - 8, right: p.x + 8, bottom: p.y + 8 };
+            if (!pendingDeath && rectsOverlap(box, playerBoxAt(state.x, state.y))) {
+                if (podIsLethal(p)) {
+                    state = { ...state, x: p.x, y: p.y, vx: 0, vy: 0 };
+                    applyPlayerHit({ source: 'pod', id: p.id, force: 0, damage: 1, retaliate: null });
+                } else if (p.anim === 'opened') {
+                    setPodOpen(p, false);
+                }
+            }
+            advancePodGraphic(p);
+        }
+    }
     function stepOwlNow({ held: heldPrimary, wasHeld: wasHeldPrimary }) {
         const { bosses, pods } = owlStateFor(level);
-        if (bosses.size === 0) return { frozen: false };
+        if (bosses.size === 0) {
+            // ⛓ fidelity PODTRAP D2 (ON only): the pods of a room whose Owl is gone still close on the player.
+            if (CONTACT_FIDELITY.podHoldsPlayer) stepPodsNow(pods);
+            return { frozen: false };
+        }
         const stream = owlStreamFor(level);
         // `updateLists()`'s ADD half, drained at the TOP of the following tick
         // — the `pendingSeedAdds` convention, for the same reason: a tick can
@@ -12224,7 +12248,7 @@ export function createLevelRun({
         stepArmedRockLocksNow();
         const frozenByCeremony = ceremony !== null;
         const drawsBefore = stream.count;
-        const playerBox = playerBoxAt(state.x, state.y);
+        let playerBox = playerBoxAt(state.x, state.y);
 
         // ── 1a. the rocks, newest first ────────────────────────────────
         //
@@ -12309,7 +12333,13 @@ export function createLevelRun({
         }
 
         // ── 1c. the pods' animations ───────────────────────────────────
-        for (const p of pods) advancePodGraphic(p);
+        if (CONTACT_FIDELITY.podHoldsPlayer) {
+            stepPodsNow(pods);
+            if (pendingDeath) return { frozen: false };
+            playerBox = playerBoxAt(state.x, state.y);
+        } else {
+            for (const p of pods) advancePodGraphic(p);
+        }
         /**
          * ⛔⛔⛔ THE PIN, AS A REFUSAL — and it survives `noDamage`.
          *
@@ -12325,7 +12355,7 @@ export function createLevelRun({
          * than modelling the pin. A tape that lands in one is not a tape that
          * takes a heart; it is a tape whose every later position is a fiction.
          */
-        for (const p of pods) {
+        for (const p of CONTACT_FIDELITY.podHoldsPlayer ? [] : pods) {
             if (!podIsLethal(p)) continue;
             const box = { x: p.x - 8, y: p.y - 8, right: p.x + 8, bottom: p.y + 8 };
             if (!rectsOverlap(box, playerBox)) continue;

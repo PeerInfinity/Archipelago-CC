@@ -41,6 +41,13 @@ const SOUTH_BLOCK = 'pushableblock@96,112';
 /** One press of the item in hand, then the rest of a trap's 30 i-frames, leaning down all the while. */
 const swing = [[['down', 'primary'], 1], [['down'], 34]];
 
+const POD = 'podHoldsPlayer';
+/** The room without its Owl (his flag off), so nothing opens a pod again; and the tap that ends his intro. */
+const NO_OWL = [{ level: 112, tag: 0 }];
+const intro = [[[], 2], [['primary'], 1]];
+const TOP_POD = { level: 112, x: 112, y: 48 };
+const LOW_POD = { level: 112, x: 112, y: 192 };
+
 /**
  * `block` and `trap`: the model ids a shape is about. `also`: other keys a shape sets on both arms (the Owl's touch at
  * its AS3 slot: with him on the player's pod they touch while he drops rocks).
@@ -59,6 +66,24 @@ export const PODTRAP_SHAPES = Object.freeze([
     shape('trap-dies-at-rest', TRAP, { block: SOUTH_BLOCK, trap: 'sandtrap@96,128', boot: { level: 8, x: 96, y: 88 },
         items: ['sword', 'ghostsword'], runs: [[['down'], 30], ...swing.map(([k, n]) => [k.filter((x) => x !== 'down'), n]),
             ...swing.map(([k, n]) => [k.filter((x) => x !== 'down'), n]), [['down'], 50], [[], 10]] }),
+    // standing in an opened pod with no Owl: it closes, holds against a held key, and hurts once per i-frames
+    shape('pod-held', POD, { boot: LOW_POD, cleared: NO_OWL, runs: [[[], 80], [['up'], 60], [['left', 'down'], 40]] }),
+    // the same until the third heart
+    shape('pod-held-death', POD, { boot: LOW_POD, cleared: NO_OWL, health: 0, runs: [[[], 150]] }),
+    // through an opened pod and out before it has closed; then back into the closed one
+    shape('pod-crossed', POD, { boot: { level: 112, x: 112, y: 160 }, cleared: NO_OWL,
+        runs: [[[], 30], [['down'], 28], [['left'], 30], [[], 20], [['right'], 40]] }),
+    // the edge of the cell, not its middle
+    shape('pod-edge', POD, { boot: { level: 112, x: 112, y: 176 }, cleared: NO_OWL, runs: [[[], 30], [['down'], 5], [[], 70]] }),
+    // his intro left up: the frozen player is held and hurt all the same; then the tap
+    shape('pod-intro', POD, { boot: LOW_POD, runs: [[[], 80], ...intro, [[], 60]] }),
+    // the Owl's first pod: he walks in and opens it, sits on it and it closes again; after his rocks it opens, and the
+    // player walks out before it shuts on them
+    shape('pod-owl', POD, { boot: TOP_POD, items: ['sword'], also: { owlContactInStep: true },
+        runs: [...intro, [[], 420], [['up', 'left'], 60]] }),
+    // the same, and back into the pod while he sits on it: held through his rocks, free when he opens it
+    shape('pod-owl-held', POD, { boot: TOP_POD, items: ['sword'], also: { owlContactInStep: true },
+        runs: [...intro, [[], 97], [['down', 'left'], 12], [[], 226], [['right'], 40], [[], 20]] }),
 ]);
 export const podTrapShape = (name) => PODTRAP_SHAPES.find((s) => s.name === name)
     ?? (() => { throw new Error(`no PODTRAP shape ${name}`); })();

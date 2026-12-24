@@ -3045,6 +3045,21 @@ export const CONTACT_FIDELITY = {
      * OFF: byte-identical. `SEEDLING_BLOCK_STOPS_ON_SAND_TRAP=0|1`. OFF by default (no flip licence).
      */
     blockStopsOnSandTrap: false,
+    /**
+     * fidelity PODTRAP D2 — A POD CLOSES ON THE PLAYER, HOLDS THEM AND HURTS THEM. `Pod.update` (`Scenery/Pod.as:48-85`),
+     * for a player whose box meets the pod's 16x16 cell, every tick: "closed" → the player at the pod's own point, `v` 0,
+     * then `p.hit(null, 0, null, 1)` (one heart each time their i-frames end; no knockback); "opened" → `play("close")`,
+     * "closed" 22 updates later. Nothing else closes one but the Owl's own snap, and only he opens one: with him gone the
+     * held player stays until they die. No freeze gate on the hold or the closing; the hit has `Player.hit`'s own,
+     * which the Owl's intro does not close (`Game.as:1048-1051` lifts his freeze before the next frame's pods).
+     * Its slot: after the Owl's rocks and grenades, before the Owl (`Game.as:2416` adds it after him, `addUpdate`
+     * prepends), and before the pod's own graphic step; so his barrage aims at the held player.
+     * ON: `levelRun.stepPodsNow`, with or without the Owl in the room. OFF: an "opened" pod never closes on the player,
+     * and a "closed" one met by the player is a refusal by name.
+     * Rooms with a pod: L112. Recorded there (`fixtures/podtrap-witness/pod-*.json`).
+     * OFF: byte-identical. `SEEDLING_POD_HOLDS_PLAYER=0|1`. OFF by default (no flip licence).
+     */
+    podHoldsPlayer: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3551,6 +3566,9 @@ if (globalThis.process?.env?.SEEDLING_ROCK_LEFT_MID_BREAK === '0') CONTACT_FIDEL
 // ⛓ fidelity PODTRAP D1: `SEEDLING_BLOCK_STOPS_ON_SAND_TRAP=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_BLOCK_STOPS_ON_SAND_TRAP === '1') CONTACT_FIDELITY.blockStopsOnSandTrap = true;
 if (globalThis.process?.env?.SEEDLING_BLOCK_STOPS_ON_SAND_TRAP === '0') CONTACT_FIDELITY.blockStopsOnSandTrap = false;
+// ⛓ fidelity PODTRAP D2: `SEEDLING_POD_HOLDS_PLAYER=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_POD_HOLDS_PLAYER === '1') CONTACT_FIDELITY.podHoldsPlayer = true;
+if (globalThis.process?.env?.SEEDLING_POD_HOLDS_PLAYER === '0') CONTACT_FIDELITY.podHoldsPlayer = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

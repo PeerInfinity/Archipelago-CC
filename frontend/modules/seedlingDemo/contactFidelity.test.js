@@ -485,7 +485,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity ROCKLEAVE: a rock whose break a crossing or a death cuts is whole again — ON (as the game; three tapes' ledgers move).
             rockLeftMidBreak: true,
             // ⛓ fidelity PODTRAP: a live sand trap stops a pushed block — OFF (no flip licence).
-            blockStopsOnSandTrap: false });
+            blockStopsOnSandTrap: false,
+            // ⛓ fidelity PODTRAP: a pod closes on the player, holds and hurts them — OFF (no flip licence).
+            podHoldsPlayer: false });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)
