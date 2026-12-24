@@ -114,6 +114,11 @@ export function romTables(built) {
             const x1 = [...exitTable.values()].find((e) => e.region === region && e.x === x && e.y === y);
             return x1 ? [...exits.values()].find((e) => e.name === x1.name) ?? null : null;
         },
+        // S24: the check on a cell, by name, or null
+        checkAt: ({ region, x, y }) => {
+            const input = built.packed.input;
+            return input.rooms.get(input.carrier?.get(region) ?? region)?.itemLocationNames?.get(`${x},${y}`) ?? null;
+        },
         startEntrance: m.start_entrance,
         startRegion: regionName.get(live(m.entrances).find((e) => e.id === m.start_entrance)?.region) ?? null,
         // S18: the entrance on a cell, else the region's own (every region has one); null = a region the ROM does not hold
@@ -225,7 +230,7 @@ export function createNesMazeSession(o) {
     let crossPaid = null;
     /** The check that is told now belongs to a step of the Loops queue that began a new loop. */
     let lateFromLoop = false;
-    /** The check that is told now is lost with the step that began a new loop. */
+    /** The checks told now are lost with the step that began a new loop: all of them (true), or the one of this name. */
     let losing = false;
     /** The ROM has marked a lost check, and only a fresh console forgets it. */
     let mustRestart = false;
@@ -258,7 +263,8 @@ export function createNesMazeSession(o) {
         if (!isShown && !(located && !events && !crossPaid && !waiting && !sent)) return;
         const paid = payPlain(!isShown);
         lateFromLoop ||= paid.newLoop && paid.fromLoop;
-        losing ||= paid.lost === true;
+        // one report can hold a crossing's check too, paid before: the ROM can step on in the frame that acks the crossing
+        if (paid.lost === true) losing ||= T.checkAt(s.place()) ?? true;
     }
     /** The check stays open: to the host the ROM has not told it. An exit's answer is a STAY, which takes the ROM's mark back. */
     function loseCheck(id) {
@@ -335,7 +341,7 @@ export function createNesMazeSession(o) {
                 const locs = ids.map((id) => T.locations.get(id)).filter(Boolean);
                 for (const loc of locs) if (loc.opens !== null) reportCheck(loc);
                 payReported(locs.some((loc) => loc.opens === null));
-                for (const loc of locs) if (loc.opens === null) { if (losing) loseCheck(T.locationId.get(loc.name)); else reportCheck(loc); }
+                for (const loc of locs) if (loc.opens === null) { if (losing === true || losing === loc.name) loseCheck(T.locationId.get(loc.name)); else reportCheck(loc); }
             },
             onReset: () => { s.resets += 1; crossExit = null; seen = 0; crossPaid = null; },
         });

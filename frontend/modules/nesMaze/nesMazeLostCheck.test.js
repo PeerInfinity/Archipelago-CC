@@ -7,7 +7,7 @@
  *
  * Mutants, each red here: no restart; the check told, on a tile, over a line or on an exit; lost in the start room too; lost in Loop
  * mode too, by hand or by a walk; `_ownNewLoop` of an older loop; a restart with a new host, which forgets what was given; a held key
- * that goes on after the restart, or that is down in a state saved before it.
+ * that goes on after the restart, or that is down in a state saved before it; every check of the report lost, not the step's own.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { WAYS } from '../nesRom/refusedExit.testkit.js';
@@ -103,6 +103,55 @@ describe('Loop mode off, by hand: the last mana goes on the step onto a check', 
         expect([R.log.filter((l) => TOLD.test(l)), bits(), s.itemCounts()]).toEqual([['CHECK Second in D'], [1, 1], { done: 2, total: 2 }]);
         // the third step is onto the check given earlier: a tile's price (17, or a little less with the XP), not a check's (11)
         expect(R.log.filter((l) => l.startsWith('PAY')).map((l) => Number(l.split(' ')[1]) > 15)).toEqual([true, true, true, true, false]);
+    });
+});
+
+describe('the ROM steps on in the frame that acks a crossing: one report holds the checks of both steps', () => {
+    // the cell beside the check over the line gets a second check, for the chest there
+    const beside = structuredClone(cross), level = beside.preset_sidecars['1'].A.playable_payload;
+    level.obstacles = level.obstacles.filter((o) => o.id !== 'chest');
+    level.items.push({ x: 5, y: 2, id: 'Key', locationName: 'Second in B' });
+    beside.regions['1'].B.locations.push({ name: 'Second in B', id: 2, item: { name: 'Key', player: 1 } });
+    beside.itempool_counts['1'].Key = 2;
+    const event = (key) => ({ key, preventDefault() {}, stopPropagation() {} });
+    /** East over the line onto the first check, and north onto the second in the frame of the ack, with `pool` for the two. */
+    async function twoSteps(pool, before = async () => {}) {
+        const R = await makeRig(beside, { view: 'nes' });
+        await R.enter('A');
+        R.setMana(POOL);
+        await before(R);
+        for (const k of seq('S S E E E')) await R.key(k);
+        R.setMana(pool);
+        R.log.length = 0;
+        R.p._handleKeydown(event('ArrowRight'));
+        for (let i = 0; i < 20 && !R.log.some((l) => l.startsWith('MOVE')); i++) await R.run(16);
+        R.p._handleKeydown(event('ArrowUp')); // the ROM reads it with the answer
+        expect(R.log).toEqual(['PAY 11 xp B', 'MOVE A>B']);
+        await R.run(16);
+        const frame = lines(R).slice(2);
+        for (const k of ['ArrowRight', 'ArrowUp']) R.p._nesView.handleKey(event(k), false);
+        await R.run(2500);
+        return [R, frame];
+    }
+    const BOTH = ['CHECK Second in B', 'CHECK Spot in B'];
+    it('the second step takes the last mana: only its check is lost, and is collected on a later visit', async () => {
+        const [R, frame] = await twoSteps(11 + 5), s = R.session();
+        expect(frame).toEqual(['PAY 11 xp B', 'NEW LOOP', 'MOVE >A reset', 'CHECK Spot in B']);
+        expect([R.snap.checkedLocations, R.snap.inventory, s.resets, s.itemCounts(), R.gs.loopResetCount]).toEqual([['Spot in B'], { Key: 1 }, 1, { done: 1, total: 1 }, 1]);
+        await R.enter('A');
+        R.setMana(POOL);
+        for (const k of seq('S S E E E E N')) await R.key(k);
+        await R.run(500);
+        expect(R.log.filter((l) => TOLD.test(l))).toEqual(['CHECK Second in B']);
+        expect([R.snap.inventory, s.resets, s.itemCounts()]).toEqual([{ Key: 2 }, 1, { done: 2, total: 2 }]);
+    });
+    it('with enough mana both are given', async () => {
+        const [R, frame] = await twoSteps(POOL);
+        expect([frame, R.session().resets, R.where()]).toEqual([['PAY 11 xp B', ...BOTH], 0, 'B 5,2']);
+    });
+    it('in Loop mode, by hand, both are given, with the last mana too', async () => {
+        const [R, frame] = await twoSteps(11 + 5, async (r) => { r.queue([['A', 'B'], ['B', 'Out']], 'manual'); await r.run(400); });
+        expect([frame.filter((l) => TOLD.test(l)), frame.includes('NEW LOOP'), R.session().resets, R.snap.checkedLocations.length]).toEqual([BOTH, true, 0, 2]);
     });
 });
 
