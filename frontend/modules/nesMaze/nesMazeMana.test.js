@@ -13,9 +13,12 @@
  *    beside it the bot stops, without it the bot would try again loop after loop (`playbackBot/loopModeRunner.js`).
  * The words go to the maintainer first.
  */
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { loadEngineRelease } from '../../../scripts/nesrom/engineRelease.mjs';
+import { decodePng } from '../../../scripts/procgen/extract-seedling-masks.mjs';
+import { packsBaseUrl } from '../contentPacks/contentPacks.js';
 import { LoopState } from '../loops/loopState.js';
 import { substrateRegistryEntry } from '../mazeRoom/mazeRoomLibrary.js';
 import { MazeRoomUI } from '../mazeRoom/mazeRoomUI.js';
@@ -26,6 +29,7 @@ import { buildNesRom, checkNesBuildable, NesRomRefusal } from './nesMazeRom.js';
 
 const release = loadEngineRelease();
 const { layout } = release;
+const artIo = { base: packsBaseUrl(), readJson: async (url) => JSON.parse(readFileSync(new URL(url), 'utf8')), decode: async (url) => decodePng(readFileSync(new URL(url)), url) };
 const RULES = Object.values(blockFixtureRules())[0];
 const ROOMS = Object.keys(RULES.preset_sidecars['1']);
 /** The world with mana on in `room` (null: in none). */
@@ -80,7 +84,7 @@ describe('a Bot block and the NES view', () => {
     });
 
     it('the field and a step count change no byte of the ROM, and not its id', async () => {
-        const rom = async (rules) => { const { bytes, built } = await buildNesRom({ rules, release }); return [built.manifest.rom_id, Buffer.from(bytes).toString('base64')]; };
+        const rom = async (rules) => { const { bytes, built } = await buildNesRom({ rules, release, artIo }); return [built.manifest.rom_id, Buffer.from(bytes).toString('base64')]; };
         const both = world(null);
         for (const room of ROOMS) Object.assign(both.preset_sidecars['1'][room].playable_payload, { loopModeMana: true, longestShortestPath: 99 });
         expect(await rom(both)).toEqual(await rom(world(null)));
