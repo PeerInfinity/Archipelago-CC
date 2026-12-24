@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { CostPlanner, topologyFromRulesJson } from '../shared/procgen/loopCostPlanner.js';
 import { generateLoopCosts } from '../shared/procgen/loopCostGenerator.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { substrateRegistryEntry as mazeEntry } from '../mazeRoom/mazeRoomLibrary.js';
 import { initialiseLoopCosts } from '../apworldEditor/slotInitialise.js';
 import { CostPlanner as AppCostPlanner } from '../loopsCostDebugger/costPlanner.js';
 import { documentStateManager } from '../loopsCostDebugger/documentStateManager.js';
@@ -234,6 +236,10 @@ describe('the rest of the plan', () => {
 });
 
 describe('levels', () => {
+  // The maze substrate says that the regions of one level are one block; without it a level is only its parts.
+  beforeEach(() => { substrateRegistry.clear(); substrateRegistry.register(mazeEntry); });
+  afterEach(() => substrateRegistry.clear());
+
   it("the app planner's way names a level, not its parts", async () => {
     const rules = JSON.parse(readFileSync(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url)));
     const face = await documentStateManager(rules, '1');
