@@ -230,6 +230,8 @@ const quickLaunchSwitches = row(async (tc) => {
 // ── in a second copy of the app ──────────────────────────────────────────
 
 const CHILD_QUERY = 'mode=default&reset=true&layoutPreset=default';
+/** The copy shares this page's storage, where a row may have stored the switch: it starts as a player's first visit (put back after). */
+const AS_FIRST_VISIT = { prepare: (storage) => storage.removeItem('miniPanels_state') };
 const childReady = (w) => strip(w.goldenLayoutInstance) !== null && Boolean(w.panelManager && w.moduleManagerApi);
 const columns = (w) => w.goldenLayoutInstance.rootItem.contentItems;
 
@@ -261,13 +263,15 @@ async function closedColumns(tc) {
         tc.reportCondition('middle column: the opened panel gets a stack with tabs under the Checks line',
             !isMiniStack(middle) && middle.headerShow !== false
             && middle.parent === itemIn(w.goldenLayoutInstance, 'checksPanel').parentItem.parent && columns(w)[1] === middle.parent);
-    });
+    }, AS_FIRST_VISIT);
     return tc.getOverallResult();
 }
 
 async function savedLayout(tc) {
     await withChildApp(tc, CHILD_QUERY, childReady, async (w) => {
         const gl = w.goldenLayoutInstance;
+        const isOn = () => w.centralRegistry.getPublicFunction('miniPanels', 'getState')().mana !== 'off';
+        tc.reportCondition('a player who never switched it has it on', isOn());
         const widths = () => columns(w).map((c) => Math.round(c.size));
         const start = widths();
         const load = (config) => {
@@ -287,8 +291,8 @@ async function savedLayout(tc) {
         const back = await tc.pollForCondition(() => strip(gl) !== null, 'the strip to be back', TIMEOUT_MS, POLL_MS);
         tc.reportCondition('the strip is put back above the right column', back && isMiniStack(strip(gl)) && columns(w)[2] === strip(gl).parent);
         tc.assertEqual('and the widths stay', String(start), String(widths()));
-        tc.reportCondition('the player\'s switch is untouched', w.centralRegistry.getPublicFunction('miniPanels', 'getState')().mana !== 'off');
-    });
+        tc.reportCondition('it is still on after both layouts', isOn());
+    }, AS_FIRST_VISIT);
     return tc.getOverallResult();
 }
 

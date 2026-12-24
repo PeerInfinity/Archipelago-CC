@@ -45,7 +45,8 @@ const MYSTERY_PANELS = Object.freeze([
  * panel, the mana ledger, the Menu module (Loops and procgenPlayer read its "skip the menu" setting, default on), and
  * the cost debugger (the Loops panel's Generate Costs runs its planner; ⚖ the maintainer 2026-12-16).
  */
-const HELPER_PANEL_MODULES = Object.freeze(['iframePanel', 'resourceChannels', 'menuPanel', 'loopsCostDebugger']);
+const HELPER_PANEL_MODULES = Object.freeze(['iframePanel', 'resourceChannels', 'menuPanel', 'loopsCostDebugger',
+    'manaPanel']); // the Mana line above the right column: a mini strip, no tab
 /** centralRegistry's line for a public function of a module that is not on. */
 const MISSING_MODULE_RE = /not found for module/;
 
