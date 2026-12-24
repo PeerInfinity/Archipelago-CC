@@ -1789,10 +1789,21 @@ export class MazeRoomUI {
         return candidates[0];
     }
 
-    _publishLoopsCompleted(completed) {
+    /** `reason` (with `completed` false): why the walk could not go on. Trying again can't help then. */
+    _publishLoopsCompleted(completed, reason = null) {
         const bus = eventBus;
         if (!bus?.publish) return;
-        bus.publish('loops:substrateActionCompleted', { completed }, 'mazeRoom');
+        bus.publish('loops:substrateActionCompleted', { completed, ...(reason ? { reason, retry: false } : {}) }, 'mazeRoom');
+    }
+
+    /**
+     * Why the NES game could not play the walk, when that is why the walker is stuck, else null. The walker's own words without
+     * their end, which is about the Bot's Play; Loops and the Bot put theirs around it (⚖ the maintainer 2026-12-24 07fa3add).
+     */
+    _consoleFailure() {
+        const v = this._visualizer;
+        if (!v?._romWalk?.noAnswer) return null;
+        return v.getState().log.findLast((e) => e.reason === 'noAnswer')?.description.replace(/, then Play again\.$/, '') ?? null;
     }
 
     /**
@@ -3681,10 +3692,11 @@ export class MazeRoomUI {
         }
         // Phase 6c: under loops-queue direction, a "stuck" visualizer
         // means the autopath couldn't be planned (e.g. unreachable
-        // target). Fail back to loops so the queue stops cleanly.
+        // target). Fail back to loops so the queue stops cleanly. A console
+        // that does not answer or did not start is named.
         if (this._loopsDrivenAction && vState?.stuck) {
             this._clearLoopsDrivenTracking();
-            this._publishLoopsCompleted(false);
+            this._publishLoopsCompleted(false, this._consoleFailure());
         }
         this._endCheckBlockOnItsCell(vState);
         // Phase 6h: explore-action chaining. When the queue-driven
