@@ -143,6 +143,7 @@ import { placedTileKindDrift } from './mazeTileKinds.js';
 import { createLabPictures, drawRoomExtras } from './mazeLabExtras.js';
 import { removedCharactersText } from './mazeLabThings.js';
 import { HAZARD_TOOLS, HAZARD_TOOL_LABELS } from './mazeLabHazardTools.js';
+import { HAZARD_DIR_CHOICES, HAZARD_PATHS, MOVING_HAZARD_LABELS, MOVING_HAZARD_TOOL } from './mazeLabMovingHazardTool.js';
 import { drawEntryGates, drawLabFeatures, drawSelectedExit, featureCellsOf } from './mazeLabFeatureDraw.js';
 import {
     copyFiledSentence, copyInvalidSentence, copyLibraryOf, copyNotFiledSentence, copyOpenedHereSentence, derivedBannerOf, editableCopyPress, seedlingLinkLabel, viewOnlyKindOf,
@@ -1480,6 +1481,8 @@ export function main() {
         renderMechanismForm(box, feature.mechanism, current, applyHere);
         for (const h of HAZARD_TOOLS) box.appendChild(toolButton(h));
         renderHazardForm(box, feature.hazard, current, applyHere);
+        box.appendChild(toolButton(MOVING_HAZARD_TOOL));
+        renderMovingHazardForm(box, feature.movingHazard);
         renderRuleLockForm(ruleBox, feature.ruleLock, current, applyHere, alone, handRules);
     };
 
@@ -1684,6 +1687,15 @@ export function main() {
         itemField('pullItem', [{ value: null, label: '' }, ...itemChoicesOf(world, items)], value,
             (v) => { if (on) { if (v) apply(hazard.changeOp(current(), v)); } else { hazard.item = v; render(); } }, false, HAZARD_TOOL_LABELS.pullsWith);
         if (on) box.appendChild(el('span', null, HAZARD_TOOL_LABELS.pullHint));
+    };
+
+    /** ⛓ lab-moving-hazards — Moving hazard: the path the next click places, the way it goes, and what the lab's walk does not do. */
+    const renderMovingHazardForm = (box, tool) => {
+        if (tool.armed === null) return;
+        const { field } = formFields(box);
+        field('hazardPath', MOVING_HAZARD_LABELS.path, HAZARD_PATHS, tool.path, (p) => { tool.path = p; render(); });
+        if (tool.hasDir()) field('hazardGoes', MOVING_HAZARD_LABELS.goes, HAZARD_DIR_CHOICES, tool.dir, (d) => { tool.dir = d; });
+        box.appendChild(el('span', null, MOVING_HAZARD_LABELS.note));
     };
 
     /**

@@ -15,6 +15,7 @@ import { room } from './mazeDerivationStatus.fixture.js';
 import { FEATURE_TOOLS, createLabFeatureTool } from './mazeLabFeatureTools.js';
 import { HAZARD_TOOLS } from './mazeLabHazardTools.js';
 import { MECHANISM_TOOLS } from './mazeLabMechanismTools.js';
+import { HAZARD_PATHS, MOVING_HAZARD_TOOL } from './mazeLabMovingHazardTool.js';
 import { STRIKE_TOOLS } from './mazeLabStrikeTools.js';
 import { getTile, TILE_WALL } from './mazeRoomEngine.js';
 
@@ -48,7 +49,7 @@ export function editableCopy(regionId, payload) {
     return made.entry.payload;
 }
 
-const TOOLS = [...FEATURE_TOOLS, ...STRIKE_TOOLS, ...MECHANISM_TOOLS, ...HAZARD_TOOLS].map((t) => t.kind);
+const TOOLS = [...FEATURE_TOOLS, ...STRIKE_TOOLS, ...MECHANISM_TOOLS, ...HAZARD_TOOLS, MOVING_HAZARD_TOOL].map((t) => t.kind);
 const CELL_BRUSHES = [
     ['floor', (w, x, y) => ({ op: 'setTile', x, y, tile: 'floor' })],
     ['wall', (w, x, y) => ({ op: 'setTile', x, y, tile: 'wall' })],
@@ -103,6 +104,7 @@ export function walkPresses(session, adapter, { seed, steps, declared = null, ne
                 if (rnd() < 0.7 || tool.armed === null) tool.arm(pick(tools));
                 tool.mechanism.item = 'Shield'; tool.hazard.item = 'Dark Suit'; tool.strike.strike ??= { action: null, item: 'Sword' };
                 tool.dir = pick(['N', 'E', 'S', 'W']);
+                if (tool.movingHazard.armed) Object.assign(tool.movingHazard, { path: pick(HAZARD_PATHS).value, dir: tool.dir });
                 kind = tool.armed; op = tool.opAt(w, ...at(w));
             } else if (roll < 0.75 && declared) { const [x, y] = at(w); kind = 'tile kind'; op = { op: 'setTileKind', x, y, kind: pick(Object.keys(declared)) }; }
             else if (roll < 0.8) { kind = 'undo'; session.undo(); continue; }

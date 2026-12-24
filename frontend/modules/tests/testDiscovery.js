@@ -128,6 +128,7 @@ export const TEST_CASE_FILES = [
   './testCases/labMazeMechanismTests.js',
   // ⛓ F6 lab-maze-hazards: the maze lab's tool for places where blocks sink, on its own database, after the mechanism rows.
   './testCases/labMazeHazardTests.js',
+  './testCases/labMazeMovingHazardTests.js',
   './testCases/labMazeOwnWorkTests.js',
   './testCases/labMazeWorldReloadTests.js',
   './testCases/labMazeWrongRoomTests.js',

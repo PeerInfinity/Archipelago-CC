@@ -1579,6 +1579,12 @@
             "_comment": "F6 lab-maze-hazards (⚖ the maintainer 2817a95a). The hosted maze lab on the row's own library database (asserted absent). A one-room corridor with a corner: the tool 'Place where blocks sink' refuses the entrance (T21), makes the corner such a place and the canvas marks it; a block is put before it. CLOSE, REPORT: the corridor exports as it did empty; the library read back and pasted again exports the same; the place erased, the rules change; the block erased too, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-moving-hazard-tool",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-moving-hazards (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). The tool 'Moving hazard' places one on two free tiles, a wall on its path is refused, CLOSE; in the Maze Room panel each key press moves it and Reset Player leaves it where it is; Erase takes it out through the same door. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-pull-tool",
             "enabled": true,
             "category": "Lab sets: maze",

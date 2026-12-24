@@ -8,6 +8,7 @@
  */
 import { setSink } from './mazeHazardFeatures.js';
 import { TILE_FLOOR, getTile, sinksBlock } from './mazeRoomEngine.js';
+import { movingHazardAt } from './mazeMovingHazards.js';
 import { isCharacter, seatThings } from './mazeThings.js';
 import { occupiedWorldCells } from './mazeTileKinds.js';
 
@@ -43,13 +44,13 @@ function seatedIn(world, things) {
 /**
  * One edit of `world` (the edit's own copy). `edit` sees the room without its things, so none is in its way; afterwards
  * each stands on a free tile. The eraser takes a character first, together with whatever else is on its tile; a place where
- * blocks sink is left for the next press, as under any other thing.
+ * blocks sink is left for the next press, as under any other thing. On a moving hazard's path the hazard goes first, alone.
  */
 export function applyBesideThings(world, op, edit) {
     const { things } = world;
     if (!things?.length) return edit(world);
     delete world.things;
-    const erased = erases(op) ? things.find((t) => isCharacter(t) && t.x === op.x && t.y === op.y) : undefined;
+    const erased = erases(op) && !movingHazardAt(world, op.x, op.y) ? things.find((t) => isCharacter(t) && t.x === op.x && t.y === op.y) : undefined;
     const sunk = erased !== undefined && sinksBlock(world, op.x, op.y);
     const res = edit(world);
     if (!res.ok) return res;
@@ -68,7 +69,12 @@ export function applyBesideThings(world, op, edit) {
  */
 export function finishThings(before, after, op) {
     if (!before.things?.length) return after;
-    const erased = new Set(op.ops.filter(erases).map((o) => `${o.x},${o.y}`));
+    const erased = new Set();
+    let { hazards = [] } = before;
+    for (const { x, y } of op.ops.filter(erases)) {
+        const hazard = movingHazardAt({ hazards }, x, y); // ⛓ that press took the hazard, and no character
+        if (hazard) hazards = hazards.filter((h) => h !== hazard); else erased.add(`${x},${y}`);
+    }
     const { things: _things, ...room } = after;
     const kept = seatedIn(room, before.things.filter((t) => !(isCharacter(t) && erased.has(`${t.x},${t.y}`))));
     return kept.length ? { ...room, things: kept } : room;

@@ -84,6 +84,8 @@ const SAMPLE_OPS = {
     toggleSink: { op: 'toggleSink', x: 3, y: 3 },
     setPull: { op: 'setPull', x: 3, y: 3, item: 'Dark Suit' },
     togglePull: { op: 'togglePull', x: 5, y: 3, of: '3,3' },
+    // ⛓ lab-moving-hazards
+    setMovingHazard: { op: 'setMovingHazard', x: 3, y: 3, shape: 'linear', length: 2, dir: 'W' },
     setRuleLock: { op: 'setRuleLock', x: 3, y: 3, rule: { rule: 'Has', args: { item_name: 'Sword' } }, id: 'rule_lock_1', all: false },
 };
 
