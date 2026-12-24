@@ -3,19 +3,26 @@
  * Edit button. `mazeRegionRoundTrip.restamp`: a field the lab got and left out was erased; one it never got comes back.
  * The committed rooms are `mazeErasedStaysErased.slow.test.js`'s.
  */
+import { readFileSync } from 'node:fs';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { rectCopy, rectPasteOps } from '../procgenCore/editCore.js';
+import { buildSidecarOp, inspectRegionRoom, sidecarOf } from '../apworldEditor/regionRoundTrip.js';
+import { applyRulesDocOp } from '../apworldEditor/rulesDocOps.js';
+import { createEditSession, rectCopy, rectPasteOps } from '../procgenCore/editCore.js';
 import { emptyMazeOverlay } from './mazeAtlasDerivation.js';
+import { mazeSetRoomEditAdapter } from './mazeEditAdapter.js';
 import { EDIT_DOORS, lostUnedited, visitRoom } from './mazeEditDoors.fixture.js';
 import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
 import { labRoundTrip } from './mazeLoadedRoomDoor.js';
 import { clone, handRoom, presetRooms } from './mazePressWalk.fixture.js';
 import { fieldsGiven, mazeRegionRoundTrip, restamp } from './mazeRegionRoundTrip.js';
-import { createMazeSetAdapter, createSetSession } from './mazeSetAdapter.js';
+import './mazeRoomLibrary.js';
+import { closeRoomSession, createMazeSetAdapter, createSetSession } from './mazeSetAdapter.js';
+import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 
-const [PANEL, EDITOR] = Object.keys(EDIT_DOORS);
 const ROOM = handRoom(['##########', 'P........X', '#........#', '#........#', '#........#', '##########']);
+const presetDoc = (game) => JSON.parse(readFileSync(new URL(`../../presets/${game}/AP_1/AP_1_rules.json`, import.meta.url), 'utf8'));
 const did = (s, ops) => { for (const op of ops) { const r = s.apply(op); expect(r, r.description).toMatchObject({ ok: true }); } };
 const erase = (x, y) => [{ op: 'clearEntity', x, y, thingsFirst: true }];
 const WALL = [{ op: 'setTile', x: 6, y: 3, tile: 'wall' }];
@@ -36,7 +43,7 @@ const KINDS = {
     rock: strike('rock'),
     pole: strike('pole'),
     rope: strike('rope'),
-    'moving hazard': { field: 'hazards', put: () => [{ op: 'setMovingHazard', x: 4, y: 3, shape: 'linear', length: 2, dir: 'E' }], both: true },
+    'moving hazard': { field: 'hazards', put: () => [{ op: 'setMovingHazard', x: 4, y: 3, shape: 'linear', length: 2, dir: 'E' }] },
 };
 const placed = ({ put }) => labRoundTrip('r', ROOM, (s) => did(s, put(s)));
 
@@ -52,11 +59,6 @@ describe('the last one of its kind, erased beside another edit, stays away', () 
         expect(back.tiles[3 * back.width + 6]).toBe(1);
         // an erased thing leaves nothing behind that a later visit would trip over
         expect(labRoundTrip('r', back)).toEqual(back);
-    });
-
-    it.each(Object.entries(KINDS).filter(([, k]) => k.both))('%s, in the APWorld Editor', (_, kind) => {
-        const { saved } = visitRoom('r', placed(kind), EDITOR, (s) => did(s, [...erase(4, 3), ...WALL]));
-        expect(saved[kind.field]).toBeUndefined();
     });
 
     it('a character', () => {
@@ -85,19 +87,83 @@ describe('the last one of its kind, erased beside another edit, stays away', () 
     });
 });
 
-describe('what the lab never got comes back', () => {
-    /** ⛔ MUTANT: "what the lab got" worked out with the other door's capture. */
-    it.each(Object.entries(KINDS).filter(([, k]) => !k.both && k.field !== 'action_lib'))(
-        'the APWorld Editor does not get a %s, so another edit there keeps it', (_, kind) => {
-            const room = placed(kind);
-            const { given, saved } = visitRoom('r', room, EDITOR, (s) => did(s, WALL));
-            expect(given).not.toHaveProperty(kind.field);
-            expect(saved[kind.field]).toEqual(room[kind.field]);
-        });
+/** The APWorld Editor's own Edit button on a room of a world: its check, the lab, CLOSE, and the edit it makes of the save. */
+describe('through the APWorld Editor, a visit later (⚖ the maintainer 2026-12-24: it shows the whole room)', () => {
+    const REGION = 'region_1_1';
+    const roomIn = (doc) => sidecarOf(doc, '1', REGION).playable_payload;
+    async function edit(doc, ops, region = REGION) {
+        const inspection = await inspectRegionRoom(doc, '1', region);
+        expect(inspection.ok, inspection.why).toBe(true);
+        const set = createSetSession(createMazeSetAdapter(), { library: inspection.session.record, overlay: {} });
+        const lab = createEditSession(mazeSetRoomEditAdapter, deserializeMazeWorldWithKinds(set.record().library.entries[0].payload));
+        did(lab, typeof ops === 'function' ? ops(lab) : ops);
+        closeRoomSession(set, lab, 0);
+        const { op, error } = await buildSidecarOp({ saved: set.record(), inspection });
+        expect(error).toBeUndefined();
+        const applied = applyRulesDocOp(structuredClone(doc), op);
+        expect(applied.ok, applied.description).toBe(true);
+        return applied.doc;
+    }
+    const world = () => presetDoc('procgen_maze');
+    /** The signal of the room's button, placed at (5,3) if there is none yet. */
+    const press = (s) => { if (!s.record().buttons?.size) did(s, [button(5, 3)]); return Object.values(s.record().buttonLib)[0].holds; };
+    // the room's free floor: (6,1), (6,2), (6,3) and (5,3); (5,1) and (4,3) are wall
+    const at = {
+        block: (x, y) => () => [{ op: 'setBlock', x, y }],
+        button: (x, y) => () => [button(x, y)],
+        'arrow trap': (x, y) => (s) => [{ op: 'setArrowTrap', x, y, id: null, signal: press(s), fires: 'while_active', lane: [`${x},${y}`] }],
+        'trap that pulls': (x, y) => () => [{ op: 'setPull', x, y, item: 'Dark Suit' }],
+        'place where blocks sink': (x, y) => () => [{ op: 'toggleSink', x, y }],
+        'one-sided lock': (x, y) => () => [{ op: 'setSidedLock', x, y, side: 'S', item: 'Shield' }],
+        'entry gate': (x, y) => () => [{ op: 'setEntryGate', x, y, dir: 'N', gate: null }],
+        rock: (x, y) => () => [{ op: 'setStruck', x, y, feature: 'rock', action: 'strike_1', item: 'Sword', key: null }],
+        pole: (x, y) => () => [{ op: 'setStruck', x, y, feature: 'pole', action: 'strike_1', item: 'Sword', key: null }],
+        rope: (x, y) => () => [{ op: 'setStruck', x, y, feature: 'rope', action: 'strike_1', item: 'Sword', key: null }],
+    };
+    const has = (list, x, y) => (list ?? []).some((o) => o.x === x && o.y === y);
+    const listOf = (name, room) => (KINDS[name].field === 'action_lib' ? room.obstacles : room[KINDS[name].field]);
+    const eraser = (name, x, y) => (name === 'entry gate' ? [{ op: 'clearEntryGate', x, y, dir: 'N' }] : erase(x, y));
 
+    /** ⛔ MUTANT: a room opened from the APWorld Editor is captured without what the lab placed in it. */
+    it.each(Object.keys(at))('a %s: it closes again, a second one keeps the first, and erased it is gone', async (name) => {
+        const one = await edit(world(), at[name](6, 1));
+        expect(has(listOf(name, roomIn(one)), 6, 1)).toBe(true);
+        expect(roomIn(await edit(one, []))).toEqual(roomIn(one));
+
+        const [x, y] = name === 'trap that pulls' ? [5, 3] : [6, 2]; // the tile beside such a trap belongs to it
+        const two = roomIn(await edit(one, at[name](x, y)));
+        expect([has(listOf(name, two), 6, 1), has(listOf(name, two), x, y)]).toEqual([true, true]);
+
+        const gone = roomIn(await edit(one, eraser(name, 6, 1)));
+        expect(has(listOf(name, gone), 6, 1)).toBe(false);
+        if (name !== 'arrow trap') expect(gone).toEqual(roomIn(await edit(world(), []))); // nothing of it is left, a lock's closed sides neither
+    });
+
+    /**
+     * WhiteCastle, BlackCastle, WhiteCastleVault, BlackCastleVault and CreditsRoomFarSide (⚖ the maintainer 2026-12-24: their button comes on).
+     * ⛔ MUTANT: the save writes a room's entry gates in another order, which kept it off.
+     */
+    it('rooms with their own entry gates open, and closed without an edit the world is the same byte for byte', async () => {
+        const doc = presetDoc('tile_kinds_demo');
+        const gated = Object.entries(doc.preset_sidecars['1']).filter(([, e]) => e.playable_payload?.entry_gates?.length);
+        expect(gated.length).toBeGreaterThan(0);
+        for (const [region] of gated) expect(JSON.stringify(await edit(doc, [], region)), region).toBe(JSON.stringify(doc));
+    });
+
+    it('a pulser: the same, on a wall', async () => {
+        const pulser = (x, y, reach) => (s) => [{ op: 'setPulser', x, y, signal: press(s), reach: [reach] }];
+        const one = await edit(world(), pulser(5, 1, '6,1'));
+        expect(roomIn(one).pulsers).toHaveLength(1);
+        expect(roomIn(await edit(one, []))).toEqual(roomIn(one));
+        expect(roomIn(await edit(one, erase(5, 1)))).not.toHaveProperty('pulsers');
+        expect(roomIn(await edit(one, pulser(5, 2, '6,2'))).pulsers).toHaveLength(2);
+    });
+});
+
+describe('what the lab never got comes back', () => {
     it('what counts as given is what the lab was handed, by both ways in', () => {
         for (const [door, opts] of Object.entries(EDIT_DOORS)) {
-            for (const [name, kind] of Object.entries(KINDS).filter(([, k]) => k.field !== 'action_lib')) {
+            for (const [name, kind] of Object.entries(KINDS)) {
                 const room = placed(kind);
                 expect([...fieldsGiven(room, { regionId: 'r', ...opts })].sort(), `${door}: ${name}`)
                     .toEqual(Object.keys(visitRoom('r', room, door).given).sort());
@@ -183,16 +249,6 @@ describe('entry gates beside a tile that can be entered from some sides only', (
         }
     });
 
-    /** ⛔ MUTANT: the merge is dropped for every room. */
-    it('a gate the lab did not get is kept when the edit brings the first such tile', () => {
-        const { tileKinds: _k, entry_gates: _g, ...plain } = demo;
-        const room = { ...plain, entry_gates: [own] };
-        const ctx = { regionId: id, payload: room };
-        expect(mazeRegionRoundTrip.open(ctx).session.record.entries[0].payload).not.toHaveProperty('entry_gates');
-        const edited = { ...clone(plain), tileKinds: demo.tileKinds, entry_gates: demo.entry_gates };
-        const { payload } = mazeRegionRoundTrip.savePayload({ library: { entries: [{ payload: edited }] } }, ctx);
-        expect([own, ...demo.entry_gates].every((g) => has(payload.entry_gates, g))).toBe(true);
-    });
 });
 
 describe('an unedited visit loses nothing the lab got', () => {
@@ -208,6 +264,6 @@ describe('an unedited visit loses nothing the lab got', () => {
         const room = once({ ...ROOM, ...rare, fogEnabled: true });
         expect(visitRoom('r', room, door).given).toMatchObject(rare);
         expect(lostUnedited('r', room, door)).toEqual([]);
-        if (door === PANEL) for (const [name, kind] of Object.entries(KINDS)) expect(lostUnedited('r', once(placed(kind)), door), name).toEqual([]);
+        for (const [name, kind] of Object.entries(KINDS)) expect(lostUnedited('r', once(placed(kind)), door), name).toEqual([]);
     });
 });

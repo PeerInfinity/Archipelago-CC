@@ -448,6 +448,8 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
         'frontend/modules/mazeRoom/mazeLostParts.test.js', 'frontend/modules/mazeRoom/mazeUnusedRecords.test.js', 'frontend/modules/procgenPipeline/libraryEntryLoss.test.js',
         // ⛓ lab-maze-rule-locks: its rows give a room a hand rule and ask the export; the lab's form reads them by `HAND_RULES_FIELD`
         'frontend/modules/mazeRoom/mazeRuleLocks.test.js', 'frontend/modules/mazeRoom/mazeLabRuleLockTools.test.js', 'frontend/modules/tests/testCases/labMazeRuleLockTests.js',
+        // ⛓ lab-erased-stays-erased: a row gives a room a hand rule, which the lab is never given, and asks that a visit keeps it
+        'frontend/modules/mazeRoom/mazeErasedStaysErased.test.js',
     ];
     // ⛓ `frontend/dist` is untracked build output (`npm run build`): a bundle names everything the sources do.
     it('the only files naming `hand_rules` are F7\'s own', () => {

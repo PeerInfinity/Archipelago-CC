@@ -268,8 +268,7 @@ describe('⛓⛓ every committed maze payload: the door opens it byte-equal, or 
                         if (loaded.ok && sides(loaded.library.entries[0].payload) !== sides(entry.playable_payload)) {
                             sidesMove.push(`${key} (loaded entry)`);
                         }
-                        // ⛓ b1 — the view-only save is the ORIGINAL, from the hub's capture too (counted rooms aside:
-                        //   the hub's capture runs the extractor, which refuses them by its sentence, as at base)
+                        // ⛓ b1 — the view-only save is the ORIGINAL, whether the opener names the capture or not
                         for (const deps of [undefined, LAB_CAPTURE_DEPS]) {
                             let hub;
                             try { hub = mazeRegionRoundTrip.open(ctx, deps ? { captureDeps: deps } : {}); } catch { continue; }

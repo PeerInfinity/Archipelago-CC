@@ -143,8 +143,8 @@ function struckFromActions(obstacleLib) {
  * (`mazeLoadedRoomDoor.slow`'s `captureMoves` sweep).
  * ⚠ `action_lib`: the engine's emitter writes the world's WHOLE `action_lib` whenever the world has item actions, so on
  * a room with interior exits it is written even where no `struck_from` names an action ((2) wrote it only then); where
- * (2) already wrote it, the value is the same whole table. With `mazeRegionRoundTrip`'s `depsFor`, the APWorld hub's and
- * the pipeline's open of a derived room now carry it too (the hub's own triple carried none): a byte change on that
+ * (2) already wrote it, the value is the same whole table. `mazeRegionRoundTrip` opens every
+ * room through this capture, so the APWorld hub's and the pipeline's open of a derived room carry it too: a byte change on that
  * surface for every derived room with item actions, beyond "features drawn" (pinned on level_62).
  */
 export function levelWorldFields(world) {

@@ -1,6 +1,6 @@
 /**
  * The two ways an Edit button opens a maze room in the lab, for tests: the Maze Room panel's (it names the lab's capture)
- * and the one the APWorld Editor and the pipeline share (it names none). The close is the lab page's own.
+ * and the one the APWorld Editor and the pipeline share (it names none, and gets the same). The close is the lab page's own.
  */
 import { createEditSession } from '../procgenCore/editCore.js';
 import { mazeSetRoomEditAdapter } from './mazeEditAdapter.js';
@@ -38,5 +38,6 @@ export function lostUnedited(regionId, payload, door) {
     return [
         ...Object.keys(given).filter((k) => !(k in closed)).map((k) => `${k}: the lab got it and its close leaves it out`),
         ...moved.map((k) => `${k}: the save changed it`),
+        ...(moved.length === 0 && JSON.stringify(saved) !== JSON.stringify(payload) ? ['the save changed the order of its fields'] : []),
     ];
 }

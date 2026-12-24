@@ -27,9 +27,9 @@
  *       (or its absence): recomputing would change what an edit means for the game.
  *   (b) **an empty `itemLib`** the room did not carry — the serializer's empty diff against the defaults. Dropped. A
  *       non-empty one (an edit placed an item the defaults lack) is kept.
- *   (c) **key order** — `save`'s entry-gates merge re-appends `entry_gates`. The room's own keys go back in its own
+ *   (c) **key order** — the save appends what the lab was never given. The room's own keys go back in its own
  *       order; a key the edit added is appended.
- * ⛔ The hub's `mazeRegionRoundTrip` is UNCHANGED: it still adds (a)/(b) and re-appends (c), so the APWorld editor's
+ * ⛔ The hub's `mazeRegionRoundTrip` is UNCHANGED: it still adds (a)/(b), so the APWorld editor's
  * check (1) still refuses those rooms. These corrections live here, where the parity claim is.
  *
  * ── ⛔⛔ NO ROOM IS OPENED LOSSY ───────────────────────────────────────────
