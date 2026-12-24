@@ -115,7 +115,7 @@ describe('⛓ (a) THE HELD RETRY — a cut refusal is asked once more, held, at 
         expect(rt.events.some((e) => /asking again with 2560, the room held \(retry 1\)/.test(e.message ?? ''))).toBe(true);
     });
 
-    it('a second cut → the named failure (`expiryFailure`), no third ask', () => {
+    it('a second cut → the named failure (`expiryFailure`), no third ask', () => reaskOff(() => {
         const service = scripted([cutRefusal, cutRefusal]);
         const rt = house(service);
         rt.playback.walkTo(DOOR);
@@ -126,7 +126,7 @@ describe('⛓ (a) THE HELD RETRY — a cut refusal is asked once more, held, at 
         expect(rt.playback.reason).toBe(expiryFailure({ goal: { ...DOOR }, budgets: [640, 2560], refusal: cutRefusal() }));
         expect(rt.playback.reason).toMatch(/^the solver ran out of 640, then 2560 work units on its held retry on exit in level 86: /);
         expect(rt.playback.solverStats).toMatchObject({ retries: 1, expiries: 2, fallbacks: [] });
-    });
+    }));
 
     it('no cut → no re-ask (a named refusal is the existing decline)', () => reaskOff(() => {
         const service = scripted([() => namedRefusal()]);
@@ -139,7 +139,7 @@ describe('⛓ (a) THE HELD RETRY — a cut refusal is asked once more, held, at 
         expect(declinedWalking(rt, 'the combat ladder is EXHAUSTED (stub)')).toBe(true);
     }));
 
-    it('a cut with a PLAN in hand plays it (provisional), no re-ask; no work limit never re-asks', () => {
+    it('a cut with a PLAN in hand plays it (provisional), no re-ask; no work limit never re-asks', () => reaskOff(() => {
         const provisional = (q) => ({ ...idlePlan(q), passes: [{ pass: 'dashless', ok: true }, { pass: 'full', ok: false, limit: 'budget' }] });
         const service = scripted([provisional]);
         const rt = house(service);
@@ -157,7 +157,7 @@ describe('⛓ (a) THE HELD RETRY — a cut refusal is asked once more, held, at 
         expect(off.asked).toHaveLength(1);
         expect(rt0.playback.state).toBe(WALK_STATES.FAILED);
         expect(rt0.playback.reason).toBe(expiryFailure({ goal: { ...DOOR }, budgets: [], refusal: cutRefusal() }));
-    });
+    }));
 });
 
 /** Goal 1's plan plays `IDLE` ticks on this run in L86, then goal 2 is set: its first solve is a CONTINUATION. */

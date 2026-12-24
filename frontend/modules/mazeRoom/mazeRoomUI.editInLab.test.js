@@ -15,7 +15,7 @@ const { centralRegistry } = await import('../../app/core/centralRegistry.js');
 const { MazeRoomUI } = await import('./mazeRoomUI.js');
 const { _testOnly_resetModuleState } = await import('./index.js');
 const { createWorld } = await import('./mazeRoomEngine.js');
-const { VIEW_ONLY_ROOM_TEXT, changedText, openInLabText, otherWorldText, unchangedText } = await import('./mazeLoadedRoomDoor.js');
+const { CHECK_KEEPS_ITEM_TEXT, VIEW_ONLY_ROOM_TEXT, changedText, openInLabText, otherWorldText, unchangedText } = await import('./mazeLoadedRoomDoor.js');
 
 const room = () => createWorld(5, 3, { entrance: { x: 1, y: 1 }, exits: [{ exit_id: 'E', x: 4, y: 1, side: 'E', exitName: 'to B', targetRegion: 'B' }] });
 let p, front;
@@ -49,6 +49,7 @@ describe('the line under the button', () => {
     it.each([
         ['with a change: the panel comes to the front', { ok: true, regionId: 'A', changed: true }, changedText('A'), ['mazeRoomPanel']],
         ['without one', { ok: true, regionId: 'A', changed: false }, unchangedText('A'), []],
+        ['without one, but with something to say: the panel comes to the front', { ok: true, regionId: 'A', changed: false, says: [CHECK_KEEPS_ITEM_TEXT] }, CHECK_KEEPS_ITEM_TEXT, ['mazeRoomPanel']],
         ['another world was loaded', { ok: false, regionId: 'A', why: otherWorldText('A') }, otherWorldText('A'), []],
     ])('CLOSE, %s', async (_what, done, says, comes) => {
         await press({ ok: true, text: openInLabText('A') });

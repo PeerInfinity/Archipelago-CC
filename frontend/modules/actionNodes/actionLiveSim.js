@@ -20,7 +20,7 @@
 import { ActionNodesRuntime } from './actionNodesRuntime.js';
 import { questionReady } from './actionModel.js';
 import { planLiveLoop } from './actionLoopBot.js';
-import { ACT_ACTION } from './actionGraphCompiler.js';
+import { ACT_ACTION, WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
 import { applyRegionXpCostEffect, levelFromXP } from '../shared/procgen/xpFormulas.js';
 import { ResourceLedger } from '../resourceChannels/resourceLedger.js';
 
@@ -41,11 +41,13 @@ export function itemsAtLocations(rules, playerId = '1') {
  * @param {object} [opts]
  * @param {string} [opts.playerId='1']
  * @param {number} [opts.maxLoops=100]
+ * @param {boolean} [opts.told=false]  plan with the texts a mystery may show now (`runtime.toldModel()`), as the app does
+ * @param {(plan: object, runtime: object) => void} [opts.onPlan]  sees every plan when it is made
  * @returns {{reachedGoal: boolean, refused: object|null, loops: Array<{loop: number, kind: string, reason: string,
  *   lines: string[], entries: number, acts: string[], checks: string[], received: string[], attempt: string|null,
  *   manaLeft: number}>}}
  */
-export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
+export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100, told = false, onPlan = () => {} } = {}) {
     const p = String(playerId);
     const block = rules.action_nodes?.[p];
     if (!block) throw new Error('playLiveToGoal: not an ActionNodes world');
@@ -114,10 +116,12 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
         const maxMana = (block.loop?.mana ?? 0) + runtime.model.boons.reduce((m, b) => m + b.mana * (inventory[b.name] ?? 0), 0);
         mana = maxMana;
         const context = () => ({
-            model: runtime.model, inventory: { ...inventory }, checkedLocations: [...checked],
+            model: runtime.model, ...(told ? { toldModel: runtime.toldModel() } : {}),
+            inventory: { ...inventory }, checkedLocations: [...checked],
             regionXp: (id) => xp[id] ?? 0, maxMana, startRegion,
         });
         let plan = planLiveLoop(context());
+        onPlan(plan, runtime);
         const row = {
             loop, kind: plan.kind, reason: plan.reason, lines: [...plan.lines], entries: plan.path.length,
             acts: [], checks: [], received: [], attempt: null, manaLeft: 0, replans: 0,
@@ -139,6 +143,12 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100 } = {}) {
                     return { reachedGoal: false, refused: row.refused, loops };
                 }
                 if (entry.type === 'regionMove') { at = entry.destinationRegion; continue; }
+                if (entry.type === 'customAction' && entry.actionName === WAIT_ACTION) {
+                    // AN-TIME-2: a wait costs its own units, and the runtime moves its clock when it completes.
+                    mana -= Number(entry.params?.units) || 0;
+                    runtime.onActionCompleted({ actionName: WAIT_ACTION, regionName: entry.sourceRegion, params: entry.params, fromLoop: true });
+                    continue;
+                }
                 if (entry.type !== 'customAction' || entry.actionName !== ACT_ACTION) continue;
                 const nodeId = entry.params?.exit ?? entry.params?.nodeId ?? entry.sourceRegion;
                 at = nodeId;

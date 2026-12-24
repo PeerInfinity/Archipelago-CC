@@ -368,6 +368,7 @@ export function register(registrationApi) {
                     substrate: entry.substrate,
                     label: registryEntry?.label ?? entry.substrate ?? null,
                     manaEnabled: entry.world?.manaEnabled === true,
+                    loopModeMana: entry.world?.loopModeMana === true,
                     // ⛓ bulletml N5: the drain rate the payload names (Noiz2sa's
                     // priced regions), for the runtime cost planner's write-by-class
                     ...(typeof rate === 'number' && Number.isFinite(rate) && rate > 0

@@ -10,6 +10,7 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import { arrangeShuffledSpiral, buildRulesJson } from '../../procgenPipeline/procgenPipelineEngine.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
+import { openWaysFor } from '../../procgenCore/openWays.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import {
   LOOP_MODE_OVERRIDES,
@@ -43,7 +44,7 @@ function mazeWorld({ enableLoopMode, discoveryMode }) {
     growthParams: { substrateQuotas: { maze: 3 }, maxItemsPerRegion: 2, startSubstrate: 'maze' },
   });
   return buildRulesJson(grid, {
-    startCell, seed: 5, enableLoopMode, regionXpEffect: 'cost', completionConditionItem: 'victory',
+    startCell, seed: 5, enableLoopMode, openWaysFor, regionXpEffect: 'cost', completionConditionItem: 'victory',
     ...(discoveryMode ? { discoveryMode } : {}),
     procgenMetadata: { driver: 'discovery-mode-tests', stop_reason: stats.stopReason },
   });

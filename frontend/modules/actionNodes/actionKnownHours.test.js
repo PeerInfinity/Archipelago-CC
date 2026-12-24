@@ -29,7 +29,8 @@ import { compileActionGraph } from './actionGraphCompiler.js';
 import { MYSTERY_CASE_REFUSALS, boxOf, caseLogicOf, presentOf, toldBoonsOf } from './mysteryCaseLogic.js';
 import { NOT_NOW, SHOWN, toldOfBlock } from './knownHours.js';
 import { planPerform } from './nodePerformPlan.js';
-import { performNode, waitParamsOf } from './nodeClickAction.js';
+import { performNode, performable, waitParamsOf } from './nodeClickAction.js';
+import { nodeCardView } from './nodeCardOverlay.js';
 import { nodeCardModel } from './nodeCard.js';
 import { actionNodesPanelModel } from './actionNodesPanel.js';
 import { nodeStates } from './nodeStates.js';
@@ -78,7 +79,12 @@ const plan = (rt, nodeId, extra = {}) => planPerform(rt.model, {
     live: rt.liveViewState(), costs: rt.liveCosts(), at: nodeId, hidden: rt.hiddenByIndex(), ...extra,
 }, nodeId);
 const payloadOf = (rt, nodeId) => rt.payloads[nodeId];
-const panel = (rt, nodeId) => actionNodesPanelModel({ payload: payloadOf(rt, nodeId), runtime: rt, loopMode: true });
+const panel = (rt, nodeId) => {
+    const m = actionNodesPanelModel({ runtime: rt, view: nodeCardView({ runtime: rt }), loopMode: true, canDo: performable({ runtime: rt, gameState: () => null }) });
+    const line = m.lines.find((l) => l.id === nodeId);
+    const text = (cls) => line.text.find((t) => t.cls === cls)?.text ?? null;
+    return { window: text('window'), whyNot: text('why'), canAct: line.canAct };
+};
 const card = (rt, nodeId) => nodeCardModel({
     payload: payloadOf(rt, nodeId), state: rt.nodeStates().states[nodeId], model: rt.model, hidden: rt.hidden(nodeId),
 });
@@ -330,7 +336,8 @@ describe('(vi) a world with no learnt box is drawn exactly as before (every comm
             const rt = runtimeOf(rules);
             for (const id of rt.model.nodeIds) {
                 expect(rt.hidden(id), `${r.out} ${id}`).toBe(SHOWN);
-                const plain = nodeStates(rt.model, rt.liveViewState(), { costs: rt.liveCosts() })[id];
+                // AN-REVEAL-1: the texts of a mystery name no paper not held (`toldModel`; the model itself elsewhere).
+                const plain = nodeStates(rt.toldModel(), rt.liveViewState(), { costs: rt.liveCosts() })[id];
                 expect(rt.nodeStates().states[id], `${r.out} ${id}`).toEqual(plain);
                 const payload = rt.payloads[id];
                 expect(nodeCardModel({ payload, state: plain, model: rt.model, hidden: rt.hidden(id) }))

@@ -97,6 +97,7 @@ import {
 import { LOCK_SIDES, MECHANISM_TEXTS, brushObstacles } from './mazeMechanisms.js';
 import { PLACES_LABEL, RULE_LOCK_FORM_TEXTS, RULE_LOCK_TOOL, placesChoices, stillPlaced } from './mazeLabRuleLockTools.js';
 import { RULE_LOCK_KINDS, RULE_LOCK_TEXTS } from './mazeRuleLocks.js';
+import { partsAsChildren } from './mazeRuleParts.js';
 import { itemChoicesOf, nameWithId } from './mazeLabNames.js';
 import {
     HAND_RULE_KINDS, handRuleDownloadNote, handRuleShapeErrors, handRuleStampKey, handRulesOf, stampHandRules,
@@ -238,7 +239,7 @@ import { goneRoomLabel, goneWithEditsText } from '../procgenCore/setRoomTexts.js
 import { SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
 
 import {
-    createMazeSetAdapter, createSetSession, emptyMazeOverlay, setRecord, viewOnlyRefusal,
+    createMazeSetAdapter, createSetSession, emptyMazeOverlay, placedItemsSince, setRecord, viewOnlyRefusal,
 } from './mazeSetAdapter.js';
 import { readBundle } from '../presets/documentBundle.js';
 import { rulesJsonSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
@@ -565,6 +566,8 @@ export function main() {
     /** ⛓ …and how that room goes along when the set changes around it (`setRoomFollow.js`); null with no room open. */
     let setRoomFollow = null;
     let setRoomSess = null;
+    /** ⛓ lab-placed-items — the items that room was opened with, for the CLOSE's report (`placedItemsSince`). */
+    let setRoomItems = null;
     let setRoomTool = null;
     /**
      * ⛓ F3 lab-maze-exits-entry-gates — **THE OPEN ROOM'S OWN LIFETIME**, retired when the room closes or is dropped.
@@ -2988,7 +2991,7 @@ export function main() {
      * through here, and only the set editor's CLOSE button says `closed` (after its fold worked): a host saves on that.
      */
     const discardSetRoom = ({ closed = false, leftOut = [] } = {}) => {
-        if (setRoomIndex !== null) opening.roomEnded({ closed, leftOut });
+        if (setRoomIndex !== null) opening.roomEnded({ closed, leftOut, placed: placedItemsSince(setRoomItems, setRoomSess.record()) });
         setRoomTool?.destroy();
         setRoomTool = null;
         if (setRoomLt?.alive()) setRoomLt.retire('the set room closed');
@@ -3284,6 +3287,7 @@ export function main() {
          */
         const viewOnly = viewOnlyRefusal(entry, index);
         const roomAdapter = viewOnly ? viewOnlyEditAdapter(setRoomEditAdapter, viewOnly) : setRoomEditAdapter;
+        setRoomItems = new Map(world.items);
         setRoomSess = createEditSession(roomAdapter, world, {
             base: roomBaseTag(library, local, entry),
         });
@@ -4460,11 +4464,12 @@ export function main() {
      * ⛓ FULL CHECK (S16): the hand-rule worker with `{ignoreStamps: true}` (the export has no clock). Its room's verdict is
      * STAMPED into the room (`stampHandRules`, ONE `replace-room`), so the export trusts it (`trustedStampOf`) while the
      * room is unchanged. ⛔ A room that changed while the check ran is not stamped (its key no longer matches).
+     * ⛓ lab-and-or-args: the room is stamped as the export reads it (`partsAsChildren`), or the export would never trust it.
      */
     const fullCheck = (room) => {
         if (handFull.has(room) || heldWorld || !setSession) return;
         const record = setSession.record();
-        const payload = handPayloadOf(room);
+        const payload = partsAsChildren(handPayloadOf(room));
         if (!payload) return;
         const key = handRuleStampKey(payload);
         const run = runHandRuleCheck(record, FULL_CHECK_OPTIONS, { workerUrl: HAND_WORKER_URL() });
@@ -4475,7 +4480,7 @@ export function main() {
             if (handFull.get(room) !== run || answer?.cancelled) return;
             handFull.delete(room);
             const verdict = answer?.error || answer?.refused ? null : roomVerdictOf(answer, room);
-            const now = handPayloadOf(room);
+            const now = partsAsChildren(handPayloadOf(room));
             if (answer?.error || answer?.refused) {
                 say(`⛔ Full check of room ${room}: ${answer.error ?? `the export refuses this set — ${answer.refused}`}`, true);
             } else if (!verdict || !now || handRuleStampKey(now) !== key) {

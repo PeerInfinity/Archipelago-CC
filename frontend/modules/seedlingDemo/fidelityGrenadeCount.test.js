@@ -1,9 +1,9 @@
 /**
- * ⛓ SEEDLING FIDELITY GRENADECOUNT (`CONTACT_FIDELITY.placedGrenadeLeavesCount`, OFF) — a placed grenade leaves the
+ * ⛓ SEEDLING FIDELITY GRENADECOUNT (`CONTACT_FIDELITY.placedGrenadeLeavesCount`, ON) — a placed grenade leaves the
  * kill-lock count when its body is REMOVED, not when it blasts.
  *
  * Rows:
- *   - the key: OFF, last, its env name in the solver's table;
+ *   - the key: ON, its env name in the solver's table;
  *   - the game (`fixtures/grenadecount-witness/`, `probe-seedling-grenadecount.mjs --record`): the lock is shut while the
  *     grenade is the last counted body, and opens one lock fade after the last counted body's REMOVAL;
  *   - the model ON is the game at every tick of every witness (the long tapes end in the next room); OFF it is the
@@ -60,8 +60,8 @@ const passes = (stream) => {
 };
 
 describe('fidelity GRENADECOUNT — the key', () => {
-    it('ships OFF, before `fallHoldsHitTimer`, and its env name is in the solver\'s table (sorted, unique)', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(globalThis.process?.env?.[ENV] === '1');
+    it('ships ON, before `fallHoldsHitTimer`, and its env name is in the solver\'s table (sorted, unique)', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(globalThis.process?.env?.[ENV] !== '0');
         expect(CONTACT_FIDELITY_KEYS.at(-3)).toBe(KEY);
         expect(SOLVER_ENV_NAMES).toContain(ENV);
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);

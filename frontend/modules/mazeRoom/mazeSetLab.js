@@ -1117,6 +1117,7 @@ const withWorldRoomNumbers = (record, parts) => partSpans(record, parts).map(({ 
  * the world's own links counted as ways into its rooms. REPORT, the world's rules and the all-maze download all derive
  * through it. `noted` adds REPORT's lines to a compile report; the all-maze download leaves them out, because the lab's
  * message there counts `maze_notes` and explains them as doors on one tile. The door lists read no rule and don't need it.
+ * The rules come with And and Or parts under `children` (`deriveAtlasOf` reads through `derivationViewOf`); the gates read no rule of the room itself.
  */
 const gatedParts = (record, parts) => {
     const notes = [];

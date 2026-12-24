@@ -73,12 +73,12 @@ async function readPreset(path = PRESET_RULES) {
 }
 
 /** Load the preset; wait for the runtime and loop mode (the preset carries loop_costs). */
-async function loadExample(tc, path = PRESET_RULES) {
+export async function loadExample(tc, path = PRESET_RULES) {
     await tc.loadRulesFromFile(path);
     return holdsWorld(tc);
 }
 
-async function holdsWorld(tc) {
+export async function holdsWorld(tc) {
     await tc.stateManager.pingWorker('after-rules-load', 3000);
     const ok = await tc.pollForCondition(
         () => runtime().isLoaded() && gs()?.isLoopModeActive === true,
@@ -88,7 +88,7 @@ async function holdsWorld(tc) {
 }
 
 /** Stop the queue, empty it, start a fresh loop at full speed. Returns a restore function. */
-function freshQueue() {
+export function freshQueue() {
     const ls = loopStateSingleton;
     const saved = {
         instant: ls.instantMode, autoRestart: ls.autoRestartQueue, noReset: gs().noManaDepletionReset,
@@ -171,7 +171,7 @@ function routeFrom(block, steps) {
     return [block.start, ...steps];
 }
 
-async function runQueue(tc, label, timeoutMs = 15000) {
+export async function runQueue(tc, label, timeoutMs = 15000) {
     loopStateSingleton.startProcessing();
     const done = await tc.pollForCondition(
         () => !loopStateSingleton.isProcessing,
@@ -665,7 +665,7 @@ async function nodeStatesRow(tc) {
 // ─── 10. The node card on the Region Graph (AN-3a) ─────────────────────────
 
 const OTHER_PRESET = './presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json';
-const cyOf = () => document.querySelector('.region-graph-panel-container div[id^="cy-"]')?._cyreg?.cy ?? null;
+export const cyOf = () => document.querySelector('.region-graph-panel-container div[id^="cy-"]')?._cyreg?.cy ?? null;
 const cards = () => [...document.querySelectorAll('.region-graph-overlay-container .an-node-card')];
 const cardOf = (id) => cards().find((c) => c.dataset.nodeId === id) ?? null;
 const textOf = (el) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -1192,7 +1192,7 @@ async function loadFixture(tc, file, extra = {}) {
 }
 
 /** Remove every saved history of `graphId` (any seed, any slot; v2 and the legacy v1 family). */
-function clearHistoryOf(graphId) {
+export function clearHistoryOf(graphId) {
     try {
         for (const k of Object.keys(localStorage)) {
             if (HISTORY_STORAGE_PREFIXES.some((prefix) => k.startsWith(`${prefix}${graphId}:`))) localStorage.removeItem(k);
@@ -1367,7 +1367,7 @@ async function completedBeforeRow(tc) {
         tc.reportCondition(`loop 2: ${graph.nodes.walk.name}'s card shows "${tag}" (${textOf(cardOf('walk'))})`, !!marked);
         const others = cards().filter((c) => c.dataset.nodeId !== 'walk' && c.querySelector('.an-card__completed-before'));
         tc.assertEqual('loop 2: no other card is marked', 0, others.length);
-        const panel = actionNodesPanelModel({ payload: payloads.walk, runtime: runtime(), loopMode: true });
+        const panel = actionNodesPanelModel({ runtime: runtime(), view: nodeCardView({ runtime: runtime() }), loopMode: true });
         tc.assertEqual('the panel lists the set, each entry tagged with its loop',
             JSON.stringify([`${graph.nodes.walk.name} · loop 1`]), JSON.stringify(panel.completedBefore.map((c) => c.text)));
         tc.assertEqual('pure == live: the panel\'s list is the runtime\'s', JSON.stringify(runtime().completedBefore()),
@@ -1463,7 +1463,7 @@ async function loopRecordRow(tc) {
         tc.assertEqual(`the box's height is capped (${Math.round(h)} px ≤ ${RECORD_BOX_MAX_PX} px; it scrolls inside)`, true, h > 0 && h <= RECORD_BOX_MAX_PX + 1);
         tc.assertEqual('no other card opened a box', 0, cards().filter((c) => c.dataset.nodeId !== B && c.querySelector('.an-card__loop-record')).length);
         // The panel: the same view, and the entry tagged with the latest loop.
-        const panel = actionNodesPanelModel({ payload: payloads[B], runtime: runtime(), loopMode: true });
+        const panel = actionNodesPanelModel({ runtime: runtime(), view: nodeCardView({ runtime: runtime() }), loopMode: true });
         tc.assertEqual('pure == live: the panel\'s record of B is the card\'s', JSON.stringify(want), JSON.stringify(panel.loopRecords?.[B] ?? null));
         const before = JSON.stringify(runtime().loopRecordOf(B));
 
@@ -1607,15 +1607,16 @@ async function sameMondayClock(tc) {
         tc.assertEqual('the pool is the graph\'s loop.mana (the day), not the default', day, gs().getMaxMana());
         tc.assertEqual('the pool is full at the loop\'s start', day, gs().getCurrentMana());
         tc.assertEqual('the Time line at the loop\'s start', line(0), timeLine());
-        // The item gate: a visit whose paper is not held is refused by the start gate, naming the paper's stat. One hop
+        // The item gate: a visit whose paper is not held is refused by the start gate, which says a
+        // paper is missing and not which (AN-REVEAL-1; the preset has discovery mode on). One hop
         // from the start, so no same-day `after` refuses it first.
         const [gatedId, gatedPayload] = Object.entries(payloads).find(([id, p]) => p.kind === 'check'
             && Object.keys(p.requires?.stats ?? {}).length && hopsBetween(payloads, block.start, id).length === 1);
         const statName = block.stats[Object.keys(gatedPayload.requires.stats)[0]].name;
         const g = runtime().gate({ type: 'customAction', actionName: 'act', sourceRegion: gatedId, params: { nodeId: gatedId } });
         tc.log(`gate ${gatedId}: ${JSON.stringify(g)}`);
-        tc.assertEqual(`the gate refuses ${gatedPayload.name}, naming "${statName}"`, true,
-            g.ok === false && (g.reason ?? '').includes(statName));
+        tc.assertEqual('the gate refuses a visit whose paper is not held: "needs a paper", the paper not named', true,
+            g.ok === false && g.reason === 'needs a paper' && !g.reason.includes(statName));
         // One visit from the start: the clock moves by its time and the pool pays it (no region-XP discount).
         const [visitId, visit] = Object.entries(payloads).find(([id, p]) => p.kind === 'check'
             && !Object.keys(p.requires?.stats ?? {}).length && hopsBetween(payloads, block.start, id).length === 1);
@@ -1679,7 +1680,7 @@ const ROWS = [
     ['an-time-loop-record', 'ActionNodes time: what led to a completion, in its first and its latest loop',
         'AN-TIME-3 over the harbour fixture: loop 1 performs A then B (after a wait), loop 2 B again; B\'s first record is loop 1\'s [A, wait, B] and its latest loop 2\'s [wait, B] (pure == live against the planned queue); the card\'s tag opens a height-capped box listing both, the same as the panel\'s; a reload keeps the record; a v1 save loads (its set, no records) and is left untouched.', loopRecordRow],
     ['an-same-monday-clock', 'ActionNodes time: The Same Monday preset loads with its day as the pool and the clock line',
-        'AN-TIME-4: loads the committed timed preset: the pool is the graph\'s loop.mana (3 h, not 100), the Resources Time line reads the clock at the start, the start gate refuses a visit whose paper is not held (naming it), and one visit moves the clock and the pool by its time.', sameMondayClock],
+        'AN-TIME-4: loads the committed timed preset: the pool is the graph\'s loop.mana (3 h, not 100), the Resources Time line reads the clock at the start, the start gate refuses a visit whose paper is not held ("needs a paper", not which), and one visit moves the clock and the pool by its time.', sameMondayClock],
 ];
 
 for (const [id, name, description, testFunction] of ROWS) {

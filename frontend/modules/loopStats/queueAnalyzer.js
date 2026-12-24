@@ -11,6 +11,7 @@ import {
   truncateDescription,
   analyzeQueue,
 } from '../shared/queueAnalysis.js';
+import { toldAnalysis } from './toldAnalysis.js';
 import {
   DEFAULT_REGION_COST,
   DEFAULT_LOCATION_COST,
@@ -89,7 +90,7 @@ export class QueueAnalyzer {
    * @returns {Object} Analysis result
    */
   analyze(actionQueue, loopState, gameState) {
-    const analysis = analyzeQueue(actionQueue, loopState, gameState);
+    const analysis = toldAnalysis(analyzeQueue(actionQueue, loopState, gameState), actionQueue);
 
     // Cache current analysis
     this.currentAnalysis = analysis;

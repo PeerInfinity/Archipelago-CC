@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { withDeclineIdleReask } from './declineIdleReask.js';
-import { budgetedAnswer, totemAsks, totemRig } from './declineIdleReaskRig.js';
+import { outOfWork, withDeclineIdleReask } from './declineIdleReask.js';
+import { budgetedAnswer, l75ExitAsk, totemAsks, totemRig } from './declineIdleReaskRig.js';
 import { withHeldRetryContinue } from './heldRetryContinue.js';
 // ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
 // and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
@@ -87,4 +87,27 @@ describe('⛓ the recorded refusals', () => {
         expect(on.rig.solver.planning).toBe(false);
         expect(on.rig.reArrivals).toHaveLength(1);
     });
+
+    it('L75\'s exit ask that stopped a whole game: OFF out of work and failed by name; ON solves hitless at +8', () => {
+        const { ask, goal } = l75ExitAsk();
+        // today's defaults (the wrapper of the rows above is theirs alone)
+        const drive = (enabled) => withDeclineIdleReask(enabled, () => {
+            const answers = [];
+            const rig = totemRig({ ask, goal, levelSource, idle: ask.idleTicks, answer: (request) => {
+                const a = budgetedAnswer(request, levelSource);
+                answers.push(a.result);
+                return a;
+            } });
+            return { rig, answers, out: rig.settle() };
+        });
+        const off = drive(false);
+        expect(off.answers.every((a) => outOfWork(a))).toBe(true);
+        expect(off.out.failed).toMatch(/ran out of 640, then 2560 work units/);
+        const on = drive(true);
+        expect(on.rig.asked().map((a) => a.ticks - on.rig.start)).toEqual([...off.answers.map(() => 0), 8]);
+        expect(on.answers.at(-1)).toMatchObject({ ok: true, plan: { modelHits: { hits: 0, deaths: 0 } } });
+        expect(on.rig.solver.planning).toBe(true);
+        expect(on.rig.reArrivals).toEqual([]);
+        expect(on.rig.solver.stats.idleReasks[0]).toMatchObject({ kind: 'fresh', unheld: ask.idleTicks, end: 'solved' });
+    }, SLOW);
 });

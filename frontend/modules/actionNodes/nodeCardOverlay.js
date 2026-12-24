@@ -61,7 +61,8 @@ export function nodeCardView({ runtime, loopState = () => null, loopMode = () =>
     const { states, basis } = runtime.nodeStates({ running, queue, isDiscovered });
     return {
         loaded: true,
-        model: runtime.model,
+        model: runtime.toldModel?.() ?? runtime.model,
+        needKind: (id) => runtime.needKindOf?.(id) ?? null,
         payloads: runtime.payloads,
         states,
         basis,

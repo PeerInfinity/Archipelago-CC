@@ -17004,7 +17004,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 30
         }
       },
       "level_0__r6c5": {
@@ -17055,7 +17057,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 9
         }
       },
       "level_2": {
@@ -17109,7 +17113,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 6
         }
       },
       "level_3__r0c4": {
@@ -17836,7 +17842,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 10
         }
       },
       "level_3__r4c0": {
@@ -18007,7 +18015,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 10
         }
       },
       "level_5__r1c1": {
@@ -18275,7 +18285,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 8
         }
       },
       "level_5__r1c5": {
@@ -18333,7 +18345,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 14
         }
       },
       "level_7": {
@@ -18387,7 +18401,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 13
         }
       },
       "level_8": {
@@ -19073,7 +19089,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 13
         }
       },
       "level_9": {
@@ -19127,7 +19145,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 10
         }
       },
       "level_10": {
@@ -19188,7 +19208,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 5
         }
       },
       "level_11__r0c2": {
@@ -19418,7 +19440,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 5
         }
       },
       "level_11__r4c2": {
@@ -22288,7 +22312,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 102
         }
       },
       "level_12__r0c37": {
@@ -22377,7 +22403,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 11
         }
       },
       "level_14": {
@@ -22431,7 +22459,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 13
         }
       },
       "level_15__r1c5": {
@@ -23201,7 +23231,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 10
         }
       },
       "level_15__r1c9": {
@@ -24083,7 +24115,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 32
         }
       },
       "level_16__r1c9": {
@@ -24168,7 +24202,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 8
         }
       },
       "level_18__r1c1": {
@@ -24372,7 +24408,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 16
         }
       },
       "level_18__r7c10": {
@@ -24611,7 +24649,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 22
         }
       },
       "level_19__r1c5": {
@@ -24928,7 +24968,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 17
         }
       },
       "level_20__r1c12": {
@@ -25005,7 +25047,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 10
         }
       },
       "level_22__r0c6": {
@@ -25251,7 +25295,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 16
         }
       },
       "level_22__r8c0": {
@@ -25309,7 +25355,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 4
         }
       },
       "level_24": {
@@ -25447,7 +25495,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 8
         }
       },
       "level_25__r2c7": {
@@ -25728,7 +25778,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 13
         }
       },
       "level_25__r3c2": {
@@ -25968,7 +26020,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 22
         }
       },
       "level_26__r13c8": {
@@ -26026,7 +26080,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 13
         }
       },
       "level_28__r0c6": {
@@ -26767,7 +26823,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 29
         }
       },
       "level_28__r1c18": {
@@ -27012,7 +27070,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 23
         }
       },
       "level_29__r5c0": {
@@ -27753,7 +27813,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 28
         }
       },
       "level_30__r2c10": {
@@ -27946,7 +28008,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 40
         }
       },
       "level_31__r24c10": {
@@ -28105,7 +28169,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 9
         }
       },
       "level_33": {
@@ -28144,7 +28210,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 3
         }
       },
       "level_34": {
@@ -28248,7 +28316,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 17
         }
       },
       "level_35": {
@@ -28287,7 +28357,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 8
         }
       },
       "level_36": {
@@ -28364,7 +28436,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 8
         }
       },
       "level_37__r0c18": {
@@ -30478,7 +30552,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 44
         }
       },
       "level_37__r5c33": {
@@ -30980,7 +31056,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 23
         }
       },
       "level_38__r8c9": {
@@ -32971,7 +33049,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 44
         }
       },
       "level_39__r2c11": {
@@ -45611,7 +45691,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 105
         }
       },
       "level_40__r4c4": {
@@ -46789,7 +46871,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 24
         }
       },
       "level_41__r4c15": {
@@ -46843,7 +46927,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 28
         }
       },
       "level_43__r3c8": {
@@ -47126,7 +47212,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 29
         }
       },
       "level_43__r8c7": {
@@ -47553,7 +47641,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 13
         }
       },
       "level_44__r4c2": {
@@ -48313,7 +48403,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 19
         }
       },
       "level_46__r0c11": {
@@ -51867,7 +51959,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 38
         }
       },
       "level_46__r1c26": {
@@ -55492,7 +55586,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 34
         }
       },
       "level_48__r2c10": {
@@ -55945,7 +56041,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 29
         }
       },
       "level_48__r4c3": {
@@ -56039,7 +56137,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 8
         }
       },
       "level_50": {
@@ -56093,7 +56193,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 20
         }
       },
       "level_51__r3c10": {
@@ -56543,7 +56645,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 27
         }
       },
       "level_51__r14c6": {
@@ -56765,7 +56869,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 18
         }
       },
       "level_52__r2c2": {
@@ -57441,7 +57547,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 31
         }
       },
       "level_53__r9c10": {
@@ -59387,7 +59495,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 30
         }
       },
       "level_54__r18c15": {
@@ -59478,7 +59588,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 5
         }
       },
       "level_56": {
@@ -59632,7 +59744,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 12
         }
       },
       "level_57": {
@@ -60364,7 +60478,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 8
         }
       },
       "level_58__r1c4": {
@@ -60680,7 +60796,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 8
         }
       },
       "level_58__r3c3": {
@@ -60776,7 +60894,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 23
         }
       },
       "level_60__r5c0": {
@@ -61193,7 +61313,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 10
         }
       },
       "level_60__r5c9": {
@@ -61465,7 +61587,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 33
         }
       },
       "level_61__r0c10": {
@@ -61829,7 +61953,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 25
         }
       },
       "level_63__r0c1": {
@@ -63046,7 +63172,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 42
         }
       },
       "level_63__r6c9": {
@@ -63104,7 +63232,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 7
         }
       },
       "level_65__r0c2": {
@@ -63939,7 +64069,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 21
         }
       },
       "level_65__r0c8": {
@@ -64146,7 +64278,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 10
         }
       },
       "level_66__r9c8": {
@@ -64569,7 +64703,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 26
         }
       },
       "level_67__r6c11": {
@@ -64824,7 +64960,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 4
         }
       },
       "level_68__r3c1": {
@@ -64913,7 +65051,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 6
         }
       },
       "level_70": {
@@ -65006,7 +65146,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 4
         }
       },
       "level_71__r0c6": {
@@ -66250,7 +66392,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 35
         }
       },
       "level_71__r6c16": {
@@ -67802,7 +67946,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 27
         }
       },
       "level_72__r2c10": {
@@ -68423,7 +68569,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 11
         }
       },
       "level_73__r2c3": {
@@ -69361,7 +69509,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 22
         }
       },
       "level_74__r2c2": {
@@ -70245,7 +70395,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 14
         }
       },
       "level_75__r3c3": {
@@ -70311,7 +70463,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 43
         }
       },
       "level_77__r2c0": {
@@ -72228,7 +72382,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 23
         }
       },
       "level_77__r15c6": {
@@ -75141,7 +75297,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 15
         }
       },
       "level_78__r0c16": {
@@ -75761,7 +75919,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 14
         }
       },
       "level_79__r8c4": {
@@ -77612,7 +77772,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 11
         }
       },
       "level_80__r6c5": {
@@ -79272,7 +79434,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 18
         }
       },
       "level_83": {
@@ -79326,7 +79490,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 3
         }
       },
       "level_84__r0c0": {
@@ -79590,7 +79756,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 6
         }
       },
       "level_84__r2c4": {
@@ -79637,7 +79805,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 3
         }
       },
       "level_86": {
@@ -79683,7 +79853,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 4
         }
       },
       "level_87__r1c3": {
@@ -80535,7 +80707,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 43
         }
       },
       "level_87__r0c23": {
@@ -80634,7 +80808,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 27
         }
       },
       "level_89__r1c10": {
@@ -81255,7 +81431,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 25
         }
       },
       "level_89__r1c15": {
@@ -81346,7 +81524,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 6
         }
       },
       "level_91": {
@@ -81492,7 +81672,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 20
         }
       },
       "level_92__r1c7": {
@@ -82490,7 +82672,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 23
         }
       },
       "level_92__r3c12": {
@@ -83096,7 +83280,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 12
         }
       },
       "level_93__r10c7": {
@@ -83170,7 +83356,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 21
         }
       },
       "level_94__r3c4": {
@@ -83206,7 +83394,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 4
         }
       },
       "level_95": {
@@ -83369,7 +83559,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 45
         }
       },
       "level_96": {
@@ -83467,7 +83659,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 2
         }
       },
       "level_97": {
@@ -83521,7 +83715,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 3
         }
       },
       "level_98__r3c3": {
@@ -83879,7 +84075,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 13
         }
       },
       "level_99__r2c4": {
@@ -84265,7 +84463,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 6
         }
       },
       "level_99__r7c5": {
@@ -84795,7 +84995,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 24
         }
       },
       "level_100__r4c10": {
@@ -85188,7 +85390,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 47
         }
       },
       "level_101__r4c2": {
@@ -85314,7 +85518,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 4
         }
       },
       "level_102__r5c9": {
@@ -85372,7 +85578,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 40
         }
       },
       "level_104": {
@@ -85426,7 +85634,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 22
         }
       },
       "level_105": {
@@ -85480,7 +85690,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 26
         }
       },
       "level_106": {
@@ -85541,7 +85753,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 23
         }
       },
       "level_107": {
@@ -85595,7 +85809,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 28
         }
       },
       "level_108__r2c0": {
@@ -85947,7 +86163,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 9
         }
       },
       "level_108__r5c8": {
@@ -86024,7 +86242,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 14
         }
       },
       "level_110": {
@@ -86063,7 +86283,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 8
         }
       },
       "level_111": {
@@ -86395,7 +86617,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 25
         }
       },
       "level_112__r0c7": {
@@ -86829,7 +87053,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 19
         }
       },
       "level_112__r2c2": {
@@ -87083,7 +87309,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 15
         }
       },
       "level_114": {
@@ -87144,7 +87372,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 7
         }
       },
       "level_115__r4c4": {
@@ -87486,7 +87716,9 @@
           "origin": {
             "x": 0,
             "y": 0
-          }
+          },
+          "loopModeMana": true,
+          "longestShortestPath": 10
         }
       },
       "level_115__r9c4": {

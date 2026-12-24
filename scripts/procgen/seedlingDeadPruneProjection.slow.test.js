@@ -132,7 +132,9 @@ describe('the dead prune leaves the maze projection as it was', () => {
         const sealed = [...moved].filter(([, f]) => f.has('entry_gates')).map(([k]) => k);
         expect(sealed).toEqual(['level_58']);
         expect(gatesOf(is.level_58).filter((g) => !gatesOf(mutant.level_58).includes(g))).toEqual(['{5,1,N}']);
-        expect([...moved.values()].flatMap((f) => [...f]).filter((f) => !['entrance', 'entry_gates'].includes(f))).toEqual([]);
+        // seedling-maze-mana1: a room's step count counts the entrance as an exit, so it moves where the entrance moved, and only there
+        expect([...moved].filter(([, f]) => f.has('longestShortestPath') && !f.has('entrance')).map(([k]) => k)).toEqual([]);
+        expect([...moved.values()].flatMap((f) => [...f]).filter((f) => !['entrance', 'entry_gates', 'longestShortestPath'].includes(f))).toEqual([]);
     }, 900_000);
 
     it('(1) MUTANT (b): a member the projection test keeps, pruned anyway, moves its level\'s rooms', async () => {

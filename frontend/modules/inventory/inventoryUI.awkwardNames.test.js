@@ -29,6 +29,7 @@ vi.mock('./index.js', () => ({ getDispatcher: () => null, getModuleEventBus: () 
 vi.mock('../../app/core/settingsManager.js', () => ({ default: { getSetting: async (_k, d) => d } }));
 
 const { InventoryUI } = await import('./inventoryUI.js');
+const { setNameGate } = await import('../discovery/nameGate.js');
 
 let restore;
 /** The panel's skeleton with the REAL render path: `createItemDiv` for each name, then `updateDisplay`. */
@@ -108,5 +109,35 @@ describe('Inventory panel: item names that are not CSS-safe (sdc-client-cleanups
     const heading = root.querySelector('#inventory-groups .inventory-group h3');
     expect(heading.textContent).toBe('<b>Bold</b> "Group"');
     expect(heading.children).toHaveLength(0);
+  });
+});
+
+describe('Inventory panel: an event item the world keeps back (AN-REVEAL-1)', () => {
+  afterEach(() => { setNameGate(null); restore?.(); });
+
+  it('reads as the gate tells it, each on its own line; its name comes when the gate lets it go', () => {
+    const { ui, root } = panel([]);
+    const items = root.querySelector('.inventory-items');
+    ui.itemData = {
+      'Solved: A': { name: 'Solved: A', event: true },
+      'Solved: B': { name: 'Solved: B', event: true },
+      Paper: { name: 'Paper' },
+    };
+    const held = new Set(Object.keys(ui.itemData));
+    setNameGate({ isOn: () => true, itemText: (n) => (held.has(n) ? 'a question solved' : n) });
+    for (const n of Object.keys(ui.itemData)) ui.createItemDiv(items, n);
+    ui.tellEventNames();
+    ui.updateDisplay();
+    const texts = () => buttons(root).map((b) => [b.dataset.item, b.textContent, b.title]);
+    // A plain item keeps its name: only events ask the gate here.
+    expect(texts()).toEqual([
+      ['Solved: A', 'a question solved', 'a question solved'],
+      ['Solved: B', 'a question solved', 'a question solved'],
+      ['Paper', 'Paper', 'Paper'],
+    ]);
+    held.delete('Solved: B');
+    ui.tellEventNames();
+    expect(texts()[1]).toEqual(['Solved: B', 'Solved: B', 'Solved: B']);
+    expect(texts()[0][1]).toBe('a question solved');
   });
 });

@@ -67,6 +67,7 @@ import { captureExtract, captureSerialize, carryHandRules, withHandRuleCount } f
 import { COPY_MARKER, NATIVE_MARKER, viewOnlySentence } from './mazeDerivedCopy.js';
 import { newMechanismProblem, openedMechanismProblems } from './mazeMechanisms.js';
 import { strikeFeatureProblem } from './mazeStrikeFeatures.js';
+import { partsAsChildren } from './mazeRuleParts.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import {
     LINK_ONE_WAY_DEFAULT, assertOverlay, deriveAtlasOf, emptyMazeOverlay, exitRuleKey,
@@ -750,7 +751,7 @@ function setAccessRule(record, { room, target, rule, path = null }, deps) {
     const before = rooms[String(room)] ?? {};
     const rules = { ...(before.rules ?? {}) };
     rules[target] = path === null || path.length === 0
-        ? rule
+        ? partsAsChildren(rule)
         : replaceRuleAt(rules[target], path, rule);
     rooms[String(room)] = { ...before, rules };
     const overlay = { ...record.overlay, rooms };
@@ -955,6 +956,18 @@ export function closeRoomSession(setSession, roomSession, room, { capture = null
             + `session was REFUSED — ${result.description}`);
     }
     return result;
+}
+
+/**
+ * ⛓ lab-placed-items — the tiles whose item is not the one the room was opened with (`opened`, a copy of its world's `items`), and
+ * the item that lies there: `[{tile, id}]`. The saved room keeps where items lie, not which, so the CLOSE's report says it
+ * (`labOpening`'s `placed`). ⛔ By the item, not by the edits: undone, or moved away and back, is nothing.
+ */
+export function placedItemsSince(opened, world) {
+    return [...world.items].filter(([cell, id]) => opened.get(cell) !== id).map(([cell, id]) => {
+        const [tx, ty] = cell.split(',').map(Number);
+        return { tile: { tx, ty }, id };
+    });
 }
 
 /** Fold an op list onto a record without opening a session. */

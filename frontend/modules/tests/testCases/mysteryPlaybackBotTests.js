@@ -15,6 +15,7 @@ import { getActivePanel } from '../../playbackBot/index.js';
 import { restoringBotInstant } from '../botInstantRestore.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import { openWaysFor } from '../../procgenCore/openWays.js';
 import { generateLoopCosts } from '../../shared/procgen/loopCostGenerator.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import panelManager from '../../../app/core/panelManager.js';
@@ -201,7 +202,8 @@ async function loopMode(testController, seen) {
     // The same world in loop mode, as the pipeline's loop-mode build writes it (`buildRulesJson` with
     // `enableLoopMode`): `manaEnabled` on every region's payload, and the `loop_costs` block.
     for (const sidecar of Object.values(rulesJson.preset_sidecars['1'])) sidecar.playable_payload.manaEnabled = true;
-    const block = generateLoopCosts({ rulesJson, sphereLog: rulesJson.sphere_log, playerId: '1', sourceFileName: 'mysteryPlaybackBotLoop' });
+    const plan = { rulesJson, sphereLog: rulesJson.sphere_log, playerId: '1' };
+    const block = generateLoopCosts({ ...plan, sourceFileName: 'mysteryPlaybackBotLoop', preparePlanner: openWaysFor(plan) });
     delete block.generatedAt;
     rulesJson.loop_costs = { 1: block };
     const sphereLocations = await loadWorld(testController, rulesJson, 'mysteryPlaybackBotLoop');

@@ -22,6 +22,7 @@ import '../../frontend/modules/noiz2saSubstrate/noiz2saSubstrateLibrary.js';
 import {
     arrangeShuffledSpiral, buildRulesJson, getRegionExits, getRegionEntrance,
 } from '../../frontend/modules/procgenPipeline/procgenPipelineEngine.js';
+import { openWaysFor } from '../../frontend/modules/procgenCore/openWays.js';
 import { substrateRegistry } from '../../frontend/modules/shared/procgen/substrateRegistry.js';
 import {
     SPIRAL_STEPS, newSpiralEnvelope, runSpiralStep, runSpiralToStep,
@@ -97,6 +98,7 @@ function monolith({ config, compileIn }) {
         startCell,
         seed: compileIn.seed,
         enableLoopMode: !!compileIn.enableLoopMode,
+        openWaysFor,
         regionXpEffect: compileIn.regionXpEffect ?? 'cost',
         completionConditionItem: goalItem,
         procgenMetadata: { driver: 'shuffled-spiral', stop_reason: stats.stopReason },

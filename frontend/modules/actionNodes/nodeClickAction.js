@@ -31,7 +31,8 @@ import { BUILT_IN_IDS, clickActionsChanged, getClickAction, registerClickAction 
 import { ACT_ACTION } from './actionGraphCompiler.js';
 import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
 import { formatClock } from './actionModel.js';
-import { planPerform } from './nodePerformPlan.js';
+import { NODE_STATES } from './nodeStates.js';
+import { planPerform, wayIn } from './nodePerformPlan.js';
 import { asksTheRoute, routeDialogOf, showRouteDialog } from './routeDialog.js';
 import { ROUTE_ACCEPT } from './regionWords.js';
 
@@ -78,24 +79,11 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
         return _last;
     };
     if (!runtime?.isLoaded?.()) return done({ ok: false, code: 'no-world', text: 'no ActionNodes world is loaded' });
-    const queue = loopMode ? (deps.loopState?.()?.getActionQueue?.() ?? []) : [];
-    const here = gs?.getCurrentRegion?.() ?? null;
-    const at = loopMode ? (gs.getLastRegionInPath?.() ?? here) : here;
-    const plan = planPerform(runtime.model, {
-        live: runtime.liveViewState(),
-        queue,
-        costs: runtime.liveCosts(),
-        isDiscovered: deps.isDiscovered ?? (() => true),
-        at,
-        startRegions: gs?.startRegions ?? [],
-        unit: runtime.poolUnit?.() ?? '',
-        // AN-HOURS-1: what the case keeps back (a learnt box; nothing for any other world).
-        ...(runtime.hiddenByIndex ? { hidden: runtime.hiddenByIndex() } : {}),
-    }, nodeId, { times });
+    const plan = planPerform(runtime.toldModel?.() ?? runtime.model, planInputOf(deps, gs, loopMode), nodeId, { times });
     // AN-EXITS-1: an action elsewhere is never gone to unasked — the route dialog asks first (or says there is no
     // way, or that the whole route cannot be paid for). Only Accept does the moves and the action.
     if (asksTheRoute(plan)) {
-        const dialog = routeDialogOf(runtime.model, { ...plan, nodeId: plan.nodeId ?? nodeId }, { amount: (n) => (runtime.formatAmount ? runtime.formatAmount(n) : String(n)) });
+        const dialog = routeDialogOf(runtime.toldModel?.() ?? runtime.model, { ...plan, nodeId: plan.nodeId ?? nodeId }, { amount: (n) => (runtime.formatAmount ? runtime.formatAmount(n) : String(n)) });
         const ask = deps.askRoute ?? showRouteDialog;
         const asked = done({ ...plan, ok: false, code: plan.ok ? 'route-asked' : plan.code, ...(plan.ok ? { text: dialog.lines[0] } : {}), dialog });
         if (plan.ok) {
@@ -110,6 +98,38 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
     }
     if (!plan.ok) return done(plan);
     return done(carryOut(deps, gs, loopMode, plan, panelId));
+}
+
+/** What a plan is made from: the live state, the queue (Loop mode only), and where the queue ends or the player stands. */
+function planInputOf(deps, gs, loopMode) {
+    const { runtime } = deps;
+    const here = gs?.getCurrentRegion?.() ?? null;
+    return {
+        live: runtime.liveViewState(),
+        queue: loopMode ? (deps.loopState?.()?.getActionQueue?.() ?? []) : [],
+        costs: runtime.liveCosts(),
+        isDiscovered: deps.isDiscovered ?? (() => true),
+        at: loopMode ? (gs.getLastRegionInPath?.() ?? here) : here,
+        startRegions: gs?.startRegions ?? [],
+        unit: runtime.poolUnit?.() ?? '',
+        // AN-HOURS-1: what the case keeps back (a learnt box; nothing for any other world).
+        ...(runtime.hiddenByIndex ? { hidden: runtime.hiddenByIndex() } : {}),
+    };
+}
+
+/**
+ * AN-PANEL-1: would `performNode` do (or ask the way to) an action now? One walk of the queue for every action: the
+ * panel's buttons are grey by it. Always the END of the queue, also while it runs: that is where a queued act goes.
+ * @returns {(id: string) => boolean}
+ */
+export function performable(deps) {
+    const { runtime } = deps;
+    if (!runtime?.isLoaded?.()) return () => false;
+    const gs = deps.gameState?.() ?? null;
+    const input = planInputOf(deps, gs, gs?.isLoopModeActive === true);
+    if (!wayIn(runtime.model, input, '').ok) return () => false;
+    const { states, stoppedAt } = runtime.nodeStates({ queue: input.queue, isDiscovered: input.isDiscovered });
+    return (id) => !stoppedAt && states[id]?.state === NODE_STATES.READY;
 }
 
 /**

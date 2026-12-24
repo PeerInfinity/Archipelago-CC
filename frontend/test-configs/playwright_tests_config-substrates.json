@@ -70,6 +70,24 @@
             "_comment": "A node is a subregion (the maintainer 2026-12-23): with the click settings of a new player a card click performs once instead of routing, two nodes of a region are one block of the queue, a refused click queues nothing, the player's own off gives the route back; in The Last Tide a node of another region asks first."
         },
         {
+            "id": "an-panel-tree-and-buttons",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "The Action Nodes panel in Omsi Town: every action of the region indented under its opener, one act per press (also with a mana change between press and release), Perform all remaining, Expand All, the stored Completed before tick box, Act outside Loop mode."
+        },
+        {
+            "id": "an-panel-exits-and-region",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "The Action Nodes panel in The Last Tide: the exits last, a queued move leaves the list and a performed one changes it, an action opened from another region says so."
+        },
+        {
+            "id": "an-panel-view-in-graph",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "The panel's View in Region Graph: a closed graph opens on the region's box, a hidden one comes back to it, and the player's own touch ends the wish."
+        },
+        {
             "id": "an-perform-all-button",
             "enabled": true,
             "category": "ActionNodes",
@@ -829,6 +847,12 @@
             "_comment": "maze-walk-start: Seedling level 36 in the Maze panel: real key presses, then the real play button. The walk goes on from where the player stands, one cell at most between two draws; Stop after more keys moves nobody. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-block-walk-level-8",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-block-walks: Seedling level 8 in the Maze panel, Loop mode off: the real play button walks to level 9 past two blocks that can be pushed; after a real Explore the Playback Bot says there is no way, and once the level is entered again it goes through. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-restart-ends-the-walk",
             "enabled": true,
             "category": "Maze crossing gate",
@@ -901,6 +925,12 @@
             "_comment": "maze-arrival-tick: the same world with a moving hazard in every room, Loop mode on: the next room is entered by the Play button, the exit card, the Playback Bot, the Bot block, keys, and the recording at normal speed and on Instant: the hazard has made no step. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
         },
         {
+            "id": "maze-walks-wait-for-a-hazard",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-hazards-during-walks: the same world with a moving hazard in the way out of the first room, Loop mode on: the Play button, the Playback Bot (also with a wait by hand in between), a Bot block and the recording (normal and Instant) wait one turn, are not caught and go out; to the exit no safe way leads to, the Bot says so and stays. Loads its own rules, sets its own settings, removes what it saved. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-record-left-by-a-walk",
             "enabled": true,
             "category": "Maze crossing gate",
@@ -923,6 +953,12 @@
             "enabled": true,
             "category": "Maze crossing gate",
             "_comment": "step-charge1: the same world, Loop mode on: a recording that costs more than the mana: without auto-restart the queue stops at the start, with it it goes on until the Pause button. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
+            "id": "seedling-maze-steps-cost-in-loop-mode",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "seedling-maze-mana1: the committed Seedling playthrough maze, no stored prices: key presses free with Loop mode off; with it on two Bot blocks' walks through the first two levels and key presses in the third are paid, the level's price over the room's longestShortestPath; off again, free again. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
         },
         {
             "id": "maze-bot-moved-by-panel",
@@ -1591,6 +1627,12 @@
             "_comment": "F5 lab-maze-mechanisms (⚖ the maintainer 1f216e17, 51dff996). The hosted maze lab on the row's own library database (asserted absent). A room with a way on and a key door round it: a button that stays down (M12) sets an arrow trap off (M15), a tile joins its lane (M17); a pulser refuses that button (M22) and a floor tile (M24), and is placed on a wall, listening to a held button (M16). CLOSE, REPORT: rules.json asks for the key and names no signal; the library read back and pasted again exports the same; all four erased, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-erased-check-is-made",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-placed-items (⚖ the maintainer 2026-12-24, 059a7b85). procgen_topdown AP_1, the player in Overworld; the hosted maze lab on the row's own library database (asserted absent). 'Edit in Maze Lab ▸': a check erased, a second one erased with its lock, an item put on a free tile, CLOSE: the panel's sentences; the lock is back and shut; the placed item gives nothing; walking to the erased check makes it. Second visit: another item where a check's item lies: the room is what it was and the panel says that the check keeps its own. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-sink-tool",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1600,7 +1642,7 @@
             "id": "maze-lab-moving-hazard-tool",
             "enabled": true,
             "category": "Lab sets: maze",
-            "_comment": "lab-moving-hazards (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). The tool 'Moving hazard' places one on two free tiles, a wall on its path is refused, CLOSE; in the Maze Room panel each key press moves it and Reset Player leaves it where it is; Erase takes it out through the same door. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+            "_comment": "lab-moving-hazards (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). The tool 'Moving hazard' places one on two free tiles, a wall on its path is refused, CLOSE; in the Maze Room panel each key press moves it and Reset Player puts it back at its start; Erase takes it out through the same door. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-erased-stays-erased",
@@ -3531,6 +3573,12 @@
             "_comment": "timer-future step 1: the Adventure loop-mode run with the bot's 'Any reachable location' source: each loop goes for the reachable location nearest to the loop start, until EVERY location (not only the sphere log's) is checked."
         },
         {
+            "id": "generate-costs-open-ways",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "GENERATE-COSTS-OPEN-1: presses the Loops panel's Generate Costs in a made-up world whose short way is locked by an item at its far end; the open long way is priced to fit the starting mana."
+        },
+        {
             "id": "an-bot-plays-to-goal",
             "enabled": true,
             "category": "Playback Bot",
@@ -4081,6 +4129,11 @@
         },
         {
             "id": "mystery-mode-generate-costs",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-held-names",
             "enabled": true,
             "category": "Mystery mode"
         },

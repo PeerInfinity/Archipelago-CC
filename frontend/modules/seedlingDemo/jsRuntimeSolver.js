@@ -69,7 +69,7 @@ import {
     DASH_WINDOW_REFILL, dashWindowAcceptCount,
 } from './solverBot.js';
 import { pageSolverEnvSwitchOff, pageSolverEnvSwitchOn } from './solverEnvChannel.js';
-import { declineIdleReaskOn, firstIdleHit, IDLE_REASK_OFFSETS, reaskOffsets, roomRefusal } from './declineIdleReask.js';
+import { declineIdleReaskOn, firstIdleHit, IDLE_REASK_OFFSETS, outOfWork, reaskOffsets, roomRefusal } from './declineIdleReask.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { TILE_SIZE, combatPlacementOf } from './levelWorld.js';
 import { killLocksIn } from './combat.js';
@@ -2025,6 +2025,11 @@ export function createRuntimeSolver({
         if (p.reask && answer?.kind === 'divergence') return reaskBroke(p.reask, `a divergence: ${answer.message}`);
         if (p.reask) return nextReask(p.reask, `refused: ${String(answer?.message ?? '').split('\n')[0]}`);
         if (!roomRefusal(answer) || !declineIdleReaskOn()) return outcome();
+        return openReask(p, outcome);
+    }
+
+    /** The goal's schedule after `p`'s ask, once per kind of ask; `outcome()` when it is spent, has no open offset, or ships nothing. */
+    function openReask(p, outcome) {
         const kind = p.continuation ? 'continuation' : 'fresh';
         if (reaskSpent[kind]) return outcome();
         reaskSpent[kind] = true;
@@ -2197,8 +2202,11 @@ export function createRuntimeSolver({
                 const refusal = betterAnswer(p.best, r) ? r : p.best;
                 const why = expiryFailure({ goal: p.goal, budgets: ran ? [...p.budgets, r.continued.budget]
                     : p.budgets, refusal });
-                return refused(p, refusal, () => (p.continuation && fallback(p, why, 'continuation-budget')
-                    ? { solving: true } : { failed: why }));
+                return refused(p, refusal, () => {
+                    if (p.continuation && fallback(p, why, 'continuation-budget')) return { solving: true };
+                    // ⛓ ask again: the goal fails here. An answer that only ran out of work is asked again first
+                    return outOfWork(refusal) && declineIdleReaskOn() ? openReask(p, () => ({ failed: why })) : { failed: why };
+                });
             }
         }
         // ⛓ O2 — a retry's answer against what the cut attempt's passes had answered.

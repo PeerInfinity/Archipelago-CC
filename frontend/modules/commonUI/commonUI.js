@@ -5,6 +5,7 @@ import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { isRegionReachable } from '../regionView/regionViewModel.js';
 import { helperDefinitionFor } from './helperDefinition.js';
+import { toldItemText } from '../discovery/nameGate.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
@@ -66,6 +67,8 @@ class CommonUI {
    * @returns {HTMLElement|null} - Element containing location links or null if no locations found
    */
   _createItemLocationInfo(itemName, snapshot = null) {
+    // An item the world keeps unnamed (nameGate.js): where it lies would name it too.
+    if (toldItemText(itemName) !== itemName) return null;
     // Get snapshot and static data if not provided
     if (!snapshot) {
       snapshot = stateManager.getLatestStateSnapshot();
@@ -498,7 +501,7 @@ class CommonUI {
           root.appendChild(itemExpr);
         }
 
-        root.appendChild(document.createTextNode(` item: ${itemText}`));
+        root.appendChild(document.createTextNode(` item: ${toldItemText(itemText)}`));
 
         // Add location info if showLocationItems is enabled and we have a simple item name
         if (itemName && typeof itemName === 'string') {
@@ -556,7 +559,7 @@ class CommonUI {
         }
 
         root.appendChild(
-          document.createTextNode(` ${itemText} >= ${countText}`)
+          document.createTextNode(` ${toldItemText(itemText)} >= ${countText}`)
         );
 
         // Add location info if showLocationItems is enabled and we have a simple item name
@@ -1632,7 +1635,7 @@ class CommonUI {
 
       case 'count_item': {
         const itemName = typeof rule.item === 'string' ? rule.item : '(complex)';
-        root.appendChild(document.createTextNode(` count(${itemName})`));
+        root.appendChild(document.createTextNode(` count(${toldItemText(itemName)})`));
         if (rule.item && typeof rule.item === 'object') {
           const itemContainer = document.createElement('div');
           itemContainer.style.marginLeft = '10px';
@@ -1652,7 +1655,7 @@ class CommonUI {
 
       case 'prog_item_count': {
         const itemName = typeof rule.item === 'string' ? rule.item : '(complex)';
-        root.appendChild(document.createTextNode(` prog_item_count(${itemName})`));
+        root.appendChild(document.createTextNode(` prog_item_count(${toldItemText(itemName)})`));
         break;
       }
 
@@ -1666,7 +1669,7 @@ class CommonUI {
           items.forEach((item) => {
             const itemNode = document.createElement('div');
             if (typeof item === 'string') {
-              itemNode.textContent = `- ${item}`;
+              itemNode.textContent = `- ${toldItemText(item)}`;
             } else {
               itemNode.appendChild(
                 this.renderLogicTree(item, useColorblind, stateSnapshotInterface)
@@ -2043,7 +2046,7 @@ class CommonUI {
       case 'Has': {
         const itemName = args.item_name;
         const count = args.count ?? 1;
-        root.appendChild(document.createTextNode(` item: ${itemName}`));
+        root.appendChild(document.createTextNode(` item: ${toldItemText(itemName)}`));
         if (count > 1) {
           root.appendChild(document.createTextNode(` (need ${count})`));
         }
@@ -2053,21 +2056,21 @@ class CommonUI {
       // HasAll: all items required
       case 'HasAll': {
         const items = args.items || args.item_names || [];
-        root.appendChild(document.createTextNode(` all of: [${items.join(', ')}]`));
+        root.appendChild(document.createTextNode(` all of: [${items.map(toldItemText).join(', ')}]`));
         break;
       }
 
       // HasAny: any item required
       case 'HasAny': {
         const items = args.items || args.item_names || [];
-        root.appendChild(document.createTextNode(` any of: [${items.join(', ')}]`));
+        root.appendChild(document.createTextNode(` any of: [${items.map(toldItemText).join(', ')}]`));
         break;
       }
 
       // HasAllCounts: items with specific counts
       case 'HasAllCounts': {
         const itemCounts = args.items || args.item_counts || {};
-        const countsList = Object.entries(itemCounts).map(([item, count]) => `${item}×${count}`).join(', ');
+        const countsList = Object.entries(itemCounts).map(([item, count]) => `${toldItemText(item)}×${count}`).join(', ');
         root.appendChild(document.createTextNode(` all with counts: [${countsList}]`));
         break;
       }
@@ -2075,7 +2078,7 @@ class CommonUI {
       // HasAnyCount: any item with specific count
       case 'HasAnyCount': {
         const itemCounts = args.items || args.item_counts || {};
-        const countsList = Object.entries(itemCounts).map(([item, count]) => `${item}×${count}`).join(', ');
+        const countsList = Object.entries(itemCounts).map(([item, count]) => `${toldItemText(item)}×${count}`).join(', ');
         root.appendChild(document.createTextNode(` any with count: [${countsList}]`));
         break;
       }
@@ -2084,7 +2087,7 @@ class CommonUI {
       case 'HasFromList': {
         const items = args.items || args.item_names || [];
         const count = args.count ?? 1;
-        root.appendChild(document.createTextNode(` ${count} from: [${items.join(', ')}]`));
+        root.appendChild(document.createTextNode(` ${count} from: [${items.map(toldItemText).join(', ')}]`));
         break;
       }
 
@@ -2092,7 +2095,7 @@ class CommonUI {
       case 'HasFromListUnique': {
         const items = args.items || args.item_names || [];
         const count = args.count ?? 1;
-        root.appendChild(document.createTextNode(` ${count} unique from: [${items.join(', ')}]`));
+        root.appendChild(document.createTextNode(` ${count} unique from: [${items.map(toldItemText).join(', ')}]`));
         break;
       }
 
@@ -2490,7 +2493,7 @@ class CommonUI {
       case 'Count':
       case 'CountItem': {
         const itemName = args.item_name;
-        root.appendChild(document.createTextNode(` count of: ${itemName}`));
+        root.appendChild(document.createTextNode(` count of: ${toldItemText(itemName)}`));
         break;
       }
 
@@ -2528,14 +2531,14 @@ class CommonUI {
       // AST_prog_item_count: progressive item count
       case 'AST_prog_item_count': {
         const itemName = args.item;
-        root.appendChild(document.createTextNode(` count of: ${itemName}`));
+        root.appendChild(document.createTextNode(` count of: ${toldItemText(itemName)}`));
         break;
       }
 
       // AST_count_item: count item
       case 'AST_count_item': {
         const itemName = args.item;
-        root.appendChild(document.createTextNode(` count of: ${itemName}`));
+        root.appendChild(document.createTextNode(` count of: ${toldItemText(itemName)}`));
         break;
       }
 

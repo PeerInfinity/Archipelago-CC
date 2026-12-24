@@ -450,6 +450,8 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
         'frontend/modules/mazeRoom/mazeRuleLocks.test.js', 'frontend/modules/mazeRoom/mazeLabRuleLockTools.test.js', 'frontend/modules/tests/testCases/labMazeRuleLockTests.js',
         // ⛓ lab-erased-stays-erased: a row gives a room a hand rule, which the lab is never given, and asks that a visit keeps it
         'frontend/modules/mazeRoom/mazeErasedStaysErased.test.js',
+        // ⛓ lab-and-or-args: hand rules whose And and Or have their parts under `args`
+        'frontend/modules/mazeRoom/mazeRuleParts.test.js',
     ];
     // ⛓ `frontend/dist` is untracked build output (`npm run build`): a bundle names everything the sources do.
     it('the only files naming `hand_rules` are F7\'s own', () => {
@@ -512,8 +514,10 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
  * ⛓ maze-finished-promises (2026-12-23): version 8 — the check's code is unchanged; the rules it judges now also ask for the item gates in the way.
  * ⛓ topdown-way-back (2026-12-23): RE-RECORDED WITHOUT A BUMP — `mazeHazardLaw.js` got a question of its own for ways back (`hazardsBlock`);
  *   nothing the check calls changed. And the export's hazard step reads conditions as items: the check doesn't call that step either.
+ * ⛓ seedling-maze-mana1 (2026-12-24): RE-RECORDED WITHOUT A BUMP — only the HAND_RULE_ENGINE_MD5 value and its note moved: `mazeRoomEngine.js` copies
+ *   `loopModeMana` into the world, and nothing the check calls reads it.
  */
-const VERIFIER_SOURCE = Object.freeze({ version: 8, md5: '9a698f10f928edd67d440f1ad0775d2b' });
+const VERIFIER_SOURCE = Object.freeze({ version: 8, md5: '39f6c15a159d61742d8f958ad75a0bdd' });
 
 /** ⛓ design-16 C2 (b): `checkHandRuleRoom` with no budget at base 6e7b2f3f62 (`verdictVia`, every fixture); the witness of the two pull rooms re-recorded at version 5: with no item those rooms strand by themselves. */
 const BASE_FIXTURE_CHECKS = Object.freeze({

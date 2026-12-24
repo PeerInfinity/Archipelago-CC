@@ -2065,8 +2065,9 @@ describe('MazeRoomUI — hazard runtime integration (Phase 2e)', () => {
     it('_onVisualizerChange treats a turn-only advance (wait) as a tick', () => {
         // Simulate the visualizer firing _onVisualizerChange after a
         // wait: player_pos unchanged, turn advanced by 1. Substrate
-        // should advance the queue, push a duplicate tile into
-        // _loopsDrivenSteps, and tick hazards.
+        // should advance the queue and push a duplicate tile into
+        // _loopsDrivenSteps. (The hazards move in the walker's
+        // `onStep`: mazeStepsPaid.test.js.)
         const haz = makeHazardLinear([{ x: 5, y: 5 }, { x: 5, y: 6 }], 0);
         const world = makeWorldWithHazards([haz], { width: 8, height: 8 });
         const panel = makePanelOnWorld(world, { playerPos: { x: 0, y: 0 } });
@@ -2081,8 +2082,7 @@ describe('MazeRoomUI — hazard runtime integration (Phase 2e)', () => {
         // Now advance the turn (simulating a wait tick).
         panel._visualizer = { getState: () => ({ player_pos: { x: 0, y: 0 }, turn: 1 }) };
         panel._onVisualizerChange();
-        // Hazard ticked.
-        expect(haz.phase).toBe(1);
+        expect(haz.phase).toBe(0);
         // Queue advanced.
         expect(panel._mazeQueue.cursor).toBe(1);
         // bestPath tracking saw a duplicate-tile step.
@@ -2098,7 +2098,7 @@ describe('MazeRoomUI — hazard runtime integration (Phase 2e)', () => {
         panel._loopsDrivenAction = { type: 'regionMove' };
         panel._executeMoveAction(moveEntry('E'));
         // Loops walks the visualizer; the queue-executor path
-        // doesn't tick — _onVisualizerChange does.
+        // doesn't tick — the walker's `onStep` does.
         expect(haz.phase).toBe(0);
     });
 });

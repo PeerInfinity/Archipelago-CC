@@ -4,6 +4,7 @@ import { stateManagerProxySingleton as stateManager } from '../stateManager/inde
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { runClickActions, clickStatusOf, REGION_CLICKED, LOCATION_CLICKED } from '../regionView/clickActions.js';
+import { applyRegionsView } from './regionsView.js';
 import { REGION_GRAPH_ORIGINATORS } from './regionGraphOriginators.js';
 import {
   isRegionGroupNode, graphNodeIdOf, pathNodeSteps, mergedNodeHoverText, mergedEdgeHoverText, GROUP_CLASS, MERGED_CLASS,
@@ -32,6 +33,7 @@ export class GraphInteractionManager {
     this.ui.saveNodePositions();
     this.ui.dataManager.reseatLocationNodes();
     this.ui.updateStatus('Layout complete');
+    applyRegionsView(this.ui); // the layout has just fitted everything: a held wish wins (regionsView.js)
 
     // Position the player once the first layout has landed (initial load)
     if (this.ui.initialPlayerRegion && !this.ui.cy.getElementById('player').length) {

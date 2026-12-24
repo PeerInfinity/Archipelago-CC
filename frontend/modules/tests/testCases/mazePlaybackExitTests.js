@@ -17,6 +17,11 @@
  *     keys, by a click on the exit's card, by the Playback Bot, by the Bot block and by the recording, at normal speed and on
  *     Instant: the hazard stands at its start each time (⚖ the maintainer 2026-12-23).
  *
+ *   maze-walks-wait-for-a-hazard — a hazard goes in and out of the only way through the first room, every other turn. The Play
+ *     button, the Playback Bot (also stopped, with a wait by hand in between), a Bot block and the recording at normal speed and on
+ *     Instant wait for it, are not caught, and go out; to the exit no safe way leads to, the Bot says so and stays (⚖ the
+ *     maintainer 2026-12-24).
+ *
  * World, settings, panels and their restoring are `inLoopWorld`'s.
  */
 import { registerTest } from '../testRegistry.js';
@@ -183,6 +188,86 @@ const hazardsStartOnArrival = (tc) => inLoopWorld(tc, 'maze-hazards-start-on-arr
     }
     loops().setBlockInstant(ROOM, 1, false);
 }, { prepare: hazardsInTheWalls });
+
+/** On the way out and beside it: one step, one wait, four steps, and nobody gets past it to the exit in the east. */
+const inTheWay = (rules) => {
+    rules.preset_sidecars['1'][ROOM].playable_payload.hazards = [{ shape: 'linear', length: 2, tiles: [{ x: 5, y: 4 }, { x: 6, y: 4 }], cycleLength: 2 }];
+};
+const NO_WAY = 'exit_0';
+
+const waitForAHazard = (tc) => inLoopWorld(tc, 'maze-walks-wait-for-a-hazard', async (rig) => {
+    const { gs, p, loops, start } = rig;
+    let [turns, caught] = [0, 0];
+    const panel = p();
+    const { _tickHazards: tick, _fireHazardTeleport: teleport } = panel;
+    const failed = [];
+    const onFailed = (d) => failed.push(d.reason);
+    const out = async (how) => {
+        const there = await tc.pollForCondition(() => p().currentRegionId === NEXT && gs.getCurrentRegion() === NEXT, `${how}: in the next room`, 25000, 10);
+        const said = `${turns} turns, caught ${caught} times`; // the last step is no turn of the hazard
+        p()._visualizer.stop();
+        tc.reportCondition(`${how}: in the next room`, !!there);
+        tc.assertEqual(`${how}: it waits once and is not caught`, `${KEYS.length} turns, caught 0 times`, said);
+    };
+    const begin = async (how, mode, at = ROOM) => { [turns, caught] = [0, 0]; return start(how, [mode, 'manual'], at); };
+    const bot = (name = WANTED.name) => { const c = p().getPlaybackController(); c.walkTo({ kind: 'exit', name, region: ROOM }); return c; };
+    try {
+        panel._tickHazards = function (...a) { if (this.currentRegionId === ROOM) turns += 1; return tick.apply(this, a); };
+        panel._fireHazardTeleport = function (...a) { caught += 1; return teleport.apply(this, a); };
+        tc.eventBus.subscribe('playback:walkFailed', onFailed, 'tests');
+        if (await begin('the Play button', 'manual')) {
+            const wasOpen = p().expandedSections.has('play');
+            p().expandedSections.add('play');
+            p().render();
+            const button = p().rootElement.querySelector('.playback-control-bar-button-play');
+            tc.reportCondition('the Play button is on the page and enabled', !!button && !button.disabled);
+            button?.click();
+            await out('the Play button');
+            if (!wasOpen) p().expandedSections.delete('play');
+            p().render();
+        }
+        if (await begin('the Playback Bot, a wait by hand in between', 'manual')) {
+            const c = bot();
+            c.step();
+            c.stop();
+            p().rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+            c.play();
+            await out('the Playback Bot, a wait by hand in between');
+        }
+        if (await begin('the exit nobody gets to', 'manual')) {
+            const before = `${p().state.player_pos.x},${p().state.player_pos.y}`;
+            bot(NO_WAY).play();
+            const told = await tc.pollForCondition(() => failed.length > 0, 'the exit nobody gets to: the Bot is told', 5000, 10);
+            tc.reportCondition(`the exit nobody gets to: the Bot is told: ${failed[0]}`, !!told && /no path/.test(failed[0]));
+            tc.assertEqual('and the player stays', `${ROOM} ${before}, 0 turns, caught 0 times`, `${p().currentRegionId} ${p().state.player_pos.x},${p().state.player_pos.y}, ${turns} turns, caught ${caught} times`);
+        }
+        if (await begin('a Bot block', 'bot', NEXT)) await out('a Bot block');
+        if (!await begin('the Playback Bot, on Record', 'record')) return;
+        bot().play();
+        await out('the Playback Bot, on Record');
+        tc.assertEqual('the visit is saved with the wait, the room is on Playback', `${KEYS.length + 1} steps, out by ${WANTED.name}, playback`, `${rig.saved(ROOM)}, ${loops().getBlockMode(ROOM, 1)}`);
+        for (const instant of [false, true]) {
+            const how = `the recording${instant ? ' on Instant' : ''}`;
+            loops().setBlockInstant(ROOM, 1, instant);
+            if (await begin(how, 'playback', NEXT)) await out(how);
+        }
+        loops().setBlockInstant(ROOM, 1, false);
+    } finally {
+        tc.eventBus.unsubscribe('playback:walkFailed', onFailed, 'tests');
+        delete panel._tickHazards;
+        delete panel._fireHazardTeleport;
+    }
+}, { prepare: inTheWay });
+
+registerTest({
+    id: 'maze-walks-wait-for-a-hazard',
+    name: 'Maze: a walk waits for a moving hazard, whoever makes it',
+    description: 'A generated maze world in Loop mode with a moving hazard in the way. The Play button, the Playback Bot, a Bot block and the recording at '
+        + 'normal speed and on Instant wait one turn, are not caught and go out. Where no safe way leads, the Bot says so and the player stays.',
+    testFunction: waitForAHazard,
+    category: 'Maze crossing gate',
+    enabled: false,
+});
 
 registerTest({
     id: 'maze-hazards-start-on-arrival',

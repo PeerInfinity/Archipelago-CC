@@ -4,6 +4,8 @@
  * with keys. This covers Loop mode only."). Real LoopState, gate, gameState module, cost data, maze panel, walker and recorder
  * on one bus; procgenPlayer is played by `move`. The price itself: `mazeStepCharge.test.js`.
  *
+ * And the hazards of a room move once with every step, whoever makes it (⚖ the maintainer 2026-12-24, bf1b5245).
+ *
  * A tile costs 7 in M, H, I and P, 10 in the level A|A2, 20 in B behind every exit; a check costs 11.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -86,7 +88,7 @@ const go = (ms) => vi.advanceTimersByTimeAsync(ms);
 
 /**
  * The player in `room`, its block on `mode`, the queue running (`loop: false`: Loop mode off). `queued`: 'explore' or 'check'
- * in front of the exit; `exit: false`: no exit after it; `home`: where a new loop starts (default: this room).
+ * in front of the exit; `change(worlds)`: before anything is loaded; `exit: false`: no exit after it; `home`: where a new loop starts (default: this room).
  */
 async function begin(region, { mode = 'manual', loop = true, mana = RICH, queued = null, exit = true, flag = false, home = region, change = null } = {}) {
     end();
@@ -127,7 +129,8 @@ async function begin(region, { mode = 'manual', loop = true, mana = RICH, queued
     ls.setCostDataManager(costs);
     for (const [name, fn] of Object.entries({ getCostDataManager: () => costs, getLoopState: () => ls, livePlayRegion: () => ls.livePlayRegion(),
         gateSubstrateAction: (q) => ls.evaluateActionGate(q).allowed, announceForeignNewLoop: (d) => ls.announceForeignNewLoop(d) })) publicFunction('loops', name, fn);
-    publicFunction('procgenPlayer', 'getRegionInfo', (r) => (worlds[r] ? { substrate: 'maze', manaEnabled: true } : null));
+    publicFunction('procgenPlayer', 'getRegionInfo', (r) => (worlds[r] ? { substrate: 'maze', manaEnabled: worlds[r].manaEnabled === true,
+        loopModeMana: worlds[r].loopModeMana === true } : null));
     publicFunction('procgenPlayer', 'getResolvedStartRegion', () => start);
     const sidecars = Object.fromEntries(Object.keys(worlds).map((r) => [r, { substrate: 'maze', ...(r[0] === 'A' ? { shared_world: 'L' } : {}) }]));
     bus.publish('stateManager:rawJsonDataLoaded', { rawJsonData: { preset_sidecars: { 1: sidecars } }, selectedPlayerInfo: { playerId: '1' } });
@@ -355,6 +358,116 @@ describe('what stays free', () => {
     });
 });
 
+/** The Seedling playthrough maze (⚖ the maintainer 2026-12-23, bf71e608-f61e-48cc-999f-2f3be28f16e5): mana in Loop mode only. */
+describe('a world whose steps cost mana in Loop mode only', () => {
+    const change = (all) => { for (const w of Object.values(all)) { delete w.manaEnabled; w.loopModeMana = true; } };
+    const setLoopMode = (on) => { gs.isLoopModeActive = on; p._isLoopModeActive = on; };
+    /** The NES view with its ROM (`session`) or without one. */
+    const nes = (session) => { p._nesView = { session, destroy() {} }; };
+    afterEach(() => { if (p) p._nesView = null; });
+
+    for (const [r, want] of Object.entries(WALKS)) {
+        it.each(['keys', '▶ of the panel', 'the Playback Bot, at once'])(`Loop mode on, ${r}, in a block the player plays: %s`, async (who) => {
+            await begin(r, { change });
+            await BY[who](r);
+            expect([steps(), p.currentRegionId]).toEqual([want, 'B']);
+        });
+        it(`Loop mode on, ${r}, in a Bot block`, async () => {
+            await begin(r, { change, mode: 'bot' });
+            await go(9000);
+            expect([steps(), p.currentRegionId]).toEqual([want, 'B']);
+        });
+    }
+    it('a recording played back costs what its visit cost', async () => {
+        await begin('M', { change, mode: 'record' });
+        press(WAY.M);
+        await go(500);
+        const visit = steps();
+        ls.stopProcessing();
+        gs.regionXP.clear();
+        checked.clear();
+        p.externalCheckedLocations = new Set();
+        pays.length = 0;
+        ls.restartFromStart({ autoStart: true });
+        await go(8000);
+        expect([visit, steps(), p.currentRegionId]).toEqual([WALKS.M, WALKS.M, 'B']);
+    });
+    it.each(Object.keys(BY))('Loop mode off: free by %s', async (who) => {
+        await begin('M', { change, loop: false });
+        await BY[who]('M');
+        expect([p.currentRegionId, pays]).toEqual(['B', []]);
+    });
+    it('Loop mode switched off, on and off again: only the steps made while it is on are paid', async () => {
+        await begin('M', { change });
+        press('E');
+        setLoopMode(false);
+        press('E');
+        setLoopMode(true);
+        press('W');
+        // the game state is off, and the panel has not heard of it yet
+        gs.isLoopModeActive = false;
+        press('W E');
+        expect(steps()).toEqual(['7 M', '7 M']);
+    });
+    it('a panel opened while Loop mode is on, which has not heard of it: paid in the block the player plays, free elsewhere', async () => {
+        await begin('M', { change });
+        p._isLoopModeActive = false;
+        press('E');
+        expect(steps()).toEqual(['7 M']);
+        ls.stopProcessing();
+        ls._manualActionEntered = false;
+        press('E');
+        expect(steps()).toEqual(['7 M']);
+    });
+    it('the NES view plays the room: no step is paid, and Loops gives no block to the walker', async () => {
+        await begin('M', { change });
+        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([true, 'delegation']);
+        nes({});
+        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([false, null]);
+        nes(null); // Build ROM is at work, or the build failed
+        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([false, null]);
+        p._viewSync = Promise.resolve(); // the view is being switched, and has no ROM yet: it can still fall back to JS
+        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([true, 'delegation']);
+        nes({}); // it has its ROM
+        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([false, null]);
+        p._viewSync = null;
+    });
+    it('without a maze panel Loops gives no block to the walker', async () => {
+        await begin('M', { change });
+        substrateRegistry.clear();
+        substrateRegistry.register({ ...mazeProcgenEntry, getPlaybackController: () => null });
+        expect(ls.regionSolver('M')).toBe(null);
+    });
+
+    /** A Bot block's walk, three steps in, when the NES view stands. */
+    async function romTakesTheRoom(session, more = {}) {
+        await begin('M', { mode: 'bot', change, ...more });
+        for (let i = 0; i < 400 && pays.length < 2; i++) await go(10);
+        const entered = vi.fn();
+        bus.subscribe('loopState:manualEntered', entered);
+        nes(session);
+        p._nesViewStands();
+        return entered;
+    }
+    it.each([['the ROM takes the room', {}], ['the build failed']])('%s under a Bot block (`_handQueueWalkToPlayer`): the walk ends, and the block is the player\'s', async (_how, session = null) => {
+        const entered = await romTakesTheRoom(session);
+        const paid = steps();
+        await go(5000);
+        expect([p._loopsDrivenAction, p._visualizer.isRunning(), steps(), p.currentRegionId]).toEqual([null, false, paid, 'M']);
+        expect(entered.mock.calls.map(([d]) => d)).toEqual([{ regionName: 'M', expectedNextRegion: 'B', manualRegion: true }]);
+        expect(ls.livePlayRegion()).toBe('M');
+        // the player leaves by the exit the queue wants: it goes on with the next block
+        move({ sourceRegion: 'M', targetRegion: 'B', exitName: 'to B' });
+        await go(100);
+        expect(ls._queuePausedUntilReset).toBeFalsy();
+        expect(ls.currentAction?.sourceRegion ?? 'done').not.toBe('M');
+    });
+    it('in a world with `manaEnabled` the walk is not ended there', async () => {
+        await romTakesTheRoom({}, { change: null });
+        expect(!!p._loopsDrivenAction).toBe(true);
+    });
+});
+
 describe('a recording of a visit walked by Explore', () => {
     it('says what the visit cost', async () => {
         await begin('M', { mode: 'record' });
@@ -437,6 +550,34 @@ describe.each([['at normal speed', false], ['Instant', true]])('Playback of a re
             expect(steps()).toHaveLength(visit.length + (ontoExit ? 1 : 4));
         });
     });
+    // a hazard in the way to that line: the visit has waits in it, and the step over the line is in it once, as its last
+    it.each([['', false], [', where that step also leads onto an exit', true]])('a visit up to a line past a moving hazard%s: it replays to the same place', async (_what, ontoExit) => {
+        await begin('A', { mode: 'record', exit: false, change: ({ A }) => {
+            for (const y of [0, 1, 3, 4]) setTile(A, 3, y, TILE_WALL);
+            A.hazards = [{ id: 'h', shape: 'linear', tiles: [1, 2, 3].map((y) => ({ x: 4, y })), cycleLength: 4, phase: 0 }];
+            if (!ontoExit) return;
+            A.exits.set('X', { exit_id: 'X', x: 5, y: 2, side: 'E', exitName: 'to B', targetRegion: 'B' });
+            setTile(A, 5, 2, A.tiles[2 * A.width + 8]);
+        } });
+        gs.updatePath('A2', 'to A2', 'A');
+        const hits = vi.spyOn(p, '_fireHazardTeleport');
+        ls.startProcessing();
+        await go(100);
+        p._visualizer.walkToTile({ x: 5, y: 2 });
+        for (let i = 0; i < 20 && p.currentRegionId === 'A'; i++) { p._playByHand('step'); await go(50); }
+        await go(500);
+        const [visit, end, phase] = [steps(), at(), worlds.A.hazards[0].phase];
+        expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['A2', 0]);
+        ls.stopProcessing();
+        const kinds = ls._lookupBoundRecording('L', 1).actions.flatMap((e) => Array(e.loops ?? 1).fill(e.actionType));
+        expect([kinds.includes('wait'), kinds.filter((k) => k === 'cross').length, kinds.at(-1)]).toEqual([true, 1, 'cross']);
+        expect(kinds).toHaveLength(visit.length + (ontoExit ? 1 : 0)); // the step onto the exit is not made, so not paid
+        gs.regionXP.clear();
+        if (instant) vi.spyOn(ls, '_currentBlockIsInstant').mockReturnValue(true);
+        const before = await playBack(RICH, false);
+        await go(8000);
+        expect([steps(), at(), worlds.A.hazards[0].phase, hits.mock.calls.length, loops() - before]).toEqual([visit, end, phase, 0, 0]);
+    });
     it('a visit walked by Explore too', async () => {
         const visit = await record('M', exploreThenOut);
         expect(visit.length).toBeGreaterThan(20);
@@ -486,5 +627,260 @@ describe.each([['at normal speed', false], ['Instant', true]])('Playback of a re
         await playBack(RICH, false);
         await go(8000);
         expect([steps(), at(), log.filter((l) => l === 'M>B')]).toEqual([['7 M', '7 M', '11 M', '7 M'], 'M 5,2', []]);
+    });
+});
+
+describe('the hazards move once with every step, whoever makes it, and a walk is not hit', () => {
+    const hazard = (id, tiles, cycleLength = 2 * tiles.length - 2) => ({ id, shape: 'linear', tiles, cycleLength, phase: 0 });
+    /** Forty cells of one corner: in nobody's way, and its place in the round counts the turns. */
+    const counted = (region) => (all) => { (all[region].hazards ??= []).push(hazard('count', Array(40).fill({ x: 0, y: 0 }))); };
+    const turns = (region = 'H') => worlds[region].hazards.at(-1).phase;
+    /** A room with one way out along the row 2, whose cells x 5 and 6 are a gap, and a hazard there. */
+    const gap = (tiles) => (all) => {
+        for (const x of [5, 6]) for (const y of [0, 1, 3, 4]) setTile(all.M, x, y, tiles.some((t) => t.x === x && t.y === y) ? 0 : TILE_WALL);
+        all.M.hazards = [hazard('h', tiles)];
+        counted('M')(all);
+    };
+    const BLOCKED = gap([{ x: 5, y: 2 }, { x: 6, y: 2 }]); // to and fro in the gap: nobody gets past
+    let hits, failed;
+    async function watch(region, opts = {}) {
+        await begin(region, { change: counted(region), ...opts });
+        [hits, failed] = [vi.spyOn(p, '_fireHazardTeleport'), []];
+        eventBus.registerPublisher('playback:walkFailed', 'mazeRoom');
+        bus.subscribe('playback:walkFailed', (d) => failed.push(d.reason));
+    }
+
+    // seven steps and a wait; the last one leaves the room, which is no turn of its hazards
+    it.each(Object.keys(BY).flatMap((who) => [[who, true], [who, false]]))('%s, Loop mode %s', async (who, loop) => {
+        await watch('H', { loop });
+        await BY[who]('H');
+        expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', 7, 0]);
+    });
+    it('a Bot block', async () => {
+        await watch('H', { mode: 'bot' });
+        await go(9000);
+        expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', 7, 0]);
+    });
+    it('the last step onto the check the queue wants: one turn, paid', async () => {
+        await watch('M', { mode: 'bot', queued: 'check', exit: false });
+        await go(5000);
+        expect([steps(), turns('M')]).toEqual([['7 M', '7 M', '11 M'], 3]);
+    });
+    it('whoever plans the next walk when a check is told sees where the hazards are after that step', async () => {
+        await watch('H', { change: (all) => { withCheck(all.H, '4,2', 'Spot'); counted('H')(all); } });
+        const c = p.getPlaybackController();
+        const tell = MazeRoomUI.moduleApis.dispatcher.publish;
+        MazeRoomUI.moduleApis.dispatcher.publish = (event, data, ...more) => { tell(event, data, ...more); if (/locationCheck$/.test(event)) c.walkTo({ kind: 'exit', name: 'to B' }); };
+        c.walkTo({ kind: 'location', name: 'Spot' });
+        for (let i = 0; i < 20 && p.currentRegionId === 'H'; i++) c.step();
+        expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', 7, 0]);
+    });
+
+    describe.each([['the button', {}], ['the queue', { mode: 'bot', queued: 'explore', exit: false }]])('Explore from %s', (_how, opts) => {
+        const explore = async () => { if (!opts.queued) { fog(); p._onExploreButtonClick(); } await go(30000); };
+        it('waits where only a wait leads on', async () => {
+            // in and out of the row every other turn: whoever never waits always comes at the wrong one
+            await watch('M', { change: gap([{ x: 5, y: 2 }, { x: 5, y: 1 }]), ...opts });
+            await explore();
+            expect([p._seenInLevel().has('7,0'), p._seenInLevel().has('7,4'), hits.mock.calls.length]).toEqual([true, true, 0]);
+            expect(turns('M') % 78).toBe(steps().length % 78);
+        });
+        it('ends where no safe way leads on, and stays there', async () => {
+            await watch('M', { change: BLOCKED, ...opts });
+            await explore();
+            expect([p._seenInLevel().has('7,2'), at().startsWith('M'), p._directExploreActive, p._visualizer.isWalking(), hits.mock.calls.length]).toEqual([false, true, false, false, 0]);
+            expect(opts.queued ? log.at(-1) : p.message).toBe(opts.queued ? 'done' : 'Explore complete: no reachable un-seen tiles.');
+        });
+    });
+    it('no safe way to the exit: the Bot and a Bot block stop where they are and say so', async () => {
+        await watch('M', { change: BLOCKED });
+        toExit().play(100);
+        await go(3000);
+        expect([at(), turns('M'), failed]).toEqual(['M 1,2', 0, [expect.stringContaining('no path from (1,2) to (8,2)')]]);
+        await watch('M', { change: BLOCKED, mode: 'bot' });
+        await go(3000);
+        expect([at(), turns('M'), log.at(-1)]).toEqual(['M 1,2', 0, 'not done']);
+    });
+
+    it.each([['a wait', '_'], ['a wall', 'N'], ['three waits', '_ _ _'], ['a step there and back', 'W E']])('stopped, then %s by hand: the walk plans again', async (_what, keys) => {
+        await watch('H');
+        const c = toExit();
+        for (let i = 0; i < 4; i++) c.step();
+        c.stop();
+        expect(at()).toBe('H 5,2'); // in the gap, and the hazard goes up and down behind it
+        press(keys);
+        for (let i = 0; i < 20 && p.currentRegionId === 'H'; i++) c.step();
+        expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['B', 0]);
+    });
+    it('a lock whose rule turns false under way: the refused step is no turn, and once it is true again the walk goes through', async () => {
+        const lock = { id: 'lock', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'Dark Suit' } } };
+        await watch('H', { change: (all) => { all.H.obstacleLib = { ...all.H.obstacleLib, lock }; all.H.obstacles.set('5,2', 'lock'); counted('H')(all); } });
+        const c = toExit();
+        c.step(); c.step();
+        const suit = HAVE['Dark Suit'];
+        delete HAVE['Dark Suit'];
+        try {
+            p.externalInventory = new Map(Object.entries(HAVE));
+            p._visualizer.onApSnapshot();
+            for (let i = 0; i < 5; i++) c.step();
+            expect([at(), turns(), steps().length, failed.length]).toEqual(['H 4,2', 3, 3, 1]);
+        } finally { HAVE['Dark Suit'] = suit; }
+        toExit().play(100);
+        await go(3000);
+        expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', 7, 0]);
+    });
+    it.each(['the Playback Bot, by steps', 'a Bot block'])('the last mana goes on the wait, by %s: a new loop, the hazards at their start; without a reset it is one turn', async (who) => {
+        for (const flag of [false, true]) {
+            const byQueue = who === 'a Bot block';
+            await watch('H', { mana: 30, flag, mode: byQueue ? 'bot' : 'manual' });
+            const c = byQueue ? null : toExit();
+            for (let i = 0; i < 900 && pays.length < 5; i++) { if (c) c.step(); else await go(5); }
+            expect([total(), loops(), at(), turns(), hits.mock.calls.length]).toEqual([35, ...(flag ? [0, 'H 5,2', 5] : [1, 'H 1,2', 0]), 0]);
+        }
+    });
+    // Steps of 7 (56 / 8) from 25 mana: three paid in full, the fourth takes the last 4 and begins a new loop. That step is no turn.
+    it.each(['keys', 'the Playback Bot, by steps', 'a Bot block'])('the last mana goes on a step, by %s, where steps cost mana in Loop mode only: a new loop, and that step is no turn of the hazards', async (who) => {
+        const change = (all) => { for (const w of Object.values(all)) { delete w.manaEnabled; w.loopModeMana = true; } counted('H')(all); };
+        const ticks = vi.spyOn(MazeRoomUI.prototype, '_tickHazards'); // before the block begins: its first step comes at once
+        await watch('H', { mana: 25, change, mode: who === 'a Bot block' ? 'bot' : 'manual' });
+        if (who === 'keys') press('E E E E');
+        else if (who === 'a Bot block') { for (let i = 0; i < 900 && loops() === 0; i++) await go(5); } else {
+            const c = toExit();
+            for (let i = 0; i < 20 && loops() === 0; i++) c.step();
+        }
+        expect([steps(), loops(), at(), ticks.mock.calls.length, turns(), hits.mock.calls.length]).toEqual([Array(4).fill('7 H'), 1, 'H 1,2', 3, 0, 0]);
+    });
+
+    it.each([['the Playback Bot', 'manual', () => BY['the Playback Bot, playing']()], ['a Bot block', 'bot', () => go(9000)],
+        ['Explore, then the Bot', 'manual', async () => { fog(); p._onExploreButtonClick(); await go(20000); await BY['the Playback Bot, playing'](); }]])('the recording of a visit walked by %s replays right', async (_who, mode, walk) => {
+        await watch('H', { mode });
+        await walk();
+        expect(p.currentRegionId).toBe('B');
+        const [was, visit] = [turns(), structuredClone(p._lastVisitRecording)];
+        for (const instant of [false, true]) {
+            await watch('H');
+            p._replaySavedActions(visit.actions, { instant });
+            await go(30000);
+            expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', was, 0]);
+        }
+    });
+
+    // ⚖ the maintainer (f278af1c): "I want the hazards to start consistently no matter how the room was entered."
+    it.each([['Reset Player', () => p._resetPlayer()], ['the bar\'s ↺ Reset', () => p._onPlaybackResetClick()]])('%s puts the hazards at their start too, and the next walk is planned with them there', async (_what, reset) => {
+        for (const loop of [true, false]) {
+            for (const n of [0, 3]) { // from the entrance itself, after a wait, or from further on
+                await watch('H', { loop });
+                const c = toExit();
+                for (let i = 0; i < n; i++) c.step();
+                c.stop();
+                if (!n) press('_');
+                reset();
+                expect([at(), worlds.H.hazards.map((h) => h.phase)]).toEqual(['H 1,2', [0, 0]]);
+                await BY['the Playback Bot, by steps']();
+                expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', 7, 0]);
+            }
+        }
+    });
+    it.each([['off', false], ['on', true]])('Reset Player during a walk that has only waited so far, Loop mode %s: it waits anew', async (_what, loop) => {
+        await watch('H', { loop, change: (all) => {
+            for (const y of [0, 1, 3, 4]) setTile(all.H, 2, y, y === 1 ? 0 : TILE_WALL);
+            all.H.hazards.unshift(hazard('door', [{ x: 2, y: 1 }, { x: 2, y: 2 }]));
+            counted('H')(all);
+        } });
+        const c = toExit();
+        c.step();
+        c.stop();
+        expect([at(), turns()]).toEqual(['H 1,2', 1]);
+        p._resetPlayer();
+        p._visualizer.step();
+        expect([at(), turns()]).toEqual(['H 1,2', 1]);
+        for (let i = 0; i < 20 && p.currentRegionId === 'H'; i++) p._visualizer.step();
+        expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['B', 0]);
+    });
+
+    // no plan leads there: a hazard that appears once the walk is planned
+    describe('a walk that is caught all the same', () => {
+        const ambush = () => { worlds.H.hazards.unshift(hazard('new', [{ x: 3, y: 2 }, { x: 3, y: 1 }], 2)); worlds.H.hazards[0].phase = 1; };
+        const caught = ['H 1,2', 1, [0, 0, 0], false];
+        const now = () => [at(), hits.mock.calls.length, worlds.H.hazards.map((h) => h.phase), p._visualizer.isRunning()];
+        it('the Bot: back at the arrival, the hazards at their start, and the Bot is told; the visit knows the step', async () => {
+            await watch('H');
+            const c = toExit();
+            c.step();
+            ambush();
+            c.step();
+            expect([now(), failed, p._mazeQueue.getEntries().map((e) => e.params?.trapped)]).toEqual([caught, [p.message], [undefined, true]]);
+            for (let i = 0; i < 40 && p.currentRegionId === 'H'; i++) c.step(); // it plans from there, with the hazard it knows by now
+            expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['B', 1]);
+        });
+        it('the Bot on the last cell of its way: it is told as well', async () => {
+            await watch('H');
+            const c = p.getPlaybackController();
+            c.walkTo({ kind: 'tile', x: 3, y: 2 });
+            c.step();
+            ambush();
+            c.step();
+            expect([now(), failed]).toEqual([caught, [p.message]]);
+        });
+        it('the check the queue wants, told on that step: it is answered done, and the exit behind it is walked from the arrival', async () => {
+            await watch('H', { mode: 'bot', queued: 'check', change: (all) => { withCheck(all.H, '3,2', 'Spot'); counted('H')(all); } });
+            for (let i = 0; i < 900 && at() !== 'H 2,2'; i++) await go(5);
+            ambush();
+            for (let i = 0; i < 900 && !hits.mock.calls.length; i++) await go(5);
+            expect([at(), p._mazeQueue.getEntries().map((e) => e.params?.trapped)]).toEqual(['H 1,2', [undefined, undefined, true]]);
+            await go(3000);
+            expect([p.currentRegionId, log.filter((l) => l.endsWith('done')), hits.mock.calls.length]).toEqual(['B', ['done', 'done'], 1]);
+        });
+        it.each([['the Playback Bot', () => toExit().instant()], ['▶ of the panel', () => p._playByHand('instant')]])('%s on Instant stops there too', async (_who, walk) => {
+            await watch('H');
+            const step = p._visualizer._onStep;
+            p._visualizer._onStep = (...a) => { if (at() === 'H 2,2' && worlds.H.hazards.length === 2) ambush(); step(...a); };
+            walk();
+            expect(now()).toEqual(caught);
+            p._visualizer._onStep = step;
+            for (let i = 0; i < 40 && p.currentRegionId === 'H'; i++) p._visualizer.step();
+            expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['B', 1]);
+        });
+        it('a new loop begins while the step is told: the player at the start is not taken back', async () => {
+            await watch('H', { change: (all) => { withCheck(all.H, '3,2', 'Spot'); counted('H')(all); } });
+            const c = toExit();
+            c.step();
+            ambush();
+            const tell = MazeRoomUI.moduleApis.dispatcher.publish;
+            MazeRoomUI.moduleApis.dispatcher.publish = (event, data, ...more) => { tell(event, data, ...more); if (/locationCheck$/.test(event)) { p._visualizer.resetCollectedConsumables(); p._endWalkOfTheOldLoop(); } };
+            c.step();
+            c.stop();
+            expect([hits.mock.calls.length, p._walkTrapped]).toEqual([0, false]);
+        });
+        it('an Explore by the button is over, and can begin again', async () => {
+            await watch('H');
+            fog();
+            p._onExploreButtonClick();
+            for (let i = 0; i < 50 && at() !== 'H 2,2'; i++) p._visualizer.step();
+            worlds.H.hazards.unshift(hazard('new', [{ x: 2, y: 2 }, { x: 3, y: 2 }], 2));
+            for (let i = 0; i < 50 && !hits.mock.calls.length; i++) p._visualizer.step();
+            expect([now().slice(0, 2), p._directExploreActive, p.message]).toEqual([['H 1,2', 1], false, 'Hazard-trapped — teleported to entrance.']);
+        });
+        it('an Explore, Reset Player on the way, and caught where its next leg ends: it is over, and nothing walks on', async () => {
+            await watch('H');
+            fog();
+            p._resolveButtonExploreTarget = () => ({ x: 3, y: 2 });
+            p._onExploreButtonClick();
+            p._visualizer.step();
+            p._resetPlayer();
+            expect([at(), p._directExploreActive]).toEqual(['H 1,2', true]);
+            const step = p._visualizer._onStep;
+            p._visualizer._onStep = (...a) => { if (at() === 'H 2,2') ambush(); step(...a); };
+            p._visualizer.step();
+            p._visualizer.step();
+            expect([now(), p._directExploreActive, p._visualizer.isWalking()]).toEqual([caught, false, false]);
+        });
+        it('a Bot block: the queue is answered once', async () => {
+            await watch('H', { mode: 'bot' });
+            for (let i = 0; i < 900 && at() !== 'H 2,2'; i++) await go(5);
+            ambush();
+            await go(3000);
+            expect([now(), log.filter((l) => l.endsWith('done'))]).toEqual([caught, ['not done']]);
+        });
     });
 });

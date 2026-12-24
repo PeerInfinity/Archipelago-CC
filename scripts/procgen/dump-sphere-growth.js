@@ -112,6 +112,7 @@ import { checkSubstrateIds, loadPipelineSubstrates } from './registerPipelineSub
 
 import { growSpheres, buildRulesJson, getRegionExits, compactSphereTree } from
     '../../frontend/modules/procgenPipeline/procgenPipelineEngine.js';
+import { openWaysFor } from '../../frontend/modules/procgenCore/openWays.js';
 import { recordedRoomSettingsOf } from '../../frontend/modules/procgenPipeline/openedRooms.js';
 import { planSpheres, computeItemSpheres, compareSpheresToPlan } from
     '../../frontend/modules/procgenPipeline/spherePlanner.js';
@@ -430,6 +431,7 @@ export async function build(config, { log = () => {} } = {}) {
         // load. enableLoopMode defaults false → byte-identical to the
         // pre-flag output for non-loop runs.
         enableLoopMode: config.enableLoopMode,
+        openWaysFor,
         regionXpEffect: config.regionXpEffect,
         discoveryMode: config.discoveryMode ?? 'follow',
         procgenMetadata: {

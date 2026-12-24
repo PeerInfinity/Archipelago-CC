@@ -5,6 +5,7 @@ import loopState from './loopStateSingleton.js';
 import commonUI from '../commonUI/index.js';
 import panelManagerInstance from '../../app/core/panelManager.js'; // Changed from panelManagerSingleton.js
 import discoveryStateSingleton from '../discovery/singleton.js';
+import { toldPlaceName, toldQueueEntry } from '../discovery/nameGate.js';
 import {
   levelFromXP,
   xpForNextLevel,
@@ -461,7 +462,7 @@ export class LoopUI {
       };
       const onManualEntered = ({ regionName, expectedNextRegion, manualRegion }) => {
         const exitText = expectedNextRegion
-          ? `exit to ${loopState.blockNameOf(expectedNextRegion)} to resume the queue`
+          ? `exit to ${toldPlaceName(expectedNextRegion, loopState.blockNameOf(expectedNextRegion))} to resume the queue`
           : 'cross an exit';
         const how = loopState.handPlay();
         if (manualRegion && !how) { // its recording plays
@@ -470,8 +471,8 @@ export class LoopUI {
         }
         showStateBanner(
           manualRegion
-            ? `${how === 'record' ? `Recording ${regionName} — play it by hand` : `Manual region — play ${regionName} by hand`}; ${exitText} (any other exit pauses the queue until reset).`
-            : `Manual mode — finish in the ${loopState.blockNameOf(regionName)} panel (run out of ${poolWord()} or cross an exit).`,
+            ? `${how === 'record' ? `Recording ${toldPlaceName(regionName)} — play it by hand` : `Manual region — play ${toldPlaceName(regionName)} by hand`}; ${exitText} (any other exit pauses the queue until reset).`
+            : `Manual mode — finish in the ${toldPlaceName(regionName, loopState.blockNameOf(regionName))} panel (run out of ${poolWord()} or cross an exit).`,
           'info',
         );
       };
@@ -571,18 +572,18 @@ export class LoopUI {
             hardPause: 'the queue is paused until the next loop reset',
           }[reason] ?? 'no Manual/Record block is parked here';
           message =
-            `Blocked ${kindLabel} in ${regionName}: ${reasonText}. ` +
+            `Blocked ${kindLabel} in ${toldPlaceName(regionName)}: ${reasonText}. ` +
             `In loop mode you can act only while parked on a Manual or Record block — ` +
             `build the queue with planning clicks (the Region Graph, or "In Loop mode" at the top of a panel) and press Start.`;
         } else {
           const expectedText = expectedRegion
             ? (reason === 'wrongRegion'
-              ? `the parked block is in ${expectedRegion}`
-              : `the queue ends in ${expectedRegion}`)
+              ? `the parked block is in ${toldPlaceName(expectedRegion)}`
+              : `the queue ends in ${toldPlaceName(expectedRegion)}`)
             : 'the queue has no region yet';
           message =
-            `Ignored ${kindLabel}: clicked in ${regionName}, but ${expectedText}. ` +
-            `Queue a regionMove to ${regionName} first, or set "In Loop mode" at the top of the Locations, Exits or Regions panel to "Rebuild the Loops queue up to it" and click there.`;
+            `Ignored ${kindLabel}: clicked in ${toldPlaceName(regionName)}, but ${expectedText}. ` +
+            `Queue a regionMove to ${toldPlaceName(regionName)} first, or set "In Loop mode" at the top of the Locations, Exits or Regions panel to "Rebuild the Loops queue up to it" and click there.`;
         }
         showFeedback(message);
       };
@@ -2259,15 +2260,16 @@ export class LoopUI {
 
     // Determine action name and display
     let actionName = '';
+    const told = toldQueueEntry(action); // for the name alone: the price and the remove button read the entry itself
     switch (action.type) {
       case 'customAction':
-        actionName = customActionLabel(action);
+        actionName = customActionLabel(told);
         break;
       case 'locationCheck':
-        actionName = `Check ${action.locationName}`;
+        actionName = `Check ${told.locationName}`;
         break;
       case 'regionMove':
-        actionName = `Move to ${action.destinationRegion}`;
+        actionName = `Move to ${told.destinationRegion}`;
         break;
       default:
         actionName = `${action.type}`;
@@ -2638,8 +2640,9 @@ export class LoopUI {
   }
 
   // Helper to get display name
-  _getActionDisplayName(action) {
-    if (!action) return '';
+  _getActionDisplayName(entry) {
+    if (!entry) return '';
+    const action = toldQueueEntry(entry);
     switch (action.type) {
       case 'customAction':
         return customActionLabel(action);

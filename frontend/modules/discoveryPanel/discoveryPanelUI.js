@@ -4,6 +4,7 @@ import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { getModuleEventBus } from './index.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
+import { toldExitName, toldPlaceName } from '../discovery/nameGate.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { debounce } from '../commonUI/index.js';
 import {
@@ -740,12 +741,12 @@ export class DiscoveryPanelUI {
       checkbox.disabled = isStartRegion; // Can't undiscover start regions
       checkbox.title = isStartRegion ? 'Start regions cannot be undiscovered' : '';
       checkbox.addEventListener('change', () => {
-        discoveryStateSingleton.toggleRegionDiscovery(regionName);
+        checkbox.checked = discoveryStateSingleton.toggleRegionDiscovery(regionName);
       });
 
       const nameSpan = document.createElement('span');
       nameSpan.className = 'discovery-item-name';
-      nameSpan.textContent = regionName;
+      nameSpan.textContent = toldPlaceName(regionName);
       if (isStartRegion) {
         nameSpan.classList.add('start-region');
         nameSpan.textContent += ' (start)';
@@ -796,12 +797,12 @@ export class DiscoveryPanelUI {
       checkbox.className = 'discovery-item-checkbox';
       checkbox.checked = isDiscovered;
       checkbox.addEventListener('change', () => {
-        discoveryStateSingleton.toggleLocationDiscovery(locationName);
+        checkbox.checked = discoveryStateSingleton.toggleLocationDiscovery(locationName);
       });
 
       const nameSpan = document.createElement('span');
       nameSpan.className = 'discovery-item-name';
-      nameSpan.textContent = locationName;
+      nameSpan.textContent = toldPlaceName(locationName);
       if (isDiscovered) {
         nameSpan.classList.add('discovered');
       } else {
@@ -846,7 +847,7 @@ export class DiscoveryPanelUI {
       // Create region header
       const regionHeader = document.createElement('div');
       regionHeader.className = 'discovery-exit-region-header';
-      regionHeader.textContent = regionName;
+      regionHeader.textContent = toldPlaceName(regionName);
       content.appendChild(regionHeader);
 
       // Add exits for this region
@@ -863,12 +864,12 @@ export class DiscoveryPanelUI {
         checkbox.className = 'discovery-item-checkbox';
         checkbox.checked = isDiscovered;
         checkbox.addEventListener('change', () => {
-          discoveryStateSingleton.toggleExitDiscovery(regionName, exit.name);
+          checkbox.checked = discoveryStateSingleton.toggleExitDiscovery(regionName, exit.name);
         });
 
         const nameSpan = document.createElement('span');
         nameSpan.className = 'discovery-item-name';
-        nameSpan.textContent = `${exit.name} -> ${exit.connected_region}`;
+        nameSpan.textContent = `${toldExitName(regionName, exit.name)} -> ${toldPlaceName(exit.connected_region)}`;
         if (isDiscovered) {
           nameSpan.classList.add('discovered');
         } else {

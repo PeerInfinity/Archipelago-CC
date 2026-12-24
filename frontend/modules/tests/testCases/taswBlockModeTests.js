@@ -42,6 +42,7 @@ import {
     arrangeShuffledSpiral,
     buildRulesJson,
 } from '../../procgenPipeline/procgenPipelineEngine.js';
+import { openWaysFor } from '../../procgenCore/openWays.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
 import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
@@ -81,6 +82,7 @@ async function loadLoopWorld(testController, seed) {
         startCell,
         seed,
         enableLoopMode: true,
+        openWaysFor,
         regionXpEffect: 'cost',
         completionConditionItem: 'victory',
         procgenMetadata: { driver: 'shuffled-spiral-test', stop_reason: stats.stopReason },

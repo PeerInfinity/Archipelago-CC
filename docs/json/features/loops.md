@@ -321,10 +321,11 @@ Format of the block:
 Both build a *topology* — regions, locations, exits, adjacency and each region's
 substrate — and hand it to the same model, so **they produce the same block for
 the same world**. `scripts/procgen/check-loop-costs-one-model.mjs` asserts that
-over four documents.
+over six documents.
 
 The model simulates a playthrough, one action queue per planned step. Start at
-the start region with max mana; for each location in sphere order, path to it,
+the start region with max mana; for each location in sphere order, path to it
+through exits that are open with what is held by then ([Open ways](../developer/modules/loopsCostDebugger.md#open-ways)),
 pricing each region on the way at what is left of the budget when the walk
 reaches it, split across the regions still ahead; explore the region until the
 budget runs out; then, in a fresh loop, price the location at what remains and

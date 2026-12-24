@@ -68,7 +68,7 @@ import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
 import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
 import { LAB_CAPTURE_DEPS, namesOnlyExtraction } from './mazeLabCapture.js';
-import { COPY_PRESS, viewOnlyKindOf } from './mazeDerivedCopy.js';
+import { COPY_PRESS, NATIVE_MARKER, viewOnlyKindOf } from './mazeDerivedCopy.js';
 import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { reseatThings } from './mazeThings.js';
 import { heldToPlay } from './mazePlayStart.js';
@@ -124,17 +124,20 @@ const oneRoom = (record, room) => ({ ...record, library: { ...record.library, en
  * here: `region_size`, `exit_sides`, `location_slots` and the
  * `carried_rules: null` contract all come from the ONE writer of a payload
  * from a world, and a second assembly would drift the day capture's does.
+ * `native` (the Maze Room panel's door, ⚖ the maintainer 2026-12-24): the room's interior exits were placed in the lab, so its entry
+ * carries `NATIVE_MARKER` and the lab lets it be edited. The mark is the document's only: the save returns the payload.
  */
-function open({ regionId, payload, mapDocument = null }, { captureDeps = LAB_CAPTURE_DEPS } = {}) {
+function open({ regionId, payload, mapDocument = null, native = false }, { captureDeps = LAB_CAPTURE_DEPS } = {}) {
     // ⛓ CONTENT SETS TILE-3 — with its placed tile kinds, so the room the lab opens shows (and can edit) them.
     const world = deserializeMazeWorldWithKinds(payload);
     // ⛓ The lab's own capture for every Edit button (⚖ the maintainer 2026-12-24): the lab shows the whole room. A room whose
     //   access the engine can't count opens too, and is refused by `save`, with the engine's sentence.
-    const entry = captureTileGridLibraryEntry(
+    const captured = captureTileGridLibraryEntry(
         { region_id: regionId, playable_payload: world },
         { entry_id: regionId, name: regionId },
         captureDeps,
     );
+    const entry = native ? { ...captured, [NATIVE_MARKER]: true } : captured;
     const library = stampLibraryIdentity({
         schema_version: 1,
         library_id: `hub-${regionId}`,
@@ -207,11 +210,11 @@ function viewOnlyWhy(payload) {
  * `traps`, `buttons`, `blocks`, `block_sinks`, `level`, …), so re-serialising the capture is not the room. ⇒ The save of
  * an untouched close is the ORIGINAL payload, verbatim (a copy); a save whose entry is not one of the room's own
  * capture (under the opener's triple, `ctx.captureDeps`) carries an edit, and is REFUSED by name. Every other room: `null`,
- * and the save is today's, byte for byte.
+ * and the save is today's, byte for byte. So is a `native` room's (see `open`): it is not view-only.
  * @returns {null|{payload: object, world: object}}
  */
-function viewOnlySave(saved, { regionId, payload, captureDeps }) {
-    if (interiorExitCount(payload?.exits) === 0) return null;
+function viewOnlySave(saved, { regionId, payload, captureDeps, native = false }) {
+    if (native || interiorExitCount(payload?.exits) === 0) return null;
     const entry = saved?.library?.entries?.[0];
     const bytes = (o) => JSON.stringify(o);
     // ⛓ the capture the OPENER used
@@ -240,14 +243,14 @@ function viewOnlySave(saved, { regionId, payload, captureDeps }) {
  * this document's wiring is the rules.json's exits, which this door may not
  * move (only `access_rule` travels).
  */
-function savePayload(saved, { regionId, payload, captureDeps }) {
+function savePayload(saved, { regionId, payload, captureDeps, native }) {
     const edited = saved?.library?.entries?.[0]?.payload;
     if (!edited || typeof edited !== 'object' || Array.isArray(edited)) {
         throw new Error('mazeRegionRoundTrip: the maze lab\'s save carried no room payload '
             + `(\`library.entries[0].payload\`) for "${regionId}" — got `
             + `${JSON.stringify(saved && Object.keys(saved))}.`);
     }
-    const kept = viewOnlySave(saved, { regionId, payload, captureDeps });
+    const kept = viewOnlySave(saved, { regionId, payload, native, captureDeps });
     if (kept) return kept;
     // ⛓ CONTENT SETS S2 — the region's `things`, which the lab keeps and moves off what is built (`mazeLabThings.js`).
     //   `reseatThings` gives each the cell a finished file would: its own while that is free floor (none where no cell is
