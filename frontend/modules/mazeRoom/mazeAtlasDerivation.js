@@ -812,12 +812,6 @@ function withGateRules(region, payload, overlay, origins, rules) {
     };
 }
 
-/** A copy of `rule` with the parts of every `And` and `Or` under `children`: a lock's own condition can have them under `args.rules`. */
-const withChildren = (rule) => {
-    const parts = rule?.args?.rules ?? rule?.children;
-    return Array.isArray(parts) ? { ...rule, children: parts.map(withChildren) } : rule;
-};
-
 /**
  * The cells the player reaches with the hazards moving, one Set for each way into the room (the entrance and every arrival),
  * with every item the room asks for: an item only ever adds moves, so what is not reached with all of them never is.
@@ -836,7 +830,7 @@ function hazardReachByStart(payload, origins) {
  * Searched only when a rule became "never", which is after `hazardExportRules` has read the room without refusing.
  */
 function hazardBlockNotes(region, engine, hazarded, payload, origins) {
-    const never = (kind, id) => neverHolds(withChildren(hazarded[kind].get(id))) && !neverHolds(withChildren(engine[kind].get(id)));
+    const never = (kind, id) => neverHolds(hazarded[kind].get(id)) && !neverHolds(engine[kind].get(id));
     const cellOf = new Map((payload.exits ?? []).map((e) => [e.exit_id, `${e.x},${e.y}`]));
     const lost = [
         ...region.exits.filter((e) => never('exits', e.exit_id)).map((e) => ['exit', e.exit_id, cellOf.get(e.exit_id)]),
