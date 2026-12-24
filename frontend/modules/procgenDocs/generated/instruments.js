@@ -148,8 +148,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 170,
-            "count": 224,
+            "browser": 171,
+            "count": 225,
             "id": "probe"
         },
         {
@@ -269,13 +269,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 560,
-        "browser": 243,
+        "blockStyle": 561,
+        "browser": 244,
         "cited": 305,
-        "files": 582,
+        "files": 583,
         "lineStyle": 22,
-        "withDocblock": 582,
-        "withFlags": 514
+        "withDocblock": 583,
+        "withFlags": 515
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -18179,6 +18179,56 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "Seedling's PIT DOORS, ON THE GAME (fidelity PITPORT D1; `CONTACT_FIDELITY.pitTeleporterCrossing`).",
             "path": "scripts/procgen/probe-seedling-pit-doors.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "flag"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-pulserforecast.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "page"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "runs"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-pulserforecast — ⛓ SEEDLING FIDELITY PULSERFORECAST: DOES A PULSER WHOSE BUTTON THE PLAYER HAS LEFT FIRE AGAIN, AND WHERE DOES THE SPINNER GO?",
+            "path": "scripts/procgen/probe-seedling-pulserforecast.mjs"
         },
         {
             "argvHelpers": [

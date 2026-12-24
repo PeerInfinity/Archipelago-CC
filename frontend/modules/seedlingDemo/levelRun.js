@@ -6214,10 +6214,17 @@ export function createLevelRun({
      * forecast cut at t1310 has the body 5.75 px off from t1318 and ~88 px off at t1522, where the game and the model
      * both take its hammer (the walk's preview priced the forecast's body, `dangerMap.spinnerDanger`).
      *
-     * The stepper copies each pulser's state and steps it after the bodies on every forecast row, `armed` as
-     * `stepPulsersNow` reads it ONCE, at the forecast's own tick (the arrow forecast's bound, `arrowForecastNow`): the
-     * latched group, or the momentary group as the player's box presses it now (`pulserPublishLag`'s `pressedLast`
-     * first). Only the ENEMY arm acts here (`hitSpinner`, as `stepPulsersNow` calls it); a block's shove and the
+     * The stepper copies each pulser's state and steps it after the bodies on every forecast row. `armed` on the FIRST
+     * row is what `stepPulsersNow` will read: the latched group, or the momentary group as it is pressed now
+     * (`pulserPublishLag`'s `pressedLast` first). On every later row it is the latched group, or a group a block or body
+     * RESTS on where it stands now; the player's own press is not assumed to last. A ring already out runs to its end.
+     * ⛓ fidelity PULSERFORECAST: the press used to be kept for every row. MEASURED (L40, `pulser@592,576` on
+     * `button@816,400`, the solver's Boss Key 2 plan from L43): the player is on the button t3216-t3256 and one ring goes
+     * out; a forecast cut in between added a second one at t3696 that never comes, put `spinner@880,848` on the corridor
+     * and refused the route. The game: `fixtures/pulserforecast-witness/l40-button.json`.
+     * ⚠ INTERIM: a plan that has the player STAY on the button gets the later rings, and this forecast misses them, so a
+     * shove can be understated. The exact version steps the arm from the planned walk, which no spinner forecast knows.
+     * Only the ENEMY arm acts here (`hitSpinner`, as `stepPulsersNow` calls it); a block's shove and the
      * player's hit are not a spinner forecast's (it holds the blocks where they are and knows no player). A frozen ctx
      * (a ceremony: the pulser slot is below its early return) steps no pulser. `null` with the switch OFF, under
      * `noclip`, or in a room with no pulser.
@@ -6230,9 +6237,13 @@ export function createLevelRun({
         const live = pulserStateFor(level);
         if (live.size === 0) return null;
         const activators = activatorStateFor(level);
-        const pressed = pressedGroups(world, playerBoxAt(state.x, state.y), movingSolidsNow());
+        const solids = movingSolidsNow();
+        const pressed = pressedGroups(world, playerBoxAt(state.x, state.y), solids);
+        // the groups something other than the player holds down: the same question with the player's box off the map
+        const resting = pressedGroups(world, playerBoxAt(Infinity, Infinity), solids);
         // ⛓ RESPONDERORDER (ON): the next step's Pulser reads the publish the latest step made (`state.published`),
-        // and each row after it the one before — `pulserPublishLag`'s carry, seeded from the publish.
+        // and each row after it the one before — `pulserPublishLag`'s carry, seeded from the publish. A later row's
+        // publish is `resting`'s (the player's press counts for the first row only).
         const order = CONTACT_FIDELITY.responderStepAfterReaders;
         const lag = CONTACT_FIDELITY.pulserPublishLag || order;
         const make = (rows) => ({
@@ -6241,7 +6252,7 @@ export function createLevelRun({
                 rows = rows.map((q) => {
                     const armed = (lag ? q.p.pressedLast === true : q.pressedNow) || q.latched;
                     const r = stepPulser(q.p, armed);
-                    const next = { ...q, p: lag ? { ...r.state, pressedLast: q.pressedNow } : r.state };
+                    const next = { ...q, pressedNow: q.resting, p: lag ? { ...r.state, pressedLast: q.resting } : r.state };
                     if (!r.hit) return next;
                     const targets = spinnerRects(st).map((sp) => ({
                         id: sp.id, type: 'Enemy', as3: 'Spinner', x: sp.spinner.x, y: sp.spinner.y,
@@ -6262,7 +6273,7 @@ export function createLevelRun({
         });
         return make([...live].map(([id, p]) => ({ id,
             p: order ? { ...p, pressedLast: activators.published?.has(p.t) === true } : p, pressedNow: pressed.has(p.t),
-            latched: activators.latched.get(p.t) === true })));
+            resting: resting.has(p.t), latched: activators.latched.get(p.t) === true })));
     };
     const shiftedSpinnerForecast = (live) => {
         const prev = spinnerForecastPrev;

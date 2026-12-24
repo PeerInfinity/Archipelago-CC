@@ -2097,7 +2097,8 @@ export const CONTACT_FIDELITY = {
      * fresh p4g page at 0 px): `pulser@64,96` hits `spinner@112,88` at t1317; the walk segment's forecast (cut at t1310)
      * is 5.75 px off from t1318 and ~88 px off at t1522, where the walk took the body's hammer (`Spinner.as:66-76`,
      * `Player.hit`), on the game and in the model alike, with 0 hits billed. ON: `levelRun.spinnerForecast` steps the
-     * room's pulsers after the bodies on every row (armed as now: latched, or pressed by the player's box now) and
+     * room's pulsers after the bodies on every row (armed while latched or while a block or body rests on the button;
+     * the player's own press counts for the first row only, `pulserForecastStepper`'s INTERIM limit) and
      * applies their enemy arm (`hitSpinner`); such a forecast is never shifted. OFF: byte-identical. ⛔ OFF by default
      * (no licence); `SEEDLING_PULSER_FORECAST_PULSE=0|1` for a node measurement.
      */
