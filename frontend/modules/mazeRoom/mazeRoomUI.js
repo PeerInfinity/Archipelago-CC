@@ -2977,13 +2977,13 @@ export class MazeRoomUI {
         return wrap;
     }
 
-    /** The press. After a CLOSE that changed the room this panel comes to the front (⚖ the maintainer 2026-12-23). */
+    /** The press. After a CLOSE that changed the room, or has something to say about its checks, this panel comes to the front (⚖ the maintainer 2026-12-23, 2026-12-24). */
     async _editInLab() {
         const res = await pressEditInLab(this, {
             onDone: (r) => {
                 this._labText = loadedRoomDoneText(r);
                 this.render();
-                if (r.ok && r.changed) eventBus?.publish?.('ui:activatePanel', { panelId: 'mazeRoomPanel' }, 'mazeRoom');
+                if (r.ok && (r.changed || r.says)) eventBus?.publish?.('ui:activatePanel', { panelId: 'mazeRoomPanel' }, 'mazeRoom');
             },
         });
         this._labText = res.ok ? res.text : res.why;
@@ -4263,11 +4263,11 @@ export class MazeRoomUI {
 
     /**
      * ⛓ maze panel redesign S4 — the room the Maze Lab door (`mazeLoadedRoomDoor.js`) opens: the world being played, its
-     * region, and the loaded rules and slot. Null with no world or no region (a stand-alone generated maze).
+     * region, the checks made, and the loaded rules and slot. Null with no world or no region (a stand-alone generated maze).
      */
     loadedRoomForLab() {
         if (!this.world || !this.currentRegionId) return null;
-        return { world: this.world, regionId: this.currentRegionId, ...this._loadedRules() };
+        return { world: this.world, regionId: this.currentRegionId, checked: this._currentCheckedLocations(), ...this._loadedRules() };
     }
 
     /**

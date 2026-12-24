@@ -94,6 +94,16 @@ describe('labOpening — the rooms move while a panel waits for one', () => {
         expect(keeper.savedByClose()).toBe(true);
     });
 
+    it('CLOSE says which tiles hold another item than before; leaving without a CLOSE, or no such tile, says nothing', () => {
+        const placed = [{ tile: { tx: 3, ty: 4 }, id: 'key_red' }];
+        const after = (how) => { const { keeper } = following([0, 1, 2]); keeper.roomEnded(how); return keeper.report(); };
+        expect(after({ closed: true, placed })).toEqual({ id: 'mine', state: 'closed', placed });
+        expect(isOpeningReport(after({ closed: true, placed }))).toBe(true);
+        expect(after({ closed: true, placed: [] })).toEqual({ id: 'mine', state: 'closed' });
+        expect(after({ placed })).toEqual({ id: 'mine', state: 'left' });
+        expect(isOpeningReport({ ...after({ closed: true }), placed: 'a list' })).toBe(false);
+    });
+
     it('the room itself removed: it says so while it is open, takes it back after an UNDO, and says it when it ends', () => {
         const { keeper, list } = following([0, 1, 2]);
         list.numbers = [0, 1, null];

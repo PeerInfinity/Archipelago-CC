@@ -67,7 +67,9 @@ export function newOpeningId() {
  *              Absent: no room moved. The record beside it has the numbers of NOW.
  *   `gone`     true: the room the panel asked for was removed there (`open`: it is still open with edits; `left`: it ended so).
  *   `leftOut`  with `closed`: `[{kind, tile, name}]`, what CLOSE left out of the room because the room it led to was removed.
- * All three are absent in the reports of an older page, and an older host doesn't look at them.
+ *   `placed`   with `closed`: `[{tile: {tx, ty}, id}]`, the tiles whose item is not the one the room was opened with (the maze
+ *              page only: its saved room keeps where items lie, not which).
+ * All four are absent in the reports of an older page, and an older host doesn't look at them.
  *
  * Is this a report of an opening: `{id, state}`, and with `refused` a `reason`?
  */
@@ -76,6 +78,7 @@ export function isOpeningReport(value) {
         && typeof value.id === 'string' && value.id !== '' && OPENING_STATES.includes(value.state)
         && (value.numbers === undefined || Array.isArray(value.numbers))
         && (value.leftOut === undefined || Array.isArray(value.leftOut))
+        && (value.placed === undefined || Array.isArray(value.placed))
         && (value.state === OPENING_REFUSED ? OPENING_REFUSAL_REASONS.includes(value.reason) : value.reason === undefined);
 }
 
@@ -113,10 +116,10 @@ export function createOpeningKeeper() {
             current.state = OPENING_OPEN;
             standing = true;
         },
-        /** The open room session ended. `closed` is the CLOSE button's word, said after its fold worked; `leftOut` goes with it. */
-        roomEnded({ closed = false, leftOut = [] } = {}) {
+        /** The open room session ended. `closed` is the CLOSE button's word, said after its fold worked; `leftOut` and `placed` go with it. */
+        roomEnded({ closed = false, leftOut = [], placed = [] } = {}) {
             if (current?.state === OPENING_OPEN) {
-                current.ended = { ...beside(), ...(leftOut.length > 0 ? { leftOut } : {}) };
+                current.ended = { ...beside(), ...(leftOut.length > 0 ? { leftOut } : {}), ...(closed && placed.length > 0 ? { placed } : {}) };
                 current.state = closed ? OPENING_CLOSED : OPENING_LEFT;
             }
             standing = false;
