@@ -9,7 +9,9 @@
 import { IframePanelUI } from '../iframePanel/iframePanelUI.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
-import { activeRegionIdNow, caseRegionsNow, getModuleEventBus, mysteryPageGone } from './index.js';
+import {
+  activeRegionIdNow, caseRegionsNow, getModuleEventBus, mysteryFrameNumber, mysteryPageGone, onMysteryFrameAnew,
+} from './index.js';
 import { currentMysteryBlock } from './mysteryArchipelagoLogic.js';
 import { MYSTERY_LOCKS } from './mysterySubstrateLibrary.js';
 import { DEFAULT_PAGE_URL, PAGE_URL_SETTING, mysteryPageUrl } from './mysteryPage.js';
@@ -36,6 +38,7 @@ export class MysteryPanelUI extends IframePanelUI {
     for (const event of ['stateManager:rulesLoaded', 'settings:changed', 'procgen:activeSubstrateChanged']) {
       this.unsubscribeHandles.push(bus.subscribe(event, () => this.syncToWorld()));
     }
+    this.unsubscribeHandles.push(onMysteryFrameAnew(() => this.syncToWorld()));
   }
 
   /** Frame the loaded world's case, or nothing when the world is not a mystery case. */
@@ -56,8 +59,12 @@ export class MysteryPanelUI extends IframePanelUI {
       return;
     }
     const url = mysteryPageUrl(block, pageUrl || DEFAULT_PAGE_URL);
-    if (url === this.wantedUrl) return;
+    // The same address again is another page all the same when a world was loaded (the same case again) or another
+    // game is played on it (a room joined): the page starts in one game and stays in it.
+    const frame = mysteryFrameNumber();
+    if (url === this.wantedUrl && frame === this.wantedFrame) return;
     this.wantedUrl = url;
+    this.wantedFrame = frame;
     this.loadIframe(url);
   }
 

@@ -41,10 +41,10 @@ const leaveL16 = (run, wait) => {
 const keysOf = (rows) => rows.map((c) => `${c.level}:${c.tag}`).sort();
 
 describe('fidelity ROCKLEAVE — the key', () => {
-    it('is the last key, its default is the shipped one, and its env name is in the solver\'s table (sorted, unique)', () => {
+    it('stands before `totemWakeRestart`, its default is the shipped one, and its env name is in the solver\'s table (sorted, unique)', () => {
         const env = globalThis.process?.env?.[ENV];
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(env === undefined ? SHIPPED : env === '1');
-        expect(CONTACT_FIDELITY_KEYS.at(-1)).toBe(KEY);
+        expect(CONTACT_FIDELITY_KEYS.at(-2)).toBe(KEY);
         expect(SOLVER_ENV_NAMES).toContain(ENV);
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
         expect(new Set(SOLVER_ENV_NAMES).size).toBe(SOLVER_ENV_NAMES.length);

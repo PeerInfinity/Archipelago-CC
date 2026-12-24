@@ -67,6 +67,12 @@ describe('buildCatalog — panels', () => {
         });
     });
 
+    it('leaves out a panel that is only a mini strip (its switch is in the Mini panels section)', () => {
+        const panelComponents = fixture();
+        const before = buildCatalog({ panelComponents }).panels.length;
+        panelComponents.set('stripPanel', { moduleId: 'strip', moduleInfo: { title: 'Strip', miniOnly: true } });
+        expect(buildCatalog({ panelComponents }).panels).toHaveLength(before);
+    });
     it('falls back to componentClass.moduleInfo', () => {
         expect(panel(build(), 'classPanel')).toMatchObject({ title: 'From Class', icon: '🅲', column: 2 });
     });

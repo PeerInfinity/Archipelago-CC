@@ -32,6 +32,7 @@ Modules marked *(disabled)* are present in the codebase but not enabled in the d
 
 ## Loop Mode Modules
 
+- **Mana** (`manaPanel`) — the mana bar as one line above the right column; no panel to open (`miniOnly`: no tab on the phone, not in Quick Launch's *All panels*). Its switch is in the [Quick Launch](../user/modules/quickLaunch.md) panel's Mini panels section. Code: `frontend/modules/manaPanel/`.
 - **Loops** (`loops`) — loop mode logic and UI panel. See the [Loops feature guide](../features/loops.md) and [Loops Module States](../developer/reference/loops-module-states.md).
 - **Loop Stats** (`loopStats`) — detailed action-queue analysis with mana cost predictions.
 - [Loops Cost Debugger](./loopsCostDebugger.md) (`loopsCostDebugger`) — step-through debugger for the loop-cost generation algorithm. See also the [loop-cost engine disambiguation](../developer/procgen/gotchas.md#one-loop-cost-engine-one-store--and-the-debugger-is-its-inspector).
@@ -55,7 +56,7 @@ Modules marked *(disabled)* are present in the codebase but not enabled in the d
 - **Options Panel** (`optionsPanel`) — general application settings and preferences, including the auto-generated All Settings view.
 - [Modules](./modules.md)
 - [Quick Launch](../user/modules/quickLaunch.md) (`quickLaunch`) — a button per registered panel (opens it, or brings it forward) and a link per user guide; its catalog is read off the live registry and each module's own `moduleInfo` (`docs` = its guide). Its first section switches the mini panels. Code: `frontend/modules/quickLaunch/`.
-- **Mini Panels** (`miniPanels`, no panel) — the mini row above the middle column: moves a panel (the same instance) into a stack of its own there and shows its mini view, fits each mini stack to its content, locked (headerless) or draggable, and remembers the choices. Its switches are the Quick Launch panel's Mini panels section. Code: `frontend/modules/miniPanels/` (`miniRow.js` = the layout moves).
+- **Mini Panels** (`miniPanels`, no panel) — the mini row above the middle column: moves a panel (the same instance) into a stack of its own there and shows its mini view, fits each mini stack to its content, locked (headerless) or draggable, and remembers the choices. It also places the Mana line above the right column, at every start, and hides it by height only (moving the column in the page would reload a game page in it). Its switches are the Quick Launch panel's Mini panels section. Code: `frontend/modules/miniPanels/` (`miniRow.js` = the layout moves).
 - [Tutorial](../user/modules/tutorials.md) (`tutorials`) — step-by-step tutorials shown one step at a time and performed on request (Do it / Play), with an animated cursor and an outline on the next control; starting one splits the panel's column, Merge restores it. The tutorials are data (`content/`), and the user guides they replace are generated from it (`scripts/tutorials/generate-tutorial-docs.mjs`). Code: `frontend/modules/tutorials/`.
 - [Editor CodeMirror6](./editorCodeMirror6.md)
 - [Editor](./editor.md) *(disabled)*

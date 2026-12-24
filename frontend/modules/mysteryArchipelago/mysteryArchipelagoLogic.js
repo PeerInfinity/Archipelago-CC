@@ -8,11 +8,12 @@
 //   { story, version, goal, locations: { <location name>: <question id> },
 //                             items:     { <item name>:     <paper id> } }
 //
-// Four messages on the event bus (the iframe adapter relays them both ways):
+// Five messages on the event bus (the iframe adapter relays them both ways):
 //
 //   page -> host  mystery:questionSolved { story, questionId }
-//   page -> host  mystery:requestState   { story, version? }
-//   host -> page  mystery:state          { story, version, game, connected, papers, solved, lock?, inOffice?, loop? }
+//   page -> host  mystery:requestState   { story, version?, settled? }
+//   page -> host  mystery:clearSaved     { story }
+//   host -> page  mystery:state          { story, version, game, connected, papers, solved, newGame, history, lock?, inOffice?, loop? }
 //   host -> page  mystery:refused        { reason, story, version }
 //
 // A GENERATED world may hold the case as one region of several (the `mystery` substrate,
@@ -34,6 +35,13 @@
 // other world), whole every time like the rest. Every loop is kept, none pruned (⚖ the maintainer 2026-12-03: "For now, let's
 // just keep every loop"). The page draws the looper's visits on its timeline from it.
 //
+// `newGame` and `history` are for the page's question "You have played this mystery before in this browser. Clear what was
+// saved?": may it ask (newGame.js: true, false, or null while the server's checks are not known), and did this app hold
+// something of an earlier game when it loaded this one (the ActionNodes runtime's saved loops). The page asks when it
+// may and either side has something; then it says `settled`, asked or not, and `newGame` is false from there on.
+// `mystery:clearSaved` ("Clear it", and "Start over..." at any time): the page has cleared its save, and the app clears
+// its own: a new loop starts, numbered 1, with nothing kept of the earlier ones. Checks and papers are not touched.
+//
 // `mystery:state` always carries the WHOLE set of papers held and questions checked, so the page
 // replaces what it has and never adds; a reload or a reconnect is then safe. It is sent when the
 // page asks and whenever its content changes.
@@ -44,10 +52,12 @@
 //
 // This class touches no global: everything it reads comes through `deps`, so it runs under vitest.
 
+import { NewGameTracker, realChecks } from './newGame.js';
 
 export const MYSTERY_EVENTS = Object.freeze({
   QUESTION_SOLVED: 'mystery:questionSolved',
   REQUEST_STATE: 'mystery:requestState',
+  CLEAR_SAVED: 'mystery:clearSaved',
   STATE: 'mystery:state',
   REFUSED: 'mystery:refused',
 });
@@ -223,7 +233,8 @@ export function inOfficeNow(block, activeRegionId, livePlay = null) {
  * The whole `mystery:state` payload for a block, a state snapshot and the connection.
  * Both lists are sorted, so two equal states are equal as JSON.
  */
-export function mysteryStateOf(block, snapshot, connection, activeRegionId = null, livePlay = null, loop = null, record = null) {
+export function mysteryStateOf(block, snapshot, connection, activeRegionId = null, livePlay = null, loop = null, record = null,
+  { newGame = false, history = false } = {}) {
   const inventory = isObject(snapshot?.inventory) ? snapshot.inventory : {};
   const papers = [];
   for (const [itemName, paperId] of Object.entries(block.paperOfItem)) {
@@ -241,6 +252,8 @@ export function mysteryStateOf(block, snapshot, connection, activeRegionId = nul
     connected: !!connection?.connected,
     papers: papers.sort(),
     solved: solved.sort(),
+    newGame,
+    history,
     // Only for a case that is a region of a generated world.
     ...(block.lock ? { lock: block.lock } : {}),
     ...(block.regionId ? { inOffice: inOfficeNow(block, activeRegionId, livePlay) } : {}),
@@ -276,6 +289,11 @@ export class MysteryArchipelagoLogic {
    *   or null for a world not played in numbered loops; sent as `loop`
    * @param {() => Array<{loop: number, actions: Array<{visit: string, at: number}>}>|null} [deps.getLoopRecord] - every
    *   loop played, for a world whose case has a typed present, else null; sent as `record`
+   * @param {() => boolean} [deps.getHistory] - did the app hold something of an earlier game when it loaded this one?
+   * @param {() => void} [deps.clearHistory] - clear that, and start a new loop
+   * @param {() => void} [deps.onPageStarted] - the page has started: it can be driven
+   * @param {() => void} [deps.onFrameAnew] - the page that is up is on another game: `frameNumber` has changed
+   * @param {Object} [deps.newGameDeps] - `worldReady`, `checksApplied`, `reloaded`, `connectsByItself`, `session`, `clock` of newGame.js
    * @param {() => boolean} [deps.isBotAnswer] - is the page solving a request of the Playback Bot's? Its checks then
    *   carry `fromBot`: the bot made them, not the player
    * @param {(level: string, message: string, ...data: any[]) => void} [deps.log]
@@ -284,7 +302,8 @@ export class MysteryArchipelagoLogic {
   constructor({
     eventBus, dispatcher, getStaticData, getSnapshot, getConnection,
     getCaseRegions = () => [], getActiveRegionId = () => null, getLivePlay = () => null, getLoopNumber = () => null,
-    getLoopRecord = () => null, isBotAnswer = () => false, log = () => {}, now = () => Date.now(),
+    getLoopRecord = () => null, isBotAnswer = () => false, getHistory = () => false, clearHistory = () => {}, onPageStarted = () => {},
+    onFrameAnew = () => {}, newGameDeps = {}, log = () => {}, now = () => Date.now(),
   }) {
     this._eventBus = eventBus;
     this._dispatcher = dispatcher;
@@ -306,6 +325,24 @@ export class MysteryArchipelagoLogic {
     this._now = now;
     // Checks sent while connected and not yet in the state: location name -> when.
     this._onItsWay = new Map();
+    this._getHistory = getHistory;
+    this._clearHistory = clearHistory;
+    this._onPageStarted = onPageStarted;
+    /** Has the page started in its game? Until then (its question open) it takes no request. */
+    this._pageStarted = false;
+    /** Counts the times the page must be framed anew though its address may be the same. The panel reads it. */
+    this.frameNumber = 0;
+    this._newGame = new NewGameTracker({
+      ...newGameDeps,
+      gameKey: (connection) => {
+        const block = this._block();
+        return block ? `${block.story} ${gameKeyOf(block, { ...this._getConnection(), connected: connection.connected })}` : null;
+      },
+      getConnection: () => this._getConnection() ?? { connected: false },
+      countChecks: () => realChecks(this._getStaticData(), this._getSnapshot()),
+      onKnown: () => this.sendStateIfChanged(),
+      onOtherGame: () => { this.pageGone(); this.frameNumber += 1; onFrameAnew(); },
+    });
   }
 
   initialize() {
@@ -317,6 +354,14 @@ export class MysteryArchipelagoLogic {
     };
     sub(MYSTERY_EVENTS.QUESTION_SOLVED, (data) => this.handleQuestionSolved(data));
     sub(MYSTERY_EVENTS.REQUEST_STATE, (data) => this.handleRequestState(data));
+    sub(MYSTERY_EVENTS.CLEAR_SAVED, (data) => this.handleClearSaved(data));
+    // Which game this is, before the state is sent on the same events (below).
+    for (const event of ['connection:connecting', 'connection:open']) sub(event, () => this._newGame.connecting());
+    sub('connection:close', () => this._newGame.disconnected());
+    sub('connection:error', () => { if (!this._getConnection()?.connected) this._newGame.disconnected(); });
+    sub('client:connectedStateApplied', () => this._newGame.connectedStateApplied());
+    sub('stateManager:rulesLoaded', () => { if (this._newGame.worldLoaded()) this.frameNumber += 1; });
+    sub('stateManager:snapshotUpdated', () => this._newGame.checksChanged());
     // The connection events only say WHEN to look; what is so is asked of the client each time.
     // A check on its way belongs to its connection and its world: after either changes, a resend must go out.
     for (const event of ['game:connected', 'connection:close', 'stateManager:rulesLoaded']) sub(event, () => this._onItsWay.clear());
@@ -326,6 +371,8 @@ export class MysteryArchipelagoLogic {
     sub('connection:close', () => this.sendStateIfChanged());
     sub('game:itemsReceived', () => this.sendStateIfChanged());
     sub('stateManager:rulesLoaded', () => this.sendStateIfChanged());
+    // At boot it comes after `rulesLoaded`, and only then is a world's own history loaded.
+    sub('stateManager:rawJsonDataLoaded', () => this.sendStateIfChanged());
     sub('stateManager:snapshotUpdated', () => this.sendStateIfChanged());
     // The player moved: `inOffice` may have changed.
     sub('procgen:activeSubstrateChanged', () => this.sendStateIfChanged());
@@ -350,6 +397,11 @@ export class MysteryArchipelagoLogic {
     return this._pageAsked;
   }
 
+  /** Has the page started, so that it takes a request? Not while it asks the player about what was saved. */
+  pageHasStarted() {
+    return this._pageAsked && this._pageStarted;
+  }
+
   /**
    * The panel dropped its page (a new address, nothing framed, or the panel closed): nobody is there until a
    * page asks again, and the next state goes out whole. Without it a request could reach a page still loading,
@@ -357,6 +409,8 @@ export class MysteryArchipelagoLogic {
    */
   pageGone() {
     this._pageAsked = false;
+    this._pageStarted = false;
+    this._newGame.pageGone();
     this._lastSent = null;
   }
 
@@ -372,7 +426,7 @@ export class MysteryArchipelagoLogic {
 
   _state(block) {
     return mysteryStateOf(block, this._getSnapshot(), this._getConnection(), this._getActiveRegionId(), this._getLivePlay(),
-      this._getLoopNumber(), this._getLoopRecord());
+      this._getLoopNumber(), this._getLoopRecord(), { newGame: this._newGame.answer(), history: this._getHistory() === true });
   }
 
   /** Why the page's `{story, version}` is refused, or null. A missing `version` is not checked. */
@@ -387,6 +441,7 @@ export class MysteryArchipelagoLogic {
 
   _refuse(reason, block) {
     this._lastSent = null;
+    this._started();
     this._eventBus.publish(MYSTERY_EVENTS.REFUSED, {
       reason,
       story: block?.story ?? null,
@@ -395,18 +450,40 @@ export class MysteryArchipelagoLogic {
     this._log('warn', `refused the page: ${reason}`);
   }
 
+  /** The page is past its question (or was refused, and has none): what waited for it goes on. */
+  _started() {
+    if (this._pageStarted || !this._pageAsked) return;
+    this._pageStarted = true;
+    this._onPageStarted();
+  }
+
+  /** The player cleared the page's save of this game: the app's own goes too, and the page hears the state after it. */
+  handleClearSaved(data) {
+    const block = this._block(typeof data?.story === 'string' ? data.story : undefined);
+    const reason = this.refusalFor(block, { story: data?.story });
+    if (reason) return this._refuse(reason, block);
+    this._clearHistory();
+    this._send(this._state(block));
+  }
+
   handleRequestState(request) {
     this._pageAsked = true;
     if (typeof request?.story === 'string') this._pageStory = request.story;
     const block = this._block();
     const reason = this.refusalFor(block, request);
     if (reason) return this._refuse(reason, block);
+    // A page that asks without `settled` has just been loaded: it may ask the player.
+    if (request?.settled === true) this._newGame.settle();
+    else {
+      this._pageStarted = false;
+      this._newGame.pageGone();
+    }
     this._send(this._state(block));
   }
 
   /** Send the state when the page has asked and the state differs from the last one sent. */
   sendStateIfChanged() {
-    if (!this._pageAsked) return;
+    if (!this._pageAsked || this._newGame.pageElsewhere()) return;
     const block = this._block();
     if (!block) return;
     const state = this._state(block);
@@ -416,7 +493,9 @@ export class MysteryArchipelagoLogic {
 
   _send(state) {
     this._lastSent = JSON.stringify(state);
+    this._newGame.told(state.newGame);
     this._eventBus.publish(MYSTERY_EVENTS.STATE, state);
+    if (state.newGame === false) this._started();
   }
 
   handleQuestionSolved(data) {

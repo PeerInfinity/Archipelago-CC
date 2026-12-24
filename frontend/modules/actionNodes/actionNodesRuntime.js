@@ -296,6 +296,8 @@ export class ActionNodesRuntime {
         this.mysteryVisits = {};
         this.mysteryMoves = {};
         this.historyKey = null;
+        this.earlierHistory = false;
+        this.clearing = false;
         if (hadWorld) {
             try { this.env.ledger?.()?.clear(); } catch { /* ignore */ }
             try { this.env.gameState?.()?.setPerItemManaTable?.(null); } catch { /* ignore */ }
@@ -331,6 +333,9 @@ export class ActionNodesRuntime {
         this.paperOfItem = new Map(Object.entries(rulesJson?.world?.[p]?.slot_data?.mystery?.items ?? {}));
         this.historyKey = historyKeyOf(rulesJson, p, block);
         this._loadHistory();
+        // As it was loaded: what is done from here on is this game's.
+        this.earlierHistory = this.loopNumber > 1 || this.completedLoops.size > 0
+            || [this.mysteryVisits, this.mysteryMoves].some((byLoop) => Object.values(byLoop).some((list) => list?.length > 0));
         const ledger = this.env.ledger?.();
         ledger?.configure({
             owner: ACTION_NODES_SUBSTRATE_ID,
@@ -465,6 +470,37 @@ export class ActionNodesRuntime {
         if (Number.isInteger(saved.loop) && saved.loop > 0) this.loopNumber = saved.loop + (saved.progressed ? 1 : 0);
     }
 
+    /** Did this world's save hold anything when the world was loaded? No more once it is cleared. */
+    hasEarlierHistory() { return this.earlierHistory; }
+
+    /**
+     * MYSTERY-CLEAR-1 (⚖ the maintainer 2026-12-24): forget every loop played (what was completed, what led to it, the visits
+     * and moves) and begin again at loop 1. The loop in hand ends first, by the ordinary new loop, because the records
+     * point into its log. Checks, items, knowledge and the names shown come from the state and stay. The save is
+     * WRITTEN empty, not removed: without a v2 entry the store would read the old v1 one again (historyStore.js).
+     */
+    clearHistory() {
+        if (!this.model) return;
+        this.clearing = true;
+        if (this._progressed()) {
+            try { this.env.fireReset?.(); } catch (e) { this._log('warn', `[actionNodes] a new loop could not be started: ${e?.message ?? e}`); }
+        }
+        // No reset came of it (nothing done in this loop, or no way to start one).
+        if (this.clearing) this._startCleared('cleared');
+    }
+
+    _startCleared(source) {
+        this.clearing = false;
+        this.earlierHistory = false;
+        this.completedLoops = new Map();
+        this.loopRecords = emptyLoopRecords();
+        this.mysteryVisits = {};
+        this.mysteryMoves = {};
+        this.loopNumber = 1;
+        this._startLoop(source);
+        this._saveHistory();
+    }
+
     _saveHistory() {
         if (!this.historyKey || !this.env.historyStore?.save) return;
         try {
@@ -519,6 +555,7 @@ export class ActionNodesRuntime {
     /** A loop reset (either flow). */
     onLoopReset(source = 'reset') {
         if (!this.model) return;
+        if (this.clearing) { this._startCleared(source); return; }
         // ⛓ A loop is numbered only when something was done in it: a world load's own `loopState:loopReset`
         // (`resetForNewRules`) and a reset straight after another one do not start a new number.
         const progressed = this._progressed();

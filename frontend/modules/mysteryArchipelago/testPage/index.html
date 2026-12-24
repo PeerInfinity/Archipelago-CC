@@ -7,7 +7,7 @@
 <body>
 <!--
   A stand-in for the mystery clue game's page, for the in-app row `mystery-bridge-round-trip`.
-  It speaks the same messages (the four of the bridge, and the careful reader's two) through AdapterClient and records what the host sends, so the
+  It speaks the same messages (those of the bridge, and the careful reader's two) through AdapterClient and records what the host sends, so the
   test can read it off `window.__mysteryStub`. It is not the game: the real page lives in the
   repository mystery-clue-game. It is framed as the real page is, with `?case=cases/<story>` (the
   Mystery Game panel adds `iframeId` and `hostOrigin`); `story` and `version` may be given outright.
@@ -29,7 +29,7 @@ stub.request = (over = {}) => client.publishEventBus('mystery:requestState', { s
 stub.solve = (questionId, over = {}) => client.publishEventBus('mystery:questionSolved', { story, questionId, ...over });
 
 await client.connect();
-client.subscribeEventBus('mystery:state', (state) => { stub.states.push(state); show('state ' + JSON.stringify(state)); });
+client.subscribeEventBus('mystery:state', (state) => { stub.states.push(state); show('state ' + JSON.stringify(state)); if (state?.newGame === true) stub.request({ settled: true }); });
 client.subscribeEventBus('mystery:refused', (refusal) => { stub.refusals.push(refusal); show('refused ' + JSON.stringify(refusal)); });
 // The careful reader, asked for one question (`mystery:autoSolve {story, question, instant?}`): this stand-in
 // answers `running`, sends the question solved and says `done`; under a lock away from the office it says

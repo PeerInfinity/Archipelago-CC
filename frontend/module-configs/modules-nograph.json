@@ -20,6 +20,10 @@
       "path": "./modules/checksPanel/index.js",
       "enabled": false
     },
+    "manaPanel": {
+      "path": "./modules/manaPanel/index.js",
+      "enabled": true
+    },
     "json": {
       "path": "./modules/json/index.js",
       "enabled": true
@@ -239,6 +243,7 @@
     "mobileLayout",
     "miniPanels",
     "checksPanel",
+    "manaPanel",
     "json",
     "storagePanel",
     "events",

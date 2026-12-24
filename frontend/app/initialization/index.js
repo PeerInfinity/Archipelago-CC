@@ -966,6 +966,7 @@ function createModuleManagerApi(options) {
                 if (factoryDetails.moduleId !== moduleId || typeof factoryDetails.componentClass !== 'function') return;
                 const moduleInfo = completeModuleInfo(componentType,
                   factoryDetails.moduleInfo || factoryDetails.componentClass?.moduleInfo || actualModuleObject?.moduleInfo || {});
+                if (moduleInfo.miniOnly === true) return; // a mini strip of the desktop layout: no tab on the phone
                 panelManagerInstance.mobileLayout.registerPanel(
                   componentType,
                   factoryDetails.componentClass,

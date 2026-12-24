@@ -68,6 +68,7 @@ import * as quickLaunchModule from './modules/quickLaunch/index.js';
 import * as mobileLayoutModule from './modules/mobileLayout/index.js';
 import * as miniPanelsModule from './modules/miniPanels/index.js';
 import * as checksPanelModule from './modules/checksPanel/index.js';
+import * as manaPanelModule from './modules/manaPanel/index.js';
 import * as tutorialsModule from './modules/tutorials/index.js';
 import * as welcomeModule from './modules/welcome/index.js';
 import * as jsonModule from './modules/json/index.js';
@@ -228,6 +229,7 @@ import './modules/tests/testCases/panelOpenOnDemandTests.js';
 import './modules/tests/testCases/welcomeTests.js';
 import './modules/tests/testCases/mysteryModeTests.js';
 import './modules/tests/testCases/miniPanelsTests.js';
+import './modules/tests/testCases/manaStripTests.js';
 import './modules/tests/testCases/tutorialTests.js';
 import './modules/tests/testCases/storagePanelTests.js';
 import './modules/tests/testCases/ruleConverterTests.js';
@@ -247,6 +249,7 @@ import './modules/tests/testCases/labMazeMechanismTests.js';
 import './modules/tests/testCases/labMazeHazardTests.js';
 import './modules/tests/testCases/labPlacedItemsTests.js';
 import './modules/tests/testCases/labMazeMovingHazardTests.js';
+import './modules/tests/testCases/labMazeErasedTests.js';
 import './modules/tests/testCases/labMazeOwnWorkTests.js';
 import './modules/tests/testCases/labMazeWorldReloadTests.js';
 import './modules/tests/testCases/labMazeWrongRoomTests.js';
@@ -273,6 +276,7 @@ const BUNDLED_MODULES = {
   mobileLayout: mobileLayoutModule,
   miniPanels: miniPanelsModule,
   checksPanel: checksPanelModule,
+  manaPanel: manaPanelModule,
   tutorials: tutorialsModule,
   welcome: welcomeModule,
   json: jsonModule,

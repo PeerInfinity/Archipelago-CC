@@ -94,7 +94,7 @@ function makeWorld({ region = null, paper = true, solveMs = 10, closeMs = 5, sto
     const caseRegion = { regionId: CASE, payload: { story: 's', ap_locations: Object.fromEntries(numbers.map((n) => [`q.${n}`, `Question ${n}`])), exits: new Map() } };
     const controller = createMysteryPlaybackController({
         dispatcher: { publish() {} }, eventBus: bus, getCaseRegions: () => (region ? [caseRegion] : []), getActiveRegionId: () => CASE,
-        pageHasAsked: () => true, openPanel() {}, substrateId: 'mystery', sourceModule: 'mysteryArchipelago',
+        pageHasStarted: () => true, openPanel() {}, substrateId: 'mystery', sourceModule: 'mysteryArchipelago',
         timings: { answerMs: 60, pageMs: 60, waitingMs, closingMs: 200 },
     });
     handlers.set('playback:walkFailed', [(d) => bot.onWalkFailed(d)]);
