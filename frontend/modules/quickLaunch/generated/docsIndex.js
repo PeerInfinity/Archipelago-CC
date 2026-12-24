@@ -516,6 +516,12 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "How Seedling rooms and level sets are edited: the room op vocabulary and its adapter, the set session that edits a whole level set with its overlay, the world session that joins several set…"
     },
     {
+        "path": "docs/json/developer/procgen/seedling-original-game-bugs.md",
+        "title": "Bugs in the Original Seedling Game",
+        "section": "developer/procgen",
+        "summary": "Defects found in Seedling's own source, which the JavaScript model copies on purpose so that it stays the game: what happens, why, what it does to a randomizer, and what a fix in the game would be…"
+    },
+    {
         "path": "docs/json/developer/procgen/seedling-solve-progress.md",
         "title": "The Seedling Solver's Progress Stream",
         "section": "developer/procgen",
@@ -1748,6 +1754,7 @@ export const HELP_SECTIONS = Object.freeze([
             "docs/json/developer/procgen/seedling-constants.md",
             "docs/json/developer/procgen/seedling-derived-rules.md",
             "docs/json/developer/procgen/seedling-editor.md",
+            "docs/json/developer/procgen/seedling-original-game-bugs.md",
             "docs/json/developer/procgen/seedling-solve-progress.md",
             "docs/json/developer/procgen/seedling-solve-recording.md",
             "docs/json/developer/procgen/seedling-solver-surface.md",
