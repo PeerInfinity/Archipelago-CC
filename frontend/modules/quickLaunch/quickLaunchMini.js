@@ -19,7 +19,7 @@ export const MINI_CONTROLS = Object.freeze({
 
 export const MINI_TEXT = Object.freeze({
     heading: 'Mini panels',
-    desktopOnly: 'The mini row is part of the desktop layout.',
+    desktopOnly: 'The mini row is part of the desktop layout. On the phone, the Mobile Layout panel sets the mini panels.',
     state: {
         mana: { off: 'off', mini: 'mini', waiting: 'no mana here' },
         bot: { closed: 'closed', full: 'full', mini: 'mini' },

@@ -14,12 +14,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import {
-    ARRANGEMENT_STORAGE_KEY, onArrangementSaved, serializeArrangement, setLiveMobileLayout,
+    ARRANGEMENT_STORAGE_KEY, MINI_LINES, loadArrangement, onArrangementSaved, serializeArrangement, setLiveMobileLayout,
 } from '../../app/layout/mobileArrangement.js';
 import {
     ARROWS, COMPONENT_TYPE, DESKTOP_EDITING, MobileLayoutUI, TEXT, mobileViewHref, smallPresetIdFor,
 } from './mobileLayoutUI.js';
 import { moduleInfo } from './index.js';
+import { phoneLineStates } from '../miniPanels/phoneLines.js';
 
 const presets = JSON.parse(readFileSync(new URL('../../layout-configs/layout_presets.json', import.meta.url), 'utf8'));
 
@@ -75,6 +76,7 @@ function memoryStorage() {
 
 const GLOBALS = ['document', 'window', 'localStorage', 'fetch'];
 let saved;
+let savedFunctions;
 let savedRegistry;
 const PAGE = 'http://localhost:8123/index.html?mode=loops&layoutPreset=default';
 
@@ -85,6 +87,8 @@ beforeEach(() => {
     globalThis.localStorage = memoryStorage();
     globalThis.fetch = async () => ({ ok: true, json: async () => presets });
     savedRegistry = centralRegistry.panelComponents;
+    savedFunctions = centralRegistry.publicFunctions;
+    centralRegistry.publicFunctions = new Map();
     centralRegistry.panelComponents = new Map(
         presetGroups('default').flat().map((t) => [t, { moduleId: `m_${t}`, componentClass: class {}, moduleInfo: { title: `T:${t}` } }]),
     );
@@ -94,6 +98,7 @@ beforeEach(() => {
 afterEach(() => {
     for (const k of GLOBALS) globalThis[k] = saved[k];
     centralRegistry.panelComponents = savedRegistry;
+    centralRegistry.publicFunctions = savedFunctions;
     setLiveMobileLayout(null);
 });
 
@@ -143,8 +148,10 @@ describe('the wording (⚖ the maintainer 79813004: approved as written; byte-ex
             moveLeft: 'Move to the previous group',
             moveRight: 'Move to the next group',
             showClose: 'Show close (×) on tabs',
+            miniHeading: 'Mini panels: one line each, at the top of the screen',
+            miniOwnGroupOnly: 'Show mini panels only in their own group',
             reset: 'Reset to default',
-            resetConfirm: 'Reset the mobile arrangement to the default groups and order? Your changes will be lost. The close (×) setting is kept.',
+            resetConfirm: 'Reset the mobile arrangement and the mini panels to the default? Your changes will be lost. The close (×) setting is kept.',
             resetConfirmYes: 'Reset',
             resetConfirmNo: 'Cancel',
             unreadable: 'The saved mobile arrangement could not be read; showing the default.',
@@ -158,9 +165,9 @@ describe('the wording (⚖ the maintainer 79813004: approved as written; byte-ex
         expect(moduleInfo.title).toBe('Mobile Layout');
         expect(moduleInfo.componentType).toBe(COMPONENT_TYPE);
         expect(moduleInfo.category).toBe('Data and Configuration Panels');
-        expect(moduleInfo.description).toBe("Arrange the mobile layout's tabs: how many groups, which group each panel is in, and the order.");
+        expect(moduleInfo.description).toBe("Arrange the mobile layout's tabs: how many groups, which group each panel is in, and the order; and the mini panels at the top.");
         expect(moduleInfo.storage).toEqual([
-            { key: ARRANGEMENT_STORAGE_KEY, kind: 'user', label: 'Mobile Layout: panel groups and order, close (×) on tabs' },
+            { key: ARRANGEMENT_STORAGE_KEY, kind: 'user', label: 'Mobile Layout: panel groups and order, close (×) on tabs, mini panels' },
         ]);
     });
 
@@ -339,6 +346,91 @@ describe('on a phone (a live mobile layout on a small preset)', () => {
         setLiveMobileLayout(live);
         const ui = await desktopPanel();
         expect(groupsShown(ui)).toEqual(live.columns);
+    });
+});
+
+describe('the mini lines (mini-panels-phone1, ⚖ the maintainer 2026-12-24)', () => {
+    /** The miniPanels module's answer, from the real function. */
+    const withLines = (available = MINI_LINES) => centralRegistry.registerPublicFunction('miniPanels', 'getPhoneLines',
+        () => phoneLineStates(loadArrangement(), true).filter(({ line }) => available.includes(line)));
+    const rowOf = (ui, line) => ui.miniRows.get(line);
+    const tickTo = (box, on) => { box.checked = on; box.dispatchEvent(new Event('change')); };
+    const shownRows = (ui) => [...ui.miniRows.values()].filter((r) => !isHidden(r.row))
+        .map((r) => [r.tick.checked, r.title.textContent.trim(), r.group.textContent]);
+    const setCount = (ui, n) => { ui.countEl.value = String(n); ui.countEl.dispatchEvent(new Event('change')); };
+
+    it('a row per line, in the fixed order: Mana on in the last group, the others off in the middle one', async () => {
+        withLines();
+        const ui = await desktopPanel();
+        expect(ui.miniEl.one('mlp-mini-heading').textContent).toBe(TEXT.miniHeading);
+        expect(shownRows(ui)).toEqual([[true, 'Mana', 'Group 3'], [false, 'Checks', 'Group 2'], [false, 'Playback Bot', 'Group 2']]);
+        expect(ui.ownGroupEl.checked).toBe(false);
+        expect(ui.ownGroupEl.parentNode.textContent).toBe(` ${TEXT.miniOwnGroupOnly}`);
+        expect([rowOf(ui, 'mana').left.title, rowOf(ui, 'mana').right.title]).toEqual([TEXT.moveLeft, TEXT.moveRight]);
+    });
+
+    it('only the lines this mode has; no section without the miniPanels module', async () => {
+        withLines(['mana']);
+        expect(shownRows(await desktopPanel()).map(([, name]) => name)).toEqual(['Mana']);
+        centralRegistry.publicFunctions = new Map();
+        expect(isHidden((await desktopPanel()).miniEl)).toBe(true);
+    });
+
+    it('← → move the line between groups and stop at the ends; the groups and the ticks stay', async () => {
+        withLines();
+        const ui = await desktopPanel();
+        const { left, right, group } = rowOf(ui, 'mana');
+        expect([left.disabled, right.disabled]).toEqual([false, true]);
+        left.click();
+        left.click();
+        expect([group.textContent, left.disabled, right.disabled]).toEqual(['Group 1', true, false]);
+        expect(stored()).toMatchObject({ groups: null, mini: { mana: { on: null, group: 0 }, bot: { on: null, group: null } } });
+    });
+
+    it('a moved panel, the group count and the × option keep the lines; fewer groups take a line to the last one left', async () => {
+        withLines();
+        const ui = await desktopPanel();
+        tickTo(rowOf(ui, 'bot').tick, true);
+        tickTo(ui.ownGroupEl, true);
+        rowOf(ui, 'bot').right.click();
+        item(ui, 'inventoryPanel').click();
+        arrow(ui, 'right').click();
+        tickTo(ui.showCloseEl, true);
+        const lines = { mana: { on: null, group: null }, checks: { on: null, group: null }, bot: { on: true, group: 2 }, ownGroupOnly: true };
+        expect(stored()).toMatchObject({ showClose: true, mini: lines });
+        expect(stored().groups[1].at(-1)).toBe('inventoryPanel');
+        setCount(ui, 4);
+        expect(shownRows(ui)).toEqual([[true, 'Mana', 'Group 4'], [false, 'Checks', 'Group 3'], [true, 'Playback Bot', 'Group 3']]);
+        setCount(ui, 2);
+        setCount(ui, 4);
+        expect(shownRows(ui).map((r) => r[2])).toEqual(['Group 4', 'Group 3', 'Group 2']);
+    });
+
+    it('Reset: the lines and the option as at first; the × kept; the desktop\'s own switches untouched', async () => {
+        withLines();
+        globalThis.localStorage.setItem('miniPanels_state', '{"botMini":true}');
+        const ui = await desktopPanel();
+        tickTo(rowOf(ui, 'mana').tick, false);
+        tickTo(rowOf(ui, 'checks').tick, true);
+        tickTo(ui.ownGroupEl, true);
+        tickTo(ui.showCloseEl, true);
+        ui.resetEl.click();
+        ui.confirmYesEl.click();
+        expect(stored()).toEqual({ version: 1, groups: null, showClose: true });
+        expect(shownRows(ui).map((r) => r[0])).toEqual([true, false, false]);
+        expect(ui.ownGroupEl.checked).toBe(false);
+        expect(globalThis.localStorage.getItem('miniPanels_state')).toBe('{"botMini":true}');
+    });
+
+    it('until the presets load they are off and save nothing', () => {
+        withLines();
+        const ui = new MobileLayoutUI({ on() {} }, {});
+        for (const { tick, left, right } of ui.miniRows.values()) expect([tick, left, right].map((c) => c.disabled)).toEqual([true, true, true]);
+        expect(ui.ownGroupEl.disabled).toBe(true);
+        tickTo(rowOf(ui, 'bot').tick, true);
+        tickTo(ui.ownGroupEl, true);
+        ui.moveMiniLine('mana', -1);
+        expect(stored()).toBeNull();
     });
 });
 

@@ -20,7 +20,7 @@ export class FakeElement {
         this.children = [];
         this.parentNode = null;
         this.classList = new FakeClassList();
-        this.style = { setProperty() {}, removeProperty() {} };
+        this.style = { setProperty() {}, removeProperty() {}, getPropertyValue: () => '' };
         this.dataset = {};
         this.listeners = {};
         this.text = '';

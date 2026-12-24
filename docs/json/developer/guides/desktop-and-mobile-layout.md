@@ -126,7 +126,7 @@ The mobile layout replaces the multi-panel Golden Layout with a single-panel vie
 
 The **Mobile Layout** panel (`frontend/modules/mobileLayout/`) saves an arrangement in localStorage
 (`mobileLayout_arrangement`; pure store `frontend/app/layout/mobileArrangement.js`): 1–6 groups of panel types, in
-order, and whether the tabs show their ×. One arrangement serves every mode.
+order, whether the tabs show their ×, and the mini lines' settings (below). One arrangement serves every mode.
 
 - **Where it applies.** On a small preset (`default`, `default+<mode>`) the saved groups replace the preset's columns.
   Tests and automation boot `full` and ignore them; the × option holds on every preset.
@@ -137,12 +137,30 @@ order, and whether the tabs show their ×. One arrangement serves every mode.
 - **A panel it lists that this page lacks** (a mode without it) is skipped and keeps its saved place: registered
   later, it goes back before the first saved-later panel of its group.
 - **On a phone** a change applies at once (`applyArrangement`, reached through the store's `onArrangementSaved`; the
-  panel imports neither `panelManager.js` nor `mobileLayoutManager.js`). Nothing opens, closes, is created or
-  destroyed; the panel showing stays shown.
+  panel imports neither `panelManager.js` nor `mobileLayoutManager.js`). No tab opens or closes
+  (but the Playback Bot's, when its line is switched); the panel showing stays shown.
 - **On the desktop** the panel edits the saved arrangement only, in this browser's storage, and links to the mobile
   view (`?layout=mobile`, in a new tab).
-- **Reset** (after a confirm) removes the saved groups, so the small preset decides again; the × option is kept.
+- **Reset** (after a confirm) removes the saved groups and the mini lines' settings, so the defaults decide again; the ×
+  option is kept.
 - An unreadable saved value is ignored (the default is used, nothing throws) and left as it is until the next change.
+
+### The Mini Lines (Mana, Checks, Playback Bot)
+
+`frontend/modules/miniPanels/phoneLines.js` draws up to three lines above the panels; the Mobile Layout panel switches
+them. They are apart from the desktop's mini row (`miniPanels_state`).
+
+- **Stored** in the same key, as `mini: { mana, checks, bot: { on, group }, ownGroupOnly }`. A null `on` or `group` was
+  never set: Mana is on (off where a test or automation boots `full`), the others off; Mana's group is the last, the
+  others' the middle one. Save through `updateArrangement(change)`: it keeps every field it is not given.
+- **Shown:** the line is on, the world has mana costs or Loop mode (Mana only), and, with `ownGroupOnly`, its group is
+  in view (`miniLineInView`; a group without tabs hands its lines to the last group that has some).
+- **When it is checked:** the layout manager calls `liveGroupsChanged()` from `updateNavigationButtons`, which every
+  change of the groups, the tabs or the group in view goes through.
+- **The strip** is put in before the panels' element, which never moves (that would reload a game page). Without a line
+  it has no height. When its height changes, the panel showing is told as when the phone is turned.
+- **The Playback Bot** is the running panel, lent by the layout manager (`lendPanel`): its tab goes without
+  `ui:panelManuallyClosed`. `addPanel` (⤢, Quick Launch, a link) and Modules off take it back and switch the line off.
 
 ### Column Navigation
 

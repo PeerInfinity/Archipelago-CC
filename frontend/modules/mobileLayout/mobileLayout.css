@@ -70,6 +70,35 @@
     font-style: italic;
     padding: 5px 6px;
 }
+.mobile-layout-panel .mlp-mini {
+    margin: 10px 0;
+}
+.mobile-layout-panel .mlp-mini-heading {
+    font-weight: bold;
+    margin-bottom: 2px;
+}
+.mobile-layout-panel .mlp-mini-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0;
+}
+.mobile-layout-panel .mlp-mini-tick {
+    flex: 0 1 130px;
+}
+.mobile-layout-panel .mlp-mini-move {
+    min-width: 36px;
+    min-height: 32px;
+    font-size: 16px;
+}
+.mobile-layout-panel .mlp-mini-group {
+    min-width: 56px;
+    text-align: center;
+}
+.mobile-layout-panel .mlp-mini-own-group {
+    display: inline-block;
+    padding: 4px 0;
+}
 .mobile-layout-panel .mlp-reset-confirm {
     border: 1px solid #e0a040;
     border-radius: 4px;
