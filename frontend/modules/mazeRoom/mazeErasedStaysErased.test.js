@@ -128,9 +128,13 @@ describe('what the lab never got comes back', () => {
         expect(restamp(clone(ROOM), room, new Set(Object.keys(room))).shared_world).toEqual(shared);
     });
 
-    /** ⛔ MUTANT: `arrival` is not in `NEVER_ERASED`. */
-    it('where the room is entered, when another room is pasted over it in the lab', () => {
-        const room = { ...ROOM, arrival: 'zone' };
+    /** ⛔ MUTANTS: `arrival`, `consumableTiles` or `manaTiles` is not in `NEVER_ERASED`. */
+    it('where the room is entered and its Loop mode pickups, when another room is pasted over it in the lab', () => {
+        // one pickup is under the pasted room's wall, the other on its floor
+        const kept = {
+            arrival: 'zone', consumableTiles: [{ x: 3, y: 2, substrate: 'omsi', type: 'gold', count: 2 }], manaTiles: [{ x: 5, y: 2, amount: 7 }],
+        };
+        const room = { ...ROOM, ...kept };
         const other = handRoom(['##########', 'P........X', '#..#.....#', '#........#', '#........#', '##########']);
         for (const [door, opts] of Object.entries(EDIT_DOORS)) {
             const ctx = { regionId: 'r', payload: room, ...opts };
@@ -141,7 +145,8 @@ describe('what the lab never got comes back', () => {
             did(set, [rectPasteOps(adapter, set.record(), rectCopy(adapter, set.record(), { x: 1, y: 0, w: 1, h: 1 }), 0, 0)]);
             const { payload } = mazeRegionRoundTrip.savePayload(set.record(), ctx);
             expect(payload.tiles[2 * payload.width + 3], door).toBe(1);
-            expect(payload.arrival, door).toBe('zone');
+            expect(payload, door).toMatchObject(kept);
+            expect(visitRoom('r', payload, door).saved, door).toEqual(payload); // and the room opens again
         }
     });
 

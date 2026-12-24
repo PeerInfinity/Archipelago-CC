@@ -374,11 +374,11 @@ export function restamp(edited, original, given) {
 
 const ENTRY_GATES = 'entry_gates';
 /**
- * Fields nothing in the lab shows or erases, so one missing from the save was not erased: which region of a level owns each
- * cell (a room without exits inside is captured without it), and where the room is entered (another room pasted over this
- * one in the lab's list of rooms brings its own, or none).
+ * Fields nothing in the lab erases, so one missing from the save was not erased: which region of a level owns each cell (a
+ * room without exits inside is captured without it); and where the room is entered and its Loop mode pickups, which another
+ * room pasted over this one in the lab's list of rooms brings itself or not at all.
  */
-const NEVER_ERASED = Object.freeze(['shared_world', 'arrival']);
+const NEVER_ERASED = Object.freeze(['shared_world', 'arrival', 'consumableTiles', 'manaTiles']);
 
 /**
  * ⛓ The fields the lab was given of a room: what the capture of the door that opened it writes. The keys don't depend on
