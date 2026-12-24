@@ -8,6 +8,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { loadAtlasSchema, loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
+import { buildLevelSet } from '../seedlingDemo/levelSetExporter.js';
+import { emptyLevel } from '../seedlingDemo/procgenLevel.js';
+import { emptyOverlay as emptySeedlingOverlay } from '../seedlingDemo/seedlingSetOverlay.js';
 import { reportOver } from '../procgenCore/setEditorCore.js';
 import { emptyWorld } from '../procgenCore/worldDocument.js';
 import { worldRecord } from '../procgenCore/worldSetAdapter.js';
@@ -171,6 +174,24 @@ describe('a typed rule that names an item no check gives', () => {
     it('has none for an item a check gives; one line for an item named twice', () => {
         expect(both(setOf(ROOM, { 'exit:west': has('Y0') }))).toMatchObject({ set: [], world: [] });
         expect(both(setOf(ROOM, { 'exit:west': { rule: 'Or', children: [has('Y0'), has('Lamp'), has('Lamp')] } })).set).toEqual([line('exit "west"', 'Lamp')]);
+    });
+
+    /** ⛔ MUTANT: the maze part is asked for its own items only. */
+    it('has none in a world whose Seedling part gives the item, and one when no part does', () => {
+        const { library, overlay } = setOf(ROOM, { 'exit:west': has('Z'), 'exit:east': has('Lamp') });
+        const { set } = buildLevelSet([0, 1].map((level) => emptyLevel({ level })), { setId: 'item-world', link: true });
+        const { session, deps, bindings: b } = armOf(worldRecord(emptyWorld([
+            { id: 'seed', kind: 'level-set', overlay: emptySeedlingOverlay(), substrate: 'flash_seedling', doc_id: set.set_id },
+            { id: 'mz', kind: 'region-library', overlay, substrate: 'maze', doc_id: library.library_id },
+        ]), { seed: set, mz: library }), ctx);
+        const lines = () => {
+            const report = reportOver({ session, deps, adapterFns: b.adapterFns, document: b.document, ruleKeys: b.ruleKeys, compileRegionAtlas });
+            return b.reportRows(session.record(), report).filter((r) => r.kind === 'item_not_here').map((r) => r.text);
+        };
+        const lamp = line('exit "east"', 'Lamp', 'mz.r');
+        expect(lines()).toEqual([line('exit "west"', 'Z', 'mz.r'), lamp]);
+        expect(session.apply({ op: 'mark-location', room: 0, entity: { type: 'teleporter', x: 128, y: 128 }, name: 'far', vanilla_item: 'Z' }).ok).toBe(true);
+        expect(lines()).toEqual([lamp]);
     });
 
     it('has no line when there are no rules', () => {
