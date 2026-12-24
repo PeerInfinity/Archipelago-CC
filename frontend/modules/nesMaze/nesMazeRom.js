@@ -18,14 +18,16 @@
  *     message names every room and the feature it uses (`missing: [{ room, feature, detail }]`);
  *   - an engine release whose files are not the ones its release.json names, or whose layout the converter does
  *     not know (romImage.checkEngineLayout).
- * Anything buildRomImage refuses later (a world too big for the data banks, looks that do not fit the NES palettes) is
- * passed on with its own message.
+ * What buildRomImage refuses about the world later (`nesRom/worldRefusal.js`: too big for the data banks, a rule the ROM does
+ * not check, looks the NES cannot show) is an `NesRomRefusal` with its own message too, so the panel goes back to the JS view
+ * and says why (⚖ the maintainer 2026-12-24). Any other error is a program error and passes as it is.
  *
  * Download name: `<game>-<rom_id>.nes` from the game name and rom_id only (no preset path): rom_id is a hash of
  * the game name and the packed world (⚖ 8aa75dd8), so two different worlds get two names.
  */
 import { buildRomImage, checkEngineLayout } from '../nesRom/romImage.js';
 import { checkWorldFeatures } from '../nesRom/features.js';
+import { WorldRefusal } from '../nesRom/worldRefusal.js';
 import { sha256, toHex } from '../nesRom/hash.js';
 import { browserNesArtIo, loadNesArtSources } from './nesMazeArt.js';
 
@@ -92,6 +94,7 @@ export function checkNesBuildable(rules, player, layout) {
     try {
         return checkWorldFeatures(sidecars, layout.features, `${layout.engine} ${layout.engine_version}`);
     } catch (e) {
+        if (e instanceof WorldRefusal) throw new NesRomRefusal(e.message, { cause: e });
         if (!Array.isArray(e.missing)) throw e;
         throw new NesRomRefusal(`this world cannot be an NES ROM: ${e.message.replace(/^nesRom features: /, '')}`, { missing: e.missing });
     }
@@ -114,6 +117,11 @@ export async function buildNesRom({ rules, player = '1', release, artIo = null }
     const p = String(player);
     checkNesBuildable(rules, p, release.layout);
     const art = await loadNesArtSources(rules, p, artIo ?? browserNesArtIo());
-    const built = buildRomImage({ engine: release.engine, layout: release.layout, rules, art, player: p });
+    let built;
+    try {
+        built = buildRomImage({ engine: release.engine, layout: release.layout, rules, art, player: p });
+    } catch (e) {
+        throw e instanceof WorldRefusal ? new NesRomRefusal(e.message, { cause: e }) : e;
+    }
     return { bytes: built.bytes, built, art, fileName: romFileName(built.manifest.game, built.manifest.rom_id) };
 }

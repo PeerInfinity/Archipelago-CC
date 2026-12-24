@@ -165,6 +165,7 @@ import {
 } from './dataFormat.js';
 import { actionItems, DEFAULT_FACING, hasItemActions, sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
 import { LATCH_EVENT_PLAYED } from './features.js';
+import { WorldRefusal } from './worldRefusal.js';
 
 export {
     CHR_TILE_BYTES, DATA_FORMAT_VERSION, DATA_MAGIC, ENTRANCE_ENTRY_BYTES, HEADER_BYTES,
@@ -214,20 +215,20 @@ export function roomBlocks(world, room = 'room') {
     const sided = sidedOpeners(world);
     const struck = struckButtons(world);
     if (blockCount + buttonCount + sinkCount + sided.length + struck.length === 0) return null;
-    if (world.width * world.height > ENGINE_MAX_CELLS) throw new Error(`packWorld: room ${room} has ${world.width * world.height} cells, over ${ENGINE_MAX_CELLS}`);
+    if (world.width * world.height > ENGINE_MAX_CELLS) throw new WorldRefusal(`room ${room} has ${world.width * world.height} cells, over ${ENGINE_MAX_CELLS}`);
     const ci = (pk) => { const [x, y] = pk.split(',').map(Number); return y * world.width + x; };
-    if (world.pulsers?.length) throw new Error(`packWorld: room ${room} has pulsers (not packed)`);
+    if (world.pulsers?.length) throw new WorldRefusal(`room ${room} has pulsers (not packed)`);
     const actionIds = hasItemActions(world) ? Object.keys(world.actionLib).sort() : [];
     const blocks = [...(world.blocks ?? new Map())].map(([pk, kind]) => {
         const e = world.blockLib ? world.blockLib[kind] : { walk: true, struckBy: [], pulsed: false, wake: null };
-        if (!e) throw new Error(`packWorld: room ${room} block at ${pk} has no kind entry`);
-        if (e.pulsed || e.wake) throw new Error(`packWorld: room ${room} block kind ${kind} is ${e.pulsed ? 'pulsed' : 'woken'} (not packed)`);
+        if (!e) throw new WorldRefusal(`room ${room} block at ${pk} has no kind entry`);
+        if (e.pulsed || e.wake) throw new WorldRefusal(`room ${room} block kind ${kind} is ${e.pulsed ? 'pulsed' : 'woken'} (not packed)`);
         let pushMask = 0;
         for (const id of e.struckBy) {
             const k = actionIds.indexOf(id);
-            if (k < 0) throw new Error(`packWorld: room ${room} block kind ${kind} is struck by ${id}, not an action of the room`);
+            if (k < 0) throw new WorldRefusal(`room ${room} block kind ${kind} is struck by ${id}, not an action of the room`);
             const push = world.actionLib[id].push ?? 'facing';
-            if (push !== 'facing') throw new Error(`packWorld: room ${room} action ${id} pushes "${push}" (not packed)`);
+            if (push !== 'facing') throw new WorldRefusal(`room ${room} action ${id} pushes "${push}" (not packed)`);
             pushMask |= 1 << k;
         }
         return { cell: ci(pk), walk: e.walk, pushMask };
@@ -235,12 +236,12 @@ export function roomBlocks(world, room = 'room') {
     const buttons = [...(world.buttons ?? new Map())].map(([pk, id]) => {
         const e = world.buttonLib?.[id] ?? {};
         const event = e.latch?.event ?? null;
-        if (event !== null && !LATCH_EVENT_PLAYED) throw new Error(`packWorld: room ${room} button ${id} latches by an event "${event}" (not packed: buttons:latch_event)`);
+        if (event !== null && !LATCH_EVENT_PLAYED) throw new WorldRefusal(`room ${room} button ${id} latches by an event "${event}" (not packed: buttons:latch_event)`);
         return { cell: ci(pk), token: typeof e.holds === 'string' && e.holds !== '' ? e.holds : null, latch: !!e.latch, event };
     }).sort((a, b) => a.cell - b.cell);
     const sinks = [...(world.blockSinks ?? new Set())].map(ci).sort((a, b) => a - b);
-    if (blocks.length > MAX_ROOM_BLOCKS) throw new Error(`packWorld: room ${room} has ${blocks.length} blocks, over ${MAX_ROOM_BLOCKS}`);
-    if (buttons.length > MAX_ROOM_BUTTONS) throw new Error(`packWorld: room ${room} has ${buttons.length} buttons, over ${MAX_ROOM_BUTTONS}`);
+    if (blocks.length > MAX_ROOM_BLOCKS) throw new WorldRefusal(`room ${room} has ${blocks.length} blocks, over ${MAX_ROOM_BLOCKS}`);
+    if (buttons.length > MAX_ROOM_BUTTONS) throw new WorldRefusal(`room ${room} has ${buttons.length} buttons, over ${MAX_ROOM_BUTTONS}`);
     const openers = sided.map((o) => {
         return { stand: ci(o.stand), obstacleId: o.id, event: o.event, rule: o.rule }; // rule: S22, of two locks on one cell
     });
@@ -248,11 +249,11 @@ export function roomBlocks(world, room = 'room') {
         const rocks = roomItemActions(world, room)?.rocks ?? [];
         for (const s of struck) {
             const rock = rocks.findIndex((r) => r.at === s.at);
-            if (rock < 0) throw new Error(`packWorld: room ${room} obstacle at ${s.at} activates "${s.token}" and is not struck (not packed)`);
+            if (rock < 0) throw new WorldRefusal(`room ${room} obstacle at ${s.at} activates "${s.token}" and is not struck (not packed)`);
             buttons.push({ cell: ci(s.at), token: s.token, latch: false, event: s.latch, rock });
         }
     }
-    if (buttons.length + openers.length > MAX_ROOM_BUTTONS) throw new Error(`packWorld: room ${room} has ${buttons.length} buttons and ${openers.length} key-side locks, over ${MAX_ROOM_BUTTONS}`);
+    if (buttons.length + openers.length > MAX_ROOM_BUTTONS) throw new WorldRefusal(`room ${room} has ${buttons.length} buttons and ${openers.length} key-side locks, over ${MAX_ROOM_BUTTONS}`);
     return { blocks, buttons, sinks, openers };
 }
 
@@ -273,14 +274,14 @@ export function actionIconItems(itemActions, actionNames) {
     for (const [room, ia] of itemActions) {
         for (const a of ia?.actions ?? []) {
             const prev = itemsOf.get(a.id);
-            if (prev && prev.join('|') !== a.items.join('|')) throw new Error(`packWorld: action ${a.id} needs different items in different rooms (${room})`);
+            if (prev && prev.join('|') !== a.items.join('|')) throw new WorldRefusal(`action ${a.id} needs different items in different rooms (${room})`);
             itemsOf.set(a.id, a.items);
         }
     }
     const single = new Set([...itemsOf.values()].filter((it) => it.length === 1).map((it) => it[0]));
     return actionNames.map((id) => {
         const items = itemsOf.get(id);
-        if (!items?.length) throw new Error(`packWorld: action ${id} needs no item, so it has no item look for the pause menu (not packed yet)`);
+        if (!items?.length) throw new WorldRefusal(`action ${id} needs no item, so it has no item look for the pause menu (not packed yet)`);
         return items.length === 1 ? items[0] : (items.find((n) => !single.has(n)) ?? items[0]);
     });
 }
@@ -288,13 +289,13 @@ export function actionIconItems(itemActions, actionNames) {
 export function roomItemActions(world, room = 'room') {
     if (!hasItemActions(world)) return null;
     const ids = Object.keys(world.actionLib).sort();
-    if (ids.length > MAX_ROOM_ACTIONS) throw new Error(`packWorld: room ${room} has ${ids.length} actions, over ${MAX_ROOM_ACTIONS}`);
+    if (ids.length > MAX_ROOM_ACTIONS) throw new WorldRefusal(`room ${room} has ${ids.length} actions, over ${MAX_ROOM_ACTIONS}`);
     const DIR = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
     const actions = ids.map((id) => {
         const entry = world.actionLib[id];
         for (const k of Object.keys(entry)) {
             if (!['item', 'rule', 'primitive', 'condition', 'key', 'footprint'].includes(k)) {
-                throw new Error(`packWorld: room ${room} action ${id} key "${k}" is not packed`);
+                throw new WorldRefusal(`room ${room} action ${id} key "${k}" is not packed`);
             }
         }
         const items = actionItems(entry);
@@ -312,7 +313,7 @@ export function roomItemActions(world, room = 'room') {
         const at = entry.at ?? pk;
         if (!byAt.has(at)) byAt.set(at, { at, cells: [], entry });
         const r = byAt.get(at);
-        if (r.entry !== entry) throw new Error(`packWorld: room ${room} cell ${at} is the canonical cell of two obstacles`);
+        if (r.entry !== entry) throw new WorldRefusal(`room ${room} cell ${at} is the canonical cell of two obstacles`);
         r.cells.push(pk);
     }
     const cellIndex = (pk) => { const [x, y] = cellOf(pk); return y * world.width + x; };
@@ -328,12 +329,12 @@ export function roomItemActions(world, room = 'room') {
                 stances.push({ x: Number(x), y: Number(y), facing: FACING_NAMES.indexOf(f), k });
             }
         });
-        if (stances.length > 255) throw new Error(`packWorld: room ${room} rock at ${r.at} has ${stances.length} stances, over 255`);
+        if (stances.length > 255) throw new WorldRefusal(`room ${room} rock at ${r.at} has ${stances.length} stances, over 255`);
         return { at: r.at, cells: r.cells.sort((a, b) => cellIndex(a) - cellIndex(b)), throughMask, stances,
             // the maze reads the obstacle standing on the canonical cell (`obstacleEventsOpened`)
             event: r.entry.event ?? world.obstacleLib?.[world.obstacles.get(r.at)]?.events?.[0]?.name ?? null };
     });
-    if (rocks.length > MAX_ROOM_ROCKS) throw new Error(`packWorld: room ${room} has ${rocks.length} rocks, over ${MAX_ROOM_ROCKS}`);
+    if (rocks.length > MAX_ROOM_ROCKS) throw new WorldRefusal(`room ${room} has ${rocks.length} rocks, over ${MAX_ROOM_ROCKS}`);
     return { startFacing: FACING_NAMES.indexOf(world.startFacing ?? DEFAULT_FACING), actions, rocks };
 }
 
@@ -405,7 +406,7 @@ export function packWorld(rules, opts = {}) {
     const { manifest, ids, exitTable, gatesByRoom, locationCells } = built;
     // v4: a token's id in the bytecode is item_count + its token id (never an AP item: the engine derives it)
     const tokenCount = manifest.tokens?.length ?? 0;
-    if (manifest.items.length + tokenCount > 255) throw new Error(`packWorld: ${manifest.items.length} items + ${tokenCount} tokens, over 255 ids`);
+    if (manifest.items.length + tokenCount > 255) throw new WorldRefusal(`${manifest.items.length} items + ${tokenCount} tokens, over 255 ids`);
     const itemIdOf = (name) => ids.items.get(name) ?? (ids.tokens.has(name) ? manifest.items.length + ids.tokens.get(name) : undefined);
     // S10 (⚖ the maintainer 2026-12-15 92620a11 Q-S10-4): a gate may name an item this world does not have (a partial
     // atlas). Nobody can hold it, so its test is never met, as in the JS maze; the names are reported in `absentItems`.
@@ -413,7 +414,7 @@ export function packWorld(rules, opts = {}) {
     const ruleItemId = (name) => { const id = itemIdOf(name); if (id === undefined) { absent.add(name); return ABSENT_ITEM; } return id; };
     // v7: an event a key-side lock opens by is met by the lock's token too (open for the visit before the item is back)
     const openedTokenId = (name) => { const id = ids.tokens.get(openedToken(name)); return id === undefined ? undefined : manifest.items.length + id; };
-    const gateCode = compileGateTable(manifest.gates, ruleItemId, 'compileGateTable', openedTokenId);
+    const gateCode = compileGateTable(manifest.gates, ruleItemId, '', openedTokenId);
     // v4: the gates whose rule names a token (compiled again with a recording lookup: the one walk of the vocabulary)
     const tokenGates = new Uint8Array((manifest.gates.length + 7) >> 3);
     for (const g of manifest.gates) {
@@ -426,14 +427,14 @@ export function packWorld(rules, opts = {}) {
     const art = buildArt(input, built, opts.art);
 
     const roomNames = manifest.regions.filter((r) => !r.retired);
-    if (roomNames.length !== manifest.regions.length) throw new Error('packWorld: a retired room (region tombstone) is not packed in v1');
+    if (roomNames.length !== manifest.regions.length) throw new WorldRefusal('a retired room (region tombstone) is not packed in v1');
     // v5: a shared world's members share its carrier's room bytes (one world: walls, overlay, actions, rocks, blocks)
     const carrierOf = (name) => input.carrier?.get(name) ?? name;
     const isCarrier = (name) => carrierOf(name) === name;
     // v3: each world's item actions and rocks (under its carrier); the world's distinct action ids name the actions (sorted)
     const itemActions = new Map(roomNames.filter((r) => isCarrier(r.name)).map((r) => [r.name, roomItemActions(input.rooms.get(r.name), r.name)]));
     const actionNames = [...new Set([...itemActions.values()].flatMap((ia) => ia?.actions.map((a) => a.id) ?? []))].sort();
-    if (actionNames.length > 254) throw new Error(`packWorld: ${actionNames.length} action ids, over 254 (name n+1 is Wait)`);
+    if (actionNames.length > 254) throw new WorldRefusal(`${actionNames.length} action ids, over 254 (name n+1 is Wait)`);
     manifest.actions = actionNames;
     const iconItems = actionIconItems(itemActions, actionNames);
 
@@ -465,7 +466,7 @@ export function packWorld(rules, opts = {}) {
     // S22 (engine 0.16.0, ⚖ the maintainer 2026-12-23): given only when no host answers
     const startItems = (rules.starting_items?.[input.player] ?? []).map((n) => ids.items.get(n)).filter(Boolean)
         .sort((a, b) => a - b).slice(0, 255);
-    if (startItems.length && !(opts.engineFeatures ?? ENGINE_FEATURES_V1).includes('starting_items')) throw new Error('nesRom features: the engine does not implement what this world needs: starting_items');
+    if (startItems.length && !(opts.engineFeatures ?? ENGINE_FEATURES_V1).includes('starting_items')) throw new WorldRefusal('the engine does not implement what this world needs: starting_items');
     w.u8(startItems.length); // 0x33
     w.u8(art.sets.length); // 0x34
     w.u8(art.menuSet); // 0x35
@@ -518,9 +519,9 @@ export function packWorld(rules, opts = {}) {
             actionRows.set(name, ia.actions.map((a) => [actionNames.indexOf(a.id) + 1,
                 blob([...compileRule(a.rule, ruleItemId, `room ${name} action ${a.id}`, openedTokenId).code]),
                 blob(a.footprint.flatMap((list) => {
-                    if (list.length > 255) throw new Error(`packWorld: room ${name} action ${a.id} footprint over 255 cells`);
+                    if (list.length > 255) throw new WorldRefusal(`room ${name} action ${a.id} footprint over 255 cells`);
                     return [list.length, ...list.flatMap(([dx, dy]) => {
-                        if (dx < -128 || dx > 127 || dy < -128 || dy > 127) throw new Error(`packWorld: room ${name} action ${a.id} footprint offset (${dx}, ${dy})`);
+                        if (dx < -128 || dx > 127 || dy < -128 || dy > 127) throw new WorldRefusal(`room ${name} action ${a.id} footprint offset (${dx}, ${dy})`);
                         return [dx & 0xFF, dy & 0xFF];
                     })];
                 }))]));
@@ -561,7 +562,7 @@ export function packWorld(rules, opts = {}) {
     sized('chr', () => { place('chr'); w.raw(art.chr); });
     const offRegions = w.at;
     sized('region_table', () => { place('regions'); for (let i = 0; i < roomNames.length * REGION_ENTRY_BYTES; i++) w.u8(0); });
-    if (w.at > DATA_BANK_BYTES) throw new Error(`this world is too big for an NES ROM: the data all its rooms share takes ${w.at} bytes (at most ${DATA_BANK_BYTES})`);
+    if (w.at > DATA_BANK_BYTES) throw new WorldRefusal(`this world is too big for an NES ROM: the data all its rooms share takes ${w.at} bytes (at most ${DATA_BANK_BYTES})`);
     sizes.chr_tiles = art.tileCount;
     sizes.look_count = art.looks.length;
 
@@ -583,7 +584,7 @@ export function packWorld(rules, opts = {}) {
         const w = new Writer(from);
         const world = input.rooms.get(r.name);
         const { width, height } = world;
-        if (width * height > ENGINE_MAX_CELLS) throw new Error(`packWorld: room ${r.name} has ${width * height} cells, over ${ENGINE_MAX_CELLS}`);
+        if (width * height > ENGINE_MAX_CELLS) throw new WorldRefusal(`room ${r.name} has ${width * height} cells, over ${ENGINE_MAX_CELLS}`);
         const ia = itemActions.get(r.name);
         const counted = {};
         const table = (field, name, write) => { const at = w.at; w.patch16(from + field, at); write(); counted[name] = (counted[name] ?? 0) + w.at - at; };
@@ -601,7 +602,7 @@ export function packWorld(rules, opts = {}) {
             const walls = [];
             for (let i = 0; i < width * height; i++) {
                 const t = world.tiles[i];
-                if (t !== TILE_FLOOR && t !== TILE_WALL) throw new Error(`packWorld: room ${r.name} cell ${i} has tile ${t}`);
+                if (t !== TILE_FLOOR && t !== TILE_WALL) throw new WorldRefusal(`room ${r.name} cell ${i} has tile ${t}`);
                 if (t === TILE_WALL) walls.push(i);
             }
             bitset(walls);
@@ -624,14 +625,14 @@ export function packWorld(rules, opts = {}) {
             if (!entry?.events?.length || entry.struck_by) continue;
             // S22: of two locks on one cell the key-side one reports where the player stands (features.js `stackedLockPlayed`)
             const here = entry.events.length > 1 ? entry.events.filter((e) => !e.probe) : entry.events;
-            if (here.length !== 1) throw new Error(`packWorld: room ${r.name} obstacle ${obstacleId} has ${entry.events.length} events (not packed: obstacle:events_stacked)`);
+            if (here.length !== 1) throw new WorldRefusal(`room ${r.name} obstacle ${obstacleId} has ${entry.events.length} events (not packed: obstacle:events_stacked)`);
             const [x, y] = pk.split(',').map(Number);
             entries.push([cell(x, y), KIND_OPEN, ids.locations.get(here[0].name), 0]);
         }
         // S14: a remembered chest reports its place when it is stepped onto
         for (const [pk, name] of world.chestPlaces ?? []) {
             const [x, y] = pk.split(',').map(Number);
-            if (entries.some((e) => e[0] === cell(x, y) && e[1] === KIND_OPEN)) throw new Error(`packWorld: room ${r.name} cell ${pk} is a remembered chest and opens an event (not packed)`);
+            if (entries.some((e) => e[0] === cell(x, y) && e[1] === KIND_OPEN)) throw new WorldRefusal(`room ${r.name} cell ${pk} is a remembered chest and opens an event (not packed)`);
             entries.push([cell(x, y), KIND_OPEN, ids.locations.get(name), 0]);
         }
         // v5: the entry gates, one entry per (cell, gate) with the moves it stands on as a mask
@@ -644,14 +645,14 @@ export function packWorld(rules, opts = {}) {
         for (const [k, mask] of entryMasks) {
             const [c, gate] = k.split('|');
             const gid = gate === '' ? 0 : ids.gates.get(canonicalJson(clearanceRule(world.obstacleLib?.[gate], `room ${r.name} entry gate ${gate}`)));
-            if (gate !== '' && !gid) throw new Error(`packWorld: room ${r.name} entry gate ${gate} has no gate id`);
+            if (gate !== '' && !gid) throw new WorldRefusal(`room ${r.name} entry gate ${gate} has no gate id`);
             entries.push([Number(c), KIND_ENTRY, gid, mask]);
         }
         // S15: the floor cells of the arrow traps' lanes (one group a room: features.js `trapLimits`)
         if (world.traps?.length) {
             const group = world.trapLib[world.traps[0].id];
             const token = ids.tokens.get(group.active);
-            if (!token) throw new Error(`packWorld: room ${r.name} trap token "${group.active}" is held by no button (not packed)`);
+            if (!token) throw new WorldRefusal(`room ${r.name} trap token "${group.active}" is held by no button (not packed)`);
             for (const pk of world.trapLanes.keys()) {
                 const look = art.laneLook.get(`${r.name}|${pk}`);
                 if (look === undefined) continue; // a wall cell
@@ -668,7 +669,7 @@ export function packWorld(rules, opts = {}) {
         }
         entries.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
         const runs = overlayRuns(entries, width, (c) => world.tiles[c] === TILE_WALL);
-        if (runs.length > 255) throw new Error(`packWorld: room ${r.name} has ${runs.length} overlay runs, over 255`);
+        if (runs.length > 255) throw new WorldRefusal(`room ${r.name} has ${runs.length} overlay runs, over 255`);
         table(6, 'overlays', () => {
             w.u8(runs.length);
             for (const n of runs) { w.u8(n.y); w.u8(n.x); w.u8(n.len); w.u8(n.kind); w.u16(n.arg); w.u16(n.arg2); }
@@ -730,7 +731,7 @@ export function packWorld(rules, opts = {}) {
     const placed = new Map(); // carrier → [bank, address]
     const carriers = roomNames.filter((r) => isCarrier(r.name)).map((r) => ({ r, size: writeRoom(r, 0).bytes.length })).sort((a, b) => b.size - a.size || a.r.id - b.r.id);
     for (const { r, size } of carriers) {
-        if (commonEnd + size > DATA_BANK_BYTES) throw new Error(`room ${r.name} is too big for this world's NES ROM: its data takes ${size} bytes, and a room can have at most ${DATA_BANK_BYTES - commonEnd} here`);
+        if (commonEnd + size > DATA_BANK_BYTES) throw new WorldRefusal(`room ${r.name} is too big for this world's NES ROM: its data takes ${size} bytes, and a room can have at most ${DATA_BANK_BYTES - commonEnd} here`);
         let k = banks.findIndex((bank) => bank.length + size <= DATA_BANK_BYTES);
         if (k < 0) k = banks.push(w.bytes.slice(0, commonEnd)) - 1; // patched below, with bank 0's header
         const from = banks[k].length;

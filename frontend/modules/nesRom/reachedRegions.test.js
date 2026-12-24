@@ -13,6 +13,7 @@ import { MAX_STACK, compileRule, evalBytecode } from './ruleBytecode.js';
 import { packWorld } from './packWorld.js';
 import { DATA_BANK_BYTES } from './dataFormat.js';
 import { readMazeRules } from './worldInput.js';
+import { WorldRefusal } from './worldRefusal.js';
 
 /** Every region of the document, asked over `sets`: how the written rule's bytecode and the state manager answer. */
 function compare(rules, sets, player = '1') {
@@ -152,20 +153,20 @@ describe('refused by name, never guessed', () => {
         ['a region with an unknown argument', { rule: 'CanReachRegion', args: { region_name: 'B', player: 2 } }, 'CanReachRegion with player'],
     ]) {
         it(`a way that asks ${what}`, () => {
-            expect(() => writeOut(world(rule), reached('B'))).toThrow(new Error(WAY('A', asks)));
+            expect(() => writeOut(world(rule), reached('B'))).toThrow(new WorldRefusal(WAY('A', asks)));
         });
     }
     function TRUE_() { return { rule: 'True_' }; }
 
     it('a region the world does not have, on the lock and on a way', () => {
         const message = 'lock: region "Nowhere" is not in this world';
-        expect(() => writeOut(world(has('K')), reached('Nowhere'))).toThrow(new Error(message));
-        expect(() => writeOut(world(reached('Nowhere')), reached('B'))).toThrow(new Error(message));
+        expect(() => writeOut(world(has('K')), reached('Nowhere'))).toThrow(new WorldRefusal(message));
+        expect(() => writeOut(world(reached('Nowhere')), reached('B'))).toThrow(new WorldRefusal(message));
         expect(() => writeOut(world(has('K')), reached('toString'))).toThrow('is not in this world');
     });
     it('the lock\'s own other kinds: the converter\'s own message', () => {
-        expect(() => writeOut(world(has('K')), and(reached('B'), { rule: 'can_use_hat' }))).toThrow('lock: rule kind "can_use_hat" is not compiled (compiled: ');
-        expect(() => writeOut(world(has('K')), { rule: 'Not', child: reached('B') })).toThrow('lock: rule kind "Not" is not compiled');
+        expect(() => writeOut(world(has('K')), and(reached('B'), { rule: 'can_use_hat' }))).toThrow('lock: the NES game can\'t check "can_use_hat"');
+        expect(() => writeOut(world(has('K')), { rule: 'Not', child: reached('B') })).toThrow('lock: the NES game can\'t check "Not"');
     });
     it('start regions of an unknown shape', () => {
         const rules = world(has('K'));
@@ -181,12 +182,12 @@ describe('refused by name, never guessed', () => {
     it('through the converter: the message names the room and the lock', () => {
         const rules = twoWaysRules();
         rules.regions['1'].Hub.exits[0].access_rule = { rule: 'can_use_hat' };
-        expect(() => readMazeRules(rules)).toThrow(new Error('room T obstacle logic_gate_1: the NES game can\'t check "can_use_hat", which a way into region "A" needs'));
+        expect(() => readMazeRules(rules)).toThrow(new WorldRefusal('room T obstacle logic_gate_1: the NES game can\'t check "can_use_hat", which a way into region "A" needs'));
     });
 });
 
 describe('too big', () => {
-    const TOO_BIG = (r) => new Error(`lock: the rule for reaching region "${r}" is too big for the NES game`);
+    const TOO_BIG = (r) => new WorldRefusal(`lock: the rule for reaching region "${r}" is too big for the NES game`);
     /** Rows of three keys in line: the terms are 3^rows, the rule itself is short. */
     const rows = (n) => {
         const names = ['Menu', ...Array.from({ length: n }, (_, i) => `R${i}`)], items = Array.from({ length: 3 * n }, (_, i) => `K${i}`);
@@ -219,7 +220,7 @@ describe('too big', () => {
         const items = Array.from({ length: 70 }, (_, i) => `K${i}`), pairs = items.flatMap((a, i) => items.slice(i + 1).map((b) => [a, b]));
         const world = (n) => regionRules({ Menu: pairs.slice(0, n).map(([a, b], i) => ['A', and(has(a), has(b, 1 + (i % 200)))]), A: [] }, { items });
         expect(() => writeOut(world(20), reached('A'))).not.toThrow();
-        expect(() => writeOut(world(pairs.length), reached('A'))).toThrow(new Error('lock: the rule for reaching region "A" is too big for the NES game'));
+        expect(() => writeOut(world(pairs.length), reached('A'))).toThrow(new WorldRefusal('lock: the rule for reaching region "A" is too big for the NES game'));
     });
 });
 

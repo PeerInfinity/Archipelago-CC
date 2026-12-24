@@ -14,6 +14,7 @@
  * a region the world does not have: never guessed. Only locks that name a region are touched, so every other world keeps its bytes.
  */
 import { walkRule } from './ruleBytecode.js';
+import { WorldRefusal } from './worldRefusal.js';
 
 /**
  * The work one world may cost: terms joined plus terms compared, so the same on every machine. It is about time, for a page
@@ -62,7 +63,7 @@ function startRegions(rules, player) {
     const s = rules.start_regions?.[player];
     if (!s) return [];
     const list = Array.isArray(s) ? s : s.default;
-    if (!Array.isArray(list)) throw new Error('nesRom: start_regions has no default list');
+    if (!Array.isArray(list)) throw new WorldRefusal('start_regions has no default list');
     return list;
 }
 
@@ -130,7 +131,7 @@ export function createReachedRegions(rules, player = '1') {
     }
 
     function checkRegion(region, who) {
-        if (!Object.hasOwn(regions, region) && !starts.has(region)) throw new Error(`${who}: region "${region}" is not in this world`);
+        if (!Object.hasOwn(regions, region) && !starts.has(region)) throw new WorldRefusal(`${who}: region "${region}" is not in this world`);
     }
 
     /** The regions a rule names, each one checked. */
@@ -154,7 +155,7 @@ export function createReachedRegions(rules, player = '1') {
                 if (rule) {
                     try { asked = regionsNamed(rule, who); } catch (e) {
                         if (e.asks === undefined) throw e;
-                        throw new Error(`${who}: the NES game can't check "${e.asks}", which a way into region "${r}" needs`);
+                        throw new WorldRefusal(`${who}: the NES game can't check "${e.asks}", which a way into region "${r}" needs`);
                     }
                 }
                 for (const d of [from, ...asked]) {
@@ -233,7 +234,7 @@ export function createReachedRegions(rules, player = '1') {
                 return isAlways(terms) ? { rule: 'True_' } : written(tree(terms));
             } catch (e) {
                 if (!(e instanceof TooBig)) throw e;
-                throw new Error(`${who}: the rule for reaching region "${region}" is too big for the NES game`);
+                throw new WorldRefusal(`${who}: the rule for reaching region "${region}" is too big for the NES game`);
             }
         },
     };
