@@ -5777,6 +5777,22 @@ export function createLevelRun({
         return out.length === 0 ? null : out;
     };
     /**
+     * ⛓ fidelity PODTRAP D1 (`CONTACT_FIDELITY.blockStopsOnSandTrap`) — this level's `SandTrap`s still in the world, as
+     * `{id, rect}`, or null. A trap whose tag is off is not in the census (`SandTrap.check()`); one killed on this visit
+     * counts until its F4 row says `removed` (the "die" animation's end), whatever `noDamage` says: the trap stands there.
+     * A run built without the `combat` role has no census and asks none (every tape replay has it: `rolesForStaging`).
+     */
+    const sandTrapBodiesNow = () => {
+        const rows = staticBodyStates.get(level);
+        const out = [];
+        for (const e of worldFor(level).combat?.enemies ?? []) {
+            if (e.as3 !== 'SandTrap' || e.removed) continue;
+            const id = `${e.tag}@${e.x},${e.y}`;
+            if (!rows?.get(id)?.removed) out.push({ id, rect: contactRect(e) });
+        }
+        return out.length === 0 ? null : out;
+    };
+    /**
      * ⛓⛓⛓ R8 SLICE 6: the press census's join — `id -> {rect, removed}` over
      * EVERY body this visit built, the drained ones included.
      *
@@ -7453,6 +7469,8 @@ export function createLevelRun({
          * tick left them: this ctx is built before either is stepped. OFF: null, never asked.
          */
         const sweepBodies = CONTACT_FIDELITY.blockSweepBodies ? blockSweepBodiesNow('block') : null;
+        // ⛓ fidelity PODTRAP D1 (`CONTACT_FIDELITY.blockStopsOnSandTrap`, OFF): the sand traps, as the last tick left them.
+        const sandTraps = CONTACT_FIDELITY.blockStopsOnSandTrap ? sandTrapBodiesNow() : null;
         // ⚠ BUILT ONCE PER TICK, NOT PER PROBE. `collides` is called for
         // every 1 px step of every block on both axes, and `liveSolidOpts`
         // rebuilds eight per-visit views — hoisting it is the difference
@@ -7496,6 +7514,11 @@ export function createLevelRun({
                 if (sweepBodies) {
                     for (const b of sweepBodies) {
                         if (rectsOverlap(rect, b.rect)) return { tag: 'Enemy', id: b.id, body: b.kind };
+                    }
+                }
+                if (sandTraps) {
+                    for (const b of sandTraps) {
+                        if (rectsOverlap(rect, b.rect)) return { tag: 'Enemy', id: b.id, body: 'sandtrap' };
                     }
                 }
                 // The player, at the position the PREVIOUS tick left — which

@@ -3033,6 +3033,18 @@ export const CONTACT_FIDELITY = {
      * OFF: byte-identical. `SEEDLING_ROCK_LEFT_MID_BREAK=0|1`.
      */
     rockLeftMidBreak: true,
+    /**
+     * fidelity PODTRAP D1 — A LIVE SAND TRAP STOPS A PUSHED BLOCK. `PushableBlock` and `PushableBlockFire` push "Enemy"
+     * onto their own `solids` (`Puzzlements/PushableBlock.as:28`, `Puzzlements/PushableBlockFire.as:31`); a `SandTrap` is an `Enemy`
+     * with a 16x16 box that never moves (`Enemies/SandTrap.as:37`), solid to the block until `endAnim` removes it, its
+     * whole "die" animation included. The block updates first (`Game.as:2389` adds it after the trap, `:2291`, and
+     * `addUpdate` prepends), so it reads the trap as the previous tick left it.
+     * ON: `levelRun.pushableCtx`'s `collides` asks the level's sand traps too. OFF: the block goes through them.
+     * Rooms with a block and a sand trap: L8, L16. Recorded in L8 (`fixtures/podtrap-witness/trap-*.json`). The other
+     * "Enemy" classes a block still goes through are `fidelityPodTrap.js`'s `BLOCK_SWEEP_UNSEEN`.
+     * OFF: byte-identical. `SEEDLING_BLOCK_STOPS_ON_SAND_TRAP=0|1`. OFF by default (no flip licence).
+     */
+    blockStopsOnSandTrap: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3536,6 +3548,9 @@ if (globalThis.process?.env?.SEEDLING_FALL_HOLDS_HIT_TIMER === '0') CONTACT_FIDE
 // ⛓ fidelity ROCKLEAVE: `SEEDLING_ROCK_LEFT_MID_BREAK=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_ROCK_LEFT_MID_BREAK === '1') CONTACT_FIDELITY.rockLeftMidBreak = true;
 if (globalThis.process?.env?.SEEDLING_ROCK_LEFT_MID_BREAK === '0') CONTACT_FIDELITY.rockLeftMidBreak = false;
+// ⛓ fidelity PODTRAP D1: `SEEDLING_BLOCK_STOPS_ON_SAND_TRAP=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_BLOCK_STOPS_ON_SAND_TRAP === '1') CONTACT_FIDELITY.blockStopsOnSandTrap = true;
+if (globalThis.process?.env?.SEEDLING_BLOCK_STOPS_ON_SAND_TRAP === '0') CONTACT_FIDELITY.blockStopsOnSandTrap = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

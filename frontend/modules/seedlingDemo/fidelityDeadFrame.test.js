@@ -64,7 +64,7 @@ describe('DEADFRAME — the keys', () => {
     // ⛓ the button-and-door-timing flip (⚖ the maintainer 2026-12-19): both ship ON.
     it('both ship ON, appended last in this order, each with a worker env name', () => {
         expect([CONTACT_FIDELITY_DEFAULTS[DEAD], CONTACT_FIDELITY_DEFAULTS[ENEMY]]).toEqual([true, true]);
-        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(RSAR) + 1)).toEqual([DEAD, ENEMY, 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak']);
+        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(RSAR) + 1)).toEqual([DEAD, ENEMY, 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'blockStopsOnSandTrap']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_DEAD_FRAME_RESPONDER_STEP');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_ENEMY_PRESSES_FALL_ROCK_BUTTON');
     });

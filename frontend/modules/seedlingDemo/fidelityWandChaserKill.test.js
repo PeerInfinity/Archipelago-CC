@@ -78,8 +78,8 @@ const gameDestroy = (w) => w.samples.find((s) => s.bodies.some((b) => b.destroy)
 describe('fidelity WANDCHASERKILL — the key', () => {
     it('ships ON (the wand-shot group), follows `wandKillBlastBodies`, then only wave 76\'s key, and its env name is in the solver\'s table (sorted, unique)', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
-        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak']); // ⛓ wave 76 (CRUSHERJAM) follows it
-        expect(CONTACT_FIDELITY_KEYS.at(-6)).toBe('wandKillBlastBodies');
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'blockStopsOnSandTrap']); // ⛓ wave 76 (CRUSHERJAM) follows it
+        expect(CONTACT_FIDELITY_KEYS[CONTACT_FIDELITY_KEYS.indexOf(KEY) - 1]).toBe('wandKillBlastBodies');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_WAND_SHOT_CHASER_KILL');
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
         expect(new Set(SOLVER_ENV_NAMES).size).toBe(SOLVER_ENV_NAMES.length);

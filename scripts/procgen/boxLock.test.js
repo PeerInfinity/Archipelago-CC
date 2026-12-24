@@ -723,7 +723,9 @@ describe('who takes the box', () => {
             // fidelity CEILINGFALL: a hit during a fall from the ceiling, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-ceilingfall.mjs',
             // fidelity SUITRECORD: the Dark Suit's contacts and their controls, on the game (import door: `isEntryPoint` → main())
-            'probe-seedling-suitrecord.mjs'];
+            'probe-seedling-suitrecord.mjs',
+            // fidelity PODTRAP: a sand trap against a pushed block and a closing pod, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-podtrap.mjs'];
         const isGuarded = (f) => {
             const text = readFileSync(join(HERE, f), 'utf8');
             return text.includes('takeBoxLockOrExit(')
