@@ -106,6 +106,7 @@ While most of its actions result in calls to the `StateManager` (which then publ
 
 Most interactions go through the `eventDispatcher`. Among the public functions:
 
+-   `offlineChecksToSend()`: how many checks made with no server would be sent to the room just joined now (in logic, or reported by the game), sent already or not. It reads only. `mysteryArchipelago` asks it at the join.
 -   `getScoutedLocations()`: the entries from the last `game:locationsScouted` on this connection, or `[]` before the server has answered. They are cleared when the connection opens or closes.
 -   `connect(serverAddress, playerName)`: connects from a script, as `window.__apSpike.connect(url)` does. Both refuse a connect made before the module's `initialize()`; see below.
 

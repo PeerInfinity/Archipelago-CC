@@ -80,6 +80,8 @@ export function buildCatalog({
     const panels = [];
     for (const [componentType, entry] of panelComponents) {
         const info = lookup(componentType, entry) || {};
+        // Only a mini strip (the Mana line): its switch is in the Mini panels section, and it opens nowhere else.
+        if (info.miniOnly === true) continue;
         const moduleId = entry.moduleId;
         const priority = loadPriority.indexOf(moduleId);
         // Only a path the index knows is linked: a typo is no link, not a 404.

@@ -153,22 +153,22 @@ describe('⛓ captureExtract / captureSerialize — today\'s functions on every 
 });
 
 /**
- * ⛓ F2 lab-maze-derived-view-copy (⚖ js-35 Q1, 2026-12-07) — js-32's pins, NARROWED to their subject: a room WITHOUT
- * interior exits opens through the hub's own triple, unmoved. Every counted / struck_from room in the corpus is
- * Seedling-derived (it HAS interior exits), so the unmoved subject is the same room with its exits given an edge side —
- * a room the hub would open exactly as before F2. The derived rooms themselves get the NEW pins below.
+ * ⛓ lab-erased-stays-erased (⚖ the maintainer 2026-12-24) — every Edit button opens a room through the lab's capture. Every counted /
+ * struck_from room in the corpus is Seedling-derived, so the editable subject is the same room with its exits given an edge side.
  */
 const asEdgeRoom = (payload) => ({ ...payload, exits: payload.exits.map((x) => ({ ...x, side: 'N' })) });
 
-describe('⛔ the hub\'s round trip is unmoved for a room WITHOUT interior exits (⚖ js-32, narrowed by ⚖ js-35 Q1)', () => {
-    it('open() without captureDeps still refuses a counted room with the engine\'s sentence', () => {
-        expect(() => mazeRegionRoundTrip.open({ regionId: 'level_53__r2c2', payload: asEdgeRoom(payloadOf('level_53__r2c2')) }))
-            .toThrow(SHIELD);
+describe('⛓ a room WITHOUT interior exits opens through the lab\'s triple for a caller that names none', () => {
+    it('a counted room opens, and save() refuses it with the engine\'s sentence', () => {
+        const ctx = { regionId: 'level_53__r2c2', payload: asEdgeRoom(payloadOf('level_53__r2c2')) };
+        const { unedited } = mazeRegionRoundTrip.open(ctx);
+        expect(() => mazeRegionRoundTrip.save(unedited, ctx)).toThrow(SHIELD);
     });
 
-    it('open() without captureDeps still hands the lab a struck_from room WITHOUT its action_lib (today\'s capture)', () => {
-        const { session } = mazeRegionRoundTrip.open({ regionId: 'level_62', payload: asEdgeRoom(payloadOf('level_62')) });
-        expect(Object.hasOwn(session.record.entries[0].payload, 'action_lib')).toBe(false);
+    it('a struck_from room keeps its action_lib', () => {
+        const payload = asEdgeRoom(payloadOf('level_62'));
+        const { session } = mazeRegionRoundTrip.open({ regionId: 'level_62', payload });
+        expect(bytes(session.record.entries[0].payload.action_lib)).toBe(bytes(payload.action_lib));
     });
 });
 
@@ -270,11 +270,13 @@ describe('⛔ no derivation path accepts a counted room, and none reaches the na
         //   (`mazeRoomLibrary`'s instantiate / atlas extractor, the hub, the pipeline)
         const importers = files.filter((f) => /from\s*['"][^'"]*mazeLabCapture\.js['"]/.test(readFileSync(f, 'latin1')))
             .map((f) => relative(ROOT, f)).sort();
-        // ⛓ F2 (⚖ js-35 Q1/Q4): `mazeRegionRoundTrip` takes the lab's triple for a room WITH interior exits, for its
-        //   CAPTURE only (`depsFor` → `open` / `viewOnlySave`); `mazeDerivedCopy` captures a copy with the lab's serializer.
+        // ⛓ F2 (⚖ js-35 Q1/Q4): `mazeRegionRoundTrip` takes the lab's triple for every room, for its
+        //   CAPTURE only (`open` / `viewOnlySave` / `fieldsGiven`); `mazeDerivedCopy` captures a copy with the lab's serializer.
         //   ⛔ Neither derives with it: the hub's `save` derives with `extractPathsAndObstacles` on the saved world.
         expect(importers).toEqual([
             'frontend/modules/mazeRoom/mazeDerivedCopy.js',
+            // a test's fixture: it opens a room as the Maze Room panel does
+            'frontend/modules/mazeRoom/mazeEditDoors.fixture.js',
             'frontend/modules/mazeRoom/mazeLabView.js',
             'frontend/modules/mazeRoom/mazeLoadedRoomDoor.js',
             // lab-maze-pull-edits: the capture's serializer alone, to ask a set's loader about the room after a press; it derives nothing
@@ -288,8 +290,9 @@ describe('⛔ no derivation path accepts a counted room, and none reaches the na
             .map((l) => l.replace(/\/\/.*$/, '')).filter((l) => !/^\s*\/?\*/.test(l));
         expect(code('frontend/modules/mazeRoom/mazeRegionRoundTrip.js').filter((l) => l.includes('LAB_CAPTURE_DEPS'))
             .map((l) => l.trim())).toEqual([
-            "import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';",
-            '?? (interiorExitCount(payload?.exits) > 0 ? LAB_CAPTURE_DEPS : CAPTURE_DEPS);',
+            "import { LAB_CAPTURE_DEPS, namesOnlyExtraction } from './mazeLabCapture.js';",
+            'function open({ regionId, payload, mapDocument = null, native = false }, { captureDeps = LAB_CAPTURE_DEPS } = {}) {',
+            'export function fieldsGiven(payload, { regionId, captureDeps = LAB_CAPTURE_DEPS }) {',
         ]);
         // ⛓ F2 (the press): the word "derived" as the view-only KIND (`'derived'`), in the ruled sentences ("derived from
         //   Seedling level N", "a Seedling-derived room") and in `derivedBannerOf` is not a derivation — named, not a regex

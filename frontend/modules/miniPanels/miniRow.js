@@ -1,6 +1,7 @@
 /**
- * miniRow.js — the mini row: stacks at the top of the layout's middle column, each holding one panel in its
- * MINI view (the panel shrunk, most of its content hidden), each just tall enough for its content.
+ * miniRow.js — the mini row: stacks at the top of the layout's middle column (Checks, the Playback Bot) or of its
+ * right one (the Mana line; `where: 'right'`), each holding one panel in its MINI view (the panel shrunk, most of its
+ * content hidden), each just tall enough for its content.
  *
  * ⛓ Every move keeps the component INSTANCE, as the Tutorial's split does (tutorials/tutorialLayout.js):
  * `removeChild(item, keepChild = true)` + `addChild`. A panel's state (the Playback Bot's whole run) survives
@@ -14,14 +15,20 @@
  *
  * ⛓ HEIGHT: Golden Layout sizes items in percent only, so `fitColumn` measures each mini panel's content and
  * sets its stack's percent of the column; the other children share the rest in their old proportions.
+ *
+ * ⛓ HIDDEN = NO SIZE, never removed: taking a strip out or putting it in moves the column's own stack in the page,
+ * and that reloads a game page (an iframe) in it. So a strip that is not shown stays in place with size 0, and
+ * so does the gap beside it (`setNoSize`).
  */
 import {
-    ResolvedItemConfig, ResolvedStackItemConfig, SizeUnitEnum,
+    ResolvedStackItemConfig, SizeUnitEnum,
 } from '../../libs/golden-layout/js/esm/golden-layout.js';
 import { getPanelUi } from '../../app/core/panelUiRegistry.js';
+import {
+    MINI_STACK_PREFIX, columnIndex, ensureColumnAround, firstFullStack, isMiniStack,
+} from '../../app/core/miniStacks.js';
 
-/** A mini stack's id is this prefix + the panel's componentType. */
-export const MINI_STACK_PREFIX = 'mini-row:';
+export { MINI_STACK_PREFIX, isMiniStack };
 /** The share a new mini stack starts with, until fitColumn sizes it to its content. */
 const NEW_MINI_PERCENT = 5;
 
@@ -36,12 +43,6 @@ export function planChecks({ checksOn, botMini }) {
         checksPanelInRow: !!checksOn && !botMini,
         botShowsChecks: !!checksOn && !!botMini,
     };
-}
-
-/** The index of the root row's child the mini row sits above: the middle one of three, else the second. */
-export function middleIndex(childCount) {
-    if (childCount <= 1) return 0;
-    return 1;
 }
 
 /**
@@ -84,49 +85,27 @@ export function panelOf(item) {
     return getPanelUi(item?.container);
 }
 
-export function isMiniStack(item) {
-    return Boolean(item?.isStack) && typeof item.id === 'string' && item.id.startsWith(MINI_STACK_PREFIX);
-}
-
 /** Is `item` (a component) in a mini stack? */
 export function inMiniRow(item) {
     return isMiniStack(item?.parentItem);
 }
 
-/** The middle column's item (a stack, or the column the mini row already made), or null. */
-function middleItem() {
+const COLUMN = Object.freeze({ middle: 2, right: 3 });
+
+/** The middle or right column's item (a stack, or the column a mini row already made), or null. */
+function columnItem(where = 'middle') {
     const root = layout()?.rootItem;
     if (!root) return null;
     if (!root.isRow) return root;
     const kids = root.contentItems;
-    return kids[middleIndex(kids.length)] ?? null;
+    return kids[columnIndex(COLUMN[where], kids.length)] ?? null;
 }
 
-/** The column the mini row lives in, making it (by wrapping the middle stack) when it does not exist yet. */
-function ensureColumn() {
+/** The column the mini row lives in, making it (by wrapping the column's stack) when it does not exist yet. */
+function ensureColumn(where) {
     const lm = layout();
-    const middle = middleItem();
-    if (!lm || !middle) return null;
-    if (middle.isColumn) return middle;
-    const parent = middle.parent;
-    if (!parent) return null;
-    const column = lm.createContentItem(ResolvedItemConfig.createDefault('column'), middle);
-    parent.replaceChild(middle, column);    // the column inherits the middle item's width
-    column.addChild(middle, 0, true);
-    middle.size = 100;                      // ⛔ every child of a row/column must be in PERCENT before a resize
-    middle.sizeUnit = SizeUnitEnum.Percent; //    (Golden Layout asserts ROCCAS6692 otherwise)
-    return column;
-}
-
-/** The first stack under `item` that is not a mini stack (depth-first), or null. */
-function firstFullStack(item) {
-    if (!item) return null;
-    if (item.isStack) return isMiniStack(item) ? null : item;
-    for (const child of item.contentItems ?? []) {
-        const found = firstFullStack(child);
-        if (found) return found;
-    }
-    return null;
+    const item = columnItem(where);
+    return lm && item ? ensureColumnAround(lm, item) : null;
 }
 
 function newMiniStack(column, componentType, locked, index) {
@@ -159,12 +138,12 @@ function miniInsertIndex(column) {
 }
 
 /**
- * The active tab of the middle column's full stack — what a reconcile puts back in front afterwards: opening
+ * The active tab of a column's full stack — what a reconcile puts back in front afterwards: opening
  * a closed panel there (enableModule) makes it the active tab, and moving it on up leaves Golden Layout to
  * pick a fallback tab (the last one), not the one the user was looking at.
  */
-export function middleActiveItem() {
-    return firstFullStack(middleItem())?.getActiveComponentItem?.() ?? null;
+export function columnActiveItem(where = 'middle') {
+    return firstFullStack(columnItem(where))?.getActiveComponentItem?.() ?? null;
 }
 
 /** Bring `item` to the front of its stack again (a no-op when it moved into the mini row or is gone). */
@@ -175,13 +154,13 @@ export function reactivate(item) {
 }
 
 /**
- * Move `item` (a component) into a mini stack of its own at the top of the middle column. No-op when it is
- * already in one. Returns true when it ends in the mini row.
+ * Move `item` (a component) into a mini stack of its own at the top of the middle (or right) column. No-op when
+ * it is already in one. Returns true when it ends in the mini row.
  */
-export function moveToMiniRow(item, { locked }) {
+export function moveToMiniRow(item, { locked, where = 'middle' }) {
     if (!item || !isDesktopLayout()) return false;
     if (inMiniRow(item)) return true;
-    const column = ensureColumn();
+    const column = ensureColumn(where);
     if (!column) return false;
     const from = item.parentItem;
     const stack = newMiniStack(column, item.componentType, locked, miniInsertIndex(column));
@@ -193,13 +172,27 @@ export function moveToMiniRow(item, { locked }) {
 }
 
 /**
+ * Create a panel that is not open directly in a mini stack of its own. It never passes through the column's tabs, so
+ * the tab in front there stays in front. The panel's module must be on. Returns its component item, or null.
+ */
+export function createInMiniRow(componentType, title, { locked, where = 'middle' }) {
+    if (!isDesktopLayout()) return null;
+    const column = ensureColumn(where);
+    if (!column) return null;
+    const stack = newMiniStack(column, componentType, locked, miniInsertIndex(column));
+    stack.addItem({ type: 'component', componentType, title });
+    column.updateSize(false);
+    return stack.contentItems[0] ?? null;
+}
+
+/**
  * Move `item` out of the mini row, as the active tab of the middle column's first full stack. Returns true when
  * it moved (or was already outside the mini row).
  */
 export function moveToFull(item) {
     if (!item || !isDesktopLayout()) return false;
     if (!inMiniRow(item)) return true;
-    const home = firstFullStack(middleItem()) ?? firstFullStack(layout()?.rootItem);
+    const home = firstFullStack(columnItem()) ?? firstFullStack(layout()?.rootItem);
     if (!home) return false;
     item.parentItem.removeChild(item, true);   // empties → removes itself → the column collapses when bare
     home.addChild(item);
@@ -211,7 +204,7 @@ export function moveToFull(item) {
  * Re-create every mini stack whose header does not match `locked`, moving its panel across. A mini panel the
  * user dragged out of the mini row comes back into it when the row is locked.
  */
-export function relock(items, { locked }) {
+export function relock(items, { locked, where = 'middle' }) {
     for (const item of items) {
         if (!item) continue;
         const stack = item.parentItem;
@@ -226,34 +219,94 @@ export function relock(items, { locked }) {
             fresh.setActiveComponentItem(item, false);
             column.updateSize(false);
         } else if (locked) {
-            moveToMiniRow(item, { locked });
+            moveToMiniRow(item, { locked, where });
         }
     }
 }
 
+/** Golden Layout's own gap between the children of `parent`, as it was before `setNoSize` changed it. */
+const ownGap = new WeakMap();
+
 /**
- * Size the mini row's stacks to their content. `measure(item)` returns a mini panel's content height in px.
- * A stack's header (draggable mode) is added to it.
+ * Take the gaps beside the size-0 children of a row or column away, and hide those children. Golden Layout counts one
+ * gap (`_splitterSize`) per pair of children whatever their size, so the count is spread: n - 1 gaps less the hidden.
  */
-export function fitColumn(measure) {
-    const middle = middleItem();
-    if (!middle?.isColumn) return;
-    const kids = middle.contentItems;
-    if (!kids.some(isMiniStack)) return;
-    const columnPx = middle.element?.clientHeight ?? 0;
+function setNoSize(parent, isHidden) {
+    const kids = parent.contentItems;
+    if (!ownGap.has(parent)) ownGap.set(parent, parent._splitterSize);
+    const gaps = kids.length - 1;
+    const hidden = kids.filter((kid) => isHidden(kid)).length;
+    parent._splitterSize = gaps > 0 ? (ownGap.get(parent) * Math.max(0, gaps - hidden)) / gaps : ownGap.get(parent);
+    for (const kid of kids) kid.element?.classList.toggle('mini-strip-hidden', isHidden(kid));
+    // The gap after a hidden child, or before it when it is the last one.
+    const without = new Set(kids.filter((kid) => isHidden(kid))
+        .map((kid) => (kid === kids[gaps] ? kid.element?.previousElementSibling : kid.element?.nextElementSibling)));
+    for (const node of parent.element?.children ?? []) {
+        if (node.classList.contains('lm_splitter')) node.classList.toggle('mini-strip-hidden', without.has(node));
+    }
+}
+
+/** Set children's percents; true when one of them really moved. */
+function setSizes(kids, sizes) {
+    const moved = kids.some((kid, i) => Math.abs((kid.size ?? 0) - sizes[i]) > 0.25
+        || (sizes[i] === 0) !== (kid.size === 0) || kid.sizeUnit !== SizeUnitEnum.Percent);
+    if (!moved) return false;
+    kids.forEach((kid, i) => { kid.size = sizes[i]; kid.sizeUnit = SizeUnitEnum.Percent; });
+    return true;
+}
+
+/**
+ * Size a column's mini stacks to their content. `measure(item)` returns a mini panel's content height in px, or null
+ * for a strip that is not shown (no size at all). A stack's header (draggable mode) is added to it.
+ * Returns false when the column has no height yet (still loading): call again later.
+ */
+export function fitColumn(measure, where = 'middle') {
+    const column = columnItem(where);
+    if (!column?.isColumn) return true;
+    const kids = column.contentItems;
+    if (!kids.some(isMiniStack)) return true;
+    const hidden = new Set();
     const children = kids.map((kid) => {
         if (!isMiniStack(kid)) return { mini: false, size: kid.size };
         const item = kid.contentItems[0];
+        const content = item ? measure(item) : 0;
+        if (content === null) { hidden.add(kid); return { mini: true, px: 0 }; }
         const headerPx = kid.headerShow ? (kid.header?.element?.offsetHeight ?? 0) : 0;
-        return { mini: true, px: Math.ceil((item ? measure(item) : 0) + headerPx) };
+        return { mini: true, px: Math.ceil(content + headerPx) };
     });
-    const sizes = fitSizes(children, columnPx);
-    if (!sizes) return;
-    const changed = kids.some((kid, i) => Math.abs((kid.size ?? 0) - sizes[i]) > 0.25 || kid.sizeUnit !== SizeUnitEnum.Percent);
-    if (!changed) return;
-    kids.forEach((kid, i) => {
-        kid.size = sizes[i];
-        kid.sizeUnit = SizeUnitEnum.Percent;
-    });
-    middle.updateSize(false);
+    // With a gap taken away the percents are of more px: first the gaps, then the sizes.
+    const gapBefore = column._splitterSize;
+    setNoSize(column, (kid) => hidden.has(kid));
+    const gaps = column._splitterSize * (kids.length - 1);
+    const sizes = fitSizes(children, (column.element?.clientHeight ?? 0) - gaps);
+    if (!sizes) return false;
+    if (setSizes(kids, sizes) || gapBefore !== column._splitterSize) column.updateSize(false);
+    return true;
+}
+
+/** The right column's share of the row while it is closed: what it gets back when a panel opens there. */
+let closedRightSize = null;
+
+/**
+ * ⛓ The right column with every tab closed goes away, as it does with no strip above it: the strip left alone there
+ * gets no width, and the other columns take the room. A panel opened there (panelManager puts it under the strip)
+ * brings the column back at its old width.
+ */
+export function fitRightColumnWidth() {
+    const root = layout()?.rootItem;
+    if (!root?.isRow || root.contentItems.length < 2) return;
+    const kids = root.contentItems;
+    const right = columnItem('right');
+    const empty = firstFullStack(right) === null;
+    if (empty === (right.size === 0)) return;
+    const others = kids.filter((kid) => kid !== right);
+    if (empty) closedRightSize = right.size;
+    const size = empty ? 0 : (closedRightSize ?? 100 / kids.length);
+    const total = others.reduce((sum, kid) => sum + kid.size, 0);
+    setSizes(kids, kids.map((kid) => (kid === right ? size : (kid.size * (100 - size)) / total)));
+    // Golden Layout gives every child of a row at least 10 px, by the ROW's minimum: none while a column is closed.
+    root.minSize = empty ? 0 : undefined;
+    root.minSizeUnit = SizeUnitEnum.Pixel;
+    setNoSize(root, (kid) => empty && kid === right);
+    root.updateSize(false);
 }

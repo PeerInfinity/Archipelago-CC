@@ -724,6 +724,8 @@ describe('who takes the box', () => {
             'probe-seedling-ceilingfall.mjs',
             // fidelity SUITRECORD: the Dark Suit's contacts and their controls, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-suitrecord.mjs',
+            // fidelity TOTEMRESTART: where a death in the Totem Boss's room restarts the player, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-totem-restart.mjs',
             // fidelity PODTRAP: a sand trap against a pushed block and a closing pod, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-podtrap.mjs'];
         const isGuarded = (f) => {

@@ -218,8 +218,9 @@ export class LoopRenderer {
       return;
     }
 
-    // Calculate percentage
-    const percentage = max > 0 ? (current / max) * 100 : 0;
+    // Calculate percentage. Below zero ("no reset at zero mana") the bar is empty: a negative width is refused by the
+    // browser, and the bar kept its last one. The number says the debt.
+    const percentage = max > 0 ? Math.max(0, (current / max) * 100) : 0;
 
     // Update bar
     manaBar.style.width = `${percentage}%`;

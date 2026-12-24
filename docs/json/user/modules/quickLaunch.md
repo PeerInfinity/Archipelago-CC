@@ -6,14 +6,17 @@ The bar at the top has two rows. The first holds the header line, which counts w
 
 ## Mini panels
 
-The first section, above *All panels*: a row for each panel that has a **mini view** — the panel shrunk to a row or two, with most of its content hidden — in a **mini row** above the middle column, each just tall enough for its content. Each row says how the panel shows now, and its button switches it:
+The first section, above *All panels*: a row for each panel that has a **mini view** — the panel shrunk to a row or two, with most of its content hidden — in a **mini row** above the middle column (Mana: above the right one), each just tall enough for its content. Each row says how the panel shows now, and its button switches it:
 
 | Row | States | The button |
 |---|---|---|
+| **Mana** | off · mini · no mana here | **Turn on** / **Turn off** the mana line above the right column |
 | **Checks** | off · mini · in the bot's row | **Turn on** / **Turn off** the [Checks](checksPanel.md) line in the mini row |
 | **Playback Bot** | closed · full · mini | **Make mini** (or **Open mini**) / **Expand**. Mini, the [Playback Bot](playbackBot.md) is its five buttons and its status line (hover it for the whole line), and **⤢**, which expands it again |
 | **Tutorial** | closed · merged · split | **Split** / **Merge** — the [Tutorial](tutorials.md) panel's own Split / Merge; it keeps its place in the left column |
 | **Mini row** | locked · draggable | **Make draggable** / **Lock** |
+
+**Mana** is one line above the **right** column, whatever tab is open there: the mana bar and the number of the loop. It is on from the start and shows while the world has mana costs or Loop mode is on; elsewhere its row here says *no mana here*. With Loop mode off the line is grey and says *Loop mode off*. Below zero the number is negative and the bar is red. When a new loop begins, the bar flashes red once and the loop's number is yellow for 3 seconds. Close every tab on the right and the line goes with the column; open a tab there and it is back.
 
 With Checks and the Playback Bot both mini, the checks line rides in the bot's mini row and the Checks panel is taken out; expanding the bot gives Checks its own row back.
 

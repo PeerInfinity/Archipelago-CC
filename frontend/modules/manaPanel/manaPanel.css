@@ -1,0 +1,19 @@
+/* The mana line in the mini strip above the right column (modules/miniPanels). */
+.mana-panel { height: 100%; overflow: hidden; background: #2d2d2d; }
+.mana-line { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-size: 13px; line-height: 18px; color: #cecece; cursor: default; user-select: none; }
+.mana-line-name { font-weight: bold; }
+.mana-line-bar { position: relative; flex: 1; height: 18px; min-width: 60px; background: rgba(0, 0, 0, 0.45); border-radius: 3px; overflow: hidden; }
+.mana-line-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #3498db; transition: width 0.1s linear; }
+.mana-line-text { position: absolute; inset: 0; text-align: center; color: #fff; font-weight: bold; text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.6); }
+.mana-line-loop { min-width: 48px; text-align: right; white-space: nowrap; }
+.mana-line.is-debt .mana-line-fill { background: #a33; }
+.mana-line.is-off { color: #888; }
+.mana-line.is-off:not(.is-debt) .mana-line-fill { background: #56636c; }
+.mana-line.is-off .mana-line-text { color: #bbb; }
+.mana-line.is-new-loop .mana-line-loop { color: #ffd76a; font-weight: bold; }
+.mana-line.is-new-loop .mana-line-fill { animation: mana-line-new-loop 0.5s; }
+@keyframes mana-line-new-loop { 0%, 100% { background: #e74c3c; } 50% { background: #c0392b; } }
+
+/* A strip that is not shown: miniRow.js gives it (and the gap beside it) no size; nothing of it may show through. */
+.mini-strip-hidden { visibility: hidden; overflow: hidden; }
+.lm_splitter.mini-strip-hidden { width: 0 !important; height: 0 !important; }

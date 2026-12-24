@@ -238,6 +238,9 @@ async function setupMobileLayout(options) {
                              importedModules.get(factoryDetails.moduleId)?.moduleInfo ||
                              {};
 
+        // A panel that is only a mini strip of the desktop layout (the Mana line) has no tab on the phone.
+        if (rawModuleInfo.miniOnly === true) return;
+
         // Fill the defaults (title/name → componentType); the data itself lives in moduleInfo
         const moduleInfo = completeModuleInfo(componentType, rawModuleInfo);
 

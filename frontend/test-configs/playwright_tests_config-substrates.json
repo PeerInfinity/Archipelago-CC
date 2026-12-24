@@ -740,6 +740,42 @@
             "category": "Mana depletion flag"
         },
         {
+            "id": "mana-strip-shows-and-hides",
+            "enabled": true,
+            "category": "Mana strip",
+            "_comment": "The Mana line above the right column (modules/manaPanel, modules/miniPanels; 2026-12-24). Batch incremental. Each row loads its own world and sets the switch, Loop mode and the mana itself; the last two run in a second copy of the app."
+        },
+        {
+            "id": "mana-strip-keeps-the-focus",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
+            "id": "mana-strip-maze-steps",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
+            "id": "mana-strip-new-loop-and-debt",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
+            "id": "mana-strip-quick-launch",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
+            "id": "mini-strips-closed-columns",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
+            "id": "mana-strip-saved-layout",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
             "id": "seedling-atlas-maze-boundary-crossing",
             "enabled": true,
             "category": "Seedling atlas maze",
@@ -953,6 +989,12 @@
             "enabled": true,
             "category": "Maze crossing gate",
             "_comment": "step-charge1: the same world, Loop mode on: a recording that costs more than the mana: without auto-restart the queue stops at the start, with it it goes on until the Pause button. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
+            "id": "seedling-maze-steps-cost-in-loop-mode",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "seedling-maze-mana1: the committed Seedling playthrough maze, no stored prices: key presses free with Loop mode off; with it on two Bot blocks' walks through the first two levels and key presses in the third are paid, the level's price over the room's longestShortestPath; off again, free again. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
         },
         {
             "id": "maze-bot-moved-by-panel",
@@ -1639,6 +1681,12 @@
             "_comment": "lab-moving-hazards (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). The tool 'Moving hazard' places one on two free tiles, a wall on its path is refused, CLOSE; in the Maze Room panel each key press moves it and Reset Player puts it back at its start; Erase takes it out through the same door. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-erased-stays-erased",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-erased-stays-erased (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). A block and a one-sided lock are placed, CLOSE; the only block is erased and a wall put in its place, CLOSE; the only lock is erased and the wall taken away, CLOSE. After each the room played is as it was left. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-pull-tool",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1990,7 +2038,7 @@
             "id": "apworld-edit-room-warns-after-the-save",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "edit-room-warn (the maintainer, 2026-12-20). Through the real editor, the real maze lab frame and the real worker: a wall that cuts the far door's way to an exit brings the rule warning naming it, a field being typed in keeps its text, focus and scroll position, Undo takes the line away, and a wall that cuts the way to the goal brings the goal line."
+            "_comment": "edit-room-warn (the maintainer, 2026-12-20). Through the real editor, the real maze lab frame and the real worker: a wall that cuts the far door's way to an exit brings the rule warning naming it, a field being typed in keeps its text, focus and scroll position, Undo takes the line away, and a wall that cuts the way to the goal brings the goal line. At the end, a block placed in one visit is kept when a second one is placed in the next, and is erased in the one after."
         },
         {
             "id": "apworld-bounce-reverse-link-selects-the-region",
@@ -4127,6 +4175,16 @@
         },
         {
             "id": "mystery-mode-question-loop-mode",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-clear-saved",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-clear-saved-bot",
             "enabled": true,
             "category": "Mystery mode"
         }

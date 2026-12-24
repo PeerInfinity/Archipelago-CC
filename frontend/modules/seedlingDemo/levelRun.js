@@ -122,7 +122,7 @@ import {
 import { GHOST_SPINNER_PRESS, ghostSpinnerPressFor } from './ghostSpinnerPress.js';
 import { PRESS_KILL_COST, PRESS_KILL_COST_COUNTS, UNCACHEABLE, sameValue, snapshotValue } from './pressKillCost.js';
 import {
-    createBossTotem, bossTotemClampY, bossTotemSolidRect, renderBossTotem, stepBossTotem,
+    BOSS_TOTEM, createBossTotem, bossTotemClampY, bossTotemSolidRect, renderBossTotem, stepBossTotem,
     wandFadeFreezeTicks, wandFadeGateOpen, WAND_PICKUP,
 } from './bossTotem.js';
 // ⛓⛓⛓ R6 SLICE 4: the FOURTEENTH family — the fight itself, and the only
@@ -2160,6 +2160,10 @@ export function createLevelRun({
             return keptUnlessReading(bossStates, n, byId);
         }
         return bossStates.get(n);
+    };
+    /** ⛓ fidelity TOTEMRESTART D1: the wake writes `playerPosition` (`BossTotem.as:296`): a death from here on restarts there. */
+    const totemWokeNow = (stepped) => {
+        if (CONTACT_FIDELITY.totemWakeRestart && stepped.activatedNow) worldCtor = { x: BOSS_TOTEM.playerPosSet.x, y: BOSS_TOTEM.playerPosSet.y };
     };
     /**
      * The live boxes, for `collidesSolid`'s `bosses` arm.
@@ -4935,7 +4939,7 @@ export function createLevelRun({
                 // the head position would be 186 frames stale on the far
                 // side of the drop.
                 renderBossTotem(b);
-                stepBossTotem(b, {
+                totemWokeNow(stepBossTotem(b, {
                     wandGone: wandGoneNow,
                     // ⛓ APFLIP D2: R4's `&& Player.hasAllTotemParts()`, read live (`totemGateNow`).
                     allTotemParts: totemGateNow(),
@@ -4949,7 +4953,7 @@ export function createLevelRun({
                     // ⛓ fidelity CEREMONYTOWER D2 (ON only): the release frame reads it down, as the game does.
                     freezeObjects: !releaseOn,
                     playerY: null,
-                });
+                }));
             }
             frames = i;
         }
@@ -25765,6 +25769,7 @@ export function createLevelRun({
                         isSolid: (bx) => !!world.collidesSolid(bx, bossOpts),
                         terrainState: world.nearestWalkableTile(b.x, b.y)?.t ?? null,
                     });
+                    totemWokeNow(r);
                     if (r.clampedY !== null) {
                         bossClamps.push({
                             t: ticksCompleted,

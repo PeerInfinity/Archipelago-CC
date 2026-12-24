@@ -1785,6 +1785,18 @@ export class MessageHandler {
     return null;
   }
 
+  /**
+   * How many checks made offline a pass would send to this room now (in logic, or reported by the game), whether or not
+   * the sending has begun. Reads only. For a module that asks whether this room's game has anything checked.
+   */
+  offlineChecksToSend() {
+    const record = this._serverBuild ? null : this._offlineRecordForConnection();
+    if (!record) return 0;
+    const { pending } = classifyRecord(record, { roomIds: this.serverLocationNameToId ?? new Map(), checkedIds: this._roomCheckedIds });
+    const reachability = stateManagerProxySingleton.getLatestStateSnapshot?.()?.locationReachability ?? {};
+    return pickPass(pending, { reachability }).length;
+  }
+
   /** This connection's record once its sending has started (_startOfflineProgress): its passes run on item deliveries. */
   _activeOfflineRecord() {
     const record = this._offlineRecordForConnection();

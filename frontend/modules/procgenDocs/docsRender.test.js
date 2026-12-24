@@ -363,7 +363,8 @@ describe('⛓ the links the render emits', () => {
         //   500 → 502: an-subregions1 (2026-12-23): action-nodes.md § Regions and exits and substrate-registry.md's `oneBlockPerDisplayRegion` → loop-recording.md § Subregions (2 doc)
         //   502 → 503: an-reveal1 (2026-12-23): action-nodes.md → its own § Names a mystery keeps back (1 same-doc)
         //   503 → 507: generate-costs-open1 (2026-12-24): gotchas.md, noiz2sa.md, playback-and-debugging.md and substrate-registry.md → modules/loopsCostDebugger.md § Open ways (4 repo)
-        expect(checked).toBe(507);
+        //   507 → 508: mystery-clear1 (2026-12-24): action-nodes.md's text on clearing what was saved → mystery.md#at-play
+        expect(checked).toBe(508);
     });
 
     it('tags each link with the kind that produced it', () => {

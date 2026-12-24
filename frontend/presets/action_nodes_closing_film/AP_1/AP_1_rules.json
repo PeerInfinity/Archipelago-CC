@@ -425,7 +425,7 @@
         ],
         "locations": [
           {
-            "name": "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text",
+            "name": "Find the man from 14 Weir Street at the Canal Road pitches, and tell him what his sister will text",
             "id": 40000006,
             "access_rule": {
               "rule": "Has",
@@ -860,7 +860,7 @@
       "slot_data": {
         "mystery": {
           "story": "closing-film",
-          "version": "b665e7633c66",
+          "version": "55f67cde463d",
           "case": "cases/miniatures/closing-film",
           "goal": "q.where",
           "locations": {
@@ -1375,7 +1375,7 @@
         "render_hint": "action_nodes",
         "playable_payload": {
           "node_id": "pitches",
-          "name": "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text",
+          "name": "Find the man from 14 Weir Street at the Canal Road pitches, and tell him what his sister will text",
           "kind": "check",
           "time": 1,
           "limit": 1,
@@ -1415,7 +1415,7 @@
             "from": 0,
             "until": 1
           },
-          "location": "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text",
+          "location": "Find the man from 14 Weir Street at the Canal Road pitches, and tell him what his sister will text",
           "region": "eastmere",
           "region_name": "Eastmere"
         }
@@ -1821,7 +1821,7 @@
             }
           },
           "new_accessible_locations": [
-            "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text"
+            "Find the man from 14 Weir Street at the Canal Road pitches, and tell him what his sister will text"
           ],
           "new_accessible_regions": [],
           "sphere_locations": [
@@ -1852,7 +1852,7 @@
             "basement"
           ],
           "sphere_locations": [
-            "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text"
+            "Find the man from 14 Weir Street at the Canal Road pitches, and tell him what his sister will text"
           ]
         }
       }
@@ -2226,7 +2226,7 @@
               }
             ]
           },
-          "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text": {
+          "Find the man from 14 Weir Street at the Canal Road pitches, and tell him what his sister will text": {
             "node": "pitches",
             "kind": "check",
             "rule": "Has(14 Weir Street)",
@@ -2235,7 +2235,7 @@
                 "items": {
                   "14 Weir Street": 1
                 },
-                "plan": "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text",
+                "plan": "Find the man from 14 Weir Street at the Canal Road pitches, and tell him what his sister will text",
                 "steps": [
                   "pitches"
                 ],
@@ -2254,7 +2254,7 @@
                   "14 Weir Street": 1,
                   "The Canal Road pitches": 1
                 },
-                "plan": "Ask the night cleaner in the office about the spare card → Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text → Bring the manager to the basement of 14 Weir Street",
+                "plan": "Ask the night cleaner in the office about the spare card → Find the man from 14 Weir Street at the Canal Road pitches, and tell him what his sister will text → Bring the manager to the basement of 14 Weir Street",
                 "steps": [
                   "office",
                   "pitches",
@@ -2307,7 +2307,7 @@
         },
         "placements": {
           "Watch the basement door of 14 Weir Street from the bus shelter": "The usher at the box office",
-          "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text": "The projection booth",
+          "Find the man from 14 Weir Street at the Canal Road pitches, and tell him what his sister will text": "The projection booth",
           "Ask the barman at the Tap Room": "Gridlock",
           "Ask the usher at the box office where he has been today": "The basement of 14 Weir Street",
           "Go up on the roof and look at the hatch from outside": "The bus shelter on Weir Street",
@@ -2338,7 +2338,7 @@
           "sphere_log_advancement_picks": [
             "Go up on the roof and look at the hatch from outside",
             "Look over the projection booth",
-            "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text",
+            "Find the man from 14 Weir Street at the Canal Road pitches, and tell him what his sister will text",
             "Ask the night cleaner in the office about the spare card",
             "How was the booth got into?",
             "Solved: How was the booth got into?",
@@ -2362,7 +2362,7 @@
               "sphere": 1,
               "open_at_once": 1,
               "checks": [
-                "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text"
+                "Find the man from 14 Weir Street at the Canal Road pitches, and tell him what his sister will text"
               ]
             },
             {

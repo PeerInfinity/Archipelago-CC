@@ -81,6 +81,7 @@ export const TEST_CASE_FILES = [
   './testCases/mazeRecordLeftByPanelTests.js',
   './testCases/mazePlaybackExitTests.js',
   './testCases/mazeStepPriceTests.js',
+  './testCases/seedlingMazeManaTests.js',
   './testCases/mazeBotMovedByPanelTests.js',
   './testCases/mazeCrossGateTests.js',
   './testCases/mazeQueueExploreTests.js',
@@ -101,6 +102,7 @@ export const TEST_CASE_FILES = [
   // MYSTERY-MODE-1: child-app rows like open-on-demand's (they boot ?mode=mystery in iframes, host untouched).
   './testCases/mysteryModeTests.js',
   './testCases/miniPanelsTests.js',
+  './testCases/manaStripTests.js',
   './testCases/tutorialTests.js',
   './testCases/storagePanelTests.js',
   './testCases/ruleConverterTests.js',
@@ -133,6 +135,7 @@ export const TEST_CASE_FILES = [
   // ⛓ lab-placed-items: a loaded room edited in the lab and then played, on its own database.
   './testCases/labPlacedItemsTests.js',
   './testCases/labMazeMovingHazardTests.js',
+  './testCases/labMazeErasedTests.js',
   './testCases/labMazeOwnWorkTests.js',
   './testCases/labMazeWorldReloadTests.js',
   './testCases/labMazeWrongRoomTests.js',

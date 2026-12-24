@@ -8,6 +8,8 @@
 // the check can't read, on the far door's way. Edit ▸, a wall before `exit_1`, whose rule the save closes with it: the
 // check can't tell whether `exit_0`'s rule still fits, so the sentence that the rules could not be checked stands alone, until the next change.
 //
+// At the end (lab-erased-stays-erased, ⚖ the maintainer 2026-12-24): a block placed in one visit is there in the next, and can be erased.
+//
 // ⛓ While the answer is on its way the row types into a field of the Regions tab and scrolls it: both must stay.
 // ⛓ The row SETS its own state (⚖): the lab frame on the row's OWN library database (deleted at the end), the frame put
 //   back, the world before it reloaded.
@@ -80,8 +82,8 @@ async function testApworldEditRoomWarnsAfterTheSave(tc) {
     tc.assertEqual('premise: the four tiles are floor in the room', '0/0/0/0',
       [CUTS_THE_FAR_DOOR, CUTS_THE_GOAL, GATE_AT, CUTS_EXIT_1].map((c) => room.tiles[c.y * room.width + c.x]).join('/'));
 
-    /** Edit ▸, one wall in the lab, CLOSE, and the op has landed in the editor. */
-    const saveWithWall = async (cell) => {
+    /** Edit ▸, one press in the lab with a brush of its palette, CLOSE, and the op has landed in the editor. */
+    const saveWith = async (brush, cell, says = null) => {
       const ops = hub.session.ops().length;
       showHub();
       hub._selectTab('regions');
@@ -93,20 +95,22 @@ async function testApworldEditRoomWarnsAfterTheSave(tc) {
         'the lab has the room open', WAIT, 100);
       tc.reportCondition('the lab has the room open', !!opened);
       if (!opened) return false;
-      doc().querySelector('#labSetPalette button[data-type="wall"]')?.click();
+      doc().querySelector(`#labSetPalette button[data-type="${brush}"]`)?.click();
       const canvas = doc().getElementById('canvas');
       const r = canvas.getBoundingClientRect();
       canvas.dispatchEvent(new (win().MouseEvent)('click', {
         bubbles: true, clientX: r.left + ((cell.x + 0.5) * r.width) / room.width, clientY: r.top + ((cell.y + 0.5) * r.height) / room.height,
       }));
       const edited = await tc.pollForCondition(() => S()?.openRoomOps === 1, 'the room took one edit', WAIT, 50);
-      tc.reportCondition(`one wall painted at (${cell.x}, ${cell.y})`, !!edited);
+      tc.reportCondition(`one press of ${brush} at (${cell.x}, ${cell.y})`, !!edited);
       if (!edited) return false;
+      if (says) tc.reportCondition(`the lab says "${says}"`, !!await tc.pollForCondition(() => doc().getElementById('status').textContent.includes(says), says, WAIT, 50));
       doc().getElementById('editRoomClose').click();
       const landed = await tc.pollForCondition(() => hub.session.ops().length === ops + 1, 'the save landed as one edit', WAIT, 20);
       tc.reportCondition('CLOSE saved the room as ONE edit', !!landed);
       return landed;
     };
+    const saveWithWall = (cell) => saveWith('wall', cell);
     const warned = () => tc.pollForValue(() => (lines().length ? lines() : null), 'the check of the saved room answered', WAIT, 50);
 
     // ── 1. the far door's way is cut: the rule warning, and nothing else on the page moves ──
@@ -163,6 +167,18 @@ async function testApworldEditRoomWarnsAfterTheSave(tc) {
     hub._applyOp({ op: 'set-key', key: 'game_name', value: 'the next change' });
     tc.assertEqual('the next change landed', 'the next change', hub.rulesDoc.game_name);
     tc.assertEqual('the next change takes the sentence away', json([]), json(lines()));
+
+    // ── 5. the lab shows what an earlier visit placed: a second block keeps the first, and the first can be erased ──
+    for (let n = hub.session.ops().length; n > 0; n -= 1) document.querySelector(`${HUB} .apworld-undo`)?.click();
+    tc.assertEqual('premise: the world is as it was loaded', 0, hub.session.ops().length);
+    const blocks = () => json((hub.rulesDoc.preset_sidecars['1'][ROOM].playable_payload.blocks ?? []).map((b) => [b.x, b.y]));
+    const [one, two] = [CUTS_THE_FAR_DOOR, GATE_AT];
+    if (!await saveWith('block', one)) return tc.getOverallResult();
+    tc.assertEqual('the room has the block', json([[one.x, one.y]]), blocks());
+    if (!await saveWith('block', two)) return tc.getOverallResult();
+    tc.assertEqual('a second one, a visit later: the first is still there', json([[one.x, one.y], [two.x, two.y]]), blocks());
+    if (!await saveWith('erase', one, `Erased block at (${one.x},${one.y}).`)) return tc.getOverallResult();
+    tc.assertEqual('the first one, erased a visit later, is gone', json([[two.x, two.y]]), blocks());
   } catch (e) {
     tc.reportCondition(`the row ran without throwing: ${e.message}`, false);
   } finally {
@@ -179,12 +195,13 @@ async function testApworldEditRoomWarnsAfterTheSave(tc) {
 
 registerTest({
   id: ROW_ID,
-  name: 'APWorld Editor: after Edit ▸, CLOSE it says which rules the room does not fit, and when the world is lost',
+  name: 'APWorld Editor: after Edit ▸, CLOSE it says which rules the room does not fit, and when the world is lost; Edit ▸ again shows what was placed',
   description: 'edit-room-warn: omsi_substrate_test in the APWorld Editor; a wall painted in the real maze lab cuts the far '
     + 'door\'s way to an exit, and after CLOSE the worker\'s answer names that exit in a line of its own while a field being '
     + 'typed in keeps its text, focus and scroll position; Undo takes the line away; a second wall cuts the way to the '
     + 'goal, and the goal line stands alone; behind a gate whose rule the check cannot read it says that the rules could '
-    + 'not be checked, until the next change. The lab frame is put back and the world reloaded.',
+    + 'not be checked, until the next change. A block placed in one visit is kept when a second is placed in the next, and is '
+    + 'erased in the one after. The lab frame is put back and the world reloaded.',
   testFunction: testApworldEditRoomWarnsAfterTheSave,
   category: 'apworldEditor',
   enabled: false, // off by default — runs only in the test-substrates mode

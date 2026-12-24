@@ -484,6 +484,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             fallHoldsHitTimer: true,
             // ⛓ fidelity ROCKLEAVE: a rock whose break a crossing or a death cuts is whole again — ON (as the game; three tapes' ledgers move).
             rockLeftMidBreak: true,
+            // ⛓ fidelity TOTEMRESTART: a death after the Totem Boss wakes restarts in his arena — ON (as the game).
+            totemWakeRestart: true,
             // ⛓ fidelity PODTRAP: a live sand trap stops a pushed block — OFF (no flip licence).
             blockStopsOnSandTrap: false,
             // ⛓ fidelity PODTRAP: a pod closes on the player, holds and hurts them — OFF (no flip licence).

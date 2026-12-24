@@ -104,6 +104,7 @@
     "frontend/modules/seedlingDemo/fidelityL32ArenaPrefix.slow.test.js": 20,
     "frontend/modules/bounceDemo/specGenerator.slow.test.js": 18,
     "frontend/modules/mazeRoom/mazeHandRule.slow.test.js": 17,
+    "frontend/modules/mazeRoom/mazeErasedStaysErased.slow.test.js": 17,
     "frontend/modules/flashPanel/seedlingLogicalLinks.slow.test.js": 16,
     "frontend/modules/mazeRoom/mazeExitPocket.slow.test.js": 16,
     "frontend/modules/mazeRoom/mazeExportDerived.slow.test.js": 15,
@@ -233,6 +234,13 @@
         79.9
       ],
       "note": "new in nes-maze-rom S20; one serial sample from a local run (no CI run yet)"
+    },
+    "frontend/modules/mazeRoom/mazeErasedStaysErased.slow.test.js": {
+      "runs": [],
+      "samplesSeconds": [
+        17.3
+      ],
+      "note": "new in lab-erased-stays-erased (every committed maze room opened and closed without an edit, by both ways in); one serial sample from a local run (no CI run yet)"
     },
     "frontend/modules/mazeRoom/mazeObstacleMemoryRoutes.slow.test.js": {
       "runs": [

@@ -90,7 +90,7 @@ describe('PODTRAP — `blockStopsOnSandTrap`', () => {
         expect(dying.length).toBeGreaterThan(0);
         expect(gone).toBe(dying.at(-1) + 1);
         const moved = ys.find((r) => r.y !== ys[0].y).t;
-        expect([gone, gone + 1]).toContain(moved);
+        expect(moved).toBe(gone + 1);
     });
     it('at rest against a trap that dies, the block stays until the player leans on it again', () => {
         const { s, rec } = against('trap-dies-at-rest', true);

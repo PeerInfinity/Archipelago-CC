@@ -7950,6 +7950,9 @@ export function buildPresetSidecars(grid, {
 export function serializeRegionEntry(region, {
     manaEnabled = false,
     fogEnabled = true,
+    // Steps cost mana in Loop mode only. The hub passes a regenerated region's own; no new world sets it. Handed to the
+    // serializer (it counts the steps of such a room its own way), where the substrate declares the field.
+    loopModeMana = false,
     baseObstacleLib = DEFAULT_OBSTACLES,
     baseItemLib = DEFAULT_ITEMS,
     // ⛓ seedling-pipeline T1's 5th `serializeWorld` argument — which substrate
@@ -7982,6 +7985,7 @@ export function serializeRegionEntry(region, {
         ...region.playable_payload,
         exits: getRegionExits(region),
         ...(entrance ? { entrance } : {}),
+        ...(loopModeMana && substrateRegistry.get(substrateId)?.sidecarFields?.loopModeMana ? { loopModeMana: true } : {}),
     };
     const playablePayload = adapter.serializeWorld(
         payloadForSerialize,

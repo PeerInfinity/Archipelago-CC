@@ -19,6 +19,7 @@ For step-by-step instructions, from generating to connecting, see [Play a myster
 - Each paper of the case is an item. Papers you have received appear in the game; papers still out in the multiworld do not.
 - Connecting to a server, the game waits for the connection before it starts. It keeps a separate save for each multiworld slot.
 - If the game says the world is for another story or another version of the case, the world was generated from a different version of the case than the page has. Nothing is sent in that state. The app's own copy of the game is kept at the version of the mystery world that ships with the app, so this happens only with a world generated elsewhere or a changed page address.
+- If you have played the same game before in this browser and it starts again with nothing checked, the game asks whether to clear what was saved. Until you answer, it shows nothing of the case, and the Playback Bot waits.
 
 ## Playing with no server
 
