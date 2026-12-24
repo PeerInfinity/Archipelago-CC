@@ -91,7 +91,7 @@ From that, each substrate has one of three capture shapes. `captureShapeOf(entry
 | Shape | Substrates | Capture | Replay | Live-play drain |
 |-------|-----------|---------|--------|-----------------|
 | **Coarse** | text adventure | Loops buffers the observed actions and writes them into the block interior | The generic executor runs the block's entries | Loops charges each action its `loop_costs` value |
-| **Fine-grained** | maze, jta, omsi | The substrate recorder captures the whole visit | The substrate replays it (`replayActions`) | The substrate charges natively: the maze per tile (only while `livePlayRegion()` names its region), jta and omsi by mirroring the fork's energy or mana into the pool |
+| **Fine-grained** | maze, jta, omsi | The substrate recorder captures the whole visit | The substrate replays it (`replayActions`) | The substrate charges natively: the maze per step (while `livePlayRegion()` names its region, and for every step of a recording it replays), jta and omsi by mirroring the fork's energy or mana into the pool |
 | **Summary** | bounce, noiz2sa, cloudberry | Loops records the net result: drain seconds, performed checks, explicitly costed actions, departure exit | Loops applies the result instantly; the game replays nothing | Loops charges a per-second time drain, plus any action cost the data names explicitly |
 
 For fine-grained substrates the block interior is a *projection*: loops filters the capture down to queue-grade entries. All three record in the shared `actionQueue` vocabulary (`{ actionType, actionId, substrate, loops }`, runs of identical entries compressed through `loops`).

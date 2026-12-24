@@ -14,6 +14,7 @@ import stateManagerProxySingleton from '../stateManager/stateManagerProxySinglet
 import {
     createWorld, setEntrance, setItem, setObstacle, setTile, TILE_FLOOR, TILE_WALL,
 } from './mazeRoomEngine.js';
+import { flatStepPrices } from './mazeStepCharge.fixtures.js';
 
 const has = (item_name, count) => ({ rule: 'Has', args: { item_name, ...(count ? { count } : {}) } });
 
@@ -487,14 +488,14 @@ describe('the walker in the panel: Archipelago decides', () => {
         world.manaEnabled = true;
         load(world);
         panel._loopsDrivenAction = { type: 'customAction', actionName: 'none' };
-        panel._perTileMoveCost = () => 1;
-        panel._locationTileCost = () => 100;
+        const free = flatStepPrices({ tile: 1, check: 100 });
         for (const x of [2, 1, 2, 1]) {
             panel._visualizer.walkToTile({ x, y: 0 });
             bar('instant');
         }
         expect(sent).toEqual(['at 2']);
         expect(gs.getCurrentMana()).toBe(1000 - 100 - 4);
+        free();
         panel._loopsDrivenAction = null;
     });
 
