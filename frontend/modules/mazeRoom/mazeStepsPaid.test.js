@@ -430,6 +430,34 @@ describe.each([['at normal speed', false], ['Instant', true]])('Playback of a re
             expect([steps(), at(), loops() - before]).toEqual([visit, end, 0]);
         });
     });
+    // a hazard in the way to that line: the visit has waits in it, and the step over the line is in it once, as its last
+    it.each([['', false], [', where that step also leads onto an exit', true]])('a visit up to a line past a moving hazard%s: it replays to the same place', async (_what, ontoExit) => {
+        await begin('A', { mode: 'record', exit: false, change: ({ A }) => {
+            for (const y of [0, 1, 3, 4]) setTile(A, 3, y, TILE_WALL);
+            A.hazards = [{ id: 'h', shape: 'linear', tiles: [1, 2, 3].map((y) => ({ x: 4, y })), cycleLength: 4, phase: 0 }];
+            if (!ontoExit) return;
+            A.exits.set('X', { exit_id: 'X', x: 5, y: 2, side: 'E', exitName: 'to B', targetRegion: 'B' });
+            setTile(A, 5, 2, A.tiles[2 * A.width + 8]);
+        } });
+        gs.updatePath('A2', 'to A2', 'A');
+        const hits = vi.spyOn(p, '_fireHazardTeleport');
+        ls.startProcessing();
+        await go(100);
+        p._visualizer.walkToTile({ x: 5, y: 2 });
+        for (let i = 0; i < 20 && p.currentRegionId === 'A'; i++) { p._playByHand('step'); await go(50); }
+        await go(500);
+        const [visit, end, phase] = [steps(), at(), worlds.A.hazards[0].phase];
+        expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['A2', 0]);
+        ls.stopProcessing();
+        const kinds = ls._lookupBoundRecording('L', 1).actions.flatMap((e) => Array(e.loops ?? 1).fill(e.actionType));
+        expect([kinds.includes('wait'), kinds.filter((k) => k === 'cross').length, kinds.at(-1)]).toEqual([true, 1, 'cross']);
+        expect(kinds).toHaveLength(visit.length + (ontoExit ? 1 : 0)); // the step onto the exit is not made, so not paid
+        gs.regionXP.clear();
+        if (instant) vi.spyOn(ls, '_currentBlockIsInstant').mockReturnValue(true);
+        const before = await playBack(RICH, false);
+        await go(8000);
+        expect([steps(), at(), worlds.A.hazards[0].phase, hits.mock.calls.length, loops() - before]).toEqual([visit, end, phase, 0, 0]);
+    });
     it('a visit walked by Explore too', async () => {
         const visit = await record('M', exploreThenOut);
         expect(visit.length).toBeGreaterThan(20);
