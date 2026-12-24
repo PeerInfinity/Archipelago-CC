@@ -278,7 +278,9 @@ async function testMazeLabHandRuleTrap(tc) {
     const has = (n) => ({ rule: 'Has', args: { item_name: n } });
     const parts = [has('Lamp'), has('Rope')];
     const [underArgs, underChildren] = [{ rule: 'Or', args: { rules: parts } }, { rule: 'Or', children: parts }];
-    const wrong = { ...payload, hand_rules: [{ ...fixtureRule, rule: underArgs }] };
+    // ⛓ the room as the lab saved it above: a saved verdict's key is over that form
+    const room = savedLib.entries[0].payload;
+    const wrong = { ...room, hand_rules: room.hand_rules.map(({ checked: _old, ...h }) => ({ ...h, rule: underArgs })) };
     const saved = stampHandRules(wrong, { verdict: 'verified', detail: '', starts: savedStartsOf({ starts: [wrong.entrance], unknown: null }) });
     const args = stampLibraryIdentity({ ...oneRoomLibrary('hand_rule_args', saved), name: 'Hand rule row: an Or under args' });
     if (!await paste(args, () => S()?.library_id === args.library_id && S()?.mounted === true, 'args: the SET arm holds the room')) return tc.getOverallResult();
@@ -294,7 +296,7 @@ async function testMazeLabHandRuleTrap(tc) {
     // ⛔ MUTANT: Full check saves its verdict for the room as it was loaded, so the export never counts it
     doc().querySelector('#labHandRules button[data-handrule="full"]').click();
     await listSays('args: after Full check', 'Looser than the room, saved');
-    tc.assertEqual('args: the Full check\'s verdict counts in the file', json([{ room: 'hand_rule_args', id: fixtureRule.id, verdict: 'looser', reason: 'reach', source: 'stamp' }]),
+    tc.assertEqual('args: the Full check\'s verdict counts in the file', json([{ room: 'hand_rule_args', id: 'hand_rule_1', verdict: 'looser', reason: 'reach', source: 'stamp' }]),
       json(handProvenance(await reportAndDownload('args'))));
 
     if (!await openRoom() || !await openDraft('args')) return tc.getOverallResult();
