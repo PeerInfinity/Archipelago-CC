@@ -1681,6 +1681,12 @@
             "_comment": "lab-moving-hazards (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). The tool 'Moving hazard' places one on two free tiles, a wall on its path is refused, CLOSE; in the Maze Room panel each key press moves it and Reset Player puts it back at its start; Erase takes it out through the same door. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-erased-stays-erased",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-erased-stays-erased (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). A block and a one-sided lock are placed, CLOSE; the only block is erased and a wall put in its place, CLOSE; the only lock is erased and the wall taken away, CLOSE. After each the room played is as it was left. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-pull-tool",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -2032,7 +2038,7 @@
             "id": "apworld-edit-room-warns-after-the-save",
             "enabled": true,
             "category": "apworldEditor",
-            "_comment": "edit-room-warn (the maintainer, 2026-12-20). Through the real editor, the real maze lab frame and the real worker: a wall that cuts the far door's way to an exit brings the rule warning naming it, a field being typed in keeps its text, focus and scroll position, Undo takes the line away, and a wall that cuts the way to the goal brings the goal line."
+            "_comment": "edit-room-warn (the maintainer, 2026-12-20). Through the real editor, the real maze lab frame and the real worker: a wall that cuts the far door's way to an exit brings the rule warning naming it, a field being typed in keeps its text, focus and scroll position, Undo takes the line away, and a wall that cuts the way to the goal brings the goal line. At the end, a block placed in one visit is kept when a second one is placed in the next, and is erased in the one after."
         },
         {
             "id": "apworld-bounce-reverse-link-selects-the-region",

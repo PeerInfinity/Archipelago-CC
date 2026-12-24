@@ -20,7 +20,7 @@ const PRESET = './presets/procgen_maze/AP_1/AP_1_rules.json';
 const json = (v) => JSON.stringify(v);
 
 /** Two free tiles beside each other, as far from the player as the room allows: the first one, and which way the second lies. */
-function freePair(world, player) {
+export function freePair(world, player) {
   const things = [world.entrance, ...['exits', 'items', 'obstacles', 'blocks', 'buttons'].flatMap((k) => [...(world[k]?.values() ?? [])]
     .map((v, i) => (typeof v === 'object' ? v : (([x, y]) => ({ x: +x, y: +y }))([...world[k].keys()][i].split(',')))))];
   const free = (x, y) => x < world.width && y < world.height && world.tiles[y * world.width + x] === 0 && !things.some((t) => t.x === x && t.y === y);
@@ -37,8 +37,12 @@ function freePair(world, player) {
   return pairs.sort((a, b) => b.far - a.far)[0] ?? null;
 }
 
-async function testMazeLabMovingHazardTool(tc) {
-  const dbName = dbNameOf(ROW_ID);
+/**
+ * `body` in the first room of `PRESET`, which the Maze Room panel plays, with the hosted lab on the row's own database; then
+ * everything is put back. `body` gets the panel, the room's name and what a person does: open, click, choose, close.
+ */
+export async function inPlayedRoomAndLab(tc, rowId, body) {
+  const dbName = dbNameOf(rowId);
   const ctx = buildContext({ eventBus: tc.eventBus });
   const before = ctx.rulesSource();
   const lab = labPanelInstances().find((p) => p.substrate === 'maze' && p.iframe) ?? null;
@@ -71,12 +75,12 @@ async function testMazeLabMovingHazardTool(tc) {
 
     // ── the Maze Room panel in the world's first room ──
     await ctx.loadRulesPath(PRESET);
-    await tc.stateManager.pingWorker?.(`${ROW_ID}-load`, 5000);
+    await tc.stateManager.pingWorker?.(`${rowId}-load`, 5000);
     const gs = getGameStateSingleton();
     tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' }, 'tests');
     const { getLastRawJsonData } = await import('../../stateManager/index.js');
     const room = Object.keys(getLastRawJsonData()?.rawJsonData?.preset_sidecars?.['1'] ?? {})[0] ?? null;
-    window.eventDispatcher?.publish(ROW_ID, 'user:regionMove', { sourceRegion: gs.getCurrentRegion?.() ?? null, targetRegion: room, exitName: null }, { initialTarget: 'bottom' });
+    window.eventDispatcher?.publish(rowId, 'user:regionMove', { sourceRegion: gs.getCurrentRegion?.() ?? null, targetRegion: room, exitName: null }, { initialTarget: 'bottom' });
     const panel = await tc.pollForValue(() => {
       const p = mazePanelInstance();
       return p?.currentRegionId === room && p.world?.tiles?.length > 0 && p.state && p.externalInventory !== null
@@ -85,9 +89,6 @@ async function testMazeLabMovingHazardTool(tc) {
     tc.reportCondition(`the Maze Room panel stands in ${room}`, !!panel);
     if (!panel) return tc.getOverallResult();
     const { world } = panel;
-    const lane = freePair(world, panel.state.player_pos);
-    tc.reportCondition(`premise: ${room} has no hazard, and two free tiles beside each other`, !!lane && !world.hazards?.length);
-    if (!lane) return tc.getOverallResult();
 
     folded = ['edit', 'play'].filter((s) => !panel.expandedSections.has(s)); // where its two buttons are
     for (const s of folded) panel.expandedSections.add(s);
@@ -112,49 +113,15 @@ async function testMazeLabMovingHazardTool(tc) {
     };
     const palette = (type) => doc().querySelector(`#labSetPalette button[data-type="${type}"]`).click();
 
-    // ── the tool ──
-    if (!await openInLab()) return tc.getOverallResult();
     const box = () => doc().getElementById('labSetFeatureTools');
-    const field = (name) => box().querySelector(`select[data-feature="${name}"]`);
+    const field = (name) => box().querySelector(`select[data-feature="${name}"], input[data-feature="${name}"]`);
     const choose = (name, label) => {
       const el = field(name);
-      el.value = [...el.options].find((o) => o.textContent === label).value;
+      el.value = el.options ? [...el.options].find((o) => o.textContent === label).value : label;
       el.dispatchEvent(new (win().Event)('change', { bubbles: true }));
     };
-    [...box().querySelectorAll('button')].find((b) => b.textContent.includes('Moving hazard')).click();
-    if (!await holds('the tool shows its list', () => !!field('hazardPath'))) return tc.getOverallResult();
-    choose('hazardPath', '2 tiles, back and forth');
-    choose('hazardGoes', lane.dir);
-    tc.reportCondition('the sentence under the list', box().textContent.includes('Hazards stand still when you walk here in the lab. They move when you play the room.'));
-    click(lane.from);
-    const [a, b] = [lane.from, lane.to].map(({ x, y }) => `(${x},${y})`);
-    await holds('the hazard is placed', () => S()?.openRoomOps === 1 && status().includes(`Placed a moving hazard at ${a}. It goes to ${b} and back.`));
-    palette('wall');
-    click(lane.to);
-    await holds('a wall on its path is refused', () => status().includes(`${b} is on the path of the moving hazard at ${a}, so nothing can be put there.`));
-    tc.assertEqual('…and the room has the one edit', 1, S()?.openRoomOps);
-    await close();
-
-    // ── played ──
-    const phase = () => panel.world.hazards?.[0]?.phase ?? null;
-    const at = () => { const h = panel.world.hazards?.[0]; return h ? json(h.tiles[h.phase % h.tiles.length]) : null; };
-    const wait = () => panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
-    tc.assertEqual('the room played has the hazard, at its start', `0 ${json(lane.from)}`, `${phase()} ${at()}`);
-    wait();
-    tc.assertEqual('a key press moves it', `1 ${json(lane.to)}`, `${phase()} ${at()}`);
-    panel.rootElement.querySelector('.maze-room-reset-player-btn').click();
-    tc.assertEqual('Reset Player starts the visit again, the hazard is back at its start', `${json({ x: world.entrance.x, y: world.entrance.y })} 0 ${json(lane.from)}`,
-      `${json({ x: panel.state.player_pos.x, y: panel.state.player_pos.y })} ${phase()} ${at()}`);
-    wait();
-    tc.assertEqual('the next press moves it again', `1 ${json(lane.to)}`, `${phase()} ${at()}`);
-
-    // ── Erase, from the path's other tile ──
-    if (!await openInLab()) return tc.getOverallResult();
-    palette('erase');
-    click(lane.to);
-    await holds('Erase takes the whole hazard', () => S()?.openRoomOps === 1 && status().includes(`Erased moving hazard at ${a}.`));
-    await close();
-    tc.assertEqual('the room played has no hazard any more', 0, panel.world.hazards?.length ?? 0);
+    const tool = (label) => [...box().querySelectorAll('button')].find((b) => b.textContent.includes(label)).click();
+    await body({ panel, room, world, S, status, holds, click, openInLab, close, palette, box, field, choose, tool });
   } catch (e) {
     tc.reportCondition(`the row ran without throwing: ${e.message}`, false);
   } finally {
@@ -169,6 +136,49 @@ async function testMazeLabMovingHazardTool(tc) {
   }
   return tc.getOverallResult();
 }
+
+const testMazeLabMovingHazardTool = (tc) => inPlayedRoomAndLab(tc, ROW_ID, async ({ panel, room, world, S, status, holds, click, openInLab, close, palette, box, field, choose, tool }) => {
+  const lane = freePair(world, panel.state.player_pos);
+  tc.reportCondition(`premise: ${room} has no hazard, and two free tiles beside each other`, !!lane && !world.hazards?.length);
+  if (!lane) return;
+
+  // ── the tool ──
+  if (!await openInLab()) return;
+  tool('Moving hazard');
+  if (!await holds('the tool shows its list', () => !!field('hazardPath'))) return;
+  choose('hazardPath', '2 tiles, back and forth');
+  choose('hazardGoes', lane.dir);
+  tc.reportCondition('the sentence under the list', box().textContent.includes('Hazards stand still when you walk here in the lab. They move when you play the room.'));
+  click(lane.from);
+  const [a, b] = [lane.from, lane.to].map(({ x, y }) => `(${x},${y})`);
+  await holds('the hazard is placed', () => S()?.openRoomOps === 1 && status().includes(`Placed a moving hazard at ${a}. It goes to ${b} and back.`));
+  palette('wall');
+  click(lane.to);
+  await holds('a wall on its path is refused', () => status().includes(`${b} is on the path of the moving hazard at ${a}, so nothing can be put there.`));
+  tc.assertEqual('…and the room has the one edit', 1, S()?.openRoomOps);
+  await close();
+
+  // ── played ──
+  const phase = () => panel.world.hazards?.[0]?.phase ?? null;
+  const at = () => { const h = panel.world.hazards?.[0]; return h ? json(h.tiles[h.phase % h.tiles.length]) : null; };
+  const wait = () => panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+  tc.assertEqual('the room played has the hazard, at its start', `0 ${json(lane.from)}`, `${phase()} ${at()}`);
+  wait();
+  tc.assertEqual('a key press moves it', `1 ${json(lane.to)}`, `${phase()} ${at()}`);
+  panel.rootElement.querySelector('.maze-room-reset-player-btn').click();
+  tc.assertEqual('Reset Player starts the visit again, the hazard is back at its start', `${json({ x: world.entrance.x, y: world.entrance.y })} 0 ${json(lane.from)}`,
+    `${json({ x: panel.state.player_pos.x, y: panel.state.player_pos.y })} ${phase()} ${at()}`);
+  wait();
+  tc.assertEqual('the next press moves it again', `1 ${json(lane.to)}`, `${phase()} ${at()}`);
+
+  // ── Erase, from the path's other tile ──
+  if (!await openInLab()) return;
+  palette('erase');
+  click(lane.to);
+  await holds('Erase takes the whole hazard', () => S()?.openRoomOps === 1 && status().includes(`Erased moving hazard at ${a}.`));
+  await close();
+  tc.assertEqual('the room played has no hazard any more', 0, panel.world.hazards?.length ?? 0);
+});
 
 registerTest({
   id: ROW_ID,

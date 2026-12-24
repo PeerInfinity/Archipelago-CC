@@ -368,4 +368,46 @@ describe('the lock on a check\'s own tile', () => {
         visit(panel, presses({ op: 'setTile', ...first, tile: 'floor' }));
         expect(bytes(roomNow(panel))).toBe(bytes(loaded));
     });
+
+    describe('beside a rock with a strike of its own', () => {
+        const strike = (c, action, by) => ({ op: 'setStruck', ...c, feature: 'rock', item: by, action });
+        /** A panel on the room with a struck lock (Sword) on a check at `first` and a rock (Fire) at `second`. */
+        function struckRoom() {
+            const base = labRoundTrip(plain.region, plain.payload, (session) => {
+                for (const op of [strike(first, 'strike_1', 'Sword'), strike(second, 'strike_2', 'Fire')]) expect(session.apply(op).ok).toBe(true);
+            });
+            const loaded = { ...base, items: [...base.items, { x: first.x, y: first.y, id: 'key_blue', locationName: 'made up' }] };
+            const world = rulesOf(AP2);
+            world.preset_sidecars['1'][plain.region].playable_payload = loaded;
+            return { loaded, panel: panelOn(world, plain.region) };
+        }
+
+        /** ⛔ MUTANTS: every strike of the loaded room comes back with a check; none does. */
+        it.each([['the lock', first], ['another check', plain.check]])('%s and the rock erased: the lock keeps its strike, and the rock\'s stays away', (_what, at) => {
+            const { loaded, panel } = struckRoom();
+            expect(visit(panel, presses(erase(at), erase(second))).text).toContain(CHECK_KEEPS_ITEM_TEXT);
+            const now = roomNow(panel);
+            expect(lockAt(now, first)).toEqual(lockAt(loaded, first));
+            expect(now.action_lib).toEqual({ strike_1: loaded.action_lib.strike_1 });
+            expect(Object.keys(panel.world.actionLib)).toEqual(['strike_1']); // the panel has a button for each strike
+        });
+
+        /** ⛔ MUTANT: the strike of this close wins over the lock's own. */
+        it('a new rock that took the name of the lock\'s strike: the lock keeps the item it is struck with', () => {
+            const { loaded, panel } = struckRoom();
+            const spot = freeCells(loaded).find((c) => ![first, second].some((o) => same(o, c)));
+            visit(panel, presses(erase(second), erase(first), { op: 'setTile', ...first, tile: 'wall' }));
+            visit(panel, presses(strike(spot, 'strike_1', 'Fire'))); // the name is free while the check is covered
+            visit(panel, presses({ op: 'setTile', ...first, tile: 'floor' }));
+            expect(lockAt(roomNow(panel), first)).toEqual(lockAt(loaded, first));
+            expect(roomNow(panel).action_lib).toEqual({ strike_1: loaded.action_lib.strike_1 });
+        });
+
+        it('a strike that the lock and an erased rock share stays', () => {
+            const { panel } = struckRoom();
+            visit(panel, presses(erase(second), strike(second, 'strike_1', 'Sword')));
+            visit(panel, presses(erase(first), erase(second)));
+            expect(Object.keys(roomNow(panel).action_lib)).toEqual(['strike_1']);
+        });
+    });
 });

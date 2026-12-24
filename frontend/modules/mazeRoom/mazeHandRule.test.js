@@ -448,6 +448,8 @@ describe('⛓ provenance.hand_rules is OPAQUE: nothing at play or generation rea
         'frontend/modules/mazeRoom/mazeLostParts.test.js', 'frontend/modules/mazeRoom/mazeUnusedRecords.test.js', 'frontend/modules/procgenPipeline/libraryEntryLoss.test.js',
         // ⛓ lab-maze-rule-locks: its rows give a room a hand rule and ask the export; the lab's form reads them by `HAND_RULES_FIELD`
         'frontend/modules/mazeRoom/mazeRuleLocks.test.js', 'frontend/modules/mazeRoom/mazeLabRuleLockTools.test.js', 'frontend/modules/tests/testCases/labMazeRuleLockTests.js',
+        // ⛓ lab-erased-stays-erased: a row gives a room a hand rule, which the lab is never given, and asks that a visit keeps it
+        'frontend/modules/mazeRoom/mazeErasedStaysErased.test.js',
         // ⛓ lab-and-or-args: hand rules whose And and Or have their parts under `args`
         'frontend/modules/mazeRoom/mazeRuleParts.test.js',
     ];
