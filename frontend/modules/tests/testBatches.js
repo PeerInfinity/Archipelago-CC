@@ -139,7 +139,8 @@ export const TEST_BATCHES = Object.freeze({
         // testCases/ and its row in the substrates config; testBatches.test.js
         // holds the two equal. The omsi bot walks ('Omsi bot walks') stay in
         // bot-walks: this batch claims 'Omsi substrate' only.
-        categories: Object.freeze(['Omsi substrate', 'Mana depletion flag', 'JtA substrate']),
+        // ⛓ nes-maze-rom S24 (2026-12-24): 'NES Maze Loop mode', whose rows play a ROM in Loop mode; this batch was at 23 % of its budget.
+        categories: Object.freeze(['Omsi substrate', 'Mana depletion flag', 'JtA substrate', 'NES Maze Loop mode']),
         // No WebGPU: every one of these rows ran green in fast, which launches
         // without it.
     }),

@@ -1117,6 +1117,24 @@
             "_comment": "nes-maze-rom S23 (⚖ the maintainer 2026-12-23): the whole Seedling maze world in the NES view, built in the browser from the panel (several data banks and art sets). It plays, the app moves the player into a room of another bank and another art set, app, panel and console agree, and a press takes a step there. The region is found in the packed data. Rides `fast`."
         },
         {
+            "id": "nes-maze-loop-mode-mana",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "nes-maze-rom S24 (⚖ the maintainer 2026-12-23 105c8f91): a small world made in memory whose steps cost mana, in both views: key presses in a Manual block over a line and onto a check, the last mana (a new loop, the player at the start), and a Bot block out of the level. The same mana is paid in the same rooms. Rides `incremental`."
+        },
+        {
+            "id": "nes-maze-loop-mode-seedling",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "nes-maze-rom S24: the committed Seedling playthrough maze in the NES view (mana in Loop mode only): two Bot blocks play the ROM through the first two levels, then three key presses; each step costs the level's price over the room's longestShortestPath. Rides `incremental`."
+        },
+        {
+            "id": "nes-maze-loop-mode-buttons-keep-focus",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "nes-maze-rom S24: Save state, Pause and Reset are pressed with the focus on them and keep it: every key goes to the focused element and makes a paid step, onto a check too, and a Bot block's walk through a level leaves the focus where it is. Rides `incremental`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",

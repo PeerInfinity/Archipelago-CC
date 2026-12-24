@@ -57,6 +57,7 @@ export const TEST_CASE_FILES = [
   './testCases/cloudberryBuildTests.js',
   './testCases/noiz2saSubstrateTests.js',
   './testCases/nesMazePanelTests.js',
+  './testCases/nesMazeLoopModeTests.js',
   './testCases/jtaSubstrateWrapperTests.js',
   './testCases/omsiSubstrateWrapperTests.js',
   './testCases/jtaBalanceTests.js',
