@@ -647,6 +647,8 @@ describe('who takes the box', () => {
             'probe-seedling-fire-spinner.mjs',
             // fidelity ROCKFIRE: a Fire press reaching a BreakableRock on the game (import door: `isEntryPoint` → main())
             'probe-seedling-rock-fire.mjs',
+            // fidelity ROCKLEAVE: a room left during a rock's break animation (import door: `isEntryPoint` → main())
+            'probe-seedling-rock-leave.mjs',
             // fidelity FIREBREAK: the solver's Fire break on the game (import door: `isEntryPoint` → main())
             'probe-seedling-fire-break.mjs',
             // fidelity ROCKBUTTON: L28's rock on its button on the game (import door: `isEntryPoint` → main())
@@ -716,6 +718,8 @@ describe('who takes the box', () => {
             'probe-seedling-grenadecount.mjs',
             // fidelity PULSERSEAL: a Pulser through a seal piece's dead frames and its control, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-pulserseal.mjs',
+            // fidelity PULSERFORECAST: a pulser whose button the player has left, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-pulserforecast.mjs',
             // fidelity CEILINGFALL: a hit during a fall from the ceiling, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-ceilingfall.mjs',
             // fidelity SUITRECORD: the Dark Suit's contacts and their controls, on the game (import door: `isEntryPoint` → main())

@@ -2097,7 +2097,8 @@ export const CONTACT_FIDELITY = {
      * fresh p4g page at 0 px): `pulser@64,96` hits `spinner@112,88` at t1317; the walk segment's forecast (cut at t1310)
      * is 5.75 px off from t1318 and ~88 px off at t1522, where the walk took the body's hammer (`Spinner.as:66-76`,
      * `Player.hit`), on the game and in the model alike, with 0 hits billed. ON: `levelRun.spinnerForecast` steps the
-     * room's pulsers after the bodies on every row (armed as now: latched, or pressed by the player's box now) and
+     * room's pulsers after the bodies on every row (armed while latched or while a block or body rests on the button;
+     * the player's own press counts only for the rows it has already decided, `pulserForecastStepper`'s INTERIM limit) and
      * applies their enemy arm (`hitSpinner`); such a forecast is never shifted. OFF: byte-identical. ⛔ OFF by default
      * (no licence); `SEEDLING_PULSER_FORECAST_PULSE=0|1` for a node measurement.
      */
@@ -3004,6 +3005,33 @@ export const CONTACT_FIDELITY = {
      * OFF: byte-identical. `SEEDLING_FALL_HOLDS_HIT_TIMER=0|1`.
      */
     fallHoldsHitTimer: true,
+    /**
+     * ⛓ fidelity ROCKLEAVE — A ROCK WHOSE BREAK A CROSSING CUTS IS WHOLE AGAIN. ⚖ the maintainer 2026-12-23 (one
+     * recording on the game first, then the fix).
+     * The game. `BreakableRock.hit` only plays "break"; `endAnim` writes `Game.setPersistence(tag, false)` and removes the
+     * rock (`Puzzlements/BreakableRock.as`), and `check()` drops a rock at build time only when its flag is off.
+     * MEASURED on p4h in shipped rooms, two fresh pages per shape (`fixtures/rockleave-witness/`,
+     * `probe-seedling-rock-leave.mjs`: L16's rock beside the stairs to L17, tag 3; L92's beside the L87 door, tag -1).
+     * With E the update that runs `endAnim` (`goneAt`), and the crossing's update:
+     *   before E  nothing is written; on re-entry the rock stands, blocks, and breaks again (its flag then).
+     *   on E      the rock stands on re-entry too, and the flag lands in the DESTINATION's row: `17:3` for L16 → L17,
+     *             `86:29` for L92 → L87. `Teleporter.update` runs before the rock's (a later `add` updates first), and
+     *             `new Game(to, …)` sets `Main.level` in its constructor.
+     *   after E   the rock is gone and its own flag is written, as OFF has it.
+     * A death cuts a break the same way (L40, `rebootshake-l42-part0-damage`: killed one update before the `endAnim` of
+     * two rocks, and their flags `40:22`, `40:24` are never written).
+     * OFF the run books the flag at the hit and keeps a tagged rock gone whenever the player leaves.
+     * ON (`levelRun.settleBreaksLeft`, at every swap: a door, a death; a fall from the source only): a cut break leaves `rockStates`,
+     * `rocksBroken` and `earnedClears`; the write on E is banked for the slot the game's indexing gives.
+     * NOT this key's: a `BurnableTree` left while it burns (`removed()` writes, the run books the press).
+     * On the delivered set two of those slots are a CHECK's (`l73-same-update`: L74's `74:0`; `l3-same-update`: L11's
+     * `11:0`): the game counts it from the door and builds the room without the item.
+     * ON by default, the write on E included: ⚖ the maintainer 2026-12-23, "On like the game for now, but document this
+     * as a bug in the original game to consider fixing" (`docs/json/developer/procgen/seedling-original-game-bugs.md`).
+     * The ledgers of three committed tapes moved with it (that death's; the player's stream did not).
+     * OFF: byte-identical. `SEEDLING_ROCK_LEFT_MID_BREAK=0|1`.
+     */
+    rockLeftMidBreak: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3504,6 +3532,9 @@ if (globalThis.process?.env?.SEEDLING_PLACED_GRENADE_LEAVES_COUNT === '0') CONTA
 // ⛓ fidelity CEILINGFALL: `SEEDLING_FALL_HOLDS_HIT_TIMER=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_FALL_HOLDS_HIT_TIMER === '1') CONTACT_FIDELITY.fallHoldsHitTimer = true;
 if (globalThis.process?.env?.SEEDLING_FALL_HOLDS_HIT_TIMER === '0') CONTACT_FIDELITY.fallHoldsHitTimer = false;
+// ⛓ fidelity ROCKLEAVE: `SEEDLING_ROCK_LEFT_MID_BREAK=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_ROCK_LEFT_MID_BREAK === '1') CONTACT_FIDELITY.rockLeftMidBreak = true;
+if (globalThis.process?.env?.SEEDLING_ROCK_LEFT_MID_BREAK === '0') CONTACT_FIDELITY.rockLeftMidBreak = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

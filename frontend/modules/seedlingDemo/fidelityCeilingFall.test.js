@@ -50,9 +50,9 @@ const CASES = [
 const firstDiff = (a, b) => a.findIndex((o, i) => JSON.stringify(o) !== JSON.stringify(b[i]));
 
 describe('fidelity CEILINGFALL — the key', () => {
-    it('ships ON, is the last key, and its env name is in the solver\'s table (sorted, unique)', () => {
+    it('ships ON, stands before `rockLeftMidBreak`, and its env name is in the solver\'s table (sorted, unique)', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(process.env[ENV] !== '0');
-        expect(CONTACT_FIDELITY_KEYS.at(-1)).toBe(KEY);
+        expect(CONTACT_FIDELITY_KEYS.at(-2)).toBe(KEY);
         expect(typeof CONTACT_FIDELITY[KEY]).toBe('boolean');
         expect(SOLVER_ENV_NAMES).toContain(ENV);
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
