@@ -46,7 +46,7 @@ export function reportsOwnGoal(doc, player) {
 /** The event_kind the client puts on an add-on slot's derived goal location. */
 export const GOAL_EVENT_KIND = 'goal';
 
-const ITEM_RULES = new Set(['Has', 'HasAll', 'HasAny', 'HasAllCounts']);
+const ITEM_RULES = new Set(['Has', 'HasAll', 'HasAny', 'HasAllCounts', 'HasAnyCount']);
 
 /** Item names a rule names (Rule Builder and the exporter's item_check/count_check shapes). */
 function itemNamesInRule(rule, out = new Set()) {

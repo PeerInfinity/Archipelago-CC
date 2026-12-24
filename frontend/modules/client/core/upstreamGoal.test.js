@@ -76,6 +76,15 @@ describe('deriveUpstreamGoal — one goal event at one location, decidable', () 
     expect(d.reason).toMatch(why);
   });
 
+  it.each([['HasAllCounts', 1], ['HasAnyCount', 0]])('a %s goal is recognised, and completes with the goal item', (rule, needsX) => {
+    const doc = tiny({ rule, args: { item_counts: { V: 1, ...(needsX ? { X: 2 } : {}) } } }, [
+      { name: 'E', id: null, item: 'V' }, { name: 'L', id: 9, item: 'X' }]);
+    const { goal } = deriveUpstreamGoal(doc, '1');
+    expect(goal).toMatchObject({ location: 'E', region: 'R', item: 'V' });
+    expect(completesWithGoal(goal, new Map([['X', 2]]), '1')).toBe(true);
+    expect(completesWithGoal(goal, new Map([['V', 1], ['X', 2]]), '1')).toBe(false);
+  });
+
   it('another player\'s item of the same name does not count', () => {
     const doc = tiny(HAS('V'), [{ name: 'E', id: null, item: 'V' }]);
     doc.regions['1'].R.locations[0].item.player = 2;
