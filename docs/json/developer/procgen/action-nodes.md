@@ -138,9 +138,25 @@ AN-HOURS-1 (⚖ the maintainer 2026-12-06: *"I would like to set up a way for th
 - **Held: exactly as before.** Once the paper is held the node behaves as it did, auto-wait included.
 - **The logic is untouched.** The bot and the planner make the same plans with the box and without it; only the texts above differ. An act the queue started completes by the model's own rule (`runtime.perform` reads `_whyNotLogic`). A `wait` entry queued by hand (`gameState.addCustomAction('wait', {units})`) then the act starts and completes in a hidden window.
 - ⚠ **No manual Wait control.** With the window hidden and the auto-wait refused, a player has no manual Wait control; they reach an early window only by spending time on other visits. A Wait control is a new player-visible control and is the maintainer's to rule.
-- ⚠ **Known leak.** The Region Graph draws every `after` edge (A→N forward exits), so which visits a hidden `after` waits on still shows; only the reason text is hidden. Regions are outside this slice.
+- ⚠ **Known leak.** The Region Graph draws every `after` edge (A→N forward exits), so which visits a hidden `after` waits on still shows; only the reason text is hidden. AN-REVEAL-1 closed the names, not the lines: a visit still "???" is not named at the end of its line ([Names a mystery keeps back](#names-a-mystery-keeps-back)), but the line itself is drawn.
 - ⚠ **Duplicate names.** ActionNodes refuses two nodes of one name (`duplicate-name`), so visits that share a label need distinct node names in a graph.
 - The pins are in `actionKnownHours.test.js`, on the fixture `fixtures/learnt-box.json` and its export `fixtures/learnt-box.visits.json`: a neutral toy in the shape of the game's learnt case. That test also reads the game's own learnt case export through `boxOf`; that case is not hosted.
+
+### Names a mystery keeps back
+
+AN-REVEAL-1 (⚖ the maintainer 2026-12-24, 11bdc014 question 2 A): in a world whose goal is a question (`model.questions` not empty), the name of a visit points at the answer, so the visit stays "???" until what it needs is there. No other world changes.
+
+- **A visit shows** once one opener (a member of one of its `after` sets) was made AND its needs are met: the papers its `requires` asks for, and the questions its `requires.solved` names. A paper that arrives early names nothing by itself; when its need arrives after its opener, the visit shows at once.
+- **A question shows** once one of the visits whose paper belongs to one of its ways has its needs met, or once it can be solved, or is solved. The goal question always shows. So no hidden question is ever solvable. Its *Solved: …* partner follows it.
+- **A name never goes away again** while the page is open.
+- **The rule is one file**, `mysteryNames.js`: `growShown` (what shows), `needKindIn` and `needKindText` (the words after "???"), `toldModelOf` (the model with the held names left out, for texts). `runtime.needKindOf(nodeId)` gives `'paper'`, `'question'`, `'both'` or null.
+- **It is worked out from the state**: items held, checks taken, and what this page saw made. It runs again after a load, a snapshot and an act. ⚠ The saved history is NOT read: its key is graph, seed and player, so it outlives a new game of the same seed. The price: a visit without a check is not known as made after a page reload, so what it opened waits until it is made again.
+- **One gate.** `discovery/nameGate.js` is a hook that knows no substrate. The runtime sets it for a mystery and clears it on unload. `DiscoveryState` asks it in `discoverRegion`, `discoverLocation` and `discoverExit`, so every way in passes it, and keeps what was refused. When something is let go, discovery's public `refreshReveals` asks again.
+- **The texts** ask the same gate, only while discovery mode is on: rule lines and item lines (`toldItemText`: *a paper*, *a question solved*; another player's item is never masked), Loops rows and Loop Stats (`toldQueueEntry`, for display; the queue keeps the entry), the Playback Bot, the Discovery panel, the console's location lists, the Region Graph's *Go to* list. The bot plans on the same rules, so its acts and loops are the same.
+- **The card** reads *??? needs a paper*, *??? needs a question solved* or *??? needs a paper and a question solved*. With no need of its own it is a bare *???*.
+- **How many "???" there are.** A card is drawn only for a visit that the start or a named visit leads to. One that only "???" visits lead to has no card yet.
+- ⚠ **Known leaks.** *Show unowned items* in the Inventory (off by default) lists every paper by name. So do the panels made for looking inside a world: Spoiler Checklist, Path Analyzer, JSON and the Loops cost debugger. The Region Graph's lines, as above. In a new game of the same seed in the same browser, the mystery page of a case with a typed present is sent the earlier game's record and can show, on its timeline, visits not made yet in this one.
+- The pins are in `mysteryReveal.test.js`, over every committed mystery.
 
 ### Effects and shuts
 
@@ -156,7 +172,7 @@ AN-EFFECTS-1 (⚖ the maintainer 2026-12-06, *"I agree with the plan you describ
   - Shut is a function of the counts, so the state key and both walks of `actionSearch.js` mirror it unchanged, and so does the A6 proof. `shuts` reads no item, so the logic stays monotone in items.
   - The compiler writes `payload.shuts` only for a node that has it. `runtimeModelOf` reads it.
 - **What a shut node says.** ⚖ the maintainer 2026-12-06, uuid a4e63719, *"Say which visit shut it (Recommended)"*. The text is *shut: "\<shutter name\>" was done this loop*, in every case, a learnt one included, as the game's box says it. It comes from one function, `actionModel.js` `shutWhyOf`. The card shows it as the blocked reason and marks no line.
-- ⚠ **Known leak**, as in the section above: once a caused node is revealed, the Region Graph draws the causer→node edge.
+- ⚠ **Known leak**, as in the section above: once a caused node is revealed, the Region Graph draws the causer→node edge. The line stays after AN-REVEAL-1; the node at its end has no name until its own needs are met.
 - The pins are in `actionEffects.test.js`, on the fixture `fixtures/effects-box.json` and its export `fixtures/effects-box.visits.json`: a neutral toy in the shape of the game's count-at-ten. The test also reads count-at-ten's export through the mapping; that case is not hosted. `actionEffects.slow.test.js` pins that `deriveActionLogic` on every committed world is deep-equal to the search without the shut rule.
 
 ## Regions and exits

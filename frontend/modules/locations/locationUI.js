@@ -15,6 +15,7 @@ import settingsManager from '../../app/core/settingsManager.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { getModuleEventBus, getDispatcher } from './index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
+import { toldPlaceName, toldPlacedItemText } from '../discovery/nameGate.js';
 import {
   resetUnknownEvaluationCounter,
   logAndGetUnknownEvaluationCounter,
@@ -1000,8 +1001,9 @@ export class LocationUI {
 
         // Search term check (match name or region)
         if (searchTerm) {
-          const nameMatch = loc.name.toLowerCase().includes(searchTerm);
-          const regionMatch = loc.region?.toLowerCase().includes(searchTerm);
+          // A name the world keeps back matches no search (nameGate.js).
+          const nameMatch = toldPlaceName(loc.name).toLowerCase().includes(searchTerm);
+          const regionMatch = loc.region && toldPlaceName(loc.region).toLowerCase().includes(searchTerm);
           if (!nameMatch && !regionMatch) return false;
         }
 
@@ -1440,7 +1442,7 @@ export class LocationUI {
               itemDiv.className = 'text-sm location-item-name';
               itemDiv.style.fontStyle = 'italic';
               const itemDisplayName = (this.useSubstitutedNames && itemAtLocation.displayName) ? itemAtLocation.displayName : itemAtLocation.name;
-              itemDiv.textContent = `Item: ${itemDisplayName}`;
+              itemDiv.textContent = `Item: ${toldPlacedItemText(itemAtLocation.name, itemAtLocation.player, staticData.playerId, itemDisplayName)}`;
               if (itemAtLocation.player) {
                 itemDiv.textContent += ` (Player ${itemAtLocation.player})`;
               }
@@ -1682,7 +1684,7 @@ export class LocationUI {
     // Add more location details as needed (e.g., item if present in staticData.locations.get(location.name).item)
     const staticLocationData = staticData.locations.get(location.name);
     if (staticLocationData && staticLocationData.item) {
-      detailsContent += `<p><strong>Item:</strong> ${staticLocationData.item.name || 'Unknown Item'
+      detailsContent += `<p><strong>Item:</strong> ${toldPlacedItemText(staticLocationData.item.name, staticLocationData.item.player, staticData.playerId) || 'Unknown Item'
         } (Player ${staticLocationData.item.player || 'N/A'})</p>`;
     }
     detailsContent += `<p><strong>Current Evaluation:</strong> ${accessResultText}</p>`;

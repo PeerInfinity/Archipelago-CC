@@ -17,6 +17,7 @@ import {
 } from './xpFormulas.js';
 import { ActionQueueManager } from './actionQueueManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
+import { toldQueueEntry } from '../discovery/nameGate.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import {
@@ -4272,7 +4273,8 @@ export class LoopState {
   }
 
   /** How a refusal names an entry: the queue row's own words. */
-  _describeQueueEntry(action) {
+  _describeQueueEntry(entry) {
+    const action = toldQueueEntry(entry);
     switch (action?.type) {
       case 'customAction': return customActionLabel(action);
       case 'regionMove': return `Move to ${action.destinationRegion}`;

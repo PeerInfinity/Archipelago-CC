@@ -21,6 +21,7 @@ import {
   revealExits as revealExitsCore,
   revealStartNeighbourhood,
 } from './revealCore.js';
+import { earnedExits } from './nameGate.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -161,6 +162,13 @@ export function register(registrationApi) {
   // calls it on a node's first clear.
   registrationApi.registerPublicFunction(moduleInfo.name, 'revealExits',
     (regionName, exitNames) => revealExits(regionName, exitNames));
+  // AN-REVEAL-1: the world's name gate (nameGate.js) opened for something: make the reveals it refused.
+  registrationApi.registerPublicFunction(moduleInfo.name, 'refreshReveals', () => {
+    discoveryStateSingleton?.retryRefused();
+    applyWorldReveals();
+  });
+  // …and a world whose gate was only set now: what was discovered before it stood goes, and discovery starts afresh.
+  registrationApi.registerPublicFunction(moduleInfo.name, 'startAfresh', () => handleRulesLoaded());
 
   // Register dispatcher receivers for loop events
   registrationApi.registerDispatcherReceiver(
@@ -915,13 +923,15 @@ export function revealExits(regionName, exitNames = []) {
 /**
  * The world's own reveals after discovery starts afresh. The actionNodes
  * bundle: the start node fully discovered and its neighbours with their
- * contents (D1, D2). Every other world: nothing.
+ * contents (D1, D2), then what play has opened already where the world keeps names back (nameGate.js: worked out from
+ * the state, so it can run at any time and any number of times). Every other world: nothing.
  */
 function applyWorldReveals() {
   if (_worldDiscoveryMode !== ACTION_NODES_BUNDLE || !discoveryStateSingleton) return;
   const regions = staticRegions();
   if (!regions.size) return;
   revealStartNeighbourhood(discoveryStateSingleton, regions, discoveryStateSingleton.getStartRegions());
+  for (const { region, exits } of earnedExits()) revealExitsCore(discoveryStateSingleton, regions, region, exits);
 }
 
 /**

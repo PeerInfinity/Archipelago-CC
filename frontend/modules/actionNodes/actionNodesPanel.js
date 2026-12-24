@@ -65,11 +65,11 @@ const INDENT_PX = 18;
 export function actionNodesPanelModel({ runtime, view, loopMode, canDo = () => false, open = new Set(),
     openRecords = new Set(), showCompletedBefore = true }) {
     if (!runtime?.isLoaded?.() || !view) return { empty: true, text: 'No ActionNodes node is loaded.' };
-    const { model } = view;
+    const { model } = view; // as a text may read it (AN-REVEAL-1: held names left out)
     const start = model.nodes[model.startIndex].id;
     const region = model.regioned ? (runtime.liveState().at ?? model.travelStart) : null;
     const visibility = (id) => cardVisibility(model, id, view.isDiscovered);
-    const nameOf = openerName(visibility, (id) => runtime.node(id)?.name ?? id);
+    const nameOf = openerName(visibility, (id) => model.nodes[model.nodeIx.get(id)]?.name ?? id);
     const lineOf = (id, place) => {
         const payload = view.payloads[id];
         const before = view.completedBefore(id);
@@ -124,7 +124,7 @@ export function actionNodesPanelModel({ runtime, view, loopMode, canDo = () => f
         completedBefore: completedBefore.map((c) => ({ ...c, text: `${c.name} · loop ${c.loop}` })),
         // AN-TIME-3: what led to each of them (kept apart, so the list above stays the runtime's `completedBefore()`).
         loopRecords: Object.fromEntries(completedBefore
-            .map((c) => [c.nodeId, loopRecordView(runtime.model, runtime.loopRecordOf?.(c.nodeId) ?? null, c.loop)])),
+            .map((c) => [c.nodeId, loopRecordView(model, runtime.loopRecordOf?.(c.nodeId) ?? null, c.loop)])),
     };
 }
 

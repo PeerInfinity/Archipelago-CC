@@ -695,10 +695,9 @@ export function formatMana(m) {
 export function describePlan(model, plan) {
     const parts = [];
     for (const i of plan) {
-        const name = model.nodes[i].name;
         const last = parts[parts.length - 1];
-        if (last && last.name === name) last.n += 1;
-        else parts.push({ name, n: 1 });
+        if (last && last.i === i) last.n += 1;
+        else parts.push({ i, name: model.nodes[i].name, n: 1 });
     }
     return parts.length ? parts.map((p) => (p.n > 1 ? `${p.name} ×${p.n}` : p.name)).join(' → ') : '(nothing)';
 }

@@ -273,7 +273,7 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
         const plan = planTo(entries, goalAt);
         const left = entries[goalAt].state.mana;
         lines.push(`Goal reachable: ${name(goal)} via ${describePlan(model, plan)} (${plan.length} performance${plan.length === 1 ? '' : 's'}, ${poolAmountOf(model, left)} left)${waitsAlong(model, first, plan, costs, hiddenWindow)}.`);
-        return { kind: PLAN_KINDS.GOAL, plan: ids(plan), attempt: null, earns: [name(goal)], manaLeft: left, lines };
+        return { kind: PLAN_KINDS.GOAL, plan: ids(plan), attempt: null, earns: [name(goal)], earnIds: ids([goal]), manaLeft: left, lines };
     }
 
     // 2. The most new checks; ties: most mana left, then fewest performances (BFS order).
@@ -307,7 +307,7 @@ export function planLoop(model, { items = {}, checked = [], xp = {}, start, solv
                 lines.push(`  ${name(c)}: ${notThisLoop(model, first, c, costs, budget, hiddenWindow)}.`);
             }
         }
-        return { kind: PLAN_KINDS.CHECKS, plan: ids(plan), attempt: null, earns: earnedNames, manaLeft: best.state.mana, lines };
+        return { kind: PLAN_KINDS.CHECKS, plan: ids(plan), attempt: null, earns: earnedNames, earnIds: ids(best.earned), manaLeft: best.state.mana, lines };
     }
 
     // 2b. (AN-TIME-1) No check this loop, but knowledge some target needs can be learned: learn the most of it (ties:

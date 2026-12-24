@@ -555,7 +555,79 @@ async function questionCountsInLoopMode(tc) {
     return tc.getOverallResult();
 }
 
+// ─── 6. The names a mystery keeps back (AN-REVEAL-1) ─────────────────────────
+
+/** Panels read for names, each brought to the front first (the mystery page is a document of its own, not read). */
+const READ_PANELS = Object.freeze(['locationsPanel', 'inventoryPanel', 'loopsPanel', 'actionNodesPanel', 'playbackBotPanel', 'clientPanel', 'regionGraphPanel']);
+
+/** What this world may not name now, as `[what, name]`: `what` is a kind and a number, so no report names it either. */
+function heldNames(rt) {
+    const m = rt.model;
+    const out = [];
+    m.nodes.forEach((n, i) => { if (!rt.isNodeShown(n.id)) out.push([`visit ${i}`, n.name], ...(n.location ? [[`check of visit ${i}`, n.location]] : [])); });
+    m.questions.forEach((q, i) => { if (!rt.shown.questions.has(q.id)) out.push([`question ${i}`, q.name], [`check of question ${i}`, q.location]); });
+    m.boons.forEach((b, i) => { if (rt.paperOfItem.has(b.name) && !(rt.held.get(b.name) > 0)) out.push([`paper ${i}`, b.name]); });
+    return out;
+}
+
+/** Every text a player can read in the front panels: the drawn text, the hover titles, the pick lists, the graph's labels. */
+function readableTexts(w) {
+    const doc = w.document;
+    const cy = doc.querySelector('.region-graph-panel-container div[id^="cy-"]')?._cyreg?.cy ?? null;
+    return [
+        doc.body.innerText,
+        ...[...doc.querySelectorAll('[title]')].filter((e) => e.getClientRects().length).map((e) => e.title),
+        ...[...doc.querySelectorAll('datalist option')].map((e) => e.value),
+        ...(cy ? cy.elements().map((e) => String(e.style('label') ?? '')) : []),
+    ].filter(Boolean);
+}
+
+async function heldNamesNowhere(tc) {
+    await withChildApps(tc, async (boot) => {
+        for (const id of Object.keys(MYSTERY_CASE_PRESETS).filter(isActionNodesCase)) {
+            localStorage.clear();
+            sessionStorage.clear();
+            const w = await boot(`mode=mystery&case=${id}`);
+            const rt = w && anRuntime(w);
+            if (!rt) continue;
+            await tc.pollForCondition(() => loopModeOf(w) && rt.isLoaded(), `[${id}] Loop mode and the world`, SETTLE_TIMEOUT_MS, POLL_MS);
+            const discovery = w.centralRegistry.getPublicFunction('discovery', 'refreshReveals');
+            tc.reportCondition(`[${id}] discovery offers refreshReveals`, typeof discovery === 'function');
+            const look = async (when) => {
+                const held = heldNames(rt);
+                tc.reportCondition(`[${id}] ${when}: something is held back (${held.length} names)`, held.length > 0);
+                const ids = new Set(rt.model.nodes.filter((n) => !rt.isNodeShown(n.id)).map((n) => n.id));
+                for (const panelId of READ_PANELS) {
+                    w.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
+                    const leaks = () => {
+                        const texts = readableTexts(w);
+                        return [
+                            ...held.filter(([, name]) => texts.some((t) => t.includes(name))).map(([what]) => what),
+                            ...(texts.some((t) => t.split('\n').some((l) => ids.has(l.trim()))) ? ['a region id'] : []),
+                        ];
+                    };
+                    await sleep(400);
+                    const clean = await tc.pollForCondition(() => leaks().length === 0, `[${id}] ${when}: ${panelId} to name nothing held`, 3000, POLL_MS);
+                    tc.reportCondition(`[${id}] ${when}: ${panelId} names nothing held (${leaks().join(', ') || 'none'})`, clean);
+                }
+            };
+            await look('at load');
+            const said = [...w.document.querySelectorAll('.an-card__placeholder')].map((e) => e.textContent);
+            tc.reportCondition(`[${id}] a card says what kind of thing is missing (${[...new Set(said)].join(' | ')})`,
+                said.some((t) => /^\?\?\? needs /.test(t)));
+            tc.reportCondition(`[${id}] a visit is named at load`, rt.model.nodes.some((n, i) => i !== rt.model.startIndex && rt.isNodeShown(n.id)));
+            if (playOneNode(tc, w, id)) await look('after one visit');
+        }
+    });
+    return tc.getOverallResult();
+}
+
 const TESTS = [
+    ['mystery-mode-held-names', 'Mystery mode: no panel names a visit, a question or a paper the case still keeps back',
+        'Opens each Action Nodes case link with empty storages and reads the Locations, Inventory, Loops, Action Nodes, Playback '
+        + 'Bot, Console and Region Graph panels (text, hover titles, pick lists, graph labels) at load and after one visit: no held name in '
+        + 'any of them; a "???" card says what kind of thing is missing. Storages and host layout put back.',
+        heldNamesNowhere],
     ['mystery-mode-question-loop-mode', 'Mystery mode: a question solved in Loop mode counts at once, whatever the panels\' click settings',
         'Opens ?mode=mystery&case=custom-house-fire with empty storages, turns Loop mode on by Generate Costs, sets the Locations '
         + 'panel\'s "In Loop mode" row to "Add it" and then "Rebuild": a solved question is checked at its first send and is not '

@@ -21,6 +21,7 @@
  */
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
+import { isRegionHeld } from '../discovery/nameGate.js';
 import { pickerSelectors, setupGoToPicker } from '../regionView/goToPicker.js';
 import { isRegionGroupNode } from './subRegionGroups.js';
 
@@ -50,14 +51,16 @@ export function pickerHTML() {
  */
 function regionNodes(ui) {
     const out = new Map();
+    // A region the world keeps back (nameGate.js) is drawn "???": its own name is not offered.
+    const held = (name) => ui.isDiscoveryModeActive && isRegionHeld(name);
     ui.cy?.nodes().forEach((n) => {
         if (n.hasClass('player') || n.hasClass('location-node') || n.hasClass('discovery-hidden')) return;
         if (isRegionGroupNode(n, 'merged')) {
-            for (const m of n.data('members') ?? []) out.set(m, n);
+            for (const m of n.data('members') ?? []) if (!held(m)) out.set(m, n);
             return;
         }
         const name = n.data('regionName');
-        if (name) out.set(name, n);
+        if (name && !held(name)) out.set(name, n);
     });
     return out;
 }
