@@ -30,6 +30,7 @@ vi.mock('../discovery/singleton.js', () => ({ default: { isRegionDiscovered: () 
 
 const { GraphInteractionManager } = await import('./graphInteractionManager.js');
 const { NavigationManager } = await import('./navigationManager.js');
+const { viewRegions } = await import('./regionsView.js');
 const { startLayout, whenLayoutSettled } = await import('./layoutRun.js');
 const { groupNodeId, GROUP_CLASS, MERGED_CLASS } = await import('./subRegionGroups.js');
 const { loadCytoscape } = await import('./regionGraphElements.testkit.js');
@@ -128,6 +129,20 @@ describe('⛓ the player marker is re-seated when a layout finishes', () => {
     expect(marker(ui).position()).toEqual({ x: -270, y: 470 });
     expect(ui.initialPlayerRegion).toBe(null);
     expect(ui.coloured).toBe(1);
+  });
+
+  it('with regions held in view (regionsView.js): the marker follows AND the view ends on the regions', async () => {
+    const ui = makeUi('Town');
+    ui.cy.width = () => 800;
+    ui.cy.height = () => 600;
+    ui.updatePlayerLocation('Town');
+    viewRegions(ui, ['Town']);
+    startLayout(ui, layout(MOVED, { fit: true }));
+    expect(marker(ui).position()).toEqual({ x: -270, y: 470 });
+    await vi.waitFor(() => expect(ui.cy.animated()).toBe(false), { timeout: 3000 });
+    const { x, y } = ui.cy.getElementById('Town').renderedPosition();
+    expect([Math.round(x), Math.round(y)]).toEqual([400, 300]); // Town alone, in the middle: not the fit of everything
+    expect(marker(ui).position()).toEqual({ x: -270, y: 470 });
   });
 
   it('no player region yet: no marker and no throw', () => {

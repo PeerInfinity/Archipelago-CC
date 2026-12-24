@@ -45,6 +45,38 @@ describe('⛓ layoutRun: "settled" means the nodes have stopped', () => {
     expect(trace.slice(i + 1)).toEqual(['layoutstop']); // the cy-level listener hears the same layoutstop after
   });
 
+  it('a rebuild with the same ids while the nodes still move: the new run moves its nodes and settles', async () => {
+    const { ui, cy } = makeUi();
+    startLayout(ui, preset(1, { animate: true, animationDuration: 400 }));
+    await tick(60);
+    expect(cy.getElementById('a').animated()).toBe(true); // mid-move
+    supersedeLayout(ui);
+    cy.elements().remove();
+    cy.add(ELEMENTS);
+    startLayout(ui, preset(3, { animate: true, animationDuration: 80 }));
+    await Promise.race([whenLayoutSettled(ui), tick(2000)]);
+    expect([ui.isLayoutRunning, ui.settles]).toEqual([false, [2]]);
+    expect(cy.getElementById('a').position()).toEqual({ x: 300 + 97, y: 150 });
+  });
+
+  it('two rebuilds in one task (a run superseded before its first frame): only the last run settles, once, on the new nodes', async () => {
+    const { ui, cy, trace } = makeUi();
+    startLayout(ui, preset(1, { animate: true, animationDuration: 400 }));
+    await tick(60);
+    for (const k of [2, 3]) {
+      supersedeLayout(ui);
+      cy.elements().remove();
+      cy.add(ELEMENTS);
+      startLayout(ui, preset(k, { animate: true, animationDuration: 80 }));
+    }
+    const added = cy.nodes().toArray();
+    await Promise.race([whenLayoutSettled(ui), tick(2000)]);
+    await tick(500); // past the first run's own end
+    expect([ui.isLayoutRunning, ui.settles, trace.filter((e) => e === 'settled').length]).toEqual([false, [3], 1]);
+    expect(cy.nodes().toArray()).toEqual(added);
+    expect(cy.getElementById('a').position()).toEqual({ x: 300 + 97, y: 150 });
+  });
+
   it('an ANIMATED preset settles once, after its last position change (nodes and fit)', async () => {
     const { ui, cy, trace } = makeUi();
     startLayout(ui, preset(2, { animate: true, animationDuration: 120 }));

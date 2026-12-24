@@ -176,6 +176,15 @@ describe('a typed rule that names an item no check gives', () => {
         expect(both(setOf(ROOM, { 'exit:west': { rule: 'Or', children: [has('Y0'), has('Lamp'), has('Lamp')] } })).set).toEqual([line('exit "west"', 'Lamp')]);
     });
 
+    /** ⛓ lab-and-or-args. ⛔ MUTANT: the names are read from `children` only. */
+    it('names the items of an Or whose parts are under `args`, as a loaded set or world holds it', () => {
+        const typed = { rule: 'Or', args: { rules: [has('Y0'), { rule: 'And', args: { rules: [has('Lamp'), has('Unicorn')] } }] } };
+        const got = both(setOf(ROOM, { 'exit:west': typed }));
+        expect(got.set).toEqual([line('exit "west"', 'Lamp'), line('exit "west"', 'Unicorn')]);
+        expect(got.world).toEqual([line('exit "west"', 'Lamp', 'mz.r'), line('exit "west"', 'Unicorn', 'mz.r')]);
+        expect(got.allowed).toEqual([true, true]);
+    });
+
     /** ⛔ MUTANT: the maze part is asked for its own items only. */
     it('has none in a world whose Seedling part gives the item, and one when no part does', () => {
         const { library, overlay } = setOf(ROOM, { 'exit:west': has('Z'), 'exit:east': has('Lamp') });

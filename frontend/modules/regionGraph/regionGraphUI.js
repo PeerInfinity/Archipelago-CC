@@ -19,6 +19,7 @@ import { defaultClickActions } from '../regionView/clickActions.js';
 import { mountClickActionsStrip } from '../regionView/clickActionsUI.js';
 import { CLICK_ACTIONS_KEY, loadRegionGraphClickActions, saveRegionGraphClickActions } from './clickActionsSettings.js';
 import { applyPendingCentre } from './regionGraphCentreAction.js';
+import { applyRegionsView, dropRegionsView } from './regionsView.js';
 import { SUB_REGION_VIEW_KEY, normaliseSubRegionView, GROUP_STYLES } from './subRegionGroups.js';
 import { GroupBadgeLayer } from './groupBadgeLayer.js';
 import { FloorBoxLayer } from './floorBoxLayer.js';
@@ -200,6 +201,11 @@ export class RegionGraphUI {
     if (pendingProvider) this.overlayManager.registerProvider(pendingProvider);
 
     this.container.on('show', () => this.onPanelShow());
+    // ⛓ regionsView.js: a held "bring these regions into view" ends when the tab is hidden or the player takes over.
+    this.container.on('hide', () => dropRegionsView(this));
+    for (const ev of ['pointerdown', 'wheel', 'keydown']) {
+      this.rootElement?.addEventListener?.(ev, () => dropRegionsView(this), { capture: true, passive: true });
+    }
     this.container.on('resize', () => this.onPanelResize());
     this.container.on('destroy', () => this.destroy());
     
@@ -1297,7 +1303,7 @@ export class RegionGraphUI {
       // layout fits the view itself.
       const flushed = this.flushHiddenWork();
       // ⛓ G4: a "Centre the Region Graph on it" that landed while the tab was hidden is applied now, in place of the fit.
-      if (!applyPendingCentre(this) && !flushed) this.cy.fit(30);
+      if (!applyRegionsView(this) && !applyPendingCentre(this) && !flushed) this.cy.fit(30);
       // ⛓ bot-plan-path: a plan that arrived while hidden is drawn now, once.
       this.botPlanLayer.onShow();
       // ⛓ region-tiles-solver-path: routes that changed while hidden are drawn now, once.

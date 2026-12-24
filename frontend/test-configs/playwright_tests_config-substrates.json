@@ -70,6 +70,24 @@
             "_comment": "A node is a subregion (the maintainer 2026-12-23): with the click settings of a new player a card click performs once instead of routing, two nodes of a region are one block of the queue, a refused click queues nothing, the player's own off gives the route back; in The Last Tide a node of another region asks first."
         },
         {
+            "id": "an-panel-tree-and-buttons",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "The Action Nodes panel in Omsi Town: every action of the region indented under its opener, one act per press (also with a mana change between press and release), Perform all remaining, Expand All, the stored Completed before tick box, Act outside Loop mode."
+        },
+        {
+            "id": "an-panel-exits-and-region",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "The Action Nodes panel in The Last Tide: the exits last, a queued move leaves the list and a performed one changes it, an action opened from another region says so."
+        },
+        {
+            "id": "an-panel-view-in-graph",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "The panel's View in Region Graph: a closed graph opens on the region's box, a hidden one comes back to it, and the player's own touch ends the wish."
+        },
+        {
             "id": "an-perform-all-button",
             "enabled": true,
             "category": "ActionNodes",

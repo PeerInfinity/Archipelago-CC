@@ -73,12 +73,12 @@ async function readPreset(path = PRESET_RULES) {
 }
 
 /** Load the preset; wait for the runtime and loop mode (the preset carries loop_costs). */
-async function loadExample(tc, path = PRESET_RULES) {
+export async function loadExample(tc, path = PRESET_RULES) {
     await tc.loadRulesFromFile(path);
     return holdsWorld(tc);
 }
 
-async function holdsWorld(tc) {
+export async function holdsWorld(tc) {
     await tc.stateManager.pingWorker('after-rules-load', 3000);
     const ok = await tc.pollForCondition(
         () => runtime().isLoaded() && gs()?.isLoopModeActive === true,
@@ -88,7 +88,7 @@ async function holdsWorld(tc) {
 }
 
 /** Stop the queue, empty it, start a fresh loop at full speed. Returns a restore function. */
-function freshQueue() {
+export function freshQueue() {
     const ls = loopStateSingleton;
     const saved = {
         instant: ls.instantMode, autoRestart: ls.autoRestartQueue, noReset: gs().noManaDepletionReset,
@@ -171,7 +171,7 @@ function routeFrom(block, steps) {
     return [block.start, ...steps];
 }
 
-async function runQueue(tc, label, timeoutMs = 15000) {
+export async function runQueue(tc, label, timeoutMs = 15000) {
     loopStateSingleton.startProcessing();
     const done = await tc.pollForCondition(
         () => !loopStateSingleton.isProcessing,
@@ -665,7 +665,7 @@ async function nodeStatesRow(tc) {
 // ─── 10. The node card on the Region Graph (AN-3a) ─────────────────────────
 
 const OTHER_PRESET = './presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json';
-const cyOf = () => document.querySelector('.region-graph-panel-container div[id^="cy-"]')?._cyreg?.cy ?? null;
+export const cyOf = () => document.querySelector('.region-graph-panel-container div[id^="cy-"]')?._cyreg?.cy ?? null;
 const cards = () => [...document.querySelectorAll('.region-graph-overlay-container .an-node-card')];
 const cardOf = (id) => cards().find((c) => c.dataset.nodeId === id) ?? null;
 const textOf = (el) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -1192,7 +1192,7 @@ async function loadFixture(tc, file, extra = {}) {
 }
 
 /** Remove every saved history of `graphId` (any seed, any slot; v2 and the legacy v1 family). */
-function clearHistoryOf(graphId) {
+export function clearHistoryOf(graphId) {
     try {
         for (const k of Object.keys(localStorage)) {
             if (HISTORY_STORAGE_PREFIXES.some((prefix) => k.startsWith(`${prefix}${graphId}:`))) localStorage.removeItem(k);
@@ -1367,7 +1367,7 @@ async function completedBeforeRow(tc) {
         tc.reportCondition(`loop 2: ${graph.nodes.walk.name}'s card shows "${tag}" (${textOf(cardOf('walk'))})`, !!marked);
         const others = cards().filter((c) => c.dataset.nodeId !== 'walk' && c.querySelector('.an-card__completed-before'));
         tc.assertEqual('loop 2: no other card is marked', 0, others.length);
-        const panel = actionNodesPanelModel({ payload: payloads.walk, runtime: runtime(), loopMode: true });
+        const panel = actionNodesPanelModel({ runtime: runtime(), view: nodeCardView({ runtime: runtime() }), loopMode: true });
         tc.assertEqual('the panel lists the set, each entry tagged with its loop',
             JSON.stringify([`${graph.nodes.walk.name} · loop 1`]), JSON.stringify(panel.completedBefore.map((c) => c.text)));
         tc.assertEqual('pure == live: the panel\'s list is the runtime\'s', JSON.stringify(runtime().completedBefore()),
@@ -1463,7 +1463,7 @@ async function loopRecordRow(tc) {
         tc.assertEqual(`the box's height is capped (${Math.round(h)} px ≤ ${RECORD_BOX_MAX_PX} px; it scrolls inside)`, true, h > 0 && h <= RECORD_BOX_MAX_PX + 1);
         tc.assertEqual('no other card opened a box', 0, cards().filter((c) => c.dataset.nodeId !== B && c.querySelector('.an-card__loop-record')).length);
         // The panel: the same view, and the entry tagged with the latest loop.
-        const panel = actionNodesPanelModel({ payload: payloads[B], runtime: runtime(), loopMode: true });
+        const panel = actionNodesPanelModel({ runtime: runtime(), view: nodeCardView({ runtime: runtime() }), loopMode: true });
         tc.assertEqual('pure == live: the panel\'s record of B is the card\'s', JSON.stringify(want), JSON.stringify(panel.loopRecords?.[B] ?? null));
         const before = JSON.stringify(runtime().loopRecordOf(B));
 

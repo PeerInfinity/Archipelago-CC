@@ -57,7 +57,18 @@ export function startLayout(ui, options) {
     settle(ui, { layout, run });
   });
   layout.run();
+  keepAnimating(ui.cy, layout);
   return layout;
+}
+
+/**
+ * A rebuild takes out nodes that are still moving and puts new ones in with the SAME ids. Cytoscape's pool of animated
+ * elements is keyed by id and drops the old ones only on its next frame, so the new nodes' animations were never taken
+ * in: that run never moved and never settled. After that frame the nodes are offered again (no effect on those it holds).
+ */
+function keepAnimating(cy, layout) {
+  if (!layout.options?.animate) return;
+  cy.one?.('step', () => cy.addToAnimationPool(cy.nodes()));
 }
 
 function settle(ui, info) {

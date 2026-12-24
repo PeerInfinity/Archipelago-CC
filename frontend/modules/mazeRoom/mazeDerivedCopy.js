@@ -33,6 +33,7 @@
 import { captureSerialize, captureSerializeCore, namesOnlyExtraction } from './mazeLabCapture.js';
 import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
 import { withoutMemory } from './mazeObstacleMemory.js';
+import { partsAsChildren } from './mazeRuleParts.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
 
@@ -229,22 +230,23 @@ export function preF2PayloadOf(payload, entryId = 'room') {
  * capture (`preF2PayloadOf`); every other room (an editable copy included: it is maze-native) is the same object.
  * `mazeAtlasDerivation`'s three entry points (`deriveAtlasOf`, `deriveExportAtlasOf`, `rulesJsonOf`) read through it,
  * so every consumer — the set REPORT, rule targets, the exit-rule check, a world's parts, the export — sees one view.
- * A record with no view-only room is returned AS IS (the same object).
+ * ⛓ lab-and-or-args: And and Or then hold their parts under `children` (`partsAsChildren`).
+ * A record with no view-only room and no such rule is returned AS IS (the same object).
  * @param {object} record a maze set record ({library, overlay})
  * @returns {object}
  */
 export function derivationViewOf(record) {
     const entries = record?.library?.entries;
-    if (!Array.isArray(entries)) return record;
+    if (!Array.isArray(entries)) return partsAsChildren(record);
     const viewOnly = (e) => e?.substrate === 'maze' && viewOnlyKindOf(e) !== null;
-    if (!entries.some(viewOnly)) return record;
-    return {
+    if (!entries.some(viewOnly)) return partsAsChildren(record);
+    return partsAsChildren({
         ...record,
         library: {
             ...record.library,
             entries: entries.map((e) => (viewOnly(e) ? { ...e, payload: preF2PayloadOf(e.payload, e.entry_id) } : e)),
         },
-    };
+    });
 }
 
 /* ══════════════════════════════════════════════════════════════════════

@@ -21,6 +21,7 @@
 import {
     HAND_RULES_FIELD, HAND_RULE_BADGE, HAND_RULE_SIDES, HAND_RULE_UNUSED_BADGE, handRulesOf, keptResultOf, unverifiedText,
 } from './mazeHandRule.js';
+import { partsAsChildren } from './mazeRuleParts.js';
 
 /** ⛓ S1: the tool's label. */
 export const HAND_RULE_TOOL_LABEL = 'Hand rule';
@@ -108,7 +109,7 @@ const unstampedRule = ({ checked, ...rest }) => rest;
 export function handRuleDraftAt(payload, x, y) {
     if (payload?.level !== undefined) return { refusal: HAND_RULE_SEEDLING_REFUSAL };
     const existing = handRuleAt(payload, x, y);
-    if (existing) return { draft: structuredClone(unstampedRule(existing)), isNew: false };
+    if (existing) return { draft: partsAsChildren(structuredClone(unstampedRule(existing))), isNew: false }; // the form draws only `children`
     const covers = handRuleCoversAt(payload, x, y);
     if (covers.length === 0) {
         return { refusal: `no arrow trap, lava pull or rule gate at (${x},${y}): a hand rule covers one of those` };
@@ -119,10 +120,10 @@ export function handRuleDraftAt(payload, x, y) {
     };
 }
 
-/** ⛓ The payload with `handRule` saved (replacing the one with its id, else appended), its stamp dropped. */
+/** ⛓ The payload with `handRule` saved (replacing the one with its id, else appended), its stamp dropped, its And and Or parts under `children`. */
 export function withHandRule(payload, handRule) {
     const rules = handRulesOf(payload);
-    const clean = unstampedRule(structuredClone(handRule));
+    const clean = partsAsChildren(unstampedRule(structuredClone(handRule)));
     const at = rules.findIndex((h) => h?.id === clean.id);
     const next = at < 0 ? [...rules, clean] : rules.map((h, i) => (i === at ? clean : h));
     return { ...payload, [HAND_RULES_FIELD]: next };

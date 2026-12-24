@@ -195,7 +195,7 @@ function movesTo(model, state, region) {
  * from any node or exit node none, wherever it is: an action is performed from anywhere in its region. `{ok, hops}`,
  * or `{ok: false, text}` when the queue ends (or the player stands) in a region that is neither.
  */
-function wayIn(model, input, name) {
+export function wayIn(model, input, name) {
     const { at = null, startRegions = [] } = input ?? {};
     if (model.nodeIx.has(at) || model.exitIx?.has(at)) return { ok: true, hops: [] };
     if (at === null || !startRegions.includes(at)) {
