@@ -204,6 +204,7 @@ import './modules/tests/testCases/seedlingAtlasMazeTests.js';
 import './modules/tests/testCases/mazeObstacleEventTests.js';
 import './modules/tests/testCases/mazePanelPullTests.js';
 import './modules/tests/testCases/mazeWalkStartTests.js';
+import './modules/tests/testCases/mazeBlockWalkTests.js';
 import './modules/tests/testCases/mazeLeaveEndsWalkTests.js';
 import './modules/tests/testCases/mazeRecordLeftByPanelTests.js';
 import './modules/tests/testCases/mazePlaybackExitTests.js';
