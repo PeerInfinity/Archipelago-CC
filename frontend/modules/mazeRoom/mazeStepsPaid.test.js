@@ -624,6 +624,24 @@ describe('the hazards move once with every step, whoever makes it, and a walk is
             for (let i = 0; i < 40 && p.currentRegionId === 'H'; i++) c.step(); // it plans from there, with the hazard it knows by now
             expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['B', 1]);
         });
+        it('the Bot on the last cell of its way: it is told as well', async () => {
+            await watch('H');
+            const c = p.getPlaybackController();
+            c.walkTo({ kind: 'tile', x: 3, y: 2 });
+            c.step();
+            ambush();
+            c.step();
+            expect([now(), failed]).toEqual([caught, [p.message]]);
+        });
+        it('the check the queue wants, told on that step: it is answered done, and the exit behind it is walked from the arrival', async () => {
+            await watch('H', { mode: 'bot', queued: 'check', change: (all) => { withCheck(all.H, '3,2', 'Spot'); counted('H')(all); } });
+            for (let i = 0; i < 900 && at() !== 'H 2,2'; i++) await go(5);
+            ambush();
+            for (let i = 0; i < 900 && !hits.mock.calls.length; i++) await go(5);
+            expect([at(), p._mazeQueue.getEntries().map((e) => e.params?.trapped)]).toEqual(['H 1,2', [undefined, undefined, true]]);
+            await go(3000);
+            expect([p.currentRegionId, log.filter((l) => l.endsWith('done')), hits.mock.calls.length]).toEqual(['B', ['done', 'done'], 1]);
+        });
         it.each([['the Playback Bot', () => toExit().instant()], ['▶ of the panel', () => p._playByHand('instant')]])('%s on Instant stops there too', async (_who, walk) => {
             await watch('H');
             const step = p._visualizer._onStep;
@@ -653,6 +671,20 @@ describe('the hazards move once with every step, whoever makes it, and a walk is
             worlds.H.hazards.unshift(hazard('new', [{ x: 2, y: 2 }, { x: 3, y: 2 }], 2));
             for (let i = 0; i < 50 && !hits.mock.calls.length; i++) p._visualizer.step();
             expect([now().slice(0, 2), p._directExploreActive, p.message]).toEqual([['H 1,2', 1], false, 'Hazard-trapped — teleported to entrance.']);
+        });
+        it('an Explore, Reset Player on the way, and caught where its next leg ends: it is over, and nothing walks on', async () => {
+            await watch('H');
+            fog();
+            p._resolveButtonExploreTarget = () => ({ x: 3, y: 2 });
+            p._onExploreButtonClick();
+            p._visualizer.step();
+            p._resetPlayer();
+            expect([at(), p._directExploreActive]).toEqual(['H 1,2', true]);
+            const step = p._visualizer._onStep;
+            p._visualizer._onStep = (...a) => { if (at() === 'H 2,2') ambush(); step(...a); };
+            p._visualizer.step();
+            p._visualizer.step();
+            expect([now(), p._directExploreActive, p._visualizer.isWalking()]).toEqual([caught, false, false]);
         });
         it('a Bot block: the queue is answered once', async () => {
             await watch('H', { mode: 'bot' });

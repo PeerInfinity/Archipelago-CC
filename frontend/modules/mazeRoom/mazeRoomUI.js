@@ -5743,10 +5743,9 @@ export class MazeRoomUI {
         const trapped = this._walkTrapped;
         this._walkTrapped = false;
         if (!trapped || this._loadingRoom) return false; // the room it was in is gone
-        this._fireHazardTeleport(this._mazeQueue?.getEntries()[this._mazeQueue.cursor - 1]);
-        this._directExploreActive = false;
         const target = this._botWalkTarget;
-        this._botWalkTarget = null;
+        [this._botWalkTarget, this._directExploreActive] = [null, false]; // taken first: stopping the walker reports a change
+        this._fireHazardTeleport(this._mazeQueue?.getEntries()[this._mazeQueue.cursor - 1]);
         if (target) eventBus.publish(PLAYBACK_WALK_FAILED_EVENT, { substrate: 'maze', target, reason: this.message }, 'mazeRoom');
         return true;
     }
