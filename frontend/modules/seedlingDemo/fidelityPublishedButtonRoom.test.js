@@ -77,7 +77,7 @@ describe('BUTTONROOMCLEAR — the key', () => {
     it('ships ON, appended last, with a worker env name', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
         // ⛓ wave 65 (RESPONDERORDER) appended `responderStepAfterReaders` after it.
-        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak']);
+        expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(Object.keys(CONTACT_FIDELITY_DEFAULTS).indexOf(KEY) + 1)).toEqual(['responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_PUBLISHED_BUTTON_ROOM_SETTER');
     });
     it.skipIf(!!process.env.SEEDLING_PUBLISHED_BUTTON_ROOM_SETTER)('is ON in this process', () => {

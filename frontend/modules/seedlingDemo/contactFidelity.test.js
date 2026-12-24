@@ -483,7 +483,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity CEILINGFALL: a fall from the ceiling holds the hit timer — ON.
             fallHoldsHitTimer: true,
             // ⛓ fidelity ROCKLEAVE: a rock whose break a crossing or a death cuts is whole again — ON (as the game; three tapes' ledgers move).
-            rockLeftMidBreak: true });
+            rockLeftMidBreak: true,
+            // ⛓ fidelity TOTEMRESTART: a death after the Totem Boss wakes restarts in his arena — ON (as the game).
+            totemWakeRestart: true });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

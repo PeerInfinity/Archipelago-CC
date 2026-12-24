@@ -62,7 +62,7 @@ const passes = (stream) => {
 describe('fidelity GRENADECOUNT — the key', () => {
     it('ships ON, before `fallHoldsHitTimer`, and its env name is in the solver\'s table (sorted, unique)', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(globalThis.process?.env?.[ENV] !== '0');
-        expect(CONTACT_FIDELITY_KEYS.at(-3)).toBe(KEY);
+        expect(CONTACT_FIDELITY_KEYS.at(-4)).toBe(KEY);
         expect(SOLVER_ENV_NAMES).toContain(ENV);
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
         expect(new Set(SOLVER_ENV_NAMES).size).toBe(SOLVER_ENV_NAMES.length);
