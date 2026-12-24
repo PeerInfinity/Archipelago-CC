@@ -353,7 +353,7 @@ export function restamp(edited, original, given) {
     //   out. A field it was never given (`fogEnabled`, `manaEnabled`, one nobody knows) comes back from the document.
     const gatesMerged = ownsGates(original, edited);
     for (const [k, v] of Object.entries(original ?? {})) {
-        if (!(k in next) && !(given.has(k) && k !== NEVER_ERASED) && !(k === ENTRY_GATES && gatesMerged)) next[k] = v;
+        if (!(k in next) && !(given.has(k) && !NEVER_ERASED.includes(k)) && !(k === ENTRY_GATES && gatesMerged)) next[k] = v;
     }
     // ⛓⛓ CONTENT SETS PASS-3 — ENTRY GATES, MERGED. The plain capture (`serializeMazeWorld`) writes a world's `entry_gates`
     //   only when a placed one-way kind owns some, and then ALL of them. So a lab that was given the document's gates has
@@ -373,8 +373,12 @@ export function restamp(edited, original, given) {
 }
 
 const ENTRY_GATES = 'entry_gates';
-/** Which region of a level owns each cell: nothing in the lab erases it, but a room without exits inside is captured without it. */
-const NEVER_ERASED = 'shared_world';
+/**
+ * Fields nothing in the lab shows or erases, so one missing from the save was not erased: which region of a level owns each
+ * cell (a room without exits inside is captured without it), and where the room is entered (another room pasted over this
+ * one in the lab's list of rooms brings its own, or none).
+ */
+const NEVER_ERASED = Object.freeze(['shared_world', 'arrival']);
 
 /**
  * ⛓ The fields the lab was given of a room: what the capture of the door that opened it writes. The keys don't depend on

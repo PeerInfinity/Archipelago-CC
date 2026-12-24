@@ -5,11 +5,14 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { rectCopy, rectPasteOps } from '../procgenCore/editCore.js';
+import { emptyMazeOverlay } from './mazeAtlasDerivation.js';
 import { EDIT_DOORS, lostUnedited, visitRoom } from './mazeEditDoors.fixture.js';
 import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
 import { labRoundTrip } from './mazeLoadedRoomDoor.js';
 import { clone, handRoom, presetRooms } from './mazePressWalk.fixture.js';
 import { fieldsGiven, mazeRegionRoundTrip, restamp } from './mazeRegionRoundTrip.js';
+import { createMazeSetAdapter, createSetSession } from './mazeSetAdapter.js';
 
 const [PANEL, EDITOR] = Object.keys(EDIT_DOORS);
 const ROOM = handRoom(['##########', 'P........X', '#........#', '#........#', '#........#', '##########']);
@@ -123,6 +126,23 @@ describe('what the lab never got comes back', () => {
         }
         // a room with exits inside is handed over with it, and captured without it once the last of them is gone
         expect(restamp(clone(ROOM), room, new Set(Object.keys(room))).shared_world).toEqual(shared);
+    });
+
+    /** ⛔ MUTANT: `arrival` is not in `NEVER_ERASED`. */
+    it('where the room is entered, when another room is pasted over it in the lab', () => {
+        const room = { ...ROOM, arrival: 'zone' };
+        const other = handRoom(['##########', 'P........X', '#..#.....#', '#........#', '#........#', '##########']);
+        for (const [door, opts] of Object.entries(EDIT_DOORS)) {
+            const ctx = { regionId: 'r', payload: room, ...opts };
+            const { record } = mazeRegionRoundTrip.open(ctx, opts).session;
+            const adapter = createMazeSetAdapter();
+            const set = createSetSession(adapter, { library: record, overlay: emptyMazeOverlay() });
+            did(set, [{ op: 'add-room', payload: other, name: 'other' }]);
+            did(set, [rectPasteOps(adapter, set.record(), rectCopy(adapter, set.record(), { x: 1, y: 0, w: 1, h: 1 }), 0, 0)]);
+            const { payload } = mazeRegionRoundTrip.savePayload(set.record(), ctx);
+            expect(payload.tiles[2 * payload.width + 3], door).toBe(1);
+            expect(payload.arrival, door).toBe('zone');
+        }
     });
 
     /** ⛔ MUTANT: the capture's refusal is let through, or counts as "everything was given". */
