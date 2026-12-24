@@ -576,6 +576,39 @@ describe('the hazards move once with every step, whoever makes it, and a walk is
         }
     });
 
+    // ⚖ the maintainer (f278af1c): "I want the hazards to start consistently no matter how the room was entered."
+    it.each([['Reset Player', () => p._resetPlayer()], ['the bar\'s ↺ Reset', () => p._onPlaybackResetClick()]])('%s puts the hazards at their start too, and the next walk is planned with them there', async (_what, reset) => {
+        for (const loop of [true, false]) {
+            for (const n of [0, 3]) { // from the entrance itself, after a wait, or from further on
+                await watch('H', { loop });
+                const c = toExit();
+                for (let i = 0; i < n; i++) c.step();
+                c.stop();
+                if (!n) press('_');
+                reset();
+                expect([at(), worlds.H.hazards.map((h) => h.phase)]).toEqual(['H 1,2', [0, 0]]);
+                await BY['the Playback Bot, by steps']();
+                expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', 7, 0]);
+            }
+        }
+    });
+    it.each([['off', false], ['on', true]])('Reset Player during a walk that has only waited so far, Loop mode %s: it waits anew', async (_what, loop) => {
+        await watch('H', { loop, change: (all) => {
+            for (const y of [0, 1, 3, 4]) setTile(all.H, 2, y, y === 1 ? 0 : TILE_WALL);
+            all.H.hazards.unshift(hazard('door', [{ x: 2, y: 1 }, { x: 2, y: 2 }]));
+            counted('H')(all);
+        } });
+        const c = toExit();
+        c.step();
+        c.stop();
+        expect([at(), turns()]).toEqual(['H 1,2', 1]);
+        p._resetPlayer();
+        p._visualizer.step();
+        expect([at(), turns()]).toEqual(['H 1,2', 1]);
+        for (let i = 0; i < 20 && p.currentRegionId === 'H'; i++) p._visualizer.step();
+        expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['B', 0]);
+    });
+
     // no plan leads there: a hazard that appears once the walk is planned
     describe('a walk that is caught all the same', () => {
         const ambush = () => { worlds.H.hazards.unshift(hazard('new', [{ x: 3, y: 2 }, { x: 3, y: 1 }], 2)); worlds.H.hazards[0].phase = 1; };

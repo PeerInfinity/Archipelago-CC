@@ -2810,6 +2810,7 @@ export class MazeRoomUI {
         this._takeChestNames(region);
         if (spot) this.state.player_pos = { x: spot.x, y: spot.y };
         this.currentRegionId = region;
+        this._startHazardsOver(); // before the walk that goes on is planned
         const goOn = walkerStartsOver ? this._startWalkerOver() : this._restartWalker(region !== from);
         if (region !== from) {
             this.apis?.dispatcher?.publish?.('user:regionMove',
@@ -5726,6 +5727,13 @@ export class MazeRoomUI {
         return !hasAnyValidMoveAgainstHazards(this.world, hazards, pos);
     }
 
+    /** The player goes back in this room: the hazards stand at their start, and no plan made before that fits them. */
+    _startHazardsOver() {
+        if (!this.world?.hazards?.length) return;
+        resetHazards(this.world.hazards);
+        this._hazardsMovedByHand = true;
+    }
+
     /**
      * A walker's step ended in a trap (`onStep` saw it): the player goes back, once the step's check and crossing are told, and
      * whoever drives the walk hears that it is over. A plan goes round the hazards, so this takes a cell no plan looks beyond.
@@ -5774,8 +5782,7 @@ export class MazeRoomUI {
         }
         this._visualizer?.stop?.();
         this.state.player_pos = { x: tile.x, y: tile.y };
-        resetHazards(this.world.hazards);
-        this._hazardsMovedByHand = true; // the player may stand where they stood, but a walk's plan is over
+        this._startHazardsOver();
         if (entry) setTrapped(entry, true);
         if (!this._replayDriver && !this._loopsReplay) this._clearPendingEntries({ keepRunning: true });
         this.message = 'Hazard-trapped — teleported to entrance.';
