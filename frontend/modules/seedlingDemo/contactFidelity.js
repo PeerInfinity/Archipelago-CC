@@ -2720,9 +2720,9 @@ export const CONTACT_FIDELITY = {
      * MOVES 5 committed tapes, ledgers only (`pulserHits`: L38's through a seal piece, `r5-shaft` through the totem part's
      * lump). Needs `pulserPublishLag` (ON by default);
      * composes with `deadFrameResponderStep` and both `responderStepAfterReaders` arms. `SEEDLING_PULSER_DEAD_FRAME_UPDATE=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ⛓ ON by default (⚖ the maintainer 2026-12-23: "Turn it on"); `0` is the old OFF arm.
      */
-    pulserDeadFrameUpdate: false,
+    pulserDeadFrameUpdate: true,
     /**
      * ⛓ fidelity DEADFRAME2 D2 (wave 69) — A BLOCK ON A FALLROCK'S BUTTON DROPS THE ROCK IN ITS OWN FRAME (wave 66's
      * residue: "a block on a FallRock's Button … the model reads it at the tick's end").
