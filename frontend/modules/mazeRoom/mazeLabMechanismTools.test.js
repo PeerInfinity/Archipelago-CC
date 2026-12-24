@@ -194,7 +194,7 @@ describe('what the selects offer', () => {
         const w = fresh();
         const before = labels(gateChoicesOf(w));
         click(w, armed('mechLock', { item: 'Shield', side: 'W' }), 4, 2);
-        expect(labels(gateChoicesOf(w)).filter((l) => !before.includes(l))).toEqual(['lock_1']);
+        expect(labels(gateChoicesOf(w)).filter((l) => !before.includes(l))).toEqual(['one-sided lock (lock_1)']);
     });
 });
 

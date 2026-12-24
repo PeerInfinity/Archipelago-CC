@@ -49,6 +49,8 @@ import {
     validateWorldForDownload, worldAdapterFns,
 } from '../procgenCore/worldSetAdapter.js';
 import { slotName } from './mazeLibraryEntry.js';
+import { nameWithId } from './mazeLabNames.js';
+import { DEFAULT_ITEMS } from '../shared/procgen/library.js';
 import { drawWorld, plainView } from './mazeRoomRender.js';
 import { drawRoomExtras } from './mazeLabExtras.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
@@ -456,7 +458,7 @@ export function mazeSetBindings({
              *  name, imported rather than re-spelled: it is the id the capture
              *  path mints, and a rename there must reach this list. */
             options: (cell) => (cell.payload?.items ?? []).map((it, i) => ({
-                value: String(i), label: `${it.id ?? slotName(i)} @(${it.x},${it.y})`,
+                value: String(i), label: `${nameWithId({ ...DEFAULT_ITEMS, ...cell.payload.itemLib }, it.id ?? slotName(i))} @(${it.x},${it.y})`,
             })),
             emptyWhy: '⛔ pick a SLOT first — `mark-location` names an `items[]` ORDINAL and '
                 + 'this entry carries none',
