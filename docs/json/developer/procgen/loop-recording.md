@@ -38,10 +38,19 @@ For a Bot block the checkbox appears only where the solver honors it (`loopState
 
 A maze level split into several regions is ONE block of the queue: one mode, one recording, one cost, one XP pool (⚖ the maintainer 2026-12-22, 9cbb9f2b, 6ade309b). `loops/levelBlocks.js` decides which regions those are: the substrate declares `loopSupport.oneBlockPerSharedWorld`, and all parts of a display group (`compositeMap.displayRegionOf`) name the same `shared_world`. Of the shipped substrates only the maze declares it; the real Seedling game keeps a block per part. A world without such levels has no groups (`NO_LEVELS`), and every key is the region's name as before.
 
-- **Names.** `loopState.levels()` is `{groups, keyOf, partsOf}`; `loopState.blockNameOf(region)` is the level's name for a part and the region itself otherwise. Block modes, recordings, costs (`CostDataManager.setRegionKeyOf`) and region XP (`gameState.setXpKeyOf`) are all kept under that name. Queue entries, the player's place, the Regions and the Exits panel keep the parts.
+- **Names.** `loopState.levels()` is `{groups, keyOf, poolKeyOf, partsOf, endsBlock}`; `loopState.blockNameOf(region)` is the level's name for a part and the region itself otherwise. Block modes, recordings, costs (`CostDataManager.setRegionKeyOf`) and region XP (`gameState.setXpKeyOf`) are all kept under that name. Queue entries, the player's place, the Regions and the Exits panel keep the parts.
 - **Inner moves.** A `regionMove` between two parts (`isInnerMove`) stays in its block and costs 0. Made by hand or by a replay it is marked done and the block goes on; if it is the queue's last entry, the queue is finished. A step over a line that the queue did not hold is allowed too, and nothing is added for it. Where the maze charges per tile (`manaEnabled`), the tile stepped onto costs what any tile of the level does.
 - **Checks and exits of any part** belong to the block: the player can be in another part when the queue comes to them.
 - **On Record**, a visit ends when the player leaves the level. A queue that ends with an inner move therefore saves nothing.
+
+### Subregions
+
+A substrate that declares `loopSupport.oneBlockPerDisplayRegion` also has one block per display region, but its parts are separate actions, not one place (⚖ the maintainer 2026-12-23, 94a2d9ae, 25ae679d). Only Action Nodes declares it. What differs from a level:
+
+- **Each part keeps its own cost and its own XP pool.** `levels().poolKeyOf(region)` is the part here, and the level's name for a level; costs and region XP are kept under it. `keyOf` names the block.
+- **The block's header shows a level only when its parts share one** (`loopState.getBlockXP(name)`, null here).
+- **Generate Costs folds only what shares a pool** (`foldTopology`), so no action loses its price.
+- **An entry can end the block.** Such a region is left by an action, not by a `regionMove`: `loopSupport.endsBlock(entry)` names it. The entry belongs to the block it ends, and the next entry of that region begins another one.
 
 ### Resolving a block's mode
 
