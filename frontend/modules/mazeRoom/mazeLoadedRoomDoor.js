@@ -193,12 +193,18 @@ export function keepChecks(next, loaded, regionId) {
     const [locks, ownLocks] = [next, loaded].map((p) => byKey(p.obstacles, cellOf));
     const [gates, ownGates] = [next, loaded].map((p) => byKey(p.entry_gates, gateOf));
     const [records, ownRecords] = [next, loaded].map((p) => new Map(Object.entries(p.obstacleLib ?? {})));
+    const [actions, ownActions] = [next, loaded].map((p) => new Map(Object.entries(p.action_lib ?? {})));
     const back = new Set();
     const covered = new Set();
     const put = (map, own, key, name) => {
         if (!own.has(key) || bytes(map.get(key)) === bytes(own.get(key))) return;
         map.set(key, own.get(key));
         back.add(name);
+    };
+    /** A lock's record, and the strikes it names: those alone, so an erased rock's strike stays away. */
+    const putRecord = (id, name) => {
+        put(records, ownRecords, id, name);
+        for (const action of ownRecords.get(id)?.struck_by ?? []) put(actions, ownActions, action, name);
     };
     let lab = null;
     for (const [cell, it] of ownItems) {
@@ -212,11 +218,11 @@ export function keepChecks(next, loaded, regionId) {
         const lock = ownLocks.get(cell);
         if (!lock) continue;
         put(locks, ownLocks, cell, name);
-        put(records, ownRecords, lock.id, name);
+        putRecord(lock.id, name);
         for (const [slot, gate] of ownGates) {
             if (cellOf(gate) !== cell) continue;
             put(gates, ownGates, slot, name);
-            put(records, ownRecords, gate.gate, name);
+            putRecord(gate.gate, name);
         }
     }
     const values = (map, own) => inOrderOf(map, own).map(([, v]) => v);
@@ -226,8 +232,7 @@ export function keepChecks(next, loaded, regionId) {
         ...(locks.size > 0 ? { obstacles: values(locks, ownLocks) } : {}),
         ...(gates.size > 0 ? { entry_gates: values(gates, ownGates) } : {}),
         ...(records.size > 0 ? { obstacleLib: Object.fromEntries(inOrderOf(records, ownRecords)) } : {}),
-        // ⛓ a lock that is struck names its strike's action
-        ...(back.size > 0 && loaded.action_lib ? { action_lib: { ...loaded.action_lib, ...next.action_lib } } : {}),
+        ...(actions.size > 0 ? { action_lib: Object.fromEntries(inOrderOf(actions, ownActions)) } : {}),
     };
     return { payload: correctSavedPayload(reseatThings(payload, regionId), loaded), back, covered };
 }
