@@ -291,6 +291,7 @@ describe('the lists beside the Item and Obstacle brushes (item 2)', () => {
         expect(doors.every((id) => id.startsWith('door_'))).toBe(true);
         expect(ids('item', w, 'victory')).toEqual(Object.keys(w.itemLib));
         expect(placesChoices('wall', w)).toBeNull();
+        expect(placesChoices('obstacle', w)).toContainEqual({ value: 'door_blue', label: 'Blue Door (door_blue)' });
     });
 
     it('a chosen entry the room on the screen does not have: the brush is back at its start; without a choice nothing changes', () => {

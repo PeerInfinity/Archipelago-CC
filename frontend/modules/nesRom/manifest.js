@@ -41,6 +41,7 @@ import { buildExitTable } from './exitTable.js';
 import { sharedWorldOwnerAt, sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
 import { otherPlayersItemId } from '../procgenCore/placedMazeItems.js';
 import { PLACE_PREFIX } from './rememberedPlaces.js';
+import { WorldRefusal } from './worldRefusal.js';
 
 export const SPEC_VERSION = '1.0';
 export const ID_TABLES = Object.freeze(['regions', 'locations', 'exits', 'entrances', 'items', 'gates']);
@@ -109,13 +110,13 @@ export function worldTokens(rooms, items, events = new Set()) {
         for (const id of world.buttons?.values() ?? []) {
             const token = world.buttonLib?.[id]?.holds;
             if (typeof token !== 'string' || token === '') continue;
-            if (Object.hasOwn(items, token)) throw new Error(`nesRom manifest: room ${room} button ${id} holds "${token}", which is also an AP item (not packed)`);
-            if (events.has(token)) throw new Error(`nesRom manifest: room ${room} button ${id} holds "${token}", which is also an event item (not packed)`);
+            if (Object.hasOwn(items, token)) throw new WorldRefusal(`room ${room} button ${id} holds "${token}", which is also an AP item (not packed)`);
+            if (events.has(token)) throw new WorldRefusal(`room ${room} button ${id} holds "${token}", which is also an event item (not packed)`);
             out.add(token);
         }
         for (const o of sidedOpeners(world)) out.add(openedToken(o.event));
         for (const { at, token } of struckButtons(world)) { // S20
-            if (Object.hasOwn(items, token) || events.has(token)) throw new Error(`nesRom manifest: room ${room} obstacle at ${at} activates "${token}", which is also an item (not packed)`);
+            if (Object.hasOwn(items, token) || events.has(token)) throw new WorldRefusal(`room ${room} obstacle at ${at} activates "${token}", which is also an item (not packed)`);
             out.add(token);
         }
     }
@@ -201,7 +202,7 @@ export function buildManifest(input, opts = {}) {
     const cells = new Map();
     for (const [room, world] of rooms) {
         for (const [pk, locName] of world.itemLocationNames ?? []) {
-            if (cells.has(locName)) throw new Error(`nesRom manifest: location ${locName} sits on two cells`);
+            if (cells.has(locName)) throw new WorldRefusal(`location ${locName} sits on two cells`);
             const [x, y] = pk.split(',').map(Number);
             cells.set(locName, { room, x, y, item: world.items.get(pk) });
         }
@@ -210,7 +211,7 @@ export function buildManifest(input, opts = {}) {
     const openerSet = new Set(openers.filter((n) => !cells.has(n)));
     const places = new Set([...rooms.values()].flatMap((world) => [...(world.places ?? [])]));
     for (const n of [...cells.keys(), ...Object.keys(items), ...Object.values(regions).flatMap((r) => (r.locations ?? []).map((l) => l.name))]) {
-        if (places.has(n)) throw new Error(`nesRom manifest: "${n}" is an AP name and the name of a remembered place`);
+        if (places.has(n)) throw new WorldRefusal(`"${n}" is an AP name and the name of a remembered place`);
     }
     const openerRoom = new Map(); // the world (its carrier) an opener check belongs to when AP names no region for it
     for (const [room, world] of rooms) for (const n of openEvents(new Map([[room, world]]))) if (!openerRoom.has(n)) openerRoom.set(n, room);
@@ -223,17 +224,17 @@ export function buildManifest(input, opts = {}) {
             // location with no AP id as before (topdown's "Chalice Home").
             if (openerSet.has(l.name)) { openerRoom.set(l.name, region); continue; } // S11: a check with no cell (below)
             if (!cell && (l.id === null || l.id === undefined)) continue;
-            if (!cell) throw new Error(`nesRom manifest: AP location ${l.name} (region ${region}) has no cell in any room`);
-            if (carrierOf(region) !== cell.room) throw new Error(`nesRom manifest: location ${l.name} is in region ${region} but on a cell of ${cell.room}`);
+            if (!cell) throw new WorldRefusal(`AP location ${l.name} (region ${region}) has no cell in any room`);
+            if (carrierOf(region) !== cell.room) throw new WorldRefusal(`location ${l.name} is in region ${region} but on a cell of ${cell.room}`);
             // S9: in a shared world the cell's owner (when it names one) is the location's region
             const owner = sharedWorldOwnerAt(rooms.get(cell.room), cell.x, cell.y);
-            if (owner !== null && owner !== region) throw new Error(`nesRom manifest: location ${l.name} is in region ${region} but on a cell ${owner} owns`);
+            if (owner !== null && owner !== region) throw new WorldRefusal(`location ${l.name} is in region ${region} but on a cell ${owner} owns`);
             cell.region = region;
             apLocations.set(l.name, { region, ap_id: l.id, item: l.item?.name ?? null, player: l.item?.player });
         }
     }
     for (const name of cells.keys()) {
-        if (!apLocations.has(name)) throw new Error(`nesRom manifest: cell location ${name} is not an AP location`);
+        if (!apLocations.has(name)) throw new WorldRefusal(`cell location ${name} is not an AP location`);
     }
     const locationTable = assignIds([...apLocations.keys(), ...openerSet], prev?.locations);
 
@@ -285,7 +286,7 @@ export function buildManifest(input, opts = {}) {
     let goalItem = 0;
     if (completion?.type === 'item_check') {
         goalItem = itemIds.get(completion.item) ?? 0;
-        if (!goalItem) throw new Error(`nesRom manifest: goal item ${completion.item} is not an AP item`);
+        if (!goalItem) throw new WorldRefusal(`goal item ${completion.item} is not an AP item`);
     }
 
     const exitByName = new Map(exitTable.exits.map((e) => [e.name, e]));
@@ -342,10 +343,10 @@ export function buildManifest(input, opts = {}) {
         const ap = apLocations.get(name);
         const own = ap.player === undefined || String(ap.player) === input.player;
         if (cell.item !== (own ? ap.item : otherPlayersItemId(ap.item))) {
-            throw new Error(`nesRom manifest: location ${name} holds ${ap.item} in AP but ${cell.item} on its cell`);
+            throw new WorldRefusal(`location ${name} holds ${ap.item} in AP but ${cell.item} on its cell`);
         }
         const vanilla = own ? itemIds.get(ap.item) : 0;
-        if (own && !vanilla) throw new Error(`nesRom manifest: location ${name}'s item ${ap.item} is not an AP item`);
+        if (own && !vanilla) throw new WorldRefusal(`location ${name}'s item ${ap.item} is not an AP item`);
         locationCells.set(name, { ...cell, room: cell.region ?? cell.room, id: ids.locations.get(name), vanillaItem: vanilla });
     }
     return { manifest, ids, exitTable, gatesByRoom, locationCells };

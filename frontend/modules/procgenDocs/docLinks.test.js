@@ -415,17 +415,18 @@ describe('the corpus census — printed, then pinned', () => {
          *   493 → 495  topdown-way-back (2026-12-23): architecture.md and substrate-registry.md → stepped-pipeline.md § Locks and ways back (doc 371 → 373)
          *   495 → 497  level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks (doc 373 → 375)
          *   497 → 498  visit-to-the-line1 (2026-12-23): loop-recording.md § The Record flow → § Level blocks (same-doc 54 → 55)
-         *   498 → 500  an-subregions1 (2026-12-23): action-nodes.md § Regions and exits and substrate-registry.md's `oneBlockPerDisplayRegion` → loop-recording.md § Subregions (doc 375 → 377)
-         *   500 → 501  an-reveal1 (2026-12-23): action-nodes.md → its own § Names a mystery keeps back (same-doc 55 → 56)
+         *   498 → 500  fidelity ROCKLEAVE (2026-12-23): README.md's row and seedling-bot.md's paragraph → seedling-original-game-bugs.md
+         *   500 → 502  an-subregions1 (2026-12-23): action-nodes.md § Regions and exits and substrate-registry.md's `oneBlockPerDisplayRegion` → loop-recording.md § Subregions (doc 377 → 379)
+         *   502 → 503  an-reveal1 (2026-12-23): action-nodes.md → its own § Names a mystery keeps back (same-doc 55 → 56)
          */
         expect(by).toEqual({
             'same-doc': 56,
-            doc: 377,
+            doc: 379,
             external: 24,
             repo: 44,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(501);
+        expect(CORPUS.length).toBe(503);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -463,8 +464,9 @@ describe('the corpus census — printed, then pinned', () => {
         //   369 → 371: recordings-exit-step1 (2026-12-23): maze.md's refused-entry paragraph and substrate-registry.md's `onStopped` → loop-recording.md § The Playback flow
         //   371 → 373: topdown-way-back (2026-12-23): architecture.md and substrate-registry.md → stepped-pipeline.md § Locks and ways back
         //   373 → 375: level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks
-        //   375 → 377: an-subregions1 (2026-12-23): action-nodes.md § Regions and exits and substrate-registry.md's `oneBlockPerDisplayRegion` → loop-recording.md § Subregions
-        expect(docs).toHaveLength(377);
+        //   375 → 377: fidelity ROCKLEAVE (2026-12-23): README.md's row and seedling-bot.md's paragraph → seedling-original-game-bugs.md
+        //   377 → 379: an-subregions1 (2026-12-23): action-nodes.md § Regions and exits and substrate-registry.md's `oneBlockPerDisplayRegion` → loop-recording.md § Subregions
+        expect(docs).toHaveLength(379);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);

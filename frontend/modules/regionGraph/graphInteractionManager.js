@@ -25,7 +25,9 @@ export class GraphInteractionManager {
 
   /**
    * ⛓ A panel layout run has SETTLED (layoutRun.js: its own `layoutstop`, after its last position change): save the
-   * positions, re-seat the location nodes, show "Layout complete", and place the player marker on the first layout.
+   * positions, re-seat the location nodes, show "Layout complete", and place the player marker (first layout) or
+   * re-seat it (every later one: it is a LOCKED node, so no layout moves it, and left behind it can lie on another
+   * region and take that region's taps).
    */
   onLayoutSettled() {
     this.ui.saveNodePositions();
@@ -44,6 +46,9 @@ export class GraphInteractionManager {
       if (snapshot) {
         this.ui.dataManager.onStateUpdate({ snapshot });
       }
+    } else if (this.ui.cy.getElementById('player').length) {
+      const region = this.ui.getCurrentPlayerLocation?.();
+      if (region) this.ui.updatePlayerLocation(region);
     }
   }
 

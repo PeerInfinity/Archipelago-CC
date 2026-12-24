@@ -31,7 +31,7 @@ const boxOf = (b, record, session, deps) => {
 };
 const setBox = (rooms) => {
     const record = { library: libraryOf(rooms), overlay: emptyMazeOverlay() };
-    return boxOf(mazeSetBindings({ rulesSchema }), record, { record: () => record, ops: () => [] }, {});
+    return { record, ...boxOf(mazeSetBindings({ rulesSchema }), record, { record: () => record, ops: () => [] }, {}) };
 };
 const aboutHandRules = (lines) => lines.filter((l) => l.includes('hand rule "'));
 
@@ -45,12 +45,12 @@ describe('REPORT\'s box and the hand rules of a set', () => {
     /** ⛔ MUTANT: the filter lets every note through. Its text was never put to the maintainer. */
     it('the note of a derived rule that asks for more than the room needs stays in the data', () => {
         const rooms = handRuleReportRooms();
-        const { report } = setBox(rooms);
+        const { record, report } = setBox(rooms);
         const row = { kind: 'derived_rule_stricter', region_id: 'x', message: 'not approved' };
         const b = mazeSetBindings({ rulesSchema });
         const with1 = { ...report, report: { ...report.report, maze_notes: [...report.report.maze_notes, row] } };
-        expect(b.reportRows(null, with1)).toEqual(b.reportRows(null, report));
-        expect(b.reportRows(null, with1).every((r) => r.severity === 'warn' && REPORT_NOTE_KINDS.includes(r.kind))).toBe(true);
+        expect(b.reportRows(record, with1)).toEqual(b.reportRows(record, report));
+        expect(b.reportRows(record, with1).every((r) => r.severity === 'warn' && REPORT_NOTE_KINDS.includes(r.kind))).toBe(true);
     });
 });
 

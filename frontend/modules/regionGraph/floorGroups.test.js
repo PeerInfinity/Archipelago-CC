@@ -54,6 +54,7 @@ vi.mock('../flashPanel/atlases/seedling.json', async () => ({ default: (await im
 await import('../flashPanel/flashSeedlingLibrary.js');
 const { GraphDataManager } = await import('./graphDataManager.js');
 const { LayoutControlsManager, isDirectionSettingKey } = await import('./layoutControlsManager.js');
+const { GraphInteractionManager } = await import('./graphInteractionManager.js');
 const { MapLookLayer } = await import('./mapLookLayer.js');
 const { isRegionGroupNode, SUB_REGION_VIEW_SCHEMA } = await import('./subRegionGroups.js');
 const { FloorBoxLayer, FLOOR_BOX_CLASS } = await import('./floorBoxLayer.js');
@@ -394,6 +395,9 @@ describe('⛓ 6. the boxes: an overlay every reader skips', () => {
         const seated = [];
         ui.getCurrentPlayerLocation = () => region;
         ui.updatePlayerLocation = (r) => seated.push(r);
+        ui.saveNodePositions = () => {};
+        ui.dataManager = { reseatLocationNodes() {} };
+        ui.onLayoutSettled = () => new GraphInteractionManager(ui).onLayoutSettled(); // the one re-seat, for every layout
         const report = lcm.runDirectionLayout({ animate: false });
         expect(lcm.directionLayoutInputs().nodes.some((n) => n.id === 'player')).toBe(false);
         expect(report.blockOverlaps).toBe(0);

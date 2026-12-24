@@ -16346,6 +16346,34 @@ function leanForecastReplay(deferred, { forecast, chasers, spitForecast, grenade
     }
 }
 
+/**
+ * ⛓ fidelity PULSERFORECAST — **A STRIKE WHOSE WALK STOPS OUT OF REACH IS NO STRIKE** (`STRIKE_WALK_REACH`, OFF).
+ *
+ * `deriveStrike` asks the press's reach of the cell's CENTRE, but a walk has arrived anywhere within `DEFAULT_TOLERANCE`
+ * of it, and the live press (`pressReadyAt`) asks the player's own point. A body whose edge is just inside reach of the
+ * centre can be just outside reach of where the walk stops: the press is never ready, and the next tick derives the same
+ * strike again. Measured on L39 (`spinner@224,112`, from `l39shaft-solver-step66`'s t300 with `pulserForecastPulse`
+ * ON): 15.72 px from the centre, 16.0044 px from the player, 455 strikes planned, 0 landings, refused at the bound.
+ *
+ * ON: the previewed walk's last sample (the player's own point when it has none) must be within the press's reach of
+ * the body's forecast rect at the landing, in the bounded pass, its walk loop and the continuation. The walk is the one
+ * the pass already previewed (`walkTo`). With `STRIKE_ETA_FLOOR` ON a pair refused here takes none of the forty.
+ * Not asked here: the approach's strikes (`deriveApproach` asks `pressReadyAt` of the states it reaches) and the fight's;
+ * the escape fallback is kept only after this test. ⚠ The drive may step around a disc and stop elsewhere in the
+ * tolerance than its preview did; that is not caught. ⚠ The body is its forecast row at the LANDING, as `opportunityAt`
+ * reads it, while the live press asks the body's rect at the press tick, two rows earlier: a body still moving into
+ * reach can be out of reach when the press is asked. That was so before this switch, and it does not change it.
+ *
+ * ⚖ the maintainer 2026-12-23: *"Yes, add it switched OFF"*. `SEEDLING_STRIKE_WALK_REACH=1` / `withStrikeWalkReach`.
+ */
+export const STRIKE_WALK_REACH = { enabled: globalThis.process?.env?.SEEDLING_STRIKE_WALK_REACH === '1' };
+export const STRIKE_WALK_REACH_DEFAULT = false;
+
+/** Run `fn` with `STRIKE_WALK_REACH` set to `enabled`, restoring the previous value. */
+export function withStrikeWalkReach(enabled, fn) {
+    return withSwitch(STRIKE_WALK_REACH, enabled, fn);
+}
+
 /** ⛓ hammer-phase P1: exported for `pressKillCost.test.js` (one derivation, ON against OFF). */
 export function deriveStrike(run, bodyId, contacts, notBefore = 0, { continuation = false, strikeFor = null } = {}) {
     const index = (run.entities('spinnerBodies') ?? []).findIndex((b) => b.id === bodyId);
@@ -16520,6 +16548,24 @@ export function deriveStrike(run, bodyId, contacts, notBefore = 0, { continuatio
      */
     const inReach = (c, mine) => !Number.isFinite(mine.x) || !Number.isFinite(mine.y) || !Number.isFinite(mine.right)
         || !Number.isFinite(mine.bottom) || distanceRectPoint(c.x, c.y, mine) <= press.reach;
+    /** ⛓ fidelity PULSERFORECAST — the cells `STRIKE_WALK_REACH` refused, each named once (empty OFF), and the pairs. */
+    const rejected = [];
+    const farCells = new Set();
+    let farSkipped = 0;
+    const walkEndsFar = (known, i, c, mine) => {
+        if (!STRIKE_WALK_REACH.enabled) return false;
+        const end = known.walk.samples.at(-1) ?? run.state;
+        const reach = distanceRectPoint(end.x, end.y, mine);
+        if (reach <= press.reach) return false;
+        farSkipped += 1;
+        if (!farCells.has(c)) {
+            farCells.add(c);
+            rejected.push({ option: `strike (${c.x},${c.y}) at +${i}`,
+                why: `the walk ENDS out of reach: it stops at (${end.x.toFixed(2)},${end.y.toFixed(2)}), `
+                    + `${reach.toFixed(2)} px from the body at the landing, and the press reaches ${press.reach}` });
+        }
+        return true;
+    };
     const measuredPair = (i, c, mine) => {
         const known = walks.get(c);
         if (known !== undefined && walkRefuses(known, i)) {
@@ -16538,7 +16584,7 @@ export function deriveStrike(run, bodyId, contacts, notBefore = 0, { continuatio
             scanned += 1;
             if (walkRefuses(walkTo(c), i)) { etaSkipped += 1; return false; }
         }
-        return true;
+        return !(walks.has(c) && walkEndsFar(walks.get(c), i, c, mine));
     };
     /**
      * ⛓ hammer-phase BW — THE STAND'S BOMB (`PRESS_KILL_BOMBS`, OFF ⇒ never asked). Once per cell per derivation (the
@@ -16582,7 +16628,6 @@ export function deriveStrike(run, bodyId, contacts, notBefore = 0, { continuatio
         }
         if (opportunities.length >= STRIKE_CANDIDATES) { stoppedAt = i; break; }
     }
-    const rejected = [];
     for (const o of opportunities) {
         // `previewWalk` returns the samples `drive` would spend getting there.
         const { walk, unsafe, shake, death } = walkTo(o.cell);
@@ -16618,6 +16663,8 @@ export function deriveStrike(run, bodyId, contacts, notBefore = 0, { continuatio
                     + `names ${unsafe.d.sources.map((x) => `${x.kind}:${x.id}`).join(', ')}` });
             continue;
         }
+        // ⛓ fidelity PULSERFORECAST (`STRIKE_WALK_REACH`, OFF ⇒ false): a pair past the preview budget is first asked here
+        if (walkEndsFar(walks.get(o.cell), o.i, o.cell, forecast[o.i + 1][index])) continue;
         const waitHit = dwellUnsafeAt(o.cell, eta, o.i);
         if (waitHit !== null) {
             dwelt += 1;
@@ -16704,6 +16751,7 @@ export function deriveStrike(run, bodyId, contacts, notBefore = 0, { continuatio
             }
             const { walk, eta, unsafe } = walkTo(c);
             if (walk.truncated || unsafe || eta > i - 1) continue;
+            if (walkEndsFar(walks.get(c), i, c, mine)) continue;
             if (dwellUnsafeAt(c, eta, i) !== null) { dwelt += 1; continue; }
             // ⛓ hammer-phase BW — the stand against the lobber, as in the bounded pass
             if (bombs && standBlastAt(c, walk, i) !== null) {
@@ -16754,6 +16802,7 @@ export function deriveStrike(run, bodyId, contacts, notBefore = 0, { continuatio
         unreachable,
         truncated: opportunities.length >= STRIKE_CANDIDATES,
         ...(measured ? { scanned, etaSkipped, capSkipped } : {}),
+        ...(STRIKE_WALK_REACH.enabled ? { farSkipped } : {}),
         horizon,
         ...(HAMMER_ESCAPE.enabled ? { escaped } : {}),
         ...(bombs ? { bombed } : {}),

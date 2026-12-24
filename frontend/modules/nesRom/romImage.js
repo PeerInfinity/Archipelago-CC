@@ -34,6 +34,7 @@ import {
 } from './apHeader.js';
 import { SPEC_VERSION } from './manifest.js';
 import { sha256, toHex } from './hash.js';
+import { WorldRefusal } from './worldRefusal.js';
 
 /** The engine layouts this converter knows. A gitlink bump to an engine with any other
  *  value is refused by name until this table (and the converter) learn it. */
@@ -93,7 +94,10 @@ export const KNOWN_ENGINE_LAYOUTS = Object.freeze({
     // 0.16.0 (S22, ⚖ the maintainer 2026-12-23): STARTING ITEMS: header 0x33 and the list after the item table, given only
     // when no host answers; a strike in a room with many runs is faster. Data format 7 still. A 0.15.0 release ignores the
     // list without a word: refused.
-    engine_version: ['0.16.0'],
+    // 0.17.0 (S23, ⚖ the maintainer 2026-12-23 "A: the whole world"): data format 8, 128 KiB of PRG: the data in up to 11 banks
+    // of 8 KiB, a room's bank and art set (palettes, metatiles) shown when it loads, the menu's when it opens. The mirror's
+    // counts are written when they change. A 0.16.0 release reads data format 7 from one bank: refused.
+    engine_version: ['0.17.0'],
     mapper: [4],
 });
 
@@ -166,10 +170,10 @@ export function buildRomImage({ engine, layout, rules, art, player = '1', packOp
     if (!art) throw new Error(`${who}: no art sources ({ font, frames }: scripts/nesrom/nesArt.mjs)`);
     const packed = packWorld(rules, { engineFeatures: layout.features, ...packOpts, art, player });
     const slotMax = num(layout.data_slot.max_size);
-    if (packed.bytes.length > slotMax) throw new Error(`${who}: the world packs to ${packed.bytes.length} bytes; the data slot holds ${slotMax}`);
+    if (packed.bytes.length > slotMax) throw new WorldRefusal(`this world is too big for an NES ROM: it takes ${packed.bytes.length} bytes (at most ${slotMax})`);
     const headerLayout = headerLayoutOf(layout);
     const mailbox = mailboxLayout(headerCounts(packed.manifest), headerLayout);
-    if (mailbox.total > num(layout.mailbox.max_size)) throw new Error(`${who}: mailbox ${mailbox.total} bytes over the layout's ${layout.mailbox.max_size}`);
+    if (mailbox.total > num(layout.mailbox.max_size)) throw new WorldRefusal(`this world has too many checks and locks for an NES ROM: their lists take ${mailbox.total} bytes (at most ${num(layout.mailbox.max_size)})`);
     const header = buildHeader(packed.manifest, headerLayout);
 
     const bytes = Uint8Array.from(eng);

@@ -21,9 +21,10 @@
  *   2. `renderLook`: 16×16 pixels as NES colour indices (`TRANSPARENT` where a frame is see-through).
  *   3. `flatColourMap` / `quantise`: the nearest NES master colour by CIE76 (below).
  *   4. `allocatePalettes`: greedy background and sprite sub-palettes around one shared backdrop colour.
- *      A world that does not fit is REFUSED with the numbers; no colour is ever dropped.
+ *      S23: one set of them for the whole world when it holds every look, else as few ART SETS as hold each room's looks
+ *      and the pause menu's (`artSets`). A room that does not fit by itself is REFUSED with the numbers; no colour is ever dropped.
  *   5. `writeChr`: 2bpp tiles, deduplicated (tile 0 is always the blank tile), and the metatile table:
- *      four tile indices (TL, TR, BL, BR) and a sub-palette per look.
+ *      four tile indices (TL, TR, BL, BR) and a sub-palette per look, one table a set, the tiles shared.
  *
  * ── The NES palette ────────────────────────────────────────────────────────
  * `NES_MASTER_RGB` is the 64-entry NTSC table the emulator renders with (jsnes 3.1.0,
@@ -57,8 +58,10 @@ import { getItemRenderHints } from '../shared/procgen/library.js';
 import { isOtherPlayersItemId, OTHER_PLAYERS_ITEM_LOOK, OTHER_PLAYERS_ITEM_MARK } from '../procgenCore/placedMazeItems.js';
 import { BG_PALETTE_BYTES, CHR_TILE_BYTES, METATILE_ENTRY_BYTES, PALETTE_BYTES } from './dataFormat.js';
 import { ROOM_LIMIT } from './features.js';
+import { WorldRefusal } from './worldRefusal.js';
 
-export class NesArtError extends Error {
+/** Looks the NES cannot show: a world refusal (a caller's mistake or a broken font is a plain Error). */
+export class NesArtError extends WorldRefusal {
     constructor(message, details = null) {
         super(message);
         this.name = 'NesArtError';
@@ -120,7 +123,7 @@ export function parseCssColour(text, where = 'colour') {
         const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
         return [f(0), f(8), f(4)].map((v) => Math.round(v * 255));
     }
-    throw new NesArtError(`nesRom chr: ${where} "${text}" is not a colour this converter reads (#rgb, #rrggbb, hsl())`);
+    throw new NesArtError(`${where} "${text}" is not a colour this converter reads (#rgb, #rrggbb, hsl())`);
 }
 
 export function rgbOfNes(index) {
@@ -170,7 +173,7 @@ export function flatColourMap(colours) {
     const rgbs = new Map();
     for (const c of colours) { const rgb = parseCssColour(c); rgbs.set(hexRgb(rgb), rgb); }
     if (rgbs.size > NES_CANDIDATES.length) {
-        throw new NesArtError(`nesRom chr: the looks name ${rgbs.size} distinct flat colours; the NES has ${NES_CANDIDATES.length} to give`);
+        throw new NesArtError(`the looks name ${rgbs.size} distinct flat colours; the NES has ${NES_CANDIDATES.length} to give`);
     }
     const pairs = [];
     for (const [hex, rgb] of rgbs) for (const i of NES_CANDIDATES) pairs.push([cie76(rgb, rgbOfNes(i)), hex, i]);
@@ -187,7 +190,7 @@ export function flatColourMap(colours) {
 }
 const flatOf = (map, css, where) => {
     const v = map.get(hexRgb(parseCssColour(css, where)));
-    if (v === undefined) throw new NesArtError(`nesRom chr: ${where}: colour ${css} was not quantised with the others`);
+    if (v === undefined) throw new Error(`nesRom chr: ${where}: colour ${css} was not quantised with the others`);
     return v;
 };
 
@@ -289,7 +292,7 @@ export function lookRecipes(input, built, frames = null) {
     for (const f of FIXED_LOOKS) {
         const art = frames?.thing?.get(f.thing);
         const row = MAZE_ART_KEYS[f.thing];
-        if (!row) throw new NesArtError(`nesRom chr: MAZE_ART_KEYS has no "${f.thing}"`);
+        if (!row) throw new Error(`nesRom chr: MAZE_ART_KEYS has no "${f.thing}"`);
         const colour = COLORS[row.colors[0]];
         fixed[f.name] = add(art ? artRecipe(f.layer, art.key, art.frame, f.name)
             : colourRecipe(f.layer, colour, null, f.name), f.name);
@@ -522,12 +525,12 @@ export const LETTER_Y = 0;
 export function glyphInk(font, ch, where = 'letter') {
     const code = ch.codePointAt(0);
     if (code < FONT_CELL.first || code > FONT_CELL.last) {
-        throw new NesArtError(`nesRom chr: ${where} "${ch}" is not in SeedlingFont.png (printable ASCII only)`);
+        throw new NesArtError(`${where} "${ch}" is not in SeedlingFont.png (printable ASCII only)`);
     }
     const i = code - FONT_CELL.first;
     const cx = (i % FONT_CELL.cols) * FONT_CELL.w, cy = Math.floor(i / FONT_CELL.cols) * FONT_CELL.h;
     if (!font || cx + FONT_CELL.w > font.width || cy + FONT_CELL.h > font.height) {
-        throw new NesArtError(`nesRom chr: the font sheet (${font?.width}×${font?.height}) has no cell for "${ch}"`);
+        throw new Error(`nesRom chr: the font sheet (${font?.width}×${font?.height}) has no cell for "${ch}"`);
     }
     const ink = [];
     for (let y = 0; y < FONT_CELL.h; y++) {
@@ -569,7 +572,7 @@ export function renderLook(recipe, font, flat, tickColour = null, basePixels = n
     const px = renderLookBase(recipe, font, flat);
     if (recipe.tick) {
         // the painter's tick is COLORS.wall: here the wall look's own NES colour (the backdrop), so art walls agree too
-        if (tickColour === null) throw new NesArtError(`nesRom chr: ${recipe.what}: no wall colour for the facing tick`);
+        if (tickColour === null) throw new Error(`nesRom chr: ${recipe.what}: no wall colour for the facing tick`);
         for (const [x, y] of facingTickPixels(recipe.tick)) px[y * LOOK_PX + x] = tickColour;
     }
     return px;
@@ -676,7 +679,7 @@ function packSets(layer, entries) {
         const slots = MAX_SUB_PALETTES * SUB_PALETTE_COLOURS;
         const lines = misfits.map((e) => `${lookName(e.look)} {${e.set.map(hexNes).join(', ')}}`);
         throw new NesArtError(
-            `nesRom chr: the ${layer} looks do not fit the NES palettes: ${entries.length} looks need `
+            `the ${layer} looks do not fit the NES palettes: ${entries.length} looks need `
             + `${distinct.size} distinct colours (${layer === 'sprite' ? 'colour 0 of a sprite is see-through' : 'besides the backdrop'}); ${MAX_SUB_PALETTES} sub-palettes × `
             + `${SUB_PALETTE_COLOURS} = ${slots} slots, and every look's colours must share one sub-palette. `
             + `Did not fit (${misfits.length}): ${lines.join('; ')}`,
@@ -696,7 +699,7 @@ function packSets(layer, entries) {
 export function allocatePalettes(looks, wallLookId) {
     const wall = looks.find((l) => l.id === wallLookId);
     const backdrop = dominant(wall?.pixels ?? []);
-    if (backdrop === null) throw new NesArtError('nesRom chr: the wall look has no opaque pixel to give the backdrop');
+    if (backdrop === null) throw new Error('nesRom chr: the wall look has no opaque pixel to give the backdrop');
     const setOf = (l, dropBackdrop) => [...new Set([...l.pixels].filter((c) => c !== TRANSPARENT && !(dropBackdrop && c === backdrop)))]
         .sort((a, b) => a - b);
     const bg = packSets('background', looks.filter((l) => l.layer === 'bg').map((look) => ({ look, set: setOf(look, true) })));
@@ -733,22 +736,23 @@ export function tileBytes(idx8x8) {
     return out;
 }
 
+const newTiles = () => { const blank = new Uint8Array(CHR_TILE_BYTES); return { tiles: [blank], tileIndex: new Map([[blank.join(','), 0]]) }; };
+
 /**
  * @returns {{ chr: Uint8Array (tiles × 16), tileCount, metatiles: Uint8Array (looks × 5) }}
  * Tile 0 is the blank tile (every pixel colour 0); the engine fills the screen with it.
  */
-export function writeChr(looks, pal) {
-    const tiles = [new Uint8Array(CHR_TILE_BYTES)];
-    const tileIndex = new Map([[tiles[0].join(','), 0]]);
+export function writeChr(looks, pal, { tiles, tileIndex } = newTiles()) {
     const metatiles = new Uint8Array(looks.length * METATILE_ENTRY_BYTES);
     looks.forEach((look, i) => {
-        const sub = pal.subOf.get(look.id) ?? 0;
+        if (!pal.subOf.has(look.id)) return; // v8: not in this art set: never drawn with it
+        const sub = pal.subOf.get(look.id);
         const palette = look.layer === 'bg' ? pal.bg[sub] ?? [] : pal.sprite[sub] ?? [];
         const idxOf = (c) => {
             if (c === TRANSPARENT) return 0;
             if (look.layer === 'bg' && c === pal.backdrop) return 0;
             const k = palette.indexOf(c);
-            if (k < 0) throw new NesArtError(`nesRom chr: ${lookName(look)}: colour ${hexNes(c)} is not in its sub-palette ${sub}`);
+            if (k < 0) throw new Error(`nesRom chr: ${lookName(look)}: colour ${hexNes(c)} is not in its sub-palette ${sub}`);
             return k + 1;
         };
         [[0, 0], [8, 0], [0, 8], [8, 8]].forEach(([ox, oy], q) => {
@@ -759,7 +763,7 @@ export function writeChr(looks, pal) {
             let t = tileIndex.get(k);
             if (t === undefined) {
                 t = tiles.length;
-                if (t >= MAX_TILES) throw new NesArtError(`nesRom chr: the looks need more than ${MAX_TILES} distinct 8×8 tiles (one pattern table)`);
+                if (t >= MAX_TILES) throw new NesArtError(`the looks need more than ${MAX_TILES} distinct 8×8 tiles (one pattern table)`);
                 tiles.push(bytes);
                 tileIndex.set(k, t);
             }
@@ -788,14 +792,14 @@ export function checkSpriteBudget(cells) {
     const perLine = (MAX_SPRITES_PER_LINE - 2) / 2, perRoom = (MAX_SPRITES - 4) / 4;
     const bad = [];
     for (const [room, list] of cells) {
-        if (list.length > perRoom) bad.push(`${room}: ${list.length} location sprites (at most ${perRoom} beside the player: ${MAX_SPRITES} sprites, 4 per look)`);
+        if (list.length > perRoom) bad.push(`room ${room} has ${list.length} checks, and the NES can show ${perRoom} in one room besides the player`);
         const rows = new Map();
         for (const c of list) rows.set(c.y, (rows.get(c.y) ?? 0) + 1);
         for (const [y, n] of [...rows].sort((a, b) => a[0] - b[0])) {
-            if (n > perLine) bad.push(`${room} row ${y}: ${n} location sprites on one line (at most ${perLine} beside the player: ${MAX_SPRITES_PER_LINE} per scanline, 2 per look)`);
+            if (n > perLine) bad.push(`room ${room} has ${n} checks on the same row (row ${y}), and the NES can show ${perLine} on one row besides the player`);
         }
     }
-    if (bad.length) throw new NesArtError(`nesRom chr: the NES cannot show every location sprite: ${bad.join('; ')}`, { bad });
+    if (bad.length) throw new NesArtError(bad.join('; '), { bad });
 }
 
 // ── the room height limit (S3d) and the pause menu (S6) ────────────────
@@ -809,7 +813,7 @@ export const ROOM_MAX_HEIGHT = ROOM_LIMIT.side;
 /** Refuses, by name, a room taller than ROOM_MAX_HEIGHT. @param rooms `Map<room, {height}>` */
 export function checkRoomHeight(rooms) {
     const bad = [...rooms].filter(([, w]) => w.height > ROOM_MAX_HEIGHT).map(([name, w]) => `${name}: ${w.height} cells tall`);
-    if (bad.length) throw new NesArtError(`nesRom chr: a room is too tall for the NES (at most ${ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
+    if (bad.length) throw new NesArtError(`a room is too tall for the NES (at most ${ROOM_MAX_HEIGHT} cells tall): ${bad.join('; ')}`, { bad });
 }
 
 /**
@@ -834,7 +838,7 @@ export function checkMenuCapacity(itemLook, names = null, actionCount = 0) {
     if (actionCount > 0) {
         const rows = Math.ceil(actionCount / MENU_PER_ROW) + 1 + Math.ceil(ids.length / MENU_PER_ROW);
         if (rows > MENU_ROWS) {
-            throw new NesArtError(`nesRom chr: the pause menu cannot show this world's actions and items: ${actionCount} actions `
+            throw new NesArtError(`the pause menu cannot show this world's actions and items: ${actionCount} actions `
                 + `(${Math.ceil(actionCount / MENU_PER_ROW)} rows) + Wait (1 row) + ${ids.length} items with a look `
                 + `(${Math.ceil(ids.length / MENU_PER_ROW)} rows) = ${rows} rows, the menu has ${MENU_ROWS}`, { rows, menuRows: MENU_ROWS });
         }
@@ -842,7 +846,7 @@ export function checkMenuCapacity(itemLook, names = null, actionCount = 0) {
     }
     if (ids.length > MENU_SLOTS) {
         const over = ids.slice(MENU_SLOTS).map((id) => names?.get(id) ?? `item ${id}`);
-        throw new NesArtError(`nesRom chr: the pause menu cannot show every item kind: ${ids.length} items have a look, `
+        throw new NesArtError(`the pause menu cannot show every item kind: ${ids.length} items have a look, `
             + `the menu has ${MENU_SLOTS} slots. Would not show (${over.length}): ${over.join(', ')}`, { items: ids.length, slots: MENU_SLOTS });
     }
 }
@@ -850,11 +854,57 @@ export function checkMenuCapacity(itemLook, names = null, actionCount = 0) {
 // ── all together ─────────────────────────────────────────────────────────
 
 /**
+ * v8, THE ART SETS: the looks each room can show, and those of the pause menu, packed first-fit (most looks first) into as
+ * few sets of 4 + 4 sub-palettes as hold them. The engine takes a room's set when it draws it, and the menu's when it opens.
+ * @returns {{ sets: [{ ids: Set<lookId>, palettes }], setOf: Map<room, index>, menuSet: number }}
+ */
+export function artSets(r, input, built) {
+    const carrierOf = (n) => input.carrier?.get(n) ?? n;
+    const every = [...Object.values(r.fixed), ...r.facingLook];
+    const need = new Map([...input.rooms.keys()].map((n) => [n, new Set(every)]));
+    for (const m of [r.gateLook, r.laneLook, r.pullLook]) for (const [k, id] of m) need.get(k.slice(0, k.indexOf('|'))).add(id);
+    for (const [n, w] of input.rooms) {
+        for (const kind of w.blocks?.values() ?? []) need.get(n).add((w.blockLib ? blockLook(w, kind) : 'walk') === 'walk' ? r.blockLooks.walk : r.blockLooks.struck);
+        if (w.buttons?.size) for (const k of ['up', 'down']) need.get(n).add(r.blockLooks[k]);
+    }
+    for (const c of built.locationCells.values()) need.get(carrierOf(c.room)).add(r.locationLook[c.id]);
+    const MENU = Symbol('menu');
+    need.set(MENU, new Set([r.fixed.wall, ...r.itemLook, r.waitLook, r.markerLook]));
+    for (const ids of need.values()) ids.delete(0);
+    const palettesOf = (ids) => allocatePalettes(r.looks.filter((l) => ids.has(l.id)), r.fixed.wall);
+    try { // one set for everything, as before v8, whenever it holds
+        const ids = new Set(r.looks.map((l) => l.id));
+        return { sets: [{ ids, palettes: palettesOf(ids) }], setOf: new Map([...input.rooms.keys()].map((n) => [n, 0])), menuSet: 0 };
+    } catch (e) { if (!(e instanceof NesArtError)) throw e; }
+    const sets = [], setOf = new Map();
+    for (const [who, ids] of [...need].sort((a, b) => b[1].size - a[1].size)) {
+        const at = sets.findIndex((s) => {
+            const all = new Set([...s.ids, ...ids]);
+            if (all.size === s.ids.size) return true;
+            try { s.palettes = palettesOf(all); } catch (e) { if (e instanceof NesArtError) return false; throw e; }
+            s.ids = all;
+            return true;
+        });
+        if (at < 0) {
+            try { sets.push({ ids, palettes: palettesOf(ids) }); } catch (e) { // one room alone does not fit: say which
+                if (!(e instanceof NesArtError)) throw e;
+                const where = who === MENU ? 'the pause menu' : `room ${who}`;
+                throw new NesArtError(`${where}: ${e.message}`, { ...e.details, room: who === MENU ? null : who });
+            }
+        }
+        setOf.set(who, at < 0 ? sets.length - 1 : at);
+    }
+    const menuSet = setOf.get(MENU);
+    setOf.delete(MENU);
+    return { sets, setOf, menuSet };
+}
+
+/**
  * The art of a read world: `{ looks, fixed, gateLook, itemLook, locationLook, palettes, chr, tileCount, metatiles, report }`.
  * `sources` = `{ font: {width, height, rgba}, frames }` (`scripts/nesrom/nesArt.mjs`).
  */
 export function buildArt(input, built, sources) {
-    if (!sources?.font?.rgba) throw new NesArtError('nesRom chr: no font: pass sources.font, SeedlingFont.png decoded ({width, height, rgba})');
+    if (!sources?.font?.rgba) throw new Error('nesRom chr: no font: pass sources.font, SeedlingFont.png decoded ({width, height, rgba})');
     const r = lookRecipes(input, built, sources.frames ?? null);
     const located = new Map();
     for (const cell of built.locationCells.values()) {
@@ -866,7 +916,7 @@ export function buildArt(input, built, sources) {
     checkRoomHeight(input.rooms);
     const actionCount = new Set([...input.rooms.values()].flatMap((w) => (hasItemActions(w) ? Object.keys(w.actionLib) : []))).size;
     checkMenuCapacity(r.itemLook, new Map(built.manifest.items.map((it) => [it.id, it.name])), actionCount);
-    if (r.looks.length > 255) throw new NesArtError(`nesRom chr: ${r.looks.length} looks, over 255 (a look id is one byte)`);
+    if (r.looks.length > 255) throw new NesArtError(`${r.looks.length} looks, over 255 (a look id is one byte)`);
     const shapeColours = r.looks.some((l) => l.source === 'shape') ? [COLORS.floor, COLORS.blockEdge] : [];
     const flat = flatColourMap([...r.looks.filter((l) => (l.source === 'colour' || l.source === 'glyph' || l.source === 'shape' || l.source === 'mark') && !l.hashed).map((l) => l.colour), ...shapeColours,
         ...(r.looks.some((l) => l.trap && l.source === 'lane') ? [COLORS.button] : []),
@@ -876,14 +926,19 @@ export function buildArt(input, built, sources) {
     }
     const wallColour = dominant(r.looks[r.fixed.wall - 1].pixels);
     for (const look of r.looks) if (look.tick) look.pixels = renderLook(look, sources.font, flat, wallColour);
-    const palettes = allocatePalettes(r.looks, r.fixed.wall);
-    Object.assign(palettes, lanePalettes(palettes.bytes)); // S15
-    const { chr, tileCount, metatiles } = writeChr(r.looks, palettes);
+    const { sets, setOf, menuSet } = artSets(r, input, built);
+    const shared = newTiles();
+    let chr, tileCount;
+    for (const s of sets) {
+        Object.assign(s.palettes, lanePalettes(s.palettes.bytes)); // S15
+        ({ chr, tileCount, metatiles: s.metatiles } = writeChr(r.looks, s.palettes, shared));
+    }
+    const { palettes, metatiles } = sets[0];
     const report = r.looks.map((l) => ({
         id: l.id, what: l.what, layer: l.layer, source: l.source,
         ...(l.source === 'art' ? { art_key: l.artKey } : { colour: l.colour, letter: l.letter, ...(l.hashed ? { hashed: true } : {}) }),
         nes_colours: [...new Set(l.pixels)].filter((c) => c !== TRANSPARENT).sort((a, b) => a - b),
-        sub_palette: palettes.subOf.get(l.id) ?? 0, uses: l.uses.length,
+        sub_palette: (sets.find((s) => s.ids.has(l.id)) ?? sets[0]).palettes.subOf.get(l.id) ?? 0, uses: l.uses.length,
     }));
-    return { ...r, flat, palettes, chr, tileCount, metatiles, report };
+    return { ...r, flat, sets, setOf, menuSet, palettes, chr, tileCount, metatiles, report };
 }

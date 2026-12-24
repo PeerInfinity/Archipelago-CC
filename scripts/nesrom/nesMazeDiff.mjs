@@ -46,7 +46,7 @@ import {
     engineMenuMove, enginePad, enginePlayable, gateOpen, IN_WAIT, NO_FACING, RS_EXIT_PENDING,
 } from '../../frontend/modules/nesRom/packedStepper.js';
 import { ruleItemCounts, OP_AND, OP_HAS, OP_OR, OP_TRUE } from '../../frontend/modules/nesRom/ruleBytecode.js';
-import { KIND_GATE, NO_CELL } from '../../frontend/modules/nesRom/dataFormat.js';
+import { KIND_GATE, NO_CELL, roomRecordAt } from '../../frontend/modules/nesRom/dataFormat.js';
 import { createApnesHost, MB as MBF } from '../../frontend/modules/nesRom/apnesHost.js';
 import { entranceName } from '../../frontend/modules/nesRom/exitTable.js';
 import { mazeSpawn } from '../../frontend/modules/mazeRoom/mazeArrival.js';
@@ -121,11 +121,10 @@ export const MUTANTS = {
     },
 };
 
-/** The walls bitmap offset of room `id` (1-based), read from the packed room table. */
+/** Where in the data room `id`'s (1-based) walls bitmap is. */
 function readWallsOffset(bytes, id) {
-    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const offRooms = dv.getUint16(22, true);
-    return dv.getUint16(offRooms + (id - 1) * 8 + 4, true);
+    const r = roomRecordAt(bytes, id);
+    return r.table(r.at + 4);
 }
 
 export function mulberry32(seed) {

@@ -1301,7 +1301,7 @@ async function testMazeLabAuthoredExitAndGate(tc) {
     };
     if (!await openRoom(GATE_ROOM)) return tc.getOverallResult();
     arm('gate');
-    tc.reportCondition('the gate select offers door_red', pickSelect('gate', 'door_red'));
+    tc.reportCondition('the gate select offers door_red, with its name', pickSelect('gate', 'Red Door (door_red)'));
     for (const dir of approaches) {
       const ops = S()?.openRoomOps ?? 0;
       pickSelect('gateDir', `entering this cell moving ${dir}`);

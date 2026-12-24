@@ -133,7 +133,7 @@ describe('the converter', () => {
         }
     });
 
-    it('a world with a trap has a second background palette that differs in the lanes\' dots alone; one without has none', () => {
+    it('a world with a trap has a second background palette that differs in the lanes\' dots alone; without one the two are the same', () => {
         const t = unpackWorld(pack(FIX.mixed_arms).bytes);
         const armed = t.art.armedPalettes, silent = t.art.palettes;
         expect(armed).toHaveLength(16);
@@ -145,7 +145,7 @@ describe('the converter', () => {
         delete p.traps;
         delete p.trapLib;
         const plain = unpackWorld(pack(bare).bytes);
-        expect(plain.art.armedPalettes).toBeNull();
+        expect(plain.art.armedPalettes).toEqual(plain.art.palettes.slice(0, 16));
         expect(plain.rooms.some((r) => laneCells(r).size > 0)).toBe(false);
         expect(packS9(bare).bytes).toEqual(pack(bare).bytes); // the engine's new feature changes no other world
     });

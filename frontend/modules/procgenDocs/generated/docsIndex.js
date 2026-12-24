@@ -22,12 +22,12 @@ const frz = (v) => {
 
 export const DOCS_INDEX = frz({
     "counts": {
-        "docs": 33,
-        "headings": 1412,
+        "docs": 34,
+        "headings": 1414,
         "indexHeadings": 2,
-        "lines": 38383,
+        "lines": 38427,
         "pages": 4,
-        "words": 636819
+        "words": 638079
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -244,7 +244,7 @@ export const DOCS_INDEX = frz({
             "file": "maze-lab.md",
             "h1": "The Maze Lab Page",
             "headings": 27,
-            "lines": 511,
+            "lines": 513,
             "links": [
                 "architecture.md",
                 "editing-core.md",
@@ -256,7 +256,7 @@ export const DOCS_INDEX = frz({
                 "stepped-pipeline.md"
             ],
             "path": "docs/json/developer/procgen/maze-lab.md",
-            "words": 17249
+            "words": 17473
         },
         {
             "description": "Sphere growth is the primary procgen driver: instead of growing a world and then discovering its progression structure, it **plans the progression first** — which items belong to which sphere — and then grows a world guaranteed to realise that plan. The plan doubles as a verification oracle, so every generated world ships with a proof that its progression matches the intent.",
@@ -377,17 +377,28 @@ export const DOCS_INDEX = frz({
             "file": "seedling-bot.md",
             "h1": "The Seedling Real-Game Bot",
             "headings": 40,
-            "lines": 972,
+            "lines": 975,
             "links": [
                 "architecture.md",
                 "flash.md",
                 "maze.md",
                 "seedling-bot-log.md",
                 "seedling-editor.md",
+                "seedling-original-game-bugs.md",
                 "seedling-solve-progress.md"
             ],
             "path": "docs/json/developer/procgen/seedling-bot.md",
-            "words": 60000
+            "words": 60292
+        },
+        {
+            "description": "Defects found in Seedling's own source, which the JavaScript model copies on purpose so that it stays the game: what happens, why, what it does to a randomizer, and what a fix in the game would be. **Nothing on this page is fixed.** Changing the game's code needs the maintainer's yes.",
+            "file": "seedling-original-game-bugs.md",
+            "h1": "Bugs in the Original Seedling Game",
+            "headings": 2,
+            "lines": 39,
+            "links": [],
+            "path": "docs/json/developer/procgen/seedling-original-game-bugs.md",
+            "words": 744
         },
         {
             "description": "The Seedling solver reaches the simulation through a single run object and a set of imported helpers.",
