@@ -419,18 +419,13 @@ describe('a world whose steps cost mana in Loop mode only', () => {
         press('E');
         expect(steps()).toEqual(['7 M']);
     });
-    it('the NES view plays the room: no step is paid, and Loops gives no block to the walker', async () => {
+    it.each([['with its ROM', {}], ['without one: Build ROM is at work, or the build failed', null]])('the NES view plays the room, %s: steps cost there too, and Loops gives its blocks to the walker', async (_how, session) => {
         await begin('M', { change });
         expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([true, 'delegation']);
-        nes({});
-        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([false, null]);
-        nes(null); // Build ROM is at work, or the build failed
-        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([false, null]);
-        p._viewSync = Promise.resolve(); // the view is being switched, and has no ROM yet: it can still fall back to JS
+        nes(session);
         expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([true, 'delegation']);
-        nes({}); // it has its ROM
-        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([false, null]);
-        p._viewSync = null;
+        setLoopMode(false);
+        expect(p._shouldDeductMazeMana()).toBe(false);
     });
     it('without a maze panel Loops gives no block to the walker', async () => {
         await begin('M', { change });
@@ -439,32 +434,61 @@ describe('a world whose steps cost mana in Loop mode only', () => {
         expect(ls.regionSolver('M')).toBe(null);
     });
 
-    /** A Bot block's walk, three steps in, when the NES view stands. */
-    async function romTakesTheRoom(session, more = {}) {
-        await begin('M', { mode: 'bot', change, ...more });
+    it.each([['mana in Loop mode only', change], ['`manaEnabled`', null]])('the NES view comes up under a Bot block, in a world with %s: the walk goes on, and the block stays the walker\'s', async (_what, how) => {
+        await begin('M', { mode: 'bot', change: how });
         for (let i = 0; i < 400 && pays.length < 2; i++) await go(10);
         const entered = vi.fn();
         bus.subscribe('loopState:manualEntered', entered);
-        nes(session);
+        nes({});
         p._nesViewStands();
-        return entered;
-    }
-    it.each([['the ROM takes the room', {}], ['the build failed']])('%s under a Bot block (`_handQueueWalkToPlayer`): the walk ends, and the block is the player\'s', async (_how, session = null) => {
-        const entered = await romTakesTheRoom(session);
-        const paid = steps();
-        await go(5000);
-        expect([p._loopsDrivenAction, p._visualizer.isRunning(), steps(), p.currentRegionId]).toEqual([null, false, paid, 'M']);
-        expect(entered.mock.calls.map(([d]) => d)).toEqual([{ regionName: 'M', expectedNextRegion: 'B', manualRegion: true }]);
-        expect(ls.livePlayRegion()).toBe('M');
-        // the player leaves by the exit the queue wants: it goes on with the next block
-        move({ sourceRegion: 'M', targetRegion: 'B', exitName: 'to B' });
-        await go(100);
-        expect(ls._queuePausedUntilReset).toBeFalsy();
-        expect(ls.currentAction?.sourceRegion ?? 'done').not.toBe('M');
+        expect([!!p._loopsDrivenAction, p._visualizer.isRunning(), entered.mock.calls]).toEqual([true, true, []]);
     });
-    it('in a world with `manaEnabled` the walk is not ended there', async () => {
-        await romTakesTheRoom({}, { change: null });
-        expect(!!p._loopsDrivenAction).toBe(true);
+});
+
+/** `_payRomStep`: a step the ROM made in M, on 2,2 (a tile), then onto 4,2 (the check). */
+describe('a step of the ROM', () => {
+    const WORLD = {
+        'mana in both modes': null,
+        'mana in Loop mode only': (all) => { for (const w of Object.values(all)) { delete w.manaEnabled; w.loopModeMana = true; } },
+        'no mana': (all) => { for (const w of Object.values(all)) delete w.manaEnabled; },
+    };
+    const PAID = ['7 M', '11 M'];
+    const rom = (pressing) => { p._nesView = { session: { drive: { pressing } }, destroy() {}, endWalk() {} }; };
+    const make = () => [{ x: 2, y: 2 }, { x: 4, y: 2 }].map((c) => p._payRomStep({ kind: 'step', region: 'M', ...c, moved: true }));
+    afterEach(() => { if (p) p._nesView = null; });
+
+    it.each([
+        // Loop mode on: by hand and by the Playback Bot in the block the player plays, a Bot block; off: by hand, by the bot
+        ['mana in both modes', PAID, PAID, PAID, PAID, []],
+        ['mana in Loop mode only', PAID, PAID, PAID, [], []],
+        ['no mana', [], [], [], [], []],
+    ])('in a world with %s', async (world, hand, walker, block, handOff, walkerOff) => {
+        const got = [];
+        for (const [mode, pressing, loop] of [['manual', false, true], ['manual', true, true], ['bot', true, true], ['manual', false, false], ['manual', true, false]]) {
+            await begin('M', { change: WORLD[world], mode, loop });
+            pays.length = 0;
+            const driven = p._loopsDrivenAction != null;
+            rom(pressing);
+            expect(make()).toEqual(Array(2).fill({ newLoop: false, fromLoop: driven }));
+            got.push(steps());
+            p._nesView = null;
+        }
+        expect(got).toEqual([hand, walker, block, handOff, walkerOff]);
+    });
+    it('a wait or a turn on the check\'s cell, and a step onto a check that is given, cost a tile', async () => {
+        await begin('M');
+        rom(false);
+        p._payRomStep({ kind: 'step', region: 'M', x: 4, y: 2, moved: false });
+        checked.add('Spot');
+        p.externalCheckedLocations = new Set(checked);
+        p._payRomStep({ kind: 'step', region: 'M', x: 4, y: 2, moved: true });
+        expect(steps()).toEqual(['7 M', '7 M']);
+    });
+    it.each([['by hand', false], ['by a walk', true]])('the last mana onto a check, %s: a new loop, the ROM tells the check, and only the walker takes it for done', async (_who, pressing) => {
+        await begin('M', { mana: 5 });
+        rom(pressing);
+        expect(p._payRomStep({ kind: 'step', region: 'M', x: 4, y: 2, moved: true })).toEqual({ newLoop: true, fromLoop: false });
+        expect([steps(), loops(), [...checked], p._visualizer._checkedLocations.has('Spot')]).toEqual([['11 M'], 1, [], pressing]);
     });
 });
 

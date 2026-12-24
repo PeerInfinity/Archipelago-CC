@@ -1055,7 +1055,6 @@ export class MazeRoomUI {
      */
     _nesViewStands() {
         const v = this._visualizer;
-        this._handQueueWalkToPlayer();
         if (this._replayDriver) {
             const refused = this._replayRefused;
             this._stopReplay();
@@ -1068,20 +1067,6 @@ export class MazeRoomUI {
             else this._endDirectExplore();
         }
         if (!this._loopsDrivenAction && v?.startedBy() !== 'bot' && (v?.isRunning() || v?.isWaiting())) v.endWalk();
-    }
-
-    /**
-     * The NES view stays, with its ROM or after a failed build, in a room whose steps cost mana in Loop mode, under a walk of
-     * the Loops queue: the walk ends here, and the block is the player's (Loops would not have begun the walk there). In a world without
-     * `loopModeMana` the walk goes on, on the ROM.
-     */
-    _handQueueWalkToPlayer() {
-        if (!this._loopsDrivenAction || !this.world?.loopModeMana || this._stepsCostHere()) return;
-        this._directExploreActive = false;
-        this._clearPendingEntries();
-        this._clearLoopsDrivenTracking();
-        this._visualizer?.endWalk();
-        eventBus?.publish?.('loops:substrateActionCompleted', { completed: false, toPlayer: true }, 'mazeRoom');
     }
 
     /** ⛓ S21: the ROM's room was not the one shown here (the player played on the pad): panel and walker have it now. */
@@ -1846,24 +1831,12 @@ export class MazeRoomUI {
 
     /**
      * Do this room's steps cost mana now, in some kind of play? With `loopModeMana` (the Seedling playthrough maze; ⚖ the
-     * maintainer 2026-12-23, bf71e608-f61e-48cc-999f-2f3be28f16e5) only while the game state says that Loop mode is on, and
-     * where `_stepsCostHere` agrees.
+     * maintainer 2026-12-23, bf71e608-f61e-48cc-999f-2f3be28f16e5) only while the game state says that Loop mode is on.
      */
     _roomCostsMana() {
         if (this.world?.manaEnabled) return true;
-        if (!this.world?.loopModeMana || !this._stepsCostHere()) return false;
+        if (!this.world?.loopModeMana) return false;
         try { return getGameStateSingleton().isLoopModeActive === true; } catch { return false; }
-    }
-
-    /**
-     * Do steps cost mana here, in a world with `loopModeMana`? The one answer to that: the payment above asks it, and Loops
-     * through the controller, before it gives a Bot block to the walker. Not in the NES view: the ROM's steps are free, and while
-     * Build ROM is at work or has failed, no walk could go on there. But yes while the view is still being switched and has no
-     * ROM yet: a world the ROM cannot hold falls back to JS, and the walk goes on there; else `_nesViewStands` ends it.
-     */
-    _stepsCostHere() {
-        const v = this._nesView;
-        return !v || (!v.session && this._viewSync !== null);
     }
 
     _getCostDataManager() {
@@ -1903,6 +1876,22 @@ export class MazeRoomUI {
             this._tellPaidCheck({ world, regionId: region, oldPos: before.player_pos, newPos: after.player_pos, checked, fromLoop });
         }
         return newLoop;
+    }
+
+    /**
+     * A step the ROM made (`nesMazeSession`, `payStep`), paid as a key's or, while a walk presses, as a walker's: with Loop mode
+     * off that one is free. The ROM tells the check itself, also when a new loop began.
+     * @returns {{ newLoop: boolean, fromLoop: boolean }} `fromLoop`: the Loops queue walks
+     */
+    _payRomStep({ region, x, y, moved }) {
+        const fromLoop = this._loopsDrivenAction != null;
+        const walked = this._nesView?.session?.drive?.pressing === true;
+        if (this.externalInventory === null || (walked && !fromLoop && !this._loopModeOn())) return { newLoop: false, fromLoop };
+        const check = moved ? this._openCheckAt({ x, y }) : null;
+        const newLoop = this._payStep({ region, check });
+        // the walker takes it for done from now on, as after its own step (`_tellPaidCheck`)
+        if (newLoop && check && walked) this._visualizer?._checkedLocations.add(check);
+        return { newLoop, fromLoop };
     }
 
     /** The open check on this cell, by name, or null. */
@@ -2327,6 +2316,8 @@ export class MazeRoomUI {
                     // ⛓ S19: where a new ROM puts the player, and where its Reset does
                     getPlace: () => this._playersPlace(),
                     getResetPlace: () => this._resetSpot(),
+                    payStep: (step) => this._payRomStep(step),
+                    mayCross: (move) => (this._crossGate()?.(move) ?? true) === true,
                     onCollected: (name) => this._visualizer?.noteHeldEvent?.(name),
                     onBuilt: () => this._visualizer?.consoleBuilt?.(),
                     isWalked: () => this._walkUnderWay() || !!this._replayDriver || !!this._visualizer?.isPlayingRom?.(),
@@ -3182,8 +3173,6 @@ export class MazeRoomUI {
                 replayActions: (actions, opts) => this._replaySavedActions(actions, opts),
                 // optional slot: can a visit be recorded now? Not while the NES view plays the room.
                 canRecord: () => !this._nesView,
-                // optional slot: asked for a region with `loopModeMana` only
-                stepsCostHere: () => this._stepsCostHere(),
                 // X1: optional slot — lets a collect-policy-driven bot
                 // find detour targets without knowing it drives a maze.
                 listUncollectedConsumables: () => this.listUncollectedConsumables(),
