@@ -414,15 +414,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   491 → 493  recordings-exit-step1 (2026-12-23): maze.md's refused-entry paragraph and substrate-registry.md's `onStopped` → loop-recording.md § The Playback flow (doc 369 → 371)
          *   493 → 495  topdown-way-back (2026-12-23): architecture.md and substrate-registry.md → stepped-pipeline.md § Locks and ways back (doc 371 → 373)
          *   495 → 497  level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks (doc 373 → 375)
+         *   497 → 499  fidelity ROCKLEAVE (2026-12-23): README.md's row and seedling-bot.md's paragraph → seedling-original-game-bugs.md
          */
         expect(by).toEqual({
             'same-doc': 54,
-            doc: 375,
+            doc: 377,
             external: 24,
             repo: 44,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(497);
+        expect(CORPUS.length).toBe(499);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -460,7 +461,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   369 → 371: recordings-exit-step1 (2026-12-23): maze.md's refused-entry paragraph and substrate-registry.md's `onStopped` → loop-recording.md § The Playback flow
         //   371 → 373: topdown-way-back (2026-12-23): architecture.md and substrate-registry.md → stepped-pipeline.md § Locks and ways back
         //   373 → 375: level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks
-        expect(docs).toHaveLength(375);
+        //   375 → 377: fidelity ROCKLEAVE (2026-12-23): README.md's row and seedling-bot.md's paragraph → seedling-original-game-bugs.md
+        expect(docs).toHaveLength(377);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);

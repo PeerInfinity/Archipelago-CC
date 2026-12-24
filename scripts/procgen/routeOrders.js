@@ -35,6 +35,7 @@
 
 import { RESTART_TARGET, deriveLegs, eventPrerequisites, eventCrossingsOnPath, gameStateEventsOf, regionOfLocation,
     regionPathHops } from './surveyRoute.js';
+import { gameStatePlaceNames } from '../../frontend/modules/procgenCore/eventRoute.js';
 import { RESTART_WARP } from '../../frontend/modules/procgenCore/restartWarp.js';
 import { DEFAULT_LOOKAHEAD, grabOnTheWay, rankCandidates, rankLookahead } from '../../frontend/modules/procgenCore/routeChooser.js';
 import { detectBidirectionalMode } from '../../frontend/modules/shared/bidirectionalDetector.js';
@@ -58,11 +59,11 @@ export function lookaheadDepthOf(mods) {
 
 /**
  * The bot's queue rows, from a sphere log's entries (`{type, sphere_index, player_data}`): every `state_update`'s
- * `sphere_locations`, in listed order, minus the slot's game-state events. `goal` (the completion condition's item,
+ * `sphere_locations`, in listed order, minus every place of the slot's game-state events (`gameStatePlaceNames`, as the bot's queue). `goal` (the completion condition's item,
  * `goalItemOf`) marks the row that holds it.
  */
 export function rowsOfSphereLog(entries, regions, playerId = '1', goal = null) {
-    const events = new Set(gameStateEventsOf(regions).map((e) => e.name));
+    const events = gameStatePlaceNames(regions);
     const locs = new Map();
     for (const reg of Object.values(regions)) for (const l of reg.locations ?? []) locs.set(l.name, l);
     const rows = [];
