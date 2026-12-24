@@ -32,6 +32,8 @@
   "loop": { "mana": 100 },
   "stats": { "strength": { "name": "Strength" }, "knowledge": { "name": "Knowledge" } },
   "resources": { "gold": { "name": "Gold" }, "bread": { "name": "Bread" } },
+  "regions": { "village": { "name": "the village" } },
+  "travel": { "start": "village", "exits": [] },
   "boons": {
     "strength-boost": { "name": "Strength Boost", "count": 1, "gives": { "stats": { "strength": 1 }, "mana": 0 },
       "src": "an1-boost-mana" },
@@ -43,25 +45,25 @@
   "nodes": {
     "start": { "name": "Start", "kind": "start", "time": 0, "limit": 1 },
     "do-chores": { "name": "Do Chores", "kind": "action", "time": 5, "limit": 2,
-      "results": { "resources": { "gold": 3 } }, "after": [["start"]], "src": "do-chores-change" },
+      "results": { "resources": { "gold": 3 } }, "after": [["start"]], "src": "do-chores-change", "region": "village" },
     "train": { "name": "Train", "kind": "action", "time": 20, "limit": 1,
-      "results": { "stats": { "strength": 1 } }, "after": [["start"]] },
+      "results": { "stats": { "strength": 1 } }, "after": [["start"]], "region": "village" },
     "read-the-notice": { "name": "Read the Notice", "kind": "action", "time": 10, "limit": 1,
-      "results": { "stats": { "knowledge": 1 } }, "after": [["start"]] },
+      "results": { "stats": { "knowledge": 1 } }, "after": [["start"]], "region": "village" },
     "eat-bread": { "name": "Eat Bread", "kind": "use", "time": 0, "limit": 1,
       "requires": { "resources": { "bread": 1 } },
-      "results": { "resources": { "bread": -1 }, "mana": 30 }, "after": [["start"]] },
+      "results": { "resources": { "bread": -1 }, "mana": 30 }, "after": [["start"]], "region": "village" },
     "buy-bread": { "name": "Buy Bread", "kind": "action", "time": 5, "limit": 1,
       "requires": { "resources": { "gold": 5 } },
-      "results": { "resources": { "gold": -5, "bread": 1 } }, "after": [["do-chores"]] },
+      "results": { "resources": { "gold": -5, "bread": 1 } }, "after": [["do-chores"]], "region": "village" },
     "bribe-the-guard": { "name": "Bribe the Guard", "kind": "action", "time": 5, "limit": 1,
       "requires": { "resources": { "gold": 5 } },
-      "results": { "resources": { "gold": -5 } }, "after": [["do-chores"]] },
+      "results": { "resources": { "gold": -5 } }, "after": [["do-chores"]], "region": "village" },
     "guards-locker": { "name": "Guard's Locker", "kind": "check", "time": 30, "limit": 1,
-      "after": [["bribe-the-guard"]] },
+      "after": [["bribe-the-guard"]], "region": "village" },
     "move-the-boulder": { "name": "Move the Boulder", "kind": "check", "time": 40, "limit": 1,
-      "requires": { "stats": { "strength": 1 } }, "after": [["train"]] },
+      "requires": { "stats": { "strength": 1 } }, "after": [["train"]], "region": "village" },
     "leave-the-village": { "name": "Leave the Village", "kind": "goal", "time": 40, "limit": 1,
-      "requires": { "stats": { "strength": 2, "knowledge": 1 } }, "after": [["move-the-boulder"]] }
+      "requires": { "stats": { "strength": 2, "knowledge": 1 } }, "after": [["move-the-boulder"]], "region": "village" }
   }
 }

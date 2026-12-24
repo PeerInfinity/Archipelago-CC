@@ -598,7 +598,8 @@ export function exitIdOf(from, to) {
  * (costs may differ each way); a pair with no entry has no direct way. `label` (optional) is the exit node's name,
  * else "Go to <region>". Refused: the old `cost` / `between` (by name: `travel-old-field`), an exit from or to no
  * region, to itself, a direction given twice, an exit id taken, a region holding a node that no exits reach from the
- * start, and (`travel-xp-effect`) region XP on (a move must have no effect beyond time and place). A region that
+ * start, and (`travel-xp-effect`) region XP on in a graph with exits (a move must have no effect beyond time and
+ * place; with `exits: []`, one parent region and no move, XP is allowed). A region that
  * cannot be left is a WARNING, not a refusal. Moves only ever cost time a plan may choose to spend, so the logic stays
  * monotone in the items.
  */
@@ -624,8 +625,10 @@ function validateRegions(graph, nodes, err, warn) {
     // A region's name is its box's label and its display key (actionNodesLibrary.js `displayRegionOf`): one each.
     const names = Object.values(regions).map((r) => r.name.trim());
     if (new Set(names).size !== names.length) err(R.DUPLICATE_NAME, 'regions', 'two regions share a name');
-    if (resolvedSettingsOf(graph).xpEffect !== 'none') {
-        err(R.TRAVEL_XP_EFFECT, 'settings.xpEffect', 'a graph with regions needs `none`: a move must have no effect beyond time and place, and region XP would make a repeated move cheaper within a loop');
+    // With no exits there is no move to repeat: one parent region (⚖ the maintainer 2026-12-23) may use region XP.
+    const noMoves = Array.isArray(graph.travel?.exits) && graph.travel.exits.length === 0;
+    if (resolvedSettingsOf(graph).xpEffect !== 'none' && !noMoves) {
+        err(R.TRAVEL_XP_EFFECT, 'settings.xpEffect', 'a graph with exits needs `none`: a move must have no effect beyond time and place, and region XP would make a repeated move cheaper within a loop');
     }
     const t = graph.travel;
     if (!isPlainObject(t)) { err(R.BAD_TRAVEL, 'travel', '`travel` must be {start, exits}'); return; }

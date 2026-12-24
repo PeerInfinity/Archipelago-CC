@@ -13,19 +13,21 @@
  *      first (routeDialog.js: the moves of the cheapest path, the action, the total; Accept / Cancel). Only Accept
  *      goes on; the answer comes later (`lastPerformResult` then holds what was done). No way, or a route the pool
  *      cannot cover: the dialog says so, [OK], and nothing changes;
- *   3. IN Loop mode it QUEUES: each hop as a `user:regionMove` under the planning source `actionNodes-plan-<panelId>`
+ *   3. IN Loop mode it QUEUES: the step `Menu → start` (when the queue is still there) as a `user:regionMove` under the
+ *      planning source `actionNodes-plan-<panelId>`
  *      (`loops/loopModeExemptions.js` classifies it as planning, as `regionView-path-*` is: the path appends it and the
  *      strict gate lets it through), then one `act` entry per performance (`gameState.addCustomAction`);
  *      OUTSIDE Loop mode it does what that queue would do, AT ONCE: the same moves, then `runtime.actNow` per
  *      performance (which charges the shared pool), stopping at the first that does not complete.
  *
- * The click action is registered with the click-actions registry (`regionView/clickActions.js`) only while an
- * ActionNodes world is loaded (`syncClickAction`), and unregistered on unload; a stored `true` survives as "(not
- * loaded)" in the strip. It runs at the default panel order (300), after the built-in route (100) and checks (200):
- * when "extend path" is also on, that route runs first and this one starts from where it ended.
+ * The click action is in the click-actions registry (`regionView/clickActions.js`) from the start and SHOWN only while an
+ * ActionNodes world is loaded. It is on in the Region Graph until the player turns it off (`initial`; ⚖ the maintainer
+ * 2026-11-17T21:35:22Z), and off in the Region Map, where one cell is a whole region. While on it runs INSTEAD of the
+ * route ("extend path", `replaces`), whose steps a refused action would leave in the queue. A click on a region that is
+ * no node (`Menu`, the Case, another substrate's) is not its own (`appliesTo`): the route runs there as ever.
  */
 
-import { registerClickAction, unregisterClickAction, getClickAction } from '../regionView/clickActions.js';
+import { BUILT_IN_IDS, clickActionsChanged, getClickAction, registerClickAction } from '../regionView/clickActions.js';
 import { ACT_ACTION } from './actionGraphCompiler.js';
 import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
 import { formatClock } from './actionModel.js';
@@ -111,7 +113,7 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
 }
 
 /**
- * Do what a plan says: before each act its free hops (`plan.legs[k]`, a `user:regionMove` each), then the act — each
+ * Do what a plan says: the step into the world where one is needed (`plan.hops`, a `user:regionMove`), then each
  * move of the route (AN-EXITS-1, an `act` on its exit node), then the node's performances (a `wait` first where one
  * waits). In Loop mode it QUEUES them; outside it does them at once (`runtime.moveNow` / `runtime.actNow`), stopping at
  * the first that does not complete.
@@ -119,28 +121,23 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
 function carryOut(deps, gs, loopMode, plan, panelId) {
     const { runtime, dispatcher } = deps;
     const source = planSourceFor(panelId);
-    const legs = plan.legs ?? [plan.hops ?? []];
-    const hopTo = (k) => {
-        for (const hop of legs[k] ?? []) {
-            dispatcher?.publish?.('user:regionMove', {
-                sourceRegion: hop.from, targetRegion: hop.to, exitName: hop.exit, source,
-            }, { initialTarget: 'bottom' });
-        }
-    };
+    for (const hop of plan.hops ?? []) {
+        dispatcher?.publish?.('user:regionMove', {
+            sourceRegion: hop.from, targetRegion: hop.to, exitName: hop.exit, source,
+        }, { initialTarget: 'bottom' });
+    }
     const moves = plan.exitId ? [...(plan.moves ?? []), { exitId: plan.exitId, label: plan.name }] : (plan.moves ?? []);
     const nodeId = plan.exitId ? null : plan.nodeId;
     const label = nodeId ? (runtime.node(nodeId)?.name ?? nodeId) : null;
     if (loopMode) {
         let moved = 0;
-        for (const [k, m] of moves.entries()) {
-            hopTo(k);
+        for (const m of moves) {
             if (gs.addCustomAction(ACT_ACTION, { exit: m.exitId, label: m.label, regionName: m.exitId }) === false) {
                 return { ...plan, ok: false, code: 'queue-refused', text: `the queue refused the move after ${moved}`, queued: 0, moved };
             }
             moved += 1;
         }
         if (!nodeId) return { ...plan, ok: true, queued: 0, moved };
-        hopTo(moves.length);
         let queued = 0;
         let waited = 0;
         for (let k = 0; k < plan.acts; k++) {
@@ -160,14 +157,12 @@ function carryOut(deps, gs, loopMode, plan, panelId) {
         return { ...plan, ok: true, queued, waited, moved };
     }
     let moved = 0;
-    for (const [k, m] of moves.entries()) {
-        hopTo(k);
+    for (const m of moves) {
         const r = runtime.moveNow(m.exitId);
         if (!r.completed) return { ...plan, ok: false, code: r.code ?? 'not-moved', text: r.text ?? 'not moved', performed: 0, moved };
         moved += 1;
     }
     if (!nodeId) return { ...plan, ok: true, performed: 0, moved };
-    hopTo(moves.length);
     let performed = 0;
     let stop = null;
     for (let k = 0; k < plan.acts; k++) {
@@ -198,23 +193,21 @@ export function actClickActionDescriptor(deps) {
     return {
         id: ACT_CLICK_ID,
         owner: ACT_CLICK_OWNER,
-        label: 'Perform the node\'s action once (ActionNodes: in Loop mode it queues the route and the act)',
+        label: 'Perform the node\'s action once',
         summary: 'perform once',
         target: 'region',
         kind: 'toggle',
+        initial: (panelId) => panelId === 'regionGraph',
+        replaces: BUILT_IN_IDS.route,
+        shown: () => deps.runtime?.isLoaded?.() === true,
+        appliesTo: ({ regionName }) => deps.runtime.nodeIndex(regionName) !== undefined || deps.runtime.exitIndex(regionName) !== undefined,
         run: (h, ctx) => performNode({ ...deps, dispatcher: h?.dispatcher ?? deps.dispatcher ?? null,
             gameState: deps.gameState ?? (() => h?.gameState ?? null) }, ctx.regionName, { times: 1, panelId: ctx.panelId }),
     };
 }
 
-/**
- * Register the click action while an ActionNodes world is loaded, unregister it otherwise. Idempotent.
- * @returns {boolean} whether it is registered now
- */
+/** Register the click action (once), or tell the strips that a world was loaded or unloaded: they show it or not. */
 export function syncClickAction(deps) {
-    const loaded = deps.runtime?.isLoaded?.() === true;
-    const held = getClickAction(ACT_CLICK_ID);
-    if (loaded && !held) registerClickAction(actClickActionDescriptor(deps));
-    else if (!loaded && held) unregisterClickAction(ACT_CLICK_ID);
-    return loaded;
+    if (getClickAction(ACT_CLICK_ID)) clickActionsChanged();
+    else registerClickAction(actClickActionDescriptor(deps));
 }

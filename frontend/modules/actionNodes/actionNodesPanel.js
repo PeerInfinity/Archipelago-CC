@@ -2,16 +2,12 @@
  * actionNodesPanel — the substrate's own small panel (design §10 slice 2): the node the player is at.
  *
  * Shows the node's name, kind, time (the XP-adjusted price), performances this loop, requirements and results, why it
- * cannot be performed when it cannot, and its exits (a forward exit opens once the node is cleared this loop; a move
- * back to a node reached this loop is always open). One button:
- *   - OUTSIDE Loop mode, **Act** performs at once (the runtime charges the shared pool);
- *   - IN Loop mode, **Queue act** appends an `act` entry to the Loops queue — only when the queue ends at this node
- *     (moves are planned in the Region Graph or the Loops panel; slice 3 adds the routed click).
- * Outside Loop mode an open exit is a button that moves there.
+ * cannot be performed when it cannot. One button, which does what a click on the node's card does
+ * (`nodeClickAction.performNode`): **Act** outside Loop mode performs at once, **Queue act** in Loop mode queues it.
  *
  * AN-TIME-2: the loop's number and clock (a timed world), the node's window, the amounts in the world's pool name, and
  * **Completed before**: every node first performed in an earlier loop, each tagged "loop N" (⚖ the maintainer's Q6, minimal
- * form). In Loop mode, "Queue act" on an early node queues its `wait` first.
+ * form).
  *
  * AN-TIME-3: each Completed-before entry is a disclosure opening what led to it (`loopRecords[<node>]`, the card's
  * `loopRecordView`): the first loop's steps up to the completion, and the latest loop's when it is another one (tagged
@@ -22,17 +18,13 @@
  */
 
 import eventBus from '../../app/core/eventBus.js';
-import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { xpAdjustedCost } from '../resourceChannels/resourceChannelsLibrary.js';
 import { LEDGER_CHANGED_EVENT } from '../resourceChannels/resourceLedger.js';
-import { getActionNodesRuntime, ACTION_NODES_STATE_EVENT, RUNTIME_REFUSALS } from './actionNodesRuntime.js';
-import { ACT_ACTION } from './actionGraphCompiler.js';
-import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
+import { getActionNodesRuntime, ACTION_NODES_STATE_EVENT } from './actionNodesRuntime.js';
 import { formatClock, poolAmountOf } from './actionModel.js';
 import { windowText, loopRecordView, renderLoopRecord } from './nodeCard.js';
-import { waitParamsOf } from './nodeClickAction.js';
-import { NOT_NOW } from './knownHours.js';
+import { performNode } from './nodeClickAction.js';
 
 export const ACTION_NODES_PANEL_COMPONENT_TYPE = 'actionNodesPanel';
 export const ACTION_NODES_LOAD_REGION_EVENT = 'actionNodes:loadRegion';
@@ -60,7 +52,6 @@ export function actionNodesPanelModel({ payload, runtime, loopMode, price = null
     const i = runtime.nodeIndex(nodeId);
     const count = runtime.counts[i] ?? 0;
     const why = node.kind === 'start' ? null : runtime.whyNotAct(nodeId);
-    const cleared = runtime.isCleared(nodeId);
     const results = [];
     const r = amountsText(payload.results?.stats);
     const s = amountsText(payload.results?.resources);
@@ -85,8 +76,6 @@ export function actionNodesPanelModel({ payload, runtime, loopMode, price = null
         whyNot: why?.text ?? null,
         canAct: node.kind !== 'start' && !why,
         actLabel: loopMode ? 'Queue act' : 'Act',
-        cleared,
-        exits: node.exits.map((e) => ({ ...e, open: !runtime.whyNotLeave(nodeId, { exitName: e.name }) })),
         // AN-TIME-2
         priceText: poolAmountOf(runtime.model, price ?? node.time),
         loopText: loopTextOf(runtime),
@@ -198,17 +187,6 @@ export class ActionNodesPanel {
             msg.style.opacity = '0.8';
             this.root.appendChild(msg);
         }
-        if (m.exits.length) {
-            this.root.appendChild(el('div', { class: 'an-exits-title' },
-                m.cleared || m.exits.every((e) => e.reverse) ? 'Exits (open):' : 'Exits (forward ones open after the action):'));
-            for (const exit of m.exits) {
-                const b = el('button', { class: 'an-exit button', 'data-exit': exit.name }, `${exit.reverse ? '←' : '→'} ${exit.target}`);
-                b.disabled = !exit.open || this._gs()?.isLoopModeActive === true;
-                b.style.margin = '2px';
-                b.addEventListener('click', () => this._onExit(m.nodeId, exit));
-                this.root.appendChild(b);
-            }
-        }
         // AN-TIME-2 (⚖ Q6, minimal form): the nodes first performed in an earlier loop, each tagged "loop N".
         const box = el('div', { class: 'an-completed-before', 'data-testid': 'an-completed-before' });
         box.style.cssText = 'border-top:1px solid #444;margin-top:6px;padding-top:4px;';
@@ -237,38 +215,9 @@ export class ActionNodesPanel {
     }
 
     _onAct(nodeId, name) {
-        const gs = this._gs();
-        const runtime = getActionNodesRuntime();
-        if (gs?.isLoopModeActive) {
-            const r = queueAct(gs, nodeId, name, { runtime, queue: this._queue() });
-            this.message = r.ok ? `Queued: ${name}` : r.text;
-        } else {
-            const r = runtime.actNow(nodeId);
-            this.message = r.completed ? null : (r.text ?? 'not performed');
-        }
+        const r = performNode(_performDeps ?? { runtime: getActionNodesRuntime(), gameState: () => this._gs() }, nodeId, { panelId: 'actionNodesPanel' });
+        this.message = r.ok ? (r.loopMode ? `Queued: ${name}` : null) : (r.text ?? 'not performed');
         this.render();
-    }
-
-    _queue() {
-        try {
-            return centralRegistry.getPublicFunction?.('loops', 'getLoopState')?.()?.getActionQueue?.() ?? [];
-        } catch {
-            return [];
-        }
-    }
-
-    _onExit(nodeId, exit) {
-        const why = getActionNodesRuntime().whyNotLeave(nodeId, { exitName: exit.name, destination: exit.target });
-        if (why) {
-            this.message = why.text;
-            this.render();
-            return;
-        }
-        getModuleDispatcherOrNull()?.publish?.('user:regionMove', {
-            sourceRegion: nodeId,
-            targetRegion: exit.target,
-            exitName: exit.name,
-        }, { initialTarget: 'bottom' });
     }
 
     destroy() {
@@ -279,29 +228,6 @@ export class ActionNodesPanel {
     }
 }
 
-/**
- * Append an `act` entry for `nodeId` to the Loops queue — only when the queue ends at that node (the entry runs
- * where it is queued). `{ok}` or `{ok: false, code, text}`.
- */
-export function queueAct(gs, nodeId, label, { runtime = null, queue = [] } = {}) {
-    const end = gs?.getLastRegionInPath?.() ?? null;
-    if (end !== nodeId) {
-        return {
-            ok: false, code: RUNTIME_REFUSALS.queueElsewhere,
-            text: `The queue ends in ${end ?? 'no region'}, not here: queue a move to this node first.`,
-        };
-    }
-    // AN-HOURS-1: a node the case keeps back (its window early or late, its `after` not cleared) is "not now": nothing
-    // is queued, and it is never waited for.
-    const told = runtime?.isLoaded?.() ? runtime.nodeStates({ queue }).states?.[nodeId] : null;
-    if (told?.unmet?.code === NOT_NOW.code) return { ok: false, code: NOT_NOW.code, text: NOT_NOW.text };
-    // AN-TIME-2: early at the queue's end → its `wait` first (the start gate refuses an early act).
-    const wait = told?.wait ?? 0;
-    if (wait > 0) gs.addCustomAction(WAIT_ACTION, waitParamsOf(runtime, nodeId, wait));
-    gs.addCustomAction(ACT_ACTION, { nodeId, label, regionName: nodeId });
-    return wait > 0 ? { ok: true, wait } : { ok: true };
-}
-
-let _dispatcher = null;
-export function setActionNodesDispatcher(d) { _dispatcher = d ?? null; }
-function getModuleDispatcherOrNull() { return _dispatcher; }
+let _performDeps = null;
+/** What the button performs with: `nodeClickAction.performNode`'s deps, as a click on the card has them. */
+export function setActionNodesPerformDeps(deps) { _performDeps = deps ?? null; }

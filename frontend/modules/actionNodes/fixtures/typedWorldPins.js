@@ -16,7 +16,8 @@
  *     and its prose, no hour: AN-REC-1), pinned by the caller as the pair it was read from (`firstTimeRead`);
  *     `clock.minutesPerUnit` = the export's `unit` in minutes (`UNIT_MINUTES`: a unit word not there is red by name);
  *   - AN-REGIONS-2: the export's `travel` = the graph's `regions` and `travel`, each visit's `region` its node's
- *     (`mysteryCaseLogic.js` `checkCaseTravel` against `caseTravelOf`); a graph without travel has none.
+ *     (`mysteryCaseLogic.js` `checkCaseTravel` against `caseTravelOf`); an export without travel: one parent
+ *     region with no exits, which only names the place.
  *
  * The only per-world inputs are that hand reading and the first loop's acts (`firstLoop`, visit ids the world names).
  */
@@ -31,7 +32,7 @@ import { ActionNodesRuntime } from '../actionNodesRuntime.js';
 import { createHistoryStore } from '../historyStore.js';
 import { committedActionPresets } from '../../../../scripts/procgen/action-nodes-compile.mjs';
 import { GAME_SUBMODULE_PATH } from '../../mysteryArchipelago/mysteryPage.js';
-import { caseTravelOf, checkCaseTravel, visitLinksOf } from '../mysteryCaseLogic.js';
+import { caseTravelOf, checkCaseTravel, isOneParentRegion, visitLinksOf } from '../mysteryCaseLogic.js';
 import { exitPath } from './exitPath.js';
 import { ResourceLedger } from '../../resourceChannels/resourceLedger.js';
 import { GameState } from '../../gameState/state.js';
@@ -112,11 +113,11 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
                 expect(n.window).toEqual(want);
             }
         });
-        it('its regions and travel are the export\'s (none where the export has none)', () => {
+        it('its regions and travel are the export\'s (one parent region with no exits where the export has none)', () => {
             const travel = caseTravelOf(EXPORT);
             expect(() => checkCaseTravel(GRAPH, travel)).not.toThrow();
             if (travel) expect(Object.keys(GRAPH.regions).sort()).toEqual(Object.keys(travel.regions).sort());
-            else expect(GRAPH.regions ?? GRAPH.travel).toBeUndefined();
+            else expect(isOneParentRegion(GRAPH), 'one parent region, no exits').toBe(true);
         });
         it('the node names are distinct, and only visits that share a label are numbered', () => {
             const names = Object.values(GRAPH.nodes).map((n) => n.name);
@@ -250,9 +251,11 @@ export function describeTypedWorld({ graphPath, firstTimeRead, firstLoop }) {
             const lateAct = record[1].actions.find((x) => x.visit === late.node_id);
             const lateMoves = exitPath(travel, travel?.start, late.region) ?? [];
             expect(lateAct.at).toBe(late.window.from + lateMoves.reduce((n, m) => n + m.cost, 0));
-            // AN-EXITS-1: in a world with travel, some loop made a move (the pin is not vacuous), each recorded as the
-            // game records one; and no move is a visit (`mysteryVisits` and the papers stay visits-only).
-            if (travel) {
+            // AN-EXITS-1: in a world with exits, some loop made a move (the pin is not vacuous), each recorded as the
+            // game records one; and no move is a visit (`mysteryVisits` and the papers stay visits-only). With no exits,
+            // no loop holds a move.
+            if (!travel?.exits?.length) expect(record.flatMap((r) => r.actions).filter((x) => x.move !== undefined)).toEqual([]);
+            else {
                 expect(record.some((r) => r.actions.some((x) => x.move !== undefined)), 'some loop made a move').toBe(true);
                 const moves = record.flatMap((r) => r.actions.filter((x) => x.move !== undefined));
                 expect(moves.every((x) => x.visit === undefined && Object.keys(x).sort().join() === 'at,move')).toBe(true);

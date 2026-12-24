@@ -23,6 +23,8 @@
  *   stats/resources  every `stat` / `resource` entry (the clock excepted), named by the words
  *   boons            every `boon` entry: `count` and the amounts of its `results` from numbers; the clock result is
  *                    `gives.mana` (no value: ActionNodes' own per-item default applies)
+ *   regions, travel  one parent region, the start task's place (none → the start task), with no exits: a pack states no
+ *                    way between places. Its name is the place's word, in lower case when it begins with "The"
  *   loop, settings,  the numbers set's `economy`: `loop_mana`, `settings`, `filler` (a boon id), `stat_rate` (AN2)
  *   filler
  *   graph_id, name   the `exists` pack ids joined by `+`; the word of the start task's place (none → W1)
@@ -286,6 +288,11 @@ export function assembleActionGraph(ctx) {
         boons[slugOf.get(key)] = { name: nameOf(key), count, gives: compact({ ...gives, mana }) ?? {} };
     }
 
+    // ── The parent region: every node is an action of the start's place (the pack states no way between places).
+    const home = start.place ?? start.key;
+    const region = slugOf.get(home);
+    for (const [id, node] of Object.entries(nodes)) if (id !== slugOf.get(start.key)) node.region = region;
+
     // ── The graph.
     const graph = {
         kind: ACTION_GRAPH_KIND,
@@ -299,6 +306,9 @@ export function assembleActionGraph(ctx) {
         loop: { mana: loopMana },
         stats,
         resources,
+        // The name is read inside a sentence ("You are at the village."), so "The Village" is "the village" there.
+        regions: { [region]: { name: inSentence(nameOf(home)) } },
+        travel: { start: region, exits: [] },
         boons,
         ...(economy.filler !== undefined ? { filler: slugOf.get(economy.filler) ?? economy.filler } : {}),
         start: slugOf.get(start.key),
@@ -308,6 +318,10 @@ export function assembleActionGraph(ctx) {
     // The graph's own validator: a pack that assembles to a graph ActionNodes refuses is refused here, by its names.
     return assertActionGraph(graph);
 }
+
+/** A place's word inside a sentence: with an article it is a description ("the village"), else a proper name.
+ * A proper name inside such a phrase ("The Old Mill of Carrow") loses its capitals: a pack that needs one has to get a field for it then. */
+const inSentence = (name) => (/^The /.test(name) ? name.toLowerCase() : name);
 
 /** Drop empty groups and undefined values; null when nothing is left. */
 function compact(obj) {

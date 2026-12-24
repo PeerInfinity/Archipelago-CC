@@ -753,6 +753,7 @@ async function regionsOnThePage(t, { block, payloadOf, record }) {
     t.reportCondition(`Region Graph: ${boxes.length} AN region box(es) for ${wantBoxes.size} region(s) of the world, each holding its nodes (${
         boxes.map((b) => `${b.label}: ${b.members.join(', ')}`).join('; ')})`, wantBoxes.size === Object.keys(block.regions).length && same(boxes));
 
+    if (!block.travel.exits.length) return; // one region: no other to go to, no exit node
     // AN-EXITS-1: a card in another region gives its own price only (no way there: no price includes a move); an
     // exit node's card is its label and its cost.
     const cardOf = (id) => [...document.querySelectorAll('.region-graph-overlay-container .an-node-card')].find((c) => c.dataset.nodeId === id) ?? null;
@@ -865,9 +866,9 @@ async function pinFirstLoops(t, label, { caseData, seen, watch, story }) {
  * each act's `at` is the hour it began (the time spent this loop, waits included, inside its window); the page's own
  * `__loops.record()` is that record; its loop tabs are the loops where some visit was first made, and the present one;
  * each observation it can place has its first loop. Everything checked comes from the world data and the bus, none of
- * it from literals.
+ * it from literals. Loaded as the preset picker loads it, so the Region Graph reads this world's raw rules (its boxes).
  */
-async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
+async function typedRecordByPage(tc, preset) {
     const watch = watchLoops(tc);
     let caseData = null;
     // AN-REC-6, the null case: after ONE loop (the bot stopped, no loop can move) a visit not made in it, whose paper is
@@ -883,7 +884,7 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
             nullVisits.length > 0 && nullObs.length > 0);
     };
     try {
-        return await botPlaysFixture(tc, { preset, afterOneLoop, asThePicker }, async ({ tc: t, rules, mystery, seen, bot, inventory }) => {
+        return await botPlaysFixture(tc, { preset, afterOneLoop, asThePicker: true }, async ({ tc: t, rules, mystery, seen, bot, inventory }) => {
             const block = rules.action_nodes[P];
             const payloadOf = new Map(Object.values(rules.preset_sidecars[P]).map((sc) => sc.playable_payload)
                 .filter((pl) => pl?.node_id).map((pl) => [pl.node_id, pl]));
@@ -920,7 +921,11 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
                 (record ?? []).some((r) => r.actions.some((a) => a.at > 0)));
             // AN-EXITS-1, not vacuous: in a world with travel, some loop made a move; each move is one of the cheapest
             // path to the next visit's region; and no move is a visit (the page's papers and first loops are visits only).
-            if (block.travel) {
+            if (block.travel && !block.travel.exits.length) {
+                // One parent region (⚖ the maintainer 2026-12-23): nowhere to go.
+                const moves = (record ?? []).flatMap((r) => r.actions.filter((a) => a.move !== undefined));
+                t.assertEqual('one region with no exits: no loop made a move', 0, moves.length);
+            } else if (block.travel) {
                 const moves = (record ?? []).flatMap((r) => r.actions.filter((a) => a.move !== undefined).map((a) => `L${r.loop} >${a.move}@${a.at}`));
                 t.reportCondition(`some loop made a move (${moves.join(', ') || 'none'})`, moves.length > 0);
                 const stray = strayMoves(record, payloadOf, block.travel);
@@ -997,8 +1002,7 @@ async function typedRecordByPage(tc, preset, { asThePicker = false } = {}) {
 // One named function per row: the registry keys consumers by function name (getAllTestFunctions).
 const noonBellRecordByPage = (tc) => typedRecordByPage(tc, NOON_BELL_RULES);
 const closingFilmRecordByPage = (tc) => typedRecordByPage(tc, CLOSING_FILM_RULES);
-// AN-REGIONS-2: loaded as the preset picker loads it, so the Region Graph reads this world's raw rules (its boxes).
-const lastTideRecordByPage = (tc) => typedRecordByPage(tc, LAST_TIDE_RULES, { asThePicker: true });
+const lastTideRecordByPage = (tc) => typedRecordByPage(tc, LAST_TIDE_RULES);
 const countAtTenRecordByPage = (tc) => typedRecordByPage(tc, COUNT_AT_TEN_RULES);
 
 registerTest({

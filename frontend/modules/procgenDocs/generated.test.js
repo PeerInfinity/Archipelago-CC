@@ -105,7 +105,10 @@ describe('the generated modules ARE what the code says', () => {
         /* ⛓ the capability chart's region is one of the regions it checked */
         expect(out).toContain(`PASS: ${CAPABILITIES_DOC} § GENERATED:${CAPABILITIES_TABLE} is what the code says`);
         expect(code).toBe(0);
-    });
+    // ⛓ One synchronous child that rebuilds every generated module. Measured: 49-55 s alone on the development box,
+    //   30-41 s on CI (three runs, 2026-12-24), and two time-outs at the suite's 60 s on a loaded box (2026-12-23).
+    //   240 s is about four times the slowest unloaded run, the margin `vitest.config.js` chose its 60 s by.
+    }, 240_000);
 
     it('⛔ carries the GENERATED header and NO timestamp — a stamp would make '
         + 'every regeneration a diff and the gate unfailable', () => {

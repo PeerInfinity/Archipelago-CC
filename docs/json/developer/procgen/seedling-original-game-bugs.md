@@ -1,0 +1,38 @@
+# Bugs in the Original Seedling Game
+
+Defects found in Seedling's own source, which the JavaScript model copies on purpose so that it stays the game: what happens, why, what it does to a randomizer, and what a fix in the game would be. **Nothing on this page is fixed.** Changing the game's code needs the maintainer's yes.
+
+Source lines are in `vendor/seedling/src/`.
+
+## A rock that finishes breaking as the player leaves marks something in the next room
+
+**What happens.** A breakable rock plays a short animation after it is hit, and is only gone when the animation ends. If the player goes through a door on the exact update it ends, the game marks the rock's number as taken in the room being *entered*, not in the rock's own room. The rock is whole again on return, and whatever has that number in the next room is missing.
+
+**The cause.**
+
+- `BreakableRock.endAnim` calls `Game.setPersistence(tag, false)` with no level (`Puzzlements/BreakableRock.as`), so the write goes to `Main.level`, the level the game is in at that moment (`Game.as`, `setPersistence`).
+- `Teleporter.update` makes the next room at once, `FP.world = new Game(to, …)` (`Teleporter.as`), and the `Game` constructor sets the level first thing.
+- Doors are added to a room after its rocks (`Game.as`, the `breakablerock` and `teleporter` loops), and FlashPunk puts each new entity at the head of the update list (`net/flashpunk/World.as`, `addUpdate`). So on that update the door runs before the rock.
+
+A rock with no tag (-1) writes the last slot of the level *before* the one entered: L92 into L87 writes `86:29`.
+
+**What it reaches.** On the level set players load, two such slots are Archipelago checks:
+
+| Door | Slot | Check | When the game page sends it | When the JS page sends it |
+|---|---|---|---|---|
+| L3 → L11 | `11:0` | Level 011 - Chest | at the crossing | at the crossing |
+| L73 → L74 | `74:0` | Level 074 - Darkshield | the next time the game clears any flag | at the crossing |
+
+The item is missing from the room in both. The L74 check waits on the game page because L74's light pole writes its own slot in the same frame and the page can read only the last write; the host re-reads the whole table at the next clear (`flashPanel/seedlingCheckBinding.js`, the reconcile). Until then the player has neither the item in the room nor the check. No check is lost. By the preset's rules the player could already have reached both items.
+
+The other rocks within 40 px of a door write slots that nothing owns, except L15 → L16 (`16:3`, another rock), where a scan of 28,656 inputs found no crossing at all; that is a scan, not a proof. Pairs farther apart were not scanned.
+
+**How rare.** The window is one update. In the model, for chosen inputs that swing at the rock from the door's side and leave 0 to 20 updates later (not a sample of real players): L73 → L74, 0 of 347 walking and 5 of 1,423 with a sword dash; L3 → L11, 16 of 378 walking and 64 of 2,472 with a dash.
+
+**The recordings.** `frontend/modules/seedlingDemo/fixtures/rockleave-witness/`, made by `scripts/procgen/probe-seedling-rock-leave.mjs`: fourteen shapes, two fresh game pages each. The shapes named `-same-update` are this bug, and `l73-next-clear` is the late L74 check. The game's reports and flags are recorded; the checks are what the app's check binding makes of them in node, not a run of the whole app.
+
+**The model copies it.** `CONTACT_FIDELITY.rockLeftMidBreak`, ON by default (`SEEDLING_ROCK_LEFT_MID_BREAK=0` turns it off). ⚖ the maintainer 2026-12-23: *"On like the game for now, but document this as a bug in the original game to consider fixing."* The same key holds the ordinary case, where the player leaves, or dies, *before* the animation ends: nothing is written and the rock is whole on return. That follows from the game's design and is not counted as a bug here.
+
+**What a fix would be.** Either the rock remembers its own level when it is built and passes it, `Game.setPersistence(tag, false, ownLevel)` (the third argument already exists), so the rock stays broken; or `endAnim` writes nothing once its room has been left, so the rock comes back and nothing else is touched. Either one needs a rebuild of the game, and the model's key changed with it.
+
+**Burnable trees** (`Scenery/BurnableTree.as`, `removed()`): same shape in the source, not recorded.

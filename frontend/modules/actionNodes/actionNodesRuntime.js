@@ -94,7 +94,6 @@ export const RUNTIME_REFUSALS = Object.freeze({
     wrongRegion: 'wrong-region',
     notCleared: 'not-cleared',
     targetNotReached: 'target-not-reached',
-    queueElsewhere: 'queue-ends-elsewhere',
     tooEarly: 'too-early',
     // AN-EXITS-1: an `act` entry naming an exit node this world does not have.
     unknownExit: 'unknown-exit',
@@ -249,6 +248,7 @@ export class ActionNodesRuntime {
      * @param {(args: object) => {depleted: boolean}} env.chargeMana
      * @param {(args: object) => void} env.gainMana
      * @param {(base: number, region: string) => number} env.xpAdjustedCost
+     * @param {(base: number, region: string) => number|null} [env.xpPriceLevel]  a region's level where it changes that price
      * @param {() => void} env.fireReset                                    the loop-reset teleport
      * @param {(level: string, msg: string) => void} [env.log]
      */
@@ -462,8 +462,8 @@ export class ActionNodesRuntime {
                 records: this.loopRecords.records, logs: this.loopRecords.logs,
                 // AN-REC-1: only for a typed mystery world, so every other world's save is byte-identical.
                 ...(this.model?.mysteryDay != null ? { mysteryVisits: this.mysteryVisits } : {}),
-                // AN-EXITS-1: only for a typed mystery world with regions.
-                ...(this.model?.mysteryDay != null && this.model.regioned ? { mysteryMoves: this.mysteryMoves } : {}),
+                // AN-EXITS-1: only for a typed mystery world whose regions have exits (one parent region: no move to save).
+                ...(this.model?.mysteryDay != null && this.model.exits?.length ? { mysteryMoves: this.mysteryMoves } : {}),
             });
         } catch (e) {
             this._log('warn', `[actionNodes] the history could not be saved: ${e?.message ?? e}`);
@@ -593,6 +593,12 @@ export class ActionNodesRuntime {
         return this.model.nodes.map((n) => (this.env.xpAdjustedCost ? this.env.xpAdjustedCost(n.time, n.id) : n.time));
     }
 
+    /** Node `nodeId`'s level where a level changes its price, else null (the card's "Level N"). */
+    priceLevelOf(nodeId) {
+        const node = this.node(nodeId);
+        return node ? (this.env.xpPriceLevel?.(node.time, nodeId) ?? null) : null;
+    }
+
     /** The live state with the shared pool's mana (Infinity when no pool is readable). */
     liveViewState() {
         const mana = this.env.gameState?.()?.getCurrentMana?.();
@@ -614,6 +620,21 @@ export class ActionNodesRuntime {
 
     nodeIndex(nodeId) {
         return this.model?.nodeIx.get(nodeId);
+    }
+
+    /**
+     * Is the action of `b` performed from `a` with no move (`loopSupport.samePlace`)? Both are of this world, and in one
+     * region (an exit: the one it leaves; the start: the one a loop begins in); in a world without regions, always.
+     */
+    samePlace(a, b) {
+        const placeOf = (id) => {
+            const i = this.nodeIndex(id);
+            if (i === undefined) return this.model.exits[this.exitIndex(id)]?.from;
+            return i === this.model.startIndex ? this.model.travelStart : this.model.nodes[i].region;
+        };
+        if (![a, b].every((id) => this.nodeIndex(id) !== undefined || this.exitIndex(id) !== undefined)) return false;
+        if (!this.model.regioned) return true;
+        return placeOf(a) === placeOf(b);
     }
 
     node(nodeId) {

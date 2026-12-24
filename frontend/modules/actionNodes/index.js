@@ -11,8 +11,8 @@
  *   - (AN-TIME-2) a node's knowledge event location is collected when the node is performed (a forced local check:
  *     `event_kind: 'substrate_state'` keeps the state manager from collecting it on reach), and the per-world
  *     "completed before" history is saved in localStorage (`historyStore.js`, the declared prefixes below);
- *   - (AN-3b) the click action `actionNodes.act` (perform once), registered with the click-actions registry while an
- *     ActionNodes world is loaded, and the card's "perform all remaining" button (`nodeClickAction.js`).
+ *   - (AN-3b) the click action `actionNodes.act` (perform once), shown by the "On click" strips while an ActionNodes
+ *     world is loaded, and the card's "perform all remaining" button (`nodeClickAction.js`).
  *   - (AN-MYST-2) the mystery page glue (`mysteryPageGlue.js`): the Playback Bot's loop plan asks the mystery module's
  *     `solveQuestion` for the goal question once its papers are held (absent module: a named failure, no crash).
  */
@@ -24,7 +24,7 @@ import { createHistoryStore } from './historyStore.js';
 import { ACTION_COMPLETED_EVENT } from '../shared/procgen/loopCustomActions.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import {
-    chargeMana, gainMana, xpAdjustedCost, fireLoopResetTeleport, getResourceLedger, ITEM_GRANTED_EVENT,
+    chargeMana, gainMana, xpAdjustedCost, xpPriceLevel, fireLoopResetTeleport, getResourceLedger, ITEM_GRANTED_EVENT,
 } from '../resourceChannels/resourceChannelsLibrary.js';
 import { getMysteryPageGlue, setMysteryPageGlue, substrateRegistryEntry } from './actionNodesLibrary.js';
 import { createMysteryPageGlue } from './mysteryPageGlue.js';
@@ -34,7 +34,7 @@ import { syncClickAction, lastPerformResult } from './nodeClickAction.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { getDiscoverySettings } from '../discovery/index.js';
 import {
-    ActionNodesPanel, ACTION_NODES_PANEL_COMPONENT_TYPE, setActionNodesDispatcher,
+    ActionNodesPanel, ACTION_NODES_PANEL_COMPONENT_TYPE, setActionNodesPerformDeps,
 } from './actionNodesPanel.js';
 
 export const moduleInfo = {
@@ -45,7 +45,7 @@ export const moduleInfo = {
     column: 2,
     category: 'Loop Mode Modules',
     docs: 'docs/json/user/modules/actionNodes.md',
-    description: 'The ActionNodes substrate: one region is one action. Shows the node you are at, performs or queues its action, and opens its exits.',
+    description: 'The ActionNodes substrate: one region is one action. Shows the node you are at, and performs or queues its action.',
     requires: ['gameState', 'resourceChannels'],
     storage: [
         { prefix: 'actionNodesHistory_v2_', kind: STORAGE_KINDS.state, label: 'Action Nodes history ("completed before", what led to each completion and, for a typed mystery case, every loop\'s visits), one per world (graph, seed, slot)' },
@@ -60,7 +60,7 @@ export function register(registrationApi) {
     if (!substrateRegistry.has(substrateRegistryEntry.id)) substrateRegistry.register(substrateRegistryEntry);
     registrationApi.registerPanelComponent?.(ACTION_NODES_PANEL_COMPONENT_TYPE, ActionNodesPanel);
     registrationApi.registerEventBusPublisher?.(ACTION_NODES_STATE_EVENT);
-    // The runtime's dispatches: a check (once) and the panel's moves outside Loop mode. A node's first clear REVEALS
+    // The runtime's dispatches: a check (once) and the step `Menu → start`. A node's first clear REVEALS
     // its exits through discovery's public `revealExits` (AN-1b), not a `loop:exploreCompleted` (whose receiver also
     // runs explore's random pick).
     registrationApi.registerDispatcherSender?.('user:locationCheck', 'bottom', 'first');
@@ -77,7 +77,6 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     const eventBus = initializationApi.getEventBus();
     const dispatcher = initializationApi.getDispatcher?.() ?? null;
     const logger = initializationApi.getLogger?.() ?? null;
-    setActionNodesDispatcher(dispatcher);
     setMysteryPageGlue(createMysteryPageGlue({
         getSolve: () => initializationApi.getModuleFunction?.('mysteryArchipelago', 'solveQuestion') ?? null,
         stopSolving: () => initializationApi.getModuleFunction?.('mysteryArchipelago', 'stopSolving')?.(),
@@ -96,6 +95,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
         chargeMana,
         gainMana,
         xpAdjustedCost,
+        xpPriceLevel,
         // AN-TIME-2: a knowledge flag's event, collected on the action (never on reach), as a local event check.
         collectEvent: (locationName) => stateManagerProxySingleton.checkLocation(locationName, true, true),
         historyStore: createHistoryStore(),
@@ -123,6 +123,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
             if (!r.ok && r.code !== 'unknown-node') console.info(`[actionNodes] ${r.text}`);
         },
     };
+    setActionNodesPerformDeps(performDeps);
     const cards = wireNodeCardOverlay({
         getModuleFunction: (m, f) => initializationApi.getModuleFunction?.(m, f),
         eventBus,
@@ -136,6 +137,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
         },
         performDeps,
     });
+    syncClickAction(performDeps);
     eventBus.subscribe('stateManager:rawJsonDataLoaded', (data) => {
         const rules = data?.rawJsonData;
         const playerId = data?.selectedPlayerInfo?.playerId ?? '1';
@@ -146,7 +148,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
             runtime.unload();
         }
         cards.sync();
-        // AN-3b: the click action `actionNodes.act` exists only while an ActionNodes world is loaded.
+        // AN-3b: the click action `actionNodes.act` shows only while an ActionNodes world is loaded.
         syncClickAction(performDeps);
     });
     eventBus.subscribe('stateManager:snapshotUpdated', (data) => runtime.onSnapshot(data?.snapshot));

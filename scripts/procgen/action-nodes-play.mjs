@@ -6,7 +6,7 @@
 // "that number decides whether to lower it").
 //
 // Then the LIVE BOT'S PATH (AN-3a, actionNodes/actionLiveSim.js): each loop the registry entry's planner
-// (`loopBot.planLoop` → actionLoopBot.planLiveLoop) writes the Loops path — the free hops between performances and the
+// (`loopBot.planLoop` → actionLoopBot.planLiveLoop) writes the Loops path — one step into the world and the
 // `act` entries — and the path is played through the real runtime's start gate, pool and checks. A refused hop or
 // act is a defect (exit 1). `--live-only` skips the pure planner runs. AN-3b: a live loop whose state diverged from its
 // plan (an item arrived) and still has mana is planned again for its rest (`(replan)` lines), as the in-app runner does.

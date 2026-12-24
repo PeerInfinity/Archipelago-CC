@@ -932,7 +932,9 @@
               "exitName": "morning -> market",
               "targetRegion": "market"
             }
-          ]
+          ],
+          "region": "carrow",
+          "region_name": "Carrow"
         }
       },
       "counting": {
@@ -966,7 +968,9 @@
               "reverse": true
             }
           ],
-          "location": "Look over the counting-house"
+          "location": "Look over the counting-house",
+          "region": "carrow",
+          "region_name": "Carrow"
         }
       },
       "lodge": {
@@ -1014,7 +1018,9 @@
             "from": 0,
             "until": 1
           },
-          "location": "Ask the night porter at the gate lodge about the second keys"
+          "location": "Ask the night porter at the gate lodge about the second keys",
+          "region": "carrow",
+          "region_name": "Carrow"
         }
       },
       "engine": {
@@ -1053,7 +1059,9 @@
               "reverse": true
             }
           ],
-          "location": "Ask the stoker at the engine-house"
+          "location": "Ask the stoker at the engine-house",
+          "region": "carrow",
+          "region_name": "Carrow"
         }
       },
       "wheatsheaf": {
@@ -1092,7 +1100,9 @@
               "reverse": true
             }
           ],
-          "location": "Ask the innkeeper at the Wheatsheaf"
+          "location": "Ask the innkeeper at the Wheatsheaf",
+          "region": "carrow",
+          "region_name": "Carrow"
         }
       },
       "row": {
@@ -1135,7 +1145,9 @@
             "from": 0,
             "until": 0
           },
-          "location": "Watch the landlady's yard door from the corner of Tanner's Row"
+          "location": "Watch the landlady's yard door from the corner of Tanner's Row",
+          "region": "carrow",
+          "region_name": "Carrow"
         }
       },
       "looms": {
@@ -1178,7 +1190,9 @@
             "from": 0,
             "until": 0
           },
-          "location": "Look for the overlooker in the weaving shed"
+          "location": "Look for the overlooker in the weaving shed",
+          "region": "carrow",
+          "region_name": "Carrow"
         }
       },
       "overlooker_desk": {
@@ -1221,7 +1235,9 @@
             "from": 1,
             "until": 3
           },
-          "location": "Ask the overlooker at his desk where he has been this morning"
+          "location": "Ask the overlooker at his desk where he has been this morning",
+          "region": "carrow",
+          "region_name": "Carrow"
         }
       },
       "landlady_door": {
@@ -1264,7 +1280,9 @@
             "from": 2,
             "until": 3
           },
-          "location": "Call on the overlooker's landlady in Tanner's Row"
+          "location": "Call on the overlooker's landlady in Tanner's Row",
+          "region": "carrow",
+          "region_name": "Carrow"
         }
       },
       "market": {
@@ -1312,7 +1330,9 @@
             "from": 0,
             "until": 1
           },
-          "location": "Find the landlady at the market, and tell her what waits on her mat"
+          "location": "Find the landlady at the market, and tell her what waits on her mat",
+          "region": "carrow",
+          "region_name": "Carrow"
         }
       },
       "yard": {
@@ -1362,7 +1382,9 @@
             "from": 2,
             "until": 3
           },
-          "location": "Bring the manager to the landlady's yard"
+          "location": "Bring the manager to the landlady's yard",
+          "region": "carrow",
+          "region_name": "Carrow"
         }
       },
       "Case": {
@@ -1611,6 +1633,15 @@
       "pool": {
         "name": "Time",
         "unit": "h"
+      },
+      "regions": {
+        "carrow": {
+          "name": "Carrow"
+        }
+      },
+      "travel": {
+        "start": "carrow",
+        "exits": []
       },
       "mystery": {
         "present": {

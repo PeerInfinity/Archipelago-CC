@@ -35,7 +35,7 @@
 
 import {
     NEAREST_TILE_INDEX, PLAYER_SOLID_TYPES, SOLID_GRID, TILE_SIZE,
-    ADDED_TIME_PROPERTIES, addedTimeKey, buildLevelWorld, normalizeLiveOpts, rect, rectsOverlap, tagOf, withRuntimeTeleporters, withTileWrites,
+    ADDED_TIME_PROPERTIES, STAIRS_TAGS, addedTimeKey, buildLevelWorld, normalizeLiveOpts, rect, rectsOverlap, tagOf, withRuntimeTeleporters, withTileWrites,
     maskHitsBox, apChestRecord,
 } from './levelWorld.js';
 import {
@@ -1302,6 +1302,9 @@ export function createLevelRun({
      */
     const levelCarriesTag = (n, tag) => (levelSource(n).entities ?? [])
         .some((e) => tagOf(e.type, e.attrs) === tag);
+    /** The flag `endAnim` writes for a rock of `tag` while `Main.level` is `n` (a tag of -1: out of band). */
+    const rockFlagOf = (n, tag) => (tag < 0
+        ? outOfBandFlagForWriter({ as3: 'BreakableRock', level: n, tag }) : outOfBandFlagFor(n, tag));
     let crossRoomWriterIndex = null;
     const crossRoomWritersOnto = (n, tag) => {
         if (crossRoomWriterIndex === null) {
@@ -1311,6 +1314,22 @@ export function createLevelRun({
             for (let m = 0; ; m += 1) {
                 let rec;
                 try { rec = levelSource(m); } catch { break; }
+                // ⛓ fidelity ROCKLEAVE: and a rock whose `endAnim` ran on a door's own update (`settleBreaksLeft`): each
+                // rock of the room against each of the room's doors, by the game's indexing.
+                if (CONTACT_FIDELITY.rockLeftMidBreak) {
+                    const doors = (rec?.entities ?? []).filter((e) => e.type === 'teleporter' || STAIRS_TAGS.includes(e.type))
+                        .map((e) => Number(e.attrs?.to));
+                    for (const e of rec?.entities ?? []) {
+                        if (e.type !== 'breakablerock' && e.type !== 'breakablerockghost') continue;
+                        const tag = tagOf(e.type, e.attrs);
+                        // (`Number.isInteger`: a custom door may name no level; L0's `-1` slot is before the array)
+                        for (const to of new Set(doors.filter((d) => Number.isInteger(d) && (d > 0 || tag >= 0)))) {
+                            const key = ledgerKey(rockFlagOf(to, tag));
+                            if (!crossRoomWriterIndex.has(key)) crossRoomWriterIndex.set(key, []);
+                            crossRoomWriterIndex.get(key).push(`L${m} ${e.type}@${e.x},${e.y} (left into L${to})`);
+                        }
+                    }
+                }
                 for (const e of rec?.entities ?? []) {
                     if (e.type !== 'buttonroom') continue;
                     const room = Number(e.attrs?.room ?? -1);
@@ -1667,6 +1686,9 @@ export function createLevelRun({
      * game's `check()` removes that rock on every later build, and this map
      * is what holds it gone here (a break feeds `rockFlags`, the ledger,
      * never `pendingEarnedClears`).
+     *
+     * ⛓ fidelity ROCKLEAVE (`CONTACT_FIDELITY.rockLeftMidBreak`): that holds for a FINISHED break. ON, a break the
+     * swap cuts is taken back at the crossing (`settleBreaksLeft`): the row leaves this map and its `rockFlags` row goes.
      */
     const rockStates = new Map();
     /** The rows a rebuild dropped, oldest first: `rocksBroken` is the RUN's history and keeps them. */
@@ -5947,6 +5969,45 @@ export function createLevelRun({
         }
         return poleStates.get(n);
     };
+    /**
+     * ⛓ fidelity ROCKLEAVE (`CONTACT_FIDELITY.rockLeftMidBreak`, the measured rule stands there) — THE BREAKS THIS SWAP
+     * CUTS, asked with the swap's own update already counted: that update entered at `ticksCompleted - 1`, and a rock
+     * whose `goneAt` is later never ran `endAnim`. `byTeleporter`: the swap was a `Teleporter`'s, whose update runs
+     * before the rock's, so an `endAnim` ON that update reads the DESTINATION as `Main.level`. (A fall and a death are
+     * the Player's update, which runs after the rock's: `endAnim` had written the room's own slot by then.)
+     */
+    const settleBreaksLeft = (from, to, byTeleporter) => {
+        const st = rockStates.get(from);
+        if (!st) return;
+        const last = ticksCompleted - 1;
+        for (const [id, r] of [...st]) {
+            const astray = byTeleporter && r.goneAt === last;
+            if (r.goneAt <= last && !astray) continue;
+            st.delete(id);
+            const key = ledgerKey(rockFlagOf(from, r.tag));
+            const row = rockFlags.get(key);
+            if (row && row.id === id && row.level === from && row.by === undefined) rockFlags.delete(key);
+            if (!astray) continue;
+            const flag = rockFlagOf(to, r.tag);
+            if ((clearedByLevel.get(flag.level) ?? []).includes(flag.tag) || rockFlags.has(ledgerKey(flag))) continue;
+            rockFlags.set(ledgerKey(flag), { ...flag, id, level: from, t: r.hitTick, astray: to });
+            // the slot is another room's: its next build reads it, this swap's own included — or nothing there does,
+            // and the write is a ledger row only (CROSSROOM D2's law)
+            if (!levelCarriesTag(flag.level, flag.tag)) {
+                if (!unreadRoomWrites.some((u) => u.level === flag.level && u.tag === flag.tag)) {
+                    unreadRoomWrites.push({ level: flag.level, tag: flag.tag, by: id, from, t: last, staged: false });
+                }
+                continue;
+            }
+            if (!pendingEarnedClears.has(flag.level)) pendingEarnedClears.set(flag.level, new Set());
+            pendingEarnedClears.get(flag.level).add(flag.tag);
+        }
+        // two rocks can share one flag (L92's): a finished break keeps the row a cut one had taken over
+        for (const r of [...rebuiltRocks.filter((b) => b.level === from), ...[...st].map(([id, b]) => ({ id, ...b }))]) {
+            const flag = rockFlagOf(from, r.tag);
+            if (!rockFlags.has(ledgerKey(flag))) rockFlags.set(ledgerKey(flag), { ...flag, id: r.id, level: from, t: r.hitTick });
+        }
+    };
     const freshVisitState = (n) => {
         // ⛓ fidelity ROCKREBUILD: a new `Game` builds an untagged BreakableRock whole (`check()` removes only a tagged one).
         for (const [id, r] of rockStates.get(n) ?? []) {
@@ -6222,10 +6283,18 @@ export function createLevelRun({
      * forecast cut at t1310 has the body 5.75 px off from t1318 and ~88 px off at t1522, where the game and the model
      * both take its hammer (the walk's preview priced the forecast's body, `dangerMap.spinnerDanger`).
      *
-     * The stepper copies each pulser's state and steps it after the bodies on every forecast row, `armed` as
-     * `stepPulsersNow` reads it ONCE, at the forecast's own tick (the arrow forecast's bound, `arrowForecastNow`): the
-     * latched group, or the momentary group as the player's box presses it now (`pulserPublishLag`'s `pressedLast`
-     * first). Only the ENEMY arm acts here (`hitSpinner`, as `stepPulsersNow` calls it); a block's shove and the
+     * The stepper copies each pulser's state and steps it after the bodies on every forecast row. `armed` on the FIRST
+     * row is what `stepPulsersNow` will read: the latched group, or the momentary group as it is pressed now
+     * (`pulserPublishLag`'s `pressedLast` first, and then this press arms the SECOND row: a player who has just stepped
+     * on gets the ring even if they leave at once). On every later row it is the latched group, or a group a block or
+     * body RESTS on where it stands now; the player is not assumed to stay. A ring already out runs to its end.
+     * ⛓ fidelity PULSERFORECAST: the press used to be kept for every row. MEASURED (L40, `pulser@592,576` on
+     * `button@816,400`, the solver's Boss Key 2 plan from L43): the player is on the button t3214-t3253 and one ring goes
+     * out; a forecast cut in between added a ring every 51 ticks that never comes, had one shove `spinner@880,848` onto
+     * the corridor at t3696, and refused the route. The game: `fixtures/pulserforecast-witness/l40-button.json`.
+     * ⚠ INTERIM: a plan that has the player STAY on the button gets the later rings, and this forecast misses them, so a
+     * shove can be understated. The exact version steps the arm from the planned walk, which no spinner forecast knows.
+     * Only the ENEMY arm acts here (`hitSpinner`, as `stepPulsersNow` calls it); a block's shove and the
      * player's hit are not a spinner forecast's (it holds the blocks where they are and knows no player). A frozen ctx
      * (a ceremony: the pulser slot is below its early return) steps no pulser. `null` with the switch OFF, under
      * `noclip`, or in a room with no pulser.
@@ -6238,9 +6307,14 @@ export function createLevelRun({
         const live = pulserStateFor(level);
         if (live.size === 0) return null;
         const activators = activatorStateFor(level);
-        const pressed = pressedGroups(world, playerBoxAt(state.x, state.y), movingSolidsNow());
+        const solids = movingSolidsNow();
+        const pressed = pressedGroups(world, playerBoxAt(state.x, state.y), solids);
+        // the groups something other than the player holds down: the same question with the player's box off the map
+        const resting = pressedGroups(world, playerBoxAt(Infinity, Infinity), solids);
         // ⛓ RESPONDERORDER (ON): the next step's Pulser reads the publish the latest step made (`state.published`),
-        // and each row after it the one before — `pulserPublishLag`'s carry, seeded from the publish.
+        // and each row after it the one before — `pulserPublishLag`'s carry, seeded from the publish. The first row
+        // publishes the press as it stands now, so with the carry it arms the second row; a later row's publish is
+        // `resting`'s (the player is not assumed to stay).
         const order = CONTACT_FIDELITY.responderStepAfterReaders;
         const lag = CONTACT_FIDELITY.pulserPublishLag || order;
         const make = (rows) => ({
@@ -6249,7 +6323,7 @@ export function createLevelRun({
                 rows = rows.map((q) => {
                     const armed = (lag ? q.p.pressedLast === true : q.pressedNow) || q.latched;
                     const r = stepPulser(q.p, armed);
-                    const next = { ...q, p: lag ? { ...r.state, pressedLast: q.pressedNow } : r.state };
+                    const next = { ...q, pressedNow: q.resting, p: lag ? { ...r.state, pressedLast: q.pressedNow } : r.state };
                     if (!r.hit) return next;
                     const targets = spinnerRects(st).map((sp) => ({
                         id: sp.id, type: 'Enemy', as3: 'Spinner', x: sp.spinner.x, y: sp.spinner.y,
@@ -6270,7 +6344,7 @@ export function createLevelRun({
         });
         return make([...live].map(([id, p]) => ({ id,
             p: order ? { ...p, pressedLast: activators.published?.has(p.t) === true } : p, pressedNow: pressed.has(p.t),
-            latched: activators.latched.get(p.t) === true })));
+            resting: resting.has(p.t), latched: activators.latched.get(p.t) === true })));
     };
     const shiftedSpinnerForecast = (live) => {
         const prev = spinnerForecastPrev;
@@ -6784,7 +6858,9 @@ export function createLevelRun({
      * @param {{x:number,y:number}} o.ctor the NEW `Game`'s constructor args
      * @returns {?object} the grant record this entry fired, if any
      */
-    const enterWorld = ({ toLevel, fromLevel, carriedSwim, arrivalFor, ctor, reboot = false }) => {
+    const enterWorld = ({ toLevel, fromLevel, carriedSwim, arrivalFor, ctor, reboot = false, byTeleporter = false }) => {
+        // ⛓ fidelity ROCKLEAVE: before the build below, which reads the flags the old room left.
+        if (CONTACT_FIDELITY.rockLeftMidBreak && !noclip) settleBreaksLeft(fromLevel, toLevel, byTeleporter);
         level = toLevel;
         worldEntries += 1;
         roomsBuilt.add(toLevel);
@@ -7827,10 +7903,7 @@ export function createLevelRun({
         // An in-band rock keeps the plain arithmetic: the family
         // helper is for the -1 sentinel only, and says so.
         if (started) {
-            const tag = rock.persistTag ?? -1;
-            const flag = tag < 0
-                ? outOfBandFlagForWriter({ as3: 'BreakableRock', level, tag })
-                : outOfBandFlagFor(level, tag);
+            const flag = rockFlagOf(level, rock.persistTag ?? -1);
             rockFlags.set(ledgerKey(flag), { ...flag, id, level, t: ticksCompleted });
         }
         return {
@@ -21084,6 +21157,12 @@ export function createLevelRun({
         // keying the map by the flag buys.
         for (const [key, r] of rockFlags) {
             const [n, tag] = key.split(':').map(Number);
+            // ⛓ fidelity ROCKLEAVE: `endAnim` on the crossing's own update wrote the room the player was entering. The
+            // write was new when it was banked and may be applied since: it stays this run's.
+            if (r.astray !== undefined) {
+                out.push({ level: n, tag, by: `${r.by ?? 'breakablerock'} (L${r.level} -> L${r.astray})`, t: r.t });
+                continue;
+            }
             if ((clearedByLevel.get(n) ?? []).includes(tag)) continue;
             // ⚠ THE WRITER IS NAMED, because two families share this
             // map now: a `BreakableRock`'s `endAnim` and (R5 slice 12) a
@@ -26616,6 +26695,7 @@ export function createLevelRun({
             const grant = enterWorld({
                 toLevel: next.transition.to_level,
                 fromLevel: next.transition.from_level,
+                byTeleporter: next.transition.kind !== 'fall',
                 // ⚠ FROM `next`, NOT FROM `state`. `next` is the stepped tick —
                 // the old player's last, never-observed position — and its
                 // channel is the one that took THIS frame's `pinStep`. Reading

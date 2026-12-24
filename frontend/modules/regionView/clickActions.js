@@ -20,7 +20,7 @@
  * Regions panel's location clicks too (PANEL-CLICKS-2).
  *
  * AN ACTION is `{ id, owner, label, target: 'region'|'location'|'exit', kind: 'toggle'|'choice', choices?, order?, run,
- *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo?, offLabel?, shown?, replaces?, confirmChoice? }`.
+ *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo?, offLabel?, shown?, replaces?, appliesTo?, confirmChoice? }`.
  *   - `id` is namespaced by its owner: `path.route`, `path.checkAll`, `path.check`, `regions.open`, `flash.teleport`.
  *   - `kind: 'toggle'` is on when the panel's setting for it is `true`. `kind: 'choice'` is on when the setting is a
  *     value (`choices` lists the allowed values), off when it is `false`, `null` or absent.
@@ -40,6 +40,8 @@
  *   - `shown()` (optional): false = not there now (no row, no part of the line, no run); the stored value is kept. Its owner
  *     calls `clickActionsChanged()` when the answer changes.
  *   - `replaces` (optional): the id of the action this one takes the place of while it is on (`activeActions`).
+ *   - `appliesTo(ctx)` (optional): false = this click is none of the action's (the clicked region is not of its kind): it
+ *     does not run, and an action it `replaces` runs as if this one were off. The strip does not ask it.
  *   - `confirmChoice(value)` (optional): a question the strip asks when the person chooses `value`, or null. "No" keeps the
  *     old choice.
  *   - `run(h, ctx)` gets the panel's handles and `{ panelId, target, regionName, locationName?, exitName?, discovery?,
@@ -195,7 +197,7 @@ export function sendsBot(settings, targets = TARGETS, panelId = null) {
 export function registerClickAction(desc) {
     if (!desc || typeof desc !== 'object') throw new Error('registerClickAction: a descriptor object is required');
     const { id, owner, label, target, kind, choices, order, run, summary, choiceLabels, choiceOffered, choiceLoaded, initial,
-        offeredTo, offLabel, shown, replaces, confirmChoice } = desc;
+        offeredTo, offLabel, shown, replaces, appliesTo, confirmChoice } = desc;
     if (typeof id !== 'string' || !id) throw new Error('registerClickAction: `id` must be a non-empty string');
     if (typeof owner !== 'string' || !owner) throw new Error(`registerClickAction(${id}): \`owner\` must be a non-empty string`);
     if (!id.startsWith(`${owner}.`)) {
@@ -215,7 +217,7 @@ export function registerClickAction(desc) {
         throw new Error(`registerClickAction(${id}): \`choiceLabels\` must be an object`);
     }
     if (initial !== undefined && typeof initial !== 'function') throw new Error(`registerClickAction(${id}): \`initial\` must be a function`);
-    for (const [name, fn] of Object.entries({ choiceOffered, choiceLoaded, shown, confirmChoice })) {
+    for (const [name, fn] of Object.entries({ choiceOffered, choiceLoaded, shown, appliesTo, confirmChoice })) {
         if (fn !== undefined && typeof fn !== 'function') throw new Error(`registerClickAction(${id}): \`${name}\` must be a function`);
     }
     if (offeredTo !== undefined && typeof offeredTo !== 'function') {
@@ -227,7 +229,7 @@ export function registerClickAction(desc) {
     }
     const frozen = Object.freeze({ id, owner, label: label ?? id, target, kind, choices, order: order ?? ORDER.panel, run,
         summary, choiceLabels: choiceLabels ? Object.freeze({ ...choiceLabels }) : undefined, choiceOffered, choiceLoaded, initial, offeredTo,
-        offLabel, shown, replaces, confirmChoice });
+        offLabel, shown, replaces, appliesTo, confirmChoice });
     registry.set(id, { desc: frozen, seq: seq++ });
     notifyChanged();
     return frozen;
@@ -302,10 +304,11 @@ export function isOn(desc, value) {
 
 /**
  * What a click of `panelId` on `target` runs by `wanted` (the panel's `settings[target]`), in run order:
- * `[{ desc, value }]`. An action that is on and `replaces` another runs in that one's place, on or off.
+ * `[{ desc, value }]`. An action that is on and `replaces` another runs in that one's place, on or off. With `ctx` (one
+ * click), only the actions that apply to it (`appliesTo`).
  */
-export function activeActions(target, panelId, wanted) {
-    const all = listClickActions(target, panelId).map((desc) => ({ desc, value: effectiveValue(desc, panelId, wanted) }));
+export function activeActions(target, panelId, wanted, ctx = null) {
+    const all = listClickActions(target, panelId).filter((desc) => !ctx || desc.appliesTo?.(ctx) !== false).map((desc) => ({ desc, value: effectiveValue(desc, panelId, wanted) }));
     const instead = new Map(all.filter((a) => a.desc.replaces && isOn(a.desc, a.value)).map((a) => [a.desc.replaces, a]));
     return all.filter((a) => !a.desc.replaces).map((a) => instead.get(a.desc.id) ?? a).filter((a) => isOn(a.desc, a.value));
 }
@@ -334,7 +337,7 @@ export function runClickActions(panelId, target, ctx, settings, h) {
         if (value === false || value === null || value === undefined) continue;
         skipped.push({ id, reason: 'unregistered' });
     }
-    for (const { desc, value } of activeActions(target, panelId, wanted)) {
+    for (const { desc, value } of activeActions(target, panelId, wanted, ctx)) {
         const result = desc.run(h, { ...ctx, panelId, target, settings, value });
         results.push({ id: desc.id, owner: desc.owner, result });
     }
@@ -548,6 +551,7 @@ export const PANEL_ACTION_IDS = Object.freeze({
     mapCentre: 'regionMap.centre',                   // region (Region Map; offered to the other map)
     queueLocation: 'loops.queueLocation',            // location (Loops; shown in Loop mode)
     queueExit: 'loops.queueExit',                    // exit (Loops; shown in Loop mode)
+    actionNodesAct: 'actionNodes.act',               // region (Action Nodes; shown in its worlds)
 });
 
 /** `settings` without the `PANEL_ACTION_IDS` (a new object; every other id kept). The Map's first-run copy. */
