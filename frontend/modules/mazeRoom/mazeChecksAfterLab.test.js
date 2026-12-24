@@ -223,6 +223,24 @@ describe('something stands in the check\'s place', () => {
         expect(roomNow(panel).items.find((i) => same(i, check))).toEqual(check);
     });
 
+    /** ⛓ lab-moving-hazards: nothing can be put on a hazard's path. ⛔ MUTANT: `pressRefusalBy` without `pathRefusal` puts the item there. */
+    it('a moving hazard whose path crosses the check: the check is named, and with the hazard gone the room is the loaded one', () => {
+        // ⛓ from the check, two tiles straight on
+        const pathFrom = (c, p) => Object.entries({ N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] })
+            .map(([dir, [dx, dy]]) => ({ dir, tiles: [1, 2].map((n) => ({ x: c.x + n * dx, y: c.y + n * dy })) }))
+            .find(({ tiles }) => tiles.every((t) => freeCells(p).some((f) => same(f, t))));
+        const room = roomWith(rules, (c, p) => !lockAt(p, c) && pathFrom(c, p));
+        const { dir, tiles } = pathFrom(room.check, room.payload);
+        const hazard = { op: 'setMovingHazard', x: room.check.x, y: room.check.y, shape: 'linear', length: 3, dir };
+        const panel = panelOn(rules, room.region);
+        const said = coveredCheckText(room.check.locationName);
+        expect(visit(panel, presses(erase(room.check), hazard)).text).toBe(`${changedText(room.region)} ${said}`);
+        expect(roomNow(panel).items.some((i) => same(i, room.check))).toBe(false);
+        expect(visit(panel).text).toBe(said);
+        expect(visit(panel, presses(erase(tiles[1]))).text).toBe(`${changedText(room.region)} ${CHECK_KEEPS_ITEM_TEXT}`);
+        expect(bytes(roomNow(panel))).toBe(bytes(room.payload));
+    });
+
     it('an entrance does not cover a check: the item lies there again', () => {
         const panel = panelOn(rules, region);
         expect(visit(panel, presses(erase(check), { op: 'setEntrance', x: check.x, y: check.y })).text).toBe(`${changedText(region)} ${CHECK_KEEPS_ITEM_TEXT}`);
