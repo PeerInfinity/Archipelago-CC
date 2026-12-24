@@ -51,11 +51,18 @@ const OPEN_TARGET = 'inventoryPanel';
 const CLOSE_TARGET = 'eventsPanel';
 
 /**
+ * The registered panels Quick Launch lists, as the registry gives them: all but the ones that are only a mini strip
+ * (`miniOnly`: the Mana line), which have a switch in the Mini panels section instead and no tab on the phone.
+ */
+const listedPanels = () => new Map([...centralRegistry.getAllPanelComponents()]
+    .filter(([type, entry]) => lookupModuleInfo(type, entry)?.miniOnly !== true));
+
+/**
  * The panel's root, reset to the rows' initial state (`resetQuickLaunch`),
  * once it shows a button per registered panel; null if it never does.
  */
 async function panelRoot(testController) {
-    const expected = centralRegistry.getAllPanelComponents().size;
+    const expected = listedPanels().size;
     const mounted = await testController.pollForCondition(
         () => document.querySelector('.quick-launch-panel'),
         'the Quick Launch panel to be mounted',
@@ -90,10 +97,10 @@ async function quickLaunchListsEveryRegisteredPanel(testController) {
     const root = await panelRoot(testController);
     if (!root) return testController.getOverallResult();
 
-    const expected = [...centralRegistry.getAllPanelComponents().keys()];
-    testController.log(`registry: ${expected.length} panel components`);
+    const expected = [...listedPanels().keys()];
+    testController.log(`registry: ${expected.length} listed panel components`);
     const drawn = new Set([...root.querySelectorAll('.ql-panel')].map((b) => b.dataset.componentType));
-    testController.assertEqual('panel buttons == getAllPanelComponents().size', expected.length, drawn.size);
+    testController.assertEqual('panel buttons == the listed panels of the registry', expected.length, drawn.size);
     testController.assertEqual('every componentType has a button (missing)', '',
         expected.filter((ct) => !drawn.has(ct)).join(', '));
     testController.reportCondition('the panel lists itself', drawn.has('quickLaunchPanel'));
@@ -410,7 +417,7 @@ async function quickLaunchEmptyTreeRendersAsQ1(testController) {
         testController.reportCondition('no Unfiled group while the tree is empty',
             !root.querySelector(`details[data-group-id="${VIRTUAL_GROUPS.unfiled.id}"]`));
         testController.assertEqual('header counts the registry and the docs Help draws',
-            `${centralRegistry.getAllPanelComponents().size} panels · ${drawnDocPaths().length} docs`,
+            `${listedPanels().size} panels · ${drawnDocPaths().length} docs`,
             root.querySelector('.ql-header')?.textContent ?? '');
         testController.assertEqual('no edit controls outside edit mode', 0, root.querySelectorAll('.ql-ctl').length);
         testController.assertEqual('the Edit button is not pressed', 'false',
@@ -509,7 +516,7 @@ async function quickLaunchUnfiledShowsUnreferenced(testController) {
             'the Unfiled group to appear', ACTION_TIMEOUT_MS, POLL_MS);
         testController.reportCondition('filing one panel shows Unfiled', !!shown);
         const unfiledEl = root.querySelector(sel);
-        const expected = centralRegistry.getAllPanelComponents().size - 1 + drawnDocPaths().length;
+        const expected = listedPanels().size - 1 + drawnDocPaths().length;
         testController.assertEqual('Unfiled rows = registry panels - 1 + the docs Help draws', expected,
             unfiledEl?.querySelectorAll(':scope > .ql-list > li').length);
         testController.reportCondition('the filed panel is not in Unfiled',
@@ -579,7 +586,7 @@ async function quickLaunchCategoriesGroupEveryPanel(testController) {
     try {
         await writeTree(EMPTY_TREE);
         // The categories present, read off the registry: a declared one CATEGORY_ORDER lists, else Other.
-        const registry = centralRegistry.getAllPanelComponents();
+        const registry = listedPanels();
         const expected = new Set([...registry.keys()].map((ct) => {
             const c = infoOf(ct).category;
             return CATEGORY_ORDER.includes(c) ? c : OTHER_CATEGORY;
@@ -768,7 +775,7 @@ async function quickLaunchPanelGuidesNotListedInHelp(testController) {
         const listed = helpLinks.filter((a) => [...panelGuides].some((p) => a.href.endsWith(p))).map((a) => a.title);
         testController.assertEqual('no Help row links a panel guide (listed)', '', listed.join(', '));
         const indexed = new Set(DOCS_INDEX.map((d) => d.path));
-        const registry = [...centralRegistry.getAllPanelComponents().keys()];
+        const registry = [...listedPanels().keys()];
         const withDocs = registry.filter((ct) => indexed.has(infoOf(ct).docs));
         testController.log(`${withDocs.length} of ${registry.length} panels declare an indexed guide`);
         testController.reportCondition('some panel declares a guide', withDocs.length > 0);
@@ -846,7 +853,7 @@ async function quickLaunchDeveloperDocsBehindSetting(testController) {
         testController.assertEqual('the developer sections come after the user ones, in HELP_SECTIONS order',
             drawnHelpSections(HELP_SECTIONS, true).map((s) => s.label).join(' | '), subs.map(summaryLabel).join(' | '));
         testController.assertEqual('the header counts the docs drawn',
-            `${centralRegistry.getAllPanelComponents().size} panels · ${drawnDocPaths(true).length} docs`,
+            `${listedPanels().size} panels · ${drawnDocPaths(true).length} docs`,
             root.querySelector('.ql-header')?.textContent ?? '');
 
         await settingsManager.updateModuleSetting(MODULE_ID, DEVELOPER_DOCS_KEY, false);
@@ -993,7 +1000,7 @@ async function quickLaunchFiledBadgeInEditMode(testController) {
  * fails this row rather than passing it.
  */
 async function mobileTabBarResolvesEveryPanel(testController) {
-    const entries = [...centralRegistry.getAllPanelComponents()];
+    const entries = [...listedPanels()];
     testController.log(`registry: ${entries.length} panel components`);
     testController.reportCondition('the registry holds panel components', entries.length > 0);
 
@@ -1188,7 +1195,7 @@ async function quickLaunchButtonOpensPanelNeverInLayout(testController) {
 const TESTS = [
     ['quick-launch-lists-every-registered-panel', 'Quick Launch: a button per registered panel',
         'Asserts the Quick Launch panel draws one button per componentType centralRegistry.getAllPanelComponents() '
-        + 'holds (read at run time), lists itself, and its header counts the registry and the docs Help draws.',
+        + 'holds (read at run time; not one that is only a mini strip), lists itself, and its header counts the registry and the docs Help draws.',
         quickLaunchListsEveryRegisteredPanel],
     ['quick-launch-button-activates-open-panel', 'Quick Launch: a button brings an open panel forward',
         'Makes Inventory a background tab, clicks its Quick Launch button, and polls until Inventory is the '

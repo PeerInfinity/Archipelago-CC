@@ -34,8 +34,9 @@ const miniStackOf = (componentType) => {
     return stack?.isStack && typeof stack.id === 'string' && stack.id.startsWith('mini-row:') ? stack : null;
 };
 
+/** The mini row above the MIDDLE column; the Mana strip above the right one always has its place (manaStripTests.js). */
 const anyMiniStack = () => (window.goldenLayoutInstance?.getAllContentItems?.() ?? [])
-    .some((it) => it.isStack && typeof it.id === 'string' && it.id.startsWith('mini-row:'));
+    .some((it) => it.isStack && typeof it.id === 'string' && it.id.startsWith('mini-row:') && it.id !== 'mini-row:manaPanel');
 
 async function resetMini(testController) {
     const available = typeof mini('getState') === 'function';

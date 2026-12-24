@@ -740,6 +740,42 @@
             "category": "Mana depletion flag"
         },
         {
+            "id": "mana-strip-shows-and-hides",
+            "enabled": true,
+            "category": "Mana strip",
+            "_comment": "The Mana line above the right column (modules/manaPanel, modules/miniPanels; 2026-12-24). Batch incremental. Each row loads its own world and sets the switch, Loop mode and the mana itself; the last two run in a second copy of the app."
+        },
+        {
+            "id": "mana-strip-keeps-the-focus",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
+            "id": "mana-strip-maze-steps",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
+            "id": "mana-strip-new-loop-and-debt",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
+            "id": "mana-strip-quick-launch",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
+            "id": "mini-strips-closed-columns",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
+            "id": "mana-strip-saved-layout",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
             "id": "seedling-atlas-maze-boundary-crossing",
             "enabled": true,
             "category": "Seedling atlas maze",
