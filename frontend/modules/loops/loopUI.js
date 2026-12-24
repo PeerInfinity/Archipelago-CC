@@ -2250,8 +2250,7 @@ export class LoopUI {
    * @param {Object} action - The action data
    * @returns {HTMLElement} - The action item element
    */
-  _createActionItem(entry, useColorblind) {
-    const action = toldQueueEntry(entry);
+  _createActionItem(action, useColorblind) {
     // <<< Accept setting
     const actionDiv = document.createElement('div');
     actionDiv.id = `action-${action.id}`;
@@ -2261,15 +2260,16 @@ export class LoopUI {
 
     // Determine action name and display
     let actionName = '';
+    const told = toldQueueEntry(action); // for the name alone: the price and the remove button read the entry itself
     switch (action.type) {
       case 'customAction':
-        actionName = customActionLabel(action);
+        actionName = customActionLabel(told);
         break;
       case 'locationCheck':
-        actionName = `Check ${action.locationName}`;
+        actionName = `Check ${told.locationName}`;
         break;
       case 'regionMove':
-        actionName = `Move to ${action.destinationRegion}`;
+        actionName = `Move to ${told.destinationRegion}`;
         break;
       default:
         actionName = `${action.type}`;
