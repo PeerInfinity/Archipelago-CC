@@ -101,6 +101,7 @@ export const TEST_CASE_FILES = [
   // MYSTERY-MODE-1: child-app rows like open-on-demand's (they boot ?mode=mystery in iframes, host untouched).
   './testCases/mysteryModeTests.js',
   './testCases/miniPanelsTests.js',
+  './testCases/manaStripTests.js',
   './testCases/tutorialTests.js',
   './testCases/storagePanelTests.js',
   './testCases/ruleConverterTests.js',

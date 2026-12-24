@@ -26,6 +26,7 @@
 import { registerTest } from '../testRegistry.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getPanelUi } from '../../../app/core/panelUiRegistry.js';
+import { isMiniStack } from '../../../app/core/miniStacks.js';
 import * as panelManagerModule from '../../../app/core/panelManager.js';
 import { stateManagerProxySingleton as stateManager } from '../../stateManager/index.js';
 
@@ -549,9 +550,9 @@ const ON_DEMAND_TYPE = 'eventsPanel';
 const RIGHT_TYPE = 'flashPanel';
 const CHILD_BOOT_TIMEOUT_MS = 45000;
 
-/** [[componentType…] per stack] and the front type per stack, of a GoldenLayout. */
+/** [[componentType…] per stack] and the front type per stack, of a GoldenLayout; without the mini strips. */
 export function layoutShape(gl) {
-    const stacks = (gl?.getAllContentItems?.() ?? []).filter((it) => it.isStack);
+    const stacks = (gl?.getAllContentItems?.() ?? []).filter((it) => it.isStack && !isMiniStack(it));
     const typeOf = (it) => it.container?.componentType ?? it.componentType;
     return {
         stacks: stacks.map((s) => s.contentItems.filter((it) => it.isComponent).map(typeOf)),
@@ -585,7 +586,7 @@ export function restoreStorage(storage, snap) {
  * layout, run `check(childWindow)`, then remove the iframe, put both storages back and assert the host layout is
  * unchanged. Returns false when the child never booted.
  */
-async function withChildApp(tc, query, isBooted, check, { width = 1400, height = 900, mobile = false, prepare = null } = {}) {
+export async function withChildApp(tc, query, isBooted, check, { width = 1400, height = 900, mobile = false, prepare = null } = {}) {
     const hostBefore = JSON.stringify(layoutShape(window.goldenLayoutInstance));
     const local = snapshotStorage(localStorage);
     const session = snapshotStorage(sessionStorage);
