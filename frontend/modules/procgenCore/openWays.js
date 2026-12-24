@@ -52,7 +52,7 @@ export function heldAlongPlan({ rules, playerId, sphereLog, evaluateRule = engin
     if (known.has(rule)) return true;
     let answer = false; // a rule that cannot be read is closed
     try { answer = evaluateRule(rule, context); } catch { /* closed */ }
-    if (answer === true) known.add(rule);
+    if (answer === true && rule && typeof rule === 'object') known.add(rule); // the engine also reads a literal true
     return answer;
   };
   // Loading writes into the document (display names), so it gets a copy.

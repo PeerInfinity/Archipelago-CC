@@ -101,15 +101,19 @@ describe('the way to a check', () => {
     const inStart = { type: 'compare', left: { type: 'attribute', object: { type: 'name', name: 'entrance' }, attr: 'parent_region_name' }, op: '==', right: { type: 'constant', value: 'Start' } };
     expect(plan(world({ lock: inStart }), [line(0.1, ['Cave Chest'])]).wayTo('Cave Chest')).toEqual(SHORT);
 
-    // Asked when Cave is reached already, so by the plan alone: the context is the game's own.
+    // The game's reachability asks first (loading), the plan's own way last: both hand the rule the same context.
     const seen = [];
     const lock = has('Key');
-    plan(world({ lock }), [line(0.1, ['Cave Chest']), line(0.2, ['Start Chest'], { Key: 1 }), line(0.3, ['Cave Shelf'])],
+    plan(world({ lock }), [line(0.1, ['Cave Chest'])],
       { evaluateRule: (rule, context) => { if (rule === lock || rule?.args?.item_name === 'Key') seen.push(context); return evaluateRule(rule, context); } });
-    for (const context of [seen[0], seen.at(-1)]) { // the game's reachability first, the plan last
+    for (const context of [seen[0], seen.at(-1)]) {
       expect(context.parent_region.name).toBe('Start');
       expect([context.resolveName('entrance').parent_region_name, context.resolveName('currentExit')]).toEqual(['Start', 'short']);
     }
+  });
+
+  it('a literal true is an open rule', () => {
+    expect(plan(world({ lock: true }), [line(0.1, ['Cave Chest'])]).wayTo('Cave Chest')).toEqual(SHORT);
   });
 
   it('a rule that was open once stays open', () => {
@@ -226,6 +230,21 @@ describe('the rest of the plan', () => {
     planner._beginEntry(planner._entries[0]);
     expect(planner._currentPath.steps.map((s) => s.region)).toEqual(['Start', 'Hill', 'Lake', 'Hill', 'Attic']);
     expect(planner._regionsToExplore).toEqual(['Hill', 'Lake', 'Attic']);
+  });
+});
+
+describe('levels', () => {
+  it("the app planner's way names a level, not its parts", async () => {
+    const rules = JSON.parse(readFileSync(new URL('../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url)));
+    const face = await documentStateManager(rules, '1');
+    const planner = new AppCostPlanner({});
+    planner.useStateManager(face, { playerId: '1' });
+    planner.loadSphereLog(rules.sphere_log);
+    planner.planAll();
+    const parts = [...face.getStaticData().regions.keys()].filter((name) => face.levels.keyOf(name) !== name);
+    const passed = new Set(planner.getPlannedSteps().flatMap((s) => s.path?.steps.map((x) => x.region) ?? []));
+    expect(parts.length).toBeGreaterThan(0);
+    expect(parts.filter((name) => passed.has(name))).toEqual([]);
   });
 });
 
