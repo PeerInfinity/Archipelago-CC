@@ -239,16 +239,16 @@ function searchStates(world, state, { inventory, clearanceOpts, excludeOtherExit
 }
 
 /**
- * How many states a plan in a room with PULLS looks at before it gives up. A state is a cell and the set of traps armed
+ * How many states a plan in a room with PULLS or BLOCKS looks at before it gives up. A state is a cell and the set of traps armed
  * there, and each trap in range can double the sets, so a hand-made room has no natural bound. 5000 is 17 times what the
  * largest Seedling level with pulls needs (level 77, 282 states) and takes about a fifth of a second; past it the walker
  * plans as if the pulls were not there (`findPath`), so it can end in the wrong place but never holds up the page.
  */
 export const PULL_PLAN_STATES = 5000;
 
-/** Is a walk in this world planned over the engine's states (strikes, reels), and not over its cells? Never with hazards. */
+/** Is a walk in this world planned over the engine's states (strikes, reels, pushes), and not over its cells? Never with hazards. */
 export function plansByStates(world) {
-    return !!world && !(world.hazards?.length > 0) && (hasItemActions(world) || world.pulls?.length > 0);
+    return !!world && !(world.hazards?.length > 0) && (hasItemActions(world) || world.pulls?.length > 0 || world.blocks?.size > 0);
 }
 
 /**
@@ -258,6 +258,9 @@ export function plansByStates(world) {
  *    does, so its plan runs into a wall after the first reel and finds no way over lava that only a reel crosses. The plan
  *    is made of the engine's own steps instead. The room is searched once, on the first target, and every later target
  *    is read off that search, so a list of targets costs one.
+ *  - ⛓ BLOCKS (⚖ the maintainer 2026-12-24): the same search. A cell BFS takes a block for floor, so its plan could push one
+ *    onto the exit it walks to and stop there (Seedling's Level 8). The plan is the shortest in steps, not in pushes, so a
+ *    walk can leave a block where a later one needs the cell.
  *
  * @param {object} world
  * @param {object} state the state to plan FROM (its armed traps count)
