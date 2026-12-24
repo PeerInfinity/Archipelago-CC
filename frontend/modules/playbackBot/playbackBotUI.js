@@ -321,8 +321,9 @@ export class PlaybackBotUI {
         // ⛓ OBSTACLE EVENTS — game-state event ITEMS a hop the bot took CREDITED (it passed through the obstacle at the
         // event's own cost, so the game breaks it on that walk): held for routing until the collector sees the flag.
         this._creditedEvents = new Set();
-        // ⛓ ROPE GOAL — the event location a goal-first BREAK step is walking to (`_takeBreakStep`), until a snapshot
-        // holds it checked (`onSnapshotUpdated`) or the bot publishes another target. null = no break step pending.
+        // ⛓ ROPE GOAL — the event location a goal-first BREAK step (`_takeBreakStep`) or the discovery source
+        // (`_publishNextDiscoveryGoal`) is walking to, until a snapshot
+        // holds it checked (`onSnapshotUpdated`) or the bot publishes another target. null = no event awaited.
         this._pendingBreak = null;
         // ⛓ ROUTE EVENTS — the opt-in (LS), the slot's plan (goal → its route events; built with the queue), the
         // (goal, event) pairs given up this run (no route / rule not held / the walk to it failed), and the steps taken.
@@ -1521,6 +1522,11 @@ export class PlaybackBotUI {
         }
         if (plan.kind === 'location' && plan.hops.length === 0) {
             this._setStatus(`discovery: walking to "${plan.locationName}"`);
+            // ⛓ An event's place (its credits too): the game's flag collects it, never a `user:locationCheck`, so the
+            //   snapshot that holds it checked is the signal to choose the next goal, as for a BREAK step (`onSnapshotUpdated`).
+            //   Read off the found region's static data: this source never reads the rules JSON (it holds the placements).
+            const found = this._getStaticData?.()?.regions?.get?.(plan.regionName);
+            if (gameStatePlaceNames({ [plan.regionName]: found }).has(plan.locationName)) this._pendingBreak = plan.locationName;
             this._publishWalkTo({ kind: 'location', name: plan.locationName });
         } else {
             const hop = plan.hops[0];
@@ -2210,7 +2216,8 @@ export class PlaybackBotUI {
      * the event as a LOCAL check (`seedlingRegionGlue._eventCollect`), never a `user:locationCheck`, so neither of the
      * two events that advance the bot (`onLocationCheck`, `onRegionMove`) comes — the walk ended on the broken obstacle
      * and nothing asked for the next one (measured: L16's rope cut and collected, then the bot silent to the budget).
-     * The snapshot that holds the event location checked is the signal; any other snapshot is a no-op.
+     * The snapshot that holds the event location checked is the signal; any other snapshot is a no-op. The discovery
+     * source waits the same way for an event's place it walks to as a goal (`_publishNextDiscoveryGoal`).
      */
     onSnapshotUpdated() {
         // ⛓ CONNECTED CHECKS — the server's echo marked the awaited check: it landed (once; _acceptLocationCheck clears it).
