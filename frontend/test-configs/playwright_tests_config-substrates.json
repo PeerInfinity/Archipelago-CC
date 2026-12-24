@@ -793,6 +793,12 @@
             "_comment": "level-blocks1 (⚖ the maintainer 2026-12-22): a level of two parts on one Manual block, by key presses over the line, back, over it again and out: no pause, one block under the level's name that lists both parts, the step over the line at 0. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-visit-to-the-line",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "visit-to-the-line1 (⚖ the maintainer 2026-12-23): on Record, a queue that ends with the step over a line inside a level saves the visit up to there, listed as 'auto: …→?'. Played back with the same queue: finished at the line; with a longer one: the Loops panel's line, out by hand, the queue goes on. Loads its own rules, forgets its recording. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-exit-gate-refused-changes-nothing",
             "enabled": true,
             "category": "Maze crossing gate",

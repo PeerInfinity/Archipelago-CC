@@ -2275,6 +2275,9 @@ export class LoopState {
           // step 0 and name what is missing. Substrates that stamp none
           // ignore the field, and so does everything in this file.
           recording: saved,
+          // Nothing left in the queue leaves this level: a visit saved without a way out ends where it was recorded to
+          // end, also when its last step leads onto an exit (⚖ the maintainer 2026-12-23, bf71e608).
+          staysInside: this.getActionQueue().slice(index).every((a) => a.type !== 'regionMove' || this.isInnerMove(a)),
         });
       } catch (err) {
         log('warn', '[LoopState] playback replayActions threw:', err);
@@ -3682,6 +3685,9 @@ export class LoopState {
         // recording needs it to replay the departure (M5); resolve it
         // BEFORE _completeManualRegionSegment moves the cursor past the
         // queued regionMove the fallback reads.
+        // The queue ends at a line inside the level: no exit closes the visit, so the substrate is asked to
+        // (⚖ the maintainer 2026-12-23, 105c8f91).
+        if (inside === 'finished') this._entryFor(recordingBlock.region)?.closeVisitHere?.();
         this._finalizeRecordBlock(
           recordingBlock.region,
           recordingBlock.instance,
