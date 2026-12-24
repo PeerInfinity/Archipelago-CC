@@ -19,6 +19,8 @@ const W = 24, H = 16, ROOMS = 14, NEXT = 5;
 const KINDS = [['#c02020', '#20c020', '#2040d0', '#d0c020', '#c020c0', '#20c0c0', '#e08020'],
     ['#702020', '#207020', '#202070', '#707020', '#702070', '#207070', '#805020'],
     ['#ff9090', '#90ff90', '#9090ff', '#ffff90', '#ff90ff', '#90ffff', '#ffc890']];
+/** An item's colour goes with its room's doors, so no set but the menu's has them all. */
+const ITEM_COLOURS = ['#ff3030', '#30ff30', '#4060ff'];
 export const nameOf = (i) => `R${i}`;
 export const nextOf = (i) => (i + NEXT) % ROOMS;
 export const ROOM_COUNT = ROOMS;
@@ -31,12 +33,13 @@ export function bankRules({ later = false, starting = [] } = {}) {
     for (let i = 0; i < ROOMS; i++) {
         rooms[nameOf(i)] = {
             exits: [{ to: nameOf(nextOf(i)), x: W - 1, y }, { to: nameOf((i + ROOMS - NEXT) % ROOMS), x: 0, y, back: true }],
-            items: [{ item: i === ROOMS - 1 ? 'Goal' : `Item${i % 4}`, x: (W >> 1) + 2, y }],
+            items: [{ item: i === ROOMS - 1 ? 'Goal' : `Item${i % KINDS.length}`, x: (W >> 1) + 2, y }],
         };
     }
     const rules = roomRules(rooms, { width: W, height: H, spare: [PASS] });
     for (let i = 0; i < ROOMS; i++) {
         const p = rules.preset_sidecars['1'][nameOf(i)].playable_payload, colours = KINDS[i % KINDS.length];
+        for (const it of p.items) p.itemLib[it.id] = { id: it.id, name: it.id, color: ITEM_COLOURS[i % KINDS.length] };
         colours.forEach((color, k) => {
             const id = `door_${k}`;
             p.obstacleLib[id] = { id, name: 'Door', kind: 'door', symbol: 'D', color, clear_set: [[PASS]] };

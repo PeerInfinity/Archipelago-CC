@@ -13,6 +13,7 @@ import { badMenuPixels, bankRules, EAST, nameOf, nextOf, ownerRules, PASS, ROOM_
 import { DATA_BANK_BYTES, NIBBLE_OWNERS } from './dataFormat.js';
 import { packWorld, unpackWorld } from './packWorld.js';
 import { buildRomImage } from './romImage.js';
+import { WorldRefusal } from './worldRefusal.js';
 import { rel, scrollRig } from './scroll.testkit.js';
 
 const [E, W] = [1, 3];
@@ -260,13 +261,13 @@ describe('a world one byte too large is refused, in the words a player reads', (
         const free = (size, o) => { const { sizes: z } = pack(ownerRules(16, { ...size, ...o })); return DATA_BANK_BYTES - z.common - z.entrance_table - z.chr - z.region_table; };
         const world = filled({}, free);
         expect(pack(world(0)).sizes.banks).toBe(2);
-        expect(() => pack(world(1))).toThrow(new Error(`this world is too big for an NES ROM: the data all its rooms share takes ${DATA_BANK_BYTES + 1} bytes (at most ${DATA_BANK_BYTES})`));
+        expect(() => pack(world(1))).toThrow(new WorldRefusal(`this world is too big for an NES ROM: the data all its rooms share takes ${DATA_BANK_BYTES + 1} bytes (at most ${DATA_BANK_BYTES})`));
     });
 
     it('all the banks together', () => {
         const rules = bankRules(), n = RING.built.packed.bytes.length, art = nesArtSourcesSync(rules);
         const build = (max) => buildRomImage({ engine: rel.engine, layout: { ...rel.layout, data_slot: { ...rel.layout.data_slot, max_size: max } }, rules, art });
         expect(() => build(n)).not.toThrow();
-        expect(() => build(n - 1)).toThrow(new Error(`this world is too big for an NES ROM: it takes ${n} bytes (at most ${n - 1})`));
+        expect(() => build(n - 1)).toThrow(new WorldRefusal(`this world is too big for an NES ROM: it takes ${n} bytes (at most ${n - 1})`));
     });
 });
