@@ -45,6 +45,8 @@
     "chandler": { "name": "Read: At the chandler's", "src": "case" }
   },
   "resources": {},
+  "regions": { "saltby": { "name": "Saltby" } },
+  "travel": { "start": "saltby", "exits": [] },
   "boons": {
     "paper-office": { "name": "The harbour office", "count": 1, "gives": { "stats": { "office": 1 }, "mana": 0 }, "src": "case" },
     "paper-inn": { "name": "At the Ship inn", "count": 1, "gives": { "stats": { "inn": 1 }, "mana": 0 }, "src": "case" },
@@ -55,13 +57,13 @@
   "start": "monday",
   "nodes": {
     "monday": { "name": "Monday Morning", "kind": "start", "time": 0, "limit": 1 },
-    "office": { "name": "Look over the harbour office", "kind": "check", "time": 1, "limit": 1, "after": [["monday"]], "src": "case" },
-    "inn": { "name": "Ask at the Ship inn", "kind": "check", "time": 1, "limit": 1, "after": [["monday"]], "src": "case" },
+    "office": { "name": "Look over the harbour office", "kind": "check", "time": 1, "limit": 1, "after": [["monday"]], "src": "case", "region": "saltby" },
+    "inn": { "name": "Ask at the Ship inn", "kind": "check", "time": 1, "limit": 1, "after": [["monday"]], "src": "case", "region": "saltby" },
     "watch": { "name": "Wake the night watchman at the ropewalk", "kind": "check", "time": 2, "limit": 1, "after": [["inn"]],
-      "requires": { "stats": { "inn": 1 } }, "src": "case" },
+      "requires": { "stats": { "inn": 1 } }, "src": "case", "region": "saltby" },
     "pilot": { "name": "Ask the pilot about his key", "kind": "check", "time": 1, "limit": 1, "after": [["monday"]],
-      "requires": { "stats": { "office": 1 } }, "src": "case" },
+      "requires": { "stats": { "office": 1 } }, "src": "case", "region": "saltby" },
     "chandler": { "name": "Call on the chandler at his shop", "kind": "check", "time": 1, "limit": 1, "after": [["monday"]],
-      "requires": { "stats": { "pilot": 1 } }, "src": "case" }
+      "requires": { "stats": { "pilot": 1 } }, "src": "case", "region": "saltby" }
   }
 }

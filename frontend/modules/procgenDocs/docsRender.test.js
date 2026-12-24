@@ -360,7 +360,8 @@ describe('⛓ the links the render emits', () => {
         //   495 → 497: level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks (2 doc)
         //   497 → 498: visit-to-the-line1 (2026-12-23): loop-recording.md § The Record flow → § Level blocks (1 same-doc)
         //   498 → 500: fidelity ROCKLEAVE (2026-12-23): README.md's row and seedling-bot.md's paragraph → seedling-original-game-bugs.md
-        expect(checked).toBe(500);
+        //   500 → 502: an-subregions1 (2026-12-23): action-nodes.md § Regions and exits and substrate-registry.md's `oneBlockPerDisplayRegion` → loop-recording.md § Subregions (2 doc)
+        expect(checked).toBe(502);
     });
 
     it('tags each link with the kind that produced it', () => {

@@ -80,13 +80,28 @@ describe('1. the registry\'s CA-S4 fields', () => {
 
     it('withoutPerPanelInitials drops exactly the PANEL_ACTION_IDS', () => {
         const all = Object.values(ID);
-        expect(all.sort()).toEqual(['discovery.discover', 'flash.teleport', 'flash.teleportLocation', 'loops.queueExit',
+        expect(all.sort()).toEqual(['actionNodes.act', 'discovery.discover', 'flash.teleport', 'flash.teleportLocation', 'loops.queueExit',
             'loops.queueLocation', 'regionGraph.centre',
             'regionMap.centre', 'regions.scrollTo']);
         const s = { enabled: false, region: Object.fromEntries([...all, 'regions.open', 'path.route', 'zz.other'].map((k) => [k, true])),
             location: Object.fromEntries([...all, 'path.check'].map((k) => [k, 'now'])) };
         expect(CA.withoutPerPanelInitials(s)).toEqual({ enabled: false,
             region: { 'regions.open': true, 'path.route': true, 'zz.other': true }, location: { 'path.check': 'now' } });
+    });
+
+    it('appliesTo: a click that is none of an action\'s runs the action it replaces, as if it were off; the strip is not asked', () => {
+        const ran = [];
+        const on = (id, extra) => CA.registerClickAction(toggle(id, { run: (h, ctx) => { ran.push([id, ctx.regionName]); return { ok: true }; }, ...extra }));
+        on('t.base');
+        on('t.own', { replaces: 't.base', appliesTo: (ctx) => ctx.regionName === 'mine' });
+        const run = (regionName, region) => { ran.length = 0; CA.runClickActions('regionGraph', 'region', { regionName }, { enabled: true, region, location: {} }, {}); return ran.map(([id]) => id); };
+        const both = { 't.base': true, 't.own': true };
+        expect(run('mine', both)).toEqual(['t.own']);
+        expect(run('other', both)).toEqual(['t.base']);
+        expect(run('other', { 't.own': true })).toEqual([]);
+        expect(run('mine', { 't.base': true })).toEqual(['t.base']);
+        expect(CA.activeActions('region', 'regionGraph', both).map((x) => x.desc.id)).toEqual(['t.own']);
+        expect(() => CA.registerClickAction(toggle('t.bad', { appliesTo: true }))).toThrow(/appliesTo/);
     });
 
     it('isClickFromPanel and the event names', () => {

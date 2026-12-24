@@ -14,6 +14,7 @@ import {
     isItemsDeclarer,
     getShareableItemTypes,
     xpAdjustedCost,
+    xpPriceLevel,
     chargeMana,
     gainMana,
     setMaxManaBonus,
@@ -181,6 +182,15 @@ describe('mana primitives', () => {
         const level = gs.getRegionXP('R1').level;
         expect(level).toBeGreaterThan(0);
         expect(xpAdjustedCost(50, 'R1')).toBe(applyRegionXpCostEffect(50, level, undefined));
+    });
+
+    it('xpPriceLevel: the level a price has, null for a price no level changes', () => {
+        registerManaSubstrate('ta');
+        const gs = createGameStateSingleton(null);
+        expect(xpPriceLevel(50, 'R1')).toBe(0);
+        gs.addRegionXP('R1', 500);
+        expect(xpPriceLevel(50, 'R1')).toBe(gs.getRegionXP('R1').level);
+        expect(xpPriceLevel(0, 'R1')).toBeNull();
     });
 });
 

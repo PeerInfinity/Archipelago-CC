@@ -376,7 +376,9 @@
               "exitName": "start -> eat-bread",
               "targetRegion": "eat-bread"
             }
-          ]
+          ],
+          "region": "village",
+          "region_name": "the village"
         }
       },
       "do-chores": {
@@ -424,7 +426,9 @@
               "targetRegion": "start",
               "reverse": true
             }
-          ]
+          ],
+          "region": "village",
+          "region_name": "the village"
         }
       },
       "train": {
@@ -467,7 +471,9 @@
               "targetRegion": "start",
               "reverse": true
             }
-          ]
+          ],
+          "region": "village",
+          "region_name": "the village"
         }
       },
       "read-the-notice": {
@@ -505,7 +511,9 @@
               "targetRegion": "start",
               "reverse": true
             }
-          ]
+          ],
+          "region": "village",
+          "region_name": "the village"
         }
       },
       "eat-bread": {
@@ -548,7 +556,9 @@
               "targetRegion": "start",
               "reverse": true
             }
-          ]
+          ],
+          "region": "village",
+          "region_name": "the village"
         }
       },
       "buy-bread": {
@@ -595,7 +605,9 @@
               "targetRegion": "do-chores",
               "reverse": true
             }
-          ]
+          ],
+          "region": "village",
+          "region_name": "the village"
         }
       },
       "bribe-the-guard": {
@@ -643,7 +655,9 @@
               "targetRegion": "do-chores",
               "reverse": true
             }
-          ]
+          ],
+          "region": "village",
+          "region_name": "the village"
         }
       },
       "guards-locker": {
@@ -677,7 +691,9 @@
               "reverse": true
             }
           ],
-          "location": "Guard's Locker"
+          "location": "Guard's Locker",
+          "region": "village",
+          "region_name": "the village"
         }
       },
       "move-the-boulder": {
@@ -721,7 +737,9 @@
               "reverse": true
             }
           ],
-          "location": "Move the Boulder"
+          "location": "Move the Boulder",
+          "region": "village",
+          "region_name": "the village"
         }
       },
       "leave-the-village": {
@@ -764,7 +782,9 @@
               "reverse": true
             }
           ],
-          "location": "Leave the Village"
+          "location": "Leave the Village",
+          "region": "village",
+          "region_name": "the village"
         }
       }
     }
@@ -818,6 +838,15 @@
       "settings": {
         "xpGainScale": 1,
         "xpEffect": "cost"
+      },
+      "regions": {
+        "village": {
+          "name": "the village"
+        }
+      },
+      "travel": {
+        "start": "village",
+        "exits": []
       }
     }
   },

@@ -583,6 +583,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
   // whoever asks, and the Loops panel's banner says so.
   initializationApi.getModuleFunction('gameState', 'setQueueStartRule')?.({
     start: () => loopStateSingleton._resolveLoopStartRegion(),
+    allows: (kind, regionName) => loopStateSingleton.actsFromLoopStart(kind, regionName),
     refused: publishClickIgnored,
   });
   

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { actionNodesPanelModel, queueAct } from './actionNodesPanel.js';
+import { actionNodesPanelModel } from './actionNodesPanel.js';
 import { ActionNodesRuntime } from './actionNodesRuntime.js';
 import { ResourceLedger } from '../resourceChannels/resourceLedger.js';
 import { GameState } from '../gameState/state.js';
@@ -29,39 +29,20 @@ describe('the ActionNodes panel model', () => {
         expect(actionNodesPanelModel({ payload: OPEN, runtime: rt, loopMode: true }).actLabel).toBe('Queue act');
     });
 
-    it('a node not reached is blocked and says why; its forward exits are closed until it is cleared, a move back is open when its target is reached', () => {
+    it('a node not reached is blocked and says why', () => {
         const m = actionNodesPanelModel({ payload: CLOSED, runtime: rt, loopMode: false });
         expect(m.status).toBe('blocked');
         expect(m.canAct).toBe(false);
         expect(m.whyNot).toMatch(/not reached/);
-        expect(m.exits.filter((e) => !e.reverse).every((e) => e.open === false)).toBe(true);
-        for (const e of m.exits.filter((x) => x.reverse)) expect(e.open, e.name).toBe(rt.isReached(e.target));
     });
 
-    it('the start has no action and its exits are open', () => {
+    it('the start has no action; no list of steps between nodes', () => {
         const m = actionNodesPanelModel({ payload: PAYLOADS[START], runtime: rt, loopMode: false });
         expect(m.status).toBe('start');
-        expect(m.exits.length).toBeGreaterThan(0);
-        expect(m.exits.every((e) => e.open)).toBe(true);
+        expect('exits' in m).toBe(false);
     });
 
     it('with no world it is empty', () => {
         expect(actionNodesPanelModel({ payload: OPEN, runtime: new ActionNodesRuntime({}), loopMode: false }).empty).toBe(true);
-    });
-});
-
-describe('queueAct', () => {
-    it('appends an act entry only when the queue ends at the node', () => {
-        const gs = new GameState({ publish() {}, subscribe: () => () => {} });
-        gs.setStartRegions(['Menu']);
-        gs.setCurrentRegion('Menu');
-        const refused = queueAct(gs, OPEN.node_id, OPEN.name);
-        expect(refused).toMatchObject({ ok: false, code: 'queue-ends-elsewhere' });
-        expect(gs.getPath()).toEqual([]);
-        gs.setCurrentRegion(OPEN.node_id);
-        expect(queueAct(gs, OPEN.node_id, OPEN.name)).toEqual({ ok: true });
-        expect(gs.getPath()).toMatchObject([{
-            type: 'customAction', actionName: 'act', sourceRegion: OPEN.node_id, params: { nodeId: OPEN.node_id, label: OPEN.name },
-        }]);
     });
 });

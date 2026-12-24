@@ -4,30 +4,46 @@
  * The groups are the ones every panel folds (`displayGroupsOf`). A group is one block when its parts are played as one:
  * the substrate declares `loopSupport.oneBlockPerSharedWorld` and all parts name the same `shared_world`.
  * A block of a level is named by the level's key ("level_15"), which is no region of the rules; any other block by its region.
+ *
+ * SUBREGIONS (⚖ the maintainer 2026-12-23, 94a2d9ae, 25ae679d): a substrate that declares `loopSupport.oneBlockPerDisplayRegion`
+ * has one block per display region too, but each part keeps a price and a level of its OWN (`poolKeyOf` is the part). Such a
+ * region is left by an entry of its own, which its substrate names (`loopSupport.endsBlock(entry)`).
  */
 import { displayGroupsOf, displayKeyIndex, sidecarIndex } from '../regionView/regionViewModel.js';
 
-export const NO_LEVELS = Object.freeze({ groups: new Map(), keyOf: (name) => name, partsOf: (key) => [key] });
+export const NO_LEVELS = Object.freeze({ groups: new Map(), keyOf: (name) => name, poolKeyOf: (name) => name, partsOf: (key) => [key],
+  endsBlock: () => false });
 
+/**
+ * `{groups, keyOf, poolKeyOf, partsOf, endsBlock}`: the block of a region, the key its price and its level are kept under,
+ * the regions of a block, and whether a queue entry leaves its block.
+ */
 export function levelBlocksOf({ rules = null, playerId = '1', registry = null } = {}) {
   const sidecars = sidecarIndex(rules, playerId ?? '1');
   const groups = new Map();
+  const ownPool = new Set();
+  const supportOf = (part) => registry?.get?.(sidecars.get(part)?.substrate)?.loopSupport;
   for (const [key, parts] of displayGroupsOf(sidecars.keys(), { registry, sidecarOf: (n) => sidecars.get(n) ?? null })) {
     const world = sidecars.get(parts[0])?.shared_world;
     const one = parts.length > 1 && typeof world === 'string' && parts.every((p) => sidecars.get(p)?.shared_world === world
-      && registry?.get?.(sidecars.get(p)?.substrate)?.loopSupport?.oneBlockPerSharedWorld === true);
-    if (one) groups.set(key, parts);
+      && supportOf(p)?.oneBlockPerSharedWorld === true);
+    const subregions = !one && parts.some((p) => p !== key) && parts.every((p) => supportOf(p)?.oneBlockPerDisplayRegion === true);
+    if (one || subregions) groups.set(key, parts);
+    if (subregions) for (const p of parts) ownPool.add(p);
   }
   if (groups.size === 0) return NO_LEVELS;
   const index = displayKeyIndex(groups);
-  return { groups, keyOf: (name) => index.get(name) ?? name, partsOf: (key) => groups.get(key) ?? [key] };
+  const keyOf = (name) => index.get(name) ?? name;
+  return { groups, keyOf, poolKeyOf: (name) => (ownPool.has(name) ? name : keyOf(name)), partsOf: (key) => groups.get(key) ?? [key],
+    endsBlock: (entry) => ownPool.has(entry?.sourceRegion) && supportOf(entry.sourceRegion)?.endsBlock?.(entry) === true };
 }
 
-/** A cost topology (`shared/procgen/loopCostPlanner.js`) with every level as one region: one cost, one XP pool. An exit
- * between two parts leads nowhere new, but an Explore still has to find it. */
+/** A cost topology (`shared/procgen/loopCostPlanner.js`) with every level as one region: one cost, one XP pool. Regions
+ * with pools of their own stay apart (`poolKeyOf`): folded, they would lose their prices. An exit between two
+ * parts leads nowhere new, but an Explore still has to find it. */
 export function foldTopology(topology, levels) {
   if (levels.groups.size === 0) return topology;
-  const { keyOf } = levels;
+  const keyOf = levels.poolKeyOf;
   const regions = new Map();
   const adjacency = new Map();
   for (const [name, neighbours] of topology.adjacency) {

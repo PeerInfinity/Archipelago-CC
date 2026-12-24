@@ -51,10 +51,11 @@ function fakeSettings(tree = {}) {
 }
 
 const GRAPH_STORED = { enabled: true, region: { 'path.route': { from: 'player' }, 'path.checkAll': true, 'regions.open': false,
-    'actionNodes.act': true }, location: { 'path.check': 'addToPath' } };
+    'zz.unknown': true }, location: { 'path.check': 'addToPath' } };
 /** CA-S4: the Graph's stored config WITH the panel-owned actions (their first value is per panel: not copied). */
 const GRAPH_STORED_S4 = { enabled: true,
-    region: { ...GRAPH_STORED.region, 'flash.teleport': true, 'discovery.discover': true, 'regionMap.centre': true },
+    region: { ...GRAPH_STORED.region, 'flash.teleport': true, 'discovery.discover': true, 'regionMap.centre': true,
+        'actionNodes.act': true },
     location: { ...GRAPH_STORED.location, 'flash.teleportLocation': true, 'regions.scrollTo': true } };
 
 describe('⛓ the first-run copy of the Region Graph\'s RESOLVED config (⚖ R4; js-21 edit 1: all three sources)', () => {

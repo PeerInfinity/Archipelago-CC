@@ -2,13 +2,14 @@
  * Which regions are one block of the Loops queue, and what the queue, the cost planner and the XP make of it
  * (⚖ the maintainer 2026-12-22, 9cbb9f2b, c3afabff, 6ade309b). The play itself: `mazeRoom/mazeLevelBlocks.test.js`.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GameState } from '../gameState/state.js';
 import { topologyFromRulesJson } from '../shared/procgen/loopCostPlanner.js';
 import { resolveQueueBlocks } from './blockIdentity.js';
 import { CostDataManager } from './costDataManager.js';
 import { foldTopology, levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import { LoopState } from './loopState.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 
 const compositeMap = { displayRegionOf: (name, sidecar) => sidecar?.shared_world ?? sidecar?.atlas ?? name };
 const registry = { get: (id) => ({
@@ -72,6 +73,51 @@ describe('the blocks of a queue', () => {
   it('and so do the unsplit regions of a world with levels', () => {
     const queue = path(['C', 'B'], { check: 'x', in: 'B' }, ['B', 'C'], ['C', 'B']);
     expect(resolveQueueBlocks(queue, levels)).toEqual(resolveQueueBlocks(queue));
+  });
+});
+
+describe('subregions: one block per display region, a price and a level per part', () => {
+  const nodes = { get: (id) => (id === 'nodes' ? {
+    compositeMap: { displayRegionOf: (name, sidecar) => sidecar?.place ?? name },
+    loopSupport: { oneBlockPerDisplayRegion: true, endsBlock: (entry) => entry.params?.leaves === true },
+  } : registry.get(id)) };
+  const node = (place) => ({ substrate: 'nodes', ...(place ? { place } : {}) });
+  const sidecars = { ...WORLD, n1: node('the quay'), n2: node('the quay'), t1: node('the town'), alone: node() };
+  const levels = levelBlocksOf({ rules: { preset_sidecars: { 1: sidecars } }, playerId: '1', registry: nodes });
+  const act = (sourceRegion, leaves = false) => ({ type: 'customAction', actionName: 'act', sourceRegion, params: { leaves }, instanceNumber: 1 });
+
+  it('the block is the display region, even with one part; the pool stays the part\'s own; a maze level beside it is as before', () => {
+    expect([...levels.groups]).toEqual([['L', ['A', 'A2']], ['the quay', ['n1', 'n2']], ['the town', ['t1']]]);
+    expect(['n1', 't1', 'alone', 'A'].map(levels.keyOf)).toEqual(['the quay', 'the town', 'alone', 'L']);
+    expect(['n1', 't1', 'alone', 'A'].map(levels.poolKeyOf)).toEqual(['n1', 't1', 'alone', 'L']);
+  });
+  it('not when one part\'s substrate does not declare it', () => {
+    const mixed = levelBlocksOf({ rules: { preset_sidecars: { 1: { n1: node('L'), A: maze('L') } } }, playerId: '1', registry: nodes });
+    expect(mixed).toBe(NO_LEVELS);
+  });
+  it('an entry its substrate names ends the block; the next one there begins another', () => {
+    expect(shape([act('n1'), act('n2', true), act('t1'), act('n1')], levels)).toEqual(['the quay#1[2]', 'the town#1[1]', 'the quay#2[1]']);
+    expect(shape([act('n1', true), act('n2')], levels)).toEqual(['the quay#1[1]', 'the quay#2[1]']);
+    expect(shape([act('A', true), act('A2')], levels)).toEqual(['L#1[2]']); // another substrate's entry is not asked
+  });
+  it('a queue may begin where the start\'s own substrate says it is one place with the start', () => {
+    const ls = new LoopState();
+    const asked = [];
+    ls._resolveLoopStartRegion = () => 'start';
+    ls._lookupSubstrateId = (r) => ({ start: 'nodes', near: 'nodes', far: 'nodes', room: 'maze' })[r] ?? null;
+    vi.spyOn(substrateRegistry, 'get').mockImplementation(() => ({ loopSupport: { queueActions: ['regionMove', 'act'], samePlace: (a, b) => { asked.push([a, b]); return b !== 'far'; } } }));
+    expect(['near', 'far', 'room', 'Menu'].map((r) => ls.actsFromLoopStart('act', r))).toEqual([true, false, false, false]);
+    expect(asked).toEqual([['start', 'near'], ['start', 'far']]);
+    for (const kind of ['move', 'location', 'exit', 'explore', 'manual', 'customQueue']) expect(ls.actsFromLoopStart(kind, 'near'), kind).toBe(false);
+    ls._resolveLoopStartRegion = () => 'room'; // a mixed world that starts in a maze room
+    expect(ls.actsFromLoopStart('act', 'near')).toBe(false);
+    vi.restoreAllMocks();
+  });
+  it('a block shows a level only when its parts share one', () => {
+    const ls = new LoopState();
+    ls._setLevels(levels);
+    ls.getRegionXP = (name) => ({ level: 3, name });
+    expect([ls.getBlockXP('the quay'), ls.getBlockXP('L')?.name, ls.getBlockXP('B')?.name]).toEqual([null, 'L', 'B']);
   });
 });
 

@@ -117,6 +117,8 @@
     }
   },
   "resources": {},
+  "regions": { "carrow": { "name": "Carrow" } },
+  "travel": { "start": "carrow", "exits": [] },
   "boons": {
     "paper-counting": {
       "name": "The counting-house",
@@ -255,7 +257,8 @@
           "morning"
         ]
       ],
-      "src": "case"
+      "src": "case",
+      "region": "carrow"
     },
     "lodge": {
       "name": "Ask the night porter at the gate lodge about the second keys",
@@ -276,7 +279,8 @@
         "from": 0,
         "until": 1
       },
-      "src": "case"
+      "src": "case",
+      "region": "carrow"
     },
     "engine": {
       "name": "Ask the stoker at the engine-house",
@@ -293,7 +297,8 @@
           "lodge": 1
         }
       },
-      "src": "case"
+      "src": "case",
+      "region": "carrow"
     },
     "wheatsheaf": {
       "name": "Ask the innkeeper at the Wheatsheaf",
@@ -310,7 +315,8 @@
           "lodge": 1
         }
       },
-      "src": "case"
+      "src": "case",
+      "region": "carrow"
     },
     "row": {
       "name": "Watch the landlady's yard door from the corner of Tanner's Row",
@@ -331,7 +337,8 @@
         "from": 0,
         "until": 0
       },
-      "src": "case"
+      "src": "case",
+      "region": "carrow"
     },
     "looms": {
       "name": "Look for the overlooker in the weaving shed",
@@ -352,7 +359,8 @@
         "from": 0,
         "until": 0
       },
-      "src": "case"
+      "src": "case",
+      "region": "carrow"
     },
     "overlooker_desk": {
       "name": "Ask the overlooker at his desk where he has been this morning",
@@ -373,7 +381,8 @@
         "from": 1,
         "until": 3
       },
-      "src": "case"
+      "src": "case",
+      "region": "carrow"
     },
     "landlady_door": {
       "name": "Call on the overlooker's landlady in Tanner's Row",
@@ -394,7 +403,8 @@
         "from": 2,
         "until": 3
       },
-      "src": "case"
+      "src": "case",
+      "region": "carrow"
     },
     "market": {
       "name": "Find the landlady at the market, and tell her what waits on her mat",
@@ -415,7 +425,8 @@
         "from": 0,
         "until": 1
       },
-      "src": "case"
+      "src": "case",
+      "region": "carrow"
     },
     "yard": {
       "name": "Bring the manager to the landlady's yard",
@@ -437,7 +448,8 @@
         "from": 2,
         "until": 3
       },
-      "src": "case"
+      "src": "case",
+      "region": "carrow"
     }
   }
 }

@@ -1816,7 +1816,7 @@ export class LoopUI {
     );
     if (!regionBlock) return;
 
-    const xpData = loopState.getRegionXP(regionName);
+    const xpData = loopState.getBlockXP(regionName);
     const xpDisplay = regionBlock.querySelector('.region-xp-display');
 
     if (xpData) {

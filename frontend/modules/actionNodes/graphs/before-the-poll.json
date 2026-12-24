@@ -50,6 +50,8 @@
     "bill_sticker_lodging": { "name": "Read: At the bill-sticker's lodging", "src": "case" }
   },
   "resources": {},
+  "regions": { "thornby": { "name": "Thornby" } },
+  "travel": { "start": "thornby", "exits": [] },
   "boons": {
     "paper-pressroom": { "name": "The press-room", "count": 1, "gives": { "stats": { "pressroom": 1 }, "mana": 0 }, "src": "case" },
     "paper-yard": { "name": "The yard", "count": 1, "gives": { "stats": { "yard": 1 }, "mana": 0 }, "src": "case" },
@@ -63,13 +65,13 @@
   "start": "morning",
   "nodes": {
     "morning": { "name": "The morning", "kind": "start", "time": 0, "limit": 1 },
-    "pressroom": { "name": "Look over the press-room", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case" },
+    "pressroom": { "name": "Look over the press-room", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case", "region": "thornby" },
     "yard": { "name": "Ask the carter in the yard", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]],
-      "requires": { "solved": ["q.way"] }, "src": "case" },
-    "inn": { "name": "Ask at the Plough", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case" },
-    "coach": { "name": "Ask at the coach office", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case" },
+      "requires": { "solved": ["q.way"] }, "src": "case", "region": "thornby" },
+    "inn": { "name": "Ask at the Plough", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case", "region": "thornby" },
+    "coach": { "name": "Ask at the coach office", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case", "region": "thornby" },
     "lamplighter": { "name": "Find the lamplighter over the cooper's", "kind": "check", "time": 2, "limit": 1, "after": [["morning"]],
-      "requires": { "stats": { "inn": 1 } }, "src": "case" },
-    "bill_sticker_lodging": { "name": "Call on the bill-sticker at his lodging", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case" }
+      "requires": { "stats": { "inn": 1 } }, "src": "case", "region": "thornby" },
+    "bill_sticker_lodging": { "name": "Call on the bill-sticker at his lodging", "kind": "check", "time": 1, "limit": 1, "after": [["morning"]], "src": "case", "region": "thornby" }
   }
 }

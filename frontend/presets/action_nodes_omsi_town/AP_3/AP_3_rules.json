@@ -7078,7 +7078,9 @@
               "exitName": "beginnersville -> buy-supplies",
               "targetRegion": "buy-supplies"
             }
-          ]
+          ],
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "wander": {
@@ -7132,7 +7134,9 @@
               "reverse": true
             }
           ],
-          "location": "Wander"
+          "location": "Wander",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "smash-pots": {
@@ -7166,7 +7170,9 @@
               "reverse": true
             }
           ],
-          "location": "Smash Pots"
+          "location": "Smash Pots",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "pick-locks": {
@@ -7205,7 +7211,9 @@
               "reverse": true
             }
           ],
-          "location": "Pick Locks"
+          "location": "Pick Locks",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "buy-glasses": {
@@ -7249,7 +7257,9 @@
               "reverse": true
             }
           ],
-          "location": "Buy Glasses"
+          "location": "Buy Glasses",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "buy-mana": {
@@ -7293,7 +7303,9 @@
               "reverse": true
             }
           ],
-          "location": "Buy Mana"
+          "location": "Buy Mana",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "meet-people": {
@@ -7347,7 +7359,9 @@
               "reverse": true
             }
           ],
-          "location": "Meet People"
+          "location": "Meet People",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "train-strength": {
@@ -7381,7 +7395,9 @@
               "reverse": true
             }
           ],
-          "location": "Train Strength"
+          "location": "Train Strength",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "short-quest": {
@@ -7420,7 +7436,9 @@
               "reverse": true
             }
           ],
-          "location": "Short Quest"
+          "location": "Short Quest",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "investigate": {
@@ -7479,7 +7497,9 @@
               "reverse": true
             }
           ],
-          "location": "Investigate"
+          "location": "Investigate",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "long-quest": {
@@ -7522,7 +7542,9 @@
               "reverse": true
             }
           ],
-          "location": "Long Quest"
+          "location": "Long Quest",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "throw-party": {
@@ -7571,7 +7593,9 @@
               "reverse": true
             }
           ],
-          "location": "Throw Party"
+          "location": "Throw Party",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "warrior-lessons": {
@@ -7620,7 +7644,9 @@
               "reverse": true
             }
           ],
-          "location": "Warrior Lessons"
+          "location": "Warrior Lessons",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "mage-lessons": {
@@ -7669,7 +7695,9 @@
               "reverse": true
             }
           ],
-          "location": "Mage Lessons"
+          "location": "Mage Lessons",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "fight-monsters": {
@@ -7718,7 +7746,9 @@
               "reverse": true
             }
           ],
-          "location": "Fight Monsters"
+          "location": "Fight Monsters",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "heal-the-sick": {
@@ -7767,7 +7797,9 @@
               "reverse": true
             }
           ],
-          "location": "Heal The Sick"
+          "location": "Heal The Sick",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "small-dungeon": {
@@ -7815,7 +7847,9 @@
               "reverse": true
             }
           ],
-          "location": "Small Dungeon"
+          "location": "Small Dungeon",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "haggle": {
@@ -7872,7 +7906,9 @@
               "reverse": true
             }
           ],
-          "location": "Haggle"
+          "location": "Haggle",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "buy-supplies": {
@@ -7934,7 +7970,9 @@
               "reverse": true
             }
           ],
-          "location": "Buy Supplies"
+          "location": "Buy Supplies",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       },
       "start-journey": {
@@ -7987,7 +8025,9 @@
               "reverse": true
             }
           ],
-          "location": "Start Journey"
+          "location": "Start Journey",
+          "region": "beginnersville",
+          "region_name": "Beginnersville"
         }
       }
     }
@@ -8083,6 +8123,15 @@
       "settings": {
         "xpGainScale": 1,
         "xpEffect": "cost"
+      },
+      "regions": {
+        "beginnersville": {
+          "name": "Beginnersville"
+        }
+      },
+      "travel": {
+        "start": "beginnersville",
+        "exits": []
       }
     }
   },
