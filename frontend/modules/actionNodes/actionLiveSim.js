@@ -20,7 +20,7 @@
 import { ActionNodesRuntime } from './actionNodesRuntime.js';
 import { questionReady } from './actionModel.js';
 import { planLiveLoop } from './actionLoopBot.js';
-import { ACT_ACTION } from './actionGraphCompiler.js';
+import { ACT_ACTION, WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
 import { applyRegionXpCostEffect, levelFromXP } from '../shared/procgen/xpFormulas.js';
 import { ResourceLedger } from '../resourceChannels/resourceLedger.js';
 
@@ -143,6 +143,12 @@ export function playLiveToGoal(rules, { playerId = '1', maxLoops = 100, told = f
                     return { reachedGoal: false, refused: row.refused, loops };
                 }
                 if (entry.type === 'regionMove') { at = entry.destinationRegion; continue; }
+                if (entry.type === 'customAction' && entry.actionName === WAIT_ACTION) {
+                    // AN-TIME-2: a wait costs its own units, and the runtime moves its clock when it completes.
+                    mana -= Number(entry.params?.units) || 0;
+                    runtime.onActionCompleted({ actionName: WAIT_ACTION, regionName: entry.sourceRegion, params: entry.params, fromLoop: true });
+                    continue;
+                }
                 if (entry.type !== 'customAction' || entry.actionName !== ACT_ACTION) continue;
                 const nodeId = entry.params?.exit ?? entry.params?.nodeId ?? entry.sourceRegion;
                 at = nodeId;

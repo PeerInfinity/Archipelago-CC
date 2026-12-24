@@ -330,7 +330,8 @@ describe('(vi) a world with no learnt box is drawn exactly as before (every comm
             const rt = runtimeOf(rules);
             for (const id of rt.model.nodeIds) {
                 expect(rt.hidden(id), `${r.out} ${id}`).toBe(SHOWN);
-                const plain = nodeStates(rt.model, rt.liveViewState(), { costs: rt.liveCosts() })[id];
+                // AN-REVEAL-1: the texts of a mystery name no paper not held (`toldModel`; the model itself elsewhere).
+                const plain = nodeStates(rt.toldModel(), rt.liveViewState(), { costs: rt.liveCosts() })[id];
                 expect(rt.nodeStates().states[id], `${r.out} ${id}`).toEqual(plain);
                 const payload = rt.payloads[id];
                 expect(nodeCardModel({ payload, state: plain, model: rt.model, hidden: rt.hidden(id) }))
