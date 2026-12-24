@@ -3158,7 +3158,7 @@ export class MazeRoomUI {
     }
 
     _replaySavedActions(actions, {
-        onComplete, onRefused = null, onStopped = null, instant = false, recording = null, staysInside = false,
+        onComplete, onRefused = null, onStopped = null, instant = false, recording = null,
     } = {}) {
         if (!Array.isArray(actions) || actions.length === 0) return false;
         // sdc-maze-cover-input: "not started" — the loops block stays PARKED, the player's, with the reason shown.
@@ -3170,8 +3170,9 @@ export class MazeRoomUI {
         // recording, or a test — is unaffected: absent fields answer `null`.
         if (this._refuseReplayPreconditions(recording) !== null) { onStopped?.(); return false; }
         this._stopReplay();
-        // `noExit`: the queue ends with this visit, and the visit has no way out: its last step takes no exit (`_executeMoveAction`).
-        const replay = { onStopped, noExit: staysInside && !recording?.departureExitId };
+        // `noExit`: a recording that says it has no way out takes none, whatever the queue does next: its last step can lead
+        // onto an exit (`_executeMoveAction`). ⚖ the maintainer 2026-12-23, bf71e608.
+        const replay = { onStopped, noExit: recording?.departureExitId === null };
         this._loopsReplay = replay;
         const onReplayComplete = () => {
             // The last step took the player out: the region load or the region change has ended this replay (`_stopReplay`).
@@ -5528,7 +5529,7 @@ export class MazeRoomUI {
             // A replay the loops module started asks no gate.
             const exit = next !== null && !replayed ? this._exitTakenBy(oldPos, next.player_pos) : null;
             const askExit = exit ? this._exitGate() : null;
-            // The last step of such a visit, over the line and onto an exit: the player stays before it, and
+            // The last step of a visit saved without a way out, over the line and onto an exit: the player stays before it, and
             // `_executeCrossAction` tells the crossing.
             if (replayed && next !== null && this._loopsReplay?.noExit && this._exitTakenBy(oldPos, next.player_pos)) return null;
             if (askExit) {

@@ -426,6 +426,15 @@ describe.each([['at normal speed', false], ['Instant', true]])('Playback of a re
             const before = await playBack(RICH, false);
             await go(8000);
             expect([steps(), at(), loops() - before]).toEqual([visit, end, 0]);
+            // a queue that goes on out of the level: the same, and the rest is paid as it is made
+            gs.updatePath('B', 'to B', 'A2');
+            await playBack(RICH, false);
+            await go(8000);
+            expect([steps(), at()]).toEqual([visit, end]);
+            press(ontoExit ? 'E' : 'S E E E');
+            await go(500);
+            expect([steps().slice(0, visit.length), p.currentRegionId]).toEqual([visit, 'B']);
+            expect(steps()).toHaveLength(visit.length + (ontoExit ? 1 : 4));
         });
     });
     it('a visit walked by Explore too', async () => {

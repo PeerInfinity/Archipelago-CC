@@ -457,6 +457,42 @@ describe('a queue that ends with the step over the line, on Record', () => {
             expect([made.has('chest'), done(), ls._queuePausedUntilReset]).toEqual([true, '111', false]);
         });
 
+        for (const [who, last] of Object.entries({
+            'a key press': () => east(1),
+            'the walker': () => { p._visualizer.walkToTile({ x: 5, y: 1 }); p._playByHand('step'); },
+        })) it(`its last step, by ${who}, leads onto an exit: no turn for a moving hazard when made or played, with a check behind the line next`, () => {
+            exitOnTheLine();
+            worlds.A.itemLocationNames = new Map([['6,2', 'chest']]);
+            worlds.A.items.set('6,2', 'gem');
+            // twelve turns there and back, so the phase tells how many passed
+            const hazard = { id: 'h', shape: 'linear', tiles: [1, 2, 3, 4, 5, 6, 7].map((x) => ({ x, y: 4 })), cycleLength: 12, phase: 0 };
+            worlds.A.hazards = [hazard];
+            const now = () => [at(), hazard.phase, p.state.turn];
+            record([LINE], () => { keys('ArrowUp', 1); east(3); last(); });
+            expect(now()).toEqual(['A2 4,1', 4, 4]);
+            instant(on);
+            again('playback', LINE, 'check');
+            expect(now()).toEqual(['A2 4,1', 4, 4]);
+            keys('ArrowDown', 1);
+            expect(now()).toEqual(['A 4,2', 5, 5]); // that cell is of the first part: a step back over the line, and a turn
+        });
+
+        it('given straight to the panel: a recording without an exit takes none, the same steps without that word take it', () => {
+            exitOnTheLine();
+            record([LINE], () => { keys('ArrowUp', 1); east(4); });
+            const [recording] = getSavedQueues('level-blocks', 'L', 'maze');
+            ls.stopProcessing();
+            for (const [given, end, stops] of [[recording, 'A2', 1], [undefined, 'B', 0], [{ ...recording, departureExitId: undefined }, 'B', 0]]) {
+                gs.setPath([]);
+                gs.setCurrentRegion('A');
+                p.applyLoadedRegion({ region_id: 'A', world: worlds.A, arrivedFrom: null });
+                const onStopped = vi.fn();
+                p.getPlaybackController().replayActions(recording.actions, { recording: given, instant: on, onStopped });
+                run(9000);
+                expect([p.currentRegionId, onStopped.mock.calls.length]).toEqual([end, stops]);
+            }
+        });
+
         for (const [who, play] of Object.entries({
             'a key press': () => { keys('ArrowUp', 1); east(4); },
             'the walker': () => { keys('ArrowUp', 1); p._visualizer.walkToTile({ x: 5, y: 1 }); p._playByHand('play', 60); run(2000); },
@@ -472,8 +508,14 @@ describe('a queue that ends with the step over the line, on Record', () => {
                 expect([at(), done(), ls.isProcessing, ls.livePlayRegion(), ls._queuePausedUntilReset, ls.stoppedPlayback()])
                     .toEqual(['A2 4,1', '11', false, null, false, null]);
                 expect(log).toEqual(['click C>A', 'walk A>A2']);
-                again('playback', ...FULL); // the queue goes on: the step takes the exit
-                expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '1110', false]);
+                again('playback', ...FULL); // the queue goes on by that very exit: the player takes it by hand
+                expect([at(), done(), ls.livePlayRegion(), ls._queuePausedUntilReset]).toEqual(['A2 4,1', '1100', 'A2', false]);
+                expect(ls.stoppedPlayback()).toMatchObject({ region: 'L', instance: 1 });
+                expect(log).toEqual(['click C>A', 'walk A>A2']);
+                log.length = 0;
+                east(1);
+                run(500);
+                expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset, log]).toEqual(['B', '1110', false, ['click A2>B']]);
             }
         });
     });
