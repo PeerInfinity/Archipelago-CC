@@ -195,7 +195,8 @@ test.describe('A mystery case on a real server', () => {
     await expect(box(first.page), 'a dropped connection asks nothing').toHaveCount(0);
     await first.page.close();
 
-    const second = await join(await host(files));
+    const room = await host(files);
+    const second = await join(room);
     await expect(box(second.page), 'hosted again, the page asks').toBeVisible({ timeout: 60000 });
     expect(await casePage(second.page).locator('#story').innerText(), 'nothing of the story is shown').toBe('');
     await box(second.page).locator('[data-answer=yes]').click();
@@ -207,5 +208,44 @@ test.describe('A mystery case on a real server', () => {
     await showCase(second.page);
     await started(second.page);
     await expect(box(second.page), 'a page reload asks nothing').toHaveCount(0);
+
+    // The room's own file played with no server, and then the room joined from the same app: offline and room keep one
+    // list of loops, and what was done a moment ago is no earlier game.
+    const { doc, player } = await second.page.evaluate(async () => {
+      const raw = (await import('/frontend/modules/stateManager/index.js')).getLastRawJsonData();
+      return { doc: raw.rawJsonData, player: raw.selectedPlayerInfo.playerId };
+    });
+    await second.page.close();
+    const alone = await (await browser.newContext({ viewport: { width: 1600, height: 950 } })).newPage();
+    await alone.goto(TEST_FRONTEND_URL);
+    await alone.waitForFunction(() => window.stateManagerProxy?.getGameName?.(), null, { timeout: 60000 });
+    await alone.evaluate(({ rules, id }) => {
+      const [loader] = window.eventBus.publishers['files:jsonLoaded'].keys();
+      window.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: String(id), sourceName: 'played-offline' }, loader);
+    }, { rules: doc, id: player });
+    await showCase(alone);
+    await alone.waitForFunction(() => document.querySelector('.mystery-panel-container iframe')?.contentWindow?.__ap?.first?.connected === false, null, { timeout: 60000 });
+    await alone.evaluate(() => {
+      const rt = window.centralRegistry.getPublicFunction('actionNodes', 'getRuntime')();
+      rt.perform(rt.snapshot().nodes.find((n) => !rt.whyNotAct(n.id)).id, { fromLoop: true });
+      window.saidAfterConnect = [];
+      const at = performance.now();
+      window.eventBus.subscribe('mystery:state', (st) => window.saidAfterConnect.push(
+        { ms: Math.round(performance.now() - at), connected: st.connected, newGame: st.newGame, history: st.history, solved: st.solved.length }), 'mysteryArchipelago');
+    });
+    await alone.waitForFunction(() => window.stateManagerProxy.getLatestStateSnapshot().checkedLocations.length > 0, null, { timeout: 15000 });
+    const sentLater = [];
+    alone.on('websocket', (ws) => ws.on('framesent', (f) => {
+      try { sentLater.push(...JSON.parse(f.payload).filter((m) => m.cmd === 'LocationChecks').flatMap((m) => m.locations)); } catch { /* not ours */ }
+    }));
+    await alone.evaluate((address) => window.centralRegistry.getPublicFunction('client', 'connect')(address, 'Detective'), `ws://localhost:${room}`);
+    await expect.poll(async () => (await box(alone).count()) > 0 || alone.evaluate(() => {
+      const d = document.querySelector('.mystery-panel-container iframe')?.contentWindow;
+      return !!d?.__ap?.onAutoSolve && d.__ap.first?.connected === true;
+    }), { timeout: 60000 }).toBe(true);
+    console.log(`played offline, then joined: ${JSON.stringify(await alone.evaluate(() => window.saidAfterConnect))}`);
+    await expect(box(alone), 'what was just played offline is not asked about').toHaveCount(0);
+    await expect.poll(() => sentLater.length, { message: 'the app sends the offline check', timeout: 20000 }).toBeGreaterThan(0);
+    console.log(`the page's room save and the shared loops: ${JSON.stringify(await history(alone))}; offline checks sent: ${sentLater.length}`);
   });
 });
