@@ -415,15 +415,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   493 → 495  topdown-way-back (2026-12-23): architecture.md and substrate-registry.md → stepped-pipeline.md § Locks and ways back (doc 371 → 373)
          *   495 → 497  level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks (doc 373 → 375)
          *   497 → 498  visit-to-the-line1 (2026-12-23): loop-recording.md § The Record flow → § Level blocks (same-doc 54 → 55)
+         *   498 → 502  generate-costs-open1 (2026-12-24): gotchas.md, noiz2sa.md, playback-and-debugging.md and substrate-registry.md → modules/loopsCostDebugger.md § Open ways (repo 44 → 48)
          */
         expect(by).toEqual({
             'same-doc': 55,
             doc: 375,
             external: 24,
-            repo: 44,
+            repo: 48,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(498);
+        expect(CORPUS.length).toBe(502);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -472,7 +473,8 @@ describe('the corpus census — printed, then pinned', () => {
         const repo = RESOLVED.filter((r) => r.kind === 'repo');
         //   44 → 42: history repo H-AP1 — noiz2sa.md's two links to the cloud measurement report are external now.
         //   42 → 43: mystery docs (2026-12-15) — action-nodes.md → its player guide, user/modules/actionNodes.md.
-        expect(repo).toHaveLength(44);
+        //   44 → 48: generate-costs-open1 (2026-12-24): gotchas.md, noiz2sa.md, playback-and-debugging.md and substrate-registry.md → modules/loopsCostDebugger.md § Open ways.
+        expect(repo).toHaveLength(48);
         for (const r of repo) expect(r.href.startsWith(`${REPO_URL}/`), r.href).toBe(true);
         /** ⛓ The four families the corpus actually names. */
         const tops = [...new Set(repo.map((r) => r.repoPath.split('/')[0]))].sort();
