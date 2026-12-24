@@ -774,8 +774,9 @@ function tell(listener, event) {
  * ⛓ 8: maze-finished-promises — an exit or check behind an item's gate also asks for what opens it.
  * ⛓ 9: lab-item-rules — a rule typed on a marked item reaches the file.
  * ⛓ 10: topdown-way-back — a room with moving hazards and a lock condition the hazard law can't read exports.
+ * ⛓ 11: lab-and-or-args — an And or Or with its parts under `args` is read, and exported, with them under `children`.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 10;
+export const MAZE_EXPORT_DERIVATION_VERSION = 11;
 
 /**
  * ⛓ `region` with its rules, each target's also asking for the item gates in its way in the finished room
@@ -811,12 +812,6 @@ function withGateRules(region, payload, overlay, origins, rules) {
     };
 }
 
-/** A copy of `rule` with the parts of every `And` and `Or` under `children`: a lock's own condition can have them under `args.rules`. */
-const withChildren = (rule) => {
-    const parts = rule?.args?.rules ?? rule?.children;
-    return Array.isArray(parts) ? { ...rule, children: parts.map(withChildren) } : rule;
-};
-
 /**
  * The cells the player reaches with the hazards moving, one Set for each way into the room (the entrance and every arrival),
  * with every item the room asks for: an item only ever adds moves, so what is not reached with all of them never is.
@@ -835,7 +830,7 @@ function hazardReachByStart(payload, origins) {
  * Searched only when a rule became "never", which is after `hazardExportRules` has read the room without refusing.
  */
 function hazardBlockNotes(region, engine, hazarded, payload, origins) {
-    const never = (kind, id) => neverHolds(withChildren(hazarded[kind].get(id))) && !neverHolds(withChildren(engine[kind].get(id)));
+    const never = (kind, id) => neverHolds(hazarded[kind].get(id)) && !neverHolds(engine[kind].get(id));
     const cellOf = new Map((payload.exits ?? []).map((e) => [e.exit_id, `${e.x},${e.y}`]));
     const lost = [
         ...region.exits.filter((e) => never('exits', e.exit_id)).map((e) => ['exit', e.exit_id, cellOf.get(e.exit_id)]),

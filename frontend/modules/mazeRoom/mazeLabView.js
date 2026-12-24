@@ -97,6 +97,7 @@ import {
 import { LOCK_SIDES, MECHANISM_TEXTS, brushObstacles } from './mazeMechanisms.js';
 import { PLACES_LABEL, RULE_LOCK_FORM_TEXTS, RULE_LOCK_TOOL, placesChoices, stillPlaced } from './mazeLabRuleLockTools.js';
 import { RULE_LOCK_KINDS, RULE_LOCK_TEXTS } from './mazeRuleLocks.js';
+import { partsAsChildren } from './mazeRuleParts.js';
 import { itemChoicesOf, nameWithId } from './mazeLabNames.js';
 import {
     HAND_RULE_KINDS, handRuleDownloadNote, handRuleShapeErrors, handRuleStampKey, handRulesOf, stampHandRules,
@@ -4460,11 +4461,12 @@ export function main() {
      * ⛓ FULL CHECK (S16): the hand-rule worker with `{ignoreStamps: true}` (the export has no clock). Its room's verdict is
      * STAMPED into the room (`stampHandRules`, ONE `replace-room`), so the export trusts it (`trustedStampOf`) while the
      * room is unchanged. ⛔ A room that changed while the check ran is not stamped (its key no longer matches).
+     * ⛓ lab-and-or-args: the room is stamped as the export reads it (`partsAsChildren`), or the export would never trust it.
      */
     const fullCheck = (room) => {
         if (handFull.has(room) || heldWorld || !setSession) return;
         const record = setSession.record();
-        const payload = handPayloadOf(room);
+        const payload = partsAsChildren(handPayloadOf(room));
         if (!payload) return;
         const key = handRuleStampKey(payload);
         const run = runHandRuleCheck(record, FULL_CHECK_OPTIONS, { workerUrl: HAND_WORKER_URL() });
@@ -4475,7 +4477,7 @@ export function main() {
             if (handFull.get(room) !== run || answer?.cancelled) return;
             handFull.delete(room);
             const verdict = answer?.error || answer?.refused ? null : roomVerdictOf(answer, room);
-            const now = handPayloadOf(room);
+            const now = partsAsChildren(handPayloadOf(room));
             if (answer?.error || answer?.refused) {
                 say(`⛔ Full check of room ${room}: ${answer.error ?? `the export refuses this set — ${answer.refused}`}`, true);
             } else if (!verdict || !now || handRuleStampKey(now) !== key) {

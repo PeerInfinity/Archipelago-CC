@@ -67,6 +67,7 @@ import { captureExtract, captureSerialize, carryHandRules, withHandRuleCount } f
 import { COPY_MARKER, NATIVE_MARKER, viewOnlySentence } from './mazeDerivedCopy.js';
 import { newMechanismProblem, openedMechanismProblems } from './mazeMechanisms.js';
 import { strikeFeatureProblem } from './mazeStrikeFeatures.js';
+import { partsAsChildren } from './mazeRuleParts.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
 import {
     LINK_ONE_WAY_DEFAULT, assertOverlay, deriveAtlasOf, emptyMazeOverlay, exitRuleKey,
@@ -750,7 +751,7 @@ function setAccessRule(record, { room, target, rule, path = null }, deps) {
     const before = rooms[String(room)] ?? {};
     const rules = { ...(before.rules ?? {}) };
     rules[target] = path === null || path.length === 0
-        ? rule
+        ? partsAsChildren(rule)
         : replaceRuleAt(rules[target], path, rule);
     rooms[String(room)] = { ...before, rules };
     const overlay = { ...record.overlay, rooms };
