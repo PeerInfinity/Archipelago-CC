@@ -817,6 +817,12 @@
             "_comment": "maze-walk-start: Seedling level 36 in the Maze panel: real key presses, then the real play button. The walk goes on from where the player stands, one cell at most between two draws; Stop after more keys moves nobody. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-block-walk-level-8",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-block-walks: Seedling level 8 in the Maze panel, Loop mode off: the real play button walks to level 9 past two blocks that can be pushed; after a real Explore the Playback Bot says there is no way, and once the level is entered again it goes through. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-restart-ends-the-walk",
             "enabled": true,
             "category": "Maze crossing gate",
