@@ -3,6 +3,7 @@
   "family": [
     "arrivalSolid.js",
     "arrowLaneCrossing.js",
+    "arrowLaneWalls.js",
     "axeDoorstepKeep.js",
     "axeHubHug.js",
     "axePartialStall.js",
@@ -252,9 +253,10 @@
       "class": "seedling",
       "form": "geometry-query",
       "files": {
+        "arrowLaneWalls.js": 1,
         "dangerMap.js": 1
       },
-      "sites": 1,
+      "sites": 2,
       "seen": "static",
       "via": [
         "direct"
@@ -1070,6 +1072,7 @@
       "files": {
         "arrivalSolid.js": 1,
         "arrowLaneCrossing.js": 2,
+        "arrowLaneWalls.js": 1,
         "botDriverV2.js": 33,
         "bulbShove.js": 5,
         "dangerMap.js": 16,
@@ -1078,7 +1081,7 @@
         "solverBot.js": 147,
         "wandChaserWindow.js": 2
       },
-      "sites": 209,
+      "sites": 210,
       "seen": "both",
       "via": [
         "direct",
@@ -1745,6 +1748,7 @@
       "form": "live-state",
       "files": {
         "arrivalSolid.js": 2,
+        "arrowLaneWalls.js": 1,
         "botDriverV2.js": 59,
         "bulbPlacement.js": 1,
         "bulbShove.js": 3,
@@ -1752,9 +1756,9 @@
         "dangerMap.js": 5,
         "lightsVerb.js": 2,
         "solveProgress.js": 2,
-        "solverBot.js": 410
+        "solverBot.js": 412
       },
-      "sites": 495,
+      "sites": 498,
       "seen": "both",
       "via": [
         "direct",
@@ -1981,6 +1985,24 @@
         "sites": 2
       },
       "why": "The level's Chest roster {id, tag, x, y, persistTag}, a Seedling entity family."
+    },
+    {
+      "surface": "world",
+      "name": "collidesArrowCover",
+      "module": "frontend/modules/seedlingDemo/levelWorld.js",
+      "line": 6726,
+      "class": "seedling",
+      "form": "geometry-query",
+      "files": {
+        "arrowLaneWalls.js": 1
+      },
+      "sites": 1,
+      "seen": "static",
+      "via": [
+        "param"
+      ],
+      "dynamic": null,
+      "why": "Returns what an arrow box touches of the three cover types (Solid, Tree, Shield) under the live geometry options, the question the run's own arrow step asks."
     },
     {
       "surface": "world",
@@ -2736,14 +2758,16 @@
       "class": "physics",
       "form": "constant",
       "files": {
+        "arrowLaneWalls.js": 2,
         "crusherBait.js": 2,
-        "solverBot.js": 6
+        "solverBot.js": 5
       },
-      "sites": 8,
+      "sites": 9,
       "seen": "both",
       "via": [
         "const-alias",
-        "direct"
+        "direct",
+        "param"
       ],
       "dynamic": {
         "reads": 6461,
@@ -3407,10 +3431,11 @@
       "class": "seedling",
       "form": "constant",
       "files": {
+        "arrowLaneWalls.js": 2,
         "dangerMap.js": 12,
         "solverBot.js": 1
       },
-      "sites": 13,
+      "sites": 15,
       "seen": "static",
       "via": [
         "import"
@@ -3420,17 +3445,34 @@
     },
     {
       "surface": "import",
+      "name": "ARROW_TRAP",
+      "module": "frontend/modules/seedlingDemo/arrowTrap.js",
+      "line": 144,
+      "class": "seedling",
+      "form": "constant",
+      "files": {
+        "arrowLaneWalls.js": 4
+      },
+      "sites": 4,
+      "seen": "static",
+      "via": [
+        "import"
+      ],
+      "dynamic": null,
+      "why": "ArrowTrap.as constants: the three spawn offsets, the spawn row and the arrows' velocity."
+    },
+    {
+      "surface": "import",
       "name": "arrowLaneForPlacement",
       "module": "frontend/modules/seedlingDemo/arrowTrap.js",
       "line": 701,
       "class": "seedling",
       "form": "geometry-query",
       "files": {
-        "arrowLaneCrossing.js": 1,
-        "dangerMap.js": 4,
-        "solverBot.js": 2
+        "arrowLaneWalls.js": 3,
+        "solverBot.js": 1
       },
-      "sites": 7,
+      "sites": 4,
       "seen": "static",
       "via": [
         "import"
@@ -3446,11 +3488,9 @@
       "class": "seedling",
       "form": "geometry-query",
       "files": {
-        "arrowLaneCrossing.js": 1,
-        "dangerMap.js": 4,
-        "solverBot.js": 1
+        "arrowLaneWalls.js": 3
       },
-      "sites": 6,
+      "sites": 3,
       "seen": "static",
       "via": [
         "import"
@@ -3466,9 +3506,10 @@
       "class": "seedling",
       "form": "geometry-query",
       "files": {
+        "arrowLaneWalls.js": 2,
         "dangerMap.js": 1
       },
-      "sites": 1,
+      "sites": 3,
       "seen": "static",
       "via": [
         "import"
@@ -3496,15 +3537,34 @@
     },
     {
       "surface": "import",
+      "name": "createArrow",
+      "module": "frontend/modules/seedlingDemo/arrowTrap.js",
+      "line": 503,
+      "class": "seedling",
+      "form": "function",
+      "files": {
+        "arrowLaneWalls.js": 1
+      },
+      "sites": 1,
+      "seen": "static",
+      "via": [
+        "import"
+      ],
+      "dynamic": null,
+      "why": "An Arrow's state as its ctor leaves it (truncated position, velocity), for walking a lane's column."
+    },
+    {
+      "surface": "import",
       "name": "stepArrow",
       "module": "frontend/modules/seedlingDemo/arrowTrap.js",
       "line": 596,
       "class": "seedling",
       "form": "stepper",
       "files": {
+        "arrowLaneWalls.js": 1,
         "dangerMap.js": 1
       },
-      "sites": 1,
+      "sites": 2,
       "seen": "static",
       "via": [
         "import"
