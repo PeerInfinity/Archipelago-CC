@@ -1306,6 +1306,11 @@ describe('PlaybackBotUI — an unresolvable walkTo is a NAMED failure, not a sta
             bot.walkToLocation('Loc A');
             await Promise.resolve();
             expect(bot.getStatus()).toBe('walking to "???"');
+            Object.assign(bot, { _element: {}, _targetEl: { textContent: '' } });
+            bot._render();
+            expect(bot._targetEl.textContent).toBe('Target: region_a:location:???');
+            expect(bot._lastPublishedTarget).toBe('region_a:location:Loc A');
+            Object.assign(bot, { _element: null, _targetEl: null });
             bot.walkToTile('region_b', 1, 2);
             await new Promise((done) => { setTimeout(done, 0); });
             expect(bot.getStatus()).toBe('error: no path from region_a to ???');

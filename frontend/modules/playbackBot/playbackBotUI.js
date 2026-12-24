@@ -1776,9 +1776,9 @@ export class PlaybackBotUI {
     }
 
     /** A walk target as a text may name it (discovery/nameGate.js). */
-    _toldTarget(t) {
+    _toldTarget(t, region = this._currentRegion) {
         if (t.kind === 'tile') return `${t.x},${t.y}`;
-        return t.kind === 'exit' ? toldExitName(this._currentRegion, `${t.name}`) : toldPlaceName(`${t.name}`);
+        return t.kind === 'exit' ? toldExitName(region, `${t.name}`) : toldPlaceName(`${t.name}`);
     }
 
     /**
@@ -2393,6 +2393,7 @@ export class PlaybackBotUI {
         const sig = `${this._currentRegion}:${target.kind}:${tail}`;
         if (sig === this._lastPublishedTarget) return;
         this._lastPublishedTarget = sig;
+        this._shownTarget = { region: this._currentRegion, target }; // what `sig` is made of, for the Target line
         // ⛓ S2 — a new target: the last walk's note is stale.
         this._walkNote = null;
         this._walkHold = null;
@@ -3082,7 +3083,8 @@ export class PlaybackBotUI {
             } else if (head) {
                 this._targetEl.textContent = `Target: location "${toldPlaceName(head.locationName)}" in ${toldPlaceName(head.regionName)}`;
             } else if (this._lastPublishedTarget) {
-                this._targetEl.textContent = `Target: ${this._lastPublishedTarget}`;
+                const { region, target } = this._shownTarget;
+                this._targetEl.textContent = `Target: ${toldPlaceName(region)}:${target.kind}:${this._toldTarget(target, region)}`;
             } else {
                 this._targetEl.textContent = 'Target: —';
             }
