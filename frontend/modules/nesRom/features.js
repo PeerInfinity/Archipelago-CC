@@ -53,6 +53,7 @@ export const PAYLOAD_FEATURES = Object.freeze({
     items: 'items_locations',
     itemLib: 'items_locations',
     longestShortestPath: null, // loop-mode cost metadata: no move reads it
+    loopModeMana: null, // steps cost mana in Loop mode, in the JS view only: the ROM charges nothing
     fogEnabled: null, // a drawing flag of the maze panel
     // ── maze mechanisms the v1 engine does not implement (a later engine may: its layout's feature list decides) ──
     // S8 (engine 0.8.0): blocks, sinks and buttons. Their library entries are read key by key below (`BLOCK_KIND_KEYS`,

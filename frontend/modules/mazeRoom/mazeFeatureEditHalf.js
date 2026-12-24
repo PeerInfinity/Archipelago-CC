@@ -90,7 +90,10 @@ const kindIs = (k) => (e) => e.kind === k;
  * record keys the census pin checks; `opaque` are fields it checks by name only.
  */
 export const MAZE_BASE_PAYLOAD_FIELDS = freeze({
-    opaque: freeze(['tiles', 'width', 'height', 'tile_size', 'entrance', 'origin', 'level', 'atlas_region', 'atlas_sub_region', 'shared_world']),
+    /* ⛓ seedling-maze-mana1 (⚖ the maintainer 2026-12-23, bf71e608): the Seedling playthrough maze's steps cost mana in Loop
+     * mode only (`loopModeMana`), priced per step by `longestShortestPath`; the room's own pricing, no feature's. */
+    opaque: freeze(['tiles', 'width', 'height', 'tile_size', 'entrance', 'origin', 'level', 'atlas_region', 'atlas_sub_region', 'shared_world',
+        'loopModeMana', 'longestShortestPath']),
     records: freeze([
         claim({ field: 'items', keys: ['x', 'y', 'id', 'locationName'] }),
         claim({ field: 'obstacles', keys: ['x', 'y', 'id'] }),
