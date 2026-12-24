@@ -39,9 +39,8 @@ name: Multiclient — nightly full sweep
 on:
   schedule:
     # 11:23 UTC = 03:23 PST (winter, UTC−8); 04:23 PDT in summer. Deep in the
-    # night like test-substrates-nightly.yml (after the 20:00–21:30 Pacific B1
-    # dispatch window, before the day's push gates), 46 min after its 10:37 so
-    # the two do not start together. Not shifted for DST.
+    # night like test-substrates-nightly.yml (before the day's push gates),
+    # 46 min after its 10:37 so the two do not start together. Not shifted for DST.
     # Odd minute: GitHub delays crons most at :00.
     - cron: '23 11 * * *'
   # The same run on demand. A dispatch runs at the ref it is dispatched on

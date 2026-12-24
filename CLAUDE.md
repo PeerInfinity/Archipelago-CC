@@ -140,8 +140,9 @@ fails with `IN-APP RUN DID NOT FINISH ITS ROSTER`; `TEST_AUTO_START_TIMEOUT_MS=<
 **CI shape.** On-push batches run as parallel jobs in `test-templates.yml`; manual ones via `test-substrates-manual.yml`
 (`-f batch=<b>|all`, `-f bundled=true`). The nightly (`test-substrates-nightly.yml`) and `test-multiclient-nightly.yml`
 are SIGNALS, never landing evidence. ⛔ `test-all-sequential.yml`'s multiclient leg tests `origin/main`, never the
-dispatched branch. **B1 (⚖ the maintainer 2026-11-21):** bulk harvests and exploratory sweeps are dispatched 20:00–21:30
-Pacific (exempt: train dispatches, slice-tip gate runs, a re-measure a queued packet waits on). After a CI batch,
+dispatched branch. **B1 (⚖ the maintainer 2026-12-23):** small sweeps, route surveys and probes run at any time. A full
+divergence sweep starts at any hour when no tests are queued, one before/after pair at a time, on the JS planner's go
+(exempt: train dispatches, slice-tip gate runs, a re-measure a queued packet waits on). After a CI batch,
 `node scripts/test/check-batch-headroom.js --mode=test-substrates --batch=<b>` fails on cut-off rows and warns near the
 budget — split the batch then. Detail: `.github/workflows/README.md` §§ *Substrate tests — nightly manual batches*,
 *Multiclient*.
