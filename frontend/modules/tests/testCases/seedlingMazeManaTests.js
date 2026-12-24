@@ -32,7 +32,8 @@ async function stepsCostInLoopMode(tc) {
     const costs = () => centralRegistry.getPublicFunction('loops', 'getCostDataManager')?.();
     const loopMode = async (on) => {
         if (gs.isLoopModeActive !== on) tc.eventBus.publish('loops:setLoopMode', { action: on ? 'enable' : 'disable', activatePanel: false }, 'tests');
-        const ok = await tc.pollForCondition(() => gs.isLoopModeActive === on && (!p() || p()._isLoopModeActive === on), `Loop mode ${on ? 'on' : 'off'}`, 10000, 25);
+        // Measured in the whole fast batch (ES modules, 2026-12-24): on 8.4 s, of which Generate Costs 3.4 s; off 4.5 s.
+        const ok = await tc.pollForCondition(() => gs.isLoopModeActive === on && (!p() || p()._isLoopModeActive === on), `Loop mode ${on ? 'on' : 'off'}`, 30000, 25);
         tc.reportCondition(`Loop mode ${on ? 'on' : 'off'}`, !!ok);
         return !!ok;
     };
@@ -73,7 +74,19 @@ async function stepsCostInLoopMode(tc) {
     try {
         await ctx.setSetting(MAZE_VIEW_SETTING, 'js');
         if (!await loopMode(false)) return tc.getOverallResult();
-        await tc.loadRulesFromFile(PRESET_PATH);
+        // Loops ends its rules cycle late (it fetches the file again for `loop_costs`): until then the prices an earlier row left
+        // still read as loaded, and its auto-exit turns Loop mode off after it. Its last step, `resetForNewRules`, says so.
+        let settled = false;
+        const onReset = (d) => { if (d?.paused === true) settled = true; };
+        tc.eventBus.subscribe('loopState:loopReset', onReset, 'tests');
+        try {
+            await tc.loadRulesFromFile(PRESET_PATH);
+            const done = await tc.pollForCondition(() => settled && costs()?.isLoaded?.() === false, 'Loops is through with the new rules', 15000, 25);
+            tc.reportCondition('Loops is through with the new rules, and no prices are left', !!done);
+            if (!done) return tc.getOverallResult();
+        } finally {
+            tc.eventBus.unsubscribe('loopState:loopReset', onReset, 'tests');
+        }
         await tc.stateManager.pingWorker('after-rules-load', 5000);
         tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
 
