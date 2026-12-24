@@ -94,6 +94,18 @@ describe('serializeMazeWorld — the payload shape', () => {
         expect(p.longestShortestPath).toBe(5);
     });
 
+    it('`loopModeMana` is written back, and the ways to the checks count then', () => {
+        const far = () => { const w = room(); w.entrance = { x: 4, y: 0 }; w.exits.delete('e_south'); return w; };
+        const plain = serializeMazeWorld(far(), EXTRACTED);
+        expect(plain).not.toHaveProperty('loopModeMana');
+        const p = serializeMazeWorld(Object.assign(far(), { loopModeMana: true }), EXTRACTED);
+        // the exit is one step from the entrance, the item on (1,1) four
+        expect([plain.longestShortestPath, p.longestShortestPath, p.loopModeMana]).toEqual([1, 4, true]);
+        const again = deserializeMazeWorld(p);
+        expect([again.loopModeMana, again.manaEnabled]).toEqual([true, undefined]);
+        expect(serializeMazeWorld(again, EXTRACTED)).toEqual(p);
+    });
+
     it('bakes exitName / targetRegion from the extracted exits, keeping the bidirectional metadata', () => {
         const p = serializeMazeWorld(room(), EXTRACTED);
         expect(p.exits).toHaveLength(2);

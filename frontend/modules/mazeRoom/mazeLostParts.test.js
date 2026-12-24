@@ -75,7 +75,7 @@ describe('what is no part', () => {
         expect(lossOf(open({ ...SHARED, ...BUTTON }))).toEqual({ parts: ['buttons'], unnamed: [], handRules: false });
     });
     it('nor do the labels, the stamps of a finished file, or where an exit led in the original game', () => {
-        const p = open({ level: 3, tile_size: 16, origin: { x: 0, y: 0 }, atlas_region: 'r', atlas_sub_region: 's', fogEnabled: true, manaEnabled: true, longestShortestPath: 999 });
+        const p = open({ level: 3, tile_size: 16, origin: { x: 0, y: 0 }, atlas_region: 'r', atlas_sub_region: 's', fogEnabled: true, manaEnabled: true, loopModeMana: true, longestShortestPath: 999 });
         p.exits[0].arrivalTile = { x: 2, y: 2 };
         p.exits[0].atlas_exit_id = 'x';
         expect(lossOf(p)).toBe(null);

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createWorld, setEntrance } from './mazeRoomEngine.js';
-import { bfsShortestPathLength, computeLongestShortestPath } from './mazeGeometry.js';
+import { bfsShortestPathLength, computeLongestShortestPath, longestWayToExitOrCheck } from './mazeGeometry.js';
 
 // Build a tiny open world so BFS has clear, predictable distances.
 function makeOpenWorld(width, height, opts = {}) {
@@ -129,5 +129,28 @@ describe('mazeGeometry — computeLongestShortestPath', () => {
         // No path from entrance to exit → BFS returns null. Function
         // floors the result at 1.
         expect(computeLongestShortestPath(w)).toBe(1);
+    });
+});
+
+describe('mazeGeometry — longestWayToExitOrCheck (a room with `loopModeMana`)', () => {
+    /** `P` the entrance, `X` exits, `c` checks, `#` walls. */
+    const room = (...rows) => {
+        const [height, width] = [rows.length, rows[0].length];
+        const at = (ch) => rows.flatMap((row, y) => [...row].flatMap((c, x) => (c === ch ? [{ x, y }] : [])));
+        return { width, height, tiles: Int8Array.from(rows.join(''), (c) => (c === '#' ? 1 : 0)), entrance: at('P')[0],
+            exits: new Map(at('X').map((e, i) => [`x${i}`, { exit_id: `x${i}`, ...e }])), items: new Map(at('c').map((c) => [`${c.x},${c.y}`, 'gem'])) };
+    };
+    it.each([
+        ['exit to exit, when no check is farther', ['PcX...'], 2, 2],
+        ['a check farther than any exit', ['P.X..c'], 2, 5],
+        ['a check behind an exit counts from the farthest one', ['X.P..c'], 2, 5],
+        ['no way joins the exits, a check on one side', ['P..c#X'], 1, 3],
+        ['no way joins the exits, and no check: the farthest tile', ['P...#X'], 1, 3],
+        ['the entrance touches an exit: the farthest tile', ['XP...', '#####', 'X....'], 1, 4],
+        ['a check that can\'t be reached counts for nothing', ['P.X#c'], 2, 2],
+        ['two checks: the way between them does not count', ['cP..Xc'], 3, 4],
+        ['an exit alone in its tile', ['P#X'], 1, 1],
+    ])('%s', (_what, rows, before, now) => {
+        expect([computeLongestShortestPath(room(...rows)), longestWayToExitOrCheck(room(...rows))]).toEqual([before, now]);
     });
 });
