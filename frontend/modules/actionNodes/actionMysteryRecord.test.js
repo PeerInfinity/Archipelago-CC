@@ -305,8 +305,9 @@ describe('clearing what was saved (MYSTERY-CLEAR-1)', () => {
         play(rt);
         const next = again(storage);
         next.env.fireReset = () => { throw new Error('not asked for'); };
+        expect(next.hasEarlierHistory()).toBe(true);
         next.clearHistory();
-        expect([next.loopNumber, next.clock]).toEqual([1, 0]);
+        expect([next.loopNumber, next.clock, next.hasEarlierHistory()]).toEqual([1, 0, false]);
         act(next, 'office');
         next.clearHistory();
         expect([next.loopNumber, next.clock, next.mysteryRecord()]).toEqual([1, 0, [{ loop: 1, actions: [] }]]);

@@ -67,7 +67,8 @@ export class NewGameTracker {
     this.pageGame = null;
     this.timer = null;
     this.gaveUp = false;
-    this.earlierRooms = new Set(reloaded ? this._storedRooms() : []);
+    /** The rooms this tab was in before; they count after a reload only (`answer`). */
+    this.earlierRooms = new Set(this._storedRooms());
     if (this.applied) this._enterRoom();
   }
 
