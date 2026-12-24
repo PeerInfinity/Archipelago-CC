@@ -45,7 +45,7 @@ async function testMazeLabMovingHazardTool(tc) {
   tc.reportCondition('a maze lab panel is mounted in the app', !!lab);
   if (!lab) return tc.getOverallResult();
   const bootSrc = lab.initialSrc;
-  let editWasOpen = true;
+  let folded = [];
   const win = () => lab.iframe?.contentWindow ?? null;
   const doc = () => { try { return lab.iframe?.contentDocument ?? null; } catch { return null; } };
   const S = () => win()?.__mazeLab?.set ?? null;
@@ -89,8 +89,8 @@ async function testMazeLabMovingHazardTool(tc) {
     tc.reportCondition(`premise: ${room} has no hazard, and two free tiles beside each other`, !!lane && !world.hazards?.length);
     if (!lane) return tc.getOverallResult();
 
-    editWasOpen = panel.expandedSections.has('edit');
-    panel.expandedSections.add('edit');
+    folded = ['edit', 'play'].filter((s) => !panel.expandedSections.has(s)); // where its two buttons are
+    for (const s of folded) panel.expandedSections.add(s);
     panel.render();
     const says = () => panel.rootElement.querySelector('.maze-room-lab-text')?.textContent ?? null;
     const click = ({ x, y }) => {
@@ -158,7 +158,7 @@ async function testMazeLabMovingHazardTool(tc) {
   } catch (e) {
     tc.reportCondition(`the row ran without throwing: ${e.message}`, false);
   } finally {
-    if (!editWasOpen) mazePanelInstance()?.expandedSections.delete('edit');
+    for (const s of folded) mazePanelInstance()?.expandedSections.delete(s);
     try { if (lab.iframe && lab.iframe.src !== bootSrc) lab.iframe.src = bootSrc; } catch { /* best effort */ }
     await tc.pollForCondition(() => {
       try { return !win()?.location?.search?.includes('libraryDb=') && win()?.document?.readyState === 'complete'; } catch { return false; }
