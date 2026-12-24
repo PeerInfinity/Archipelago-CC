@@ -1,0 +1,143 @@
+/**
+ * In-app: the Seedling playthrough maze costs mana in Loop mode, and only there (⚖ the maintainer 2026-12-23,
+ * bf71e608-f61e-48cc-999f-2f3be28f16e5; 2026-12-24, 18a1da41-b4b0-42c9-b8b6-de9c7dd7ee71).
+ *
+ *   seedling-maze-steps-cost-in-loop-mode — the committed preset, which stores no prices. Loop mode off: key presses are free. Loop
+ *     mode on: a Bot block walks out of the first level by itself, and key presses in the next level, a Manual block: each step costs
+ *     the level's price shared over the room's `longestShortestPath`. Loop mode off again: free again.
+ *
+ * The row loads its own world, sets the view, the discovery mode, the queue and the mana itself, and puts back what it changed.
+ */
+import { registerTest } from '../testRegistry.js';
+import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import { getGameStateSingleton } from '../../gameState/singleton.js';
+import discoveryStateSingleton from '../../discovery/singleton.js';
+import { getPanelInstance } from '../../mazeRoom/index.js';
+import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { INPUT_N, INPUT_S, INPUT_E, INPUT_W, getExitAt, step } from '../../mazeRoom/mazeRoomEngine.js';
+import { moveToRegion } from '../../omsiSubstrateWrapper/test-helpers.js';
+import { buildContext } from '../../tutorials/tutorialContext.js';
+
+const PRESET_PATH = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
+/** The queue: out of the level the game starts in, then on through the next room. Both exits are open without an item. */
+const [NEXT, LAST] = ['level_2', 'level_3__r0c4'];
+const KEYS = { [INPUT_N]: 'ArrowUp', [INPUT_S]: 'ArrowDown', [INPUT_E]: 'ArrowRight', [INPUT_W]: 'ArrowLeft' };
+const round = (n) => Math.round(n * 1000) / 1000;
+
+async function stepsCostInLoopMode(tc) {
+    const gs = getGameStateSingleton();
+    const ctx = buildContext({ eventBus: tc.eventBus });
+    const p = () => getPanelInstance();
+    const loops = () => centralRegistry.getPublicFunction('loops', 'getLoopState')?.();
+    const costs = () => centralRegistry.getPublicFunction('loops', 'getCostDataManager')?.();
+    const loopMode = async (on) => {
+        if (gs.isLoopModeActive !== on) tc.eventBus.publish('loops:setLoopMode', { action: on ? 'enable' : 'disable', activatePanel: false }, 'tests');
+        const ok = await tc.pollForCondition(() => gs.isLoopModeActive === on && (!p() || p()._isLoopModeActive === on), `Loop mode ${on ? 'on' : 'off'}`, 10000, 25);
+        tc.reportCondition(`Loop mode ${on ? 'on' : 'off'}`, !!ok);
+        return !!ok;
+    };
+    const inRoom = async (room, ms = 15000) => {
+        const there = await tc.pollForCondition(() => p()?.currentRegionId === room && gs.getCurrentRegion() === room && !!p().state && p().externalInventory !== null,
+            `the player is in ${room}`, ms, 25);
+        tc.reportCondition(`the player is in ${room}`, !!there);
+        return !!there;
+    };
+    const exitTo = (from, to) => tc.stateManager.getStaticData().regions.get(from)?.exits?.find((e) => (e.connected_region ?? e.connectedRegion) === to)?.name;
+
+    /** Every payment since the last look: how much, in which room, and what a step should cost there. */
+    let pays = [];
+    const perStep = () => costs().getRegionCost(gs.getCurrentRegion()) / p().world.longestShortestPath;
+    const deduct = gs.deductMana;
+    gs.deductMana = function (amount, ...rest) {
+        pays.push({ amount, room: p().currentRegionId, want: perStep() });
+        return deduct.call(this, amount, ...rest);
+    };
+    const taken = () => { const all = pays; pays = []; return all; };
+
+    /** `count` real key presses, each onto a free cell that is no exit; how many of them moved the player. */
+    const press = (count) => {
+        let moved = 0;
+        for (let i = 0; i < count; i++) {
+            const { world, state, externalInventory, rootElement } = p();
+            const input = Object.keys(KEYS).find((k) => {
+                const c = step(world, state, k, externalInventory)?.player_pos;
+                return c && (c.x !== state.player_pos.x || c.y !== state.player_pos.y) && !getExitAt(world, c.x, c.y);
+            });
+            const { x, y } = state.player_pos;
+            rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: KEYS[input], bubbles: true }));
+            if (p().state.player_pos.x !== x || p().state.player_pos.y !== y) moved += 1;
+        }
+        return moved;
+    };
+
+    try {
+        await ctx.setSetting(MAZE_VIEW_SETTING, 'js');
+        if (!await loopMode(false)) return tc.getOverallResult();
+        await tc.loadRulesFromFile(PRESET_PATH);
+        await tc.stateManager.pingWorker('after-rules-load', 5000);
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+
+        moveToRegion(NEXT, gs.getCurrentRegion());
+        if (!await inRoom(NEXT)) return tc.getOverallResult();
+        tc.assertEqual('Loop mode off: the keys move the player, for free', '3 steps, 0 payments', `${press(3)} steps, ${taken().length} payments`);
+
+        if (!await loopMode(true)) return tc.getOverallResult();
+        await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
+        for (const [region, data] of tc.stateManager.getStaticData().regions) {
+            discoveryStateSingleton.discoverRegion(region);
+            for (const exit of data.exits ?? []) discoveryStateSingleton.discoverExit(region, exit.name);
+        }
+        const L = loops();
+        L.clearQueue();
+        const home = centralRegistry.getPublicFunction('procgenPlayer', 'getResolvedStartRegion')?.();
+        if (!await inRoom(home)) return tc.getOverallResult();
+        gs.updatePath(NEXT, exitTo(home, NEXT), home);
+        gs.updatePath(LAST, exitTo(NEXT, LAST), NEXT);
+        L.setBlockMode(L.blockNameOf(home), 1, 'bot');
+        L.setBlockMode(L.blockNameOf(NEXT), 1, 'manual');
+        gs.regionXP.clear();
+        gs.maxMana = gs.currentMana = 5000; // no walk here runs out
+        taken();
+        L.startProcessing();
+        if (!await inRoom(NEXT, 40000)) return tc.getOverallResult();
+        const walk = taken();
+        tc.reportCondition(`the Bot block walked out of the first level and paid (${walk.length} steps)`, walk.length > 1);
+        tc.assertEqual('its first step: the level\'s price, shared over the steps of its longest way', round(walk[0]?.want), round(walk[0]?.amount));
+        const waits = await tc.pollForCondition(() => L.livePlayRegion() === NEXT, 'the Manual block waits for the player', 10000, 25);
+        tc.reportCondition('the Manual block waits for the player', !!waits);
+
+        const steps = press(3);
+        const byHand = taken();
+        tc.assertEqual('Loop mode on: each step by a key is paid', '3 steps, 3 payments', `${steps} steps, ${byHand.length} payments`);
+        tc.assertEqual('at the price of this room', round(byHand[0]?.want), round(byHand[0]?.amount));
+        tc.reportCondition('and that is not nothing', byHand[0]?.amount > 0);
+
+        L.clearQueue();
+        if (!await loopMode(false)) return tc.getOverallResult();
+        moveToRegion(NEXT, gs.getCurrentRegion());
+        if (!await inRoom(NEXT)) return tc.getOverallResult();
+        taken();
+        tc.assertEqual('Loop mode off again: free again', '3 steps, 0 payments', `${press(3)} steps, ${taken().length} payments`);
+    } catch (error) {
+        tc.reportCondition(`error-free: ${error.message}`, false);
+    } finally {
+        delete gs.deductMana; // the class's own is back
+        loops()?.clearQueue();
+        p()?._visualizer?.stop();
+        await loopMode(false);
+        await ctx.restoreSettings();
+        ctx.dispose();
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-maze-steps-cost-in-loop-mode',
+    name: 'Seedling maze: steps cost mana in Loop mode, and only there',
+    description: 'The committed Seedling playthrough maze. Key presses are free with Loop mode off. With it on, a Bot block walks out of the '
+        + 'first level and key presses in the next one are paid, each step the level\'s price shared over the steps of the room\'s longest way. '
+        + 'With Loop mode off again they are free again.',
+    testFunction: stepsCostInLoopMode,
+    category: 'Maze crossing gate',
+    enabled: false,
+});
