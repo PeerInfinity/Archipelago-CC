@@ -427,7 +427,7 @@ export class LoopState {
    */
   setCostDataManager(costDataManager) {
     this.costDataManager = costDataManager;
-    this.costDataManager?.setRegionKeyOf?.(this.levels().keyOf);
+    this.costDataManager?.setRegionKeyOf?.(this.levels().poolKeyOf);
     log('info', '[LoopState] CostDataManager set');
   }
 
@@ -810,6 +810,12 @@ export class LoopState {
     if (gs) return gs.getRegionXP(regionName);
     // Fallback when gameState isn't yet wired (shouldn't happen at runtime)
     return { level: 0, xp: 0, xpForNextLevel: 100 };
+  }
+
+  /** The level a block shows: the one its parts share; null when each part has its own (`levelBlocks.js`). */
+  getBlockXP(name) {
+    const { poolKeyOf, partsOf } = this.levels();
+    return poolKeyOf(partsOf(name)[0]) === name ? this.getRegionXP(name) : null;
   }
 
   /**
@@ -1763,8 +1769,8 @@ export class LoopState {
 
   _setLevels(levels) {
     this._levels = levels;
-    this._gs()?.setXpKeyOf?.(levels.keyOf);
-    this.costDataManager?.setRegionKeyOf?.(levels.keyOf);
+    this._gs()?.setXpKeyOf?.(levels.poolKeyOf);
+    this.costDataManager?.setRegionKeyOf?.(levels.poolKeyOf);
   }
 
   /** Two regions as the player is told of them: a level by its own name, unless the two are parts of the same one. */

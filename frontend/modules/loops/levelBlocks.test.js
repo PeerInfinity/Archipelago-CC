@@ -75,6 +75,38 @@ describe('the blocks of a queue', () => {
   });
 });
 
+describe('subregions: one block per display region, a price and a level per part', () => {
+  const nodes = { get: (id) => (id === 'nodes' ? {
+    compositeMap: { displayRegionOf: (name, sidecar) => sidecar?.place ?? name },
+    loopSupport: { oneBlockPerDisplayRegion: true, endsBlock: (entry) => entry.params?.leaves === true },
+  } : registry.get(id)) };
+  const node = (place) => ({ substrate: 'nodes', ...(place ? { place } : {}) });
+  const sidecars = { ...WORLD, n1: node('the quay'), n2: node('the quay'), t1: node('the town'), alone: node() };
+  const levels = levelBlocksOf({ rules: { preset_sidecars: { 1: sidecars } }, playerId: '1', registry: nodes });
+  const act = (sourceRegion, leaves = false) => ({ type: 'customAction', actionName: 'act', sourceRegion, params: { leaves }, instanceNumber: 1 });
+
+  it('the block is the display region, even with one part; the pool stays the part\'s own; a maze level beside it is as before', () => {
+    expect([...levels.groups]).toEqual([['L', ['A', 'A2']], ['the quay', ['n1', 'n2']], ['the town', ['t1']]]);
+    expect(['n1', 't1', 'alone', 'A'].map(levels.keyOf)).toEqual(['the quay', 'the town', 'alone', 'L']);
+    expect(['n1', 't1', 'alone', 'A'].map(levels.poolKeyOf)).toEqual(['n1', 't1', 'alone', 'L']);
+  });
+  it('not when one part\'s substrate does not declare it', () => {
+    const mixed = levelBlocksOf({ rules: { preset_sidecars: { 1: { n1: node('L'), A: maze('L') } } }, playerId: '1', registry: nodes });
+    expect(mixed).toBe(NO_LEVELS);
+  });
+  it('an entry its substrate names ends the block; the next one there begins another', () => {
+    expect(shape([act('n1'), act('n2', true), act('t1'), act('n1')], levels)).toEqual(['the quay#1[2]', 'the town#1[1]', 'the quay#2[1]']);
+    expect(shape([act('n1', true), act('n2')], levels)).toEqual(['the quay#1[1]', 'the quay#2[1]']);
+    expect(shape([act('A', true), act('A2')], levels)).toEqual(['L#1[2]']); // another substrate's entry is not asked
+  });
+  it('a block shows a level only when its parts share one', () => {
+    const ls = new LoopState();
+    ls._setLevels(levels);
+    ls.getRegionXP = (name) => ({ level: 3, name });
+    expect([ls.getBlockXP('the quay'), ls.getBlockXP('L')?.name, ls.getBlockXP('B')?.name]).toEqual([null, 'L', 'B']);
+  });
+});
+
 describe('the names the player reads', () => {
   const ls = new LoopState();
   ls._setLevels(levelsOf(WORLD));

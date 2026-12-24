@@ -144,9 +144,16 @@ export class LoopBlockBuilder {
     const { displayName, showAsPlaceholder } = this.blockName(regionName, instanceNumber);
 
     // Calculate XP data for the region
-    const xpData = loopState.getRegionXP(regionName);
-    const speedBonus = xpData.level * 5;
-    const xpProgress = xpData.xpForNextLevel > 0 ? (xpData.xp / xpData.xpForNextLevel) * 100 : 0;
+    // (none for a block whose parts have a level each)
+    const xpData = loopState.getBlockXP(regionName);
+    const xpProgress = xpData?.xpForNextLevel > 0 ? (xpData.xp / xpData.xpForNextLevel) * 100 : 0;
+    const xpHtml = !xpData ? '' : `
+      <span class="region-xp-level" style="margin-left: 12px;">Level ${xpData.level}</span>
+      <span class="region-xp-efficiency" style="margin-left: 8px; color: #8c8;">+${xpData.level * 5}%</span>
+      <div class="region-header-xp-bar-container">
+        <div class="region-header-xp-bar" style="width: ${xpProgress}%"></div>
+        <span class="region-header-xp-text">${Math.floor(xpData.xp)} / ${xpData.xpForNextLevel} XP</span>
+      </div>`;
 
     // Substrate label (e.g. 'Maze', 'Text Adventure', 'JtA') — read via
     // procgenPlayer.getRegionInfo. Empty span when the region has no
@@ -159,13 +166,7 @@ export class LoopBlockBuilder {
     headerEl.innerHTML = `
       <span class="loop-expand-indicator" style="margin-right: 8px;">${isExpanded ? '▼' : '▶'}</span>
       <span class="loop-region-name" style="flex: 1;">${displayName}</span>
-      ${substrateLabelHtml}
-      <span class="region-xp-level" style="margin-left: 12px;">Level ${xpData.level}</span>
-      <span class="region-xp-efficiency" style="margin-left: 8px; color: #8c8;">+${speedBonus}%</span>
-      <div class="region-header-xp-bar-container">
-        <div class="region-header-xp-bar" style="width: ${xpProgress}%"></div>
-        <span class="region-header-xp-text">${Math.floor(xpData.xp)} / ${xpData.xpForNextLevel} XP</span>
-      </div>
+      ${substrateLabelHtml}${xpHtml}
     `;
 
     if (showAsPlaceholder) {
