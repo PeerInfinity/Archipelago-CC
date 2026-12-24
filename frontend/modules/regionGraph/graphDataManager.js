@@ -7,6 +7,7 @@ import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { getNodeLabelProvider, getEdgeVisibilityFilter, getAccessibilityVisibilityFilter } from './index.js';
 import { dropStalePendingCentre } from './regionGraphCentreAction.js';
+import { regionsViewAfterRebuild } from './regionsView.js';
 import { supersedeLayout } from './layoutRun.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import {
@@ -579,6 +580,7 @@ export class GraphDataManager {
     } else {
       this.ui.cy.fit(30);
     }
+    regionsViewAfterRebuild(this.ui);
 
     // Apply initial accessibility coloring
     const snapshot = stateManager.getLatestStateSnapshot();

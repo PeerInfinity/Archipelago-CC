@@ -87,6 +87,7 @@ export const TEST_CASE_FILES = [
   './testCases/seedlingJsRuntimeTests.js',
   './testCases/taswBlockModeTests.js',
   './testCases/actionNodesTests.js',
+  './testCases/actionNodesPanelTests.js',
   './testCases/actionNodesMysteryTests.js',
   './testCases/apworldEditorTests.js',
   './testCases/substrateRegistryPanelTests.js',
