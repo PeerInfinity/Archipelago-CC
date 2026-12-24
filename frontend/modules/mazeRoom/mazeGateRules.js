@@ -29,8 +29,9 @@ const MAX_WAYS = 16;
 /** Can `rule` never hold, whatever is held: `False_`, one inside an `And`, an `Or` of nothing else, too few left of an `AtLeast`. */
 export function neverHolds(rule) {
     if (rule?.rule === 'AtLeast' && Array.isArray(rule.children)) return rule.children.filter((c) => !neverHolds(c)).length < rule.count;
-    if (rule?.rule === 'And') return rule.children.some(neverHolds);
-    if (rule?.rule === 'Or') return rule.children.every(neverHolds);
+    const parts = rule?.children ?? rule?.args?.rules; // ⛓ a condition kept as it was written has its parts under `args`
+    if (rule?.rule === 'And') return !!parts?.some(neverHolds);
+    if (rule?.rule === 'Or') return !!parts?.every(neverHolds);
     return rule?.rule === 'False_';
 }
 const isFree = (rule) => !rule || rule.rule === 'True_';
@@ -251,8 +252,10 @@ export function gateRuleSentence(kind, name, { rule, ways }) {
 
 export const GATE_NOTE_KIND = 'item_gate_in_the_way';
 
-/** The compile notes the REPORT box prints: the gates in the way, and what became of a hand rule (⚖ the maintainer 9696ab76 Q3, 2026-12-11). */
-export const REPORT_NOTE_KINDS = Object.freeze([GATE_NOTE_KIND, 'hand_rule_looser', 'hand_rule_unverified', 'hand_rule_unused']);
+export const HAZARD_NOTE_KIND = 'hazard_blocks';
+
+/** The compile notes the REPORT box prints: the gates in the way, what moving hazards block, and what became of a hand rule (⚖ the maintainer 9696ab76 Q3, 2026-12-11). */
+export const REPORT_NOTE_KINDS = Object.freeze([GATE_NOTE_KIND, HAZARD_NOTE_KIND, 'hand_rule_looser', 'hand_rule_unverified', 'hand_rule_unused']);
 
 /** REPORT's rows for those notes of a compile report: `[kind] room: line`, as a compile report prints a note. */
 export const noteReportRows = (report) => (report?.maze_notes ?? []).filter((n) => REPORT_NOTE_KINDS.includes(n.kind))

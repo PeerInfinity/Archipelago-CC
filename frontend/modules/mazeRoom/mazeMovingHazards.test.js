@@ -300,6 +300,44 @@ describe('Erase', () => {
     });
 });
 
+const recordOf = (payload) => {
+    const overlay = { ...emptyMazeOverlay(), rooms: { 0: { locations: (payload.items ?? []).map((_, item) => ({ item, name: item === 0 ? 'Chest' : `loc_${item}`, vanilla_item: null })) } }, links: [] };
+    return { library: oneRoomLibrary('r', payload), overlay };
+};
+const notesOf = (payload) => {
+    const { derivation } = deriveExportAtlasOf(recordOf(payload));
+    expect(derivation.refused).toBeNull();
+    return noteReportRows({ maze_notes: derivation.notes }).map((r) => `[${r.kind}] ${r.text}`);
+};
+
+describe('REPORT: hazard_blocks', () => {
+    const lane = (hazards, more = {}) => {
+        const p = handRoom(['########', 'P......X', '########'], { ...(hazards ? { hazards } : {}), ...more });
+        p.exits[0].exit_id = 'west';
+        return p;
+    };
+    const H = { shape: 'linear', length: 3, tiles: [3, 4, 5].map((x) => ({ x, y: 1 })), cycleLength: 4 };
+    const LINES = ['[hazard_blocks] r: moving hazards keep the player from exit "west" for good', '[hazard_blocks] r: moving hazards keep the player from check "Chest" for good'];
+
+    /** ⛔ MUTANTS: the kind left out of `REPORT_NOTE_KINDS`; one of the two lists left out of `hazardBlockNotes`. */
+    it('one line for each exit and check, as approved; the rules are exported, and the way is never open', () => {
+        const p = lane([H], { items: [] });
+        p.items = [{ x: 6, y: 1, id: 'key_red' }, { x: 1, y: 1, id: 'key_blue' }];
+        expect(notesOf(p)).toEqual(LINES);
+        const { rules, report } = rulesJsonOf({ record: () => recordOf(p), ops: () => [] }, {}, { compileRegionAtlas });
+        expect(rules).toBeTruthy();
+        expect(noteReportRows(report).map((r) => `[${r.kind}] ${r.text}`)).toEqual(LINES);
+    });
+    it('none where the way is open', () => {
+        expect(notesOf(handRoom(OPEN, { hazards: [{ ...H, tiles: H.tiles.map((t) => ({ ...t, y: 3 })) }] }))).toEqual([]);
+    });
+    /** ⛔ MUTANT: `hazardBlockNotes` without its question to the engine's rule. */
+    it('none for what is shut without the hazards too', () => {
+        const shut = lane([{ ...H, length: 2, cycleLength: 2, tiles: H.tiles.slice(0, 2) }], { entry_gates: [{ x: 2, y: 1, dir: 'E', gate: null }] });
+        expect(notesOf(shut)).toEqual([]);
+    });
+});
+
 describe('a room made with the tool plays as its rules say', () => {
     const MOVES = [[0, 0], [0, -1], [0, 1], [1, 0], [-1, 0]];
     /** The cells reached by turns that never end in a hit, by the game's own runtime functions. */

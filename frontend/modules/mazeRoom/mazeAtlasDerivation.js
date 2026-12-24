@@ -66,7 +66,7 @@ import {
 import { knockedBlocks, knockingItems } from './mazeForcedPush.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { derivationViewOf } from './mazeDerivedCopy.js';
-import { GATE_NOTE_KIND, gateRuleSentence, gateRulesOf } from './mazeGateRules.js';
+import { GATE_NOTE_KIND, HAZARD_NOTE_KIND, gateRuleSentence, gateRulesOf, neverHolds } from './mazeGateRules.js';
 import { hazardExportRules } from './mazeHazardRule.js';
 import { rulesWithoutLocalNames } from './mazeLibraryEntry.js';
 import {
@@ -810,6 +810,20 @@ function withGateRules(region, payload, overlay, origins, rules) {
     };
 }
 
+/**
+ * ⛓ lab-moving-hazards (⚖ the maintainer 2026-12-24) — REPORT's lines for the exits and checks of `region` that the room's moving
+ * hazards keep the player from for good: `engine`'s rule can be met and `hazarded`'s, the same with the hazards, never can.
+ */
+function hazardBlockNotes(region, engine, hazarded) {
+    const blocked = (kind, id) => neverHolds(hazarded[kind].get(id)) && !neverHolds(engine[kind].get(id));
+    return [
+        ...region.exits.filter((e) => blocked('exits', e.exit_id)).map((e) => ['exit', e.exit_id]),
+        ...region.locations.filter((l) => blocked('locations', `${l.tile[0]},${l.tile[1]}`)).map((l) => ['check', l.name]),
+    ].map(([kind, id]) => ({
+        kind: HAZARD_NOTE_KIND, region_id: region.region_id, id, message: `moving hazards keep the player from ${kind} "${id}" for good`,
+    }));
+}
+
 /** The arrival cells of room `index`, `{x, y, exitId}`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). The export's search and the hand-rule check both start there. */
 function arrivalsOf(entries, overlay, index) {
     const exitsById = new Map((entries[index]?.payload?.exits ?? []).map((e) => [e.exit_id, e]));
@@ -911,6 +925,7 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
         tell(onProgress, { ...at, step: 'hazards' }); // ⛓ from the call site: no hook in mazeHazardRule (content-14's)
         const hazarded = hazardExportRules(analysed, rules, { origins });
         if (hazarded.refusals) fail(exportRefusalSentence(room, hazarded.refusals));
+        notes.push(...hazardBlockNotes(region, rules, hazarded));
         rules = hazarded;
         if (projected) {
             const sub = (m) => new Map([...m].map(([k, r]) => [k, substituteTokens(r, projected.tokens)]));
