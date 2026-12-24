@@ -92,6 +92,8 @@ import {
     setBlock, setButton, setItem, setObstacle, setTile, step,
 } from './mazeRoomEngine.js';
 import { rngFor } from './procgenRng.js';
+import { readableHazards } from './mazeHazardRule.js';
+import { hazardsList } from './mazeSerializer.js';
 import { tileKindsList, withTileKinds } from './mazeTileKinds.js';
 
 export class ProcgenMazeError extends Error {
@@ -249,6 +251,8 @@ export function cloneWorld(world) {
         buttons: new Map(world.buttons ?? []),
         // ⛓ CONTENT SETS TILE-3 — the placed tile kinds, copied (a spread would share the Map), and only when present.
         ...(world.tileKinds ? { tileKinds: new Map(world.tileKinds) } : {}),
+        // ⛓ lab-moving-hazards — a hazard's phase moves in play, so a copy has hazards of its own.
+        ...(world.hazards ? { hazards: world.hazards.map((h) => ({ ...h, tiles: h.tiles.map((t) => ({ ...t })) })) } : {}),
     };
     delete next._exitsByPos;
     return next;
@@ -344,6 +348,10 @@ export function serializeMazeLevel(world) {
     //   removed kind, and a level without one is byte-identical).
     const tileKinds = tileKindsList(world);
     if (tileKinds) out.tileKinds = tileKinds;
+    // ⛓ lab-moving-hazards — the moving hazards, omitted when there are none. Never their phase: this is also what a
+    //   recording's digest is of, and a hazard that has moved is still the same room.
+    const hazards = hazardsList(world);
+    if (hazards) out.hazards = hazards;
     return out;
 }
 
@@ -473,7 +481,8 @@ export function deserializeMazeLevel(payload) {
  * `serializeMazeLevel` writes the engine's `serializeMazeEntities`, which emits these fields when a world has them
  * (a Seedling-converted room does: arrow traps, entry gates, block sinks, block kinds, pulls, pulsers). The reader
  * above used to read only the lab's own (blocks, buttons, buttonLib, action_lib) and DROPPED the rest, so a converted
- * room lost its traps on LOAD and a save of it was not a fixed point.
+ * room lost its traps on LOAD and a save of it was not a fixed point. ⛓ lab-moving-hazards: moving hazards are one more
+ * such field (written from `mazeSerializer.hazardsList`); the reader starts each at phase 0.
  *
  * ⛔ No parallel copy of the engine's field logic: when a payload carries any of them, the engine's own reader
  * (`deserializeMazeWorld`) reads the payload and its world's entity fields are adopted. A payload with none of them
@@ -483,8 +492,8 @@ export function deserializeMazeLevel(payload) {
  * `mazeConvertedLoad.test.js` holds the two readers to agree on `serializeMazeEntities` for every room of the
  * Seedling-converted preset, so a field the engine learns later turns that row red instead of being dropped.
  */
-export const ENGINE_ENTITY_FIELDS = Object.freeze(['block_lib', 'traps', 'entry_gates', 'block_sinks', 'pulls', 'pulsers']);
-const ENGINE_WORLD_FIELDS = ['blockLib', 'blocks', 'traps', 'trapLib', 'trapLanes', 'entryGates', 'blockSinks', 'pulls', 'pulsers'];
+export const ENGINE_ENTITY_FIELDS = Object.freeze(['block_lib', 'traps', 'entry_gates', 'block_sinks', 'pulls', 'pulsers', 'hazards']);
+const ENGINE_WORLD_FIELDS = ['blockLib', 'blocks', 'traps', 'trapLib', 'trapLanes', 'entryGates', 'blockSinks', 'pulls', 'pulsers', 'hazards'];
 
 function adoptEngineEntities(world, payload) {
     if (!ENGINE_ENTITY_FIELDS.some((f) => payload[f] !== undefined)) return;
@@ -494,6 +503,9 @@ function adoptEngineEntities(world, payload) {
     } catch (e) {
         fail(`procgenMaze: this is not a maze level payload — ${e.message}.`);
     }
+    // ⛓ lab-moving-hazards — the engine takes any path; the export's own check names one the generator does not make.
+    const { refusal } = readableHazards(engine);
+    if (refusal) fail(`procgenMaze: this is not a maze level payload — ${refusal.detail}.`);
     for (const f of ENGINE_WORLD_FIELDS) if (engine[f] !== undefined) world[f] = engine[f];
 }
 

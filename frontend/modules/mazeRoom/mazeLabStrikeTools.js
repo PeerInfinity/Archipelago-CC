@@ -299,7 +299,7 @@ const REFUSED_THINGS = Object.freeze({
 
 /** The features the export refuses in `world`, each with the things it stands for. */
 function refusedThings(world) {
-    const { refusals } = exportVerdictsOf({ ...serializeMazeLevel(world), ...(world.hazards?.length ? { hazards: world.hazards } : {}) });
+    const { refusals } = exportVerdictsOf(serializeMazeLevel(world));
     return new Map(refusals.filter((r) => Object.hasOwn(REFUSED_THINGS, r.feature))
         .map((r) => [r.feature, REFUSED_THINGS[r.feature](world)]).filter(([, names]) => names.length > 0));
 }
