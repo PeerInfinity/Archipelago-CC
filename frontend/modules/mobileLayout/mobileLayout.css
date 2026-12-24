@@ -83,6 +83,10 @@
     gap: 6px;
     margin: 4px 0;
 }
+/* A line this mode does not have: the row's own display would win over the general [hidden] rule. */
+.mobile-layout-panel .mlp-mini-row[hidden] {
+    display: none;
+}
 .mobile-layout-panel .mlp-mini-tick {
     flex: 0 1 130px;
 }

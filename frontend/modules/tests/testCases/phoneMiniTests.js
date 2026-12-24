@@ -14,7 +14,7 @@ import { OMSI_TEST_PRESET_PATH } from '../../omsiSubstrateWrapper/test-helpers.j
 import { withChildApp } from './panelOpenOnDemandTests.js';
 
 const CATEGORY = 'Mini lines on the phone';
-const QUERY = 'layout=mobile&mode=default&reset=true&layoutPreset=default';
+const query = (mode) => `layout=mobile&mode=${mode}&reset=true&layoutPreset=default`;
 /** A world with no costs, whose Loop mode stays off. */
 const PLAIN_PRESET_PATH = './presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 const PANEL = 'mobileLayoutPanel';
@@ -40,7 +40,7 @@ const loops = (w, name) => w.centralRegistry.getPublicFunction('loops', name)?.(
 const ready = (w) => Boolean(mobile(w)?.activePanel && strip(w) && w.moduleManagerApi && w.stateManagerProxy?.getStaticData?.());
 
 /** Boot the copy with `arrangement` saved (null: nothing saved, a first visit) and run `check`. */
-function phone(check, arrangement = null) {
+function phone(check, arrangement = null, mode = 'default') {
     return async (tc) => {
         const wait = async (w, what, cond) => {
             const ok = await tc.pollForCondition(cond, what, TIMEOUT_MS, POLL_MS);
@@ -60,9 +60,9 @@ function phone(check, arrangement = null) {
         };
         const openPanel = async (w) => {
             w.panelManager.ensurePanel(PANEL);
-            await wait(w, 'the Mobile Layout panel shows its controls', () => mobile(w).activePanel === PANEL && tick(w, 'mana')?.disabled === false);
+            await wait(w, 'the Mobile Layout panel shows its controls', () => mobile(w).activePanel === PANEL && tick(w, 'checks')?.disabled === false);
         };
-        await withChildApp(tc, QUERY, ready, (w) => check(tc, w, { wait: (what, cond) => wait(w, what, cond),
+        await withChildApp(tc, query(mode), ready, (w) => check(tc, w, { wait: (what, cond) => wait(w, what, cond),
             lines: (expected, what) => lines(w, expected, what), load: (path, costs) => load(w, path, costs), openPanel: () => openPanel(w) }), {
             width: 390, height: 844, mobile: true,
             prepare: (storage) => {
@@ -244,6 +244,18 @@ const keepTheFocus = phone(async (tc, w, { wait, lines, load, openPanel }) => {
     tc.reportCondition('the focus never moved', w.document.activeElement === focused);
 });
 
+/** Text Adventure mode loads neither the Mana nor the Playback Bot module. */
+const modeWithout = phone(async (tc, w, { lines, openPanel }) => {
+    const modules = w.moduleManagerApi.getAllModuleStates();
+    tc.reportCondition('this mode has the checks module, and neither the Mana nor the Playback Bot one',
+        modules.checksPanel !== undefined && modules.manaPanel === undefined && modules.playbackBot === undefined);
+    await openPanel();
+    const seen = [...w.document.querySelectorAll('.mlp-mini-row')].filter((el) => el.offsetHeight > 0).map((el) => el.dataset.line);
+    tc.assertEqual('the Mobile Layout panel shows a row for Checks only', 'checks', seen.join());
+    tick(w, 'checks').click();
+    await lines(['checks'], 'Checks ticked');
+}, null, 'textadventure');
+
 const TESTS = [
     ['phone-lines-default', 'Mini lines on the phone: as they start, and the ticks',
         'No line and no height in a world without mana; the Mana line at the top of every group in one with costs, the panels lower by its height. Checks on and all off by their ticks.', atDefault],
@@ -253,6 +265,8 @@ const TESTS = [
         'Ticked, the bot is a line and has no tab. ⤢ and Quick Launch both turn the line off and open the tab with the same running bot; unticked, the tab is back behind.', theBot],
     ['phone-lines-reset-and-old-save', 'Mini lines on the phone: Reset, and a save from before',
         'A saved arrangement without the lines loads. The lines stay when a panel is moved. Reset puts the lines, the option and the groups back and keeps the × setting.', resetAndOldSave],
+    ['phone-lines-mode-without', 'Mini lines on the phone: a mode without Mana and the Playback Bot',
+        'In Text Adventure mode the Mobile Layout panel shows the Checks row alone, and its tick works.', modeWithout],
     ['phone-lines-keep-the-focus', 'Mini lines on the phone: the focus stays where it is',
         'Many mana changes redraw only the line. A press on a line is refused its default action, and the focused control keeps the focus.', keepTheFocus],
 ];

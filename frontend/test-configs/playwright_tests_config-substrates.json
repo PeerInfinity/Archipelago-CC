@@ -797,6 +797,11 @@
             "category": "Mini lines on the phone"
         },
         {
+            "id": "phone-lines-mode-without",
+            "enabled": true,
+            "category": "Mini lines on the phone"
+        },
+        {
             "id": "phone-lines-keep-the-focus",
             "enabled": true,
             "category": "Mini lines on the phone"
