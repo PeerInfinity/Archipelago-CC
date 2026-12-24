@@ -86,6 +86,11 @@
 .mobile-layout-panel .mlp-mini-tick {
     flex: 0 1 130px;
 }
+.mobile-layout-panel .mlp-mini-tick,
+.mobile-layout-panel .mlp-mini-own-group {
+    display: flex;
+    align-items: center;
+}
 .mobile-layout-panel .mlp-mini-move {
     min-width: 36px;
     min-height: 32px;
@@ -96,7 +101,6 @@
     text-align: center;
 }
 .mobile-layout-panel .mlp-mini-own-group {
-    display: inline-block;
     padding: 4px 0;
 }
 .mobile-layout-panel .mlp-reset-confirm {
