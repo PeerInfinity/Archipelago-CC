@@ -53,9 +53,11 @@ describe('⛓ F3 — the labels and the ops are the ruled ones', () => {
         expect(EDIT_OPS).toEqual([...PRE_F3_OPS, ...FEATURE_OPS, ...STRIKE_OPS, ...MECHANISM_OPS, ...HAZARD_OPS, ...RULE_LOCK_OPS, ...MOVING_HAZARD_OPS]);
     });
 
-    it('the gate choices: the room\'s obstacle ids, then one-way (null)', () => {
-        expect(gateChoicesOf(fresh())).toEqual([
-            ...Object.keys(fresh().obstacleLib).sort().map((id) => ({ value: id, label: id })),
+    it('the gate choices: the room\'s obstacle ids, each shown with its name, then one-way (null)', () => {
+        const w = fresh();
+        w.obstacleLib = { logic_gate_3: { name: 'Logic Gate' }, door_red: { name: 'Red Door' }, plain: {} };
+        expect(gateChoicesOf(w)).toEqual([
+            { value: 'door_red', label: 'Red Door (door_red)' }, { value: 'logic_gate_3', label: 'Logic Gate (logic_gate_3)' }, { value: 'plain', label: 'plain' },
             { value: null, label: 'one-way (no entry)' },
         ]);
     });

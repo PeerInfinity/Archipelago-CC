@@ -78,6 +78,8 @@ import { TILE_PACKS_KEY, tilePacksToRecord } from '../procgenPipeline/worldConte
 import { LOSS_PLACES, libraryEntryLossSentence } from '../procgenPipeline/libraryEntryLoss.js';
 import { entranceRandomizationProblems } from '../procgenCore/entranceRandomizationCheck.js';
 import {
+    hasUnmergeableCounts,
+    renameItemInGoal,
     renameItemInRules,
     renameLocationInRules,
     renameRegionInRules,
@@ -811,8 +813,10 @@ function opDeleteItem(doc, op) {
 /**
  * ⛓⛓ `{from, to}` — ONE op carrying a SIX-site cascade: the ordered key, the
  * item's own `name`, the `itempool_counts` key, every `starting_items` entry,
- * every `Has`/`HasAll`/`HasAny`/`HasFromList`/`CountItem` reference in every
- * rule tree, and the `completion_condition` when it is an `item_check` for it.
+ * every item reference in every rule tree (by arg, `RULE_NAME_ARGS`: a name, a
+ * list, or the keys of a count map), and every one in the `completion_condition`.
+ * ⚠ Not renamed: a name inside a CONSTANT (a `state_method`'s or a helper's
+ * argument), which nothing marks as an item's.
  */
 function opRenameItem(doc, op) {
     const p = playerOf(op);
@@ -824,6 +828,9 @@ function opRenameItem(doc, op) {
     }
     if (!to) return refuse('apworld: an item name is a non-empty string.');
     if (to !== op.from && to in items) return refuse(`An item named "${to}" already exists.`);
+    if (to !== op.from && hasUnmergeableCounts(doc, p, op.from, to)) {
+        return refuse(`Can't rename "${op.from}" to "${to}": a rule already asks for "${to}", and its count isn't a plain number.`);
+    }
     const next = JSON.parse(JSON.stringify(doc));
     const ordered = {};
     for (const [k, v] of Object.entries(next.items[p])) {
@@ -841,8 +848,7 @@ function opRenameItem(doc, op) {
         next.starting_items[p] = startList.map((n) => (n === op.from ? to : n));
     }
     renameItemInRules(next, p, op.from, to);
-    const cc = next.game_info?.[p]?.completion_condition;
-    if (cc && cc.type === 'item_check' && cc.item === op.from) cc.item = to;
+    renameItemInGoal(next, p, op.from, to);
     return ok(next, `rename item ${op.from} → ${to}`);
 }
 

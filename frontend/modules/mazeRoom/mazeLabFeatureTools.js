@@ -20,6 +20,7 @@
 import { EDIT_OPS, nextFreeExitId } from './mazeRoomEditor.js';
 import { getExitAt } from './mazeRoomEngine.js';
 import { exitPocketSentence, exitPocketsOf } from './mazeExitPocket.js';
+import { nameWithId } from './mazeLabNames.js';
 import { createLabHazardTool } from './mazeLabHazardTools.js';
 import { createLabMovingHazardTool } from './mazeLabMovingHazardTool.js';
 import { createLabMechanismTool } from './mazeLabMechanismTools.js';
@@ -50,7 +51,7 @@ export const FEATURE_OPS = Object.freeze(['setExit', 'clearExit', 'setEntryGate'
 /** The gate choices a room offers: its `obstacleLib` ids (⛓ F5: less a lab-made lock's own gate), then one-way (`null`). */
 export function gateChoicesOf(world) {
     const own = ownGateIds(world?.obstacleLib);
-    return [...Object.keys(world?.obstacleLib ?? {}).filter((id) => !own.has(id)).sort().map((id) => ({ value: id, label: id })),
+    return [...Object.keys(world?.obstacleLib ?? {}).filter((id) => !own.has(id)).sort().map((id) => ({ value: id, label: nameWithId(world.obstacleLib, id) })),
         { value: null, label: FEATURE_TOOL_LABELS.oneWay }];
 }
 

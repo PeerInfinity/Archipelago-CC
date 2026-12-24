@@ -79,6 +79,7 @@ export const TEST_CASE_FILES = [
   './testCases/mazeLeaveEndsWalkTests.js',
   './testCases/mazeRecordLeftByPanelTests.js',
   './testCases/mazePlaybackExitTests.js',
+  './testCases/mazeStepPriceTests.js',
   './testCases/mazeBotMovedByPanelTests.js',
   './testCases/mazeCrossGateTests.js',
   './testCases/mazeQueueExploreTests.js',

@@ -72,9 +72,9 @@ const struckThing = (world, id) => {
     return thingAt(STRUCK_FEATURES[entry.kind].said, cells.includes(entry.at) ? entry.at : cells[0] ?? entry.at);
 };
 
-/** A strike's items, as a person reads them: "A", "A and B", "A, B and C". */
-export function strikeItemText(action) {
-    const items = actionItems(action);
+/** A strike's items, as a person reads them: "A", "A and B", "A, B and C". `label`: how one item is written. */
+export function strikeItemText(action, label = (item) => item) {
+    const items = actionItems(action).map((item) => label(item));
     return items.length < 2 ? items[0] ?? '' : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 

@@ -89,7 +89,7 @@ import {
     FEATURE_TOOLS, FEATURE_TOOL_LABELS, GATE_DIRS, createLabFeatureTool, featurePocketWarning, gateChoicesOf,
 } from './mazeLabFeatureTools.js';
 import {
-    STRIKE_FACINGS, STRIKE_KEYS, STRIKE_TOOLS, STRIKE_TOOL_LABELS, addedItemChoices, drawStrikeStances, signalChoices, strikeItemChoices, strikeLinesAfter,
+    STRIKE_FACINGS, STRIKE_KEYS, STRIKE_TOOLS, STRIKE_TOOL_LABELS, addedItemChoices, drawStrikeStances, signalChoices, strikeItemChoices, strikeItemLabel, strikeLinesAfter,
 } from './mazeLabStrikeTools.js';
 import {
     LAB_PALETTE_ENTRIES, MECHANISM_TOOLS, MECHANISM_TOOL_LABELS, buttonSignalChoices, doorSourceChoices, lockItemChoices, pulserSourceChoices,
@@ -97,7 +97,7 @@ import {
 import { LOCK_SIDES, MECHANISM_TEXTS, brushObstacles } from './mazeMechanisms.js';
 import { PLACES_LABEL, RULE_LOCK_FORM_TEXTS, RULE_LOCK_TOOL, placesChoices, stillPlaced } from './mazeLabRuleLockTools.js';
 import { RULE_LOCK_KINDS, RULE_LOCK_TEXTS } from './mazeRuleLocks.js';
-import { strikeItemText } from './mazeStrikeFeatures.js';
+import { itemChoicesOf, nameWithId } from './mazeLabNames.js';
 import {
     HAND_RULE_KINDS, handRuleDownloadNote, handRuleShapeErrors, handRuleStampKey, handRulesOf, stampHandRules,
 } from './mazeHandRule.js';
@@ -1456,6 +1456,7 @@ export function main() {
         lifetimes.current().on(dirSel, 'change', () => { feature.dir = dirSel.value; });
         const gateSel = document.createElement('select');
         gateSel.dataset.feature = 'gate';
+        gateSel.style.maxWidth = '90vw'; // ⛓ lab-small-things: a lock's name with its id can be wider than the page
         const choices = gateChoicesOf(world);
         choices.forEach((c, i) => {
             const o = document.createElement('option');
@@ -1664,7 +1665,7 @@ export function main() {
         } else {
             const items = lockItemChoices(world);
             if (mech.item && !items.includes(mech.item)) items.push(mech.item);
-            itemField('lockItem', [{ value: null, label: '' }, ...items.map((n) => ({ value: n, label: n }))], mech.item,
+            itemField('lockItem', [{ value: null, label: '' }, ...itemChoicesOf(world, items)], mech.item,
                 (v) => { mech.item = v; render(); }, false, MECHANISM_TOOL_LABELS.openedBy);
             field('lockSide', MECHANISM_TOOL_LABELS.opensFrom, LOCK_SIDES.map((d) => ({ value: d, label: d })), mech.side, (d) => { mech.side = d; });
         }
@@ -1682,7 +1683,7 @@ export function main() {
         const items = lockItemChoices(world);
         const value = on ? on.item : hazard.item;
         if (value && !items.includes(value)) items.push(value);
-        itemField('pullItem', [{ value: null, label: '' }, ...items.map((n) => ({ value: n, label: n }))], value,
+        itemField('pullItem', [{ value: null, label: '' }, ...itemChoicesOf(world, items)], value,
             (v) => { if (on) { if (v) apply(hazard.changeOp(current(), v)); } else { hazard.item = v; render(); } }, false, HAZARD_TOOL_LABELS.pullsWith);
         if (on) box.appendChild(el('span', null, HAZARD_TOOL_LABELS.pullHint));
     };
@@ -1713,7 +1714,7 @@ export function main() {
             const held = world?.actionLib?.[picked?.action];
             const value = held ? picked.action : picked?.action === null ? picked.item : null;
             if (value && !choices.some((c) => c.value === value)) {
-                choices.push({ value, action: held ? value : null, item: held ? held.item ?? null : value, label: held ? strikeItemText(held) : value });
+                choices.push({ value, action: held ? value : null, item: held ? held.item ?? null : value, label: held ? strikeItemLabel(world, held) : nameWithId(world?.itemLib, value) });
             }
             itemField(itemName, choices, value, (v) => {
                 const c = choices.find((o) => o.value === v);
@@ -1734,14 +1735,14 @@ export function main() {
                 strike.struckBlock, (v) => { strike.struckBlock = v; strike.selected = null; render(); });
         }
         if (on && strike.armed === 'stance') {
-            field('strikeItem', STRIKE_TOOL_LABELS.item, on.actions.map((a) => ({ value: a, label: strikeItemText(world.actionLib?.[a]) })),
+            field('strikeItem', STRIKE_TOOL_LABELS.item, on.actions.map((a) => ({ value: a, label: strikeItemLabel(world, world.actionLib?.[a]) })),
                 strike.stanceActionIn(world), (a) => { strike.stanceItem = a; render(); });
         } else if (on) {
             for (const action of on.actions) {
                 const entry = world.actionLib?.[action];
                 const locked = !entry || entry.rule !== undefined;
                 const names = [...new Set([entry?.item, ...strikeItemChoices(world).filter((c) => c.action === null).map((c) => c.item)])].filter(Boolean);
-                const choices = locked ? [{ value: entry?.item, label: strikeItemText(entry) }] : names.map((n) => ({ value: n, label: n }));
+                const choices = locked ? [{ value: entry?.item, label: strikeItemLabel(world, entry) }] : itemChoicesOf(world, names);
                 itemField('strikeItem', choices, entry?.item, (item) => apply(strike.strikeItemOp(current(), action, { item })), locked);
                 field('strikeKey', STRIKE_TOOL_LABELS.key, STRIKE_KEYS, entry?.key?.toLowerCase() ?? null,
                     (key) => apply(strike.strikeItemOp(current(), action, { key })), locked);

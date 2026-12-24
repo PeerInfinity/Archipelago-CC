@@ -152,6 +152,12 @@ describe('the choices', () => {
         w.itemLib = { pole_1_lit: {}, Fire: {}, Wand: {} };
         expect(strikeItemChoices(w)).toEqual([{ action: 'strike_1', item: 'Wand', label: 'Wand' }, { action: null, item: 'Fire', label: 'Fire' }]);
     });
+    it('a name of the room\'s library is shown with its id; the value is the id', () => {
+        const w = fresh();
+        click(armed('pole', { action: null, item: 'wand' }), w, 3, 2);
+        w.itemLib = { wand: { name: 'Magic Wand' }, fire: { name: 'Fire' } };
+        expect(strikeItemChoices(w)).toEqual([{ action: 'strike_1', item: 'wand', label: 'Magic Wand (wand)' }, { action: null, item: 'fire', label: 'Fire (fire)' }]);
+    });
     const trapRoom = (pulser) => fresh({
         obstacleLib: { dr: { id: 'dr', kind: 'door', clear_set: [['lit']] } },
         ...(pulser ? { pulsers: [{ x: 3, y: 0, token: 'beat', reach: [{ x: 3, y: 1 }] }] } : {}),

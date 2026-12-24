@@ -71,6 +71,13 @@ const testMadeLevelLoadsAgain = (tc) => inSeedlingLab(tc, STEP_ROW, async (ui) =
   ui.sourceTo('generate');
   if (!await ui.arrives('generate', 'GENERATE is up') || !await wait(idle, 'nothing runs', BOOT_WAIT)) return;
   const last = Number(at('genCount').value);
+  // ⛓ lab-small-things (⚖ the maintainer 2026-12-24): in a room just opened, with no step and no edit, SOLVE can be pressed, and UNDO and REDO can't.
+  // ⛔ MUTANT: the editor's `onChange` without its `updateEditButtons` (it runs when the editor is mounted) → SOLVE stays grey.
+  tc.assertEqual('a new room has no step and no edit, and only SOLVE can be pressed', '0/0/genEditSolve', `${made().step}/${made().edits}/${live()}`);
+  at('genEditCert').textContent = '';
+  at('genEditSolve').click();
+  await wait(() => at('genEditCert').textContent.startsWith('✔ CERTIFIED') && idle(), 'a press on SOLVE gives the result', BOOT_WAIT);
+  tc.assertEqual('…and changes nothing else', '0/0/genEditSolve', `${made().step}/${made().edits}/${live()}`);
   ui.answers(true);
   if (!await press('genReset', 0, 'the skeleton') || !await paint('step 0 has one edit')) return;
   const first = file();
@@ -111,7 +118,7 @@ registerTest({
   name: 'Seedling lab: a generated level comes back at the step it was made at',
   description: 'lab-last-gaps (⚖ the maintainer 2026-12-22): the hosted Seedling lab on the row\'s own database (asserted absent). A level of GENERATE at the first, second and last step, '
     + 'each with an edit, one with a directed attempt and one past a step that kept nothing are downloaded and sent back by the panel\'s SEND: the same step, edits and level, and no DIFFERS. By SEND and by ?gen=, UNDO '
-    + 'can be pressed at once when the file has an edit, takes it back, and stays grey when it has none.',
+    + 'can be pressed at once when the file has an edit, takes it back, and stays grey when it has none. Before all that, SOLVE is pressed in the new, empty room and gives its result.',
   testFunction: testMadeLevelLoadsAgain,
   ...ENTRY,
 });

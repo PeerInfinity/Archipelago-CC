@@ -235,7 +235,7 @@ const ITEMLESS_RULE_KINDS = new Set(['True_', 'False_', 'Constant', 'And', 'Or',
  */
 export function neededEvents(layer, produced) {
     // The names: `itemNamesInRule` (keyed on the ARG, walking every nesting — children, args.rules, Not's condition, Compare's
-    // sides), plus the count kinds' item MAPS, which it does not read; every nested rule node's kind must be one we know.
+    // sides, the count kinds' item MAPS); every nested rule node's kind must be one we know.
     const ruleNames = (rule, acc) => {
         for (const n of itemNamesInRule(rule)) acc.add(n);
         (function walk(v) {
@@ -244,9 +244,6 @@ export function neededEvents(layer, produced) {
             if (typeof v.rule === 'string') {
                 if (!ITEM_RULE_KINDS.has(v.rule) && !ITEMLESS_RULE_KINDS.has(v.rule)) {
                     throw new Error(`events: a kept rule has a "${v.rule}" node, whose items this layer cannot read — ${JSON.stringify(v)}`);
-                }
-                for (const map of [v.args?.item_counts, v.args?.items]) {
-                    if (map && typeof map === 'object' && !Array.isArray(map)) for (const n of Object.keys(map)) acc.add(n);
                 }
             }
             for (const x of Object.values(v)) walk(x);

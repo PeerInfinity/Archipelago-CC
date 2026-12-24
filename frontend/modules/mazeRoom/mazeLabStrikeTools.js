@@ -20,6 +20,7 @@ import { TILE_WALL, getBlock, getObstacle, getTile } from './mazeRoomEngine.js';
 import { linkGroups } from './mazeLinks.js';
 import { MOVING_HAZARD_OPS, MOVING_HAZARD_SAID } from './mazeMovingHazards.js';
 import { MECHANISM_OPS, MECHANISM_TEXTS, shutLocks, signalSources } from './mazeMechanisms.js';
+import { nameWithId } from './mazeLabNames.js';
 import { serializeMazeLevel } from './procgenMaze.js';
 import {
     STRIKE_TEXTS, cellsOfObstacle, isStruckRecord, nextActionId, nextStruckId, signalNames, strikeItemText, struckKindOf,
@@ -93,6 +94,9 @@ function memberNames(world, members) {
     return [...out];
 }
 
+/** A strike's items as a list shows them. */
+export const strikeItemLabel = (world, action) => strikeItemText(action, (item) => nameWithId(world?.itemLib, item));
+
 /**
  * The strike items a person may pick: the room's own first, then its item names. ⛔ A name that is already a signal is
  * not offered (T23 refuses it typed).
@@ -100,10 +104,10 @@ function memberNames(world, members) {
  */
 export function strikeItemChoices(world) {
     const own = Object.entries(world?.actionLib ?? {}).sort(([a], [b]) => a.localeCompare(b))
-        .map(([action, e]) => ({ action, item: e.item ?? null, label: strikeItemText(e) }));
+        .map(([action, e]) => ({ action, item: e.item ?? null, label: strikeItemLabel(world, e) }));
     const signals = world ? signalNames(world) : new Set();
     const names = Object.keys(world?.itemLib ?? {}).sort().filter((n) => !signals.has(n) && !own.some((o) => o.item === n));
-    return [...own, ...names.map((n) => ({ action: null, item: n, label: n }))];
+    return [...own, ...names.map((n) => ({ action: null, item: n, label: nameWithId(world.itemLib, n) }))];
 }
 
 /** The strike items a thing struck by `actions` can be given: those of the room, less the items it already has. */

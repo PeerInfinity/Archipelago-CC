@@ -415,9 +415,20 @@ const testMazeLabItemRule = (tc) => inMazeLab(tc, {
   const lines = () => [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent).filter((t) => t.includes('stands in the way'));
   await tc.pollForCondition(() => lines().includes(LINE), 'the REPORT has its line', WAIT, 100);
   tc.reportCondition('the REPORT box says that the exit behind the item asks for it too', lines().includes(LINE));
+  // ⛓ lab-small-things (⚖ the maintainer 2026-12-24): no check here gives a Lamp. ⛔ MUTANT: the set's binding without `missingItemRows`.
+  const missing = () => [...(doc()?.querySelectorAll('#editSetReportOut li') ?? [])].map((l) => l.textContent).filter((t) => t.includes('[item_not_here]'));
+  tc.assertEqual('the REPORT box says once that no check gives the Lamp',
+    '[item_not_here] item_rule: the rule on check "Chest" names the item "Lamp", which no check here gives', missing().join(' | '));
   // ⛔ MUTANT: `deriveAtlas` adds a marked item without its rule: both are free
   tc.assertEqual('the downloaded file asks for the Lamp at the item and at the exit behind it, and the finished room has a gate on the item',
     json({ check: LAMP, west: LAMP, gates: 1 }), json(typed));
+  // ⛓ the item the Chest itself holds is given here
+  const held = { rule: 'Has', args: { item_name: 'Nothing' } };
+  set('editSetRuleTarget', 'loc:Chest');
+  set('editSetRuleJson', json(held));
+  el('editSetRuleCommit').click();
+  const given = roomOf((await reportRules('given')).rules);
+  tc.assertEqual('a rule that names the item a check here gives is exported, without the line', json([held, []]), json([given.check, missing()]));
 });
 
 registerTest({
@@ -425,7 +436,7 @@ registerTest({
   name: 'Maze lab: a rule typed on an item is in the downloaded file, and the exit behind the item asks for it too',
   description: 'lab-item-rules (⚖ the maintainer 2026-12-23): the hosted maze lab on the row\'s own database (asserted absent). Three pasted '
     + 'rooms, linked; an item lies in front of an exit. Has(Lamp) is typed on the item with the access-rule form: REPORT shows the approved '
-    + 'line, rules.json asks for the Lamp at the item and at the exit, and the finished room has the gate. Frame put back; world reloaded; database deleted.',
+    + 'lines, also that no check here gives the Lamp, rules.json asks for the Lamp at the item and at the exit, and the finished room has the gate. Frame put back; world reloaded; database deleted.',
   testFunction: testMazeLabItemRule,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
