@@ -348,7 +348,7 @@ describe('what stays free', () => {
         await go(8000);
         expect(pays).toEqual([]);
     });
-    it('a walk in the NES view: the ROM makes the steps, and the maze charges for none', async () => {
+    it('a walk in the NES view: the walker\'s tick pays nothing, because `_payRomStep` pays each step the ROM makes', async () => {
         await begin('M');
         const ticked = vi.spyOn(p._visualizer._romWalk, 'tick').mockImplementation(() => {});
         p._nesView = { stub: true };

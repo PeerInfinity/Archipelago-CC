@@ -115,7 +115,7 @@ The NES screen is at the top of the panel. Under it are three sections you can f
   - If the NES game did not start, or no longer answers, the Bot stops and says so, and what to press.
   - ▶, Step, Instant and Explore of the JS view do not play the NES game. A walk you started with one of them ends when the NES view comes up.
 - **A recording** (a Playback block of the Loops queue) cannot play the NES view yet. It stops and says that it needs the JS view: pick **JS** under **Runtime**, go to another region (or, in loop mode, reset the loop), then press Play or Start again. A loop block that you play yourself works in the NES view.
-- **In Loop mode** a step costs the same mana as in the JS view, whoever makes it: you, a Bot block of the Loops queue or the Playback Bot. When the mana runs out, a new loop begins and the NES game jumps to the start room.
+- **In Loop mode** a step costs the same mana as in the JS view, whoever makes it: you, a Bot block of the Loops queue or the Playback Bot. In some mazes your own steps cost mana with Loop mode off too, as in the JS view. When the mana runs out, a new loop begins and the NES game jumps to the start room.
   - Pressing A with nothing marked is a wait, and a wait costs a step.
   - Load state does not give back the mana you spent since you saved.
   - When your last mana goes on a step into the next part of a level, you see that part for a moment before you are at the start.
