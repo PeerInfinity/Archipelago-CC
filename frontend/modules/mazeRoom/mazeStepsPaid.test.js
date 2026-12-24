@@ -738,6 +738,18 @@ describe('the hazards move once with every step, whoever makes it, and a walk is
             expect([total(), loops(), at(), turns(), hits.mock.calls.length]).toEqual([35, ...(flag ? [0, 'H 5,2', 5] : [1, 'H 1,2', 0]), 0]);
         }
     });
+    // Steps of 7 (56 / 8) from 25 mana: three paid in full, the fourth takes the last 4 and begins a new loop. That step is no turn.
+    it.each(['keys', 'the Playback Bot, by steps', 'a Bot block'])('the last mana goes on a step, by %s, where steps cost mana in Loop mode only: a new loop, and that step is no turn of the hazards', async (who) => {
+        const change = (all) => { for (const w of Object.values(all)) { delete w.manaEnabled; w.loopModeMana = true; } counted('H')(all); };
+        const ticks = vi.spyOn(MazeRoomUI.prototype, '_tickHazards'); // before the block begins: its first step comes at once
+        await watch('H', { mana: 25, change, mode: who === 'a Bot block' ? 'bot' : 'manual' });
+        if (who === 'keys') press('E E E E');
+        else if (who === 'a Bot block') { for (let i = 0; i < 900 && loops() === 0; i++) await go(5); } else {
+            const c = toExit();
+            for (let i = 0; i < 20 && loops() === 0; i++) c.step();
+        }
+        expect([steps(), loops(), at(), ticks.mock.calls.length, turns(), hits.mock.calls.length]).toEqual([Array(4).fill('7 H'), 1, 'H 1,2', 3, 0, 0]);
+    });
 
     it.each([['the Playback Bot', 'manual', () => BY['the Playback Bot, playing']()], ['a Bot block', 'bot', () => go(9000)],
         ['Explore, then the Bot', 'manual', async () => { fog(); p._onExploreButtonClick(); await go(20000); await BY['the Playback Bot, playing'](); }]])('the recording of a visit walked by %s replays right', async (_who, mode, walk) => {
