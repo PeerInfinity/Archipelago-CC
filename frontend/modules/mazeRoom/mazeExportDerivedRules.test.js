@@ -465,10 +465,10 @@ describe('⛓⛓ no drift: the fields the export judges are C0\'s, and every dec
         expect([...c0].filter((k) => !declared.has(k))).toEqual([]);
     });
 
-    it('⛓ the inert-only allowlist (declared, judged by no half) is exactly the named nine', () => {
+    it('⛓ the inert-only allowlist (declared, judged by no half) is exactly the named ten', () => {
         const judged = new Set([...DERIVED_FEATURE_CONTAINERS, ...MAZE_BASE_PAYLOAD_FIELDS.opaque]);
         expect(Object.keys(EXPRESSIBLE_PAYLOAD_FIELDS).filter((k) => !judged.has(k)).sort()).toEqual(
-            ['arrival', 'consumableTiles', 'fogEnabled', 'itemLib', 'longestShortestPath', 'manaEnabled', 'manaTiles', 'things', 'tileKinds']);
+            ['arrival', 'consumableTiles', 'fogEnabled', 'itemLib', 'longestShortestPath', 'loopModeMana', 'manaEnabled', 'manaTiles', 'things', 'tileKinds']);
     });
 
     /** content-10 (HAZ-1): `hazards` must stay a judged container, never inert. */

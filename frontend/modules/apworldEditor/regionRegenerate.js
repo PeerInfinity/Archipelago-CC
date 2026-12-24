@@ -623,6 +623,7 @@ export function regenerateRegionEntry({
     const built = serializeRegionEntry({ ...descriptor, cell: cell ?? { gx: 0, gy: 0 } }, {
         manaEnabled: old.playable_payload?.manaEnabled === true,
         fogEnabled: old.playable_payload?.fogEnabled !== false,
+        loopModeMana: old.playable_payload?.loopModeMana === true,
         baseObstacleLib: DEFAULT_OBSTACLES,
         baseItemLib: itemLib,
     });
@@ -947,6 +948,7 @@ function regenerateFromLibraryEntry({ doc, player, region, substrate, regionPara
     const built = serializeRegionEntry({ ...descriptor, cell: cell ?? { gx: 0, gy: 0 } }, {
         manaEnabled: old.playable_payload?.manaEnabled === true,
         fogEnabled: old.playable_payload?.fogEnabled !== false,
+        loopModeMana: old.playable_payload?.loopModeMana === true,
         baseObstacleLib: DEFAULT_OBSTACLES,
         baseItemLib: itemLib,
     });
