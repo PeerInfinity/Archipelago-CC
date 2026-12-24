@@ -240,6 +240,7 @@ import './modules/tests/testCases/labMazeHandRuleTests.js';
 import './modules/tests/testCases/labMazeStrikeTests.js';
 import './modules/tests/testCases/labMazeMechanismTests.js';
 import './modules/tests/testCases/labMazeHazardTests.js';
+import './modules/tests/testCases/labMazeMovingHazardTests.js';
 import './modules/tests/testCases/labMazeOwnWorkTests.js';
 import './modules/tests/testCases/labMazeWorldReloadTests.js';
 import './modules/tests/testCases/labMazeWrongRoomTests.js';

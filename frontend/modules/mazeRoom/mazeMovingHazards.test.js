@@ -338,6 +338,35 @@ describe('REPORT: hazard_blocks', () => {
     });
 });
 
+describe('the ways out of the lab', () => {
+    /** ⛔ MUTANT: `serializeMazeLevel` without hazards: the session drops the edit, and nothing of it is left. */
+    it('an edited hazard is in the set after CLOSE, in its download, and in the room loaded again', () => {
+        const set = createSetSession(createMazeSetAdapter(), setRecord(oneRoomLibrary('r', handRoom(OPEN))));
+        const s = placed();
+        closeRoomSession(set, s, 0);
+        const want = [{ shape: 'linear', length: 3, tiles: [3, 4, 5].map((x) => ({ x, y: 2 })), cycleLength: 4 }];
+        expect(set.record().library.entries[0].payload.hazards).toEqual(want);
+        const file = JSON.parse(JSON.stringify(downloadLibrary(set, { validate: false })));
+        expect((file.library ?? file).entries[0].payload.hazards).toEqual(want);
+        expect(load((file.library ?? file).entries[0].payload).hazards).toEqual(want.map((h) => ({ ...h, phase: 0 })));
+        set.undo();
+        expect(set.record().library.entries[0].payload).not.toHaveProperty('hazards');
+    });
+
+    it('the single-room page loads, edits and saves them, and there and back is the same room', () => {
+        const start = loadPayload(handRoom(OPEN, { hazards: [{ shape: 'loop', length: 4, tiles: hazardPath({ x: 6, y: 3, shape: 'loop', length: 4, width: 2 }), cycleLength: 4 }] }));
+        expect(start.record.hazards).toHaveLength(1);
+        const session = openEditSession(start);
+        did(session, line(3, 2));
+        const now = projectSession(start, session);
+        const file = JSON.parse(JSON.stringify(labPayload(now)));
+        expect(file.level.hazards).toHaveLength(2);
+        const back = loadPayload(file);
+        expect(bytes(back.record)).toBe(bytes(now.record));
+        expect(labPayload(back).level).toEqual(file.level);
+    });
+});
+
 describe('a room made with the tool plays as its rules say', () => {
     const MOVES = [[0, 0], [0, -1], [0, 1], [1, 0], [-1, 0]];
     /** The cells reached by turns that never end in a hit, by the game's own runtime functions. */
