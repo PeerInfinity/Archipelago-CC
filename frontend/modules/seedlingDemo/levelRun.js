@@ -13577,7 +13577,7 @@ export function createLevelRun({
      * blast on the same schedule — the fall is not collidable).
      *
      * ⚠ The grenade's removal reaches the kill-lock count only under
-     * `CONTACT_FIDELITY.placedGrenadeLeavesCount` (fidelity GRENADECOUNT, OFF
+     * `CONTACT_FIDELITY.placedGrenadeLeavesCount` (fidelity GRENADECOUNT, ON
      * by default); OFF, no model consumer counts a placed grenade out.
      */
     function stepPlacedGrenadesNow() {
