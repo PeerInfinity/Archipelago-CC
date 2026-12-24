@@ -3,7 +3,7 @@
  * bf71e608-f61e-48cc-999f-2f3be28f16e5; 2026-12-24, 18a1da41-b4b0-42c9-b8b6-de9c7dd7ee71).
  *
  *   seedling-maze-steps-cost-in-loop-mode — the committed preset, which stores no prices. Loop mode off: key presses are free. Loop
- *     mode on: a Bot block walks out of the first level by itself, and key presses in the next level, a Manual block: each step costs
+ *     mode on: two Bot blocks walk through the first two levels, and key presses in the third, a Manual block: each step costs
  *     the level's price shared over the room's `longestShortestPath`. Loop mode off again: free again.
  *
  * The row loads its own world, sets the view, the discovery mode, the queue and the mana itself, and puts back what it changed.
@@ -19,8 +19,8 @@ import { moveToRegion } from '../../omsiSubstrateWrapper/test-helpers.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 
 const PRESET_PATH = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
-/** The queue: out of the level the game starts in, then on through the next room. Both exits are open without an item. */
-const [NEXT, LAST] = ['level_2', 'level_3__r0c4'];
+/** The queue: out of the level the game starts in, one step from its exit, then NEXT, HAND, LAST. Every exit is open without an item. */
+const [NEXT, HAND, LAST] = ['level_2', 'level_3__r0c4', 'level_4'];
 const KEYS = { [INPUT_N]: 'ArrowUp', [INPUT_S]: 'ArrowDown', [INPUT_E]: 'ArrowRight', [INPUT_W]: 'ArrowLeft' };
 const round = (n) => Math.round(n * 1000) / 1000;
 
@@ -92,25 +92,29 @@ async function stepsCostInLoopMode(tc) {
         const home = centralRegistry.getPublicFunction('procgenPlayer', 'getResolvedStartRegion')?.();
         if (!await inRoom(home)) return tc.getOverallResult();
         gs.updatePath(NEXT, exitTo(home, NEXT), home);
-        gs.updatePath(LAST, exitTo(NEXT, LAST), NEXT);
-        L.setBlockMode(L.blockNameOf(home), 1, 'bot');
-        L.setBlockMode(L.blockNameOf(NEXT), 1, 'manual');
+        gs.updatePath(HAND, exitTo(NEXT, HAND), NEXT);
+        gs.updatePath(LAST, exitTo(HAND, LAST), HAND);
+        for (const [room, mode] of [[home, 'bot'], [NEXT, 'bot'], [HAND, 'manual']]) L.setBlockMode(L.blockNameOf(room), 1, mode);
         gs.regionXP.clear();
         gs.maxMana = gs.currentMana = 5000; // no walk here runs out
         taken();
         L.startProcessing();
-        if (!await inRoom(NEXT, 40000)) return tc.getOverallResult();
+        if (!await inRoom(HAND, 40000)) return tc.getOverallResult();
         const walk = taken();
-        tc.reportCondition(`the Bot block walked out of the first level and paid (${walk.length} steps)`, walk.length > 1);
-        tc.assertEqual('its first step: the level\'s price, shared over the steps of its longest way', round(walk[0]?.want), round(walk[0]?.amount));
-        const waits = await tc.pollForCondition(() => L.livePlayRegion() === NEXT, 'the Manual block waits for the player', 10000, 25);
+        // leaving the level the game starts in is free: its price is 0
+        const wrong = (list) => list.filter(({ room, amount, want }) => (room !== home && !(amount > 0)) || Math.abs(amount - want) > 0.001)
+            .map(({ room, amount, want }) => `${room}: ${round(amount)} for ${round(want)}`).join(', ');
+        tc.log(`the walk paid ${walk.map(({ room, amount }) => `${room} ${round(amount)}`).join(', ')}`);
+        tc.assertEqual('the Bot blocks walked through both levels and paid there', `${home}, ${NEXT}`, [...new Set(walk.map((x) => x.room))].join(', '));
+        tc.reportCondition(`more than one step in ${NEXT}`, walk.filter((x) => x.room === NEXT).length > 1);
+        tc.assertEqual('each step: the level\'s price, shared over the steps of the room\'s longest way', '', wrong(walk));
+        const waits = await tc.pollForCondition(() => L.livePlayRegion() === HAND, 'the Manual block waits for the player', 10000, 25);
         tc.reportCondition('the Manual block waits for the player', !!waits);
 
         const steps = press(3);
         const byHand = taken();
         tc.assertEqual('Loop mode on: each step by a key is paid', '3 steps, 3 payments', `${steps} steps, ${byHand.length} payments`);
-        tc.assertEqual('at the price of this room', round(byHand[0]?.want), round(byHand[0]?.amount));
-        tc.reportCondition('and that is not nothing', byHand[0]?.amount > 0);
+        tc.assertEqual('at the price of this room', '', wrong(byHand));
 
         L.clearQueue();
         if (!await loopMode(false)) return tc.getOverallResult();
@@ -134,8 +138,8 @@ async function stepsCostInLoopMode(tc) {
 registerTest({
     id: 'seedling-maze-steps-cost-in-loop-mode',
     name: 'Seedling maze: steps cost mana in Loop mode, and only there',
-    description: 'The committed Seedling playthrough maze. Key presses are free with Loop mode off. With it on, a Bot block walks out of the '
-        + 'first level and key presses in the next one are paid, each step the level\'s price shared over the steps of the room\'s longest way. '
+    description: 'The committed Seedling playthrough maze. Key presses are free with Loop mode off. With it on, two Bot blocks walk '
+        + 'through the first two levels and key presses in the third are paid, each step the level\'s price shared over the steps of the room\'s longest way. '
         + 'With Loop mode off again they are free again.',
     testFunction: stepsCostInLoopMode,
     category: 'Maze crossing gate',

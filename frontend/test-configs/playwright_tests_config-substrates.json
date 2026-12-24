@@ -922,7 +922,7 @@
             "id": "seedling-maze-steps-cost-in-loop-mode",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "seedling-maze-mana1: the committed Seedling playthrough maze, no stored prices: key presses free with Loop mode off; with it on a Bot block's walk out of the first level and key presses in the next are paid, the level's price over the room's longestShortestPath; off again, free again. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+            "_comment": "seedling-maze-mana1: the committed Seedling playthrough maze, no stored prices: key presses free with Loop mode off; with it on two Bot blocks' walks through the first two levels and key presses in the third are paid, the level's price over the room's longestShortestPath; off again, free again. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
         },
         {
             "id": "maze-bot-moved-by-panel",
