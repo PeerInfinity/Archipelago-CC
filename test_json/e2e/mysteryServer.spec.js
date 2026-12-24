@@ -219,15 +219,23 @@ test.describe('A mystery case on a real server', () => {
       return { doc: raw.rawJsonData, player: raw.selectedPlayerInfo.playerId };
     });
     await second.page.close();
-    const alone = await context.newPage();
-    await alone.goto(TEST_FRONTEND_URL);
-    await alone.waitForFunction(() => window.stateManagerProxy?.getGameName?.(), null, { timeout: 60000 });
-    await alone.evaluate(({ rules, id }) => {
-      const [loader] = window.eventBus.publishers['files:jsonLoaded'].keys();
-      window.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: String(id), sourceName: 'played-offline' }, loader);
-    }, { rules: doc, id: player });
+    const playOffline = async (ctx) => {
+      const page = await ctx.newPage();
+      await page.goto(TEST_FRONTEND_URL);
+      await page.waitForFunction(() => window.stateManagerProxy?.getGameName?.(), null, { timeout: 60000 });
+      await page.evaluate(({ rules, id }) => {
+        const [loader] = window.eventBus.publishers['files:jsonLoaded'].keys();
+        window.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: String(id), sourceName: 'played-offline' }, loader);
+      }, { rules: doc, id: player });
+      await page.waitForFunction((game) => window.stateManagerProxy?.getGameName?.() === game
+        && window.centralRegistry?.getPublicFunction('actionNodes', 'getRuntime')?.()?.isLoaded?.(), GAME, { timeout: 90000 });
+      return page;
+    };
+    const offlinePage = (page) => page.waitForFunction(() => document.querySelector('.mystery-panel-container iframe')?.contentWindow?.__ap?.first?.connected === false, null, { timeout: 60000 });
+    const connect = (page, port) => page.evaluate((address) => window.centralRegistry.getPublicFunction('client', 'connect')(address, 'Detective'), `ws://localhost:${port}`);
+    const alone = await playOffline(context);
     await showCase(alone);
-    await alone.waitForFunction(() => document.querySelector('.mystery-panel-container iframe')?.contentWindow?.__ap?.first?.connected === false, null, { timeout: 60000 });
+    await offlinePage(alone);
     await alone.evaluate(() => {
       const rt = window.centralRegistry.getPublicFunction('actionNodes', 'getRuntime')();
       rt.perform(rt.snapshot().nodes.find((n) => !rt.whyNotAct(n.id)).id, { fromLoop: true });
@@ -241,7 +249,7 @@ test.describe('A mystery case on a real server', () => {
     alone.on('websocket', (ws) => ws.on('framesent', (f) => {
       try { sentLater.push(...JSON.parse(f.payload).filter((m) => m.cmd === 'LocationChecks').flatMap((m) => m.locations)); } catch { /* not ours */ }
     }));
-    await alone.evaluate((address) => window.centralRegistry.getPublicFunction('client', 'connect')(address, 'Detective'), `ws://localhost:${room}`);
+    await connect(alone, room);
     await expect.poll(async () => (await box(alone).count()) > 0 || alone.evaluate(() => {
       const d = document.querySelector('.mystery-panel-container iframe')?.contentWindow;
       return !!d?.__ap?.onAutoSolve && d.__ap.first?.connected === true;
@@ -250,5 +258,36 @@ test.describe('A mystery case on a real server', () => {
     await expect(box(alone), 'what was just played offline is not asked about').toHaveCount(0);
     await expect.poll(() => sentLater.length, { message: 'the app sends the offline check', timeout: 20000 }).toBeGreaterThan(0);
     console.log(`the page's room save and the shared loops: ${JSON.stringify(await history(alone))}; offline checks sent: ${sentLater.length}`);
+    await alone.close();
+
+    // Loops played offline with no check to send, and then the room: it has nothing checked, so the page asks, whether
+    // it was up before the connect or comes after it.
+    server.kill();
+    const empty = await host(files);
+    for (const pageFirst of [true, false]) {
+      const own = await browser.newContext({ viewport: { width: 1600, height: 950 } });
+      const page = await playOffline(own);
+      if (pageFirst) { await showCase(page); await offlinePage(page); }
+      const left = await page.evaluate(async () => {
+        const { WAIT_ACTION } = await import('/frontend/modules/shared/procgen/loopCustomActions.js');
+        const rt = window.centralRegistry.getPublicFunction('actionNodes', 'getRuntime')();
+        const nodeId = rt.snapshot().nodes.find((n) => !rt.whyNotAct(n.id)).id;
+        rt.onActionCompleted({ actionName: WAIT_ACTION, regionName: nodeId, params: { nodeId, units: 1 } });
+        rt.env.fireReset();
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return { loop: rt.loopNumber, checked: window.stateManagerProxy.getLatestStateSnapshot().checkedLocations.length };
+      });
+      expect(left, 'a loop was played and nothing checked').toEqual({ loop: 2, checked: 0 });
+      await connect(page, empty);
+      if (!pageFirst) {
+        await expect.poll(() => page.evaluate(() => window.centralRegistry.getPublicFunction('client', 'getConnectionInfo')()?.slot ?? null), { timeout: 30000 }).not.toBeNull();
+        await page.waitForTimeout(1500);
+        await showCase(page);
+      }
+      await expect(box(page), `loops without a check, the page up ${pageFirst ? 'before' : 'after'} the connect: asked`).toHaveCount(1, { timeout: 60000 });
+      await showCase(page); // connecting may bring another panel to the front
+      await expect(box(page), `loops without a check, the page up ${pageFirst ? 'before' : 'after'} the connect: the question is seen`).toBeVisible({ timeout: 15000 });
+      await own.close();
+    }
   });
 });

@@ -278,20 +278,12 @@ describe('clearing what was saved (MYSTERY-CLEAR-1)', () => {
         expect(again(waited.storage).hasEarlierHistory()).toBe(true);
     });
 
-    it('what is done since the app first loaded the world is no earlier history, also when the world is loaded again', () => {
-        const { rt, storage } = runtimeOf(TYPED_RULES);
-        play(rt);
-        expect(rt.loadWorld(TYPED_RULES, P)).toBe(true); // joining the room of the file played offline
-        expect([rt.hasEarlierHistory(), rt.completedBefore().length > 0]).toEqual([false, true]);
-        // Of an earlier session it is, however often the world is loaded, until it is cleared.
-        const next = again(storage);
-        next.loadWorld(UNTYPED_RULES, P);
-        next.loadWorld(TYPED_RULES, P);
-        expect(next.hasEarlierHistory()).toBe(true);
-        next.clearHistory();
-        act(next, 'office');
-        next.loadWorld(TYPED_RULES, P);
-        expect(next.hasEarlierHistory()).toBe(false);
+    it('a few visits and nothing read, then the world loaded again in the same app: there is an earlier game', () => {
+        const { rt } = runtimeOf(UNTYPED_RULES);
+        act(rt, 'office');
+        expect(rt.hasEarlierHistory()).toBe(false);
+        expect(rt.loadWorld(UNTYPED_RULES, P)).toBe(true);
+        expect(rt.hasEarlierHistory()).toBe(true);
     });
 
     it('in the middle of a loop: a new loop starts, then everything is forgotten, and the number is 1', () => {

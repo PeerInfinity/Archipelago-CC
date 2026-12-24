@@ -694,6 +694,20 @@ async function clearSaved(tc) {
         playOneNode(tc, w, id);
         await tc.pollForCondition(() => checkedOf(w).length > 0, 'the visit\'s check', SETTLE_TIMEOUT_MS, POLL_MS);
 
+        // The same case loaded again in the same app is a new game too: here with a visit made and nothing read.
+        const raw = await (await fetch(`./presets/${MYSTERY_CASE_PRESETS[id]}/AP_1/AP_1_rules.json`)).json();
+        const loadAgain = async (when) => {
+            const framed = gamePage(w);
+            // In the name of a module that may: the app's bus drops an event from any other.
+            const [loader] = w.eventBus.publishers['files:jsonLoaded']?.keys() ?? [];
+            w.eventBus.publish('files:jsonLoaded', { jsonData: raw, selectedPlayerId: '1', sourceName: 'mystery-clear-again' }, loader);
+            tc.reportCondition(`${when}: the page is framed anew`,
+                await tc.pollForCondition(() => gamePage(w) && gamePage(w) !== framed, `${when}: the page to be framed anew`, SETTLE_TIMEOUT_MS, POLL_MS));
+        };
+        await loadAgain('a visit made, loaded again');
+        if (!await pageAsks(tc, w, true, 'a visit made and nothing read, loaded again in the same app')) return;
+        await answer(tc, w, 'no', '"Keep it" after the visit');
+
         // Opened again: nothing is checked, and there is something of the earlier game.
         w = await open();
         if (!w || !await pageAsks(tc, w, true, 'opened again')) return;
@@ -705,14 +719,7 @@ async function clearSaved(tc) {
         await answer(tc, w, 'no', '"Keep it"');
         tc.reportCondition(`"Keep it": the earlier loop is still there (${JSON.stringify(history(w))})`, history(w).loop === 2 && history(w).before === 1);
 
-        // The same case loaded again in the same app is a new game too.
-        const raw = await (await fetch(`./presets/${MYSTERY_CASE_PRESETS[id]}/AP_1/AP_1_rules.json`)).json();
-        const framed = gamePage(w);
-        // In the name of a module that may: the app's bus drops an event from any other.
-        const [loader] = w.eventBus.publishers['files:jsonLoaded']?.keys() ?? [];
-        w.eventBus.publish('files:jsonLoaded', { jsonData: raw, selectedPlayerId: '1', sourceName: 'mystery-clear-again' }, loader);
-        tc.reportCondition(`loaded again (as ${loader}): the page is framed anew`,
-            await tc.pollForCondition(() => gamePage(w) && gamePage(w) !== framed, 'loaded again: the page to be framed anew', SETTLE_TIMEOUT_MS, POLL_MS));
+        await loadAgain('loaded again');
         if (!await pageAsks(tc, w, true, 'loaded again in the same app')) return;
         await answer(tc, w, 'yes', '"Clear it"');
         tc.reportCondition(`"Clear it": no earlier loop is left, and this is loop 1 (${JSON.stringify(history(w))})`, history(w).loop === 1 && history(w).before === 0);

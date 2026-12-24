@@ -255,8 +255,6 @@ export class ActionNodesRuntime {
      */
     constructor(env = {}) {
         this.env = env;
-        /** By history key: did the save hold anything when this app first loaded the world (`hasEarlierHistory`)? */
-        this.heldAtFirstLoad = new Map();
         this.unload();
     }
 
@@ -298,6 +296,7 @@ export class ActionNodesRuntime {
         this.mysteryVisits = {};
         this.mysteryMoves = {};
         this.historyKey = null;
+        this.earlierHistory = false;
         this.clearing = false;
         if (hadWorld) {
             try { this.env.ledger?.()?.clear(); } catch { /* ignore */ }
@@ -334,12 +333,9 @@ export class ActionNodesRuntime {
         this.paperOfItem = new Map(Object.entries(rulesJson?.world?.[p]?.slot_data?.mystery?.items ?? {}));
         this.historyKey = historyKeyOf(rulesJson, p, block);
         this._loadHistory();
-        // As it was at the FIRST load since the app came up: what is done from there on is no earlier game's, also when
-        // the world is loaded again, as joining the room of the file played offline does.
-        if (!this.heldAtFirstLoad.has(this.historyKey)) {
-            this.heldAtFirstLoad.set(this.historyKey, this.loopNumber > 1 || this.completedLoops.size > 0
-                || [this.mysteryVisits, this.mysteryMoves].some((byLoop) => Object.values(byLoop).some((list) => list?.length > 0)));
-        }
+        // As it was loaded: what is done from here on is this game's.
+        this.earlierHistory = this.loopNumber > 1 || this.completedLoops.size > 0
+            || [this.mysteryVisits, this.mysteryMoves].some((byLoop) => Object.values(byLoop).some((list) => list?.length > 0));
         const ledger = this.env.ledger?.();
         ledger?.configure({
             owner: ACTION_NODES_SUBSTRATE_ID,
@@ -474,8 +470,8 @@ export class ActionNodesRuntime {
         if (Number.isInteger(saved.loop) && saved.loop > 0) this.loopNumber = saved.loop + (saved.progressed ? 1 : 0);
     }
 
-    /** Did this world's save hold anything when the app first loaded the world? No more once it is cleared. */
-    hasEarlierHistory() { return this.model !== null && this.heldAtFirstLoad.get(this.historyKey) === true; }
+    /** Did this world's save hold anything when the world was loaded? No more once it is cleared. */
+    hasEarlierHistory() { return this.earlierHistory; }
 
     /**
      * MYSTERY-CLEAR-1 (⚖ the maintainer 2026-12-24): forget every loop played (what was completed, what led to it, the visits
@@ -495,7 +491,7 @@ export class ActionNodesRuntime {
 
     _startCleared(source) {
         this.clearing = false;
-        this.heldAtFirstLoad.set(this.historyKey, false);
+        this.earlierHistory = false;
         this.completedLoops = new Map();
         this.loopRecords = emptyLoopRecords();
         this.mysteryVisits = {};
