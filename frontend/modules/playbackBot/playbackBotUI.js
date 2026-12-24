@@ -19,7 +19,7 @@ import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { planRoute, isRestartStep, restartTargetFor } from '../procgenCore/restartRoute.js';
 import { returnToMenu } from '../procgenCore/restartWarp.js';
-import { creditsOfHop, eventPathFinder, gameStateEventsOf, isBreakStep } from '../procgenCore/eventRoute.js';
+import { creditsOfHop, eventPathFinder, gameStateEventsOf, gameStatePlaceNames, isBreakStep } from '../procgenCore/eventRoute.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { LoopModeRunner } from './loopModeRunner.js';
@@ -125,7 +125,7 @@ export function buildLocationIndex(staticData) {
  * Pure function — exported for testing.
  *
  * ⛓ OBSTACLE EVENTS — `exclude` (a Set of location names) drops rows: the bot passes the slot's GAME-STATE events
- * (`event_kind: 'game_state'`, a saved obstacle's flag). The sphere log orders them like pickups, but walking to one
+ * (`event_kind: 'game_state'`, a saved obstacle's flag) and their credits (`gameStatePlaceNames`). The sphere log orders them like pickups, but walking to one
  * would break the obstacle EAGERLY: the game breaks it when a route passes through, or the route visits it first
  * when it needs it (`procgenCore/eventRoute.js`), and the runtime's collector checks it on the game's flag.
  *
@@ -1113,9 +1113,12 @@ export class PlaybackBotUI {
             return;
         }
         const idx = buildLocationIndex(staticData);
-        const events = new Set(gameStateEventsOf(this._getRulesJson?.() ?? null, String(this._getPlayerId?.() ?? '1'))
-            .map((e) => e.name));
-        this._queue = buildSphereQueue(sphereData, idx, { exclude: events });
+        const rules = this._getRulesJson?.() ?? null;
+        const playerId = String(this._getPlayerId?.() ?? '1');
+        // ⛓ Every place of an event is left out, its credits too: a credit is checked with its event, so a walk back to
+        //   one would wait for a check that never comes. `_leftToGame` names each event once, by its own location.
+        this._queue = buildSphereQueue(sphereData, idx, { exclude: gameStatePlaceNames(rules?.regions?.[playerId]) });
+        const events = new Set(gameStateEventsOf(rules, playerId).map((e) => e.name));
         this._rowMeta = null;
         this._chosen = null;
         this._leftToGame = sphereData.flatMap((e) => (e?.locations ?? []).filter((n) => events.has(n)));
