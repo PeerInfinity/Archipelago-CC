@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { createState, step, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
 import { COLORS } from '../mazeRoom/mazeRoomRender.js';
-import { KIND_PULL } from './dataFormat.js';
+import { KIND_PULL, roomRecordAt } from './dataFormat.js';
 import { LOOK_PX, parseCssColour, PULL_ALPHA, PULL_COLOUR, pullDotPixels, quantise } from './chr.js';
 import { checkWorldFeatures, MAX_ROOM_PULLS, worldFeatures } from './features.js';
 import { arrive, CMD_ARRIVE, createEngine, engineArrive, engineCommand, engineInput, stepPacked } from './packedStepper.js';
@@ -138,7 +138,7 @@ describe('the converter', () => {
         }
     });
 
-    it('the dots are orange while the traps can pull and dark while they cannot, in one palette byte place; without a pull: no table, no second palette', () => {
+    it('the dots are orange while the traps can pull and dark while they cannot, in one palette byte place; without a pull: no table, no orange', () => {
         const p = pack(FIX.pass), t = unpackWorld(p.bytes), live = t.art.armedPalettes, inert = t.art.palettes;
         const differ = [...live].flatMap((c, i) => (c === inert[i] ? [] : [[inert[i], c]]));
         expect(differ.length).toBeGreaterThan(0);
@@ -148,8 +148,10 @@ describe('the converter', () => {
         delete payloadOf(bare).pulls;
         delete payloadOf(bare).obstacleLib.pull_gate;
         const plain = pack(bare);
-        expect(plain.bytes[0x46] | (plain.bytes[0x47] << 8)).toBe(0);
-        expect(unpackWorld(plain.bytes).rooms[0].pulls).toEqual([]);
+        const r = roomRecordAt(plain.bytes, 1), u = unpackWorld(plain.bytes);
+        expect(r.table(r.at + 26)).toBe(0);
+        expect(u.rooms[0].pulls).toEqual([]);
+        expect(u.art.armedPalettes).toEqual(u.art.palettes.slice(0, 16));
         expect(plain.bytes).toEqual(packS9(bare, S15_FEATURES).bytes); // the engine's new feature changes no other world
     });
 

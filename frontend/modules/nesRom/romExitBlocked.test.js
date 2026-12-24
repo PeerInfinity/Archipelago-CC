@@ -20,7 +20,7 @@
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { KIND_EXIT, KIND_GATE, KIND_LOCATION, OVERLAY_ENTRY_BYTES } from './dataFormat.js';
+import { KIND_EXIT, KIND_GATE, KIND_LOCATION, OVERLAY_ENTRY_BYTES, roomRecordAt } from './dataFormat.js';
 import { unpackWorld } from './packWorld.js';
 import { gateOpen, CMD_ARRIVE } from './packedStepper.js';
 import { flatColourMap, parseCssColour } from './chr.js';
@@ -110,7 +110,7 @@ function findBlockedExit(t, art, nes) {
 function withoutLook(w, d) {
     const b = w.built.packed.bytes;
     const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-    const ov = dv.getUint16(dv.getUint16(22, true) + (d.roomId - 1) * 8 + 6, true);
+    const r = roomRecordAt(b, d.roomId), ov = r.table(r.at + 6);
     // an overlay run (format 6): u8 y, u8 x, u8 length, u8 kind, u16 arg, u16 arg2
     const run = [...Array(b[ov]).keys()].map((i) => ov + 1 + i * OVERLAY_ENTRY_BYTES).find((o) => b[o] === d.cy && b[o + 1] <= d.cx
         && d.cx < b[o + 1] + b[o + 2] && b[o + 3] === KIND_GATE && dv.getUint16(o + 4, true) === d.gate);

@@ -21,6 +21,7 @@
 import { rulesWithPlacedMazeItems } from '../procgenCore/placedMazeItems.js';
 import { writeOutReachedRegions } from './reachedRegions.js';
 import { readRoomWithPlaces } from './rememberedPlaces.js';
+import { WorldRefusal } from './worldRefusal.js';
 
 /**
  * @returns {{ game, player, sidecars: {room: sidecar}, rooms: Map<carrier, world>, carrier: Map<region, carrier>,
@@ -30,7 +31,7 @@ export function readMazeRules(document, player = '1') {
     const p = String(player);
     const rules = rulesWithPlacedMazeItems(document, p);
     const sidecars = rules?.preset_sidecars?.[p];
-    if (!sidecars || typeof sidecars !== 'object') throw new Error(`nesRom: rules carry no preset_sidecars for player ${p}`);
+    if (!sidecars || typeof sidecars !== 'object') throw new WorldRefusal(`rules carry no preset_sidecars for player ${p}`);
     const rooms = new Map();
     const carrier = new Map();
     const byKey = new Map(); // shared_world key → carrier name
@@ -41,20 +42,20 @@ export function readMazeRules(document, player = '1') {
         rooms.set(name, world);
         carrier.set(name, name);
         if (world.sharedWorld) {
-            if (!world.sharedWorld.regions.includes(name)) throw new Error(`nesRom: room ${name} carries shared world "${world.sharedWorld.key}" but is not one of its regions`);
-            if (byKey.has(world.sharedWorld.key)) throw new Error(`nesRom: shared world "${world.sharedWorld.key}" is carried by ${byKey.get(world.sharedWorld.key)} and ${name}`);
+            if (!world.sharedWorld.regions.includes(name)) throw new WorldRefusal(`room ${name} carries shared world "${world.sharedWorld.key}" but is not one of its regions`);
+            if (byKey.has(world.sharedWorld.key)) throw new WorldRefusal(`shared world "${world.sharedWorld.key}" is carried by ${byKey.get(world.sharedWorld.key)} and ${name}`);
             byKey.set(world.sharedWorld.key, name);
         }
     }
     for (const [name, key] of members) {
         const c = byKey.get(key);
-        if (c === undefined) throw new Error(`nesRom: region ${name} names shared world "${key}", which no sidecar carries`);
-        if (!rooms.get(c).sharedWorld.regions.includes(name)) throw new Error(`nesRom: region ${name} names shared world "${key}", whose regions leave it out`);
+        if (c === undefined) throw new WorldRefusal(`region ${name} names shared world "${key}", which no sidecar carries`);
+        if (!rooms.get(c).sharedWorld.regions.includes(name)) throw new WorldRefusal(`region ${name} names shared world "${key}", whose regions leave it out`);
         carrier.set(name, c);
     }
     for (const c of byKey.values()) {
         for (const r of rooms.get(c).sharedWorld.regions) {
-            if (carrier.get(r) !== c) throw new Error(`nesRom: shared world "${rooms.get(c).sharedWorld.key}" names region ${r}, which has no sidecar naming it`);
+            if (carrier.get(r) !== c) throw new WorldRefusal(`shared world "${rooms.get(c).sharedWorld.key}" names region ${r}, which has no sidecar naming it`);
         }
     }
     writeOutReachedRegions(rooms, rules, p);

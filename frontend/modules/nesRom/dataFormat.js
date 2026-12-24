@@ -1,5 +1,5 @@
 /**
- * nesRom/dataFormat — the constants of the packed data layout (format version 7),
+ * nesRom/dataFormat — the constants of the packed data layout (format version 8),
  * in a leaf module so the packed stepper needs no import of the maze engine.
  * The layout itself is documented in packWorld.js.
  *
@@ -39,11 +39,34 @@
  * each rock and each latching button, and per room a list of KEY-SIDE LOCKS (the cell the player must stand on, the gate
  * that says the key is held, the token that keeps it open for the visit). Header 0x42 off_check_items names the event
  * item of each such check, which a ROM with no host grants itself.
+ *
+ * Version 8 (slice S23) loads the data room by room: banks of 8 KB, each beginning with the same common tables, a region table
+ * of (bank, address) and one record per room that names all its tables (the per-room tables of versions 3, 4, 5 and S17 are
+ * gone); an ART SET per room and one for the pause menu; a shared world's owner map in 4 bits a cell. A world too large for one
+ * bank fits; the engine shows a room's bank and set when it loads the room.
  */
 export const DATA_MAGIC = 'APMZ';
-export const DATA_FORMAT_VERSION = 7;
-export const HEADER_BYTES = 72; // v5: 64 + off_shared (0x40) + 6 reserved
-export const ROOM_ENTRY_BYTES = 8;
+export const DATA_FORMAT_VERSION = 8;
+export const HEADER_BYTES = 72;
+/** v8: a data bank: one 8 KB window at $8000. Every bank starts with the same common tables; a room lies in one bank. */
+export const DATA_BANK_BYTES = 0x2000;
+/** v8: region table entry: u8 bank, u16 off_room (the room record, in that bank). */
+export const REGION_ENTRY_BYTES = 3;
+/** v8: a room's record: see packWorld.js. */
+export const ROOM_RECORD_BYTES = 28;
+/**
+ * v8: where room `id` (1-based) is in the packed data: `bank` = its bank's first byte, `at` = its record, `table(o)` = the place
+ * the offset stored at `o` names (it counts from the bank's first byte), 0 when there is no such table.
+ */
+export function roomRecordAt(bytes, id) {
+    const u = (o) => bytes[o] | (bytes[o + 1] << 8), e = u(0x16) + (id - 1) * REGION_ENTRY_BYTES;
+    const bank = bytes[e] * DATA_BANK_BYTES, table = (o) => (u(o) ? bank + u(o) : 0);
+    return { bank, at: bank + u(e + 1), table };
+}
+/** v8: an art set: 32 palette bytes, the 16 background ones while a room's lanes are armed, then the metatile table. */
+export const ART_SET_HEAD_BYTES = 48;
+/** v8: a shared world of up to this many members has an owner map of 4 bits a cell (0 = no news), a larger one a byte a cell. */
+export const NIBBLE_OWNERS = 15;
 /** v6: one overlay run: u8 y, u8 x, u8 length, u8 kind, u16 arg, u16 arg2. */
 export const OVERLAY_ENTRY_BYTES = 8;
 /** v6: the most cells of a room the engine's per-cell tables hold (features.js `ROOM_LIMIT` is the smaller, supported size). */
@@ -65,21 +88,19 @@ export const KIND_OPEN = 6;
 /**
  * S15 (engine 0.13.0, format 7 still): a cell of an ARROW TRAP's lane: arg = the token of the room's trap group, +
  * LANE_UNLESS when the group is armed while the token is NOT held (the maze's `fires: 'unless_active'`), arg2 = the look.
- * Header 0x44 (reserved until then) = the background palettes while the lanes are armed.
+ * An art set's second palette block = the background palettes while the lanes are armed.
  */
 export const KIND_LANE = 7;
 export const LANE_UNLESS = 256;
 /**
  * S17 (engine 0.14.0, format 7 still): a cell a PULL reaches, or its trap's own: arg = 0, arg2 = the look, nothing else. The
- * rule is in the room's pull table (header 0x46, reserved until then); one trap of it is PULL_ENTRY_BYTES.
+ * rule is in the room's pull table; one trap of it is PULL_ENTRY_BYTES.
  */
 export const KIND_PULL = 8;
 export const PULL_ENTRY_BYTES = 12;
 /** The background half of the palette block. */
 export const BG_PALETTE_BYTES = 16;
 
-/** v3: the per-room item-action record (header 0x34 off_room_ext): u8 start_facing, u8 n_actions, u16 off_actions, u16 off_rocks. */
-export const ROOM_EXT_BYTES = 6;
 /** v3: one action of a room's list: u8 name index (1-based, the world's action ids sorted), u16 off_code, u16 off_footprint. */
 export const ACTION_ENTRY_BYTES = 5;
 /** v3: facings, the mailbox's `facing` numbering (spec §5): N 0, E 1, S 2, W 3. NO_FACING: a room without item actions. */
@@ -89,8 +110,6 @@ export const NO_FACING = 0xFF;
 export const MAX_ROOM_ACTIONS = 8;
 export const MAX_ROOM_ROCKS = 32;
 
-/** v4: the per-room block/button record (header 0x3C off_room_blocks): u16 off_blocks, u16 off_buttons, u16 off_sinks, v7 u16 off_openers (0 = none). */
-export const ROOM_BLOCKS_BYTES = 8;
 /** v4: one block of a room's list: u16 cell, u8 flags (bit 0 = walk-pushed), u8 push_mask (bit k: the room's action k pushes it, facing). */
 export const BLOCK_ENTRY_BYTES = 4;
 export const BLOCK_WALK = 1;
