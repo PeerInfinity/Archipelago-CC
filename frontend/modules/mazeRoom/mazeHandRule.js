@@ -92,7 +92,9 @@ export const HAND_RULE_VERIFIER_VERSION = 8;
 //   pole's event is earned at, and one comment in `mazeRoomEngine.js` changed. The same: no stored verdict can move.
 // ⛓ maze-exit-free-tile (2026-12-22): d0aa3581… → ab05d5c8…, the placer in `mazeRoomEngine.js` keeps a locked check off the last free
 //   tile beside an exit. The hand-rule check never places anything, so no stored verdict can move.
-export const HAND_RULE_ENGINE_MD5 = 'ab05d5c873bec5982616326dc151027c';
+// ⛓ seedling-maze-mana1 (2026-12-24): ab05d5c8… → 95e3d9ba…, `mazeRoomEngine.js` copies `loopModeMana` (steps cost mana in Loop mode
+//   only) into the world. No file of the closure reads it, so no stored verdict can move.
+export const HAND_RULE_ENGINE_MD5 = '95e3d9bad0ebd01a6103b6805cfe786e';
 
 /** ⛓ The payload field. */
 export const HAND_RULES_FIELD = 'hand_rules';
