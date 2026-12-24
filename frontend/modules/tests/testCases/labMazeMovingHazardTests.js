@@ -1,8 +1,8 @@
 // ⛓ lab-moving-hazards (⚖ the maintainer 2026-12-24) — the in-app row for THE LAB'S TOOL "MOVING HAZARD", PLAYED: `procgen_maze` AP_1 is
 // loaded, the Maze Room panel stands in its first room, and its button "Edit in Maze Lab ▸" opens that room in the hosted lab (on the
 // row's OWN database). The tool places a hazard that goes back and forth over two free tiles; a wall on one of them is refused; CLOSE.
-// In the Maze Room panel a key press moves the hazard, and the next one brings it back. Reset Player starts the visit again and the
-// hazard stays where it is on its round. Erase then takes the hazard out, through the same door.
+// In the Maze Room panel a key press moves the hazard. Reset Player starts the visit again with the hazard back at its start, and the
+// next press moves it again. Erase then takes the hazard out, through the same door.
 //
 // ⛓ The row SETS its own state (⚖): the world, the frame and the database are put back at the end.
 import { registerTest } from '../testRegistry.js';
@@ -143,10 +143,10 @@ async function testMazeLabMovingHazardTool(tc) {
     wait();
     tc.assertEqual('a key press moves it', `1 ${json(lane.to)}`, `${phase()} ${at()}`);
     panel.rootElement.querySelector('.maze-room-reset-player-btn').click();
-    tc.assertEqual('Reset Player starts the visit again, the hazard stays where it is', `${json({ x: world.entrance.x, y: world.entrance.y })} 1`,
-      `${json({ x: panel.state.player_pos.x, y: panel.state.player_pos.y })} ${phase()}`);
+    tc.assertEqual('Reset Player starts the visit again, the hazard is back at its start', `${json({ x: world.entrance.x, y: world.entrance.y })} 0 ${json(lane.from)}`,
+      `${json({ x: panel.state.player_pos.x, y: panel.state.player_pos.y })} ${phase()} ${at()}`);
     wait();
-    tc.assertEqual('the next press brings it back', `0 ${json(lane.from)}`, `${phase()} ${at()}`);
+    tc.assertEqual('the next press moves it again', `1 ${json(lane.to)}`, `${phase()} ${at()}`);
 
     // ── Erase, from the path's other tile ──
     if (!await openInLab()) return tc.getOverallResult();
@@ -174,7 +174,7 @@ registerTest({
   id: ROW_ID,
   name: 'Maze panel → the lab\'s "Moving hazard" tool: a placed hazard moves when the room is played, and Erase takes it out',
   description: 'procgen_maze AP_1 loaded, its first room opened by "Edit in Maze Lab ▸" on the row\'s own database. The tool places a hazard on two free tiles, '
-    + 'a wall on its path is refused, CLOSE; in the Maze Room panel each key press moves the hazard, and Reset Player leaves it where it is. '
+    + 'a wall on its path is refused, CLOSE; in the Maze Room panel each key press moves the hazard, and Reset Player puts it back at its start. '
     + 'Then Erase takes it out through the same door. The frame is put back, the world reloaded, the database deleted.',
   testFunction: testMazeLabMovingHazardTool,
   category: 'Lab sets: maze',
