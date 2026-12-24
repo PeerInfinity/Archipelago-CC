@@ -366,7 +366,7 @@ describe('REPORT: hazard_blocks', () => {
         const shut = lane([{ ...H, length: 2, cycleLength: 2, tiles: H.tiles.slice(0, 2) }], { entry_gates: [{ x: 2, y: 1, dir: 'E', gate: null }] });
         expect(notesOf(shut)).toEqual([]);
     });
-    /** ⛔ MUTANT: `hazardBlockNotes` asks about the rules as they are written: one with its parts under `args` throws. */
+    /** ⛔ MUTANT: `derivationViewOf` without `partsAsChildren`: `hazardBlockNotes` throws on one with its parts under `args`. */
     it.each([['children', (rule, parts) => ({ rule, children: parts })], ['args', (rule, parts) => ({ rule, args: { rules: parts } })]])(
         'the same lines behind a lock with its own condition, its parts under %s', (_n, cond) => {
             const [A, B, never] = [{ rule: 'Has', args: { item_name: 'A' } }, { rule: 'Has', args: { item_name: 'B' } }, { rule: 'False_' }];
@@ -377,6 +377,29 @@ describe('REPORT: hazard_blocks', () => {
                 expect(behind(cond(rule, [never, never])), `${rule}, a lock that never opens`).toEqual([]);
             }
         });
+    /** ⛓ lab-and-or-args. ⛔ MUTANT: `derivationViewOf` without `partsAsChildren`. */
+    it('a loaded room gives the same rules and lines with the parts of its And and Or under `args` as under `children`, in a lock and on an exit', () => {
+        const has = (item_name) => ({ rule: 'Has', args: { item_name } });
+        const exportOf = (spelled, room) => {
+            const nested = spelled('Or', [has('A'), spelled('And', [has('B'), spelled('Or', [has('C'), has('D')])])]);
+            const record = recordOf({ ...room, obstacles: [{ x: 2, y: 1, id: 'k' }], obstacleLib: { k: { id: 'k', clear_set_type: 'rule', clear_rule: nested } } });
+            record.overlay.rooms[0].rules = { 'exit:west': spelled('Or', [has('E'), spelled('And', [has('F'), has('A')])]) };
+            const { rules, report } = rulesJsonOf({ record: () => record, ops: () => [] }, {}, { compileRegionAtlas });
+            // the exit leads nowhere, so rules.json leaves it out: its rule is read where the export works it out
+            const { exits, locations } = deriveExportAtlasOf(record).atlas.regions[0];
+            return { rules, report, exits, locations, lines: noteReportRows(report).map((r) => `[${r.kind}] ${r.text}`) };
+        };
+        const spellings = [(rule, parts) => ({ rule, args: { rules: parts } }), (rule, parts) => ({ rule, children: parts })];
+        /** The hazard in the way, then on a floor beside it, where the rules ask for every item. */
+        const beside = { ...lane(), height: 4, tiles: [...lane().tiles.slice(0, 16), 1, 1, 1, 0, 0, 0, 1, 1, ...lane().tiles.slice(16)], hazards: [{ ...H, tiles: H.tiles.map((t) => ({ ...t, y: 2 })) }] };
+        for (const [room, lines] of [[lane([H]), [LINES[0]]], [beside, []]]) {
+            const [args, children] = spellings.map((spelled) => exportOf(spelled, room));
+            expect(args).toEqual(children);
+            expect(args.lines).toEqual(lines);
+        }
+        const asked = JSON.stringify(exportOf(spellings[0], beside).exits);
+        for (const item of ['A', 'B', 'C', 'D', 'E', 'F']) expect(asked).toContain(`"item_name":"${item}"`);
+    });
 });
 
 describe('the ways out of the lab', () => {
