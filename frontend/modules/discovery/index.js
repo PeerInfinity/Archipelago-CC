@@ -166,6 +166,8 @@ export function register(registrationApi) {
   registrationApi.registerPublicFunction(moduleInfo.name, 'refreshReveals', () => {
     discoveryStateSingleton?.retryRefused();
     applyWorldReveals();
+    // Also with nothing discovered by it: a text may name more now (nameGate.js), so the panels redraw.
+    _moduleEventBus?.publish('discovery:changed', {});
   });
   // …and a world whose gate was only set now: what was discovered before it stood goes, and discovery starts afresh.
   registrationApi.registerPublicFunction(moduleInfo.name, 'startAfresh', () => handleRulesLoaded());

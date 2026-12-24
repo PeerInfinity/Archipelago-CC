@@ -286,6 +286,57 @@ describe.each(MYSTERIES)('$name', ({ rules }) => {
         }
     });
 
+    it.each([
+        ['another seed', (d) => { d.seed = `${d.seed ?? ''}9`; d.seed_name = `${d.seed_name ?? ''}9`; }],
+        ['the same rules again: the player\'s own reset', () => {}],
+    ])('loaded over a played game in the same page (%s): names what a first game names', (_what, change) => {
+        const names = (page) => JSON.stringify([[...page.disc.getDiscoveredRegions()].sort(),
+            page.rt.model.nodes.filter((n) => page.rt.isNodeShown(n.id)).map((n) => n.id), [...page.rt.shown.questions].sort()]);
+        const fresh = names(boot(rules));
+        const page = boot(rules);
+        const rnd = rngOf(5);
+        for (let k = 0; k < 120; k += 1) step(page, rnd);
+        expect(names(page)).not.toBe(fresh);
+        const next = structuredClone(rules);
+        change(next);
+        page.checked.clear();
+        page.inventory = {};
+        page.rt.loadWorld(next, '1');
+        page.snapshot();
+        expect(names(page)).toBe(fresh);
+    });
+
+    it('in another slot of a multiworld, with every paper elsewhere: held at load, named when the paper arrives', () => {
+        // The same world as player 2; its papers lie in another world, so no location here holds one.
+        const slot2 = Object.fromEntries(Object.entries(structuredClone(rules)).map(([k, v]) => [k,
+            v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).join() === '1' ? { 2: v['1'] } : v]));
+        for (const region of Object.values(slot2.regions['2'])) {
+            for (const loc of region.locations ?? []) if (loc.item && !loc.item.name?.startsWith('Solved: ')) loc.item = { ...loc.item, name: 'Sword', player: 1 };
+        }
+        const page = boot(rules);
+        const rt = page.rt;
+        const shown = () => rt.model.nodes.filter((n) => rt.isNodeShown(n.id)).map((n) => n.id);
+        const atLoad = shown();
+        page.inventory = {};
+        page.checked.clear();
+        page.regions = new Map(Object.entries(slot2.regions['2']));
+        rt.loadWorld(slot2, '2');
+        page.snapshot();
+        expect(shown()).toEqual(atLoad);
+        expect(rt.paperOfItem.size).toBeGreaterThan(0);
+        expect(toldPlacedItemText('Sword', 1, 2)).toBe('Sword');
+        const [paper] = rt.paperOfItem.keys();
+        expect(toldPlacedItemText(paper, 2, 2)).toBe('a paper');
+        // The papers come from the other world, and every opener is made: all visits of papers only are named.
+        for (const item of rt.paperOfItem.keys()) page.inventory[item] = 1;
+        page.snapshot();
+        for (const n of rt.model.nodes) rt.cleared.add(n.id);
+        page.snapshot();
+        expect(toldItemText(paper)).toBe(paper);
+        for (const n of rt.model.nodes) if (!rt.needKindOf(n.id)) expect(rt.isNodeShown(n.id), n.id).toBe(true);
+        expect(shown().length).toBeGreaterThanOrEqual(atLoad.length);
+    });
+
     it('a refused tick is made when the need arrives, and not before', () => {
         const page = boot(rules);
         const { rt, disc } = page;

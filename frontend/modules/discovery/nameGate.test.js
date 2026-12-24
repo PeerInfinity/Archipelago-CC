@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ settings: {}, held: new Set() }));
+const h = vi.hoisted(() => ({ published: [], settings: {}, held: new Set() }));
 vi.mock('../../app/core/settingsManager.js', () => ({ default: {
     getSetting: async (k, d) => h.settings[k.split('.').pop()] ?? d,
     updateSetting: async () => true, clearOverride: async () => true, hasStoredSetting: async () => false,
@@ -31,7 +31,7 @@ discovery.register({
     registerDispatcherReceiver: (_m, event, fn) => receivers.set(event, fn),
 });
 const cleanup = await discovery.initialize('discovery', 0, {
-    getEventBus: () => ({ subscribe: (n, fn) => { subs.set(n, fn); return () => subs.delete(n); }, publish() {} }),
+    getEventBus: () => ({ subscribe: (n, fn) => { subs.set(n, fn); return () => subs.delete(n); }, publish(n) { h.published.push(n); } }),
     getDispatcher: () => ({ publishToNextModule() {} }),
 });
 state.setDependencies({ eventBus: { publish() {} }, stateManager: { getStaticData: () => ({ regions }), getStartRegions: () => ['Menu'] } });
@@ -62,7 +62,10 @@ describe.each(Object.entries(WAYS))('%s', (_name, go) => {
         publicFns.get('refreshReveals')();
         expect(state.isLocationDiscovered('kept')).toBe(false);
         h.held.clear();
+        h.published.length = 0;
         publicFns.get('refreshReveals')();
+        // The panels redraw, also those whose texts name something that was never refused.
+        expect(h.published).toContain('discovery:changed');
         expect(state.isLocationDiscovered('kept')).toBe(true);
     });
 

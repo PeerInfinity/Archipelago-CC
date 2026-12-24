@@ -617,6 +617,17 @@ async function heldNamesNowhere(tc) {
                 said.some((t) => /^\?\?\? needs /.test(t)));
             tc.reportCondition(`[${id}] a visit is named at load`, rt.model.nodes.some((n, i) => i !== rt.model.startIndex && rt.isNodeShown(n.id)));
             if (playOneNode(tc, w, id)) await look('after one visit');
+            // With "Show unowned items" on, the papers are listed by name; a hidden question still is not.
+            w.eventBus.publish('ui:activatePanel', { panelId: 'inventoryPanel' }, 'tests');
+            const box = await tc.pollForValue(() => w.document.querySelector('#show-unowned'), `[${id}] "Show unowned items"`, SETTLE_TIMEOUT_MS, POLL_MS);
+            if (!box.checked) box.click();
+            const hidden = rt.model.questions.filter((q) => !rt.shown.questions.has(q.id));
+            const events = () => [...w.document.querySelectorAll('.item-button')].filter((e) => e.getClientRects().length);
+            await tc.pollForCondition(() => events().length > 0, `[${id}] the unowned items to be listed`, 3000, POLL_MS);
+            const named = () => events().filter((e) => hidden.some((q) => `${e.textContent} ${e.title}`.includes(q.location))).length;
+            const masked = events().filter((e) => e.textContent === 'a question solved').length;
+            tc.reportCondition(`[${id}] "Show unowned items" names no hidden question (${named()} named, ${masked} of ${hidden.length} masked)`,
+                named() === 0 && masked === hidden.length);
         }
     });
     return tc.getOverallResult();
@@ -626,7 +637,7 @@ const TESTS = [
     ['mystery-mode-held-names', 'Mystery mode: no panel names a visit, a question or a paper the case still keeps back',
         'Opens each Action Nodes case link with empty storages and reads the Locations, Inventory, Loops, Action Nodes, Playback '
         + 'Bot, Console and Region Graph panels (text, hover titles, pick lists, graph labels) at load and after one visit: no held name in '
-        + 'any of them; a "???" card says what kind of thing is missing. Storages and host layout put back.',
+        + 'any of them; a "???" card says what kind of thing is missing; "Show unowned items" lists a hidden question as "a question solved". Storages and host layout put back.',
         heldNamesNowhere],
     ['mystery-mode-question-loop-mode', 'Mystery mode: a question solved in Loop mode counts at once, whatever the panels\' click settings',
         'Opens ?mode=mystery&case=custom-house-fire with empty storages, turns Loop mode on by Generate Costs, sets the Locations '
