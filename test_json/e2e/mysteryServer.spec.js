@@ -28,16 +28,13 @@ test.describe('A mystery case on a real server', () => {
   test.setTimeout(300000);
   let dir; let server; let serverLog = '';
 
-  test.afterEach(() => {
-    server?.kill();
-    if (dir) fs.rmSync(dir, { recursive: true, force: true });
-  });
+  const env = { ...process.env };
+  delete env.DISPLAY; // nothing here may open a window
 
-  test('The Last Tide: joined by slot only, played to its goal, each check sent once', async ({ browser }) => {
+  /** A game of the case and APQuest in a player's copy of the folder: `{home, room}`, the room's file. */
+  const generate = () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mystery-server-'));
     const home = path.join(dir, 'Archipelago');
-    const env = { ...process.env };
-    delete env.DISPLAY; // nothing here may open a window
     const py = (args, cwd) => execFileSync(python, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 180000 });
 
     py(['scripts/test/player_folder.py', home], process.cwd());
@@ -48,13 +45,28 @@ test.describe('A mystery case on a real server', () => {
     py(['Generate.py', '--seed', SEED], home);
     const room = fs.readdirSync(path.join(home, 'output')).find((f) => f.endsWith('.zip'));
     expect(room, 'Generate.py wrote a room').toBeTruthy();
+    return { home, room };
+  };
 
+  /** Host the room's file, with no save of its own: hosted again, it is the same room with nothing checked. */
+  const host = async ({ home, room }) => {
     const port = await freePort();
+    serverLog = '';
     server = spawn(python, ['MultiServer.py', '--host', 'localhost', '--port', String(port), '--disable_save',
       path.join('output', room)], { cwd: home, env, stdio: ['pipe', 'pipe', 'pipe'] });
     for (const out of [server.stdout, server.stderr]) out.on('data', (d) => { serverLog += d; });
     await expect.poll(() => server.exitCode !== null ? `exited\n${serverLog}` : /server listening/i.test(serverLog),
       { timeout: 120000 }).toBe(true);
+    return port;
+  };
+
+  test.afterEach(() => {
+    server?.kill();
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('The Last Tide: joined by slot only, played to its goal, each check sent once', async ({ browser }) => {
+    const port = await host(generate());
 
     const context = await browser.newContext({ viewport: { width: 1600, height: 950 } });
     // The other player.
@@ -137,5 +149,63 @@ test.describe('A mystery case on a real server', () => {
     console.log(`left to the server's release: ${unsent.join(', ') || 'nothing'}`);
     console.log(`connected trying: ${sent.filter((m) => m.cmd === 'Connect').map((m) => m.game).join(', ')}; ${checks.length} checks`);
     console.log(serverLog.split('\n').filter((l) => /goal|released/i.test(l)).join('\n'));
+  });
+
+  // MYSTERY-CLEAR-1: the same room file hosted twice is the same game by name, with nothing checked the second time.
+  test('The same room hosted again: the page asks before it shows the earlier timeline, and clearing checks nothing', async ({ browser }) => {
+    const files = generate();
+    const context = await browser.newContext({ viewport: { width: 1600, height: 950 } });
+    const join = async (port) => {
+      const page = await context.newPage();
+      const checks = [];
+      page.on('websocket', (ws) => ws.on('framesent', (f) => {
+        try { checks.push(...JSON.parse(f.payload).filter((m) => m.cmd === 'LocationChecks').flatMap((m) => m.locations)); } catch { /* not ours */ }
+      }));
+      await page.goto(`${TEST_FRONTEND_URL}?autoConnect=true&server=ws://localhost:${port}&playerName=Detective`);
+      await showCase(page);
+      return { page, checks };
+    };
+    const showCase = async (page) => {
+      await page.waitForFunction((game) => window.stateManagerProxy?.getGameName?.() === game
+        && window.centralRegistry?.getPublicFunction('actionNodes', 'getRuntime')?.()?.isLoaded?.(), GAME, { timeout: 90000 });
+      await page.evaluate(() => window.eventBus.publish('ui:activatePanel', { panelId: 'mysteryPanel' }, 'tests'));
+    };
+    const casePage = (page) => page.frameLocator('.mystery-panel-container iframe');
+    const box = (page) => casePage(page).locator('dialog.ask[open]');
+    const started = (page) => page.waitForFunction(() => {
+      const d = document.querySelector('.mystery-panel-container iframe')?.contentWindow;
+      return !!d?.__ap?.onAutoSolve && d.__ap.first?.connected === true;
+    }, null, { timeout: 60000 });
+    const history = (page) => page.evaluate(() => {
+      const rt = window.centralRegistry.getPublicFunction('actionNodes', 'getRuntime')();
+      return { loop: rt.loopNumber, before: rt.completedBefore().length };
+    });
+
+    const first = await join(await host(files));
+    await started(first.page);
+    await expect(box(first.page), 'a first game is not asked about').toHaveCount(0);
+    await first.page.evaluate(() => {
+      const rt = window.centralRegistry.getPublicFunction('actionNodes', 'getRuntime')();
+      rt.perform(rt.snapshot().nodes.find((n) => !rt.whyNotAct(n.id)).id, { fromLoop: true });
+    });
+    await expect.poll(() => first.checks.length, { timeout: 15000 }).toBeGreaterThan(0);
+    // The player's connection is lost: the page stays in its game.
+    server.kill();
+    await first.page.waitForTimeout(1500);
+    await expect(box(first.page), 'a dropped connection asks nothing').toHaveCount(0);
+    await first.page.close();
+
+    const second = await join(await host(files));
+    await expect(box(second.page), 'hosted again, the page asks').toBeVisible({ timeout: 60000 });
+    expect(await casePage(second.page).locator('#story').innerText(), 'nothing of the story is shown').toBe('');
+    await box(second.page).locator('[data-answer=yes]').click();
+    await started(second.page);
+    expect(await history(second.page)).toEqual({ loop: 1, before: 0 });
+    expect(second.checks, 'clearing sends no check').toEqual([]);
+
+    await second.page.reload();
+    await showCase(second.page);
+    await started(second.page);
+    await expect(box(second.page), 'a page reload asks nothing').toHaveCount(0);
   });
 });

@@ -4099,6 +4099,16 @@
             "id": "mystery-mode-question-loop-mode",
             "enabled": true,
             "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-clear-saved",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-clear-saved-bot",
+            "enabled": true,
+            "category": "Mystery mode"
         }
     ]
 }

@@ -66,6 +66,8 @@ Opening a case's link again starts a new loop. What you did in earlier loops sti
 
 In a multiworld the server keeps your checks and the items you have received. Connecting again starts a new loop with all of them.
 
+If you have played a mystery before in this browser and open it anew with nothing checked, the game first asks whether to clear what was saved. **Clear it** forgets your timeline in the game and the earlier loops, and you begin at loop 1. **Keep it** leaves everything as it was. Reloading the page doesn't ask. The game's own **Start over…**, in its Settings, clears the same things at any time; checks you have made and papers you have received stay.
+
 ## More
 
 How it works inside, and how a world is written: the developer page [ActionNodes Substrate](../../developer/procgen/action-nodes.md).
