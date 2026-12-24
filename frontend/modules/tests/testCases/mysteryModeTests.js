@@ -3,7 +3,7 @@
  *
  * ⚖ the maintainer 2026-12-14 (f143f13d-3de1-42a3-8d07-b31c0f9cfdb4): the link shape `?mode=mystery&case=<game case
  * id>`; the panels Mystery Game, Action Nodes, Loops, Inventory, Locations, Console, Playback Bot and Region Graph, and
- * no other; Loop mode on for the cases played on Action Nodes, off for Custom House Fire (from the world: an
+ * no other (Quick Launch joined them, second tab on the left: ⚖ the maintainer 2026-12-24, 4f1617a6, f8b7a02b, 181b6f8e); Loop mode on for the cases played on Action Nodes, off for Custom House Fire (from the world: an
  * Action Nodes preset carries loop_costs, and the Loops module enters loop mode on such rules and leaves it on rules
  * without).
  *
@@ -39,7 +39,7 @@ const DEFAULT_CASE = 'custom-house-fire';
 /** The ruled panels: their tabs are the layout, exactly. */
 const MYSTERY_PANELS = Object.freeze([
     'inventoryPanel', 'regionGraphPanel', 'actionNodesPanel', 'clientPanel', 'playbackBotPanel',
-    'mysteryPanel', 'loopsPanel', 'locationsPanel',
+    'mysteryPanel', 'loopsPanel', 'locationsPanel', 'quickLaunchPanel',
 ]);
 /**
  * Modules the ruled panels need that register a panel of their own, never opened here: the framed page's iframe
@@ -560,7 +560,7 @@ async function questionCountsInLoopMode(tc) {
 // ─── 6. The names a mystery keeps back (AN-REVEAL-1) ─────────────────────────
 
 /** Panels read for names, each brought to the front first (the mystery page is a document of its own, not read). */
-const READ_PANELS = Object.freeze(['locationsPanel', 'inventoryPanel', 'loopsPanel', 'actionNodesPanel', 'playbackBotPanel', 'clientPanel', 'regionGraphPanel']);
+const READ_PANELS = Object.freeze(['locationsPanel', 'inventoryPanel', 'loopsPanel', 'actionNodesPanel', 'playbackBotPanel', 'clientPanel', 'regionGraphPanel', 'quickLaunchPanel']);
 
 /** What this world may not name now, as `[what, name]`: `what` is a kind and a number, so no report names it either. */
 function heldNames(rt) {
@@ -793,7 +793,64 @@ async function clearSavedAndTheBot(tc) {
     return tc.getOverallResult();
 }
 
+// ─── 8. Quick Launch in a case link ─────────────────────────────────────────
+
+/**
+ * ⚖ the maintainer 2026-12-24 (181b6f8e: "the same as everywhere"): Quick Launch is behind Inventory at the start, its Mana
+ * switch takes the line above the right column away and brings it back, and it opens panels this layout has no tab for:
+ * one whose module is on (Loops Cost Debugger) and Modules, which is off until then and can switch a module on.
+ */
+async function quickLaunchInACase(tc) {
+    const id = 'noon-bell';
+    await withChildApps(tc, async (boot) => {
+        localStorage.clear();
+        sessionStorage.clear();
+        const w = await boot(`mode=mystery&case=${id}`);
+        if (!w || !await checkCase(tc, w, id)) return;
+        const wait = async (what, cond) => tc.reportCondition(what, await tc.pollForCondition(cond, what, SETTLE_TIMEOUT_MS, POLL_MS));
+        const item = (type) => w.goldenLayoutInstance.getAllContentItems().find((it) => it.isComponent && it.componentType === type) ?? null;
+        const inFront = (type) => !!item(type) && item(type).parentItem.getActiveComponentItem() === item(type);
+        const enabled = (m) => w.moduleManagerApi.getAllModuleStates()[m]?.enabled === true;
+        const left = w.goldenLayoutInstance.rootItem.contentItems[0];
+        tc.assertEqual('the left column', 'inventoryPanel, quickLaunchPanel', left.contentItems.map((it) => it.componentType).join(', '));
+        tc.reportCondition('Inventory is in front', inFront('inventoryPanel'));
+
+        w.eventBus.publish('ui:activatePanel', { panelId: 'quickLaunchPanel' }, 'tests');
+        await wait('Quick Launch comes to the front', () => inFront('quickLaunchPanel'));
+        const press = async (selector) => {
+            const button = await tc.pollForValue(() => w.document.querySelector(`.quick-launch-panel ${selector}`), selector, SETTLE_TIMEOUT_MS, POLL_MS);
+            tc.reportCondition(`Quick Launch has ${selector}`, !!button);
+            button?.click();
+        };
+        const lineHeight = () => item('manaPanel')?.parentItem.element.offsetHeight ?? null;
+        const MANA_SWITCH = '.ql-mini-row[data-mini="mana"] .ql-mini-toggle';
+        await wait('the mana line shows above the right column', () => lineHeight() > 0);
+        await press(MANA_SWITCH);
+        await wait('switched off in Quick Launch: no line', () => lineHeight() === 0);
+        await press(MANA_SWITCH);
+        await wait('switched on again: the line is back', () => lineHeight() > 0);
+
+        await press('.ql-panel[data-component-type="loopsCostDebuggerPanel"]');
+        await wait('the Loops Cost Debugger opens', () => inFront('loopsCostDebuggerPanel'));
+        tc.reportCondition('Modules is off at the start', !enabled('modules'));
+        await press('.ql-modules');
+        await wait('"Modules ⇄" opens the Modules panel', () => enabled('modules') && inFront('modulesPanel'));
+        const box = () => w.document.querySelector('.module-entry[data-module-id="events"] input[type="checkbox"]');
+        await wait('it lists a module this mode has off', () => box()?.checked === false);
+        box()?.click();
+        await wait('ticked there, the module is on and its panel opens', () => enabled('events') && !!item('eventsPanel'));
+        const missing = [...new Set(w.__missingModuleCalls ?? [])];
+        tc.reportCondition(`no call to a module that is off ([${missing.join(' | ')}])`, missing.length === 0);
+    });
+    return tc.getOverallResult();
+}
+
 const TESTS = [
+    ['mystery-mode-quick-launch', 'Mystery mode: Quick Launch is behind Inventory, switches the mana line and opens panels',
+        'Opens ?mode=mystery&case=noon-bell with empty storages: Quick Launch is the second tab on the left with Inventory in front; its '
+        + 'Mana switch takes the line above the right column away and brings it back; it opens the Loops Cost Debugger and the Modules '
+        + 'panel, where a module can be switched on. Storages and host layout put back.',
+        quickLaunchInACase],
     ['mystery-mode-clear-saved', 'Mystery mode: a case played before asks whether to clear what was saved (The Same Monday)',
         'With empty storages, opens the link, opens it again with nothing done (no question), performs a node, opens it again: the '
         + 'page asks. "Keep it" leaves both saves as they are; the case loaded again asks again, and "Clear it" leaves loop 1 and no earlier one; '
@@ -805,7 +862,7 @@ const TESTS = [
         clearSavedAndTheBot],
     ['mystery-mode-held-names', 'Mystery mode: no panel names a visit, a question or a paper the case still keeps back',
         'Opens each Action Nodes case link with empty storages and reads the Locations, Inventory, Loops, Action Nodes, Playback '
-        + 'Bot, Console and Region Graph panels (text, hover titles, pick lists, graph labels) at load and after one visit: no held name in '
+        + 'Bot, Console, Region Graph and Quick Launch panels (text, hover titles, pick lists, graph labels) at load and after one visit: no held name in '
         + 'any of them; a "???" card says what kind of thing is missing; "Show unowned items" lists a hidden question as "a question solved". Storages and host layout put back.',
         heldNamesNowhere],
     ['mystery-mode-question-loop-mode', 'Mystery mode: a question solved in Loop mode counts at once, whatever the panels\' click settings',
@@ -815,7 +872,7 @@ const TESTS = [
         questionCountsInLoopMode],
     ['mystery-mode-cases', 'Mystery mode: each case link opens its world, the ruled panels, its Loop state and its case',
         'Boots ?mode=mystery&case=<id> for each of the 7 cases in an off-screen iframe: mode mystery, layout "mystery", the '
-        + 'case\'s world, exactly the 8 ruled tabs and no other panel module, no welcome card, Loop mode on for the Action '
+        + 'case\'s world, exactly the ruled tabs and no other panel module, no welcome card, Loop mode on for the Action '
         + 'Nodes cases and off for Custom House Fire, the Mystery Game panel framing the case; an Action Nodes case '
         + 'performs one node. Storages and host layout put back.',
         everyCase],
