@@ -570,12 +570,12 @@ function heldNames(rt) {
     return out;
 }
 
-/** The names this world may show now, longest first: a held paper's title can be a part of one ("Hill House"). */
+/** The names this world may show now that hold a held one as a part (a paper titled "Hill House"), longest first. */
 function freeNames(rt) {
     const m = rt.model;
-    const held = new Set(heldNames(rt).map(([, name]) => name));
+    const held = heldNames(rt).map(([, name]) => name);
     return [...m.nodes.flatMap((n) => [n.name, n.location]), ...m.questions.flatMap((q) => [q.name, q.location]), ...m.boons.map((b) => b.name)]
-        .filter((name) => name && !held.has(name)).sort((a, b) => b.length - a.length);
+        .filter((name) => name && !held.includes(name) && held.some((h) => name.includes(h))).sort((a, b) => b.length - a.length);
 }
 
 /** Every text a player can read in the front panels: the drawn text, the hover titles, the pick lists, the graph's labels. */
