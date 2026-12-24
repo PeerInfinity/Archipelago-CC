@@ -889,6 +889,12 @@
             "_comment": "maze-arrival-tick: the same world with a moving hazard in every room, Loop mode on: the next room is entered by the Play button, the exit card, the Playback Bot, the Bot block, keys, and the recording at normal speed and on Instant: the hazard has made no step. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
         },
         {
+            "id": "maze-walks-wait-for-a-hazard",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-hazards-during-walks: the same world with a moving hazard in the way out of the first room, Loop mode on: the Play button, the Playback Bot (also with a wait by hand in between), a Bot block and the recording (normal and Instant) wait one turn, are not caught and go out; to the exit no safe way leads to, the Bot says so and stays. Loads its own rules, sets its own settings, removes what it saved. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-record-left-by-a-walk",
             "enabled": true,
             "category": "Maze crossing gate",

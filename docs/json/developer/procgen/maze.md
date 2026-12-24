@@ -302,7 +302,14 @@ A tile-level action queue with an icon-row UI, built on the shared `ActionQueue`
 
 **A refused entry stops the replay.** It is marked `FAILED` with the reason; the replayer stops in the room, its unplayed rest leaves the list, and the loops block is the player's for that visit ([Loop Recording](./loop-recording.md#the-playback-flow)). A refusal already in the recording (a wall bumped while recording) is stored as `params.refused` and replays as a completion, because it consumed a turn that hazard timing depends on. A `cross` stored that way, and any entry stored with `params.exitRefused` (the gate refused the exit it leads onto), stays refused for every reader, with or without a gate, and passes no turn.
 
-**The hazards stand at their start on arrival,** whatever the way in: a key, a walk, the Bot, a recording, a click on an exit, a new loop. The step that leaves a room is the last turn of that room and no turn of the next (⚖ the maintainer 2026-12-23), so a recording fits every later visit. The hazard rule and the generator's check start there too.
+**The hazards stand at their start on arrival,** whatever the way in: a key, a walk, the Bot, a recording, a click on an exit, a new loop. The step that leaves a room is the last turn of that room and no turn of the next (⚖ the maintainer 2026-12-23), so a recording fits every later visit. The hazard rule and the generator's check start there too. Reset Player and the bar's ↺ Reset put them there too.
+
+**The hazards move once with every step, whoever makes it** (⚖ the maintainer 2026-12-24, bf1b5245 "yes, the walk waits or goes round"): a key, ▶ / Step / Instant, Explore, the Playback Bot, a Loops walk, a replay. A key press moves them at its end (`_tickAndCheckHazards`), the walker in its `onStep` (`_tickHazards`): after the mana and before the step is told, because whoever hears of a check may plan the next walk at once. A step that leaves the room, or in which a new loop began, moves none, and a step the engine refuses the walker is no turn.
+
+- A walk is planned with the hazards and with waits (`findPath` with `hazards` and `allowWait`), and so is the choice of an Explore's next goal. With no safe way the walk stops where it stands and says there is no path; an Explore ends there. The player then moves by hand.
+- A turn by hand that leaves the player where they were (a wait, a wall) still moved the hazards, so a stopped walk plans again (`_hazardsMovedByHand`, read by `_takeHandPlay`). A reset and a trap set it too.
+- A walk is caught only where its plan did not look: on the cell it ends on (one of 4,211 Explores in generated worlds; ⚖ the maintainer 2026-12-24, b3a36fe4: leave it), or when the room changed. The player goes back once the step is told (`_tellWalkTrap`), the walk stops, on Instant too (`breakOff`), the step is marked in the recording, and whoever drives the walk hears that it is over.
+- The Maze Lab's own walk box moves no hazards.
 
 **A hazard trap is part of the recording.** The entry at which a moving hazard traps the player stays in the list, marked `params.trapped` (beside `refused` when it was both); a trap by hand drops only what was still pending. A replay never stops at a trap, nor where a recorded one does not happen (⚖ the maintainer 2026-12-23): it goes on with its next entry. The mark says what happened when the entry last ran. Only `deriveRequires` reads it, to follow the walk back to the arrival; without it a recording can ask for an item its walk did not need. A recording made before the mark lacks the key and does not replay right.
 
@@ -324,7 +331,7 @@ Two rare cases differ (⚖ the maintainer 2026-12-17: whatever is simplest). Whe
 | A recording that a Playback block replays | pays, each step as when it was made | - |
 
 - `_shouldDeductMazeMana` is the one answer to "does this room charge now?".
-- The order for every step: the obstacle it opened, the mana, the check, the crossing or the exit. The walker pays in its `onStep`, a key press in `_executeMoveAction`. A crossing is paid in the part it arrives in.
+- The order for every step: the obstacle it opened, the mana, a walker's hazards, the check, the crossing or the exit. The walker pays in its `onStep`, a key press in `_executeMoveAction`. A crossing is paid in the part it arrives in.
 - The last mana ends the step there: the crossing or the exit is not told, and nothing walks on. The check it paid for still counts (`_tellPaidCheck`).
 - With `noManaDepletionReset` no step, wait or turn begins a new loop.
 - A room in the NES view charges nothing: the ROM makes the steps, and a maze with mana is not built as a ROM.
