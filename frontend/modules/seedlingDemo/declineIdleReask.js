@@ -20,6 +20,11 @@
  *      last tick a plan played there (walked and keyboard ticks count);
  *   4. only a plan the model calls HITLESS is played; any other answer moves on to the next offset;
  *   5. when nothing ships, the first refusal's own outcome follows, with its own words.
+ * ⛓ ALSO AFTER AN ASK THAT ONLY RAN OUT OF WORK (`outOfWork`; ⚖ the maintainer 2026-12-23: *"ask again"*), but only where the
+ * goal would fail by name: a continuation's forced re-arrival comes first, and an ask that is cut after the re-arrival, or
+ * on a fresh solve, opens the same schedule under the same rules. When nothing ships, that same failure follows.
+ * MEASURED on L75's exit to L71: 8 of 40 arrival moments run out of 2560 units, as one did in a whole game; the re-asks
+ * solve all 9, hitless (6 of 9 when the first ask comes so late that the cap closes +32).
  * A pause or any tick the schedule did not make ends it the same way; a replaced session drops it (a new ask, as ever).
  * At most one schedule for a goal's refused continuation and one for its first refused fresh solve.
  *
@@ -58,6 +63,9 @@ export const IDLE_REASK_CAP_TICKS = 40;
  * one when the answer kept is an earlier pass's uncut refusal; an answer that only ran out of work is not.
  */
 export const roomRefusal = (answer) => answer?.ok === false && answer.kind === 'refusal' && !answer.deadline;
+
+/** Did `answer` only run out of work: a refusal cut by its own deadline (`roomRefusal`'s other half)? */
+export const outOfWork = (answer) => answer?.ok === false && answer.kind === 'refusal' && Boolean(answer.deadline);
 
 /**
  * The offsets worth asking. `unheld`: ticks the room has already run since its boot or its last plan tick. `hitAt`: the

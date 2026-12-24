@@ -76,6 +76,7 @@ export const TEST_CASE_FILES = [
   './testCases/mazeObstacleEventTests.js',
   './testCases/mazePanelPullTests.js',
   './testCases/mazeWalkStartTests.js',
+  './testCases/mazeBlockWalkTests.js',
   './testCases/mazeLeaveEndsWalkTests.js',
   './testCases/mazeRecordLeftByPanelTests.js',
   './testCases/mazePlaybackExitTests.js',
@@ -88,6 +89,7 @@ export const TEST_CASE_FILES = [
   './testCases/seedlingJsRuntimeTests.js',
   './testCases/taswBlockModeTests.js',
   './testCases/actionNodesTests.js',
+  './testCases/actionNodesPanelTests.js',
   './testCases/actionNodesMysteryTests.js',
   './testCases/apworldEditorTests.js',
   './testCases/substrateRegistryPanelTests.js',
@@ -129,6 +131,7 @@ export const TEST_CASE_FILES = [
   './testCases/labMazeMechanismTests.js',
   // ⛓ F6 lab-maze-hazards: the maze lab's tool for places where blocks sink, on its own database, after the mechanism rows.
   './testCases/labMazeHazardTests.js',
+  './testCases/labMazeMovingHazardTests.js',
   './testCases/labMazeOwnWorkTests.js',
   './testCases/labMazeWorldReloadTests.js',
   './testCases/labMazeWrongRoomTests.js',

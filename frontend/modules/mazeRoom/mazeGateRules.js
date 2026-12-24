@@ -251,8 +251,10 @@ export function gateRuleSentence(kind, name, { rule, ways }) {
 
 export const GATE_NOTE_KIND = 'item_gate_in_the_way';
 
-/** The compile notes the REPORT box prints: the gates in the way, and what became of a hand rule (⚖ the maintainer 9696ab76 Q3, 2026-12-11). */
-export const REPORT_NOTE_KINDS = Object.freeze([GATE_NOTE_KIND, 'hand_rule_looser', 'hand_rule_unverified', 'hand_rule_unused']);
+export const HAZARD_NOTE_KIND = 'hazard_blocks';
+
+/** The compile notes the REPORT box prints: the gates in the way, what moving hazards block, and what became of a hand rule (⚖ the maintainer 9696ab76 Q3, 2026-12-11). */
+export const REPORT_NOTE_KINDS = Object.freeze([GATE_NOTE_KIND, HAZARD_NOTE_KIND, 'hand_rule_looser', 'hand_rule_unverified', 'hand_rule_unused']);
 
 /** REPORT's rows for those notes of a compile report: `[kind] room: line`, as a compile report prints a note. */
 export const noteReportRows = (report) => (report?.maze_notes ?? []).filter((n) => REPORT_NOTE_KINDS.includes(n.kind))

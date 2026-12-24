@@ -73,6 +73,7 @@ import { whereYouAreText } from './regionWords.js';
 import { knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
 import { nodeStates, viewStateOf } from './nodeStates.js';
 import { NOT_NOW, hiddenOf, maskWhy, toldOfBlock } from './knownHours.js';
+import { A_PAPER, A_QUESTION_SOLVED, growShown, isMystery, needKindIn, questionLocations, toldModelOf } from './mysteryNames.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { strictQueueRefusal } from '../loops/strictQueueActions.js';
 import { ACTION_NODES_SUBSTRATE_ID, ACT_ACTION, CASE_PAYLOAD_KIND, EXIT_PAYLOAD_KIND } from './actionGraphCompiler.js';
@@ -94,7 +95,6 @@ export const RUNTIME_REFUSALS = Object.freeze({
     wrongRegion: 'wrong-region',
     notCleared: 'not-cleared',
     targetNotReached: 'target-not-reached',
-    queueElsewhere: 'queue-ends-elsewhere',
     tooEarly: 'too-early',
     // AN-EXITS-1: an `act` entry naming an exit node this world does not have.
     unknownExit: 'unknown-exit',
@@ -249,6 +249,7 @@ export class ActionNodesRuntime {
      * @param {(args: object) => {depleted: boolean}} env.chargeMana
      * @param {(args: object) => void} env.gainMana
      * @param {(base: number, region: string) => number} env.xpAdjustedCost
+     * @param {(base: number, region: string) => number|null} [env.xpPriceLevel]  a region's level where it changes that price
      * @param {() => void} env.fireReset                                    the loop-reset teleport
      * @param {(level: string, msg: string) => void} [env.log]
      */
@@ -270,6 +271,7 @@ export class ActionNodesRuntime {
     /** Forget the world (a world without an `action_nodes` block was loaded). */
     unload() {
         const hadWorld = !!this.model;
+        this.env.setNameGate?.(null);
         this.model = null;
         this.payloads = null;
         this.playerId = null;
@@ -278,7 +280,13 @@ export class ActionNodesRuntime {
         this.snapshotSeen = false;
         this.sentChecks = new Set();
         this.discovered = new Set();
+        this.cleared = new Set(); // every node cleared once since the world was loaded
         this.checked = new Set();
+        // AN-REVEAL-1: what a mystery may name so far (mysteryNames.js), and which paper each item is.
+        this.shown = { nodes: new Set(), questions: new Set() };
+        this.madeSeen = 0;
+        this.paperOfItem = new Map();
+        this._told = null;
         this.clock = 0;
         this.at = null;
         this.known = new Set();
@@ -320,6 +328,7 @@ export class ActionNodesRuntime {
         // reads it. Its questions are in `model.questions`.
         this.payloads = Object.freeze(Object.fromEntries(Object.entries(payloads).filter(([, pl]) => !isCasePayload(pl))));
         this.playerId = p;
+        this.paperOfItem = new Map(Object.entries(rulesJson?.world?.[p]?.slot_data?.mystery?.items ?? {}));
         this.historyKey = historyKeyOf(rulesJson, p, block);
         this._loadHistory();
         const ledger = this.env.ledger?.();
@@ -331,6 +340,8 @@ export class ActionNodesRuntime {
         });
         this.env.gameState?.()?.setPerItemManaTable?.(perItemManaTableOf(block), block.mana_per_item_default);
         this._startLoop('load');
+        this._refreshShown({ quiet: true });
+        this.env.setNameGate?.(this.nameGate());
         return true;
     }
 
@@ -394,6 +405,8 @@ export class ActionNodesRuntime {
     completedBefore() {
         if (!this.model) return [];
         return this.model.nodes
+            // AN-REVEAL-1: the saved history outlives a new game of the same seed; it names no visit still held back.
+            .filter((n) => this.isNodeShown(n.id) || !this._discoveryOn())
             .filter((n) => (this.completedLoops.get(n.id) ?? Infinity) < this.loopNumber)
             .map((n) => ({ nodeId: n.id, name: n.name, loop: this.completedLoops.get(n.id) }))
             .sort((a, b) => a.loop - b.loop || this.nodeIndex(a.nodeId) - this.nodeIndex(b.nodeId));
@@ -462,8 +475,8 @@ export class ActionNodesRuntime {
                 records: this.loopRecords.records, logs: this.loopRecords.logs,
                 // AN-REC-1: only for a typed mystery world, so every other world's save is byte-identical.
                 ...(this.model?.mysteryDay != null ? { mysteryVisits: this.mysteryVisits } : {}),
-                // AN-EXITS-1: only for a typed mystery world with regions.
-                ...(this.model?.mysteryDay != null && this.model.regioned ? { mysteryMoves: this.mysteryMoves } : {}),
+                // AN-EXITS-1: only for a typed mystery world whose regions have exits (one parent region: no move to save).
+                ...(this.model?.mysteryDay != null && this.model.exits?.length ? { mysteryMoves: this.mysteryMoves } : {}),
             });
         } catch (e) {
             this._log('warn', `[actionNodes] the history could not be saved: ${e?.message ?? e}`);
@@ -527,6 +540,11 @@ export class ActionNodesRuntime {
      */
     onSnapshot(snapshot) {
         if (!this.model || !snapshot) return;
+        this._takeSnapshot(snapshot);
+        this._refreshShown();
+    }
+
+    _takeSnapshot(snapshot) {
         for (const loc of snapshot.checkedLocations ?? []) this.checked.add(loc);
         // A flag whose event item the app holds is known (a reload, a /sync reset: the state manager re-adds it).
         let learned = false;
@@ -569,6 +587,84 @@ export class ActionNodesRuntime {
         this._changed('grant');
     }
 
+    // ── What a mystery may name (AN-REVEAL-1; mysteryNames.js) ───────────
+
+    /** Was node `i` made once: its check is taken, or this session saw it cleared? From the state, not from the saved history (which outlives a new game). */
+    _wasMade(i) {
+        const n = this.model.nodes[i];
+        return this.cleared.has(n.id) || (!!n.location && (this.checked.has(n.location) || this.sentChecks.has(n.location)));
+    }
+
+    _isHeld(item) { return (this.held.get(item) ?? 0) > 0; }
+
+    /** Work out again what may show; when something new does, discovery makes the reveals it refused before. */
+    _refreshShown({ quiet = false } = {}) {
+        if (!isMystery(this.model)) return;
+        this._told = null;
+        const made = this.model.nodes.filter((_, i) => this._wasMade(i)).length;
+        const newlyMade = made > this.madeSeen;
+        this.madeSeen = made;
+        const grew = growShown(this.model, this.liveState(), {
+            wasMade: (i) => this._wasMade(i),
+            isHeld: (item) => this._isHeld(item),
+            isChecked: (loc) => this.checked.has(loc),
+            paperOfItem: this.paperOfItem,
+        }, this.shown);
+        if (quiet || !(grew || newlyMade)) return;
+        try { this.env.refreshReveals?.(); } catch (e) { this._log('warn', `[actionNodes] revealing what may show now failed — ${e?.message ?? e}`); }
+        this._changed('shown');
+    }
+
+    /** The kind of need node `nodeId` still has: 'paper' | 'question' | 'both' | null (none, or not a mystery). */
+    needKindOf(nodeId) {
+        return this.model ? needKindIn(this.model, this.liveState(), this.nodeIndex(nodeId)) : null;
+    }
+
+    /** Whether visit `nodeId` may be named (always, in a world that is no mystery). */
+    isNodeShown(nodeId) {
+        return !isMystery(this.model) || this.shown.nodes.has(nodeId);
+    }
+
+    /** The model as a text may read it (`toldModelOf`): the same rules, held names left out. */
+    toldModel() {
+        if (!isMystery(this.model) || !this._discoveryOn()) return this.model;
+        this._told ??= toldModelOf(this.model, {
+            nodeShown: (id) => this.shown.nodes.has(id),
+            paperNamed: (item) => !this.paperOfItem.has(item) || this._isHeld(item),
+            questionShown: (q) => this.shown.questions.has(q),
+        });
+        return this._told;
+    }
+
+    _discoveryOn() { return this.env.discoveryOn?.() ?? true; }
+
+    /** This world's name gate (`discovery/nameGate.js`), or null: no world, or no mystery. */
+    nameGate() {
+        if (!isMystery(this.model)) return null;
+        const { model, shown } = this;
+        const questionAt = questionLocations(model);
+        const nodeAt = new Map(model.nodes.flatMap((n) => [
+            ...(n.location ? [[n.location, n.id]] : []),
+            ...n.learns.map((k) => [knowledgeLocationNameOf(n.name, model.knowledge[k].name), n.id]),
+        ]));
+        const holdsRegion = (id) => model.nodeIx.has(id) && !shown.nodes.has(id);
+        return {
+            isOn: () => this._discoveryOn(),
+            holdsRegion,
+            holdsLocation: (loc) => (questionAt.has(loc) ? !shown.questions.has(questionAt.get(loc)) : nodeAt.has(loc) && holdsRegion(nodeAt.get(loc))),
+            holdsExit: (id, exitName) => {
+                const target = this.node(id)?.exits.find((e) => e.name === exitName)?.target;
+                return holdsRegion(id) || (target !== undefined && holdsRegion(target));
+            },
+            itemText: (item) => {
+                if (this.paperOfItem.has(item)) return this._isHeld(item) ? item : A_PAPER;
+                return questionAt.has(item) && !shown.questions.has(questionAt.get(item)) ? A_QUESTION_SOLVED : item;
+            },
+            earnedExits: () => model.nodes.filter((n, i) => i === model.startIndex || this._wasMade(i))
+                .map((n) => ({ region: n.id, exits: n.exits.filter((e) => !e.reverse).map((e) => e.name) })),
+        };
+    }
+
     // ── The model's view of the live state ───────────────────────────────
 
     /** The live loop state, in actionModel's LoopState shape (mana not modelled: the pool is gameState's). */
@@ -593,6 +689,12 @@ export class ActionNodesRuntime {
         return this.model.nodes.map((n) => (this.env.xpAdjustedCost ? this.env.xpAdjustedCost(n.time, n.id) : n.time));
     }
 
+    /** Node `nodeId`'s level where a level changes its price, else null (the card's "Level N"). */
+    priceLevelOf(nodeId) {
+        const node = this.node(nodeId);
+        return node ? (this.env.xpPriceLevel?.(node.time, nodeId) ?? null) : null;
+    }
+
     /** The live state with the shared pool's mana (Infinity when no pool is readable). */
     liveViewState() {
         const mana = this.env.gameState?.()?.getCurrentMana?.();
@@ -608,17 +710,39 @@ export class ActionNodesRuntime {
     nodeStates({ running = false, queue = [], isDiscovered } = {}) {
         if (!this.model) return { states: {}, basis: 'live', stoppedAt: null };
         const costs = this.liveCosts();
-        const view = viewStateOf(this.model, this.liveViewState(), { running, queue, costs, hidden: this.hiddenByIndex() });
-        return { states: nodeStates(this.model, view.state, { costs, isDiscovered, hidden: this.hiddenByIndex() }), basis: view.basis, stoppedAt: view.stoppedAt };
+        const told = this.toldModel();
+        const view = viewStateOf(told, this.liveViewState(), { running, queue, costs, hidden: this.hiddenByIndex() });
+        return { states: nodeStates(told, view.state, { costs, isDiscovered, hidden: this.hiddenByIndex() }), basis: view.basis, stoppedAt: view.stoppedAt };
     }
 
     nodeIndex(nodeId) {
         return this.model?.nodeIx.get(nodeId);
     }
 
+    /**
+     * Is the action of `b` performed from `a` with no move (`loopSupport.samePlace`)? Both are of this world, and in one
+     * region (an exit: the one it leaves; the start: the one a loop begins in); in a world without regions, always.
+     */
+    samePlace(a, b) {
+        const placeOf = (id) => {
+            const i = this.nodeIndex(id);
+            if (i === undefined) return this.model.exits[this.exitIndex(id)]?.from;
+            return i === this.model.startIndex ? this.model.travelStart : this.model.nodes[i].region;
+        };
+        if (![a, b].every((id) => this.nodeIndex(id) !== undefined || this.exitIndex(id) !== undefined)) return false;
+        if (!this.model.regioned) return true;
+        return placeOf(a) === placeOf(b);
+    }
+
     node(nodeId) {
         const i = this.nodeIndex(nodeId);
         return i === undefined ? null : this.model.nodes[i];
+    }
+
+    /** Node `nodeId`'s name as a text may say it: "???" while a mystery keeps it back; an unknown id as it is. */
+    toldName(nodeId) {
+        const i = this.nodeIndex(nodeId);
+        return i === undefined ? nodeId : this.toldModel().nodes[i].name;
     }
 
     /**
@@ -638,7 +762,7 @@ export class ActionNodesRuntime {
         if (!this.model) return { code: RUNTIME_REFUSALS.noWorld, text: 'no ActionNodes world is loaded' };
         const i = this.nodeIndex(nodeId);
         if (i === undefined) return { code: RUNTIME_REFUSALS.unknownNode, text: `'${nodeId}' is not a node of this world` };
-        return whyNot(this.model, this.liveState(), i, { ignoreMana: true });
+        return whyNot(this.toldModel(), this.liveState(), i, { ignoreMana: true });
     }
 
     /**
@@ -691,24 +815,24 @@ export class ActionNodesRuntime {
         const i = this.nodeIndex(nodeId);
         const notCleared = () => ({
             code: RUNTIME_REFUSALS.notCleared,
-            text: `${n.name} is not cleared this loop (${this.counts[i]}/${n.limit}): its exits open after the action`,
+            text: `${this.toldName(nodeId)} is not cleared this loop (${this.counts[i]}/${n.limit}): its exits open after the action`,
         });
         if (!exit) return this.isCleared(nodeId) ? null : notCleared();
         // AN-EXITS-1: an exit node is always open (joined to the start node, which is always reached).
         if (this.isReached(exit.target) || this.exitIndex(exit.target) !== undefined) return null;
         // AN-HOURS-1: the case keeps the target's `after` back: refused, no reason given.
         if (this.hidden(exit.target).after) return { ...NOT_NOW };
-        const t = this.node(exit.target);
+        const target = this.toldName(exit.target);
         if (exit.reverse) {
             return {
                 code: RUNTIME_REFUSALS.targetNotReached,
-                text: `${t?.name ?? exit.target} is not reached this loop: a move back opens to a node reached this loop`,
+                text: `${target} is not reached this loop: a move back opens to a node reached this loop`,
             };
         }
         if (!this.isCleared(nodeId)) return notCleared();
         return {
             code: RUNTIME_REFUSALS.targetNotReached,
-            text: `${t?.name ?? exit.target} is not reached this loop: ${this.unclearedAfterText(exit.target)}`,
+            text: `${target} is not reached this loop: ${this.unclearedAfterText(exit.target)}`,
         };
     }
 
@@ -718,7 +842,7 @@ export class ActionNodesRuntime {
         if (!t?.after?.length) return 'it has no way in';
         const missing = t.after.map((set) => set.filter((m) => this.counts[m] < this.model.nodes[m].limit));
         const best = missing.reduce((a, b) => (b.length < a.length ? b : a));
-        return `still to clear: ${best.map((m) => `${this.model.nodes[m].name} (${this.counts[m]}/${this.model.nodes[m].limit})`).join(', ')}`;
+        return `still to clear: ${best.map((m) => `${this.toldName(this.model.nodes[m].id)} (${this.counts[m]}/${this.model.nodes[m].limit})`).join(', ')}`;
     }
 
     // ── The start gate (loopSupport.actionGate) ──────────────────────────
@@ -762,7 +886,7 @@ export class ActionNodesRuntime {
                 const node = this.node(nodeId);
                 return {
                     ok: false, code: RUNTIME_REFUSALS.tooEarly,
-                    reason: `${node.name} opens at ${formatClock(this.model, node.from)}: queue a wait first (${this.formatAmount(early)})`,
+                    reason: `${this.toldName(node.id)} opens at ${formatClock(this.model, node.from)}: queue a wait first (${this.formatAmount(early)})`,
                 };
             }
             return { ok: true };
@@ -861,6 +985,7 @@ export class ActionNodesRuntime {
         if (typed || firstEver || firstThisLoop || recordMoved) this._saveHistory();
         if (node.addMana > 0) this.env.gainMana?.({ substrateId: ACTION_NODES_SUBSTRATE_ID, amount: node.addMana });
         const cleared = this.counts[i] >= node.limit;
+        if (cleared) this.cleared.add(nodeId);
         const forward = node.exits.filter((e) => !e.reverse);
         if (cleared && !this.discovered.has(nodeId) && forward.length) {
             this.discovered.add(nodeId);
@@ -876,6 +1001,7 @@ export class ActionNodesRuntime {
             checkSent = node.location;
             this.env.dispatch?.('user:locationCheck', { locationName: node.location, regionName: nodeId, fromLoop }, { initialTarget: 'bottom' });
         }
+        this._refreshShown();
         this._changed(`act:${nodeId}`);
         return { ok: true, cleared, checkSent, learned, wait };
     }
@@ -999,7 +1125,7 @@ export class ActionNodesRuntime {
             if (have > 0) this.env.chargeMana?.({ substrateId: ACTION_NODES_SUBSTRATE_ID, amount: have, regionId: nodeId });
             this.env.fireReset?.();
             const pool = this.poolName().toLowerCase();
-            return { ok: false, completed: false, code: 'mana', text: `short of ${pool}: ${node.name} costs ${this.formatAmount(price)}, ${this.formatAmount(have)} left — the loop ends`, price };
+            return { ok: false, completed: false, code: 'mana', text: `short of ${pool}: ${this.toldName(node.id)} costs ${this.formatAmount(price)}, ${this.formatAmount(have)} left — the loop ends`, price };
         }
         const charged = price > 0
             ? this.env.chargeMana?.({ substrateId: ACTION_NODES_SUBSTRATE_ID, amount: price, regionId: nodeId })

@@ -22,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { resolvePresetOutDir } from './presetOutDir.mjs';
 import { preloadScriptContent } from '../procgen/preloadContent.js';
+import { openWaysFor } from '../../frontend/modules/procgenCore/openWays.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
@@ -64,6 +65,7 @@ async function main() {
         gameName: GAME_NAME,
         completionConditionItem: lib.NOIZ2SA_VICTORY_ITEM_NAME,
         enableLoopMode: true,
+        openWaysFor,
         procgenParams: { [pricing.FINAL_SPAN_PARAM]: finalSpan },
     });
 

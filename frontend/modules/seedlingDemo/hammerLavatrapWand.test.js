@@ -1,7 +1,7 @@
 /**
- * seedlingDemo/hammerLavatrapWand.test — ⛓ hammer-phase LAVATRAP-WAND (`LAVATRAP_WAND`, OFF): a lava trap that bars the
+ * seedlingDemo/hammerLavatrapWand.test — ⛓ hammer-phase LAVATRAP-WAND (`LAVATRAP_WAND`, ON): a lava trap that bars the
  * way is shot dead from outside its reach.
- *   - the switch ships OFF, is read from `SEEDLING_LAVATRAP_WAND`, rides the solver-env channel, and its with-wrapper
+ *   - the switch ships ON, is read from `SEEDLING_LAVATRAP_WAND`, rides the solver-env channel, and its with-wrapper
  *     restores it; its functions hold no level and no coordinate;
  *   - OFF: the survey's own ask for the one-trap room refuses with the table's sentence; ON: it is solved inside the
  *     page's 640 units, and the plan played on a fresh run takes no hit, never enters the trap's reach, and lands exactly
@@ -27,9 +27,9 @@ const answerOf = ({ answer }) => JSON.stringify([answer.ok, answer.work, answer.
     answer.ok ? answer.plan.solution.map((k) => [...k]) : null, answer.ok ? [...answer.plan.equipsAt] : null]);
 
 describe('LAVATRAP_WAND — the switch', () => {
-    it('ships OFF, read from SEEDLING_LAVATRAP_WAND, and is a name the solver-env channel carries', () => {
-        expect(LAVATRAP_WAND_DEFAULT).toBe(false);
-        expect(LAVATRAP_WAND.enabled).toBe(globalThis.process?.env?.SEEDLING_LAVATRAP_WAND === '1');
+    it('ships ON, read from SEEDLING_LAVATRAP_WAND, and is a name the solver-env channel carries', () => {
+        expect(LAVATRAP_WAND_DEFAULT).toBe(true);
+        expect(LAVATRAP_WAND.enabled).toBe(globalThis.process?.env?.SEEDLING_LAVATRAP_WAND !== '0');
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_LAVATRAP_WAND');
     });
 

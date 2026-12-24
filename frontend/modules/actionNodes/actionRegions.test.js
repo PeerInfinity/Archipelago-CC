@@ -107,6 +107,14 @@ describe('the graph format: regions, exits and a node\'s region, refused by name
         expect(v.ok).toBe(true);
         expect(v.warnings.map((w) => [w.code, w.path])).toEqual([[R.TRAVEL_REGION_NO_EXIT, 'regions.yard']]);
     });
+    it('region XP is allowed with one parent region and no exits: there is no move for it to touch', () => {
+        const g = clone(TOY);
+        g.regions = { town: g.regions.town };
+        g.travel = { start: 'town', exits: [] };
+        for (const n of Object.values(g.nodes)) if (n.region) n.region = 'town';
+        g.settings = { xpEffect: 'cost' };
+        expect(validateActionGraph(g)).toEqual({ ok: true, errors: [] });
+    });
     it('the start may stand without a region', () => {
         expect(TOY.nodes.square.region).toBeUndefined();
         const g = clone(TOY);
@@ -304,10 +312,8 @@ describe('the live bot: each move an act on its exit node, then the visit', () =
         const move = path.find((e) => e.params?.exit === 'go_town_quay');
         expect(move).toMatchObject({ sourceRegion: 'go_town_quay', params: { exit: 'go_town_quay', label: 'Go to the quay', regionName: 'go_town_quay' } });
         expect(path.some((e) => e.params && 'travel' in e.params)).toBe(false);
-        // the free hops: to the exit node through the start node, and on from it the same way
-        const k = path.indexOf(move);
-        expect(path[k - 1]).toMatchObject({ type: 'regionMove', destinationRegion: 'go_town_quay', sourceRegion: 'square' });
-        expect(path[k + 1]).toMatchObject({ type: 'regionMove', sourceRegion: 'go_town_quay', destinationRegion: 'square' });
+        // and no step between nodes: the one into the world, then acts
+        expect(path.filter((e) => e.type === 'regionMove').map((e) => [e.sourceRegion, e.destinationRegion])).toEqual([['Menu', 'square']]);
         const solo = routeOfPlan(m, loopStartState(m), ['ferry'], null, { startRegion: 'Menu', unit: 'h' });
         expect(custom(solo)).toEqual([[ACT_ACTION, 'go_town_quay'], [WAIT_ACTION, 'ferry', 2], [ACT_ACTION, 'ferry']]);
     });
@@ -468,7 +474,7 @@ describe('the display: the card, the click and its dialog, where you are, the gr
         expect(notice.ok).toBe(true);
         expect(notice.moves).toEqual([{ exitId: 'go_town_quay', label: 'Go to the quay', cost: 1 }]);
         expect(notice.elsewhere).toEqual({ region: 'quay', name: 'the quay' });
-        expect(notice.legs.map((leg) => leg.map((h) => h.to))).toEqual([['go_town_quay'], ['square', 'notice']]);
+        expect(notice.hops).toEqual([]);
         const dialog = routeDialogOf(rt.model, notice, { amount: (n) => rt.formatAmount(n) });
         expect(dialog).toEqual({
             kind: ROUTE_DIALOG_KINDS.ROUTE, total: 2, buttons: ['Accept', 'Cancel'],

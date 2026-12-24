@@ -120,7 +120,8 @@ def test_the_documented_commands_make_a_two_player_game(folder, game):
     mystery = multidata['slot_data'][slot]['mystery']
     assert [player for player, _ in victory] == [slot], 'Victory is in the case itself'
     assert mystery['locations'].get(location_of[victory[0][1]]) == mystery['goal'], 'and on its goal question'
-    sent = multidata['slot_data'][slot]['worldgen_rules']['doc']
+    # As a client receives it, in JSON: the server's file holds every list as a tuple.
+    sent = json.loads(json.dumps(multidata['slot_data'][slot]['worldgen_rules']['doc']))
     source = json.loads(rules.read_text(encoding='utf-8'))
     (regions,) = sent['regions'].values()
     (goal,) = [loc for region in regions.values() for loc in region['locations'] if loc['name'] == location_of[victory[0][1]]]

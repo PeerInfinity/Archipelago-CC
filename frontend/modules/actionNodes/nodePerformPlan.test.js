@@ -53,12 +53,11 @@ describe('the fixture nodes exist in the preset', () => {
     });
 });
 
-describe('⛓ a ready node: the route from where the queue ends, then the acts', () => {
-    it('from the loop start (Menu): Menu → start, start → node, one act', () => {
+describe('⛓ a ready node: no step between nodes, then the acts', () => {
+    it('from the loop start (Menu): the one step into the world, one act', () => {
         const p = plan(REPEATABLE.node_id);
         expect(p.ok).toBe(true);
-        expect(p.hops.map((h) => [h.from, h.to])).toEqual([[MENU, BLOCK.start], [BLOCK.start, REPEATABLE.node_id]]);
-        expect(p.hops[1].exit).toBe(REPEATABLE.after[0] && rt.node(BLOCK.start).exits.find((e) => e.target === REPEATABLE.node_id).name);
+        expect(p.hops.map((h) => [h.from, h.to])).toEqual([[MENU, BLOCK.start]]);
         expect(p.acts).toBe(1);
         expect(p.capped).toBe(null);
     });
@@ -70,17 +69,18 @@ describe('⛓ a ready node: the route from where the queue ends, then the acts',
         expect(p.acts).toBe(1);
     });
 
-    it('from a sibling: back over the reverse exit, then forward', () => {
+    it('from a sibling: no step, the node is in the same region', () => {
         const p = plan(ONCE.node_id, { at: REPEATABLE.node_id, queue: [act(REPEATABLE.node_id)] });
         expect(p.ok).toBe(true);
-        expect(p.hops.map((h) => [h.from, h.to])).toEqual([[REPEATABLE.node_id, BLOCK.start], [BLOCK.start, ONCE.node_id]]);
+        expect(p.hops.map((h) => [h.from, h.to])).toEqual([]);
+        expect(p.text).toBe(`${ONCE.name} ×1`);
     });
 
-    it('a node opened only by the queue\'s planned clears is routed through them', () => {
+    it('a node opened only by the queue\'s planned clears is ready after them', () => {
         const queue = Array.from({ length: REPEATABLE.limit }, () => act(REPEATABLE.node_id));
         const p = plan(AFTER.node_id, { at: REPEATABLE.node_id, queue });
         expect(p.ok, p.text).toBe(true);
-        expect(p.hops.map((h) => h.to)).toEqual([AFTER.node_id]);
+        expect(p.hops).toEqual([]);
     });
 });
 

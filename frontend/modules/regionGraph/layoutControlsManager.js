@@ -735,13 +735,7 @@ export class LayoutControlsManager {
     }
     this.ui.updateStatus?.(auto ? `Running layout (Direction-aware, automatically: this world has ${forBoxes ? 'ActionNodes boxes' : 'exit directions'})...`
       : 'Running Direction-aware layout...');
-    // The player marker is a LOCKED node (no layout moves it): re-seat it on its region once the nodes have landed.
-    startLayout(this.ui, options, {
-      beforeSettle: () => {
-        const region = this.ui.getCurrentPlayerLocation?.();
-        if (region && this.ui.cy.getElementById('player').length) this.ui.updatePlayerLocation?.(region);
-      },
-    });
+    startLayout(this.ui, options);
     // ⛓ region-graph-dungeon-groups: the boxes belong to THIS run (set after its `layoutstart`, which clears the old
     // ones); any later layout's start, or a rebuild, clears them. Empty unless grouping = twoStepBoxes.
     this.ui.floorBoxes?.show?.(built.boxes);

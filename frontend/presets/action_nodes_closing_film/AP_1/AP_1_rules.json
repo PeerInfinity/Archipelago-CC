@@ -981,7 +981,9 @@
               "exitName": "afternoon -> pitches",
               "targetRegion": "pitches"
             }
-          ]
+          ],
+          "region": "eastmere",
+          "region_name": "Eastmere"
         }
       },
       "booth": {
@@ -1015,7 +1017,9 @@
               "reverse": true
             }
           ],
-          "location": "Look over the projection booth"
+          "location": "Look over the projection booth",
+          "region": "eastmere",
+          "region_name": "Eastmere"
         }
       },
       "roof": {
@@ -1049,7 +1053,9 @@
               "reverse": true
             }
           ],
-          "location": "Go up on the roof and look at the hatch from outside"
+          "location": "Go up on the roof and look at the hatch from outside",
+          "region": "eastmere",
+          "region_name": "Eastmere"
         }
       },
       "office": {
@@ -1097,7 +1103,9 @@
             "from": 0,
             "until": 1
           },
-          "location": "Ask the night cleaner in the office about the spare card"
+          "location": "Ask the night cleaner in the office about the spare card",
+          "region": "eastmere",
+          "region_name": "Eastmere"
         }
       },
       "taproom": {
@@ -1136,7 +1144,9 @@
               "reverse": true
             }
           ],
-          "location": "Ask the barman at the Tap Room"
+          "location": "Ask the barman at the Tap Room",
+          "region": "eastmere",
+          "region_name": "Eastmere"
         }
       },
       "gridlock": {
@@ -1175,7 +1185,9 @@
               "reverse": true
             }
           ],
-          "location": "Ask the receptionist at Gridlock"
+          "location": "Ask the receptionist at Gridlock",
+          "region": "eastmere",
+          "region_name": "Eastmere"
         }
       },
       "watch": {
@@ -1218,7 +1230,9 @@
             "from": 0,
             "until": 0
           },
-          "location": "Watch the basement door of 14 Weir Street from the bus shelter"
+          "location": "Watch the basement door of 14 Weir Street from the bus shelter",
+          "region": "eastmere",
+          "region_name": "Eastmere"
         }
       },
       "foyer": {
@@ -1261,7 +1275,9 @@
             "from": 0,
             "until": 0
           },
-          "location": "Look for the usher in the foyer"
+          "location": "Look for the usher in the foyer",
+          "region": "eastmere",
+          "region_name": "Eastmere"
         }
       },
       "usher_desk": {
@@ -1304,7 +1320,9 @@
             "from": 1,
             "until": 4
           },
-          "location": "Ask the usher at the box office where he has been today"
+          "location": "Ask the usher at the box office where he has been today",
+          "region": "eastmere",
+          "region_name": "Eastmere"
         }
       },
       "flatmate_door": {
@@ -1347,7 +1365,9 @@
             "from": 2,
             "until": 4
           },
-          "location": "Call on the usher's flatmate at 14 Weir Street"
+          "location": "Call on the usher's flatmate at 14 Weir Street",
+          "region": "eastmere",
+          "region_name": "Eastmere"
         }
       },
       "pitches": {
@@ -1395,7 +1415,9 @@
             "from": 0,
             "until": 1
           },
-          "location": "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text"
+          "location": "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text",
+          "region": "eastmere",
+          "region_name": "Eastmere"
         }
       },
       "basement": {
@@ -1445,7 +1467,9 @@
             "from": 2,
             "until": 4
           },
-          "location": "Bring the manager to the basement of 14 Weir Street"
+          "location": "Bring the manager to the basement of 14 Weir Street",
+          "region": "eastmere",
+          "region_name": "Eastmere"
         }
       },
       "Case": {
@@ -1705,6 +1729,15 @@
       "pool": {
         "name": "Time",
         "unit": "h"
+      },
+      "regions": {
+        "eastmere": {
+          "name": "Eastmere"
+        }
+      },
+      "travel": {
+        "start": "eastmere",
+        "exits": []
       },
       "mystery": {
         "present": {

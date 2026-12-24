@@ -34,6 +34,7 @@
  * lives in the `frontend/modules/shared/` submodule.
  */
 
+import { openWaysFor } from '../../frontend/modules/procgenCore/openWays.js';
 import { generateLoopCosts } from '../../frontend/modules/shared/procgen/loopCostGenerator.js';
 
 /**
@@ -63,6 +64,7 @@ export function stampLoopCosts(rules, { sourceFileName, playerId = null } = {}) 
         sphereLog: rules.sphere_log,
         playerId: pid,
         sourceFileName,
+        preparePlanner: openWaysFor({ rulesJson: rules, sphereLog: rules.sphere_log, playerId: pid }),
     });
     delete block.generatedAt;   // see the header — determinism, not cosmetics
 

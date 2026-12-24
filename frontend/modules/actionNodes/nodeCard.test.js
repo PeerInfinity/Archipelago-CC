@@ -79,6 +79,21 @@ describe('the card model', () => {
         expect(nodeCardModel({ payload: CHECK, state: states[CHECK.node_id], checked: true }).checked).toBe(true);
     });
 
+    it('the action\'s level, beside the price: only where a level changes that price', () => {
+        const effect = { value: 'cost' };
+        const priced = new ActionNodesRuntime({ ledger: () => new ResourceLedger(), publish: () => {}, dispatch: () => {},
+            xpPriceLevel: (base) => (effect.value === 'cost' && base > 0 ? 2 : null) });
+        priced.loadWorld(RULES, P);
+        const levelOf = (p) => nodeCardModel({ payload: p, state: states[p.node_id], level: priced.priceLevelOf(p.node_id) }).level;
+        const free = Object.values(PAYLOADS).find((p) => p.kind !== 'start' && p.time === 0);
+        expect(levelOf(CHECK)).toBe('Level 2');
+        if (free) expect(levelOf(free)).toBeNull();
+        expect(levelOf(PAYLOADS[BLOCK.start])).toBeNull();
+        expect(nodeCardModel({ payload: PAYLOADS[BLOCK.start], state: states[BLOCK.start], level: 2 }).level).toBeNull();
+        effect.value = 'none';
+        expect(levelOf(CHECK)).toBeNull();
+    });
+
     it('the goal: marked as the goal, its needs listed', () => {
         const card = nodeCardModel({ payload: GOAL, state: states[GOAL.node_id] });
         expect(card.goal).toBe(true);

@@ -13,7 +13,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { labPayload, levelOfPayload, loadPayload } from './mazeLab.js';
-import { ENGINE_ENTITY_FIELDS, cloneWorld, deserializeMazeLevel, serializeMazeLevel } from './procgenMaze.js';
+import { ENGINE_ENTITY_FIELDS, cloneWorld, deserializeMazeLevel, serializeMazeLevel, worldsEqual } from './procgenMaze.js';
+import { mazeWorldDigest, refuseReplayPreconditions } from './mazeQueueExecutor.js';
+import { tickHazards } from '../shared/procgen/contentModules/hazardRuntime.js';
 import { armedTrapAt, deserializeMazeWorld, posKey, serializeMazeEntities } from './mazeRoomEngine.js';
 import { applyEditOp } from './mazeRoomEditor.js';
 
@@ -196,8 +198,8 @@ describe('maze converted load: obstacleLib rides through opaquely', () => {
 });
 
 describe('maze converted load: a payload without engine fields takes no new path', () => {
-    it('ENGINE_ENTITY_FIELDS are exactly the serializeMazeEntities fields the lab reader does not read itself', () => {
-        expect([...ENGINE_ENTITY_FIELDS]).toEqual(['block_lib', 'traps', 'entry_gates', 'block_sinks', 'pulls', 'pulsers']);
+    it('ENGINE_ENTITY_FIELDS are exactly the serializeMazeEntities fields the lab reader does not read itself, and the moving hazards', () => {
+        expect([...ENGINE_ENTITY_FIELDS]).toEqual(['block_lib', 'traps', 'entry_gates', 'block_sinks', 'pulls', 'pulsers', 'hazards']);
     });
     it('the preset room fields the new path adopts (counts of rooms carrying each)', () => {
         const count = (f) => ROOMS.filter(([, s]) => s.playable_payload[f] !== undefined).length;
@@ -207,7 +209,7 @@ describe('maze converted load: a payload without engine fields takes no new path
         expect(Object.fromEntries(ENGINE_ENTITY_FIELDS.map((f) => [f, count(f)])))
             // ⛓ rules-ap-chest-solid: + 7 rooms whose AP chest is a one-sided entry gate (41 -> 48)
             // ⛓ tile-k-bprime-lure (K-b′, the moving lure's entry gates; measured at the tip): entry_gates 50 -> 51, level_98__r2c4 (L98's room, now a level world's) carries the K-b′ entry gate.
-            .toEqual({ block_lib: 3, traps: 5, entry_gates: 51, block_sinks: 8, pulls: 4, pulsers: 0 });
+            .toEqual({ block_lib: 3, traps: 5, entry_gates: 51, block_sinks: 8, pulls: 4, pulsers: 0, hazards: 0 });
     });
 });
 
@@ -276,5 +278,54 @@ describe('lab biome: a sidecar\'s region biome is not the palette', () => {
         const [, s] = ROOMS[0];
         expect(s.biome).toBeUndefined();
         expect('regionBiome' in loadPayload(s)).toBe(false);
+    });
+});
+
+/** ⛓ lab-moving-hazards (⚖ the maintainer 2026-12-24) — a level's moving hazards: saved, read, compared and copied. */
+describe('moving hazards in a level', () => {
+    const line = (...cells) => ({ shape: 'linear', length: cells.length, tiles: cells.map(([x, y]) => ({ x, y })), cycleLength: 2 * (cells.length - 1) });
+    const level = (hazards) => ({
+        width: 5, height: 3, tiles: [...Array(5).fill(1), ...Array(5).fill(0), ...Array(5).fill(1)], entrance: { x: 0, y: 1 },
+        exits: [{ exit_id: 'e', x: 4, y: 1 }], obstacles: [], items: [], ...(hazards ? { hazards } : {}),
+    });
+    const H = line([1, 1], [2, 1], [3, 1]);
+
+    /** ⛔ MUTANT: `serializeMazeLevel` writes the phase, or drops the field. */
+    it('saved without their place in the round, in a fixed order of fields; a level without any has no such field', () => {
+        const w = deserializeMazeLevel(level([H]));
+        expect(w.hazards).toEqual([{ ...H, phase: 0 }]);
+        tickHazards(w.hazards);
+        expect(JSON.stringify(serializeMazeLevel(w).hazards)).toBe(JSON.stringify([H]));
+        expect(serializeMazeLevel(deserializeMazeLevel(level()))).not.toHaveProperty('hazards');
+        expect(serializeMazeLevel({ ...w, hazards: [] })).not.toHaveProperty('hazards');
+    });
+    /** ⛔ MUTANT: `serializeMazeLevel` without hazards: a recording made with other hazards is let through. */
+    it('the comparison and a recording\'s fingerprint see a path, and never where the hazard is on it', () => {
+        const [a, b, bare] = [level([H]), level([line([1, 1], [2, 1])]), level()].map(deserializeMazeLevel);
+        const was = mazeWorldDigest(a);
+        const moved = cloneWorld(a);
+        tickHazards(moved.hazards);
+        expect([worldsEqual(a, moved), mazeWorldDigest(moved) === was]).toEqual([true, true]);
+        for (const other of [b, bare]) {
+            expect([worldsEqual(a, other), mazeWorldDigest(other) === was]).toEqual([false, false]);
+            expect(refuseReplayPreconditions({ worldDigest: was }, { world: other })).toBe(`this recording was made on a different level (digest ${was}, `
+                + `this level is ${mazeWorldDigest(other)}) — the level moved or was edited`);
+        }
+        expect(refuseReplayPreconditions({ worldDigest: was }, { world: moved })).toBeNull();
+    });
+    /** ⛔ MUTANT: `cloneWorld` without its `hazards` line. */
+    it('a copy and a loaded room have hazards of their own', () => {
+        const file = level([H]);
+        const w = deserializeMazeLevel(file);
+        const copy = cloneWorld(w);
+        tickHazards(copy.hazards);
+        copy.hazards[0].tiles[0].x = 9;
+        expect([w.hazards[0].phase, w.hazards[0].tiles[0].x, file.hazards[0].tiles[0].x]).toEqual([0, 1, 1]);
+    });
+    /** ⛔ MUTANT: `adoptEngineEntities` without `readableHazards`. */
+    it('one the generator does not make is refused by name', () => {
+        for (const broken of [{ ...H, length: 2 }, { ...H, cycleLength: 3 }, { ...H, shape: 'star' }]) {
+            expect(() => deserializeMazeLevel(level([broken]))).toThrow(/not a maze level payload — hazard 0 is not one hazardPathGen makes/);
+        }
     });
 });

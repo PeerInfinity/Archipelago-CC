@@ -92,6 +92,7 @@ import {
 // SPHERE binding (below); layoutEdits.js stays envelope-agnostic.
 import { deriveSphereRerollSeed, reRollCountFor } from './layoutEdits.js';
 import { unplacedGoalSentence } from '../procgenCore/goalItem.js';
+import { openWaysFor } from '../procgenCore/openWays.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { scheduleSphereIntroductions } from './sphereIntroductions.js';
 
@@ -506,6 +507,7 @@ function stepCompile(env) {
             }])),
         } : {}),
         enableLoopMode: c.enableLoopMode,
+        openWaysFor,
         regionXpEffect: c.regionXpEffect,
         discoveryMode: c.discoveryMode ?? 'follow',
         procgenParams: c.procgenParams ?? null,

@@ -359,7 +359,11 @@ describe('⛓ the links the render emits', () => {
         //   493 → 495: topdown-way-back (2026-12-23): architecture.md and substrate-registry.md → stepped-pipeline.md § Locks and ways back (2 doc)
         //   495 → 497: level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks (2 doc)
         //   497 → 498: visit-to-the-line1 (2026-12-23): loop-recording.md § The Record flow → § Level blocks (1 same-doc)
-        expect(checked).toBe(498);
+        //   498 → 500: fidelity ROCKLEAVE (2026-12-23): README.md's row and seedling-bot.md's paragraph → seedling-original-game-bugs.md
+        //   500 → 502: an-subregions1 (2026-12-23): action-nodes.md § Regions and exits and substrate-registry.md's `oneBlockPerDisplayRegion` → loop-recording.md § Subregions (2 doc)
+        //   502 → 503: an-reveal1 (2026-12-23): action-nodes.md → its own § Names a mystery keeps back (1 same-doc)
+        //   503 → 507: generate-costs-open1 (2026-12-24): gotchas.md, noiz2sa.md, playback-and-debugging.md and substrate-registry.md → modules/loopsCostDebugger.md § Open ways (4 repo)
+        expect(checked).toBe(507);
     });
 
     it('tags each link with the kind that produced it', () => {

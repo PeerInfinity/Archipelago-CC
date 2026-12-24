@@ -24,6 +24,12 @@ export function totemAsks(root) {
     return { continuation: open(raw.continuation), reArrival: open(raw.reArrival), levelSource: l25Sets(root).deliveredSource };
 }
 
+/** The recorded L75 exit ask that ran out of work in a whole game, in `totemAsks`'s shape, and its goal. */
+export function l75ExitAsk() {
+    const ask = JSON.parse(readFileSync(new URL('./fixtures/decline-idle-reask-evidence/l75-exit-ask.json', import.meta.url), 'utf8'));
+    return { ask: { ...ask, equips: new Map(), perTick: idleKeys(ask.idleTicks), planTicks: 0 }, goal: ask.goal };
+}
+
 export const idleKeys = (n) => Array.from({ length: n }, () => new Set());
 
 /** A run of `ask` after `keys` (its staging, its equips). */
@@ -53,9 +59,11 @@ export function settledService(answer) {
 /**
  * The page's solver at the moment of an ask. `ask` one of `totemAsks`; `planTail`: idle ticks played as the END of the
  * earlier plan (so they count as the plan's); `idle`: idle ticks after it, with no plan (default: the recording's own).
- * `answer(request, n)` serves the Totem goal's asks, `n` from 0. `tick()` is one page tick: `{held}` steps the session.
+ * `goal`: the goal asked for, instead of the Totem Part's; `reArrive: false`: a page with no forced re-arrival.
+ * `answer(request, n)` serves the goal's asks, `n` from 0. `tick()` is one page tick: `{held}` steps the session.
  */
-export function totemRig({ ask, levelSource, answer, planTail = 0, idle = ask.perTick.length - ask.planTicks, wrapRun = (r) => r }) {
+export function totemRig({ ask, levelSource, answer, planTail = 0, idle = ask.perTick.length - ask.planTicks, wrapRun = (r) => r,
+    goal: asksFor = null, reArrive = true }) {
     const session = createManualSession({ levelSource, staging: structuredClone(ask.staging), name: 'js-runtime', scratchPersistence: true,
         capabilities: ask.capabilities });
     const run = wrapRun(session.run);
@@ -78,12 +86,15 @@ export function totemRig({ ask, levelSource, answer, planTail = 0, idle = ask.pe
         return { solution: planKeys, expected, equipsAt: ask.equips, verbs: ['walk'], replayMs: 0, solveMs: 0, prefixLength: 0 };
     }
     const solver = createRuntimeSolver({ getSession: () => view, getLevelSource: () => levelSource, solveService: service,
-        placementOf: (g) => g.at, onEvent: (e) => events.push(e), reArrive: (why) => { reArrivals.push(why); return true; } });
+        placementOf: (g) => g.at, onEvent: (e) => events.push(e), reArrive: reArrive ? (why) => { reArrivals.push(why); return true; } : null });
     solver.enabled = true;
     const goalAt = (name, at) => ({ kind: 'location', level: ask.staging.boot.level, name, at });
+    /** The walker's part for an exit goal: which of the room's teleporters stands on the goal's tile. */
+    const resolvedOf = (g) => (g.kind !== 'exit' ? {} : { allowTeleporter: run.world.teleporters.findIndex((t) => g.tiles
+        .some(([x, y]) => Math.floor(t.x / 16) === x && Math.floor(t.y / 16) === y)) });
     let goal = goalAt('the earlier goal', { x: 0, y: 0 });
     const tick = () => {
-        const out = solver.keysFor(run, goal, {});
+        const out = solver.keysFor(run, goal, resolvedOf(goal));
         if (out?.held) session.step(out.held);
         return out;
     };
@@ -91,7 +102,7 @@ export function totemRig({ ask, levelSource, answer, planTail = 0, idle = ask.pe
     for (let i = 0; i < idle; i += 1) session.step(new Set());
     priming = false;
     solver.clear();
-    goal = goalAt('Totem Part 64,144', ask.solverGoal.placement);
+    goal = asksFor ?? goalAt('Totem Part 64,144', ask.solverGoal.placement);
     const asked = () => service.asked.slice(planKeys.length > 0 ? 1 : 0);
     return { solver, session, run, events, reArrivals, tick, asked, start: session.perTick.length,
         /** Tick until the schedule (if any) is over: a plan's first key, a forced re-arrival, a decline or a failure. */

@@ -114,6 +114,8 @@
     }
   },
   "resources": {},
+  "regions": { "lantern": { "name": "the Lantern" } },
+  "travel": { "start": "lantern", "exits": [] },
   "boons": {
     "paper-count_seven": {
       "name": "The box office, at seven",
@@ -256,7 +258,8 @@
         "from": 2,
         "until": 2
       },
-      "src": "case"
+      "src": "case",
+      "region": "lantern"
     },
     "ask_lighting_operator": {
       "name": "Ask the lighting operator what he knows about the tin",
@@ -275,7 +278,8 @@
       "shuts": [
         "watch"
       ],
-      "src": "case"
+      "src": "case",
+      "region": "lantern"
     },
     "count_again": {
       "name": "Ask the treasurer to count the tin again, at eight",
@@ -299,7 +303,8 @@
       "shuts": [
         "watch"
       ],
-      "src": "case"
+      "src": "case",
+      "region": "lantern"
     },
     "watch_safe": {
       "name": "Watch the box office at the interval, from behind the coat rail (1)",
@@ -315,7 +320,8 @@
         "from": 5,
         "until": 5
       },
-      "src": "case"
+      "src": "case",
+      "region": "lantern"
     },
     "watch_warned": {
       "name": "Watch the box office at the interval, from behind the coat rail (2)",
@@ -331,7 +337,8 @@
         "from": 5,
         "until": 5
       },
-      "src": "case"
+      "src": "case",
+      "region": "lantern"
     },
     "watch": {
       "name": "Watch the box office at the interval, from behind the coat rail (3)",
@@ -347,7 +354,8 @@
         "from": 5,
         "until": 5
       },
-      "src": "case"
+      "src": "case",
+      "region": "lantern"
     },
     "found": {
       "name": "Bring the treasurer to the lighting box (1)",
@@ -370,7 +378,8 @@
         "from": 6,
         "until": 7
       },
-      "src": "case"
+      "src": "case",
+      "region": "lantern"
     },
     "found_locked": {
       "name": "Bring the treasurer to the lighting box (2)",
@@ -392,7 +401,8 @@
         "from": 6,
         "until": 7
       },
-      "src": "case"
+      "src": "case",
+      "region": "lantern"
     },
     "treasurer_no": {
       "name": "Bring the treasurer to the lighting box (3)",
@@ -413,7 +423,8 @@
         "from": 6,
         "until": 7
       },
-      "src": "case"
+      "src": "case",
+      "region": "lantern"
     },
     "stage_manager": {
       "name": "Ask the stage manager for the spare key to the lighting box",
@@ -434,7 +445,8 @@
         "from": 0,
         "until": 1
       },
-      "src": "case"
+      "src": "case",
+      "region": "lantern"
     }
   }
 }

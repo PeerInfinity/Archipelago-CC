@@ -97,6 +97,7 @@ import {
 import { LOCK_SIDES, MECHANISM_TEXTS, brushObstacles } from './mazeMechanisms.js';
 import { PLACES_LABEL, RULE_LOCK_FORM_TEXTS, RULE_LOCK_TOOL, placesChoices, stillPlaced } from './mazeLabRuleLockTools.js';
 import { RULE_LOCK_KINDS, RULE_LOCK_TEXTS } from './mazeRuleLocks.js';
+import { partsAsChildren } from './mazeRuleParts.js';
 import { itemChoicesOf, nameWithId } from './mazeLabNames.js';
 import {
     HAND_RULE_KINDS, handRuleDownloadNote, handRuleShapeErrors, handRuleStampKey, handRulesOf, stampHandRules,
@@ -142,6 +143,7 @@ import { placedTileKindDrift } from './mazeTileKinds.js';
 import { createLabPictures, drawRoomExtras } from './mazeLabExtras.js';
 import { removedCharactersText } from './mazeLabThings.js';
 import { HAZARD_TOOLS, HAZARD_TOOL_LABELS } from './mazeLabHazardTools.js';
+import { HAZARD_DIR_CHOICES, HAZARD_PATHS, MOVING_HAZARD_LABELS, MOVING_HAZARD_TOOL } from './mazeLabMovingHazardTool.js';
 import { drawEntryGates, drawLabFeatures, drawSelectedExit, featureCellsOf } from './mazeLabFeatureDraw.js';
 import {
     copyFiledSentence, copyInvalidSentence, copyLibraryOf, copyNotFiledSentence, copyOpenedHereSentence, derivedBannerOf, editableCopyPress, seedlingLinkLabel, viewOnlyKindOf,
@@ -1479,6 +1481,8 @@ export function main() {
         renderMechanismForm(box, feature.mechanism, current, applyHere);
         for (const h of HAZARD_TOOLS) box.appendChild(toolButton(h));
         renderHazardForm(box, feature.hazard, current, applyHere);
+        box.appendChild(toolButton(MOVING_HAZARD_TOOL));
+        renderMovingHazardForm(box, feature.movingHazard);
         renderRuleLockForm(ruleBox, feature.ruleLock, current, applyHere, alone, handRules);
     };
 
@@ -1683,6 +1687,15 @@ export function main() {
         itemField('pullItem', [{ value: null, label: '' }, ...itemChoicesOf(world, items)], value,
             (v) => { if (on) { if (v) apply(hazard.changeOp(current(), v)); } else { hazard.item = v; render(); } }, false, HAZARD_TOOL_LABELS.pullsWith);
         if (on) box.appendChild(el('span', null, HAZARD_TOOL_LABELS.pullHint));
+    };
+
+    /** ⛓ lab-moving-hazards — Moving hazard: the path the next click places, the way it goes, and what the lab's walk does not do. */
+    const renderMovingHazardForm = (box, tool) => {
+        if (tool.armed === null) return;
+        const { field } = formFields(box);
+        field('hazardPath', MOVING_HAZARD_LABELS.path, HAZARD_PATHS, tool.path, (p) => { tool.path = p; render(); });
+        if (tool.hasDir()) field('hazardGoes', MOVING_HAZARD_LABELS.goes, HAZARD_DIR_CHOICES, tool.dir, (d) => { tool.dir = d; });
+        box.appendChild(el('span', null, MOVING_HAZARD_LABELS.note));
     };
 
     /**
@@ -4448,11 +4461,12 @@ export function main() {
      * ⛓ FULL CHECK (S16): the hand-rule worker with `{ignoreStamps: true}` (the export has no clock). Its room's verdict is
      * STAMPED into the room (`stampHandRules`, ONE `replace-room`), so the export trusts it (`trustedStampOf`) while the
      * room is unchanged. ⛔ A room that changed while the check ran is not stamped (its key no longer matches).
+     * ⛓ lab-and-or-args: the room is stamped as the export reads it (`partsAsChildren`), or the export would never trust it.
      */
     const fullCheck = (room) => {
         if (handFull.has(room) || heldWorld || !setSession) return;
         const record = setSession.record();
-        const payload = handPayloadOf(room);
+        const payload = partsAsChildren(handPayloadOf(room));
         if (!payload) return;
         const key = handRuleStampKey(payload);
         const run = runHandRuleCheck(record, FULL_CHECK_OPTIONS, { workerUrl: HAND_WORKER_URL() });
@@ -4463,7 +4477,7 @@ export function main() {
             if (handFull.get(room) !== run || answer?.cancelled) return;
             handFull.delete(room);
             const verdict = answer?.error || answer?.refused ? null : roomVerdictOf(answer, room);
-            const now = handPayloadOf(room);
+            const now = partsAsChildren(handPayloadOf(room));
             if (answer?.error || answer?.refused) {
                 say(`⛔ Full check of room ${room}: ${answer.error ?? `the export refuses this set — ${answer.refused}`}`, true);
             } else if (!verdict || !now || handRuleStampKey(now) !== key) {

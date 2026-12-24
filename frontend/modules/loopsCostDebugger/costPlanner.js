@@ -23,6 +23,7 @@
  *   • **which substrate a region has** — `procgenPlayer.getRegionInfo`, the
  *     runtime's own answer. The shared core cannot ask; the write-by-class rule
  *     needs it.
+ *   • the **rules document** the open ways are read from (`_planAlongOpenWays`).
  *   • `getCostData()`, which applies **write-by-class** so the store receives
  *     exactly the block the pipeline would have embedded.
  *
@@ -32,6 +33,7 @@
 
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { foldTopology, NO_LEVELS } from '../loops/levelBlocks.js';
+import { planAlongOpenWays } from '../procgenCore/openWays.js';
 import {
   CostPlanner as SharedCostPlanner,
   topologyFromStaticData,
@@ -43,6 +45,7 @@ import {
   DEFAULT_LOCATION_COST,
   DEFAULT_REGION_XP_EFFECT,
 } from '../shared/procgen/loopCostGenerator.js';
+import { getLastRawJsonData } from '../stateManager/index.js';
 
 export class CostPlanner extends SharedCostPlanner {
   constructor({ stateManager, eventBus } = {}) {
@@ -129,6 +132,34 @@ export class CostPlanner extends SharedCostPlanner {
       } catch { /* one bad region must not lose the rest */ }
     }
     return out;
+  }
+
+  loadSphereLog(sphereLog) {
+    const result = super.loadSphereLog(sphereLog);
+    this._planAlongOpenWays();
+    return result;
+  }
+
+  reset() {
+    super.reset();
+    if (this._isLoaded) this._planAlongOpenWays();
+  }
+
+  /**
+   * Ways go only through exits that are open by then (`procgenCore/openWays.js`, ⚖ the maintainer 2026-12-24), as in
+   * `generateLoopCosts`' callers. On every load and reset, so a rules reload is picked up. Without a rules document for
+   * the player the plan ignores locks, and the log says so.
+   * @private
+   */
+  _planAlongOpenWays() {
+    const rules = this.stateManager?.rules ?? getLastRawJsonData()?.rawJsonData ?? null;
+    if (!rules?.regions?.[this._playerId]) {
+      delete this._beginEntry;
+      delete this._findPath;
+      console.warn(`[loopsCostDebugger] No rules document for player ${this._playerId}: costs are planned without asking which ways are open.`);
+      return;
+    }
+    planAlongOpenWays(this, { rules, playerId: this._playerId, sphereLog: this._sphereLog, keyOf: this._resolveLevels().poolKeyOf });
   }
 
   /**

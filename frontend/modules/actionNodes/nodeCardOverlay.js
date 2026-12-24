@@ -61,7 +61,8 @@ export function nodeCardView({ runtime, loopState = () => null, loopMode = () =>
     const { states, basis } = runtime.nodeStates({ running, queue, isDiscovered });
     return {
         loaded: true,
-        model: runtime.model,
+        model: runtime.toldModel?.() ?? runtime.model,
+        needKind: (id) => runtime.needKindOf?.(id) ?? null,
         payloads: runtime.payloads,
         states,
         basis,
@@ -71,6 +72,7 @@ export function nodeCardView({ runtime, loopState = () => null, loopMode = () =>
         completedBefore: (nodeId) => runtime.completedBeforeLoopOf?.(nodeId) ?? null,
         // AN-TIME-3: what led to its completions (the tag's record box).
         loopRecord: (nodeId) => runtime.loopRecordOf?.(nodeId) ?? null,
+        level: (nodeId) => runtime.priceLevelOf?.(nodeId) ?? null,
         // AN-HOURS-1: what the case keeps back of a node (a learnt box), for its window line.
         hidden: (nodeId) => runtime.hidden?.(nodeId) ?? null,
     };

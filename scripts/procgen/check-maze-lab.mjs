@@ -108,6 +108,7 @@ import { takeBoxLockOrExit } from './boxLock.js';
 import { argvHelp } from './argvHelp.js';
 import { HAZARD_TOOLS } from '../../frontend/modules/mazeRoom/mazeLabHazardTools.js';
 import { LAB_PALETTE_ENTRIES, MECHANISM_TOOLS } from '../../frontend/modules/mazeRoom/mazeLabMechanismTools.js';
+import { MOVING_HAZARD_TOOL } from '../../frontend/modules/mazeRoom/mazeLabMovingHazardTool.js';
 import { RULE_LOCK_TOOL } from '../../frontend/modules/mazeRoom/mazeLabRuleLockTools.js';
 import { arg } from './reference/lib.mjs';
 
@@ -2181,8 +2182,8 @@ try {
     // ⛓ F5 lab-maze-mechanisms (⚖ the maintainer 1f216e17 Q3): the older Button brush left the palette for the Button tool
     const mechanismTools = await page.$$eval('#labFeatureTools button', (bs) => bs.map((b) => b.dataset.feature));
     check(['block', 'flag'].every((t) => paletteTypes.includes(t)) && !paletteTypes.includes('button')
-        && [...MECHANISM_TOOLS, RULE_LOCK_TOOL, ...HAZARD_TOOLS].every((m) => mechanismTools.includes(m.kind)),
-    '⛓ the palette OFFERS block / flag and no longer the older button; the tool box offers Button, Door, One-sided lock, Lock with a rule, Arrow trap, Pulser, Place where blocks sink and Trap that pulls you in',
+        && [...MECHANISM_TOOLS, RULE_LOCK_TOOL, ...HAZARD_TOOLS, MOVING_HAZARD_TOOL].every((m) => mechanismTools.includes(m.kind)),
+    '⛓ the palette OFFERS block / flag and no longer the older button; the tool box offers Button, Door, One-sided lock, Lock with a rule, Arrow trap, Pulser, Place where blocks sink, Trap that pulls you in and Moving hazard',
     json({ paletteTypes, mechanismTools }));
     await page.click('#labPalette button[data-type="block"]');
     /**

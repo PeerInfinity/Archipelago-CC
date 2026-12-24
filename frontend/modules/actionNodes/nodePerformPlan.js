@@ -14,9 +14,9 @@
  *      requirement (`blocked`), the members still to clear (`not-reached`), the count (`done`), or "not discovered"
  *      (`undiscovered`, which names nothing about the node). A queue that already stops early is refused too: more
  *      entries after its stop would never run.
- *   2. the route: the free hops from where the queue ends (or the player stands) to the node, over exits whose TARGET
- *      is reached at the queue's end (`actionLoopBot.hopsBetween`, AN-3a's R8: the multi-entry rule, so the start gate
- *      never refuses one). From the loop start (`Menu`, not a node) the first hop is `Menu → start`.
+ *   2. the way in: from the loop start (`Menu`, not a node) the one step `Menu → start`. ⛓ No step leads from node to
+ *      node (⚖ the maintainer 2026-12-23, 94a2d9ae): a node is a subregion, and its action is performed from anywhere in the
+ *      region that holds it.
  *   3. the performances: `1`, or every one left (`limit − count`), CAPPED by what the end state allows — each
  *      performance must pass `whyNot` WITH mana (the pool after the ones before it, the XP-discounted price) and every
  *      requirement. The cap is reported (`capped: {by, text}`), never silent.
@@ -42,7 +42,6 @@ import {
     exitPriceOf, formatClock, formatPoolTime, moveBy, perform, priceOf, standsIn, waitOf, whyNot, whyNotMove,
 } from './actionModel.js';
 import { noOpenWayText } from './regionWords.js';
-import { hopsBetween } from './actionLoopBot.js';
 import { NODE_STATES, exitStateOf, nodeStateOf, queueEndState } from './nodeStates.js';
 import { NOT_NOW, SHOWN, maskWhy } from './knownHours.js';
 
@@ -142,19 +141,17 @@ export function planPerform(model, input, nodeId, { times = 1 } = {}) {
         s = perform(model, s, i, { costs });
         acts += 1;
     }
-    const routed = routeOfHops(model, input, state, [...way.moves.map((m) => m.exitId), nodeId]);
+    const routed = wayIn(model, input, node.name);
     if (!routed.ok) return refuse(PERFORM_REFUSALS.noRoute, routed.text);
     const wait = waits.reduce((a, b) => a + b, 0);
-    const hopCount = routed.legs.reduce((n, leg) => n + leg.length, 0);
-    const route = hopCount ? `${hopCount} hop(s), then ` : '';
     // AN-EXITS-1: each move by its exit's label (no new words: the labels are the data's, "Go to …" by default).
     const moveText = way.moves.map((m) => `${m.label}, then `).join('');
     const waitText = wait > 0 ? `waits ${amount(wait)} (opens ${formatClock(model, node.from)}), then ` : '';
     const text = capped
-        ? `${route}${moveText}${waitText}${node.name} ×${acts} of the ${wanted} left (stopped: ${capped.text})`
-        : `${route}${moveText}${waitText}${node.name} ×${acts}`;
+        ? `${moveText}${waitText}${node.name} ×${acts} of the ${wanted} left (stopped: ${capped.text})`
+        : `${moveText}${waitText}${node.name} ×${acts}`;
     return {
-        ok: true, nodeId, name: node.name, hops: routed.legs.flat(), legs: routed.legs, acts, wanted, capped, text, waits, wait,
+        ok: true, nodeId, name: node.name, hops: routed.hops, acts, wanted, capped, text, waits, wait,
         prices, ...(model.regioned ? way.view : {}),
     };
 }
@@ -194,34 +191,18 @@ function movesTo(model, state, region) {
 }
 
 /**
- * The free hops before each act of a plan (`targets`: the exit nodes of its moves, then the node), from where the
- * queue ends; `legs[k]` the hops to `targets[k]`. From the loop start (`Menu`, not a node) the first hop is
- * `Menu → start`. `{ok, legs}` or `{ok: false, text}`.
+ * The way into the world before a plan's acts: from the loop start (`Menu`, not a node) the one step `Menu → start`;
+ * from any node or exit node none, wherever it is: an action is performed from anywhere in its region. `{ok, hops}`,
+ * or `{ok: false, text}` when the queue ends (or the player stands) in a region that is neither.
  */
-function routeOfHops(model, input, state, targets) {
+export function wayIn(model, input, name) {
     const { at = null, startRegions = [] } = input ?? {};
-    const startNode = model.nodes[model.startIndex].id;
-    const isPlace = (id) => model.nodeIx.has(id) || !!model.exitIx?.has(id);
-    const legs = [];
-    let from = at;
-    let lead = [];
-    if (!isPlace(from) && from !== targets[0]) {
-        if (from === null || !startRegions.includes(from)) {
-            const t = targets[targets.length - 1];
-            const name = model.nodes[model.nodeIx.get(t)]?.name ?? model.exits?.[model.exitIx?.get(t)]?.label ?? t;
-            return { ok: false, text: `no route to ${name}: the queue ends in ${from ?? 'no region'}, not on a node` };
-        }
-        lead = [{ from, to: startNode, exit: `${from} -> ${startNode}` }];
-        from = startNode;
+    if (model.nodeIx.has(at) || model.exitIx?.has(at)) return { ok: true, hops: [] };
+    if (at === null || !startRegions.includes(at)) {
+        return { ok: false, text: `no route to ${name}: the queue ends in ${at ?? 'no region'}, not on a node` };
     }
-    for (const t of targets) {
-        const hops = hopsBetween(model, state, from, t);
-        if (!hops) return { ok: false, text: `no open route from ${from} to ${t}` };
-        legs.push([...lead, ...hops]);
-        lead = [];
-        from = t;
-    }
-    return { ok: true, legs };
+    const start = model.nodes[model.startIndex].id;
+    return { ok: true, hops: [{ from: at, to: start, exit: `${at} -> ${start}` }] };
 }
 
 /**
@@ -244,12 +225,11 @@ function planMove(model, input, exitId) {
     if (st.state === NODE_STATES.BLOCKED) return { ...refuse(PERFORM_REFUSALS.blocked, `${x.label}: ${st.unmet?.text ?? 'blocked'}`), ...way.view };
     const why = whyNotMove(model, way.state, e, { ignoreMana: !Number.isFinite(way.state.mana) });
     if (why) return { ...refuse(PERFORM_REFUSALS.blocked, `${x.label}: ${why.text}`), ...way.view };
-    const routed = routeOfHops(model, input, state, [...way.moves.map((m) => m.exitId), exitId]);
+    const routed = wayIn(model, input, x.label);
     if (!routed.ok) return refuse(PERFORM_REFUSALS.noRoute, routed.text);
-    const hopCount = routed.legs.reduce((n, leg) => n + leg.length, 0);
-    const text = `${hopCount ? `${hopCount} hop(s), then ` : ''}${way.moves.map((m) => `${m.label}, then `).join('')}${x.label}`;
+    const text = `${way.moves.map((m) => `${m.label}, then `).join('')}${x.label}`;
     return {
-        ok: true, nodeId: exitId, exitId, name: x.label, hops: routed.legs.flat(), legs: routed.legs, acts: 1, wanted: 1,
+        ok: true, nodeId: exitId, exitId, name: x.label, hops: routed.hops, acts: 1, wanted: 1,
         capped: null, text, waits: [0], wait: 0, prices: [exitPriceOf(model, e)], ...way.view,
     };
 }

@@ -18,6 +18,7 @@ import {
     LOOP_LOG_CAP, emptyLoopRecords, appendStep, recordCompletion, prefixOf, recordOf, prune, parseLoopRecords, prefixLines,
 } from './loopRecord.js';
 import { loopRecordView, nodeCardModel, NOT_RECORDED_TEXT } from './nodeCard.js';
+import { nodeCardView } from './nodeCardOverlay.js';
 import { actionNodesPanelModel } from './actionNodesPanel.js';
 import { ResourceLedger } from '../resourceChannels/resourceLedger.js';
 import { GameState } from '../gameState/state.js';
@@ -212,7 +213,7 @@ describe('the views: the card box and the panel read the runtime (pure == live)'
             'latest 2: wait 09:00–12:00 (3 h) | Watch the Ferry Come In 12:00–13:00',
         ]);
         expect(card.record).toEqual(loopRecordView(rt.model, rt.loopRecordOf(B), 1));
-        const panel = actionNodesPanelModel({ payload, runtime: rt, loopMode: true });
+        const panel = actionNodesPanelModel({ runtime: rt, view: nodeCardView({ runtime: rt }), loopMode: true });
         expect(panel.loopRecords[B]).toEqual(card.record);
         expect(panel.completedBefore.map(({ text, ...c }) => c)).toEqual(rt.completedBefore());
     });

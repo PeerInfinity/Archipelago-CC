@@ -117,13 +117,14 @@ When the host is the only reset authority, a bridge must never pin a resource in
 
 ### One loop-cost engine, one store — and the debugger is its inspector
 
-Four files deal with loop-mode costs, and only one of them is the model:
+Five files deal with loop-mode costs, and only one of them is the model:
 
 | File | Role |
 |---|---|
 | `frontend/modules/shared/procgen/loopCostPlanner.js` | The model. Pure and headless: simulates a playthrough over the sphere log, prices each region just in time from the mana left when the walk reaches it, prices explore at `DEFAULT_EXPLORE_MULTIPLIER` × the region's cost, then fills defaults for regions the log never reached. Reads a topology (`topologyFromRulesJson`), never a state manager. |
 | `frontend/modules/shared/procgen/loopCostGenerator.js` | The block producer (`generateLoopCosts`). Builds the topology, plans, and applies write-by-class. The pipeline calls it at compile time. |
 | `frontend/modules/loopsCostDebugger/costPlanner.js` | Driver and inspector. `CostPlanner` extends the shared planner and supplies the state manager, the player id (via `sphereState`) and each region's substrate (via `procgenPlayer.getRegionInfo`). The Loops panel's Generate Costs and the auto-generate on entering loop mode run it, and it stamps the same block the pipeline embeds. |
+| `frontend/modules/procgenCore/openWays.js` | Which ways a plan may take: only exits open with what is held by then. Every caller above plans through it ([Open ways](../modules/loopsCostDebugger.md#open-ways)). |
 | `frontend/modules/loops/costDataManager.js` | The runtime store the block is loaded into and the loop simulation reads from. A loaded block is also the loop-mode switch. |
 
 `scripts/procgen/check-loop-costs-one-model.mjs` asserts that the pipeline and runtime produce byte-equal blocks over real documents; it is a differential, so it stays green if both sides are wrong the same way. `loopCostGenerator.test.js` pins the numbers.

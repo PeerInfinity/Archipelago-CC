@@ -6,6 +6,7 @@
  * The layout reaches the Cellar from the Yard, so the Cellar's back-exit leads to the Yard and asks for the Red Key; whoever
  * came by the hatch need not hold it (it lies in the Shed). No exit of the source leads back.
  */
+import { openWaysFor } from '../procgenCore/openWays.js';
 import { createRng } from '../shared/rng.js';
 import { buildRulesJson, finalizeTopDown, layoutTopDown, realiseTopDownGen, sourceLocationsOf } from './procgenPipelineEngine.js';
 
@@ -61,6 +62,7 @@ export function compiled(source, layout, done, opts = {}) {
         sourceLocations: sourceLocationsOf(source, '1'),
         source,
         assumeBidirectional: true,
+        openWaysFor,
         ...(done.sphereTree ? { procgenMetadata: { driver: 'top-down-sphere', sphere_tree: done.sphereTree, sphere_plan: done.spherePlan } } : {}),
         ...opts,
     });

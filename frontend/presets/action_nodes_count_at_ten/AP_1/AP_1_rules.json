@@ -787,7 +787,9 @@
               "exitName": "six -> stage_manager",
               "targetRegion": "stage_manager"
             }
-          ]
+          ],
+          "region": "lantern",
+          "region_name": "the Lantern"
         }
       },
       "count_seven": {
@@ -840,7 +842,9 @@
             "from": 2,
             "until": 2
           },
-          "location": "Ask the treasurer to count the tin when she comes in"
+          "location": "Ask the treasurer to count the tin when she comes in",
+          "region": "lantern",
+          "region_name": "the Lantern"
         }
       },
       "ask_lighting_operator": {
@@ -886,7 +890,9 @@
           "shuts": [
             "watch"
           ],
-          "location": "Ask the lighting operator what he knows about the tin"
+          "location": "Ask the lighting operator what he knows about the tin",
+          "region": "lantern",
+          "region_name": "the Lantern"
         }
       },
       "count_again": {
@@ -937,7 +943,9 @@
           "shuts": [
             "watch"
           ],
-          "location": "Ask the treasurer to count the tin again, at eight"
+          "location": "Ask the treasurer to count the tin again, at eight",
+          "region": "lantern",
+          "region_name": "the Lantern"
         }
       },
       "watch_safe": {
@@ -975,7 +983,9 @@
             "from": 5,
             "until": 5
           },
-          "location": "Watch the box office at the interval, from behind the coat rail (1)"
+          "location": "Watch the box office at the interval, from behind the coat rail (1)",
+          "region": "lantern",
+          "region_name": "the Lantern"
         }
       },
       "watch_warned": {
@@ -1013,7 +1023,9 @@
             "from": 5,
             "until": 5
           },
-          "location": "Watch the box office at the interval, from behind the coat rail (2)"
+          "location": "Watch the box office at the interval, from behind the coat rail (2)",
+          "region": "lantern",
+          "region_name": "the Lantern"
         }
       },
       "watch": {
@@ -1061,7 +1073,9 @@
             "from": 5,
             "until": 5
           },
-          "location": "Watch the box office at the interval, from behind the coat rail (3)"
+          "location": "Watch the box office at the interval, from behind the coat rail (3)",
+          "region": "lantern",
+          "region_name": "the Lantern"
         }
       },
       "found": {
@@ -1118,7 +1132,9 @@
             "from": 6,
             "until": 7
           },
-          "location": "Bring the treasurer to the lighting box (1)"
+          "location": "Bring the treasurer to the lighting box (1)",
+          "region": "lantern",
+          "region_name": "the Lantern"
         }
       },
       "found_locked": {
@@ -1168,7 +1184,9 @@
             "from": 6,
             "until": 7
           },
-          "location": "Bring the treasurer to the lighting box (2)"
+          "location": "Bring the treasurer to the lighting box (2)",
+          "region": "lantern",
+          "region_name": "the Lantern"
         }
       },
       "treasurer_no": {
@@ -1211,7 +1229,9 @@
             "from": 6,
             "until": 7
           },
-          "location": "Bring the treasurer to the lighting box (3)"
+          "location": "Bring the treasurer to the lighting box (3)",
+          "region": "lantern",
+          "region_name": "the Lantern"
         }
       },
       "stage_manager": {
@@ -1259,7 +1279,9 @@
             "from": 0,
             "until": 1
           },
-          "location": "Ask the stage manager for the spare key to the lighting box"
+          "location": "Ask the stage manager for the spare key to the lighting box",
+          "region": "lantern",
+          "region_name": "the Lantern"
         }
       },
       "Case": {
@@ -1481,6 +1503,15 @@
       "pool": {
         "name": "Time",
         "unit": "h"
+      },
+      "regions": {
+        "lantern": {
+          "name": "the Lantern"
+        }
+      },
+      "travel": {
+        "start": "lantern",
+        "exits": []
       },
       "mystery": {
         "present": {

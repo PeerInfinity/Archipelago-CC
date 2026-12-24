@@ -421,7 +421,9 @@
               "exitName": "monday -> chandler",
               "targetRegion": "chandler"
             }
-          ]
+          ],
+          "region": "saltby",
+          "region_name": "Saltby"
         }
       },
       "office": {
@@ -455,7 +457,9 @@
               "reverse": true
             }
           ],
-          "location": "Look over the harbour office"
+          "location": "Look over the harbour office",
+          "region": "saltby",
+          "region_name": "Saltby"
         }
       },
       "inn": {
@@ -494,7 +498,9 @@
               "reverse": true
             }
           ],
-          "location": "Ask at the Ship inn"
+          "location": "Ask at the Ship inn",
+          "region": "saltby",
+          "region_name": "Saltby"
         }
       },
       "watch": {
@@ -533,7 +539,9 @@
               "reverse": true
             }
           ],
-          "location": "Wake the night watchman at the ropewalk"
+          "location": "Wake the night watchman at the ropewalk",
+          "region": "saltby",
+          "region_name": "Saltby"
         }
       },
       "pilot": {
@@ -572,7 +580,9 @@
               "reverse": true
             }
           ],
-          "location": "Ask the pilot about his key"
+          "location": "Ask the pilot about his key",
+          "region": "saltby",
+          "region_name": "Saltby"
         }
       },
       "chandler": {
@@ -611,7 +621,9 @@
               "reverse": true
             }
           ],
-          "location": "Call on the chandler at his shop"
+          "location": "Call on the chandler at his shop",
+          "region": "saltby",
+          "region_name": "Saltby"
         }
       },
       "Case": {
@@ -739,6 +751,15 @@
       "pool": {
         "name": "Time",
         "unit": "h"
+      },
+      "regions": {
+        "saltby": {
+          "name": "Saltby"
+        }
+      },
+      "travel": {
+        "start": "saltby",
+        "exits": []
       }
     }
   },

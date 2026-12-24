@@ -11,7 +11,8 @@
  * completed before · loop 1 ▸ ← AN-TIME-2: first performed in an EARLIER loop (⚖ Q6: a "loop N" tag, not grey);
  *                               AN-TIME-3: a role=button tag opening what led to it (`.an-card__loop-record`, height capped)
  * available 12:00–13:00       ← AN-TIME-2, a windowed world only: the node's window ("any time" without one)
- * 5 mana                      ← the live price (region-XP discounted), in the world's pool name ("1 h")
+ * 5 mana            Level 1   ← the live price (region-XP discounted), in the world's pool name ("1 h"); the action's own
+ *                               level (⚖ the maintainer 2026-12-23), only where a level changes its price
  * click: waits 1 h (opens 12:00), then 1 h   ← AN-TIME-2: what a click queues when the node is early
  * needs  –                    ← minimums; the unmet line is marked when the node is blocked
  * gives  Gold +3
@@ -44,6 +45,7 @@ import { NODE_STATES } from './nodeStates.js';
 import { formatClock, poolAmountOf, poolNameOf, unitAmountOf } from './actionModel.js';
 import { prefixLines } from './loopRecord.js';
 import { NOT_NOW, SHOWN } from './knownHours.js';
+import { needKindText } from './mysteryNames.js';
 
 /** The "completed before" marker's text (AN-TIME-2, ⚖ the maintainer's Q6: a tag naming the loop, not a grey card). */
 export const completedBeforeText = (loop) => `completed before · loop ${loop}`;
@@ -159,16 +161,18 @@ export function cardVisibility(model, nodeId, isDiscovered) {
  * @param {number|null} [input.completedBefore]  the earlier loop this node was first performed in, or null
  * @param {object|null} [input.loopRecord]  AN-TIME-3: `runtime.loopRecordOf(nodeId)`
  * @param {boolean} [input.recordOpen]      AN-TIME-3: the record box is open
+ * @param {number|null} [input.level]       the node's level where it changes the price (`runtime.priceLevelOf`), or null
  * @param {{window: boolean, after: boolean}} [input.hidden]  AN-HOURS-1: what the case keeps back (knownHours.js): a
  *   hidden window draws no window line and no click wait; its "not now" marks no line
  * @returns {object|null} null: not drawn
  */
 export function nodeCardModel({ payload, state, visibility = 'shown', checked = false, message = null, model = null,
-    completedBefore = null, loopRecord = null, recordOpen = false, hidden = SHOWN }) {
+    completedBefore = null, loopRecord = null, recordOpen = false, level = null, hidden = SHOWN, needKind = null }) {
     if (!payload || !state || visibility === 'hidden') return null;
     const nodeId = payload.node_id;
     if (visibility === 'placeholder' || state.state === NODE_STATES.UNDISCOVERED) {
-        return { nodeId, placeholder: true, state: NODE_STATES.UNDISCOVERED, title: PLACEHOLDER_TEXT };
+        // AN-REVEAL-1: in a mystery, the kind of thing missing (never which one).
+        return { nodeId, placeholder: true, state: NODE_STATES.UNDISCOVERED, title: [PLACEHOLDER_TEXT, needKindText(needKind)].filter(Boolean).join(' ') };
     }
     const isStart = payload.kind === 'start';
     // AN-EXITS-1: an exit node — a move: its label, its cost; no count, window, needs or gives.
@@ -202,6 +206,7 @@ export function nodeCardModel({ payload, state, visibility = 'shown', checked = 
         repeatable: payload.limit > 1,
         message: message ?? null,
         mana: isStart ? null : (model ? poolAmountOf(model, state.price) : `${manaText(state.price)} mana`),
+        level: isStart || level === null ? null : `Level ${level}`,
         needs: needsOf(payload),
         gives: givesOf(payload, model),
         // The unmet line: a requirement marks `needs`; a resource that would go below 0 marks `gives`; mana marks `mana`;
@@ -287,7 +292,15 @@ export function updateNodeCard(el, card, { onPerformAll = null, onToggleRecord =
         return e;
     };
     if (card.window) el.appendChild(mark('window', line(doc, 'an-card__window', card.window)));
-    if (card.mana) el.appendChild(mark('mana', line(doc, 'an-card__mana', card.mana)));
+    if (card.mana) {
+        const price = mark('mana', line(doc, 'an-card__mana', card.mana));
+        if (card.level) {
+            const row = line(doc, 'an-card__price', '');
+            row.style.cssText = 'display:flex;justify-content:space-between;gap:4px;';
+            row.append(price, line(doc, 'an-card__level', card.level));
+            el.appendChild(row);
+        } else el.appendChild(price);
+    }
     el.appendChild(mark('needs', line(doc, 'an-card__needs', `needs  ${card.needs}`)));
     el.appendChild(mark('gives', line(doc, 'an-card__gives', `gives  ${card.gives}`)));
     if (card.click) el.appendChild(line(doc, 'an-card__click', card.click));
@@ -420,7 +433,9 @@ export function createNodeCardProvider({ getView, getStamp = () => null, documen
             completedBefore: v.completedBefore?.(nodeId) ?? null,
             loopRecord: openRecords.has(nodeId) ? (v.loopRecord?.(nodeId) ?? null) : null,
             recordOpen: openRecords.has(nodeId),
+            level: v.level?.(nodeId) ?? null,
             hidden: v.hidden?.(nodeId) ?? SHOWN,
+            needKind: v.needKind?.(nodeId) ?? null,
         });
     };
     const toggleRecord = (nodeId) => {

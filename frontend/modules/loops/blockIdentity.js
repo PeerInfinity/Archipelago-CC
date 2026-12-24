@@ -177,19 +177,21 @@ export function resolveQueueBlocks(actionQueue, levels = null) {
 /**
  * `resolveQueueBlocks` for a world with levels (`levelBlocks.js`). A level's visit goes on while the path stays in the level
  * and is numbered per level; a move between two parts is an entry inside it. Every other block is keyed as above.
+ * An entry that leaves the region (`endsBlock`) ends the visit: the next entry there begins another one.
  * A level's visit also carries `anchors`: where in the path each of its parts was entered (`{region, instance}`).
  */
-function resolveLevelBlocks(actionQueue, { groups, keyOf }) {
+function resolveLevelBlocks(actionQueue, { groups, keyOf, endsBlock }) {
   const visits = [];
   const byKey = new Map();
   const count = new Map();
   const indexToBlock = new Map();
   let current = null;
+  const ended = new Set(); // the levels whose last visit an entry of theirs has ended
   const open = (region, instance, enteredVia = null) => {
     const name = keyOf(region);
     const level = groups.has(name);
-    if (level && current?.name === name) return current;
-    const n = level ? (enteredVia || !count.has(name) ? (count.get(name) ?? 0) + 1 : count.get(name)) : instance;
+    if (level && current?.name === name && !ended.has(name)) return current;
+    const n = level ? (enteredVia || ended.has(name) || !count.has(name) ? (count.get(name) ?? 0) + 1 : count.get(name)) : instance;
     const key = blockKeyOf(name, n);
     let visit = byKey.get(key);
     if (!visit) {
@@ -197,6 +199,7 @@ function resolveLevelBlocks(actionQueue, { groups, keyOf }) {
       byKey.set(key, visit);
       visits.push(visit);
       if (level) count.set(name, n);
+      ended.delete(name);
     }
     return visit;
   };
@@ -209,6 +212,7 @@ function resolveLevelBlocks(actionQueue, { groups, keyOf }) {
     visit.actions.push({ pathEntry, index, instanceNumber: instance });
     indexToBlock.set(index, { region: visit.name, instance: visit.instance, key: visit.key });
     current = visit;
+    if (!isMove && endsBlock(pathEntry)) ended.add(visit.name);
     if (!isMove) return;
     current = open(pathEntry.destinationRegion, instance, { sourceRegion: pathEntry.sourceRegion, exitUsed: pathEntry.exitUsed ?? null });
     current.anchors?.push({ region: pathEntry.destinationRegion, instance });

@@ -1,6 +1,7 @@
 // REMOVED: import eventBus from '../../app/core/eventBus.js';
 
 // REMOVED: import stateManagerSingleton from '../stateManager/stateManagerSingleton.js';
+import { isExitHeld, isLocationHeld, isRegionHeld } from './nameGate.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -39,6 +40,9 @@ export class DiscoveryState {
     // to discover: initialize() then marks every region, location and exit
     // discovered, so Loops can plan anywhere (set by the discovery module).
     this.allDiscovered = false;
+
+    // AN-REVEAL-1: discoveries the world's name gate (nameGate.js) refused, asked again by `retryRefused`.
+    this.refused = new Map();
 
     log('info', '[DiscoveryState] Constructed');
   }
@@ -127,7 +131,7 @@ export class DiscoveryState {
           if (region.exits) {
             const regionExits = this.discoveredExits.get(regionName);
             region.exits.forEach((exit) => {
-              if (!regionExits.has(exit.name)) {
+              if (!regionExits.has(exit.name) && !isExitHeld(regionName, exit.name)) {
                 regionExits.add(exit.name);
               }
             });
@@ -137,7 +141,7 @@ export class DiscoveryState {
           // Discover all locations in start regions (fully explored)
           if (region.locations) {
             region.locations.forEach((location) => {
-              if (location.name && !this.discoveredLocations.has(location.name)) {
+              if (location.name && !this.discoveredLocations.has(location.name) && !isLocationHeld(location.name)) {
                 this.discoveredLocations.add(location.name);
               }
             });
@@ -203,10 +207,25 @@ export class DiscoveryState {
     );
   }
 
+  /** Remember a discovery the name gate refused, to be asked again (`retryRefused`). Always false. */
+  _refuse(method, ...args) {
+    this.refused.set(JSON.stringify([method, ...args]), [method, args]);
+    return false;
+  }
+
+  /** Make every refused discovery again: what the gate lets go now is discovered, the rest is refused again. */
+  retryRefused() {
+    const asked = [...this.refused.values()];
+    this.refused.clear();
+    for (const [method, args] of asked) this[method](...args);
+  }
+
   // --- Discovery Action Methods ---
+  // Each asks the name gate first (nameGate.js): what the world holds back is not discovered, whoever asks.
 
   discoverRegion(regionName) {
     if (!this.eventBus) return false; // Need eventBus to publish
+    if (isRegionHeld(regionName)) return this._refuse('discoverRegion', regionName);
     if (!this.discoveredRegions.has(regionName)) {
       this.discoveredRegions.add(regionName);
       log('info', `[DiscoveryState] Discovered Region: ${regionName}`);
@@ -225,6 +244,7 @@ export class DiscoveryState {
 
   discoverLocation(locationName) {
     if (!this.eventBus) return false;
+    if (isLocationHeld(locationName)) return this._refuse('discoverLocation', locationName);
     if (!this.discoveredLocations.has(locationName)) {
       this.discoveredLocations.add(locationName);
       log('info', `[DiscoveryState] Discovered Location: ${locationName}`);
@@ -237,6 +257,7 @@ export class DiscoveryState {
 
   discoverExit(regionName, exitName) {
     if (!this.eventBus) return false;
+    if (isRegionHeld(regionName) || isExitHeld(regionName, exitName)) return this._refuse('discoverExit', regionName, exitName);
     // Ensure the region itself is discovered first
     this.discoverRegion(regionName); // This uses eventBus internally
 
@@ -315,6 +336,7 @@ export class DiscoveryState {
     this.discoveredRegions = new Set();
     this.discoveredLocations = new Set();
     this.discoveredExits = new Map();
+    this.refused = new Map();
 
     // Re-initialize with start regions
     this.initialize();
@@ -406,7 +428,7 @@ export class DiscoveryState {
       return false;
     } else {
       this.discoverRegion(regionName);
-      return true;
+      return this.isRegionDiscovered(regionName);
     }
   }
 
@@ -421,7 +443,7 @@ export class DiscoveryState {
       return false;
     } else {
       this.discoverLocation(locationName);
-      return true;
+      return this.isLocationDiscovered(locationName);
     }
   }
 
@@ -437,7 +459,7 @@ export class DiscoveryState {
       return false;
     } else {
       this.discoverExit(regionName, exitName);
-      return true;
+      return this.isExitDiscovered(regionName, exitName);
     }
   }
 

@@ -300,7 +300,7 @@ describe('the turn count starts at 0, so the first report is no wait and the fir
     it('after a new loop at the start, whatever the old loop had counted', () => {
         panel._visualizer._state.turn = 5;
         panel._onVisualizerChange();
-        const turns = vi.spyOn(panel, '_tickAndCheckHazards');
+        const turns = vi.spyOn(panel, '_advanceWalkedEntry'); // a turn ticks off a row of the queue
         loops.restartFromStart();
         panel._loopsDrivenAction = { type: 'regionMove', sourceRegion: 'S', destinationRegion: 'A' };
         panel._onVisualizerChange();

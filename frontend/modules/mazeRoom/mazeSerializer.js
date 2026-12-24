@@ -166,6 +166,21 @@ export function tileKindsList(world) {
     }).sort((a, b) => (a.y - b.y) || (a.x - b.x));
 }
 
+/**
+ * A world's moving hazards as the payload writes them, or null when there are none. Each entry is the IMMUTABLE shape:
+ * the runtime starts phase at 0 in deserializeMazeWorld, so phase and any other mutable runtime state are left out
+ * (the strip-progress-on-save convention).
+ */
+export function hazardsList(world) {
+    if (!Array.isArray(world?.hazards) || world.hazards.length === 0) return null;
+    return world.hazards.map((h) => ({
+        shape: h.shape,
+        length: h.length,
+        tiles: h.tiles.map((t) => ({ x: t.x, y: t.y })),
+        cycleLength: h.cycleLength,
+    }));
+}
+
 /** ⛓ CONTENT SETS S2 — the kinds of thing a maze region may hold (`mazeThings.js`; each a maze content role). */
 export const MAZE_THING_KINDS = Object.freeze(['character', 'object', 'info']);
 
@@ -636,18 +651,7 @@ export function serializeMazeWorld(world, extractedRules, baseObstacleLib = DEFA
     // ignores it when manaEnabled is off.
     const longestShortestPath = world.loopModeMana ? longestWayToExitOrCheck(world) : computeLongestShortestPath(world);
 
-    // Hazards (Phase 2). Each entry is the IMMUTABLE shape — the
-    // runtime initializes phase to 0 in deserializeMazeWorld. Stored
-    // entries strip phase + any other mutable runtime state per the
-    // strip-progress-on-save convention.
-    const hazardsOut = Array.isArray(world.hazards) && world.hazards.length > 0
-        ? world.hazards.map((h) => ({
-            shape: h.shape,
-            length: h.length,
-            tiles: h.tiles.map((t) => ({ x: t.x, y: t.y })),
-            cycleLength: h.cycleLength,
-        }))
-        : null;
+    const hazardsOut = hazardsList(world);
 
     // Cross-game consumable tiles (X1). Both overlays serialize as
     // position-keyed arrays and are OMITTED ENTIRELY when empty — the
