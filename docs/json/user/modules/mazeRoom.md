@@ -118,7 +118,7 @@ The NES screen is at the top of the panel. Under it are three sections you can f
 - **In Loop mode** a step costs the same mana as in the JS view, whoever makes it: you, a Bot block of the Loops queue or the Playback Bot. In some mazes your own steps cost mana with Loop mode off too, as in the JS view. When the mana runs out, a new loop begins and the NES game jumps to the start room.
   - Pressing A with nothing marked is a wait, and a wait costs a step.
   - Load state does not give back the mana you spent since you saved.
-  - With Loop mode off, a check you step onto with your last mana is not given, as in the JS view, unless it is in the start room. The NES game restarts then, and you can collect the check on a later visit.
+  - With Loop mode off, a check you step onto with your last mana is not given, as in the JS view, unless it is in the start room. On an ordinary tile the NES game restarts then. You can collect the check on a later visit.
   - When your last mana goes on a step into the next part of a level, you see that part for a moment before you are at the start.
   - If the NES game does not answer or did not start, a Bot block stops the queue, and the line in the Loops panel says which button to press.
   - A maze with mana pickups is not built as an NES game; it plays in the JS view.
