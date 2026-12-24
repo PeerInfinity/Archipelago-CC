@@ -580,6 +580,20 @@ describe.each([['in Loop mode only (`loopModeMana`)', true], ['in both modes', f
         await settle(20000);
         expect([of('loops:substrateActionCompleted'), count('loops:actionRefused'), count('loopState:botWalkFailed'), at()]).toEqual([[{ completed: false }], 0, 0, '1,2']);
     });
+
+    it('the same after a walk the NES game did not answer: the older failure is not given as the reason', async () => {
+        nes.silent = true;
+        await enter('S');
+        startQueue();
+        await settle(20000);
+        stopped(NO_ANSWER);
+        nes.silent = false;
+        Object.assign(nes.views[0].rom, { ready: true, next: Array(99).fill('refused') });
+        startQueue();
+        await settle(20000);
+        expect(p._visualizer.getState().log.some((e) => e.reason === 'noAnswer')).toBe(true); // the walker still has the older line
+        expect([of('loops:substrateActionCompleted'), count('loops:actionRefused'), count('loopState:botWalkFailed'), at()]).toEqual([[{ completed: false }], 0, 0, '1,2']);
+    });
 });
 
 describe('the view changes in the middle of a walk (⚖ the maintainer 2026-12-22: it goes on in the new view)', () => {

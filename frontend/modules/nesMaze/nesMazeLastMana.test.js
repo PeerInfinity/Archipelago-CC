@@ -2,8 +2,8 @@
  * nes-maze-rom S24 (⚖ the maintainer 2026-12-23 105c8f91): the step that takes the last mana, in the NES view and in the JS view: the same
  * step, the same check still given, the same exit or crossing lost, the same new loop. The walks of `loopModeRig.testkit.js`.
  *
- * Mutants, each red here: a move told although its step began a new loop; the walk kept after a new loop; the walker's list of done
- * checks marked for a step by hand.
+ * Mutants, each red here: a move told although its step began a new loop; the walker's list of done checks marked for a step by
+ * hand. (That a new loop ends the old loop's walk: mazeNewLoop.test.js.)
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { both, byHand, byQueue, closeRigs, HAND, ON, paid, plain, QUEUES, seq } from './loopModeRig.testkit.js';
