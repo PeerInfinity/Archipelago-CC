@@ -1603,6 +1603,12 @@
             "_comment": "lab-moving-hazards (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). The tool 'Moving hazard' places one on two free tiles, a wall on its path is refused, CLOSE; in the Maze Room panel each key press moves it and Reset Player leaves it where it is; Erase takes it out through the same door. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-erased-stays-erased",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-erased-stays-erased (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). A block and a one-sided lock are placed, CLOSE; the only block is erased and a wall put in its place, CLOSE; the only lock is erased and the wall taken away, CLOSE. After each the room played is as it was left. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-pull-tool",
             "enabled": true,
             "category": "Lab sets: maze",
