@@ -3253,7 +3253,8 @@ export class MazeRoomUI {
         // recording, or a test — is unaffected: absent fields answer `null`.
         if (this._refuseReplayPreconditions(recording) !== null) { onStopped?.(); return false; }
         this._stopReplay();
-        const replay = { onStopped };
+        // `noExit`: the queue ends with this visit, and the visit has no way out: its last step takes no exit (`_executeMoveAction`).
+        const replay = { onStopped, noExit: staysInside && !recording?.departureExitId };
         this._loopsReplay = replay;
         const onReplayComplete = () => {
             // The last step took the player out: the region load or the region change has ended this replay (`_stopReplay`).
@@ -3268,8 +3269,6 @@ export class MazeRoomUI {
         // A recording is run-length COMPRESSED (`loops: n`); the live
         // queue is one entry per turn, so expand before adding.
         this._appendEntries(expandEntries(actions), this._loopsReplayEntries);
-        // The queue ends with this visit, and the visit has no way out: its last step takes no exit (`_executeMoveAction`).
-        replay.noExitAt = staysInside && !recording?.departureExitId ? this._mazeQueue.length - 1 : null;
         if (instant) {
             // Instant (M3): the whole recording in this frame, by `stepOne` (which runs the executor; `drainPending`
             // would only move the cursor).
@@ -5652,8 +5651,7 @@ export class MazeRoomUI {
             const askExit = exit ? this._exitGate() : null;
             // The last step of such a visit, over the line and onto an exit: the player stays before it, and
             // `_executeCrossAction` tells the crossing.
-            if (replayed && next !== null && this._loopsReplay?.noExitAt === this._mazeQueue.cursor
-                && this._exitTakenBy(oldPos, next.player_pos)) return null;
+            if (replayed && next !== null && this._loopsReplay?.noExit && this._exitTakenBy(oldPos, next.player_pos)) return null;
             if (askExit) {
                 const { world, state } = this;
                 beforeExit?.();

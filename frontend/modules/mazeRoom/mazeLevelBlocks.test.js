@@ -372,6 +372,29 @@ describe('a queue that ends with the step over the line, on Record', () => {
         worlds.A = worlds.A2 = w;
     };
 
+    it('its last step leads onto an exit, and the queue is made longer while it is played: the rest by hand', () => {
+        exitOnTheLine();
+        record([LINE], () => { keys('ArrowUp', 1); east(4); });
+        ls.stopProcessing();
+        ls._resetLoop();
+        run(50);
+        gs.setPath([]);
+        gs.setCurrentRegion('C');
+        queue('playback', LINE);
+        ls.startProcessing();
+        run(300);
+        east(7);
+        for (let i = 0; i < 500 && p.state.player_pos.x < 3; i++) run(20);
+        expect([at(), p._loopsReplay !== null]).toEqual(['A 3,1', true]); // under way
+        gs.updatePath('B', 'to B', 'A2');
+        run(9000);
+        expect([at(), done(), ls.livePlayRegion(), ls._queuePausedUntilReset]).toEqual(['A2 4,1', '110', 'A2', false]);
+        expect(ls.stoppedPlayback()).toMatchObject({ region: 'L', instance: 1 });
+        east(1);
+        run(500);
+        expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '111', false]);
+    });
+
     it('the visit is saved once, up to that step, with no way out, and the block goes to Playback', () => {
         record([LINE]);
         expect(saved()).toEqual(['auto: to A→?: E3, over E']);
@@ -417,6 +440,21 @@ describe('a queue that ends with the step over the line, on Record', () => {
             instant(on);
             again('playback', LINE);
             expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '11', false]);
+        });
+
+        it('its last step leads onto an exit, and the queue ends with a check behind the line: the rest by hand', () => {
+            exitOnTheLine();
+            worlds.A.itemLocationNames = new Map([['6,2', 'chest']]);
+            worlds.A.items.set('6,2', 'gem');
+            record([LINE], () => { keys('ArrowUp', 1); east(4); });
+            instant(on);
+            again('playback', LINE, 'check');
+            expect([at(), done(), ls.livePlayRegion(), ls._queuePausedUntilReset]).toEqual(['A2 4,1', '110', 'A2', false]);
+            expect(ls.stoppedPlayback()).toMatchObject({ region: 'L', instance: 1 });
+            keys('ArrowDown', 1);
+            east(2);
+            run(500);
+            expect([made.has('chest'), done(), ls._queuePausedUntilReset]).toEqual([true, '111', false]);
         });
 
         for (const [who, play] of Object.entries({
