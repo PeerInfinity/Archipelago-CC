@@ -73,7 +73,7 @@ async function samples(name) {
 
 describe('CRUSHERJAM — the key', () => {
     it('ships ON, before `placedGrenadeLeavesCount`, with its env name in the solver channel (sorted, unique)', () => {
-        expect(CONTACT_FIDELITY_KEYS.at(-3)).toBe('crusherJamAware');
+        expect(CONTACT_FIDELITY_KEYS.at(-4)).toBe('crusherJamAware');
         if (!ENV_SET) expect(CONTACT_FIDELITY.crusherJamAware).toBe(true);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_CRUSHER_JAM_AWARE');
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
