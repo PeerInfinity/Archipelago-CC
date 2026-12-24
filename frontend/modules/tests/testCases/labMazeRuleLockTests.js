@@ -58,6 +58,9 @@ const testRoomPage = (tc) => inRoomPage(tc, async ({ lab, at, said, level, thing
 
   // ── the lists ──
   tc.assertEqual('the lists start with what the brushes place', JSON.stringify(['door_red', 'victory']), JSON.stringify([form.places('obstacle').value, form.places('item').value]));
+  // ⛓ lab-small-things (⚖ the maintainer 2026-12-24): the lists show the name with the id. ⛔ MUTANT: `placesChoices` labels with the id alone.
+  const shown = (type) => form.places(type).selectedOptions[0].textContent;
+  tc.assertEqual('…and show its name, with the id in brackets', JSON.stringify(['Red Door (door_red)', 'Victory (victory)']), JSON.stringify([shown('obstacle'), shown('item')]));
   const list = form.places('obstacle');
   form.choose(list, 'door_blue');
   form.brush('obstacle').click();

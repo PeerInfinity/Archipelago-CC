@@ -4,10 +4,14 @@
  * `CanReachRegion` read from the start-anchored fixed point.
  */
 
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
+import { restartTargetFor } from '../../frontend/modules/procgenCore/restartRoute.js';
+import { goalItemOf, priceOrdering, rowsOfSphereLog, walkGraphOf } from './routeOrders.js';
 import {
-    chainBound, countedPoolOf, deriveLegs, eventCrossingsOnPath, eventPrerequisites, eventsBrokenOnPath, gameStateEventsOf, keyItemsOf, makeRuleHolds,
+    chainBound, countedPoolOf, deriveLegs, eventCrossingsOnPath, eventPrerequisites, eventsBrokenOnPath, gameStateEventsOf, keyItemsOf, makeRuleHolds, namedItemsOf,
     pickupsThrough, regionPath, ROUTE_MODES, routeOnlyRows, stagedPersistence,
 } from './surveyRoute.js';
 
@@ -698,5 +702,48 @@ describe('obstacle events in the leg walk', () => {
             .toEqual([[], [ROCK]]);
         expect(() => stagedPersistence({ legs, credits: [{ leg: 0, at: 0, event: { eventId: 'flag:L0:9' } }],
             levelOfRegion })).toThrow(/flag:L0:9.*no obstacle \{level, tag\}/);
+    });
+});
+
+describe('namedItemsOf — every item a rule names, whatever the rule kind', () => {
+    const base = new URL('../../frontend/presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_', import.meta.url);
+    const rules = JSON.parse(readFileSync(new URL(`${base}rules.json`), 'utf8'));
+    const { regions } = walkGraphOf(rules);
+
+    /** An independent raw scan: item name → the kinds of the rules that name it. */
+    const kindsOf = () => {
+        const out = new Map();
+        const walk = (r) => {
+            if (!r || typeof r !== 'object') return;
+            const a = r.args ?? {};
+            for (const n of [a.item_name, ...(a.item_names ?? []), ...Object.keys(a.item_counts ?? {})]) {
+                if (typeof n === 'string') out.set(n, (out.get(n) ?? new Set()).add(r.rule));
+            }
+            Object.values(r).forEach(walk);
+        };
+        for (const reg of Object.values(regions)) {
+            for (const x of [...reg.exits ?? [], ...reg.locations ?? []]) walk(x.access_rule);
+        }
+        return out;
+    };
+
+    it('holds the names only HasAny / HasAll / count rules carry (the exported Seedling world)', () => {
+        const kinds = kindsOf();
+        const withoutHas = [...kinds].filter(([, k]) => !k.has('Has')).map(([n]) => n);
+        const onlyCounted = [...kinds].filter(([, k]) => [...k].every((x) => /Counts?$/.test(x))).map(([n]) => n);
+        expect(withoutHas.length).toBeGreaterThan(onlyCounted.length);
+        expect(onlyCounted.length).toBeGreaterThan(0);
+        expect([...namedItemsOf(regions)].sort()).toEqual([...kinds.keys()].sort());
+    });
+
+    it('so the listed order of that world has a route', () => {
+        const log = readFileSync(new URL(`${base}sphere_log.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+        const priced = priceOrdering({
+            regions, ruleHolds: makeRuleHolds(rules), start: restartTargetFor(rules, '1'), ordering: 'listed',
+            rows: rowsOfSphereLog(log, regions, '1', goalItemOf(rules)), restart: true, restartPenalty: Infinity,
+        });
+        expect(restartTargetFor(rules, '1')).toBeTruthy();
+        expect(priced.error).toBeUndefined();
+        expect(priced.metrics.legs).toBeGreaterThan(0);
     });
 });

@@ -124,7 +124,7 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
         || !!process.env.SEEDLING_BAIT_PARKED_TAIL
         || !!process.env.SEEDLING_CORPSE_BUMP_REST_READ || !!process.env.SEEDLING_SPINNER_ROSTER_GONE
         || !!process.env.SEEDLING_PULSER_FORECAST_PULSE
-        || !!process.env.SEEDLING_CRUSHER_JAM_AWARE || !!process.env.SEEDLING_PLACED_GRENADE_LEAVES_COUNT)('the shipped defaults: all three ON', () => {
+        || !!process.env.SEEDLING_CRUSHER_JAM_AWARE || !!process.env.SEEDLING_PLACED_GRENADE_LEAVES_COUNT || !!process.env.SEEDLING_FALL_HOLDS_HIT_TIMER)('the shipped defaults: all three ON', () => {
         // ⛓ fidelity BOBSOLDIER: W4 `bobSoldierLive` ships ON as well; W5 `chaserPointExact` was retired as a switch at
         // the wave-8 harvest (its OFF arm was a second `Point.length` spelling — the one-spelling law).
         // ⛓ fidelity WALLFLYER: W6 `wallFlyerKill` and W7 `wallFlyerShieldBump` ship ON (nothing committed moved).
@@ -478,7 +478,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity CRUSHERJAM (wave 76): a crusher charge jammed by a pinned Solid is not a trigger — ON since the reprobe + jam flip.
             crusherJamAware: true,
             // ⛓ fidelity GRENADECOUNT: a removed placed grenade leaves the kill-lock count — OFF.
-            placedGrenadeLeavesCount: false });
+            placedGrenadeLeavesCount: false,
+            // ⛓ fidelity CEILINGFALL: a fall from the ceiling holds the hit timer — ON.
+            fallHoldsHitTimer: true });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

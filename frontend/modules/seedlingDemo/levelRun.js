@@ -651,6 +651,14 @@ export const LEDGER_KIND_NAMES = Object.freeze([
  */
 const PREVIEW_DAMAGE = Symbol('previewDamage');
 
+/**
+ * ⛓ fidelity CEILINGFALL (`CONTACT_FIDELITY.fallHoldsHitTimer`): one `Player.hitUpdate()` for a player whose tick STARTED
+ * as `st`. A tick that starts in the ceiling fall runs none (`Player.as:499-530`, the `if` arm; `hitUpdate` is in the
+ * `else`), the landing tick included. The pit-out animation (`fall.phase: 'out'`) is the `else` arm and runs it.
+ */
+const playerHitUpdate = (st, damage) => (CONTACT_FIDELITY.fallHoldsHitTimer && st.fall?.phase === 'descent'
+    ? { state: damage, recovered: false, direction: null } : stepPlayerDamage(damage));
+
 /** ⛓ JS G6: the Owl's intro line (`FinalBoss.as:89`). */
 export const OWL_INTRO_TEXT = 'EEEEP!';
 /**
@@ -15756,7 +15764,7 @@ export function createLevelRun({
         stepPushablesDeadFrameNow();
         stepChasersNow();
         shieldBumpNow();
-        const d = stepPlayerDamage(damage);
+        const d = playerHitUpdate(state, damage);
         damage = d.state;
         if (d.recovered && d.direction !== null) state = { ...state, direction: d.direction };
     }
@@ -17998,7 +18006,7 @@ export function createLevelRun({
         // So an i-frame window DRAINS through a ceremony while the hit that
         // would open one is swallowed by it. Opposite directions, one flag.
         {
-            const d = stepPlayerDamage(damage);
+            const d = playerHitUpdate(state, damage);
             damage = d.state;
             // The facing hand-back writes `Player.direction`, which lives in
             // `state` on this side.
@@ -18784,7 +18792,7 @@ export function createLevelRun({
                     // freeze does not gate (see `runFrozenTick`).
                     if (!noclip) shieldBumpNow();
                     slashState = slashTimerTick(slashState);
-                    const d = stepPlayerDamage(damage);
+                    const d = playerHitUpdate(state, damage);
                     damage = d.state;
                     if (damage.directionFace >= 0) state = { ...state, direction: damage.directionFace };
                     // ⛓ SHAKEEXACT: frame `frames` of the span, before `spendFrozen` pays it.
@@ -20932,7 +20940,7 @@ export function createLevelRun({
                 directionFace: d.directionFace,
             });
             if (r.death) throw deathRefusal(opts.level, st, r.death);
-            const nd = stepPlayerDamage(d);
+            const nd = playerHitUpdate(st, d);
             return {
                 ...r,
                 ...(nd.recovered && nd.direction !== null ? { direction: nd.direction } : {}),
@@ -26387,7 +26395,7 @@ export function createLevelRun({
             // "frozen" go opposite ways (§10.6, one class further on), and
             // the frozen branch above steps this for exactly that reason.
             {
-                const d = stepPlayerDamage(damage);
+                const d = playerHitUpdate(state, damage);
                 damage = d.state;
                 // `direction = directionFace; directionFace = -1;` — the
                 // facing the knockback parked, handed back on the recovery

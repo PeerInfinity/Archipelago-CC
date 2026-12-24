@@ -1048,7 +1048,7 @@ export class CostDebuggerUI {
    *                     person needs after reading it.
    *
    * ⚠ The two axes are NOT the same question and maze is why: it is COARSE (the
-   * block carries its `moveCost`) and FINE (`mazeRoomUI._perTileMoveCost`
+   * block carries its `moveCost`) and FINE (`mazeStepCharge.stepPrice`
    * divides that cost by the room's longest shortest path and charges it
    * natively, so the queue charges nothing).
    * @private

@@ -5,7 +5,7 @@
  *
  * `fixtures/l16stairs-witness/` holds the game's play of every arm of `fidelityL16Stairs.js`, two fresh pages each (build
  * `seedling_bot_ap_p4h`, the `?rules=` page's own delivery for the arms that stage nothing). Each row here holds the
- * witness to today's arm and the model to the game's stream, tick for tick (`pit-fall`: up to its first hit, the arm's note).
+ * witness to today's arm and the model to the game's stream, tick for tick.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { L16_STAIRS_ARMS, l16StairsTape, withoutLaneWalls } from './fidelityL16Stairs.js';
+import { withContactFidelity } from './contactFidelity.js';
 import { compactTicks, deliveredMap, sourceOf } from './fidelityLevelTiles.js';
 import { PIN_NAMES, parseTape } from './tapeFormat.js';
 import { runTape } from './tapeRunner.js';
@@ -30,20 +31,19 @@ describe('the game played every arm twice; the model replays its stream', () => 
         expect(w).toMatchObject({ id, build: 'seedling_bot_ap_p4h', room: arm.room });
         expect(w.tape).toMatchObject({ inputs: tape.inputs, boot: tape.boot });
         expect(w.runs).toHaveLength(2);
-        const model = runTape(tape, { levelSource: SRC[arm.room] });
-        const upTo = arm.heldTo === 'first-hit' ? model.playerHits[0].t : w.ticks.length;
-        expect(compactTicks(model.ticks).slice(0, upTo)).toEqual(w.ticks.slice(0, upTo));
+        const model = withContactFidelity({ fallHoldsHitTimer: true }, () => runTape(tape, { levelSource: SRC[arm.room] }));
+        expect(compactTicks(model.ticks)).toEqual(w.ticks);
         expect(crossingsOf(model.transitions)).toEqual(arm.crossings);
         for (const r of w.runs) {
             expect(r.mounted).toBe(r.set_id);
             expect(crossingsOf(r.crossings)).toEqual(arm.crossings);
             expect(r.sampled).toBe(w.ticks.length);
             // the game's own hit counter, tick by tick, against the model's
-            const held = arm.heldTo === 'first-hit' ? 1 : Infinity;
-            expect(r.hitRises.slice(0, held)).toEqual(model.playerHits.map((h) => h.t).slice(0, held));
+            // (a killing hit reboots the room in its own tick, so the counter is never seen to rise)
+            expect(r.hitRises).toEqual(model.playerHits.filter((h) => !h.died).map((h) => h.t));
             expect(r.hitRises.length > 0).toBe(arm.hit);
         }
-        if (!arm.heldTo) expect(model.playerDeaths).toEqual([]);
+        expect(model.playerDeaths.length > 0).toBe(arm.dies === true);
     });
 });
 

@@ -12,6 +12,7 @@ import { isCountedRule, worldIsPriced } from './mazeDerivationStatus.js';
 import { HAND_RULES_FIELD, coveredFeaturesOf } from './mazeHandRule.js';
 import { serializeMazeLevel } from './procgenMaze.js';
 import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
+import { nameWithId } from './mazeLabNames.js';
 import { RULE_LOCK_TEXTS, hasPicture, nextRuleLockId, onlyTogether, plainRule, ruleLockAt, ruleLockRefusal, sameRule } from './mazeRuleLocks.js';
 
 export const RULE_LOCK_TOOL = Object.freeze({ kind: 'ruleLock', label: 'Lock with a rule', glyph: '⚿' });
@@ -169,5 +170,5 @@ export function placesChoices(type, world, chosen) {
     const lib = (type === 'item' ? world?.itemLib : type === 'obstacle' ? world?.obstacleLib : null) ?? null;
     if (lib === null) return null;
     const isDoor = (id) => DEFAULT_OBSTACLES[id]?.feature === 'colored_doors_and_keys';
-    return Object.keys(lib).filter((id) => type === 'item' || id === chosen || isDoor(id)).map((id) => ({ value: id, label: id }));
+    return Object.keys(lib).filter((id) => type === 'item' || id === chosen || isDoor(id)).map((id) => ({ value: id, label: nameWithId(lib, id) }));
 }

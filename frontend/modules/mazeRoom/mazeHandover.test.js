@@ -10,6 +10,7 @@ import { projectActions } from './mazeQueueExecutor.js';
 import { mazeObstacleMemory } from './mazeObstacleMemory.js';
 import { createGameStateSingleton, getGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
+import { flatStepPrices } from './mazeStepCharge.fixtures.js';
 
 const at = (s) => `${s.player_pos.x},${s.player_pos.y}`;
 
@@ -122,6 +123,7 @@ beforeEach(() => {
     _testOnly_resetModuleState();
     _testOnly_resetGameStateSingleton();
     createGameStateSingleton({ subscribe: () => () => {}, unsubscribe: () => {}, publish: () => {} }).currentMana = 1000;
+    flatStepPrices();
 });
 afterEach(() => { MazeRoomUI.moduleApis = undefined; vi.restoreAllMocks(); });
 
@@ -446,7 +448,7 @@ describe('during an automatic walk the keys do nothing (⚖ the maintainer 2026-
         const w = Object.assign(room(), { manaEnabled: true, actionLib: structuredClone(SWORD_ACTION_LIB) });
         w.exits.get('E').x = 8;
         p.applyLoadedRegion({ region_id: 'A', world: w, arrivedFrom: null });
-        Object.assign(p, { externalInventory: new Map([[SWORD, 1]]), _perTileMoveCost: () => 1, fogEnabled: true, _computeVisibleAt: (c) => new Set([`${c.x},${c.y}`]) });
+        Object.assign(p, { externalInventory: new Map([[SWORD, 1]]), fogEnabled: true, _computeVisibleAt: (c) => new Set([`${c.x},${c.y}`]) });
         p.seenTilesByRegion.set(p._seenSetKey(), new Set(['1,2']));
         p._publishLoopsCompleted = vi.fn();
         return p;
@@ -614,7 +616,6 @@ describe('during an automatic walk the keys do nothing (⚖ the maintainer 2026-
 describe('Loop mode: the walk that runs, and is paid for, is the one the queue shows', () => {
     const drive = (hand, { mana = 1000 } = {}) => {
         const p = panelIn(Object.assign(room(), { manaEnabled: true }));
-        p._perTileMoveCost = () => 1;
         p.externalInventory = new Map();
         const gs = getGameStateSingleton();
         p._isLoopModeActive = true;
@@ -638,7 +639,7 @@ describe('Loop mode: the walk that runs, and is paid for, is the one the queue s
         expect(jumps(trail)).toEqual([]);
         expect(trail.length - 1).toBe(shown);
         expect(trail.at(-1)).toBe('8,2');
-        expect(paid, 'the exit step itself is paid for when the next room loads').toBe(shown - 1);
+        expect(paid, 'every step shown, the one onto the exit too').toBe(shown);
     });
     it('too little mana for the steps shown: the loop ends once', () => {
         const { shown, reset, trail } = drive(['W', 'W'], { mana: 2 });
@@ -659,7 +660,7 @@ describe('Reset Player while the Loop queue walks does nothing, like the keys', 
         w.itemLocationNames = new Map([['6,3', 'Chest']]);
         const p = panelIn(w);
         Object.assign(p, { externalInventory: new Map(), rootElement: { focus() {} }, fogEnabled: true, _isLoopModeActive: true, _loopModeOn: () => true });
-        Object.assign(p, { _perTileMoveCost: () => 1, _locationTileCost: () => 1, _computeVisibleAt: (c) => new Set([`${c.x},${c.y}`]) });
+        Object.assign(p, { _computeVisibleAt: (c) => new Set([`${c.x},${c.y}`]) });
         p.seenTilesByRegion.set(p._seenSetKey(), new Set(['1,2']));
         const ended = vi.spyOn(p, '_publishLoopsCompleted').mockImplementation(() => {});
         const gs = getGameStateSingleton();
@@ -689,8 +690,8 @@ describe('Reset Player while the Loop queue walks does nothing, like the keys', 
         expect(changed).toBe(false);
         expect(seen(pressed)).toEqual(seen(quiet));
         expect(pressed.trail.length).toBeGreaterThan(4);
-        // the last step, onto the exit or the check, is the free one
-        if (action.type !== 'customAction') expect(pressed.paid).toBe(pressed.trail.length - 2);
+        // every step is paid, the last one onto the exit or the check too
+        if (action.type !== 'customAction') expect(pressed.paid).toBe(pressed.trail.length - 1);
     });
 
     it('it works again right after the walk', () => {
@@ -813,7 +814,6 @@ describe('the same room loaded again is a new room', () => {
             p._publishLoopsCompleted = (completed) => answers.push(completed);
             gs = getGameStateSingleton();
             app(p, { targetRegion: 'A' }, worlds);
-            p._perTileMoveCost = () => 1;
             const mana = gs.getCurrentMana();
             start(p);
             for (let i = 0; i < 100 && at(p.state) !== '4,2'; i++) vi.advanceTimersByTime(50);

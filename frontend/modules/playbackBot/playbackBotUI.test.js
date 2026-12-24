@@ -1899,10 +1899,10 @@ describe('PlaybackBotUI — obstacle events (break before first use)', () => {
             Vault: { exits: [], locations: [{ name: 'Loc V', id: 1 }] },
         } },
     };
-    const REGIONS = RULES.regions[1];
-    const staticData = { regions: new Map(Object.entries(REGIONS)) };
 
-    function makeBot({ sphere, inventory = { Sword: 1 }, proxy = true } = {}) {
+    function makeBot({ sphere, inventory = { Sword: 1 }, proxy = true, rules = RULES } = {}) {
+        const REGIONS = rules.regions[1];
+        const staticData = { regions: new Map(Object.entries(REGIONS)) };
         const controller = makeFakeController();
         const snapshot = { inventory: { ...inventory } };
         // The graph's own walk (PathFinder's role): only exits whose rule the SNAPSHOT satisfies.
@@ -1926,7 +1926,7 @@ describe('PlaybackBotUI — obstacle events (break before first use)', () => {
         const bot = new PlaybackBotUI({
             getSphereData: () => sphere,
             getStaticData: () => staticData,
-            getRulesJson: () => RULES,
+            getRulesJson: () => rules,
             getActiveController: () => controller,
             pathFinder: { findPathWithExits },
             stateManagerProxy: proxy ? { getLatestStateSnapshot: () => snapshot } : null,
@@ -1942,6 +1942,35 @@ describe('PlaybackBotUI — obstacle events (break before first use)', () => {
         bot._ensureQueueBuilt();
         expect(bot._queue.map((q) => q.locationName)).toEqual(['Loc V2', 'Odd']);
         expect(bot.getEventState().leftToGame).toEqual([ROCK, WALL]);
+    });
+
+    // ⛓ CREDITS (`credit_of`) — a second place of the same event, checked together with it: never a walk goal.
+    // Mutant: the queue excludes `gameStateEventsOf`'s names only → both rows below are red.
+    const CREDIT = `${ROCK} (from Far2)`;
+    const withCredit = (region, more = {}) => {
+        const rules = structuredClone(RULES);
+        rules.regions[1][region].locations.push({ ...ev(ROCK, 1, []), name: CREDIT, side: region, credit_of: ROCK });
+        for (const [name, exits] of Object.entries(more)) rules.regions[1][name].exits = exits;
+        return rules;
+    };
+
+    it('an event\'s CREDIT is no queue row either: Play walks past it to the next location, and the event is named once', async () => {
+        const { bot, controller } = makeBot({ rules: withCredit('Far2'), sphere: sphereOf(ROCK, CREDIT, 'Loc V2') });
+        bot.onRegionMove({ targetRegion: 'Start' });
+        await bot.play();
+        expect(walkTos(controller)).toEqual([{ kind: 'exit', name: 'Start -> Pocket' }]);   // the way to Loc V2, not to Far2
+        expect(bot._queue.map((q) => q.locationName)).toEqual(['Loc V2']);
+        expect(bot.getEventState().leftToGame).toEqual([ROCK]);
+    });
+
+    it('NAMED LIMIT: where only the credit\'s side can be reached, the bot does not earn the event (it breaks one only at its own place)', async () => {
+        // the walk starts in Far2, which holds the credit; no exit leads to Start, where the event's own place is
+        const rules = withCredit('Far2', { Far2: [x('Far2 -> Vault2', 'Vault2', has(ROCK))] });
+        const { bot, controller } = makeBot({ rules, sphere: sphereOf(CREDIT, 'Loc V2') });
+        bot.onRegionMove({ targetRegion: 'Far2' });
+        await bot.play();
+        expect(walkTos(controller)).toEqual([]);
+        expect(bot.getStatus()).toBe('error: no path from Far2 to Vault2');
     });
 
     it('GOAL FIRST: the graph has no walk to the Vault (its landing is inside the wall) → the bot walks to the wall to break it', async () => {
