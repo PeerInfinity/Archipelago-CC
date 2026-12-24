@@ -308,8 +308,9 @@ export async function setChecksOn(on) {
     await apply();
 }
 
+/** `null` = as if never switched (the default); the in-app rows end with it where they began with it. */
 export async function setManaOn(on) {
-    state.manaOn = !!on;
+    state.manaOn = on === null ? null : !!on;
     if (on) manaClosed = false;
     await apply();
     manaChanged();

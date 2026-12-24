@@ -17,6 +17,7 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { isMiniStack } from '../../../app/core/miniStacks.js';
 import { getPanelUi } from '../../../app/core/panelUiRegistry.js';
 import { transformLayoutConfigSizes } from '../../../utils/dataApplicator.js';
+import { STATE_KEY } from '../../miniPanels/index.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
@@ -75,7 +76,7 @@ async function loadWorld(tc, path, withCosts) {
 /** Run a row with the strip on and locked, and put everything it can have changed back. */
 function row(run) {
     return async (tc) => {
-        const before = { max: gs().maxMana, flag: gs().noManaDepletionReset, locked: mini('getState')().locked, mana: mini('getState')().mana };
+        const before = { max: gs().maxMana, flag: gs().noManaDepletionReset, locked: mini('getState')().locked, stored: localStorage.getItem(STATE_KEY) };
         try {
             tc.reportCondition('the strip has its place before it is switched on', strip() !== null);
             await mini('setLocked')(true);
@@ -89,7 +90,11 @@ function row(run) {
             gs().refillMana();
             await setLoopMode(tc, false);
             await mini('setLocked')(before.locked);
-            await mini('setManaOn')(before.mana !== 'off');
+            // The switch as it was, "never switched" (null) too; then the stored value itself, which the calls above wrote.
+            await mini('setManaOn')(JSON.parse(before.stored ?? '{}').manaOn ?? null);
+            if (before.stored === null) localStorage.removeItem(STATE_KEY); else localStorage.setItem(STATE_KEY, before.stored);
+            await nextFrames();
+            tc.assertEqual('the stored mini-panel setting is as before the row', before.stored, localStorage.getItem(STATE_KEY));
         }
         return tc.getOverallResult();
     };
@@ -304,7 +309,7 @@ const mazeSteps = row(async (tc) => {
 
 const CHILD_QUERY = 'mode=default&reset=true&layoutPreset=default';
 /** The copy shares this page's storage, where a row may have stored the switch: it starts as a player's first visit (put back after). */
-const AS_FIRST_VISIT = { prepare: (storage) => storage.removeItem('miniPanels_state') };
+const AS_FIRST_VISIT = { prepare: (storage) => storage.removeItem(STATE_KEY) };
 const childReady = (w) => strip(w.goldenLayoutInstance) !== null && Boolean(w.panelManager && w.moduleManagerApi);
 const columns = (w) => w.goldenLayoutInstance.rootItem.contentItems;
 

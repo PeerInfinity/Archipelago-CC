@@ -3,12 +3,13 @@
  * What is read is the layout tree (which stack holds what, each child's percent) and whether an element was put into
  * the page again, which is what reloads a game page in a browser.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GoldenLayout } from '../../libs/golden-layout/js/esm/golden-layout.js';
 import { PanelManager } from '../../app/core/panelManager.js';
 import { isMiniStack } from '../../app/core/miniStacks.js';
 import { HEIGHT, installFakePage, page } from './fakePage.js';
 import { transformLayoutConfigSizes } from '../../utils/dataApplicator.js';
+import { STATE_KEY, setManaOn } from './index.js';
 import { componentItem, createInMiniRow, fitColumn, fitRightColumnWidth, inMiniRow, moveToMiniRow, relock } from './miniRow.js';
 
 const LINE = 26;
@@ -147,5 +148,18 @@ describe('a saved layout', () => {
         expect(kids().map((k) => Math.round(k.size))).toEqual([20, 35, 45]);
         right().contentItems.forEach((k, i) => expect(k.size).toBeCloseTo(before[i], 1));
         expect(inMiniRow(componentItem('mana'))).toBe(true);
+    });
+});
+
+describe('the stored Mana switch', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    it('is what the player chose, and null again when it is put back to "never switched"', async () => {
+        const store = new Map();
+        vi.stubGlobal('localStorage', { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) });
+        const stored = () => JSON.parse(store.get(STATE_KEY)).manaOn;
+        for (const wish of [false, true, null]) {
+            await setManaOn(wish);
+            expect(stored()).toBe(wish);
+        }
     });
 });
