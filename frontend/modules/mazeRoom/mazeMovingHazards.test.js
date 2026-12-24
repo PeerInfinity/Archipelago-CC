@@ -338,6 +338,17 @@ describe('REPORT: hazard_blocks', () => {
         const shut = lane([{ ...H, length: 2, cycleLength: 2, tiles: H.tiles.slice(0, 2) }], { entry_gates: [{ x: 2, y: 1, dir: 'E', gate: null }] });
         expect(notesOf(shut)).toEqual([]);
     });
+    /** ⛔ MUTANT: `hazardBlockNotes` asks about the rules as they are written: one with its parts under `args` throws. */
+    it.each([['children', (rule, parts) => ({ rule, children: parts })], ['args', (rule, parts) => ({ rule, args: { rules: parts } })]])(
+        'the same lines behind a lock with its own condition, its parts under %s', (_n, cond) => {
+            const [A, B, never] = [{ rule: 'Has', args: { item_name: 'A' } }, { rule: 'Has', args: { item_name: 'B' } }, { rule: 'False_' }];
+            const behind = (clear_rule) => notesOf(lane([H], {
+                obstacles: [{ x: 2, y: 1, id: 'k' }], obstacleLib: { k: { id: 'k', clear_set_type: 'rule', clear_rule } } }));
+            for (const rule of ['And', 'Or']) {
+                expect(behind(cond(rule, [A, B])), rule).toEqual([LINES[0]]);
+                expect(behind(cond(rule, [never, never])), `${rule}, a lock that never opens`).toEqual([]);
+            }
+        });
 });
 
 describe('the ways out of the lab', () => {

@@ -810,12 +810,18 @@ function withGateRules(region, payload, overlay, origins, rules) {
     };
 }
 
+/** A copy of `rule` with the parts of every `And` and `Or` under `children`: a lock's own condition can have them under `args.rules`. */
+const withChildren = (rule) => {
+    const parts = rule?.args?.rules ?? rule?.children;
+    return Array.isArray(parts) ? { ...rule, children: parts.map(withChildren) } : rule;
+};
+
 /**
  * ⛓ lab-moving-hazards (⚖ the maintainer 2026-12-24) — REPORT's lines for the exits and checks of `region` that the room's moving
  * hazards keep the player from for good: `engine`'s rule can be met and `hazarded`'s, the same with the hazards, never can.
  */
 function hazardBlockNotes(region, engine, hazarded) {
-    const blocked = (kind, id) => neverHolds(hazarded[kind].get(id)) && !neverHolds(engine[kind].get(id));
+    const blocked = (kind, id) => neverHolds(withChildren(hazarded[kind].get(id))) && !neverHolds(withChildren(engine[kind].get(id)));
     return [
         ...region.exits.filter((e) => blocked('exits', e.exit_id)).map((e) => ['exit', e.exit_id]),
         ...region.locations.filter((l) => blocked('locations', `${l.tile[0]},${l.tile[1]}`)).map((l) => ['check', l.name]),

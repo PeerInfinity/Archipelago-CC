@@ -29,9 +29,8 @@ const MAX_WAYS = 16;
 /** Can `rule` never hold, whatever is held: `False_`, one inside an `And`, an `Or` of nothing else, too few left of an `AtLeast`. */
 export function neverHolds(rule) {
     if (rule?.rule === 'AtLeast' && Array.isArray(rule.children)) return rule.children.filter((c) => !neverHolds(c)).length < rule.count;
-    const parts = rule?.children ?? rule?.args?.rules; // ⛓ a condition kept as it was written has its parts under `args`
-    if (rule?.rule === 'And') return !!parts?.some(neverHolds);
-    if (rule?.rule === 'Or') return !!parts?.every(neverHolds);
+    if (rule?.rule === 'And') return rule.children.some(neverHolds);
+    if (rule?.rule === 'Or') return rule.children.every(neverHolds);
     return rule?.rule === 'False_';
 }
 const isFree = (rule) => !rule || rule.rule === 'True_';
