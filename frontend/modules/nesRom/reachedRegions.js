@@ -21,7 +21,7 @@ import { walkRule } from './ruleBytecode.js';
  * (earthbound) needs 2.1 million, 0.15 s (measured 2026-12-23).
  */
 export const MAX_WORK = 5_000_000;
-/** The most item tests a written-out lock may have: a test is 4 bytes, and the engine's data slot is 8,192 (pinned to the layout). */
+/** The most item tests a written-out lock may have: a test is 4 bytes, and all locks lie in one data bank of 8,192 (pinned to the layout). */
 export const MAX_TESTS = 2048;
 
 const NEVER = Object.freeze([]);

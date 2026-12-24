@@ -18,7 +18,7 @@
  *     message names every room and the feature it uses (`missing: [{ room, feature, detail }]`);
  *   - an engine release whose files are not the ones its release.json names, or whose layout the converter does
  *     not know (romImage.checkEngineLayout).
- * Anything buildRomImage refuses later (a world over the data slot, looks that do not fit the NES palettes) is
+ * Anything buildRomImage refuses later (a world too big for the data banks, looks that do not fit the NES palettes) is
  * passed on with its own message.
  *
  * Download name: `<game>-<rom_id>.nes` from the game name and rom_id only (no preset path): rom_id is a hash of

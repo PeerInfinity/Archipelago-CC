@@ -21,9 +21,10 @@
  *   2. `renderLook`: 16×16 pixels as NES colour indices (`TRANSPARENT` where a frame is see-through).
  *   3. `flatColourMap` / `quantise`: the nearest NES master colour by CIE76 (below).
  *   4. `allocatePalettes`: greedy background and sprite sub-palettes around one shared backdrop colour.
- *      A world that does not fit is REFUSED with the numbers; no colour is ever dropped.
+ *      S23: one set of them for the whole world when it holds every look, else as few ART SETS as hold each room's looks
+ *      and the pause menu's (`artSets`). A room that does not fit by itself is REFUSED with the numbers; no colour is ever dropped.
  *   5. `writeChr`: 2bpp tiles, deduplicated (tile 0 is always the blank tile), and the metatile table:
- *      four tile indices (TL, TR, BL, BR) and a sub-palette per look.
+ *      four tile indices (TL, TR, BL, BR) and a sub-palette per look, one table a set, the tiles shared.
  *
  * ── The NES palette ────────────────────────────────────────────────────────
  * `NES_MASTER_RGB` is the 64-entry NTSC table the emulator renders with (jsnes 3.1.0,
@@ -733,16 +734,17 @@ export function tileBytes(idx8x8) {
     return out;
 }
 
+const newTiles = () => { const blank = new Uint8Array(CHR_TILE_BYTES); return { tiles: [blank], tileIndex: new Map([[blank.join(','), 0]]) }; };
+
 /**
  * @returns {{ chr: Uint8Array (tiles × 16), tileCount, metatiles: Uint8Array (looks × 5) }}
  * Tile 0 is the blank tile (every pixel colour 0); the engine fills the screen with it.
  */
-export function writeChr(looks, pal) {
-    const tiles = [new Uint8Array(CHR_TILE_BYTES)];
-    const tileIndex = new Map([[tiles[0].join(','), 0]]);
+export function writeChr(looks, pal, { tiles, tileIndex } = newTiles()) {
     const metatiles = new Uint8Array(looks.length * METATILE_ENTRY_BYTES);
     looks.forEach((look, i) => {
-        const sub = pal.subOf.get(look.id) ?? 0;
+        if (!pal.subOf.has(look.id)) return; // v8: not in this art set: never drawn with it
+        const sub = pal.subOf.get(look.id);
         const palette = look.layer === 'bg' ? pal.bg[sub] ?? [] : pal.sprite[sub] ?? [];
         const idxOf = (c) => {
             if (c === TRANSPARENT) return 0;
@@ -850,6 +852,52 @@ export function checkMenuCapacity(itemLook, names = null, actionCount = 0) {
 // ── all together ─────────────────────────────────────────────────────────
 
 /**
+ * v8, THE ART SETS: the looks each room can show, and those of the pause menu, packed first-fit (most looks first) into as
+ * few sets of 4 + 4 sub-palettes as hold them. The engine takes a room's set when it draws it, and the menu's when it opens.
+ * @returns {{ sets: [{ ids: Set<lookId>, palettes }], setOf: Map<room, index>, menuSet: number }}
+ */
+export function artSets(r, input, built) {
+    const carrierOf = (n) => input.carrier?.get(n) ?? n;
+    const every = [...Object.values(r.fixed), ...r.facingLook];
+    const need = new Map([...input.rooms.keys()].map((n) => [n, new Set(every)]));
+    for (const m of [r.gateLook, r.laneLook, r.pullLook]) for (const [k, id] of m) need.get(k.slice(0, k.indexOf('|'))).add(id);
+    for (const [n, w] of input.rooms) {
+        for (const kind of w.blocks?.values() ?? []) need.get(n).add((w.blockLib ? blockLook(w, kind) : 'walk') === 'walk' ? r.blockLooks.walk : r.blockLooks.struck);
+        if (w.buttons?.size) for (const k of ['up', 'down']) need.get(n).add(r.blockLooks[k]);
+    }
+    for (const c of built.locationCells.values()) need.get(carrierOf(c.room)).add(r.locationLook[c.id]);
+    const MENU = Symbol('menu');
+    need.set(MENU, new Set([r.fixed.wall, ...r.itemLook, r.waitLook, r.markerLook]));
+    for (const ids of need.values()) ids.delete(0);
+    const palettesOf = (ids) => allocatePalettes(r.looks.filter((l) => ids.has(l.id)), r.fixed.wall);
+    try { // one set for everything, as before v8, whenever it holds
+        const ids = new Set(r.looks.map((l) => l.id));
+        return { sets: [{ ids, palettes: palettesOf(ids) }], setOf: new Map([...input.rooms.keys()].map((n) => [n, 0])), menuSet: 0 };
+    } catch (e) { if (!(e instanceof NesArtError)) throw e; }
+    const sets = [], setOf = new Map();
+    for (const [who, ids] of [...need].sort((a, b) => b[1].size - a[1].size)) {
+        const at = sets.findIndex((s) => {
+            const all = new Set([...s.ids, ...ids]);
+            if (all.size === s.ids.size) return true;
+            try { s.palettes = palettesOf(all); } catch (e) { if (e instanceof NesArtError) return false; throw e; }
+            s.ids = all;
+            return true;
+        });
+        if (at < 0) {
+            try { sets.push({ ids, palettes: palettesOf(ids) }); } catch (e) { // one room alone does not fit: say which
+                if (!(e instanceof NesArtError)) throw e;
+                const where = who === MENU ? 'the pause menu' : `room ${who}`;
+                throw new NesArtError(e.message.replace('nesRom chr: ', `${where}: `), { ...e.details, room: who === MENU ? null : who });
+            }
+        }
+        setOf.set(who, at < 0 ? sets.length - 1 : at);
+    }
+    const menuSet = setOf.get(MENU);
+    setOf.delete(MENU);
+    return { sets, setOf, menuSet };
+}
+
+/**
  * The art of a read world: `{ looks, fixed, gateLook, itemLook, locationLook, palettes, chr, tileCount, metatiles, report }`.
  * `sources` = `{ font: {width, height, rgba}, frames }` (`scripts/nesrom/nesArt.mjs`).
  */
@@ -876,14 +924,19 @@ export function buildArt(input, built, sources) {
     }
     const wallColour = dominant(r.looks[r.fixed.wall - 1].pixels);
     for (const look of r.looks) if (look.tick) look.pixels = renderLook(look, sources.font, flat, wallColour);
-    const palettes = allocatePalettes(r.looks, r.fixed.wall);
-    Object.assign(palettes, lanePalettes(palettes.bytes)); // S15
-    const { chr, tileCount, metatiles } = writeChr(r.looks, palettes);
+    const { sets, setOf, menuSet } = artSets(r, input, built);
+    const shared = newTiles();
+    let chr, tileCount;
+    for (const s of sets) {
+        Object.assign(s.palettes, lanePalettes(s.palettes.bytes)); // S15
+        ({ chr, tileCount, metatiles: s.metatiles } = writeChr(r.looks, s.palettes, shared));
+    }
+    const { palettes, metatiles } = sets[0];
     const report = r.looks.map((l) => ({
         id: l.id, what: l.what, layer: l.layer, source: l.source,
         ...(l.source === 'art' ? { art_key: l.artKey } : { colour: l.colour, letter: l.letter, ...(l.hashed ? { hashed: true } : {}) }),
         nes_colours: [...new Set(l.pixels)].filter((c) => c !== TRANSPARENT).sort((a, b) => a - b),
-        sub_palette: palettes.subOf.get(l.id) ?? 0, uses: l.uses.length,
+        sub_palette: (sets.find((s) => s.ids.has(l.id)) ?? sets[0]).palettes.subOf.get(l.id) ?? 0, uses: l.uses.length,
     }));
-    return { ...r, flat, palettes, chr, tileCount, metatiles, report };
+    return { ...r, flat, sets, setOf, menuSet, palettes, chr, tileCount, metatiles, report };
 }
