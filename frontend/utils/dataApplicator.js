@@ -326,12 +326,14 @@ function convertSizeAttributes(config, parentType = null) {
 
     // Handle "size" attribute based on parent-child relationship
     if (key === 'size') {
-      if (config.type === 'stack' && parentType === 'row') {
+      // A row's or column's child can be a stack, or a column or row itself (a split column, a mini strip above one).
+      const sized = ['stack', 'row', 'column'].includes(config.type);
+      if (sized && parentType === 'row') {
         converted.width = value;
-        log('info', `Converted "size" to "width" for stack in row container: ${value}`);
-      } else if (config.type === 'stack' && parentType === 'column') {
+        log('info', `Converted "size" to "width" for ${config.type} in row container: ${value}`);
+      } else if (sized && parentType === 'column') {
         converted.height = value;
-        log('info', `Converted "size" to "height" for stack in column container: ${value}`);
+        log('info', `Converted "size" to "height" for ${config.type} in column container: ${value}`);
       } else {
         log('info', `Removed "size" property from ${config.type || 'unknown'} container (parent: ${parentType || 'none'})`);
       }

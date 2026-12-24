@@ -4,6 +4,7 @@ import eventBus from './eventBus.js';
 import { GoldenLayout } from '../../libs/golden-layout/js/esm/golden-layout.js';
 import { centralRegistry } from './centralRegistry.js'; // Corrected import
 import { afterPanelOpen, setPanelOpener } from './panelOpener.js';
+import { addFullStackUnderMinis, columnIndex, firstFullStack, isMiniStack } from './miniStacks.js';
 import { lockUnclosable, unclosableComponentTypes } from '../layout/closability.js';
 
 // Helper function for logging with fallback
@@ -1650,6 +1651,15 @@ class PanelManager {
       if (stack) return stack;
     }
 
+    // ⛓ A column whose tabs were all closed can still hold a mini strip (the Mana line, Checks): the column gets a
+    // stack for tabs again, under the strip. Without this the panel landed in the strip's own tabless stack.
+    const row = this._findRootRow(root);
+    const columnItem = row?.contentItems?.[columnIndex(column, row.contentItems.length)];
+    if (columnItem && firstFullStack(columnItem) === null) {
+      const stack = addFullStackUnderMinis(this.goldenLayout, columnItem, stackId);
+      if (stack) return stack;
+    }
+
     // Fallback: try by index
     const stacks = this._getAllStacks(root);
     const targetIndex = column - 1;
@@ -1692,14 +1702,14 @@ class PanelManager {
   }
 
   /**
-   * Collect all stacks in the layout tree in document order.
+   * Collect the stacks in the layout tree in document order, without the mini strips (miniStacks.js).
    * @param {object} item - The root item to start from.
    * @param {Array} stacks - Accumulator array.
    * @returns {Array} All stack items.
    */
   _getAllStacks(item, stacks = []) {
     if (!item) return stacks;
-    if (item.isStack) stacks.push(item);
+    if (item.isStack && !isMiniStack(item)) stacks.push(item);
     if (item.contentItems) {
       for (const child of item.contentItems) {
         this._getAllStacks(child, stacks);
