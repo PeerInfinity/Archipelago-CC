@@ -591,6 +591,7 @@ function readableTexts(w) {
 }
 
 async function heldNamesNowhere(tc) {
+    let maskedLines = 0;
     await withChildApps(tc, async (boot) => {
         for (const id of Object.keys(MYSTERY_CASE_PRESETS).filter(isActionNodesCase)) {
             localStorage.clear();
@@ -626,20 +627,26 @@ async function heldNamesNowhere(tc) {
             tc.reportCondition(`[${id}] a card says what kind of thing is missing (${[...new Set(said)].join(' | ')})`,
                 said.some((t) => /^\?\?\? needs /.test(t)));
             tc.reportCondition(`[${id}] a visit is named at load`, rt.model.nodes.some((n, i) => i !== rt.model.startIndex && rt.isNodeShown(n.id)));
-            if (playOneNode(tc, w, id)) await look('after one visit');
-            // With "Show unowned items" on, the papers are listed by name; a hidden question still is not.
+            // With "Show unowned items" on, the papers are listed by name; a hidden question still is not. Not every question
+            // has a "Solved: ..." item (only one that something needs solved), so the world's items say how many lines to expect.
             w.eventBus.publish('ui:activatePanel', { panelId: 'inventoryPanel' }, 'tests');
             const box = await tc.pollForValue(() => w.document.querySelector('#show-unowned'), `[${id}] "Show unowned items"`, SETTLE_TIMEOUT_MS, POLL_MS);
             if (!box.checked) box.click();
+            const lines = () => [...w.document.querySelectorAll('.item-button')].filter((e) => e.getClientRects().length);
+            await tc.pollForCondition(() => lines().length > 0, `[${id}] the unowned items to be listed`, SETTLE_TIMEOUT_MS, POLL_MS);
             const hidden = rt.model.questions.filter((q) => !rt.shown.questions.has(q.id));
-            const events = () => [...w.document.querySelectorAll('.item-button')].filter((e) => e.getClientRects().length);
-            await tc.pollForCondition(() => events().length > 0, `[${id}] the unowned items to be listed`, 3000, POLL_MS);
-            const named = () => events().filter((e) => hidden.some((q) => `${e.textContent} ${e.title}`.includes(q.location))).length;
-            const masked = events().filter((e) => e.textContent === 'a question solved').length;
-            tc.reportCondition(`[${id}] "Show unowned items" names no hidden question (${named()} named, ${masked} of ${hidden.length} masked)`,
-                named() === 0 && masked === hidden.length);
+            const ofHidden = lines().filter((e) => hidden.some((q) => e.dataset.item === `Solved: ${q.location}`));
+            const named = lines().filter((e) => hidden.some((q) => `${e.textContent} ${e.title}`.includes(q.location)));
+            const items = staticData(w)?.items ?? {};
+            const due = hidden.filter((q) => `Solved: ${q.location}` in items).length;
+            maskedLines += ofHidden.length;
+            tc.reportCondition(`[${id}] "Show unowned items" names no hidden question (${named.length} named; ${ofHidden.length} of ${due} lines masked, ${hidden.length} hidden)`,
+                named.length === 0 && ofHidden.length === due && ofHidden.every((e) => e.textContent === 'a question solved' && e.title === 'a question solved'));
+            box.click();
+            if (playOneNode(tc, w, id)) await look('after one visit');
         }
     });
+    tc.reportCondition(`over the cases, a hidden question's line was there to mask (${maskedLines})`, maskedLines > 0);
     return tc.getOverallResult();
 }
 
