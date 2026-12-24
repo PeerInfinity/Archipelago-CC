@@ -599,6 +599,7 @@ function readableTexts(w) {
 
 async function heldNamesNowhere(tc) {
     let maskedLines = 0;
+    let letGoRegions = 0;
     await withChildApps(tc, async (boot) => {
         for (const id of Object.keys(MYSTERY_CASE_PRESETS).filter(isActionNodesCase)) {
             localStorage.clear();
@@ -609,6 +610,8 @@ async function heldNamesNowhere(tc) {
             await tc.pollForCondition(() => loopModeOf(w) && rt.isLoaded(), `[${id}] Loop mode and the world`, SETTLE_TIMEOUT_MS, POLL_MS);
             const discovery = w.centralRegistry.getPublicFunction('discovery', 'refreshReveals');
             tc.reportCondition(`[${id}] discovery offers refreshReveals`, typeof discovery === 'function');
+            const heldRegions = () => rt.model.nodes.filter((n) => !rt.isNodeShown(n.id)).map((n) => n.id);
+            const walkList = () => [...w.document.querySelectorAll('.playback-bot-manual-walkto-region option')].map((e) => e.value);
             const look = async (when) => {
                 tc.reportCondition(`[${id}] ${when}: something is held back (${heldNames(rt).length} names)`, heldNames(rt).length > 0);
                 for (const panelId of READ_PANELS) {
@@ -652,10 +655,18 @@ async function heldNamesNowhere(tc) {
             tc.reportCondition(`[${id}] "Show unowned items" names no hidden question (${named.length} named; ${ofHidden.length} of ${due} lines masked, ${hidden.length} hidden)`,
                 named.length === 0 && ofHidden.length === due && ofHidden.every((e) => e.textContent === 'a question solved' && e.title === 'a question solved'));
             box.click();
-            if (playOneNode(tc, w, id)) await look('after one visit');
+            const heldAtLoad = heldRegions();
+            if (!playOneNode(tc, w, id)) continue;
+            await look('after one visit');
+            // What the visit let go is on offer in the bot's pick list too: it follows, not only leaves out.
+            const letGo = heldAtLoad.filter((r) => !heldRegions().includes(r) && staticData(w).regions.has(r));
+            letGoRegions += letGo.length;
+            tc.reportCondition(`[${id}] the regions the visit let go joined the Manual walk-to list (${letGo.length})`,
+                await tc.pollForCondition(() => letGo.every((r) => walkList().includes(r)), `[${id}] the Manual walk-to list to follow`, SETTLE_TIMEOUT_MS, POLL_MS));
         }
     });
     tc.reportCondition(`over the cases, a hidden question's line was there to mask (${maskedLines})`, maskedLines > 0);
+    tc.reportCondition(`over the cases, a visit let a region go (${letGoRegions})`, letGoRegions > 0);
     return tc.getOverallResult();
 }
 
