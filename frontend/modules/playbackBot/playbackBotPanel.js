@@ -138,6 +138,19 @@ export class PlaybackBotPanel {
             });
         }
 
+        // The Manual walk-to list leaves out what the world keeps back, so it follows discovery. A world's load
+        // publishes one event per region: the list is worked out once per burst.
+        let listDue = false;
+        const onDiscovery = () => {
+            if (listDue) return;
+            listDue = true;
+            queueMicrotask(() => { listDue = false; this._bot?.refreshRegionList?.(); });
+        };
+        for (const ev of ['discovery:changed', 'discovery:modeChanged']) {
+            eventBus.subscribe(ev, onDiscovery, 'playbackBot');
+            this._sphereDataSubscriptions.push(() => eventBus.unsubscribe?.(ev, onDiscovery, 'playbackBot'));
+        }
+
         // When a new rules.json is loaded (preset switch, drag-and-drop,
         // etc.), the bot's queue/cursor/region/checked-set/log all
         // pertain to the *previous* world and would corrupt the new

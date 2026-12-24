@@ -4187,6 +4187,11 @@
             "id": "mystery-mode-clear-saved-bot",
             "enabled": true,
             "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-quick-launch",
+            "enabled": true,
+            "category": "Mystery mode"
         }
     ]
 }
