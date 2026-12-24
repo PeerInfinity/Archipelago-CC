@@ -462,7 +462,7 @@ export class LoopUI {
       };
       const onManualEntered = ({ regionName, expectedNextRegion, manualRegion }) => {
         const exitText = expectedNextRegion
-          ? `exit to ${loopState.blockNameOf(expectedNextRegion)} to resume the queue`
+          ? `exit to ${toldPlaceName(expectedNextRegion, loopState.blockNameOf(expectedNextRegion))} to resume the queue`
           : 'cross an exit';
         const how = loopState.handPlay();
         if (manualRegion && !how) { // its recording plays

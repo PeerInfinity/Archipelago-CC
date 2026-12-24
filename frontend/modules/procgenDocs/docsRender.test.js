@@ -360,7 +360,8 @@ describe('⛓ the links the render emits', () => {
         //   495 → 497: level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks (2 doc)
         //   497 → 498: visit-to-the-line1 (2026-12-23): loop-recording.md § The Record flow → § Level blocks (1 same-doc)
         //   498 → 500: an-subregions1 (2026-12-23): action-nodes.md § Regions and exits and substrate-registry.md's `oneBlockPerDisplayRegion` → loop-recording.md § Subregions (2 doc)
-        expect(checked).toBe(500);
+        //   500 → 501: an-reveal1 (2026-12-23): action-nodes.md → its own § Names a mystery keeps back (1 same-doc)
+        expect(checked).toBe(501);
     });
 
     it('tags each link with the kind that produced it', () => {

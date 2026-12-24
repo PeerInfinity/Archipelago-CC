@@ -34,6 +34,12 @@ import { isRegionReachable } from '../regionView/regionViewModel.js';
 import { toldExitName, toldPlaceName } from '../discovery/nameGate.js';
 import { planFromDiscoveryGoal, planFromRoute, shrinkPlan, emptyPlanPayload, samePlan } from './botPlan.js';
 
+/** `text` with the place `name` told as the name gate allows (a planner's or controller's own words can hold it). */
+const toldIn = (text, name) => {
+    const told = toldPlaceName(name);
+    return told === name || typeof text !== 'string' ? text : text.split(name).join(told);
+};
+
 /** The bot's status while the mystery page finishes the case (⚖ the maintainer 2026-12-16, 6fe0f68e). */
 const FINISHING_STATUS = 'finishing the case on the mystery page';
 
@@ -792,7 +798,7 @@ export class PlaybackBotUI {
         if (!name) return;
         this._pendingManualTarget = null;
         // The status first: what the walk answers at once (a refusal) must stay.
-        this._setStatus(`routing via "${name}"`);
+        this._setStatus(`routing via "${toldExitName(this._currentRegion, name)}"`);
         this._publishWalkTo({ kind: 'exit', name });
         this._render();
     }
@@ -827,10 +833,10 @@ export class PlaybackBotUI {
             // Same region (or unknown — fall through and let the
             // visualizer fail loudly if the target doesn't resolve).
             if (target.kind === 'location') {
-                this._setStatus(`walking to "${target.name}"`);
+                this._setStatus(`walking to "${toldPlaceName(target.name)}"`);
                 this._publishWalkTo({ kind: 'location', name: target.name });
             } else {
-                this._setStatus(`walking to (${targetRegion ?? this._currentRegion ?? '?'} ${target.x},${target.y})`);
+                this._setStatus(`walking to (${toldPlaceName(targetRegion ?? this._currentRegion ?? '?')} ${target.x},${target.y})`);
                 this._publishWalkTo({
                     kind: 'tile', region: targetRegion ?? this._currentRegion,
                     x: target.x, y: target.y,
@@ -853,10 +859,10 @@ export class PlaybackBotUI {
         // already. Same logic as _publishNextWalkTo.
         if (targetRegion === this._currentRegion) {
             if (target.kind === 'location') {
-                this._setStatus(`walking to "${target.name}"`);
+                this._setStatus(`walking to "${toldPlaceName(target.name)}"`);
                 this._publishWalkTo({ kind: 'location', name: target.name });
             } else {
-                this._setStatus(`walking to (${targetRegion} ${target.x},${target.y})`);
+                this._setStatus(`walking to (${toldPlaceName(targetRegion)} ${target.x},${target.y})`);
                 this._publishWalkTo({
                     kind: 'tile', region: targetRegion,
                     x: target.x, y: target.y,
@@ -868,14 +874,14 @@ export class PlaybackBotUI {
         }
         const { route: path, why } = this._planRoute(this._currentRegion, targetRegion);
         if (!path) {
-            this._setStatus(`error: ${why}`);
+            this._setStatus(`error: ${toldIn(why, targetRegion)}`);
             this._pendingManualTarget = null;
             this._render();
             return;
         }
         const dest = target.kind === 'location'
-            ? `"${target.name}"`
-            : `(${targetRegion} ${target.x},${target.y})`;
+            ? `"${toldPlaceName(target.name)}"`
+            : `(${toldPlaceName(targetRegion)} ${target.x},${target.y})`;
         if (isRestartStep(path.steps[1])) {
             // The target stays pending: the arrival past the restart target re-enters this method.
             const dropTarget = () => { this._pendingManualTarget = null; };
@@ -891,7 +897,7 @@ export class PlaybackBotUI {
         }
         const nextExit = path.steps[1].exitUsed;
         if (!nextExit) {
-            this._setStatus(`error: PathFinder returned no exit (${this._currentRegion} → ${targetRegion})`);
+            this._setStatus(`error: PathFinder returned no exit (${this._currentRegion} → ${toldPlaceName(targetRegion)})`);
             this._pendingManualTarget = null;
             this._render();
             return;
@@ -974,13 +980,13 @@ export class PlaybackBotUI {
                     if (this._connected() && !refused) {
                         this._awaitingServerCheck = name;
                         if (this._waitsFor(name)) {
-                            this._setStatus(`waiting for the server to confirm the check of "${name}"`);
+                            this._setStatus(`waiting for the server to confirm the check of "${toldPlaceName(name)}"`);
                             this._render();
                         }
                         return;
                     }
                     if (this._waitsFor(name)) {
-                        this._setStatus(`blocked: the check of "${name}" did not land`);
+                        this._setStatus(`blocked: the check of "${toldPlaceName(name)}" did not land`);
                         this._render();
                     }
                     return;
@@ -1013,7 +1019,7 @@ export class PlaybackBotUI {
         if (this._awaitingServerCheck === name) {
             this._awaitingServerCheck = null;
             if (this._waitsFor(name)) {
-                this._setStatus(`blocked: the check of "${name}" did not land`);
+                this._setStatus(`blocked: the check of "${toldPlaceName(name)}" did not land`);
                 this._render();
             }
             return;
@@ -1046,7 +1052,7 @@ export class PlaybackBotUI {
         const actual = this._getCurrentRegion?.() ?? null;
         if (target && actual && actual !== target) {
             if (this._walking() || this._clickWalk) {
-                this._setStatus(`blocked: the move to ${target} did not land (still in ${actual})`);
+                this._setStatus(`blocked: the move to ${toldPlaceName(target)} did not land (still in ${actual})`);
                 this._render();
             }
             return;
@@ -1769,6 +1775,12 @@ export class PlaybackBotUI {
         return this._mazeCollect;
     }
 
+    /** A walk target as a text may name it (discovery/nameGate.js). */
+    _toldTarget(t) {
+        if (t.kind === 'tile') return `${t.x},${t.y}`;
+        return t.kind === 'exit' ? toldExitName(this._currentRegion, `${t.name}`) : toldPlaceName(`${t.name}`);
+    }
+
     /**
      * A consumable / mana tile was consumed (maze:consumableCollected).
      *
@@ -1786,7 +1798,7 @@ export class PlaybackBotUI {
         const reason = data?.reason;
         if (typeof reason !== 'string' || !reason) return;
         const t = data.target ?? {};
-        const tail = t.kind === 'tile' ? `${t.x},${t.y}` : `${t.name}`;
+        const tail = this._toldTarget(t);
         this._lastPublishedTarget = null;
         // ⛓ SHOW THE HOLD — a failed walk holds no room: its Stop goes, and a HELD note goes with it (a frozen
         // `solving… 0:02` after the error would read as still solving). Any other note is left as it was.
@@ -1794,7 +1806,7 @@ export class PlaybackBotUI {
         this._walkHold = null;
         if (this._giveUpRouteEventWalk(t, reason)) { this._render(); return; }
         if (data.escape && this._escapeInsideSolid(data.escape)) { this._render(); return; }
-        this._setStatus(`error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${t.kind ?? 'target'} "${tail}" — ${reason}`
+        this._setStatus(`error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${t.kind ?? 'target'} "${tail}" — ${toldIn(reason, t.name)}`
             + (data.escape ? ` — ${escapeStopWords(data.escape, this._currentRegion, this._escapeFlag())}` : ''));
         this._render();
     }
@@ -1996,7 +2008,7 @@ export class PlaybackBotUI {
         // collected so far.
         const { route: path, why } = this._planRoute(this._currentRegion, head.regionName);
         if (!path) {
-            this._setStatus(`error: ${why}`);
+            this._setStatus(`error: ${toldIn(why, head.regionName)}`);
             this._isActive = false;
             this._lastPublishedTarget = null;
             this._setPlan(null);
@@ -2387,7 +2399,7 @@ export class PlaybackBotUI {
         this._pageAsked = null;
         if (this._askPageFor(target)) return;
         if (this._isPlainRegion() && !this._resolveController()) {
-            this._directAct(target, tail);
+            this._directAct(target, this._toldTarget(target));
             return;
         }
         // A substrate whose registry entry declares NO controller (flash and
@@ -2421,7 +2433,7 @@ export class PlaybackBotUI {
             // ⛓ DIRECT PLAY — a plain region's controller (the Maze Room panel, mounted for another preset) has no
             // tile for it: the bot plays the region itself.
             if (this._isPlainRegion()) {
-                this._directAct(target, tail);
+                this._directAct(target, this._toldTarget(target));
                 return;
             }
             // ⛓ Seedling JS J2 — a controller that knows WHY it refused says
@@ -2430,9 +2442,9 @@ export class PlaybackBotUI {
             const why = this._resolveController()?.lastRefusal;
             if (this._giveUpRouteEventWalk(target, typeof why === 'string' && why ? why : 'the controller has no target for it')) return;
             this._setStatus(typeof why === 'string' && why
-                ? `error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${target.kind} "${tail}" — ${why}`
+                ? `error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${target.kind} "${this._toldTarget(target)}" — ${toldIn(why, target.name)}`
                 : `error: ${this._currentRegion ?? '?'} has no tile for `
-                + `${target.kind} "${tail}" — the router picked a target the `
+                + `${target.kind} "${this._toldTarget(target)}" — the router picked a target the `
                 + 'substrate cannot reach',
             );
             return;
@@ -2583,7 +2595,7 @@ export class PlaybackBotUI {
         } else if (target.kind === 'exit') {
             const to = this._exitTargetRegion(here, target.name);
             if (!to) {
-                this._setStatus(`error: ${here} has no exit "${target.name}" in the static data`);
+                this._setStatus(`error: ${here} has no exit "${toldExitName(here, target.name)}" in the static data`);
                 return;
             }
             eventName = 'user:regionMove';
