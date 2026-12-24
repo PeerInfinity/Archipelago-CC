@@ -361,6 +361,8 @@ export function register(registrationApi) {
 
   // Register public function returning what the server says is in each of our
   // locations (scouted silently on connect). Empty before the answer arrives.
+  registrationApi.registerPublicFunction(moduleInfo.name, 'offlineChecksToSend', () => (coreMessageHandler ? coreMessageHandler.offlineChecksToSend() : 0));
+
   registrationApi.registerPublicFunction(moduleInfo.name, 'getScoutedLocations', () => {
     return coreMessageHandler ? coreMessageHandler.getScoutedLocations() : [];
   });

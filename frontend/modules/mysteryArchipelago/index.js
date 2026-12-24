@@ -114,6 +114,7 @@ const newGameDeps = () => ({
   worldReady: () => getLastRawJsonData() !== null,
   // The worker answers in order: its answer comes after the snapshot with the checks sent at the connect.
   checksApplied: () => Promise.resolve(stateManagerProxySingleton.pingWorker('mysteryArchipelago:checks')).then(() => true, () => false),
+  offlineChecksComing: () => centralRegistry.getPublicFunction?.('client', 'offlineChecksToSend')?.() ?? 0,
   reloaded: globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'reload',
   connectsByItself: new URLSearchParams(globalThis.location?.search ?? '').get('autoConnect') === 'true',
   session: globalThis.sessionStorage ?? null,

@@ -13,6 +13,7 @@ function app(options = {}) {
     countChecks: () => env.checks,
     worldReady: () => env.ready,
     checksApplied: async () => env.applied,
+    offlineChecksComing: () => env.coming ?? 0,
     reloaded: env.reloaded, connectsByItself: env.connectsByItself, session: env.session,
     onKnown: () => { env.known += 1; }, onOtherGame: () => { env.frames += 1; },
     clock: { setTimeout: (fn, ms) => { env.timers.push({ fn, ms }); return env.timers.length; }, clearTimeout: (n) => { if (n) env.timers[n - 1].fn = () => {}; } },
@@ -228,6 +229,24 @@ describe('with a server', () => {
     env.drop();
     await env.join('room A', 0);
     expect(env.frames).toBe(1);
+    expect(env.page()).toBe(true);
+  });
+
+  it('checks made offline are on their way to the room: not asked, whether the page comes before them or after', async () => {
+    for (const arrived of [0, 2]) {
+      const env = app({ coming: 2 });
+      env.load();
+      env.page();
+      await env.join('room A');
+      expect(env.frames).toBe(1);
+      env.checks = arrived;
+      env.tracker.checksChanged();
+      expect(env.page(), `${arrived} arrived`).toBe(false);
+    }
+    // None that would be sent: the room is asked about.
+    const env = app({ coming: 0 });
+    env.load();
+    await env.join('room A');
     expect(env.page()).toBe(true);
   });
 

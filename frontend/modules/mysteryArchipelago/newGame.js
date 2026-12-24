@@ -38,6 +38,8 @@ export class NewGameTracker {
    * @param {() => number} deps.countChecks - the real locations checked now
    * @param {() => boolean} [deps.worldReady] - is all that describes the loaded world there (its history too)?
    * @param {() => Promise<boolean>} [deps.checksApplied] - resolves true once the checks sent at the connect are in the snapshot
+   * @param {() => number} [deps.offlineChecksComing] - the checks made with no server that the app is about to send to the
+   *   room just joined: a game that gets them is not one with nothing checked, whether or not they are in the state yet
    * @param {boolean} [deps.reloaded] - did this page of the app come up by a reload?
    * @param {boolean} [deps.connectsByItself] - does the app connect by itself after it has started (`?autoConnect=true`)?
    * @param {Storage|null} [deps.session]
@@ -46,10 +48,10 @@ export class NewGameTracker {
    * @param {{setTimeout: Function, clearTimeout: Function}} [deps.clock]
    */
   constructor({
-    gameKey, getConnection, countChecks, worldReady = () => true, checksApplied = async () => true, reloaded = false,
+    gameKey, getConnection, countChecks, worldReady = () => true, checksApplied = async () => true, offlineChecksComing = () => 0, reloaded = false,
     connectsByItself = false, session = null, onKnown = () => {}, onOtherGame = () => {}, clock = globalThis,
   }) {
-    Object.assign(this, { gameKey, getConnection, countChecks, worldReady, checksApplied, reloaded, session, onKnown, onOtherGame, clock });
+    Object.assign(this, { gameKey, getConnection, countChecks, worldReady, checksApplied, offlineChecksComing, reloaded, session, onKnown, onOtherGame, clock });
     this.awaitsConnect = connectsByItself;
     /** A connection is being made: what is checked may come with it. */
     this.trying = false;
@@ -116,7 +118,7 @@ export class NewGameTracker {
     this.trying = false;
     this.applied = true;
     this._enterRoom();
-    if (!there) this.settle();
+    if (!there || this.offlineChecksComing() > 0) this.settle();
     this._nowKnown();
   }
 

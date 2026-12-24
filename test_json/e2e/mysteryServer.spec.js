@@ -209,14 +209,17 @@ test.describe('A mystery case on a real server', () => {
     await started(second.page);
     await expect(box(second.page), 'a page reload asks nothing').toHaveCount(0);
 
-    // The room's own file played with no server, and then the room joined from the same app: offline and room keep one
-    // list of loops, and what was done a moment ago is no earlier game.
+    // The room's own file played with no server, and then the room joined from the same app: the checks made offline are
+    // on their way to it, so it is no game with nothing checked, although the room has a played save of its own.
+    for (let i = 0; i < 2; i++) await casePage(second.page).locator('#next').click();
+    const roomSaves = () => second.page.evaluate(() => Object.entries(localStorage).filter(([k]) => /-world-ap-(?!offline)/.test(k)).map(([, v]) => JSON.parse(v).log?.length ?? 0));
+    await expect.poll(async () => Math.max(...await roomSaves()), { message: 'the room has a played save' }).toBeGreaterThan(1);
     const { doc, player } = await second.page.evaluate(async () => {
       const raw = (await import('/frontend/modules/stateManager/index.js')).getLastRawJsonData();
       return { doc: raw.rawJsonData, player: raw.selectedPlayerInfo.playerId };
     });
     await second.page.close();
-    const alone = await (await browser.newContext({ viewport: { width: 1600, height: 950 } })).newPage();
+    const alone = await context.newPage();
     await alone.goto(TEST_FRONTEND_URL);
     await alone.waitForFunction(() => window.stateManagerProxy?.getGameName?.(), null, { timeout: 60000 });
     await alone.evaluate(({ rules, id }) => {
