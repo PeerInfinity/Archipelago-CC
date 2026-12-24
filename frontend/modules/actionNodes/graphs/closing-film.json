@@ -32,7 +32,7 @@
   },
   "mystery": {
     "story": "closing-film",
-    "version": "b665e7633c66",
+    "version": "55f67cde463d",
     "case": "cases/miniatures/closing-film",
     "present": true,
     "questions": {
@@ -436,7 +436,7 @@
       "region": "eastmere"
     },
     "pitches": {
-      "name": "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text",
+      "name": "Find the man from 14 Weir Street at the Canal Road pitches, and tell him what his sister will text",
       "kind": "check",
       "time": 1,
       "limit": 1,
