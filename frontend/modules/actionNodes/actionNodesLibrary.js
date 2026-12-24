@@ -298,6 +298,7 @@ export const substrateRegistryEntry = Object.freeze({
         // ⚖ the maintainer 2026-12-23 (94a2d9ae, 25ae679d): actions are subregions of the region that holds them. A region is one block of
         // the queue, each action with its own price and level; a move to another region (an act on an exit node) ends it.
         oneBlockPerDisplayRegion: true,
+        samePlace: (a, b) => getActionNodesRuntime().samePlace(a, b),
         endsBlock: (entry) => entry?.type === 'customAction' && entry.actionName === ACT_ACTION && !!entry.params?.exit,
         manual: false,
         authoredCosts: true,

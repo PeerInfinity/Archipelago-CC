@@ -4232,6 +4232,19 @@ export class LoopState {
     return strictQueueRefusal(entry?.loopSupport ?? null, actionName, { substrateLabel: entry?.label ?? substrate, region: regionName });
   }
 
+  /**
+   * Does the action `kind` of `regionName` need no move from the loop start? Its substrate says so
+   * (`loopSupport.samePlace(a, b)`: the two are subregions of one place), so a queue may begin with it. Only for the
+   * substrate's own queue actions: a move, a check or a manual entry begins at the loop start as ever.
+   */
+  actsFromLoopStart(kind, regionName) {
+    const start = this._resolveLoopStartRegion();
+    const substrate = this._lookupSubstrateId(regionName);
+    if (!start || !substrate || this._lookupSubstrateId(start) !== substrate) return false;
+    const support = substrateRegistry.get(substrate)?.loopSupport;
+    return support?.queueActions?.includes(kind) === true && support.samePlace?.(start, regionName) === true;
+  }
+
   _startGateRefusal(action) {
     if (!action?.sourceRegion) return null;
     const substrate = this._lookupSubstrateId(action.sourceRegion);

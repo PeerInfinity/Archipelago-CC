@@ -105,6 +105,7 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.oneBlockPerSharedWorld` | boolean (optional) | The regions of one `shared_world` are one block of the Loops queue, with one cost and one XP pool. See [Level blocks](./loop-recording.md#level-blocks). |
 | `loopSupport.oneBlockPerDisplayRegion` | boolean (optional) | The regions of one display region (`compositeMap.displayRegionOf`) are one block of the Loops queue, each keeping its own cost and its own XP pool. See [Subregions](./loop-recording.md#subregions). |
 | `loopSupport.endsBlock` | `(entry) => boolean` (optional) | With `oneBlockPerDisplayRegion`: whether this queue entry leaves its region, so that the next entry there begins another block. |
+| `loopSupport.samePlace` | `(a, b) => boolean` (optional) | Whether an action of region `b` is performed from region `a` with no move. An empty queue then takes an entry of `b` when `a` is the loop start. |
 | `loopSupport.customQueues` | boolean | The legacy custom-queue dropdown (attach a saved queue as a `customQueue` action). |
 | `loopSupport.actionGate` | `(action) → {ok, reason?, code?}` (optional) | The START GATE: Loops asks it before the generic executor starts a queue entry of this substrate's region. `ok: false` stops the queue at that entry, records it (`loopState.lastActionRefusal`, the loops public function `getLastActionRefusal`) and publishes `loops:actionRefused` `{label, region, reason, code, …}`; the Loops panel shows it. The entry is never skipped. Mana is no gate's business. A gate that throws refuses, naming the throw. ActionNodes answers for `act` and for a move out of a node not cleared this loop ([action-nodes.md](./action-nodes.md#the-runtime)). |
 | `loopSupport.authoredCosts` | boolean (optional) | The substrate AUTHORS its `loop_costs` entries: the cost class `authored` (`loopCostGenerator.classifyRegion`, tested first). A cost pass — the pipeline's `generateLoopCosts`, the Loops panel's Generate Costs — copies the region's entries from the block it is given, verbatim, and never re-prices them. ActionNodes declares it. |
@@ -339,7 +340,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 141 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 142 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -403,7 +404,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `loopBot` | {onStop, owesAnswer, planLoop} | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport` | 10 keys | 8 keys | 9 keys | 5 keys | 5 keys | 9 keys | 8 keys | 8 keys | 9 keys | 9 keys | 8 keys |
+| `loopSupport` | 11 keys | 8 keys | 9 keys | 5 keys | 5 keys | 9 keys | 8 keys | 8 keys | 9 keys | 9 keys | 8 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.botActsAtOnce` | — | — | — | — | — | — | — | yes | — | — | yes |
@@ -423,6 +424,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `loopSupport.record` | — | yes | yes | — | — | yes | yes | yes | yes | yes | yes |
 | `loopSupport.recordingNotSavedWhy` | — | — | — | — | — | you left by a panel, not inside the game | you left without walking through its door | — | — | you left by a panel, not inside the game | — |
 | `loopSupport.requiresLoopMode` | — | — | — | — | — | yes | — | — | — | yes | — |
+| `loopSupport.samePlace` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.strictQueueActions` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.summaryRecording` | — | yes | yes | — | — | — | — | — | yes | — | — |
 | `priceRegions` | — | — | — | — | — | — | — | — | fn | — | — |

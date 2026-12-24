@@ -75,6 +75,10 @@ async function readPreset(path = PRESET_RULES) {
 /** Load the preset; wait for the runtime and loop mode (the preset carries loop_costs). */
 async function loadExample(tc, path = PRESET_RULES) {
     await tc.loadRulesFromFile(path);
+    return holdsWorld(tc);
+}
+
+async function holdsWorld(tc) {
     await tc.stateManager.pingWorker('after-rules-load', 3000);
     const ok = await tc.pollForCondition(
         () => runtime().isLoaded() && gs()?.isLoopModeActive === true,
@@ -881,7 +885,12 @@ function clickCard(id) {
 async function clickPerformsOnce(tc) {
     const { block, payloads } = await readPreset();
     const ctx = buildContext({ eventBus: tc.eventBus });
-    if (!await loadExample(tc)) return tc.getOverallResult();
+    // As the app loads a file: the Region Map folds by the raw rules, which `loadRulesFromFile` leaves as they were.
+    const raw = await (await fetch(PRESET_RULES, { cache: 'no-store' })).json();
+    const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
+    tc.eventBus.publish('files:jsonLoaded', { jsonData: raw, selectedPlayerId: P, sourceName: PRESET_RULES }, 'tests');
+    await loaded;
+    if (!await holdsWorld(tc)) return tc.getOverallResult();
     const restore = freshQueue();
     let mapOpened = false;
     const fromStart = (p) => p.after.some((set) => set.length === 1 && set[0] === block.start);
@@ -957,7 +966,7 @@ async function clickPerformsOnce(tc) {
             const res = click?.result?.results?.find((x) => x.id === ACT_CLICK_ID)?.result;
             tc.log(`Map click on ${cells[0][0]} (${regionOfCell(cells[0][0], cells[0][1].members)}): ${JSON.stringify(res)}`);
             tc.assertEqual('Map click, the action turned on there by the player: it runs, and the start has no action', true,
-                res?.ok === false && res.panelId === 'regionMap' && before2 === JSON.stringify(pathNow()));
+                res?.ok === false && res.code === 'start' && res.panelId === 'regionMap' && before2 === JSON.stringify(pathNow()));
         }
 
         // Outside Loop mode it does what the queue would do, at once.

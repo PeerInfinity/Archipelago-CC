@@ -51,6 +51,7 @@ A substrate that declares `loopSupport.oneBlockPerDisplayRegion` also has one bl
 - **The block's header shows a level only when its parts share one** (`loopState.getBlockXP(name)`, null here).
 - **Generate Costs folds only what shares a pool** (`foldTopology`), so no action loses its price.
 - **An entry can end the block.** Such a region is left by an action, not by a `regionMove`: `loopSupport.endsBlock(entry)` names it. The entry belongs to the block it ends, and the next entry of that region begins another one.
+- **A queue can begin with any action of the loop start's place.** An empty queue otherwise takes only an entry of the loop start itself; `loopSupport.samePlace(start, region)` names the regions whose own queue actions need no move from there; a move out of one of them is still refused (`loopState.actsFromLoopStart`, asked by `gameState.refuseQueueStart`).
 
 ### Resolving a block's mode
 

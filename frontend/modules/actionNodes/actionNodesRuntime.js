@@ -622,6 +622,21 @@ export class ActionNodesRuntime {
         return this.model?.nodeIx.get(nodeId);
     }
 
+    /**
+     * Is the action of `b` performed from `a` with no move (`loopSupport.samePlace`)? Both are of this world, and in one
+     * region (an exit: the one it leaves; the start: the one a loop begins in); in a world without regions, always.
+     */
+    samePlace(a, b) {
+        const placeOf = (id) => {
+            const i = this.nodeIndex(id);
+            if (i === undefined) return this.model.exits[this.exitIndex(id)]?.from;
+            return i === this.model.startIndex ? this.model.travelStart : this.model.nodes[i].region;
+        };
+        if (![a, b].every((id) => this.nodeIndex(id) !== undefined || this.exitIndex(id) !== undefined)) return false;
+        if (!this.model.regioned) return true;
+        return placeOf(a) === placeOf(b);
+    }
+
     node(nodeId) {
         const i = this.nodeIndex(nodeId);
         return i === undefined ? null : this.model.nodes[i];
