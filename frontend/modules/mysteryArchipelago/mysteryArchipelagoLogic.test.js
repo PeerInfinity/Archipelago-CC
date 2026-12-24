@@ -30,7 +30,7 @@ const staticData = (over = {}) => ({
 function setup({ data = staticData(), snapshot = { inventory: {}, checkedLocations: [] } } = {}) {
   const env = {
     data, snapshot, connection: { connected: false, slot: null, team: null }, published: [], dispatched: [], handlers: new Map(),
-    botAnswers: false, caseRegions: [], activeRegionId: null, livePlay: null, time: 1000,
+    history: false, cleared: 0, started: 0, framed: 0, botAnswers: false, caseRegions: [], activeRegionId: null, livePlay: null, time: 1000,
   };
   const eventBus = {
     subscribe: (event, handler) => {
@@ -44,6 +44,8 @@ function setup({ data = staticData(), snapshot = { inventory: {}, checkedLocatio
     eventBus, dispatcher, getStaticData: () => env.data, getSnapshot: () => env.snapshot, getConnection: () => env.connection,
     getCaseRegions: () => env.caseRegions, getActiveRegionId: () => env.activeRegionId, getLivePlay: () => env.livePlay,
     isBotAnswer: () => env.botAnswers, now: () => env.time,
+    getHistory: () => env.history, clearHistory: () => { env.cleared += 1; env.history = false; },
+    onPageStarted: () => { env.started += 1; }, onFrameAnew: () => { env.framed += 1; },
   });
   logic.initialize();
   env.logic = logic;
@@ -84,7 +86,7 @@ describe('mysteryStateOf', () => {
     const state = mysteryStateOf(block, snapshot, { connected: true, slot: 2, team: 0 });
     expect(state).toEqual({
       story: 'custom-house-fire', version: 'abc123', game: '777:0:2', connected: true,
-      papers: ['doctor', 'watch_book'], solved: ['q.set', 'q.who'],
+      papers: ['doctor', 'watch_book'], solved: ['q.set', 'q.who'], newGame: false, history: false,
     });
   });
 
@@ -137,8 +139,59 @@ describe('MysteryArchipelagoLogic', () => {
     env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire', version: 'abc123' });
     expect(env.states()).toEqual([{
       story: 'custom-house-fire', version: 'abc123', game: 'offline:777:1', connected: false,
-      papers: ['watch_book'], solved: [],
+      papers: ['watch_book'], solved: [], newGame: true, history: false,
     }]);
+  });
+
+  it('a page asks, may ask the player, settles, and can be driven from then on', () => {
+    const env = setup();
+    env.history = true;
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire' });
+    expect(env.states().at(-1)).toMatchObject({ newGame: true, history: true });
+    expect([env.logic.pageHasAsked(), env.logic.pageHasStarted(), env.started]).toEqual([true, false, 0]);
+    env.fire('stateManager:snapshotUpdated');
+    expect(env.logic.pageHasStarted()).toBe(false);
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire', settled: true });
+    expect(env.states().at(-1).newGame).toBe(false);
+    expect([env.logic.pageHasStarted(), env.started]).toEqual([true, 1]);
+    // The page loads itself again ("Start over..."): it starts at once.
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire' });
+    expect(env.states().at(-1).newGame).toBe(false);
+    expect(env.started).toBe(2);
+  });
+
+  it('a cleared save: the app clears its own, and only then says the state', () => {
+    const env = setup();
+    env.history = true;
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire' });
+    env.fire(MYSTERY_EVENTS.CLEAR_SAVED, { story: 'custom-house-fire' });
+    expect(env.cleared).toBe(1);
+    expect(env.states().map((s) => s.history)).toEqual([true, false]);
+    expect(env.dispatched).toEqual([]);
+    env.fire(MYSTERY_EVENTS.CLEAR_SAVED, { story: 'garden-room' });
+    expect([env.cleared, env.refusals()]).toEqual([1, [MYSTERY_REFUSALS.OTHER_STORY]]);
+  });
+
+  it('a world loaded, or a room joined, counts as another page to frame; a check or a drop does not', async () => {
+    const env = setup();
+    env.fire('stateManager:rulesLoaded');
+    expect(env.logic.frameNumber).toBe(1);
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire', settled: true });
+    env.fire('connection:connecting');
+    env.connection = { connected: true, slot: 3, team: 0 };
+    env.fire('client:connectedStateApplied');
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+    expect([env.logic.frameNumber, env.framed]).toEqual([2, 1]);
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire', settled: true });
+    env.fire('stateManager:snapshotUpdated');
+    env.connection = { connected: false, slot: null, team: null };
+    env.fire('connection:close');
+    env.fire('connection:connecting');
+    env.fire('stateManager:rulesLoaded');
+    env.connection = { connected: true, slot: 3, team: 0 };
+    env.fire('client:connectedStateApplied');
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+    expect([env.logic.frameNumber, env.framed]).toEqual([2, 1]);
   });
 
   it('answers every request, even when nothing changed', () => {

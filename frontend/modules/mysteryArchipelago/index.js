@@ -17,6 +17,7 @@ import {
   MYSTERY_AUTO_SOLVE_EVENT, MYSTERY_AUTO_SOLVE_STATUS_EVENT, createMysteryPlaybackController,
 } from './mysteryPlaybackController.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
+import { getLastRawJsonData } from '../stateManager/index.js';
 import { MysteryPanelUI } from './mysteryPanelUI.js';
 import { BOT_SOLVE_PACE_SETTING, BOT_SOLVE_PACES, DEFAULT_PAGE_URL } from './mysteryPage.js';
 import { MYSTERY_PANEL_COMPONENT_TYPE, MYSTERY_SUBSTRATE_ID, setPlaybackController, substrateRegistryEntry } from './mysterySubstrateLibrary.js';
@@ -88,6 +89,35 @@ export function finishCase(request) {
 
 let playbackController = null;
 let moduleEventBus = null;
+
+/** Counts the times the page must be framed anew though its address may be the same (mysteryArchipelagoLogic.js). */
+export function mysteryFrameNumber() {
+  return logicInstance?.frameNumber ?? 0;
+}
+
+/** Called when that number has changed by itself: a panel that is up frames its page anew. Returns the unsubscribe. */
+const frameAnewListeners = new Set();
+export function onMysteryFrameAnew(listener) {
+  frameAnewListeners.add(listener);
+  return () => frameAnewListeners.delete(listener);
+}
+
+/** The ActionNodes runtime while it holds the loaded world, else null (asked of its module, which may be absent). */
+const loopRuntime = () => {
+  const runtime = centralRegistry.getPublicFunction?.('actionNodes', 'getRuntime')?.();
+  return runtime?.isLoaded?.() ? runtime : null;
+};
+
+/** What newGame.js needs of this app. */
+const newGameDeps = () => ({
+  // The rules document is handed out after `rulesLoaded` at boot; the ActionNodes runtime loads its history from it.
+  worldReady: () => getLastRawJsonData() !== null,
+  // The worker answers in order: its answer comes after the snapshot with the checks sent at the connect.
+  checksApplied: () => Promise.resolve(stateManagerProxySingleton.pingWorker('mysteryArchipelago:checks')).then(() => true, () => false),
+  reloaded: globalThis.performance?.getEntriesByType?.('navigation')?.[0]?.type === 'reload',
+  connectsByItself: new URLSearchParams(globalThis.location?.search ?? '').get('autoConnect') === 'true',
+  session: globalThis.sessionStorage ?? null,
+});
 
 /** The panel dropped its page: the bridge waits for the next page to ask before it drives one. */
 export function mysteryPageGone() {
@@ -214,6 +244,10 @@ export async function register(registrationApi) {
 
   registrationApi.registerEventBusSubscriberIntent(moduleId, MYSTERY_EVENTS.QUESTION_SOLVED);
   registrationApi.registerEventBusSubscriberIntent(moduleId, MYSTERY_EVENTS.REQUEST_STATE);
+  registrationApi.registerEventBusSubscriberIntent(moduleId, MYSTERY_EVENTS.CLEAR_SAVED);
+  for (const event of ['connection:connecting', 'connection:open', 'connection:error', 'stateManager:rawJsonDataLoaded']) {
+    registrationApi.registerEventBusSubscriberIntent(moduleId, event);
+  }
   registrationApi.registerEventBusSubscriberIntent(moduleId, 'game:connected');
   registrationApi.registerEventBusSubscriberIntent(moduleId, 'client:connectedStateApplied');
   registrationApi.registerEventBusSubscriberIntent(moduleId, 'connection:close');
@@ -252,6 +286,11 @@ export async function initialize(mId, priorityIndex, initializationApi) {
     getLoopNumber: loopNumberNow,
     getLoopRecord: loopRecordNow,
     isBotAnswer: () => playbackController?.answering() === true,
+    getHistory: () => loopRuntime()?.hasEarlierHistory?.() === true,
+    clearHistory: () => loopRuntime()?.clearHistory?.(),
+    onPageStarted: () => playbackController?.pageStarted(),
+    onFrameAnew: () => { for (const listener of frameAnewListeners) listener(); },
+    newGameDeps: newGameDeps(),
     log,
   });
   logicInstance.initialize();
@@ -260,7 +299,8 @@ export async function initialize(mId, priorityIndex, initializationApi) {
     eventBus: moduleEventBus,
     getCaseRegions: caseRegionsNow,
     getActiveRegionId: activeRegionIdNow,
-    pageHasAsked: () => logicInstance.pageHasAsked(),
+    pageHasStarted: () => logicInstance.pageHasStarted(),
+    pageAsksPlayer: () => logicInstance.pageHasAsked() && !logicInstance.pageHasStarted(),
     openPanel: openMysteryPanel,
     // `inOffice` follows a walk in flight: the page hears it before the request, and again when it ends.
     onWalkingChanged: () => logicInstance.sendStateIfChanged(),

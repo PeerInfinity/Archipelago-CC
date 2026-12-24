@@ -19,7 +19,7 @@ import { ACTION_GRAPH_REFUSALS, validateActionGraph } from './actionGraph.js';
 import { compileActionGraph } from './actionGraphCompiler.js';
 import { MYSTERY_CASE_REFUSALS, caseLogicOf, checkTypedPresent, presentOf } from './mysteryCaseLogic.js';
 import { appendMysteryVisit, mysteryRecordOf, parseMysteryVisits } from './loopRecord.js';
-import { createHistoryStore, HISTORY_STORAGE_PREFIX } from './historyStore.js';
+import { createHistoryStore, HISTORY_STORAGE_PREFIX, LEGACY_HISTORY_STORAGE_PREFIX } from './historyStore.js';
 import { committedActionPresets, casePresentForGraph } from '../../../scripts/procgen/action-nodes-compile.mjs';
 import { GAME_SUBMODULE_PATH } from '../mysteryArchipelago/mysteryPage.js';
 import { ResourceLedger } from '../resourceChannels/resourceLedger.js';
@@ -255,5 +255,70 @@ describe('node id = visit id, for every committed mystery graph', () => {
     it.each(mysteryGraphs)('%s: its nodes but the start are exactly its case\'s visits', (_, graph) => {
         const visits = read(join(GAME_SUBMODULE_PATH, graph.mystery.case, 'visits.json')).visits.map((v) => v.id).sort();
         expect(Object.keys(graph.nodes).filter((id) => id !== graph.start).sort()).toEqual(visits);
+    });
+});
+
+describe('clearing what was saved (MYSTERY-CLEAR-1)', () => {
+    const again = (storage) => runtimeOf(TYPED_RULES, storage).rt;
+
+    it('an earlier history is what the save held at the load, not what is done since', () => {
+        const { rt, storage } = runtimeOf(TYPED_RULES);
+        expect(rt.hasEarlierHistory()).toBe(false);
+        act(rt, 'office');
+        expect(rt.hasEarlierHistory()).toBe(false);
+        expect(again(storage).hasEarlierHistory()).toBe(true);
+        // Opened and nothing done: no history.
+        const opened = runtimeOf(TYPED_RULES);
+        opened.rt.onLoopReset('loopState:loopReset');
+        expect(again(opened.storage).hasEarlierHistory()).toBe(false);
+        // A wait alone is something done: the loop number says so.
+        const waited = runtimeOf(TYPED_RULES);
+        wait(waited.rt, 'inn', 1);
+        waited.rt.onLoopReset('loopState:loopReset');
+        expect(again(waited.storage).hasEarlierHistory()).toBe(true);
+    });
+
+    it('in the middle of a loop: a new loop starts, then everything is forgotten, and the number is 1', () => {
+        const { rt, storage } = runtimeOf(TYPED_RULES);
+        play(rt);
+        rt.onSnapshot({ inventory: {}, checkedLocations: ['a check'] });
+        let resets = 0;
+        rt.env.fireReset = () => { resets += 1; rt.onLoopReset('gameState:loopReset'); };
+        const shown = new Set(rt.shown.nodes);
+        rt.clearHistory();
+        expect(resets).toBe(1);
+        expect([rt.loopNumber, rt.clock, rt.completedBefore(), rt.hasEarlierHistory()]).toEqual([1, 0, [], false]);
+        expect(rt.mysteryRecord()).toEqual([{ loop: 1, actions: [] }]); // sent empty, never left out
+        expect(rt.checked.has('a check')).toBe(true);
+        expect(rt.shown.nodes).toEqual(shown);
+        expect(savedOf(TYPED_RULES, storage)).toMatchObject({ version: 2, loop: 1, progressed: false, completed: {}, records: {}, logs: {}, mysteryVisits: {} });
+        const next = again(storage);
+        expect([next.loopNumber, next.hasEarlierHistory(), next.completedBefore()]).toEqual([1, false, []]);
+        // The next loop is numbered as ever, and its log is its own.
+        act(rt, 'office');
+        rt.onLoopReset('gameState:loopReset');
+        expect([rt.loopNumber, rt.completedBefore().map((c) => [c.nodeId, c.loop])]).toEqual([2, [['office', 1]]]);
+    });
+
+    it('with nothing done in the loop no new one is fired; one that cannot be fired is started here', () => {
+        const { rt, storage } = runtimeOf(TYPED_RULES);
+        play(rt);
+        const next = again(storage);
+        next.env.fireReset = () => { throw new Error('not asked for'); };
+        next.clearHistory();
+        expect([next.loopNumber, next.clock]).toEqual([1, 0]);
+        act(next, 'office');
+        next.clearHistory();
+        expect([next.loopNumber, next.clock, next.mysteryRecord()]).toEqual([1, 0, [{ loop: 1, actions: [] }]]);
+    });
+
+    it('an old v1 save does not come back', () => {
+        const storage = memoryStorage();
+        storage.setItem(LEGACY_HISTORY_STORAGE_PREFIX + historyKeyOf(TYPED_RULES, P, TYPED_RULES.action_nodes[P]),
+            JSON.stringify({ version: 1, loop: 4, progressed: true, completed: { office: 2 } }));
+        const { rt } = runtimeOf(TYPED_RULES, storage);
+        expect([rt.hasEarlierHistory(), rt.loopNumber]).toEqual([true, 5]);
+        rt.clearHistory();
+        expect([again(storage).hasEarlierHistory(), again(storage).loopNumber]).toEqual([false, 1]);
     });
 });

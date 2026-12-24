@@ -142,7 +142,7 @@ describe('with the real controller: one walk slot, the page asked by name', () =
         };
         const controller = createMysteryPlaybackController({
             dispatcher: { publish: () => {} }, eventBus, getCaseRegions: () => [], getActiveRegionId: () => null,
-            pageHasAsked: () => true, openPanel: () => {}, substrateId: 'mystery', sourceModule: 't',
+            pageHasStarted: () => true, openPanel: () => {}, substrateId: 'mystery', sourceModule: 't',
             clock: { setTimeout: () => 1, clearTimeout: () => {} },
         });
         const glue = createMysteryPageGlue({ getSolve: () => (r) => controller.solveQuestion(r), now: () => 0 });

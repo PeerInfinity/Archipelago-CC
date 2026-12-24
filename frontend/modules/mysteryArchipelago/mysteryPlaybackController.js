@@ -53,6 +53,7 @@ export const MYSTERY_WALK_REFUSALS = Object.freeze({
 /** Why an accepted walk ended without its question solved (`playback:walkFailed`'s `reason`). */
 export const MYSTERY_WALK_FAILURES = Object.freeze({
     NO_PAGE: 'the mystery page did not open',
+    PAGE_ASKS: 'the mystery page is waiting for your answer',
     NO_ANSWER: 'the mystery page did not answer the request',
     PAGE_FAILED: 'the mystery page\'s careful reader failed',
     PAGE_STOPPED: 'the mystery page\'s careful reader was stopped',
@@ -98,7 +99,9 @@ export function describeWaiting(waiting) {
  * @param {{publish: Function, subscribe: Function}} deps.eventBus - the module's event bus
  * @param {() => Array<{regionId: string, payload: Object}>} deps.getCaseRegions
  * @param {() => string|null} deps.getActiveRegionId
- * @param {() => boolean} deps.pageHasAsked - has the page asked for a state (so that it is there to be driven)?
+ * @param {() => boolean} deps.pageHasStarted - is the page there to be driven? Not before it has asked for a state, nor
+ *   while it asks the player whether what was saved is to be cleared: it then takes no request
+ * @param {() => boolean} [deps.pageAsksPlayer] - is that question open?
  * @param {() => void} deps.openPanel - bring the Mystery Game panel up
  * @param {() => void} [deps.onWalkingChanged] - the answer of `walking()` changed (the bridge re-sends its state)
  * @param {string} deps.substrateId
@@ -107,7 +110,7 @@ export function describeWaiting(waiting) {
  * @param {{setTimeout: Function, clearTimeout: Function}} [deps.clock]
  */
 export function createMysteryPlaybackController({
-    dispatcher, eventBus, getCaseRegions, getActiveRegionId, pageHasAsked, openPanel, onWalkingChanged = () => {},
+    dispatcher, eventBus, getCaseRegions, getActiveRegionId, pageHasStarted, pageAsksPlayer = () => false, openPanel, onWalkingChanged = () => {},
     substrateId, sourceModule, timings = {}, clock = globalThis,
 }) {
     const T = { ...MYSTERY_WALK_TIMINGS, ...timings };
@@ -187,7 +190,7 @@ export function createMysteryPlaybackController({
             walk.asked = false;
             walk.waitingForPage = true;
             openPanel();
-            setTimer(T.pageMs, () => fail(MYSTERY_WALK_FAILURES.NO_ANSWER));
+            setTimer(T.pageMs, () => fail(pageAsksPlayer() ? MYSTERY_WALK_FAILURES.PAGE_ASKS : MYSTERY_WALK_FAILURES.NO_ANSWER));
             return undefined;
         });
     };
@@ -205,7 +208,7 @@ export function createMysteryPlaybackController({
         walk = { ...w, timer: null, asked: false };
         // Before the request: the page must be told it is in the office.
         onWalkingChanged();
-        if (open && pageHasAsked()) {
+        if (open && pageHasStarted()) {
             // The page's reader is still ending the request before this one: it would refuse this one. Its last word
             // starts it (the status handler below).
             walk.closing = true;
@@ -219,17 +222,15 @@ export function createMysteryPlaybackController({
     const start = () => {
         open = null;
         walk.closing = false;
-        if (pageHasAsked()) {
+        if (pageHasStarted()) {
             ask();
         } else {
             walk.waitingForPage = true;
             openPanel();
-            setTimer(T.pageMs, () => fail(MYSTERY_WALK_FAILURES.NO_PAGE));
+            setTimer(T.pageMs, () => fail(pageAsksPlayer() ? MYSTERY_WALK_FAILURES.PAGE_ASKS : MYSTERY_WALK_FAILURES.NO_PAGE));
         }
     };
 
-    // The page asked for a state: it is there. A walk that was waiting for it goes on.
-    eventBus.subscribe('mystery:requestState', () => { if (walk && !walk.asked && walk.waitingForPage) ask(); });
     eventBus.subscribe(MYSTERY_AUTO_SOLVE_STATUS_EVENT, (status) => {
         const last = ['done', 'failed', 'stopped'].includes(status?.state);
         if (open && last && (status.question === undefined || status.question === open.question)) {
@@ -302,6 +303,9 @@ export function createMysteryPlaybackController({
 
         /** Has the page a request of the bot's open? Then what it solves is the answer to it. */
         answering() { return open !== null; },
+
+        /** The page has started: a walk that was waiting for it goes on. */
+        pageStarted() { if (walk && !walk.asked && walk.waitingForPage) ask(); },
 
         /** The page is gone (its panel closed, or another page framed): it will say no last word. */
         pageGone() {
