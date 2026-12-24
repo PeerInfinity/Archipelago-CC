@@ -3,7 +3,7 @@
  * every committed world, that it lists each action once, tells no more than the Region Graph, and greys exactly the
  * buttons whose act `performNode` refuses.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -16,6 +16,8 @@ import { ACT_ACTION } from './actionGraphCompiler.js';
 import { ResourceLedger } from '../resourceChannels/resourceLedger.js';
 import { DiscoveryState } from '../discovery/state.js';
 import { revealExits, revealStartNeighbourhood } from '../discovery/revealCore.js';
+import { earnedExits, setNameGate } from '../discovery/nameGate.js';
+import { needKindText } from './mysteryNames.js';
 import { discoveryContext, exitVisibility, regionVisibility } from '../regionView/regionViewModel.js';
 
 const PRESETS = join(dirname(fileURLToPath(import.meta.url)), '../../presets');
@@ -31,8 +33,12 @@ function worldOf(rules, { loopMode = true, level = () => null } = {}) {
     const regions = new Map(Object.entries(rules.regions[P]));
     const disc = new DiscoveryState();
     disc.setDependencies({ eventBus: { publish() {} }, stateManager: { getStaticData: () => ({ regions, startRegions: ['Menu'] }), getLatestStateSnapshot: () => null } });
+    const reveals = () => {
+        revealStartNeighbourhood(disc, regions, ['Menu']);
+        for (const { region, exits } of earnedExits()) revealExits(disc, regions, region, exits);
+    };
     disc.initialize();
-    revealStartNeighbourhood(disc, regions, ['Menu']);
+    reveals();
     const w = { rules, regions, disc, inventory: {}, checked: [], queue: [], running: false, mana: rules.action_nodes[P].loop?.mana ?? 0 };
     const gs = {
         get isLoopModeActive() { return loopMode; }, startRegions: ['Menu'], getCurrentRegion: () => 'Menu', getLastRegionInPath: () => 'Menu',
@@ -44,6 +50,9 @@ function worldOf(rules, { loopMode = true, level = () => null } = {}) {
         ledger: () => ledger, publish() {}, gameState: () => gs, gainMana: ({ amount }) => { w.mana += amount; },
         dispatch: (event, data) => { if (event === 'user:locationCheck') w.checked.push(data.locationName); },
         revealExits: (region, exits) => revealExits(disc, regions, region, exits), xpPriceLevel: (_cost, id) => level(id),
+        // AN-REVEAL-1: the name gate of a mystery, as index.js wires it.
+        discoveryOn: () => true, refreshReveals: () => { disc.retryRefused(); reveals(); },
+        setNameGate: (gate) => { setNameGate(gate); if (gate) { disc.clearDiscovery(); reveals(); } },
     });
     rt.loadWorld(rules, P);
     const isDiscovered = (id) => disc.isRegionDiscovered(id);
@@ -59,6 +68,7 @@ function worldOf(rules, { loopMode = true, level = () => null } = {}) {
     w.snap();
     return w;
 }
+afterEach(() => setNameGate(null));
 const line = (m, id) => m.lines.find((l) => l.id === id);
 
 describe('the panel model', () => {
@@ -148,6 +158,7 @@ describe.each(worldsOnDisk)('over simulated states of %s', (dir) => {
         const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
         let states = 0;
         let nested = 0;
+        let needs = 0;
         for (let run = 0; run < 4; run++) {
             const w = worldOf(rules, { loopMode: run % 2 === 0 });
             const { rt } = w;
@@ -174,6 +185,10 @@ describe.each(worldsOnDisk)('over simulated states of %s', (dir) => {
                     const said = JSON.stringify([l.title, l.words, (l.text ?? []).filter((t) => t.cls === 'after')]);
                     for (const n of model.nodes) if (n.id !== start && cardVisibility(model, n.id, w.isDiscovered) !== 'shown') expect(said.includes(`"${n.name}"`) || said.includes(`after ${n.name}`) || said.includes(`and ${n.name}`)).toBe(false);
                     if (rt.hidden(l.id).after) expect([l.under, l.words ?? null]).toEqual([null, null]);
+                    // A mystery's visit whose need is not met: at the top, with the kind of need and nothing else.
+                    const kind = rt.needKindOf(l.id);
+                    if (kind) { needs++; expect([l.under, l.words ?? null]).toEqual([null, null]); }
+                    if (l.placeholder) expect([l.title, l.words]).toEqual([[PLACEHOLDER_TEXT, needKindText(kind)].filter(Boolean).join(' '), undefined]);
                 }
                 // The button is live exactly where the click does something (or asks the way).
                 for (const l of [...m.lines, ...m.exits].filter((x) => !x.placeholder)) {
@@ -194,6 +209,7 @@ describe.each(worldsOnDisk)('over simulated states of %s', (dir) => {
         }
         expect(states).toBe(56);
         nestedIn[dir] = nested;
+        expect(needs > 0).toBe(mysteryOf(rules));
     }, 30000);
 });
 it('the simulated states had actions standing under others (the check above was not empty)', () => {
@@ -201,6 +217,9 @@ it('the simulated states had actions standing under others (the check above was 
     expect(Object.keys(nestedIn)).toEqual(worldsOnDisk);
     expect(Object.values(nestedIn).filter((n) => n > 0).length).toBeGreaterThan(worldsOnDisk.length / 2);
 });
+
+/** Is the world's goal a question: does its Case carry any? */
+function mysteryOf(rules) { return Object.values(rules.preset_sidecars[P]).some((x) => x.playable_payload?.questions?.length); }
 
 /** What the click would answer, with nothing done: the queue refuses every entry, `actNow` / `moveNow` do nothing. */
 function dryRun(w, id) {

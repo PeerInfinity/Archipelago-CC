@@ -141,8 +141,7 @@ function openedText(card, after, notNow) {
     add('after', after);
     add('click', card.click);
     add('why', card.unmet?.text ?? notNow);
-    // The card's mark stands for its check; the check is named only where its name is not the action's own.
-    add('location', card.location && card.location !== card.title ? `${card.goal ? 'goal' : 'check'}: ${card.location}${card.checked ? ` ${CHECK_MARK}` : ''}` : null);
+    add('location', card.location ? `${card.goal ? 'goal' : 'check'}: ${card.location}${card.checked ? ` ${CHECK_MARK}` : ''}` : null);
     return out;
 }
 

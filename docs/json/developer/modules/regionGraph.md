@@ -69,7 +69,7 @@
 
 ## Public Functions
 
-This module does not register public functions in `centralRegistry`. It is primarily a UI panel component.
+- `viewRegions(names)`: fit the view to these regions: to the box they share, or else to their nodes. A panel that is hidden, or whose layout is still running, does it once it can (`regionsView.js`); the player's own touch, a centring, or leaving the tab drops the wish. Used by the Action Nodes panel's **View in Region Graph**.
 
 ## Dependencies & Interactions
 
