@@ -156,12 +156,12 @@ describe.each([['within one region', false], ['over the border of two regions of
         expect([turns(), crossings()]).toEqual([['B', 6, 0], shared ? 1 : 0]);
     });
 
-    it('a walk by hand moves none, with a border or without', () => {
+    it('a walk by hand: one step a turn', () => {
         enter();
         p._visualizer.walkToTile({ x: 8, y: 2, name: null });
         p._ensureVisualizerPlaying();
         run(9000);
-        expect([turns(), crossings()]).toEqual([['B', 0, 0], shared ? 1 : 0]);
+        expect([turns(), crossings()]).toEqual([['B', 6, 0], shared ? 1 : 0]);
     });
 });
 
@@ -425,8 +425,8 @@ describe('an Explore block stays in its room (⚖ the maintainer 2026-12-22)', (
         for (const y of [0, 1, 3, 4]) worlds.A.tiles[y * 9 + 5] = TILE_WALL; // the way east is the row 2
         const hit = vi.spyOn(p, '_fireHazardTeleport');
         const phases = new Set();
-        const tick = p._tickAndCheckHazards.bind(p);
-        p._tickAndCheckHazards = () => { tick(); phases.add(worlds.A.hazards[0].phase); };
+        const tick = p._tickHazards.bind(p);
+        p._tickHazards = (at) => { const trapped = tick(at); phases.add(worlds.A.hazards[0].phase); return trapped; };
         blocks(['explore', 'B']);
         play();
         expect([log, hit.mock.calls.length, phases.size]).toEqual([[...EXPLORED, 'handed over A', 'walk A>B', 'answered true'], 0, 8]);

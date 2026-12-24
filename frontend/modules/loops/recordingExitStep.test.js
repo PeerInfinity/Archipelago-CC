@@ -552,7 +552,8 @@ describe('the hazards stand at their start on arrival, whatever the way in (⚖ 
   it.each(Object.keys(WAYS).flatMap((way) => [[way, 'B', 'C', 'D'], [way, 'C', 'D']]))('%s (hazards in %s %s %s)', (way, ...rooms) => {
     for (const r of rooms) worlds[r].hazards = [patrol()];
     WAYS[way]();
-    run(9000);
+    // Up to the arrival: a walk that goes on there moves them.
+    for (let n = 0; n < 900 && !['C', 'D'].includes(p.currentRegionId); n++) run(10);
     const room = p.currentRegionId;
     expect(['C', 'D']).toContain(room);
     expect([gs.getCurrentRegion(), worlds[room].hazards[0].phase]).toEqual([room, 0]);

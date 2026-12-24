@@ -802,7 +802,7 @@ export class MazeRoomVisualizer {
         this._state = next;
         this._planIdx += 1;
         const check = this._openCheckAt(oldPos, next.player_pos);
-        if (this._onStep) this._onStep(this._world, before, next, { input, crossing, check });
+        if (this._onStep) this._onStep(this._world, before, next, { input, crossing, check, exit });
         // It took the last mana: nothing more of it is told here. The panel told the check, so it is taken.
         if (this._loop !== loop) {
             if (check) this._checkedLocations.add(check);
@@ -1212,8 +1212,7 @@ export class MazeRoomVisualizer {
                 // Allow waiting in the plan — a WAIT is an engine input
                 // (S2a), so _tick steps it like any other and the turn
                 // advances with the player still; the substrate's
-                // _onVisualizerChange ticks hazards + advances the
-                // queue on each wait via the waitHappened branch.
+                // `onStep` moves the hazards on every step, a wait too.
                 allowWait: true,
             },
         );

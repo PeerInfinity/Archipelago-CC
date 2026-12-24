@@ -4,6 +4,8 @@
  * with keys. This covers Loop mode only."). Real LoopState, gate, gameState module, cost data, maze panel, walker and recorder
  * on one bus; procgenPlayer is played by `move`. The price itself: `mazeStepCharge.test.js`.
  *
+ * And the hazards of a room move once with every step, whoever makes it (⚖ the maintainer 2026-12-24, bf1b5245).
+ *
  * A tile costs 7 in M, H, I and P, 10 in the level A|A2, 20 in B behind every exit; a check costs 11.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -85,9 +87,9 @@ const go = (ms) => vi.advanceTimersByTimeAsync(ms);
 
 /**
  * The player in `room`, its block on `mode`, the queue running (`loop: false`: Loop mode off). `queued`: 'explore' or 'check'
- * in front of the exit; `exit: false`: no exit after it; `home`: where a new loop starts (default: this room).
+ * in front of the exit; `change(worlds)`: before anything is loaded; `exit: false`: no exit after it; `home`: where a new loop starts (default: this room).
  */
-async function begin(region, { mode = 'manual', loop = true, mana = RICH, queued = null, exit = true, flag = false, home = region } = {}) {
+async function begin(region, { change = null, mode = 'manual', loop = true, mana = RICH, queued = null, exit = true, flag = false, home = region } = {}) {
     end();
     start = home;
     vi.useFakeTimers();
@@ -105,6 +107,7 @@ async function begin(region, { mode = 'manual', loop = true, mana = RICH, queued
     await gameStateModule.initialize('gameState', 0, { getEventBus: () => bus, getDispatcher: () => ({ publishToNextModule: noop }) });
     gs = getGameStateSingleton();
     worlds = makeWorlds();
+    change?.(worlds);
     const snapshot = () => ({ inventory: HAVE, checkedLocations: [...checked], locationReachability: {}, flags: [], player: { slot: 1 } });
     const facts = { items: new Map(), groups: {}, regions: new Map(), exits: new Map(), locations: new Map(), progressionMapping: {}, playerId: '1' };
     vi.spyOn(stateManagerProxySingleton, 'getSnapshot').mockImplementation(snapshot);
@@ -447,5 +450,162 @@ describe.each([['at normal speed', false], ['Instant', true]])('Playback of a re
         await playBack(RICH, false);
         await go(8000);
         expect([steps(), at(), log.filter((l) => l === 'M>B')]).toEqual([['7 M', '7 M', '11 M', '7 M'], 'M 5,2', []]);
+    });
+});
+
+describe('the hazards move once with every step, whoever makes it, and a walk is not hit', () => {
+    const hazard = (id, tiles, cycleLength = 2 * tiles.length - 2) => ({ id, shape: 'linear', tiles, cycleLength, phase: 0 });
+    /** Forty cells of one corner: in nobody's way, and its place in the round counts the turns. */
+    const counted = (region) => (all) => { (all[region].hazards ??= []).push(hazard('count', Array(40).fill({ x: 0, y: 0 }))); };
+    const turns = (region = 'H') => worlds[region].hazards.at(-1).phase;
+    /** A room with one way out along the row 2, whose cells x 5 and 6 are a gap, and a hazard there. */
+    const gap = (tiles) => (all) => {
+        for (const x of [5, 6]) for (const y of [0, 1, 3, 4]) setTile(all.M, x, y, tiles.some((t) => t.x === x && t.y === y) ? 0 : TILE_WALL);
+        all.M.hazards = [hazard('h', tiles)];
+        counted('M')(all);
+    };
+    const BLOCKED = gap([{ x: 5, y: 2 }, { x: 6, y: 2 }]); // to and fro in the gap: nobody gets past
+    let hits, failed;
+    async function watch(region, opts = {}) {
+        await begin(region, { change: counted(region), ...opts });
+        [hits, failed] = [vi.spyOn(p, '_fireHazardTeleport'), []];
+        eventBus.registerPublisher('playback:walkFailed', 'mazeRoom');
+        bus.subscribe('playback:walkFailed', (d) => failed.push(d.reason));
+    }
+
+    // seven steps and a wait; the last one leaves the room, which is no turn of its hazards
+    it.each(Object.keys(BY).flatMap((who) => [[who, true], [who, false]]))('%s, Loop mode %s', async (who, loop) => {
+        await watch('H', { loop });
+        await BY[who]('H');
+        expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', 7, 0]);
+    });
+    it('a Bot block', async () => {
+        await watch('H', { mode: 'bot' });
+        await go(9000);
+        expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', 7, 0]);
+    });
+    it('the last step onto the check the queue wants: one turn, paid', async () => {
+        await watch('M', { mode: 'bot', queued: 'check', exit: false });
+        await go(5000);
+        expect([steps(), turns('M')]).toEqual([['7 M', '7 M', '11 M'], 3]);
+    });
+    it('whoever plans the next walk when a check is told sees where the hazards are after that step', async () => {
+        await watch('H', { change: (all) => { withCheck(all.H, '4,2', 'Spot'); counted('H')(all); } });
+        const c = p.getPlaybackController();
+        const tell = MazeRoomUI.moduleApis.dispatcher.publish;
+        MazeRoomUI.moduleApis.dispatcher.publish = (event, data, ...more) => { tell(event, data, ...more); if (/locationCheck$/.test(event)) c.walkTo({ kind: 'exit', name: 'to B' }); };
+        c.walkTo({ kind: 'location', name: 'Spot' });
+        for (let i = 0; i < 20 && p.currentRegionId === 'H'; i++) c.step();
+        expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', 7, 0]);
+    });
+
+    describe.each([['the button', {}], ['the queue', { mode: 'bot', queued: 'explore', exit: false }]])('Explore from %s', (_how, opts) => {
+        const explore = async () => { if (!opts.queued) { fog(); p._onExploreButtonClick(); } await go(30000); };
+        it('waits where only a wait leads on', async () => {
+            // in and out of the row every other turn: whoever never waits always comes at the wrong one
+            await watch('M', { change: gap([{ x: 5, y: 2 }, { x: 5, y: 1 }]), ...opts });
+            await explore();
+            expect([p._seenInLevel().has('7,0'), p._seenInLevel().has('7,4'), hits.mock.calls.length]).toEqual([true, true, 0]);
+            expect(turns('M') % 78).toBe(steps().length % 78);
+        });
+        it('ends where no safe way leads on, and stays there', async () => {
+            await watch('M', { change: BLOCKED, ...opts });
+            await explore();
+            expect([p._seenInLevel().has('7,2'), at().startsWith('M'), p._directExploreActive, p._visualizer.isWalking(), hits.mock.calls.length]).toEqual([false, true, false, false, 0]);
+            expect(opts.queued ? log.at(-1) : p.message).toBe(opts.queued ? 'done' : 'Explore complete: no reachable un-seen tiles.');
+        });
+    });
+    it('no safe way to the exit: the Bot and a Bot block stop where they are and say so', async () => {
+        await watch('M', { change: BLOCKED });
+        toExit().play(100);
+        await go(3000);
+        expect([at(), turns('M'), failed]).toEqual(['M 1,2', 0, [expect.stringContaining('no path from (1,2) to (8,2)')]]);
+        await watch('M', { change: BLOCKED, mode: 'bot' });
+        await go(3000);
+        expect([at(), turns('M'), log.at(-1)]).toEqual(['M 1,2', 0, 'not done']);
+    });
+
+    it.each([['a wait', '_'], ['a wall', 'N'], ['three waits', '_ _ _'], ['a step there and back', 'W E']])('stopped, then %s by hand: the walk plans again', async (_what, keys) => {
+        await watch('H');
+        const c = toExit();
+        for (let i = 0; i < 4; i++) c.step();
+        c.stop();
+        expect(at()).toBe('H 5,2'); // in the gap, and the hazard goes up and down behind it
+        press(keys);
+        for (let i = 0; i < 20 && p.currentRegionId === 'H'; i++) c.step();
+        expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['B', 0]);
+    });
+    it('a lock whose rule turns false under way: the refused step is no turn, and once it is true again the walk goes through', async () => {
+        const lock = { id: 'lock', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'Dark Suit' } } };
+        await watch('H', { change: (all) => { all.H.obstacleLib = { ...all.H.obstacleLib, lock }; all.H.obstacles.set('5,2', 'lock'); counted('H')(all); } });
+        const c = toExit();
+        c.step(); c.step();
+        const suit = HAVE['Dark Suit'];
+        delete HAVE['Dark Suit'];
+        try {
+            p.externalInventory = new Map(Object.entries(HAVE));
+            p._visualizer.onApSnapshot();
+            for (let i = 0; i < 5; i++) c.step();
+            expect([at(), turns(), steps().length, failed.length]).toEqual(['H 4,2', 3, 3, 1]);
+        } finally { HAVE['Dark Suit'] = suit; }
+        toExit().play(100);
+        await go(3000);
+        expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', 7, 0]);
+    });
+    it.each(['the Playback Bot, by steps', 'a Bot block'])('the last mana goes on the wait, by %s: a new loop, the hazards at their start; without a reset it is one turn', async (who) => {
+        for (const flag of [false, true]) {
+            const byQueue = who === 'a Bot block';
+            await watch('H', { mana: 30, flag, mode: byQueue ? 'bot' : 'manual' });
+            const c = byQueue ? null : toExit();
+            for (let i = 0; i < 900 && pays.length < 5; i++) { if (c) c.step(); else await go(5); }
+            expect([total(), loops(), at(), turns(), hits.mock.calls.length]).toEqual([35, ...(flag ? [0, 'H 5,2', 5] : [1, 'H 1,2', 0]), 0]);
+        }
+    });
+
+    it.each([['the Playback Bot', 'manual', () => BY['the Playback Bot, playing']()], ['a Bot block', 'bot', () => go(9000)],
+        ['Explore, then the Bot', 'manual', async () => { fog(); p._onExploreButtonClick(); await go(20000); await BY['the Playback Bot, playing'](); }]])('the recording of a visit walked by %s replays right', async (_who, mode, walk) => {
+        await watch('H', { mode });
+        await walk();
+        expect(p.currentRegionId).toBe('B');
+        const [was, visit] = [turns(), structuredClone(p._lastVisitRecording)];
+        for (const instant of [false, true]) {
+            await watch('H');
+            p._replaySavedActions(visit.actions, { instant });
+            await go(30000);
+            expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', was, 0]);
+        }
+    });
+
+    // no plan leads there: a hazard that appears once the walk is planned
+    describe('a walk that is caught all the same', () => {
+        const ambush = () => { worlds.H.hazards.unshift(hazard('new', [{ x: 3, y: 2 }, { x: 3, y: 1 }], 2)); worlds.H.hazards[0].phase = 1; };
+        const caught = ['H 1,2', 1, [0, 0, 0], false];
+        const now = () => [at(), hits.mock.calls.length, worlds.H.hazards.map((h) => h.phase), p._visualizer.isRunning()];
+        it('the Bot: back at the arrival, the hazards at their start, and the Bot is told; the visit knows the step', async () => {
+            await watch('H');
+            const c = toExit();
+            c.step();
+            ambush();
+            c.step();
+            expect([now(), failed, p._mazeQueue.getEntries().map((e) => e.params?.trapped)]).toEqual([caught, [p.message], [undefined, true]]);
+            for (let i = 0; i < 40 && p.currentRegionId === 'H'; i++) c.step(); // it plans from there, with the hazard it knows by now
+            expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['B', 1]);
+        });
+        it('an Explore by the button is over, and can begin again', async () => {
+            await watch('H');
+            fog();
+            p._onExploreButtonClick();
+            for (let i = 0; i < 50 && at() !== 'H 2,2'; i++) p._visualizer.step();
+            worlds.H.hazards.unshift(hazard('new', [{ x: 2, y: 2 }, { x: 3, y: 2 }], 2));
+            for (let i = 0; i < 50 && !hits.mock.calls.length; i++) p._visualizer.step();
+            expect([now().slice(0, 2), p._directExploreActive, p.message]).toEqual([['H 1,2', 1], false, 'Hazard-trapped — teleported to entrance.']);
+        });
+        it('a Bot block: the queue is answered once', async () => {
+            await watch('H', { mode: 'bot' });
+            for (let i = 0; i < 900 && at() !== 'H 2,2'; i++) await go(5);
+            ambush();
+            await go(3000);
+            expect([now(), log.filter((l) => l.endsWith('done'))]).toEqual([caught, ['not done']]);
+        });
     });
 });
