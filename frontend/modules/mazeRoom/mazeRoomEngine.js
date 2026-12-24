@@ -442,6 +442,10 @@ export function deserializeMazeWorld(sidecar, opts = {}) {
     if (sidecar.manaEnabled === true) {
         world.manaEnabled = true;
     }
+    // steps cost mana in Loop mode only (its reader: `mazeRoomUI._roomCostsMana`)
+    if (sidecar.loopModeMana === true) {
+        world.loopModeMana = true;
+    }
     // Phase 6h: fogEnabled rides through when the sidecar carries `true`
     // (the engine stamps it on the envelope). Its one WORLD reader is the
     // maze panel's _adoptLoadedRegion (mazeRoomUI.js), which lets a boolean

@@ -986,6 +986,12 @@
             "_comment": "step-charge1: the same world, Loop mode on: a recording that costs more than the mana: without auto-restart the queue stops at the start, with it it goes on until the Pause button. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
         },
         {
+            "id": "seedling-maze-steps-cost-in-loop-mode",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "seedling-maze-mana1: the committed Seedling playthrough maze, no stored prices: key presses free with Loop mode off; with it on two Bot blocks' walks through the first two levels and key presses in the third are paid, the level's price over the room's longestShortestPath; off again, free again. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-bot-moved-by-panel",
             "enabled": true,
             "category": "Maze crossing gate",

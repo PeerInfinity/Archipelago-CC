@@ -129,7 +129,8 @@ async function begin(region, { mode = 'manual', loop = true, mana = RICH, queued
     ls.setCostDataManager(costs);
     for (const [name, fn] of Object.entries({ getCostDataManager: () => costs, getLoopState: () => ls, livePlayRegion: () => ls.livePlayRegion(),
         gateSubstrateAction: (q) => ls.evaluateActionGate(q).allowed, announceForeignNewLoop: (d) => ls.announceForeignNewLoop(d) })) publicFunction('loops', name, fn);
-    publicFunction('procgenPlayer', 'getRegionInfo', (r) => (worlds[r] ? { substrate: 'maze', manaEnabled: true } : null));
+    publicFunction('procgenPlayer', 'getRegionInfo', (r) => (worlds[r] ? { substrate: 'maze', manaEnabled: worlds[r].manaEnabled === true,
+        loopModeMana: worlds[r].loopModeMana === true } : null));
     publicFunction('procgenPlayer', 'getResolvedStartRegion', () => start);
     const sidecars = Object.fromEntries(Object.keys(worlds).map((r) => [r, { substrate: 'maze', ...(r[0] === 'A' ? { shared_world: 'L' } : {}) }]));
     bus.publish('stateManager:rawJsonDataLoaded', { rawJsonData: { preset_sidecars: { 1: sidecars } }, selectedPlayerInfo: { playerId: '1' } });
@@ -354,6 +355,116 @@ describe('what stays free', () => {
         for (let i = 0; i < 3; i++) p._visualizer._tick();
         p._nesView = null;
         expect([ticked.mock.calls.length, pays]).toEqual([3, []]);
+    });
+});
+
+/** The Seedling playthrough maze (⚖ the maintainer 2026-12-23, bf71e608-f61e-48cc-999f-2f3be28f16e5): mana in Loop mode only. */
+describe('a world whose steps cost mana in Loop mode only', () => {
+    const change = (all) => { for (const w of Object.values(all)) { delete w.manaEnabled; w.loopModeMana = true; } };
+    const setLoopMode = (on) => { gs.isLoopModeActive = on; p._isLoopModeActive = on; };
+    /** The NES view with its ROM (`session`) or without one. */
+    const nes = (session) => { p._nesView = { session, destroy() {} }; };
+    afterEach(() => { if (p) p._nesView = null; });
+
+    for (const [r, want] of Object.entries(WALKS)) {
+        it.each(['keys', '▶ of the panel', 'the Playback Bot, at once'])(`Loop mode on, ${r}, in a block the player plays: %s`, async (who) => {
+            await begin(r, { change });
+            await BY[who](r);
+            expect([steps(), p.currentRegionId]).toEqual([want, 'B']);
+        });
+        it(`Loop mode on, ${r}, in a Bot block`, async () => {
+            await begin(r, { change, mode: 'bot' });
+            await go(9000);
+            expect([steps(), p.currentRegionId]).toEqual([want, 'B']);
+        });
+    }
+    it('a recording played back costs what its visit cost', async () => {
+        await begin('M', { change, mode: 'record' });
+        press(WAY.M);
+        await go(500);
+        const visit = steps();
+        ls.stopProcessing();
+        gs.regionXP.clear();
+        checked.clear();
+        p.externalCheckedLocations = new Set();
+        pays.length = 0;
+        ls.restartFromStart({ autoStart: true });
+        await go(8000);
+        expect([visit, steps(), p.currentRegionId]).toEqual([WALKS.M, WALKS.M, 'B']);
+    });
+    it.each(Object.keys(BY))('Loop mode off: free by %s', async (who) => {
+        await begin('M', { change, loop: false });
+        await BY[who]('M');
+        expect([p.currentRegionId, pays]).toEqual(['B', []]);
+    });
+    it('Loop mode switched off, on and off again: only the steps made while it is on are paid', async () => {
+        await begin('M', { change });
+        press('E');
+        setLoopMode(false);
+        press('E');
+        setLoopMode(true);
+        press('W');
+        // the game state is off, and the panel has not heard of it yet
+        gs.isLoopModeActive = false;
+        press('W E');
+        expect(steps()).toEqual(['7 M', '7 M']);
+    });
+    it('a panel opened while Loop mode is on, which has not heard of it: paid in the block the player plays, free elsewhere', async () => {
+        await begin('M', { change });
+        p._isLoopModeActive = false;
+        press('E');
+        expect(steps()).toEqual(['7 M']);
+        ls.stopProcessing();
+        ls._manualActionEntered = false;
+        press('E');
+        expect(steps()).toEqual(['7 M']);
+    });
+    it('the NES view plays the room: no step is paid, and Loops gives no block to the walker', async () => {
+        await begin('M', { change });
+        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([true, 'delegation']);
+        nes({});
+        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([false, null]);
+        nes(null); // Build ROM is at work, or the build failed
+        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([false, null]);
+        p._viewSync = Promise.resolve(); // the view is being switched, and has no ROM yet: it can still fall back to JS
+        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([true, 'delegation']);
+        nes({}); // it has its ROM
+        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([false, null]);
+        p._viewSync = null;
+    });
+    it('without a maze panel Loops gives no block to the walker', async () => {
+        await begin('M', { change });
+        substrateRegistry.clear();
+        substrateRegistry.register({ ...mazeProcgenEntry, getPlaybackController: () => null });
+        expect(ls.regionSolver('M')).toBe(null);
+    });
+
+    /** A Bot block's walk, three steps in, when the NES view stands. */
+    async function romTakesTheRoom(session, more = {}) {
+        await begin('M', { mode: 'bot', change, ...more });
+        for (let i = 0; i < 400 && pays.length < 2; i++) await go(10);
+        const entered = vi.fn();
+        bus.subscribe('loopState:manualEntered', entered);
+        nes(session);
+        p._nesViewStands();
+        return entered;
+    }
+    it.each([['the ROM takes the room', {}], ['the build failed']])('%s under a Bot block (`_handQueueWalkToPlayer`): the walk ends, and the block is the player\'s', async (_how, session = null) => {
+        const entered = await romTakesTheRoom(session);
+        const paid = steps();
+        await go(5000);
+        expect([p._loopsDrivenAction, p._visualizer.isRunning(), steps(), p.currentRegionId]).toEqual([null, false, paid, 'M']);
+        expect(entered.mock.calls.map(([d]) => d)).toEqual([{ regionName: 'M', expectedNextRegion: 'B', manualRegion: true }]);
+        expect(ls.livePlayRegion()).toBe('M');
+        // the player leaves by the exit the queue wants: it goes on with the next block
+        move({ sourceRegion: 'M', targetRegion: 'B', exitName: 'to B' });
+        await go(100);
+        expect(ls._queuePausedUntilReset).toBeFalsy();
+        expect(ls.currentAction?.sourceRegion ?? 'done').not.toBe('M');
+    });
+    it('in a world with `manaEnabled` the walk is not ended there', async () => {
+        await romTakesTheRoom({}, { change: null });
+        expect(!!p._loopsDrivenAction).toBe(true);
     });
 });
 
@@ -626,6 +737,18 @@ describe('the hazards move once with every step, whoever makes it, and a walk is
             for (let i = 0; i < 900 && pays.length < 5; i++) { if (c) c.step(); else await go(5); }
             expect([total(), loops(), at(), turns(), hits.mock.calls.length]).toEqual([35, ...(flag ? [0, 'H 5,2', 5] : [1, 'H 1,2', 0]), 0]);
         }
+    });
+    // Steps of 7 (56 / 8) from 25 mana: three paid in full, the fourth takes the last 4 and begins a new loop. That step is no turn.
+    it.each(['keys', 'the Playback Bot, by steps', 'a Bot block'])('the last mana goes on a step, by %s, where steps cost mana in Loop mode only: a new loop, and that step is no turn of the hazards', async (who) => {
+        const change = (all) => { for (const w of Object.values(all)) { delete w.manaEnabled; w.loopModeMana = true; } counted('H')(all); };
+        const ticks = vi.spyOn(MazeRoomUI.prototype, '_tickHazards'); // before the block begins: its first step comes at once
+        await watch('H', { mana: 25, change, mode: who === 'a Bot block' ? 'bot' : 'manual' });
+        if (who === 'keys') press('E E E E');
+        else if (who === 'a Bot block') { for (let i = 0; i < 900 && loops() === 0; i++) await go(5); } else {
+            const c = toExit();
+            for (let i = 0; i < 20 && loops() === 0; i++) c.step();
+        }
+        expect([steps(), loops(), at(), ticks.mock.calls.length, turns(), hits.mock.calls.length]).toEqual([Array(4).fill('7 H'), 1, 'H 1,2', 3, 0, 0]);
     });
 
     it.each([['the Playback Bot', 'manual', () => BY['the Playback Bot, playing']()], ['a Bot block', 'bot', () => go(9000)],
