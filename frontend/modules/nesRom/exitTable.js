@@ -31,6 +31,7 @@
 import { mazeSpawn } from '../mazeRoom/mazeArrival.js';
 import { arrivedFromFor } from '../procgenPlayer/procgenPlayerEngine.js';
 import { sharedWorldOwnerAt } from '../mazeRoom/mazeRoomEngine.js';
+import { WorldRefusal } from './worldRefusal.js';
 
 /** The entrance name for a room cell. */
 export function entranceName(room, x, y) {
@@ -46,7 +47,7 @@ export function exitName(room, apExitName) {
 export function startRoom(regions) {
     const menu = regions?.Menu;
     const start = (menu?.exits ?? []).find((e) => e.name === 'GameStart') ?? menu?.exits?.[0];
-    if (!start?.connected_region) throw new Error('nesRom exitTable: no Menu → GameStart exit');
+    if (!start?.connected_region) throw new WorldRefusal('no Menu → GameStart exit');
     return start.connected_region;
 }
 
@@ -88,7 +89,7 @@ function exitSource(world, room, regions, apName, target) {
     const named = members.map((m) => [m, apExitOf(regions, m, apName, target)]).filter(([, x]) => x);
     const bare = named.filter(([, x]) => x.name === apName); // the bare name wins over another member's renamed one
     const found = (bare.length ? bare : named).map(([m]) => m);
-    if (found.length !== 1) throw new Error(`nesRom exitTable: exit tile ${apName} in ${room} is named by ${found.length} AP regions (${found.join(', ') || 'none'})`);
+    if (found.length !== 1) throw new WorldRefusal(`exit tile ${apName} in ${room} is named by ${found.length} AP regions (${found.join(', ') || 'none'})`);
     return found[0];
 }
 
@@ -108,7 +109,7 @@ export function buildExitTable(rooms, regions, carrier = null) {
     };
     const s = startRoom(regions);
     const startWorld = rooms.get(c(s));
-    if (!startWorld) throw new Error(`nesRom exitTable: start region ${s} is not a maze room`);
+    if (!startWorld) throw new WorldRefusal(`start region ${s} is not a maze room`);
     // the panel's first load: mazeSpawn with no arrival (a shared world's member starts on its own entrance)
     const startCell = ownEntrance(startWorld, s);
     const start = addEntrance(s, startCell.x, startCell.y);
@@ -122,15 +123,15 @@ export function buildExitTable(rooms, regions, carrier = null) {
             const src = world.sharedWorld ? exitSource(world, room, regions, ap, e.targetRegion) : room;
             const target = e.targetRegion;
             const into = rooms.get(c(target));
-            if (!into) throw new Error(`nesRom exitTable: exit ${exitName(src, ap)} leads to ${target}, not a maze room`);
+            if (!into) throw new WorldRefusal(`exit ${exitName(src, ap)} leads to ${target}, not a maze room`);
             const apExit = apExitOf(regions, src, ap, target);
-            if (!apExit) throw new Error(`nesRom exitTable: exit tile ${exitName(src, ap)} has no AP exit in region ${src}`);
+            if (!apExit) throw new WorldRefusal(`exit tile ${exitName(src, ap)} has no AP exit in region ${src}`);
             if (apExit.connected_region !== target) {
-                throw new Error(`nesRom exitTable: exit ${exitName(src, ap)} tile leads to ${target}, AP exit to ${apExit.connected_region}`);
+                throw new WorldRefusal(`exit ${exitName(src, ap)} tile leads to ${target}, AP exit to ${apExit.connected_region}`);
             }
             if (world.sharedWorld) {
                 const owner = sharedWorldOwnerAt(world, e.x, e.y);
-                if (owner !== null && owner !== src) throw new Error(`nesRom exitTable: exit ${exitName(src, ap)} sits on a cell ${owner} owns`);
+                if (owner !== null && owner !== src) throw new WorldRefusal(`exit ${exitName(src, ap)} sits on a cell ${owner} owns`);
             }
             const cell = exitLanding(rooms, carrier, src, e);
             tiles.add(`${src}|${apExit.name}`);
@@ -144,7 +145,7 @@ export function buildExitTable(rooms, regions, carrier = null) {
                 if (tiles.has(`${m}|${x.name}`)) continue;
                 // a link between two members of one shared world is a crossing (no tile)
                 if (world.sharedWorld && members.includes(x.connected_region)) continue;
-                throw new Error(`nesRom exitTable: AP exit ${exitName(m, x.name)} has no exit tile`);
+                throw new WorldRefusal(`AP exit ${exitName(m, x.name)} has no exit tile`);
             }
         }
     }
