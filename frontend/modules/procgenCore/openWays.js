@@ -128,8 +128,8 @@ export function heldAlongPlan({ rules, playerId, sphereLog, evaluateRule = engin
 /**
  * Make `planner` (a `CostPlanner` with its sphere log loaded, the shared one or the app's) plan along open ways; a second
  * call replaces the first.
- * @param {Object} args  `{rules, playerId, sphereLog, keyOf, log, evaluateRule}`; `keyOf` names the block a region is part
- *        of (`loops/levelBlocks.js`), `log(level, message)` hears of every fallback
+ * @param {Object} args  `{rules, playerId, sphereLog, keyOf, log, evaluateRule}`; `keyOf` names the region a price is
+ *        kept under (`poolKeyOf` of `loops/levelBlocks.js`, as in the planner's topology), `log(level, message)` hears of every fallback
  * @returns {{fallbacks: string[]}}
  */
 export function planAlongOpenWays(planner, { keyOf, log = (level, message) => console[level]?.(`[${LOG_NAME}] ${message}`), ...world }) {

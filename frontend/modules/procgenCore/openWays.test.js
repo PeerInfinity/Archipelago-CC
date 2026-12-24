@@ -10,6 +10,7 @@ import { evaluateRule } from '../shared/ruleEngine.js';
 import { CostPlanner, topologyFromRulesJson } from '../shared/procgen/loopCostPlanner.js';
 import { generateLoopCosts } from '../shared/procgen/loopCostGenerator.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { substrateRegistryEntry as actionNodesEntry } from '../actionNodes/actionNodesLibrary.js';
 import { substrateRegistryEntry as mazeEntry } from '../mazeRoom/mazeRoomLibrary.js';
 import { initialiseLoopCosts } from '../apworldEditor/slotInitialise.js';
 import { CostPlanner as AppCostPlanner } from '../loopsCostDebugger/costPlanner.js';
@@ -251,6 +252,20 @@ describe('levels', () => {
     const passed = new Set(planner.getPlannedSteps().flatMap((s) => s.path?.steps.map((x) => x.region) ?? []));
     expect(parts.length).toBeGreaterThan(0);
     expect(parts.filter((name) => passed.has(name))).toEqual([]);
+  });
+
+  it('subregions keep prices of their own, so the way names each of them and not their region', async () => {
+    substrateRegistry.register(actionNodesEntry);
+    const rules = JSON.parse(readFileSync(new URL('../../presets/action_nodes_last_tide/AP_1/AP_1_rules.json', import.meta.url)));
+    const face = await documentStateManager(rules, '1');
+    const planner = new AppCostPlanner({});
+    planner.useStateManager(face, { playerId: '1' });
+    planner.loadSphereLog(rules.sphere_log);
+    planner.planAll();
+    const { regions } = face.getStaticData();
+    const passed = [...new Set(planner.getPlannedSteps().flatMap((s) => s.path?.steps.map((x) => x.region) ?? []))];
+    expect(passed.some((name) => face.levels.keyOf(name) !== name)).toBe(true);
+    expect(passed.filter((name) => !regions.has(name))).toEqual([]);
   });
 });
 

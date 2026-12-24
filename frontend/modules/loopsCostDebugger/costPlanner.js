@@ -159,7 +159,7 @@ export class CostPlanner extends SharedCostPlanner {
       console.warn(`[loopsCostDebugger] No rules document for player ${this._playerId}: costs are planned without asking which ways are open.`);
       return;
     }
-    planAlongOpenWays(this, { rules, playerId: this._playerId, sphereLog: this._sphereLog, keyOf: this._resolveLevels().keyOf });
+    planAlongOpenWays(this, { rules, playerId: this._playerId, sphereLog: this._sphereLog, keyOf: this._resolveLevels().poolKeyOf });
   }
 
   /**
