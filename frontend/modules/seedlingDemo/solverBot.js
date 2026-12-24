@@ -16360,7 +16360,9 @@ function leanForecastReplay(deferred, { forecast, chasers, spitForecast, grenade
  * the pass already previewed (`walkTo`). With `STRIKE_ETA_FLOOR` ON a pair refused here takes none of the forty.
  * Not asked here: the approach's strikes (`deriveApproach` asks `pressReadyAt` of the states it reaches) and the fight's;
  * the escape fallback is kept only after this test. ⚠ The drive may step around a disc and stop elsewhere in the
- * tolerance than its preview did; that is not caught.
+ * tolerance than its preview did; that is not caught. ⚠ The body is its forecast row at the LANDING, as `opportunityAt`
+ * reads it, while the live press asks the body's rect at the press tick, two rows earlier: a body still moving into
+ * reach can be out of reach when the press is asked. That was so before this switch, and it does not change it.
  *
  * ⚖ the maintainer 2026-12-23: *"Yes, add it switched OFF"*. `SEEDLING_STRIKE_WALK_REACH=1` / `withStrikeWalkReach`.
  */
