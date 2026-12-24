@@ -31,7 +31,7 @@ They turn Loop mode on when they load. These links open a world to play alone, w
 
 A card shows the action's name, how many times you have done it this loop out of how many are allowed, its price, what it needs and what it gives. Where doing an action again makes it cheaper, the card also shows the action's **Level**. A check mark means its location has been checked.
 
-- **???** is an action you have not discovered. Doing an action reveals what it leads to. In a mystery case a visit also keeps its name back until what it needs is there: *??? needs a paper*, *??? needs a question solved*. Some questions are kept back the same way. The Inventory's *Show unowned items* lists every paper by name, so leave it off if you don't want hints.
+- **???** is an action you have not discovered. Doing an action reveals what it leads to. In a mystery case a visit also keeps its name back until what it needs is there: *??? needs a paper*, *??? needs a question solved*. Some questions are kept back the same way. The Inventory's *Show unowned items* lists every paper by name, and questions too, so leave it off if you don't want hints.
 - A **blocked** card marks the need that is not met.
 - In a timed case a card may also show its hours, such as *available 12:00–13:00*.
 - *completed before · loop 1* means you did it in an earlier loop. Click it to see what you did to get there.

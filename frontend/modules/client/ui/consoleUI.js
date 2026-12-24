@@ -1,6 +1,6 @@
 // client/ui/consoleUI.js - Updated to use the console manager
 import Config from '../core/config.js';
-import { toldPlaceName } from '../../discovery/nameGate.js';
+import { toldItemText, toldPlaceName } from '../../discovery/nameGate.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -236,7 +236,7 @@ export class ConsoleUI {
         return;
       }
       
-      const itemNames = Object.keys(staticData.items);
+      const itemNames = Object.keys(staticData.items).map((name) => toldItemText(name));
       const output = itemNames.length > 100
         ? itemNames.slice(0, 100).join('\n') + '\n... (and more)'
         : itemNames.join('\n');
