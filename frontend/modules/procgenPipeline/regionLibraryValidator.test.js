@@ -244,6 +244,14 @@ describe('gate items no entry of the pack carries (a warning)', () => {
         ]);
     });
 
+    it.each(['HasAllCounts', 'HasAnyCount'])('an item a %s rule asks for is a gate item like a `Has` one', (rule) => {
+        const lib = { entries: [{ entry_id: 'e', carried_rules: {
+            locations: [{ name: 'L', item: 'Carried', access_rule: { rule, args: { item_counts: { Carried: 1, Missing: 2 } } } }],
+            exitRules: { E: { rule, args: { item_counts: { Absent: 3 } } } },
+        } }] };
+        expect(uncarriedGateItems(lib)).toEqual([{ entry_id: 'e', items: ['Missing', 'Absent'] }]);
+    });
+
     it('the demo Bounce pack carries every item it gates on (bn_stack carries Right arrow); without bn_stack it warns', () => {
         const lib = served('demo-bounce-pack.json');
         expect(uncarriedGateItems(lib)).toEqual([]);

@@ -8,6 +8,7 @@ import { sidedOpeners } from '../mazeRoom/mazeRoomEngine.js';
 import { loadEngineRelease } from '../../../scripts/nesrom/engineRelease.mjs';
 import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
 import { worldFeatures } from './features.js';
+import { DATA_BANK_BYTES, roomRecordAt } from './dataFormat.js';
 import { KIND_GATE } from './packWorld.js';
 import { stepPacked } from './packedStepper.js';
 import { buildRomImage } from './romImage.js';
@@ -79,12 +80,21 @@ describe('a gate run over wall cells', () => {
 });
 
 describe('the whole world', () => {
-    it('no room of it asks for a feature the engine lacks; what refuses it, if anything does, is named: its colours or its size', () => {
+    it('it builds: every bank starts with the same shared tables, and every room lies in one bank behind them', () => {
         const rules = playthroughRules();
         expect(worldFeatures(rules.preset_sidecars['1']).filter((f) => !rel.layout.features.includes(f.feature))).toEqual([]);
-        let refusal = null;
-        try { buildRomImage({ engine: rel.engine, layout: rel.layout, rules, art: nesArtSourcesSync(rules) }); } catch (e) { refusal = e.message; }
-        if (refusal !== null) expect(refusal).toMatch(/do not fit the NES palettes|the data slot holds/);
+        const { bytes, sizes } = buildRomImage({ engine: rel.engine, layout: rel.layout, rules, art: nesArtSourcesSync(rules) }).packed;
+        const count = Math.ceil(bytes.length / DATA_BANK_BYTES), used = new Set();
+        expect(count).toBe(sizes.banks);
+        for (let k = 1; k < count; k++) expect(Buffer.compare(bytes.subarray(k * DATA_BANK_BYTES, k * DATA_BANK_BYTES + sizes.common), bytes.subarray(0, sizes.common)), `bank ${k}`).toBe(0);
+        for (let id = 1; id <= (bytes[6] | (bytes[7] << 8)); id++) {
+            const r = roomRecordAt(bytes, id);
+            used.add(r.bank);
+            expect(r.at - r.bank).toBeGreaterThanOrEqual(sizes.common);
+            for (const o of [4, 6, 12, 14, 16, 18, 20, 22, 24, 26]) if (r.table(r.at + o)) expect(r.table(r.at + o), `room ${id} table ${o}`).toBeGreaterThan(r.at);
+        }
+        expect(used.size).toBe(count);
+        expect(Math.max(...sizes.bank_bytes)).toBeLessThanOrEqual(DATA_BANK_BYTES);
     }, 60_000);
 });
 

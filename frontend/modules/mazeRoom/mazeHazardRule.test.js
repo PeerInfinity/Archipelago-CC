@@ -182,9 +182,11 @@ describe('a lock with a condition the law cannot read', () => {
             : rule.rule === 'True_' || (rule.rule !== 'False_' && met.includes(JSON.stringify(rule))));
 
     it.each([['a region to reach', REACH], ['two of an item', TWO], ['both items of a list', { rule: 'HasAll', args: { item_names: ['A', 'B'] } }],
-        ['an And with its parts under args', { rule: 'And', args: { rules: [has('A'), has('B')] } }]])(
-        'exports, with the real condition in the rule: %s', (_, rule) => {
-            expect(far(AWAY_LAYOUT(rule))).toEqual(rule);
+        // ⛓ lab-and-or-args: the law reads these two; the export has written their parts under `children` before it looks.
+        ['an And with its parts under args', { rule: 'And', args: { rules: [has('A'), has('B')] } }, { rule: 'And', children: [has('A'), has('B')] }],
+        ['an Or with its parts under args', { rule: 'Or', args: { rules: [has('A'), has('B')] } }, { rule: 'Or', children: [has('A'), has('B')] }]])(
+        'exports, with the real condition in the rule: %s', (_, rule, asExported = rule) => {
+            expect(far(AWAY_LAYOUT(rule))).toEqual(asExported);
             expect(JSON.stringify(exportAll([AWAY_LAYOUT(rule)]).rules)).not.toContain('\u00a7');
         });
 

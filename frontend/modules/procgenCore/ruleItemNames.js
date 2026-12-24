@@ -11,8 +11,11 @@
  *     `args.item_name` or `args.item`, a string list under `args.item_names` or
  *     `args.items` (`Resolved._get_args_dict` spells a list `items`,
  *     `Rule.to_dict` spells it `item_names`; the evaluator reads both — the same
- *     two spellings `ruleWithOwned.js` reads). Keyed on the ARG, not the rule
- *     kind: a kind nobody listed that carries one of these keys is read too.
+ *     two spellings `ruleWithOwned.js` reads). `HasAllCounts` / `HasAnyCount`
+ *     hold a count per item: a MAP `{name: count}` under `args.item_counts` (or
+ *     under `args.items`, which the evaluator reads first), whose KEYS are the
+ *     names. Keyed on the ARG, not the rule kind: a kind nobody listed that
+ *     carries one of these keys is read too.
  *   · the exporter's typed form — `{type: 'item_check', item: '<name>'}` (every
  *     `completion_condition` of that shape, and some access rules). An `item`
  *     that is itself an expression (`{type: 'name', …}`) names nothing
@@ -31,6 +34,8 @@ import { walkRulesGraph } from './rulesGraph.js';
 export const ITEM_NAME_KEYS = Object.freeze(['item_name', 'item']);
 /** ⛓ The arg keys whose value is a LIST of item names. */
 export const ITEM_LIST_KEYS = Object.freeze(['item_names', 'items']);
+/** ⛓ The arg keys whose value, when it is a MAP, has item names as its KEYS (`{name: count}`). */
+export const ITEM_MAP_KEYS = Object.freeze(['item_counts', 'items']);
 /** ⛓ The exporter's typed item check (`{type, item}`). */
 export const TYPED_ITEM_CHECK = 'item_check';
 
@@ -50,6 +55,8 @@ export function ownItemNames(node) {
                 if (typeof value === 'string' && value) out.push(value);
             } else if (ITEM_LIST_KEYS.includes(key) && Array.isArray(value)) {
                 for (const name of value) if (typeof name === 'string' && name) out.push(name);
+            } else if (ITEM_MAP_KEYS.includes(key) && isPlainObject(value)) {
+                for (const name of Object.keys(value)) if (name) out.push(name);
             }
         }
     } else if (node.type === TYPED_ITEM_CHECK && typeof node.item === 'string' && node.item) {

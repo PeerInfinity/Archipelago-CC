@@ -66,8 +66,9 @@ import {
 import { knockedBlocks, knockingItems } from './mazeForcedPush.js';
 import { MAZE_BASE_PAYLOAD_FIELDS, MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
 import { derivationViewOf } from './mazeDerivedCopy.js';
-import { GATE_NOTE_KIND, gateRuleSentence, gateRulesOf } from './mazeGateRules.js';
-import { hazardExportRules } from './mazeHazardRule.js';
+import { GATE_NOTE_KIND, HAZARD_NOTE_KIND, gateRuleSentence, gateRulesOf, neverHolds } from './mazeGateRules.js';
+import { conditionItems, hazardLawAxis } from './mazeHazardLaw.js';
+import { hazardExportRules, hazardReachCells, readableHazards } from './mazeHazardRule.js';
 import { rulesWithoutLocalNames } from './mazeLibraryEntry.js';
 import {
     HAND_RULES_FIELD, askedNames, checkHandRuleRoom, coveredFeaturesOf, handRuleShapeErrors, handRuleStartsOf, handRulesOf,
@@ -773,8 +774,9 @@ function tell(listener, event) {
  * ⛓ 8: maze-finished-promises — an exit or check behind an item's gate also asks for what opens it.
  * ⛓ 9: lab-item-rules — a rule typed on a marked item reaches the file.
  * ⛓ 10: topdown-way-back — a room with moving hazards and a lock condition the hazard law can't read exports.
+ * ⛓ 11: lab-and-or-args — an And or Or with its parts under `args` is read, and exported, with them under `children`.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 10;
+export const MAZE_EXPORT_DERIVATION_VERSION = 11;
 
 /**
  * ⛓ `region` with its rules, each target's also asking for the item gates in its way in the finished room
@@ -808,6 +810,40 @@ function withGateRules(region, payload, overlay, origins, rules) {
             kind: GATE_NOTE_KIND, region_id: region.region_id, id, message: gateRuleSentence(kind, id, m),
         }))),
     };
+}
+
+/**
+ * The cells the player reaches with the hazards moving, one Set for each way into the room (the entrance and every arrival),
+ * with every item the room asks for: an item only ever adds moves, so what is not reached with all of them never is.
+ */
+function hazardReachByStart(payload, origins) {
+    const world = conditionItems().swapIn(deserializeMazeWorld(payload));
+    const starts = new Map([world.entrance, ...origins].map(({ x, y }) => [`${x},${y}`, { x, y }]));
+    const { hazards } = readableHazards(world);
+    return [...starts.values()].map((from) => hazardReachCells(world, from, new Set(hazardLawAxis(world).items), hazards).cells);
+}
+
+/**
+ * ⛓ lab-moving-hazards (⚖ the maintainer 2026-12-24) — REPORT's lines for the exits and checks of `region` that the room's moving
+ * hazards take away: `engine`'s rule can be met and `hazarded`'s, the same with the hazards, never can. A rule asks for EVERY
+ * way in, so one blocked way is enough for "never": the line says whether no way in reaches the target, or only some do.
+ * Searched only when a rule became "never", which is after `hazardExportRules` has read the room without refusing.
+ */
+function hazardBlockNotes(region, engine, hazarded, payload, origins) {
+    const never = (kind, id) => neverHolds(hazarded[kind].get(id)) && !neverHolds(engine[kind].get(id));
+    const cellOf = new Map((payload.exits ?? []).map((e) => [e.exit_id, `${e.x},${e.y}`]));
+    const lost = [
+        ...region.exits.filter((e) => never('exits', e.exit_id)).map((e) => ['exit', e.exit_id, cellOf.get(e.exit_id)]),
+        ...region.locations.map((l) => ['check', l.name, `${l.tile[0]},${l.tile[1]}`]).filter(([, , cell]) => never('locations', cell)),
+    ];
+    if (lost.length === 0) return [];
+    const reached = hazardReachByStart(payload, origins);
+    return lost.filter(([, , cell]) => !reached.every((cells) => cells.has(cell))).map(([kind, id, cell]) => ({
+        kind: HAZARD_NOTE_KIND, region_id: region.region_id, id,
+        message: reached.some((cells) => cells.has(cell))
+            ? `moving hazards block ${kind} "${id}" from at least one way in, so the exported rule says it can't be reached`
+            : `moving hazards keep the player from ${kind} "${id}" for good`,
+    }));
 }
 
 /** The arrival cells of room `index`, `{x, y, exitId}`: every exit a link lands on (both ends of a two-way link, a one-way's `to`). The export's search and the hand-rule check both start there. */
@@ -911,6 +947,7 @@ export function deriveExportAtlas(atlas, entries, overlay, options = {}) {
         tell(onProgress, { ...at, step: 'hazards' }); // ⛓ from the call site: no hook in mazeHazardRule (content-14's)
         const hazarded = hazardExportRules(analysed, rules, { origins });
         if (hazarded.refusals) fail(exportRefusalSentence(room, hazarded.refusals));
+        notes.push(...hazardBlockNotes(region, rules, hazarded, analysed, origins));
         rules = hazarded;
         if (projected) {
             const sub = (m) => new Map([...m].map(([k, r]) => [k, substituteTokens(r, projected.tokens)]));

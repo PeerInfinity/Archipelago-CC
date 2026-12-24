@@ -1,3 +1,4 @@
+import { toldPlaceName } from '../discovery/nameGate.js';
 import loopStateSingleton from './loopStateSingleton.js';
 import { getLoopsModuleDispatcher, moduleInfo, getGameStateAPI, getPathFinder } from './index.js'; // Import the dispatcher getter, moduleInfo, and gameState API
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
@@ -117,7 +118,7 @@ function rebuildQueueToLocation(locationName, regionName, isLocationDiscovered) 
   if (!path) {
     log('error', `[LoopsModule] Cannot find path to ${regionName}`);
     if (window.consoleManager) {
-      window.consoleManager.print(`Cannot find a path to ${regionName} in discovery mode.`, 'error');
+      window.consoleManager.print(`Cannot find a path to ${toldPlaceName(regionName)} in discovery mode.`, 'error');
     }
     return;
   }
@@ -362,7 +363,7 @@ function rebuildQueueToExit({ exitName, sourceRegion, destinationRegion, isDisco
   if (!path) {
     log('error', `[LoopEvents] Cannot find path to ${sourceRegion}`);
     if (window.consoleManager) {
-      window.consoleManager.print(`Cannot find a path to ${sourceRegion} in discovery mode.`, 'error');
+      window.consoleManager.print(`Cannot find a path to ${toldPlaceName(sourceRegion)} in discovery mode.`, 'error');
     }
     return;
   }

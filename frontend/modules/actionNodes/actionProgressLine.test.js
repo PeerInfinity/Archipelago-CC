@@ -28,6 +28,8 @@ import { substrateRegistryEntry } from './actionNodesLibrary.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { LoopUI } from '../loops/loopUI.js';
 import { LoopRenderer } from '../loops/loopRenderer.js';
+import loopState from '../loops/loopStateSingleton.js';
+import { setNameGate } from '../discovery/nameGate.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '../../..');
@@ -139,5 +141,33 @@ describe('AN-PROGRESS-2: a whole step done is not floored one step short (⚖ th
             ['Progress: 0.9 of 3 mana', 'Progress: 0.9 of 3 mana'],
             ['Progress: 2.9 of 3.3 mana', 'Progress: 2.9 of 3.3 mana'],
         ]);
+    });
+});
+
+describe('AN-REVEAL-1: the queue row of a move to a region the world keeps back', () => {
+    it('names it "???", prices the entry itself, and its remove takes the rows that depend on it along', () => {
+        const move = (id, sourceRegion, destinationRegion) => ({ id, type: 'regionMove', sourceRegion, destinationRegion, progress: 0, completed: false });
+        const queue = [move('a', 'Menu', 'Kept'), move('b', 'Kept', 'Next'), move('c', 'Next', 'End'), move('d', 'Menu', 'Other')];
+        const savedDocument = globalThis.document;
+        const { removeAction } = loopState;
+        let click = null;
+        const priced = [];
+        globalThis.document = { createElement: () => ({ innerHTML: '', querySelector: () => ({ addEventListener: (_e, fn) => { click = fn; } }) }) };
+        loopState.removeAction = (i) => queue.splice(i, 1);
+        setNameGate({ isOn: () => true, holdsRegion: (r) => r === 'Kept', holdsLocation: () => false, holdsExit: () => false, itemText: (i) => i });
+        try {
+            const ui = Object.create(LoopUI.prototype);
+            Object.assign(ui, { _estimateActionCost: (a) => { priced.push(a.destinationRegion); return 1; }, getActionQueue: () => queue, _updateRegionsInQueue() {}, renderLoopPanel() {} });
+            const div = ui._createActionItem(queue[0], false);
+            expect(div.innerHTML).toContain('Move to ???');
+            expect(div.innerHTML).not.toContain('Kept');
+            expect(priced).toEqual(['Kept']);
+            click();
+            expect(queue.map((a) => a.id)).toEqual(['d']);
+        } finally {
+            setNameGate(null);
+            loopState.removeAction = removeAction;
+            globalThis.document = savedDocument;
+        }
     });
 });

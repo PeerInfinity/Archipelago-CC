@@ -280,7 +280,7 @@ describe('the click, the queue and the bot queue the wait', () => {
         const live = rt.liveViewState();
         const plan = planPerform(rt.model, { live, at: 'inn', unit: 'h' }, 'quay');
         expect(plan).toMatchObject({ ok: true, acts: 1, waits: [from], wait: from });
-        expect(plan.text).toBe(`1 hop(s), then waits ${from} h (opens 12:00), then Watch the Ferry Come In ×1`);
+        expect(plan.text).toBe(`waits ${from} h (opens 12:00), then Watch the Ferry Come In ×1`);
         // a node inside its window waits nothing
         expect(planPerform(rt.model, { live, at: 'inn' }, 'walk').wait).toBe(0);
     });

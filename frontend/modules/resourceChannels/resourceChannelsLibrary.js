@@ -146,6 +146,13 @@ export function xpAdjustedCost(baseCost, regionId) {
     return applyRegionXpCostEffect(baseCost, xpData?.level ?? 0, effect);
 }
 
+/** The region's level where a level changes this price, else null (no XP effect, or a price of 0). */
+export function xpPriceLevel(baseCost, regionId) {
+    const effect = _getCostDataManager()?.getRegionXpEffect?.(regionId);
+    if (applyRegionXpCostEffect(baseCost, 1, effect) === baseCost) return null;
+    return _gs()?.getRegionXP?.(regionId)?.level ?? null;
+}
+
 /**
  * Charge `amount` mana to the shared pool on behalf of `substrateId`,
  * awarding 1 XP : 1 mana (× the region's `xpGainScale`) to `regionId` when given (the loops

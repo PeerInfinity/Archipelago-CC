@@ -10,6 +10,7 @@ import { FLOOR_GAP_SCHEMA } from './floors.js';
 import { USE_GRID_POSITIONS_SCHEMA } from './autoLayout.js';
 import { SHOW_BOT_PLAN_SCHEMA } from './botPlanLayer.js';
 import { SHOW_SOLVER_ROUTES_SCHEMA } from '../regionMap/solverRouteConsumer.js';
+import { viewRegions } from './regionsView.js';
 import { makeRegionGraphCentreAction } from './regionGraphCentreAction.js';
 import {
   registerClickAction, unregisterClickAction, REGION_CLICKED, LOCATION_CLICKED, PANEL_ACTION_IDS,
@@ -112,6 +113,11 @@ export function register(registrationApi) {
   registrationApi.registerPublicFunction('regionGraph', 'unregisterNodeOverlayProvider', () => {
     _pendingOverlayProvider = null;
     for (const panel of _panelInstances) panel.overlayManager.unregisterProvider();
+  });
+
+  // AN-PANEL-1: bring these regions into view (the box they stand in), now or once the graph is shown and laid out.
+  registrationApi.registerPublicFunction('regionGraph', 'viewRegions', (names) => {
+    for (const panel of _panelInstances) viewRegions(panel, names);
   });
 
   registrationApi.registerPublicFunction('regionGraph', 'refreshNodeOverlays', () => {

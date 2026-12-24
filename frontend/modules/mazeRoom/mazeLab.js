@@ -120,6 +120,7 @@ import { executeMazeEntry, expandEntries, isExitRefused, isRefused } from './maz
 import { mazeEditAdapter } from './mazeEditAdapter.js';
 import { finishThings } from './mazeLabThings.js';
 import { savedThingsSerializer, thingsDeserializer } from './mazeThings.js';
+import { pathRefusal } from './mazeMovingHazards.js';
 import { roomLoadError } from './mazePressRefusal.js';
 import { SEED_MAX, rngFor } from './procgenRng.js';
 /**
@@ -936,6 +937,9 @@ function openableModel(model, room) {
         ...model,
         place(world, template, at) {
             const next = model.place(world, template, at);
+            // ⛓ lab-moving-hazards — nor on a moving hazard's path
+            const onPath = pathRefusal(world, next);
+            if (onPath) throw new model.placementError(onPath.description);
             const error = roomLoadError(next);
             if (error !== null && (opensNow ??= roomLoadError(room) === null)) throw new model.placementError(error.message);
             return next;

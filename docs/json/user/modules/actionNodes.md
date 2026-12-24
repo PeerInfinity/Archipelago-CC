@@ -23,27 +23,31 @@ They turn Loop mode on when they load. These links open a world to play alone, w
 
 - **Region Graph** is the map. Each card is one action.
 - **Loops** holds the queue of what you have planned, and runs it.
-- **Action Nodes** shows the action you are at, with a button to queue it.
+- **Action Nodes** lists all the actions of the place you are in, indented under the action that opens them, with a button that does what a click on the card does. Click an action's name to see what it needs and gives. The ways to other places stand last, under **Exits**. **Expand All** opens every line, **View in Region Graph** shows this place on the map, and the **Completed before** tick box shows or hides what you did in earlier loops.
 - **Mystery Game** (mystery cases only) shows the story. A visit brings a paper there, and questions are answered there.
 - When you open a case from the links above, **Playback Bot** can play the world for you.
 
 ## Reading a card
 
-A card shows the action's name, how many times you have done it this loop out of how many are allowed, its price, what it needs and what it gives. A check mark means its location has been checked.
+A card shows the action's name, how many times you have done it this loop out of how many are allowed, its price, what it needs and what it gives. Where doing an action again makes it cheaper, the card also shows the action's **Level**. A check mark means its location has been checked.
 
-- **???** is an action you have not discovered. Doing an action reveals what it leads to.
+- **???** is an action you have not discovered. Doing an action reveals what it leads to. In a mystery case a visit also keeps its name back until what it needs is there: *??? needs a paper*, *??? needs a question solved*. Some questions are kept back the same way. The Inventory's *Show unowned items* lists every paper by name, so leave it off if you don't want hints.
 - A **blocked** card marks the need that is not met.
 - In a timed case a card may also show its hours, such as *available 12:00–13:00*.
 - *completed before · loop 1* means you did it in an earlier loop. Click it to see what you did to get there.
 
 ## Playing a loop
 
-1. **Click a card** in the Region Graph to add it to the queue, with any steps needed to reach it. If it cannot be done, the card says why and nothing is added.
+1. **Click a card** in the Region Graph to add the action to the queue, once. If it cannot be done, the card says why and nothing is added.
 2. Repeat until you have planned the loop.
 3. Press **Start** in the Loops panel.
 4. When the time or mana runs out, the loop ends. Plan the next one.
 
 An action that can be done more than once has a **Perform all remaining** button, which queues as many as you can afford.
+
+All the actions of a place are open to you while you are there: nothing needs to be walked to, and the Loops panel shows the place as one block. An action that needs another one done first still does.
+
+To have a click plan a route instead, turn off **Perform the node's action once** in the Region Graph's **On click** strip.
 
 **What a new loop resets:** how often each action was done, and any stats and resources gained.
 

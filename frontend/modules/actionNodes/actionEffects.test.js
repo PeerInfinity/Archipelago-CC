@@ -34,6 +34,8 @@ import {
 import { NOT_NOW } from './knownHours.js';
 import { planPerform } from './nodePerformPlan.js';
 import { nodeCardModel } from './nodeCard.js';
+import { nodeCardView } from './nodeCardOverlay.js';
+import { performable } from './nodeClickAction.js';
 import { actionNodesPanelModel } from './actionNodesPanel.js';
 import { committedActionPresets, caseLinksForGraph } from '../../../scripts/procgen/action-nodes-compile.mjs';
 import { GAME_SUBMODULE_PATH } from '../mysteryArchipelago/mysteryPage.js';
@@ -81,7 +83,12 @@ const plan = (rt, nodeId, extra = {}) => planPerform(rt.model, {
 const card = (rt, nodeId) => nodeCardModel({
     payload: rt.payloads[nodeId], state: rt.nodeStates().states[nodeId], model: rt.model, hidden: rt.hidden(nodeId),
 });
-const panel = (rt, nodeId) => actionNodesPanelModel({ payload: rt.payloads[nodeId], runtime: rt, loopMode: true });
+const panel = (rt, nodeId) => {
+    const m = actionNodesPanelModel({ runtime: rt, view: nodeCardView({ runtime: rt }), loopMode: true, canDo: performable({ runtime: rt, gameState: () => null }) });
+    const line = m.lines.find((l) => l.id === nodeId);
+    const text = (cls) => line.text.find((t) => t.cls === cls)?.text ?? null;
+    return { window: text('window'), whyNot: text('why'), canAct: line.canAct };
+};
 const ALL_PAPERS = () => Object.fromEntries(GRAPH.mystery && Object.keys(GRAPH.mystery.papers).map((b) => [PAPER(GRAPH.mystery.papers[b]), 1]));
 const SHUT_TEXT = 'shut: "Ring the shop bell" was done this loop';
 

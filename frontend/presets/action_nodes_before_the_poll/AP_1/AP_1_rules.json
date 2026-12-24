@@ -591,7 +591,9 @@
               "exitName": "morning -> bill_sticker_lodging",
               "targetRegion": "bill_sticker_lodging"
             }
-          ]
+          ],
+          "region": "thornby",
+          "region_name": "Thornby"
         }
       },
       "pressroom": {
@@ -625,7 +627,9 @@
               "reverse": true
             }
           ],
-          "location": "Look over the press-room"
+          "location": "Look over the press-room",
+          "region": "thornby",
+          "region_name": "Thornby"
         }
       },
       "yard": {
@@ -664,7 +668,9 @@
               "reverse": true
             }
           ],
-          "location": "Ask the carter in the yard"
+          "location": "Ask the carter in the yard",
+          "region": "thornby",
+          "region_name": "Thornby"
         }
       },
       "inn": {
@@ -698,7 +704,9 @@
               "reverse": true
             }
           ],
-          "location": "Ask at the Plough"
+          "location": "Ask at the Plough",
+          "region": "thornby",
+          "region_name": "Thornby"
         }
       },
       "coach": {
@@ -732,7 +740,9 @@
               "reverse": true
             }
           ],
-          "location": "Ask at the coach office"
+          "location": "Ask at the coach office",
+          "region": "thornby",
+          "region_name": "Thornby"
         }
       },
       "lamplighter": {
@@ -771,7 +781,9 @@
               "reverse": true
             }
           ],
-          "location": "Find the lamplighter over the cooper's"
+          "location": "Find the lamplighter over the cooper's",
+          "region": "thornby",
+          "region_name": "Thornby"
         }
       },
       "bill_sticker_lodging": {
@@ -805,7 +817,9 @@
               "reverse": true
             }
           ],
-          "location": "Call on the bill-sticker at his lodging"
+          "location": "Call on the bill-sticker at his lodging",
+          "region": "thornby",
+          "region_name": "Thornby"
         }
       },
       "Case": {
@@ -992,6 +1006,15 @@
       "pool": {
         "name": "Time",
         "unit": "h"
+      },
+      "regions": {
+        "thornby": {
+          "name": "Thornby"
+        }
+      },
+      "travel": {
+        "start": "thornby",
+        "exits": []
       }
     }
   },

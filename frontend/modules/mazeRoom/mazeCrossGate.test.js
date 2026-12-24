@@ -119,7 +119,7 @@ describe('a hand-played crossing the loop-mode gate refuses', () => {
         it(`changes nothing (${what} on the far side)`, () => {
             gs.setLoopModeActive(true);
             standAt(y);
-            const mana = vi.spyOn(panel, '_deductMazeStepMana');
+            const mana = vi.spyOn(gs, 'deductMana');
             const region = vi.spyOn(panel._visualizer, 'setRegion');
             const before = all();
             expect(before.state.facing).toBe('S');
@@ -393,7 +393,7 @@ describe('replays', () => {
 });
 
 describe('a crossing the gate refuses passes no turn', () => {
-    const seen = () => structuredClone({ state: panel.state, phase: panel.world.hazards[0].phase, mana: gs.getCurrentMana(), walked: panel._directWalkCost });
+    const seen = () => structuredClone({ state: panel.state, phase: panel.world.hazards[0].phase, mana: gs.getCurrentMana() });
     beforeEach(() => {
         gs.setLoopModeActive(true);
         standAt(LANE.block); // (4, 1); the wall is at (4, 0)
@@ -444,7 +444,7 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
     const everything = (p) => ['an obstacle the step opens', 'a check'].forEach((k) => ON_THE_EXIT[k](p));
     const parkOn = (region) => { gs.setLoopModeActive(true); vi.spyOn(loops, 'livePlayRegion').mockReturnValue(region); };
     const standInB = () => { panel.currentRegionId = 'B'; gs.setCurrentRegion('B'); panel._visualizer.setRegion?.('B'); panel.state.player_pos = { x: 6, y: LANE.exit }; panel.state.facing = 'S'; };
-    const snap = () => structuredClone({ ...all(), phase: panel.world.hazards[0]?.phase, walked: panel._directWalkCost, picked: panel._directWalkItems });
+    const snap = () => structuredClone({ ...all(), phase: panel.world.hazards[0]?.phase, picked: panel._directWalkItems });
     const hazard = () => [{ id: 'h', shape: 'linear', tiles: [{ x: 1, y: 2 }, { x: 1, y: 3 }, { x: 1, y: 4 }], cycleLength: 4, phase: 0 }];
 
     for (const [what, put] of Object.entries(ON_THE_EXIT)) {
@@ -842,7 +842,7 @@ describe('↺ Reset in loop mode, pressed while a block walks', () => {
         gs.setLoopModeActive(true);
         park();
         vi.spyOn(panel, '_shouldDeductMazeMana').mockReturnValue(true);
-        paid = vi.spyOn(panel, '_deductMazeStepMana').mockReturnValue(1);
+        paid = vi.spyOn(gs, 'deductMana');
         done = vi.spyOn(panel, '_publishLoopsCompleted').mockImplementation(() => {});
         published.length = 0;
         panel._onLoopsSubstrateActionBegan({ action });

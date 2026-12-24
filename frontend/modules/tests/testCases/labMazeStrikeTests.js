@@ -161,8 +161,8 @@ async function testMazeLabStrikeRock(tc) {
     // ── 2. a rock, its key and its stance, authored with the tools ──
     if (!await openRoom('author')) return tc.getOverallResult();
     const labels = [...box().querySelectorAll('button')].map((b) => b.textContent.replace(/^\S+ (?=[A-Z])/, ''));
-    tc.assertEqual('the tool box holds F3\'s three, F4\'s five, F5\'s five with F8\'s one, and F6\'s two',
-      json(['Exit (interior)', 'Entry gate', 'Delete exit', 'Breakable rock', 'Light pole', 'Rope', 'Strike stance', 'Block kind', 'Button', 'Door', 'One-sided lock', 'Lock with a rule', 'Arrow trap', 'Pulser', 'Place where blocks sink', 'Trap that pulls you in']),
+    tc.assertEqual('the tool box holds F3\'s three, F4\'s five, F5\'s five with F8\'s one, F6\'s two, and Moving hazard',
+      json(['Exit (interior)', 'Entry gate', 'Delete exit', 'Breakable rock', 'Light pole', 'Rope', 'Strike stance', 'Block kind', 'Button', 'Door', 'One-sided lock', 'Lock with a rule', 'Arrow trap', 'Pulser', 'Place where blocks sink', 'Trap that pulls you in', 'Moving hazard']),
       json(labels));
     arm('rock');
     clickCell(ROCK.x, ROCK.y);

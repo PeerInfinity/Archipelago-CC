@@ -906,17 +906,6 @@ describe('MazeRoomUI — loop-mode mana hooks (Phase 3)', () => {
         _testOnly_resetGameStateSingleton();
     });
 
-    function makeStubCostDataManager({
-        loaded = true,
-        regionCosts = {},
-        locationCosts = {},
-    } = {}) {
-        return {
-            isLoaded: () => loaded,
-            getRegionCost: (name) => regionCosts[name] ?? 50,
-            getLocationCost: (name) => locationCosts[name] ?? 10,
-        };
-    }
 
     it('_shouldDeductMazeMana is true with manaEnabled and loop mode inactive', () => {
         const panel = new MazeRoomUI(null, {});
@@ -937,152 +926,6 @@ describe('MazeRoomUI — loop-mode mana hooks (Phase 3)', () => {
         panel.world = { manaEnabled: false };
         panel._isLoopModeActive = false;
         expect(panel._shouldDeductMazeMana()).toBe(false);
-    });
-
-    it('_perTileMoveCost = baseRegionCost / longestShortestPath', () => {
-        createGameStateSingleton(null);
-        const panel = new MazeRoomUI(null, {});
-        panel.world = { manaEnabled: true, longestShortestPath: 10 };
-        panel.currentRegionId = 'Forest';
-        panel._costDataManager = makeStubCostDataManager({ regionCosts: { Forest: 50 } });
-        // 50 / 10 = 5, no XP reduction at level 0 → 5
-        expect(panel._perTileMoveCost()).toBe(5);
-    });
-
-    it('_perTileMoveCost falls back to default region cost when costData not loaded', () => {
-        createGameStateSingleton(null);
-        const panel = new MazeRoomUI(null, {});
-        panel.world = { manaEnabled: true, longestShortestPath: 5 };
-        panel.currentRegionId = 'Forest';
-        panel._costDataManager = makeStubCostDataManager({ loaded: false });
-        // 50 / 5 = 10
-        expect(panel._perTileMoveCost()).toBe(10);
-    });
-
-    it('_perTileMoveCost handles longestShortestPath = 1', () => {
-        createGameStateSingleton(null);
-        const panel = new MazeRoomUI(null, {});
-        panel.world = { manaEnabled: true, longestShortestPath: 1 };
-        panel.currentRegionId = 'Forest';
-        panel._costDataManager = makeStubCostDataManager({ regionCosts: { Forest: 50 } });
-        expect(panel._perTileMoveCost()).toBe(50);
-    });
-
-    it('_locationTileCost reads from costDataManager when loaded', () => {
-        createGameStateSingleton(null);
-        const panel = new MazeRoomUI(null, {});
-        panel.currentRegionId = 'Forest';
-        panel._costDataManager = makeStubCostDataManager({
-            locationCosts: { 'Slay Yorgle': 25 },
-        });
-        expect(panel._locationTileCost('Slay Yorgle')).toBe(25);
-        expect(panel._locationTileCost('Unknown')).toBe(10);
-    });
-
-    it('XP reduction is applied to per-tile move cost', () => {
-        const gs = createGameStateSingleton(null);
-        gs.addRegionXP('Forest', 100); // → level 1, reduction = 1.05
-        const panel = new MazeRoomUI(null, {});
-        panel.world = { manaEnabled: true, longestShortestPath: 10 };
-        panel.currentRegionId = 'Forest';
-        panel._costDataManager = makeStubCostDataManager({ regionCosts: { Forest: 50 } });
-        // base = 50/10 = 5; with reduction 1.05: 5/1.05 ≈ 4.7619
-        const cost = panel._perTileMoveCost();
-        expect(cost).toBeCloseTo(5 / 1.05, 5);
-    });
-
-    it('_deductMazeStepMana deducts move cost on a floor tile', () => {
-        const gs = createGameStateSingleton(null);
-        gs.currentMana = 100;
-        const panel = new MazeRoomUI(null, {});
-        panel.world = {
-            manaEnabled: true,
-            longestShortestPath: 10,
-            itemLocationNames: new Map(),
-        };
-        panel.currentRegionId = 'Forest';
-        panel.externalCheckedLocations = new Set();
-        panel._isLoopModeActive = false;
-        panel._costDataManager = makeStubCostDataManager({ regionCosts: { Forest: 50 } });
-        panel._deductMazeStepMana({ x: 3, y: 3 });
-        expect(gs.getCurrentMana()).toBe(95); // 100 - 5
-    });
-
-    it('_deductMazeStepMana deducts location cost on an unchecked location tile', () => {
-        const gs = createGameStateSingleton(null);
-        gs.currentMana = 100;
-        const panel = new MazeRoomUI(null, {});
-        panel.world = {
-            manaEnabled: true,
-            longestShortestPath: 10,
-            itemLocationNames: new Map([['3,3', 'Slay Yorgle']]),
-        };
-        panel.currentRegionId = 'Forest';
-        panel.externalCheckedLocations = new Set();
-        panel._isLoopModeActive = false;
-        panel._costDataManager = makeStubCostDataManager({
-            regionCosts: { Forest: 50 },
-            locationCosts: { 'Slay Yorgle': 30 },
-        });
-        panel._deductMazeStepMana({ x: 3, y: 3 });
-        expect(gs.getCurrentMana()).toBe(70); // 100 - 30 (location, not move)
-    });
-
-    it('_deductMazeStepMana uses move cost on an already-checked location tile', () => {
-        const gs = createGameStateSingleton(null);
-        gs.currentMana = 100;
-        const panel = new MazeRoomUI(null, {});
-        panel.world = {
-            manaEnabled: true,
-            longestShortestPath: 10,
-            itemLocationNames: new Map([['3,3', 'Slay Yorgle']]),
-        };
-        panel.currentRegionId = 'Forest';
-        panel.externalCheckedLocations = new Set(['Slay Yorgle']);
-        panel._isLoopModeActive = false;
-        panel._costDataManager = makeStubCostDataManager({
-            regionCosts: { Forest: 50 },
-            locationCosts: { 'Slay Yorgle': 30 },
-        });
-        panel._deductMazeStepMana({ x: 3, y: 3 });
-        expect(gs.getCurrentMana()).toBe(95); // 100 - 5 (move, location already checked)
-    });
-
-    it('_deductMazeStepMana skips deduction when loop mode is active', () => {
-        const gs = createGameStateSingleton(null);
-        gs.currentMana = 100;
-        const panel = new MazeRoomUI(null, {});
-        panel.world = { manaEnabled: true, longestShortestPath: 10, itemLocationNames: new Map() };
-        panel.currentRegionId = 'Forest';
-        panel._isLoopModeActive = true;
-        panel._costDataManager = makeStubCostDataManager({ regionCosts: { Forest: 50 } });
-        panel._deductMazeStepMana({ x: 3, y: 3 });
-        expect(gs.getCurrentMana()).toBe(100); // no deduction
-    });
-
-    it('_deductMazeStepMana skips deduction when manaEnabled is off', () => {
-        const gs = createGameStateSingleton(null);
-        gs.currentMana = 100;
-        const panel = new MazeRoomUI(null, {});
-        panel.world = { manaEnabled: false, longestShortestPath: 10, itemLocationNames: new Map() };
-        panel.currentRegionId = 'Forest';
-        panel._isLoopModeActive = false;
-        panel._costDataManager = makeStubCostDataManager({ regionCosts: { Forest: 50 } });
-        panel._deductMazeStepMana({ x: 3, y: 3 });
-        expect(gs.getCurrentMana()).toBe(100);
-    });
-
-    it('_deductMazeStepMana awards XP equal to mana spent', () => {
-        const gs = createGameStateSingleton(null);
-        gs.currentMana = 100;
-        const panel = new MazeRoomUI(null, {});
-        panel.world = { manaEnabled: true, longestShortestPath: 10, itemLocationNames: new Map() };
-        panel.currentRegionId = 'Forest';
-        panel.externalCheckedLocations = new Set();
-        panel._isLoopModeActive = false;
-        panel._costDataManager = makeStubCostDataManager({ regionCosts: { Forest: 50 } });
-        panel._deductMazeStepMana({ x: 3, y: 3 });
-        expect(gs.getRegionXP('Forest').xp).toBe(5); // 50 / 10 longestShortestPath
     });
 
     it('_resolveLoopsActionTarget — regionMove resolves to matching exit tile', () => {
@@ -1365,31 +1208,6 @@ describe('MazeRoomUI — loop-mode mana hooks (Phase 3)', () => {
         expect(panel._takeLastRecording().locationsChecked).toEqual(['Slay Yorgle']);
     });
 
-    it('_deductMazeStepMana with freshLocationCheck override charges location cost', () => {
-        const gs = createGameStateSingleton(null);
-        gs.currentMana = 100;
-        const panel = new MazeRoomUI(null, {});
-        panel.world = {
-            manaEnabled: true,
-            longestShortestPath: 10,
-            // The location is in checkedLocations already (visualizer
-            // updated it before _onVisualizerChange fires) — without
-            // the override the panel would charge move cost.
-            itemLocationNames: new Map([['3,3', 'Slay Yorgle']]),
-        };
-        panel.currentRegionId = 'Forest';
-        panel.externalCheckedLocations = new Set(['Slay Yorgle']);
-        panel._isLoopModeActive = true;
-        panel._loopsDrivenAction = { type: 'regionMove' };
-        panel._costDataManager = makeStubCostDataManager({
-            regionCosts: { Forest: 50 },
-            locationCosts: { 'Slay Yorgle': 30 },
-        });
-        panel._deductMazeStepMana({ x: 3, y: 3 }, { freshLocationCheck: 'Slay Yorgle' });
-        // 100 - 30 (location cost charged due to override)
-        expect(gs.getCurrentMana()).toBe(70);
-    });
-
     it('_onLoopsSubstrateActionBegan — fails back with completed:false when target unresolvable', () => {
         const events = [];
         // We can't easily mock the eventBus singleton import; the bus's
@@ -1407,128 +1225,6 @@ describe('MazeRoomUI — loop-mode mana hooks (Phase 3)', () => {
         expect(panel._loopsDrivenAction).toBeNull();
     });
 
-    // ⚖ LOOPS-I2: pool 100 at 100/n per tile ran out a step late for the n
-    // whose raw float sum keeps a ~1e-14 sliver; deductMana snaps it to 0.
-    describe('the out-of-mana reset fires on tile n, not n+1 (LOOPS-I2)', () => {
-        const rawSlivers = (n) => {
-            let p = 100;
-            for (let k = 0; k < n; k++) p = p - 100 / n;
-            return p > 0;
-        };
-        const SLIVERED = Array.from({ length: 59 }, (_, i) => i + 2).filter(rawSlivers);
-
-        it('the fixture slivers in raw float (the pin below has teeth)', () => {
-            expect(SLIVERED.length).toBeGreaterThan(0);
-        });
-
-        it.each(SLIVERED)('n = %i', (n) => {
-            const resets = [];
-            MazeRoomUI.setModuleApis({ eventBus: null, dispatcher: {
-                publish: (event, data) => {
-                    if (event === 'user:regionMove' && data?.fromReset) resets.push(event);
-                },
-            } });
-            try {
-                const gs = createGameStateSingleton(null);
-                gs.setStartRegions(['Menu']);
-                gs.currentMana = 100;
-                const panel = new MazeRoomUI(null, {});
-                panel.world = { manaEnabled: true, longestShortestPath: n, itemLocationNames: new Map() };
-                panel.currentRegionId = 'Forest';
-                panel.externalCheckedLocations = new Set();
-                panel._isLoopModeActive = false;
-                panel._costDataManager = makeStubCostDataManager({ regionCosts: { Forest: 100 } });
-                for (let k = 1; k < n; k++) panel._deductMazeStepMana({ x: 3, y: 3 });
-                expect(resets).toHaveLength(0);
-                panel._deductMazeStepMana({ x: 3, y: 3 });
-                expect(resets).toHaveLength(1);
-                expect(gs.getCurrentMana()).toBe(gs.getMaxMana());
-            } finally {
-                MazeRoomUI.setModuleApis(null);
-            }
-        });
-    });
-
-    it('_deductMazeStepMana triggers loop reset when mana hits zero', () => {
-        const dispatcherCalls = [];
-        const dispatcher = {
-            publish: (event, data, opts) => dispatcherCalls.push({ event, data, opts }),
-        };
-        MazeRoomUI.setModuleApis({ eventBus: null, dispatcher });
-        try {
-            const gs = createGameStateSingleton(null);
-            gs.setStartRegions(['Menu']);
-            gs.currentMana = 4; // about to go below zero on a 5-mana step
-            const panel = new MazeRoomUI(null, {});
-            panel.world = { manaEnabled: true, longestShortestPath: 10, itemLocationNames: new Map() };
-            panel.currentRegionId = 'Forest';
-            panel.externalCheckedLocations = new Set();
-            panel._isLoopModeActive = false;
-            panel._costDataManager = makeStubCostDataManager({ regionCosts: { Forest: 50 } });
-            panel._deductMazeStepMana({ x: 3, y: 3 });
-            // Mana refilled to max
-            expect(gs.getCurrentMana()).toBe(gs.getMaxMana());
-            // Dispatcher saw the reset move
-            const move = dispatcherCalls.find((c) => c.event === 'user:regionMove');
-            expect(move).toBeDefined();
-            expect(move.data.targetRegion).toBe('Menu');
-            expect(move.data.fromReset).toBe(true);
-            expect(move.data.updatePath).toBe(false);
-        } finally {
-            MazeRoomUI.setModuleApis(null);
-        }
-    });
-
-    // ⚖ the maintainer 2026-11-09, "Honour it everywhere": noManaDepletionReset holds
-    // for the maze's own charge in both loop modes (chargeMana reports no
-    // depletion with the flag set), as the loops' own resets read it.
-    describe.each([
-        ['loop mode off (hand play)', false],
-        ['loop mode on (a loops-driven walk)', true],
-    ])('noManaDepletionReset, %s', (_label, loopOn) => {
-        function stepAt4Mana(gs, { flag }) {
-            const dispatcherCalls = [];
-            MazeRoomUI.setModuleApis({ eventBus: null, dispatcher: {
-                publish: (event, data, opts) => dispatcherCalls.push({ event, data, opts }),
-            } });
-            gs.setStartRegions(['Menu']);
-            gs.isLoopModeActive = loopOn;
-            gs.noManaDepletionReset = flag;
-            gs.currentMana = 4; // a 5-mana step empties the pool
-            const panel = new MazeRoomUI(null, {});
-            panel.world = { manaEnabled: true, longestShortestPath: 10, itemLocationNames: new Map() };
-            panel.currentRegionId = 'Forest';
-            panel.externalCheckedLocations = new Set();
-            panel._isLoopModeActive = loopOn;
-            panel._loopsDrivenAction = loopOn ? { type: 'regionMove' } : null;
-            panel._publishLoopsCompleted = () => {};
-            panel._costDataManager = makeStubCostDataManager({ regionCosts: { Forest: 50 } });
-            try {
-                panel._deductMazeStepMana({ x: 3, y: 3 });
-            } finally {
-                MazeRoomUI.setModuleApis(null);
-            }
-            return { panel, dispatcherCalls };
-        }
-
-        it('flag on: the step runs mana negative, with no reset and no teleport', () => {
-            const gs = createGameStateSingleton(null);
-            const { panel, dispatcherCalls } = stepAt4Mana(gs, { flag: true });
-            expect(gs.getCurrentMana()).toBe(-1);
-            expect(gs.manaDebt).toBe(1);
-            expect(gs.getLoopResetCount()).toBe(0);
-            expect(dispatcherCalls).toHaveLength(0);
-            if (loopOn) expect(panel._loopsDrivenAction).not.toBeNull();
-        });
-
-        it('flag off: the step resets and teleports as before', () => {
-            const gs = createGameStateSingleton(null);
-            const { dispatcherCalls } = stepAt4Mana(gs, { flag: false });
-            expect(gs.getCurrentMana()).toBe(gs.getMaxMana());
-            expect(gs.getLoopResetCount()).toBe(1);
-            expect(dispatcherCalls.filter((c) => c.event === 'user:regionMove')).toHaveLength(1);
-        });
-    });
 });
 
 describe('MazeRoomUI — action queue integration (Phase 1)', () => {
@@ -1964,7 +1660,6 @@ describe('MazeRoomUI — saved queue replay', () => {
 
     it('region adoption resets direct-walk tracking', () => {
         const panel = new MazeRoomUI(null, {});
-        panel._directWalkCost = 42;
         panel._directWalkItems = ['stale-item'];
         panel._directWalkLocations = ['stale-loc'];
         panel.applyLoadedRegion({
@@ -1972,7 +1667,6 @@ describe('MazeRoomUI — saved queue replay', () => {
             world: makeWorld({}),
             arrivedFrom: null,
         });
-        expect(panel._directWalkCost).toBe(0);
         expect(panel._directWalkItems).toEqual([]);
         expect(panel._directWalkLocations).toEqual([]);
     });
@@ -2371,14 +2065,14 @@ describe('MazeRoomUI — hazard runtime integration (Phase 2e)', () => {
     it('_onVisualizerChange treats a turn-only advance (wait) as a tick', () => {
         // Simulate the visualizer firing _onVisualizerChange after a
         // wait: player_pos unchanged, turn advanced by 1. Substrate
-        // should advance the queue, push a duplicate tile into
-        // _loopsDrivenSteps, and tick hazards.
+        // should advance the queue and push a duplicate tile into
+        // _loopsDrivenSteps. (The hazards move in the walker's
+        // `onStep`: mazeStepsPaid.test.js.)
         const haz = makeHazardLinear([{ x: 5, y: 5 }, { x: 5, y: 6 }], 0);
         const world = makeWorldWithHazards([haz], { width: 8, height: 8 });
         const panel = makePanelOnWorld(world, { playerPos: { x: 0, y: 0 } });
         panel._loopsDrivenAction = { type: 'regionMove' };
         panel._loopsDrivenSteps = [{ x: 0, y: 0 }];
-        panel._loopsDrivenCost = 0;
         // Fake the visualizer: turn starts at 0, wait advances to 1.
         // First call sets _lastVisualizerTurn (no wait detected on
         // first observation, by design — initial pickup).
@@ -2388,8 +2082,7 @@ describe('MazeRoomUI — hazard runtime integration (Phase 2e)', () => {
         // Now advance the turn (simulating a wait tick).
         panel._visualizer = { getState: () => ({ player_pos: { x: 0, y: 0 }, turn: 1 }) };
         panel._onVisualizerChange();
-        // Hazard ticked.
-        expect(haz.phase).toBe(1);
+        expect(haz.phase).toBe(0);
         // Queue advanced.
         expect(panel._mazeQueue.cursor).toBe(1);
         // bestPath tracking saw a duplicate-tile step.
@@ -2405,7 +2098,7 @@ describe('MazeRoomUI — hazard runtime integration (Phase 2e)', () => {
         panel._loopsDrivenAction = { type: 'regionMove' };
         panel._executeMoveAction(moveEntry('E'));
         // Loops walks the visualizer; the queue-executor path
-        // doesn't tick — _onVisualizerChange does.
+        // doesn't tick — the walker's `onStep` does.
         expect(haz.phase).toBe(0);
     });
 });
@@ -3085,7 +2778,6 @@ describe('MazeRoomUI — a delegated walk advances the panel\'s OWN turn counter
         panel.render = () => {};
         panel._loopsDrivenAction = { type: 'regionMove' };
         panel._loopsDrivenSteps = [{ x: 0, y: 0 }];
-        panel._loopsDrivenCost = 0;
 
         delegate(panel, { moves: 3, waits: 2 });
 
@@ -3105,8 +2797,7 @@ describe('MazeRoomUI — a delegated walk advances the panel\'s OWN turn counter
             panel.render = () => {};
             panel._loopsDrivenAction = { type: 'regionMove' };
             panel._loopsDrivenSteps = [{ x: 0, y: 0 }];
-            panel._loopsDrivenCost = 0;
-
+    
             // 3 delegated moves to (3,0) and 2 delegated waits — 5 turns.
             delegate(panel, { moves: 3, waits: 2 });
             // The walk ends; the person takes the last step onto the exit.

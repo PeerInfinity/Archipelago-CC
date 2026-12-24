@@ -73,6 +73,20 @@ describe('the empty queue', () => {
     }
 });
 
+describe('a region the rule allows (a subregion of the start\'s place)', () => {
+    for (const [name, add] of Object.entries(ADDS)) {
+        it(`${name} may begin the queue there, and nowhere else`, () => {
+            const { gs, refused } = world({ start: 'First' });
+            const kinds = [];
+            gs.queueStartRule.allows = (kind, r) => { kinds.push(kind); return r === 'Room'; };
+            expect(add(gs, 'Attic')).toBe(false);
+            add(gs, 'Room');
+            expect([gs.getPath().map((p) => p.sourceRegion), refused.map((r) => r.regionName)]).toEqual([['Room'], ['Attic']]);
+            expect(new Set(kinds).size).toBe(1);
+        });
+    }
+});
+
 describe('the clicks that plan a way', () => {
     const LINE = ['Menu', 'Room', 'Far'];
     function handles(gs) {

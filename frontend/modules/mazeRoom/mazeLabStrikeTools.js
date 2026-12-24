@@ -18,7 +18,9 @@ import { exportVerdictsOf } from './mazeAtlasDerivation.js';
 import { knockedBlocks } from './mazeForcedPush.js';
 import { TILE_WALL, getBlock, getObstacle, getTile } from './mazeRoomEngine.js';
 import { linkGroups } from './mazeLinks.js';
+import { MOVING_HAZARD_OPS, MOVING_HAZARD_SAID } from './mazeMovingHazards.js';
 import { MECHANISM_OPS, MECHANISM_TEXTS, shutLocks, signalSources } from './mazeMechanisms.js';
+import { nameWithId } from './mazeLabNames.js';
 import { serializeMazeLevel } from './procgenMaze.js';
 import {
     STRIKE_TEXTS, cellsOfObstacle, isStruckRecord, nextActionId, nextStruckId, signalNames, strikeItemText, struckKindOf,
@@ -92,6 +94,9 @@ function memberNames(world, members) {
     return [...out];
 }
 
+/** A strike's items as a list shows them. */
+export const strikeItemLabel = (world, action) => strikeItemText(action, (item) => nameWithId(world?.itemLib, item));
+
 /**
  * The strike items a person may pick: the room's own first, then its item names. ⛔ A name that is already a signal is
  * not offered (T23 refuses it typed).
@@ -99,10 +104,10 @@ function memberNames(world, members) {
  */
 export function strikeItemChoices(world) {
     const own = Object.entries(world?.actionLib ?? {}).sort(([a], [b]) => a.localeCompare(b))
-        .map(([action, e]) => ({ action, item: e.item ?? null, label: strikeItemText(e) }));
+        .map(([action, e]) => ({ action, item: e.item ?? null, label: strikeItemLabel(world, e) }));
     const signals = world ? signalNames(world) : new Set();
     const names = Object.keys(world?.itemLib ?? {}).sort().filter((n) => !signals.has(n) && !own.some((o) => o.item === n));
-    return [...own, ...names.map((n) => ({ action: null, item: n, label: n }))];
+    return [...own, ...names.map((n) => ({ action: null, item: n, label: nameWithId(world.itemLib, n) }))];
 }
 
 /** The strike items a thing struck by `actions` can be given: those of the room, less the items it already has. */
@@ -287,7 +292,7 @@ const obstacleThings = (feature, said, match = () => true) => (world) => [...new
     return e && mazeFeaturesOfRecord({ kind: 'lib', name: 'obstacleLib' }, e).includes(feature) && match(e);
 }).map((id) => thingAt(said, world.obstacleLib[id].at ?? cellsOfObstacle(world, id)[0]));
 const REFUSED_THINGS = Object.freeze({
-    moving_hazard: (w) => (w.hazards ?? []).map((h) => thingAt('moving hazard', `${h.tiles[0].x},${h.tiles[0].y}`)),
+    moving_hazard: (w) => (w.hazards ?? []).map((h) => thingAt(MOVING_HAZARD_SAID, `${h.tiles[0].x},${h.tiles[0].y}`)),
     rule_gate: obstacleThings('rule_gate', 'rule gate', (e) => isCountedRule(e.clear_rule)),
     rope: obstacleThings('rope', 'rope'),
     light_pole: obstacleThings('light_pole', 'light pole'),
@@ -299,7 +304,7 @@ const REFUSED_THINGS = Object.freeze({
 
 /** The features the export refuses in `world`, each with the things it stands for. */
 function refusedThings(world) {
-    const { refusals } = exportVerdictsOf({ ...serializeMazeLevel(world), ...(world.hazards?.length ? { hazards: world.hazards } : {}) });
+    const { refusals } = exportVerdictsOf(serializeMazeLevel(world));
     return new Map(refusals.filter((r) => Object.hasOwn(REFUSED_THINGS, r.feature))
         .map((r) => [r.feature, REFUSED_THINGS[r.feature](world)]).filter(([, names]) => names.length > 0));
 }
@@ -321,9 +326,9 @@ export function waitingFor(world, token) {
 const opensOn = (e, token) => (e?.clear_set ?? []).some((set) => Array.isArray(set) && set.includes(token));
 const sends = (world, token) => signalSources(world).some((s) => s.signal === token);
 
-/** The ops that can add or remove a strike feature, a mechanism, a block or a signal. */
+/** The ops that can add or remove a strike feature, a mechanism, a block, a signal or a moving hazard. */
 const WATCHED = new Set(['setStruck', 'setStrikeItem', 'setBlockKind', 'setStruckBy', 'setStance', 'clearStance',
-    'setBlock', 'setButton', 'setObstacle', 'clearEntity', ...MECHANISM_OPS]);
+    'setBlock', 'setButton', 'setObstacle', 'clearEntity', ...MECHANISM_OPS, ...MOVING_HAZARD_OPS]);
 
 /** What an obstacle that sends a signal is called when another is placed over it: in full, and in "the …'s signal". */
 const REPLACED = Object.freeze({

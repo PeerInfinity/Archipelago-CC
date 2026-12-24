@@ -1,18 +1,22 @@
 /**
  * nes-maze-rom S21: the maze panel's walker on the real ROM, through the NES view's own adapter, against the same walker on the
  * maze engine: the same goals in the same order end in the same rooms, with the same checks and moves told, once each.
+ * maze-block-walks: the Seedling playthrough maze too, where a walk has to push blocks out of its own way.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadEngineRelease } from '../../../scripts/nesrom/engineRelease.mjs';
 import { nesArtSourcesSync } from '../../../scripts/nesrom/nesArt.mjs';
 import * as gameState from '../gameState/singleton.js';
+import { mazeSpawn } from '../mazeRoom/mazeArrival.js';
 import { obstacleEventsOpened } from '../mazeRoom/mazeObstacleEvents.js';
 import { MazeRoomVisualizer, roomKeyOf } from '../mazeRoom/mazeRoomVisualizer.js';
 import { loadJsnes } from '../nesEmulator/nesEmulator.js';
 import { blockFixtureRules } from '../nesRom/blockWorld.testkit.js';
 import { strikeFixtureRules } from '../nesRom/itemActionWorld.testkit.js';
+import { markedPlaythroughRules } from '../nesRom/sharedWorld.harness.testkit.js';
 import { pullFixtureRules } from '../nesRom/pullWorld.testkit.js';
 import { WAYS, refusedExitRules } from '../nesRom/refusedExit.testkit.js';
+import { arrivedFromFor } from '../procgenPlayer/procgenPlayerEngine.js';
 import { buildRomImage } from '../nesRom/romImage.js';
 import { bigRoom, pictureRules } from '../nesRom/scroll.testkit.js';
 import { createNesMazeSession } from './nesMazeSession.js';
@@ -43,7 +47,7 @@ function app(rules, rom, nes, gate = () => true) {
         a.v.onApSnapshot();
         s?.applySnapshot({ inventory: Object.fromEntries(a.inventory), checkedLocations: [...a.checked] });
     };
-    const move = (from, to) => {
+    const move = (from, to, spawnAt = null) => {
         a.told.push(`move ${from}>${to}`);
         const world = worldOf(to);
         if (!world) return;
@@ -51,7 +55,7 @@ function app(rules, rom, nes, gate = () => true) {
         a.region = to;
         if (same) { a.v.setRegion(to); return; }
         const back = [...world.exits.values()].find((e) => e.targetRegion === from);
-        a.v.setWorld(world, to, { spawnAt: back ? { x: back.x, y: back.y } : { ...world.entrance } });
+        a.v.setWorld(world, to, { spawnAt: spawnAt ?? (back ? { x: back.x, y: back.y } : { ...world.entrance }) });
         s?.follow({ region: to, ...a.v.getState().player_pos });
     };
     a.v = new MazeRoomVisualizer({
@@ -83,6 +87,24 @@ function app(rules, rom, nes, gate = () => true) {
         for (let i = 0; i < 300 && a.v.getState().target && !a.v.isStuck(); i++) { a.v.step(); if (s) a.rest(); tell(); if (s) a.rest(); }
         return { goal: `${x},${y}`, told: a.told.slice(n), stuck: a.v.isStuck(), left: worldOf(a.region) !== room, at: `${a.region} ${roomKeyOf(a.v._state)}` };
     };
+    /** The player has come from region `from` into `to`, with `items`. */
+    a.enter = (from, to, items) => {
+        for (const item of items) a.inventory.set(item, 1);
+        news = true;
+        tell();
+        if (s) a.rest();
+        a.region = from;
+        // where the app has the player: the cell the exit lands on
+        const exitName = rules.regions['1'][from].exits.find((e) => e.connected_region === to).name;
+        const arrived = arrivedFromFor({ get: (region) => ({ world: worldOf(region) }) }, { sourceRegion: from, exitName });
+        move(from, to, mazeSpawn(worldOf(to), arrived, to).spawnAt);
+        if (s) a.rest();
+        a.told.length = 0;
+    };
+    a.instantTo = ({ x, y }) => { a.v.walkToTile({ x, y }); a.v.instant(); };
+    a.exitTo = (region) => [...worldOf(a.region).exits.values()].find((e) => e.targetRegion === region);
+    /** Where the player and the blocks are: on the ROM, or in the maze engine. */
+    a.place = () => { const { player_pos: { x, y }, blocks } = s ? s.reader().readRoom().state : a.v._state; return { at: `${x},${y}`, blocks: [...blocks].sort() }; };
     /** Some cells of the room, then its checks and exits. */
     a.goals = () => {
         const w = worldOf(a.region);
@@ -136,5 +158,25 @@ describe('the walk on the ROM ends as the walk on the maze engine', () => {
         expect(ends[1]).toEqual(ends[0]);
         expect(ends[0][0].stuck).toBe(true);
         expect(ends[0][2]).toEqual([]);
+    });
+});
+
+describe('the Seedling playthrough maze: a walk past blocks it has to push', () => {
+    const rules = markedPlaythroughRules(), rom = buildRomImage({ engine: rel.engine, layout: rel.layout, rules, art: nesArtSourcesSync(rules) });
+    const SWORD = 'Progressive Sword';
+    describe.each([['level_7', 'level_8', 'level_9', []], ['level_25__r2c7', 'level_22__r8c0', 'level_21', [SWORD]], ['level_30__r0c4', 'level_22__r8c0', 'level_21', [SWORD]]])('from %s into %s, out to %s with %j', (from, room, to, items) => {
+        it.each([['step by step', (a, goal) => a.go(goal)], ['Instant', (a, goal) => a.instantTo(goal)]])('%s', (_name, walk) => {
+            const [js, nes] = [false, true].map((onRom) => {
+                const a = app(rules, rom, onRom);
+                a.enter(from, room, items);
+                const start = a.place();
+                walk(a, a.exitTo(to));
+                const { log } = a.v.getState();
+                return { start, told: a.told, at: a.region, stuck: a.v.isStuck(), steps: log.filter((e) => e.type === 'step').length, refused: log.filter((e) => e.type === 'blocked').length };
+            });
+            expect(js.start.blocks.length).toBeGreaterThan(0);
+            expect(nes).toEqual(js);
+            expect([nes.at, nes.stuck, nes.refused, nes.told.at(-1)?.split('>')[1]]).toEqual([to, false, 0, to]);
+        });
     });
 });

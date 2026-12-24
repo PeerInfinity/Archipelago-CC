@@ -296,18 +296,18 @@ describe('a walk the queue drives', () => {
     });
 });
 
-describe('the turn count starts at 0, so the first report is no wait and the first real wait is paid', () => {
+describe('the turn count starts at 0, so the first report is no wait and the first real wait is a turn', () => {
     it('after a new loop at the start, whatever the old loop had counted', () => {
         panel._visualizer._state.turn = 5;
         panel._onVisualizerChange();
-        const deduct = vi.spyOn(gs, 'deductMana');
+        const turns = vi.spyOn(panel, '_advanceWalkedEntry'); // a turn ticks off a row of the queue
         loops.restartFromStart();
         panel._loopsDrivenAction = { type: 'regionMove', sourceRegion: 'S', destinationRegion: 'A' };
         panel._onVisualizerChange();
-        expect([panel.state.turn, panel._visualizer._state.turn, deduct.mock.calls.length]).toEqual([0, 0, 0]);
+        expect([panel.state.turn, panel._visualizer._state.turn, turns.mock.calls.length]).toEqual([0, 0, 0]);
         panel._visualizer._state.turn += 1;
         panel._onVisualizerChange();
-        expect(deduct).toHaveBeenCalledTimes(1);
+        expect(turns).toHaveBeenCalledTimes(1);
     });
 });
 

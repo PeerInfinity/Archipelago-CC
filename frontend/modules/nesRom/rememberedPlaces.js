@@ -13,6 +13,7 @@
 import { obstacleEventsOpened } from '../mazeRoom/mazeObstacleEvents.js';
 import { placeOf } from '../mazeRoom/mazeObstacleMemory.js';
 import { deserializeMazeWorld } from '../mazeRoom/mazeRoomEngine.js';
+import { WorldRefusal } from './worldRefusal.js';
 
 export const PLACE_PREFIX = 'remembered: ';
 export const placeName = (place) => `${PLACE_PREFIX}${place}`;
@@ -43,7 +44,7 @@ export function readRoomWithPlaces(payload, region) {
     for (const o of p.obstacles ?? []) {
         const entry = p.obstacleLib[o.id];
         if (!marked(o.id) || !entry.struck_by) continue;
-        if (entry.events?.length || entry.event || entry.opened_by) throw new Error(`nesRom: room ${region} obstacle ${o.id} is remembered and has an event`);
+        if (entry.events?.length || entry.event || entry.opened_by) throw new WorldRefusal(`room ${region} obstacle ${o.id} is remembered and has an event`);
         const cell = entry.at ?? `${o.x},${o.y}`; // where the maze records it broken
         const name = nameAt(cell);
         places.add(name);

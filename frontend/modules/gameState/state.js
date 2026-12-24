@@ -609,7 +609,8 @@ export class GameState {
 
     /**
      * The loops module's part of the rule above: `{ start(): string|null, refused({kind, regionName, expectedRegion,
-     * payload}) }`. `start` answers the loop start (the resolved one of a procgen world); `refused` tells the player.
+     * payload}), allows?(kind, regionName): boolean }`. `start` answers the loop start (the resolved one of a procgen world);
+     * `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player.
      */
     setQueueStartRule(rule) {
         this.queueStartRule = rule ?? null;
@@ -630,6 +631,7 @@ export class GameState {
         if (!this.isLoopModeActive || this.path.length > 0 || !regionName) return false;
         const start = this._loopStart();
         if (!start || regionName === start || this.isStartRegion(regionName)) return false;
+        if (this.queueStartRule?.allows?.(kind, regionName)) return false;
         console.warn(`[GameState] ${kind} in ${regionName} refused: the queue is empty, and a queue begins in ${start}`);
         this.queueStartRule?.refused?.({ kind, regionName, expectedRegion: start, payload });
         return true;

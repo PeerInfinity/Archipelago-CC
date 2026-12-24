@@ -49,6 +49,11 @@ import {
     validateWorldForDownload, worldAdapterFns,
 } from '../procgenCore/worldSetAdapter.js';
 import { slotName } from './mazeLibraryEntry.js';
+import { nameWithId } from './mazeLabNames.js';
+import { DEFAULT_ITEMS } from '../shared/procgen/library.js';
+import { itemNamesInRule } from '../procgenCore/ruleItemNames.js';
+import { RULE_TARGET_PREFIXES } from '../procgenCore/setOverlay.js';
+import { DEFAULT_PLAYER_ID } from '../procgenCore/rulesGraph.js';
 import { drawWorld, plainView } from './mazeRoomRender.js';
 import { drawRoomExtras } from './mazeLabExtras.js';
 import { deserializeMazeWorldWithKinds } from './mazeTileKinds.js';
@@ -456,7 +461,7 @@ export function mazeSetBindings({
              *  name, imported rather than re-spelled: it is the id the capture
              *  path mints, and a rename there must reach this list. */
             options: (cell) => (cell.payload?.items ?? []).map((it, i) => ({
-                value: String(i), label: `${it.id ?? slotName(i)} @(${it.x},${it.y})`,
+                value: String(i), label: `${nameWithId({ ...DEFAULT_ITEMS, ...cell.payload.itemLib }, it.id ?? slotName(i))} @(${it.x},${it.y})`,
             })),
             emptyWhy: '⛔ pick a SLOT first — `mark-location` names an `items[]` ORDINAL and '
                 + 'this entry carries none',
@@ -487,7 +492,7 @@ export function mazeSetBindings({
          */
         sourceKind: () => 'record',
         /** The gates in the way and the hand rules' notes, one row each: the REPORT box prints rows, and never the compile's own notes. */
-        reportRows: (_record, report) => noteReportRows(report?.report),
+        reportRows: (record, report) => [...noteReportRows(report?.report), ...missingItemRows(record.overlay, report?.atlas, report?.rules)],
         drawRoomStill,
         /**
          * ⛓⛓⛓ **ADD ROOM, AND THE WHOLE OP IS THE BINDING'S** (EDITOR v3 E6b).
@@ -1059,7 +1064,7 @@ export function worldSetBindings({
          * the refusal: whether a `rules.json` may be exported is `reportOver`'s
          * alone.
          */
-        reportRows: (record, report) => [...noteReportRows(report?.report), ...worldPartReportRows(record, parts, deps, {
+        reportRows: (record, report) => [...noteReportRows(report?.report), ...worldMissingItemRows(record, parts, report), ...worldPartReportRows(record, parts, deps, {
             derivedParts: report?.derivedParts ?? null,
         })],
         /** ⛓ …and the identity line names the parts, where a set names its overlay. */
@@ -1112,6 +1117,7 @@ const withWorldRoomNumbers = (record, parts) => partSpans(record, parts).map(({ 
  * the world's own links counted as ways into its rooms. REPORT, the world's rules and the all-maze download all derive
  * through it. `noted` adds REPORT's lines to a compile report; the all-maze download leaves them out, because the lab's
  * message there counts `maze_notes` and explains them as doors on one tile. The door lists read no rule and don't need it.
+ * The rules come with And and Or parts under `children` (`deriveAtlasOf` reads through `derivationViewOf`); the gates read no rule of the room itself.
  */
 const gatedParts = (record, parts) => {
     const notes = [];
@@ -1125,6 +1131,28 @@ const gatedParts = (record, parts) => {
     } }));
     return { parts: gated, noted: (out) => { if (Array.isArray(out.report?.maze_notes)) out.report.maze_notes.push(...notes); return out; } };
 };
+
+/**
+ * ⛓ lab-small-things (⚖ the maintainer 2026-12-24) — REPORT's line for a rule typed on a check or an exit that names an item no
+ * marked check of the set or world gives. A note only: the export is `reportOver`'s to refuse, and asks for the item all the same.
+ * ⛓ "Gives" is read off the compiled rules (`items`), the list logic hands items out from. No rules, no lines.
+ */
+export function missingItemRows(overlay, atlas, rules, prefix = '') {
+    const items = rules?.items?.[DEFAULT_PLAYER_ID];
+    if (!items) return [];
+    const regionOf = new Map((atlas?.regions ?? []).map((r) => [r.map_ref, r.region_id]));
+    const [exitPrefix] = RULE_TARGET_PREFIXES;
+    return Object.entries(overlay?.rooms ?? {}).flatMap(([room, { rules: typed }]) => Object.entries(typed ?? {}).flatMap(([key, rule]) => {
+        const kind = key.startsWith(exitPrefix) ? 'exit' : 'check';
+        return itemNamesInRule(rule).filter((name) => !Object.hasOwn(items, name)).map((name) => ({
+            severity: 'warn', kind: 'item_not_here',
+            text: `${prefix}${regionOf.get(Number(room)) ?? `room ${room}`}: the rule on ${kind} "${key.slice(key.indexOf(':') + 1)}" names the item "${name}", which no check here gives`,
+        }));
+    }));
+}
+/** The same for a world: each maze part's rooms, the items of all its parts. */
+const worldMissingItemRows = (record, parts, report) => parts.filter((part) => part.kind === 'region-library').flatMap((part) => missingItemRows(
+    partRecordOf(record, part).overlay, report?.derivedParts?.find((p) => p.id === part.id)?.atlas, report?.rules, `${part.id}.`));
 
 /** ⛓ lab-maze-small-fixes — what the maze lab says when a room's CLOSE is refused (`mazeCloseRefusal.js`). */
 function closeRefusalText(error, setSession, roomSession, room, shown = room) {

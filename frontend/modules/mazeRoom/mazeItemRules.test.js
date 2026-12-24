@@ -8,6 +8,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { loadAtlasSchema, loadRulesSchema } from '../procgenCore/jsonSchemaFiles.js';
+import { buildLevelSet } from '../seedlingDemo/levelSetExporter.js';
+import { emptyLevel } from '../seedlingDemo/procgenLevel.js';
+import { emptyOverlay as emptySeedlingOverlay } from '../seedlingDemo/seedlingSetOverlay.js';
 import { reportOver } from '../procgenCore/setEditorCore.js';
 import { emptyWorld } from '../procgenCore/worldDocument.js';
 import { worldRecord } from '../procgenCore/worldSetAdapter.js';
@@ -19,7 +22,7 @@ import { hazardReachCells } from './mazeHazardRule.js';
 import { oneRoomLibrary } from './mazeHandRule.fixtures.js';
 import { MAZE_CONDITION_DEPS, deriveAtlasOf, deriveExportAtlas, emptyMazeOverlay, mazeGridFor, rulesJsonOf } from './mazeAtlasDerivation.js';
 import { armOf, membersContextOf } from './mazeLibraryMembers.js';
-import { worldAllMazeRulesJson } from './mazeSetLab.js';
+import { mazeSetBindings, missingItemRows, worldAllMazeRulesJson } from './mazeSetLab.js';
 
 const has = (item_name) => ({ rule: 'Has', args: { item_name } });
 const key = (c) => `${c.x},${c.y}`;
@@ -142,6 +145,66 @@ describe('a rule typed on an item', () => {
         expect(rulesIn(report.rules)).toEqual(world);
         expect(report.atlas.regions).toEqual(w.world().atlas.regions);
         expect(w.atlas().regions.find((g) => g.region_id === 'mz.r').exits.find((e) => e.exit_id === 'west').access_rule).toEqual(has('Lamp'));
+    });
+});
+
+// ⛓ lab-small-things (⚖ the maintainer 2026-12-24)
+describe('a typed rule that names an item no check gives', () => {
+    const line = (at, item, room = 'r') => `${room}: the rule on ${at} names the item "${item}", which no check here gives`;
+    /** The export's verdict and the lines, in a set and as the one part of a world. */
+    const both = (set) => {
+        const deps = { atlasSchema: loadAtlasSchema(), rulesSchema: loadRulesSchema() };
+        const w = worldOf(set).report();
+        const b = mazeSetBindings(deps);
+        const session = { record: () => set, undoCount: () => 0 };
+        const s = reportOver({ session, deps, adapterFns: b.adapterFns, document: b.document, ruleKeys: b.ruleKeys, compileRegionAtlas });
+        const lines = (rows) => rows.filter((r) => r.kind === 'item_not_here').map((r) => r.text);
+        return { set: lines(b.reportRows(set, s)), world: lines(w.extra), allowed: [s.download.rules.allowed, w.download.rules.allowed] };
+    };
+
+    /** ⛔ MUTANTS: the exit's rules left out; the set's or the world's binding without the rows. */
+    it('has one line for the item and one for the exit, in a set and in a world, and the export stays allowed', () => {
+        const got = both(setOf(ROOM, { 'loc:loc0': has('Unicorn'), 'exit:west': has('Lamp') }));
+        expect(got.set).toEqual([line('check "loc0"', 'Unicorn'), line('exit "west"', 'Lamp')]);
+        expect(got.world).toEqual([line('check "loc0"', 'Unicorn', 'mz.r'), line('exit "west"', 'Lamp', 'mz.r')]);
+        expect(got.allowed).toEqual([true, true]);
+    });
+
+    /** ⛔ MUTANT: `missingItemRows` without its filter. */
+    it('has none for an item a check gives; one line for an item named twice', () => {
+        expect(both(setOf(ROOM, { 'exit:west': has('Y0') }))).toMatchObject({ set: [], world: [] });
+        expect(both(setOf(ROOM, { 'exit:west': { rule: 'Or', children: [has('Y0'), has('Lamp'), has('Lamp')] } })).set).toEqual([line('exit "west"', 'Lamp')]);
+    });
+
+    /** ⛓ lab-and-or-args. ⛔ MUTANT: the names are read from `children` only. */
+    it('names the items of an Or whose parts are under `args`, as a loaded set or world holds it', () => {
+        const typed = { rule: 'Or', args: { rules: [has('Y0'), { rule: 'And', args: { rules: [has('Lamp'), has('Unicorn')] } }] } };
+        const got = both(setOf(ROOM, { 'exit:west': typed }));
+        expect(got.set).toEqual([line('exit "west"', 'Lamp'), line('exit "west"', 'Unicorn')]);
+        expect(got.world).toEqual([line('exit "west"', 'Lamp', 'mz.r'), line('exit "west"', 'Unicorn', 'mz.r')]);
+        expect(got.allowed).toEqual([true, true]);
+    });
+
+    /** ⛔ MUTANT: the maze part is asked for its own items only. */
+    it('has none in a world whose Seedling part gives the item, and one when no part does', () => {
+        const { library, overlay } = setOf(ROOM, { 'exit:west': has('Z'), 'exit:east': has('Lamp') });
+        const { set } = buildLevelSet([0, 1].map((level) => emptyLevel({ level })), { setId: 'item-world', link: true });
+        const { session, deps, bindings: b } = armOf(worldRecord(emptyWorld([
+            { id: 'seed', kind: 'level-set', overlay: emptySeedlingOverlay(), substrate: 'flash_seedling', doc_id: set.set_id },
+            { id: 'mz', kind: 'region-library', overlay, substrate: 'maze', doc_id: library.library_id },
+        ]), { seed: set, mz: library }), ctx);
+        const lines = () => {
+            const report = reportOver({ session, deps, adapterFns: b.adapterFns, document: b.document, ruleKeys: b.ruleKeys, compileRegionAtlas });
+            return b.reportRows(session.record(), report).filter((r) => r.kind === 'item_not_here').map((r) => r.text);
+        };
+        const lamp = line('exit "east"', 'Lamp', 'mz.r');
+        expect(lines()).toEqual([line('exit "west"', 'Z', 'mz.r'), lamp]);
+        expect(session.apply({ op: 'mark-location', room: 0, entity: { type: 'teleporter', x: 128, y: 128 }, name: 'far', vanilla_item: 'Z' }).ok).toBe(true);
+        expect(lines()).toEqual([lamp]);
+    });
+
+    it('has no line when there are no rules', () => {
+        expect(missingItemRows(setOf(ROOM, { 'exit:west': has('Lamp') }).overlay, null, null)).toEqual([]);
     });
 });
 

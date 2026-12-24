@@ -61,7 +61,31 @@
             "id": "an-click-performs-once",
             "enabled": true,
             "category": "ActionNodes",
-            "_comment": "AN-3b: the click action actionNodes.act performs ONCE (the maintainer 2026-11-17T21:35:22Z): a card click on a ready node queues the route then one act (Loop mode), again one act, blocked/done refused by name; the Region Map the same; Loop mode off performs at once. The card body click is the node's click (planner ruling 2026-11-20)."
+            "_comment": "AN-3b: the click action actionNodes.act performs ONCE (the maintainer 2026-11-17T21:35:22Z): a card click on a ready node queues one act and no step between nodes (Loop mode), again one act, blocked/done refused by name; the Region Map has one cell for the region; Loop mode off performs at once. The card body click is the node's click (planner ruling 2026-11-20)."
+        },
+        {
+            "id": "an-click-new-player",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "A node is a subregion (the maintainer 2026-12-23): with the click settings of a new player a card click performs once instead of routing, two nodes of a region are one block of the queue, a refused click queues nothing, the player's own off gives the route back; in The Last Tide a node of another region asks first."
+        },
+        {
+            "id": "an-panel-tree-and-buttons",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "The Action Nodes panel in Omsi Town: every action of the region indented under its opener, one act per press (also with a mana change between press and release), Perform all remaining, Expand All, the stored Completed before tick box, Act outside Loop mode."
+        },
+        {
+            "id": "an-panel-exits-and-region",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "The Action Nodes panel in The Last Tide: the exits last, a queued move leaves the list and a performed one changes it, an action opened from another region says so."
+        },
+        {
+            "id": "an-panel-view-in-graph",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "The panel's View in Region Graph: a closed graph opens on the region's box, a hidden one comes back to it, and the player's own touch ends the wish."
         },
         {
             "id": "an-perform-all-button",
@@ -787,6 +811,12 @@
             "_comment": "level-blocks1 (⚖ the maintainer 2026-12-22): a level of two parts on one Manual block, by key presses over the line, back, over it again and out: no pause, one block under the level's name that lists both parts, the step over the line at 0. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-visit-to-the-line",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "visit-to-the-line1 (⚖ the maintainer 2026-12-23): on Record, a queue that ends with the step over a line inside a level saves the visit up to there, listed as 'auto: …→?'. Played back with the same queue: finished at the line; with a longer one: the Loops panel's line, out by hand, the queue goes on. Loads its own rules, forgets its recording. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-exit-gate-refused-changes-nothing",
             "enabled": true,
             "category": "Maze crossing gate",
@@ -815,6 +845,12 @@
             "enabled": true,
             "category": "Maze crossing gate",
             "_comment": "maze-walk-start: Seedling level 36 in the Maze panel: real key presses, then the real play button. The walk goes on from where the player stands, one cell at most between two draws; Stop after more keys moves nobody. Loads its own rules. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-block-walk-level-8",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-block-walks: Seedling level 8 in the Maze panel, Loop mode off: the real play button walks to level 9 past two blocks that can be pushed; after a real Explore the Playback Bot says there is no way, and once the level is entered again it goes through. Loads its own rules. JS view only. Rides `fast`."
         },
         {
             "id": "maze-restart-ends-the-walk",
@@ -889,10 +925,34 @@
             "_comment": "maze-arrival-tick: the same world with a moving hazard in every room, Loop mode on: the next room is entered by the Play button, the exit card, the Playback Bot, the Bot block, keys, and the recording at normal speed and on Instant: the hazard has made no step. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
         },
         {
+            "id": "maze-walks-wait-for-a-hazard",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-hazards-during-walks: the same world with a moving hazard in the way out of the first room, Loop mode on: the Play button, the Playback Bot (also with a wait by hand in between), a Bot block and the recording (normal and Instant) wait one turn, are not caught and go out; to the exit no safe way leads to, the Bot says so and stays. Loads its own rules, sets its own settings, removes what it saved. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-record-left-by-a-walk",
             "enabled": true,
             "category": "Maze crossing gate",
             "_comment": "recordings-exit-step1: the same world, Loop mode on: two real key presses on Record, then the maze walks out by itself: saved whole, the green line says Recording, and the recording plays and leaves. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
+        },
+        {
+            "id": "maze-steps-cost-the-same",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "step-charge1: the same world, Loop mode on: two rooms at 7 and 20 a tile: the first is left by keys, the Playback Bot, a Bot block and the recording (normal and Instant): each time the same mana, its experience to that room; the Play button pays the same price. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-explore-out-of-mana",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "step-charge1: the same world, Loop mode on: the Explore button in a Manual block until the mana is gone: a new loop, the player at the start, nothing goes on. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-playback-dearer-than-the-mana",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "step-charge1: the same world, Loop mode on: a recording that costs more than the mana: without auto-restart the queue stops at the start, with it it goes on until the Pause button. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
         },
         {
             "id": "maze-bot-moved-by-panel",
@@ -1043,6 +1103,12 @@
             "enabled": true,
             "category": "NES Maze view",
             "_comment": "nes-maze-rom S21 (⚖ the maintainer 2026-12-21 5dddbe40, 2026-12-22 b8e6fefa): the Playback Bot walks to a check across a split level's border, out of an exit and back, in both views on a small world made in memory; moves, checks, cells and AP state are the same, and Build ROM is off while it walks. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-seedling-world",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S23 (⚖ the maintainer 2026-12-23): the whole Seedling maze world in the NES view, built in the browser from the panel (several data banks and art sets). It plays, the app moves the player into a room of another bank and another art set, app, panel and console agree, and a press takes a step there. The region is found in the packed data. Rides `fast`."
         },
         {
             "id": "maze-thing-shows-text",
@@ -1565,6 +1631,12 @@
             "enabled": true,
             "category": "Lab sets: maze",
             "_comment": "F6 lab-maze-hazards (⚖ the maintainer 2817a95a). The hosted maze lab on the row's own library database (asserted absent). A one-room corridor with a corner: the tool 'Place where blocks sink' refuses the entrance (T21), makes the corner such a place and the canvas marks it; a block is put before it. CLOSE, REPORT: the corridor exports as it did empty; the library read back and pasted again exports the same; the place erased, the rules change; the block erased too, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-moving-hazard-tool",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-moving-hazards (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). The tool 'Moving hazard' places one on two free tiles, a wall on its path is refused, CLOSE; in the Maze Room panel each key press moves it and Reset Player puts it back at its start; Erase takes it out through the same door. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-pull-tool",
@@ -4039,6 +4111,11 @@
         },
         {
             "id": "mystery-mode-generate-costs",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
+            "id": "mystery-mode-held-names",
             "enabled": true,
             "category": "Mystery mode"
         },

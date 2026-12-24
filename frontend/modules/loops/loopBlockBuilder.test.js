@@ -507,3 +507,19 @@ describe('a custom-queue entry is named after its block: the queue row and the s
         expect(textsOf('R')).toEqual([['customQueue: R', 'customQueue: R'], 'Replay "q" in R']);
     });
 });
+
+describe('LoopBlockBuilder.buildHeader: the level', () => {
+    const had = globalThis.document;
+    afterEach(() => { globalThis.document = had; vi.restoreAllMocks(); });
+
+    it('is shown for a block with one, and left out, bar and all, for a block whose parts have their own', () => {
+        globalThis.document = { createElement: () => ({ innerHTML: '', classList: { add() {} } }) };
+        const builder = new LoopBlockBuilder({});
+        vi.spyOn(builder, 'blockName').mockImplementation((name) => ({ displayName: name, showAsPlaceholder: false }));
+        vi.spyOn(loopState, 'getBlockXP').mockImplementation((name) => (name === 'one' ? { level: 2, xp: 5, xpForNextLevel: 10 } : null));
+        expect(builder.buildHeader('one', true).innerHTML).toMatch(/Level 2[\s\S]*5 \/ 10 XP/);
+        const none = builder.buildHeader('many', true).innerHTML;
+        expect(none).toContain('many');
+        expect(none).not.toMatch(/Level|XP/);
+    });
+});

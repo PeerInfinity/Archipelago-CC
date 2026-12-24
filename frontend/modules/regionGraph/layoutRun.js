@@ -40,10 +40,9 @@ function release(ui, info) {
 }
 
 /**
- * Run `options` as the panel's current layout (stopping a running one first). `beforeSettle(layout)` runs on this
- * run's `layoutstop`, before the settle work. Returns the layout.
+ * Run `options` as the panel's current layout (stopping a running one first). Returns the layout.
  */
-export function startLayout(ui, options, { beforeSettle = null } = {}) {
+export function startLayout(ui, options) {
   supersedeLayout(ui, { release: false });
   const s = state(ui);
   const token = ++s.token;
@@ -55,11 +54,21 @@ export function startLayout(ui, options, { beforeSettle = null } = {}) {
   layout.one('layoutstop', () => {
     if (token !== s.token) return; // superseded: never settles
     s.token += 1; // this run is over: a later stop() of the same layout is stale too
-    beforeSettle?.(layout);
     settle(ui, { layout, run });
   });
   layout.run();
+  keepAnimating(ui.cy, layout);
   return layout;
+}
+
+/**
+ * A rebuild takes out nodes that are still moving and puts new ones in with the SAME ids. Cytoscape's pool of animated
+ * elements is keyed by id and drops the old ones only on its next frame, so the new nodes' animations were never taken
+ * in: that run never moved and never settled. After that frame the nodes are offered again (no effect on those it holds).
+ */
+function keepAnimating(cy, layout) {
+  if (!layout.options?.animate) return;
+  cy.one?.('step', () => cy.addToAnimationPool(cy.nodes()));
 }
 
 function settle(ui, info) {

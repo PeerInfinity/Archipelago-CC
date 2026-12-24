@@ -23,6 +23,7 @@
  * BFS reads it that way.
  */
 
+import { itemNamesInRule } from '../../frontend/modules/procgenCore/ruleItemNames.js';
 import { hopCredits } from '../../frontend/modules/procgenCore/eventRoute.js';
 import { RESTART_WARP } from '../../frontend/modules/procgenCore/restartWarp.js';
 import { buildAccessibilityModel, computeReachableRegions }
@@ -492,16 +493,11 @@ export function reachableFrom(regions, ruleHolds, src, items) {
 }
 
 const NAMED_ITEMS = new WeakMap();
-/** Every item name some exit or location rule of `regions` names (`Has`), memoised per regions object. */
+/** Every item name some exit or location rule of `regions` names (any rule kind: `itemNamesInRule`), memoised per regions object. */
 export function namedItemsOf(regions) {
     if (!NAMED_ITEMS.has(regions)) {
         const out = new Set();
-        const walk = (r) => {
-            if (!r || typeof r !== 'object') return;
-            if (Array.isArray(r)) { r.forEach(walk); return; }
-            if (r.rule === 'Has' && r.args?.item_name) out.add(r.args.item_name);
-            for (const v of Object.values(r)) walk(v);
-        };
+        const walk = (rule) => { for (const name of itemNamesInRule(rule)) out.add(name); };
         for (const reg of Object.values(regions)) {
             for (const e of reg.exits ?? []) walk(e.access_rule);
             for (const l of reg.locations ?? []) walk(l.access_rule);

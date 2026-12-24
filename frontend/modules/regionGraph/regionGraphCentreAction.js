@@ -9,6 +9,7 @@
  */
 import { PANEL_ACTION_IDS } from '../regionView/clickActions.js';
 import { graphNodeIdOf } from './subRegionGroups.js';
+import { dropRegionsView } from './regionsView.js';
 
 /**
  * Does `ui`'s graph draw `regionName`? Its own node, or (subRegionView = merged; region-graph-groups-b) the group
@@ -32,6 +33,7 @@ function drawsNode(ui, regionName) {
 export function centreGraphOn(ui, regionName) {
     const cy = ui?.cy;
     if (!drawsNode(ui, regionName)) return false;
+    dropRegionsView(ui); // the last wish wins
     const node = cy.getElementById(graphNodeIdOf(ui, regionName));
     if (typeof cy.width === 'function' && cy.width() === 0) {
         ui.pendingCentreOn = regionName;

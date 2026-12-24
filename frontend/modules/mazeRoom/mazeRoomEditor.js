@@ -74,6 +74,7 @@ import {
 } from './mazeMechanisms.js';
 import { RULE_LOCK_OPS, applyRuleLockOp, isTileKindLock, recallRuleLock, releaseRuleLock, ruleLockRefusal } from './mazeRuleLocks.js';
 import { HAZARD_OPS, HAZARD_TEXTS, applyHazardOp, pullAt, releasePull, setSink } from './mazeHazardFeatures.js';
+import { MOVING_HAZARD_OPS, applyMovingHazardOp, releaseMovingHazard } from './mazeMovingHazards.js';
 import {
     BLOCKED_PASS, DEFAULT_TERRAIN_PASS, NEEDS_PASS, ONE_WAY_PASS, TERRAIN_DIRS, TILE_KIND_REFUSALS, tileKindDirsAt, declaredPassOf, liftTileKind, lowerTileKind, needsRealisationRefusal,
     kindRotations, kindTurningOf, occupiedWorldCells, passLabel, tileKindGateId, tileKindNeedsAt, tileKindPassAt, tileKindRefusal,
@@ -152,7 +153,8 @@ function nextFreeIndex(taken) {
  *     {op:'setBlock',    x, y}
  *     {op:'setButton',   x, y, index}     → guardIdsFor(index)
  *     {op:'setFlag',     x, y, index}     → flagIdFor(`K${index}`)
- *     {op:'clearEntity', x, y}            everything on the tile; with `thingsFirst`, a sink only when nothing stands on it
+ *     {op:'clearEntity', x, y}            everything on the tile; with `thingsFirst`, the moving hazard whose path the tile is
+ *                                         on before anything else, and a sink only when nothing stands on it
  *
  * ⛓⛓ **THE OP THAT IS RECORDED IS THE ONE THAT WAS PERFORMED, WITH ITS INDEX
  * RESOLVED** — the same law `applyDirective` already follows for a directive's
@@ -182,6 +184,8 @@ export const EDIT_OPS = Object.freeze([
     ...HAZARD_OPS,
     // ⛓ F8 lab-maze-rule-locks — a lock with its own rule, placed or changed (`mazeRuleLocks.js`).
     ...RULE_LOCK_OPS,
+    // ⛓ lab-moving-hazards — a moving hazard on a path of its own (`mazeMovingHazards.js`); `clearEntity` with `thingsFirst` takes it.
+    ...MOVING_HAZARD_OPS,
 ]);
 
 export const TILE_NAMES = Object.freeze({ floor: TILE_FLOOR, wall: TILE_WALL });
@@ -255,8 +259,8 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
     }
     if (op.op === 'setRuleLock' && isTileKindLock(world, x, y)) return ruleLockRefusal(world, x, y); // ⛓ F8: it says what to erase
     // ⛓ F4 — a stance writes nothing on the cell the player stands on, so a kind there does not refuse it. ⛓ F5 — nor does a tile a
-    //   trap fires over or a pulser reaches. ⛓ F6 — nor a tile a trap pulls you in from.
-    if (heldKind && !['setTileKind', 'clearEntity', 'setStance', 'clearStance', 'toggleLane', 'toggleReach', 'togglePull'].includes(op.op)
+    //   trap fires over or a pulser reaches. ⛓ F6 — nor a tile a trap pulls you in from. A moving hazard says itself what is in its way.
+    if (heldKind && !['setTileKind', 'clearEntity', 'setStance', 'clearStance', 'toggleLane', 'toggleReach', 'togglePull', 'setMovingHazard'].includes(op.op)
         && !(op.op === 'setTile' && op.tile === 'floor')) {
         return notOk('occupied-tile-kind', `Tile (${x},${y}) holds the tile kind "${heldKind}"; `
             + 'erase it first.');
@@ -288,6 +292,7 @@ export function applyEditOp(world, op, { locationNameFormat = DEFAULT_LOCATION_N
         case 'setEntryGate': return setEntryGateAt(world, x, y, op.dir, op.gate);
         case 'clearEntryGate': return clearEntryGateAt(world, x, y, op.dir);
         case 'clearEntity': return ed._eraseEntity(world, x, y, op.thingsFirst === true);
+        case 'setMovingHazard': return applyMovingHazardOp(world, op);
         case 'toggleSink': case 'setPull': case 'togglePull': return applyHazardOp(world, op);
         default: return (MECHANISM_OPS.includes(op.op) ? applyMechanismOp(world, op) : applyStrikeOp(world, op)) ?? unknownOp(op);
     }
@@ -660,8 +665,9 @@ export class MazeRoomEditor {
         const key = `${x},${y}`;
         const before = world.tileKinds?.get(key);
         if (!before && getTile(world, x, y) !== TILE_FLOOR) return notOk('wall-tile', 'A tile kind must be on a floor tile.');
-        // ⛓ PASS-2 — a kind already here owns its derived gate, which is not "something else" on the cell.
-        if (occupiedWorldCells(withoutOwnedGate(world, x, y)).has(key)) return notOk('occupied', TILE_KIND_REFUSALS.occupied(x, y));
+        // ⛓ PASS-2 — a kind already here owns its derived gate, which is not "something else" on the cell. Nor is a moving hazard's
+        //   path: the finished press is refused for that one, with its own sentence (`mazeMovingHazards.pathRefusal`).
+        if (occupiedWorldCells({ ...withoutOwnedGate(world, x, y), hazards: undefined }).has(key)) return notOk('occupied', TILE_KIND_REFUSALS.occupied(x, y));
         // ⛓ PASS-3 — nor may a kind take a cell carrying entry gates of the world's own (a kind here owns its own).
         if (!before && TERRAIN_DIRS.some((dir) => world.entryGates?.has(`${x},${y},${dir}`))) {
             return notOk('foreign-entry-gates', TILE_KIND_REFUSALS.foreignEntryGates(x, y));
@@ -703,6 +709,8 @@ export class MazeRoomEditor {
     /**
      * ⛓ F6 — a place where blocks sink lies under the things on its tile: a press takes the things, the next one the sink
      * (`thingsFirst`, the palette's op). A paste and a clear empty the whole tile, so their op takes both at once.
+     * ⛓ lab-moving-hazards — a moving hazard goes FIRST, whole, from any tile of its path, and the next press takes what else is
+     * on the tile (⚖ the maintainer 2026-12-24). Only the palette's op takes one: a paste or a clear leaves it.
      */
     _eraseEntity(world, x, y, thingsFirst = false) {
         const removedItem = getItem(world, x, y);
@@ -713,6 +721,8 @@ export class MazeRoomEditor {
         const removedBlock = getBlock(world, x, y);
         const removedButton = getButton(world, x, y);
         const op = { op: 'clearEntity', x, y, ...(thingsFirst ? { thingsFirst: true } : {}) };
+        const hazard = thingsFirst ? releaseMovingHazard(world, x, y) : null;
+        if (hazard) return ok('erase', `Erased ${hazard}.`, op);
         const sunk = sinksBlock(world, x, y);
         const armed = trapAt(world, x, y) !== null || pulserAt(world, x, y) !== null || pullAt(world, x, y) !== null;
         if (!removedItem && !removedObstacle && !removedBlock && !removedButton && !removedKind && !armed) {

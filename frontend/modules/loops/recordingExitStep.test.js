@@ -7,6 +7,7 @@
  * A → B → D; A is left by hand, the block under test is B, at queue index 1.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flatStepPrices } from '../mazeRoom/mazeStepCharge.fixtures.js';
 
 const held = vi.hoisted(() => ({ ls: null }));
 vi.mock('./loopStateSingleton.js', () => ({ default: new Proxy({}, {
@@ -96,7 +97,7 @@ beforeEach(async () => {
   p = new MazeRoomUI(null, {});
   p.render = noop;
   p._isLoopModeActive = true;
-  p._perTileMoveCost = () => 3;
+  flatStepPrices({ tile: 3 });
 
   const [text, button] = [element(), element()];
   els = { '#loop-feedback-banner': element(), '#loop-state-banner': element(), '#loop-playback-stopped': element({ span: text, button }), '#loop-playback-stopped button': button, text, button };
@@ -179,7 +180,7 @@ describe.each([['at normal speed', false], ['Instant', true]])('a recording play
     const mana = gs.getCurrentMana();
     run(6000);
     expect([log, queueState()]).toEqual([['player A>B', 'queue B>D'], DONE]);
-    expect(gs.getCurrentMana()).toBe(mana); // a replayed step costs nothing, the exit's neither
+    expect(mana - gs.getCurrentMana()).toBe(3 * keys.length); // every replayed step is paid, the exit's too
     expect([line(), mode()]).toEqual([null, 'playback']);
   });
 
@@ -426,11 +427,12 @@ describe('a moving hazard traps the player: back to the arrival', () => {
       hazard();
       record(keys);
       expect(recorded()).toBe(want);
+      const visit = ls._lookupBoundRecording('B', 1);
       newLoop();
       const [mana, hits] = [gs.getCurrentMana(), traps()];
       run(9000);
       expect([log, queueState(), line(), tellings(), hits()]).toEqual([['player A>B', 'queue B>D'], DONE, null, 0, want.split('^').length - 1]);
-      expect(gs.getCurrentMana()).toBe(mana);
+      expect(mana - gs.getCurrentMana(), 'what the visit cost').toBe(visit.manaAtEntry - visit.manaAtExit);
     });
 
     it('a trap the recording has not: the replay goes on with its next step, to the exit', () => {
@@ -550,7 +552,8 @@ describe('the hazards stand at their start on arrival, whatever the way in (⚖ 
   it.each(Object.keys(WAYS).flatMap((way) => [[way, 'B', 'C', 'D'], [way, 'C', 'D']]))('%s (hazards in %s %s %s)', (way, ...rooms) => {
     for (const r of rooms) worlds[r].hazards = [patrol()];
     WAYS[way]();
-    run(9000);
+    // Up to the arrival: a walk that goes on there moves them.
+    for (let n = 0; n < 900 && !['C', 'D'].includes(p.currentRegionId); n++) run(10);
     const room = p.currentRegionId;
     expect(['C', 'D']).toContain(room);
     expect([gs.getCurrentRegion(), worlds[room].hazards[0].phase]).toEqual([room, 0]);
@@ -749,14 +752,14 @@ describe('the maze walks by itself on a Record block (⚖ the maintainer 2026-12
     expect([gs.getCurrentRegion(), recorded(), mode(), ls._queuePausedUntilReset]).toEqual(['C', '', 'record', true]);
   });
 
-  it('a walked step is only written down: it runs once, costs what it cost, and a check on the way is told once', () => {
+  it('a walked step is only written down: it runs once, costs what a key press costs, and a check on the way is told once', () => {
     atB('record');
     const stepped = vi.spyOn(p, '_executeMoveAction');
     const mana = gs.getCurrentMana();
     botWalk(4, 2);
     run(3000);
     const spent = mana - gs.getCurrentMana();
-    expect([at(), list(), p._mazeQueue.cursor, stepped.mock.calls.length, spent]).toEqual(['B 4,2', Array(3).fill('E completed'), 3, 0, 0]);
+    expect([at(), list(), p._mazeQueue.cursor, stepped.mock.calls.length, spent]).toEqual(['B 4,2', Array(3).fill('E completed'), 3, 0, 3 * 3]);
   });
 
   it('a step the walker is refused is not written down', () => {

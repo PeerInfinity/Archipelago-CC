@@ -177,6 +177,7 @@ export class MazeRoomVisualizer {
         // construction.
         this._collectedConsumables = new Set(); // Set<"region|x,y">
         this._loop = 0; // counts the loop resets
+        this._brokenOff = false; // `breakOff` ends the Instant under way
         this._onConsumableGrant = onConsumableGrant ?? null;
         this._onManaGrant = onManaGrant ?? null;
         this._target = null;           // { x, y, kind, name }
@@ -376,6 +377,12 @@ export class MazeRoomVisualizer {
         this._notifyChange();
     }
 
+    /** The walk pauses where it is, on Instant too: a hazard caught the player. The next command goes on. */
+    breakOff() {
+        this._brokenOff = true;
+        this.stop();
+    }
+
     /** Stop, and the walk is over: no goal and no plan stay that a later load or press could take up again. */
     endWalk() {
         this._target = null;
@@ -426,13 +433,14 @@ export class MazeRoomVisualizer {
         this._catchUp();
         if (this._completed || this._stuck) return;
         this._startedBy = by;
+        this._brokenOff = false;
         const SAFETY = 5000;
         let i = 0;
         const wasRunning = this._clock.isRunning();
         if (wasRunning) this._clock.stop();
         const rom = this._romDrive?.() ?? null;
         if (rom) this._romWalk.instant(rom);
-        else while (!this._completed && !this._stuck && !this._waiting && i++ < SAFETY) {
+        else while (!this._completed && !this._stuck && !this._waiting && !this._brokenOff && i++ < SAFETY) {
             this._tick();
         }
         // It goes on, at once, when Archipelago answers.
@@ -785,7 +793,7 @@ export class MazeRoomVisualizer {
         if (askExit) {
             if (crossing) {
                 const { _world: world, _state: state, _plan: plan } = this;
-                this._crossInto(crossing);
+                this._crossInto(crossing, input);
                 // whoever heard it may have loaded a world or planned a new walk: this step belongs to the old one
                 if (this._world !== world || this._state !== state || this._plan !== plan) return;
             }
@@ -801,7 +809,13 @@ export class MazeRoomVisualizer {
         const loop = this._loop;
         this._state = next;
         this._planIdx += 1;
-        if (this._onStep) this._onStep(this._world, before, next, { input, crossing });
+        const check = this._openCheckAt(oldPos, next.player_pos);
+        if (this._onStep) this._onStep(this._world, before, next, { input, crossing, check, exit });
+        // It took the last mana: nothing more of it is told here. The panel told the check, so it is taken.
+        if (this._loop !== loop) {
+            if (check) this._checkedLocations.add(check);
+            return;
+        }
 
         // Region first, so the step's own events (a pickup on the boundary
         // cell) are filed under the region the player is now in.
@@ -881,15 +895,25 @@ export class MazeRoomVisualizer {
         if (this._plan.length === 0) this._target = null;
     }
 
-    /** The walk is in the crossing's target region now; the world, and so the walker's state, is the same. */
-    _crossInto(crossing) {
+    /**
+     * The walk is in the crossing's target region now; the world, and so the walker's state, is the same.
+     * `beforeStep`: the input of a step that is told before `onStep` has it.
+     */
+    _crossInto(crossing, beforeStep = null) {
         this._regionId = crossing.targetRegion;
         this._log.push({
             type: 'region_cross',
             ...crossing,
             description: `Crossed into ${crossing.targetRegion} at (${crossing.boundary}).`,
         });
-        if (this._onRegionCross) this._onRegionCross(crossing);
+        if (this._onRegionCross) this._onRegionCross(crossing, beforeStep);
+    }
+
+    /** The open check a step arrives on, by name, or `null`. */
+    _openCheckAt(from, to) {
+        if (from.x === to.x && from.y === to.y) return null;
+        const name = this._world.itemLocationNames?.get(`${to.x},${to.y}`);
+        return name && !this._checkedLocations.has(name) ? name : null;
     }
 
     /** The exit with a region behind it that a step takes, or `null`. */
@@ -1199,8 +1223,7 @@ export class MazeRoomVisualizer {
                 // Allow waiting in the plan — a WAIT is an engine input
                 // (S2a), so _tick steps it like any other and the turn
                 // advances with the player still; the substrate's
-                // _onVisualizerChange ticks hazards + advances the
-                // queue on each wait via the waitHappened branch.
+                // `onStep` moves the hazards on every step, a wait too.
                 allowWait: true,
             },
         );

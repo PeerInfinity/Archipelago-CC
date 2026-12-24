@@ -4,6 +4,7 @@ import { stateManagerProxySingleton as stateManager } from '../stateManager/inde
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { runClickActions, clickStatusOf, REGION_CLICKED, LOCATION_CLICKED } from '../regionView/clickActions.js';
+import { applyRegionsView } from './regionsView.js';
 import { REGION_GRAPH_ORIGINATORS } from './regionGraphOriginators.js';
 import {
   isRegionGroupNode, graphNodeIdOf, pathNodeSteps, mergedNodeHoverText, mergedEdgeHoverText, GROUP_CLASS, MERGED_CLASS,
@@ -24,12 +25,15 @@ export class GraphInteractionManager {
 
   /**
    * ⛓ A panel layout run has SETTLED (layoutRun.js: its own `layoutstop`, after its last position change): save the
-   * positions, re-seat the location nodes, show "Layout complete", and place the player marker on the first layout.
+   * positions, re-seat the location nodes, show "Layout complete", and place the player marker (first layout) or
+   * re-seat it (every later one: it is a LOCKED node, so no layout moves it, and left behind it can lie on another
+   * region and take that region's taps).
    */
   onLayoutSettled() {
     this.ui.saveNodePositions();
     this.ui.dataManager.reseatLocationNodes();
     this.ui.updateStatus('Layout complete');
+    applyRegionsView(this.ui); // the layout has just fitted everything: a held wish wins (regionsView.js)
 
     // Position the player once the first layout has landed (initial load)
     if (this.ui.initialPlayerRegion && !this.ui.cy.getElementById('player').length) {
@@ -42,6 +46,9 @@ export class GraphInteractionManager {
       if (snapshot) {
         this.ui.dataManager.onStateUpdate({ snapshot });
       }
+    } else if (this.ui.cy.getElementById('player').length) {
+      const region = this.ui.getCurrentPlayerLocation?.();
+      if (region) this.ui.updatePlayerLocation(region);
     }
   }
 

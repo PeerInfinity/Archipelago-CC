@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { ActionNodesRuntime, getActionNodesRuntime } from './actionNodesRuntime.js';
-import { hopsBetween, planLiveLoop, plannerModelOf, routeOfPlan } from './actionLoopBot.js';
+import { planLiveLoop, plannerModelOf, routeOfPlan } from './actionLoopBot.js';
 import { playLiveToGoal } from './actionLiveSim.js';
 import { PLAN_KINDS, planLoop, playToGoal } from './actionPlanner.js';
 import { buildActionModel, loopStartState, perform, isReached } from './actionModel.js';
@@ -42,44 +42,25 @@ describe('the loop plan as a Loops path', () => {
         expect(live.reason).toBe(pure.lines[0]);
     });
 
-    it('starts with the hop from the start region to the start node', () => {
-        expect(live.path[0]).toMatchObject({ type: 'regionMove', sourceRegion: START_REGION, destinationRegion: BLOCK.start });
+    it('the only step is the one into the world: Menu → start (no step leads from node to node)', () => {
+        expect(live.path.filter((e) => e.type === 'regionMove')).toMatchObject([{ sourceRegion: START_REGION, destinationRegion: BLOCK.start }]);
+        expect(live.path[0].type).toBe('regionMove');
     });
 
-    it('one act entry per performance, in order, each in its own node, after the hops that get there', () => {
+    it('one act entry per performance, in order, each naming its own node', () => {
         const acts = live.path.filter((e) => e.type === 'customAction');
         expect(acts.map((e) => e.params.nodeId)).toEqual(live.plan);
-        let at = START_REGION;
-        for (const e of live.path) {
-            if (e.type === 'regionMove') {
-                expect(e.sourceRegion).toBe(at);
-                at = e.destinationRegion;
-            } else {
-                expect(e).toMatchObject({ actionName: BLOCK.action, sourceRegion: at });
-            }
-        }
+        for (const e of acts) expect(e).toMatchObject({ actionName: BLOCK.action, sourceRegion: e.params.nodeId, instanceNumber: 1 });
     });
 
-    it('⛓ every hop leads to a node reached at that point of the plan (the start gate never refuses one)', () => {
+    it('⛓ every act is of a node reached at that point of the plan (the start gate never refuses one)', () => {
         const model = plannerModelOf(rt.model);
         let state = loopStartState(model, {});
         for (const e of live.path) {
-            if (e.type === 'regionMove') {
-                const t = model.nodeIx.get(e.destinationRegion);
-                expect(isReached(model, state, t), e.exitUsed).toBe(true);
-            } else {
-                state = perform(model, state, model.nodeIx.get(e.params.nodeId));
-            }
+            const t = model.nodeIx.get(e.type === 'regionMove' ? e.destinationRegion : e.params.nodeId);
+            expect(isReached(model, state, t), e.params?.nodeId).toBe(true);
+            if (e.type !== 'regionMove') state = perform(model, state, t);
         }
-    });
-
-    it('hopsBetween: shortest over reached targets; null to a node not reached', () => {
-        const model = plannerModelOf(rt.model);
-        const s = loopStartState(model, {});
-        const [a, b] = RULES.preset_sidecars[P][BLOCK.start].playable_payload.exits.filter((x) => !x.reverse).map((x) => x.targetRegion);
-        expect(hopsBetween(model, s, a, b).map((h) => h.to)).toEqual([BLOCK.start, b]);
-        expect(hopsBetween(model, s, a, a)).toEqual([]);
-        expect(hopsBetween(model, s, BLOCK.start, BLOCK.goal)).toBeNull();
     });
 
     it('an attempt is the last act', () => {

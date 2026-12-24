@@ -20,6 +20,7 @@ import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { TILE_WALL, getExitAt, setTile } from './mazeRoomEngine.js';
 import { crossGateRules, LANE } from './crossGateWorld.testkit.js';
+import { stepPrice } from './mazeStepCharge.js';
 
 beforeAll(installRafShim);
 afterAll(uninstallRafShim);
@@ -117,10 +118,10 @@ describe('the Loops queue, in a generated maze walked straight back', () => {
         gs.currentMana = 1000;
         loops._beginDelegatedAction();
         expect([!!panel._loopsDrivenAction, moves]).toEqual([!opts.stuck, []]);
-        return { entries: panel._mazeQueue.snapshot().entries.map((e) => `${e.actionType} ${e.actionId ?? ''}`.trim()), step: panel._perTileMoveCost() };
+        return { entries: panel._mazeQueue.snapshot().entries.map((e) => `${e.actionType} ${e.actionId ?? ''}`.trim()), step: stepPrice({ world: panel.world, region: panel.currentRegionId }) };
     }
 
-    it('the queue shows two moves; it goes out once and is answered; in the room left, the step off is paid', () => {
+    it('the queue shows two moves; it goes out once and is answered; both steps are paid in the room left', () => {
         const { entries, step } = begin();
         expect(entries).toHaveLength(2);
         const paid = [];
@@ -129,8 +130,8 @@ describe('the Loops queue, in a generated maze walked straight back', () => {
         vi.advanceTimersByTime(3000);
         expect([moves, answers]).toEqual([[`${ROOM}>${BEFORE}`], [true]]);
         expect(step).toBeGreaterThan(0);
-        // what the next room's load costs is any walk's: only the room left is this walk's own
-        expect(paid.filter(([region]) => region === ROOM)).toEqual([[ROOM, step]]);
+        // the step off the exit and the step back onto it, and nothing in the next room
+        expect(paid).toEqual([[ROOM, step], [ROOM, step]]);
     });
 
     it('its recording holds the step off and the exit; played back, it is out by the same exit, once', () => {

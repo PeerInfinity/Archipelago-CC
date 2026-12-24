@@ -103,6 +103,9 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.playClock` | boolean | The substrate's page reports whether its own clock runs (`substrate:playClock` {region, running[, stats]}, through `flashSubstrate/bridge.js` `setPlayClock`); a summary region whose last report says stopped is not drained and its seconds are not recorded. A report whose `stats` carry `gameSeconds` is charged per game second played instead, and a summary keeps the last `stats` as `playStats`. Without it, reports are ignored. See [loop-recording.md](./loop-recording.md#the-play-clock). |
 | `settlePlayClock` | `(region) → report \| null` (optional; top-level entry field) | For a play clock the host POLLS: report the clock of the visit to `region` now, so Loops can charge the play since the last poll when the park ends (`loopState._settlePlayClockTail`; the Seedling entries' `settleSeedlingPlayClock`). A page that reports on every game second and every stop needs none. See [loop-recording.md](./loop-recording.md#the-play-clock). |
 | `loopSupport.oneBlockPerSharedWorld` | boolean (optional) | The regions of one `shared_world` are one block of the Loops queue, with one cost and one XP pool. See [Level blocks](./loop-recording.md#level-blocks). |
+| `loopSupport.oneBlockPerDisplayRegion` | boolean (optional) | The regions of one display region (`compositeMap.displayRegionOf`) are one block of the Loops queue, each keeping its own cost and its own XP pool. See [Subregions](./loop-recording.md#subregions). |
+| `loopSupport.endsBlock` | `(entry) => boolean` (optional) | With `oneBlockPerDisplayRegion`: whether this queue entry leaves its region, so that the next entry there begins another block. |
+| `loopSupport.samePlace` | `(a, b) => boolean` (optional) | Whether an action of region `b` is performed from region `a` with no move. An empty queue then takes an entry of `b` when `a` is the loop start. |
 | `loopSupport.customQueues` | boolean | The legacy custom-queue dropdown (attach a saved queue as a `customQueue` action). |
 | `loopSupport.actionGate` | `(action) → {ok, reason?, code?}` (optional) | The START GATE: Loops asks it before the generic executor starts a queue entry of this substrate's region. `ok: false` stops the queue at that entry, records it (`loopState.lastActionRefusal`, the loops public function `getLastActionRefusal`) and publishes `loops:actionRefused` `{label, region, reason, code, …}`; the Loops panel shows it. The entry is never skipped. Mana is no gate's business. A gate that throws refuses, naming the throw. ActionNodes answers for `act` and for a move out of a node not cleared this loop ([action-nodes.md](./action-nodes.md#the-runtime)). |
 | `loopSupport.authoredCosts` | boolean (optional) | The substrate AUTHORS its `loop_costs` entries: the cost class `authored` (`loopCostGenerator.classifyRegion`, tested first). A cost pass — the pipeline's `generateLoopCosts`, the Loops panel's Generate Costs — copies the region's entries from the block it is given, verbatim, and never re-prices them. ActionNodes declares it. |
@@ -116,6 +119,7 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.botActsAtOnce` | boolean | Each Bot action lands in one step, so the Bot has nothing for Instant to skip: the chart's "The Bot honours Instant" reads n/a, as it does for summary substrates. Declare it from a measurement (Instant ON and OFF take the same time), not as a way to hide a ✗. |
 | `priceRegions` | `({rulesJson, sphereLog, playerId, params}) → any` (top-level entry field) | Generation-time pricing (bulletml N5; Noiz2sa). When the pipeline builds a LOOP-MODE world, `buildRulesJson` calls the hook of every substrate the slot uses (`procgenPipelineEngine.js` `priceSubstrateRegions`, sorted by id) after the sphere log is embedded and BEFORE `generateLoopCosts`: it rewrites its regions' `playable_payload`s against the planned walk. A payload's `timeDrainPerSecond` is then the region's rate in `loop_costs` (the shared writer's SUMMARY rule; the runtime's Generate Costs reads it through `procgenPlayer.getRegionInfo`). `params` is the procgen params bag's part the entry's `defaultProcgenParams` names (`sphereConfigHooks.js` `pricingParamsOf`). A hook that throws leaves its payloads unchanged. See [noiz2sa.md](./noiz2sa.md#pricing-n5). |
 | `takeLastRecording` | `() → SavedQueue \| null` (top-level entry field) | Pull and clear the recorder's last visit. Loops pulls it only when a Record block leaves through its expected exit. Its presence marks the substrate fine-grained, so declare it together with `record`/`playback`; otherwise loops treats the substrate as coarse and charges `loop_costs` on top of its own economy. |
+| `closeVisitHere` | `() → void` (optional; top-level entry field) | For a substrate with `takeLastRecording` whose level can be several regions in one block: the Loops queue ends with the step over a line inside the level that is being told now, so close the visit there, with no departure. Loops calls it just before it pulls `takeLastRecording`. Without it such a visit is not saved. See "The Record flow" in `loop-recording.md`. |
 
 Loops sorts substrates into three capture categories in one place, `loopState._captureShapeFor`: **fine-grained** (has `takeLastRecording`; actions finer than a queue entry, and it charges its own live play, gated on loops' `livePlayRegion()`), **coarse** (no recorder; the block's queue entries are the recording) and **summary** (`summaryRecording`). Details: [Loop Recording and Block Modes](./loop-recording.md).
 
@@ -337,7 +341,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 139 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 143 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -400,16 +404,19 @@ Groups are this document's own § headings, matched to a field by the section th
 
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| `closeVisitHere` | — | — | — | — | — | — | fn | — | — | — | — |
 | `loopBot` | {onStop, owesAnswer, planLoop} | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport` | 8 keys | 8 keys | 9 keys | 5 keys | 5 keys | 9 keys | 8 keys | 8 keys | 9 keys | 9 keys | 8 keys |
+| `loopSupport` | 11 keys | 8 keys | 9 keys | 5 keys | 5 keys | 9 keys | 8 keys | 8 keys | 9 keys | 9 keys | 8 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.botActsAtOnce` | — | — | — | — | — | — | — | yes | — | — | yes |
 | `loopSupport.clockLine` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.customQueues` | — | no | no | no | no | no | yes | no | no | no | no |
+| `loopSupport.endsBlock` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.executeVia` | — | solver | solver | solver | solver | solver | — | solver | solver | solver | solver |
 | `loopSupport.instant` | — | yes | yes | — | — | yes | yes | yes | yes | yes | yes |
 | `loopSupport.manual` | no | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `loopSupport.oneBlockPerDisplayRegion` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.oneBlockPerSharedWorld` | — | — | — | — | — | — | yes | — | — | — | — |
 | `loopSupport.placeLine` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.playClock` | — | — | yes | yes | yes | — | — | — | yes | — | — |
@@ -419,6 +426,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `loopSupport.record` | — | yes | yes | — | — | yes | yes | yes | yes | yes | yes |
 | `loopSupport.recordingNotSavedWhy` | — | — | — | — | — | you left by a panel, not inside the game | you left without walking through its door | — | — | you left by a panel, not inside the game | — |
 | `loopSupport.requiresLoopMode` | — | — | — | — | — | yes | — | — | — | yes | — |
+| `loopSupport.samePlace` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.strictQueueActions` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.summaryRecording` | — | yes | yes | — | — | — | — | — | yes | — | — |
 | `priceRegions` | — | — | — | — | — | — | — | — | fn | — | — |

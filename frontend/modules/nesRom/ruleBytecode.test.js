@@ -136,13 +136,13 @@ describe('an item the world does not have (S10, ⚖ the maintainer 2026-12-15 92
 describe('ruleBytecode refuses by name', () => {
     const itemIdOf = (n) => (n === 'a' ? 1 : undefined);
     const refusals = [
-        [{ rule: 'CanReachRegion', args: { region_name: 'x' } }, /rule kind "CanReachRegion" is not compiled/],
-        [{ rule: 'HasAllCounts', args: { items: { a: 2 } } }, /rule kind "HasAllCounts" is not compiled/],
+        [{ rule: 'CanReachRegion', args: { region_name: 'x' } }, /the NES game can't check "CanReachRegion"/],
+        [{ rule: 'HasAllCounts', args: { items: { a: 2 } } }, /the NES game can't check "HasAllCounts"/],
         [{ type: 'item_check', item: 'a' }, /AST type "item_check"/],
         [{ rule: 'Has', args: { item_name: 'a', options: 1 } }, /argument "options"/],
         [{ rule: 'Has', args: { item_name: 'zzz' } }, /item "zzz" is not in the manifest/],
         [{ rule: 'Has', args: { item_name: 'a', count: 256 } }, /count 256/],
-        [{ rule: 'And', children: [{ rule: 'Or', children: [{ rule: 'Helper', args: {} }] }] }, /rule kind "Helper"/],
+        [{ rule: 'And', children: [{ rule: 'Or', children: [{ rule: 'Helper', args: {} }] }] }, /the NES game can't check "Helper"/],
     ];
     for (const [rule, re] of refusals) {
         it(JSON.stringify(rule), () => expect(() => compileRule(rule, itemIdOf)).toThrow(re));

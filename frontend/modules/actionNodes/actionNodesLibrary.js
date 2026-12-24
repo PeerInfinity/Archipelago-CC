@@ -295,6 +295,11 @@ export const substrateRegistryEntry = Object.freeze({
         // ⚖ D6 (the maintainer 2026-11-16T19:59:48Z): no explore action in ActionNodes. The list above is ENFORCED: a custom
         // action it does not hold is refused at queue time and by the start gate (`loops/strictQueueActions.js`).
         strictQueueActions: true,
+        // ⚖ the maintainer 2026-12-23 (94a2d9ae, 25ae679d): actions are subregions of the region that holds them. A region is one block of
+        // the queue, each action with its own price and level; a move to another region (an act on an exit node) ends it.
+        oneBlockPerDisplayRegion: true,
+        samePlace: (a, b) => getActionNodesRuntime().samePlace(a, b),
+        endsBlock: (entry) => entry?.type === 'customAction' && entry.actionName === ACT_ACTION && !!entry.params?.exit,
         manual: false,
         authoredCosts: true,
         actionGate: (action) => getActionNodesRuntime().gate(action),
@@ -338,7 +343,7 @@ export const substrateRegistryEntry = Object.freeze({
             const continueFrom = context.continueFrom ? { ...context.continueFrom, state: rt.liveState() } : null;
             // AN-HOURS-1: the windows the case keeps back now (texts only: the plan is the same).
             const hiddenWindows = rt.model.nodes.filter((n) => rt.hidden(n.id).window).map((n) => n.id);
-            const plan = planLiveLoop({ ...context, model: rt.model, continueFrom, known: rt.knownIds(), unit: rt.poolUnit(), hiddenWindows });
+            const plan = planLiveLoop({ ...context, model: rt.model, toldModel: rt.toldModel(), continueFrom, known: rt.knownIds(), unit: rt.poolUnit(), hiddenWindows });
             return withPageGlue(plan, rt.model, context);
         },
         onStop: () => { mysteryPageGlue?.stop(); },
