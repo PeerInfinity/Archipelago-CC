@@ -8,6 +8,7 @@
 // note. Then the same hand rule is edited to Has('Progressive Shield'): the badge goes Looser than the room, the export
 // still writes a file, its verdict is looser, the REPORT carries the `hand_rule_looser` note and its box the line, and the S15 note reads
 // `1 hand rule in this export is LOOSER than the room. It is listed in the report.`
+// Last (`lab-and-or-args`, ⚖ the maintainer 2026-12-24): rules whose Or has its parts under `args`, loaded and pasted.
 //
 // ⛓ The row SETS its own state (⚖): its own database, the caches emptied first, the frame put back on its boot `src`,
 //   the world reloaded. Registered after `labMazeLibraryTests` (the lab door-set rows come first) and before
@@ -50,10 +51,13 @@ async function testMazeLabHandRuleTrap(tc) {
   const H = () => S()?.handRules ?? null;
   const status = () => doc()?.getElementById('status')?.textContent ?? '';
   try {
-    const [{ HAND_RULE_FIXTURES, HAND_RULE_REPORT_LINES, handRuleReportRooms, oneRoomLibrary }, { stampLibraryIdentity }, { memberReadsOf }] = await Promise.all([
+    const [{ HAND_RULE_FIXTURES, HAND_RULE_REPORT_LINES, handRuleReportRooms, oneRoomLibrary }, { stampLibraryIdentity }, { memberReadsOf },
+      { savedStartsOf, stampHandRules }, { emptyMazeOverlay }] = await Promise.all([
       import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeHandRule.fixtures.js')),
       import(/* @vite-ignore */ appUrl('./modules/procgenPipeline/regionLibraryValidator.js')),
       import(/* @vite-ignore */ appUrl('./modules/procgenCore/labSetList.js')),
+      import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeHandRule.js')),
+      import(/* @vite-ignore */ appUrl('./modules/mazeRoom/mazeAtlasDerivation.js')),
     ]);
 
     // ── the room: the fixture's, without its hand rule, its exit on the east edge (an edge exit the lab can edit) ──
@@ -269,6 +273,53 @@ async function testMazeLabHandRuleTrap(tc) {
     tc.reportCondition('lines: REPORT is waiting for the background check', /Working out the export's rules/.test(doc().getElementById('editSetReportOut').textContent));
     tc.reportCondition('lines: REPORT ran again by itself', !!await tc.pollForCondition(() => byItself() > auto, 'lines: REPORT ran again by itself', WAIT, 50));
     tc.assertEqual('lines: …and each is there once', json(HAND_RULE_REPORT_LINES), json(reportLines(doc())));
+
+    // ── 5. an Or with its parts under `args` (⚖ the maintainer 2026-12-24): loaded with a wrong saved "Verified", then pasted into the form and the rule box ──
+    const has = (n) => ({ rule: 'Has', args: { item_name: n } });
+    const parts = [has('Lamp'), has('Rope')];
+    const [underArgs, underChildren] = [{ rule: 'Or', args: { rules: parts } }, { rule: 'Or', children: parts }];
+    const wrong = { ...payload, hand_rules: [{ ...fixtureRule, rule: underArgs }] };
+    const saved = stampHandRules(wrong, { verdict: 'verified', detail: '', starts: savedStartsOf({ starts: [wrong.entrance], unknown: null }) });
+    const args = stampLibraryIdentity({ ...oneRoomLibrary('hand_rule_args', saved), name: 'Hand rule row: an Or under args' });
+    if (!await paste(args, () => S()?.library_id === args.library_id && S()?.mounted === true, 'args: the SET arm holds the room')) return tc.getOverallResult();
+    const listSays = async (label, want) => {
+      const li = () => doc()?.querySelector('#labHandRules li') ?? null;
+      const now = () => `${li()?.querySelector('[data-handrule="badge"]')?.textContent ?? null}${li()?.textContent.includes(STAMP_NOTE) ? ', saved' : ''}`;
+      await tc.pollForCondition(() => H()?.checking === false && H()?.fullCheck.length === 0 && now() === want, `${label}: the list settles`, WAIT, 50);
+      tc.assertEqual(`${label}: the Hand rules list`, want, now());
+    };
+    // ⛔ MUTANT: the export looks the saved verdict up before it rewrites the rule: "Verified"
+    await tc.pollForCondition(() => H()?.checking === false && H()?.rows?.[0]?.badge, 'args: the background check finished', WAIT, 50);
+    tc.assertEqual('args: loaded with a wrong saved "Verified", checked again by itself', 'Looser than the room', H()?.rows?.[0]?.badge ?? null);
+    // ⛔ MUTANT: Full check saves its verdict for the room as it was loaded, so the export never counts it
+    doc().querySelector('#labHandRules button[data-handrule="full"]').click();
+    await listSays('args: after Full check', 'Looser than the room, saved');
+    tc.assertEqual('args: the Full check\'s verdict counts in the file', json([{ room: 'hand_rule_args', id: fixtureRule.id, verdict: 'looser', reason: 'reach', source: 'stamp' }]),
+      json(handProvenance(await reportAndDownload('args'))));
+
+    if (!await openRoom() || !await openDraft('args')) return tc.getOverallResult();
+    setRuleType('__raw__');
+    const raw = q('[data-handrule="rule"] textarea');
+    raw.value = json(underArgs);
+    for (const type of ['input', 'change']) raw.dispatchEvent(new (win().Event)(type, { bubbles: true }));
+    const typed = await saveAndCheck('args: pasted into the hand rule form', 'Looser than the room');
+    tc.assertEqual('args: the saved room has the parts under `children`', json(sorted(underChildren)),
+      json(sorted((await savedLibraryOf(typed))?.entries?.[0]?.payload?.hand_rules?.[0]?.rule ?? null)));
+    await closeRoom('args');
+
+    // the rule box, on the room's check: it keeps what was pasted, and the file has the other spelling
+    const overlay = { ...emptyMazeOverlay(), start: 0, rooms: { 0: { locations: [{ item: 0, name: 'loc0', vanilla_item: 'Y' }] } } };
+    if (!await paste(overlay, () => S()?.locations === 1, 'args: the room\'s item is marked')) return tc.getOverallResult();
+    const ruleBox = doc().getElementById('editSetRuleJson');
+    doc().getElementById('editSetRuleTarget').value = 'loc:loc0';
+    ruleBox.value = json(underArgs);
+    ruleBox.dispatchEvent(new (win().Event)('input', { bubbles: true }));
+    doc().getElementById('editSetRuleCommit').click();
+    tc.assertEqual('args: the rule box keeps the pasted text', json(underArgs), ruleBox.value);
+    const file = await reportAndDownload('args: the rule box');
+    const rule = json(Object.values(file?.regions?.['1'] ?? {}).flatMap((g) => g.locations ?? [])[0]?.access_rule ?? null);
+    tc.reportCondition(`args: the check's rule in the file has the parts under \`children\`, none under \`args\`: ${rule}`,
+      rule.includes(json(underChildren)) && !rule.includes('"rules"'));
   } catch (e) {
     tc.reportCondition(`the hand-rule row ran without throwing: ${e.message}`, false);
   } finally {
@@ -291,7 +342,8 @@ registerTest({
     + 'hand rule at the trap\'s lane cell covering the trap row and its trapLib entry; Save → Checking… → Verified (the worker), '
     + 'saved to Lab sets; the saved library read back and pasted again exports provenance verified, no S15 note. Edited to '
     + 'Has(Progressive Shield): Looser than the room; the export still writes rules.json, verdict looser, the report note and its line in the box, '
-    + 'and the S15 note. Then four pasted rooms: one line each for a looser, an unverified and an unused rule, none for a verified one, also after REPORT runs again by itself. Frame put back; world reloaded; database deleted.',
+    + 'and the S15 note. Then four pasted rooms: one line each for a looser, an unverified and an unused rule, none for a verified one, also after REPORT runs again by itself. Then an Or with its parts under `args`: loaded with a wrong saved "Verified" it is checked again by itself and reads '
+    + 'Looser than the room, a Full check of it counts, pasted into the form it is saved with `children`, and the rule box keeps the pasted text while the file has `children`. Frame put back; world reloaded; database deleted.',
   testFunction: testMazeLabHandRuleTrap,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode

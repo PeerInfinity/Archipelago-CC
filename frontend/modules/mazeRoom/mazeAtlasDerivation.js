@@ -773,8 +773,9 @@ function tell(listener, event) {
  * ⛓ 8: maze-finished-promises — an exit or check behind an item's gate also asks for what opens it.
  * ⛓ 9: lab-item-rules — a rule typed on a marked item reaches the file.
  * ⛓ 10: topdown-way-back — a room with moving hazards and a lock condition the hazard law can't read exports.
+ * ⛓ 11: lab-and-or-args — an And or Or with its parts under `args` is read, and exported, with them under `children`.
  */
-export const MAZE_EXPORT_DERIVATION_VERSION = 10;
+export const MAZE_EXPORT_DERIVATION_VERSION = 11;
 
 /**
  * ⛓ `region` with its rules, each target's also asking for the item gates in its way in the finished room

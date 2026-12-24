@@ -21,6 +21,7 @@
 import {
     HAND_RULES_FIELD, HAND_RULE_BADGE, HAND_RULE_SIDES, HAND_RULE_UNUSED_BADGE, handRulesOf, keptResultOf, unverifiedText,
 } from './mazeHandRule.js';
+import { partsAsChildren } from './mazeRuleParts.js';
 
 /** ⛓ S1: the tool's label. */
 export const HAND_RULE_TOOL_LABEL = 'Hand rule';
@@ -119,10 +120,10 @@ export function handRuleDraftAt(payload, x, y) {
     };
 }
 
-/** ⛓ The payload with `handRule` saved (replacing the one with its id, else appended), its stamp dropped. */
+/** ⛓ The payload with `handRule` saved (replacing the one with its id, else appended), its stamp dropped, its And and Or parts under `children`. */
 export function withHandRule(payload, handRule) {
     const rules = handRulesOf(payload);
-    const clean = unstampedRule(structuredClone(handRule));
+    const clean = partsAsChildren(unstampedRule(structuredClone(handRule)));
     const at = rules.findIndex((h) => h?.id === clean.id);
     const next = at < 0 ? [...rules, clean] : rules.map((h, i) => (i === at ? clean : h));
     return { ...payload, [HAND_RULES_FIELD]: next };
