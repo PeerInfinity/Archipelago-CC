@@ -427,7 +427,7 @@ export class LoopState {
    */
   setCostDataManager(costDataManager) {
     this.costDataManager = costDataManager;
-    this.costDataManager?.setRegionKeyOf?.(this.levels().keyOf);
+    this.costDataManager?.setRegionKeyOf?.(this.levels().poolKeyOf);
     log('info', '[LoopState] CostDataManager set');
   }
 
@@ -810,6 +810,12 @@ export class LoopState {
     if (gs) return gs.getRegionXP(regionName);
     // Fallback when gameState isn't yet wired (shouldn't happen at runtime)
     return { level: 0, xp: 0, xpForNextLevel: 100 };
+  }
+
+  /** The level a block shows: the one its parts share; null when each part has its own (`levelBlocks.js`). */
+  getBlockXP(name) {
+    const { poolKeyOf, partsOf } = this.levels();
+    return poolKeyOf(partsOf(name)[0]) === name ? this.getRegionXP(name) : null;
   }
 
   /**
@@ -1763,8 +1769,8 @@ export class LoopState {
 
   _setLevels(levels) {
     this._levels = levels;
-    this._gs()?.setXpKeyOf?.(levels.keyOf);
-    this.costDataManager?.setRegionKeyOf?.(levels.keyOf);
+    this._gs()?.setXpKeyOf?.(levels.poolKeyOf);
+    this.costDataManager?.setRegionKeyOf?.(levels.poolKeyOf);
   }
 
   /** Two regions as the player is told of them: a level by its own name, unless the two are parts of the same one. */
@@ -2269,6 +2275,9 @@ export class LoopState {
           // step 0 and name what is missing. Substrates that stamp none
           // ignore the field, and so does everything in this file.
           recording: saved,
+          // Nothing left in the queue leaves this level: a visit saved without a way out ends where it was recorded to
+          // end, also when its last step leads onto an exit (⚖ the maintainer 2026-12-23, bf71e608).
+          staysInside: this.getActionQueue().slice(index).every((a) => a.type !== 'regionMove' || this.isInnerMove(a)),
         });
       } catch (err) {
         log('warn', '[LoopState] playback replayActions threw:', err);
@@ -3676,6 +3685,9 @@ export class LoopState {
         // recording needs it to replay the departure (M5); resolve it
         // BEFORE _completeManualRegionSegment moves the cursor past the
         // queued regionMove the fallback reads.
+        // The queue ends at a line inside the level: no exit closes the visit, so the substrate is asked to
+        // (⚖ the maintainer 2026-12-23, 105c8f91).
+        if (inside === 'finished') this._entryFor(recordingBlock.region)?.closeVisitHere?.();
         this._finalizeRecordBlock(
           recordingBlock.region,
           recordingBlock.instance,
@@ -4224,6 +4236,20 @@ export class LoopState {
     let entry = null;
     try { entry = substrateRegistry.get(substrate) ?? null; } catch { entry = null; }
     return strictQueueRefusal(entry?.loopSupport ?? null, actionName, { substrateLabel: entry?.label ?? substrate, region: regionName });
+  }
+
+  /**
+   * Does the action `kind` of `regionName` need no move from the loop start? Its substrate says so
+   * (`loopSupport.samePlace(a, b)`: the two are subregions of one place), so a queue may begin with it. Only for the
+   * substrate's own queue actions: a move, a check or a manual entry begins at the loop start as ever.
+   */
+  actsFromLoopStart(kind, regionName) {
+    const start = this._resolveLoopStartRegion();
+    const substrate = this._lookupSubstrateId(regionName);
+    if (!start || !substrate || this._lookupSubstrateId(start) !== substrate) return false;
+    const support = substrateRegistry.get(substrate)?.loopSupport;
+    // A move is asked as 'move' and listed as 'regionMove', so it is never among them (pinned in levelBlocks.test.js).
+    return support?.queueActions?.includes(kind) === true && support.samePlace?.(start, regionName) === true;
   }
 
   _startGateRefusal(action) {

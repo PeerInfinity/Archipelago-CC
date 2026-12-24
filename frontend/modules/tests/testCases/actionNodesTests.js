@@ -33,6 +33,10 @@ import panelManager from '../../../app/core/panelManager.js';
 import { getPanelInstances as getRegionMapPanels } from '../../regionMap/index.js';
 import { REGION_MAP_CLICK_ACTIONS_KEY, regionOfCell } from '../../regionMap/regionMapClickActions.js';
 import { ACT_CLICK_ID, PLAN_SOURCE_PREFIX, lastPerformResult } from '../../actionNodes/nodeClickAction.js';
+import { lastRouteDialog } from '../../actionNodes/routeDialog.js';
+import { ROUTE_CANCEL } from '../../actionNodes/regionWords.js';
+import { BUILT_IN_IDS, defaultClickActions } from '../../regionView/clickActions.js';
+import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { PERFORM_ALL_LABEL, completedBeforeText, loopRecordView, NOT_RECORDED_TEXT, RECORD_BOX_MAX_PX } from '../../actionNodes/nodeCard.js';
 import { compileActionGraph } from '../../actionNodes/actionGraphCompiler.js';
 import { knowledgeItemNameOf } from '../../actionNodes/actionGraph.js';
@@ -71,6 +75,10 @@ async function readPreset(path = PRESET_RULES) {
 /** Load the preset; wait for the runtime and loop mode (the preset carries loop_costs). */
 async function loadExample(tc, path = PRESET_RULES) {
     await tc.loadRulesFromFile(path);
+    return holdsWorld(tc);
+}
+
+async function holdsWorld(tc) {
     await tc.stateManager.pingWorker('after-rules-load', 3000);
     const ok = await tc.pollForCondition(
         () => runtime().isLoaded() && gs()?.isLoopModeActive === true,
@@ -877,7 +885,12 @@ function clickCard(id) {
 async function clickPerformsOnce(tc) {
     const { block, payloads } = await readPreset();
     const ctx = buildContext({ eventBus: tc.eventBus });
-    if (!await loadExample(tc)) return tc.getOverallResult();
+    // As the app loads a file: the Region Map folds by the raw rules, which `loadRulesFromFile` leaves as they were.
+    const raw = await (await fetch(PRESET_RULES, { cache: 'no-store' })).json();
+    const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
+    tc.eventBus.publish('files:jsonLoaded', { jsonData: raw, selectedPlayerId: P, sourceName: PRESET_RULES }, 'tests');
+    await loaded;
+    if (!await holdsWorld(tc)) return tc.getOverallResult();
     const restore = freshQueue();
     let mapOpened = false;
     const fromStart = (p) => p.after.some((set) => set.length === 1 && set[0] === block.start);
@@ -895,20 +908,20 @@ async function clickPerformsOnce(tc) {
         const strip = await tc.pollForCondition(() => graphStrip().includes('perform once'), 'the strip shows "perform once"', 5000, 50);
         tc.reportCondition(`the Region Graph strip runs actionNodes.act ("${graphStrip()}")`, !!strip);
 
-        // Loop mode, a ready node away from the queue's end: the route, then ONE act.
+        // Loop mode, a ready node: ONE act, and no step between nodes (only Menu → start when the queue is still on Menu).
         tc.assertEqual('Loop mode is on', true, gs().isLoopModeActive === true);
         // The route starts where the queue ends: after clearQueue the player stands on the start (or on Menu).
         const at0 = gs().getCurrentRegion();
-        const route0 = at0 === block.start ? [`${block.start}>${ready.node_id}`] : [`${at0}>${block.start}`, `${block.start}>${ready.node_id}`];
+        const route0 = at0 === block.start ? [] : [`${at0}>${block.start}`];
         const r1 = clickCard(ready.node_id);
         tc.log(`click ${ready.name}: ${JSON.stringify(r1)}`);
         tc.assertEqual(`click on ${ready.name}'s card: regionView:regionClicked once`, JSON.stringify([ready.node_id]), JSON.stringify(selected));
         tc.assertEqual(`${ready.name} (unreached by the queue): queued, ok`, true, r1?.ok === true && r1.loopMode === true);
-        tc.assertEqual(`${ready.name}: the route from ${at0} to it, queued (the planning source appends in Loop mode)`, JSON.stringify(route0),
+        tc.assertEqual(`${ready.name}: from ${at0}, no step but the one into the world`, JSON.stringify(route0),
             JSON.stringify(movesOf(pathNow())));
         tc.assertEqual(`${ready.name}: ONE act`, 1, actsIn(pathNow(), ready.node_id));
         tc.assertEqual('nothing performed yet (queued only)', 0, countOf(ready.node_id));
-        // Again: the queue ends there now — no hop, one more act.
+        // Again: one more act.
         const r2 = clickCard(ready.node_id);
         tc.assertEqual(`${ready.name} again: no hop, one more act`, true, r2?.ok === true && r2.hops.length === 0 && actsIn(pathNow(), ready.node_id) === 2);
         // Blocked: refused by name, nothing queued.
@@ -944,13 +957,16 @@ async function clickPerformsOnce(tc) {
             await ctx.setSetting(REGION_MAP_CLICK_ACTIONS_KEY, ACT_ONLY);
             await tc.pollForCondition(() => JSON.stringify(map.getDebugState().clickActions) === JSON.stringify(ACT_ONLY),
                 'the Map holds the row\'s click actions', 5000, 50);
-            const key = [...map.view.get().displayGroups].find(([k, g]) => regionOfCell(k, g.members) === once.node_id)?.[0];
-            tc.assertEqual(`the Map has a cell for ${once.name}`, true, !!key);
-            const click = key ? await map.clickAt({ key }) : null;
+            // One cell for the whole region, and a click on it is a click on its first part (the start, which has no action).
+            const cells = [...map.view.get().displayGroups].filter(([, g]) => g.members.includes(once.node_id));
+            tc.assertEqual('the Map has ONE cell for the region, with every node in it', true,
+                cells.length === 1 && Object.keys(payloads).every((id) => cells[0][1].members.includes(id)));
+            const before2 = JSON.stringify(pathNow());
+            const click = await map.clickAt({ key: cells[0][0] });
             const res = click?.result?.results?.find((x) => x.id === ACT_CLICK_ID)?.result;
-            tc.log(`Map click ${once.name}: ${JSON.stringify(res)}`);
-            tc.assertEqual(`Map click on ${once.name}: queued the route and ONE act`, true,
-                res?.ok === true && res.panelId === 'regionMap' && actsIn(pathNow(), once.node_id) === 1);
+            tc.log(`Map click on ${cells[0][0]} (${regionOfCell(cells[0][0], cells[0][1].members)}): ${JSON.stringify(res)}`);
+            tc.assertEqual('Map click, the action turned on there by the player: it runs, and the start has no action', true,
+                res?.ok === false && res.code === 'start' && res.panelId === 'regionMap' && before2 === JSON.stringify(pathNow()));
         }
 
         // Outside Loop mode it does what the queue would do, at once.
@@ -966,7 +982,7 @@ async function clickPerformsOnce(tc) {
         tc.log(`click ${once.name} (Loop mode off): ${JSON.stringify(r5)}`);
         tc.assertEqual(`Loop mode off: ${once.name} performed at once`, true, r5?.ok === true && r5.performed === 1 && countOf(once.node_id) === c0 + 1);
         tc.assertEqual(`Loop mode off: the pool paid ${once.name}'s price`, mana0 - once.time, gs().getCurrentMana());
-        tc.assertEqual(`Loop mode off: the player stands on ${once.name}`, once.node_id, gs().getCurrentRegion());
+        tc.assertEqual('Loop mode off: the player is in the world, with no step to the node', block.start, gs().getCurrentRegion());
         tc.assertEqual('no source but the planning one on the queued hops', true, PLAN_SOURCE_PREFIX === 'actionNodes-plan');
     } finally {
         off?.();
@@ -974,6 +990,81 @@ async function clickPerformsOnce(tc) {
         if (mapOpened) {
             try { await panelManager.destroyPanelByComponentType('regionMapPanel'); } catch (e) { tc.log(`close the Map: ${e.message}`); }
         }
+        ctx.dispose();
+        restore();
+    }
+    return tc.getOverallResult();
+}
+
+// ─── 12b. The same click for a NEW player: nothing in the strip was touched ─
+
+const LAST_TIDE_RULES = './presets/action_nodes_last_tide/AP_1/AP_1_rules.json';
+const blocksNow = () => resolveQueueBlocks(loopStateSingleton.getActionQueue(), loopStateSingleton.levels()).visits.map((v) => v.name);
+
+/** The click settings of a player who never opened the strip: the app's defaults, with no word on `actionNodes.act`. */
+async function asNewPlayer(tc, ctx) {
+    const fresh = defaultClickActions();
+    tc.assertEqual('the defaults do not name the action (its own first value decides)', false, ACT_CLICK_ID in fresh.region);
+    tc.assertEqual('and they route to a clicked region', true, !!fresh.region[BUILT_IN_IDS.route]);
+    await ctx.setSetting(GRAPH_CLICK_ACTIONS, fresh);
+    const shown = await tc.pollForCondition(() => graphStrip().includes('perform once'), 'the strip shows "perform once"', 5000, 50);
+    tc.reportCondition(`a new player's Region Graph performs on a click ("${graphStrip()}")`, !!shown);
+}
+
+async function clickAsNewPlayer(tc) {
+    const { block, payloads } = await readPreset();
+    const ctx = buildContext({ eventBus: tc.eventBus });
+    if (!await loadExample(tc)) return tc.getOverallResult();
+    let restore = freshQueue();
+    const fromStart = (p) => p.after.some((set) => set.length === 1 && set[0] === block.start);
+    const blocked = Object.values(payloads).find((p) => fromStart(p) && Object.keys(p.requires.resources).length);
+    const [a, b] = Object.values(payloads).filter((p) => fromStart(p) && !Object.keys(p.requires.resources).length && !Object.keys(p.requires.stats).length);
+    try {
+        if (!await graphWithCards(tc, payloads)) return tc.getOverallResult();
+        await asNewPlayer(tc, ctx);
+        // Refused: nothing in the queue, not even a step (the route does not run beside it).
+        const r0 = clickCard(blocked.node_id);
+        tc.assertEqual(`${blocked.name}: refused by name`, true, r0?.ok === false && r0.text.includes(blocked.name));
+        tc.assertEqual('a refused click leaves the queue empty', '[]', JSON.stringify(pathNow()));
+        // Two actions: two acts, one block.
+        for (const p of [a, b]) tc.assertEqual(`${p.name}: queued`, true, clickCard(p.node_id)?.ok === true && actsIn(pathNow(), p.node_id) === 1);
+        const place = runtime().model.regions[0].name;
+        tc.assertEqual(`both are in one block, ${place}`, JSON.stringify([place]), JSON.stringify(blocksNow().filter((n) => n !== 'Menu')));
+        tc.assertEqual('no step between nodes', 0, movesOf(pathNow()).filter((m) => !m.endsWith(`>${block.start}`)).length);
+        tc.assertEqual('the queue runs', true, await runQueue(tc, 'queue finished'));
+        tc.assertEqual('no start-gate refusal', null, loopStateSingleton.lastActionRefusal);
+        tc.assertEqual('each performed once', '1,1', [a, b].map((p) => countOf(p.node_id)).join());
+        // A player's own "off" stays off: the click routes, as on any region.
+        loopStateSingleton.clearQueue();
+        loopStateSingleton._resetLoop();
+        const off = defaultClickActions();
+        await ctx.setSetting(GRAPH_CLICK_ACTIONS, { ...off, region: { ...off.region, [ACT_CLICK_ID]: false } });
+        await tc.pollForCondition(() => !graphStrip().includes('perform once'), 'the strip has it off', 5000, 50);
+        tc.assertEqual('turned off: the click performs nothing', true, clickCard(a.node_id) === null && actsIn(pathNow(), a.node_id) === 0);
+        tc.reportCondition('turned off: the click routes to the node', !!await tc.pollForCondition(
+            () => movesOf(pathNow()).some((m) => m.endsWith(`>${a.node_id}`)), 'the route to the node', 3000, 50));
+        restore();
+
+        // The Last Tide: an action in another region asks first; then the move and the action, in two blocks.
+        if (!await loadExample(tc, LAST_TIDE_RULES)) return tc.getOverallResult();
+        restore = freshQueue();
+        await asNewPlayer(tc, ctx);
+        const tide = await readPreset(LAST_TIDE_RULES);
+        const there = Object.values(tide.payloads).find((p) => p.region && p.region !== tide.block.travel.start && p.kind === 'check'
+            && p.after.some((set) => set.length === 1 && set[0] === tide.block.start) && !Object.keys(p.requires.stats).length);
+        tc.log(`a node of another region: ${there?.node_id} (${there?.region_name})`);
+        await tc.pollForCondition(() => !!cardOf(there.node_id), 'its card', 5000, 50);
+        clickCard(there.node_id);
+        const dialog = lastRouteDialog();
+        tc.log(`asked: ${JSON.stringify(dialog?.lines)}`);
+        tc.assertEqual('another region: asked first', true, !!dialog && dialog.buttons.includes(ROUTE_CANCEL));
+        tc.assertEqual('nothing is queued while it asks', '[]', JSON.stringify(pathNow()));
+        dialog?.choose(ROUTE_CANCEL);
+        await tc.pollForCondition(() => lastRouteDialog() === null, 'the dialog closed', 2000, 50);
+        tc.assertEqual('Cancel: nothing is queued', '[]', JSON.stringify(pathNow()));
+    } finally {
+        lastRouteDialog()?.choose(ROUTE_CANCEL);
+        await ctx.restoreSettings();
         ctx.dispose();
         restore();
     }
@@ -1000,16 +1091,16 @@ async function performAllButton(tc) {
             tc.assertEqual(`${p.node_id} (limit ${p.limit}${placeholder ? ', undiscovered' : ''}): a button ${p.limit > 1 && !placeholder ? 'is' : 'is not'} there`,
                 p.limit > 1 && !placeholder, !!btn && btn.textContent === PERFORM_ALL_LABEL);
         }
-        // Loop mode: the route, then every remaining performance; the button's click is not the node's click.
+        // Loop mode: every remaining performance; the button's click is not the node's click.
         const btn = () => cardOf(rep.node_id)?.querySelector('[data-slot="perform-all-remaining"] button');
         const at0 = gs().getCurrentRegion();
         btn()?.click();
         const r = lastPerformResult();
         tc.log(`perform all ${rep.name}: ${JSON.stringify(r)}`);
         tc.assertEqual('the button is not a node click (no regionView:regionClicked)', '[]', JSON.stringify(selected));
-        tc.assertEqual(`${rep.name}: queued the route and ${rep.limit} acts`, true,
-            r?.ok === true && r.times === 'remaining' && r.hops[0]?.from === at0 && r.hops.at(-1)?.to === rep.node_id
-                && movesOf(pathNow()).at(-1) === `${r.hops.at(-1).from}>${rep.node_id}` && actsIn(pathNow(), rep.node_id) === rep.limit);
+        tc.assertEqual(`${rep.name}: queued ${rep.limit} acts and no step between nodes`, true,
+            r?.ok === true && r.times === 'remaining' && actsIn(pathNow(), rep.node_id) === rep.limit
+                && JSON.stringify(movesOf(pathNow())) === JSON.stringify(at0 === block.start ? [] : [`${at0}>${block.start}`]));
         const msg = await tc.pollForCondition(() => /×/.test(cardOf(rep.node_id)?.querySelector('.an-card__message')?.textContent ?? ''),
             'the card says what the button did', 3000, 50);
         tc.reportCondition(`the card says what it did ("${cardOf(rep.node_id)?.querySelector('.an-card__message')?.textContent}")`, !!msg);
@@ -1570,9 +1661,11 @@ const ROWS = [
     ['an-node-card', 'ActionNodes: the node card on the Region Graph',
         'The card of an undiscovered node (placeholder only), of a check node played to its check (name, used/limit, mana, needs, the check mark, the reserved slot, no button) and of the goal (the goal mark, its unmet line); then another world loads with its original node sizes and arrows and no card left.', nodeCardRow],
     ['an-click-performs-once', 'ActionNodes: a click performs ONCE (actionNodes.act), on the Region Graph and the Region Map',
-        'With only actionNodes.act on in the strip: a click on a ready node\'s card queues the route then ONE act (Loop mode); again, one more act and no hop; a blocked node and a done one are refused by name; the queue runs. On the Region Map the same. With Loop mode off the click performs at once.', clickPerformsOnce],
+        'With only actionNodes.act on in the strip: a click on a ready node\'s card queues ONE act and no step between nodes (Loop mode); again, one more act; a blocked node and a done one are refused by name; the queue runs. The Region Map has one cell for the region. With Loop mode off the click performs at once.', clickPerformsOnce],
+    ['an-click-new-player', 'ActionNodes: a new player\'s click performs once; a refused one queues nothing; another region asks',
+        'With the click settings of a player who never touched them: a click on a node\'s card queues its one act instead of a route, two nodes of a region are one block of the queue, a refused click leaves the queue empty, and the player\'s own "off" gives the route back. In The Last Tide a click on a node of another region asks first; Cancel queues nothing.', clickAsNewPlayer],
     ['an-perform-all-button', 'ActionNodes: the "perform all remaining" button',
-        'The button exists only on nodes whose limit is greater than 1; it queues the route and every remaining performance, says so on the card, is refused by name when nothing remains, and is capped by mana.', performAllButton],
+        'The button exists only on nodes whose limit is greater than 1; it queues every remaining performance, says so on the card, is refused by name when nothing remains, and is capped by mana.', performAllButton],
     ['an-omsi-town-load-and-act', 'ActionNodes: the omsi town loads, its cards show the preset\'s numbers, one performance works',
         'Loads the omsi town preset (Beginnersville): a card per node; each neighbour of the start shows its price, used/limit and needs as the preset states them; the node that makes what the goal needs is blocked with its unmet line; one performance at a free check node runs through the Loops queue, pays its price and sends its check.', omsiTownRow],
     ['an-cards-after-reopen', 'ActionNodes: the node cards come back when the Region Graph panel is closed and reopened',
@@ -1607,7 +1700,7 @@ registerTest({
     id: 'an-bot-plays-to-goal',
     name: 'Playback Bot: the ActionNodes example to the goal in Loop mode, with its reasoning',
     description: 'Loads the example and presses the bot\'s Play with "log reasoning" on: the runner asks the ActionNodes '
-        + 'entry\'s loopBot.planLoop for each loop, writes it as the Loops queue (free hops + acts) and plays it until the '
+        + 'entry\'s loopBot.planLoop for each loop, writes it as the Loops queue (one act per performance) and plays it until the '
         + 'goal is checked. Every loop\'s reason is in the log; the loop count is the headless live path\'s and (AN-3b: the '
         + 'runner replans mid-loop when an item arrives) the pure planner\'s.',
     testFunction: botPlaysToGoal,

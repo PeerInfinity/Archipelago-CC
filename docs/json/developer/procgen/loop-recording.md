@@ -38,10 +38,20 @@ For a Bot block the checkbox appears only where the solver honors it (`loopState
 
 A maze level split into several regions is ONE block of the queue: one mode, one recording, one cost, one XP pool (⚖ the maintainer 2026-12-22, 9cbb9f2b, 6ade309b). `loops/levelBlocks.js` decides which regions those are: the substrate declares `loopSupport.oneBlockPerSharedWorld`, and all parts of a display group (`compositeMap.displayRegionOf`) name the same `shared_world`. Of the shipped substrates only the maze declares it; the real Seedling game keeps a block per part. A world without such levels has no groups (`NO_LEVELS`), and every key is the region's name as before.
 
-- **Names.** `loopState.levels()` is `{groups, keyOf, partsOf}`; `loopState.blockNameOf(region)` is the level's name for a part and the region itself otherwise. Block modes, recordings, costs (`CostDataManager.setRegionKeyOf`) and region XP (`gameState.setXpKeyOf`) are all kept under that name. Queue entries, the player's place, the Regions and the Exits panel keep the parts.
+- **Names.** `loopState.levels()` is `{groups, keyOf, poolKeyOf, partsOf, endsBlock}`; `loopState.blockNameOf(region)` is the level's name for a part and the region itself otherwise. Block modes, recordings, costs (`CostDataManager.setRegionKeyOf`) and region XP (`gameState.setXpKeyOf`) are all kept under that name. Queue entries, the player's place, the Regions and the Exits panel keep the parts.
 - **Inner moves.** A `regionMove` between two parts (`isInnerMove`) stays in its block and costs 0. Made by hand or by a replay it is marked done and the block goes on; if it is the queue's last entry, the queue is finished. A step over a line that the queue did not hold is allowed too, and nothing is added for it. Where the maze charges per tile (`manaEnabled`), the tile stepped onto costs what any tile of the level does.
 - **Checks and exits of any part** belong to the block: the player can be in another part when the queue comes to them.
-- **On Record**, a visit ends when the player leaves the level. A queue that ends with an inner move therefore saves nothing.
+- **On Record**, a visit ends when the player leaves the level. When the queue ends with an inner move, the visit is saved up to that step (see "A queue that ends at a line inside a level", under The Record flow).
+
+### Subregions
+
+A substrate that declares `loopSupport.oneBlockPerDisplayRegion` also has one block per display region, but its parts are separate actions, not one place (⚖ the maintainer 2026-12-23, 94a2d9ae, 25ae679d). Only Action Nodes declares it. What differs from a level:
+
+- **Each part keeps its own cost and its own XP pool.** `levels().poolKeyOf(region)` is the part here, and the level's name for a level; costs and region XP are kept under it. `keyOf` names the block.
+- **The block's header shows a level only when its parts share one** (`loopState.getBlockXP(name)`, null here).
+- **Generate Costs folds only what shares a pool** (`foldTopology`), so no action loses its price.
+- **An entry can end the block.** Such a region is left by an action, not by a `regionMove`: `loopSupport.endsBlock(entry)` names it. The entry belongs to the block it ends, and the next entry of that region begins another one.
+- **A queue can begin with any action of the loop start's place.** An empty queue otherwise takes only an entry of the loop start itself; `loopSupport.samePlace(start, region)` names the regions whose own queue actions need no move from there; a move out of one of them is still refused (`loopState.actsFromLoopStart`, asked by `gameState.refuseQueueStart`).
 
 ### Resolving a block's mode
 
@@ -133,11 +143,13 @@ The channel is the bridge's existing iframe-to-host eventBus relay (`publishEven
 
 **Fine-grained substrates.** The substrate recorder never writes the store. The maze closes the visit while the step onto the exit is still running, and counts that step: telling the exit opens the next visit, and Loops pulls the stash during it. The recorder stashes its finished capture in a pull-once slot exposed as the registry entry's `takeLastRecording()`. Loops empties the slot when a Record block parks, so what it holds later is of this visit. It pulls the stash only when the block completes through its expected exit, saves it under the block's tag, and rewrites the interior.
 
+**A queue that ends at a line inside a level.** In a [level block](#level-blocks) the queue may end with the step over a line, where no exit closes the visit. Loops then asks the substrate to close it (the entry's optional `closeVisitHere()`, just before `takeLastRecording()`), and the visit up to that step is saved with `departureExitId: null`, named `auto: <way in>→?`. It replaces a complete recording of the same visit, as every new recording does. Played back it ends in the room: with the same queue the step over the line finishes the queue, with a longer one the block is the player's from there (see "A replay that ends before the exit"). When that last step also leads onto an exit, the exit is refused while recording, because the queue is finished, and the player stays before the line. Played back with a queue that ends there, the step stops there too (Loops passes `staysInside` to `replayActions`); with a longer queue it takes the exit. A queue that ends with a check behind the line is not finished by the step, so nothing is saved.
+
 **Summary substrates.** Loops observes live play as for a coarse substrate, and also counts the drain seconds and the explicitly costed actions. On a successful exit these become the `summary`, written to the store even if the visit moved no economy (the duration alone is a real recording). The departure is the exit the player actually crossed, falling back to the queued exit.
 
 **Wrong exit, mana-out or loop reset discards the capture.** Loops clears its buffer and never pulls the stash; the next visit overwrites it.
 
-**Left by a panel.** A click on an exit in a panel (Exits, Regions, Region Graph, Region Map, Menu; `isPanelMove` in `loops/loopModeExemptions.js` names their `source` tags) ends a fine-grained recording inside the room. Nothing is saved, the block stays on Record, and the Loops panel says for five seconds *Recording of … not saved: …*, ending in the substrate's `loopSupport.recordingNotSavedWhy` (`loops:recordingNotSaved`). The queue goes on or pauses as for any exit. A game's own way out that leaves no recording (a crossing inside a shared level world, an exit in the NES view) saves nothing and says nothing.
+**Left by a panel.** A click on an exit in a panel (Exits, Regions, Region Graph, Region Map, Menu; `isPanelMove` in `loops/loopModeExemptions.js` names their `source` tags) ends a fine-grained recording inside the room. Nothing is saved, the block stays on Record, and the Loops panel says for five seconds *Recording of … not saved: …*, ending in the substrate's `loopSupport.recordingNotSavedWhy` (`loops:recordingNotSaved`). The queue goes on or pauses as for any exit. A game's own way out that leaves no recording (an exit in the NES view) saves nothing and says nothing.
 
 The **coarse replacement** (`_applyCoarseReplacement`) rewrites the interior through `clearActionsAt` and `insertLocationCheckAt` / `insertCustomActionAt('explore')`, leaving boundary `regionMove`s alone so instance numbers do not change.
 
@@ -145,7 +157,7 @@ The **coarse replacement** (`_applyCoarseReplacement`) rewrites the interior thr
 
 **Coarse substrates.** No store lookup. The generic executor runs the block's own interior, dispatching the same events live play produces (`loop:exploreCompleted`, `user:locationCheck`, `user:regionMove`), all with `fromLoop: true`.
 
-**Fine-grained substrates.** Loops looks up the bound recording by tag, parks the queue, and calls the substrate controller's `replayActions(actions, { departureExitId, instant, recording })`. `recording` is the whole entry, so a substrate can refuse a stale recording before the first step (the maze does). The parked block advances on the region change that ends the replay, as in Manual. How the exit is taken is the substrate's:
+**Fine-grained substrates.** Loops looks up the bound recording by tag, parks the queue, and calls the substrate controller's `replayActions(actions, { departureExitId, instant, recording, staysInside })`. `recording` is the whole entry, so a substrate can refuse a stale recording before the first step (the maze does). The parked block advances on the region change that ends the replay, as in Manual. How the exit is taken is the substrate's:
 
 - **The maze** records every step, the one onto the exit included, and the last recorded step leaves the room. A played step onto an open exit takes the player out as a step by hand does, also in the middle of a recording: the wanted exit lets the queue go on, another one pauses it until the next loop, and the unplayed rest is dropped. The maze ignores `departureExitId`.
 - **JtA and omsi** record the departure apart from the actions, replay the actions, then cross `departureExitId` themselves.

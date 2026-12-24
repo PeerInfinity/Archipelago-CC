@@ -128,8 +128,8 @@ describe('refusals', () => {
         const filled = withLayout((l) => { l.image.sha256 = sha256(built); });
         expect(() => checkEngineImage(built, filled)).toThrow(/data slot not empty/);
     });
-    it('a world larger than the data slot is refused', () => {
+    it('a world larger than all the data banks together is refused, in the words a player reads', () => {
         expect(() => buildRomImage({ engine, layout: withLayout((l) => { l.data_slot.max_size = '0x0010'; }), rules, art: nesArtSourcesSync(rules) }))
-            .toThrow(/data slot holds 16/);
+            .toThrow(/^this world is too big for an NES ROM: it takes \d+ bytes \(at most 16\)$/);
     });
 });

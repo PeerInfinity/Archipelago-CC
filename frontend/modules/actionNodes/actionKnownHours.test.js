@@ -31,7 +31,7 @@ import { NOT_NOW, SHOWN, toldOfBlock } from './knownHours.js';
 import { planPerform } from './nodePerformPlan.js';
 import { performNode, waitParamsOf } from './nodeClickAction.js';
 import { nodeCardModel } from './nodeCard.js';
-import { actionNodesPanelModel, queueAct } from './actionNodesPanel.js';
+import { actionNodesPanelModel } from './actionNodesPanel.js';
 import { nodeStates } from './nodeStates.js';
 import { planLiveLoop } from './actionLoopBot.js';
 import { committedActionPresets, caseBoxForGraph, caseLogicForGraph, casePresentForGraph } from '../../../scripts/procgen/action-nodes-compile.mjs';
@@ -171,7 +171,7 @@ describe('(ii) an `after` reason shows once `after_told_in`\'s paper is held', (
 });
 
 describe('(iii) outside a hidden window: "not now", no reason, no auto-wait', () => {
-    it('early: the click plans nothing and queues nothing; Queue act, actNow and the gate refuse', () => {
+    it('early: the click plans nothing and queues nothing; actNow and the gate refuse', () => {
         const rt = runtimeOf(ON);
         const p = plan(rt, 'desk_late');
         expect(p).toMatchObject({ ok: false, code: NOT_NOW.code, text: 'not now' });
@@ -180,8 +180,6 @@ describe('(iii) outside a hidden window: "not now", no reason, no auto-wait', ()
         const gs = { isLoopModeActive: true, getPath: () => [], getCurrentRegion: () => 'desk_late', getLastRegionInPath: () => 'desk_late', startRegions: [], addCustomAction: (...a) => { added.push(a); return true; } };
         const r = performNode({ runtime: rt, gameState: () => gs, dispatcher: null }, 'desk_late');
         expect(r).toMatchObject({ ok: false, code: NOT_NOW.code, text: 'not now' });
-        expect(added).toEqual([]);
-        expect(queueAct(gs, 'desk_late', 'x', { runtime: rt, queue: [] })).toEqual({ ok: false, code: NOT_NOW.code, text: 'not now' });
         expect(added).toEqual([]);
         expect(rt.actNow('desk_late')).toMatchObject({ ok: false, completed: false, ...NOT_NOW });
         expect(rt.clock).toBe(0);

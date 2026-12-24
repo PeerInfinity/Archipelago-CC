@@ -94,6 +94,27 @@ describe('the export\'s travel: modelled, and the rest still refused by name', (
         // and a graph with no regions over an export with none: nothing to hold
         expect(() => checkCaseTravel({ ...clone(GRAPH), regions: undefined, travel: undefined }, null)).not.toThrow();
     });
+    it('an export without travel: ONE parent region with no exits is accepted, every other form refused by name', () => {
+        const one = clone(GRAPH);
+        one.regions = { harbour: { name: 'the harbour' } };
+        one.travel = { start: 'harbour', exits: [] };
+        for (const n of Object.values(one.nodes)) if (n.kind !== 'start') n.region = 'harbour';
+        expect(validateActionGraph(one)).toEqual({ ok: true, errors: [] });
+        expect(() => checkCaseTravel(one, null)).not.toThrow();
+        for (const [what, mutate] of [
+            ['a second region', (g) => { g.regions.yard = { name: 'the yard' }; }],
+            ['an exit', (g) => { g.travel.exits.push({ from: 'harbour', to: 'harbour', cost: 1 }); }],
+            ['no list of exits', (g) => { delete g.travel.exits; }],
+            ['no travel', (g) => { delete g.travel; }],
+            ['no regions', (g) => { delete g.regions; }],
+        ]) {
+            const g = clone(one);
+            mutate(g);
+            expect(codeOf(() => checkCaseTravel(g, null)), what).toBe(MYSTERY_CASE_REFUSALS.TRAVEL_MISMATCH);
+        }
+        // and it is no way round an export that HAS travel
+        expect(codeOf(() => checkCaseTravel(one, caseTravelOf(EXPORT)))).toBe(MYSTERY_CASE_REFUSALS.TRAVEL_MISMATCH);
+    });
 });
 
 describe('Last Tide compiles and is won headlessly', () => {

@@ -23,13 +23,13 @@ They turn Loop mode on when they load. These links open a world to play alone, w
 
 - **Region Graph** is the map. Each card is one action.
 - **Loops** holds the queue of what you have planned, and runs it.
-- **Action Nodes** shows the action you are at, with a button to queue it.
+- **Action Nodes** shows the action you are at, with a button that does what a click on its card does. Most of the time you are at the start: there it shows no button, and you do the actions from their cards in the Region Graph.
 - **Mystery Game** (mystery cases only) shows the story. A visit brings a paper there, and questions are answered there.
 - When you open a case from the links above, **Playback Bot** can play the world for you.
 
 ## Reading a card
 
-A card shows the action's name, how many times you have done it this loop out of how many are allowed, its price, what it needs and what it gives. A check mark means its location has been checked.
+A card shows the action's name, how many times you have done it this loop out of how many are allowed, its price, what it needs and what it gives. Where doing an action again makes it cheaper, the card also shows the action's **Level**. A check mark means its location has been checked.
 
 - **???** is an action you have not discovered. Doing an action reveals what it leads to.
 - A **blocked** card marks the need that is not met.
@@ -38,12 +38,16 @@ A card shows the action's name, how many times you have done it this loop out of
 
 ## Playing a loop
 
-1. **Click a card** in the Region Graph to add it to the queue, with any steps needed to reach it. If it cannot be done, the card says why and nothing is added.
+1. **Click a card** in the Region Graph to add the action to the queue, once. If it cannot be done, the card says why and nothing is added.
 2. Repeat until you have planned the loop.
 3. Press **Start** in the Loops panel.
 4. When the time or mana runs out, the loop ends. Plan the next one.
 
 An action that can be done more than once has a **Perform all remaining** button, which queues as many as you can afford.
+
+All the actions of a place are open to you while you are there: nothing needs to be walked to, and the Loops panel shows the place as one block. An action that needs another one done first still does.
+
+To have a click plan a route instead, turn off **Perform the node's action once** in the Region Graph's **On click** strip.
 
 **What a new loop resets:** how often each action was done, and any stats and resources gained.
 

@@ -423,7 +423,7 @@ export class MazeRoomUI {
             crossGate: (crossing) => this._crossGate()?.(crossing) ?? true,
             // a walk the loop queue drives is the queue's own: its exit is never refused
             exitGate: () => (this._loopsDrivenAction ? null : this._exitGate()),
-            onRegionCross: (crossing) => this._onVisualizerRegionCross(crossing),
+            onRegionCross: (crossing, beforeStep) => this._onVisualizerRegionCross(crossing, beforeStep),
             onStep: (world, before, after, walked) => {
                 this._noteWalkedStep(walked);
                 this._reportOpenedObstacles(world, before, after);
@@ -1265,6 +1265,17 @@ export class MazeRoomUI {
         if (!itemId || !this._visitRecording) return;
         const seen = this._visitRecording.itemsPickedUp;
         if (Array.isArray(seen) && !seen.includes(itemId)) seen.push(itemId);
+    }
+
+    /**
+     * The Loops queue ends with the crossing that is being told now: the visit is recorded up to that step, with no
+     * departure. A walker's step that also lands on an exit is told before it is noted, so it is noted here.
+     */
+    _closeVisitHere() {
+        const told = this._crossingBeforeStep;
+        this._crossingBeforeStep = null;
+        if (told) this._noteWalkedStep(told);
+        this._finalizeVisitOnExit(null);
     }
 
     /**
@@ -3147,7 +3158,7 @@ export class MazeRoomUI {
     }
 
     _replaySavedActions(actions, {
-        onComplete, onRefused = null, onStopped = null, instant = false, recording = null,
+        onComplete, onRefused = null, onStopped = null, instant = false, recording = null, staysInside = false,
     } = {}) {
         if (!Array.isArray(actions) || actions.length === 0) return false;
         // sdc-maze-cover-input: "not started" — the loops block stays PARKED, the player's, with the reason shown.
@@ -3159,7 +3170,8 @@ export class MazeRoomUI {
         // recording, or a test — is unaffected: absent fields answer `null`.
         if (this._refuseReplayPreconditions(recording) !== null) { onStopped?.(); return false; }
         this._stopReplay();
-        const replay = { onStopped };
+        // `noExit`: the queue ends with this visit, and the visit has no way out: its last step takes no exit (`_executeMoveAction`).
+        const replay = { onStopped, noExit: staysInside && !recording?.departureExitId };
         this._loopsReplay = replay;
         const onReplayComplete = () => {
             // The last step took the player out: the region load or the region change has ended this replay (`_stopReplay`).
@@ -3253,9 +3265,12 @@ export class MazeRoomUI {
      * crossed into another AP region of the same world. Same publish as a
      * keyboard `cross` — the walk itself never pauses, the world is the same.
      */
-    _onVisualizerRegionCross(crossing) {
+    _onVisualizerRegionCross(crossing, beforeStep = null) {
         this.currentRegionId = crossing.targetRegion;
-        this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(crossing), { initialTarget: 'bottom' });
+        this._crossingBeforeStep = beforeStep ? { input: beforeStep, crossing } : null;
+        try {
+            this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(crossing), { initialTarget: 'bottom' });
+        } finally { this._crossingBeforeStep = null; }
     }
 
     _onVisualizerExitCross(exit, sourceRegion) {
@@ -5513,6 +5528,9 @@ export class MazeRoomUI {
             // A replay the loops module started asks no gate.
             const exit = next !== null && !replayed ? this._exitTakenBy(oldPos, next.player_pos) : null;
             const askExit = exit ? this._exitGate() : null;
+            // The last step of such a visit, over the line and onto an exit: the player stays before it, and
+            // `_executeCrossAction` tells the crossing.
+            if (replayed && next !== null && this._loopsReplay?.noExit && this._exitTakenBy(oldPos, next.player_pos)) return null;
             if (askExit) {
                 const { world, state } = this;
                 beforeExit?.();

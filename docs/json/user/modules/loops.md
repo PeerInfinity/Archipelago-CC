@@ -13,7 +13,7 @@ The Loops panel runs **Loop mode**, which turns a world into an incremental game
 - Each loop starts with a full **Mana** bar: 100, plus 10 for each item you have received (some kinds of zone add more). Every action spends mana while it runs; the bar shows what is left.
 - When the mana reaches 0, a new loop starts: you go back to the start region, mana refills, and the queue goes back to its first action. With **Auto-restart when queue complete** off, the queue then waits for you to press **Resume**.
 - Each region gains **experience** as you spend mana in it. Every level makes that region's actions 5% cheaper (the **+N%** beside the level). Experience survives resets.
-- In a maze, every step costs the same mana whoever makes it: you, **Explore**, the play button, the Playback Bot, a **Bot** block or a recording. It is paid in the room where the step is made. If the mana runs out during an **Explore**, a new loop starts, as with your own steps. If a recording costs more than your mana, it runs out part way each time; with **Auto-restart when queue complete** on, the queue tries again by itself until the experience makes the room cheap enough, or you press **Pause**.
+- In a maze, every step costs the same mana whoever makes it: you, **Explore**, the play button, the Playback Bot, a **Bot** block or a recording. It is paid in the room where the step is made. If the mana runs out during an **Explore**, a new loop starts, as with your own steps. If a recording costs as much as your mana or more, it runs out part way each time; with **Auto-restart when queue complete** on, the queue tries again by itself until the experience makes the room cheap enough, or you press **Pause**.
 
 ## A new loop
 
@@ -80,8 +80,8 @@ In a generated world, each region's block has a **Mode**:
 | Mode | What happens when the queue reaches the region |
 |---|---|
 | **Manual** | The queue stops so you can play the region yourself in its panel (the [Maze Room](mazeRoom.md), [Bounce Demo](bounceDemo.md), [Noiz2sa](noiz2sa.md), …). Leaving by the exit the queue expects carries it on. |
-| **Record** | Like Manual, but your visit is recorded: the actions, mana and time it took. In the maze, steps it walks for you (Explore, the play button) are recorded too. |
-| **Playback** | Replays the recorded visit (available once there is a recording — **● recorded**). In a maze every step costs mana again, as when you made it. If the recording stops before the exit, play the rest by hand; the next loop plays it again. **Record next time**, beside the message, sets the block to Record. |
+| **Record** | Like Manual, but your visit is recorded: the actions, mana and time it took. In the maze, steps it walks for you (Explore, the play button) are recorded too. If the queue ends with a step over a line inside a maze level, your visit is saved up to there; it replaces an older recording of the same visit, also a complete one. |
+| **Playback** | Replays the recorded visit (available once there is a recording — **● recorded**). In a maze every step costs mana again, as when you made it. If the recording stops before the exit, play the rest by hand; the next loop plays it again. **Record next time**, beside the message, sets the block to Record. A recording that ends at a line inside a level stops there in the same way when the queue goes on. |
 | **Bot** | The bot plays the region in its panel. |
 
 New blocks start in **Record**, and switch to **Playback** after a recording (**Auto-switch to Playback after recording**). Under **Controls**, **Default block mode**, **Set all blocks** and **Set all Instant** change every block at once; a block's own **Instant** box replays it at once. In a maze region, **Custom queue** picks one of the maze's saved best paths.

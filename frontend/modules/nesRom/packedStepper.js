@@ -55,7 +55,7 @@
  *     no block (as moved so far) and not the player, and (unless it sinks) no gate shut for the state BEFORE the use.
  *   Every accepted step then latches each latch button the player or a block stands on.
  *
- * ⛓ PULLS (S17, header 0x46; the maze's `checkPulls` and the pull half of its `step` are the reference). The state gains
+ * ⛓ PULLS (S17, the room record's pull table; the maze's `checkPulls` and the pull half of its `step` are the reference). The state gains
  * `armed` (bit i = the room's trap i), per visit: ARRIVE clears it. `pullStep` has the rule. A room with pulls has no block,
  * button or item action (features.js `pullLimits`).
  *

@@ -45,11 +45,12 @@ const CMD_OF = { N: 'UP', E: 'RIGHT', S: 'DOWN', W: 'LEFT' };
 export const DIR_BUTTONS = Object.freeze(['N', 'E', 'S', 'W'].map((d) => CMD_OF[d]));
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 
-/** A booted rig with the screen. `rules` → the world; `engine`: another engine image (a mutant). */
+/** A booted rig with the screen. `rules` → the world; `engine`: another engine image (a mutant); `before(rig)`: right before the boot. */
 export function scrollRig(rules, o = {}) {
     const world = o.world ?? buildWorld({ engine: o.engine ?? rel.engine, layout: rel.layout, rules });
     const box = { fb: null };
     const rig = createRig(world, { gateMode: 0, exits: 'cycle', ...o.rig, onFrame: (b) => { box.fb = Uint32Array.from(b); } });
+    o.before?.(rig);
     rig.boot();
     const { header: H } = scanHeader(world.built.bytes.subarray(16));
     const t = unpackWorld(world.built.packed.bytes);
@@ -85,7 +86,7 @@ export function scrollRig(rules, o = {}) {
      */
     s.badPixels = ({ scroll, player, cells = s.cells(), fb = box.fb, stop = false }) => {
         const rm = s.room();
-        const f = mb(0x28), pl = art.look(f < 4 && art.fixed.facing[f] ? art.fixed.facing[f] : art.fixed.player);
+        const set = art.setOf(s.scr.roomId()), f = mb(0x28), pl = set.look(f < 4 && art.fixed.facing[f] ? art.fixed.facing[f] : art.fixed.player);
         const isPlayer = (c) => c.cx === mb(0x25) && c.cy === mb(0x26);
         let bad = 0, first = null;
         for (let y = CROP.y0; y < CROP.y1; y++) {
@@ -94,10 +95,10 @@ export function scrollRig(rules, o = {}) {
                 const cx = wx >> 4, cy = wy >> 4;
                 let want = null;
                 const px = wx - player.x, py = wy - player.y;
-                if (px >= 0 && px < 16 && py >= 0 && py < 16) { const v = pl.v[py * 16 + px]; if (v) want = art.palettes[16 + pl.sub * 4 + v]; }
+                if (px >= 0 && px < 16 && py >= 0 && py < 16) { const v = pl.v[py * 16 + px]; if (v) want = set.palettes[16 + pl.sub * 4 + v]; }
                 if (want === null) {
                     const c = cx >= 0 && cy >= 0 && cx < rm.width && cy < rm.height ? cells[cy * rm.width + cx] : null;
-                    want = c ? s.scr.expectPixel(c.bg, isPlayer(c) ? c.sprites.slice(1) : c.sprites, (wy & 15) * 16 + (wx & 15)) : art.palettes[0];
+                    want = c ? s.scr.expectPixel(c.bg, isPlayer(c) ? c.sprites.slice(1) : c.sprites, (wy & 15) * 16 + (wx & 15)) : set.palettes[0];
                 }
                 if (fbRgb(fb[y * 256 + x]) !== rgb(want)) { bad += 1; first ??= `(${x},${y}) cell ${cx},${cy}`; if (stop) return { bad, first }; }
             }

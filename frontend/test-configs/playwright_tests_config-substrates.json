@@ -61,7 +61,13 @@
             "id": "an-click-performs-once",
             "enabled": true,
             "category": "ActionNodes",
-            "_comment": "AN-3b: the click action actionNodes.act performs ONCE (the maintainer 2026-11-17T21:35:22Z): a card click on a ready node queues the route then one act (Loop mode), again one act, blocked/done refused by name; the Region Map the same; Loop mode off performs at once. The card body click is the node's click (planner ruling 2026-11-20)."
+            "_comment": "AN-3b: the click action actionNodes.act performs ONCE (the maintainer 2026-11-17T21:35:22Z): a card click on a ready node queues one act and no step between nodes (Loop mode), again one act, blocked/done refused by name; the Region Map has one cell for the region; Loop mode off performs at once. The card body click is the node's click (planner ruling 2026-11-20)."
+        },
+        {
+            "id": "an-click-new-player",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "A node is a subregion (the maintainer 2026-12-23): with the click settings of a new player a card click performs once instead of routing, two nodes of a region are one block of the queue, a refused click queues nothing, the player's own off gives the route back; in The Last Tide a node of another region asks first."
         },
         {
             "id": "an-perform-all-button",
@@ -787,6 +793,12 @@
             "_comment": "level-blocks1 (⚖ the maintainer 2026-12-22): a level of two parts on one Manual block, by key presses over the line, back, over it again and out: no pause, one block under the level's name that lists both parts, the step over the line at 0. Loads its own rules. JS view only. Rides `fast`."
         },
         {
+            "id": "maze-visit-to-the-line",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "visit-to-the-line1 (⚖ the maintainer 2026-12-23): on Record, a queue that ends with the step over a line inside a level saves the visit up to there, listed as 'auto: …→?'. Played back with the same queue: finished at the line; with a longer one: the Loops panel's line, out by hand, the queue goes on. Loads its own rules, forgets its recording. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-exit-gate-refused-changes-nothing",
             "enabled": true,
             "category": "Maze crossing gate",
@@ -1061,6 +1073,12 @@
             "enabled": true,
             "category": "NES Maze view",
             "_comment": "nes-maze-rom S21 (⚖ the maintainer 2026-12-21 5dddbe40, 2026-12-22 b8e6fefa): the Playback Bot walks to a check across a split level's border, out of an exit and back, in both views on a small world made in memory; moves, checks, cells and AP state are the same, and Build ROM is off while it walks. Rides `fast`."
+        },
+        {
+            "id": "nes-maze-seedling-world",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S23 (⚖ the maintainer 2026-12-23): the whole Seedling maze world in the NES view, built in the browser from the panel (several data banks and art sets). It plays, the app moves the player into a room of another bank and another art set, app, panel and console agree, and a press takes a step there. The region is found in the packed data. Rides `fast`."
         },
         {
             "id": "maze-thing-shows-text",

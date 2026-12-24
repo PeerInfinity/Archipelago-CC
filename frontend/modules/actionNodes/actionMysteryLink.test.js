@@ -38,7 +38,7 @@ describe('a graph\'s mystery link is validated', () => {
         expect(codes(bare)).toEqual([`${ACTION_GRAPH_REFUSALS.GOAL_NOT_ONE} nodes`]);
     });
     it('a question goal AND a goal node is refused', () => {
-        const graph = { ...SAME_MONDAY, nodes: { ...SAME_MONDAY.nodes, q: { name: 'Q', kind: 'goal', time: 0, limit: 1, after: [['monday']] } } };
+        const graph = { ...SAME_MONDAY, nodes: { ...SAME_MONDAY.nodes, q: { name: 'Q', kind: 'goal', time: 0, limit: 1, region: 'saltby', after: [['monday']] } } };
         expect(codes(graph)).toEqual([`${ACTION_GRAPH_REFUSALS.GOAL_NOT_ONE} nodes`]);
     });
     it('each bad form is refused by name', () => {

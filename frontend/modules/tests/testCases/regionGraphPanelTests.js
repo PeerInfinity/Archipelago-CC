@@ -424,11 +424,18 @@ export async function testNodeSelection(testController) {
     const at = { clientX: rect.left + rp.x, clientY: rect.top + rp.y, bubbles: true, cancelable: true, button: 0 };
     const top = document.elementFromPoint(at.clientX, at.clientY);
     testController.reportCondition('the node is on screen inside the graph', !!top && container.contains(top));
+    // What Cytoscape will hand the tap to (its own hit test), read before the tap: a red here says who took it. The
+    // reds of 2026-12-20..24 did not: the player marker, left behind by the Re-layout of the row before, most likely.
+    const [px, py] = cy.renderer().projectIntoViewport(at.clientX, at.clientY);
+    const under = cy.renderer().findNearestElements(px, py, true, false)
+      .map((e) => `${e.id()} [${[...e.classes()].join(' ')}]`).join(', ') || 'nothing';
+    testController.log(`at the tapped point: ${under}`);
     top.dispatchEvent(new MouseEvent('mousedown', { ...at, buttons: 1 }));
     top.dispatchEvent(new MouseEvent('mouseup', { ...at, buttons: 0 }));
     const published = await testController.pollForCondition(() => clickedEvent?.regionName === target.id(),
       `regionView:regionClicked for ${target.id()}`, 3000, 50);
-    testController.reportCondition(`tapping "${target.id()}" publishes regionView:regionClicked { panelId: 'regionGraph', regionName } for it`, published);
+    testController.reportCondition(`tapping "${target.id()}" publishes regionView:regionClicked { panelId: 'regionGraph', regionName } for it`
+      + (published ? '' : ` (at the tapped point: ${under})`), published);
     testController.reportCondition('the tapped node is marked selected', cy.getElementById(target.id()).hasClass('selected'));
     testController.reportCondition('no regionGraph:nodeSelected (retired in CA-S5)', retired.length === 0);
   } catch (error) {

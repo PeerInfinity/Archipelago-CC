@@ -44,6 +44,7 @@ What a click on the graph does is set in the **On click** strip at the top right
     - **Open it in the Regions panel** — opens the [Regions](regions.md) panel at the region. It is there while the Regions panel's module is loaded.
     - **Discover the region** — in [Discovery mode](discoveryPanel.md), discovers a clicked undiscovered region. It does something only while Discovery mode is on and **Click Discovers Region** is ticked (loop mode turns that off). On by default here.
     - **Teleport there in Flash** — the [Flash panel](flashPanel.md) teleports the player to the clicked region. It is there while the Flash panel runs a game that can teleport. Off by default.
+    - **Perform the node's action once** — in an [Action Nodes](actionNodes.md) world, does the clicked node's action once (in Loop mode, adds it to the queue). While it is on it takes the place of the route on the nodes. On by default here; it is listed only in those worlds.
     - **Centre the Region Map on it** — the [Region Map](regionMap.md) eases its view onto the clicked region. Off by default.
   - **Location** (a click on a location node):
     - **Check the location** — *Check it now*, *Send the bot to check it* (the [Playback Bot](playbackBot.md) goes there and checks it; a second line under the strip shows what it says), *Add the check to the path* (the route above takes you to its region first), or *off*.
@@ -53,7 +54,7 @@ What a click on the graph does is set in the **On click** strip at the top right
 - Other panels can add actions of their own to these lists. An action whose panel is not loaded keeps its setting and shows greyed out as *(not loaded)*.
 - Actions run in this order: discover and teleport first, then the route, then the checks, then the rest.
 
-The default is: extend the path to a clicked region and open it in the Regions panel (and, in Discovery mode, discover it); check a clicked location. The settings are kept per panel (`moduleSettings.regionGraph.clickActions`). The first time the panel opens, it carries over what the old **On Region Node Click** checkboxes were set to. The old *Move player one step towards region* option is gone: a click goes all the way.
+The default is: extend the path to a clicked region and open it in the Regions panel (and, in Discovery mode, discover it); check a clicked location. In an Action Nodes world a click on a node does its action once instead of extending the path. The settings are kept per panel (`moduleSettings.regionGraph.clickActions`). The first time the panel opens, it carries over what the old **On Region Node Click** checkboxes were set to. The old *Move player one step towards region* option is gone: a click goes all the way.
 
 ## Controls
 

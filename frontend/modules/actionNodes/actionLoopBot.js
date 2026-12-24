@@ -9,17 +9,16 @@
  *      the live pool (`maxMana`) — the goal as soon as reachable, else the most new checks, else the most region XP
  *      (⚖ A17). Its reasoning lines come back with it.
  *   3. The route: the Loops path. `Menu → start`, then for each performance (AN-EXITS-1) the moves of the cheapest path
- *      to its region, each its own `act` entry on its exit node (`{exit, label, regionName: <exit id>}`), then the free hops from where the player is
- *      (a shortest path over exits whose TARGET is reached at that point of the plan — the multi-entry rule, so the
- *      start gate never refuses a hop; AN-1b's `hopsBetween` shape), then the `act` entry. An act that would start
- *      before its window opens is preceded by a `wait` entry of the exact length (AN-TIME-2: the start gate refuses an
+ *      to its region, each its own `act` entry on its exit node (`{exit, label, regionName: <exit id>}`), then
+ *      the `act` entry. No step leads from node to node (⚖ the maintainer 2026-12-23, 94a2d9ae: a node is a subregion, and its
+ *      action is performed from anywhere in the region that holds it). An act that would start before its window opens is preceded by a `wait` entry of the exact length (AN-TIME-2: the start gate refuses an
  *      early act, so the bot never leaves a wait to the gate). An `attempt` (a node
  *      started without the mana to finish, ⚖ Q1) is the last act: it drains the pool as region XP and ends the loop.
  *
  * Pure apart from what `context` hands in: no registry, no DOM, no I/O.
  */
 
-import { formatClock, formatPoolTime, isReached, loopStartState, moveBy, perform, routeOf, waitOf } from './actionModel.js';
+import { formatClock, formatPoolTime, loopStartState, moveBy, perform, routeOf, waitOf } from './actionModel.js';
 import { PLAN_KINDS, livePrices, planLoop } from './actionPlanner.js';
 import { ACT_ACTION } from './actionGraphCompiler.js';
 import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
@@ -33,44 +32,6 @@ export function plannerModelOf(model) {
         checkIndices: model.nodes.flatMap((n, i) => (n.kind === 'check' ? [i] : [])),
         boons: model.boons.map((b) => ({ ...b, count: Number.POSITIVE_INFINITY })),
     });
-}
-
-/**
- * The hops from node `from` to node `to` over exits whose target is reached in `state`, shortest first; null when
- * none. (Every exit of a node reached this loop leads somewhere its gate opens: AN-3a's multi-entry rule.)
- * @returns {Array<{from: string, to: string, exit: string}>|null}
- */
-export function hopsBetween(model, state, from, to) {
-    if (from === to) return [];
-    // AN-EXITS-1: an exit node is an Archipelago region joined to the start node only (both ways, always open).
-    const start = model.nodes[model.startIndex].id;
-    const isExit = (id) => !!model.exitIx?.has(id);
-    if (isExit(to)) {
-        const head = hopsBetween(model, state, from, start);
-        return head && [...head, { from: start, to, exit: `${start} -> ${to}` }];
-    }
-    if (isExit(from)) {
-        const tail = hopsBetween(model, state, start, to);
-        return tail && [{ from, to: start, exit: `${from} -> ${start}` }, ...tail];
-    }
-    const prev = new Map([[from, null]]);
-    const queue = [from];
-    while (queue.length) {
-        const at = queue.shift();
-        const node = model.nodes[model.nodeIx.get(at)];
-        for (const e of node?.exits ?? []) {
-            const ti = model.nodeIx.get(e.target);
-            if (ti === undefined || prev.has(e.target) || !isReached(model, state, ti)) continue;
-            prev.set(e.target, { from: at, to: e.target, exit: e.name });
-            if (e.target === to) {
-                const hops = [];
-                for (let h = prev.get(to); h; h = prev.get(h.from)) hops.unshift(h);
-                return hops;
-            }
-            queue.push(e.target);
-        }
-    }
-    return null;
 }
 
 /**
@@ -88,40 +49,22 @@ export function hopsBetween(model, state, from, to) {
 export function routeOfPlan(model, start, plan, attempt, { startRegion, from = null, costs, unit = '', hiddenWindows = [] }) {
     const hiddenIds = new Set(hiddenWindows);
     const startNode = model.nodes[model.startIndex].id;
-    const instances = new Map();
     const path = [];
-    const move = (from, to, exit) => {
-        const n = (instances.get(to) ?? 0) + 1;
-        instances.set(to, n);
-        path.push({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: exit, instanceNumber: n });
-    };
+    /** An entry in node or exit node `id`. */
+    const add = (actionName, id, params) => path.push({ type: 'customAction', actionName, params: { ...params, regionName: id }, sourceRegion: id, instanceNumber: 1 });
     const act = (id) => {
-        const node = model.nodes[model.nodeIx.get(id)];
-        path.push({
-            type: 'customAction', actionName: ACT_ACTION,
-            params: { nodeId: id, label: node.name, regionName: id },
-            sourceRegion: id, instanceNumber: instances.get(id) ?? 1,
-        });
+        add(ACT_ACTION, id, { nodeId: id, label: model.nodes[model.nodeIx.get(id)].name });
     };
-    const fromNode = from && (model.nodeIx.has(from) || model.exitIx?.has(from)) ? from : null;
-    if (!fromNode && startRegion && startRegion !== startNode) move(startRegion, startNode, `${startRegion} -> ${startNode}`);
-    let at = fromNode ?? startNode;
+    const inWorld = from && (model.nodeIx.has(from) || model.exitIx?.has(from));
+    if (!inWorld && startRegion && startRegion !== startNode) {
+        path.push({ type: 'regionMove', sourceRegion: startRegion, destinationRegion: startNode, exitUsed: `${startRegion} -> ${startNode}`, instanceNumber: 1 });
+    }
     let state = start;
     const wait = (id, units) => {
         const node = model.nodes[model.nodeIx.get(id)];
         const amount = formatPoolTime(units, { unit, minutesPerUnit: model.clock?.minutesPerUnit });
-        path.push({
-            type: 'customAction', actionName: WAIT_ACTION,
-            // AN-HOURS-1: the label names no opening hour for a window the case keeps back (the wait itself is the plan's).
-            params: { nodeId: id, units, regionName: id, label: hiddenIds.has(id) ? `Wait ${amount}` : `Wait ${amount} (opens ${formatClock(model, node.from)})` },
-            sourceRegion: id, instanceNumber: instances.get(id) ?? 1,
-        });
-    };
-    const goTo = (id) => {
-        const hops = hopsBetween(model, state, at, id);
-        if (!hops) throw new Error(`actionLoopBot: no open route from '${at}' to '${id}'`);
-        for (const h of hops) move(h.from, h.to, h.exit);
-        at = id;
+        // AN-HOURS-1: the label names no opening hour for a window the case keeps back (the wait itself is the plan's).
+        add(WAIT_ACTION, id, { nodeId: id, units, label: hiddenIds.has(id) ? `Wait ${amount}` : `Wait ${amount} (opens ${formatClock(model, node.from)})` });
     };
     const visit = (id) => {
         const i = model.nodeIx.get(id);
@@ -130,15 +73,9 @@ export function routeOfPlan(model, start, plan, attempt, { startRegion, from = n
         if (!route) throw new Error(`actionLoopBot: no way to the region of '${id}'`);
         for (const e of route.moves) {
             const x = model.exits[e];
-            goTo(x.id);
-            path.push({
-                type: 'customAction', actionName: ACT_ACTION,
-                params: { exit: x.id, label: x.label, regionName: x.id },
-                sourceRegion: x.id, instanceNumber: instances.get(x.id) ?? 1,
-            });
+            add(ACT_ACTION, x.id, { exit: x.id, label: x.label });
             state = moveBy(model, state, e);
         }
-        goTo(id);
         const w = waitOf(model, state, i);
         if (w > 0) wait(id, w);
         act(id);

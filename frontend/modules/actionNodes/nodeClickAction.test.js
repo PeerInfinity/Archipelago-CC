@@ -10,7 +10,10 @@ import { ActionNodesRuntime } from './actionNodesRuntime.js';
 import {
     ACT_CLICK_ID, PLAN_SOURCE_PREFIX, actClickActionDescriptor, performNode, planSourceFor, syncClickAction,
 } from './nodeClickAction.js';
-import { getClickAction, listClickActions, runClickActions, resetClickActionsForTests, ORDER } from '../regionView/clickActions.js';
+import {
+    BUILT_IN_IDS, getClickAction, listClickActions, onClickActionsChanged, registerClickAction, runClickActions,
+    resetClickActionsForTests, unregisterClickAction, ORDER,
+} from '../regionView/clickActions.js';
 import { isLoopModePlanningSource } from '../loops/loopModeExemptions.js';
 import { ResourceLedger } from '../resourceChannels/resourceLedger.js';
 
@@ -72,14 +75,15 @@ const moves = () => g.path.filter((e) => e.type === 'regionMove').map((e) => [e.
 
 afterEach(() => resetClickActionsForTests());
 
-describe('⛓ IN Loop mode it QUEUES: the free hops, then the act(s)', () => {
+describe('⛓ IN Loop mode it QUEUES: the step into the world, then the act(s)', () => {
     beforeEach(() => setUp(true));
 
-    it('perform once from the loop start: Menu → start → node, ONE act, under actionNodes-plan-<panel>', () => {
+    it('perform once from the loop start: Menu → start, ONE act, under actionNodes-plan-<panel>', () => {
         const r = performNode(deps, REPEATABLE.node_id, { panelId: 'regionGraph' });
         expect(r.ok, r.text).toBe(true);
         expect(r.queued).toBe(1);
-        expect(moves()).toEqual([[MENU, BLOCK.start], [BLOCK.start, REPEATABLE.node_id]]);
+        expect(moves()).toEqual([[MENU, BLOCK.start]]);
+        expect(acts()[0].sourceRegion).toBe(REPEATABLE.node_id);
         expect(acts()).toHaveLength(1);
         expect(acts()[0].params).toMatchObject({ nodeId: REPEATABLE.node_id, label: REPEATABLE.name });
         for (const { data } of dispatcher.sent) expect(data.source).toBe(planSourceFor('regionGraph'));
@@ -117,12 +121,12 @@ describe('⛓ IN Loop mode it QUEUES: the free hops, then the act(s)', () => {
 describe('⛓ OUTSIDE Loop mode it does what the queue would do, AT ONCE', () => {
     beforeEach(() => setUp(false));
 
-    it('perform once: the moves, then one performance charged to the pool', () => {
+    it('perform once: the step into the world, then one performance charged to the pool', () => {
         const mana0 = g.mana;
         const r = performNode(deps, REPEATABLE.node_id);
         expect(r.ok, r.text).toBe(true);
         expect(r.performed).toBe(1);
-        expect(g.currentRegion).toBe(REPEATABLE.node_id);
+        expect(g.currentRegion).toBe(BLOCK.start); // no step to the node
         expect(rt.counts[rt.nodeIndex(REPEATABLE.node_id)]).toBe(1);
         expect(g.mana).toBe(mana0 - REPEATABLE.time);
         expect(acts()).toEqual([]); // no queue entries
@@ -138,34 +142,70 @@ describe('⛓ OUTSIDE Loop mode it does what the queue would do, AT ONCE', () =>
     });
 });
 
-describe('⛓ the click action: registered only while an ActionNodes world is loaded', () => {
+describe('⛓ the click action: shown only while an ActionNodes world is loaded', () => {
     beforeEach(() => setUp(true));
 
-    it('register on load, unregister on unload; idempotent', () => {
-        expect(getClickAction(ACT_CLICK_ID)).toBe(null);
-        expect(syncClickAction(deps)).toBe(true);
-        expect(syncClickAction(deps)).toBe(true);
-        const d = getClickAction(ACT_CLICK_ID);
-        expect(d).toMatchObject({ owner: 'actionNodes', target: 'region', kind: 'toggle', order: ORDER.panel });
-        expect(listClickActions('region').map((x) => x.id).at(-1)).toBe(ACT_CLICK_ID); // after path and checks
-        rt.unload();
-        expect(syncClickAction(deps)).toBe(false);
-        expect(getClickAction(ACT_CLICK_ID)).toBe(null);
-    });
+    const ids = (panelId) => listClickActions('region', panelId).map((x) => x.id);
+    const NEW_PLAYER = { enabled: true, region: { [BUILT_IN_IDS.route]: { from: 'pathEnd' } }, location: {} };
+    const click = (regionName, settings = NEW_PLAYER, panelId = 'regionGraph') =>
+        runClickActions(panelId, 'region', { regionName }, settings, { dispatcher }).results.map((x) => [x.id, x.result.ok]);
+    /** The built-in route, replaced by a marker: which action a click ran is what these rows ask. */
+    const markRoute = () => {
+        const route = getClickAction(BUILT_IN_IDS.route);
+        unregisterClickAction(BUILT_IN_IDS.route);
+        registerClickAction({ ...route, run: () => ({ ok: true }) });
+    };
 
-    it('a click runs it with the panel\'s dispatcher, once; an unregistered enabled id is skipped and kept', () => {
-        syncClickAction({ ...deps, dispatcher: null });
-        const settings = { enabled: true, region: { [ACT_CLICK_ID]: true }, location: {} };
-        const run = runClickActions('regionMap', 'region', { regionName: REPEATABLE.node_id }, settings, { dispatcher });
-        expect(run.results.map((x) => x.id)).toEqual([ACT_CLICK_ID]);
-        expect(run.results[0].result.ok).toBe(true);
-        expect(acts()).toHaveLength(1);
-        expect(dispatcher.sent.every(({ data }) => data.source === `${PLAN_SOURCE_PREFIX}-regionMap`)).toBe(true);
+    it('registered once; shown on load, gone from the strip on unload; each change tells the strips', () => {
+        let told = 0;
+        const off = onClickActionsChanged(() => { told += 1; });
         rt.unload();
         syncClickAction(deps);
-        const again = runClickActions('regionMap', 'region', { regionName: REPEATABLE.node_id }, settings, { dispatcher });
-        expect(again.skipped).toEqual([{ id: ACT_CLICK_ID, reason: 'unregistered' }]);
-        expect(settings.region[ACT_CLICK_ID]).toBe(true);
+        expect(getClickAction(ACT_CLICK_ID)).toMatchObject({ owner: 'actionNodes', target: 'region', kind: 'toggle', order: ORDER.panel });
+        expect(ids('regionGraph')).not.toContain(ACT_CLICK_ID);
+        expect(rt.loadWorld(RULES, P)).toBe(true);
+        syncClickAction(deps);
+        expect(ids('regionGraph').at(-1)).toBe(ACT_CLICK_ID); // after path and checks
+        expect(told).toBe(2);
+        off();
+    });
+
+    it('a new player: on in the Region Graph, instead of the route; off in the Region Map', () => {
+        syncClickAction(deps);
+        markRoute();
+        expect(click(REPEATABLE.node_id)).toEqual([[ACT_CLICK_ID, true]]);
+        expect(acts()).toHaveLength(1);
+        expect(dispatcher.sent.every(({ data }) => data.source === `${PLAN_SOURCE_PREFIX}-regionGraph`)).toBe(true);
+        expect(click(REPEATABLE.node_id, NEW_PLAYER, 'regionMap')).toEqual([[BUILT_IN_IDS.route, true]]);
+        expect(acts()).toHaveLength(1);
+    });
+
+    it('a player\'s own choice stands: "off" in the Graph stays off (the route runs), "on" in the Map stays on', () => {
+        syncClickAction(deps);
+        markRoute();
+        const with_ = (v) => ({ ...NEW_PLAYER, region: { ...NEW_PLAYER.region, [ACT_CLICK_ID]: v } });
+        expect(click(REPEATABLE.node_id, with_(false))).toEqual([[BUILT_IN_IDS.route, true]]);
+        expect(acts()).toEqual([]);
+        expect(click(REPEATABLE.node_id, with_(true), 'regionMap')).toEqual([[ACT_CLICK_ID, true]]);
+        expect(acts()).toHaveLength(1);
+    });
+
+    it('a refused click leaves nothing in the queue, though "extend path" is on', () => {
+        syncClickAction(deps);
+        markRoute();
+        expect(click(NEEDY.node_id)).toEqual([[ACT_CLICK_ID, false]]);
+        expect(g.path).toEqual([]);
+        expect(dispatcher.sent).toEqual([]);
+    });
+
+    it('a region that is no node (Menu, a maze room beside the world): the route, as today, or nothing when that is off', () => {
+        syncClickAction(deps);
+        markRoute();
+        for (const region of [MENU, 'maze_room_3']) {
+            expect(click(region), region).toEqual([[BUILT_IN_IDS.route, true]]);
+            expect(click(region, { enabled: true, region: { [BUILT_IN_IDS.route]: false }, location: {} }), region).toEqual([]);
+        }
+        expect(acts()).toEqual([]);
     });
 
     it('the descriptor is a toggle labelled for the strip', () => {
