@@ -13,6 +13,7 @@ import {
 import { centralRegistry } from '../../../app/core/centralRegistry.js'; // RE-ADD import
 import { docsBase } from '../../../app/config/docsBase.js';
 import { mountChecksLine } from '../../commonUI/checksLine.js';
+import { toldPlaceName } from '../../discovery/nameGate.js';
 import { getSlotRulesPending, RULES_PENDING_EVENTS, rulesPendingText } from '../../commonUI/rulesPendingNotice.js';
 
 
@@ -914,7 +915,7 @@ class MainContentUI {
           // We'd need access to the rule engine to check accessibility
           // For now, let's just show all locations as we don't have direct access to rule evaluation
           if (!snapshot.checkedLocations?.includes(location.name)) {
-            reachableLocations.push(location.name);
+            reachableLocations.push(toldPlaceName(location.name));
           }
         }
         
@@ -1066,7 +1067,7 @@ class MainContentUI {
             const allLocationIds = Object.keys(snapshot.locationNameToId);
             this.appendConsoleMessage(`StateManager has ${allLocationIds.length} total location IDs`, 'info');
             if (allLocationIds.length > 0) {
-              this.appendConsoleMessage(`First few: ${allLocationIds.slice(0, 3).join(', ')}`, 'info');
+              this.appendConsoleMessage(`First few: ${allLocationIds.slice(0, 3).map((name) => toldPlaceName(name)).join(', ')}`, 'info');
             }
           }
         } else {
@@ -1122,7 +1123,7 @@ class MainContentUI {
 
           // Show some similar location names as suggestions
           if (staticData?.locations) {
-            const locationNames = Array.from(staticData.locations.keys());
+            const locationNames = Array.from(staticData.locations.keys()).filter((name) => toldPlaceName(name) === name);
             const similar = locationNames.filter(name => 
               name.toLowerCase().includes(trimmedName.toLowerCase()) ||
               trimmedName.toLowerCase().includes(name.toLowerCase())

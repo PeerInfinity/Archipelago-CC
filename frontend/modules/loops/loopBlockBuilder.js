@@ -24,6 +24,7 @@ import {
 } from '../shared/procgen/loopCostGenerator.js';
 import { formatAnnotations } from './blockAnnotations.js';
 import { customActionDescription } from '../shared/procgen/loopCustomActions.js';
+import { toldQueueEntry } from '../discovery/nameGate.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -1131,16 +1132,17 @@ export class LoopBlockBuilder {
       timeStr = formatTime(analysisEntry.predictedTime);
     } else {
       // Fallback: calculate locally
+      const told = toldQueueEntry(pathEntry);
       let fullName = '';
-      if (pathEntry.type === 'regionMove') {
-        const via = pathEntry.exitUsed ? ` via ${pathEntry.exitUsed}` : '';
-        fullName = `Move: ${pathEntry.destinationRegion}${via}`;
-      } else if (pathEntry.type === 'locationCheck') {
-        fullName = `Check: ${pathEntry.locationName}`;
-      } else if (pathEntry.type === 'customAction') {
-        fullName = customActionDescription(pathEntry);
+      if (told.type === 'regionMove') {
+        const via = told.exitUsed ? ` via ${told.exitUsed}` : '';
+        fullName = `Move: ${told.destinationRegion}${via}`;
+      } else if (told.type === 'locationCheck') {
+        fullName = `Check: ${told.locationName}`;
+      } else if (told.type === 'customAction') {
+        fullName = customActionDescription(told);
       } else {
-        fullName = `${pathEntry.type}`;
+        fullName = `${told.type}`;
       }
       actionName = fullName;
       manaCost = loopState._calculateActionCost(pathEntry);

@@ -1,5 +1,6 @@
 // client/ui/consoleUI.js - Updated to use the console manager
 import Config from '../core/config.js';
+import { toldPlaceName } from '../../discovery/nameGate.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -208,7 +209,7 @@ export class ConsoleUI {
       }
       
       // Limit output length if necessary
-      const names = missingLocations.map(loc => loc.name);
+      const names = missingLocations.map(loc => toldPlaceName(loc.name));
       const output = names.length > 50
         ? names.slice(0, 50).join('\n') + '\n... (and more)'
         : names.join('\n');
@@ -287,7 +288,7 @@ export class ConsoleUI {
       }
       
       // staticData.locations is an object keyed by location name, not an array
-      const locationNames = Object.values(staticData.locations).map((l) => l.name);
+      const locationNames = Object.values(staticData.locations).map((l) => toldPlaceName(l.name));
       const output = locationNames.length > 100
         ? locationNames.slice(0, 100).join('\n') + '\n... (and more)'
         : locationNames.join('\n');
@@ -591,7 +592,7 @@ export class ConsoleUI {
         const exampleMappings = Object.entries(staticData.locationNameToId).slice(0, 3);
         consoleManager.print(`📋 Example mappings:`);
         exampleMappings.forEach(([name, id]) => {
-          consoleManager.print(`  - "${name}" → ${id}`);
+          consoleManager.print(`  - "${toldPlaceName(name)}" → ${id}`);
         });
       }
 

@@ -31,6 +31,7 @@ import { routeEventsPlan } from './routeEvents.js';
 import { planDiscoveryGoal } from './discoveryPlanner.js';
 import { refusalMessage, REFUSAL } from '../client/core/checkGate.js';
 import { isRegionReachable } from '../regionView/regionViewModel.js';
+import { toldExitName, toldPlaceName } from '../discovery/nameGate.js';
 import { planFromDiscoveryGoal, planFromRoute, shrinkPlan, emptyPlanPayload, samePlan } from './botPlan.js';
 
 /** The bot's status while the mystery page finishes the case (⚖ the maintainer 2026-12-16, 6fe0f68e). */
@@ -647,13 +648,13 @@ export class PlaybackBotUI {
 
     _dispatcherLogTarget(eventName, payload) {
         if (eventName === 'user:locationCheck' || eventName === 'system:locationCheck') {
-            return payload?.locationName ?? '?';
+            return toldPlaceName(payload?.locationName) ?? '?';
         }
         if (eventName === 'user:exitClicked') {
-            return payload?.exitName ?? '?';
+            return toldExitName(payload?.sourceRegion, payload?.exitName) ?? '?';
         }
         if (eventName === 'user:regionMove') {
-            return payload?.targetRegion ?? '?';
+            return toldPlaceName(payload?.targetRegion) ?? '?';
         }
         return '?';
     }
@@ -896,7 +897,7 @@ export class PlaybackBotUI {
             return;
         }
         this._noteHopCredits(path.steps[1]);
-        this._setStatus(`routing via "${nextExit}" → ${dest}`);
+        this._setStatus(`routing via "${toldExitName(this._currentRegion, nextExit)}" → ${dest}`);
         this._publishWalkTo({ kind: 'exit', name: nextExit });
         this._render();
     }
@@ -1360,8 +1361,8 @@ export class PlaybackBotUI {
             priceBetween: grab ? (from, to) => priceFrom(from.regionName, to) : null,
             step,
         });
-        if (swept && entry) this._log.push(`sweeping "${entry.locationName}" before the Restart out of ${here}`);
-        if (grabbed) this._log.push(`grabbing "${grabbed.locationName}" on the way`);
+        if (swept && entry) this._log.push(`sweeping "${toldPlaceName(entry.locationName)}" before the Restart out of ${here}`);
+        if (grabbed) this._log.push(`grabbing "${toldPlaceName(grabbed.locationName)}" on the way`);
         const ms = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
         const ct = this._choiceTimings ?? { choices: 0, totalMs: 0, maxMs: 0, hypotheticals: 0 };
         this._choiceTimings = { choices: ct.choices + 1, totalMs: ct.totalMs + ms, maxMs: Math.max(ct.maxMs, ms),
@@ -1521,7 +1522,7 @@ export class PlaybackBotUI {
             return;
         }
         if (plan.kind === 'location' && plan.hops.length === 0) {
-            this._setStatus(`discovery: walking to "${plan.locationName}"`);
+            this._setStatus(`discovery: walking to "${toldPlaceName(plan.locationName)}"`);
             // ⛓ An event's place (its credits too): the game's flag collects it, never a `user:locationCheck`, so the
             //   snapshot that holds it checked is the signal to choose the next goal, as for a BREAK step (`onSnapshotUpdated`).
             //   Read off the found region's static data: this source never reads the rules JSON (it holds the placements).
@@ -1557,7 +1558,7 @@ export class PlaybackBotUI {
         return planFromRoute({
             source: this._targetSource, currentRegion: this._currentRegion, route,
             location: head.locationName, locationRegion: head.regionName,
-            reason: `check "${head.locationName}" in ${head.regionName}`,
+            reason: `check "${toldPlaceName(head.locationName)}" in ${toldPlaceName(head.regionName)}`,
         });
     }
 
@@ -1985,7 +1986,7 @@ export class PlaybackBotUI {
         }
         if (head.regionName === this._currentRegion) {
             this._setPlan(this._sphereRoutePlan(head, null));
-            this._setStatus(`${sphereTag}walking to "${head.locationName}" ${progress}`);
+            this._setStatus(`${sphereTag}walking to "${toldPlaceName(head.locationName)}" ${progress}`);
             this._publishWalkTo({ kind: 'location', name: head.locationName });
             this._render();
             return;
@@ -2008,19 +2009,19 @@ export class PlaybackBotUI {
         if (isRestartStep(path.steps[1])) {
             // ⛓ RETURN TO MENU — no walk from here, one from the start: Restart, then route on from the arrival.
             const halt = () => { this._isActive = false; this._dispatch('stop'); };
-            if (!this._takeRestart(`${sphereTag}restarting (no walk from ${this._currentRegion}) → ${head.regionName} ${progress}`, halt)) halt();
+            if (!this._takeRestart(`${sphereTag}restarting (no walk from ${this._currentRegion}) → ${toldPlaceName(head.regionName)} ${progress}`, halt)) halt();
             this._render();
             return;
         }
         if (isBreakStep(path.steps[1])) {
             // ⛓ OBSTACLE EVENTS — break before first use: the route needs this obstacle broken, so it is visited FIRST.
-            this._takeBreakStep(path.steps[1], `${head.regionName} ${progress}`, sphereTag);
+            this._takeBreakStep(path.steps[1], `${toldPlaceName(head.regionName)} ${progress}`, sphereTag);
             this._render();
             return;
         }
         const nextExit = path.steps[1].exitUsed;
         if (!nextExit) {
-            this._setStatus(`error: PathFinder returned a step without an exit (${this._currentRegion} → ${head.regionName})`);
+            this._setStatus(`error: PathFinder returned a step without an exit (${this._currentRegion} → ${toldPlaceName(head.regionName)})`);
             this._isActive = false;
             this._lastPublishedTarget = null;
             this._dispatch('stop');
@@ -2028,7 +2029,7 @@ export class PlaybackBotUI {
             return;
         }
         this._noteHopCredits(path.steps[1]);
-        this._setStatus(`${sphereTag}routing via "${nextExit}" → ${head.regionName} ${progress}`);
+        this._setStatus(`${sphereTag}routing via "${toldExitName(this._currentRegion, nextExit)}" → ${toldPlaceName(head.regionName)} ${progress}`);
         this._publishWalkTo({ kind: 'exit', name: nextExit });
         this._render();
     }
@@ -2142,9 +2143,9 @@ export class PlaybackBotUI {
         for (let ev = this._routeEventFor(head); ev; ev = this._routeEventFor(head)) {
             const skip = (why) => {
                 this._routeEventSkips.add(`${head.locationName}|${ev.name}`);
-                this._log.push(`route event "${ev.name}" before "${head.locationName}" given up: ${why}`);
+                this._log.push(`route event "${ev.name}" before "${toldPlaceName(head.locationName)}" given up: ${why}`);
             };
-            const toward = `"${head.locationName}" ${progress} (the AP route cleared it first and that room reads it)`;
+            const toward = `"${toldPlaceName(head.locationName)}" ${progress} (the AP route cleared it first and that room reads it)`;
             if (!this._eventRuleHolds(ev)) { skip('its rule does not hold'); continue; }
             if (ev.region === this._currentRegion) {
                 this._noteRouteEventStep(head, ev, 'break');
@@ -3064,10 +3065,10 @@ export class PlaybackBotUI {
             const goal = this._usesDiscovery() ? this._discoveryPlan : null;
             if (goal && goal.kind !== 'stop') {
                 this._targetEl.textContent = goal.kind === 'location'
-                    ? `Target: location "${goal.locationName}" in ${goal.regionName}`
-                    : `Target: exit "${goal.exitName}" in ${goal.regionName} → ${goal.toKnown ? goal.to : '???'}`;
+                    ? `Target: location "${toldPlaceName(goal.locationName)}" in ${toldPlaceName(goal.regionName)}`
+                    : `Target: exit "${toldExitName(goal.regionName, goal.exitName)}" in ${toldPlaceName(goal.regionName)} → ${goal.toKnown ? goal.to : '???'}`;
             } else if (head) {
-                this._targetEl.textContent = `Target: location "${head.locationName}" in ${head.regionName}`;
+                this._targetEl.textContent = `Target: location "${toldPlaceName(head.locationName)}" in ${toldPlaceName(head.regionName)}`;
             } else if (this._lastPublishedTarget) {
                 this._targetEl.textContent = `Target: ${this._lastPublishedTarget}`;
             } else {
