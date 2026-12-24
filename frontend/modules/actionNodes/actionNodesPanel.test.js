@@ -7,7 +7,7 @@ import { afterEach, describe, it, expect, beforeEach } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { actionNodesPanelModel } from './actionNodesPanel.js';
+import { actionNodesPanelModel, spokenAnswer } from './actionNodesPanel.js';
 import { ActionNodesRuntime } from './actionNodesRuntime.js';
 import { nodeCardView } from './nodeCardOverlay.js';
 import { PLACEHOLDER_TEXT, cardVisibility } from './nodeCard.js';
@@ -152,6 +152,25 @@ describe('the panel model', () => {
         expect(live.map((id) => dryRun(w, id).ok)).toEqual(live.map(() => false));
     });
 
+    it('after a press only a refusal, or fewer acts than were left, is said', () => {
+        const w = worldOf(rulesOf('action_nodes_omsi_town'));
+        const { model } = w.rt;
+        const lines = () => w.panel({ open: new Set(model.nodeIds) }).lines;
+        const many = lines().find((l) => l.canAct && l.repeatable);
+        const answer = (id, times) => dryRun(w, id, { times });
+        expect([answer(many.id, 1).ok, spokenAnswer(answer(many.id, 1))]).toEqual([true, null]);
+        const all = answer(many.id, 'remaining');
+        expect([all.ok, all.queued, spokenAnswer(all)]).toEqual([true, model.nodes[model.nodeIx.get(many.id)].limit, null]);
+        // Fewer than were left (the plan says why), and a refusal.
+        expect(spokenAnswer({ ...all, acts: 1, capped: { by: 'mana', text: 'x' }, text: 'A ×1 of the 3 left (stopped: x)' })).toBe('A ×1 of the 3 left (stopped: x)');
+        const no = lines().find((l) => !l.placeholder && !l.canAct);
+        const refused = answer(no.id, 1);
+        expect([refused.ok, spokenAnswer(refused)]).toEqual([false, refused.text]);
+        expect(refused.text).toBeTruthy();
+        // The question about a route is a dialog of its own.
+        expect(spokenAnswer({ ok: false, text: 'x', dialog: {} })).toBe(null);
+    });
+
     it('with no world it is empty', () => {
         const runtime = new ActionNodesRuntime({});
         expect(actionNodesPanelModel({ runtime, view: nodeCardView({ runtime }), loopMode: false }).empty).toBe(true);
@@ -231,8 +250,8 @@ it('the simulated states had actions standing under others (the check above was 
 function mysteryOf(rules) { return Object.values(rules.preset_sidecars[P]).some((x) => x.playable_payload?.questions?.length); }
 
 /** What the click would answer, with nothing done: the queue refuses every entry, `actNow` / `moveNow` do nothing. */
-function dryRun(w, id) {
+function dryRun(w, id, opts) {
     const gs = w.deps.gameState();
     const runtime = Object.create(w.rt, { actNow: { value: () => ({ completed: true }) }, moveNow: { value: () => ({ completed: true }) } });
-    return performNode({ ...w.deps, runtime, gameState: () => Object.create(gs, { addCustomAction: { value: () => true } }) }, id);
+    return performNode({ ...w.deps, runtime, gameState: () => Object.create(gs, { addCustomAction: { value: () => true } }) }, id, opts);
 }

@@ -145,6 +145,14 @@ function openedText(card, after, notNow) {
     return out;
 }
 
+/**
+ * What the panel says after a press: a refusal, or fewer acts than were left ("perform all remaining", with the plan's
+ * reason). A full success says nothing, the line's count shows it; the route's question has its own dialog.
+ */
+export function spokenAnswer(r) {
+    return r.dialog || (r.ok && !r.capped) ? null : (r.text ?? null);
+}
+
 /** "Loop 2 · 11:00" (the clock only in a timed world). */
 export function loopTextOf(runtime) {
     const m = runtime.model;
@@ -447,8 +455,7 @@ export class ActionNodesPanel {
 
     _perform(id, times) {
         const r = performNode(deps(), id, { times, panelId: PANEL_ID });
-        // A plain success shows in the line's count; a refusal and "perform all remaining" are said; the route's question has its own dialog.
-        this.message = r.dialog || (r.ok && times === 1) ? null : (r.text ?? null);
+        this.message = spokenAnswer(r);
         this.render();
     }
 

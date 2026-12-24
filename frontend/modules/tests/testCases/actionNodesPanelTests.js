@@ -106,6 +106,7 @@ const treeAndButtons = (tc) => withPanel(tc, OMSI, async (ctx, model, here) => {
     lineOf(first.id).querySelector('.an-line__head').click();
     lineOf(first.id).querySelector('.an-line__perform-all').click();
     same(tc, '"Perform all remaining" fills the limit', Array(first.limit).fill(first.id), queuedActs());
+    tc.assertEqual('… and says nothing: the count shows it', '', root().querySelector('.an-message').textContent);
     await tc.pollForCondition(() => buttonOf(first.id).disabled, 'the button greys', 3000, 50);
     tc.assertEqual('at the limit at the end of the queue: grey, and the line is still open', true,
         buttonOf(first.id).disabled && shown(lineOf(first.id).querySelector('.an-line__body')));
