@@ -347,6 +347,7 @@ export const EXPRESSIBLE_PAYLOAD_FIELDS = Object.freeze({
     longestShortestPath: 'a loop-mode cost, derived',
     fogEnabled: 'a view flag',
     manaEnabled: 'a loop-mode flag',
+    loopModeMana: 'a loop-mode flag',
     arrival: 'which cell a visit starts on',
     consumableTiles: 'loop-mode pickups — not AP, and `step` never reads them',
     manaTiles: 'loop-mode pickups — not AP, and `step` never reads them',
