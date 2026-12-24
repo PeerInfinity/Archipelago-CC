@@ -80,7 +80,7 @@ Every move you make is an entry here: ↑ ↓ → ← for moves, ◌ for waits, 
 
 ### Edit this room
 
-- **Edit in Maze Lab ▸** opens the room you are playing in the [maze lab](procgenLab.md). Change it there and press **CLOSE**: the room in your game changes, and you go on from where you stand. The changes last until a world is loaded again. They don't change the world's logic, so a wall in the wrong place can cut off a check. A room made from a Seedling level is only shown; change it in the Seedling editor, or make a copy.
+- **Edit in Maze Lab ▸** opens the room you are playing in the [maze lab](procgenLab.md). Change it there and press **CLOSE**: the room in your game changes, and you go on from where you stand. The changes last until a world is loaded again. They don't change the world's logic, so a wall in the wrong place can cut off a check. Items you place are only drawn: walking over them gives you nothing. A check keeps its own item, and its lock if it had one, unless you put something else in its place; the panel then names the check. A room made from a Seedling level is only shown; change it in the Seedling editor, or make a copy.
 - The **Verifier** lists the room's exits and locations with what each one needs, and warns when one can't be reached from the room's entrance. It checks by itself when a change comes back from the lab, and when you press **Rerun**. In another room it is empty until you press **Rerun** there.
 
 ### Rules as data
