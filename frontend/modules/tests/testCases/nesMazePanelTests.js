@@ -71,6 +71,11 @@
  * Slice S21 (⚖ the maintainer 2026-12-21 5dddbe40, 2026-12-22 b8e6fefa):
  *   nes-maze-bot-plays — the Playback Bot walks to a check across a split level's border, out of an exit and back, in both
  *     views: the same moves and checks, each told once, and the same cells. Build ROM is off while it walks.
+ *
+ * Slice S23 (⚖ the maintainer 2026-12-23 "A: the whole world"):
+ *   nes-maze-seedling-world — view = nes builds the whole Seedling maze world in the browser (several data banks, several art
+ *     sets), it plays, and the app moves the player into a room of another bank and another art set: app, panel and console
+ *     agree, the screen has that room's own colours, and a press there takes a step.
  */
 import { registerTest } from '../testRegistry.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../../procgenCore/playbackEvents.js';
@@ -101,6 +106,7 @@ const AP3 = './presets/procgen_maze/AP_3/AP_3_rules.json';
 const AP1 = './presets/procgen_maze/AP_1/AP_1_rules.json';
 const META_TRIAL = './presets/meta_trial/AP_1/AP_1_rules.json';
 const SEEDLING_ATLAS = './presets/seedling_atlas_maze/AP_1/AP_1_rules.json';
+const SEEDLING_WORLD = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
 const TAPE = './modules/nesRom/tapes/procgen_maze__AP_3.sphere.tape.json';
 const PLAYING = 3;
 
@@ -1097,6 +1103,64 @@ async function ropeCut(tc) {
     return tc.getOverallResult();
 }
 
+/** A region of another bank and another art set than the start's, with a plain step from its own entrance: `{ name, at, key, to }`. */
+function roomElsewhere(rules, built) {
+    const t = unpackWorld(built.packed.bytes), nothing = new Uint8Array(256), startRoom = t.rooms[arrive(t, built.manifest.start_entrance).room - 1];
+    for (const [name, id] of built.packed.ids.regions) {
+        const room = t.rooms[id - 1], own = rules.preset_sidecars['1'][name]?.playable_payload?.entrance;
+        if (!own || room.bank === startRoom.bank || room.artSet === startRoom.artSet) continue;
+        for (let e = 1; e <= t.entranceCount; e++) {
+            if (t.entranceRoom[e] !== id) continue;
+            const from = arrive(t, e);
+            if (from.x !== own.x || from.y !== own.y) continue;
+            for (let dir = 0; dir < 4; dir++) {
+                const to = stepPacked(t, from, dir, nothing);
+                if (to && !to.exit && !to.cross && !to.loc && !to.opens.length && (to.x !== from.x || to.y !== from.y)) {
+                    return { name, at: `${own.x},${own.y}`, key: KEY_OF[dir], to: `${to.x},${to.y}`, room, startRoom };
+                }
+            }
+        }
+    }
+    return null;
+}
+
+async function seedlingWorld(tc) {
+    const { getGameStateSingleton } = await import('../../gameState/singleton.js');
+    const { moveToRegion } = await import('../../omsiSubstrateWrapper/test-helpers.js');
+    const gs = getGameStateSingleton();
+    await withView(tc, 'nes', async () => {
+        const rules = await loadFresh(tc, SEEDLING_WORLD, 'nes-maze-seedling-world');
+        const panel = await nesViewFor(tc, rules.game_name);
+        const { built } = panel?._nesView?.rom ?? {}, tables = built && unpackWorld(built.packed.bytes);
+        tc.reportCondition(`view = nes builds the whole Seedling maze world (${built?.packed.sizes.banks} data banks, ${tables?.art.sets.length} art sets)`,
+            built?.packed.sizes.banks > 1 && tables?.art.sets.length > 1);
+        if (!built) return;
+        const to = roomElsewhere(rules, built);
+        tc.reportCondition(`⛓ premise: a region in another bank and another art set (${to?.name}: ${to?.startRoom.bank} > ${to?.room.bank}, ${to?.startRoom.artSet} > ${to?.room.artSet})`, !!to);
+        const playing = await tc.pollForCondition(() => placeIn(panel) !== null, 'the ROM is PLAYING and takes input', 20000, 50);
+        tc.reportCondition(`it plays, in ${panel._nesView.session.region()}`, !!playing);
+        if (!to || !playing) return;
+        const loaded = romLoadsRoom(tc, panel, 'moved into that region');
+        moveToRegion(to.name, gs.getCurrentRegion());
+        if (!await loaded()) return;
+        const agreed = await tc.pollForCondition(() => gs.getCurrentRegion() === to.name && panel.currentRegionId === to.name
+            && panel._nesView?.session?.region() === to.name && placeIn(panel) === to.at, 'app, panel and console agree', 10000, 50);
+        tc.reportCondition(`app, panel and console are in ${to.name} at ${to.at} (${gs.getCurrentRegion()}, ${panel.currentRegionId}, ${panel._nesView?.session?.region()} ${placeIn(panel)})`, !!agreed);
+        if (!agreed) return;
+        const abgrOf = (nes) => { const c = NES_MASTER_RGB[nes & 0x3F]; return (0xFF000000 | ((c & 0xFF) << 16) | (c & 0xFF00) | (c >> 16)) >>> 0; };
+        const { sets } = tables.art, own = new Set([...sets[to.room.artSet].palettes, ...sets[to.room.artSet].armedPalettes].map(abgrOf));
+        const strange = () => {
+            const px = pixelsOf(panel._nesView), out = new Set();
+            for (let y = PICTURE.y0; y < PICTURE.y1; y++) for (let x = PICTURE.x0; x < PICTURE.x1; x++) if (!own.has(px[y * 256 + x])) out.add(px[y * 256 + x]);
+            return out.size;
+        };
+        const coloured = await tc.pollForCondition(() => strange() === 0, 'the picture has the colours of the room\'s art set', 5000, 50);
+        tc.reportCondition(`every colour on the screen is of that room's art set (${strange()} are not)`, !!coloured);
+        await walkKeys(tc, 'nes', 'a step in that room', [[to.key, to.to]]);
+    });
+    return tc.getOverallResult();
+}
+
 async function followsThePlayer(tc) {
     const { getGameStateSingleton } = await import('../../gameState/singleton.js');
     const { moveToRegion } = await import('../../omsiSubstrateWrapper/test-helpers.js');
@@ -1328,6 +1392,9 @@ const ROWS = [
     ['nes-maze-bot-plays', 'Maze NES view: the Playback Bot plays the ROM and ends as in the JS view', botPlays,
         'The same three goals in both views, on a small world made in memory: a check across a split level\'s border, an exit, and the exit back. Moves, '
         + 'checks, cells and AP state are the same, each told once; Build ROM is off while the bot walks and on again after.'],
+    ['nes-maze-seedling-world', 'Maze NES view: the whole Seedling world is one ROM and plays, also in a room of another bank', seedlingWorld,
+        'view = nes; loads seedling_playthrough_maze AP_1: the ROM is built in the browser and plays, the app moves the player into a room of another data '
+        + 'bank and art set, app, panel and console agree, the screen has that room\'s colours, and a press takes a step.'],
 ];
 for (const [id, name, testFunction, description] of ROWS) {
     registerTest({ id, name, description, testFunction, category: 'NES Maze view', enabled: false });

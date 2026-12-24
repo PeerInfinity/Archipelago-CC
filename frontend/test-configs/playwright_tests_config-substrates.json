@@ -1045,6 +1045,12 @@
             "_comment": "nes-maze-rom S21 (⚖ the maintainer 2026-12-21 5dddbe40, 2026-12-22 b8e6fefa): the Playback Bot walks to a check across a split level's border, out of an exit and back, in both views on a small world made in memory; moves, checks, cells and AP state are the same, and Build ROM is off while it walks. Rides `fast`."
         },
         {
+            "id": "nes-maze-seedling-world",
+            "enabled": true,
+            "category": "NES Maze view",
+            "_comment": "nes-maze-rom S23 (⚖ the maintainer 2026-12-23): the whole Seedling maze world in the NES view, built in the browser from the panel (several data banks and art sets). It plays, the app moves the player into a room of another bank and another art set, app, panel and console agree, and a press takes a step there. The region is found in the packed data. Rides `fast`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",
