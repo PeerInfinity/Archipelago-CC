@@ -81,7 +81,7 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
     const queue = loopMode ? (deps.loopState?.()?.getActionQueue?.() ?? []) : [];
     const here = gs?.getCurrentRegion?.() ?? null;
     const at = loopMode ? (gs.getLastRegionInPath?.() ?? here) : here;
-    const plan = planPerform(runtime.model, {
+    const plan = planPerform(runtime.toldModel?.() ?? runtime.model, {
         live: runtime.liveViewState(),
         queue,
         costs: runtime.liveCosts(),
@@ -95,7 +95,7 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
     // AN-EXITS-1: an action elsewhere is never gone to unasked — the route dialog asks first (or says there is no
     // way, or that the whole route cannot be paid for). Only Accept does the moves and the action.
     if (asksTheRoute(plan)) {
-        const dialog = routeDialogOf(runtime.model, { ...plan, nodeId: plan.nodeId ?? nodeId }, { amount: (n) => (runtime.formatAmount ? runtime.formatAmount(n) : String(n)) });
+        const dialog = routeDialogOf(runtime.toldModel?.() ?? runtime.model, { ...plan, nodeId: plan.nodeId ?? nodeId }, { amount: (n) => (runtime.formatAmount ? runtime.formatAmount(n) : String(n)) });
         const ask = deps.askRoute ?? showRouteDialog;
         const asked = done({ ...plan, ok: false, code: plan.ok ? 'route-asked' : plan.code, ...(plan.ok ? { text: dialog.lines[0] } : {}), dialog });
         if (plan.ok) {

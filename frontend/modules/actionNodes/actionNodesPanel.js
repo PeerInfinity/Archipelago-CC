@@ -85,7 +85,7 @@ export function actionNodesPanelModel({ payload, runtime, loopMode, price = null
         completedBefore: runtime.completedBefore().map((c) => ({ ...c, text: `${c.name} · loop ${c.loop}` })),
         // AN-TIME-3: what led to each of them (kept apart, so the list above stays the runtime's `completedBefore()`).
         loopRecords: Object.fromEntries(runtime.completedBefore()
-            .map((c) => [c.nodeId, loopRecordView(runtime.model, runtime.loopRecordOf?.(c.nodeId) ?? null, c.loop)])),
+            .map((c) => [c.nodeId, loopRecordView(runtime.toldModel?.() ?? runtime.model, runtime.loopRecordOf?.(c.nodeId) ?? null, c.loop)])),
     };
 }
 

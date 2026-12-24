@@ -97,6 +97,7 @@ export function routeOfPlan(model, start, plan, attempt, { startRegion, from = n
  * @param {(nodeId: string) => number} [context.regionXp]   raw region XP of a node
  * @param {number} [context.maxMana]       the loop's pool (default: the model's start mana with the items)
  * @param {string} context.startRegion
+ * @param {object} [context.toldModel]     the runtime model as a text may read it (`runtime.toldModel()`)
  * @param {{region: string, mana: number, state: object}} [context.continueFrom]  AN-3b: plan the REST of the running
  *   loop — from `state` (the runtime's live counts, stats and resources) with `mana` left, routed from `region` (the
  *   node the player stands on; no `Menu → start` hop). The Playback Bot's runner asks this when the state diverged
@@ -105,7 +106,7 @@ export function routeOfPlan(model, start, plan, attempt, { startRegion, from = n
  *   attempt: string|null, earns: string[]}}
  */
 export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocations = [], regionXp = () => 0,
-    maxMana, startRegion, continueFrom = null, known = [], unit = '', hiddenWindows = [] }) {
+    maxMana, startRegion, continueFrom = null, known = [], unit = '', hiddenWindows = [], toldModel = runtimeModel }) {
     const model = plannerModelOf(runtimeModel);
     // AN-TIME-2: the knowledge the runtime has learned rides in the item vector after the boons (`itemVectorOf`).
     const knownSet = new Set(known);
@@ -132,7 +133,8 @@ export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocat
         if (model.regioned) start.at = Number.isInteger(st.at) ? st.at : model.travelStart;
     }
     // AN-HOURS-1: `hiddenWindows` (node ids) changes only the texts — the wait labels and the reasoning lines.
-    const p = planLoop(model, { items, checked, xp, start, solved, hiddenWindows });
+    // AN-REVEAL-1: planned on the model the texts may read (`toldModel`: the same rules, a mystery's held names left out).
+    const p = planLoop(plannerModelOf(toldModel), { items, checked, xp, start, solved, hiddenWindows });
     const kind = p.kind;
     if (kind === PLAN_KINDS.DONE) return { ...p, kind, path: [], reason: 'the goal is done', key: 'done', lines: p.lines };
     // AN-MYST-2: nothing to perform; the goal question is the mystery page's. A wait, not a dead end: the loop runner
@@ -146,5 +148,5 @@ export function planLiveLoop({ model: runtimeModel, inventory = {}, checkedLocat
         startRegion, from: continueFrom?.region ?? null, costs: livePrices(model, xp), unit, hiddenWindows,
     });
     const reason = p.lines[0] ?? kind;
-    return { ...p, kind, path, reason, key: `${kind}:${p.earns.join('+') || p.attempt || p.plan.join('>')}`, lines: p.lines, prices: livePrices(model, xp) };
+    return { ...p, kind, path, reason, key: `${kind}:${(p.earnIds ?? []).map((id) => model.nodes[model.nodeIx.get(id)].name).join('+') || p.attempt || p.plan.join('>')}`, lines: p.lines, prices: livePrices(model, xp) };
 }
