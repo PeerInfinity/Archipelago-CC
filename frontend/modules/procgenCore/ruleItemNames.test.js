@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
-    ITEM_LIST_KEYS, ITEM_NAME_KEYS, TYPED_ITEM_CHECK,
+    ITEM_LIST_KEYS, ITEM_MAP_KEYS, ITEM_NAME_KEYS, TYPED_ITEM_CHECK,
     itemNamesInDocument, itemNamesInRule, itemReferencesInDocument, undefinedRuleItems,
 } from './ruleItemNames.js';
 import { validateRules } from '../apworldEditor/rulesUtils.js';
@@ -35,6 +35,12 @@ describe('itemNamesInRule — one rule', () => {
         expect(itemNamesInRule({ rule: 'HasAll', args: { item_names: ['C', 'D'] } })).toEqual(['C', 'D']);
         expect(itemNamesInRule({ rule: 'HasFromListUnique', args: { items: ['E'], count: 1 } })).toEqual(['E']);
         expect(itemNamesInRule({ type: TYPED_ITEM_CHECK, item: 'F' })).toEqual(['F']);
+    });
+
+    it('reads the KEYS of a count map, under item_counts / items', () => {
+        expect(itemNamesInRule({ rule: 'HasAllCounts', args: { item_counts: { A: 2, B: 1 } } })).toEqual(['A', 'B']);
+        expect(itemNamesInRule({ rule: 'HasAnyCount', args: { items: { C: 3 } } })).toEqual(['C']);
+        expect(itemNamesInRule({ rule: 'HasAnyCount', args: { item_counts: {} } })).toEqual([]);
     });
 
     it('an item that is an EXPRESSION names nothing literally; nothing, null, True_ → []', () => {
@@ -119,6 +125,10 @@ describe('the corpus — every committed document, every player', () => {
                 const names = typeof v === 'string' ? [v] : (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
                 if (names.length) out.push({ shape: `${rule.rule}.${key}`, names, node: rule });
             }
+            for (const key of ITEM_MAP_KEYS) {
+                const v = rule.args[key];
+                if (v && typeof v === 'object' && !Array.isArray(v)) out.push({ shape: `${rule.rule}.${key}{}`, names: Object.keys(v), node: rule });
+            }
         }
         if (rule.type === TYPED_ITEM_CHECK && typeof rule.item === 'string') {
             out.push({ shape: `type:${TYPED_ITEM_CHECK}.item`, names: [rule.item], node: rule });
@@ -155,7 +165,8 @@ describe('the corpus — every committed document, every player', () => {
         // re-recorded BY the writer, its 15 exits read `.item_names` like the
         // source's. The walker still reads `.items` (the unit row above) — the
         // CORPUS no longer carries it, and this count says so.
-        expect([...shapes.keys()].sort()).toHaveLength(10);
+        // ⛓ 12 since the count maps are read (HasAllCounts, HasAnyCount .item_counts).
+        expect([...shapes.keys()].sort()).toHaveLength(12);
     });
 
     it('⛓ the verdict agrees: every `unknown item` validateRules raises on a committed document is one undefinedRuleItems names', () => {

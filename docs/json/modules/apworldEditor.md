@@ -282,12 +282,22 @@ changes WHEN it runs, never what it reports.
 children, and every rule-valued slot under `args` / `kwargs` (a `Conditional`'s
 branches, a `Not`'s condition, a helper call's arguments), recognised by shape —
 and on each node the item names by ARG (`ruleItemNames.ownItemNames`: `item_name`
-/ `item`, `item_names` / `items`), not by a list of rule kinds. So its
+/ `item`, `item_names` / `items`, and the KEYS of a count map, `item_counts` /
+`items`: `HasAllCounts`, `HasAnyCount`), not by a list of rule kinds. So its
 `unknown item` names equal `undefinedRuleItems`' on every committed document.
 Before T1 it read children and a `Compare`'s operands only, and five kinds; the
 widening moved exactly one committed document — terraria, +16 issues, four NPC
 names under a `HasFromListUnique` the source never defines
 (`procgenCore/ruleTreeSlots.test.js` pins the list).
+
+The goal (`completion_condition`) is read at any depth by the same keys the rename
+changes (`RULE_NAME_ARGS`; the exporter's typed `item_check` / `count_check`
+included). `rename-item` changes every such reference in the rules and the goal. If
+a count map already asks for the new name (one nothing defines), the two entries
+become one: the higher count for `HasAllCounts`, the lower for `HasAnyCount`; the
+rename is refused when one of the two counts isn't a plain number. ⚠ Neither reads a
+name inside a constant (a `state_method`'s or a helper's argument, e.g. the goals of
+bumpstik, checksfinder, meritous and terraria): nothing marks it as an item's.
 
 Measured on stardew (209 regions, 1,073 items): `_renderChrome` **2.2–4.0 ms →
 0.3–0.7 ms**. See the correction under the Map tab for why that is milliseconds
