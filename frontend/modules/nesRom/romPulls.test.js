@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { isObstacleCleared } from '../shared/procgen/library.js';
 import { worldOfRegion } from '../../../scripts/nesrom/jsReference.mjs';
 import { MB } from './apnesHost.js';
+import { roomRecordAt } from './dataFormat.js';
 import { stepPacked } from './packedStepper.js';
 import { parseCssColour, quantise } from './chr.js';
 import { COLORS } from '../mazeRoom/mazeRoomRender.js';
@@ -170,15 +171,16 @@ describe('the armed state and the look follow the state back', () => {
 describe('a ROM whose pull table has one wrong byte is caught', () => {
     const at = {
         'the trap\'s gate': (d, u, tb) => [tb + 4, 1],
-        'a cell of the disc': (d, u, tb) => { const c = u(tb); return [u(tb + 6) + (c >> 3), 0xFF]; },
-        'a passing step': (d, u, tb) => [u(tb + 10) + 3, 0x0F],
-        'a cell of the range': (d, u, tb) => [u(tb + 8) + ((u(tb) - 4) >> 3), 0xFF],
+        'a cell of the disc': (d, u, tb, to) => { const c = u(tb); return [to(tb + 6) + (c >> 3), 0xFF]; },
+        'a passing step': (d, u, tb, to) => [to(tb + 10) + 3, 0x0F],
+        'a cell of the range': (d, u, tb, to) => [to(tb + 8) + ((u(tb) - 4) >> 3), 0xFF],
         'the cell a reel lands on': (d, u, tb) => [tb + 2, 1],
     };
     for (const [name, where] of Object.entries(at)) {
         it(name, () => {
             const good = pullRig(FIX.pass), world = good.world, d = world.built.packed.bytes, u = (o) => d[o] | (d[o + 1] << 8);
-            const [o, bits] = where(d, u, u(u(0x46) + 3) + 1);
+            const room = roomRecordAt(d, good.t.rooms.findIndex((r) => r.pulls.length) + 1);
+            const [o, bits] = where(d, u, room.table(room.at + 26) + 1, room.table);
             const rom = Uint8Array.from(world.rom);
             const slot = Buffer.from(rom).indexOf(Buffer.from(d.subarray(0, 64)));
             expect(slot).toBeGreaterThan(0);

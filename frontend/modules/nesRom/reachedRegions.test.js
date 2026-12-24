@@ -11,6 +11,7 @@ import { MAX_TESTS, MAX_WORK, createReachedRegions, namesRegion } from './reache
 import { and, has, or, reached, realState, regionRules, seeded, twoWaysRules } from './reachedWorld.testkit.js';
 import { MAX_STACK, compileRule, evalBytecode } from './ruleBytecode.js';
 import { packWorld } from './packWorld.js';
+import { DATA_BANK_BYTES } from './dataFormat.js';
 import { readMazeRules } from './worldInput.js';
 
 /** Every region of the document, asked over `sets`: how the written rule's bytecode and the state manager answer. */
@@ -212,8 +213,9 @@ describe('too big', () => {
         expect(performance.now() - t).toBeLessThan(1000);
         expect(() => createReachedRegions(rules).writeOut(reached('R3'), 'lock')).not.toThrow();
     });
-    it('a lock with more item tests than the data slot holds', () => {
-        expect(4 * MAX_TESTS).toBe(Number(loadEngineRelease().layout.data_slot.max_size));
+    it('a lock with more item tests than a data bank holds', () => {
+        const slot = loadEngineRelease().layout.data_slot;
+        expect([4 * MAX_TESTS, 4 * MAX_TESTS * slot.banks]).toEqual([DATA_BANK_BYTES, Number(slot.max_size)]);
         const items = Array.from({ length: 70 }, (_, i) => `K${i}`), pairs = items.flatMap((a, i) => items.slice(i + 1).map((b) => [a, b]));
         const world = (n) => regionRules({ Menu: pairs.slice(0, n).map(([a, b], i) => ['A', and(has(a), has(b, 1 + (i % 200)))]), A: [] }, { items });
         expect(() => writeOut(world(20), reached('A'))).not.toThrow();
