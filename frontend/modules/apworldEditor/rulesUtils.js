@@ -36,7 +36,7 @@ import {
   walkRulesGraph,
   walkRuleTrees,
 } from '../procgenCore/rulesGraph.js';
-import { ownItemNames, ITEM_NAME_KEYS, ITEM_LIST_KEYS } from '../procgenCore/ruleItemNames.js';
+import { ownItemNames, ITEM_NAME_KEYS, ITEM_LIST_KEYS, ITEM_MAP_KEYS } from '../procgenCore/ruleItemNames.js';
 
 export function cloneFullRulesDoc(rulesDoc) {
   return JSON.parse(JSON.stringify(rulesDoc));
@@ -60,15 +60,16 @@ export const walkRules = walkRuleTrees;
 
 /**
  * ⛓ The keys whose string value names an item / region / location: `one` holds
- * one name, `many` a list. Rule Builder nodes carry them under `args`; the
+ * one name, `many` a list, `map` an object whose KEYS are the names
+ * (`HasAllCounts` / `HasAnyCount`: `{name: count}`; Rule Builder nodes only). Rule Builder nodes carry them under `args`; the
  * exporter's typed nodes (`item_check.item`, `region_check.region`, …) carry
  * them on the node. Items share `ruleItemNames`' keys, so the validator, the
  * referenced-items reader and the rename cascade agree.
  */
 export const RULE_NAME_ARGS = Object.freeze({
-  item: Object.freeze({ one: ITEM_NAME_KEYS, many: ITEM_LIST_KEYS }),
-  region: Object.freeze({ one: Object.freeze(['region_name', 'region']), many: Object.freeze([]) }),
-  location: Object.freeze({ one: Object.freeze(['location_name', 'location']), many: Object.freeze([]) }),
+  item: Object.freeze({ one: ITEM_NAME_KEYS, many: ITEM_LIST_KEYS, map: ITEM_MAP_KEYS }),
+  region: Object.freeze({ one: Object.freeze(['region_name', 'region']), many: Object.freeze([]), map: Object.freeze([]) }),
+  location: Object.freeze({ one: Object.freeze(['location_name', 'location']), many: Object.freeze([]), map: Object.freeze([]) }),
 });
 
 const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -90,9 +91,46 @@ export function ownRuleNames(node, kind) {
     if (keys.one.includes(key) && typeof value === 'string' && value) out.push(value);
     else if (keys.many.includes(key) && Array.isArray(value)) {
       for (const name of value) if (typeof name === 'string' && name) out.push(name);
+    } else if (typeof node.rule === 'string' && keys.map.includes(key) && isPlainObject(value)) {
+      for (const name of Object.keys(value)) if (name) out.push(name);
     }
   }
   return out;
+}
+
+/** ⛓ What one entry must ask for so that it means what two entries of the same item meant: ALL of the counts is the
+ *  higher one, ANY of them the lower. */
+const MERGED_COUNT = Object.freeze({ HasAllCounts: Math.max, HasAnyCount: Math.min });
+
+/**
+ * A count map with `oldName`'s key renamed, the keys in their order. If the map already asks for `newName`, the two
+ * entries become one (at the first one's place) and the rule keeps its meaning (`MERGED_COUNT`).
+ */
+function renameCountKey(map, ruleKind, oldName, newName) {
+  const out = {};
+  for (const [name, count] of Object.entries(map)) {
+    const key = name === oldName ? newName : name;
+    out[key] = Object.hasOwn(out, key) ? MERGED_COUNT[ruleKind](out[key], count) : count;
+  }
+  return out;
+}
+
+/** Renames `oldName` in the maps `node` holds itself (a Rule Builder node; not its children). */
+function renameOwnMapKeys(node, kind, oldName, newName) {
+  if (typeof node.rule !== 'string' || !isPlainObject(node.args)) return;
+  for (const key of RULE_NAME_ARGS[kind].map) {
+    const map = node.args[key];
+    if (isPlainObject(map) && Object.hasOwn(map, oldName)) {
+      node.args[key] = renameCountKey(map, node.rule, oldName, newName);
+    }
+  }
+}
+
+/** Every plain object in `rule`, itself included. */
+function eachNode(rule, visit) {
+  if (!rule || typeof rule !== 'object') return;
+  if (!Array.isArray(rule)) visit(rule);
+  for (const value of Object.values(rule)) eachNode(value, visit);
 }
 
 /** Renames `kind` references in `node` and everything nested in it. */
@@ -111,6 +149,7 @@ function renameNamesDeep(node, kind, oldName, newName) {
         holder[key] = value.map((name) => (name === oldName ? newName : name));
       }
     }
+    renameOwnMapKeys(node, kind, oldName, newName);
   }
   for (const value of Object.values(node)) {
     if (value && typeof value === 'object') renameNamesDeep(value, kind, oldName, newName);
@@ -129,6 +168,32 @@ function renameInRules(rulesDoc, playerId, kind, oldName, newName) {
 /** Update every item reference in access rules (by arg; see RULE_NAME_ARGS). Mutates in place. */
 export function renameItemInRules(rulesDoc, playerId, oldName, newName) {
   renameInRules(rulesDoc, playerId, 'item', oldName, newName);
+}
+
+/** Update every item reference in the goal, at any depth (by arg; see RULE_NAME_ARGS). Mutates in place. */
+export function renameItemInGoal(rulesDoc, playerId, oldName, newName) {
+  if (!oldName || !newName || oldName === newName) return;
+  renameNamesDeep(rulesDoc.game_info?.[playerId]?.completion_condition, 'item', oldName, newName);
+}
+
+/**
+ * Whether some rule (or the goal) asks for BOTH names in one count map and the two entries can't become one: a count
+ * that isn't a plain number (Python writes a count that depends on an option as `{resolver: …}`) has no higher or
+ * lower. The rename is refused then.
+ */
+export function hasUnmergeableCounts(rulesDoc, playerId, oldName, newName) {
+  let found = false;
+  const look = (node) => {
+    if (typeof node.rule !== 'string' || !isPlainObject(node.args)) return;
+    for (const key of ITEM_MAP_KEYS) {
+      const map = node.args[key];
+      if (!isPlainObject(map) || !Object.hasOwn(map, oldName) || !Object.hasOwn(map, newName)) continue;
+      if (!MERGED_COUNT[node.rule] || typeof map[oldName] !== 'number' || typeof map[newName] !== 'number') found = true;
+    }
+  };
+  walkRules(rulesDoc, playerId, (node) => eachNode(node, look));
+  eachNode(rulesDoc.game_info?.[playerId]?.completion_condition, look);
+  return found;
 }
 
 /** Update every region reference in access rules (by arg; see RULE_NAME_ARGS). */
@@ -203,16 +268,20 @@ export function validateRules(rulesDoc, playerId) {
 
   // Completion condition
   const cc = rulesDoc.game_info?.[playerId]?.completion_condition;
-  if (cc && cc.type === 'item_check') {
-    if (!cc.item) {
+  if (cc && cc.type === 'item_check' && !cc.item) {
+    issues.push({
+      severity: 'error', tab: 'meta',
+      message: 'Victory condition (item_check) has no item set.',
+    });
+  }
+  // ⛓ Every item it asks for, at any depth, by the same keys the rename changes (`RULE_NAME_ARGS`).
+  const goalNames = new Set();
+  eachNode(cc, (node) => { for (const name of ownRuleNames(node, 'item')) goalNames.add(name); });
+  for (const name of goalNames) {
+    if (!itemNames.has(name)) {
       issues.push({
         severity: 'error', tab: 'meta',
-        message: 'Victory condition (item_check) has no item set.',
-      });
-    } else if (!itemNames.has(cc.item)) {
-      issues.push({
-        severity: 'error', tab: 'meta',
-        message: `Victory condition references unknown item "${cc.item}".`,
+        message: `Victory condition references unknown item "${name}".`,
       });
     }
   }
@@ -222,7 +291,7 @@ export function validateRules(rulesDoc, playerId) {
     if (!node || !node.rule) return;
     const where = formatContext(ctx);
     // ⛓ T1: the item names are read by ARG (`ownItemNames` — `item_name`/`item`,
-    //   `item_names`/`items`), not by a list of rule kinds: the kind list missed
+    //   `item_names`/`items`, the keys of an `item_counts`/`items` map), not by a list of rule kinds: the kind list missed
     //   `HasFromListUnique` (terraria's `Traveling Merchant`), and every kind
     //   nobody listed. The walker reaches every rule-valued slot (`ruleTreeSlots`).
     for (const name of ownItemNames(node)) {
