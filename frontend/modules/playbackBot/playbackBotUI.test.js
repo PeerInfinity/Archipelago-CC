@@ -69,6 +69,7 @@ import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { regionScopeOf, routeCollectionRows, routeEventsBefore, routeEventsPlan, scopeReads } from './routeEvents.js';
 import { gameStateEventsOf } from '../procgenCore/eventRoute.js';
+import { setNameGate } from '../discovery/nameGate.js';
 
 const SAMPLE_SPHERE_DATA = [
     { sphereIndex: 0, fractionalIndex: 0, locations: [], accessibleRegions: ['Menu'], accessibleLocations: ['Free Loc'] },
@@ -1287,6 +1288,35 @@ describe('PlaybackBotUI — an unresolvable walkTo is a NAMED failure, not a sta
             + 'the JS runtime\'s walk failed: not reached within 1800 ticks');
         bot.onWalkFailed({});
         expect(bot.getStatus()).toContain('not reached within 1800 ticks');
+    });
+
+    it('AN-REVEAL-1: a place the world keeps back is not named: a failed walk, a walk asked for, a route that is none', async () => {
+        const bot = new PlaybackBotUI({
+            getSphereData: () => sphereData,
+            getStaticData: () => staticData,
+            getActiveController: () => makeFakeController(),
+            pathFinder: { findPathWithExits: () => null },
+        });
+        bot.onRegionMove({ targetRegion: 'region_a' });
+        const held = new Set(['Loc A', 'region_b']);
+        setNameGate({ isOn: () => true, holdsRegion: (r) => held.has(r), holdsLocation: (l) => held.has(l), holdsExit: () => false, itemText: (i) => i });
+        try {
+            bot.onWalkFailed({ target: { kind: 'location', name: 'Loc A' }, reason: 'no way to Loc A' });
+            expect(bot.getStatus()).toBe('error: region_a: the bot cannot walk to location "???" — no way to ???');
+            bot.walkToLocation('Loc A');
+            await Promise.resolve();
+            expect(bot.getStatus()).toBe('walking to "???"');
+            Object.assign(bot, { _element: {}, _targetEl: { textContent: '' } });
+            bot._render();
+            expect(bot._targetEl.textContent).toBe('Target: region_a:location:???');
+            expect(bot._lastPublishedTarget).toBe('region_a:location:Loc A');
+            Object.assign(bot, { _element: null, _targetEl: null });
+            bot.walkToTile('region_b', 1, 2);
+            await new Promise((done) => { setTimeout(done, 0); });
+            expect(bot.getStatus()).toBe('error: no path from region_a to ???');
+        } finally { setNameGate(null); }
+        bot.onWalkFailed({ target: { kind: 'location', name: 'Loc A' }, reason: 'no way to Loc A' });
+        expect(bot.getStatus()).toBe('error: region_a: the bot cannot walk to location "Loc A" — no way to Loc A');
     });
 
     it('sdc-maze-cover-input: the Maze Room\'s rules-pending refusal shows as the named error status', () => {

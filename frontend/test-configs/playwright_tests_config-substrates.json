@@ -4085,6 +4085,11 @@
             "category": "Mystery mode"
         },
         {
+            "id": "mystery-mode-held-names",
+            "enabled": true,
+            "category": "Mystery mode"
+        },
+        {
             "id": "mystery-mode-question-loop-mode",
             "enabled": true,
             "category": "Mystery mode"

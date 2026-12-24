@@ -4,6 +4,7 @@ import discoveryStateSingleton from '../discovery/singleton.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { analyzeQueue } from '../shared/queueAnalysis.js';
+import { toldAnalysis } from '../loopStats/toldAnalysis.js';
 import { DEFAULT_REGION_COST, DEFAULT_LOCATION_COST } from '../shared/procgen/loopCostDefaults.js';
 import { getCostDataManager } from './index.js';
 import { resolveQueueBlocks } from './blockIdentity.js';
@@ -95,7 +96,7 @@ export class LoopRenderer {
     const useLoopColorblind = this.displaySettings.getColorblindMode();
 
     // Run queue analysis for predicted costs/remaining mana
-    const analysis = analyzeQueue(actionQueue, loopState, gs);
+    const analysis = toldAnalysis(analyzeQueue(actionQueue, loopState, gs), actionQueue);
     this._lastAnalysis = analysis;
 
     // Group actions per visit (one block per region+instance pair).

@@ -45,6 +45,7 @@ import { NODE_STATES } from './nodeStates.js';
 import { formatClock, poolAmountOf, poolNameOf, unitAmountOf } from './actionModel.js';
 import { prefixLines } from './loopRecord.js';
 import { NOT_NOW, SHOWN } from './knownHours.js';
+import { needKindText } from './mysteryNames.js';
 
 /** The "completed before" marker's text (AN-TIME-2, ⚖ the maintainer's Q6: a tag naming the loop, not a grey card). */
 export const completedBeforeText = (loop) => `completed before · loop ${loop}`;
@@ -166,11 +167,12 @@ export function cardVisibility(model, nodeId, isDiscovered) {
  * @returns {object|null} null: not drawn
  */
 export function nodeCardModel({ payload, state, visibility = 'shown', checked = false, message = null, model = null,
-    completedBefore = null, loopRecord = null, recordOpen = false, level = null, hidden = SHOWN }) {
+    completedBefore = null, loopRecord = null, recordOpen = false, level = null, hidden = SHOWN, needKind = null }) {
     if (!payload || !state || visibility === 'hidden') return null;
     const nodeId = payload.node_id;
     if (visibility === 'placeholder' || state.state === NODE_STATES.UNDISCOVERED) {
-        return { nodeId, placeholder: true, state: NODE_STATES.UNDISCOVERED, title: PLACEHOLDER_TEXT };
+        // AN-REVEAL-1: in a mystery, the kind of thing missing (never which one).
+        return { nodeId, placeholder: true, state: NODE_STATES.UNDISCOVERED, title: [PLACEHOLDER_TEXT, needKindText(needKind)].filter(Boolean).join(' ') };
     }
     const isStart = payload.kind === 'start';
     // AN-EXITS-1: an exit node — a move: its label, its cost; no count, window, needs or gives.
@@ -433,6 +435,7 @@ export function createNodeCardProvider({ getView, getStamp = () => null, documen
             recordOpen: openRecords.has(nodeId),
             level: v.level?.(nodeId) ?? null,
             hidden: v.hidden?.(nodeId) ?? SHOWN,
+            needKind: v.needKind?.(nodeId) ?? null,
         });
     };
     const toggleRecord = (nodeId) => {

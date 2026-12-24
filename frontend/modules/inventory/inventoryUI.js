@@ -2,6 +2,7 @@ import { stateManagerProxySingleton as stateManager } from '../stateManager/inde
 import messageHandler from '../client/core/messageHandler.js';
 import { getDispatcher, getModuleEventBus } from './index.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
+import { toldItemText } from '../discovery/nameGate.js';
 
 
 // Helper function for logging with fallback
@@ -151,6 +152,7 @@ export class InventoryUI {
 
     const groupedContainer = this.groupedContainer;
     const flatContainer = this.flatContainer;
+    this.eventButtons = [];
     groupedContainer.innerHTML = '';
     flatContainer.innerHTML = '';
     const flatGroup = document.createElement('div');
@@ -214,6 +216,7 @@ export class InventoryUI {
     });
 
     this.attachItemEventListeners();
+    this.tellEventNames();
     this.updateDisplay();
   }
 
@@ -240,6 +243,20 @@ export class InventoryUI {
     });
     itemContainer.appendChild(button);
     container.appendChild(itemContainer);
+    if (itemData.event) (this.eventButtons ??= []).push({ button, name, shown: button.textContent });
+  }
+
+  /**
+   * AN-REVEAL-1: an EVENT item a world keeps back (discovery/nameGate.js) is listed without its name until the world
+   * lets it show. Each line stays, found by `data-item`; only its text and title change.
+   */
+  tellEventNames() {
+    for (const { button, name, shown } of this.eventButtons ?? []) {
+      const told = toldItemText(name);
+      const text = told === name ? shown : told;
+      button.title = told;
+      if (button.textContent !== text) button.textContent = text;
+    }
   }
 
   updateDisplay() {
@@ -480,6 +497,7 @@ export class InventoryUI {
     subscribe('stateManager:rulesLoaded', this._handleRulesLoaded);
     // The waiting state (sdc-waiting-screen-2 (f)): re-render when this slot's rules start or stop pending.
     for (const eventName of RULES_PENDING_EVENTS) subscribe(eventName, () => this.updateDisplay());
+    for (const eventName of ['discovery:changed', 'discovery:settingsChanged']) subscribe(eventName, this.tellEventNames);
 
     // Subscribe to settings changes
     subscribe('settings:changed', async ({ key, value }) => {

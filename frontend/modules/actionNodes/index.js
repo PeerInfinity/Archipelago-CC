@@ -33,6 +33,7 @@ import { wireNodeCardOverlay } from './nodeCardOverlay.js';
 import { syncClickAction, lastPerformResult } from './nodeClickAction.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { getDiscoverySettings } from '../discovery/index.js';
+import { setNameGate } from '../discovery/nameGate.js';
 import {
     ActionNodesPanel, ACTION_NODES_PANEL_COMPONENT_TYPE, setActionNodesPerformDeps,
 } from './actionNodesPanel.js';
@@ -100,6 +101,13 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
         collectEvent: (locationName) => stateManagerProxySingleton.checkLocation(locationName, true, true),
         historyStore: createHistoryStore(),
         revealExits: (regionName, exitNames) => initializationApi.getModuleFunction?.('discovery', 'revealExits')?.(regionName, exitNames),
+        // AN-REVEAL-1: a mystery keeps names back (mysteryNames.js) through discovery's name gate.
+        refreshReveals: () => initializationApi.getModuleFunction?.('discovery', 'refreshReveals')?.(),
+        discoveryOn: () => getDiscoverySettings()?.enableDiscoveryMode === true,
+        setNameGate: (gate) => {
+            setNameGate(gate);
+            if (gate) initializationApi.getModuleFunction?.('discovery', 'startAfresh')?.();
+        },
         fireReset: () => fireLoopResetTeleport({
             sourceRegion: gs()?.getCurrentRegion?.() ?? null,
             dispatcher,

@@ -1607,15 +1607,16 @@ async function sameMondayClock(tc) {
         tc.assertEqual('the pool is the graph\'s loop.mana (the day), not the default', day, gs().getMaxMana());
         tc.assertEqual('the pool is full at the loop\'s start', day, gs().getCurrentMana());
         tc.assertEqual('the Time line at the loop\'s start', line(0), timeLine());
-        // The item gate: a visit whose paper is not held is refused by the start gate, naming the paper's stat. One hop
+        // The item gate: a visit whose paper is not held is refused by the start gate, which says a
+        // paper is missing and not which (AN-REVEAL-1; the preset has discovery mode on). One hop
         // from the start, so no same-day `after` refuses it first.
         const [gatedId, gatedPayload] = Object.entries(payloads).find(([id, p]) => p.kind === 'check'
             && Object.keys(p.requires?.stats ?? {}).length && hopsBetween(payloads, block.start, id).length === 1);
         const statName = block.stats[Object.keys(gatedPayload.requires.stats)[0]].name;
         const g = runtime().gate({ type: 'customAction', actionName: 'act', sourceRegion: gatedId, params: { nodeId: gatedId } });
         tc.log(`gate ${gatedId}: ${JSON.stringify(g)}`);
-        tc.assertEqual(`the gate refuses ${gatedPayload.name}, naming "${statName}"`, true,
-            g.ok === false && (g.reason ?? '').includes(statName));
+        tc.assertEqual('the gate refuses a visit whose paper is not held: "needs a paper", the paper not named', true,
+            g.ok === false && g.reason === 'needs a paper' && !g.reason.includes(statName));
         // One visit from the start: the clock moves by its time and the pool pays it (no region-XP discount).
         const [visitId, visit] = Object.entries(payloads).find(([id, p]) => p.kind === 'check'
             && !Object.keys(p.requires?.stats ?? {}).length && hopsBetween(payloads, block.start, id).length === 1);
@@ -1679,7 +1680,7 @@ const ROWS = [
     ['an-time-loop-record', 'ActionNodes time: what led to a completion, in its first and its latest loop',
         'AN-TIME-3 over the harbour fixture: loop 1 performs A then B (after a wait), loop 2 B again; B\'s first record is loop 1\'s [A, wait, B] and its latest loop 2\'s [wait, B] (pure == live against the planned queue); the card\'s tag opens a height-capped box listing both, the same as the panel\'s; a reload keeps the record; a v1 save loads (its set, no records) and is left untouched.', loopRecordRow],
     ['an-same-monday-clock', 'ActionNodes time: The Same Monday preset loads with its day as the pool and the clock line',
-        'AN-TIME-4: loads the committed timed preset: the pool is the graph\'s loop.mana (3 h, not 100), the Resources Time line reads the clock at the start, the start gate refuses a visit whose paper is not held (naming it), and one visit moves the clock and the pool by its time.', sameMondayClock],
+        'AN-TIME-4: loads the committed timed preset: the pool is the graph\'s loop.mana (3 h, not 100), the Resources Time line reads the clock at the start, the start gate refuses a visit whose paper is not held ("needs a paper", not which), and one visit moves the clock and the pool by its time.', sameMondayClock],
 ];
 
 for (const [id, name, description, testFunction] of ROWS) {

@@ -417,15 +417,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   497 → 498  visit-to-the-line1 (2026-12-23): loop-recording.md § The Record flow → § Level blocks (same-doc 54 → 55)
          *   498 → 500  fidelity ROCKLEAVE (2026-12-23): README.md's row and seedling-bot.md's paragraph → seedling-original-game-bugs.md
          *   500 → 502  an-subregions1 (2026-12-23): action-nodes.md § Regions and exits and substrate-registry.md's `oneBlockPerDisplayRegion` → loop-recording.md § Subregions (doc 377 → 379)
+         *   502 → 503  an-reveal1 (2026-12-23): action-nodes.md → its own § Names a mystery keeps back (same-doc 55 → 56)
          */
         expect(by).toEqual({
-            'same-doc': 55,
+            'same-doc': 56,
             doc: 379,
             external: 24,
             repo: 44,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(502);
+        expect(CORPUS.length).toBe(503);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
