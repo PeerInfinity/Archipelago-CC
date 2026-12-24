@@ -302,13 +302,34 @@ A tile-level action queue with an icon-row UI, built on the shared `ActionQueue`
 
 **A refused entry stops the replay.** It is marked `FAILED` with the reason; the replayer stops in the room, its unplayed rest leaves the list, and the loops block is the player's for that visit ([Loop Recording](./loop-recording.md#the-playback-flow)). A refusal already in the recording (a wall bumped while recording) is stored as `params.refused` and replays as a completion, because it consumed a turn that hazard timing depends on. A `cross` stored that way, and any entry stored with `params.exitRefused` (the gate refused the exit it leads onto), stays refused for every reader, with or without a gate, and passes no turn.
 
+**The hazards stand at their start on arrival,** whatever the way in: a key, a walk, the Bot, a recording, a click on an exit, a new loop. The step that leaves a room is the last turn of that room and no turn of the next (⚖ the maintainer 2026-12-23), so a recording fits every later visit. The hazard rule and the generator's check start there too.
+
+**A hazard trap is part of the recording.** The entry at which a moving hazard traps the player stays in the list, marked `params.trapped` (beside `refused` when it was both); a trap by hand drops only what was still pending. A replay never stops at a trap, nor where a recorded one does not happen (⚖ the maintainer 2026-12-23): it goes on with its next entry. The mark says what happened when the entry last ran. Only `deriveRequires` reads it, to follow the walk back to the arrival; without it a recording can ask for an item its walk did not need. A recording made before the mark lacks the key and does not replay right.
+
 **An exit the loop-mode gate refuses changes nothing** (⚖ the maintainer 2026-12-16 "Yes, exits too"; slice tile-refused-exits). In loop mode the panel and the visualizer ask the gate about an exit before the step that takes it is adopted or told, with the very `user:regionMove` they would publish (`_exitMoveData`, `_exitGate`). Refused: the cell, the facing, the turn, the hazards, the blocks, the latches, the openings, the mana and consumable tiles and the checks are as before, and the visit recording stays open. When one step crosses into a region and lands on an exit (⚖ the maintainer 2026-12-17 "Fix both"), the crossing is told first, because the answer is about the region behind it. If the exit is then refused, the player is in the new region, one step before the exit. The exit is asked about once per press, and nothing presses again by itself. With both accepted, the order in loop mode is crossing, opening, check, exit; with loop mode off it is opening, check, crossing, exit, and nothing is asked. The loop queue's own walks and replays are never refused.
 
 Two rare cases differ (⚖ the maintainer 2026-12-17: whatever is simplest). When the step onto an exit uses up the mana, the loop resets as on any other step. When a Bot block's action is the check on an exit cell, the check counts; if the exit is then refused, the walker stays on that cell and stops, with the reason in its log.
 
 **Recording for loops.** The maze is the reference fine-grained substrate for loop recording: its visit recorder captures the whole visit as one `move` / `wait` / `locationCheck` stream (format `actionQueue/1`), the step onto the exit included, stashes it for loops (`takeLastRecording`), and replays it; the last step leaves the room. Steps the maze takes by itself (Explore, the play button, a Playback Bot walk) are written into the action list as done (`_noteWalkedStep`), an inner line of a level as a `cross`, so the recording holds them like key presses. A room left by such a walk is saved like one left by hand. Recordings also carry `worldDigest` / `requires` preconditions ([The Maze Lab Page](./maze-lab.md#recording-preconditions)). See [Loop Recording and Block Modes](./loop-recording.md).
 
-**Loop delegation.** On a `manaEnabled` region a Bot-mode block hands the current action to the panel (`loops:substrateActionBegan`), which walks it tile by tile, charges mana per tile (`_loopsDrivenAction`) and reports `loops:substrateActionCompleted`. The step for a check is done when its walk is on the check's cell, also when nobody is told of the check there, because it is given already or was told of before (⚖ the maintainer 2026-12-23); Loops then tells the app itself, as after every step. Loading a rules file makes the walker forget the checks it knew. The controller's `walkTo` drives the visualizer instead, a separate position tracker. Bot × Instant is not offered for the maze (`regionBotHonorsInstant` is false for delegation solvers).
+**Loop delegation.** On a `manaEnabled` region a Bot-mode block hands the current action to the panel (`loops:substrateActionBegan`), which walks it tile by tile and reports `loops:substrateActionCompleted`. The step for a check is done when its walk is on the check's cell, also when nobody is told of the check there, because it is given already or was told of before (⚖ the maintainer 2026-12-23); Loops then tells the app itself, as after every step. Loading a rules file makes the walker forget the checks it knew. The controller's `walkTo` drives the visualizer instead, a separate position tracker. Bot × Instant is not offered for the maze (`regionBotHonorsInstant` is false for delegation solvers).
+
+**Who pays for a step.** In Loop mode a step costs the same whoever makes it, and is paid in the room where it was made (⚖ the maintainer 2026-12-23, 105c8f91; Playback: e4774c5f). `mazeStepCharge.js` is the one place: `stepPrice` (a tile: the region's cost over `longestShortestPath`; an open check: its own price instead) and `chargeStep`, which takes the mana, gives the region its XP and says whether a new loop began. It is told the world, the region and the check's name, and reads neither the current room nor the view.
+
+| Who | In Loop mode | Loop mode off |
+|---|---|---|
+| Keys (move, wait, turn, use) | pay while the queue waits for the player in this block, else free | pay |
+| Explore, ▶ / Step / Instant, the Playback Bot's `walkTo` | as keys | free |
+| A Bot block's walk, a queued Explore | pay | - |
+| A recording that a Playback block replays | pays, each step as when it was made | - |
+
+- `_shouldDeductMazeMana` is the one answer to "does this room charge now?".
+- The order for every step: the obstacle it opened, the mana, the check, the crossing or the exit. The walker pays in its `onStep`, a key press in `_executeMoveAction`. A crossing is paid in the part it arrives in.
+- The last mana ends the step there: the crossing or the exit is not told, and nothing walks on. The check it paid for still counts (`_tellPaidCheck`).
+- With `noManaDepletionReset` no step, wait or turn begins a new loop.
+- A room in the NES view charges nothing: the ROM makes the steps, and a maze with mana is not built as a ROM.
+
+Pinned by `mazeRoom/mazeStepCharge.test.js` and `mazeRoom/mazeStepsPaid.test.js`.
 
 ## Content modules
 
@@ -548,7 +569,7 @@ Some levels have an interaction that spans their sub-regions. In Seedling L15 th
 | Enemies are not holders (⚖) | Lock's room-clear half is not modelled. L15 has no enemies |
 | A pushed block enters any obstacle its pusher's inventory clears | With Swim a block can be pushed through water, which the game may not allow. In L15, Swim alone already reaches every sub-region, so no derived rule moves |
 | Breaks are per visit (⚖ knob designed, not built) | Re-entering the level re-closes its rocks; the sound side for logic |
-| One visit recording spans the level world | A same-world crossing neither finalizes nor restarts it. Loop-mode Record blocks inside a shared world are not designed yet |
+| One visit recording spans the level world | A same-world crossing neither finalizes nor restarts it. In loop mode the level is one block of the queue, so its one recording is the whole visit: [Level blocks](./loop-recording.md#level-blocks) |
 | An armed lane refuses outright | The game fires a volley every 11 ticks, and a player could dodge between them or tank a hit. The maze never expects either (⚖), which is the sound side |
 | A rope opens only through its group token, or through its minted event | L28's rope drops a fallrock onto a button of ANOTHER group (it holds the grass lock at (11,13)). The maze lays neither the fallrock nor the lock. The cut's minted event (the `holds` verdict) gates the r11c4 ↔ r1c18 link the lock stands on, so the cut opens that crossing and the button stays inert. L39's rope arms a pulser and is refused, so it is no row |
 | A kill-lock is a static gate | L26's RockLock (`tSet` −1) opens in the game when the room's enemies (two Punchers) are dead, and its tag keeps it open. The maze lays it as a gate on the rules producer's kill rule, Or(Shield×2, Ghost Spear, Sword, Wand), paid on every crossing. Items only grow, so that is the sound side |

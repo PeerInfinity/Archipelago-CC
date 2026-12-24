@@ -206,7 +206,7 @@ describe('the region follows the cell the player lands on, reeled or not', () =>
         const again = panelIn(levelWorld(108), CARRIER[108], levelItems(108));
         expect(again._replaySavedActions(recorded, { instant: true })).toBe(true);
         expect([again._queueRefusal, at(again), again.currentRegionId]).toEqual([null, at(panel), panel.currentRegionId]);
-        expect(moves()).toEqual(told);
+        expect(moves()).toEqual(told.map((m) => ({ ...m, fromLoop: true })));
     });
 
     for (const [how, keys, last] of [['a WAIT', 'E E E E E E E S', 'WAIT'], ['a step', 'E E E S S S', 'S']]) {

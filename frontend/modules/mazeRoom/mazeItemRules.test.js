@@ -122,7 +122,7 @@ describe('a rule typed on an item', () => {
         }
     });
 
-    /** ⛔ MUTANTS: `reportRows` of a world without `gateReportRows`; `gatedParts` without its notes. */
+    /** ⛔ MUTANTS: `reportRows` of a world without `noteReportRows`; `gatedParts` without its notes. */
     it('REPORT says so in a set and in a world; the all-maze report, whose message would explain it wrongly, does not', () => {
         const notes = (out) => out.report.maze_notes.filter((n) => n.kind === 'item_gate_in_the_way').map((n) => n.message);
         const f = files();

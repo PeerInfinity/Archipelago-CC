@@ -685,6 +685,12 @@
             "_comment": "recordings-exit-step1: the exit leads to an Omsi room, so the maze panel loads nothing: the playback ends with the room all the same, and the rest is dropped (normal and Instant). Rides `fast`."
         },
         {
+            "id": "maze-recording-keeps-a-hazard-trap",
+            "enabled": true,
+            "category": "Maze block modes",
+            "_comment": "maze-trap-recording: a moving hazard beside the arrival traps the player in a visit played by keys; its recording replays through the trap and out by the same exit (normal and Instant). Rides `fast`."
+        },
+        {
             "id": "maze-parked-live-drain",
             "enabled": true,
             "category": "Maze block modes"
@@ -772,19 +778,25 @@
             "id": "maze-cross-gate-loops-replay",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "tile-cross-gate-name: a visit that crosses between two regions of one level is recorded in loop mode and its block played back (Playback, Instant, a custom-queue entry): the block finishes where the recorded moves can be made. An ordinary recording of this kind does not replay (a known problem, pinned as it is). JS view only. Rides `fast`."
+            "_comment": "tile-cross-gate-name: a visit that crosses between two regions of one level is recorded in loop mode and the level's one block played back (Playback, Instant, a custom-queue entry): the whole walk is one recording, and the block finishes (level-blocks1). JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-level-is-one-block",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "level-blocks1 (⚖ the maintainer 2026-12-22): a level of two parts on one Manual block, by key presses over the line, back, over it again and out: no pause, one block under the level's name that lists both parts, the step over the line at 0. Loads its own rules. JS view only. Rides `fast`."
         },
         {
             "id": "maze-exit-gate-refused-changes-nothing",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "tile-refused-exits: on the same small world, an exit cell with a chest and an item is pressed in loop mode with nothing parked: refused, and nothing changes; with loop mode off it is taken. One step that crosses a border and lands on the exit: the crossing counts, the player stays one step before the exit, and once the queue is parked there the next press takes it. JS view only. Rides `fast`."
+            "_comment": "tile-refused-exits: on the same small world, an exit cell with a chest and an item is pressed in loop mode with nothing parked: refused, and nothing changes; with loop mode off it is taken. One step that crosses a border and lands on the exit, on the level's own block: both are taken when the way out is queued, the crossing only when the queue ends at the border (level-blocks1). JS view only. Rides `fast`."
         },
         {
             "id": "maze-exit-gate-recording",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "tile-refused-exits: a visit whose crossing also led onto a refused exit is recorded in loop mode and its block played back (Playback, Instant): the recording says so and the block finishes. JS view only. Rides `fast`."
+            "_comment": "tile-refused-exits: a visit whose last step crosses a border and takes the exit behind it is recorded in loop mode and its block played back (Playback, Instant): the block finishes. JS view only. Rides `fast`."
         },
         {
             "id": "maze-reset-player-level-entrance",
@@ -871,10 +883,34 @@
             "_comment": "recordings-exit-step1: the same world, Loop mode on: the same stop: the button \"Record next time\" goes and comes back with the NES view; pressed, this visit is not saved and the next one is. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
         },
         {
+            "id": "maze-hazards-start-on-arrival",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "maze-arrival-tick: the same world with a moving hazard in every room, Loop mode on: the next room is entered by the Play button, the exit card, the Playback Bot, the Bot block, keys, and the recording at normal speed and on Instant: the hazard has made no step. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
+        },
+        {
             "id": "maze-record-left-by-a-walk",
             "enabled": true,
             "category": "Maze crossing gate",
             "_comment": "recordings-exit-step1: the same world, Loop mode on: two real key presses on Record, then the maze walks out by itself: saved whole, the green line says Recording, and the recording plays and leaves. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
+        },
+        {
+            "id": "maze-steps-cost-the-same",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "step-charge1: the same world, Loop mode on: two rooms at 7 and 20 a tile: the first is left by keys, the Playback Bot, a Bot block and the recording (normal and Instant): each time the same mana, its experience to that room; the Play button pays the same price. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-explore-out-of-mana",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "step-charge1: the same world, Loop mode on: the Explore button in a Manual block until the mana is gone: a new loop, the player at the start, nothing goes on. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-playback-dearer-than-the-mana",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "step-charge1: the same world, Loop mode on: a recording that costs more than the mana: without auto-restart the queue stops at the start, with it it goes on until the Pause button. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
         },
         {
             "id": "maze-bot-moved-by-panel",
@@ -982,7 +1018,7 @@
             "id": "nes-maze-refused-exit-changes-nothing",
             "enabled": true,
             "category": "NES Maze view",
-            "_comment": "nes-maze-rom S12 (⚖ the maintainer 2026-12-16 691fd225, 2026-12-17 452d67bc): an exit the loop-mode gate refuses changes nothing in both views (player, facing, block, AP state); one step that crosses a border and lands on the exit keeps the crossing only, and the next accepted press takes the exit with its checks. Rides `fast`."
+            "_comment": "nes-maze-rom S12 (⚖ the maintainer 2026-12-16 691fd225, 2026-12-17 452d67bc): an exit the loop-mode gate refuses changes nothing in both views (player, facing, block, AP state); one step that crosses a border and lands on the exit, on the level's own block of the Loops queue, takes both, with the exit's checks, and the crossing only when the queue ends at the border (level-blocks1). Rides `fast`."
         },
         {
             "id": "nes-maze-remembered-rock-and-chest",

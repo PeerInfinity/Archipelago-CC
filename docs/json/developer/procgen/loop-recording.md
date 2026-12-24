@@ -34,6 +34,15 @@ A Bot block whose solver cannot engage (no solver, controller not mounted, or th
 
 For a Bot block the checkbox appears only where the solver honors it (`loopState.regionBotHonorsInstant`: `instant`, the `walkTo` solver and a fine capture shape), which is jta and omsi. For summary blocks it is hidden: their Playback is always instant. The text adventure's Bot has nothing to skip, because each action lands in one step (`loopSupport.botActsAtOnce`).
 
+### Level blocks
+
+A maze level split into several regions is ONE block of the queue: one mode, one recording, one cost, one XP pool (⚖ the maintainer 2026-12-22, 9cbb9f2b, 6ade309b). `loops/levelBlocks.js` decides which regions those are: the substrate declares `loopSupport.oneBlockPerSharedWorld`, and all parts of a display group (`compositeMap.displayRegionOf`) name the same `shared_world`. Of the shipped substrates only the maze declares it; the real Seedling game keeps a block per part. A world without such levels has no groups (`NO_LEVELS`), and every key is the region's name as before.
+
+- **Names.** `loopState.levels()` is `{groups, keyOf, partsOf}`; `loopState.blockNameOf(region)` is the level's name for a part and the region itself otherwise. Block modes, recordings, costs (`CostDataManager.setRegionKeyOf`) and region XP (`gameState.setXpKeyOf`) are all kept under that name. Queue entries, the player's place, the Regions and the Exits panel keep the parts.
+- **Inner moves.** A `regionMove` between two parts (`isInnerMove`) stays in its block and costs 0. Made by hand or by a replay it is marked done and the block goes on; if it is the queue's last entry, the queue is finished. A step over a line that the queue did not hold is allowed too, and nothing is added for it. Where the maze charges per tile (`manaEnabled`), the tile stepped onto costs what any tile of the level does.
+- **Checks and exits of any part** belong to the block: the player can be in another part when the queue comes to them.
+- **On Record**, a visit ends when the player leaves the level. A queue that ends with an inner move therefore saves nothing.
+
 ### Resolving a block's mode
 
 - **Block identity.** The mode map is keyed by `(region, instanceNumber)`. `resolveQueueBlocks` is the one resolver both the renderer and the executor use. It exists because a leaving `regionMove`'s own `instanceNumber` names its destination block, while it renders in and runs from its source block.
@@ -72,7 +81,7 @@ From that, each substrate has one of three capture shapes. `captureShapeOf(entry
 | Shape | Substrates | Capture | Replay | Live-play drain |
 |-------|-----------|---------|--------|-----------------|
 | **Coarse** | text adventure | Loops buffers the observed actions and writes them into the block interior | The generic executor runs the block's entries | Loops charges each action its `loop_costs` value |
-| **Fine-grained** | maze, jta, omsi | The substrate recorder captures the whole visit | The substrate replays it (`replayActions`) | The substrate charges natively: the maze per tile (only while `livePlayRegion()` names its region), jta and omsi by mirroring the fork's energy or mana into the pool |
+| **Fine-grained** | maze, jta, omsi | The substrate recorder captures the whole visit | The substrate replays it (`replayActions`) | The substrate charges natively: the maze per step (while `livePlayRegion()` names its region, and for every step of a recording it replays), jta and omsi by mirroring the fork's energy or mana into the pool |
 | **Summary** | bounce, noiz2sa, cloudberry | Loops records the net result: drain seconds, performed checks, explicitly costed actions, departure exit | Loops applies the result instantly; the game replays nothing | Loops charges a per-second time drain, plus any action cost the data names explicitly |
 
 For fine-grained substrates the block interior is a *projection*: loops filters the capture down to queue-grade entries. All three record in the shared `actionQueue` vocabulary (`{ actionType, actionId, substrate, loops }`, runs of identical entries compressed through `loops`).

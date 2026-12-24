@@ -119,7 +119,7 @@ describe('a hand-played crossing the loop-mode gate refuses', () => {
         it(`changes nothing (${what} on the far side)`, () => {
             gs.setLoopModeActive(true);
             standAt(y);
-            const mana = vi.spyOn(panel, '_deductMazeStepMana');
+            const mana = vi.spyOn(gs, 'deductMana');
             const region = vi.spyOn(panel._visualizer, 'setRegion');
             const before = all();
             expect(before.state.facing).toBe('S');
@@ -294,11 +294,27 @@ describe('replays', () => {
             panel._replaySavedActions([{ ...cross(), params: { ...cross().params, boundary: `5,${LANE.exit}` } }], { instant });
             vi.advanceTimersByTime(1000);
             expect(gateAsked).toEqual([]);
-            // the app refuses the crossing itself, as it did before the panel asked by name; the exit is the queue's own
-            expect(swallowed).toEqual([MOVE_AB]);
-            expect(moves()).toEqual([{ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out', fromLoop: true }]);
+            // both are the queue's own: the app takes the crossing, so it knows the part the player is in
+            expect(swallowed).toEqual([]);
+            expect(moves()).toEqual([{ ...MOVE_AB, fromLoop: true }, { sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out', fromLoop: true }]);
         });
     }
+
+    it('the same crossing without the queue is a player\'s step: it asks the gate and is not marked as the queue\'s', () => {
+        standAt(LANE.block);
+        key('ArrowRight');
+        const told = moves();
+        expect(told).toEqual([MOVE_AB]);
+        expect(told[0]).not.toHaveProperty('fromLoop');
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        setUp();
+        gs.setLoopModeActive(true);
+        standAt(LANE.block);
+        const before = all();
+        key('ArrowRight');
+        expect(gateAsked.length).toBe(1);
+        expect(all()).toEqual(before);
+    });
 
     /** Ways a loops replay ends with one crossing still in the queue. */
     const ENDS = {
@@ -377,7 +393,7 @@ describe('replays', () => {
 });
 
 describe('a crossing the gate refuses passes no turn', () => {
-    const seen = () => structuredClone({ state: panel.state, phase: panel.world.hazards[0].phase, mana: gs.getCurrentMana(), walked: panel._directWalkCost });
+    const seen = () => structuredClone({ state: panel.state, phase: panel.world.hazards[0].phase, mana: gs.getCurrentMana() });
     beforeEach(() => {
         gs.setLoopModeActive(true);
         standAt(LANE.block); // (4, 1); the wall is at (4, 0)
@@ -428,7 +444,7 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
     const everything = (p) => ['an obstacle the step opens', 'a check'].forEach((k) => ON_THE_EXIT[k](p));
     const parkOn = (region) => { gs.setLoopModeActive(true); vi.spyOn(loops, 'livePlayRegion').mockReturnValue(region); };
     const standInB = () => { panel.currentRegionId = 'B'; gs.setCurrentRegion('B'); panel._visualizer.setRegion?.('B'); panel.state.player_pos = { x: 6, y: LANE.exit }; panel.state.facing = 'S'; };
-    const snap = () => structuredClone({ ...all(), phase: panel.world.hazards[0]?.phase, walked: panel._directWalkCost, picked: panel._directWalkItems });
+    const snap = () => structuredClone({ ...all(), phase: panel.world.hazards[0]?.phase, picked: panel._directWalkItems });
     const hazard = () => [{ id: 'h', shape: 'linear', tiles: [{ x: 1, y: 2 }, { x: 1, y: 3 }, { x: 1, y: 4 }], cycleLength: 4, phase: 0 }];
 
     for (const [what, put] of Object.entries(ON_THE_EXIT)) {
@@ -586,7 +602,7 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
                 }
                 expect(panel.state).toEqual(before);
                 expect([panel.currentRegionId, gs.getCurrentRegion()]).toEqual(['B', 'B']);
-                expect([moves(), opened]).toEqual([[MOVE_AB], []]);
+                expect([moves(), opened]).toEqual([[loopsReplay ? { ...MOVE_AB, fromLoop: true } : MOVE_AB], []]);
                 if (loopsReplay) expect(panel.message).toBe(REPLAY_ENDED_IN_ROOM);
                 else expect(panel.message ?? '').not.toMatch(/Replay stopped/);
             });
@@ -826,7 +842,7 @@ describe('↺ Reset in loop mode, pressed while a block walks', () => {
         gs.setLoopModeActive(true);
         park();
         vi.spyOn(panel, '_shouldDeductMazeMana').mockReturnValue(true);
-        paid = vi.spyOn(panel, '_deductMazeStepMana').mockReturnValue(1);
+        paid = vi.spyOn(gs, 'deductMana');
         done = vi.spyOn(panel, '_publishLoopsCompleted').mockImplementation(() => {});
         published.length = 0;
         panel._onLoopsSubstrateActionBegan({ action });

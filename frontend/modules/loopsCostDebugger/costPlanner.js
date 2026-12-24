@@ -31,6 +31,7 @@
  */
 
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { foldTopology, NO_LEVELS } from '../loops/levelBlocks.js';
 import {
   CostPlanner as SharedCostPlanner,
   topologyFromStaticData,
@@ -83,10 +84,21 @@ export class CostPlanner extends SharedCostPlanner {
   _buildTopology() {
     const staticData = this.stateManager?.getStaticData?.() ?? null;
     const snapshot = this.stateManager?.getLatestStateSnapshot?.() ?? null;
-    return topologyFromStaticData(staticData, snapshot, {
+    // A level played as one block has one cost, so it is planned as one region (`loops/levelBlocks.js`).
+    return foldTopology(topologyFromStaticData(staticData, snapshot, {
       regionSubstrates: this._resolveRegionSubstrates(staticData),
       regionDrainRates: this._resolveRegionDrainRates(staticData),
-    });
+    }), this._resolveLevels());
+  }
+
+  /** The levels of the world being planned: a working copy hands them over, the applied state asks Loops. @private */
+  _resolveLevels() {
+    if (this.stateManager?.levels) return this.stateManager.levels;
+    try {
+      return centralRegistry?.getPublicFunction?.('loops', 'getLoopState')?.()?.levels?.() ?? NO_LEVELS;
+    } catch {
+      return NO_LEVELS;
+    }
   }
 
   /**

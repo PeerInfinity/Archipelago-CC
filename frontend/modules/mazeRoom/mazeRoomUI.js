@@ -13,6 +13,7 @@ import {
     isExit,
     armedTraps,
     sharedWorldCrossing,
+    sharedWorldOwnerAt,
     INPUT_WAIT,
     posKey,
 } from './mazeRoomEngine.js';
@@ -38,12 +39,11 @@ import { MazeRoomVisualizer, roomKeyOf } from './mazeRoomVisualizer.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import {
-    xpAdjustedCost,
-    chargeMana,
     gainMana,
     grantItem,
     fireLoopResetTeleport,
 } from '../resourceChannels/resourceChannelsLibrary.js';
+import { chargeStep } from './mazeStepCharge.js';
 import { findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
@@ -76,9 +76,11 @@ import {
     intendedTileFor,
     isExitRefused,
     isRefused,
+    isTrapped,
     mazeWorldDigest,
     projectActions,
     refuseReplayPreconditions,
+    setTrapped,
     stampRecordingPreconditions,
 } from './mazeQueueExecutor.js';
 // ⛓ CONSTRUCTIVE-MODE slice 3 (⚖ kickoff §3.5): the canvas draw, the tile
@@ -425,6 +427,7 @@ export class MazeRoomUI {
             onStep: (world, before, after, walked) => {
                 this._noteWalkedStep(walked);
                 this._reportOpenedObstacles(world, before, after);
+                this._payWalkedStep(world, before, after, walked);
             },
             takeHandPlay: () => this._takeHandPlay(),
             // ⛓ S21: in the NES view the walker's steps are pressed on the ROM; also while that view is still being built
@@ -485,11 +488,9 @@ export class MazeRoomUI {
         this._lastVisualizerTurn = null;
 
         // Direct-walk recording state. Populated on region entry (when
-        // manaEnabled), accumulated by the per-tile mana deduction and
-        // pickup events, consumed when the player reaches an exit or
+        // manaEnabled), accumulated by pickup events, consumed when the player reaches an exit or
         // checks a location via direct keyboard play. Distinct from
         // _loopsDrivenSteps which tracks the visualizer-driven walks.
-        this._directWalkCost = 0;
         this._directWalkItems = [];
         this._directWalkLocations = [];
 
@@ -714,7 +715,6 @@ export class MazeRoomUI {
             this._lastConsumableResetCount = Number.isFinite(count) ? count : null;
             this._visualizer?.resetCollectedConsumables?.();
             this._lastVisualizerTurn = 0;
-            this._pendingFreshLocationCheck = null;
             this._directExploreActive = false;
             this._stopReplay();
             this._endWalkOfTheOldLoop();
@@ -1349,7 +1349,7 @@ export class MazeRoomUI {
         if (!action || !this.world || !this.currentRegionId) return;
         // Only the panel currently showing the action's region handles
         // it. Other instances ignore.
-        if (action.sourceRegion !== this.currentRegionId) return;
+        if (action.sourceRegion !== this.currentRegionId && !this._inThisWorld(action.sourceRegion)) return;
         // sdc-maze-cover-input: no walk under the cover. `completed: false` stops the loop queue AT this action (not
         // advanced; loopState._handleSubstrateActionCompleted), the same answer as an unresolvable target below.
         if (this._inputBlockedByRulesPending()) {
@@ -1383,7 +1383,6 @@ export class MazeRoomUI {
         // _visitRecording and persists on region exit.
         const startPos = this.state?.player_pos ?? { x: 0, y: 0 };
         this._loopsDrivenSteps = [{ x: startPos.x, y: startPos.y }];
-        this._loopsDrivenCost = 0;
         this._loopsDrivenArrivedFrom = this.arrivedFromExitId;
         this._loopsDrivenItems = [];
         this._loopsDrivenLocations = [];
@@ -1518,17 +1517,25 @@ export class MazeRoomUI {
     /**
      * Drop the PENDING entries, keeping the done region (the visit recorder
      * slices it on exit). `ActionQueue.clear()` would take the history with it,
-     * so this removes from the tail down to the cursor.
+     * so this removes from the tail down to the cursor. An entry that is running stands at the cursor: `keepRunning`
+     * keeps it, for a trap in the middle of a step the visit has made.
      */
-    _clearPendingEntries() {
+    _clearPendingEntries({ keepRunning = false } = {}) {
         const q = this._mazeQueue;
         if (!q) return 0;
         let dropped = 0;
-        for (let i = q.length - 1; i >= q.cursor; i--) {
+        const from = q.cursor + (keepRunning && this._runningEntry() ? 1 : 0);
+        for (let i = q.length - 1; i >= from; i--) {
             if (q.removeAt(i)) dropped++;
         }
         this._editCursor = null;
         return dropped;
+    }
+
+    /** The queue's own entry that is running right now, or null. (The rows of a Loops walk are ticked off, not run.) */
+    _runningEntry() {
+        const entry = this._mazeQueue?.currentEntry?.() ?? null;
+        return entry && this._mazeQueue.getStatus(entry.entryId)?.state === ActionState.ACTIVE ? entry : null;
     }
 
     /**
@@ -1547,7 +1554,6 @@ export class MazeRoomUI {
     _clearLoopsDrivenTracking() {
         this._loopsDrivenAction = null;
         this._loopsDrivenSteps = null;
-        this._loopsDrivenCost = 0;
         this._loopsDrivenArrivedFrom = null;
         this._loopsDrivenItems = null;
         this._loopsDrivenLocations = null;
@@ -1568,6 +1574,16 @@ export class MazeRoomUI {
      */
     _resolveLoopsActionTarget(action) {
         if (!this.world) return null;
+        if (action.type === 'regionMove' && this._inThisWorld(action.destinationRegion)) {
+            // Over a line: the nearest cell of that part.
+            if (this.currentRegionId === action.destinationRegion) return { alreadyComplete: true };
+            const elsewhere = (key) => {
+                const [x, y] = key.split(',').map(Number);
+                return sharedWorldOwnerAt(this.world, x, y) !== action.destinationRegion;
+            };
+            const next = this._nearestTileNotIn({ has: elsewhere });
+            return next.alreadyComplete ? null : next;
+        }
         if (action.type === 'regionMove') {
             const candidates = [];
             for (const exit of this.world.exits.values()) {
@@ -1632,6 +1648,14 @@ export class MazeRoomUI {
             // rather than parking the queue.
             return { alreadyComplete: true };
         }
+        return this._nearestTileNotIn(seenTiles);
+    }
+
+    /** Is `region` a part of the level this panel shows? */
+    _inThisWorld(region) { return this.world?.sharedWorld?.regions?.includes(region) === true; }
+
+    /** The nearest cell the player can walk to that `seenTiles` has not, or `alreadyComplete`. */
+    _nearestTileNotIn(seenTiles) {
         const fromPos = this.state?.player_pos;
         if (!fromPos) return { alreadyComplete: true };
         if (this._plansByStates()) {
@@ -1696,7 +1720,7 @@ export class MazeRoomUI {
         if (this._cachedRulesData && this.currentRegionId) {
             const rulesHash = hashRulesData(this._cachedRulesData);
             if (rulesHash) {
-                const queues = getSavedQueues(rulesHash, this.currentRegionId, 'maze')
+                const queues = getSavedQueues(rulesHash, this._blockName(), 'maze')
                     .filter((q) => q.arrivalExitId === arrivedFrom && q.departureExitId);
                 let bestByCost = null;
                 let bestCost = Infinity;
@@ -1752,20 +1776,18 @@ export class MazeRoomUI {
         bus.publish('loops:substrateActionCompleted', { completed }, 'mazeRoom');
     }
 
-    /** True when this region's mana hooks should fire on per-tile steps.
-     *
-     * Three play modes:
-     *   - Direct keyboard play: deduct (loop mode inactive, no queue).
-     *   - Loops queue → substrate-driven walk (Phase 6): deduct via
-     *     visualizer-step hook. Queue's _processFrame is parked so it
-     *     can't double-bill.
-     *   - Loops queue without delegation (manaEnabled off, or substrate
-     *     not maze): loops queue handles deduction; substrate stays
-     *     passive.
+    /**
+     * Does this room charge for a step now? The one place that says so.
+     *   - A walk of the Loops queue (a Bot block): yes. The queue's own _processFrame is parked, so nothing is paid twice.
+     *   - A recording that a Playback block replays: yes, each step as when it was made (⚖ the maintainer 2026-12-23,
+     *     e4774c5f-dcdb-4c6c-a5d6-64a007179d10). `livePlayRegion()` names no region then, so it is asked before.
+     *   - Loop mode on: in the block the player plays (Manual or Record).
+     *   - Loop mode off: yes, by hand. (A walker's steps are free there: `_payWalkedStep`.)
+     *   - A world without mana: never; Loops charges its queue entries itself.
      */
     _shouldDeductMazeMana() {
         if (!this.world?.manaEnabled) return false;
-        if (this._loopsDrivenAction) return true;
+        if (this._loopsDrivenAction || this._loopsReplay) return true;
         if (this._isLoopModeActive) {
             // M3b rule 2 (session 66b): parked Manual/Record live play
             // drains, and the maze — a fine-grained substrate — owns its
@@ -1777,7 +1799,8 @@ export class MazeRoomUI {
             // anyway.
             try {
                 const livePlayRegion = centralRegistry.getPublicFunction?.('loops', 'livePlayRegion')?.();
-                return livePlayRegion != null && livePlayRegion === this.currentRegionId;
+                // by block: a step over a line is made between two parts of one
+                return livePlayRegion != null && this._blockName(livePlayRegion) === this._blockName();
             } catch {
                 return false;
             }
@@ -1797,108 +1820,34 @@ export class MazeRoomUI {
     }
 
     /**
-     * Per-tile move cost for the current region:
-     *   baseRegionCost / longestShortestPath
-     * with XP-level reduction applied at deduction time. Falls back to
-     * the loops default region cost (50) divided by the path length
-     * when no cost data is loaded.
+     * Pay one step or turn of this room (`mazeStepCharge.js`), if the room charges now. Both sides pay here: the panel's own
+     * steps before they are told, the walker's in its `onStep`.
+     * @returns {boolean} whether a new loop began: the rest of the step is not told
      */
-    _perTileMoveCost() {
-        const path = Math.max(1, this.world?.longestShortestPath ?? 1);
-        const cdm = this._getCostDataManager();
-        let baseRegion = 50;
-        if (cdm?.isLoaded?.() && this.currentRegionId) {
-            const c = cdm.getRegionCost?.(this.currentRegionId);
-            if (typeof c === 'number') baseRegion = c;
-        }
-        const baseTile = baseRegion / path;
-        return this._applyXpReduction(baseTile);
+    _payStep({ world = this.world, region = this.currentRegionId, check = null } = {}) {
+        if (!this._shouldDeductMazeMana()) return false;
+        return chargeStep({ world, region, check, endLoop: () => this._fireLoopReset() }).newLoop;
     }
 
     /**
-     * Cost of stepping onto an unchecked location tile. Replaces the
-     * per-tile move cost for that step.
+     * A step the walker made is paid as by a key: before the check, the crossing or the exit is told, and in the part it
+     * arrives in. With Loop mode off a walker's steps are free.
      */
-    _locationTileCost(locationName) {
-        const cdm = this._getCostDataManager();
-        let base = 10;
-        if (cdm?.isLoaded?.() && typeof cdm.getLocationCost === 'function') {
-            const c = cdm.getLocationCost(locationName);
-            if (typeof c === 'number') base = c;
-        }
-        return this._applyXpReduction(base);
-    }
-
-    _applyXpReduction(cost) {
-        try {
-            return xpAdjustedCost(cost, this.currentRegionId);
-        } catch {
-            return cost;
+    _payWalkedStep(world, before, after, { crossing, check }) {
+        const fromLoop = this._loopsDrivenAction != null;
+        if (!fromLoop && !this._loopModeOn()) return;
+        const checked = this._currentCheckedLocations();
+        const region = crossing?.targetRegion ?? this.currentRegionId;
+        const open = check && !checked.has(check) ? check : null;
+        if (this._payStep({ world, region, check: open }) && open) {
+            this._tellPaidCheck({ world, regionId: region, oldPos: before.player_pos, newPos: after.player_pos, checked, fromLoop });
         }
     }
 
-    /**
-     * Deduct mana for a single tile-step. Called from _handleKeydown
-     * after a successful step in direct keyboard play, and from
-     * _onVisualizerChange during queue-driven walks (Phase 6d).
-     * Awards XP equal to mana spent (1 XP : 1 mana, matching loops
-     * _processFrame), and triggers a loop reset when mana hits 0.
-     *
-     * @param {{x: number, y: number}} newPos
-     * @param {Object} [opts]
-     * @param {string|null} [opts.freshLocationCheck] - when set, names
-     *   the location that was just freshly checked at this step. Used
-     *   by queue-driven walks where the visualizer updates its own
-     *   _checkedLocations BEFORE this fires, so the panel-side
-     *   "is this location unchecked" lookup would give the wrong
-     *   answer. The visualizer's onLocationCheck callback fires only
-     *   for fresh checks, so we know the truth at that point.
-     */
-    _deductMazeStepMana(newPos, opts = {}) {
-        if (!this._shouldDeductMazeMana()) return 0;
-        const gs = getGameStateSingleton?.();
-        if (!gs) return 0;
-
-        const key = `${newPos.x},${newPos.y}`;
-        const locationName = this.world?.itemLocationNames?.get(key);
-        let isUncheckedLocation;
-        if ('freshLocationCheck' in opts) { // a walker's step: it knows, also while AP's answer is on its way
-            isUncheckedLocation = !!locationName && !!opts.freshLocationCheck;
-        } else {
-            const checked = this._currentCheckedLocations();
-            isUncheckedLocation = locationName && !checked.has(locationName);
-        }
-        const cost = isUncheckedLocation
-            ? this._locationTileCost(locationName)
-            : this._perTileMoveCost();
-        // Charges the shared pool + awards 1:1 region XP via the
-        // resourceChannels helper; depletion is reported back so the
-        // maze-specific pre-reset cleanup in _fireLoopReset runs first.
-        const { depleted } = chargeMana({
-            substrateId: 'maze',
-            amount: cost,
-            regionId: this.currentRegionId,
-        });
-        if (depleted) {
-            this._fireLoopReset();
-        }
-        return cost;
-    }
-
-    /**
-     * A turn that moves nobody (a wait, a turn, a use) costs a tile's move, and region XP 1:1. It can start a new loop
-     * by either side, Loops during the spend (a Manual or Record block) or this panel: `_loopCount` tells.
-     * @returns {number} the cost
-     */
-    _payForTurn() {
-        const gs = getGameStateSingleton?.();
-        if (!gs) return 0;
-        const cost = this._perTileMoveCost();
-        const region = this.currentRegionId;
-        gs.deductMana(cost);
-        if (region) gs.addRegionXP(region, cost);
-        if (gs.getCurrentMana() <= 0) this._fireLoopReset();
-        return cost;
+    /** The open check on this cell, by name, or null. */
+    _openCheckAt({ x, y }) {
+        const name = this.world?.itemLocationNames?.get(`${x},${y}`);
+        return name && !this._currentCheckedLocations().has(name) ? name : null;
     }
 
     /**
@@ -1944,18 +1893,17 @@ export class MazeRoomUI {
     }
 
     /**
-     * A step by hand (or of a replay) whose check took the last mana still counts, told once the player is at the start,
-     * in a Loops block (Loops began the new loop during the spend) and in the start room itself. Elsewhere this panel's
-     * own new loop leaves the room before the check is told, and it is lost. Only the check: an exit on that cell is not
-     * taken, and the visit recording is the new room's.
+     * A step whose check took the last mana: the check still counts, told once the player is at the start. Only the check: an
+     * exit on that cell is not taken, and the visit recording is the new room's. (Loop mode off, by hand, away from the start
+     * room: the panel's own new loop leaves the room first, and the check is lost.)
      */
-    _tellPaidCheck({ world, regionId, oldPos, newPos, checked }) {
+    _tellPaidCheck({ world, regionId, oldPos, newPos, checked, fromLoop = false }) {
         if (this._nesView) return;
         for (const ev of detectStepEvents(world, oldPos, newPos, this.externalInventory)) {
             if (ev.type !== 'pickup') continue;
             const locationName = world.itemLocationNames?.get(`${ev.position.x},${ev.position.y}`);
             if (!locationName || checked.has(locationName)) continue;
-            this.apis?.dispatcher?.publish?.('system:locationCheck', { locationName, regionName: regionId }, { initialTarget: 'bottom' });
+            this.apis?.dispatcher?.publish?.('system:locationCheck', { locationName, regionName: regionId, ...(fromLoop ? { fromLoop: true } : {}) }, { initialTarget: 'bottom' });
         }
     }
 
@@ -2264,7 +2212,8 @@ export class MazeRoomUI {
      * (via constructor) on initial mount with any buffered payload.
      */
     applyLoadedRegion(payload) {
-        this._adoptLoadedRegion(payload);
+        this._loadingRoom = true;
+        try { this._adoptLoadedRegion(payload); } finally { this._loadingRoom = false; }
         // ⛓ nes-maze-rom S18 (⚖ the maintainer 2026-12-20 4d84b897): the NES console goes where this load put the player
         if (payload?.sameWorld !== true && this._nesView && this.state?.player_pos) {
             const { x, y } = this.state.player_pos;
@@ -2401,8 +2350,7 @@ export class MazeRoomUI {
         // with the now-cleared maze queue's cursor (0).
         this._startVisitRecording(payload);
         // Reset direct-walk tracking. Items / locations are session-
-        // scoped to the region; cost accumulates from the entrance.
-        this._directWalkCost = 0;
+        // scoped to the region.
         this._directWalkItems = [];
         this._directWalkLocations = [];
         // Per the v1 region-reset model, any hazards loaded onto the
@@ -3363,14 +3311,6 @@ export class MazeRoomUI {
             && this._loopsDrivenAction?.type === 'locationCheck'
             && this._loopsDrivenAction?.locationName === locationName;
 
-        // Phase 6d: signal _onVisualizerChange that this step was a
-        // fresh location check. Set BEFORE _onVisualizerChange runs
-        // (the visualizer fires _publishSnapshot then _notifyChange
-        // immediately after this callback). The visualizer suppresses
-        // this callback for already-checked locations, so reaching
-        // here means the location was genuinely fresh.
-        this._pendingFreshLocationCheck = locationName;
-
         // Track side effects of the current loops-driven walk so
         // queue-level consumers can read the items and locations
         // touched during this action. (No longer used for saved-queue
@@ -3622,27 +3562,12 @@ export class MazeRoomUI {
             }
             this._lastVisualizerTurn = vState.turn;
         }
-        // Phase 6d: per-step mana deduction during queue-driven walks.
-        // The visualizer's tick fires (a) _handleEvent → onLocationCheck
-        // (which sets _pendingFreshLocationCheck for fresh pickups)
-        // (b) _publishSnapshot, then (c) _notifyChange → us. The
-        // pending flag says this step was a fresh check, so location
-        // vs move cost is charged correctly whether or not AP's
-        // snapshot is here already.
+        // The step is paid already (`_payWalkedStep`, before it was told). A step that began a new loop is not reported here.
         if (stepHappened && newPos && this._loopsDrivenAction) {
-            const fresh = this._pendingFreshLocationCheck;
-            const loop = this._loopCount();
-            const cost = this._deductMazeStepMana(newPos, { freshLocationCheck: fresh });
-            // The step took the last mana: the room, the queue row and the hazards are the new loop's.
-            if (this._loopCount() !== loop) {
-                this.render();
-                return;
-            }
             // Phase 6e: append to the in-progress best-path tracking
             // (cleared by reset, recorded into gameState on completion).
             if (Array.isArray(this._loopsDrivenSteps)) {
                 this._loopsDrivenSteps.push({ x: newPos.x, y: newPos.y });
-                this._loopsDrivenCost += cost;
             }
             // Mirror the walk into the action queue: the visualizer
             // performed this tile-step; mark the corresponding queue
@@ -3655,12 +3580,12 @@ export class MazeRoomUI {
             // limitation), so if a delegated walk ends in a doomed
             // position, _fireHazardTeleport will fire below via
             // _tickAndCheckHazards and clear the loops walk cleanly.
-            this._tickAndCheckHazards();
+            // Not while a room loads: the walker reports the arrival (`setWorld`), which is no turn there.
+            if (!this._loadingRoom) this._tickAndCheckHazards();
             // If teleport fired, _loopsDrivenAction is cleared by
             // _fireHazardTeleport and the rest of this handler can
             // exit early — no more chaining to do.
             if (!this._loopsDrivenAction) {
-                this._pendingFreshLocationCheck = null;
                 this.render();
                 return;
             }
@@ -3668,34 +3593,28 @@ export class MazeRoomUI {
             // Visualizer-driven wait during a loops-delegated walk
             // (Phase 2-wait): player didn't move but a turn passed.
             // Mirror the same downstream effects as a move tick —
-            // mana deduction, bestPath tracking, queue mirror,
-            // hazard tick — using the per-tile-move-cost (waits cost
-            // the same as a move-onto-floor per the user's spec).
-            let cost = 0;
-            if (this.externalInventory !== null && this._shouldDeductMazeMana()) {
-                const loop = this._loopCount();
-                cost = this._payForTurn();
-                if (this._loopCount() !== loop) {
-                    this.render();
-                    return;
-                }
-            }
+            // bestPath tracking, queue mirror, hazard tick.
             if (Array.isArray(this._loopsDrivenSteps) && this.state?.player_pos) {
                 this._loopsDrivenSteps.push({
                     x: this.state.player_pos.x,
                     y: this.state.player_pos.y,
                 });
-                this._loopsDrivenCost += cost;
             }
             this._advanceWalkedEntry();
-            this._tickAndCheckHazards();
+            if (!this._loadingRoom) this._tickAndCheckHazards();
             if (!this._loopsDrivenAction) {
-                this._pendingFreshLocationCheck = null;
                 this.render();
                 return;
             }
         }
-        this._pendingFreshLocationCheck = null;
+        // The queued step into another part is done when the walk stands there.
+        const driven = this._loopsDrivenAction;
+        if (stepHappened && driven?.type === 'regionMove' && this._inThisWorld(driven.destinationRegion)
+            && this.currentRegionId === driven.destinationRegion) {
+            this._mazeQueue?.drainPending();
+            this._clearLoopsDrivenTracking();
+            this._publishLoopsCompleted(true);
+        }
         // Fog of war: expand the seen-set on each visualizer step
         // the same way keyboard play does, so fog-on playback uncovers
         // tiles as the bot explores.
@@ -5164,11 +5083,17 @@ export class MazeRoomUI {
         return entries.length;
     }
 
+    /** The Loops block `region` is played in, which its recordings are stored under: the level's name for a part of one. */
+    _blockName(region = this.currentRegionId) {
+        const loopState = centralRegistry?.getPublicFunction?.('loops', 'getLoopState')?.();
+        return loopState?.blockNameOf?.(region) ?? region;
+    }
+
     _lookupSavedQueueByRecordedAt(recordedAt) {
         if (!this._cachedRulesData || !this.currentRegionId) return null;
         const rulesHash = hashRulesData(this._cachedRulesData);
         if (!rulesHash) return null;
-        const queues = getSavedQueues(rulesHash, this.currentRegionId, 'maze');
+        const queues = getSavedQueues(rulesHash, this._blockName(), 'maze');
         const target = String(recordedAt);
         return queues.find((q) => String(q.recordedAt) === target) ?? null;
     }
@@ -5259,7 +5184,7 @@ export class MazeRoomUI {
         const rulesHash = hashRulesData(this._cachedRulesData);
         if (!rulesHash) return [];
         const arrivalExitId = this.arrivedFromExitId ?? 'entrance';
-        const queues = getSavedQueues(rulesHash, this.currentRegionId, 'maze')
+        const queues = getSavedQueues(rulesHash, this._blockName(), 'maze')
             .filter((q) => q.arrivalExitId === arrivalExitId)
             .filter((q) => q.departureExitId);
         /**
@@ -5321,10 +5246,14 @@ export class MazeRoomUI {
      * it completes rather than failing. A refusal on any OTHER entry means the
      * replay has left the route it was recorded on and the driver stops.
      *
+     * `params.trapped` says what happened when the entry last ran: it comes off here, and a trap puts it back
+     * (`_fireHazardTeleport`).
+     *
      * Bound once (`_runEntry`) so `stepOne(this._runEntry)` keeps `this`.
      */
     _runEntry = (entry) => {
         const recorded = isRefused(entry) || isExitRefused(entry);
+        if (isTrapped(entry)) setTrapped(entry, false);
         const reason = this._executeQueueAction(entry);
         this._queueRefusal = reason ?? null;
         if (reason && !recorded) throw new Error(reason);
@@ -5423,7 +5352,8 @@ export class MazeRoomUI {
         // A cross recorded as REFUSED never gets to the gate: the executor refuses it.
         // The entries of a replay the loops module started do not ask: the app refuses their region moves (a Playback
         // block is not live play) and the panel walks on to the recorded exit, which finishes the block.
-        const gate = this._loopsReplayEntries.has(entry) ? undefined : this._crossGate();
+        const replayed = this._loopsReplayEntries.has(entry);
+        const gate = replayed ? undefined : this._crossGate();
         const world = this.world;
         const loop = this._loopCount();
         let announced = false;
@@ -5432,7 +5362,7 @@ export class MazeRoomUI {
             if (announced || this.world !== world || this._loopCount() !== loop) return;
             announced = true;
             this._visualizer?.setRegion?.(p.targetRegion);
-            this.apis?.dispatcher?.publish?.('user:regionMove', this._crossMoveData(p), { initialTarget: 'bottom' });
+            this.apis?.dispatcher?.publish?.('user:regionMove', { ...this._crossMoveData(p), ...(replayed ? { fromLoop: true } : {}) }, { initialTarget: 'bottom' });
         };
         // Region FIRST, so the step's own events (a check on the boundary
         // cell) are filed under the region the player arrives in; a refused
@@ -5544,6 +5474,7 @@ export class MazeRoomUI {
         // playback inventory the override is undefined and step keeps its
         // historical pickup-into-state.inventory behavior.
         const oldPos = { x: this.state.player_pos.x, y: this.state.player_pos.y };
+        let stepped = null; // the state this step made
 
         // Hazard validation: if any hazard would be stepped into
         // ("Rule 1" — next-turn tile) or approached head-on ("Rule 2"),
@@ -5603,33 +5534,20 @@ export class MazeRoomUI {
                 if (faced) this.state = faced;
             } else {
                 const before = this.state;
-                this.state = next;
+                this.state = stepped = next;
                 // before the playback events: an exit cell's region move must come after it
                 this._reportOpenedObstacles(this.world, before, next);
                 if (this.externalInventory !== null) {
-                    // Phase 3: deduct mana for the tile-step before
-                    // publishing events. Charges location cost if the
-                    // new tile holds an unchecked location, otherwise
-                    // the per-tile move cost. The deduction is gated
-                    // on world.manaEnabled and on loop mode being
-                    // inactive (loops queue handles deduction itself
-                    // when active). The check uses pre-event
-                    // checkedLocations, matching the user's spec
-                    // ("moving onto a tile with an unchecked location
-                    // uses the location cost").
+                    // Paid before it is told. The checks as they stood before the step: an open one costs its own price.
                     const loop = this._loopCount();
                     const lastStep = {
                         world: this.world, regionId: this.currentRegionId, oldPos, newPos: next.player_pos, checked: this._currentCheckedLocations(),
                     };
                     this._ownNewLoop = false; // whether THIS spend makes the panel start it itself (`_fireLoopReset`)
-                    const cost = this._deductMazeStepMana(next.player_pos);
                     // The step took the last mana and a new loop began: the rest of it belongs to the room before.
-                    if (this._loopCount() !== loop) {
+                    if (this._payStep({ check: this._openCheckAt(next.player_pos) })) {
                         if (!this._ownNewLoop || lastStep.regionId === this.currentRegionId) this._tellPaidCheck(lastStep);
                         return null;
-                    }
-                    if (this.world?.manaEnabled && !this._loopsDrivenAction) {
-                        this._directWalkCost += cost;
                     }
                     this._publishPlaybackEvents(oldPos, next.player_pos, { beforeExit, fromLoop: replayed });
                     // Telling it can finish the queue, whose next loop is a new one.
@@ -5656,7 +5574,9 @@ export class MazeRoomUI {
         // hazards and check for the no-valid-moves teleport. For
         // loops-delegated walks the tick happens in
         // _onVisualizerChange instead (per tile-step there).
-        if (!this._loopsDrivenAction) {
+        // A step out of the room has loaded the next one by now (a new
+        // state): its hazards wait at their start.
+        if (!this._loopsDrivenAction && (stepped === null || this.state === stepped)) {
             this._tickAndCheckHazards();
         }
         return refusal;
@@ -5712,14 +5632,7 @@ export class MazeRoomUI {
         const before = this.state;
         this.state = next;
         this._reportOpenedObstacles(this.world, before, next);
-        if (hazardAllowed
-                && this.externalInventory !== null
-                && this._shouldDeductMazeMana()) {
-            const loop = this._loopCount();
-            const cost = this._payForTurn();
-            if (this._loopCount() !== loop) return;
-            if (!this._loopsDrivenAction) this._directWalkCost += cost;
-        }
+        if (hazardAllowed && this.externalInventory !== null && this._payStep()) return;
         if (!this._loopsDrivenAction) {
             this._tickAndCheckHazards();
         }
@@ -5762,12 +5675,7 @@ export class MazeRoomUI {
         }
         const pos = this.state.player_pos;
         const hazardAllowed = validateMoveAgainstHazards(this.world.hazards, pos, pos);
-        if (hazardAllowed && this.externalInventory !== null && this._shouldDeductMazeMana()) {
-            const loop = this._loopCount();
-            const cost = this._payForTurn();
-            if (this._loopCount() !== loop) return null;
-            if (!this._loopsDrivenAction) this._directWalkCost += cost;
-        }
+        if (hazardAllowed && this.externalInventory !== null && this._payStep()) return null;
         if (!this._loopsDrivenAction) this._tickAndCheckHazards();
         return null;
     }
@@ -5826,8 +5734,12 @@ export class MazeRoomUI {
      *   - player_pos → arrival exit tile (falls back to world.entrance)
      *   - hazards reset to phase 0
      *   - mana / XP / region untouched
-     *   - in-flight visualizer + replay are cancelled so they can't
+     *   - an in-flight visualizer walk is cancelled so it can't
      *     continue from a stale position
+     *   - the queue entry that was running stays in the list, marked
+     *     `params.trapped`: the turn was played, and a recording of the
+     *     visit needs it. What was still pending is dropped, except by a
+     *     replay: it never stops at a trap (⚖ the maintainer 2026-12-23)
      *   - if loops was driving, loops gets a completed:false so its
      *     queue stops cleanly
      *
@@ -5843,10 +5755,11 @@ export class MazeRoomUI {
             this._publishLoopsCompleted(false);
         }
         this._visualizer?.stop?.();
-        this._stopReplay?.();
-        this._clearPendingEntries();
         this.state.player_pos = { x: tile.x, y: tile.y };
         resetHazards(this.world.hazards);
+        const running = this._runningEntry();
+        if (running) setTrapped(running, true);
+        if (!this._replayDriver && !this._loopsReplay) this._clearPendingEntries({ keepRunning: true });
         this.message = 'Hazard-trapped — teleported to entrance.';
     }
 

@@ -89,6 +89,17 @@ describe('LoopModeRunner', () => {
         expect(kinds(game.paths.at(-1))).toEqual(['move:Overworld', 'check:Gate']);
     });
 
+    it('another part of a planned level is no way off the plan, and a pause there is noted', () => {
+        const { game, runner } = makeGame();
+        game.loopState.blockNameOf = (r) => (/^Overworld/.test(r) ? 'Overworld (level)' : r);
+        game.exits.add('Menu:GameStart');
+        runner.start();
+        game.publishData('gameState:regionChanged', { newRegion: 'Overworld part 2' });
+        expect(game.loopState.stopProcessing).not.toHaveBeenCalled();
+        game.publishData('gameState:regionChanged', { newRegion: 'Elsewhere' });
+        expect(game.loopState.stopProcessing).toHaveBeenCalled();
+    });
+
     it('a loop that reaches a region it never planned is ended and planned again', () => {
         const { game, runner } = makeGame();
         game.exits.add('Menu:GameStart');

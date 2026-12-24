@@ -48,6 +48,9 @@ Everything below is a way of pointing it at a world; none of them is a model.
 last two produce byte-identical blocks (modulo `generatedAt` / `generatedFrom`)
 over four documents. A second model can only come back by RED-ing there.
 
+A split maze level is planned as one region here (`foldTopology`, [Level blocks](../procgen/loop-recording.md#level-blocks)). The pipeline's
+caller prices each part; no world it builds has a split level.
+
 ## Data flow
 
 ```
@@ -118,7 +121,7 @@ the default. `check-loop-costs-one-model.mjs` holds the two drivers together on 
 skips by name while the shared submodule predates the rule).
 
 ⚠ **The two axes are not the same question, and maze is why.** Maze is COARSE
-(the block carries its `moveCost`) *and* FINE (`mazeRoomUI._perTileMoveCost`
+(the block carries its `moveCost`) *and* FINE (`mazeStepCharge.stepPrice`
 divides that cost by the room's longest shortest path and charges it natively).
 The panel's Simulated Queue therefore carries a **Charged by** column — *the
 queue* / *the substrate* / *time (drain)* — separate from whether a cost exists.

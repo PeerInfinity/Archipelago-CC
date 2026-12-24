@@ -124,7 +124,7 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
         || !!process.env.SEEDLING_BAIT_PARKED_TAIL
         || !!process.env.SEEDLING_CORPSE_BUMP_REST_READ || !!process.env.SEEDLING_SPINNER_ROSTER_GONE
         || !!process.env.SEEDLING_PULSER_FORECAST_PULSE
-        || !!process.env.SEEDLING_CRUSHER_JAM_AWARE || !!process.env.SEEDLING_PLACED_GRENADE_LEAVES_COUNT)('the shipped defaults: all three ON', () => {
+        || !!process.env.SEEDLING_CRUSHER_JAM_AWARE || !!process.env.SEEDLING_PLACED_GRENADE_LEAVES_COUNT || !!process.env.SEEDLING_FALL_HOLDS_HIT_TIMER)('the shipped defaults: all three ON', () => {
         // ⛓ fidelity BOBSOLDIER: W4 `bobSoldierLive` ships ON as well; W5 `chaserPointExact` was retired as a switch at
         // the wave-8 harvest (its OFF arm was a second `Point.length` spelling — the one-spelling law).
         // ⛓ fidelity WALLFLYER: W6 `wallFlyerKill` and W7 `wallFlyerShieldBump` ship ON (nothing committed moved).
@@ -467,8 +467,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity WANDTRAPBODIES (wave 67): a wand shot stops on a live darktrap or a collidable placed grenade — ON (the flip).
             // ⛓ fidelity WANDENEMYBODIES (wave 68): … and on the six other Enemy classes — ON since the wand-shot group.
             wandShotTrapBodies: true, wandShotEnemyBodies: true,
-            // ⛓ fidelity DEADFRAME2 D2 (wave 69): a seal piece's dead frames step the responders; the Pulsers run through every dead span; a block's FallRock press is read in its own frame — OFF.
-            freezeFramesStepResponders: true, pulserDeadFrameUpdate: false, blockPressesFallRockButtonSameFrame: true,
+            // ⛓ fidelity DEADFRAME2 D2 (wave 69): a seal piece's dead frames step the responders; the Pulsers run through every dead span; a block's FallRock press is read in its own frame — ON.
+            freezeFramesStepResponders: true, pulserDeadFrameUpdate: true, blockPressesFallRockButtonSameFrame: true,
             // ⛓ fidelity WANDCHASERHIT (wave 74): a wand shot that stops on a bridged chaser lands `Enemy.hit` — ON since the wand-shot group.
             wandShotChaserHit: true,
             // ⛓ fidelity WANDSWINGDRILL (wave 70): a lone wand/fire press during a swing is dropped — ON since the wand-shot group; a drill's first-tick line sees no tile — OFF.
@@ -478,7 +478,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity CRUSHERJAM (wave 76): a crusher charge jammed by a pinned Solid is not a trigger — ON since the reprobe + jam flip.
             crusherJamAware: true,
             // ⛓ fidelity GRENADECOUNT: a removed placed grenade leaves the kill-lock count — OFF.
-            placedGrenadeLeavesCount: false });
+            placedGrenadeLeavesCount: false,
+            // ⛓ fidelity CEILINGFALL: a fall from the ceiling holds the hit timer — ON.
+            fallHoldsHitTimer: true });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

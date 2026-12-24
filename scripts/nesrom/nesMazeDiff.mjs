@@ -453,7 +453,8 @@ export function createRig(world, o = {}) {
             rig.compare(`${inputName(input)} (ignored)`);
             return 'ignored';
         }
-        rig.until(() => dbg16(DBF.inputs) === ((before + 1) & 0xFFFF) && stableMirror(), 10, `input ${rig.tally.moves}`);
+        // as long as a room's load (`settle`): with no host the press itself loads the room its exit leads to (S22: 17 frames)
+        rig.until(() => dbg16(DBF.inputs) === ((before + 1) & 0xFFFF) && stableMirror(), 40, `input ${rig.tally.moves}`);
         // S8: a push's cells are redrawn one a frame; the next press waits for them (a press meanwhile is held: romBlocks)
         rig.until(() => dbg(DBF.push_hold) === 0 && stableMirror(), 40, `push redraw ${rig.tally.moves}`);
         if (r && blocksBefore !== null && blocksBefore !== [...model.blocks].join(',')) {
@@ -539,7 +540,8 @@ export function createRig(world, o = {}) {
         rig.tally.grants += 1;
         if (!(id >= 1 && id <= t.itemCount)) rig.tally.unknown_grants += 1;
         const want = host.received.length;
-        rig.until(() => mb16(MBF.items_processed) === want && stableMirror(), 10, `ring item ${want}`);
+        // both counts: in a big room an item's pass can end in the next frame, the mirror after the mailbox (S22)
+        rig.until(() => mb16(MBF.items_processed) === want && stableMirror() && dbg16(DBF.items_processed) === want, 10, `ring item ${want}`);
         engineApplyItem(t, model, id);
         if (rig.js && id >= 1 && id <= t.itemCount) jsGrant(rig.js, itemName.get(id)); // rig.js null: no step reference (a test that warps)
         rig.compare(`grant ${id}`);
@@ -569,7 +571,7 @@ export function createRig(world, o = {}) {
         if (jsStart.x !== sx || jsStart.y !== sy || pk.ids.entrances.get(entranceName(startRoom, jsStart.x, jsStart.y)) !== t.startEntrance) {
             rig.divergences.push({ at: 'start', packed: { startRoom, sx, sy }, js: jsStart });
         }
-        rig.js = createJsWalker(rooms, { vanilla, room: startRoom, x: jsStart.x, y: jsStart.y, carrier });
+        rig.js = createJsWalker(rooms, { vanilla, room: startRoom, x: jsStart.x, y: jsStart.y, carrier, startItems: t.startItems.map((id) => itemName.get(id)) });
         rig.tape.boot = { x: sx, y: sy, room: t.entranceRoom[t.startEntrance], entrance: t.startEntrance };
         if (vanilla) {
             // the boot wait, then the start room's load: as long as a hosted ARRIVE's (`settle`, 40 frames); a big Seedling

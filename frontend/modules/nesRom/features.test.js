@@ -51,15 +51,15 @@ describe('nesRom features (acceptance 4)', () => {
         }
     });
 
-    it('the size limit (⚖ the maintainer 2026-12-15 92620a11 Q-S10-2: 1,200 cells, 64 a side): at it a room passes, one over it is refused by name', () => {
-        expect(ROOM_LIMIT).toEqual({ cells: 1200, side: 64 });
-        for (const [w, h] of [[40, 30], [30, 40], [64, 18], [18, 64], [24, 50]]) expect(() => checkWorldFeatures(sized(w, h), WITH_SCROLLING), `${w}×${h}`).not.toThrow();
-        for (const [w, h] of [[41, 30], [65, 15], [15, 65], [40, 60], [60, 58]]) {
+    it('the size limit (the largest room measured, S22: 3,480 cells, 64 a side; ⚖ the maintainer 2026-12-23): at it a room passes, one over it is refused by name', () => {
+        expect(ROOM_LIMIT).toEqual({ cells: 3480, side: 64 });
+        for (const [w, h] of [[40, 30], [60, 58], [58, 60], [64, 54], [54, 64]]) expect(() => checkWorldFeatures(sized(w, h), WITH_SCROLLING), `${w}×${h}`).not.toThrow();
+        for (const [w, h] of [[59, 59], [65, 15], [15, 65], [64, 55], [60, 59]]) {
             let err;
             try { checkWorldFeatures(sized(w, h), WITH_SCROLLING); } catch (e) { err = e; }
             expect(err, `${w}×${h}`).toBeDefined();
             expect(err.missing).toEqual([{ room: 'r', feature: 'room_size',
-                detail: `${w}×${h} is ${w * h} cells, too big for the NES (at most 1200 cells and 64 a side)` }]);
+                detail: `${w}×${h} is ${w * h} cells, too big for the NES (at most 3480 cells and 64 a side)` }]);
         }
     });
 

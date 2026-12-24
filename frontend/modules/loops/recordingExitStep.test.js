@@ -7,6 +7,7 @@
  * A → B → D; A is left by hand, the block under test is B, at queue index 1.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flatStepPrices } from '../mazeRoom/mazeStepCharge.fixtures.js';
 
 const held = vi.hoisted(() => ({ ls: null }));
 vi.mock('./loopStateSingleton.js', () => ({ default: new Proxy({}, {
@@ -27,7 +28,7 @@ const { makeStubStateManager } = await import('./testHarness.js');
 const { MazeRoomUI, REPLAY_ENDED_IN_ROOM } = await import('../mazeRoom/mazeRoomUI.js');
 const { substrateRegistryEntry: mazeEntry } = await import('../mazeRoom/mazeRoomLibrary.js');
 const { _testOnly_resetModuleState } = await import('../mazeRoom/index.js');
-const { moveEntry } = await import('../mazeRoom/mazeKeys.js');
+const { moveEntry, waitEntry } = await import('../mazeRoom/mazeKeys.js');
 const { createWorld, TILE_WALL } = await import('../mazeRoom/mazeRoomEngine.js');
 const { applyEditOp } = await import('../mazeRoom/mazeRoomEditor.js');
 
@@ -96,7 +97,7 @@ beforeEach(async () => {
   p = new MazeRoomUI(null, {});
   p.render = noop;
   p._isLoopModeActive = true;
-  p._perTileMoveCost = () => 3;
+  flatStepPrices({ tile: 3 });
 
   const [text, button] = [element(), element()];
   els = { '#loop-feedback-banner': element(), '#loop-state-banner': element(), '#loop-playback-stopped': element({ span: text, button }), '#loop-playback-stopped button': button, text, button };
@@ -119,8 +120,8 @@ afterEach(() => {
 });
 
 const run = (ms) => vi.advanceTimersByTime(ms);
-const press = (keys) => { for (const k of keys) p._handleKeydown({ key: { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' }[k], preventDefault() {} }); };
-const short = (actions) => (actions ?? []).map((a) => `${a.actionId}${a.loops > 1 ? a.loops : ''}${a.params?.refused ? '!' : ''}`).join(' ');
+const press = (keys) => { for (const k of keys) p._handleKeydown({ key: { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight', _: ' ' }[k], preventDefault() {} }); };
+const short = (actions) => (actions ?? []).map((a) => `${a.actionId}${a.loops > 1 ? a.loops : ''}${a.params?.refused ? '!' : ''}${a.params?.trapped ? '^' : ''}`).join(' ');
 const at = () => `${gs.getCurrentRegion()} ${p.state.player_pos.x},${p.state.player_pos.y}`;
 const recorded = () => short(ls._lookupBoundRecording('B', 1)?.actions);
 /** The green line, or the line about a paused queue. */
@@ -179,7 +180,7 @@ describe.each([['at normal speed', false], ['Instant', true]])('a recording play
     const mana = gs.getCurrentMana();
     run(6000);
     expect([log, queueState()]).toEqual([['player A>B', 'queue B>D'], DONE]);
-    expect(gs.getCurrentMana()).toBe(mana); // a replayed step costs nothing, the exit's neither
+    expect(mana - gs.getCurrentMana()).toBe(3 * keys.length); // every replayed step is paid, the exit's too
     expect([line(), mode()]).toEqual([null, 'playback']);
   });
 
@@ -404,6 +405,172 @@ it('Record chosen while the recording still plays: kept, this visit is not recor
   expect([queueState(), mode(), recorded()]).toEqual([DONE, 'record', old]);
 });
 
+describe('a moving hazard traps the player: back to the arrival', () => {
+  const patrol = (cells) => ({ shape: 'linear', length: cells.length, tiles: cells.map(([x, y]) => ({ x, y })), cycleLength: 2 * cells.length - 2, phase: 0 });
+  // The visits begin with a wait: the hazards are at their start on arrival and after a trap, one phase on at the first key.
+  /** Up and down between 1,0 and 1,1. */
+  const beside = () => { worlds.B.hazards = [patrol([[1, 0], [1, 1]])]; };
+  /** From 3,2 up into the dead end 3,0: `URRU` ends there with the hazard behind the player, and no way to move. */
+  const deadEnd = () => { worlds.B.hazards = [patrol([[3, 2], [3, 1], [3, 0]])]; wall(worlds.B, 2, 0); wall(worlds.B, 4, 0); };
+  const traps = () => { const hit = vi.spyOn(p, '_fireHazardTeleport'); return () => hit.mock.calls.length; };
+  const tellings = () => told.filter((t) => t.startsWith('playbackStopped')).length;
+
+  describe.each([['at normal speed', false], ['Instant', true]])('played %s', (_how, isInstant) => {
+    beforeEach(() => { instant = isInstant; });
+
+    it.each([
+      ['a refused move', beside, '_UURRRRRRR', 'null N N!^ E7'],
+      ['a wait', beside, '_U_RRRRRRR', 'null N null^ E7'],
+      ['twice', beside, '_U_UUURRRRRRR', 'null N null^ N! N N!^ E7'],
+      ['a move, with no way to move after it', deadEnd, '_URRURRRRRRR', 'null N E2 N^ E7'],
+    ])('%s: the key is recorded with its mark, and the replay goes through the trap to the exit', (_what, hazard, keys, want) => {
+      hazard();
+      record(keys);
+      expect(recorded()).toBe(want);
+      const visit = ls._lookupBoundRecording('B', 1);
+      newLoop();
+      const [mana, hits] = [gs.getCurrentMana(), traps()];
+      run(9000);
+      expect([log, queueState(), line(), tellings(), hits()]).toEqual([['player A>B', 'queue B>D'], DONE, null, 0, want.split('^').length - 1]);
+      expect(mana - gs.getCurrentMana(), 'what the visit cost').toBe(visit.manaAtEntry - visit.manaAtExit);
+    });
+
+    it('a trap the recording has not: the replay goes on with its next step, to the exit', () => {
+      beside();
+      record('_UURRRRRRR');
+      replays([waitEntry(), moveEntry('N'), { ...moveEntry('N'), params: { refused: true } }, moveEntry('E', 7)]);
+      newLoop();
+      const hits = traps();
+      run(6000);
+      expect([log, queueState(), line(), tellings(), hits()]).toEqual([['player A>B', 'queue B>D'], DONE, null, 0, 1]);
+      expect(short(p._lastVisitRecording.actions)).toBe('null N N!^ E7');
+    });
+
+    it('a trap the recording has not, and the steps end in the room: Loops is told once, the room is the player\'s', () => {
+      beside();
+      record('_UURRRRRRR');
+      replays([waitEntry(), moveEntry('N'), { ...moveEntry('N'), params: { refused: true } }, moveEntry('E', 3)]);
+      newLoop();
+      const hits = traps();
+      run(6000);
+      expect([at(), hits(), p.message, ls.livePlayRegion(), mode(), line(), tellings()]).toEqual(['B 4,2', 1, REPLAY_ENDED_IN_ROOM, 'B', 'playback', `${LINE} [button]`, 1]);
+      expect([p._mazeQueue.isExhausted(), p._mazeQueue.length, p._replayDriver]).toEqual([true, 6, null]);
+      press('RRRR');
+      run(300);
+      expect([queueState(), short(p._lastVisitRecording.actions)]).toEqual([DONE, 'null N N!^ E7']);
+    });
+
+    it('no trap where the recording has one: the replay goes on with its next step, and the key loses its mark', () => {
+      beside();
+      record('_U_RRRRRRR');
+      worlds.B.hazards = [];
+      replays();
+      newLoop();
+      const hits = traps();
+      run(6000);
+      expect([at(), hits(), p.message, line(), tellings()]).toEqual(['B 8,1', 0, REPLAY_ENDED_IN_ROOM, `${LINE} [button]`, 1]);
+      press('D');
+      run(300);
+      expect([queueState(), short(p._lastVisitRecording.actions)]).toEqual([DONE, 'null N null E7 S']);
+    });
+
+    it('played where every step costs: the replay costs what the recording cost', () => {
+      deadEnd();
+      atB('record');
+      const full = gs.getCurrentMana();
+      press('_URRURRRRRRR');
+      const cost = full - gs.getCurrentMana();
+      const { actions } = ls._lookupBoundRecording('B', 1);
+      ls.setBlockMode('B', 1, 'manual');
+      newLoop();
+      run(300);
+      const mana = gs.getCurrentMana();
+      p._replaySavedActions(actions, { instant: isInstant });
+      run(6000);
+      expect([gs.getCurrentRegion(), cost, mana - gs.getCurrentMana()]).toEqual(['D', 36, 36]);
+    });
+
+    it('the last mana goes on the key with the mark: a new loop, no trap, nothing left in the list', () => {
+      deadEnd();
+      record('_URRURRRRRRR');
+      const { actions } = ls._lookupBoundRecording('B', 1);
+      ls.setBlockMode('B', 1, 'manual');
+      newLoop();
+      run(300);
+      const hits = traps();
+      gs.currentMana = 15;
+      p._replaySavedActions(actions, { instant: isInstant });
+      run(1200);
+      expect([at(), hits(), p._mazeQueue.length, p._replayDriver]).toEqual(['A 1,2', 0, 0, null]);
+    });
+  });
+
+  it('the last mana goes on the key that would trap: a new loop, no trap, an empty list; with one more it is a trap', () => {
+    deadEnd();
+    atB('record');
+    const hits = traps();
+    gs.currentMana = 15;
+    press('_URRU');
+    expect([at(), hits(), p._mazeQueue.length]).toEqual(['A 1,2', 0, 0]);
+    newLoop();
+    run(300);
+    gs.currentMana = 16;
+    press('_URRU');
+    expect([at(), hits(), short(p._mazeQueue.getEntries())]).toEqual(['B 1,2', 1, 'null N E E N^']);
+  });
+
+  it('a new loop in the middle of a key takes that key off the list, also where no room is loaded', () => {
+    atB('record');
+    vi.spyOn(p, '_executeQueueAction').mockImplementation(() => { p._endWalkOfTheOldLoop(); return null; });
+    press('U');
+    expect(p._mazeQueue.length).toBe(0);
+  });
+
+  it('a trap by hand drops what was still pending, and keeps the key', () => {
+    deadEnd();
+    atB('manual');
+    p._mazeQueue.add(waitEntry());
+    for (const k of 'NEENEE') p._mazeQueue.add(moveEntry(k));
+    for (let n = 0; n < 5; n++) p._mazeQueue.stepOne(p._runEntry);
+    expect([at(), short(p._mazeQueue.getEntries())]).toEqual(['B 1,2', 'null N E E N^']);
+  });
+});
+
+describe('the hazards stand at their start on arrival, whatever the way in (⚖ the maintainer 2026-12-23)', () => {
+  const patrol = () => ({ shape: 'linear', length: 3, tiles: [4, 5, 6].map((x) => ({ x, y: 3 })), cycleLength: 4, phase: 3 });
+  const walkOut = () => { p._visualizer.walkToTile({ x: 8, y: 2, name: null }); p._ensureVisualizerPlaying(); };
+  const WAYS = {
+    'a key': () => { atB('manual'); press('RRRRRRR'); },
+    'a key, while recording': () => record(),
+    'a recording at normal speed': () => { record(); worlds.D.hazards[0].phase = 3; newLoop(); },
+    'a recording on Instant': () => { instant = true; record(); worlds.D.hazards[0].phase = 3; newLoop(); },
+    'the Bot block': () => atB('bot'),
+    'a walk by hand': () => { atB('manual'); walkOut(); },
+    'the Play button': () => { atB('manual'); p._playByHand('play'); },
+    'a move without a step': () => { atB('manual'); move({ sourceRegion: 'B', targetRegion: 'D', exitName: 'to D' }); },
+  };
+  it.each(Object.keys(WAYS).flatMap((way) => [[way, 'B', 'C', 'D'], [way, 'C', 'D']]))('%s (hazards in %s %s %s)', (way, ...rooms) => {
+    for (const r of rooms) worlds[r].hazards = [patrol()];
+    WAYS[way]();
+    run(9000);
+    const room = p.currentRegionId;
+    expect(['C', 'D']).toContain(room);
+    expect([gs.getCurrentRegion(), worlds[room].hazards[0].phase]).toEqual([room, 0]);
+  });
+
+  it('a new loop, and the turns in the room go on moving them', () => {
+    for (const r of ['A', 'B']) worlds[r].hazards = [patrol()];
+    atB('manual');
+    press('__');
+    expect(worlds.B.hazards[0].phase).toBe(2);
+    ls.restartFromStart();
+    run(300);
+    expect([at(), worlds.A.hazards[0].phase]).toEqual(['A 1,2', 0]);
+    press('U');
+    expect(worlds.A.hazards[0].phase).toBe(1);
+  });
+});
+
 describe('onStopped', () => {
   /** B's replays by a controller that only keeps what it was given. */
   function kept() {
@@ -584,14 +751,14 @@ describe('the maze walks by itself on a Record block (⚖ the maintainer 2026-12
     expect([gs.getCurrentRegion(), recorded(), mode(), ls._queuePausedUntilReset]).toEqual(['C', '', 'record', true]);
   });
 
-  it('a walked step is only written down: it runs once, costs what it cost, and a check on the way is told once', () => {
+  it('a walked step is only written down: it runs once, costs what a key press costs, and a check on the way is told once', () => {
     atB('record');
     const stepped = vi.spyOn(p, '_executeMoveAction');
     const mana = gs.getCurrentMana();
     botWalk(4, 2);
     run(3000);
     const spent = mana - gs.getCurrentMana();
-    expect([at(), list(), p._mazeQueue.cursor, stepped.mock.calls.length, spent]).toEqual(['B 4,2', Array(3).fill('E completed'), 3, 0, 0]);
+    expect([at(), list(), p._mazeQueue.cursor, stepped.mock.calls.length, spent]).toEqual(['B 4,2', Array(3).fill('E completed'), 3, 0, 3 * 3]);
   });
 
   it('a step the walker is refused is not written down', () => {

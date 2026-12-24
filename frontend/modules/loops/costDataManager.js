@@ -78,6 +78,7 @@ function _looksLikeRulesPath(src) {
 export class CostDataManager {
   constructor(eventBus = null) {
     this.eventBus = eventBus;
+    this._keyOf = (n) => n;
 
     // Currently loaded cost data
     this.costData = null;
@@ -326,6 +327,9 @@ export class CostDataManager {
     return true;
   }
 
+  /** Which entry of `regions` a region reads: a level's parts read the level's. */
+  setRegionKeyOf(fn) { this._keyOf = typeof fn === 'function' ? fn : (n) => n; }
+
   /**
    * Get cost for a region
    * @param {string} regionName - Name of the region
@@ -336,7 +340,7 @@ export class CostDataManager {
       return this.getDefaultRegionCost();
     }
 
-    const regionData = this.costData.regions[regionName];
+    const regionData = this.costData.regions[this._keyOf(regionName)];
     if (regionData && typeof regionData.moveCost === 'number') {
       return regionData.moveCost;
     }
@@ -355,7 +359,7 @@ export class CostDataManager {
    */
   getRegionXpEffect(regionName) {
     if (!this.costData) return DEFAULT_REGION_XP_EFFECT;
-    const regionData = this.costData.regions?.[regionName];
+    const regionData = this.costData.regions?.[this._keyOf(regionName)];
     if (regionData && typeof regionData.xpEffect === 'string') {
       return normalizeRegionXpEffect(regionData.xpEffect);
     }
@@ -376,7 +380,7 @@ export class CostDataManager {
    * @returns {number|null}
    */
   getRegionActionCost(regionName, actionName) {
-    const v = this.costData?.regions?.[regionName]?.actions?.[actionName];
+    const v = this.costData?.regions?.[this._keyOf(regionName)]?.actions?.[actionName];
     return typeof v === 'number' && Number.isFinite(v) ? v : null;
   }
 
@@ -390,7 +394,7 @@ export class CostDataManager {
    * @returns {number}
    */
   getRegionXpGainScale(regionName) {
-    const v = this.costData?.regions?.[regionName]?.xpGainScale;
+    const v = this.costData?.regions?.[this._keyOf(regionName)]?.xpGainScale;
     return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 1;
   }
 
@@ -427,7 +431,7 @@ export class CostDataManager {
    * @returns {number|null}
    */
   getExplicitRegionCost(regionName) {
-    const regionData = this.costData?.regions?.[regionName];
+    const regionData = this.costData?.regions?.[this._keyOf(regionName)];
     return (regionData && typeof regionData.moveCost === 'number')
       ? regionData.moveCost
       : null;
@@ -459,7 +463,7 @@ export class CostDataManager {
    * @returns {number} mana per second (>= 0)
    */
   getTimeDrainPerSecond(regionName) {
-    const regionData = this.costData?.regions?.[regionName];
+    const regionData = this.costData?.regions?.[this._keyOf(regionName)];
     if (regionData && typeof regionData.timeDrainPerSecond === 'number') {
       return Math.max(0, regionData.timeDrainPerSecond);
     }

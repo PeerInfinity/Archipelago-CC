@@ -15,6 +15,7 @@ import { _testOnly_resetModuleState } from './index.js';
 import { moveEntry } from './mazeKeys.js';
 import { createWorld, SHARED_WORLD_ALPHABET, TILE_WALL } from './mazeRoomEngine.js';
 import { applyEditOp } from './mazeRoomEditor.js';
+import { stepPrice } from './mazeStepCharge.js';
 
 /** A 9x5 open room, entrance 1,2. `exits`: exit id to `[x, y, the region behind it]`. */
 const room = (exits, more = {}) => Object.assign(createWorld(9, 5, { entrance: { x: 1, y: 2 }, manaEnabled: true,
@@ -119,6 +120,50 @@ function underWay(options) {
 const queueState = () => [gs.getCurrentRegion(), ls.getProcessingState(), ls.currentActionIndex, ls._queuePausedUntilReset];
 const mazeState = () => [!!p._loopsDrivenAction, p._visualizer.isRunning(), p._visualizer.getState().target];
 const IDLE_MAZE = [false, false, null];
+
+describe.each([['within one region', false], ['over the border of two regions of one level world', true]])('the hazards on the way to the exit, %s', (_n, shared) => {
+    /** Forty cells of one corner: in nobody's way, and its place in the round counts the turns. */
+    const counter = () => ({ shape: 'linear', length: 40, tiles: Array(40).fill({ x: 3, y: 0 }), cycleLength: 78, phase: 0 });
+    /** The seventh step is the one onto the exit: it is no turn of the next room. */
+    const turns = () => [gs.getCurrentRegion(), worlds.A.hazards[0].phase, worlds.B.hazards[0].phase];
+    /** By hand with Loop mode off: with a queue waiting, the border is a way out it does not want. */
+    const enter = () => { gs.isLoopModeActive = false; gs.setCurrentRegion('A'); p.applyLoadedRegion({ region_id: 'A', world: worlds.A, arrivedFrom: null }); };
+    const byKeys = () => { enter(); for (let n = 0; n < 7; n++) p._handleKeydown({ key: 'ArrowRight', preventDefault() {} }); };
+    const crossings = () => log.filter((l) => l.includes('A>A2')).length;
+    beforeEach(() => { if (shared) worlds.A = worlds.A2 = level(); for (const w of [worlds.A, worlds.B]) w.hazards = [counter()]; });
+
+    it('keys: one step a turn', () => {
+        byKeys();
+        expect([turns(), crossings()]).toEqual([['B', 6, 0], shared ? 1 : 0]);
+    });
+
+    it('the Bot block: one step a turn', () => {
+        queue();
+        ls.setBlockMode('B', 1, 'manual');
+        ls.startProcessing();
+        run(9000);
+        expect([turns(), crossings()]).toEqual([['B', 6, 0], shared ? 1 : 0]);
+    });
+
+    it.each([['at normal speed', false], ['on Instant', true]])('a recording %s: one step a turn', (_how, instant) => {
+        byKeys();
+        const { actions } = p._lastVisitRecording;
+        enter();
+        log.length = 0;
+        expect(worlds.A.hazards[0].phase).toBe(0);
+        p._replaySavedActions(actions, { instant });
+        run(9000);
+        expect([turns(), crossings()]).toEqual([['B', 6, 0], shared ? 1 : 0]);
+    });
+
+    it('a walk by hand moves none, with a border or without', () => {
+        enter();
+        p._visualizer.walkToTile({ x: 8, y: 2, name: null });
+        p._ensureVisualizerPlaying();
+        run(9000);
+        expect([turns(), crossings()]).toEqual([['B', 0, 0], shared ? 1 : 0]);
+    });
+});
 
 describe.each([['a plain maze', false], ['a maze whose level world two regions share', true]])('a click while the queue walks %s', (_n, shared) => {
     beforeEach(() => { if (shared) worlds.A = worlds.A2 = level(); });
@@ -371,7 +416,7 @@ describe('an Explore block stays in its room (⚖ the maintainer 2026-12-22)', (
         blocks(['explore', 'B']);
         play(500);
         expect([log, p.state.player_pos.x !== 1 || p.state.player_pos.y !== 2]).toEqual([['handed over A'], true]);
-        gs.currentMana = 1.5 * p._perTileMoveCost();
+        gs.currentMana = 1.5 * stepPrice({ world: p.world, region: p.currentRegionId });
         run(60000);
         expect([log.filter((l) => !l.startsWith('reset')), queueState(), p.state.player_pos]).toEqual([['handed over A', 'answered false'], ['A', 'idle', 0, false], { x: 1, y: 2 }]);
     });

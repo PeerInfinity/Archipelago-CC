@@ -105,7 +105,7 @@ export class LoopRenderer {
     // Ensure the start region has at least an empty block when the
     // queue doesn't yet reference it — otherwise the panel comes up
     // empty on first load with no queued actions.
-    const startRegion = this.loopUI?.getPrimaryStartRegion?.();
+    const startRegion = loopStateSingleton.blockNameOf(this.loopUI?.getPrimaryStartRegion?.());
     if (
       startRegion
       && !visits.some((v) => v.name === startRegion && v.instance === 1)
@@ -129,7 +129,7 @@ export class LoopRenderer {
     } else {
       // Render each visit's block (normal view)
       visits.forEach((visit) => {
-        const regionStaticData = staticData?.regions?.get(visit.name);
+        const regionStaticData = staticData?.regions?.get(loopStateSingleton.levels().partsOf(visit.name)[0]);
         const isStartRegion = this.loopUI?.gameStateAPI?.isStartRegion?.(visit.name);
         if (!regionStaticData && !isStartRegion) {
           logger.warn(`No static data found for region: ${visit.name}`);
@@ -188,7 +188,7 @@ export class LoopRenderer {
   groupActionsByVisit(actionQueue) {
     // Delegates to the shared resolver so loopState's per-block mode
     // resolution and this renderer agree on which block owns each entry.
-    return resolveQueueBlocks(actionQueue).visits;
+    return resolveQueueBlocks(actionQueue, loopStateSingleton.levels()).visits;
   }
 
   /**
@@ -502,7 +502,7 @@ export class LoopRenderer {
     if (blockBuilder) {
       // Resolve each entry's owning block so the "expected" (manual) label
       // matches the per-block mode, same as the grouped view.
-      const { indexToBlock } = resolveQueueBlocks(actionQueue);
+      const { indexToBlock } = resolveQueueBlocks(actionQueue, loopStateSingleton.levels());
       for (const entry of analysis.entries) {
         // Find the original pathEntry from actionQueue
         const pathEntry = actionQueue[entry.index] || actionQueue.find(a => a.pathIndex === entry.pathIndex);

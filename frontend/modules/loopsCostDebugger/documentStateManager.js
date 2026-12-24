@@ -59,6 +59,8 @@
  */
 
 import * as loopCostPlanner from '../shared/procgen/loopCostPlanner.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { levelBlocksOf } from '../loops/levelBlocks.js';
 
 const { regionSubstratesFromRulesJson } = loopCostPlanner;
 
@@ -100,6 +102,7 @@ export async function documentStateManager(jsonData, playerId) {
         getLatestStateSnapshot: () => sm.getSnapshot(),
         regionSubstrates,
         regionDrainRates,
+        levels: levelBlocksOf({ rules: jsonData, playerId: String(playerId), registry: substrateRegistry }),
         playerId: String(playerId),
         stats: {
             regions: staticData.regions?.size ?? 0,

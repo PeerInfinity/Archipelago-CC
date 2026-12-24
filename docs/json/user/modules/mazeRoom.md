@@ -91,7 +91,9 @@ To build a maze of its own, outside any world (for trying the wall biomes), use 
 
 ## In Loop mode
 
-In a world built with **Enable loop mode**, a **Mana** line appears: every step and wait costs mana, and when it runs out the loop starts over. While the [Loops](loops.md) panel is running its queue, it drives the maze — your keys, the queue and **Explore** wait until it stops. An **Explore Region** of that queue does what **Explore** does here: it uncovers the room and stays in it.
+In a world built with **Enable loop mode**, a **Mana** line appears: every step and wait costs mana, also when **Explore**, the play button, the Playback Bot, the queue or a recording makes it, and when it runs out the loop starts over (see [Loops](loops.md#mana-and-experience)). While the [Loops](loops.md) panel is running its queue, it drives the maze — your keys, the queue and **Explore** wait until it stops. An **Explore Region** of that queue does what **Explore** does here: it uncovers the room and stays in it.
+
+A level that is split into several regions is one block of that queue: you, a recording or the bot can walk over the lines inside it and back, and only leaving the level goes on to the next block.
 
 The panel remembers fog, Seedling art, and which sections you opened or folded.
 
@@ -148,15 +150,15 @@ The NES screen is at the top of the panel. Under it are three sections you can f
 - If you load another world while a ROM is being built, the ROM of the world you loaded last is the one that starts.
 - **Big rooms scroll.** The screen shows 15 by 14 cells. In a bigger room the view follows you, keeps you in the middle, and stops at the room's edges.
   - The view slides one cell in a few frames. A button you press in that time is not lost: it acts right after. An item that arrives then is added when the slide ends.
-  - A room can have up to 1,200 cells and be up to 64 cells wide or tall.
+  - A room can have up to 3,480 cells and be up to 64 cells wide or tall.
 - A door that needs an item the world does not have never opens, as in the JS view.
 - A Seedling room is drawn in the plain look: coloured squares with letters, not Seedling's pictures.
-- A world the ROM cannot hold shows the JS view instead, with one line naming the room and the feature. Examples: a room that is too big (over 1,200 cells), or a mechanism the ROM does not have yet, such as pulsers.
+- A world the ROM cannot hold shows the JS view instead, with one line naming the room and the feature. Examples: a room that is too big (over 3,480 cells), or a mechanism the ROM does not have yet, such as pulsers.
 - **Arrow traps** work as in the JS view: a step that would end in an armed trap's lane is refused. The lane's floor has red dots while the trap is armed and dark dots while it is silent, and a yellow bar marks the trap's own cell. A room with two groups of traps shows the JS view instead.
 - **Ropes and light poles** work as in the JS view: stand beside one, face it and use the item that strikes it. A rope is a plain square and a light pole a plain yellow square. Once cut or lit, its cells are drawn as floor and you can walk over them. If the world keeps it open, it is still open after you leave the room, after **Reset** and in the other view.
 - **A door that something elsewhere opens** is a red square until the AP state holds the event that opens it.
 - **Lava traps** work as in the JS view: a step into a trap's reach ends on the trap's own cell, once you hold what it asks for. A step that only skims the reach leaves you there, and the next step or wait (A) beside the trap ends on it. The floor the trap reaches has orange dots while it can pull you and dark dots while it cannot, and the trap has a dark mouth. The NES view does not say which trap is ready, and gives no reason when a step between two of them is refused.
-- **The .nes file on its own**, in an emulator with nothing connected to it: the ROM gives you your own items as you find them, and nothing on a tile that holds another player's item. So a world made for two or more players may not be possible to finish that way: an item you need can be in another player's world.
+- **The .nes file on its own**, in an emulator with nothing connected to it: the ROM gives you your own items as you find them, and nothing on a tile that holds another player's item. So a world made for two or more players may not be possible to finish that way: an item you need can be in another player's world. It has the world's starting items from the start. It begins in one start room only, and it doesn't get what the app collects by itself. A world that needs either can still be stuck in its first room.
 - When the ROM reaches its goal it says **Goal reached.** Your goal is still counted from the AP state, as it is in the JS view.
 
 To go back, pick **JS** in **Runtime**. The canvas returns at the next region load.

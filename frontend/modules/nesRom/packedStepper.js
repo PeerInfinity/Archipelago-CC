@@ -562,10 +562,10 @@ export const EVENT_EXIT_TAKEN = 1;
 export const EVENT_CROSS_TAKEN = 2;
 export const COUNT_MAX = 255;
 
-/** A fresh engine record: host mode starts in AWAIT_ARRIVAL, vanilla in VANILLA (not yet arrived). */
+/** A fresh engine record: host mode starts in AWAIT_ARRIVAL, vanilla in VANILLA (not yet arrived), with the world's starting items. */
 export function createEngine(t, vanilla = false) {
     const locBytes = Math.max(1, (t.locationCount + 7) >> 3);
-    return {
+    const e = {
         vanilla: vanilla ? 1 : 0,
         romState: vanilla ? RS_VANILLA : RS_AWAIT_ARRIVAL,
         room: 0, x: 0, y: 0, turn: 0,
@@ -587,6 +587,8 @@ export function createEngine(t, vanilla = false) {
         goal: 0,
         vanillaGrants: 0,
     };
+    if (vanilla) for (const id of t.startItems) engineGrant(t, e, id);
+    return e;
 }
 
 /** True when an input is taken (PLAYING, or VANILLA once arrived). */

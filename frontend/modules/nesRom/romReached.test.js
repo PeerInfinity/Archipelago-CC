@@ -161,11 +161,14 @@ describe('the .nes alone, without the app', () => {
         if (asks) rules.regions['1'].Menu.exits[0].access_rule = has('Pass');
         return rules;
     };
-    it('⛔ LIMIT: a first room behind a starting item is never in logic there, so a way back to it stays shut; no worse than no way back', () => {
+    it('a first room behind a starting item is in logic there, the file holding the item (S22), so a way back to it opens', () => {
         expect(alone(startRules(false, true), 'S').shutIn).toBe(0);
-        const now = alone(startRules(true, true), 'S'), before = alone(startRules(true, false), 'S');
-        expect(now.shutIn).toBeGreaterThan(0);
-        expect(now.shutIn).toBeLessThanOrEqual(before.shutIn);
+        expect(alone(startRules(true, true), 'S').shutIn).toBe(0);
+        expect(alone(startRules(true, false), 'S').shutIn).toBeGreaterThan(0); // no way back at all
+        // ⛔ LIMIT: it stays shut when the way in asks for an item the player neither starts with nor finds
+        const without = startRules(true, true);
+        without.starting_items['1'] = [];
+        expect(alone(without, 'S').shutIn).toBeGreaterThan(0);
     });
 });
 

@@ -2720,9 +2720,9 @@ export const CONTACT_FIDELITY = {
      * MOVES 5 committed tapes, ledgers only (`pulserHits`: L38's through a seal piece, `r5-shaft` through the totem part's
      * lump). Needs `pulserPublishLag` (ON by default);
      * composes with `deadFrameResponderStep` and both `responderStepAfterReaders` arms. `SEEDLING_PULSER_DEAD_FRAME_UPDATE=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ⛓ ON by default (⚖ the maintainer 2026-12-23: "Turn it on"); `0` is the old OFF arm.
      */
-    pulserDeadFrameUpdate: false,
+    pulserDeadFrameUpdate: true,
     /**
      * ⛓ fidelity DEADFRAME2 D2 (wave 69) — A BLOCK ON A FALLROCK'S BUTTON DROPS THE ROCK IN ITS OWN FRAME (wave 66's
      * residue: "a block on a FallRock's Button … the model reads it at the tick's end").
@@ -2987,6 +2987,23 @@ export const CONTACT_FIDELITY = {
      * OFF: byte-identical. `SEEDLING_PLACED_GRENADE_LEAVES_COUNT=0|1`.
      */
     placedGrenadeLeavesCount: false,
+    /**
+     * ⛓ fidelity CEILINGFALL — A FALL FROM THE CEILING HOLDS THE HIT TIMER. ⚖ the maintainer 2026-12-23 (find the cause in the
+     * game's source and fix the model).
+     * The game. `Player.update` is one `if (fallFromCeiling) { … } else { … }` (`Player.as:499-583`): the fall arm steps
+     * `v.y` and `y` only, and `hitUpdate()` — the one line that lowers `hitsTimer` (`:1403-1428`) — is in the `else`. The
+     * tick that lands clears `fallFromCeiling` inside the `if`, so it runs no `hitUpdate` either. A hit during the fall
+     * (the enemies update above the Player, `Player.hit` has no fall gate) therefore keeps its whole 20 ticks until the
+     * first tick on the ground: the arrows stay refused (`input()`'s `hitsTimer <= 0`), and so does every further hit.
+     * MEASURED on p4h, two fresh pages (`fixtures/l16stairs-witness/pit-fall.json`): the Bob hits on t137, the landing
+     * tick; the game steers again on t158, the model on t157. Positions agree on every tick up to t156.
+     * OFF the model lowers the timer once per falling tick, so the stun ends as many ticks early as the fall still had.
+     * ON: `levelRun.playerHitUpdate` — the live tick, a frozen tick, a ceremony's dead frame and the preview stepper.
+     * NOT this key's: `corridorBodyForecast`'s own i-frame count (no plan is made in mid-fall), and the Moonrock's and
+     * the arena rocks' spans (neither starts while the player falls).
+     * OFF: byte-identical. `SEEDLING_FALL_HOLDS_HIT_TIMER=0|1`.
+     */
+    fallHoldsHitTimer: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3484,6 +3501,9 @@ if (globalThis.process?.env?.SEEDLING_CRUSHER_JAM_AWARE === '0') CONTACT_FIDELIT
 // ⛓ fidelity GRENADECOUNT: `SEEDLING_PLACED_GRENADE_LEAVES_COUNT=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_PLACED_GRENADE_LEAVES_COUNT === '1') CONTACT_FIDELITY.placedGrenadeLeavesCount = true;
 if (globalThis.process?.env?.SEEDLING_PLACED_GRENADE_LEAVES_COUNT === '0') CONTACT_FIDELITY.placedGrenadeLeavesCount = false;
+// ⛓ fidelity CEILINGFALL: `SEEDLING_FALL_HOLDS_HIT_TIMER=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_FALL_HOLDS_HIT_TIMER === '1') CONTACT_FIDELITY.fallHoldsHitTimer = true;
+if (globalThis.process?.env?.SEEDLING_FALL_HOLDS_HIT_TIMER === '0') CONTACT_FIDELITY.fallHoldsHitTimer = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

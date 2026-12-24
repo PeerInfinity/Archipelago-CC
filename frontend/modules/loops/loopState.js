@@ -26,6 +26,7 @@ import {
   botHonorsInstant, captureShapeOf, offersPlayback, solverKindOf, SOLVER_KINDS,
 } from '../procgenCore/substratePredicates.js';
 import { blockKeyOf, resolveQueueBlocks, assignRecordingTags } from './blockIdentity.js';
+import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
   getSavedQueues, getSavedQueueByTag, saveQueue, hasPlayableRecording, hasSummaryRecording,
 } from './savedQueueStore.js';
@@ -381,10 +382,11 @@ export class LoopState {
    */
   isStartRegion(regionName) {
     if (typeof regionName !== 'string' || regionName === '') return false;
+    const parts = this.levels().partsOf(this.blockNameOf(regionName)); // leaving a level costs the same from each part
     if (typeof this.gameState?.isStartRegion === 'function') {
-      return this.gameState.isStartRegion(regionName) === true;
+      return parts.some((p) => this.gameState.isStartRegion(p) === true);
     }
-    return this._gs()?.isStartRegion?.(regionName) === true;
+    return parts.some((p) => this._gs()?.isStartRegion?.(p) === true);
   }
 
   /**
@@ -425,6 +427,7 @@ export class LoopState {
    */
   setCostDataManager(costDataManager) {
     this.costDataManager = costDataManager;
+    this.costDataManager?.setRegionKeyOf?.(this.levels().keyOf);
     log('info', '[LoopState] CostDataManager set');
   }
 
@@ -501,6 +504,7 @@ export class LoopState {
     this.eventBus.subscribe('stateManager:rawJsonDataLoaded', (data) => {
       this._cachedRulesData = data?.rawJsonData ?? null;
       this._cachedPlayerId = data?.selectedPlayerInfo?.playerId ?? null;
+      this._setLevels(levelBlocksOf({ rules: this._cachedRulesData, playerId: this._cachedPlayerId, registry: substrateRegistry }));
     });
 
     // M4 slice 4: cross-substrate consumable arrivals are the one item
@@ -1753,6 +1757,34 @@ export class LoopState {
     return false;
   }
 
+  // -------------------- Levels: several regions, one block (levelBlocks.js) --------------------
+
+  levels() { return this._levels ?? NO_LEVELS; }
+
+  _setLevels(levels) {
+    this._levels = levels;
+    this._gs()?.setXpKeyOf?.(levels.keyOf);
+    this.costDataManager?.setRegionKeyOf?.(levels.keyOf);
+  }
+
+  /** Two regions as the player is told of them: a level by its own name, unless the two are parts of the same one. */
+  namesApart(one, other) {
+    const [a, b] = [one, other].map((region) => region && this.blockNameOf(region));
+    return a === b ? [one, other] : [a, b];
+  }
+
+  /** The name of the block `region` is played in: its level, or itself. */
+  blockNameOf(region) { return this.levels().keyOf(region); }
+
+  /** A region of the rules for block `name`: what a substrate is asked about. */
+  _aPartOf(name) { return this.levels().partsOf(name)[0]; }
+
+  /** Is this queue entry a step between two parts of one level? */
+  isInnerMove(entry) {
+    return entry?.type === 'regionMove' && this.levels().groups.has(this.blockNameOf(entry.sourceRegion))
+      && this.blockNameOf(entry.sourceRegion) === this.blockNameOf(entry.destinationRegion);
+  }
+
   // -------------------- Manual mode --------------------
 
   /**
@@ -1797,7 +1829,7 @@ export class LoopState {
   _getExpectedNextRegion(startIndex = this.currentActionIndex + 1) {
     const queue = this.getActionQueue();
     for (let i = startIndex; i < queue.length; i++) {
-      if (queue[i]?.type === 'regionMove') {
+      if (queue[i]?.type === 'regionMove' && !this.isInnerMove(queue[i])) {
         return queue[i].destinationRegion ?? null;
       }
     }
@@ -1826,7 +1858,7 @@ export class LoopState {
   _blockForCurrentAction() {
     if (!this.currentAction) return null;
     const queue = this.getActionQueue();
-    const { indexToBlock } = resolveQueueBlocks(queue);
+    const { indexToBlock } = resolveQueueBlocks(queue, this.levels());
     return indexToBlock.get(this.currentActionIndex) ?? null;
   }
 
@@ -1861,7 +1893,7 @@ export class LoopState {
    */
   _recordingTagForBlock(region, instance) {
     if (!region) return null;
-    const { visits } = resolveQueueBlocks(this.getActionQueue());
+    const { visits } = resolveQueueBlocks(this.getActionQueue(), this.levels());
     assignRecordingTags(visits, this._getWarehouse());
     const v = visits.find((x) => x.name === region && x.instance === instance);
     return v ? { arrivalKey: v.arrivalKey, ordinal: v.ordinal } : null;
@@ -2047,7 +2079,7 @@ export class LoopState {
   _queuedDepartureExit() {
     const queue = this.getActionQueue() ?? [];
     for (let i = Math.max(0, this.currentActionIndex); i < queue.length; i++) {
-      if (queue[i]?.type === 'regionMove') return queue[i].exitUsed ?? null;
+      if (queue[i]?.type === 'regionMove' && !this.isInnerMove(queue[i])) return queue[i].exitUsed ?? null;
     }
     return null;
   }
@@ -2117,6 +2149,7 @@ export class LoopState {
   _applyCoarseReplacement(region, instance, rec) {
     const gs = this._gs();
     if (!gs || typeof gs.clearActionsAt !== 'function') return;
+    if (this.levels().groups.has(region)) { this._rewriteLevelBlock(gs, region, instance, rec); return; }
     gs.clearActionsAt(region, instance);
     for (const a of rec?.actions ?? []) {
       const coarse = coarseOf(a);
@@ -2127,6 +2160,28 @@ export class LoopState {
       }
       // Fine-grained substrate actions (maze 'move', etc.) are NOT coarse
       // queue entries — they live only in the recorded fine script.
+    }
+  }
+
+  /**
+   * The same for a level: a check stands after the queued step into its part, else after the way into the level. The steps
+   * between parts stay as they were queued.
+   */
+  _rewriteLevelBlock(gs, name, instance, rec) {
+    const visitNow = () => resolveQueueBlocks(this.getActionQueue(), this.levels()).visits.find((v) => v.name === name && v.instance === instance);
+    for (const { pathEntry } of (visitNow()?.actions ?? []).slice().reverse()) {
+      if (pathEntry.type !== 'regionMove') gs.removePathEntry(pathEntry.pathIndex);
+    }
+    const anchors = visitNow()?.anchors ?? [];
+    const partOf = (location) => this.stateManager?.getStaticData?.()?.locations?.get?.(location)?.parent_region ?? null;
+    for (const a of rec?.actions ?? []) {
+      const coarse = coarseOf(a);
+      if (!coarse) continue;
+      const part = coarse.kind === 'locationCheck' ? partOf(coarse.name) : null;
+      const at = anchors.find((x) => x.region === part) ?? anchors[0];
+      if (!at) continue;
+      if (coarse.kind === 'locationCheck') gs.insertLocationCheckAt?.(coarse.name, at.region, at.instance, part ?? at.region);
+      else if (coarse.kind === 'explore') gs.insertCustomActionAt?.('explore', at.region, at.instance, {});
     }
   }
 
@@ -2413,7 +2468,7 @@ export class LoopState {
    * Blocks that can't offer it are left untouched. Returns the count changed.
    */
   setAllBlockInstant(on) {
-    const { visits } = resolveQueueBlocks(this.getActionQueue());
+    const { visits } = resolveQueueBlocks(this.getActionQueue(), this.levels());
     let changed = 0;
     for (const v of visits) {
       if (!this._regionSupportsInstant(v.name)) continue;
@@ -2437,7 +2492,7 @@ export class LoopState {
    */
   setAllBlockModes(mode) {
     if (!mode) return 0;
-    const { visits } = resolveQueueBlocks(this.getActionQueue());
+    const { visits } = resolveQueueBlocks(this.getActionQueue(), this.levels());
     let changed = 0;
     for (const v of visits) {
       if (mode === 'manual' && !this._regionSupportsManual(v.name)) continue;
@@ -2500,7 +2555,7 @@ export class LoopState {
     if (!region) return null;
     try {
       const fn = centralRegistry?.getPublicFunction?.('procgenPlayer', 'getRegionInfo');
-      const sub = fn?.(region)?.substrate;
+      const sub = fn?.(this._aPartOf(region))?.substrate;
       if (!sub) return null;
       return substrateRegistry.get(sub) ?? null;
     } catch {
@@ -2629,7 +2684,7 @@ export class LoopState {
     let info = null;
     try {
       const fn = centralRegistry?.getPublicFunction?.('procgenPlayer', 'getRegionInfo');
-      info = fn?.(region) ?? null;
+      info = fn?.(this._aPartOf(region)) ?? null;
     } catch {
       info = null;
     }
@@ -2710,7 +2765,7 @@ export class LoopState {
       if (!block) return null;
       const mode = this.getBlockMode(block.region, block.instance);
       return (mode === 'manual' || mode === 'record' || mode === 'bot' || this._playbackIsByHand())
-        ? this._manualRegionName : null;
+        ? this._regionPlayedIn(this._manualRegionName) : null;
     }
     // Legacy parks: a 'manual' path entry is hand-play; 'customQueue'
     // may fall back to hand-play when no replay is available.
@@ -2719,6 +2774,14 @@ export class LoopState {
       return this.currentAction?.sourceRegion ?? null;
     }
     return null;
+  }
+
+  /** The part of level `name` the player is in; a block of one region: that region. */
+  _regionPlayedIn(name) {
+    const parts = this.levels().groups.get(name);
+    if (!parts) return name;
+    const here = this.gameState?.getCurrentRegion?.();
+    return parts.includes(here) ? here : parts[0];
   }
 
   /**
@@ -2777,7 +2840,8 @@ export class LoopState {
       return { allowed: true, reason: 'substrateNotGated' };
     }
     const liveRegion = this.livePlayRegion();
-    if (liveRegion && liveRegion === region) {
+    const liveBlock = liveRegion && this.blockNameOf(liveRegion);
+    if (liveBlock && liveBlock === this.blockNameOf(region)) {
       return { allowed: true, reason: 'parkedLivePlay' };
     }
     // Blocked — classify for user-facing feedback.
@@ -2789,15 +2853,15 @@ export class LoopState {
     else if (liveRegion) reason = 'wrongRegion';
     else {
       const playing = this._playingRegion();
-      reason = !playing ? 'notStarted' : playing === region ? 'playingRoom' : 'playingOtherRoom';
+      reason = !playing ? 'notStarted' : playing === this.blockNameOf(region) ? 'playingRoom' : 'playingOtherRoom';
       if (reason === 'playingOtherRoom') return { allowed: false, reason, expectedRegion: playing };
     }
-    return { allowed: false, reason, expectedRegion: liveRegion ?? null };
+    return { allowed: false, reason, expectedRegion: liveBlock ?? null };
   }
 
   /** The region the queue itself plays now, running an entry of it or replaying its recording; null when it plays none. */
   _playingRegion() {
-    if (this.isProcessing) return this.currentAction?.sourceRegion ?? null;
+    if (this.isProcessing) return this.currentAction?.sourceRegion ? this.blockNameOf(this.currentAction.sourceRegion) : null;
     return this._manualActionEntered && this._runningReplay ? this._manualRegionName : null;
   }
 
@@ -3011,7 +3075,7 @@ export class LoopState {
     for (; i < queue.length; i++) {
       const entry = queue[i];
       this.actionQueueManager?.markCompleted(entry.pathIndex);
-      if (entry.type === 'regionMove') {
+      if (entry.type === 'regionMove' && !this.isInnerMove(entry)) {
         i += 1;
         break;
       }
@@ -3033,7 +3097,7 @@ export class LoopState {
     const queue = this.getActionQueue();
     for (let i = this.currentActionIndex; i < queue.length; i++) {
       const entry = queue[i];
-      if (entry.type === 'regionMove') break; // segment ends here
+      if (entry.type === 'regionMove' && !this.isInnerMove(entry)) break; // segment ends here
       if (entry.type === 'locationCheck' &&
           entry.locationName === locationName &&
           !entry.completed) {
@@ -3057,7 +3121,7 @@ export class LoopState {
     try {
       const getRegionInfo = centralRegistry?.getPublicFunction?.('procgenPlayer', 'getRegionInfo');
       if (typeof getRegionInfo !== 'function') return null;
-      const info = getRegionInfo(regionName);
+      const info = getRegionInfo(this._aPartOf(regionName));
       if (!info?.substrate) return null;
       return substrateRegistry?.get?.(info.substrate)?.panelComponentType ?? null;
     } catch {
@@ -3076,7 +3140,7 @@ export class LoopState {
     try {
       const getRegionInfo = centralRegistry?.getPublicFunction?.('procgenPlayer', 'getRegionInfo');
       if (typeof getRegionInfo !== 'function') return null;
-      return getRegionInfo(regionName)?.substrate ?? null;
+      return getRegionInfo(this._aPartOf(regionName))?.substrate ?? null;
     } catch {
       return null;
     }
@@ -3094,7 +3158,7 @@ export class LoopState {
     if (!substrate) return null;
     const rulesHash = hashRulesData(this._cachedRulesData);
     if (!rulesHash) return null;
-    const queues = getSavedQueues(rulesHash, regionName, substrate);
+    const queues = getSavedQueues(rulesHash, this.blockNameOf(regionName), substrate);
     const target = String(recordedAt);
     return queues.find((q) => String(q.recordedAt) === target) ?? null;
   }
@@ -3573,8 +3637,10 @@ export class LoopState {
     // native economy per tile. M5 slice 2 splits the two pricings — a
     // summary substrate's departure costs only what loop_costs states
     // explicitly, never the 50 fallback.
+    const inside = this._steppedInsideTheLevel(manualRegion, data?.targetRegion);
+    if (inside === 'goes on') return;
     const liveRegion = this.livePlayRegion();
-    if (liveRegion && liveRegion === (data?.oldRegion ?? liveRegion)
+    if (!inside && liveRegion && liveRegion === (data?.oldRegion ?? liveRegion)
         && this._captureShapeForRegion(liveRegion) !== 'fine') {
       const move = { type: 'regionMove', sourceRegion: liveRegion };
       if (this._captureShapeForRegion(liveRegion) === 'summary') {
@@ -3594,7 +3660,7 @@ export class LoopState {
     const expected = manualRegion
       ? this._getExpectedNextRegion(this.currentActionIndex)
       : this._getExpectedNextRegion();
-    if (data?.targetRegion && data.targetRegion === expected) {
+    if (data?.targetRegion && (inside || data.targetRegion === expected)) {
       // Match — advance past the manual entry (legacy) or the whole
       // region segment (per-region manual mode).
       this._manualActionEntered = false;
@@ -3649,6 +3715,24 @@ export class LoopState {
         reason: 'manualWrongRegion',
       });
     }
+  }
+
+  /**
+   * A step into another part of the level played by hand is no way out, and the queued step into that part is done:
+   * 'goes on'. 'finished' when that was the queue's last entry: nothing is left to wait for. False for any other move.
+   */
+  _steppedInsideTheLevel(name, target) {
+    if (!name || !this.levels().groups.get(name)?.includes(target)) return false;
+    const queue = this.getActionQueue();
+    for (let i = this.currentActionIndex; i < queue.length; i++) {
+      if (queue[i].type !== 'regionMove') continue;
+      if (!this.isInnerMove(queue[i])) break;
+      if (queue[i].completed || queue[i].destinationRegion !== target) continue;
+      this.actionQueueManager?.markCompleted(queue[i].pathIndex);
+      this.eventBus?.publish('loopState:queueUpdated', { queue });
+      return i === queue.length - 1 ? 'finished' : 'goes on';
+    }
+    return 'goes on';
   }
 
   /**
@@ -4349,7 +4433,9 @@ export class LoopState {
     // no-block fallback. Before the XP discount, which leaves 0 at 0.
     // ⛔ regionMove ONLY: an explore or a location check in a start region is
     // priced as ever, and the SUMMARY branch above never reaches here.
-    if (action?.type === 'regionMove' && this.isStartRegion(action.sourceRegion)) {
+    if (this.isInnerMove(action)) {
+      baseCost = 0;
+    } else if (action?.type === 'regionMove' && this.isStartRegion(action.sourceRegion)) {
       baseCost = START_REGION_MOVE_COST;
     } else if (this.costDataManager?.isLoaded()) {
       // Use per-region/per-location costs from cost data
