@@ -61,8 +61,9 @@ function fakeEl(tag) {
         className: '',
         textContent: '',
         value: '',
-        set innerHTML(_) { this.children = []; },
-        appendChild(c) { this.children.push(c); return c; },
+        parentNode: null,
+        set innerHTML(_) { for (const c of this.children) c.parentNode = null; this.children = []; },
+        appendChild(c) { this.children.push(c); c.parentNode = this; return c; },
         addEventListener(ev, fn) { (listeners[ev] ||= []).push(fn); },
         fire(ev) { for (const fn of listeners[ev] ?? []) fn({}); },
         get classList() { const el = this; return { add(c) { el.className = `${el.className} ${c}`.trim(); } }; },
@@ -203,6 +204,31 @@ describe('NES view: the screen first, everything else in sections', () => {
         again._renderNow();
         expect(isOpen(again, 'nesKeys')).toBe(true);
         expect(isOpen(again, 'nesRom')).toBe(false);
+    });
+    it('a render with nothing new for it (a paid step, a walker\'s tick) takes nothing out of the panel; a new line, a fold, another view and the JS view between do', () => {
+        const ui = panel({ nes: true });
+        ui._renderNow();
+        const drawn = () => [...ui.rootElement.children];
+        const before = drawn();
+        for (let i = 0; i < 3; i++) ui._renderNow();
+        expect(ui._nesView.asked).toBe(4);
+        expect(drawn().every((c, i) => c === before[i]) && drawn().length === before.length).toBe(true);
+        ui._viewSetting = 'js';
+        ui._renderNow();
+        expect(noticeText(ui)).toEqual(['NES view ends at the next region']);
+        const old = section(ui, 'nesKeys');
+        old.children[0].fire('click');
+        expect([section(ui, 'nesKeys') === old, isOpen(ui, 'nesKeys')]).toEqual([false, true]);
+        const nes = ui._nesView;
+        ui._nesView = null;
+        ui._renderNow();
+        expect(topLevel(ui)).toContain('stub-maze');
+        ui._nesView = nes;
+        ui._renderNow();
+        expect(topLevel(ui)[0]).toBe('nes-maze-view');
+        ui._nesView = { ...nes, rootElement: Object.assign(fakeEl('div'), { className: 'another-view' }) };
+        ui._renderNow();
+        expect(topLevel(ui)[0]).toBe('another-view');
     });
 });
 

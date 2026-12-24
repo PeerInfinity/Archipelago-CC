@@ -2603,8 +2603,18 @@ export class MazeRoomUI {
 
     _renderNow() {
         if (!this.rootElement) return;
-        this.rootElement.innerHTML = '';
         const pending = this._viewPendingNotice();
+        if (this._nesView) {
+            // A paid step, a walker's tick and a new loop render too: what stands stays, or a button with the focus would lose it,
+            // and the keys with it.
+            const drawn = JSON.stringify([pending, this._viewSetting, MAZE_NES_SECTIONS.map((id) => this._isSectionCollapsed(id))]);
+            if (this._nesDrawn === drawn && this._nesView.rootElement.parentNode === this.rootElement) {
+                this._nesView.showBuildButton();
+                return;
+            }
+            this._nesDrawn = drawn;
+        }
+        this.rootElement.innerHTML = '';
         const pendingEl = () => {
             const el = document.createElement('div');
             el.className = MAZE_VIEW_PENDING_CLASS;
