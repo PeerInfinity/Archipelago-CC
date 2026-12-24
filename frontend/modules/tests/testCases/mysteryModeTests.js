@@ -570,6 +570,14 @@ function heldNames(rt) {
     return out;
 }
 
+/** The names this world may show now, longest first: a held paper's title can be a part of one ("Hill House"). */
+function freeNames(rt) {
+    const m = rt.model;
+    const held = new Set(heldNames(rt).map(([, name]) => name));
+    return [...m.nodes.flatMap((n) => [n.name, n.location]), ...m.questions.flatMap((q) => [q.name, q.location]), ...m.boons.map((b) => b.name)]
+        .filter((name) => name && !held.has(name)).sort((a, b) => b.length - a.length);
+}
+
 /** Every text a player can read in the front panels: the drawn text, the hover titles, the pick lists, the graph's labels. */
 function readableTexts(w) {
     const doc = w.document;
@@ -594,13 +602,15 @@ async function heldNamesNowhere(tc) {
             const discovery = w.centralRegistry.getPublicFunction('discovery', 'refreshReveals');
             tc.reportCondition(`[${id}] discovery offers refreshReveals`, typeof discovery === 'function');
             const look = async (when) => {
-                const held = heldNames(rt);
-                tc.reportCondition(`[${id}] ${when}: something is held back (${held.length} names)`, held.length > 0);
-                const ids = new Set(rt.model.nodes.filter((n) => !rt.isNodeShown(n.id)).map((n) => n.id));
+                tc.reportCondition(`[${id}] ${when}: something is held back (${heldNames(rt).length} names)`, heldNames(rt).length > 0);
                 for (const panelId of READ_PANELS) {
                     w.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
                     const leaks = () => {
-                        const texts = readableTexts(w);
+                        // Read afresh each time: a paper the visit earned arrives a moment after it.
+                        const held = heldNames(rt);
+                        const ids = new Set(rt.model.nodes.filter((n) => !rt.isNodeShown(n.id)).map((n) => n.id));
+                        const free = freeNames(rt);
+                        const texts = readableTexts(w).map((t) => free.reduce((left, name) => left.split(name).join('·'), t));
                         return [
                             ...held.filter(([, name]) => texts.some((t) => t.includes(name))).map(([what]) => what),
                             ...(texts.some((t) => t.split('\n').some((l) => ids.has(l.trim()))) ? ['a region id'] : []),
