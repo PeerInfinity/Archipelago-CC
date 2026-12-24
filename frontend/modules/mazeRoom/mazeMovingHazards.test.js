@@ -302,12 +302,20 @@ describe('Erase', () => {
     });
 });
 
-const recordOf = (payload) => {
-    const overlay = { ...emptyMazeOverlay(), rooms: { 0: { locations: (payload.items ?? []).map((_, item) => ({ item, name: item === 0 ? 'Chest' : `loc_${item}`, vanilla_item: null })) } }, links: [] };
-    return { library: oneRoomLibrary('r', payload), overlay };
+/** `links`: the exits of the room that lead to a neighbour and back. */
+const recordOf = (payload, links = []) => {
+    const overlay = { ...emptyMazeOverlay(), rooms: { 0: { locations: (payload.items ?? []).map((_, item) => ({ item, name: item === 0 ? 'Chest' : `loc_${item}`, vanilla_item: null })) } },
+        links: links.map((id, i) => ({ from: [i + 1, 'back'], to: [0, id], one_way: false })) };
+    const library = oneRoomLibrary('r', payload);
+    for (const i of links.keys()) {
+        const next = handRoom(['####', 'P..X', '####']);
+        next.exits[0].exit_id = 'back';
+        library.entries.push(...oneRoomLibrary(`next_${i}`, next).entries);
+    }
+    return { library, overlay };
 };
-const notesOf = (payload) => {
-    const { derivation } = deriveExportAtlasOf(recordOf(payload));
+const notesOf = (payload, links) => {
+    const { derivation } = deriveExportAtlasOf(recordOf(payload, links));
     expect(derivation.refused).toBeNull();
     return noteReportRows({ maze_notes: derivation.notes }).map((r) => `[${r.kind}] ${r.text}`);
 };
@@ -329,6 +337,25 @@ describe('REPORT: hazard_blocks', () => {
         const { rules, report } = rulesJsonOf({ record: () => recordOf(p), ops: () => [] }, {}, { compileRegionAtlas });
         expect(rules).toBeTruthy();
         expect(noteReportRows(report).map((r) => `[${r.kind}] ${r.text}`)).toEqual(LINES);
+    });
+    /** ⛔ MUTANTS: the note from the rule alone; `some` for `every` way in; only the entrance, or only the arrivals, searched; the
+     *  search without `swapIn`. */
+    it('in a room with more ways in, only what no way in reaches', () => {
+        const corridor = (cells, items) => { const p = lane([H], { items: [] }); p.items = cells.map((x, i) => ({ x, y: 1, id: items[i] })); return p; };
+        const p = corridor([6, 2], ['key_red', 'key_blue']); // "Chest" behind the hazard, loc_1 beside the entrance
+        expect(notesOf(p)).toEqual(LINES);
+        const { atlas, derivation } = deriveExportAtlasOf(recordOf(p, ['west']));
+        expect(derivation.notes).toEqual([]);
+        expect(atlas.regions[0].locations.map((l) => l.access_rule), 'the rules still ask for every way in').toEqual([{ rule: 'False_' }, { rule: 'False_' }]);
+        // the check's own way in has a lock with a condition the search can't read: one more thing to have, not a wall
+        const clear_rule = { rule: 'CanReachRegion', args: { region_name: 'Elsewhere' } };
+        Object.assign(p, { obstacles: [{ x: 1, y: 1, id: 'k' }], obstacleLib: { k: { id: 'k', clear_set_type: 'rule', clear_rule } } });
+        expect(notesOf(p, ['west'])).toEqual([]);
+        // ways in at both ends, and a hazard on each side of the middle: neither reaches the check there, or the exit up from it
+        const two = handRoom(['######X######', 'P...........X', '#############'], {
+            hazards: [2, 8].map((x) => ({ ...H, tiles: [x, x + 1, x + 2].map((c) => ({ x: c, y: 1 })) })), items: [{ x: 6, y: 1, id: 'key_red' }] });
+        two.exits.forEach((e) => Object.assign(e, e.y === 0 ? { exit_id: 'west', side: 'N' } : { exit_id: 'end' }));
+        expect(notesOf(two, ['end'])).toEqual(LINES);
     });
     it('none where the way is open', () => {
         expect(notesOf(handRoom(OPEN, { hazards: [{ ...H, tiles: H.tiles.map((t) => ({ ...t, y: 3 })) }] }))).toEqual([]);
