@@ -106,6 +106,12 @@ describe('the blocks of a queue', () => {
             .toEqual(['the quay#1[1]', 'the upper town#1[1]', 'the quay#2[1]']);
     });
 
+    it('a queue that ends inside a block asks nothing of Action Nodes: it saves no visit of its own and replays none', () => {
+        expect(substrateRegistryEntry.closeVisitHere).toBeUndefined();
+        expect(substrateRegistryEntry.takeLastRecording).toBeUndefined();
+        expect(substrateRegistryEntry.getPlaybackController?.()?.replayActions).toBeUndefined();
+    });
+
     it('two acts in two parts, with no move between, are one block', () => {
         const [, graph, rules] = world('omsi-first-town');
         const [a, b] = Object.keys(graph.nodes).filter((n) => graph.nodes[n].kind !== 'start');
