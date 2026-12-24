@@ -57,7 +57,8 @@ with what is held after the entries before it. One module does this for every ca
 | Caller | How |
 |--------|-----|
 | This planner: the panel, Generate Costs, the auto-generate on entering loop mode | `costPlanner.js` `_planAlongOpenWays`, on every load and reset |
-| `buildRulesJson`, the APWorld Editor's "initialise a slot", the preset writers (`scripts/test/presetLoopCosts.mjs`) | `generateLoopCosts({…, preparePlanner: openWaysFor({rulesJson, sphereLog, playerId})})` |
+| `buildRulesJson` | its callers hand in `openWaysFor`; with `enableLoopMode` it refuses without it. The engine doesn't import the module, because that brings the state manager, and standalone pages (the maze lab) import the engine |
+| The APWorld Editor's "initialise a slot", the preset writers (`scripts/test/presetLoopCosts.mjs`) | `generateLoopCosts({…, preparePlanner: openWaysFor({rulesJson, sphereLog, playerId})})` |
 | A substrate's `priceRegions` hook (Noiz2sa) | the `preparePlanner` it is given |
 
 - **What is held** comes from a StateManager of the module's own over a copy of the rules document: the checks of the plan

@@ -11,6 +11,7 @@ import { buildContext } from '../../tutorials/tutorialContext.js';
 import { evaluateRule } from '../../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../../shared/snapshotInterface.js';
 import { arrangeShuffledSpiral, buildRulesJson } from '../../procgenPipeline/procgenPipelineEngine.js';
+import { openWaysFor } from '../../procgenCore/openWays.js';
 import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
 import { getPanelInstance as getMazePanel } from '../../mazeRoom/index.js';
@@ -469,7 +470,7 @@ async function panelClicksLoopMode(tc) {
 function mazeWorld(tc) {
   const { grid, startCell, stats } = arrangeShuffledSpiral({ regionSize: { width: 9, height: 9 }, itemPool: { victory: 3 }, obstaclePool: {},
     seed: 5, regionParams: {}, growthParams: { substrateQuotas: { maze: 3 }, maxItemsPerRegion: 2, startSubstrate: 'maze' } });
-  const rules = buildRulesJson(grid, { startCell, seed: 5, enableLoopMode: true, regionXpEffect: 'cost', completionConditionItem: 'victory',
+  const rules = buildRulesJson(grid, { startCell, seed: 5, enableLoopMode: true, openWaysFor, regionXpEffect: 'cost', completionConditionItem: 'victory',
     procgenMetadata: { driver: 'panel-clicks-mazes', stop_reason: stats.stopReason } });
   const load = async () => {
     const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);

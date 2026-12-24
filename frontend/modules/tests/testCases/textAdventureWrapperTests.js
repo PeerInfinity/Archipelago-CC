@@ -32,6 +32,7 @@ import {
 import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
 import { exitLabel, processMessageTemplate, thingLines } from '../../textAdventureSubstrateWrapper/templating.js';
 import { presentedProse } from '../../textAdventureSubstrateWrapper/textAdventureRoom.js';
+import { openWaysFor } from '../../procgenCore/openWays.js';
 import { defaultContentSetOf } from '../../procgenPipeline/worldContent.js';
 import appEventBus from '../../../app/core/eventBus.js';
 import { createMessage, MessageTypes } from '../../shared/communicationProtocol.js';
@@ -649,6 +650,7 @@ async function locationCheckLoopModePassThrough(testController) {
         startCell,
         seed: 'tasw-loop-test-1',
         enableLoopMode: true,
+        openWaysFor,
         regionXpEffect: 'cost',
         completionConditionItem: 'victory',
         procgenMetadata: { driver: 'shuffled-spiral-test', stop_reason: stats.stopReason },

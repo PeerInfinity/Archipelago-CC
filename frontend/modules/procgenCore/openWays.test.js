@@ -2,7 +2,7 @@
  * Costs planned along open ways, on made-up worlds with the real StateManager and the real planner. "The short way" is
  * Start → Cave, behind a lock; "the long way" is Start → Hill → Lake → Cave.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -266,6 +266,31 @@ describe('levels', () => {
     const passed = [...new Set(planner.getPlannedSteps().flatMap((s) => s.path?.steps.map((x) => x.region) ?? []))];
     expect(passed.some((name) => face.levels.keyOf(name) !== name)).toBe(true);
     expect(passed.filter((name) => !regions.has(name))).toEqual([]);
+  });
+});
+
+describe('what a standalone page loads', () => {
+  /** Every file `entry` imports, static or dynamic. */
+  const graphOf = (entry) => {
+    const seen = new Set([new URL(entry, import.meta.url).href]);
+    for (const url of seen) {
+      const text = readFileSync(new URL(url), 'utf8');
+      for (const [, from, side, dynamic] of text.matchAll(/(?:^|[\s;])(?:import|export)\s[^'"`;]*?from\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)/gm)) {
+        const name = from ?? side ?? dynamic;
+        if (!/^\.{1,2}\//.test(name)) continue;
+        const next = new URL(name, url);
+        if (existsSync(next)) seen.add(next.href);
+      }
+    }
+    return [...seen];
+  };
+
+  it('the pipeline engine and the maze lab reach neither the app nor the state manager, which open ways bring', () => {
+    const app = /\/frontend\/(app|modules\/stateManager)\//;
+    expect(graphOf('./openWays.js').some((url) => app.test(url))).toBe(true); // the walk sees such an edge
+    for (const entry of ['../procgenPipeline/procgenPipelineEngine.js', '../mazeRoom/mazeLabView.js']) {
+      expect(graphOf(entry).filter((url) => app.test(url)), entry).toEqual([]);
+    }
   });
 });
 

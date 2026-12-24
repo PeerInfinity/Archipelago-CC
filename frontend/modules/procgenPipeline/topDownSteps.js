@@ -28,6 +28,7 @@
 
 import { createRng } from '../shared/rng.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { openWaysFor } from '../procgenCore/openWays.js';
 import { startingInventoryNeeds } from '../procgenCore/startingInventory.js';
 import {
     layoutTopDown,
@@ -135,6 +136,7 @@ function stepCompile(env, { onProgress = null } = {}) {
         startCell,
         seed: c.seed,
         enableLoopMode: !!c.enableLoopMode,
+        openWaysFor,
         regionXpEffect: c.regionXpEffect ?? 'cost',
         discoveryMode: c.discoveryMode ?? 'follow',
         assumeBidirectional: c.assumeBidirectional,

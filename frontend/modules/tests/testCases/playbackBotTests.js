@@ -16,6 +16,7 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
 import { arrangeShuffledSpiral, buildRulesJson } from '../../procgenPipeline/procgenPipelineEngine.js';
+import { openWaysFor } from '../../procgenCore/openWays.js';
 import { getPanelInstance as getMazePanel } from '../../mazeRoom/index.js';
 import { getJtaEmitZoneLocations, setJtaEmitZoneLocations } from '../../jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js';
 
@@ -1174,7 +1175,7 @@ async function playbackBotLoopModeWorld(testController, {
     growthParams: { substrateQuotas: quotas, maxItemsPerRegion: 2, startSubstrate: start },
   });
   const rulesJson = buildRulesJson(grid, {
-    startCell, seed, enableLoopMode: true, regionXpEffect: 'cost', completionConditionItem: 'victory',
+    startCell, seed, enableLoopMode: true, openWaysFor, regionXpEffect: 'cost', completionConditionItem: 'victory',
     procgenMetadata: { driver: 'playback-bot-loop-mode-maze', stop_reason: stats.stopReason },
   });
   const loaded = testController.waitForEvent('stateManager:rulesLoaded', 8000);
