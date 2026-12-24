@@ -53,8 +53,10 @@
  * by the app, whoever made it: `app.payStep(step)`, once a step, before the step's check or exit is told. A crossing is paid in
  * the part it arrives in, any other step in the room it was made in. Free: what the ROM refuses, an exit or a crossing the app
  * refuses, and a step of a room the app has already moved the player out of. When a step takes the last mana (`newLoop`), its
- * check still counts, its exit or crossing is lost, and the console follows to the loop's start. A loaded state's steps were paid
- * before it was saved; what was spent since stays spent (⚖ the maintainer 2026-12-24 07fa3add).
+ * check still counts, its exit or crossing is lost, and the console follows to the loop's start. Where the JS view loses the check
+ * too (Loop mode off, by hand, away from the start room: `lost`), it is not told (⚖ the maintainer 2026-12-24 92923d60). The ROM has
+ * marked it by then: a STAY takes that back on an exit, else the console restarts and follows from there. A loaded state's steps
+ * were paid before it was saved; what was spent since stays spent (⚖ the maintainer 2026-12-24 07fa3add).
  *
  * The ROM's own start: once attached and in AWAIT_ARRIVAL with no command in flight, ARRIVE(start_entrance).
  *
@@ -135,13 +137,13 @@ export function romTables(built) {
  * @param {{ rom: Uint8Array, built: object, app: { checkLocation: Function, moveRegion: Function, mayMove?: Function, collectEvent?: Function,
  *           putPlayer?: (region: string) => void,
  *           staysAt?: () => ({ region: string, x?: number, y?: number }|null), remember?: (place: string) => boolean, remembered?: (place: string) => boolean, goal?: Function,
- *           payStep?: (step: object) => { newLoop: boolean, fromLoop: boolean }, mayCross?: (move: object) => boolean },
+ *           payStep?: (step: object) => { newLoop: boolean, fromLoop: boolean, lost?: boolean }, mayCross?: (move: object) => boolean },
  *           layout?: object, grantMode?: 'live'|'held', onFrame?: Function }} o
  * `app.putPlayer(region)`: the console is in `region` by its own Reset or Load state (absent: the app is not told).
  * `app.staysAt()`: in loop mode the player's place, which Reset and Load state then leave as it is; else null.
  * `app.remember(place)`: a place was opened; false = the app keeps none (no AP state). `app.remembered(place)`: is it in the list.
  * `app.payStep({ kind: 'step'|'exit'|'crossing', region, x, y, moved })`: S24, the ROM made a step; `newLoop`: it took the last mana;
- * `fromLoop`: the Loops queue walks. `app.mayCross(move)`: may the player cross into another part? Both: absent = free, never refused.
+ * `fromLoop`: the Loops queue walks; `lost`: the check it stands on is not given. `app.mayCross(move)`: may the player cross into another part? Both: absent = free, never refused.
  * `app.mayMove(move)` (no side effect on the AP state; absent = nothing is ever refused before the move) → boolean.
  */
 export function createNesMazeSession(o) {
@@ -223,6 +225,10 @@ export function createNesMazeSession(o) {
     let crossPaid = null;
     /** The check that is told now belongs to a step of the Loops queue that began a new loop. */
     let lateFromLoop = false;
+    /** The check that is told now is lost with the step that began a new loop. */
+    let losing = false;
+    /** The ROM has marked a lost check, and only a fresh console forgets it. */
+    let mustRestart = false;
     /** Steps the mirror shows and nobody dealt with; below 0 while it lags behind an event or a check. */
     const behind = () => (mirror === null || (shown('seq') & 1) ? 0 : ((made() - seen + 0x8000) & 0xFFFF) - 0x8000);
     const pay = (step) => (loading ? FREE : app.payStep?.(step) ?? FREE);
@@ -244,6 +250,7 @@ export function createNesMazeSession(o) {
     function payReported(located) {
         if (releasing || mirror === null) return;
         lateFromLoop = crossPaid?.fromLoop === true && crossPaid.newLoop;
+        losing = crossPaid?.lost === true;
         if (loading) return;
         const events = mb(MB.event_seq) !== mb(MB.event_ack) ? 1 : 0;
         const isShown = behind() > events;
@@ -251,15 +258,22 @@ export function createNesMazeSession(o) {
         if (!isShown && !(located && !events && !crossPaid && !waiting && !sent)) return;
         const paid = payPlain(!isShown);
         lateFromLoop ||= paid.newLoop && paid.fromLoop;
+        losing ||= paid.lost === true;
     }
-    /** The app said yes to the exit: its step's checks are told, the step being paid. */
-    function release(host, late = false) {
+    /** The check stays open: to the host the ROM has not told it. An exit's answer is a STAY, which takes the ROM's mark back. */
+    function loseCheck(id) {
+        s.host.checks.delete(id);
+        if (!releasing) mustRestart = true;
+    }
+    /** The app said yes to the exit: its step's checks are told, the step being `paid`. */
+    function release(host, paid) {
         releasing = true;
-        lateFromLoop = late;
-        try { host.releaseChecks(); } finally { releasing = false; lateFromLoop = false; }
+        lateFromLoop = paid.newLoop && paid.fromLoop;
+        losing = paid.lost === true;
+        try { host.releaseChecks(); } finally { releasing = lateFromLoop = losing = false; }
     }
 
-    /** S12: the exit the last crossing step stands on, and the app's answer: `{ exit, move, yes }`, or null. */
+    /** S12: the exit the last crossing step stands on, and the app's answer: `{ exit, move, yes }`, or null. S24: `paid`, what the step was paid with. */
     let crossExit = null;
     /** S24: a state was loaded with a crossing in flight: an exit under that step was dealt with before the save. */
     let loadedCross = false;
@@ -321,7 +335,7 @@ export function createNesMazeSession(o) {
                 const locs = ids.map((id) => T.locations.get(id)).filter(Boolean);
                 for (const loc of locs) if (loc.opens !== null) reportCheck(loc);
                 payReported(locs.some((loc) => loc.opens === null));
-                for (const loc of locs) if (loc.opens === null) reportCheck(loc);
+                for (const loc of locs) if (loc.opens === null) { if (losing) loseCheck(T.locationId.get(loc.name)); else reportCheck(loc); }
             },
             onReset: () => { s.resets += 1; crossExit = null; seen = 0; crossPaid = null; },
         });
@@ -376,7 +390,7 @@ export function createNesMazeSession(o) {
         loadedCross = false;
         if (!asked && !before) countEvent();
         if (waiting) { // S18: the app has moved the player on. A step whose crossing it took is told; else the step is undone
-            if (asked?.yes) release(host, asked.late);
+            if (asked?.yes) release(host, asked.paid);
             host.stay();
             s.exitsAnswered.push({ exit: id, sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, answer: 'STAY', region: null, why: 'moved on' });
             return;
@@ -386,7 +400,7 @@ export function createNesMazeSession(o) {
         let region = null;
         const paid = yes && !asked && !before ? pay({ kind: 'exit', ...s.place(), moved: true }) : FREE;
         if (yes && s.host === host) {
-            release(host, paid.newLoop && paid.fromLoop);
+            release(host, paid);
             if (!paid.newLoop) region = tellMove(move);
         }
         if (s.host !== host) return; // the app's state went back meanwhile: that host and its console are gone
@@ -438,7 +452,7 @@ export function createNesMazeSession(o) {
         crossExit = arrive ? askCrossExit(targetRegion) : null;
         if (crossExit?.yes) {
             crossPaid = pay(step);
-            crossExit.late = crossPaid.newLoop && crossPaid.fromLoop;
+            crossExit.paid = crossPaid;
         }
         if (s.host !== host) return;
         if (arrive) host.arrive(0); else host.stay();
@@ -478,6 +492,7 @@ export function createNesMazeSession(o) {
     };
     s.hostPass = () => {
         s.host.poll();
+        if (mustRestart) { restart(); return; }
         if (!s.host.attached) return;
         if (sent) settleSent();
         if (s.host.pendingExit) answerExit();
@@ -601,6 +616,20 @@ export function createNesMazeSession(o) {
         crossPaid = null;
         driving?.drop();
     };
+    /**
+     * S24: a fresh console for a lost check. As after any new loop the player is at the loop's start, and the AP side stays: the
+     * host replays the items, the checks given and the remembered places. A key held now is parked until it is let go.
+     */
+    function restart() {
+        mustRestart = false;
+        sendAgain();
+        renewPlaces();
+        emu.setButtons([]); // a state saved on this console shares its pad: a key left down here would be pressed in it
+        s.powerCycle();
+        crossExit = null;
+        loadedCross = false;
+        parked = new Set(hand);
+    }
     /** §7 reset, as the player's Reset button: the host re-attaches and replays; of the AP side only the player moves (S19). */
     s.reset = () => {
         finishAnswer();

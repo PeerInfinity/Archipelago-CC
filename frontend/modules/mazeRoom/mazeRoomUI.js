@@ -1892,17 +1892,20 @@ export class MazeRoomUI {
     /**
      * A step the ROM made (`nesMazeSession`, `payStep`), paid as a key's or, while a walk presses, as a walker's: with Loop mode
      * off that one is free. The ROM tells the check itself, also when a new loop began.
-     * @returns {{ newLoop: boolean, fromLoop: boolean }} `fromLoop`: the Loops queue walks
+     * @returns {{ newLoop: boolean, fromLoop: boolean, lost: boolean }} `fromLoop`: the Loops queue walks; `lost`: the check is not
+     *   given, where a key's step in the JS view loses it too (`_tellPaidCheck`; ⚖ the maintainer 2026-12-24 92923d60)
      */
     _payRomStep({ region, x, y, moved }) {
         const fromLoop = this._loopsDrivenAction != null;
         const walked = this._nesView?.session?.drive?.pressing === true;
-        if (this.externalInventory === null || (walked && !fromLoop && !this._loopModeOn())) return { newLoop: false, fromLoop };
+        if (this.externalInventory === null || (walked && !fromLoop && !this._loopModeOn())) return { newLoop: false, fromLoop, lost: false };
         const check = moved ? this._openCheckAt({ x, y }) : null;
+        this._ownNewLoop = false;
         const newLoop = this._payStep({ region, check });
+        const lost = newLoop && check !== null && !walked && this._ownNewLoop && region !== this.currentRegionId;
         // the walker takes it for done from now on, as after its own step (`_tellPaidCheck`)
         if (newLoop && check && walked) this._visualizer?._checkedLocations.add(check);
-        return { newLoop, fromLoop };
+        return { newLoop, fromLoop, lost };
     }
 
     /** The open check on this cell, by name, or null. */

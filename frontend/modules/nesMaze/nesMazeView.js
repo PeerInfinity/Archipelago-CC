@@ -76,7 +76,7 @@ export class NesMazeView {
      * @param {{ getDispatcher: () => object|null, getPlace?: () => ({ region: string, x: number, y: number }|null),
      *   getResetPlace?: () => ({ region: string, x: number, y: number }|null), ownKeys?: boolean,
      *   onCollected?: (name: string) => void, onBuilt?: () => void, isWalked?: () => boolean,
-     *   payStep?: (step: object) => { newLoop: boolean, fromLoop: boolean }, mayCross?: (move: object) => boolean }} opts   S21: an obstacle's event was collected; a build ended;
+     *   payStep?: (step: object) => { newLoop: boolean, fromLoop: boolean, lost?: boolean }, mayCross?: (move: object) => boolean }} opts   S21: an obstacle's event was collected; a build ended;
      *   somebody walks for the player now, so Build ROM is off (`showBuildButton` after a change). S24: `payStep`, `mayCross`: the
      *   session's (`nesMazeSession.js`), answered by the host
      */

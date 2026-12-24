@@ -43,6 +43,7 @@ function play(rules, built = build(rules)) {
     };
     const s = g.s = createNesMazeSession({ rom: built.bytes, built, layout: release.layout, app: {
         ...app,
+        checkLocation: (l) => app.checkLocation(l),
         putPlayer: (r) => app.putPlayer(r),
         moveRegion: (m, o) => app.moveRegion(m, o),
         mayMove: (m) => { const yes = app.mayMove(m); g.answers.push(['exit', yes]); return yes; },
@@ -67,17 +68,24 @@ const random = (seed) => { let n = seed; return () => { n = (n * 1664525 + 10139
 const PAD = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
 
 describe('random play: what is paid is what the ROM\'s own count says', () => {
+    let restarts = 0;
     it.each(Object.entries(WORLDS).map(([name, rules], i) => [name, rules, i + 1]))('%s', (_name, rules, seed) => {
-        const r = random(seed * 7919), g = play(rules), { s, app } = g, wrong = [], seen = { steps: 0, loads: 0, loops: 0 };
+        const r = random(seed * 7919), g = play(rules), { s, app } = g, wrong = [], seen = { steps: 0, loads: 0, loops: 0, restarts: 0 };
+        let losing = false;
+        const told = new Set(), locations = [...s.tables.locations].filter(([, l]) => l.opens === null);
+        const cells = new Set(Object.values(rules.preset_sidecars['1']).flatMap((c) => c.playable_payload?.items ?? []).map((i) => `${i.x},${i.y}`));
         const toStart = () => { g.region = g.start; s.follow({ region: g.start, x: 0, y: 0 }); };
         app.mayMove = () => r() > 0.3;
         app.mayCross = () => r() > 0.3;
-        app.payStep = () => {
-            if (r() > 0.03) return { newLoop: false, fromLoop: false };
+        app.payStep = ({ moved, x, y }) => {
+            const onCheck = moved && cells.has(`${x},${y}`);
+            if (r() > (onCheck ? 0.5 : 0.03)) return { newLoop: false, fromLoop: false };
             seen.loops += 1;
             toStart();
-            return { newLoop: true, fromLoop: false };
+            losing = r() < 0.7;
+            return { newLoop: true, fromLoop: false, lost: losing };
         };
+        app.checkLocation = ({ locationName }) => { if (losing) wrong.push({ frame, lost: locationName }); told.add(locationName); };
         let emu = null, last = 0, event = 0, ack = 0, frame = 0;
         const look = () => { emu = s.emu; last = g.steps(); event = g.byte(MB.event_seq); ack = g.byte(MB.cmd_ack); };
         const { hostPass } = s;
@@ -89,7 +97,12 @@ describe('random play: what is paid is what the ROM\'s own count says', () => {
             const made = now - (cmd === CMD.STAY ? last - 1 : cmd === CMD.ARRIVE && now < last ? 0 : last);
             const { region, x, y } = s.place();
             g.paid.length = g.answers.length = 0;
+            if (!s.following()) losing = false; // a lost check's crossing is acked some frames later
             hostPass();
+            if (s.emu !== emu) seen.restarts += 1; // only a lost check restarts the console in a host pass
+            // a check in the ROM is one that was told: a lost one is not kept there, else it could not be collected later
+            const kept = s.following() || s.host.pendingExit ? [] : locations.filter(([id, l]) => s.host.locChecked(id) && !told.has(l.name)).map(([, l]) => l.name);
+            if (kept.length) wrong.push({ frame, kept });
             const want = made > 0 ? owed(type, g.answers, s.following(), { region, x, y }) : null;
             const got = g.paid.map(({ kind, region: room, x: px, y: py }) => ({ kind, ...(kind === 'step' ? { region: room } : {}), x: px, y: py }));
             // a step that began a new loop is paid, and the player is on the way to the start after it
@@ -111,6 +124,7 @@ describe('random play: what is paid is what the ROM\'s own count says', () => {
             if (k < 0.006 || (s.exitsAnswered.length > answered && k < 0.5)) saved = s.saveState();
             else if (k < 0.016 && saved) {
                 g.paid.length = 0;
+                losing = false;
                 s.loadState(saved);
                 if (g.paid.length) wrong.push({ frame, load: [...g.paid] });
                 g.region = s.region() ?? g.region;
@@ -120,9 +134,11 @@ describe('random play: what is paid is what the ROM\'s own count says', () => {
             else if (k < 0.0185) { s.reset(); saved = null; }
         }
         expect(wrong.slice(0, 3)).toEqual([]);
+        restarts += seen.restarts;
         expect(seen.steps).toBeGreaterThan(60);
         expect(Math.min(seen.loads, seen.loops)).toBeGreaterThan(0);
     }, 60000);
+    it('lost checks restarted the console in these plays', () => expect(restarts).toBeGreaterThan(0));
 });
 
 const NAME = { N: 'up', E: 'right', S: 'down', W: 'left' };

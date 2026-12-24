@@ -469,7 +469,7 @@ describe('a step of the ROM', () => {
             pays.length = 0;
             const driven = p._loopsDrivenAction != null;
             rom(pressing);
-            expect(make()).toEqual(Array(2).fill({ newLoop: false, fromLoop: driven }));
+            expect(make()).toEqual(Array(2).fill({ newLoop: false, fromLoop: driven, lost: false }));
             got.push(steps());
             p._nesView = null;
         }
@@ -487,7 +487,7 @@ describe('a step of the ROM', () => {
     it.each([['by hand', false], ['by a walk', true]])('the last mana onto a check, %s: a new loop, the ROM tells the check, and only the walker takes it for done', async (_who, pressing) => {
         await begin('M', { mana: 5 });
         rom(pressing);
-        expect(p._payRomStep({ kind: 'step', region: 'M', x: 4, y: 2, moved: true })).toEqual({ newLoop: true, fromLoop: false });
+        expect(p._payRomStep({ kind: 'step', region: 'M', x: 4, y: 2, moved: true })).toEqual({ newLoop: true, fromLoop: false, lost: false });
         expect([steps(), loops(), [...checked], p._visualizer._checkedLocations.has('Spot')]).toEqual([['11 M'], 1, [], pressing]);
     });
 });
