@@ -427,7 +427,10 @@ export class MazeRoomUI {
             onStep: (world, before, after, walked) => {
                 this._noteWalkedStep(walked);
                 this._reportOpenedObstacles(world, before, after);
-                this._payWalkedStep(world, before, after, walked);
+                const newLoop = this._payWalkedStep(world, before, after, walked);
+                // As by a key: the step out of the room, or into a new loop, is no turn of the hazards. They move before the
+                // step is told, because whoever hears it may plan the next walk.
+                this._walkTrapped = !newLoop && !walked.exit && this._tickHazards(after.player_pos);
             },
             takeHandPlay: () => this._takeHandPlay(),
             // ⛓ S21: in the NES view the walker's steps are pressed on the ROM; also while that view is still being built
@@ -438,6 +441,9 @@ export class MazeRoomUI {
         // The room as panel and walker last agreed on it (`roomKeyOf`): what the walker last reported or was given. Another
         // room here = the player's hand; another one there = the walker's news. Null: nothing agreed yet.
         this._agreedRoom = null;
+        // Moving hazards: a turn by hand moved them since the walker last planned; and the walker's step under way is a trap.
+        this._hazardsMovedByHand = false;
+        this._walkTrapped = false;
         // OBSTACLE MEMORY: the names of the opened chests without an event (`_takeChestNames`).
         this._chestNames = new Set();
         // OBSTACLE EVENTS: an opened obstacle that has an event is collected, so it stays open on later visits.
@@ -1344,6 +1350,7 @@ export class MazeRoomUI {
 
     /** Whatever walked here belongs to the loop before: it ends, and nobody is answered. */
     _endWalkOfTheOldLoop() {
+        this._walkTrapped = false;
         this._clearLoopsDrivenTracking();
         this._visualizer?.endWalk?.();
         this._clearPendingEntries();
@@ -1686,6 +1693,7 @@ export class MazeRoomUI {
                 clearanceOpts: this._planningClearanceOpts(),
                 excludeOtherExits: true,
                 hazards: this.world?.hazards,
+                allowWait: true,
             },
         );
         if (!result || !Array.isArray(result.steps) || result.steps.length === 0) {
@@ -1843,16 +1851,19 @@ export class MazeRoomUI {
     /**
      * A step the walker made is paid as by a key: before the check, the crossing or the exit is told, and in the part it
      * arrives in. With Loop mode off a walker's steps are free.
+     * @returns {boolean} as `_payStep`
      */
     _payWalkedStep(world, before, after, { crossing, check }) {
         const fromLoop = this._loopsDrivenAction != null;
-        if (!fromLoop && !this._loopModeOn()) return;
+        if (!fromLoop && !this._loopModeOn()) return false;
         const checked = this._currentCheckedLocations();
         const region = crossing?.targetRegion ?? this.currentRegionId;
         const open = check && !checked.has(check) ? check : null;
-        if (this._payStep({ world, region, check: open }) && open) {
+        const newLoop = this._payStep({ world, region, check: open });
+        if (newLoop && open) {
             this._tellPaidCheck({ world, regionId: region, oldPos: before.player_pos, newPos: after.player_pos, checked, fromLoop });
         }
+        return newLoop;
     }
 
     /** The open check on this cell, by name, or null. */
@@ -2811,6 +2822,7 @@ export class MazeRoomUI {
         this._takeChestNames(region);
         if (spot) this.state.player_pos = { x: spot.x, y: spot.y };
         this.currentRegionId = region;
+        this._startHazardsOver(); // before the walk that goes on is planned
         const goOn = walkerStartsOver ? this._startWalkerOver() : this._restartWalker(region !== from);
         if (region !== from) {
             this.apis?.dispatcher?.publish?.('user:regionMove',
@@ -2867,9 +2879,14 @@ export class MazeRoomUI {
         return !!this._loopsDrivenAction || !!this._visualizer?.isWalking?.();
     }
 
-    /** The walker is about to plan or move: hand the room over if the player changed it by hand. True when it did. */
+    /**
+     * The walker is about to plan or move: hand the room over if the player changed it by hand. True when it did. A turn by
+     * hand that only moved the hazards (a wait, a wall) counts too: a plan made before it no longer fits them.
+     */
     _takeHandPlay() {
-        if (!this.state || this._agreedRoom === null || roomKeyOf(this.state) === this._agreedRoom) return false;
+        const hazardsMoved = this._hazardsMovedByHand;
+        this._hazardsMovedByHand = false;
+        if (!this.state || this._agreedRoom === null || (!hazardsMoved && roomKeyOf(this.state) === this._agreedRoom)) return false;
         this._handPlayTaken = this._giveRoomStateToWalker();
         return this._handPlayTaken;
     }
@@ -3567,8 +3584,8 @@ export class MazeRoomUI {
         // increases on every tick (move OR wait). Comparing against
         // our cached value catches waits — which don't change
         // player_pos but still represent a turn passing. Used by the
-        // wait branch below to advance the queue + tick hazards even
-        // when the player didn't move.
+        // wait branch below to advance the queue even when the player
+        // didn't move.
         let waitHappened = false;
         if (typeof vState?.turn === 'number') {
             if (this._lastVisualizerTurn != null
@@ -3591,25 +3608,11 @@ export class MazeRoomUI {
             // executor invocation — the side effects already happened
             // via the visualizer.
             this._advanceWalkedEntry();
-            // Phase 2e: every tile-step is a turn — tick hazards. The
-            // autopather doesn't currently plan around hazards (v1
-            // limitation), so if a delegated walk ends in a doomed
-            // position, _fireHazardTeleport will fire below via
-            // _tickAndCheckHazards and clear the loops walk cleanly.
-            // Not while a room loads: the walker reports the arrival (`setWorld`), which is no turn there.
-            if (!this._loadingRoom) this._tickAndCheckHazards();
-            // If teleport fired, _loopsDrivenAction is cleared by
-            // _fireHazardTeleport and the rest of this handler can
-            // exit early — no more chaining to do.
-            if (!this._loopsDrivenAction) {
-                this.render();
-                return;
-            }
         } else if (waitHappened && this._loopsDrivenAction) {
             // Visualizer-driven wait during a loops-delegated walk
             // (Phase 2-wait): player didn't move but a turn passed.
             // Mirror the same downstream effects as a move tick —
-            // bestPath tracking, queue mirror, hazard tick.
+            // bestPath tracking, queue mirror. (The hazards moved in `onStep`.)
             if (Array.isArray(this._loopsDrivenSteps) && this.state?.player_pos) {
                 this._loopsDrivenSteps.push({
                     x: this.state.player_pos.x,
@@ -3617,11 +3620,10 @@ export class MazeRoomUI {
                 });
             }
             this._advanceWalkedEntry();
-            if (!this._loadingRoom) this._tickAndCheckHazards();
-            if (!this._loopsDrivenAction) {
-                this.render();
-                return;
-            }
+        }
+        if (this._tellWalkTrap()) {
+            this.render();
+            return;
         }
         // The queued step into another part is done when the walk stands there.
         const driven = this._loopsDrivenAction;
@@ -5590,9 +5592,8 @@ export class MazeRoomUI {
             }
         }
         // Whether the move executed or not, the turn passed — tick
-        // hazards and check for the no-valid-moves teleport. For
-        // loops-delegated walks the tick happens in
-        // _onVisualizerChange instead (per tile-step there).
+        // hazards and check for the no-valid-moves teleport. A
+        // walker's steps move them in its `onStep` instead.
         // A step out of the room has loaded the next one by now (a new
         // state): its hazards wait at their start.
         if (!this._loopsDrivenAction && (stepped === null || this.state === stepped)) {
@@ -5732,16 +5733,40 @@ export class MazeRoomUI {
      * No-op when world has no hazards.
      */
     _tickAndCheckHazards() {
+        if (!this.world?.hazards?.length) return;
+        this._hazardsMovedByHand = true;
+        if (this._tickHazards(this.state.player_pos)) this._fireHazardTeleport();
+    }
+
+    /** One turn of the hazards, whoever made it, with the player on `pos` after it. True when they trap the player there. */
+    _tickHazards(pos) {
         const hazards = this.world?.hazards;
-        if (!Array.isArray(hazards) || hazards.length === 0) return;
-        if (isPlayerStomped(hazards, this.state.player_pos)) {
-            this._fireHazardTeleport();
-            return;
-        }
+        if (!Array.isArray(hazards) || hazards.length === 0) return false;
+        if (isPlayerStomped(hazards, pos)) return true;
         tickHazards(hazards);
-        if (!hasAnyValidMoveAgainstHazards(this.world, hazards, this.state.player_pos)) {
-            this._fireHazardTeleport();
-        }
+        return !hasAnyValidMoveAgainstHazards(this.world, hazards, pos);
+    }
+
+    /** The player goes back in this room: the hazards stand at their start, and no plan made before that fits them. */
+    _startHazardsOver() {
+        if (!this.world?.hazards?.length) return;
+        resetHazards(this.world.hazards);
+        this._hazardsMovedByHand = true;
+    }
+
+    /**
+     * A walker's step ended in a trap (`onStep` saw it): the player goes back, once the step's check and crossing are told, and
+     * whoever drives the walk hears that it is over. A plan goes round the hazards, so this takes a cell no plan looks beyond.
+     */
+    _tellWalkTrap() {
+        const trapped = this._walkTrapped;
+        this._walkTrapped = false;
+        if (!trapped || this._loadingRoom) return false; // the room it was in is gone
+        const target = this._botWalkTarget;
+        [this._botWalkTarget, this._directExploreActive] = [null, false]; // taken first: stopping the walker reports a change
+        this._fireHazardTeleport(this._mazeQueue?.getEntries()[this._mazeQueue.cursor - 1]);
+        if (target) eventBus.publish(PLAYBACK_WALK_FAILED_EVENT, { substrate: 'maze', target, reason: this.message }, 'mazeRoom');
+        return true;
     }
 
     /**
@@ -5758,7 +5783,8 @@ export class MazeRoomUI {
      *   - the queue entry that was running stays in the list, marked
      *     `params.trapped`: the turn was played, and a recording of the
      *     visit needs it. What was still pending is dropped, except by a
-     *     replay: it never stops at a trap (⚖ the maintainer 2026-12-23)
+     *     replay: it never stops at a trap (⚖ the maintainer 2026-12-23).
+     *     A walker's step is done already: `_tellWalkTrap` names its entry
      *   - if loops was driving, loops gets a completed:false so its
      *     queue stops cleanly
      *
@@ -5766,18 +5792,17 @@ export class MazeRoomUI {
      * player should be teleported back to the entrance they arrived
      * in the region from."
      */
-    _fireHazardTeleport() {
+    _fireHazardTeleport(entry = this._runningEntry()) {
         const tile = this._resolveHazardEntranceTile();
         if (!tile) return;
         if (this._loopsDrivenAction) {
             this._clearLoopsDrivenTracking();
             this._publishLoopsCompleted(false);
         }
-        this._visualizer?.stop?.();
+        this._visualizer?.breakOff?.();
         this.state.player_pos = { x: tile.x, y: tile.y };
-        resetHazards(this.world.hazards);
-        const running = this._runningEntry();
-        if (running) setTrapped(running, true);
+        this._startHazardsOver();
+        if (entry) setTrapped(entry, true);
         if (!this._replayDriver && !this._loopsReplay) this._clearPendingEntries({ keepRunning: true });
         this.message = 'Hazard-trapped — teleported to entrance.';
     }
