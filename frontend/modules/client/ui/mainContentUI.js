@@ -1207,7 +1207,7 @@ class MainContentUI {
           return;
         }
 
-        this.appendConsoleMessage(`Found location: "${foundLocationName}" (ID: ${locationId})`, 'info');
+        this.appendConsoleMessage(`Found location: "${toldPlaceName(foundLocationName)}" (ID: ${locationId})`, 'info');
 
         // Check if already checked
         const snapshot = this.stateManager.getSnapshot();

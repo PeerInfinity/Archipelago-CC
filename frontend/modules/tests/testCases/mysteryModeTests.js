@@ -570,6 +570,14 @@ function heldNames(rt) {
     return out;
 }
 
+/** The names this world may show now that hold a held one as a part (a paper titled "Hill House"), longest first. */
+function freeNames(rt) {
+    const m = rt.model;
+    const held = heldNames(rt).map(([, name]) => name);
+    return [...m.nodes.flatMap((n) => [n.name, n.location]), ...m.questions.flatMap((q) => [q.name, q.location]), ...m.boons.map((b) => b.name)]
+        .filter((name) => name && !held.includes(name) && held.some((h) => name.includes(h))).sort((a, b) => b.length - a.length);
+}
+
 /** Every text a player can read in the front panels: the drawn text, the hover titles, the pick lists, the graph's labels. */
 function readableTexts(w) {
     const doc = w.document;
@@ -594,13 +602,15 @@ async function heldNamesNowhere(tc) {
             const discovery = w.centralRegistry.getPublicFunction('discovery', 'refreshReveals');
             tc.reportCondition(`[${id}] discovery offers refreshReveals`, typeof discovery === 'function');
             const look = async (when) => {
-                const held = heldNames(rt);
-                tc.reportCondition(`[${id}] ${when}: something is held back (${held.length} names)`, held.length > 0);
-                const ids = new Set(rt.model.nodes.filter((n) => !rt.isNodeShown(n.id)).map((n) => n.id));
+                tc.reportCondition(`[${id}] ${when}: something is held back (${heldNames(rt).length} names)`, heldNames(rt).length > 0);
                 for (const panelId of READ_PANELS) {
                     w.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
                     const leaks = () => {
-                        const texts = readableTexts(w);
+                        // Read afresh each time: a paper the visit earned arrives a moment after it.
+                        const held = heldNames(rt);
+                        const ids = new Set(rt.model.nodes.filter((n) => !rt.isNodeShown(n.id)).map((n) => n.id));
+                        const free = freeNames(rt);
+                        const texts = readableTexts(w).map((t) => free.reduce((left, name) => left.split(name).join('·'), t));
                         return [
                             ...held.filter(([, name]) => texts.some((t) => t.includes(name))).map(([what]) => what),
                             ...(texts.some((t) => t.split('\n').some((l) => ids.has(l.trim()))) ? ['a region id'] : []),
@@ -617,6 +627,17 @@ async function heldNamesNowhere(tc) {
                 said.some((t) => /^\?\?\? needs /.test(t)));
             tc.reportCondition(`[${id}] a visit is named at load`, rt.model.nodes.some((n, i) => i !== rt.model.startIndex && rt.isNodeShown(n.id)));
             if (playOneNode(tc, w, id)) await look('after one visit');
+            // With "Show unowned items" on, the papers are listed by name; a hidden question still is not.
+            w.eventBus.publish('ui:activatePanel', { panelId: 'inventoryPanel' }, 'tests');
+            const box = await tc.pollForValue(() => w.document.querySelector('#show-unowned'), `[${id}] "Show unowned items"`, SETTLE_TIMEOUT_MS, POLL_MS);
+            if (!box.checked) box.click();
+            const hidden = rt.model.questions.filter((q) => !rt.shown.questions.has(q.id));
+            const events = () => [...w.document.querySelectorAll('.item-button')].filter((e) => e.getClientRects().length);
+            await tc.pollForCondition(() => events().length > 0, `[${id}] the unowned items to be listed`, 3000, POLL_MS);
+            const named = () => events().filter((e) => hidden.some((q) => `${e.textContent} ${e.title}`.includes(q.location))).length;
+            const masked = events().filter((e) => e.textContent === 'a question solved').length;
+            tc.reportCondition(`[${id}] "Show unowned items" names no hidden question (${named()} named, ${masked} of ${hidden.length} masked)`,
+                named() === 0 && masked === hidden.length);
         }
     });
     return tc.getOverallResult();
@@ -626,7 +647,7 @@ const TESTS = [
     ['mystery-mode-held-names', 'Mystery mode: no panel names a visit, a question or a paper the case still keeps back',
         'Opens each Action Nodes case link with empty storages and reads the Locations, Inventory, Loops, Action Nodes, Playback '
         + 'Bot, Console and Region Graph panels (text, hover titles, pick lists, graph labels) at load and after one visit: no held name in '
-        + 'any of them; a "???" card says what kind of thing is missing. Storages and host layout put back.',
+        + 'any of them; a "???" card says what kind of thing is missing; "Show unowned items" lists a hidden question as "a question solved". Storages and host layout put back.',
         heldNamesNowhere],
     ['mystery-mode-question-loop-mode', 'Mystery mode: a question solved in Loop mode counts at once, whatever the panels\' click settings',
         'Opens ?mode=mystery&case=custom-house-fire with empty storages, turns Loop mode on by Generate Costs, sets the Locations '

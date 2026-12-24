@@ -9,10 +9,11 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import './actionNodesLibrary.js';
 import { ActionNodesRuntime } from './actionNodesRuntime.js';
 import { playLiveToGoal } from './actionLiveSim.js';
 import { cardVisibility, loopRecordView, nodeCardModel } from './nodeCard.js';
-import { needKindText } from './mysteryNames.js';
+import { needKindIn, needKindText } from './mysteryNames.js';
 import { questionReady } from './actionModel.js';
 import { ResourceLedger } from '../resourceChannels/resourceLedger.js';
 import { DiscoveryState } from '../discovery/state.js';
@@ -81,7 +82,7 @@ const rngOf = (seed) => { let s = seed; return () => { s = (s * 1103515245 + 123
 function step(page, rnd) {
     const { rt } = page;
     const m = rt.model;
-    const papers = m.boons.map((b) => b.name).filter((n) => !page.inventory[n]);
+    const papers = [...rt.paperOfItem.keys()].filter((n) => !page.inventory[n]);
     const items = Object.fromEntries(m.boons.map((b) => [b.id, page.inventory[b.name] ?? 0]));
     const solved = new Set(m.questions.filter((q) => page.checked.has(q.location)).map((q) => q.id));
     const ready = m.questions.filter((q) => !solved.has(q.id) && questionReady(q, items, solved));
@@ -99,7 +100,7 @@ function step(page, rnd) {
 
 const allTexts = (page) => {
     const { rt } = page;
-    const v = rt.viewStates();
+    const v = rt.nodeStates();
     return rt.model.nodes.flatMap((n) => {
         const visibility = cardVisibility(rt.toldModel(), n.id, (id) => page.disc.isRegionDiscovered(id));
         const card = nodeCardModel({ payload: rt.payloads[n.id], state: v.states[n.id], visibility, model: rt.toldModel(), needKind: rt.needKindOf(n.id), hidden: rt.hidden(n.id) });
@@ -114,6 +115,16 @@ const allTexts = (page) => {
 it('there are mysteries and other worlds to hold', () => {
     expect(MYSTERIES.length).toBeGreaterThan(1);
     expect(OTHERS.length).toBeGreaterThan(0);
+});
+
+it('a visit that needs a paper and a solved question says both, and one kind once the other is met', () => {
+    const model = {
+        startIndex: 0, questions: [{}], boons: [{ stats: [[0, 1]] }], knowledge: [{ solves: 'q' }],
+        nodes: [{}, { reqStats: [[0, 1]], reqRes: [], reqKnow: [0] }],
+    };
+    const words = (stat, known) => needKindText(needKindIn(model, { stats: [stat], resources: [], known: [known] }, 1));
+    expect([words(0, 0), words(0, 1), words(1, 0), words(1, 1)])
+        .toEqual(['needs a paper and a question solved', 'needs a paper', 'needs a question solved', '']);
 });
 
 describe.each(MYSTERIES)('$name', ({ rules }) => {
@@ -243,17 +254,22 @@ describe.each(MYSTERIES)('$name', ({ rules }) => {
 
     it('a new game of the same seed names what a first game names, and lists nothing held from the saved history', () => {
         const store = { saved: null };
-        const fresh = [...boot(rules).disc.getDiscoveredRegions()].sort();
+        const page = boot(rules);
+        const fresh = [...page.disc.getDiscoveredRegions()].sort();
+        const needy = page.rt.model.nodes.filter((n) => page.rt.needKindOf(n.id)).map((n) => n.id);
+        // A first game played on, in which every visit held at a start was made.
         const first = boot(rules, { store });
         const rnd = rngOf(3);
         for (let k = 0; k < 120; k += 1) step(first, rnd);
+        for (const id of needy) if (!first.rt.completedLoops.has(id)) first.rt.completedLoops.set(id, 1);
+        first.rt._saveHistory();
         first.rt.onLoopReset('test');
         const next = boot(rules, { store });
         expect([...next.disc.getDiscoveredRegions()].sort()).toEqual(fresh);
         for (const c of next.rt.completedBefore()) expect(next.disc.isRegionDiscovered(c.nodeId), c.nodeId).toBe(true);
         // The tag, the step list and the hover texts: nothing on a "???", and no held name in a named visit's steps.
         const { rt } = next;
-        const states = rt.viewStates().states;
+        const states = rt.nodeStates().states;
         const held = rt.model.nodes.filter((n) => !rt.isNodeShown(n.id));
         expect(held.some((n) => rt.completedBeforeLoopOf(n.id) !== null), 'the old history has a held visit').toBe(true);
         for (const n of rt.model.nodes) {
@@ -270,6 +286,57 @@ describe.each(MYSTERIES)('$name', ({ rules }) => {
         }
     });
 
+    it.each([
+        ['another seed', (d) => { d.seed = `${d.seed ?? ''}9`; d.seed_name = `${d.seed_name ?? ''}9`; }],
+        ['the same rules again: the player\'s own reset', () => {}],
+    ])('loaded over a played game in the same page (%s): names what a first game names', (_what, change) => {
+        const names = (page) => JSON.stringify([[...page.disc.getDiscoveredRegions()].sort(),
+            page.rt.model.nodes.filter((n) => page.rt.isNodeShown(n.id)).map((n) => n.id), [...page.rt.shown.questions].sort()]);
+        const fresh = names(boot(rules));
+        const page = boot(rules);
+        const rnd = rngOf(5);
+        for (let k = 0; k < 120; k += 1) step(page, rnd);
+        expect(names(page)).not.toBe(fresh);
+        const next = structuredClone(rules);
+        change(next);
+        page.checked.clear();
+        page.inventory = {};
+        page.rt.loadWorld(next, '1');
+        page.snapshot();
+        expect(names(page)).toBe(fresh);
+    });
+
+    it('in another slot of a multiworld, with every paper elsewhere: held at load, named when the paper arrives', () => {
+        // The same world as player 2; its papers lie in another world, so no location here holds one.
+        const slot2 = Object.fromEntries(Object.entries(structuredClone(rules)).map(([k, v]) => [k,
+            v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).join() === '1' ? { 2: v['1'] } : v]));
+        for (const region of Object.values(slot2.regions['2'])) {
+            for (const loc of region.locations ?? []) if (loc.item && !loc.item.name?.startsWith('Solved: ')) loc.item = { ...loc.item, name: 'Sword', player: 1 };
+        }
+        const page = boot(rules);
+        const rt = page.rt;
+        const shown = () => rt.model.nodes.filter((n) => rt.isNodeShown(n.id)).map((n) => n.id);
+        const atLoad = shown();
+        page.inventory = {};
+        page.checked.clear();
+        page.regions = new Map(Object.entries(slot2.regions['2']));
+        rt.loadWorld(slot2, '2');
+        page.snapshot();
+        expect(shown()).toEqual(atLoad);
+        expect(rt.paperOfItem.size).toBeGreaterThan(0);
+        expect(toldPlacedItemText('Sword', 1, 2)).toBe('Sword');
+        const [paper] = rt.paperOfItem.keys();
+        expect(toldPlacedItemText(paper, 2, 2)).toBe('a paper');
+        // The papers come from the other world, and every opener is made: all visits of papers only are named.
+        for (const item of rt.paperOfItem.keys()) page.inventory[item] = 1;
+        page.snapshot();
+        for (const n of rt.model.nodes) rt.cleared.add(n.id);
+        page.snapshot();
+        expect(toldItemText(paper)).toBe(paper);
+        for (const n of rt.model.nodes) if (!rt.needKindOf(n.id)) expect(rt.isNodeShown(n.id), n.id).toBe(true);
+        expect(shown().length).toBeGreaterThanOrEqual(atLoad.length);
+    });
+
     it('a refused tick is made when the need arrives, and not before', () => {
         const page = boot(rules);
         const { rt, disc } = page;
@@ -283,8 +350,10 @@ describe.each(MYSTERIES)('$name', ({ rules }) => {
 
     it('the bot plays the same acts, loops and rows, and its texts name nothing held', () => {
         const row = (l) => ({ kind: l.kind, entries: l.entries, acts: l.acts, checks: l.checks, attempt: l.attempt });
-        const plain = playLiveToGoal(rules);
+        const keys = { plain: [], told: [] };
+        const plain = playLiveToGoal(rules, { onPlan: (plan) => keys.plain.push(plan.key) });
         const told = playLiveToGoal(rules, { told: true, onPlan: (plan, rt) => {
+            keys.told.push(plan.key);
             const held = [
                 ...rt.model.nodes.filter((n) => !rt.isNodeShown(n.id)).map((n) => n.name),
                 ...rt.model.questions.filter((q) => !rt.shown.questions.has(q.id)).map((q) => q.name),
@@ -294,6 +363,8 @@ describe.each(MYSTERIES)('$name', ({ rules }) => {
         } });
         expect(told.reachedGoal).toBe(true);
         expect(told.loops.map(row)).toEqual(plain.loops.map(row));
+        // The key by which the runner knows a plan again: told names ("???") would make two plans one.
+        expect(keys.told).toEqual(keys.plain);
     });
 
     it('with discovery off, every text is as it was', () => {

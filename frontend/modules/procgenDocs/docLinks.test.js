@@ -416,15 +416,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   495 → 497  level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks (doc 373 → 375)
          *   497 → 498  visit-to-the-line1 (2026-12-23): loop-recording.md § The Record flow → § Level blocks (same-doc 54 → 55)
          *   498 → 500  an-subregions1 (2026-12-23): action-nodes.md § Regions and exits and substrate-registry.md's `oneBlockPerDisplayRegion` → loop-recording.md § Subregions (doc 375 → 377)
+         *   500 → 501  an-reveal1 (2026-12-23): action-nodes.md → its own § Names a mystery keeps back (same-doc 55 → 56)
          */
         expect(by).toEqual({
-            'same-doc': 55,
+            'same-doc': 56,
             doc: 377,
             external: 24,
             repo: 44,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(500);
+        expect(CORPUS.length).toBe(501);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
