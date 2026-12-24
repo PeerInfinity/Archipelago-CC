@@ -6,8 +6,8 @@ import { centralRegistry } from './centralRegistry.js';
 import panelManager, { announcePanelReady } from './panelManager.js';
 import { isSmallPreset } from '../layout/layoutPresetChoice.js';
 import {
-  declaredGroupIndex, defaultArrangement, insertAtSavedPlace, loadArrangement, middleGroupIndex, onArrangementSaved,
-  setLiveMobileLayout,
+  declaredGroupIndex, defaultArrangement, insertAtSavedPlace, liveGroupsChanged, loadArrangement, middleGroupIndex,
+  onArrangementSaved, setLiveMobileLayout,
 } from '../layout/mobileArrangement.js';
 
 /**
@@ -232,10 +232,13 @@ class MobileLayoutManager {
    * from `arrangement` without a reload. No instance is created or destroyed and nothing opens or closes; the panel
    * showing stays shown (the tab bar follows it to its new group); each group keeps its remembered tab when that tab
    * is still in it, else its first open one. The × option is re-read on any preset; the groups apply on a small one.
-   * @param {{groups: string[][]|null, showClose: boolean}} arrangement
+   * `mini` (the lines at the top) is only kept here for miniPanels/phoneLines.js.
+   * @param {{groups: string[][]|null, showClose: boolean, mini?: object|null}} arrangement
    */
   applyArrangement(arrangement) {
-    this.arrangement = { groups: arrangement?.groups ?? null, showClose: arrangement?.showClose === true };
+    this.arrangement = {
+      groups: arrangement?.groups ?? null, showClose: arrangement?.showClose === true, mini: arrangement?.mini ?? null,
+    };
     if (!this.isInitialized) return;
     const remembered = this.columnActivePanels.filter(Boolean);
     this.determinePanelOrder();
@@ -481,6 +484,7 @@ class MobileLayoutManager {
       mobileAfter: typeof moduleInfo.mobileAfter === 'string' ? moduleInfo.mobileAfter : null,
       tabElement: existing?.tabElement ?? null,
       open: existing?.open ?? false,
+      onTakenBack: existing?.onTakenBack ?? null,
     });
 
     // Before initialize(): tabs and places come later. After it (a module imported late): its place now; it opens
@@ -503,6 +507,7 @@ class MobileLayoutManager {
       log('warn', `addPanel: ${componentType} is not registered`);
       return false;
     }
+    this.takeBackPanel(componentType);
     if (!this.panelOrder.includes(componentType)) this.placeUnlistedPanel(componentType);
     const wasOpen = panel.open === true;
     panel.open = true;
@@ -520,6 +525,37 @@ class MobileLayoutManager {
     }
     if (focus) this.showPanel(componentType);
     return true;
+  }
+
+  /**
+   * ⛓ mini-panels-phone1: lend a panel's running instance to a mini line. Its tab goes, without the "closed by hand"
+   * event: nobody closed it. Opening the panel from anywhere (addPanel) or switching its module off
+   * (destroyPanelInstance) takes it back: `onTakenBack` puts its content back into the panel first.
+   * @param {string} componentType
+   * @param {() => void} onTakenBack
+   * @returns {{instance: object, element: HTMLElement}|null}
+   */
+  lendPanel(componentType, onTakenBack) {
+    const panel = this.panels.get(componentType);
+    if (panel && !panel.instance) this.createPanelInstance(componentType);
+    if (!panel?.instance) return null;
+    panel.onTakenBack = onTakenBack;
+    if (panel.open) this.takePanelOff(componentType);
+    return { instance: panel.instance, element: panel.element };
+  }
+
+  /** End a loan (lendPanel), if there is one. @private */
+  takeBackPanel(componentType) {
+    const panel = this.panels.get(componentType);
+    const onTakenBack = panel?.onTakenBack;
+    if (!onTakenBack) return;
+    panel.onTakenBack = null;
+    onTakenBack();
+  }
+
+  /** Put a strip above the panels. The panels' own element is not moved: that would reload a game page in it. */
+  addTopStrip(strip) {
+    this.container.insertBefore(strip, this.contentArea);
   }
 
   /**
@@ -548,6 +584,7 @@ class MobileLayoutManager {
   destroyPanelInstance(componentType) {
     const panel = this.panels.get(componentType);
     if (!panel) return false;
+    this.takeBackPanel(componentType);
     const hadTab = panel.open === true;
     if (hadTab) this.takePanelOff(componentType);
     const element = panel.element;
@@ -726,6 +763,8 @@ class MobileLayoutManager {
 
   updateNavigationButtons() {
     if (!this.navigationButtons) return;
+    // Every change of the groups, the tabs or the group in view comes through here: the mini lines hear it.
+    liveGroupsChanged();
 
     // Disable a button when no column that way has an open panel
     const canGoLeft = this.nextColumnWithTabs(-1) !== -1;
