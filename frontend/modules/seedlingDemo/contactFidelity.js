@@ -3033,6 +3033,26 @@ export const CONTACT_FIDELITY = {
      * OFF: byte-identical. `SEEDLING_ROCK_LEFT_MID_BREAK=0|1`.
      */
     rockLeftMidBreak: true,
+    /**
+     * ⛓ fidelity TOTEMRESTART D1 — **A DEATH TO THE WOKEN TOTEM RESTARTS THE PLAYER IN HIS ARENA** (L43). The update that
+     * wakes him writes `(FP.world as Game).playerPosition = playerPosSet.clone()`, `new Point(144, 352)`
+     * (`Enemies/BossTotem.as:198`, `:296`), and `Game.restartLevel` builds the room from that pair (`Game.as:2031-2034`).
+     * MEASURED on p4h, two fresh pages per shape (`fixtures/totemrestart-witness/`, `probe-seedling-totem-restart.mjs`):
+     *   woken   a death to him or to a sand trap restarts at (152,360), and so does the next one: he wakes again at once
+     *   asleep  (the Wand still there, or one totem part short) the same trap's death restarts at the entry
+     *   a door  out to L40 and back in: each room's own pair, until he wakes again
+     * `return` (the door) and `trap-awake` wake him on a live tick; `awake` wakes him inside the Wand's rock span.
+     * Reached by a person on the JS page, and by the solver inside plans it refuses: L43's exit asked in the visit that
+     * took the Wand's check dies on both arms. Both pages then re-enter the room and play the same plan; on the game
+     * page OFF re-entered at once (its held game was not the shadow), ON asks from the held room first.
+     * ⚖ the maintainer 2026-12-24: ON, on both pages.
+     * OFF the run restarts where the room was entered.
+     * ON (`levelRun.totemWokeNow`, at both places a boss is stepped): the tick that wakes him writes `worldCtor`, as the
+     * Bob Boss's rock and the LavaBoss do. A rebuilt room holds a sleeping boss, and his next wake writes it again; a
+     * door out writes the next room's own pair.
+     * OFF: byte-identical. `SEEDLING_TOTEM_WAKE_RESTART=0|1`.
+     */
+    totemWakeRestart: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3536,6 +3556,9 @@ if (globalThis.process?.env?.SEEDLING_FALL_HOLDS_HIT_TIMER === '0') CONTACT_FIDE
 // ⛓ fidelity ROCKLEAVE: `SEEDLING_ROCK_LEFT_MID_BREAK=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_ROCK_LEFT_MID_BREAK === '1') CONTACT_FIDELITY.rockLeftMidBreak = true;
 if (globalThis.process?.env?.SEEDLING_ROCK_LEFT_MID_BREAK === '0') CONTACT_FIDELITY.rockLeftMidBreak = false;
+// ⛓ fidelity TOTEMRESTART: `SEEDLING_TOTEM_WAKE_RESTART=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_TOTEM_WAKE_RESTART === '1') CONTACT_FIDELITY.totemWakeRestart = true;
+if (globalThis.process?.env?.SEEDLING_TOTEM_WAKE_RESTART === '0') CONTACT_FIDELITY.totemWakeRestart = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {
