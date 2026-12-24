@@ -186,6 +186,17 @@ const viewInGraph = (tc) => withPanel(tc, OMSI, async (ctx, model) => {
     await tc.pollForCondition(() => !graphRoot(), 'the graph is closed', 5000, 50);
     button().click();
     await comes('a closed Region Graph opens on the region');
+    // A new layout while the wish is held: the player marker goes back to its region, and the view still ends on the box.
+    await settled();
+    const at = getGameStateSingleton().getCurrentRegion();
+    const marker = () => cyOf().getElementById('player');
+    const seat = () => { const r = cyOf().getElementById(at).position(); const m = marker().position(); return [Math.round(m.x - r.x), Math.round(m.y - r.y)]; };
+    const usual = seat();
+    marker().unlock().position({ x: -9999, y: -9999 }).lock();
+    graphRoot().dataset.viewedRegions = '';
+    graphRoot().querySelector('#relayout').click();
+    await comes('after a Re-layout the view is still on the region');
+    same(tc, '… and the player marker is back at its region', usual, seat());
     // Moved away by hand, then hidden behind the panel: the button shows the tab and brings the region back.
     await settled();
     graphRoot().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
