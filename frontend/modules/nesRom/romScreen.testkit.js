@@ -2,8 +2,8 @@
  * nesRom/romScreen.testkit — what a ROM's screen must show, decoded INDEPENDENTLY from the ROM file's own
  * bytes (S3c's method, shared by romPixels.test.js and, since S3d, romDoorsHud.test.js).
  *
- * The data slot's v2 header offsets, the 32 palette bytes, the metatile table, the item and location look
- * tables and the 2bpp CHR are read here with a DataView from the image bytes, not through chr.js or
+ * The data slot's header offsets, each art set (32 palette bytes, 16 armed ones, the metatile table), the set of
+ * each room and of the menu, the item and location look tables and the 2bpp CHR are read here with a DataView from the image bytes, not through chr.js or
  * unpackWorld's art. Which look a cell shows is decided the way the engine does (src/engine.c cell_look):
  * a wall; else a CLOSED gate with a look; else an arrow trap's lane (S15) or a cell a pull reaches (S17); else an exit; else the room's entrance cell;
  * else floor. Whether a gate is open comes from the engine MODEL (packedStepper.gateOpen over the unpacked bytecode), never from
@@ -67,38 +67,45 @@ export function decodeRomArt(rom, layout) {
     expect(String.fromCharCode(rom[slot], rom[slot + 1], rom[slot + 2], rom[slot + 3])).toBe('APMZ');
     expect(rom[slot + 4]).toBe(layout.data_format_version);
     const itemCount = u16(0x08);
-    const offPal = u16(0x20), offMeta = u16(0x22), offChr = u16(0x24), chrTiles = u16(0x26);
+    const offArt = u16(0x20), setBytes = u16(0x22), offChr = u16(0x24), chrTiles = u16(0x26);
     const offItemLooks = u16(0x28), offLocLooks = u16(0x2A), lookCount = rom[slot + 0x2C];
-    const palettes = Array.from(rom.subarray(slot + offPal, slot + offPal + 32));
-    // S15: header 0x44 → the 16 background palette bytes while a room's lanes are armed; 0 = no room has a trap
-    const offArmed = u16(0x44), armed = offArmed ? Array.from(rom.subarray(slot + offArmed, slot + offArmed + 16)) : null;
     const fixed = { floor: rom[slot + 0x2D], wall: rom[slot + 0x2E], exit: rom[slot + 0x2F], entrance: rom[slot + 0x30], player: rom[slot + 0x31],
         // v3 (S7): the player's look per facing N E S W (0 = the plain player look)
         facing: [0, 1, 2, 3].map((f) => rom[slot + 0x36 + f]) };
-    /** a look's 16×16 2bpp values (0..3) and its sub-palette */
-    const cache = new Map();
-    const look = (id) => cache.get(id) ?? cache.set(id, readLook(id)).get(id);
-    const readLook = (id) => {
-        expect(id).toBeGreaterThan(0);
-        expect(id).toBeLessThanOrEqual(lookCount);
-        const m = slot + offMeta + (id - 1);
-        const v = new Uint8Array(256);
-        for (let y = 0; y < 16; y++) {
-            for (let x = 0; x < 16; x++) {
-                const t = rom[m + ((y >> 3) * 2 + (x >> 3)) * lookCount];
-                expect(t).toBeLessThan(chrTiles);
-                const b = slot + offChr + t * 16 + (y & 7);
-                v[y * 16 + x] = ((rom[b] >> (7 - (x & 7))) & 1) | (((rom[b + 8] >> (7 - (x & 7))) & 1) << 1);
+    /** Art set `k`: its palettes, the background ones while a room's lanes are armed (S15), and a look's 16×16 2bpp values (0..3) with its sub-palette. */
+    const readSet = (k) => {
+        const at = slot + offArt + k * setBytes, offMeta = at + 48, cache = new Map();
+        const readLook = (id) => {
+            expect(id).toBeGreaterThan(0);
+            expect(id).toBeLessThanOrEqual(lookCount);
+            const m = offMeta + (id - 1);
+            const v = new Uint8Array(256);
+            for (let y = 0; y < 16; y++) {
+                for (let x = 0; x < 16; x++) {
+                    const t = rom[m + ((y >> 3) * 2 + (x >> 3)) * lookCount];
+                    expect(t).toBeLessThan(chrTiles);
+                    const b = slot + offChr + t * 16 + (y & 7);
+                    v[y * 16 + x] = ((rom[b] >> (7 - (x & 7))) & 1) | (((rom[b + 8] >> (7 - (x & 7))) & 1) << 1);
+                }
             }
-        }
-        return { v, sub: rom[m + 4 * lookCount] };
+            return { v, sub: rom[m + 4 * lookCount] };
+        };
+        return { palettes: Array.from(rom.subarray(at, at + 32)), armed: Array.from(rom.subarray(at + 32, at + 48)),
+            look: (id) => cache.get(id) ?? cache.set(id, readLook(id)).get(id) };
     };
+    const sets = Array.from({ length: rom[slot + 0x34] }, (_, k) => readSet(k));
+    /** the art set of room `id` (1-based): the region table's bank and record, the record's byte 8 */
+    const setOf = (id) => {
+        const e = slot + u16(0x16) + (id - 1) * 3;
+        return sets[rom[slot + rom[e] * 0x2000 + (rom[e + 1] | (rom[e + 2] << 8)) + 8]];
+    };
+    const menu = sets[rom[slot + 0x35]];
     // v4 (S8): header 0x3C → the four block / button looks (walk block, struck block, button up, button down); 0 = none
     const offBlocks = u16(0x3C);
     const blockLooks = offBlocks ? { walk: rom[slot + offBlocks], struck: rom[slot + offBlocks + 1], up: rom[slot + offBlocks + 2], down: rom[slot + offBlocks + 3] } : null;
     const locationLook = (locId) => rom[slot + offLocLooks + locId - 1];
     const itemLook = (itemId) => rom[slot + offItemLooks + itemId - 1];
-    return { palettes, armed, fixed, look, locationLook, itemLook, itemCount, lookCount, blockLooks };
+    return { ...sets[0], sets, setOf, menu, fixed, locationLook, itemLook, itemCount, lookCount, blockLooks };
 }
 
 /**
@@ -111,7 +118,7 @@ export function romScreen({ fb, mb, t, art, H, gates }) {
     const MB_REGION = 0x22, MB_X = 0x25, MB_Y = 0x26, MB_FACING = 0x28;
     const locDone = (id) => ((mb(H.off_loc_checked + ((id - 1) >> 3)) | mb(H.off_loc_known + ((id - 1) >> 3))) >> ((id - 1) & 7)) & 1;
     const roomId = () => mb(MB_REGION) | (mb(MB_REGION + 1) << 8);
-    let bgPalettes = art.palettes;
+    let set = art.sets[0], bgPalettes = set.palettes;
 
     /** The room on screen now, cell by cell: each cell's background look and its sprites, from the bytes alone. */
     function roomCells() {
@@ -120,7 +127,8 @@ export function romScreen({ fb, mb, t, art, H, gates }) {
         const px = { x: mb(MB_X), y: mb(MB_Y) };
         const ov = room.overlay;
         const g = gates();
-        bgPalettes = g.armed ? art.armed : art.palettes;
+        set = art.setOf(id);
+        bgPalettes = g.armed ? set.armed : set.palettes;
         const all = (cell, kind) => { const r = []; for (let i = 0; i < ov.n; i++) if (ov.cell[i] === cell && ov.kind[i] === kind) r.push(i); return r; };
         const cells = [];
         for (let cy = 0; cy < room.height; cy++) {
@@ -146,11 +154,11 @@ export function romScreen({ fb, mb, t, art, H, gates }) {
     /** the colour (an NES index) of pixel i of a 16×16 cell: the first sprite with ink there, else the background look */
     const expectPixel = (bg, sprites, i) => {
         for (const sp of sprites) {
-            const L = art.look(sp);
-            if (L.v[i]) return art.palettes[16 + L.sub * 4 + L.v[i]];
+            const L = set.look(sp);
+            if (L.v[i]) return set.palettes[16 + L.sub * 4 + L.v[i]];
         }
         if (!bg) return bgPalettes[0];
-        const B = art.look(bg);
+        const B = set.look(bg);
         return B.v[i] ? bgPalettes[B.sub * 4 + B.v[i]] : bgPalettes[0];
     };
     /** pixel i of the 16×16 block whose top-left tile is (tx, ty) */

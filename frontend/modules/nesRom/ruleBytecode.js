@@ -31,6 +31,7 @@
  * refused above `MAX_STACK`. A gate's code starts at its offset in the gate
  * table and runs to END; the result is the one value left on the stack.
  */
+import { WorldRefusal } from './worldRefusal.js';
 export const OP_END = 0x00;
 export const OP_HAS = 0x01;
 export const OP_AND = 0x02;
@@ -54,7 +55,7 @@ const REGION_ARGS = new Set(['region_name']);
 
 /** `asks`: what of the rule does not compile, for a refusal in other words (`reachedRegions.js`). */
 function refuse(who, msg, asks = undefined) {
-    throw Object.assign(new Error(`${who}: ${msg}`), asks === undefined ? {} : { asks });
+    throw new WorldRefusal(`${who}: ${msg}`, asks === undefined ? {} : { asks });
 }
 
 /**
@@ -152,7 +153,7 @@ export function walkRule(node, who, visit, { reached = false } = {}) {
         }
         // falls through
     default:
-        refuse(who, `rule kind "${node.rule}" is not compiled (compiled: ${COMPILED_RULE_KINDS.join(', ')})`, node.rule);
+        refuse(who, `the NES game can't check "${node.rule}"`, node.rule);
     }
 }
 
@@ -191,7 +192,7 @@ export function compileRule(rule, itemIdOf, who = 'compileRule', altIdOf = () =>
         push();
     });
     out.push(OP_END);
-    if (depth !== 1) refuse(who, `internal: postfix left ${depth} values`);
+    if (depth !== 1) throw new Error(`${who}: internal: postfix left ${depth} values`);
     if (maxDepth > MAX_STACK) refuse(who, `rule needs a stack of ${maxDepth}, over ${MAX_STACK}`);
     return { code: Uint8Array.from(out), stack: maxDepth };
 }
@@ -254,17 +255,17 @@ export function evalBytecode(code, offset, counts) {
  */
 export function compileGateTable(gates, itemIdOf, who = 'compileGateTable', altIdOf = undefined) {
     const sorted = [...gates].sort((a, b) => a.id - b.id);
-    sorted.forEach((g, i) => { if (g.id !== i + 1) refuse(who, `gate ids are not dense from 1 (found ${g.id} at ${i + 1})`); });
+    sorted.forEach((g, i) => { if (g.id !== i + 1) throw new Error(`${who}: gate ids are not dense from 1 (found ${g.id} at ${i + 1})`); });
     const chunks = [];
     const offsets = new Uint16Array(sorted.length);
     let at = 0;
     let stack = 0;
     for (const g of sorted) {
         const c = g.retired ? { code: Uint8Array.of(OP_FALSE, OP_END), stack: 1 }
-            : compileRule(g.rule, itemIdOf, `${who} gate ${g.id}`, altIdOf);
+            : compileRule(g.rule, itemIdOf, `${who} gate ${g.id}`.trim(), altIdOf);
         offsets[g.id - 1] = at;
         at += c.code.length;
-        if (at > 0xFFFF) refuse(who, 'bytecode over 64 KB');
+        if (at > 0xFFFF) refuse(who || 'the locks', 'bytecode over 64 KB');
         stack = Math.max(stack, c.stack);
         chunks.push(c.code);
     }

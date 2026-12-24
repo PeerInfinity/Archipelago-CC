@@ -68,9 +68,9 @@ const slotTile = (k) => [M.tile_x + (k % M.per_row) * M.pitch, M.tile_y + Math.f
 
 /** pixel i of the 16×16 block at tile (tx, ty) as the menu draws `look` (0 = blank): a sprite look on the bg with the sprite palettes */
 const menuPixel = (art, look, i) => {
-    if (!look) return art.palettes[16];
-    const Lk = art.look(look);
-    return Lk.v[i] ? art.palettes[16 + Lk.sub * 4 + Lk.v[i]] : art.palettes[16];
+    if (!look) return art.menu.palettes[16];
+    const Lk = art.menu.look(look);
+    return Lk.v[i] ? art.menu.palettes[16 + Lk.sub * 4 + Lk.v[i]] : art.menu.palettes[16];
 };
 
 /**

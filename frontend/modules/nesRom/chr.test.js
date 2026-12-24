@@ -299,9 +299,9 @@ describe('the CHR writer and the sprite budget', () => {
     it('checkSpriteBudget refuses 4 locations on one row, or 16 in a room, with the numbers', () => {
         expect(() => checkSpriteBudget(new Map([['r', [0, 1, 2].map((x) => ({ x, y: 2 }))]]))).not.toThrow();
         expect(() => checkSpriteBudget(new Map([['r', [0, 1, 2, 3].map((x) => ({ x, y: 2 }))]])))
-            .toThrow(/r row 2: 4 location sprites on one line \(at most 3 beside the player: 8 per scanline, 2 per look\)/);
+            .toThrow(/^room r has 4 checks on the same row \(row 2\), and the NES can show 3 on one row besides the player$/);
         const sixteen = Array.from({ length: 16 }, (_, i) => ({ x: i % 3, y: Math.floor(i / 3) }));
-        expect(() => checkSpriteBudget(new Map([['r', sixteen]]))).toThrow(/r: 16 location sprites \(at most 15 beside the player/);
+        expect(() => checkSpriteBudget(new Map([['r', sixteen]]))).toThrow(/room r has 16 checks, and the NES can show 15 in one room besides the player/);
     });
 
     it('checkRoomHeight refuses, by name, a room taller than the NES plays (features.js ROOM_LIMIT: ⚖ the maintainer 2026-12-15 92620a11)', () => {

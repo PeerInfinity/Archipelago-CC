@@ -10,6 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { IN_TURN, IN_USE } from './packedStepper.js';
+import { roomRecordAt } from './dataFormat.js';
 import { SPEAR } from './blockWorld.testkit.js';
 import { pressInput } from './trapWorld.testkit.js';
 import { strikeRig } from './ropeLegs.testkit.js';
@@ -135,7 +136,7 @@ describe('a ROM whose struck button has one wrong byte is caught', () => {
     for (const [name, at, bits] of [['its flag: pressed by standing on it', 3, 2], ['the item that holds it down', 4, 1], ['its rock', 5, 1]]) {
         it(name, () => {
             const good = strikeRig(FIX.rope_silences), world = good.world, d = world.built.packed.bytes, room = good.t.rooms[0];
-            const u = (o) => d[o] | (d[o + 1] << 8), e = u(u(0x3C) + 4 + 2) + 1; // the first room's button list, its first entry
+            const u = (o) => d[o] | (d[o + 1] << 8), r = roomRecordAt(d, 1), e = r.table(r.at + 18) + 1; // the first room's button list, its first entry
             expect([u(e), d[e + 3]]).toEqual([room.buttons[0].cell, 2]);
             const rom = Uint8Array.from(world.rom), slot = Buffer.from(rom).indexOf(Buffer.from(d.subarray(0, 64)));
             expect(slot).toBeGreaterThan(0);

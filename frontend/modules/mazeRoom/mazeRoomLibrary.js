@@ -279,6 +279,10 @@ export const substrateRegistryEntry = Object.freeze({
     // a successful Record-mode completion. null when no panel / no stash.
     takeLastRecording: () => getPanelInstance()?._takeLastRecording?.() ?? null,
 
+    // Optional, beside it: the Loops queue ends inside a level, at the step now being told. The visit is closed there,
+    // with no departure, so that `takeLastRecording` has it.
+    closeVisitHere: () => getPanelInstance()?._closeVisitHere?.(),
+
     // Loop-mode capabilities: maze supports everything — all queue
     // action types, manual play, and saved-queue recording/replay.
     // `record`/`playback` are DECLARED (M2): the Record radio is offered
