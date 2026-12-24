@@ -21,8 +21,10 @@ import { applyDirective, labPayload, loadPayload, openEditSession, projectSessio
 import { createLabFeatureTool } from './mazeLabFeatureTools.js';
 import { HAZARD_DIR_CHOICES, HAZARD_PATHS, MOVING_HAZARD_LABELS, MOVING_HAZARD_TOOL, createLabMovingHazardTool } from './mazeLabMovingHazardTool.js';
 import { strikeLinesAfter } from './mazeLabStrikeTools.js';
+import { labRoundTrip } from './mazeLoadedRoomDoor.js';
 import { hazardPath, movingHazardAt } from './mazeMovingHazards.js';
-import { buttonAt, clone, handRoom, walkPresses } from './mazePressWalk.fixture.js';
+import { buttonAt, clone, handRoom, presetRooms, walkPresses } from './mazePressWalk.fixture.js';
+import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { MazeRoomEditor, PALETTE_TYPES } from './mazeRoomEditor.js';
 import { deserializeMazeWorld, isFloor } from './mazeRoomEngine.js';
 import { closeRoomSession, createMazeSetAdapter, createSetSession, downloadLibrary, setRecord } from './mazeSetAdapter.js';
@@ -351,6 +353,29 @@ describe('the ways out of the lab', () => {
         expect(load((file.library ?? file).entries[0].payload).hazards).toEqual(want.map((h) => ({ ...h, phase: 0 })));
         set.undo();
         expect(set.record().library.entries[0].payload).not.toHaveProperty('hazards');
+    });
+
+    /** ⛔ MUTANT: `mazeRegionRoundTrip.restamp` puts the hazards back, as it does a field the lab does not know. */
+    it('a room opened by an Edit button keeps its hazards, and an erased one stays away', () => {
+        const [, bare] = presetRooms('procgen_maze')[0];
+        const free = bare.tiles.flatMap((t, i) => (t === 0 ? [{ x: i % bare.width, y: Math.floor(i / bare.width) }] : []))
+            .filter(({ x, y }) => [bare.entrance, ...bare.exits, ...bare.items, ...bare.obstacles].every((e) => e.x !== x || e.y !== y));
+        const from = free.find(({ x, y }) => free.some((t) => t.x === x && t.y === y + 1));
+        const made = labRoundTrip('r', bare, (s) => did(s, line(from.x, from.y, 2, 'S')));
+        expect(made.hazards.map((h) => h.tiles[0])).toEqual([from]);
+        expect(labRoundTrip('r', made)).toEqual(made);
+        expect(labRoundTrip('r', made, (s) => did(s, eraser(from.x, from.y + 1)))).toEqual(bare);
+        // …and by the APWorld Editor's Edit button, which opens and saves with the round trip's own capture
+        const byHub = (payload, op) => {
+            const ctx = { regionId: 'r', payload };
+            const set = createSetSession(createMazeSetAdapter(), { library: mazeRegionRoundTrip.open(ctx).session.record, overlay: {} });
+            const s = open(set.record().library.entries[0].payload);
+            did(s, op);
+            closeRoomSession(set, s, 0);
+            return mazeRegionRoundTrip.save(set.record(), ctx).payload.hazards;
+        };
+        expect(byHub(bare, line(from.x, from.y, 2, 'S'))).toEqual(made.hazards);
+        expect(byHub(made, eraser(from.x, from.y))).toBeUndefined();
     });
 
     it('the single-room page loads, edits and saves them, and there and back is the same room', () => {
