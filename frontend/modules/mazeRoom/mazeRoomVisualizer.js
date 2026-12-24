@@ -801,7 +801,13 @@ export class MazeRoomVisualizer {
         const loop = this._loop;
         this._state = next;
         this._planIdx += 1;
-        if (this._onStep) this._onStep(this._world, before, next, { input, crossing });
+        const check = this._openCheckAt(oldPos, next.player_pos);
+        if (this._onStep) this._onStep(this._world, before, next, { input, crossing, check });
+        // It took the last mana: nothing more of it is told here. The panel told the check, so it is taken.
+        if (this._loop !== loop) {
+            if (check) this._checkedLocations.add(check);
+            return;
+        }
 
         // Region first, so the step's own events (a pickup on the boundary
         // cell) are filed under the region the player is now in.
@@ -893,6 +899,13 @@ export class MazeRoomVisualizer {
             description: `Crossed into ${crossing.targetRegion} at (${crossing.boundary}).`,
         });
         if (this._onRegionCross) this._onRegionCross(crossing, beforeStep);
+    }
+
+    /** The open check a step arrives on, by name, or `null`. */
+    _openCheckAt(from, to) {
+        if (from.x === to.x && from.y === to.y) return null;
+        const name = this._world.itemLocationNames?.get(`${to.x},${to.y}`);
+        return name && !this._checkedLocations.has(name) ? name : null;
     }
 
     /** The exit with a region behind it that a step takes, or `null`. */

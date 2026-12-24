@@ -14,9 +14,9 @@
  *                        for ⚖ the maintainer 2026-12-22 "Keep it free. Swim shouldn't be required. Test it first.")
  *   · `pit-fall`         from L16's east side, no weapon, rope uncut, into a pit, L17, its stairs and back into L16 on row 7
  *                        (`route`: waypoints `[level, x, y]`, driven on the model into held keys; the last waypoint of a
- *                        room is held until the room is left). L17's three Bobs meet the fall. The model and the game part
- *                        20 ticks after the first of those hits, so this arm is `heldTo: 'first-hit'`: the streams are
- *                        compared up to it, and the way out is the game's own crossings
+ *                        room is held until the room is left). L17's three Bobs meet the fall: a hit on the landing tick,
+ *                        a second, and a third that kills (the way out is after the reboot). Held to its last tick with
+ *                        `fallHoldsHitTimer` ON; OFF the model steers one tick early, 20 ticks after the first hit
  *   · `pit-landing`      the way out from a pit's landing in L17, through L16's west part to L15
  *   · `stand-*`          standing still on (7,7) and (6,7): the room as delivered, and the CONTROL without the walls
  *                        (`room: 'no-walls'`). `rocks: 'broken'` stages the three rocks' clears ({16,3}, {16,4}, {16,5}):
@@ -28,6 +28,7 @@ import { parseTape } from './tapeFormat.js';
 import { buildStagedTape } from './botDriverV1.js';
 import { createRunForStaging } from './tapeRunner.js';
 import { solveSegment } from './solverBot.js';
+import { withContactFidelity } from './contactFidelity.js';
 import { stepOffStagingAt } from './fidelityStepOff.js';
 import { L16_LANE_WALLS, SEEDLING_SET_PATCHES, patchedMapDocument } from './seedlingSetPatches.js';
 
@@ -62,7 +63,7 @@ const stand = (tile, room, rocks) => ({ id: `stand-${tile.join('-')}-${room}-roc
 export const L16_STAIRS_ARMS = Object.freeze([
     ...WALKS.flatMap((w) => [{ ...w, items: [] }, { ...w, id: `${w.id}-sword`, items: ['hasSword'] }]),
     ...WAITS,
-    { id: 'pit-fall', boot: { level: 16, x: 144, y: 32 }, room: 'delivered', crossings: [[16, 17], [17, 16]], hit: true, heldTo: 'first-hit',
+    { id: 'pit-fall', boot: { level: 16, x: 144, y: 32 }, room: 'delivered', crossings: [[16, 17], [17, 16]], hit: true, dies: true,
         route: [[16, 168, 56], [16, 200, 56], [17, 56, 56], [17, 40, 56], [16, 96, 120]] },
     { id: 'pit-landing', boot: { level: 17, x: 112, y: 32 }, room: 'delivered', crossings: [[17, 16], [16, 15]],
         route: [[17, 56, 56], [17, 40, 56], [16, 18, 120], [16, 18, 72]] },
@@ -103,7 +104,8 @@ export function l16StairsTape(arm, levelSource) {
         const out = solveSegment({ run, goals: [{ kind: 'reach-exit', exit: { ...arm.solver } }], name, boot: { ...arm.boot } });
         return parseTape(buildStagedTape({ staging, perTick: out.perTick, name }));
     }
-    if (arm.route) return parseTape(buildStagedTape({ staging, perTick: driveRoute(arm.route, staging, levelSource), name }));
+    // The game played the keys the model drove BEFORE `fallHoldsHitTimer`: driven OFF, so the tape stays the recorded one.
+    if (arm.route) return parseTape(buildStagedTape({ staging, perTick: withContactFidelity({ fallHoldsHitTimer: false }, () => driveRoute(arm.route, staging, levelSource)), name }));
     return parseTape({ tape_version: 8, game: 'seedling', name, ...staging, tick_count: arm.ticks,
         inputs: arm.inputs.map(([key, from, to]) => ({ key, from, to })) });
 }

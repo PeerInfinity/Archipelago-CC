@@ -93,7 +93,7 @@ if (!existsSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../.
 /**
  * ⛓⛓ **THE PER-TILE CAP IS DERIVED FROM THE FIXTURE'S OWN BLOCK, never typed.**
  * A DELEGATED maze charge is the region's `moveCost` ÷ its
- * `longestShortestPath` (`mazeRoomUI._perTileMoveCost`); the coarse path
+ * `longestShortestPath` (`mazeStepCharge.stepPrice`); the coarse path
  * charges the whole `moveCost` once, per action. So the largest per-tile charge
  * this block can produce is the highest threshold that still admits every real
  * per-tile drop, and anything above it is coarse by construction.

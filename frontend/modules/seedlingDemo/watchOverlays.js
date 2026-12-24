@@ -53,7 +53,7 @@ import { formatTraceRow } from './decisionTrace.js';
  *   "did the hammer reach?"  `hammerHitsPlayer(s, gameTime, box)`
  *   the player's box         `playerBoxAt(x, y)`
  *   an attack's rect         `run.presses[].rect` — the rect the run COLLIDED
- *   an armed trap's lane      `arrowLaneForPlacement(t)` + `arrowLaneRect(lane, h)`
+ *   an armed trap's lane      `arrowLaneWalls.dangerLaneRects(world, t)`
  *
  * ⛓ The hammer is the one that would have been easiest to get wrong. Its
  * angle is `(Game.time % 45) / 45 · 2π`, three symbols long, and a viewer
@@ -77,7 +77,7 @@ import { chaserBoxAt, isBridgedChaser } from './chasers.js';
 import { contactPricing, contactRect } from './combat.js';
 import { hammerHitsPlayer, hammerLine } from './spinner.js';
 import { playerBoxAt } from './playerPhysicsV2.js';
-import { arrowLaneForPlacement, arrowLaneRect } from './arrowTrap.js';
+import { dangerLaneRects } from './arrowLaneWalls.js';
 /**
  * ⛓⛓⛓ SLICE 9 — AND IT IS `detectionRects`, NOT `dangerMap.crusherVolumesAt`.
  *
@@ -844,13 +844,13 @@ export function sampleMovers(run) {
         const armed = run.armedArrowTraps;
         arrowTraps = { placed: placed.length, armed: armed ? armed.size : null };
         if (armed) {
-            lanes = placed.filter((t) => armed.has(t.id)).map((t) => ({
+            lanes = placed.filter((t) => armed.has(t.id)).flatMap((t) => dangerLaneRects(world, t).map((rect) => ({
                 id: t.id,
                 t: t.t,
                 // ⛔ The engine's own geometry, through the adapter slice 8
                 // hoisted for exactly this — never a page-side retype.
-                rect: arrowLaneRect(arrowLaneForPlacement(t), world.world.height),
-            }));
+                rect,
+            })));
         }
         const verdict = typeof run.chaserRoomVerdict === 'function'
             ? run.chaserRoomVerdict(run.level) : null;
