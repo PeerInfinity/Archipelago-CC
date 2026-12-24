@@ -1,5 +1,6 @@
 /**
- * miniPanels — panels in a MINI view, in a row above the layout's middle column (miniRow.js).
+ * miniPanels — panels in a MINI view, in a row above the layout's middle column, and the Mana line above its right
+ * one (miniRow.js).
  *
  * Mini-capable panels: the Playback Bot (its five buttons, its status line and ⤢ to expand, on as few rows
  * as fit) and Checks (the "Checked: …" line). Checks follows planChecks (⚖ the user, 2026-10-20): its own
@@ -7,17 +8,23 @@
  * The Tutorial is listed beside them in Quick Launch, but keeps its place: its compact state is its own
  * split (tutorials/tutorialLayout.js), toggled through the panel's own toggleLayout.
  *
+ * Mana (⚖ the maintainer 2026-12-24) is one line above the right column, on by default. It shows while the world has
+ * mana costs or Loop mode is on. ⛓ It is put in place at every start and only its height changes after that: moving
+ * the right column's stack in the page reloads a game page in it. So it is there, without size, when it is off too.
+ *
  * A mini-capable panel UI implements `setMiniMode(on, { onExpand })` and `getMiniContentElement()`; the bot's
  * also `setMiniChecks(on)`.
  *
  * State (localStorage `miniPanels_state`, applied again at boot): which panels are mini, whether Checks is
- * on, and whether the row is locked (a fixed strip) or draggable. The app does not save the layout itself,
+ * on, whether Mana is on (nothing stored = never switched: the default), and whether the row is locked (a fixed
+ * strip) or draggable. The app does not save the layout itself,
  * so this is what brings the mini row back after a reload.
  */
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 import {
-    componentItem, fitColumn, inMiniRow, isDesktopLayout, middleActiveItem, moveToFull, moveToMiniRow, panelOf,
-    planChecks, reactivate, relock,
+    columnActiveItem, componentItem, createInMiniRow, fitColumn, fitRightColumnWidth, inMiniRow, isDesktopLayout,
+    moveToFull, moveToMiniRow, panelOf, planChecks, reactivate, relock,
 } from './miniRow.js';
 
 export const MODULE_ID = 'miniPanels';
@@ -26,8 +33,15 @@ export const STATE_KEY = 'miniPanels_state';
 export const BOT = Object.freeze({ moduleId: 'playbackBot', componentType: 'playbackBotPanel' });
 export const CHECKS = Object.freeze({ moduleId: 'checksPanel', componentType: 'checksPanel' });
 export const TUTORIAL = Object.freeze({ moduleId: 'tutorials', componentType: 'tutorialPanel' });
-const DEFAULT_STATE = Object.freeze({ botMini: false, checksOn: false, locked: true });
+export const MANA = Object.freeze({ moduleId: 'manaPanel', componentType: 'manaPanel', title: 'Mana' });
+/** `manaOn: null` = the player never switched it: manaOnByDefault. */
+const DEFAULT_STATE = Object.freeze({ botMini: false, checksOn: false, locked: true, manaOn: null });
 const FIT_DEBOUNCE_MS = 50;
+/** While a column has no height yet (the page is still loading) the fit is tried again, this often and this long. */
+const FIT_RETRY_MS = 100;
+const FIT_RETRIES = 100;
+/** The boots that swap the small layout for `full` (app/layout/layoutPresetChoice.js): tests and automation. */
+const AUTOMATED_BOOTS = Object.freeze(['test-mode', 'automation']);
 
 export const moduleInfo = {
     name: MODULE_ID,
@@ -36,7 +50,7 @@ export const moduleInfo = {
     requires: [],
     // ⛓ A literal key, not STATE_KEY: storageDeclarationPins reads these entries as text.
     storage: [
-        { key: 'miniPanels_state', kind: STORAGE_KINDS.state, label: 'Mini panels: which are mini, Checks on, row locked' },
+        { key: 'miniPanels_state', kind: STORAGE_KINDS.state, label: 'Mini panels: which are mini, Checks on, Mana on, row locked' },
     ],
 };
 
@@ -47,6 +61,8 @@ let observer = null;
 let fitTimer = null;
 let applying = false;
 let rerun = false;
+/** Its tab was closed with ×: not put back until it is switched on again, or the next start. */
+let manaClosed = false;
 
 function loadState() {
     try {
@@ -56,6 +72,7 @@ function loadState() {
             botMini: parsed.botMini === true,
             checksOn: parsed.checksOn === true,
             locked: parsed.locked !== false,
+            manaOn: typeof parsed.manaOn === 'boolean' ? parsed.manaOn : null,
         };
     } catch (_e) {
         return { ...DEFAULT_STATE };
@@ -99,18 +116,79 @@ function changed() {
     bus?.publish(CHANGED_EVENT, now, MODULE_ID);
 }
 
-/** Measure a mini panel's content (its mini content element's natural height). */
+// ── Mana: on, and shown ──────────────────────────────────────────────────
+
+/** On, except where a test or automation boot loads the `full` layout; its rows switch it on themselves. */
+export function manaOnByDefault(choice = typeof window !== 'undefined' ? window.G_layoutPresetChoice : null) {
+    return !AUTOMATED_BOOTS.includes(choice?.reason);
+}
+
+const manaOn = () => state.manaOn ?? manaOnByDefault();
+
+/** The world has mana costs, or Loop mode is on (⚖ the maintainer 2026-12-24). */
+function worldHasMana() {
+    const loops = (name) => centralRegistry.getPublicFunction?.('loops', name)?.();
+    return loops('isLoopModeActive') === true || loops('getCostDataManager')?.isLoaded?.() === true;
+}
+
+const manaShown = () => manaOn() && worldHasMana();
+
+/** Something that decides whether Mana shows has changed. */
+function manaChanged() {
+    scheduleFit();
+    changed();
+}
+
+/** A press on the strip, or on the gap under it, leaves the keyboard focus where it is (the maze's or NES view's keys). */
+function guardFocus(item) {
+    const stack = item?.parentItem;
+    if (!inMiniRow(item)) return;
+    for (const node of [stack.element, stack.element?.nextElementSibling]) {
+        if (!node || node.__manaFocusGuard) continue;
+        node.__manaFocusGuard = true;
+        node.addEventListener('mousedown', (event) => event.preventDefault(), true);
+    }
+}
+
+async function reconcileMana() {
+    if (!moduleLoaded(MANA.moduleId) || manaClosed) return;
+    const where = { locked: state.locked, where: 'right' };
+    let item = componentItem(MANA.componentType);
+    if (!item && centralRegistry.getAllPanelComponents?.()?.has?.(MANA.componentType)) {
+        item = createInMiniRow(MANA.componentType, MANA.title, where);
+        // A layout without the strip was loaded: the module was switched off with its tab. It has one again.
+        if (!moduleEnabled(MANA.moduleId)) api?.getModuleManager?.()?.syncModuleStatesToLayout?.();
+    } else if (!item) {
+        const front = columnActiveItem('right');
+        item = await ensureItem(MANA);
+        if (item) moveToMiniRow(item, where);
+        if (front) reactivate(front);
+    }
+    relock([item], where);
+}
+
+// ── fitting ──────────────────────────────────────────────────────────────
+
+/** A mini panel's content height (its mini content element's natural height), or null when it is not shown. */
 function measure(item) {
+    if (item?.componentType === MANA.componentType && !manaShown()) return null;
     const panel = panelOf(item);
     const el = panel?.getMiniContentElement?.() ?? item?.container?.element?.firstElementChild ?? null;
     return el ? el.offsetHeight : 0;
 }
 
+function fitAll(retriesLeft) {
+    try {
+        fitRightColumnWidth();
+        guardFocus(componentItem(MANA.componentType)); // here: a column closed and opened again has a new gap under the strip
+        const fitted = [fitColumn(measure), fitColumn(measure, 'right')];
+        if (fitted.includes(false) && retriesLeft > 0) fitTimer = setTimeout(() => fitAll(retriesLeft - 1), FIT_RETRY_MS);
+    } catch (e) { window.logger?.warn?.(MODULE_ID, 'fit threw', e); }
+}
+
 function scheduleFit() {
     clearTimeout(fitTimer);
-    fitTimer = setTimeout(() => {
-        try { fitColumn(measure); } catch (e) { window.logger?.warn?.(MODULE_ID, 'fit threw', e); }
-    }, FIT_DEBOUNCE_MS);
+    fitTimer = setTimeout(() => fitAll(FIT_RETRIES), FIT_DEBOUNCE_MS);
 }
 
 /** Watch the mini panels' content: a status that wraps to a second row re-fits the row. */
@@ -118,7 +196,7 @@ function observeMinis() {
     if (typeof ResizeObserver === 'undefined') return;
     observer?.disconnect();
     observer = new ResizeObserver(() => scheduleFit());
-    for (const spec of [BOT, CHECKS]) {
+    for (const spec of [BOT, CHECKS, MANA]) {
         const item = componentItem(spec.componentType);
         const el = panelOf(item)?.getMiniContentElement?.();
         if (el && panelOf(item)?.isMiniMode?.()) observer.observe(el);
@@ -150,9 +228,10 @@ async function apply() {
 }
 
 async function reconcile() {
+    await reconcileMana();
     const plan = planChecks(state);
     // The tab the user had in front in the middle column: a panel opened to go mini passes through it.
-    const front = middleActiveItem();
+    const front = columnActiveItem();
     const frontIsMini = front && [BOT.componentType, CHECKS.componentType].includes(front.componentType)
         && panelOf(front)?.isMiniMode?.();
 
@@ -197,7 +276,8 @@ async function reconcile() {
 // ── public API (registered as public functions; Quick Launch and the tests call these) ──
 
 /**
- * The wishes (`botMini`, `checksOn`, `locked`) and what the layout shows: `bot` closed | full | mini, `checks`
+ * The wishes (`botMini`, `checksOn`, `locked`) and what the layout shows: `mana` off | mini | waiting (on, in a world
+ * without mana), `bot` closed | full | mini, `checks`
  * off | own-row | in-bot, `tutorial` closed | merged | split; `desktop`; `available` = which modules this mode loads.
  */
 export function getState() {
@@ -209,11 +289,12 @@ export function getState() {
         botMini: state.botMini,
         checksOn: state.checksOn,
         locked: state.locked,
+        mana: !manaOn() ? 'off' : (worldHasMana() ? 'mini' : 'waiting'),
         desktop: isDesktopLayout(),
         bot: !bot ? 'closed' : (panelOf(bot)?.isMiniMode?.() ? 'mini' : 'full'),
         checks: !state.checksOn ? 'off' : (planChecks(state).botShowsChecks ? 'in-bot' : (checks ? 'own-row' : 'off')),
         tutorial: !tutorial ? 'closed' : (tutorialSplit ? 'split' : 'merged'),
-        available: { bot: moduleLoaded(BOT.moduleId), checks: moduleLoaded(CHECKS.moduleId), tutorial: moduleLoaded(TUTORIAL.moduleId) },
+        available: { mana: moduleLoaded(MANA.moduleId), bot: moduleLoaded(BOT.moduleId), checks: moduleLoaded(CHECKS.moduleId), tutorial: moduleLoaded(TUTORIAL.moduleId) },
     };
 }
 
@@ -225,6 +306,13 @@ export async function setBotMini(on) {
 export async function setChecksOn(on) {
     state.checksOn = !!on;
     await apply();
+}
+
+export async function setManaOn(on) {
+    state.manaOn = !!on;
+    if (on) manaClosed = false;
+    await apply();
+    manaChanged();
 }
 
 export async function setLocked(on) {
@@ -242,13 +330,20 @@ export async function toggleTutorial() {
 
 // ── module lifecycle ─────────────────────────────────────────────────────
 
+/** What can change whether Mana shows. */
+const MANA_EVENTS = Object.freeze(['gameState:loopModeChanged', 'costDataManager:loaded', 'costDataManager:cleared',
+    'stateManager:rulesLoaded']);
+
 export function register(registrationApi) {
     registrationApi.registerEventBusPublisher(CHANGED_EVENT);
     registrationApi.registerEventBusSubscriberIntent('app:readyForUiDataLoad');
     registrationApi.registerEventBusSubscriberIntent('module:stateChanged');
+    registrationApi.registerEventBusSubscriberIntent('ui:panelManuallyClosed');
+    for (const event of MANA_EVENTS) registrationApi.registerEventBusSubscriberIntent(event);
     registrationApi.registerPublicFunction(MODULE_ID, 'getState', getState);
     registrationApi.registerPublicFunction(MODULE_ID, 'setBotMini', setBotMini);
     registrationApi.registerPublicFunction(MODULE_ID, 'setChecksOn', setChecksOn);
+    registrationApi.registerPublicFunction(MODULE_ID, 'setManaOn', setManaOn);
     registrationApi.registerPublicFunction(MODULE_ID, 'setLocked', setLocked);
     registrationApi.registerPublicFunction(MODULE_ID, 'toggleTutorial', toggleTutorial);
 }
@@ -273,5 +368,20 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
         if (id === CHECKS.moduleId && state.checksOn && !planChecks(state).botShowsChecks) { state.checksOn = false; saveState(); }
         changed();
     }, MODULE_ID);
+    // The Mana strip's tab closed with ×, or its module switched off in the Modules panel (which closes the tab too): the
+    // switch goes off. A layout swap publishes nothing here, and the strip is put back after it.
+    bus.subscribe('ui:panelManuallyClosed', ({ moduleId: id } = {}) => {
+        if (id !== MANA.moduleId) return;
+        manaClosed = true;
+        state.manaOn = false;
+        saveState();
+        changed();
+    }, MODULE_ID);
+    // Its module switched on in the Modules panel: that opened it as a tab, and it belongs in its strip.
+    bus.subscribe('module:stateChanged', ({ moduleId: id, enabled } = {}) => {
+        if (!applying && enabled === true && id === MANA.moduleId && manaClosed) setManaOn(true);
+    }, MODULE_ID);
+    // After the publisher's own work (the costs are marked loaded, Loop mode is written).
+    for (const event of MANA_EVENTS) bus.subscribe(event, () => setTimeout(manaChanged, 0), MODULE_ID);
     if (typeof window !== 'undefined') window.addEventListener('resize', scheduleFit);
 }

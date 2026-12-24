@@ -20,6 +20,10 @@
       "path": "./modules/checksPanel/index.js",
       "enabled": false
     },
+    "manaPanel": {
+      "path": "./modules/manaPanel/index.js",
+      "enabled": true
+    },
     "tutorials": {
       "path": "./modules/tutorials/index.js",
       "enabled": false
@@ -355,6 +359,7 @@
     "mobileLayout",
     "miniPanels",
     "checksPanel",
+    "manaPanel",
     "tutorials",
     "json",
     "storagePanel",

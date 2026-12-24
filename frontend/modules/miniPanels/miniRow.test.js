@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { fitSizes, middleIndex, planChecks } from './miniRow.js';
+import { columnIndex } from '../../app/core/miniStacks.js';
+import { fitSizes, planChecks } from './miniRow.js';
 
 describe('planChecks — where the checks text goes', () => {
     it('Checks alone: its own mini row', () => {
@@ -14,12 +15,13 @@ describe('planChecks — where the checks text goes', () => {
     });
 });
 
-describe('middleIndex — the root row child the mini row sits above', () => {
-    it('is the middle of three, the second of two, the only one of one', () => {
-        expect(middleIndex(3)).toBe(1);
-        expect(middleIndex(2)).toBe(1);
-        expect(middleIndex(1)).toBe(0);
-        expect(middleIndex(0)).toBe(0);
+describe('columnIndex — the root row child a mini row sits above', () => {
+    it('middle: the middle of three, the second of two, the only one of one', () => {
+        expect([3, 2, 1, 0].map((n) => columnIndex(2, n))).toEqual([1, 1, 0, 0]);
+    });
+    it('right: the last one; left: the first', () => {
+        expect([4, 3, 2, 1].map((n) => columnIndex(3, n))).toEqual([3, 2, 1, 0]);
+        expect([3, 1].map((n) => columnIndex(1, n))).toEqual([0, 0]);
     });
 });
 
