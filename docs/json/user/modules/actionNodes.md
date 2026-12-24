@@ -23,7 +23,7 @@ They turn Loop mode on when they load. These links open a world to play alone, w
 
 - **Region Graph** is the map. Each card is one action.
 - **Loops** holds the queue of what you have planned, and runs it.
-- **Action Nodes** shows the action you are at, with a button that does what a click on its card does. Most of the time you are at the start: there it shows no button, and you do the actions from their cards in the Region Graph.
+- **Action Nodes** lists all the actions of the place you are in, indented under the action that opens them, with a button that does what a click on the card does. Click an action's name to see what it needs and gives. The ways to other places stand last, under **Exits**. **Expand All** opens every line, **View in Region Graph** shows this place on the map, and the **Completed before** tick box shows or hides what you did in earlier loops.
 - **Mystery Game** (mystery cases only) shows the story. A visit brings a paper there, and questions are answered there.
 - When you open a case from the links above, **Playback Bot** can play the world for you.
 

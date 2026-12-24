@@ -216,6 +216,7 @@ import './modules/tests/testCases/mazeWaysBackTests.js';
 import './modules/tests/testCases/seedlingJsRuntimeTests.js';
 import './modules/tests/testCases/taswBlockModeTests.js';
 import './modules/tests/testCases/actionNodesTests.js';
+import './modules/tests/testCases/actionNodesPanelTests.js';
 import './modules/tests/testCases/actionNodesMysteryTests.js';
 import './modules/tests/testCases/apworldEditorTests.js';
 import './modules/tests/testCases/substrateRegistryPanelTests.js';
