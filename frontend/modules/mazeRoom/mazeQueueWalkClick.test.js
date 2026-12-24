@@ -15,6 +15,7 @@ import { _testOnly_resetModuleState } from './index.js';
 import { moveEntry } from './mazeKeys.js';
 import { createWorld, SHARED_WORLD_ALPHABET, TILE_WALL } from './mazeRoomEngine.js';
 import { applyEditOp } from './mazeRoomEditor.js';
+import { stepPrice } from './mazeStepCharge.js';
 
 /** A 9x5 open room, entrance 1,2. `exits`: exit id to `[x, y, the region behind it]`. */
 const room = (exits, more = {}) => Object.assign(createWorld(9, 5, { entrance: { x: 1, y: 2 }, manaEnabled: true,
@@ -415,7 +416,7 @@ describe('an Explore block stays in its room (⚖ the maintainer 2026-12-22)', (
         blocks(['explore', 'B']);
         play(500);
         expect([log, p.state.player_pos.x !== 1 || p.state.player_pos.y !== 2]).toEqual([['handed over A'], true]);
-        gs.currentMana = 1.5 * p._perTileMoveCost();
+        gs.currentMana = 1.5 * stepPrice({ world: p.world, region: p.currentRegionId });
         run(60000);
         expect([log.filter((l) => !l.startsWith('reset')), queueState(), p.state.player_pos]).toEqual([['handed over A', 'answered false'], ['A', 'idle', 0, false], { x: 1, y: 2 }]);
     });
