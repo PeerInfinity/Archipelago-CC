@@ -50,7 +50,10 @@ function phone(check, arrangement = null) {
         const lines = (w, expected, what) => wait(w, `${what}: ${expected.join(', ') || 'no line'}`, () => shown(w).join() === expected.join());
         const load = async (w, path, withCosts) => {
             const rules = await (await fetch(path)).json();
-            await w.stateManagerProxy.loadRules(rules, { playerId: '1', playerName: 'Player1' }, 'phone mini lines');
+            const player = { playerId: '1', playerName: 'Player1' };
+            await w.stateManagerProxy.loadRules(rules, player, path);
+            // As the app's own loading does (testController.js loadRulesFromFile): Loops reads the costs from this event.
+            w.eventBus.publish('stateManager:rawJsonDataLoaded', { source: path, rawJsonData: rules, selectedPlayerInfo: player }, 'stateManager');
             await wait(w, `the world is loaded ${withCosts ? 'with its costs' : 'and has no costs'}`,
                 () => w.stateManagerProxy.getStaticData()?.game_name === rules.game_name
                     && loops(w, 'getCostDataManager')?.isLoaded?.() === withCosts);
