@@ -17,7 +17,7 @@ the state manager (turned into a topology), the player id via `sphereState`, and
 each region's substrate via `procgenPlayer.getRegionInfo`. Its `getCostData()`
 applies the same write-by-class rule the pipeline does, so **what Generate Costs
 stamps into the store is the block the pipeline would have embedded**;
-`scripts/procgen/check-loop-costs-one-model.mjs` asserts that over four
+`scripts/procgen/check-loop-costs-one-model.mjs` asserts that over six
 documents. Before that it was a second, disagreeing model.
 
 ## Key Files
@@ -27,6 +27,7 @@ documents. Before that it was a second, disagreeing model.
 - `frontend/modules/loopsCostDebugger/costPlanner.js` — the app-side DRIVER of
   the shared model (no DOM, no game engine); the model is
   `shared/procgen/loopCostPlanner.js`
+- `frontend/modules/procgenCore/openWays.js` — which ways are open when ([Open ways](#open-ways))
 - `frontend/modules/loopsCostDebugger/documentStateManager.js` — a rules.json
   working copy wearing the state manager's face (H5), and the source of the
   region → substrate map for a document the app has never applied
@@ -46,7 +47,28 @@ Everything below is a way of pointing it at a world; none of them is a model.
 
 `scripts/procgen/check-loop-costs-one-model.mjs` is the standing proof that the
 last two produce byte-identical blocks (modulo `generatedAt` / `generatedFrom`)
-over four documents. A second model can only come back by RED-ing there.
+over six documents. A second model can only come back by RED-ing there.
+
+## Open ways
+
+⚖ (the maintainer 2026-12-24: "change it everywhere") A plan's way to a check goes only through exits that can be passed
+with what is held after the entries before it. One module does this for every caller, `frontend/modules/procgenCore/openWays.js`:
+
+| Caller | How |
+|--------|-----|
+| This planner: the panel, Generate Costs, the auto-generate on entering loop mode | `costPlanner.js` `_planAlongOpenWays`, on every load and reset |
+| `buildRulesJson`, the APWorld Editor's "initialise a slot", the preset writers (`scripts/test/presetLoopCosts.mjs`) | `generateLoopCosts({…, preparePlanner: openWaysFor({rulesJson, sphereLog, playerId})})` |
+| A substrate's `priceRegions` hook (Noiz2sa) | the `preparePlanner` it is given |
+
+- **What is held** comes from a StateManager of the module's own over a copy of the rules document: the checks of the plan
+  so far, the events collected on the way, the starting items, and the items the sphere log says other players sent. The
+  running game is not read, so Generate Costs pressed in the middle of a game prices the same as at its start.
+- **An exit is open** when the game's own reachability would pass it. A rule that throws or gives no answer is closed.
+- **No open way** to a check: the shortest way is planned, locked or not, and the log names the check in a warning.
+- `generateLoopCosts` without `preparePlanner` ignores locks: the shared module cannot read access rules by itself.
+- **Worlds made before this keep their stored prices.** In such a world, where a short way is locked when the plan needs
+  it, Plan All gives other prices than the stored ones, and Verify shows the differences.
+- JtA is not concerned: `jtaCostDebugger` prices the tasks inside the JtA game with a planner of its own.
 
 A split maze level is planned as one region here (`foldTopology`, [Level blocks](../procgen/loop-recording.md#level-blocks)). The pipeline's
 caller prices each part; no world it builds has a split level.

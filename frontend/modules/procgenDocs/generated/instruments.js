@@ -2854,7 +2854,7 @@ export const INSTRUMENTS = frz({
                     "name": "help"
                 }
             ],
-            "oneLiner": "⚖ **ONE loop-cost model — the standing proof.** Runs the procgen pipeline's block producer (`generateLoopCosts`) and the runtime's planner (`loopsCostDebugger/costPlanner.js` — what the Loops panel's Generate Costs and the auto-generate on entering loop mode actually run) over the SAME documents, and asserts the two…",
+            "oneLiner": "⚖ **ONE loop-cost model — the standing proof.** Runs the procgen pipeline's block producer (`generateLoopCosts`, planning along open ways as the pipeline hands it: `procgenCore/openWays.js`) and the runtime's planner (`loopsCostDebugger/costPlanner.js` — what the Loops panel's Generate Costs and the auto-generate on…",
             "path": "scripts/procgen/check-loop-costs-one-model.mjs"
         },
         {
