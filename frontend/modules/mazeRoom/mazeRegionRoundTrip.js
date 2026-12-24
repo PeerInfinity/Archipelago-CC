@@ -339,10 +339,10 @@ export function restamp(edited, original, given) {
 
 /**
  * Fields nothing in the lab erases, so one missing from the save was not erased: which region of a level owns each cell (a
- * room without exits inside is captured without it); and where the room is entered and its Loop mode pickups, which another
- * room pasted over this one in the lab's list of rooms brings itself or not at all.
+ * room without exits inside is captured without it); and where the room is entered, its Loop mode pickups, and whether its steps
+ * cost mana in Loop mode, which another room pasted over this one in the lab's list of rooms brings itself or not at all.
  */
-const NEVER_ERASED = Object.freeze(['shared_world', 'arrival', 'consumableTiles', 'manaTiles']);
+const NEVER_ERASED = Object.freeze(['shared_world', 'arrival', 'consumableTiles', 'manaTiles', 'loopModeMana']);
 
 /**
  * ⛓ The fields the lab was given of a room: what its capture writes. The keys don't depend on the paths, so names are

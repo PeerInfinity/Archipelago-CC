@@ -194,11 +194,12 @@ describe('what the lab never got comes back', () => {
         expect(restamp(clone(ROOM), room, new Set(Object.keys(room))).shared_world).toEqual(shared);
     });
 
-    /** ⛔ MUTANTS: `arrival`, `consumableTiles` or `manaTiles` is not in `NEVER_ERASED`. */
-    it('where the room is entered and its Loop mode pickups, when another room is pasted over it in the lab', () => {
+    /** ⛔ MUTANTS: `arrival`, `consumableTiles`, `manaTiles` or `loopModeMana` is not in `NEVER_ERASED`. */
+    it('where the room is entered, its Loop mode pickups and its Loop mode price, when another room is pasted over it in the lab', () => {
         // one pickup is under the pasted room's wall, the other on its floor
         const kept = {
             arrival: 'zone', consumableTiles: [{ x: 3, y: 2, substrate: 'omsi', type: 'gold', count: 2 }], manaTiles: [{ x: 5, y: 2, amount: 7 }],
+            loopModeMana: true,
         };
         const room = { ...ROOM, ...kept };
         const other = handRoom(['##########', 'P........X', '#..#.....#', '#........#', '#........#', '##########']);
