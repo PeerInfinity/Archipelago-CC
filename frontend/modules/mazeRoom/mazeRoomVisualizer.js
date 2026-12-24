@@ -793,7 +793,7 @@ export class MazeRoomVisualizer {
         if (askExit) {
             if (crossing) {
                 const { _world: world, _state: state, _plan: plan } = this;
-                this._crossInto(crossing);
+                this._crossInto(crossing, input);
                 // whoever heard it may have loaded a world or planned a new walk: this step belongs to the old one
                 if (this._world !== world || this._state !== state || this._plan !== plan) return;
             }
@@ -895,15 +895,18 @@ export class MazeRoomVisualizer {
         if (this._plan.length === 0) this._target = null;
     }
 
-    /** The walk is in the crossing's target region now; the world, and so the walker's state, is the same. */
-    _crossInto(crossing) {
+    /**
+     * The walk is in the crossing's target region now; the world, and so the walker's state, is the same.
+     * `beforeStep`: the input of a step that is told before `onStep` has it.
+     */
+    _crossInto(crossing, beforeStep = null) {
         this._regionId = crossing.targetRegion;
         this._log.push({
             type: 'region_cross',
             ...crossing,
             description: `Crossed into ${crossing.targetRegion} at (${crossing.boundary}).`,
         });
-        if (this._onRegionCross) this._onRegionCross(crossing);
+        if (this._onRegionCross) this._onRegionCross(crossing, beforeStep);
     }
 
     /** The open check a step arrives on, by name, or `null`. */

@@ -715,7 +715,11 @@ describe('who takes the box', () => {
             // fidelity GRENADECOUNT: when a kill lock opens beside a placed grenade, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-grenadecount.mjs',
             // fidelity PULSERSEAL: a Pulser through a seal piece's dead frames and its control, on the game (import door: `isEntryPoint` → main())
-            'probe-seedling-pulserseal.mjs'];
+            'probe-seedling-pulserseal.mjs',
+            // fidelity CEILINGFALL: a hit during a fall from the ceiling, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-ceilingfall.mjs',
+            // fidelity SUITRECORD: the Dark Suit's contacts and their controls, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-suitrecord.mjs'];
         const isGuarded = (f) => {
             const text = readFileSync(join(HERE, f), 'utf8');
             return text.includes('takeBoxLockOrExit(')

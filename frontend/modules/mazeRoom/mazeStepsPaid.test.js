@@ -21,6 +21,7 @@ import stateManagerProxySingleton from '../stateManager/stateManagerProxySinglet
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { substrateRegistryEntry as mazeProcgenEntry } from './mazeRoomLibrary.js';
 import { _testOnly_resetModuleState } from './index.js';
+import { _testOnly_clearAll } from '../loops/savedQueueStore.js';
 import { createWorld, SHARED_WORLD_ALPHABET, TILE_WALL, checkPulls, setTile } from './mazeRoomEngine.js';
 import { itemActionPicture, SWORD } from './mazeItemActions.fixtures.js';
 
@@ -89,7 +90,7 @@ const go = (ms) => vi.advanceTimersByTimeAsync(ms);
  * The player in `room`, its block on `mode`, the queue running (`loop: false`: Loop mode off). `queued`: 'explore' or 'check'
  * in front of the exit; `change(worlds)`: before anything is loaded; `exit: false`: no exit after it; `home`: where a new loop starts (default: this room).
  */
-async function begin(region, { change = null, mode = 'manual', loop = true, mana = RICH, queued = null, exit = true, flag = false, home = region } = {}) {
+async function begin(region, { mode = 'manual', loop = true, mana = RICH, queued = null, exit = true, flag = false, home = region, change = null } = {}) {
     end();
     start = home;
     vi.useFakeTimers();
@@ -175,6 +176,7 @@ function end() {
     for (const name of ['gateSubstrateAction', 'livePlayRegion', 'getLoopState', 'getCostDataManager', 'announceForeignNewLoop']) centralRegistry.publicFunctions.get('loops')?.delete(name);
     MazeRoomUI.moduleApis = undefined;
     substrateRegistry.clear();
+    _testOnly_clearAll();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -400,6 +402,33 @@ describe.each([['at normal speed', false], ['Instant', true]])('Playback of a re
         const before = await playBack(RICH, false);
         await go(8000);
         expect([steps(), p.currentRegionId, loops() - before]).toEqual([visit, 'B', 0]);
+    });
+    // the queue ends with the step over the line inside the level: the visit is saved up to there
+    describe.each([['', false], [', where that step also leads onto an exit', true]])('a visit up to a line%s', (_what, ontoExit) => {
+        it.each(['keys', 'Step of the panel'])('by %s: it costs what its visit cost', async (who) => {
+            await begin('A', { mode: 'record', exit: false, change: ontoExit ? ({ A }) => {
+                A.exits.set('X', { exit_id: 'X', x: 5, y: 1, side: 'E', exitName: 'to B', targetRegion: 'B' });
+                setTile(A, 5, 1, A.tiles[2 * A.width + 8]);
+            } : null });
+            gs.updatePath('A2', 'to A2', 'A');
+            ls.startProcessing();
+            await go(100);
+            press('N E E E');
+            if (who === 'keys') press('E');
+            else { p._visualizer.walkToTile({ x: 5, y: 1 }); p._playByHand('step'); }
+            await go(500);
+            const visit = steps();
+            const end = ontoExit ? 'A2 4,1' : 'A2 5,1';
+            // the step onto the exit is refused, so it is not paid, then or now
+            expect(visit).toHaveLength(ontoExit ? 4 : 5);
+            ls.stopProcessing();
+            expect(ls.getBlockMode('L', 1)).toBe('playback');
+            gs.regionXP.clear();
+            if (instant) vi.spyOn(ls, '_currentBlockIsInstant').mockReturnValue(true);
+            const before = await playBack(RICH, false);
+            await go(8000);
+            expect([steps(), at(), loops() - before]).toEqual([visit, end, 0]);
+        });
     });
     it('a visit walked by Explore too', async () => {
         const visit = await record('M', exploreThenOut);
