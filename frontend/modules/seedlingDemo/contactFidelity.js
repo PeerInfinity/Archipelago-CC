@@ -2099,7 +2099,8 @@ export const CONTACT_FIDELITY = {
      * `Player.hit`), on the game and in the model alike, with 0 hits billed. ON: `levelRun.spinnerForecast` steps the
      * room's pulsers after the bodies on every row (armed while latched or while a block or body rests on the button;
      * the player's own press counts only for the rows it has already decided, `pulserForecastStepper`'s INTERIM limit) and
-     * applies their enemy arm (`hitSpinner`); such a forecast is never shifted. OFF: byte-identical. ⛔ OFF by default
+     * applies their enemy arm (`hitSpinner`). Such a forecast is reused one tick on only while every pulser is what it
+     * expected (`shiftedSpinnerForecast`'s clause 5), else cut fresh: the rows are the same. OFF: byte-identical. ⛔ OFF by default
      * (no licence); `SEEDLING_PULSER_FORECAST_PULSE=0|1` for a node measurement.
      */
     pulserForecastPulse: false,
