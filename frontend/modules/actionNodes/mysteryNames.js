@@ -101,7 +101,7 @@ export function toldModelOf(model, { nodeShown, paperNamed, questionShown }) {
     const named = (table, field, ids) => Object.fromEntries(Object.entries(table).map(([id, row]) => {
         const ix = ids.indexOf(id);
         const giver = model.boons.filter((b) => (b[field] ?? []).some(([k]) => k === ix));
-        return [id, giver.length && !giver.some((b) => paperNamed(b.name)) ? { ...row, name: A_PAPER } : row];
+        return [id, giver.length && !giver.some((b) => paperNamed(b.name)) ? { ...row, name: A_PAPER, held: true } : row];
     }));
     return Object.freeze({
         ...model,

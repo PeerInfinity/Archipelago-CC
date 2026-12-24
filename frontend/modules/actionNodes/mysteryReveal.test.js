@@ -337,6 +337,17 @@ describe.each(MYSTERIES)('$name', ({ rules }) => {
         expect(shown().length).toBeGreaterThanOrEqual(atLoad.length);
     });
 
+    it('a refusal for a paper not held is "needs a paper" and no more; held back by no one, it keeps its name and numbers', () => {
+        const page = boot(rules);
+        const { rt } = page;
+        const whys = () => rt.model.nodes.map((n) => rt.whyNotAct(n.id)).filter((w) => w?.code === 'stat' || w?.code === 'resource').map((w) => w.text);
+        const told = whys();
+        expect(new Set(told)).toEqual(new Set(told.length ? ['needs a paper'] : []));
+        page.on = false;
+        expect(whys()).toHaveLength(told.length);
+        for (const text of whys()) expect(text).toMatch(/^needs (?!a paper).+ \d+ \(has 0\)$/);
+    });
+
     it('a refused tick is made when the need arrives, and not before', () => {
         const page = boot(rules);
         const { rt, disc } = page;

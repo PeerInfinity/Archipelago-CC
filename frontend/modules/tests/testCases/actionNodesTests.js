@@ -1616,7 +1616,7 @@ async function sameMondayClock(tc) {
         const g = runtime().gate({ type: 'customAction', actionName: 'act', sourceRegion: gatedId, params: { nodeId: gatedId } });
         tc.log(`gate ${gatedId}: ${JSON.stringify(g)}`);
         tc.assertEqual('the gate refuses a visit whose paper is not held: "needs a paper", the paper not named', true,
-            g.ok === false && (g.reason ?? '').startsWith('needs a paper') && !(g.reason ?? '').includes(statName));
+            g.ok === false && g.reason === 'needs a paper' && !g.reason.includes(statName));
         // One visit from the start: the clock moves by its time and the pool pays it (no region-XP discount).
         const [visitId, visit] = Object.entries(payloads).find(([id, p]) => p.kind === 'check'
             && !Object.keys(p.requires?.stats ?? {}).length && hopsBetween(payloads, block.start, id).length === 1);
