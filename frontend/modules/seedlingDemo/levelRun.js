@@ -6216,8 +6216,9 @@ export function createLevelRun({
      *
      * The stepper copies each pulser's state and steps it after the bodies on every forecast row. `armed` on the FIRST
      * row is what `stepPulsersNow` will read: the latched group, or the momentary group as it is pressed now
-     * (`pulserPublishLag`'s `pressedLast` first). On every later row it is the latched group, or a group a block or body
-     * RESTS on where it stands now; the player's own press is not assumed to last. A ring already out runs to its end.
+     * (`pulserPublishLag`'s `pressedLast` first, and then this press arms the SECOND row: a player who has just stepped
+     * on gets the ring even if they leave at once). On every later row it is the latched group, or a group a block or
+     * body RESTS on where it stands now; the player is not assumed to stay. A ring already out runs to its end.
      * ⛓ fidelity PULSERFORECAST: the press used to be kept for every row. MEASURED (L40, `pulser@592,576` on
      * `button@816,400`, the solver's Boss Key 2 plan from L43): the player is on the button t3216-t3256 and one ring goes
      * out; a forecast cut in between added a second one at t3696 that never comes, put `spinner@880,848` on the corridor
@@ -6242,8 +6243,9 @@ export function createLevelRun({
         // the groups something other than the player holds down: the same question with the player's box off the map
         const resting = pressedGroups(world, playerBoxAt(Infinity, Infinity), solids);
         // ⛓ RESPONDERORDER (ON): the next step's Pulser reads the publish the latest step made (`state.published`),
-        // and each row after it the one before — `pulserPublishLag`'s carry, seeded from the publish. A later row's
-        // publish is `resting`'s (the player's press counts for the first row only).
+        // and each row after it the one before — `pulserPublishLag`'s carry, seeded from the publish. The first row
+        // publishes the press as it stands now, so with the carry it arms the second row; a later row's publish is
+        // `resting`'s (the player is not assumed to stay).
         const order = CONTACT_FIDELITY.responderStepAfterReaders;
         const lag = CONTACT_FIDELITY.pulserPublishLag || order;
         const make = (rows) => ({
@@ -6252,7 +6254,7 @@ export function createLevelRun({
                 rows = rows.map((q) => {
                     const armed = (lag ? q.p.pressedLast === true : q.pressedNow) || q.latched;
                     const r = stepPulser(q.p, armed);
-                    const next = { ...q, pressedNow: q.resting, p: lag ? { ...r.state, pressedLast: q.resting } : r.state };
+                    const next = { ...q, pressedNow: q.resting, p: lag ? { ...r.state, pressedLast: q.pressedNow } : r.state };
                     if (!r.hit) return next;
                     const targets = spinnerRects(st).map((sp) => ({
                         id: sp.id, type: 'Enemy', as3: 'Spinner', x: sp.spinner.x, y: sp.spinner.y,

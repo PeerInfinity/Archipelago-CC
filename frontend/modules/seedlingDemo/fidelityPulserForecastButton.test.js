@@ -3,8 +3,9 @@
  *
  * L40's `pulser@592,576` is armed by `button@816,400` alone. The solver's Boss Key 2 plan from L43 stands on the button
  * for a while and one ring goes out. The key's first build kept the press for every forecast row, so a forecast cut
- * during the press held a second ring that never comes. The press now counts for the first row only; a latched group,
- * or a block resting on the button, stays armed for all of them.
+ * during the press held a second ring that never comes. The press now counts only for the rows it has already decided (a
+ * player who steps on and straight off still gets the ring); a latched group, or a block resting on the button, stays
+ * armed for all of them.
  *
  * The game's side is `fixtures/pulserforecast-witness/l40-button.json` (`probe-seedling-pulserforecast.mjs --record`):
  * p4g, on the delivered playthrough set. Named limit: a player who STAYS on the button gets later rings, which the
@@ -15,7 +16,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withContactFidelity } from './contactFidelity.js';
 import { l25Sets } from './fidelityL25ApItem.js';
+import { rectsOverlap } from './levelWorld.js';
 import { P4G_CAPABILITIES } from './modelBuild.js';
+import { playerBoxAt } from './playerPhysicsV2.js';
 import { heldKeysAt, parseTape } from './tapeFormat.js';
 import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
 
@@ -103,4 +106,44 @@ describe('fidelity PULSERFORECAST — the forecast (`pulserForecastPulse` ON)', 
         expect(forecast(true)).toEqual(stepped);
         expect(forecast(false)).not.toEqual(stepped);
     });
+
+    it.each([['the shipped order', {}], ['responders stepped after their readers', { responderStepAfterReaders: true }]])(
+        'a forecast cut on the tick the player steps on holds the ring, though the player leaves at once (%s)', (_, over) => {
+            const rec = SOURCE(ROOM);
+            const spinner = rec.entities.find((e) => e.type === 'spinner');
+            const button = rec.entities.find((e) => e.type === 'button' && e.x === 816);
+            const onButton = (run) => rectsOverlap(playerBoxAt(run.state.x, run.state.y),
+                run.world.pressers.find((q) => q.x === button.x && q.y === button.y).rect);
+            // booted a tile right of the button: onto it, straight off again, then standing
+            const boot = parseTape(JSON.stringify({ ...FIX.tape, tick_count: 60, equips: [], inputs: [],
+                boot: { level: ROOM, x: button.x + 16, y: button.y } }));
+            const staged = { ...rec, entities: [...rec.entities.filter((e) => e.type !== 'spinner' && !(/^pushable/.test(e.type) && e.x === 576)),
+                { ...spinner, x: 576, y: 592 }] };
+            const at = () => createRunForStaging(stagingFromTape(boot), (n) => (n === ROOM ? staged : SOURCE(n)), { capabilities: P4G_CAPABILITIES });
+            const rects = (list) => list.map((b) => [b.x, b.y].join()).join(' ');
+            withContactFidelity(over, () => {
+                const run = at();
+                const keys = [];
+                const stepped = [];
+                let on = null;
+                let left = null;
+                for (let t = 0; t < 160; t += 1) {
+                    keys.push(new Set(on === null ? ['left'] : (t < 60 ? ['right'] : [])));
+                    run.advance(keys[t]);
+                    stepped.push(rects(run.entities('spinnerBodies').map((b) => b.rect)));
+                    if (on === null && onButton(run)) on = t + 1;
+                    else if (on !== null && left === null && !onButton(run)) left = t + 1;
+                }
+                const rings = run.ledger('pulserHits').map((h) => h.t);
+                expect(rings[0]).toBeGreaterThan(on); // the ring is still to come at the cut
+                expect(left - on).toBeLessThan(5);
+                const forecast = (pulses) => withContactFidelity({ ...over, pulserForecastPulse: pulses }, () => {
+                    const twin = at();
+                    for (let t = 0; t < on; t += 1) twin.advance(keys[t]);
+                    return twin.spinnerForecast(stepped.length - on).map(rects);
+                });
+                expect(forecast(true)).toEqual(stepped.slice(on));
+                expect(forecast(false)).not.toEqual(stepped.slice(on)); // the ring does reach the spinner
+            });
+        });
 });
