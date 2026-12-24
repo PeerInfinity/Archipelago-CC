@@ -121,7 +121,7 @@ the default. `check-loop-costs-one-model.mjs` holds the two drivers together on 
 skips by name while the shared submodule predates the rule).
 
 ⚠ **The two axes are not the same question, and maze is why.** Maze is COARSE
-(the block carries its `moveCost`) *and* FINE (`mazeRoomUI._perTileMoveCost`
+(the block carries its `moveCost`) *and* FINE (`mazeStepCharge.stepPrice`
 divides that cost by the room's longest shortest path and charges it natively).
 The panel's Simulated Queue therefore carries a **Charged by** column — *the
 queue* / *the substrate* / *time (drain)* — separate from whether a cost exists.

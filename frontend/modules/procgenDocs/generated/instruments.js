@@ -148,8 +148,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 172,
-            "count": 226,
+            "browser": 173,
+            "count": 227,
             "id": "probe"
         },
         {
@@ -269,13 +269,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 562,
-        "browser": 245,
+        "blockStyle": 563,
+        "browser": 246,
         "cited": 306,
-        "files": 584,
+        "files": 585,
         "lineStyle": 22,
-        "withDocblock": 584,
-        "withFlags": 516
+        "withDocblock": 585,
+        "withFlags": 517
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -20498,6 +20498,56 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "Seedling fidelity STEP-OFF (D1/D2/D3): **AN ARRIVAL ON A DOOR, ASKED OF THE GAME.** Every arm runs on a FRESH page of the headless game (default build p4f, logic-only), one arm per page.",
             "path": "scripts/procgen/probe-seedling-stepoff.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "flag"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-suitrecord.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-suitrecord — ⛓ SEEDLING FIDELITY SUITRECORD: THE DARK SUIT'S CONTACTS, ON THE GAME.",
+            "path": "scripts/procgen/probe-seedling-suitrecord.mjs"
         },
         {
             "argvHelpers": [

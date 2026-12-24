@@ -136,7 +136,7 @@ The simulation prices every region as if it were coarse; what reaches the block 
 | summary | bounce, noiz2sa, cloudberry (`loopSupport.summaryRecording`) | `{timeDrainPerSecond, xpEffect}` only; a per-action cost would be charged on top of the time drain |
 | native | jta, omsi | nothing; their resource-channel router charges the pool with no region attached |
 
-**Note:** maze is coarse even though it has a recorder and declares `sharing.mana`, because it sets `sharing.mana.loopActionDelegation` and hands the loop action back to the host (`mazeRoomUI._perTileMoveCost` divides the region's `moveCost` by `longestShortestPath`). Text adventure also declares `sharing.mana` but has no recorder. The start region's move is free by rule (`START_REGION_MOVE_COST` in `loopCostDefaults.js`), and `loopState._calculateActionCost` applies that rule itself, whatever the block says.
+**Note:** maze is coarse even though it has a recorder and declares `sharing.mana`, because it sets `sharing.mana.loopActionDelegation` and hands the loop action back to the host (`mazeStepCharge.stepPrice` divides the region's `moveCost` by `longestShortestPath`). Text adventure also declares `sharing.mana` but has no recorder. The start region's move is free by rule (`START_REGION_MOVE_COST` in `loopCostDefaults.js`), and `loopState._calculateActionCost` applies that rule itself, whatever the block says.
 
 ### A bare `triggerLoopReset()` is only the first third of a new loop
 

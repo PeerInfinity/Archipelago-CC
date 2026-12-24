@@ -895,6 +895,24 @@
             "_comment": "recordings-exit-step1: the same world, Loop mode on: two real key presses on Record, then the maze walks out by itself: saved whole, the green line says Recording, and the recording plays and leaves. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
         },
         {
+            "id": "maze-steps-cost-the-same",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "step-charge1: the same world, Loop mode on: two rooms at 7 and 20 a tile: the first is left by keys, the Playback Bot, a Bot block and the recording (normal and Instant): each time the same mana, its experience to that room; the Play button pays the same price. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-explore-out-of-mana",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "step-charge1: the same world, Loop mode on: the Explore button in a Manual block until the mana is gone: a new loop, the player at the start, nothing goes on. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
+            "id": "maze-playback-dearer-than-the-mana",
+            "enabled": true,
+            "category": "Maze crossing gate",
+            "_comment": "step-charge1: the same world, Loop mode on: a recording that costs more than the mana: without auto-restart the queue stops at the start, with it it goes on until the Pause button. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+        },
+        {
             "id": "maze-bot-moved-by-panel",
             "enabled": true,
             "category": "Maze crossing gate",
