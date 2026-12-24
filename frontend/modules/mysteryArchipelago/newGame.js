@@ -150,9 +150,24 @@ export class NewGameTracker {
     return !no;
   }
 
-  /** The page was told `answer`, for the game played now. */
+  /**
+   * The page was told `answer`. It keeps the save of the game its first state named, and that is the `offline:` one
+   * for a page that comes up during a drop.
+   */
   told(answer) {
-    if (answer !== null) this.pageGame = this.game();
+    if (answer !== null && this.pageGame === null) this.pageGame = this.gameKey(this.getConnection());
+  }
+
+  /**
+   * Is the page that is up on another game than the one played now? It is framed anew once that one is known; a state
+   * sent to it before would have it send what was solved in its own game into this one.
+   */
+  pageElsewhere() {
+    if (this.pageGame === null || this.pageGame === this.game()) return false;
+    // During a drop the app plays on with no server, and so does a page that came up in it.
+    if (this.pageGame === this.gameKey(this.getConnection())) return false;
+    if (!this._known() && !this.gaveUp) this._startWaiting();
+    return true;
   }
 
   /** The page has started in the game played now. */
@@ -163,7 +178,7 @@ export class NewGameTracker {
     if (this.getConnection().connected) this._storeRoom(game);
   }
 
-  /** No page is up any more. */
+  /** No page is up any more, or it has loaded itself again. */
   pageGone() { this.pageGame = null; }
 
   /** Offline since a room was joined with the world that is still loaded. */
@@ -194,11 +209,14 @@ export class NewGameTracker {
 
   _nowKnown() {
     this._stopWaiting();
-    if (this.pageGame !== null && this._known() && this.pageGame !== this.game()) {
-      this.pageGame = null;
-      this.onOtherGame();
-    }
+    this._frameAnew();
     this.onKnown();
+  }
+
+  _frameAnew() {
+    if (!this.pageElsewhere()) return;
+    this.pageGame = null;
+    this.onOtherGame();
   }
 
   _startWaiting() {
@@ -207,6 +225,7 @@ export class NewGameTracker {
       this.timer = null;
       if (this._known()) return;
       this.gaveUp = true;
+      this._frameAnew();
       this.onKnown();
     }, UNKNOWN_LIMIT_MS);
   }

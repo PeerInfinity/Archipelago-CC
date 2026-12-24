@@ -18,6 +18,7 @@ import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { registerTest } from '../testRegistry.js';
 import { MYSTERY_CASE_PRESETS } from '../../../app/mode/mysteryCases.js';
 import { ROOT_CLASS as WELCOME_ROOT_CLASS } from '../../welcome/welcomeOverlay.js';
+import { MYSTERY_WALK_FAILURES } from '../../mysteryArchipelago/mysteryPlaybackController.js';
 import { BOT_SOLVE_PACE_SETTING } from '../../mysteryArchipelago/mysteryPage.js';
 import { layoutShape, snapshotStorage, restoreStorage } from './panelOpenOnDemandTests.js';
 
@@ -769,6 +770,13 @@ async function clearSavedAndTheBot(tc) {
         await answer(tc, w, 'yes', '"Clear it"');
         tc.reportCondition('answered, the bot goes on: a question is solved and checked',
             await tc.pollForCondition(() => asks.length > 0 && checkedOf(w).length > 0, 'the bot\'s first check', BOT_FIRST_STEP_MS, POLL_MS));
+        // "Start over..." with the bot's request open on the page: the bot hears that its reader has ended.
+        const asked = asks.length;
+        await tc.pollForCondition(() => asks.length > asked, 'the bot\'s next request', BOT_FIRST_STEP_MS, 5);
+        gamePage(w).getElementById('start-over').click();
+        question(w)?.querySelector('[data-answer="yes"]').click();
+        tc.reportCondition(`"Start over…" while the bot plays: the bot ends by name ("${botText(w, 'status')}")`,
+            await tc.pollForCondition(() => botText(w, 'status').includes(MYSTERY_WALK_FAILURES.PAGE_STOPPED), 'the bot to say that the reader was stopped', SETTLE_TIMEOUT_MS, POLL_MS));
         w.document.querySelector('.playback-bot .playback-control-bar-button-stop')?.click();
     });
     return tc.getOverallResult();
@@ -782,7 +790,7 @@ const TESTS = [
         clearSaved],
     ['mystery-mode-clear-saved-bot', 'Mystery mode: the Playback Bot waits while the page asks whether to clear what was saved',
         'With empty storages, reads on in Custom House Fire, opens the link again and presses the bot\'s Play with the question open: nothing is '
-        + 'asked of the page until it is answered, then the bot plays on. Storages and host layout put back.',
+        + 'asked of the page until it is answered, then the bot plays on; "Start over…" in the page then ends its request by name. Storages and host layout put back.',
         clearSavedAndTheBot],
     ['mystery-mode-held-names', 'Mystery mode: no panel names a visit, a question or a paper the case still keeps back',
         'Opens each Action Nodes case link with empty storages and reads the Locations, Inventory, Loops, Action Nodes, Playback '

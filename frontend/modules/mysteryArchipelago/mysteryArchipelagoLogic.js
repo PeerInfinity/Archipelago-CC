@@ -341,7 +341,7 @@ export class MysteryArchipelagoLogic {
       getConnection: () => this._getConnection() ?? { connected: false },
       countChecks: () => realChecks(this._getStaticData(), this._getSnapshot()),
       onKnown: () => this.sendStateIfChanged(),
-      onOtherGame: () => { this.frameNumber += 1; onFrameAnew(); },
+      onOtherGame: () => { this.pageGone(); this.frameNumber += 1; onFrameAnew(); },
     });
   }
 
@@ -474,13 +474,16 @@ export class MysteryArchipelagoLogic {
     if (reason) return this._refuse(reason, block);
     // A page that asks without `settled` has just been loaded: it may ask the player.
     if (request?.settled === true) this._newGame.settle();
-    else this._pageStarted = false;
+    else {
+      this._pageStarted = false;
+      this._newGame.pageGone();
+    }
     this._send(this._state(block));
   }
 
   /** Send the state when the page has asked and the state differs from the last one sent. */
   sendStateIfChanged() {
-    if (!this._pageAsked) return;
+    if (!this._pageAsked || this._newGame.pageElsewhere()) return;
     const block = this._block();
     if (!block) return;
     const state = this._state(block);

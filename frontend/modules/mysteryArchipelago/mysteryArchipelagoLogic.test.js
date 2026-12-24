@@ -194,6 +194,20 @@ describe('MysteryArchipelagoLogic', () => {
     expect([env.logic.frameNumber, env.framed]).toEqual([2, 1]);
   });
 
+  it('a page that loads itself again during a drop is framed anew when the room is back', async () => {
+    const env = setup();
+    const settle = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+    const join = async () => { env.fire('connection:connecting'); env.connection = { connected: true, slot: 3, team: 0 }; env.fire('client:connectedStateApplied'); await settle(); };
+    await join();
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire' });
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire', settled: true });
+    env.connection = { connected: false, slot: null, team: null };
+    env.fire('connection:close');
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire' });
+    await join();
+    expect(env.framed).toBe(1);
+  });
+
   it('answers every request, even when nothing changed', () => {
     const env = setup();
     env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire' });
@@ -234,12 +248,16 @@ describe('MysteryArchipelagoLogic', () => {
     expect(env.states()[1].papers).toEqual(['doctor']);
   });
 
-  it('connecting and disconnecting change the state: connected, and the game string', () => {
+  it('connecting and disconnecting change the state: connected, and the game string', async () => {
     const env = setup();
     env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire' });
     env.connection = { connected: true, slot: 3, team: 0 };
     env.fire('game:connected', { slot: 3, team: 0 });
     env.fire('client:connectedStateApplied');
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    // The page in the game with no server is told nothing of the room: it is framed anew, and asks again.
+    expect([env.states().length, env.framed]).toEqual([1, 1]);
+    env.fire(MYSTERY_EVENTS.REQUEST_STATE, { story: 'custom-house-fire' });
     env.connection = { connected: false, slot: null, team: null };
     env.fire('connection:close');
     env.fire('connection:close');

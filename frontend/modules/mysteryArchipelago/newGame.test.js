@@ -157,12 +157,65 @@ describe('with a server', () => {
     expect(env.frames).toBe(0);
   });
 
-  it('a page opened during a drop is not asked', async () => {
+  it('a page opened during a drop is not asked, and is framed anew when the room is back: it started in the offline save', async () => {
     const env = app();
     env.load();
     await env.join('room A');
     env.drop();
+    expect(env.page()).toBe(false);
+    await env.join('room A');
+    expect(env.frames).toBe(1);
+    expect(env.page()).toBe(false);
+  });
+
+  it('so is a page that loads itself again during a drop', async () => {
+    const env = app();
+    env.load();
+    await env.join('room A');
+    env.page();
+    env.drop();
+    env.tracker.pageGone();
+    env.page();
+    await env.join('room A');
+    expect(env.frames).toBe(1);
+  });
+
+  it('a page on another game is told nothing until it is framed anew', async () => {
+    const env = app();
+    env.load();
+    env.page();
+    expect(env.tracker.pageElsewhere()).toBe(false);
+    env.connected('room A');
+    expect(env.tracker.pageElsewhere()).toBe(true);
+    await env.tracker.connectedStateApplied();
+    expect([env.frames, env.tracker.pageElsewhere()]).toEqual([1, false]);
+    env.page();
+    env.drop();
+    expect(env.tracker.pageElsewhere()).toBe(false);
+  });
+
+  it('and when the room\'s checks never come it is framed anew all the same', () => {
+    const env = app();
+    env.load();
+    env.page();
+    env.connected('room A');
+    env.tracker.pageElsewhere();
+    env.runOut();
+    expect(env.frames).toBe(1);
     expect(env.tracker.answer()).toBe(false);
+  });
+
+  it('a drop with the question open: the page stays the room\'s', async () => {
+    const env = app();
+    env.load();
+    await env.join('room A');
+    env.tracker.told(env.tracker.answer());
+    env.drop();
+    env.tracker.settle();
+    env.tracker.told(env.tracker.answer());
+    await env.join('room A');
+    expect(env.frames).toBe(0);
+    expect(env.page()).toBe(false);
   });
 
   it('a room of the same name whose checks are gone is another room', async () => {
