@@ -957,6 +957,18 @@ export function closeRoomSession(setSession, roomSession, room, { capture = null
     return result;
 }
 
+/**
+ * ⛓ lab-placed-items — the tiles whose item is not the one the room was opened with (`opened`, a copy of its world's `items`), and
+ * the item that lies there: `[{tile, id}]`. The saved room keeps where items lie, not which, so the CLOSE's report says it
+ * (`labOpening`'s `placed`). ⛔ By the item, not by the edits: undone, or moved away and back, is nothing.
+ */
+export function placedItemsSince(opened, world) {
+    return [...world.items].filter(([cell, id]) => opened.get(cell) !== id).map(([cell, id]) => {
+        const [tx, ty] = cell.split(',').map(Number);
+        return { tile: { tx, ty }, id };
+    });
+}
+
 /** Fold an op list onto a record without opening a session. */
 export const foldSetEdits = (adapter, record, ops) => foldEdits(adapter, record, ops);
 

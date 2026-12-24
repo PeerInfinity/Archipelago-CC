@@ -205,8 +205,8 @@ const refuse = (why, more = {}) => ({ ok: false, why, ...more, isOpen: () => fal
  * @param {string} opts.arm        that page's `?source=` for its SET arm
  * @param {number} opts.room       0-based index into the document's rooms
  * @param {object} opts.record     the SET document to hand in
- * @param {(record:object, how:{numbers:Array<number|null>|null, leftOut:object[]})=>void} opts.onSave  called ONCE, on the
- *   page's CLOSE of this opening. `how`: `labOpening`'s `numbers` (null: no room moved) and `leftOut`
+ * @param {(record:object, how:{numbers:Array<number|null>|null, leftOut:object[], placed?:object[]})=>void} opts.onSave  called ONCE, on the
+ *   page's CLOSE of this opening. `how`: `labOpening`'s `numbers` (null: no room moved), `leftOut` and `placed`
  * @param {(record:object, room:number)=>object} [opts.oneRoom]  a host that handed over ONE room and reads the first room of
  *   what comes back: makes that document again when rooms were added or moved there. `room`: its number in `record`
  * @param {(how:{gone:boolean})=>void} [opts.onLeft]  called ONCE instead, when the room ended any other way. `gone`: it was removed there
@@ -369,8 +369,8 @@ export function openLabRoomEditor({
             if (known.openId === opening.id) known.openId = null;
             // ⛔ `stateChanged` comes first and carries no record: the envelope behind it is the save
             if (record) {
-                const { numbers = null, leftOut = [] } = report;
-                finish(() => onSave(numbers && oneRoom ? oneRoom(record, numbers[room]) : record, { numbers, leftOut }));
+                const { numbers = null, leftOut = [], placed = null } = report;
+                finish(() => onSave(numbers && oneRoom ? oneRoom(record, numbers[room]) : record, { numbers, leftOut, ...(placed ? { placed } : {}) }));
             }
         } else if (report.state === OPENING_OPEN) {
             phase = 'open';
