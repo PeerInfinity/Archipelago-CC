@@ -16,6 +16,7 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
 import { arrangeShuffledSpiral, buildRulesJson } from '../../procgenPipeline/procgenPipelineEngine.js';
+import { openWaysFor } from '../../procgenCore/openWays.js';
 import { getPanelInstance as getMazePanel } from '../../mazeRoom/index.js';
 import { getJtaEmitZoneLocations, setJtaEmitZoneLocations } from '../../jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js';
 
@@ -1003,6 +1004,81 @@ registerTest({
   enabled: false,
 });
 
+/** A made-up world: Start → Cave is locked by a Key that lies in Cave, so the only way there is Start → Hill → Lake → Cave. */
+function lockedShortWayWorld() {
+  const has = (item_name) => ({ rule: 'Has', args: { item_name } });
+  const exit = (name, connected_region, access_rule = null) => ({ name, connected_region, access_rule });
+  const chest = (name, id, item, access_rule = null) => ({ name, id, item: { name: item, player: 1 }, access_rule });
+  const rules = {
+    schema_version: 3, seed_name: 'locked-short-way', game_name: 'Locked short way', player_names: { 1: 'Player1' },
+    world: { 1: { game: 'Locked short way' } }, game_info: { 1: {} }, start_regions: { 1: ['Start'] }, starting_items: { 1: [] },
+    items: { 1: Object.fromEntries(['Key', 'Lamp'].map((name, i) => [name, { name, id: 100 + i, advancement: true }])) },
+    regions: { 1: {
+      Start: { name: 'Start', exits: [exit('short', 'Cave', has('Key')), exit('up', 'Hill')], locations: [] },
+      Hill: { name: 'Hill', exits: [exit('down', 'Lake')], locations: [] },
+      Lake: { name: 'Lake', exits: [exit('in', 'Cave')], locations: [] },
+      Cave: { name: 'Cave', exits: [], locations: [chest('Cave Chest', 1, 'Key'), chest('Cave Shelf', 2, 'Lamp', has('Key'))] },
+    } },
+  };
+  const sphere = (sphere_index, location, item) => ({ type: 'state_update', sphere_index, player_data: { 1: {
+    sphere_locations: [location], new_accessible_regions: [], new_inventory_details: { base_items: { [item]: 1 } } } } });
+  return { rules, sphereLog: [sphere(0.1, 'Cave Chest', 'Key'), sphere(0.2, 'Cave Shelf', 'Lamp')] };
+}
+
+/**
+ * ⛓ GENERATE COSTS PLANS ALONG OPEN WAYS (⚖ the maintainer 2026-12-24) — the Loops panel's own button in a world whose
+ * short way is still locked: the first trip has to go the long way, so its regions are priced to fit the mana the player
+ * starts with. Planned through the lock, Hill and Lake keep the default price and the trip costs twice that mana.
+ */
+async function generateCostsOpenWaysTest(testController) {
+  const api = (mod, fn) => centralRegistry.getPublicFunction(mod, fn);
+  const loopModeOn = () => api('loops', 'isLoopModeActive')?.() === true;
+  const loopModeOff = () => testController.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+  if (loopModeOn()) {
+    loopModeOff();
+    await testController.pollForCondition(() => !loopModeOn(), 'loop mode off before loading', 5000, 100);
+  }
+  const { rules, sphereLog } = lockedShortWayWorld();
+  const loaded = testController.waitForEvent('stateManager:rulesLoaded', 8000);
+  testController.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'generateCostsOpenWays' });
+  await loaded;
+  await testController.stateManager.pingWorker('after-rules-load', 3000);
+  await getSphereStateSingleton().loadSphereLog('embedded:generateCostsOpenWays', sphereLog.map((e) => JSON.stringify(e)).join('\n'));
+
+  testController.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' });
+  const generate = await testController.pollForValue(
+    () => document.querySelector('#loop-ui-generate-costs-inline'), 'Generate Costs button', 10000, 100);
+  generate?.click();
+  const costs = api('loops', 'getLoopState')?.()?.costDataManager;
+  try {
+    const ready = await testController.pollForCondition(
+      () => loopModeOn() && costs?.isLoaded?.() === true, 'costs generated and loop mode on', 30000, 100);
+    testController.reportCondition('Generate Costs entered loop mode with costs', ready);
+    if (!ready) return testController.getOverallResult();
+    // A move is charged by the region it leaves, and the start is free; then the check itself.
+    const parts = [['Hill', costs.getRegionCost('Hill')], ['Lake', costs.getRegionCost('Lake')], ['Cave Chest', costs.getLocationCost('Cave Chest')]];
+    const total = parts.reduce((sum, [, cost]) => sum + cost, 0);
+    const mana = api('gameState', 'getState')?.()?.getMaxMana?.() ?? 0;
+    testController.reportCondition(`the open way and its check fit the starting mana (${parts.map((p) => p.join(' ')).join(', ')}: ${total} of ${mana})`,
+      mana > 0 && total > 0 && total <= mana);
+  } finally {
+    loopModeOff();
+    await testController.pollForCondition(() => !loopModeOn(), 'loop mode off again', 5000, 100);
+  }
+  return testController.getOverallResult();
+}
+
+registerTest({
+  id: 'generate-costs-open-ways',
+  name: 'Loops: Generate Costs plans along open ways',
+  description:
+    'Loads a made-up world whose short way is locked by an item at its far end, presses Generate Costs, and asserts that '
+    + 'the long way, the only open one, is priced to fit the starting mana.',
+  testFunction: generateCostsOpenWaysTest,
+  category: 'Playback Bot',
+  enabled: false,
+});
+
 /**
  * ⛓ SUBSTRATE REGIONS IN LOOP MODE (loop-mode-bot S4) — ⚖ first target: a procgen MAZE world in Loop mode. The row
  * generates a small all-open maze-only world with loop mode ON (loop_costs + manaEnabled → maze delegation), loads
@@ -1099,7 +1175,7 @@ async function playbackBotLoopModeWorld(testController, {
     growthParams: { substrateQuotas: quotas, maxItemsPerRegion: 2, startSubstrate: start },
   });
   const rulesJson = buildRulesJson(grid, {
-    startCell, seed, enableLoopMode: true, regionXpEffect: 'cost', completionConditionItem: 'victory',
+    startCell, seed, enableLoopMode: true, openWaysFor, regionXpEffect: 'cost', completionConditionItem: 'victory',
     procgenMetadata: { driver: 'playback-bot-loop-mode-maze', stop_reason: stats.stopReason },
   });
   const loaded = testController.waitForEvent('stateManager:rulesLoaded', 8000);

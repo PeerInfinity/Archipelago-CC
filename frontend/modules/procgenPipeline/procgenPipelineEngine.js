@@ -8069,20 +8069,21 @@ export function discoveryModeConfig(discoveryMode) {
 
 /**
  * ⛓ bulletml N5 — call every `priceRegions` registry hook of a substrate the slot
- * uses (sorted by id): `hook({rulesJson, sphereLog, playerId, params})` writes its
+ * uses (sorted by id): `hook({rulesJson, sphereLog, playerId, params, preparePlanner})` writes its
  * regions' payloads against the planned walk of the embedded sphere log. A hook
  * that throws leaves its payloads as they were (the world still builds; the
  * warning names the substrate). No substrate without the hook is touched.
  */
-export function priceSubstrateRegions(scaffold, { playerId = '1', params = null } = {}) {
+export function priceSubstrateRegions(scaffold, { playerId = '1', params = null, openWaysFor = null } = {}) {
     const pid = String(playerId);
     const ids = new Set(Object.values(scaffold?.preset_sidecars?.[pid] ?? {})
         .map((sc) => sc?.substrate).filter(Boolean));
+    const preparePlanner = openWaysFor?.({ rulesJson: scaffold, sphereLog: scaffold?.sphere_log, playerId: pid });
     for (const id of [...ids].sort()) {
         const hook = substrateRegistry.get(id)?.priceRegions;
         if (typeof hook !== 'function') continue;
         try {
-            hook({ rulesJson: scaffold, sphereLog: scaffold.sphere_log, playerId: pid, params });
+            hook({ rulesJson: scaffold, sphereLog: scaffold.sphere_log, playerId: pid, params, preparePlanner });
         } catch (e) {
             console.warn(`[procgenPipeline] ${id}.priceRegions failed: ${e?.message ?? e}`);
         }
@@ -8192,6 +8193,10 @@ export function buildRulesJson(grid, opts = {}) {
         // embedSphereLog. The runtime loops module auto-loads this when
         // present. Default false (loop mode is opt-in).
         enableLoopMode = false,
+        // `procgenCore/openWays.js`' `openWaysFor`: the prices are planned along the ways that are open by then. Loop mode
+        // needs it and refuses without it. Handed in, because it brings the state manager, and standalone pages that only
+        // import this file (the maze lab) must not load the app.
+        openWaysFor = null,
         // ⛓ tutorial-bugs — how this world's rooms are entered, stamped as
         // each payload's `arrival` (see serializeRegionEntry). null = stamp
         // nothing (every world before the knob).
@@ -8592,11 +8597,14 @@ export function buildRulesJson(grid, opts = {}) {
     // optional. `version` and `generatedFrom` are deterministic and kept.
     // ⛓ P1a — the block is the SLOT's: `loop_costs[playerId]`.
     if (enableLoopMode && embedSphereLog && Array.isArray(scaffold.sphere_log)) {
+        if (typeof openWaysFor !== 'function') {
+            throw new Error('buildRulesJson: enableLoopMode needs `openWaysFor` (procgenCore/openWays.js) to plan the prices');
+        }
         // ⛓ bulletml N5 — a substrate that prices its regions against the walk
         // (its registry `priceRegions` hook: Noiz2sa picks each region's spans and
         // drain rate) writes its payloads FIRST, so the block below reads the
         // rates they carry (`writeCostsByClass`, a SUMMARY region's payload rate).
-        priceSubstrateRegions(scaffold, { playerId, params: procgenParams });
+        priceSubstrateRegions(scaffold, { playerId, params: procgenParams, openWaysFor });
         let block;
         try {
             block = generateLoopCosts({
@@ -8605,6 +8613,7 @@ export function buildRulesJson(grid, opts = {}) {
                 playerId,
                 regionXpEffect,
                 sourceFileName: seedName || `seed_${seed}`,
+                preparePlanner: openWaysFor({ rulesJson: scaffold, sphereLog: scaffold.sphere_log, playerId }),
             });
             delete block.generatedAt;
         } catch (e) {

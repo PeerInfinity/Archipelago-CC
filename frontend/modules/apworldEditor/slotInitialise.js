@@ -64,6 +64,7 @@ import { makeTrueRule } from '../shared/rulesJsonBuilder.js';
 import { createRng } from '../shared/rng.js';
 import { regionsOf, startRegionsOf } from '../procgenCore/rulesGraph.js';
 import { recordedGridBox } from '../procgenCore/cellExtent.js';
+import { openWaysFor } from '../procgenCore/openWays.js';
 import { SUBSTRATE_CONFIGS_KEY, recordableConfigsFor } from '../procgenCore/substrateConfigRecord.js';
 import { grantedLibraryItems, grantsUsedBy } from '../procgenPipeline/topDownSteps.js';
 import {
@@ -300,9 +301,11 @@ function withBuiltSlot(doc, player, entries, returnExits) {
  * records its seed name). Throws what the generator throws (the op refuses).
  */
 export function initialiseLoopCosts(doc, player, { entries, returnExits, sphereLog, regionXpEffect }) {
+    const rulesJson = withBuiltSlot(doc, player, entries, returnExits);
     const costs = generateLoopCosts({
-        rulesJson: withBuiltSlot(doc, player, entries, returnExits),
+        rulesJson,
         sphereLog,
+        preparePlanner: openWaysFor({ rulesJson, sphereLog, playerId: player }),
         playerId: player,
         regionXpEffect,
         sourceFileName: typeof doc?.seed_name === 'string' ? doc.seed_name : null,

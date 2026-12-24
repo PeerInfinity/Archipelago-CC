@@ -90,6 +90,13 @@ describe('the walk\'s events', () => {
     });
 });
 
+it('the hook hands its loaded planner to `preparePlanner` (the pipeline: along open ways)', () => {
+    const seen = [];
+    priceNoiz2saRegions({ rulesJson: world(), sphereLog: sphereLog(), playerId: '1',
+        preparePlanner: (planner) => seen.push([planner.isLoaded(), planner.getTotalEntries(), planner.getPlannedSteps().length]) });
+    expect(seen).toEqual([[true, N, 0]]);
+});
+
 describe('the walk over a planned world', () => {
     const plan = planNoiz2saWorld({ rulesJson: world(), sphereLog: sphereLog(), playerId: '1' });
     const finalScenes = spanLength(parseSpan(DEFAULT_FINAL_SPAN));

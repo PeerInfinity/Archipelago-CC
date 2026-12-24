@@ -3555,6 +3555,12 @@
             "_comment": "timer-future step 1: the Adventure loop-mode run with the bot's 'Any reachable location' source: each loop goes for the reachable location nearest to the loop start, until EVERY location (not only the sphere log's) is checked."
         },
         {
+            "id": "generate-costs-open-ways",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "GENERATE-COSTS-OPEN-1: presses the Loops panel's Generate Costs in a made-up world whose short way is locked by an item at its far end; the open long way is priced to fit the starting mana."
+        },
+        {
             "id": "an-bot-plays-to-goal",
             "enabled": true,
             "category": "Playback Bot",

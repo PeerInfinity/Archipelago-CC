@@ -41,6 +41,7 @@ import {
     initialiseOpRefusal, INITIALISE_LOOP_MODE_ON, INITIALISE_MANA_ON_EVERY_PAYLOAD, initialiseFailureSentence,
     initialiseSphereLogRefusal, loopModeClause,
 } from './rulesDocOps.js';
+import { openWaysFor } from '../procgenCore/openWays.js';
 import { VALID_REGION_XP_EFFECTS, generateLoopCosts } from '../shared/procgen/loopCostGenerator.js';
 import { startingNeedRows } from './startingInventoryBlock.js';
 import {
@@ -1100,7 +1101,8 @@ describe('S3 — loop mode on an initialise: the build and the op', () => {
         built.preset_sidecars = { [P]: res.entries };
         for (const { region, exit } of res.returnExits) built.regions[P][region].exits.push(exit);
         const want = generateLoopCosts({ rulesJson: built, sphereLog: ADV_LOG, playerId: P,
-            regionXpEffect: DEFAULT_REGION_XP_EFFECT, sourceFileName: DOCS.adventure.seed_name });
+            regionXpEffect: DEFAULT_REGION_XP_EFFECT, sourceFileName: DOCS.adventure.seed_name,
+            preparePlanner: openWaysFor({ rulesJson: built, sphereLog: ADV_LOG, playerId: P }) });
         delete want.generatedAt;
         expect(lc).toEqual(want);
         // ⛓ every placed region is priced; locations too

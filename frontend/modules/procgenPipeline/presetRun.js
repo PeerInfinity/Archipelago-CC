@@ -32,6 +32,7 @@ import { DEFAULT_ITEMS } from '../shared/procgen/library.js';
 import { CONCEPTS, itemRowsOf, markConceptRow } from '../procgenCore/concepts.js';
 import { GENERATION_COST, generationCostOf } from '../procgenCore/substratePredicates.js';
 import { GOAL_ITEM, goalItemPool, withGoalItemDef } from '../procgenCore/goalItem.js';
+import { openWaysFor } from '../procgenCore/openWays.js';
 import {
     defaultProcgenParams, activeSubstrateIds, pricingParamsOf,
     collectSphereGrowthPrep, assembleRegionParams, assembleLibraryRegionParams,
@@ -627,6 +628,7 @@ export function compileGridRun(run, { grid, stats, startCell }) {
     return buildRulesJson(grid, {
         startCell,
         ...run.compile,
+        openWaysFor,
         procgenMetadata: {
             driver: 'grid-growth',
             stop_reason: stats.stopReason,

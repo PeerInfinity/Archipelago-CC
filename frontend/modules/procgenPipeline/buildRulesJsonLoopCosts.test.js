@@ -15,6 +15,7 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
+import { openWaysFor } from '../procgenCore/openWays.js';
 import '../mazeRoom/mazeRoomLibrary.js';
 import { growMaze, buildRulesJson } from './procgenPipelineEngine.js';
 
@@ -55,15 +56,46 @@ describe('buildRulesJson — loop_costs is deterministic', () => {
         vi.setSystemTime(new Date('2026-09-16T12:00:00.000Z'));
         const first = smallGrid();
         const a = JSON.parse(JSON.stringify(
-            buildRulesJson(first.grid, { startCell: first.startCell, enableLoopMode: true })));
+            buildRulesJson(first.grid, { startCell: first.startCell, enableLoopMode: true, openWaysFor })));
         vi.setSystemTime(new Date('2026-09-16T12:00:01.000Z'));
         const second = smallGrid();
         const b = JSON.parse(JSON.stringify(
-            buildRulesJson(second.grid, { startCell: second.startCell, enableLoopMode: true })));
+            buildRulesJson(second.grid, { startCell: second.startCell, enableLoopMode: true, openWaysFor })));
         expect(differingPaths(a, b)).toEqual([]);
         expect(a.loop_costs['1'].version).toBe('1.0');
         expect(a.loop_costs['1'].generatedFrom).toBeTruthy();
         expect(a.loop_costs['1']).not.toHaveProperty('generatedAt');
+    });
+
+    it('the block and the `priceRegions` hooks are planned along open ways (procgenCore/openWays.js)', async () => {
+        vi.resetModules();
+        const prepared = [];
+        const prepare = ({ preparePlanner }) => { const planner = {}; preparePlanner(planner); prepared.push(typeof planner._findPath); };
+        vi.doMock('../shared/procgen/loopCostGenerator.js', async (importOriginal) => {
+            const real = await importOriginal();
+            return { ...real, generateLoopCosts: (args) => { prepare(args); return real.generateLoopCosts(args); } };
+        });
+        const { substrateRegistry } = await import('../shared/procgen/substrateRegistry.js');
+        await import('../mazeRoom/mazeRoomLibrary.js');
+        const { preloadDefaultContent } = await import('./worldContent.js');
+        const { nodePackIo } = await import('../contentPacks/nodePackIo.js');
+        await preloadDefaultContent(nodePackIo());
+        const engine = await import('./procgenPipelineEngine.js');
+        const { grid, startCell } = engine.growMaze({
+            gridDims: { width: 3, height: 3 }, regionSize: { width: 6, height: 6 }, itemPool: { key_red: 2 }, obstaclePool: { door_red: 2 },
+            seed: 5, regionParams: {},
+        });
+        const get = substrateRegistry.get.bind(substrateRegistry);
+        vi.spyOn(substrateRegistry, 'get').mockImplementation((id) => ({ ...get(id), priceRegions: prepare }));
+        const out = engine.buildRulesJson(grid, { startCell, enableLoopMode: true, openWaysFor });
+        expect(out.loop_costs['1'].error).toBeUndefined();
+        expect(prepared).toEqual(['function', 'function']); // maze's hook, then the block
+    });
+
+    it('refuses loop mode without `openWaysFor`: prices planned through locks must not come out unnoticed', () => {
+        const { grid, startCell } = smallGrid();
+        expect(() => buildRulesJson(grid, { startCell, enableLoopMode: true })).toThrow(/openWaysFor/);
+        expect(buildRulesJson(grid, { startCell })).not.toHaveProperty('loop_costs');
     });
 
     it('the failure marker written when the generator throws carries no generatedAt either', async () => {
@@ -87,7 +119,7 @@ describe('buildRulesJson — loop_costs is deterministic', () => {
             seed: 5,
             regionParams: {},
         });
-        const out = engine.buildRulesJson(grid, { startCell, enableLoopMode: true });
+        const out = engine.buildRulesJson(grid, { startCell, enableLoopMode: true, openWaysFor });
         expect(out.loop_costs['1'].error).toBe('loopCostGenerator failed: probe');
         expect(out.loop_costs['1'].version).toBe('1.0');
         expect(out.loop_costs['1']).not.toHaveProperty('generatedAt');
