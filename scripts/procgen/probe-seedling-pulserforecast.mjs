@@ -4,9 +4,9 @@
  * FIRE AGAIN, AND WHERE DOES THE SPINNER GO? ON THE GAME, TICK BY TICK.
  *
  * L40's `pulser@592,576` pulses only while `button@816,400` is down. The tape is the solver's own plan for Boss Key 2
- * from L43, cut at t3800: the player stands on the button from t3216 to t3256 and one ring goes out. A forecast that
- * keeps the button down for all its rows (`pulserForecastPulse` as first built) adds a second ring, which reaches
- * `spinner@880,848` at t3696; the stepped run has none.
+ * from L43, cut at t3800: the player stands on the button from t3214 to t3253 and one ring goes out, from t3216. A forecast that
+ * keeps the button down for all its rows (`pulserForecastPulse` as first built) adds further rings, one of which
+ * reaches `spinner@880,848` at t3696; the stepped run has none.
  *
  * Every run is a FRESH page (headless logic-only) on the delivered playthrough set (`l25Sets(...).delivered`: the chest
  * at (880,816) is an apitem, which p4g's spinners pass through and p4h's do not, so the page is p4g). The page keeps the

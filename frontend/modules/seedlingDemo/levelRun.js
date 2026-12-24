@@ -6220,9 +6220,9 @@ export function createLevelRun({
      * on gets the ring even if they leave at once). On every later row it is the latched group, or a group a block or
      * body RESTS on where it stands now; the player is not assumed to stay. A ring already out runs to its end.
      * ⛓ fidelity PULSERFORECAST: the press used to be kept for every row. MEASURED (L40, `pulser@592,576` on
-     * `button@816,400`, the solver's Boss Key 2 plan from L43): the player is on the button t3216-t3256 and one ring goes
-     * out; a forecast cut in between added a second one at t3696 that never comes, put `spinner@880,848` on the corridor
-     * and refused the route. The game: `fixtures/pulserforecast-witness/l40-button.json`.
+     * `button@816,400`, the solver's Boss Key 2 plan from L43): the player is on the button t3214-t3253 and one ring goes
+     * out; a forecast cut in between added a ring every 51 ticks that never comes, had one shove `spinner@880,848` onto
+     * the corridor at t3696, and refused the route. The game: `fixtures/pulserforecast-witness/l40-button.json`.
      * ⚠ INTERIM: a plan that has the player STAY on the button gets the later rings, and this forecast misses them, so a
      * shove can be understated. The exact version steps the arm from the planned walk, which no spinner forecast knows.
      * Only the ENEMY arm acts here (`hitSpinner`, as `stepPulsersNow` calls it); a block's shove and the

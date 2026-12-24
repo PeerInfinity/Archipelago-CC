@@ -29,8 +29,8 @@ const ID = 'spinner@880,848';
 const ROOM = 40;
 const under = (pulserForecastPulse, fn) => withContactFidelity({ pulserForecastPulse }, fn);
 const newRun = (source = SOURCE) => createRunForStaging(stagingFromTape(TAPE), source, { capabilities: P4G_CAPABILITIES });
-/** The tick the player steps on the button (the ring's first), a tick inside the press, the plan's last tick. */
-const PRESS = 3216;
+/** The ring's first tick (the player steps on two ticks earlier), a cut inside the press, the tick a phantom ring was forecast for. */
+const RING = 3216;
 const CUT = 3225;
 const PHANTOM = 3696;
 const spinnersOf = (run) => run.entities('spinnerBodies').filter((b) => !b.destroy).map((b) => [b.x, b.y].join()).sort();
@@ -69,7 +69,7 @@ describe('fidelity PULSERFORECAST — the game: the button is left, and no furth
     });
 
     it('one ring goes out, at the press, and it is over long before the tick the phantom ring was forecast for', () => {
-        expect(replay.rings[0]).toBe(PRESS);
+        expect(replay.rings[0]).toBe(RING);
         expect(replay.rings.at(-1)).toBeLessThan(CUT + 60);
     });
 });
