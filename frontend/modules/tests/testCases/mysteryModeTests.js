@@ -708,8 +708,11 @@ async function clearSaved(tc) {
         // The same case loaded again in the same app is a new game too.
         const raw = await (await fetch(`./presets/${MYSTERY_CASE_PRESETS[id]}/AP_1/AP_1_rules.json`)).json();
         const framed = gamePage(w);
-        w.eventBus.publish('files:jsonLoaded', { jsonData: raw, selectedPlayerId: '1', sourceName: 'mystery-clear-again' }, 'tests');
-        await tc.pollForCondition(() => gamePage(w) && gamePage(w) !== framed, 'loaded again: the page to be framed anew', SETTLE_TIMEOUT_MS, POLL_MS);
+        // In the name of a module that may: the app's bus drops an event from any other.
+        const [loader] = w.eventBus.publishers['files:jsonLoaded']?.keys() ?? [];
+        w.eventBus.publish('files:jsonLoaded', { jsonData: raw, selectedPlayerId: '1', sourceName: 'mystery-clear-again' }, loader);
+        tc.reportCondition(`loaded again (as ${loader}): the page is framed anew`,
+            await tc.pollForCondition(() => gamePage(w) && gamePage(w) !== framed, 'loaded again: the page to be framed anew', SETTLE_TIMEOUT_MS, POLL_MS));
         if (!await pageAsks(tc, w, true, 'loaded again in the same app')) return;
         await answer(tc, w, 'yes', '"Clear it"');
         tc.reportCondition(`"Clear it": no earlier loop is left, and this is loop 1 (${JSON.stringify(history(w))})`, history(w).loop === 1 && history(w).before === 0);
