@@ -44,8 +44,9 @@
  *   · exits, by `exit_id` — the capture keeps the id, the side and the tile;
  *   · items, by TILE POSITION — the capture renames the ids (`slot_0`…) and
  *     re-sorts them, so position is the only key that survives it;
- *   · any key the re-serialization does not emit at all (today exactly
- *     `fogEnabled`, measured), appended in the original's own order.
+ *   · any key the lab was never given (`fieldsGiven`; `fogEnabled` in every
+ *     committed room), appended in the original's own order. A key it was
+ *     given and left out was erased, and stays out.
  * A thing the edit ADDED has no original to be re-stamped from; it comes back
  * with no name and the hub refuses it BY NAME, because a new AP location in a
  * FILLED document needs an id and a pool entry that a geometry editor cannot
@@ -66,7 +67,7 @@ import { DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
 import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.js';
 import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
-import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';
+import { LAB_CAPTURE_DEPS, namesOnlyExtraction } from './mazeLabCapture.js';
 import { COPY_PRESS, viewOnlyKindOf } from './mazeDerivedCopy.js';
 import { extractPathsAndObstacles } from './mazeRoomEngine.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
@@ -275,7 +276,7 @@ function savePayload(saved, { regionId, payload, captureDeps }) {
     //   `reseatThings` gives each the cell a finished file would: its own while that is free floor (none where no cell is
     //   free). An unedited save moves nothing.
     refuseTileKindOnThing(edited, regionId);
-    const next = reseatThings(restamp(edited, payload), regionId);
+    const next = reseatThings(restamp(edited, payload, fieldsGiven(payload, { regionId, captureDeps })), regionId);
     // ⛓ CONTENT SETS PASS-2 — the save carries the placed kinds' baked copies, and a needs kind's derived gate is
     //   checked by name here (`mazeTileKinds.withTileKinds`: on its cell, a rule obstacle, the concept's rule) before
     //   anything is derived from the payload. The kinds themselves change nothing the extractor reads.
@@ -326,7 +327,7 @@ function save(saved, ctx) {
  * none on, is left exactly as the editor produced it — nameless — so the hub
  * refuses it by name rather than this file inventing an AP identity.
  */
-function restamp(edited, original) {
+export function restamp(edited, original, given) {
     const exitsById = new Map((original?.exits ?? []).map((e) => [e.exit_id, e]));
     const itemsByTile = new Map((original?.items ?? []).map((it) => [tileKey(it), it]));
     const next = {
@@ -348,24 +349,19 @@ function restamp(edited, original) {
         }),
         items: restampItems(edited.items ?? [], original?.items ?? [], itemsByTile),
     };
-    // ⛓ Keys the re-serialization does not emit at all. MEASURED over the 1,034
-    //   committed maze payloads: `fogEnabled` is the only one — but the rule is
-    //   written as "whatever the original had and the round trip does not", so
-    //   a serializer that stops emitting a second field cannot lose it silently.
-    // ⛓ CONTENT SETS TILE-3 — EXCEPT the placed tile kinds: the LAB owns them (it shows and edits them), so an edit
-    //   that removed the last one saves a payload with no `tileKinds`, and copying the document's back would undo it.
-    //   The same for its `things`: the lab's eraser takes a character. And for its moving hazards: it takes those too.
+    // ⛓⛓ ERASED STAYS ERASED (⚖ the maintainer 2026-12-24): a field the lab was given and left out was erased, so it stays
+    //   out. A field it was never given (`fogEnabled`, `manaEnabled`, one nobody knows) comes back from the document.
     const gatesMerged = ownsGates(original, edited);
     for (const [k, v] of Object.entries(original ?? {})) {
-        if (!(k in next) && k !== TILE_KINDS_FIELD && k !== 'things' && k !== 'hazards' && !(k === ENTRY_GATES && gatesMerged)) next[k] = v;
+        if (!(k in next) && !(given.has(k) && k !== NEVER_ERASED) && !(k === ENTRY_GATES && gatesMerged)) next[k] = v;
     }
-    // ⛓⛓ CONTENT SETS PASS-3 — ENTRY GATES, MERGED. The lab's library capture (`serializeMazeWorld`) keeps a world's
-    //   `entry_gates` only when a placed one-way kind owns some, so the edit carries exactly ITS kinds' gates and none
-    //   of the document's own (the world's direction physics, e.g. a Seedling level's). The save is the document's
-    //   gates minus those its one-way kinds owned (the edit decides those), then the edit's. A world where no one-way
-    //   kind is involved on either side takes the old rule above, byte for byte.
+    // ⛓⛓ CONTENT SETS PASS-3 — ENTRY GATES, MERGED. The plain capture (`serializeMazeWorld`) writes a world's `entry_gates`
+    //   only when a placed one-way kind owns some, and then ALL of them. So a lab that was given the document's gates has
+    //   decided them all. One that was not (the document has no one-way kind, and the edit places the first) saves only the
+    //   gates it knows: the document's stay, and the edit's are laid over them. Where no one-way kind is involved on either
+    //   side, the rule above holds.
     if (gatesMerged) {
-        const theirs = (original?.[ENTRY_GATES] ?? []).filter((g) => !oneWayCells(original).has(tileKey(g)));
+        const theirs = given.has(ENTRY_GATES) ? [] : (original?.[ENTRY_GATES] ?? []).filter((g) => !oneWayCells(original).has(tileKey(g)));
         const mine = edited[ENTRY_GATES] ?? [];
         const slot = (g) => `${g.x},${g.y},${g.dir}`;
         const mineSlots = new Set(mine.map(slot));
@@ -377,6 +373,22 @@ function restamp(edited, original) {
 }
 
 const ENTRY_GATES = 'entry_gates';
+/** Which region of a level owns each cell: nothing in the lab erases it, but a room without exits inside is captured without it. */
+const NEVER_ERASED = 'shared_world';
+
+/**
+ * ⛓ The fields the lab was given of a room: what the capture of the door that opened it writes. The keys don't depend on
+ * the paths, so names are enough. When the capture refuses the room nothing counts as given, and everything comes back.
+ */
+export function fieldsGiven(payload, { regionId, captureDeps = null }) {
+    try {
+        const world = deserializeMazeWorldWithKinds(payload);
+        return new Set(Object.keys(depsFor(payload, captureDeps).serialize(world, namesOnlyExtraction(world, { regionId }))));
+    } catch (e) {
+        console.warn(`mazeRegionRoundTrip: what the lab was given of "${regionId}" can't be worked out, so nothing counts as erased — ${e.message}`);
+        return new Set();
+    }
+}
 /** ⛓ PASS-3 — the cells of a payload's placed one-way kinds. */
 const oneWayCells = (payload) => new Set((payload?.[TILE_KINDS_FIELD] ?? []).filter((k) => k.pass === ONE_WAY_PASS).map(tileKey));
 /** ⛓ PASS-3 — is a placed one-way kind involved on either side of the save? */

@@ -275,6 +275,8 @@ describe('⛔ no derivation path accepts a counted room, and none reaches the na
         //   ⛔ Neither derives with it: the hub's `save` derives with `extractPathsAndObstacles` on the saved world.
         expect(importers).toEqual([
             'frontend/modules/mazeRoom/mazeDerivedCopy.js',
+            // a test's fixture: it opens a room as the Maze Room panel does
+            'frontend/modules/mazeRoom/mazeEditDoors.fixture.js',
             'frontend/modules/mazeRoom/mazeLabView.js',
             'frontend/modules/mazeRoom/mazeLoadedRoomDoor.js',
             // lab-maze-pull-edits: the capture's serializer alone, to ask a set's loader about the room after a press; it derives nothing
@@ -288,7 +290,7 @@ describe('⛔ no derivation path accepts a counted room, and none reaches the na
             .map((l) => l.replace(/\/\/.*$/, '')).filter((l) => !/^\s*\/?\*/.test(l));
         expect(code('frontend/modules/mazeRoom/mazeRegionRoundTrip.js').filter((l) => l.includes('LAB_CAPTURE_DEPS'))
             .map((l) => l.trim())).toEqual([
-            "import { LAB_CAPTURE_DEPS } from './mazeLabCapture.js';",
+            "import { LAB_CAPTURE_DEPS, namesOnlyExtraction } from './mazeLabCapture.js';",
             '?? (interiorExitCount(payload?.exits) > 0 ? LAB_CAPTURE_DEPS : CAPTURE_DEPS);',
         ]);
         // ⛓ F2 (the press): the word "derived" as the view-only KIND (`'derived'`), in the ruled sentences ("derived from
