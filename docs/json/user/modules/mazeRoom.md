@@ -115,7 +115,12 @@ The NES screen is at the top of the panel. Under it are three sections you can f
   - If the NES game did not start, or no longer answers, the Bot stops and says so, and what to press.
   - ▶, Step, Instant and Explore of the JS view do not play the NES game. A walk you started with one of them ends when the NES view comes up.
 - **A recording** (a Playback block of the Loops queue) cannot play the NES view yet. It stops and says that it needs the JS view: pick **JS** under **Runtime**, go to another region (or, in loop mode, reset the loop), then press Play or Start again. A loop block that you play yourself works in the NES view.
-- **A maze with mana** is not built as an NES game, so a Bot block of the Loops queue, which needs mana, walks in the JS view.
+- **In Loop mode** a step costs the same mana as in the JS view, whoever makes it: you, a Bot block of the Loops queue or the Playback Bot. When the mana runs out, a new loop begins and the NES game jumps to the start room.
+  - Pressing A with nothing marked is a wait, and a wait costs a step.
+  - Load state does not give back the mana you spent since you saved.
+  - When your last mana goes on a step into the next part of a level, you see that part for a moment before you are at the start.
+  - If the NES game does not answer or did not start, a Bot block stops the queue, and the line in the Loops panel says which button to press.
+  - A maze with mana pickups is not built as an NES game; it plays in the JS view.
 - **Start** (Enter) opens the **pause menu**: the whole screen shows one picture for each kind of item you hold, in item order, without counts. Items that arrive still appear in it. Start again closes it and the room comes back. (The feature check **NES maze view** in the Tutorials panel shows it.)
 - **Item actions** (in a room where items can be used, such as a Seedling room with rocks):
   - You face a direction. Your picture has a small square on that side, as in the JS view.
@@ -158,7 +163,7 @@ The NES screen is at the top of the panel. Under it are three sections you can f
 - **Ropes and light poles** work as in the JS view: stand beside one, face it and use the item that strikes it. A rope is a plain square and a light pole a plain yellow square. Once cut or lit, its cells are drawn as floor and you can walk over them. If the world keeps it open, it is still open after you leave the room, after **Reset** and in the other view.
 - **A door that something elsewhere opens** is a red square until the AP state holds the event that opens it.
 - **Lava traps** work as in the JS view: a step into a trap's reach ends on the trap's own cell, once you hold what it asks for. A step that only skims the reach leaves you there, and the next step or wait (A) beside the trap ends on it. The floor the trap reaches has orange dots while it can pull you and dark dots while it cannot, and the trap has a dark mouth. The NES view does not say which trap is ready, and gives no reason when a step between two of them is refused.
-- **The .nes file on its own**, in an emulator with nothing connected to it: the ROM gives you your own items as you find them, and nothing on a tile that holds another player's item. So a world made for two or more players may not be possible to finish that way: an item you need can be in another player's world. It has the world's starting items from the start. It begins in one start room only, and it doesn't get what the app collects by itself. A world that needs either can still be stuck in its first room.
+- **The .nes file on its own**, in an emulator with nothing connected to it: no step costs mana and there are no loops. The ROM gives you your own items as you find them, and nothing on a tile that holds another player's item. So a world made for two or more players may not be possible to finish that way: an item you need can be in another player's world. It has the world's starting items from the start. It begins in one start room only, and it doesn't get what the app collects by itself. A world that needs either can still be stuck in its first room.
 - When the ROM reaches its goal it says **Goal reached.** Your goal is still counted from the AP state, as it is in the JS view.
 
 To go back, pick **JS** in **Runtime**. The canvas returns at the next region load.
