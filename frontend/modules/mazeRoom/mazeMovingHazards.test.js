@@ -338,24 +338,25 @@ describe('REPORT: hazard_blocks', () => {
         expect(rules).toBeTruthy();
         expect(noteReportRows(report).map((r) => `[${r.kind}] ${r.text}`)).toEqual(LINES);
     });
-    /** ⛔ MUTANTS: the note from the rule alone; `some` for `every` way in; only the entrance, or only the arrivals, searched; the
-     *  search without `swapIn`. */
-    it('in a room with more ways in, only what no way in reaches', () => {
+    const SOME = (what) => `[hazard_blocks] r: moving hazards block ${what} from at least one way in, so the exported rule says it can't be reached`;
+    /** ⛔ MUTANTS: the two lines swapped; `some` for `every` way in; only the entrance, or only the arrivals, searched; the search
+     *  without `swapIn`. */
+    it('in a room with more ways in, each target has one line: for good, or from at least one way in', () => {
         const corridor = (cells, items) => { const p = lane([H], { items: [] }); p.items = cells.map((x, i) => ({ x, y: 1, id: items[i] })); return p; };
         const p = corridor([6, 2], ['key_red', 'key_blue']); // "Chest" behind the hazard, loc_1 beside the entrance
         expect(notesOf(p)).toEqual(LINES);
-        const { atlas, derivation } = deriveExportAtlasOf(recordOf(p, ['west']));
-        expect(derivation.notes).toEqual([]);
+        expect(notesOf(p, ['west'])).toEqual([SOME('exit "west"'), SOME('check "Chest"'), SOME('check "loc_1"')]);
+        const { atlas } = deriveExportAtlasOf(recordOf(p, ['west']));
         expect(atlas.regions[0].locations.map((l) => l.access_rule), 'the rules still ask for every way in').toEqual([{ rule: 'False_' }, { rule: 'False_' }]);
         // the check's own way in has a lock with a condition the search can't read: one more thing to have, not a wall
         const clear_rule = { rule: 'CanReachRegion', args: { region_name: 'Elsewhere' } };
         Object.assign(p, { obstacles: [{ x: 1, y: 1, id: 'k' }], obstacleLib: { k: { id: 'k', clear_set_type: 'rule', clear_rule } } });
-        expect(notesOf(p, ['west'])).toEqual([]);
+        expect(notesOf(p, ['west'])).toEqual([SOME('exit "west"'), SOME('check "Chest"'), SOME('check "loc_1"')]);
         // ways in at both ends, and a hazard on each side of the middle: neither reaches the check there, or the exit up from it
         const two = handRoom(['######X######', 'P...........X', '#############'], {
             hazards: [2, 8].map((x) => ({ ...H, tiles: [x, x + 1, x + 2].map((c) => ({ x: c, y: 1 })) })), items: [{ x: 6, y: 1, id: 'key_red' }] });
         two.exits.forEach((e) => Object.assign(e, e.y === 0 ? { exit_id: 'west', side: 'N' } : { exit_id: 'end' }));
-        expect(notesOf(two, ['end'])).toEqual(LINES);
+        expect(notesOf(two, ['end'])).toEqual([LINES[0], SOME('exit "end"'), LINES[1]]);
     });
     it('none where the way is open', () => {
         expect(notesOf(handRoom(OPEN, { hazards: [{ ...H, tiles: H.tiles.map((t) => ({ ...t, y: 3 })) }] }))).toEqual([]);

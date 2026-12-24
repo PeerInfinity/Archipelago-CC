@@ -830,9 +830,9 @@ function hazardReachByStart(payload, origins) {
 
 /**
  * ⛓ lab-moving-hazards (⚖ the maintainer 2026-12-24) — REPORT's lines for the exits and checks of `region` that the room's moving
- * hazards keep the player from for good: `engine`'s rule can be met, `hazarded`'s, the same with the hazards, never can, and no
- * way into the room reaches it. The last is a question of its own: a rule asks for EVERY way in, so one blocked way is enough
- * for "never". Searched only when a rule became "never", which is after `hazardExportRules` has read the room without refusing.
+ * hazards take away: `engine`'s rule can be met and `hazarded`'s, the same with the hazards, never can. A rule asks for EVERY
+ * way in, so one blocked way is enough for "never": the line says whether no way in reaches the target, or only some do.
+ * Searched only when a rule became "never", which is after `hazardExportRules` has read the room without refusing.
  */
 function hazardBlockNotes(region, engine, hazarded, payload, origins) {
     const never = (kind, id) => neverHolds(withChildren(hazarded[kind].get(id))) && !neverHolds(withChildren(engine[kind].get(id)));
@@ -843,8 +843,11 @@ function hazardBlockNotes(region, engine, hazarded, payload, origins) {
     ];
     if (lost.length === 0) return [];
     const reached = hazardReachByStart(payload, origins);
-    return lost.filter(([, , cell]) => !reached.some((cells) => cells.has(cell))).map(([kind, id]) => ({
-        kind: HAZARD_NOTE_KIND, region_id: region.region_id, id, message: `moving hazards keep the player from ${kind} "${id}" for good`,
+    return lost.filter(([, , cell]) => !reached.every((cells) => cells.has(cell))).map(([kind, id, cell]) => ({
+        kind: HAZARD_NOTE_KIND, region_id: region.region_id, id,
+        message: reached.some((cells) => cells.has(cell))
+            ? `moving hazards block ${kind} "${id}" from at least one way in, so the exported rule says it can't be reached`
+            : `moving hazards keep the player from ${kind} "${id}" for good`,
     }));
 }
 
