@@ -1555,6 +1555,12 @@
             "_comment": "F5 lab-maze-mechanisms (⚖ the maintainer 1f216e17, 51dff996). The hosted maze lab on the row's own library database (asserted absent). A room with a way on and a key door round it: a button that stays down (M12) sets an arrow trap off (M15), a tile joins its lane (M17); a pulser refuses that button (M22) and a floor tile (M24), and is placed on a wall, listening to a held button (M16). CLOSE, REPORT: rules.json asks for the key and names no signal; the library read back and pasted again exports the same; all four erased, the saved room equals the plain one. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-erased-check-is-made",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-placed-items (⚖ the maintainer 2026-12-24, 059a7b85). procgen_topdown AP_1, the player in Overworld; the hosted maze lab on the row's own library database (asserted absent). 'Edit in Maze Lab ▸': a check erased, a second one erased with its lock, an item put on a free tile, CLOSE: the panel's sentences; the lock is back and shut; the placed item gives nothing; walking to the erased check makes it. Second visit: another item where a check's item lies: the room is what it was and the panel says that the check keeps its own. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-sink-tool",
             "enabled": true,
             "category": "Lab sets: maze",
