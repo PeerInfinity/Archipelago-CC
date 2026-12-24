@@ -39,6 +39,7 @@ export const PLANNED_PANELS = Object.freeze({
 
 /** Panels a tutorial is planned for, not written yet: componentType → the planned tutorial. */
 export const NOT_COVERED_YET = Object.freeze({
+    manaPanel: 'a step in tracker-timer (the Checks and mini panels tutorial, tracker/panels.js): the Mana line, its switch',
 });
 
 /**
