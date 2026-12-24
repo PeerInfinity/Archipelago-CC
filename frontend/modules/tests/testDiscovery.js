@@ -81,6 +81,7 @@ export const TEST_CASE_FILES = [
   './testCases/mazeRecordLeftByPanelTests.js',
   './testCases/mazePlaybackExitTests.js',
   './testCases/mazeStepPriceTests.js',
+  './testCases/seedlingMazeManaTests.js',
   './testCases/mazeBotMovedByPanelTests.js',
   './testCases/mazeCrossGateTests.js',
   './testCases/mazeQueueExploreTests.js',
@@ -130,6 +131,8 @@ export const TEST_CASE_FILES = [
   './testCases/labMazeMechanismTests.js',
   // ⛓ F6 lab-maze-hazards: the maze lab's tool for places where blocks sink, on its own database, after the mechanism rows.
   './testCases/labMazeHazardTests.js',
+  // ⛓ lab-placed-items: a loaded room edited in the lab and then played, on its own database.
+  './testCases/labPlacedItemsTests.js',
   './testCases/labMazeMovingHazardTests.js',
   './testCases/labMazeOwnWorkTests.js',
   './testCases/labMazeWorldReloadTests.js',

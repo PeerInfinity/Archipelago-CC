@@ -6,7 +6,7 @@
  * written again, and whatever the room holds that did not come through is lost. So a field added later refuses by itself
  * until the world serializer writes it, with a name in `PART_NAMES` or without one.
  *
- * Not a loss: what a placement drops on purpose before it starts (`placedRoomPayload`: event names, obstacle memory), and
+ * Not a loss: what a placement drops on purpose before it starts (`placedRoomPayload`: event names, obstacle memory, `loopModeMana`), and
  * what `isLabel` names.
  */
 

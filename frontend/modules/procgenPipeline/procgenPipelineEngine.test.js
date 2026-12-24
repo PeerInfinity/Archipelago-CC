@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
+import { openWaysFor } from '../procgenCore/openWays.js';
 import { createRng } from '../shared/rng.js';
 // Side-effect: registers the maze and text-adventure substrates.
 // Driver tests below dispatch via substrateRegistry, which needs both
@@ -1976,9 +1977,9 @@ describe('buildRulesJson', () => {
 
     it('discoveryMode: the default writes no discovery_mode block (byte-inert), on/off write the SLOT\'s', () => {
         const { grid, startCell } = smallGrid();
-        const plain = buildRulesJson(grid, { startCell, enableLoopMode: true });
+        const plain = buildRulesJson(grid, { startCell, enableLoopMode: true, openWaysFor });
         expect(plain).not.toHaveProperty('discovery_mode');
-        expect(JSON.stringify(buildRulesJson(grid, { startCell, enableLoopMode: true, discoveryMode: 'follow' })))
+        expect(JSON.stringify(buildRulesJson(grid, { startCell, enableLoopMode: true, openWaysFor, discoveryMode: 'follow' })))
             .toBe(JSON.stringify(plain));
         const off = buildRulesJson(grid, { startCell, playerId: '3', discoveryMode: 'off' });
         expect(off.discovery_mode).toEqual({ 3: { enabled: false } });
@@ -1995,7 +1996,7 @@ describe('buildRulesJson', () => {
 
     it('embeds loop_costs when enableLoopMode is true', () => {
         const { grid, startCell } = smallGrid();
-        const out = buildRulesJson(grid, { startCell, enableLoopMode: true });
+        const out = buildRulesJson(grid, { startCell, enableLoopMode: true, openWaysFor });
         expect(out).toHaveProperty('loop_costs');
         expect(out.loop_costs['1'].regions).toBeDefined();
         expect(out.loop_costs['1'].locations).toBeDefined();
@@ -2017,7 +2018,7 @@ describe('buildRulesJson', () => {
     it('⛓⛓ P1a — writes procgen_metadata[playerId] and loop_costs[playerId] for a non-1 player, nothing at the old position', () => {
         const { grid, startCell, stats } = smallGrid();
         const out = buildRulesJson(grid, {
-            startCell, playerId: '3', enableLoopMode: true,
+            startCell, playerId: '3', enableLoopMode: true, openWaysFor,
             procgenMetadata: { driver: 'grid-growth', stop_reason: stats.stopReason },
         });
         expect(Object.keys(out.procgen_metadata)).toEqual(['3']);
@@ -2034,7 +2035,7 @@ describe('buildRulesJson', () => {
         const { grid, startCell } = smallGrid();
         const out = buildRulesJson(grid, {
             startCell,
-            enableLoopMode: true,
+            enableLoopMode: true, openWaysFor,
             embedSphereLog: false,
         });
         expect(out).not.toHaveProperty('loop_costs');

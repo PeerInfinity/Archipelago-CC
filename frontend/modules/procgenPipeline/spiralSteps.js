@@ -50,6 +50,7 @@ import {
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { isLibrarySourceId } from './procgenPipelineEngine.js';
 import { unplacedGoalSentence } from '../procgenCore/goalItem.js';
+import { openWaysFor } from '../procgenCore/openWays.js';
 import { stampLibraryIdentity } from './regionLibraryValidator.js';
 import {
     runStep as runStepGeneric,
@@ -225,6 +226,7 @@ function stepCompile(env) {
         startCell,
         seed: c.seed,
         enableLoopMode: !!c.enableLoopMode,
+        openWaysFor,
         regionXpEffect: c.regionXpEffect ?? 'cost',
         discoveryMode: c.discoveryMode ?? 'follow',
         // The goal ③ realised (an envelope from before ③ reported one keeps

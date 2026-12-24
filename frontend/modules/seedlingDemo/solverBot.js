@@ -2814,8 +2814,9 @@ function execWand(run, perTick, resolved, ctx) {
 }
 
 /**
- * ⛓⛓ hammer-phase LAVATRAP-WAND (`LAVATRAP_WAND`, OFF) — **A LAVA TRAP THAT BARS THE WAY IS SHOT DEAD FROM OUTSIDE ITS
- * REACH.** ⚖ The maintainer, 2026-12-22: *"A: start now (Recommended)"* (behind an OFF switch until measured).
+ * ⛓⛓ hammer-phase LAVATRAP-WAND (`LAVATRAP_WAND`, ON by default) — **A LAVA TRAP THAT BARS THE WAY IS SHOT DEAD FROM OUTSIDE ITS
+ * REACH.** ⚖ The maintainer, 2026-12-22: *"A: start now (Recommended)"* (behind an OFF switch until measured);
+ * ⚖ the maintainer 2026-12-23: *"turn both on now"* (with `CONTACT_FIDELITY.placedGrenadeLeavesCount`).
  *
  * The game (`Enemies/LavaTrap.as`): the tongue launches at a player within `chompRange` 32 and reels them in to `die()`
  * without the Dark Suit; the model holds that reach as a hazard DISC and steps no tongue, so "outside the disc" is this
@@ -2836,10 +2837,10 @@ function execWand(run, perTick, resolved, ctx) {
  *     up to `LAVATRAP_WAND_TRIES`. Then the loop asks the frontier again.
  *
  * With no wand or no stand the obstacle keeps no row and the refusal is today's, with a gate sentence that says which
- * (`obstacleGateFor`). OFF: nothing here is read. `SEEDLING_LAVATRAP_WAND=1` / `withLavaTrapWand(enabled, fn)`.
+ * (`obstacleGateFor`). OFF: nothing here is read. `SEEDLING_LAVATRAP_WAND=0` / `withLavaTrapWand(false, fn)`.
  */
-export const LAVATRAP_WAND = { enabled: globalThis.process?.env?.SEEDLING_LAVATRAP_WAND === '1' };
-export const LAVATRAP_WAND_DEFAULT = false;
+export const LAVATRAP_WAND = { enabled: globalThis.process?.env?.SEEDLING_LAVATRAP_WAND !== '0' };
+export const LAVATRAP_WAND_DEFAULT = true;
 /** The stands one application may play on the run before it refuses. */
 export const LAVATRAP_WAND_TRIES = 6;
 
@@ -15080,7 +15081,7 @@ function countedBodiesLeft(run) {
     const bridged = new Set(bridgedChaserTags());
     // ⛓ KILLLOCK K4: a turret corpse the run has REMOVED (drowned, fallen) has left the count.
     const turrets = KILLLOCK_BODIES.turretRemovalLedger ? run.entities('turrets') : null;
-    // ⛓ fidelity GRENADECOUNT (OFF by default): so has a placed grenade the run has REMOVED (not one that only blasted).
+    // ⛓ fidelity GRENADECOUNT (ON by default): so has a placed grenade the run has REMOVED (not one that only blasted).
     const burnt = CONTACT_FIDELITY.placedGrenadeLeavesCount
         ? new Set((run.placedGrenades ?? []).filter((g) => g.removed).map((g) => g.id)) : null;
     return census.filter((e) => {

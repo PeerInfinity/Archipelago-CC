@@ -23,6 +23,8 @@
  *   m15 the backstop ignores the schedule     -> (b) "a re-ask past the wall-clock backstop …"
  *   m16 every refusal, OFF too, opens one     -> (b) "OFF: …", "a second cut …", "solve ahead: …"
  *   m17 `solveAheadCore`'s kind test removed  -> (b) "solve ahead: …"
+ *   m18 out of work opens no schedule         -> (b) four rows "… out of work …" and "solve ahead: …", (c) one
+ *   m19 the re-asks before the re-arrival     -> (b) "a continuation that ran out of work …"
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +34,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import {
     DECLINE_IDLE_REASK, DECLINE_IDLE_REASK_DEFAULT, declineIdleReaskOn, firstIdleHit, IDLE_REASK_CAP_TICKS, IDLE_REASK_OFFSETS,
-    reaskOffsets, roomRefusal, withDeclineIdleReask,
+    outOfWork, reaskOffsets, roomRefusal, withDeclineIdleReask,
 } from './declineIdleReask.js';
 import { budgetedAnswer, idleKeys, replayAsk, settledService, totemAsks, totemRig } from './declineIdleReaskRig.js';
 import { withHitPlanRetry } from './hitPlanRetry.js';
@@ -110,6 +112,8 @@ describe('⛓ (a) the switch, the room-refusal test, the schedule', () => {
         expect([refusal(), cutAfterRefusal()].map(roomRefusal)).toEqual([true, true]);
         expect([onlyCut(), { ok: false, kind: 'divergence' }, { ok: false, kind: 'budget' }, { ok: true, kind: 'refusal' }, null].map(roomRefusal))
             .toEqual([false, false, false, false, false]);
+        expect([onlyCut(), refusal(), cutAfterRefusal(), { ok: false, kind: 'divergence', deadline: {} }, { ok: true, deadline: {} }, null].map(outOfWork))
+            .toEqual([true, false, false, false, false, false]);
     });
 
     it('the cap: at a room that already ran k ticks, only offsets below 40 - k', () => {
@@ -187,18 +191,85 @@ describe('⛓ (b) the page', () => {
         expect(h.row().end).toBe('solved');
     }));
 
-    it('a second cut whose answer is a refusal opens the schedule and ends in today\'s named failure; a pure cut opens none', () => on(() => {
+    it('a second cut whose answer is a refusal opens the schedule and ends in today\'s named failure', () => on(() => {
         const off = withDeclineIdleReask(false, () => { const h = house([cutAfterRefusal]); h.walk(DOOR, 5); return h; });
         const h = house([cutAfterRefusal]);
         h.walk(DOOR, 60);
         expect(h.asked).toHaveLength(10);
         expect(h.rt.playback.state).toBe(WALK_STATES.FAILED);
         expect(h.rt.playback.reason).toBe(off.rt.playback.reason);
-        const pure = house([onlyCut]);
-        pure.walk(DOOR, 60);
-        expect(pure.asked).toHaveLength(2);
-        expect(pure.row()).toBe(null);
-        expect(pure.rt.playback.state).toBe(WALK_STATES.FAILED);
+    }));
+
+    const attempts = (h) => h.asked.map((a) => [a.at - h.asked[0].at, a.budget]);
+    const TWICE = (d) => [[d, 640], [d, 2560]];
+
+    it('an answer that only ran out of work: asked again at +8, +16, +24, +32, then today\'s failure word for word; OFF none', () => on(() => {
+        const off = withDeclineIdleReask(false, () => { const h = house([onlyCut]); h.walk(DOOR, 60); return h; });
+        expect(attempts(off)).toEqual(TWICE(0));
+        expect(off.row()).toBe(null);
+        const h = house([onlyCut]);
+        h.walk(DOOR, 60);
+        expect(attempts(h)).toEqual([0, 8, 16, 24, 32].flatMap(TWICE));
+        expect(h.row()).toMatchObject({ kind: 'fresh', end: 'nothing shipped' });
+        for (const x of [off, h]) expect(x.rt.playback.state).toBe(WALK_STATES.FAILED);
+        expect(h.rt.playback.reason).toBe(off.rt.playback.reason);
+        expect(h.rt.playback.solverStats).toMatchObject({ declines: 0, played: 0 });
+    }));
+
+    it('out of work, then a re-ask: a plan with a hit is not played, the next hitless one is', () => on(() => {
+        const h = house([onlyCut, onlyCut, (q) => plan(q, 1), (q) => plan(q)]);
+        h.walk(DOOR, 24);
+        expect(attempts(h)).toEqual([...TWICE(0), [8, 640], [16, 640]]);
+        expect(h.row()).toMatchObject({ end: 'solved' });
+        expect(h.rt.playback.solverStats.played).toBeGreaterThan(0);
+    }));
+
+    it('a continuation that ran out of work: its forced re-arrival first, with no re-ask before it; then the fresh ask\'s own four', () => on(() => {
+        const h = house([(q) => plan(q, 0, 10), onlyCut]);
+        h.walk(DOOR, 5);
+        const { session } = h.rt;
+        h.walk(OTHER, 8);
+        expect(h.rt.playback.solverStats.fallbacks).toMatchObject([{ kind: 'continuation-budget' }]);
+        const before = h.asked.findIndex((a, i) => i > 0 && a.at === 0);
+        expect(h.asked.slice(1, before).map((a) => a.budget)).toEqual([640, 2560]);
+        for (let i = 0; i < 60; i += 1) h.rt.tick();
+        expect(h.rt.session).not.toBe(session);
+        expect(h.asked.slice(before).map((a) => [a.at, a.budget])).toEqual([0, 8, 16, 24, 32].flatMap(TWICE));
+        expect(h.rt.playback.solverStats.idleReasks).toMatchObject([{ kind: 'fresh', end: 'nothing shipped' }]);
+        expect(h.rt.playback.solverStats.fallbacks).toHaveLength(1);
+        expect(h.rt.playback.state).toBe(WALK_STATES.FAILED);
+    }));
+
+    it('an ask whose held retry solves is untouched: the same requests and the same ticks ON and OFF', () => {
+        const trace = (enabled) => withDeclineIdleReask(enabled, () => {
+            const h = house([onlyCut, (q) => plan(q, 1)]);
+            h.walk(DOOR, 30);
+            expect(h.row()).toBe(null);
+            return [h.asked.map((a) => a.json), h.rt.session.perTick.length, h.rt.playback.solverStats.played];
+        });
+        const onTrace = trace(true);
+        expect(onTrace[0]).toHaveLength(2);
+        expect(onTrace).toEqual(trace(false));
+    });
+
+    it('out of work: Stop between two re-asks fails the goal in Stop\'s words; a pause ends the schedule with today\'s failure', () => on(() => {
+        const failed = withDeclineIdleReask(false, () => { const h = house([onlyCut]); h.walk(DOOR, 10); return h.rt.playback.reason; });
+        const s = house([onlyCut]);
+        s.walk(DOOR, 6);
+        expect(s.rt.playback.stopSolve()).toBe(true);
+        s.rt.tick();
+        expect(s.rt.playback.state).toBe(WALK_STATES.FAILED);
+        expect(s.rt.playback.reason).not.toBe(failed);
+        expect(s.row().end).toBe('stopped');
+        const h = house([onlyCut]);
+        h.walk(DOOR, 6);
+        h.rt.playback.stop();
+        h.rt.tick();
+        h.rt.playback.play();
+        h.rt.tick();
+        expect(h.row().end).toBe('the session ran ticks of its own');
+        expect(h.rt.playback.reason).toBe(failed);
+        for (const x of [s, h]) expect(attempts(x)).toEqual(TWICE(0));
     }));
 
     it('with `HIT_PLAN_RETRY`: a cut plan that takes a hit gets ONE held retry and opens no schedule, whatever the retry answers', () => on(() => {
@@ -395,11 +466,14 @@ describe('⛓ (b) the page', () => {
             expect(off.entries).toHaveLength(left);
             expect(off.mismatched).toBe(mismatched);
             expect([ran.entries, ran.mismatched, ran.dropped]).toEqual([off.entries, off.mismatched, off.dropped]);
-            for (const answer of [(q) => plan(q), onlyCut]) {
-                const none = trace(true, predicted, answer);
-                expect(none.schedules).toBe(0);
-                expect(none).toEqual(trace(false, predicted, answer));
-            }
+            const none = trace(true, predicted, (q) => plan(q));
+            expect(none.schedules).toBe(0);
+            expect(none).toEqual(trace(false, predicted, (q) => plan(q)));
+            // out of work: the re-arrival's fresh ask opens the schedule, and its re-asks drop nothing the asks before them did not
+            const [cut, cutOff] = [true, false].map((enabled) => trace(enabled, predicted, onlyCut));
+            expect([cut.schedules, cutOff.schedules]).toEqual([1, 0]);
+            expect(cut.asks).toBeGreaterThan(cutOff.asks);
+            expect([cut.entries, cut.mismatched, cut.dropped]).toEqual([cutOff.entries, cutOff.mismatched, cutOff.dropped]);
         }
     });
 
@@ -429,6 +503,15 @@ describe('⛓ (c) the recorded L40 state: the fork stands still first', () => {
         expect(rig.session.perTick.length - rig.start).toBe(24);
         expect(hits(rig.run)).toBe(0);
         expect(rig.reArrivals).toHaveLength(1);
+    }));
+
+    it('out of work with no re-arrival to fall back on, a hit at idle tick 26: asked at +8, +16, +24 only, never into the hit', () => on(() => {
+        const rig = totemRig({ ask: continuation, levelSource, planTail: 45, idle: 0, reArrive: false, answer: () => ({ result: onlyCut() }) });
+        expect(rig.settle().failed).toMatch(/ran out of 640, then 2560 work units/);
+        expect(rig.asked().map((a) => a.ticks - rig.start)).toEqual([0, 0, 8, 8, 16, 16, 24, 24]);
+        expect(rig.solver.stats.idleReasks[0]).toMatchObject({ kind: 'continuation', hitAt: 26 });
+        expect(rig.session.perTick.length - rig.start).toBe(24);
+        expect(hits(rig.run)).toBe(0);
     }));
 
     it('the re-arrival: four re-asks, then the decline; a later ask of the same goal (the walker\'s retry) opens none', () => on(() => {

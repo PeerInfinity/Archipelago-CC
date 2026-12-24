@@ -22,6 +22,7 @@
 import { registerTest } from '../testRegistry.js';
 import { ensureCloudberryTestBuild, gameIframe } from '../cloudberryTestBuild.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
+import { openWaysFor } from '../../procgenCore/openWays.js';
 import { generateLoopCosts } from '../../shared/procgen/loopCostGenerator.js';
 import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
@@ -88,7 +89,9 @@ async function loadLoopWorld(tc) {
         rulesJson = await (await fetch(RULES, { cache: 'no-store' })).json();
         const sphereLog = (await (await fetch(SPHERE_LOG, { cache: 'no-store' })).text())
             .split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
-        rulesJson = { ...rulesJson, loop_costs: { 1: generateLoopCosts({ rulesJson, sphereLog, sourceFileName: 'cloudberryLoopModeTests' }) } };
+        rulesJson = { ...rulesJson, loop_costs: { 1: generateLoopCosts({
+            rulesJson, sphereLog, sourceFileName: 'cloudberryLoopModeTests', preparePlanner: openWaysFor({ rulesJson, sphereLog, playerId: '1' }),
+        }) } };
     } catch (e) {
         tc.reportCondition(`prepared the preset with loop_costs (${e.message})`, false);
         return null;

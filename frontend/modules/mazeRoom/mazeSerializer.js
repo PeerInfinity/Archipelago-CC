@@ -27,7 +27,7 @@
 
 import { DEFAULT_ITEMS, DEFAULT_OBSTACLES } from '../shared/procgen/library.js';
 import { TILE_FLOOR, TILE_WALL } from '../shared/procgen/mazeAlgorithms/gridTiles.js';
-import { computeLongestShortestPath } from './mazeGeometry.js';
+import { computeLongestShortestPath, longestWayToExitOrCheck } from './mazeGeometry.js';
 import { makeLocationName } from '../procgenCore/apLocationNaming.js';
 import { REQUIRED_ENVELOPE_FIELD, envelopeExitNames } from '../procgenCore/sidecarFields.js';
 import { CONCEPTS, conceptOfItem, isConceptRow } from '../procgenCore/concepts.js';
@@ -239,7 +239,14 @@ export const TILE_GRID_SIDECAR_FIELDS = Object.freeze({
         description: 'The longest of the pairwise shortest paths among the entrance and the exits, '
             + 'computed at write by `computeLongestShortestPath` and TRUSTED at play: loop-mode mana '
             + 'per tile = baseRegionCost / this, and nothing recomputes it after a hand edit of '
-            + `\`tiles\`. Omitted by ${ATLAS_PROJECTION}.`,
+            + '`tiles`. In a room with `loopModeMana` the ways to the checks count too '
+            + `(\`longestWayToExitOrCheck\`). Omitted by ${ATLAS_PROJECTION}.`,
+    }),
+    loopModeMana: Object.freeze({
+        type: 'boolean', required: false,
+        description: 'Steps cost mana in Loop mode only; outside it, and in the NES view, the room is free '
+            + '(`manaEnabled` charges in both modes). The Seedling playthrough maze carries it, written by its producer. '
+            + 'Omitted when off. A copy placed in another world doesn\'t keep it.',
     }),
     hazards: Object.freeze({
         type: 'array', required: false,
@@ -642,7 +649,7 @@ export function serializeMazeWorld(world, extractedRules, baseObstacleLib = DEFA
     // per-tile move cost: moveCost = baseRegionCost / longestShortestPath.
     // Always computed (cheap BFS over the tile grid); the runtime
     // ignores it when manaEnabled is off.
-    const longestShortestPath = computeLongestShortestPath(world);
+    const longestShortestPath = world.loopModeMana ? longestWayToExitOrCheck(world) : computeLongestShortestPath(world);
 
     const hazardsOut = hazardsList(world);
 
@@ -685,6 +692,7 @@ export function serializeMazeWorld(world, extractedRules, baseObstacleLib = DEFA
         obstacleLib: obstacleLibExtras,
         itemLib: itemLibExtras,
         longestShortestPath,
+        ...(world.loopModeMana ? { loopModeMana: true } : {}),
         ...(hazardsOut ? { hazards: hazardsOut } : {}),
         ...(consumableTilesOut ? { consumableTiles: consumableTilesOut } : {}),
         ...(manaTilesOut ? { manaTiles: manaTilesOut } : {}),

@@ -1,6 +1,7 @@
 /**
  * ⚖ **ONE loop-cost model — the standing proof.** Runs the procgen pipeline's
- * block producer (`generateLoopCosts`) and the runtime's planner
+ * block producer (`generateLoopCosts`, planning along open ways as the pipeline
+ * hands it: `procgenCore/openWays.js`) and the runtime's planner
  * (`loopsCostDebugger/costPlanner.js` — what the Loops panel's Generate Costs
  * and the auto-generate on entering loop mode actually run) over the SAME
  * documents, and asserts the two blocks are byte-equal modulo `generatedAt`
@@ -22,7 +23,7 @@
  *
  * ── WHAT IT COVERS ────────────────────────────────────────────────────
  *
- * Five documents, covering the classes the write-by-class rule distinguishes:
+ * Six documents, covering the classes the write-by-class rule distinguishes:
  *   procgen_maze        plain procgen world (coarse regions)
  *   jta_schedule_test   a NATIVE substrate (its own mana economy ⇒ no entries)
  *   omsi_substrate_test a second NATIVE substrate
@@ -30,6 +31,9 @@
  *   noiz2sa_priced_test SUMMARY regions whose payloads name their own drain
  *                       rates (bulletml N5: Noiz2sa priced at generation time),
  *                       which both drivers must pass into the block alike
+ *   procgen_topdown     a short way that is still locked when a plan needs it
+ *                       (AP_4): here open ways change the prices, and the gate
+ *                       fails if they stop doing so
  *
  * ⛓ A fifth, `maze_loop_worldgen` (a maze fixture that ships a REAL block),
  * was an UNTRACKED preset, deleted 2026-09-16; the gate then read "4 … 1
@@ -90,12 +94,12 @@ const verbose = process.argv.includes('--verbose');
  * not move for it.
  */
 
-let generateLoopCosts;
+let generateLoopCosts; let openWaysFor;
 let CostPlanner;
 let documentStateManager; let documentPlayerId; let documentSphereLog;
 
 
-/** The five documents, by preset directory. */
+/** The six documents, by preset directory (`seed`: which one, else the first). */
 const DOCUMENTS = [
     { preset: 'procgen_maze', required: true },
     { preset: 'jta_schedule_test', required: true },
@@ -106,6 +110,7 @@ const DOCUMENTS = [
     //   committed block's rates through as its input block — a submodule-version mismatch, not a second
     //   model — so the entry SKIPs by name until the shared pointer carries the rule.
     { preset: 'noiz2sa_priced_test', required: true, needs: 'payloadRates' },
+    { preset: 'procgen_topdown', seed: 'AP_4', required: true, lockedShortWay: true },
 ];
 
 /**
@@ -127,11 +132,11 @@ function fail(msg) {
 // The first `AP_<seed>/AP_<seed>_rules.json` under a preset directory, or null.
 // ⚠ NOT a /** */ docblock: the glob spelling of that path contains `*/`, which
 // TERMINATES a block comment and turns the rest of the line into code.
-function rulesPathFor(preset) {
+function rulesPathFor(preset, seed = 'AP_') {
     const dir = join(ROOT, 'frontend', 'presets', preset);
     if (!existsSync(dir)) return null;
     for (const seedDir of readdirSync(dir).sort()) {
-        if (!seedDir.startsWith('AP_')) continue;
+        if (seed === 'AP_' ? !seedDir.startsWith(seed) : seedDir !== seed) continue;
         const p = join(dir, seedDir, `${seedDir}_rules.json`);
         if (existsSync(p)) return p;
     }
@@ -183,6 +188,7 @@ async function main() {
     await preloadScriptContent(); // ⛓ CONTENT SETS C4 — the default packs, after the libraries register
 
     ({ generateLoopCosts } = await import(join(MODULES, 'shared/procgen/loopCostGenerator.js')));
+    ({ openWaysFor } = await import(join(MODULES, 'procgenCore/openWays.js')));
     ({ CostPlanner } = await import(join(MODULES, 'loopsCostDebugger/costPlanner.js')));
     ({ documentStateManager, documentPlayerId, documentSphereLog } =
         await import(join(MODULES, 'loopsCostDebugger/documentStateManager.js')));
@@ -193,13 +199,13 @@ async function main() {
     let checked = 0;
     let skipped = 0;
 
-    for (const { preset, required, note, needs } of DOCUMENTS) {
+    for (const { preset, seed, required, note, needs, lockedShortWay } of DOCUMENTS) {
         if (needs && !has[needs]) {
             skipped += 1;
             console.log(`SKIP: ${preset} — the shared submodule predates the ${needs} rule this document needs`);
             continue;
         }
-        const rulesPath = rulesPathFor(preset);
+        const rulesPath = rulesPathFor(preset, seed);
         if (!rulesPath) {
             if (required) fail(`${preset}: no rules.json on disk`);
             skipped += 1;
@@ -210,7 +216,9 @@ async function main() {
         const playerId = documentPlayerId(doc);
         const sphereLog = sphereLogFor(rulesPath, doc);
 
-        const fromGenerator = generateLoopCosts({ rulesJson: doc, sphereLog, playerId });
+        const fromGenerator = generateLoopCosts({
+            rulesJson: doc, sphereLog, playerId, preparePlanner: openWaysFor({ rulesJson: doc, sphereLog, playerId }),
+        });
 
         const sm = await documentStateManager(doc, playerId);
         const planner = new CostPlanner({ stateManager: sm, eventBus: null });
@@ -225,6 +233,10 @@ async function main() {
         const b = comparable(fromPlanner);
         if (JSON.stringify(a) !== JSON.stringify(b)) {
             fail(`${preset}: the two models disagree — ${firstDifference(a, b)}`);
+        }
+
+        if (lockedShortWay && JSON.stringify(a) === JSON.stringify(comparable(generateLoopCosts({ rulesJson: doc, sphereLog, playerId })))) {
+            fail(`${preset}: planned the same with and without open ways — the locked short way is ignored`);
         }
 
         const regions = Object.keys(a.regions).length;

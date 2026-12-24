@@ -12692,7 +12692,7 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "33 keys",
+                    "short": "34 keys",
                     "type": "object",
                     "value": [
                         "action_lib",
@@ -12714,6 +12714,7 @@ export const REGISTRY = frz({
                         "items",
                         "level",
                         "longestShortestPath",
+                        "loopModeMana",
                         "manaTiles",
                         "obstacleLib",
                         "obstacles",

@@ -239,7 +239,7 @@ import { goneRoomLabel, goneWithEditsText } from '../procgenCore/setRoomTexts.js
 import { SET_NOT_KEPT_TEXT, framedRoomEdits, keepUntilSaved, noteLanded } from './mazeKeepOwnWork.js';
 
 import {
-    createMazeSetAdapter, createSetSession, emptyMazeOverlay, setRecord, viewOnlyRefusal,
+    createMazeSetAdapter, createSetSession, emptyMazeOverlay, placedItemsSince, setRecord, viewOnlyRefusal,
 } from './mazeSetAdapter.js';
 import { readBundle } from '../presets/documentBundle.js';
 import { rulesJsonSchemaErrors } from '../procgenCore/jsonSchemaCheck.js';
@@ -566,6 +566,8 @@ export function main() {
     /** ⛓ …and how that room goes along when the set changes around it (`setRoomFollow.js`); null with no room open. */
     let setRoomFollow = null;
     let setRoomSess = null;
+    /** ⛓ lab-placed-items — the items that room was opened with, for the CLOSE's report (`placedItemsSince`). */
+    let setRoomItems = null;
     let setRoomTool = null;
     /**
      * ⛓ F3 lab-maze-exits-entry-gates — **THE OPEN ROOM'S OWN LIFETIME**, retired when the room closes or is dropped.
@@ -2989,7 +2991,7 @@ export function main() {
      * through here, and only the set editor's CLOSE button says `closed` (after its fold worked): a host saves on that.
      */
     const discardSetRoom = ({ closed = false, leftOut = [] } = {}) => {
-        if (setRoomIndex !== null) opening.roomEnded({ closed, leftOut });
+        if (setRoomIndex !== null) opening.roomEnded({ closed, leftOut, placed: placedItemsSince(setRoomItems, setRoomSess.record()) });
         setRoomTool?.destroy();
         setRoomTool = null;
         if (setRoomLt?.alive()) setRoomLt.retire('the set room closed');
@@ -3285,6 +3287,7 @@ export function main() {
          */
         const viewOnly = viewOnlyRefusal(entry, index);
         const roomAdapter = viewOnly ? viewOnlyEditAdapter(setRoomEditAdapter, viewOnly) : setRoomEditAdapter;
+        setRoomItems = new Map(world.items);
         setRoomSess = createEditSession(roomAdapter, world, {
             base: roomBaseTag(library, local, entry),
         });

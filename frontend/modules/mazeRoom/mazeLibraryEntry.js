@@ -271,8 +271,15 @@ export function withoutEventNames(payload) {
     return out;
 }
 
-/** The payload a placement starts from: a library room without event names and without obstacle memory. */
-export const placedRoomPayload = (payload) => withoutEventNames(withoutMemory(payload));
+/** Whether steps cost mana is the new world's choice, so a placed copy doesn't bring `loopModeMana` along. */
+function withoutLoopModeMana(payload) {
+    if (payload?.loopModeMana === undefined) return payload;
+    const { loopModeMana: _dropped, ...rest } = payload;
+    return rest;
+}
+
+/** The payload a placement starts from: a library room without event names, obstacle memory and `loopModeMana`. */
+export const placedRoomPayload = (payload) => withoutEventNames(withoutLoopModeMana(withoutMemory(payload)));
 
 /**
  * ⛓ THE RULES GENERATION GETS FROM A PLACED LIBRARY ROOM: no item is ever called by a `local` name (`withoutEventNames`), so
@@ -604,7 +611,7 @@ export function instantiateAtlasEntryForSpecs(entry, ctx = {}, deps) {
     // need a forward opening out of this region.
     const childSides = neededSides.slice(1);
 
-    const world = deserialize(withoutMemory(entry.payload));
+    const world = deserialize(withoutLoopModeMana(withoutMemory(entry.payload)));
     for (const ex of world.exits.values()) {
         // The exit-id invariant (Phase 5b): a maze payload's exit_id IS its
         // exitName, because procgenPlayer resolves an arrival by asking the

@@ -71,6 +71,7 @@ const { _testOnly_resetModuleState } = await import('./index.js');
 const { ROM_NO_ANSWER, ROM_NOT_STARTED } = await import('./mazeRomWalk.js');
 const { createWorld } = await import('./mazeRoomEngine.js');
 const { moveEntry } = await import('./mazeKeys.js');
+const { flatStepPrices } = await import('./mazeStepCharge.fixtures.js');
 await import('../nesMaze/nesMazeView.js'); // the panel's first import of it must not outlast `settle`
 
 beforeAll(installRafShim);
@@ -85,7 +86,7 @@ function room(id) {
     return w;
 }
 
-let p, gs, loops, bot, heard, offs, checked, mazes, worlds, mana;
+let p, gs, loops, bot, heard, offs, checked, mazes, worlds, mana, inLoopMode;
 const on = (event, handler) => { eventBus.subscribe(event, handler, 'test'); offs.push(() => eventBus.unsubscribe(event, handler, 'test')); };
 const PUBLISHERS = {
     gameState: ['gameState:regionChanged', 'gameState:loopReset', 'gameState:manaChanged'],
@@ -127,7 +128,7 @@ beforeEach(() => {
     centralRegistry.publicFunctions.clear();
     Object.assign(settings, { view: 'nes' });
     Object.assign(nes, { views: [], hold: null, refuse: null, broken: false, next: [], silent: false, worldOf: (id) => worlds[id], checked: () => checked });
-    [heard, offs, checked, mazes, mana] = [[], [], [], [...ROOMS], true];
+    [heard, offs, checked, mazes, mana, inLoopMode] = [[], [], [], [...ROOMS], true, false];
     worlds = Object.fromEntries(ROOMS.map((id) => [id, room(id)]));
     for (const [module, events] of Object.entries(PUBLISHERS)) for (const e of events) { eventBus.registerPublisher(e, module); on(e, (d) => heard.push([e, d])); }
     const as = (module) => ({ subscribe: (e, h) => { eventBus.subscribe(e, h, module); offs.push(() => eventBus.unsubscribe(e, h, module)); return () => eventBus.unsubscribe(e, h, module); },
@@ -145,7 +146,7 @@ beforeEach(() => {
         getPlaybackController: () => p.getPlaybackController(), takeLastRecording: () => null,
         loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true, customQueues: true } });
     const reg = (m, n, f) => centralRegistry.registerPublicFunction(m, n, f);
-    reg('procgenPlayer', 'getRegionInfo', (r) => (mazes.includes(r) ? { substrate: 'maze', manaEnabled: mana } : null));
+    reg('procgenPlayer', 'getRegionInfo', (r) => (mazes.includes(r) ? { substrate: 'maze', manaEnabled: mana, loopModeMana: inLoopMode } : null));
     reg('loops', 'getLoopStartRegion', () => 'S');
     const stateManager = { ...makeStubStateManager(), getLatestStateSnapshot: () => ({ checkedLocations: [...checked], inventory: {} }) };
     loops = new LoopState();
@@ -476,6 +477,72 @@ describe('the NES view comes up at a region load, or is still being built', () =
         built?.();
         await settle(60000);
         expect([count('loops:actionRefused'), said(), gs.getCurrentRegion()]).toEqual([0, [], 'B']);
+    });
+});
+
+describe('a Bot block of the queue, in a world whose steps cost mana in Loop mode only (`loopModeMana`: a ROM can hold it)', () => {
+    let paid, built;
+    beforeEach(() => {
+        [mana, inLoopMode] = [false, true];
+        for (const w of Object.values(worlds)) w.loopModeMana = true;
+        flatStepPrices({ tile: 3 });
+        [paid, built] = [0, null];
+        const deduct = gs.deductMana.bind(gs);
+        gs.maxMana = gs.currentMana = 1e6;
+        gs.deductMana = (n) => { paid += 1; return deduct(n); };
+    });
+    const hold = () => { nes.hold = new Promise((r) => { built = r; }); };
+    const stands = async () => { built(); await settle(20000); };
+    const waits = () => [of('loopState:manualEntered').map((d) => [d.regionName, d.expectedNextRegion]), loops.livePlayRegion(), loops._delegatedAction, p._loopsDrivenAction];
+    /** The queue waits at S for the player, who has got no word; nothing was walked, pressed or paid. */
+    function playersBlock() {
+        expect(waits()).toEqual([[['S', 'A']], 'S', null, null]);
+        expect([at(), gs.getCurrentRegion(), pressed(), paid, said(), count('loops:actionRefused')]).toEqual(['1,2', 'S', '', 0, [], 0]);
+    }
+
+    it.each([['stands', false], ['fails', true]])('it comes up while Build ROM is at work: the player\'s, also when the build %s', async (_how, broken) => {
+        await enter('S');
+        hold();
+        nes.broken = broken;
+        nes.views[0].buildRom();
+        startQueue();
+        await settle(1000);
+        playersBlock();
+        await stands();
+        playersBlock();
+    });
+
+    it('it comes up after a build that failed: the player\'s', async () => {
+        nes.broken = true;
+        await enter('S');
+        startQueue();
+        await settle(20000);
+        playersBlock();
+    });
+
+    it.each([['has its ROM', false], ['has none: the build failed', true]])('it comes up while the view is being switched: the walk has it, and nobody moves; then the view %s, and it is the player\'s', async (_how, broken) => {
+        hold();
+        nes.broken = broken;
+        await enter('S');
+        startQueue();
+        await settle(1000);
+        expect([!!p._loopsDrivenAction, at(), count('loopState:manualEntered')]).toEqual([true, '1,2', 0]);
+        expect(nes.views[0].opts.isWalked()).toBe(true); // the walk that waits keeps Build ROM off
+        await stands();
+        playersBlock();
+    });
+
+    it('the same, and the ROM cannot hold the world: the walk goes on in JS, and pays', async () => {
+        hold();
+        nes.refuse = 'too big';
+        await enter('S');
+        startQueue();
+        await settle(1000);
+        expect([!!p._loopsDrivenAction, at(), paid]).toEqual([true, '1,2', 0]);
+        nes.hold = null;
+        await stands();
+        await settle(40000);
+        expect([p._nesView, gs.getCurrentRegion(), count('loopState:manualEntered'), pressed(), paid]).toEqual([null, 'B', 0, '', 14]);
     });
 });
 

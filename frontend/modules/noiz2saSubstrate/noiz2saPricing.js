@@ -322,7 +322,7 @@ export function victoryLocationOf(rulesJson, playerId, victoryItem = VICTORY_ITE
 
 export function planNoiz2saWorld({
     rulesJson, sphereLog, playerId, finalSpan = DEFAULT_FINAL_SPAN, substrateId = 'noiz2sa', victoryItem = VICTORY_ITEM,
-    victorySkill = TARGET_FINAL_SKILL,
+    victorySkill = TARGET_FINAL_SKILL, preparePlanner = null,
 }) {
     const pid = String(playerId);
     const sidecars = noiz2saSidecars(rulesJson, pid, substrateId);
@@ -330,6 +330,7 @@ export function planNoiz2saWorld({
     const topology = topologyFromRulesJson(rulesJson, pid);
     const planner = new CostPlanner({ topology, playerId: pid });
     planner.loadSphereLog(sphereLog ?? []);
+    preparePlanner?.(planner);
     planner.planAll();
     return planNoiz2saPricing({
         steps: planner.getPlannedSteps(),
@@ -393,10 +394,10 @@ export function applyNoiz2saPricing(rulesJson, playerId, plan, { substrateId = '
 }
 
 /** the registry hook (`priceRegions`): plan and write a rules.json's Noiz2sa regions; → the plan (or null) */
-export function priceNoiz2saRegions({ rulesJson, sphereLog, playerId, params = null }) {
+export function priceNoiz2saRegions({ rulesJson, sphereLog, playerId, params = null, preparePlanner = null }) {
     const finalSpan = typeof params?.[FINAL_SPAN_PARAM] === 'string' && params[FINAL_SPAN_PARAM].trim()
         ? params[FINAL_SPAN_PARAM] : DEFAULT_FINAL_SPAN;
-    const plan = planNoiz2saWorld({ rulesJson, sphereLog, playerId, finalSpan, victorySkill: victorySkillOf(params) });
+    const plan = planNoiz2saWorld({ rulesJson, sphereLog, playerId, finalSpan, victorySkill: victorySkillOf(params), preparePlanner });
     applyNoiz2saPricing(rulesJson, playerId, plan);
     return plan;
 }
