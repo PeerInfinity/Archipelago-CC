@@ -675,6 +675,22 @@ describe('the green line (⚖ the maintainer 2026-12-23: 265725e7, 6c7d3575)', (
     p._nesView = null;
   });
 
+  it('in such a world, the block comes up in the NES view without a ROM (Build ROM is at work, or failed): the same line, nothing walks, and the exit by hand goes on', () => {
+    for (const w of Object.values(worlds)) { delete w.manaEnabled; w.loopModeMana = true; }
+    atB('manual');
+    ls.setBlockMode('B', 1, 'bot');
+    p._nesView = { session: null, destroy() {}, follow() {} };
+    ls.restartFromStart();
+    run(300);
+    move({ sourceRegion: 'A', targetRegion: 'B', exitName: 'to B' });
+    run(3000);
+    expect([mode(), at(), p._loopsDrivenAction, banner()]).toEqual(['bot', 'B 1,2', null, `Manual region — play B by hand${REST}`]);
+    move({ sourceRegion: 'B', targetRegion: 'D', exitName: 'to D' });
+    run(300);
+    expect([queueState(), banner()]).toEqual([DONE, null]);
+    p._nesView = null;
+  });
+
   it('at the end of the queue it names no room', () => {
     atB('record');
     vi.spyOn(ls, '_getExpectedNextRegion').mockImplementation((i) => (i === 1 ? null : 'B'));

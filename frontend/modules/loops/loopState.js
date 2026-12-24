@@ -2682,7 +2682,7 @@ export class LoopState {
    * The delegation half of regionSolver: the region's substrate declares
    * the loop-action-delegation capability and the region has manaEnabled, or
    * has loopModeMana and its panel's controller says that steps cost there now
-   * (`stepsCostHere`: not in the NES view). No panel, no delegation.
+   * (`stepsCostHere`: not once the NES view stays). No panel, no delegation.
    * Reads procgenPlayer.getRegionInfo via centralRegistry to avoid a hard
    * dep — false in standalone / non-procgen contexts.
    */

@@ -1065,8 +1065,8 @@ export class MazeRoomUI {
     }
 
     /**
-     * The ROM has taken a room whose steps cost mana in Loop mode, under a walk of the Loops queue: the walk ends here, and
-     * the block is the player's (the ROM charges nothing, so Loops would not have begun the walk there). In a world without
+     * The NES view stays, with its ROM or after a failed build, in a room whose steps cost mana in Loop mode, under a walk of
+     * the Loops queue: the walk ends here, and the block is the player's (Loops would not have begun the walk there). In a world without
      * `loopModeMana` the walk goes on, on the ROM.
      */
     _handQueueWalkToPlayer() {
@@ -1849,11 +1849,13 @@ export class MazeRoomUI {
 
     /**
      * Do steps cost mana here, in a world with `loopModeMana`? The one answer to that: the payment above asks it, and Loops
-     * through the controller, before it gives a Bot block to the walker. Not while the NES view plays the room: the ROM's steps
-     * are free. A view without a ROM (being built, or the build failed) plays nothing, so it changes nothing.
+     * through the controller, before it gives a Bot block to the walker. Not in the NES view: the ROM's steps are free, and while
+     * Build ROM is at work or has failed, no walk could go on there. But yes while the view is still being switched and has no
+     * ROM yet: a world the ROM cannot hold falls back to JS, and the walk goes on there; else `_nesViewStands` ends it.
      */
     _stepsCostHere() {
-        return !this._nesView?.session;
+        const v = this._nesView;
+        return !v || (!v.session && this._viewSync !== null);
     }
 
     _getCostDataManager() {

@@ -73,6 +73,8 @@ describe('a Bot block and the NES view', () => {
         expect(delegated(rules)).toEqual([room]);
         panel._nesView = { session: {} };
         expect(delegated(rules)).toEqual([]);
+        panel._nesView = { session: null }; // Build ROM is at work, or the build failed
+        expect(delegated(rules)).toEqual([]);
         panel._nesView = null;
         panel.destroy();
     });

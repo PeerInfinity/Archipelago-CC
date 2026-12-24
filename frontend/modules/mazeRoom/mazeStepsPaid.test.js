@@ -422,8 +422,13 @@ describe('a world whose steps cost mana in Loop mode only', () => {
         expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([true, 'delegation']);
         nes({});
         expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([false, null]);
-        nes(null); // its ROM is being built, or the build failed
+        nes(null); // Build ROM is at work, or the build failed
+        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([false, null]);
+        p._viewSync = Promise.resolve(); // the view is being switched, and has no ROM yet: it can still fall back to JS
         expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([true, 'delegation']);
+        nes({}); // it has its ROM
+        expect([p._shouldDeductMazeMana(), ls.regionSolver('M')]).toEqual([false, null]);
+        p._viewSync = null;
     });
     it('without a maze panel Loops gives no block to the walker', async () => {
         await begin('M', { change });
@@ -442,8 +447,8 @@ describe('a world whose steps cost mana in Loop mode only', () => {
         p._nesViewStands();
         return entered;
     }
-    it('the ROM takes the room under a Bot block (`_handQueueWalkToPlayer`): the walk ends, and the block is the player\'s', async () => {
-        const entered = await romTakesTheRoom({});
+    it.each([['the ROM takes the room', {}], ['the build failed']])('%s under a Bot block (`_handQueueWalkToPlayer`): the walk ends, and the block is the player\'s', async (_how, session = null) => {
+        const entered = await romTakesTheRoom(session);
         const paid = steps();
         await go(5000);
         expect([p._loopsDrivenAction, p._visualizer.isRunning(), steps(), p.currentRegionId]).toEqual([null, false, paid, 'M']);
@@ -455,9 +460,7 @@ describe('a world whose steps cost mana in Loop mode only', () => {
         expect(ls._queuePausedUntilReset).toBeFalsy();
         expect(ls.currentAction?.sourceRegion ?? 'done').not.toBe('M');
     });
-    it('the build failed, so no ROM took it; and in a world with `manaEnabled`: the walk is not ended there', async () => {
-        const entered = await romTakesTheRoom(null);
-        expect([!!p._loopsDrivenAction, entered.mock.calls]).toEqual([true, []]);
+    it('in a world with `manaEnabled` the walk is not ended there', async () => {
         await romTakesTheRoom({}, { change: null });
         expect(!!p._loopsDrivenAction).toBe(true);
     });
