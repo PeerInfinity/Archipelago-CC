@@ -43,6 +43,9 @@ import * as MAZE_LAB_FEATURE_DRAW from './mazeLabFeatureDraw.js';
 import * as MAZE_LAB_FEATURE_TOOLS from './mazeLabFeatureTools.js';
 import * as MAZE_LAB_STRIKE_TOOLS from './mazeLabStrikeTools.js';
 import * as MAZE_LAB_MECHANISM_TOOLS from './mazeLabMechanismTools.js';
+import * as MAZE_LAB_MOVING_HAZARD_TOOL from './mazeLabMovingHazardTool.js';
+import * as MAZE_HAZARD_RULE from './mazeHazardRule.js';
+import { MOVING_HAZARD_OPS } from './mazeMovingHazards.js';
 import * as MAZE_MECHANISMS from './mazeMechanisms.js';
 import * as MAZE_STRIKE_FEATURES from './mazeStrikeFeatures.js';
 import { EDIT_OPS } from './mazeRoomEditor.js';
@@ -62,14 +65,15 @@ export const MAZE_EDIT_CTX = Object.freeze({
         mazeLabFeatureTools: MAZE_LAB_FEATURE_TOOLS, mazeLabStrikeTools: MAZE_LAB_STRIKE_TOOLS,
         mazeMechanisms: MAZE_MECHANISMS, mazeLabMechanismTools: MAZE_LAB_MECHANISM_TOOLS,
         mazeHazardFeatures: MAZE_HAZARD_FEATURES, mazeLabHazardTools: MAZE_LAB_HAZARD_TOOLS, mazePressRefusal: MAZE_PRESS_REFUSAL,
+        mazeLabMovingHazardTool: MAZE_LAB_MOVING_HAZARD_TOOL, mazeHazardRule: MAZE_HAZARD_RULE,
         mazeRuleLocks: MAZE_RULE_LOCKS, mazeLabRuleLockTools: MAZE_LAB_RULE_LOCK_TOOLS,
     },
 });
 
 const ROOMS = seedlingDerivedRooms();
-/** The features the lab has a tool for: F3's two, F4's five, F5's six, F6's two, F8's one. */
+/** The features the lab has a tool for: F3's two, F4's five, F5's six, F6's two, F8's one, and the moving hazard. */
 const TOOLED = ['interior_exit', 'entry_gate', 'breakable_rock', 'light_pole', 'rope', 'strike_action', 'block_kind',
-    'button', 'latching_button', 'held_door', 'one_sided_lock', 'arrow_trap', 'pulser', 'block_sink', 'lava_pull', 'rule_gate'];
+    'button', 'latching_button', 'held_door', 'one_sided_lock', 'arrow_trap', 'pulser', 'block_sink', 'lava_pull', 'rule_gate', 'moving_hazard'];
 
 /** The (container → record keys) a set of rooms carries, and the top-level fields that are not record containers. */
 function measuredKeys(rooms) {
@@ -159,7 +163,7 @@ describe('the contract', () => {
     it('⛓ F4: a half\'s ops are the editor\'s, and every op the lab\'s feature tools build is some half\'s', () => {
         const claimed = new Set(Object.values(MAZE_FEATURE_REALISATIONS).flatMap((h) => h.ops));
         expect([...claimed].filter((op) => !EDIT_OPS.includes(op))).toEqual([]);
-        expect([...claimed].sort()).toEqual([...MAZE_LAB_FEATURE_TOOLS.FEATURE_OPS, ...MAZE_STRIKE_FEATURES.STRIKE_OPS, ...MAZE_MECHANISMS.MECHANISM_OPS, ...MAZE_HAZARD_FEATURES.HAZARD_OPS, ...MAZE_RULE_LOCKS.RULE_LOCK_OPS].sort());
+        expect([...claimed].sort()).toEqual([...MAZE_LAB_FEATURE_TOOLS.FEATURE_OPS, ...MAZE_STRIKE_FEATURES.STRIKE_OPS, ...MAZE_MECHANISMS.MECHANISM_OPS, ...MAZE_HAZARD_FEATURES.HAZARD_OPS, ...MAZE_RULE_LOCKS.RULE_LOCK_OPS, ...MOVING_HAZARD_OPS].sort());
     });
 
     it('a primitive that does not resolve is refused by name (mutation)', () => {
