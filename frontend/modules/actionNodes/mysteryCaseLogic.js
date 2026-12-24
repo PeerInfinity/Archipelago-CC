@@ -337,12 +337,19 @@ export function caseTravelOf(visits) {
 /** An exit in one shape (ids as strings; `label` only when given), for `caseTravelOf` and `checkCaseTravel`. */
 const exitOf = (x) => ({ from: String(x.from), to: String(x.to), cost: x.cost, ...(x.label !== undefined ? { label: x.label } : {}) });
 
+/** One parent region and no way out of it: `regions` has one entry and `travel.exits` is an empty list. */
+export function isOneParentRegion(graph) {
+    return Object.keys(graph?.regions ?? {}).length === 1 && Array.isArray(graph.travel?.exits) && graph.travel.exits.length === 0;
+}
+
 /**
  * AN-REGIONS-1 / AN-EXITS-1: hold a typed graph to its export's regions (`caseTravelOf`, given as `travel`). Null with
  * a graph that declares no regions: nothing to hold. Refused by name (`TRAVEL_MISMATCH`), each naming the field: the
  * graph has regions the export does not (or the reverse), another region set or name, another start, other exits
  * (compared IN ORDER, costs and labels included: the order is part of the path's tie chain), or a node in another
  * region than its visit.
+ * One exception (⚖ the maintainer 2026-12-23): an export without travel and a graph whose nodes are all in ONE parent
+ * region with no exits. The region then only names the place; it adds no move and no price the case does not have.
  * @param {object} graph
  * @param {ReturnType<typeof caseTravelOf>} travel
  */
@@ -351,6 +358,7 @@ export function checkCaseTravel(graph, travel) {
     const where = `graph '${graph.graph_id}' (case '${graph.mystery?.case}')`;
     const has = graph.regions !== undefined || graph.travel !== undefined;
     if (!travel && !has) return;
+    if (!travel && isOneParentRegion(graph)) return;
     const bad = (field, mine, theirs) => {
         throw new MysteryCaseError(R.TRAVEL_MISMATCH, `${where}: ${field} is ${JSON.stringify(mine)}; the export's is ${JSON.stringify(theirs)}`);
     };

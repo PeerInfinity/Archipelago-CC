@@ -122,6 +122,8 @@
     }
   },
   "resources": {},
+  "regions": { "eastmere": { "name": "Eastmere" } },
+  "travel": { "start": "eastmere", "exits": [] },
   "boons": {
     "paper-booth": {
       "name": "The projection booth",
@@ -271,7 +273,8 @@
           "afternoon"
         ]
       ],
-      "src": "case"
+      "src": "case",
+      "region": "eastmere"
     },
     "roof": {
       "name": "Go up on the roof and look at the hatch from outside",
@@ -283,7 +286,8 @@
           "afternoon"
         ]
       ],
-      "src": "case"
+      "src": "case",
+      "region": "eastmere"
     },
     "office": {
       "name": "Ask the night cleaner in the office about the spare card",
@@ -304,7 +308,8 @@
         "from": 0,
         "until": 1
       },
-      "src": "case"
+      "src": "case",
+      "region": "eastmere"
     },
     "taproom": {
       "name": "Ask the barman at the Tap Room",
@@ -321,7 +326,8 @@
           "office": 1
         }
       },
-      "src": "case"
+      "src": "case",
+      "region": "eastmere"
     },
     "gridlock": {
       "name": "Ask the receptionist at Gridlock",
@@ -338,7 +344,8 @@
           "office": 1
         }
       },
-      "src": "case"
+      "src": "case",
+      "region": "eastmere"
     },
     "watch": {
       "name": "Watch the basement door of 14 Weir Street from the bus shelter",
@@ -359,7 +366,8 @@
         "from": 0,
         "until": 0
       },
-      "src": "case"
+      "src": "case",
+      "region": "eastmere"
     },
     "foyer": {
       "name": "Look for the usher in the foyer",
@@ -380,7 +388,8 @@
         "from": 0,
         "until": 0
       },
-      "src": "case"
+      "src": "case",
+      "region": "eastmere"
     },
     "usher_desk": {
       "name": "Ask the usher at the box office where he has been today",
@@ -401,7 +410,8 @@
         "from": 1,
         "until": 4
       },
-      "src": "case"
+      "src": "case",
+      "region": "eastmere"
     },
     "flatmate_door": {
       "name": "Call on the usher's flatmate at 14 Weir Street",
@@ -422,7 +432,8 @@
         "from": 2,
         "until": 4
       },
-      "src": "case"
+      "src": "case",
+      "region": "eastmere"
     },
     "pitches": {
       "name": "Find the usher's flatmate at the Canal Road pitches, and tell him what his sister will text",
@@ -443,7 +454,8 @@
         "from": 0,
         "until": 1
       },
-      "src": "case"
+      "src": "case",
+      "region": "eastmere"
     },
     "basement": {
       "name": "Bring the manager to the basement of 14 Weir Street",
@@ -465,7 +477,8 @@
         "from": 2,
         "until": 4
       },
-      "src": "case"
+      "src": "case",
+      "region": "eastmere"
     }
   }
 }
