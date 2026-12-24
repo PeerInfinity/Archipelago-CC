@@ -4242,6 +4242,7 @@ export class LoopState {
     const substrate = this._lookupSubstrateId(regionName);
     if (!start || !substrate || this._lookupSubstrateId(start) !== substrate) return false;
     const support = substrateRegistry.get(substrate)?.loopSupport;
+    // A move is asked as 'move' and listed as 'regionMove', so it is never among them (pinned in levelBlocks.test.js).
     return support?.queueActions?.includes(kind) === true && support.samePlace?.(start, regionName) === true;
   }
 
