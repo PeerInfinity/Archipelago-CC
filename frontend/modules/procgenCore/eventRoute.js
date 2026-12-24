@@ -62,6 +62,20 @@ export function gameStateEventsOf(rules, playerId = '1') {
 }
 
 /**
+ * The names of every PLACE of a game-state event in one slot's `regions`: the events' own locations and their credits
+ * (`credit_of`, a second place of the same event). None of them is a place to walk to for its own sake, so the
+ * Playback Bot's queue and its offline twin (`scripts/procgen/routeOrders.js`) leave all of them out. For one row per
+ * EVENT, use `gameStateEventsOf`.
+ */
+export function gameStatePlaceNames(regions) {
+    const out = new Set();
+    for (const reg of Object.values(regions ?? {})) {
+        for (const loc of reg?.locations ?? []) if (loc?.event_kind === GAME_STATE_EVENT_KIND) out.add(loc.name);
+    }
+    return out;
+}
+
+/**
  * Could the hop `a → b` through `exit` pass through `event`'s obstacle at the event's own cost? A CANDIDATE only:
  * `hopCredits` decides whether the hop names it alone.
  */
