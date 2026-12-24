@@ -153,7 +153,7 @@ The NES screen is at the top of the panel. Under it are three sections you can f
   - A room can have up to 3,480 cells and be up to 64 cells wide or tall.
 - A door that needs an item the world does not have never opens, as in the JS view.
 - A Seedling room is drawn in the plain look: coloured squares with letters, not Seedling's pictures.
-- A world the ROM cannot hold shows the JS view instead, with one line naming the room and the feature. Examples: a room that is too big (over 3,480 cells), or a mechanism the ROM does not have yet, such as pulsers.
+- A world the ROM cannot hold shows the JS view instead, with one line that says why. Examples: a room that is too big (over 3,480 cells), more than three checks on one row of a room, a rule the NES game can't check, or a mechanism the ROM does not have yet, such as pulsers.
 - **Arrow traps** work as in the JS view: a step that would end in an armed trap's lane is refused. The lane's floor has red dots while the trap is armed and dark dots while it is silent, and a yellow bar marks the trap's own cell. A room with two groups of traps shows the JS view instead.
 - **Ropes and light poles** work as in the JS view: stand beside one, face it and use the item that strikes it. A rope is a plain square and a light pole a plain yellow square. Once cut or lit, its cells are drawn as floor and you can walk over them. If the world keeps it open, it is still open after you leave the room, after **Reset** and in the other view.
 - **A door that something elsewhere opens** is a red square until the AP state holds the event that opens it.
