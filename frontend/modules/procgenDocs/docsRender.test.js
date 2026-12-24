@@ -358,7 +358,8 @@ describe('⛓ the links the render emits', () => {
         //   491 → 493: recordings-exit-step1 (2026-12-23): maze.md's refused-entry paragraph and substrate-registry.md's `onStopped` → loop-recording.md § The Playback flow (2 doc)
         //   493 → 495: topdown-way-back (2026-12-23): architecture.md and substrate-registry.md → stepped-pipeline.md § Locks and ways back (2 doc)
         //   495 → 497: level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks (2 doc)
-        expect(checked).toBe(497);
+        //   497 → 498: visit-to-the-line1 (2026-12-23): loop-recording.md § The Record flow → § Level blocks (1 same-doc)
+        expect(checked).toBe(498);
     });
 
     it('tags each link with the kind that produced it', () => {
