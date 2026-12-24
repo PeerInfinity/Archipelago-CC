@@ -751,6 +751,11 @@
             "category": "Mana strip"
         },
         {
+            "id": "mana-strip-maze-steps",
+            "enabled": true,
+            "category": "Mana strip"
+        },
+        {
             "id": "mana-strip-new-loop-and-debt",
             "enabled": true,
             "category": "Mana strip"

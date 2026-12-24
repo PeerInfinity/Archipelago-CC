@@ -18,13 +18,20 @@ import { isMiniStack } from '../../../app/core/miniStacks.js';
 import { getPanelUi } from '../../../app/core/panelUiRegistry.js';
 import { transformLayoutConfigSizes } from '../../../utils/dataApplicator.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
+import discoveryStateSingleton from '../../discovery/singleton.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
+import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { INPUT_E, INPUT_N, INPUT_S, INPUT_W, getExitAt, step } from '../../mazeRoom/mazeRoomEngine.js';
 import { OMSI_TEST_MAZE_REGION, OMSI_TEST_PRESET_PATH, moveToRegion } from '../../omsiSubstrateWrapper/test-helpers.js';
+import { buildContext } from '../../tutorials/tutorialContext.js';
 import { withChildApp } from './panelOpenOnDemandTests.js';
 
 const CATEGORY = 'Mana strip';
 /** A world with no costs. */
 const PLAIN_PRESET_PATH = './presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+/** A maze without stored prices, whose steps cost mana in Loop mode only; NEXT is one open exit from its start. */
+const LOOP_MAZE_PRESET_PATH = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
+const [NEXT, LAST] = ['level_2', 'level_3__r0c4'];
 const TIMEOUT_MS = 20000;
 const POLL_MS = 50;
 /** One line of text with its padding: more is a strip that was not fitted. */
@@ -227,6 +234,72 @@ const quickLaunchSwitches = row(async (tc) => {
     tc.reportCondition('"All panels" does not list it', document.querySelector('.quick-launch-panel .ql-panel[data-component-type="manaPanel"]') === null);
 });
 
+const mazeSteps = row(async (tc) => {
+    const ctx = buildContext({ eventBus: tc.eventBus });
+    const p = () => getPanelInstance();
+    const L = () => loops('getLoopState');
+    try {
+        await ctx.setSetting(MAZE_VIEW_SETTING, 'js');
+        if (!await setLoopMode(tc, false) || !await loadWorld(tc, LOOP_MAZE_PRESET_PATH, false) || !await setLoopMode(tc, false)) return;
+        await gone(tc, 'steps are free with Loop mode off');
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
+        if (!await setLoopMode(tc, true)) return;
+        await shown(tc, 'Loop mode on');
+
+        // A Bot block out of the start, then a Manual block: the player's own steps are paid there.
+        await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
+        for (const [region, data] of tc.stateManager.getStaticData().regions) {
+            discoveryStateSingleton.discoverRegion(region);
+            for (const exit of data.exits ?? []) discoveryStateSingleton.discoverExit(region, exit.name);
+        }
+        const exitTo = (from, to) => tc.stateManager.getStaticData().regions.get(from)?.exits
+            ?.find((e) => (e.connected_region ?? e.connectedRegion) === to)?.name;
+        const home = centralRegistry.getPublicFunction('procgenPlayer', 'getResolvedStartRegion')?.();
+        L().clearQueue();
+        await tc.pollForCondition(() => gs().getCurrentRegion() === home && p()?.currentRegionId === home, 'the player at the start', TIMEOUT_MS, POLL_MS);
+        gs().updatePath(NEXT, exitTo(home, NEXT), home);
+        gs().updatePath(LAST, exitTo(NEXT, LAST), NEXT);
+        for (const [room, mode] of [[home, 'bot'], [NEXT, 'manual']]) L().setBlockMode(L().blockNameOf(room), 1, mode);
+        gs().maxMana = gs().currentMana = 5000; // no step here runs out
+        L().startProcessing();
+        const waits = await tc.pollForCondition(() => L().livePlayRegion() === NEXT && p()?.currentRegionId === NEXT && Boolean(p().state)
+            && p().externalInventory !== null, 'the Manual block to wait for the player', 40000, POLL_MS);
+        tc.reportCondition('the Manual block waits for the player', waits);
+        if (!waits) return;
+
+        const root = p().rootElement;
+        root.focus();
+        await nextFrames();
+        const ui = getPanelUi(itemIn(window.goldenLayoutInstance, 'manaPanel').container);
+        const shownMana = () => Number(text('text').split('/')[0]);
+        const keys = { [INPUT_N]: 'ArrowUp', [INPUT_S]: 'ArrowDown', [INPUT_E]: 'ArrowRight', [INPUT_W]: 'ArrowLeft' };
+        for (let i = 1; i <= 3; i += 1) {
+            const { world, state, externalInventory } = p();
+            const input = Object.keys(keys).find((k) => {
+                const to = step(world, state, k, externalInventory)?.player_pos;
+                return to && (to.x !== state.player_pos.x || to.y !== state.player_pos.y) && !getExitAt(world, to.x, to.y);
+            });
+            const [mana, draws] = [gs().currentMana, ui.draws];
+            document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: keys[input], bubbles: true, cancelable: true }));
+            await nextFrames();
+            tc.reportCondition(`step ${i} is paid, and the line shows what is left (${mana.toFixed(1)} to ${text('text')})`,
+                gs().currentMana < mana && shownMana() === Math.floor(gs().currentMana));
+            tc.reportCondition(`step ${i}: the line was redrawn, at most twice (${ui.draws - draws})`, ui.draws > draws && ui.draws - draws <= 2);
+            tc.reportCondition(`step ${i}: the maze keeps its element and the focus`, p().rootElement === root && root.isConnected && document.activeElement === root);
+        }
+        L().clearQueue();
+        if (!await setLoopMode(tc, false)) return;
+        await nextFrames();
+        tc.assertEqual('Loop mode left: the line stays, grey (the prices made for Loop mode are there)', 'true, Loop mode off',
+            `${stripHeight() > 0}, ${text('loop')}`);
+    } finally {
+        L()?.clearQueue();
+        p()?._visualizer?.stop();
+        await ctx.restoreSettings();
+        ctx.dispose();
+    }
+});
+
 // ── in a second copy of the app ──────────────────────────────────────────
 
 const CHILD_QUERY = 'mode=default&reset=true&layoutPreset=default';
@@ -302,6 +375,9 @@ const TESTS = [
         + 'A page in the right column is not loaded again by any of it.', showsAndHides],
     ['mana-strip-keeps-the-focus', 'Mana strip: the keys stay with the maze',
         'Many mana changes redraw only the line; the maze keeps its element and the focus. A press on the strip or the gap under it is refused. The next key walks, and the line shows the price.', keepsTheFocus],
+    ['mana-strip-maze-steps', 'Mana strip: steps in a maze that cost mana in Loop mode only',
+        'The Seedling maze, which stores no prices. Loop mode off: no line. Loop mode on: the line; three key presses in a Manual block are paid, the line shows what is '
+        + 'left after each, and the maze keeps its element and the focus.', mazeSteps],
     ['mana-strip-new-loop-and-debt', 'Mana strip: a new loop, below zero, above the maximum',
         'A new loop: the next number, marked for 3 seconds. Below zero: a negative number and a red bar, and an empty bar in Loops. Above the maximum: a full bar.', newLoopAndDebt],
     ['mana-strip-quick-launch', 'Mana strip: its Quick Launch switch, locked and draggable',
