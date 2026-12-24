@@ -559,6 +559,9 @@ export function formatClock(model, units) {
     return `${String(Math.floor(day / 60)).padStart(2, '0')}:${String(day % 60).padStart(2, '0')}`;
 }
 
+/** A minimum not met: "needs Strength 2 (has 1)"; of something a mystery keeps back (`toldModelOf`), its kind alone. */
+const needText = ({ name, held }, n, has) => (held ? `needs ${name}` : `needs ${name} ${n} (has ${has})`);
+
 /**
  * Why node `i` cannot be performed from `state`, or null when it can.
  * @returns {null | {code: string, text: string, short?: number}}
@@ -579,12 +582,12 @@ export function whyNot(model, state, i, { costs, ignoreMana = false } = {}) {
     }
     for (const [s, n] of node.reqStats) {
         if (state.stats[s] < n) {
-            return { code: 'stat', text: `needs ${model.graph.stats[model.statIds[s]].name} ${n} (has ${state.stats[s]})` };
+            return { code: 'stat', text: needText(model.graph.stats[model.statIds[s]], n, state.stats[s]) };
         }
     }
     for (const [r, n] of node.reqRes) {
         if (state.resources[r] < n) {
-            return { code: 'resource', text: `needs ${model.graph.resources[model.resourceIds[r]].name} ${n} (has ${state.resources[r]})` };
+            return { code: 'resource', text: needText(model.graph.resources[model.resourceIds[r]], n, state.resources[r]) };
         }
     }
     for (const [r, n] of node.addRes) {
