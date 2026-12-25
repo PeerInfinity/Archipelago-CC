@@ -854,6 +854,7 @@
 .saved-queue-close { margin-left: auto; }
 
 .saved-queue-list { margin: 6px 10px 10px; border: 1px solid #555; border-radius: 4px; background: #222; }
+.saved-queue-line > label { min-width: 0; max-width: 100%; }
 .saved-queue-exit { max-width: 100%; font-size: 12px; }
 .saved-queue-row { display: flex; align-items: center; padding: 4px 0; border-top: 1px solid #383838; }
 .saved-queue-row.in-plan { background: #26384a; }
