@@ -246,6 +246,7 @@ const SHARED_NAMES_WORLD = './presets/procgen_maze/AP_3/AP_3_rules.json';
  */
 export async function testExitPanelSharedExitNames(tc) {
   const ctx = buildContext({ eventBus: tc.eventBus });
+  const before = ctx.rulesSource();
   const gameState = getGameStateSingleton();
   const loopOn = () => centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.() === true;
   const restore = [];
@@ -300,6 +301,9 @@ export async function testExitPanelSharedExitNames(tc) {
   } finally {
     for (const put of restore) put();
     await ctx.restoreSettings();
+    if (typeof before === 'string' && before.startsWith('./presets/')) {
+      try { await ctx.loadRulesPath(before); } catch (e) { tc.log(`could not reload ${before}: ${e.message}`); }
+    }
     ctx.dispose();
   }
   return tc.getOverallResult();
