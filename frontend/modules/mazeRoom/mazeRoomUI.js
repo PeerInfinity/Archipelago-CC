@@ -9,7 +9,6 @@ import {
     createState,
     getItem,
     detectStepEvents,
-    extractPathsAndObstacles,
     isExit,
     armedTraps,
     sharedWorldCrossing,
@@ -21,6 +20,7 @@ import {
     DEFAULT_ITEMS, DEFAULT_OBSTACLES, isObstacleCleared,
 } from '../shared/procgen/library.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
+import { keptExtraction } from './mazeKeptSearch.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
@@ -51,6 +51,8 @@ import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js'
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
 import { getSavedQueues } from '../loops/savedQueueStore.js';
+import { arrivalKeyOf } from '../loops/blockIdentity.js';
+import { mazeActionSign, mazeActionTitle } from './mazeLoopQueue.js';
 import { hashRulesData } from '../shared/rulesHash.js';
 import { ACTION_QUEUE_FORMAT, ActionQueue, ActionState } from '../shared/actionQueue/index.js';
 import {
@@ -291,6 +293,7 @@ export class MazeRoomUI {
          * and never assigned before T4.
          */
         this.arrivedFromExitId = null;
+        this._unknownWayIn = null; // `_arrivalKey`
         this.arrivalDoorId = null;
         /** ⛓ tile-arrival-fix: the cell this visit's arrival put the player on (the game's tile, or the exit back / the
          *  sub-region's entrance); the hazard teleport's target. */
@@ -486,7 +489,7 @@ export class MazeRoomUI {
         this._replayTickMs = 200;
         /** The item a replay took last: a step it could open waits for it (`_replayWaits`). */
         this._itemUnderWay = new ItemUnderWay();
-        // The entries of the replay the LOOPS module started (a Playback block, a custom-queue entry): its crossings are
+        // The entries of the replay the LOOPS module started (a Playback block): its crossings are
         // not hand play, so they do not ask the loop-mode gate. Emptied whenever a replay stops, however it stops.
         this._loopsReplayEntries = new WeakSet();
 
@@ -1857,7 +1860,7 @@ export class MazeRoomUI {
      * is the first candidate so the caller never gets null.
      */
     _pickBestExit(candidates) {
-        const arrivedFrom = this.arrivedFromExitId ?? 'entrance';
+        const arrivedFrom = this._arrivalKey();
 
         // 1. Saved-queue winner: pick the exit with the lowest mana
         //    cost (entry - min) across all saved queues that left
@@ -2600,6 +2603,8 @@ export class MazeRoomUI {
         // shared world the exit back the ENTERED sub-region owns (hence `region`).
         const { arrival, spawnAt } = mazeSpawn(this.world, payload.arrivedFrom, payload?.region_id ?? null);
         this.arrivedFromExitId = payload?.arrivedFrom?.exit_id ?? null;
+        const { exit_id: exitUsed, source_region: sourceRegion, source_exit: found } = payload?.arrivedFrom ?? {};
+        this._unknownWayIn = exitUsed && sourceRegion && !found ? { sourceRegion, exitUsed } : null;
         this.arrivalDoorId = arrival?.exitId ?? null;
         // ⛓ A fresh entry into a shared level world with no arrival exit lands
         // on the ENTERED region's own entrance (the world's `entrance` is its
@@ -3348,7 +3353,7 @@ export class MazeRoomUI {
 
     /**
      * Append substrate-native actions to the maze queue and start the
-     * replay driver. Used by the loops customQueue action type. Fires
+     * replay driver. A Playback block of the loops module calls it. Fires
      * `opts.onComplete()` (best-effort) when the queue drains.
      * Returns true if a replay was started; false when actions is
      * empty or invalid.
@@ -4209,11 +4214,8 @@ export class MazeRoomUI {
     }
 
     /**
-     * One icon. The GLYPH table is the panel's (it is pixels, not words); the
-     * TOOLTIP WORDING comes from the registry's `describeAction` so the panel,
-     * `blockAnnotations` and any cross-substrate viewer say the same thing —
-     * the `×n` suffix for a folded entry is appended here, per that function's
-     * contract that the caller owns it.
+     * One icon: its sign and its words are those of a saved queue in the Loops
+     * panel (`mazeLoopQueue.js`).
      *
      * @param {object} entry - a frozen `snapshot()` entry (carries `status`)
      * @param {number} index
@@ -4232,28 +4234,9 @@ export class MazeRoomUI {
             + (isNext ? ' is-next' : '');
         el.dataset.index = String(index);
 
-        let glyph;
-        if (entry.actionType === ACTION_MOVE) {
-            glyph = { N: '↑', S: '↓', E: '→', W: '←' }[entry.actionId] ?? '?';
-        } else if (entry.actionType === ACTION_WAIT) {
-            glyph = '◌';
-        } else if (entry.actionType === ACTION_LOCATION_CHECK) {
-            glyph = '✓';
-        } else if (entry.actionType === ACTION_TURN) {
-            glyph = { N: '⇡', S: '⇣', E: '⇢', W: '⇠' }[entry.actionId] ?? '?';
-        } else if (entry.actionType === ACTION_USE) {
-            glyph = '⚔';
-        } else if (entry.actionType === ACTION_CROSS) {
-            glyph = '⇥';
-        } else {
-            glyph = '?';
-        }
-        const loops = Number.isInteger(entry.loops) ? entry.loops : 1;
-        const described = substrateRegistryEntry.describeAction?.(entry) ?? entry.actionType;
-        const tooltip = loops > 1 ? `${described} ×${loops}` : described;
-        el.textContent = glyph;
+        el.textContent = mazeActionSign(entry);
         const suffix = isFailed ? ', refused' : (isDone ? ', done' : '');
-        el.title = `${tooltip} (#${index}${suffix})`
+        el.title = `${mazeActionTitle(entry)} (#${index}${suffix})`
             + (isFailed && entry.status?.error ? ` — ${entry.status.error}` : '');
 
         if (!isDone && !readOnly) {
@@ -4368,7 +4351,7 @@ export class MazeRoomUI {
     }
 
     _computeRulesReadout() {
-        const extracted = extractPathsAndObstacles(this.world);
+        const extracted = keptExtraction(this.world);
         const compiled = compileRegion(extracted, {
             obstacleLib: this.world.obstacleLib ?? DEFAULT_OBSTACLES,
         });
@@ -5340,6 +5323,15 @@ export class MazeRoomUI {
         return loopState?.blockNameOf?.(region) ?? region;
     }
 
+    /**
+     * The entrance the recordings from here are saved under. Loops names it (`arrivalKeyOf`), and knows an exit by both of
+     * its names; a move that came under the one the room left does not know (`<region>__<id>`) is asked about there.
+     */
+    _arrivalKey() {
+        if (!this._unknownWayIn) return this.arrivedFromExitId ?? 'entrance';
+        return arrivalKeyOf(this._unknownWayIn, centralRegistry.getPublicFunction?.('procgenPlayer', 'getWarehouse')?.() ?? null);
+    }
+
     _lookupSavedQueueByRecordedAt(recordedAt) {
         if (!this._cachedRulesData || !this.currentRegionId) return null;
         const rulesHash = hashRulesData(this._cachedRulesData);
@@ -5488,7 +5480,7 @@ export class MazeRoomUI {
         if (!this._cachedRulesData || !this.currentRegionId) return [];
         const rulesHash = hashRulesData(this._cachedRulesData);
         if (!rulesHash) return [];
-        const arrivalExitId = this.arrivedFromExitId ?? 'entrance';
+        const arrivalExitId = this._arrivalKey();
         const queues = getSavedQueues(rulesHash, this._blockName(), 'maze')
             .filter((q) => q.arrivalExitId === arrivalExitId)
             .filter((q) => q.departureExitId);

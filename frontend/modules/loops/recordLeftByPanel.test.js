@@ -167,12 +167,13 @@ describe('a maze on Record', () => {
           expect(w.panel._takeLastRecording()).toBeNull();
         });
       }
-      it(`the door, ${exit}: as ever, and nothing told`, async () => {
+      it(`the door, ${exit}: saved, plays from now on, and nothing told`, async () => {
         await recordA({ leftover });
         w.press(DOOR[to], 2);
         expect(w.gs.getCurrentRegion()).toBe(to);
-        expect(w.saved('A')).toEqual(wanted ? [[2, 'A -> B']] : []);
-        expect(w.loops.getBlockMode('A', 1)).toBe(wanted ? 'playback' : 'record');
+        expect(w.saved('A')).toEqual([[2, `A -> ${to}`]]); // ⚖ the maintainer 2026-12-25, 26868368
+        expect(w.loops.hasBoundRecording('A', 1)).toBe(true);
+        expect(w.loops.getBlockMode('A', 1)).toBe('playback');
         expect(w.message()).toEqual([]);
         expect(w.loops._offQueue !== null).toBe(!wanted);
       });
@@ -430,6 +431,8 @@ describe('the sentence', () => {
     expect(shown()).toBeNull();
     skips('C');
     expect(shown()).toBe(skip); // the first is over
+    subs['loopState:queueLeftPlan']({ actualRegion: 'C', expectedRegion: 'B', reason: 'recordingLeft', goesOnIn: 'C' });
+    expect(shown()).toBe('The queue skipped to C: the recording left by another exit.');
   });
 
   it("the room's name is the block header's: a second visit says so, an undiscovered region is not named", () => {

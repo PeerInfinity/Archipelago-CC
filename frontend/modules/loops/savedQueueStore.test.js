@@ -2,9 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { convertPerformedActionsToQueue } from '../jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js';
 import {
-    SAVED_QUEUE_PER_REGION_LIMIT,
     getSavedQueues,
     getSavedQueueByTag,
+    getSavedQueuesFrom,
+    deleteSavedQueue,
     saveQueue,
     clearForRegion,
     hasPlayableRecording,
@@ -33,6 +34,10 @@ function makeQueue(overrides = {}) {
     };
 }
 
+const move = (dir, loops = 1) => ({ actionType: 'move', actionId: dir, substrate: 'maze', loops });
+/** The ids in the maze bucket, in the order of recording. */
+const ids = () => getSavedQueues(RULES_HASH, 'region_0_0', 'maze').map((q) => q.recordedAt);
+
 beforeEach(() => {
     _testOnly_clearAll();
 });
@@ -44,7 +49,7 @@ describe('savedQueueStore', () => {
 
     it('saves a new queue and returns it from getSavedQueues', () => {
         const status = saveQueue(RULES_HASH, makeQueue());
-        expect(status).toBe('saved');
+        expect(status.result).toBe('saved');
         const queues = getSavedQueues(RULES_HASH, 'region_0_0', 'maze');
         expect(queues).toHaveLength(1);
         expect(queues[0]).toMatchObject({
@@ -59,12 +64,14 @@ describe('savedQueueStore', () => {
         expect(typeof queues[0].recordedAt).toBe('number');
     });
 
-    it('returns "duplicate" for a byte-identical re-record (same tag, departure, actions)', () => {
-        saveQueue(RULES_HASH, makeQueue());
-        const status = saveQueue(RULES_HASH, makeQueue({ manaMin: 1 }));
-        // Mana fields differ but tag/departure/actions match.
-        expect(status).toBe('duplicate');
-        expect(getSavedQueues(RULES_HASH, 'region_0_0', 'maze')).toHaveLength(1);
+    it('the same actions again, from the same entrance to the same exit: the same queue, with the new numbers', () => {
+        const first = saveQueue(RULES_HASH, makeQueue({ recordedAt: 1000 }));
+        saveQueue(RULES_HASH, makeQueue({ actions: [move('W')], recordedAt: 2000 }));
+        // On another visit of the plan, and under the exit's other name: still the same queue.
+        const again = saveQueue(RULES_HASH, makeQueue({ manaMin: 1, ordinal: 3, departureExitId: 'region_0_0__east', recordedAt: 3000 }));
+        expect([first.result, again.result, again.entry.manaMin]).toEqual(['saved', 'updated', 1]);
+        expect(ids()).toEqual([2000, 1000]); // its id stays, and it is the newest now
+        expect(getSavedQueueByTag(RULES_HASH, 'region_0_0', 'maze', 'entrance')).toMatchObject({ recordedAt: 1000, manaMin: 1 });
     });
 
     it('treats different arrival exits as distinct queues (distinct tags)', () => {
@@ -73,67 +80,70 @@ describe('savedQueueStore', () => {
         expect(getSavedQueues(RULES_HASH, 'region_0_0', 'maze')).toHaveLength(2);
     });
 
-    it('treats different ordinals (same arrival) as distinct queues (distinct tags)', () => {
-        saveQueue(RULES_HASH, makeQueue({ arrivalExitId: 'entrance', ordinal: 0 }));
-        saveQueue(RULES_HASH, makeQueue({ arrivalExitId: 'entrance', ordinal: 1 }));
-        expect(getSavedQueues(RULES_HASH, 'region_0_0', 'maze')).toHaveLength(2);
+    it('another recording never replaces one: other actions or another exit is another queue, without a cap', () => {
+        const [N, E] = [makeQueue({ departureExitId: 'north' }), makeQueue({ departureExitId: 'east' })];
+        expect([N, E].map((q) => saveQueue(RULES_HASH, q).result)).toEqual(['saved', 'saved']);
+        for (let n = 1; n <= 30; n += 1) saveQueue(RULES_HASH, makeQueue({ actions: [move('E', n + 1)] }));
+        expect(ids()).toHaveLength(32);
     });
 
-    it('REPLACES the same-tag entry on re-record (different departure)', () => {
-        saveQueue(RULES_HASH, makeQueue({ departureExitId: 'east', recordedAt: 1000 }));
-        const status = saveQueue(RULES_HASH, makeQueue({ departureExitId: 'north', recordedAt: 2000 }));
-        expect(status).toBe('saved');
-        const queues = getSavedQueues(RULES_HASH, 'region_0_0', 'maze');
-        // Same tag (entrance, ordinal 0) → the second recording replaced the first.
-        expect(queues).toHaveLength(1);
-        expect(queues[0].departureExitId).toBe('north');
+    it('recordings of one millisecond have their own ids', () => {
+        for (const dir of 'NESW') saveQueue(RULES_HASH, makeQueue({ actions: [move(dir)], recordedAt: 1000 }));
+        expect(new Set(ids()).size).toBe(4);
     });
 
-    it('REPLACES the same-tag entry on re-record (different actions)', () => {
-        saveQueue(RULES_HASH, makeQueue({ actions: [{ actionType: 'move', actionId: 'E', substrate: 'maze', loops: 1 }] }));
-        const status = saveQueue(RULES_HASH, makeQueue({
-            actions: [{ actionType: 'move', actionId: 'E', substrate: 'maze', loops: 1 }, { actionType: 'move', actionId: 'W', substrate: 'maze', loops: 1 }],
-        }));
-        expect(status).toBe('saved');
-        const queues = getSavedQueues(RULES_HASH, 'region_0_0', 'maze');
-        expect(queues).toHaveLength(1);
-        expect(queues[0].actions).toHaveLength(2);
+    it('getSavedQueuesFrom: what can be played from one entrance, the newest first', () => {
+        saveQueue(RULES_HASH, makeQueue({ actions: [move('N')] }));
+        saveQueue(RULES_HASH, makeQueue({ actions: [move('S')], arrivalExitId: 'south' }));
+        saveQueue(RULES_HASH, makeQueue({ actions: [], arrivalExitId: 'entrance' }));
+        saveQueue(RULES_HASH, makeQueue({ actions: [move('E')] }));
+        const from = (entrance) => getSavedQueuesFrom(RULES_HASH, 'region_0_0', 'maze', entrance).map((q) => q.actions[0].actionId).join('');
+        expect([from('entrance'), from('south'), from('north')]).toEqual(['EN', 'S', '']);
     });
 
-    it('getSavedQueueByTag returns the matching entry or null', () => {
-        saveQueue(RULES_HASH, makeQueue({ arrivalExitId: 'entrance', ordinal: 0, departureExitId: 'east' }));
-        saveQueue(RULES_HASH, makeQueue({ arrivalExitId: 'south', ordinal: 0, departureExitId: 'north' }));
-        expect(getSavedQueueByTag(RULES_HASH, 'region_0_0', 'maze', 'entrance', 0))
-            .toMatchObject({ arrivalExitId: 'entrance', departureExitId: 'east' });
-        expect(getSavedQueueByTag(RULES_HASH, 'region_0_0', 'maze', 'south', 0))
-            .toMatchObject({ arrivalExitId: 'south', departureExitId: 'north' });
-        // No such tag → null.
-        expect(getSavedQueueByTag(RULES_HASH, 'region_0_0', 'maze', 'entrance', 1)).toBeNull();
-        expect(getSavedQueueByTag(RULES_HASH, 'nope', 'maze', 'entrance', 0)).toBeNull();
+    it('getSavedQueueByTag: the newest queue from the entrance on any visit; without actions, the result of its own visit', () => {
+        saveQueue(RULES_HASH, makeQueue({ departureExitId: 'east' }));
+        saveQueue(RULES_HASH, makeQueue({ departureExitId: 'north' }));
+        const found = (entrance, ordinal) => getSavedQueueByTag(RULES_HASH, 'region_0_0', 'maze', entrance, ordinal)?.departureExitId ?? null;
+        expect([found('entrance', 0), found('entrance', 1), found('entrance'), found('south', 0)]).toEqual(['north', 'north', 'north', null]);
+        const result = { actions: [], summary: { durationSeconds: 4 }, arrivalExitId: 'west' };
+        saveQueue(RULES_HASH, makeQueue({ ...result, ordinal: 0, departureExitId: 'a' }));
+        saveQueue(RULES_HASH, makeQueue({ ...result, ordinal: 1, departureExitId: 'b' }));
+        expect([found('west'), found('west', 1), found('west', 2)]).toEqual(['a', 'b', null]);
     });
 
-    it('getSavedQueueByTag defaults ordinal to 0 and reads legacy (ordinal-less) entries', () => {
-        // Legacy entry saved without an ordinal reads back at ordinal 0.
-        saveQueue(RULES_HASH, makeQueue({ arrivalExitId: 'entrance' }));
-        expect(getSavedQueueByTag(RULES_HASH, 'region_0_0', 'maze', 'entrance'))
-            .toMatchObject({ arrivalExitId: 'entrance' });
+    it('deleteSavedQueue takes out one entry, also from the storage', () => {
+        for (const dir of 'NES') saveQueue(RULES_HASH, makeQueue({ actions: [move(dir)] }));
+        const [, middle] = ids();
+        expect(deleteSavedQueue(RULES_HASH, 'region_0_0', 'maze', middle)).toBe(true);
+        expect(deleteSavedQueue(RULES_HASH, 'region_0_0', 'maze', middle)).toBe(false);
+        expect(ids()).toHaveLength(2);
+        expect(ids()).not.toContain(middle);
     });
 
-    it('FIFO-evicts the oldest entry when saving beyond the cap (distinct tags)', () => {
-        // Save (cap + 2) distinct-tag queues; verify the bucket holds only
-        // the cap, and the oldest two were dropped. Vary ordinal so each is
-        // a distinct recording tag (varying departure would replace).
-        for (let i = 0; i < SAVED_QUEUE_PER_REGION_LIMIT + 2; i++) {
-            saveQueue(RULES_HASH, makeQueue({
-                ordinal: i,
-                recordedAt: 1000 + i, // explicit timestamps so eviction is deterministic
-            }));
+    it('says so when the browser refuses to store it, and keeps it until the reload', () => {
+        const was = globalThis.localStorage;
+        let full = true;
+        const raw = new Map();
+        globalThis.localStorage = {
+            getItem: (k) => raw.get(k) ?? null, removeItem: (k) => raw.delete(k),
+            setItem: (k, v) => { if (full) throw new Error('QuotaExceededError'); raw.set(k, v); },
+        };
+        try {
+            _testOnly_resetCache();
+            expect(saveQueue(RULES_HASH, makeQueue()).stored).toBe(false);
+            expect(ids()).toHaveLength(1);
+            full = false; // room again: the next save writes both
+            expect(saveQueue(RULES_HASH, makeQueue({ actions: [move('N')] })).stored).toBe(true);
+            _testOnly_resetCache();
+            expect(ids()).toHaveLength(2);
+            deleteSavedQueue(RULES_HASH, 'region_0_0', 'maze', ids()[0]);
+            _testOnly_resetCache();
+            expect(ids()).toHaveLength(1);
+        } finally {
+            if (was === undefined) delete globalThis.localStorage; else globalThis.localStorage = was;
+            _testOnly_clearAll();
         }
-        const queues = getSavedQueues(RULES_HASH, 'region_0_0', 'maze');
-        expect(queues).toHaveLength(SAVED_QUEUE_PER_REGION_LIMIT);
-        // First two are gone; oldest remaining is ordinal 2.
-        expect(queues[0].ordinal).toBe(2);
-        expect(queues[queues.length - 1].ordinal).toBe(SAVED_QUEUE_PER_REGION_LIMIT + 1);
     });
 
     it('returns defensive copies — caller mutations do not affect the store', () => {
@@ -166,10 +176,10 @@ describe('savedQueueStore', () => {
     });
 
     it('returns "invalid" for malformed inputs', () => {
-        expect(saveQueue(null, makeQueue())).toBe('invalid');
-        expect(saveQueue(RULES_HASH, null)).toBe('invalid');
-        expect(saveQueue(RULES_HASH, { ...makeQueue(), actions: 'oops' })).toBe('invalid');
-        expect(saveQueue(RULES_HASH, { ...makeQueue(), regionName: '' })).toBe('invalid');
+        expect(saveQueue(null, makeQueue()).result).toBe('invalid');
+        expect(saveQueue(RULES_HASH, null).result).toBe('invalid');
+        expect(saveQueue(RULES_HASH, { ...makeQueue(), actions: 'oops' }).result).toBe('invalid');
+        expect(saveQueue(RULES_HASH, { ...makeQueue(), regionName: '' }).result).toBe('invalid');
     });
 
     it('saved entries get a synthesized name when none provided', () => {
@@ -214,16 +224,13 @@ describe('savedQueueStore — the M4 universal envelope', () => {
         expect(q.annotations).toEqual({ items: {}, xp: { net: 5 } });
     });
 
-    it('changed annotations are NOT a duplicate, even with identical actions', () => {
-        // The coarse case: actions are [] and departure null on every
-        // re-record, so annotations are the only thing that can differ. If
-        // the duplicate check ignored them the stale economy would stick.
-        expect(saveQueue(RULES_HASH, makeAnnotationsOnly())).toBe('saved');
-        expect(saveQueue(RULES_HASH, makeAnnotationsOnly())).toBe('duplicate');
+    it('annotations without actions: one entry per visit, the last one', () => {
+        expect(saveQueue(RULES_HASH, makeAnnotationsOnly()).result).toBe('saved');
+        expect(saveQueue(RULES_HASH, makeAnnotationsOnly()).result).toBe('saved');
         const changed = makeAnnotationsOnly({
             annotations: { items: { 'text_adventure/Lamp': { net: 4, min: -1 } }, xp: { net: 20 } },
         });
-        expect(saveQueue(RULES_HASH, changed)).toBe('saved');
+        expect(saveQueue(RULES_HASH, changed).result).toBe('saved');
 
         // Replace-on-tag: still exactly one entry, carrying the new economy.
         const bucket = getSavedQueues(RULES_HASH, 'region_0_0', 'text_adventure');
@@ -266,19 +273,14 @@ describe('savedQueueStore — the M5 summary envelope', () => {
         expect(hasSummaryRecording(makeSummary({ summary: [] }))).toBe(false);
     });
 
-    it('a changed summary is NOT a duplicate, even with identical actions and annotations', () => {
-        // The same trap as annotations (M4): a summary entry always agrees on
-        // `actions: []`, so if the duplicate check ignored `summary` a
-        // re-record that took a different amount of time — the very thing
-        // Playback prices off — would be discarded and the stale duration
-        // would survive forever.
-        expect(saveQueue(RULES_HASH, makeSummary())).toBe('saved');
-        expect(saveQueue(RULES_HASH, makeSummary())).toBe('duplicate');
+    it('a summary: one entry per visit, the last one', () => {
+        expect(saveQueue(RULES_HASH, makeSummary()).result).toBe('saved');
+        expect(saveQueue(RULES_HASH, makeSummary()).result).toBe('saved');
 
         const slower = makeSummary({
             summary: { durationSeconds: 9, checks: ['Coin 1'], costedActions: [] },
         });
-        expect(saveQueue(RULES_HASH, slower)).toBe('saved');
+        expect(saveQueue(RULES_HASH, slower).result).toBe('saved');
 
         // Replace-on-tag: still exactly one entry, carrying the new duration.
         const bucket = getSavedQueues(RULES_HASH, 'region_2_2', 'runner');
@@ -309,30 +311,30 @@ describe('actionQueue-vocabulary recordings (format slice Q-a)', () => {
         itemsPickedUp: [],
     });
 
-    it('a re-record of an unchanged jta visit reads "duplicate"', () => {
-        expect(saveQueue(RULES_HASH, jtaQueue())).toBe('saved');
-        expect(saveQueue(RULES_HASH, jtaQueue())).toBe('duplicate');
+    it('a re-record of an unchanged jta visit updates it', () => {
+        expect(saveQueue(RULES_HASH, jtaQueue()).result).toBe('saved');
+        expect(saveQueue(RULES_HASH, jtaQueue()).result).toBe('updated');
     });
 
     it('a CHANGED jta visit still reads "saved"', () => {
-        expect(saveQueue(RULES_HASH, jtaQueue())).toBe('saved');
+        expect(saveQueue(RULES_HASH, jtaQueue()).result).toBe('saved');
         const changed = jtaQueue();
         changed.actions = convertPerformedActionsToQueue([
             { type: 'task', name: 'Chop Wood', task_id: 12, reps: 6 },
         ]);
-        expect(saveQueue(RULES_HASH, changed)).toBe('saved');
+        expect(saveQueue(RULES_HASH, changed).result).toBe('saved');
     });
 
     it('REFUSES a malformed actionQueue recording as invalid (A6)', () => {
         const bad = jtaQueue();
         bad.actions = [{ actionType: 'clickTask', actionId: 1, loops: 1 }, { actionType: 'clickTask', loops: 1.5 }];
-        expect(saveQueue(RULES_HASH, bad)).toBe('invalid');
+        expect(saveQueue(RULES_HASH, bad).result).toBe('invalid');
         expect(getSavedQueues(RULES_HASH, 'region_1_0', 'jta')).toEqual([]);
     });
 
     it('leaves a recording in ANOTHER vocabulary alone', () => {
         // The maze's native shape has no `actionType` — not this gate's business.
-        expect(saveQueue(RULES_HASH, makeQueue())).toBe('saved');
+        expect(saveQueue(RULES_HASH, makeQueue()).result).toBe('saved');
     });
 
     it('accepts a legacy entry that still carries entryId and label', () => {
@@ -341,7 +343,7 @@ describe('actionQueue-vocabulary recordings (format slice Q-a)', () => {
             entryId: 'aq_1700000000000_3', actionType: 'useItem', actionId: 7,
             label: 'Food', loops: 2, disabled: false,
         }];
-        expect(saveQueue(RULES_HASH, legacy)).toBe('saved');
+        expect(saveQueue(RULES_HASH, legacy).result).toBe('saved');
     });
 });
 

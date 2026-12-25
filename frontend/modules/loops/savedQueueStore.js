@@ -7,17 +7,14 @@
  * region to leaving it through an exit, plus mana-tracking metadata
  * (entry / exit / min-during-visit).
  *
- * As of M2 (Record mode), a saved queue carries a persistent RECORDING
- * TAG `(region, arrivalExitId, ordinal)` — see blockIdentity.js. The
- * region is implicit in the bucket key; the entry stores `arrivalExitId`
- * and `ordinal`. Re-recording a block REPLACES the entry with the
- * matching tag (never appends a second same-tag entry); entries with
- * OTHER tags are retained as FIFO history (fodder for the future
- * chooser). A byte-identical re-record (same tag + same departure +
- * same actions) is a no-op ('duplicate').
+ * An entry WITH actions is kept until it is deleted (⚖ the maintainer 2026-12-25, ef119637, 619abbdd; it supersedes
+ * "the newest replaces it", bf71e608): the same actions from the same entrance to the same exit are the same queue, and
+ * recording them again only updates its numbers. Without a cap.
  *
- * Per-region capacity is capped (FIFO eviction by recordedAt) across
- * distinct tags. The cap is a named constant so it retunes in one place.
+ * An entry WITHOUT actions (a summary, or annotations alone) is the one result of its RECORDING TAG
+ * `(region, arrivalExitId, ordinal)` (blockIdentity.js): a new one replaces it.
+ *
+ * A bucket's order is the order of recording, the newest last.
  *
  * Storage: a single localStorage key holding a flat map keyed by
  * `${rulesHash}|${substrate}|${region}` → SavedQueue[].
@@ -30,7 +27,8 @@
  *     ordinal,            // number — Nth block sharing (region, arrival);
  *                         //   part of the recording tag. Legacy entries
  *                         //   without one read as 0.
- *     departureExitId,    // string or null if the visit didn't exit
+ *     departureExitId,    // string or null if the visit didn't exit: the substrate's id of the exit
+ *     leftBy,             // the exit's name in the move that ended the visit, as a queue entry has it; null/absent without one
  *     actions,            // substrate-native action array; EMPTY for a
  *                         //   coarse substrate's annotations-only entry
  *                         //   and for a SUMMARY entry (M5)
@@ -45,16 +43,15 @@
  *     manaMin,            // number — lowest currentMana reached during visit
  *     locationsChecked,   // string[] of AP location names checked
  *     itemsPickedUp,      // string[] of item ids gained
- *     recordedAt,         // ms timestamp; FIFO eviction key
+ *     recordedAt,         // the entry's id: ms timestamp of its first recording, unique in its bucket, never changed
  *     name,               // synthesized 'auto: <arrival>→<departure>'
  *   }
  */
 
 import { validateEntry } from '../shared/actionQueue/actionTypes.js';
+import { exitKeyOf } from './blockIdentity.js';
 
 const STORAGE_KEY = 'loops:savedQueues:v1';
-
-export const SAVED_QUEUE_PER_REGION_LIMIT = 10;
 
 // In-memory mirror of the persisted map, loaded on first access.
 // Shape: Map<bucketKey, SavedQueue[]>.
@@ -125,16 +122,16 @@ function isLegacyMazeRecording(entry) {
         && typeof first.actionType !== 'string';
 }
 
+/** @returns {boolean} false when the browser refused it (its storage is full): the memory copy lives until the reload. */
 function persistCache() {
-    if (typeof localStorage === 'undefined') return;
-    if (!_cache) return;
+    if (typeof localStorage === 'undefined' || !_cache) return true;
     try {
         const obj = {};
         for (const [k, v] of _cache.entries()) obj[k] = v;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+        return true;
     } catch (err) {
-        // QuotaExceeded or similar — drop silently. The in-memory
-        // copy is still valid for this session.
+        return false;
     }
 }
 
@@ -177,24 +174,11 @@ function sameTag(existing, candidate) {
         && (existing.ordinal ?? 0) === (candidate.ordinal ?? 0);
 }
 
-/**
- * Byte-identical recording — same tag AND same departure AND same actions
- * AND the same annotations AND the same summary. Annotations matter to the
- * comparison because a COARSE substrate's entry (M4 slice 4) is
- * ACTIONS-LESS: two successive coarse recordings of the same block always
- * agree on `actions: []` and a null departure, so without this a re-record
- * with a different economy would read as a duplicate and the stale
- * annotations would survive. The `summary` field (M5) is ACTIONS-LESS for
- * the same reason and needs the same treatment: a re-record of a summary
- * block that took a different amount of time — the thing Playback prices
- * off — must not read as a duplicate.
- */
-function isDuplicate(existing, candidate) {
-    return sameTag(existing, candidate)
-        && existing.departureExitId === candidate.departureExitId
-        && actionsEqual(existing.actions, candidate.actions)
-        && JSON.stringify(existing.annotations ?? null) === JSON.stringify(candidate.annotations ?? null)
-        && JSON.stringify(existing.summary ?? null) === JSON.stringify(candidate.summary ?? null);
+/** The same queue: the same actions from the same entrance to the same exit, whichever of the exit's two names it has. */
+function sameQueue(existing, candidate) {
+    return existing.arrivalExitId === candidate.arrivalExitId
+        && exitKeyOf(candidate.regionName, existing.departureExitId ?? null) === exitKeyOf(candidate.regionName, candidate.departureExitId ?? null)
+        && actionsEqual(existing.actions, candidate.actions);
 }
 
 /**
@@ -239,74 +223,69 @@ export function getSavedQueues(rulesHash, regionName, substrate) {
     return bucket ? bucket.slice() : [];
 }
 
+/** The queues that can be played from one entrance, the newest first (copies). */
+export function getSavedQueuesFrom(rulesHash, regionName, substrate, arrivalExitId) {
+    return getSavedQueues(rulesHash, regionName, substrate)
+        .filter((e) => e.arrivalExitId === arrivalExitId && hasPlayableRecording(e))
+        .map((e) => ({ ...e }))
+        .reverse();
+}
+
 /**
- * Look up the single saved queue matching a recording tag, or null.
- * The region + substrate select the bucket; (arrivalExitId, ordinal)
- * select the entry. Returns a defensive copy. Used for auto-restore at
- * block creation.
+ * The entry a block has without a choice of the player's, or null (a copy): the newest queue from its entrance; where no
+ * actions are kept, the result of its recording tag.
  */
 export function getSavedQueueByTag(rulesHash, regionName, substrate, arrivalExitId, ordinal = 0) {
-    if (!rulesHash || !regionName || !substrate) return null;
-    const cache = loadCache();
-    const bucket = cache.get(bucketKey(rulesHash, regionName, substrate));
-    if (!bucket) return null;
-    const match = bucket.find(
-        (e) => e.arrivalExitId === arrivalExitId && (e.ordinal ?? 0) === ordinal,
-    );
+    const [newest] = getSavedQueuesFrom(rulesHash, regionName, substrate, arrivalExitId);
+    if (newest) return newest;
+    const match = getSavedQueues(rulesHash, regionName, substrate).find((e) => sameTag(e, { arrivalExitId, ordinal }));
     return match ? { ...match } : null;
 }
 
 /**
- * Save a queue. Returns:
- *   'saved'     — the queue was stored (new tag, or REPLACED the existing
- *                 entry with the same tag); FIFO may have evicted the oldest
- *   'duplicate' — a byte-identical entry (same tag + departure + actions)
- *                 was already stored; nothing changed
- *   'invalid'   — required fields missing; nothing happened
- *
- * Re-recording a block (same tag, different content) REPLACES the prior
- * recording — there is at most one entry per (arrivalExitId, ordinal) tag
- * per bucket. Entries with other tags are retained (FIFO history).
- *
- * The caller supplies most fields; `ordinal` defaults to 0, and
- * `recordedAt` / `name` are filled in here so callers stay in sync.
+ * Save a queue. `result`:
+ *   'saved'   — a new entry (one without actions replaced the entry of its tag)
+ *   'updated' — the queue was there: it has the new numbers now, and is the newest
+ *   'invalid' — required fields missing or a malformed action; nothing happened
+ * `entry` is the stored entry (a copy; null when invalid). `stored` is false when the browser's storage is full: the entry
+ * lives until the reload.
+ * @returns {{result: string, entry: object|null, stored: boolean}}
  */
 export function saveQueue(rulesHash, queue) {
-    if (!rulesHash || !queue || !queue.regionName || !queue.substrate || !Array.isArray(queue.actions)) {
-        return 'invalid';
-    }
-    if (actionQueueProblem(queue.actions)) return 'invalid';
+    const invalid = { result: 'invalid', entry: null, stored: false };
+    if (!rulesHash || !queue || !queue.regionName || !queue.substrate || !Array.isArray(queue.actions)) return invalid;
+    if (actionQueueProblem(queue.actions)) return invalid;
     const cache = loadCache();
     const key = bucketKey(rulesHash, queue.regionName, queue.substrate);
     const bucket = cache.get(key) ?? [];
 
     const candidate = { ordinal: 0, ...queue };
-
-    if (bucket.some((existing) => isDuplicate(existing, candidate))) {
-        return 'duplicate';
-    }
-
-    const enriched = {
+    const playable = hasPlayableRecording(candidate);
+    const known = playable ? bucket.find((e) => sameQueue(e, candidate)) : null;
+    const rest = bucket.filter((e) => (playable ? e !== known : hasPlayableRecording(e) || !sameTag(e, candidate)));
+    let id = known?.recordedAt ?? candidate.recordedAt ?? Date.now();
+    while (rest.some((e) => e.recordedAt === id)) id += 1; // two recordings in one millisecond (Instant)
+    const entry = {
         ...candidate,
-        recordedAt: candidate.recordedAt ?? Date.now(),
-        name:
-            candidate.name
+        recordedAt: id,
+        name: candidate.name ?? known?.name
             ?? `auto: ${candidate.arrivalExitId ?? '?'}→${candidate.departureExitId ?? '?'}`,
     };
+    cache.set(key, [...rest, entry]);
+    return { result: known ? 'updated' : 'saved', entry: { ...entry }, stored: persistCache() };
+}
 
-    // Replace-on-tag: drop any prior recording of the same block (same tag,
-    // different content). Other-tag entries are retained as FIFO history.
-    const next = bucket.filter((existing) => !sameTag(existing, enriched));
-    next.push(enriched);
-    // FIFO eviction by recordedAt — oldest first. The just-saved entry
-    // is always the newest, so trimming from the front drops the oldest.
-    next.sort((a, b) => (a.recordedAt ?? 0) - (b.recordedAt ?? 0));
-    while (next.length > SAVED_QUEUE_PER_REGION_LIMIT) {
-        next.shift();
-    }
-    cache.set(key, next);
-    persistCache();
-    return 'saved';
+/** Delete one entry by its id (`recordedAt`). @returns {boolean} whether it was there */
+export function deleteSavedQueue(rulesHash, regionName, substrate, id) {
+    if (!rulesHash || !regionName || !substrate) return false;
+    const cache = loadCache();
+    const key = bucketKey(rulesHash, regionName, substrate);
+    const bucket = cache.get(key) ?? [];
+    const rest = bucket.filter((e) => e.recordedAt !== id);
+    if (rest.length === bucket.length) return false;
+    cache.set(key, rest);
+    persistCache(); // refused for the shorter list too: it is back after the reload
+    return true;
 }
 
 /** Drop saved queues for one bucket. */

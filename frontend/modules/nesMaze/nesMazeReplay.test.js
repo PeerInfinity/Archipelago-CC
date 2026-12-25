@@ -112,6 +112,24 @@ describe('it ends as in the JS view: cell, room, mana, checks, loops', () => {
         const [js, nes] = await bothViews(short, path, keys, 14000, { made });
         expect([nes, nes.end[0]]).toEqual([js, 'D']);
     });
+    it.each([['at normal speed', false], ['Instant', true]])('by an exit the queue does not have, %s: the same recording from both views; it leaves by that exit, and the player goes on', async (_what, instant) => {
+        const made = [], ends = [];
+        for (const by of ['js', 'nes']) {
+            for (const view of ['js', 'nes']) {
+                const r = await recorded(plain, ROOM, 'E E E S S', { made: by });
+                expect([r.gs.getCurrentRegion(), r.mode('A')]).toEqual(['C', 'playback']);
+                const { recordedAt: _when, ...rec } = structuredClone(r.saved('A'));
+                made.push(rec);
+                await r.again(view, 9000, { instant });
+                ends.push([r.gs.getCurrentRegion(), r.ls._offQueue?.region, r.hand(), r.ls.getActionQueue()[0].destinationRegion, /^Replay/.test(r.p.message), r.errors]);
+                r.close();
+                _testOnly_clearAll();
+            }
+        }
+        expect(made[0]).toMatchObject({ leftBy: 'A -> C', actions: [{ actionId: 'E', loops: 3 }, { actionId: 'S', loops: 2 }] });
+        expect(made).toEqual(Array(4).fill(made[0]));
+        expect(ends).toEqual(Array(4).fill(['C', 'C', 'manual', 'B', false, []]));
+    });
     it('played out, the console is the player\'s: no walk is left, and a check told by hand is paid as ever', async () => {
         for (const instant of [false, true]) {
             const r = await recorded(plain, ROOM, 'E E E E E E E');

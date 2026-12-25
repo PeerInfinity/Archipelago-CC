@@ -954,8 +954,6 @@ export const substrateRegistryEntry = Object.freeze({
     //     partial rep-run; a Bot block, having no recording to be unfaithful
     //     to, does use setInstantMode. Measured differential + numbers:
     //     bridge.js's pump comment and docs/json/developer/procgen/jta.md.
-    //   - customQueues stays false — the queue panel (port arc Phase 3b) is
-    //     deferred; flip it when that lands (user ruling 2026-07-23).
     //   - requiresLoopMode: DECLARED — a general contract flag (not a jta
     //     special case; omsi and future loop-game substrates adopt it too).
     //     jta regions are NOT supported outside loop mode: the fork's native
@@ -973,7 +971,6 @@ export const substrateRegistryEntry = Object.freeze({
     loopSupport: Object.freeze({
         queueActions: Object.freeze(['regionMove']),
         manual: true,
-        customQueues: false,
         record: true,
         playback: true,
         instant: true,

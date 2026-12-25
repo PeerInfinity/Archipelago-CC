@@ -149,10 +149,6 @@ export async function register(registrationApi) {
         return gameState.addManualAction(regionName);
     });
 
-    registrationApi.registerPublicFunction(moduleId, 'addCustomQueueAction', (regionName, queueRef, queueName) => {
-        const gameState = getGameStateSingleton();
-        return gameState.addCustomQueueAction(regionName, queueRef, queueName);
-    });
 
 
     registrationApi.registerPublicFunction(moduleId, 'insertLocationCheckAt', (locationName, targetRegionName, targetInstanceNumber, locationRegionName) => {
@@ -170,6 +166,8 @@ export async function register(registrationApi) {
         return gameState.removePathEntry(pathIndex);
     });
     registrationApi.registerPublicFunction(moduleId, 'removeMoveAt', (pathIndex) => getGameStateSingleton().removeMoveAt(pathIndex));
+    registrationApi.registerPublicFunction(moduleId, 'changeMoveAt', (pathIndex, to) => getGameStateSingleton().changeMoveAt(pathIndex, to));
+    registrationApi.registerPublicFunction(moduleId, 'insertMoveAt', (pathIndex, from, to) => getGameStateSingleton().insertMoveAt(pathIndex, from, to));
 
     registrationApi.registerPublicFunction(moduleId, 'removeLocationCheckAt', (locationName, targetRegionName, targetInstanceNumber) => {
         const gameState = getGameStateSingleton();

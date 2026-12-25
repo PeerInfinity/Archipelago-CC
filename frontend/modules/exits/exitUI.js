@@ -41,7 +41,6 @@ export class ExitUI {
     this.settingsUnsubscribe = null;
     this.colorblindSettings = {};
     this.isInitialized = false;
-    this.originalExitOrder = [];
     this.isDiscoveryModeActive = false; // Track discovery mode state
 
     // Discovery settings cache
@@ -153,30 +152,11 @@ export class ExitUI {
     const handleReady = () => {
       log('info', '[ExitUI] Received stateManager:ready event.');
       // This event confirms StateManager is fully ready (static data and initial snapshot).
-      // originalExitOrder should have been populated by the 'stateManager:rulesLoaded' handler.
 
       if (!this.isInitialized) {
         log('warn', 
           '[ExitUI stateManager:ready] Panel base not yet initialized by app:readyForUiDataLoad. This is unexpected. Proceeding with render attempt.'
         );
-      }
-
-      // Ensure originalExitOrder is available (it should be from rulesLoaded handler)
-      if (!this.originalExitOrder || this.originalExitOrder.length === 0) {
-        log('warn', 
-          '[ExitUI stateManager:ready] Original exit order not available. Attempting to fetch now.'
-        );
-        const currentStaticData = stateManager.getStaticData();
-        if (currentStaticData && currentStaticData.exits) {
-          this.originalExitOrder = stateManager.getOriginalExitOrder();
-          log('info', 
-            `[ExitUI stateManager:ready] Fetched ${this.originalExitOrder.length} exit keys for original order.`
-          );
-        } else {
-          log('error', 
-            '[ExitUI stateManager:ready] Failed to fetch static data/exits for original order. Exit panel may not display correctly.'
-          );
-        }
       }
 
       log('info', 
@@ -252,24 +232,6 @@ export class ExitUI {
         return;
       }
 
-      // Fetch and store the NEW static data, including the original exit order.
-      const currentStaticData = stateManager.getStaticData();
-      if (currentStaticData && currentStaticData.exits) {
-        this.originalExitOrder = stateManager.getOriginalExitOrder();
-        log('info', 
-          `[ExitUI rulesLoaded] Stored ${
-            this.originalExitOrder ? this.originalExitOrder.length : 0
-          } exit keys for original order.`
-        );
-      } else {
-        log('warn', 
-          '[ExitUI rulesLoaded] Static data or exits not available from proxy when trying to refresh order. Panel may not sort correctly.'
-        );
-        this.originalExitOrder = []; // Reset if not available
-      }
-
-      // Now that new static data (including order) and the new snapshot are available,
-      // trigger a full display update.
       log('info', '[ExitUI rulesLoaded] Triggering full display update.');
       this.updateExitDisplay();
     });
@@ -525,6 +487,9 @@ export class ExitUI {
 
     const snapshot = stateManager.getLatestStateSnapshot();
     const staticData = stateManager.getStaticData();
+    // Every exit, room by room in the world's order. Not `staticData.exits`: that Map is keyed by name, so it holds only
+    // the last of several exits that share one.
+    const exitList = stateManager.getExitList();
 
     log('info', 
       `[ExitUI updateExitDisplay] Start State - Snapshot: ${!!snapshot} Static Data: ${!!staticData}`
@@ -533,7 +498,7 @@ export class ExitUI {
     if (
       !snapshot ||
       !staticData ||
-      !staticData.exits ||
+      !exitList ||
       !staticData.items ||
       !staticData.regions
     ) {
@@ -542,22 +507,6 @@ export class ExitUI {
       );
       this.exitsGrid.innerHTML = '<p>Loading exit data...</p>';
       return;
-    }
-
-    if (!this.originalExitOrder || this.originalExitOrder.length === 0) {
-      // Try to fetch from stateManager
-      const freshlyFetchedOrder = stateManager.getOriginalExitOrder();
-      if (freshlyFetchedOrder && freshlyFetchedOrder.length > 0) {
-        this.originalExitOrder = freshlyFetchedOrder;
-        log('info',
-          `[ExitUI updateExitDisplay] Fetched originalExitOrder: ${this.originalExitOrder.length} items.`
-        );
-      } else if (staticData.exits && staticData.exits.size > 0) {
-        // Only warn if there are exits but we can't get the order
-        log('warn',
-          '[ExitUI updateExitDisplay] Original exit order not available. Exits might appear unsorted.'
-        );
-      }
     }
 
     // Reset the unknown evaluation counter for this rendering cycle
@@ -596,8 +545,7 @@ export class ExitUI {
       .querySelector('#exit-search')
       .value.toLowerCase();
 
-    // Start with all exits from staticData using Map methods
-    let filteredExits = Array.from(staticData.exits.values());
+    let filteredExits = [...exitList];
 
     // Initial filtering logic (more to be added)
     if (searchTerm) {
@@ -705,7 +653,7 @@ export class ExitUI {
       return true; // Keep exit if not filtered out
     });
 
-    // Sort exits
+    // Sort exits. The list is in the original order and the sort is stable, so 0 keeps that order.
     const accessibilitySortOrder = {
       traversable: 0, // Parent Reachable, Rule Passes, Connected Reachable
       parent_rule_ok_connected_locked: 1, // Parent Reachable, Rule Passes, Connected NOT Reachable
@@ -827,40 +775,11 @@ export class ExitUI {
         if (orderA !== orderB) {
           return orderA - orderB;
         }
-        // Secondary sort: original order
-        if (this.originalExitOrder && this.originalExitOrder.length > 0) {
-          const indexA = this.originalExitOrder.indexOf(a.name);
-          const indexB = this.originalExitOrder.indexOf(b.name);
-          if (indexA !== -1 && indexB !== -1) {
-            if (indexA !== indexB) return indexA - indexB;
-          }
-          // Handle cases where one or both might not be in original order (e.g., new items)
-          if (indexA === -1 && indexB !== -1) return 1; // A not found, B comes first
-          if (indexA !== -1 && indexB === -1) return -1; // B not found, A comes first
-        }
-        return a.name.localeCompare(b.name); // Ultimate fallback to name sort
+        return 0; // Secondary sort: original order
       } else if (sortMethod === 'name') {
         return a.name.localeCompare(b.name);
       } else {
-        // 'original' or default
-        if (this.originalExitOrder && this.originalExitOrder.length > 0) {
-          // Ensure a and b.name are valid keys present in originalExitOrder
-          const indexA = this.originalExitOrder.indexOf(a.name); // Assuming exit.name is the key used in originalExitOrder
-          const indexB = this.originalExitOrder.indexOf(b.name);
-
-          // Handle cases where an exit might not be in originalExitOrder (e.g. new exits added dynamically, though unlikely here)
-          if (indexA === -1 && indexB === -1)
-            return a.name.localeCompare(b.name); // Both not found, sort by name
-          if (indexA === -1) return 1; // A not found, sort B first
-          if (indexB === -1) return -1; // B not found, sort A first
-
-          return indexA - indexB;
-        } else {
-          log('warn', 
-            '[ExitUI] Original exit order not available, falling back to name sort.'
-          );
-          return a.name.localeCompare(b.name);
-        }
+        return 0; // 'original' or default
       }
     });
 

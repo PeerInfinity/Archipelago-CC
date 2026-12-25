@@ -16,8 +16,10 @@
 import { registerTest } from '../testRegistry.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import { goneWithEditsText } from '../../procgenCore/setRoomTexts.js';
-import { labPanelInstances } from '../../procgenLab/labRoomEditor.js';
+import { labPanelInstances, openLabRoomEditor } from '../../procgenLab/labRoomEditor.js';
 import { restoreWorld } from './labApworldDoorTests.js';
+import { HAND_RULE_FIXTURES as FIXTURES } from '../../mazeRoom/mazeHandRule.fixtures.js';
+import { inMazeLab } from './labMazeMechanismTests.js';
 import { clearCaches, dbNameOf, endRowDb, startRowDb, withLibrary } from './labLibraryPlayTests.js';
 
 const ROW_ID = 'maze-lab-hand-rule-trap';
@@ -497,6 +499,77 @@ registerTest({
     + 'that pulls you in, a hand rule "always open", Full check → Verified, saved. CONNECT → Looser than the room, checked afresh, with '
     + 'the REPORT note; DISCONNECT → Verified, the saved result. Frame put back; world reloaded; database deleted.',
   testFunction: testMazeLabHandRuleLinked,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ⛓ lab-close-once (⚖ the maintainer 2026-12-25) — THE TOOL IS NOT THERE AFTER AN EDIT BUTTON: a one-room Lab set, open with the tool armed, is
+// followed by the same room from an Edit button. ⛔ MUTANTS: `heldFromEdit` never set → "is gone" reds; set back at CLOSE → "opened again"
+// reds; never set back → "is there again" reds; `resetHandTool` not called when a room ends or opens → "takes no click" reds.
+const EDIT_ROW_ID = 'maze-lab-hand-rule-not-after-edit';
+const TRAP_ROOM = (() => {
+  const { hand_rules: _rules, ...room } = structuredClone(FIXTURES.trap_false_verified.payload);
+  room.tiles[1 * room.width + (room.width - 1)] = 0; // the exit on the east edge, where the lab can edit it
+  return { ...room, exits: [{ exit_id: 'exit_0', x: room.width - 1, y: 1, side: 'E' }] };
+})();
+
+const testMazeLabNoHandRuleAfterEdit = (tc) => inMazeLab(tc, {
+  rowId: EDIT_ROW_ID, libraryId: 'hand_rule_edit', name: 'hand rule row: a room from an Edit button', payloads: [TRAP_ROOM],
+  rows: Array(TRAP_ROOM.height).fill('.'.repeat(TRAP_ROOM.width)), item: { name: 'Behind the trap' },
+}, async ({ library, paste, openRoom, clickCell, doc }) => {
+  const set = () => doc().defaultView.__mazeLab?.set ?? null;
+  const tool = () => set()?.handRules?.tool ?? null;
+  const armButton = () => doc().querySelector('#labSetHandRuleTool button[data-handrule="arm"]');
+  const shown = () => !doc().getElementById('labSetHandRuleTool').hidden && !!armButton();
+  const wait = async (fn, label) => {
+    const ok = !!await tc.pollForCondition(() => { try { return fn(); } catch { return false; } }, label, WAIT, 50);
+    tc.reportCondition(label, ok);
+    if (!ok) tc.log(`${label}: ${json([set()?.openRoom, tool(), doc().getElementById('status')?.textContent])}`, 'warn');
+    return ok;
+  };
+  /** A click on the trap makes no hand rule. */
+  const noRule = (label) => {
+    clickCell(AT.x, AT.y);
+    tc.assertEqual(`${label}: a click on the trap makes no hand rule`, json([false, false, null, 0]), json([shown(), tool()?.armed ?? null, tool()?.id ?? null, set()?.handRules?.rows?.length ?? null]));
+  };
+
+  if (!await paste(library, 'a Lab set is held') || !await openRoom('Lab set')) return;
+  tc.reportCondition('Lab set: the Hand rule tool is there', shown());
+  armButton().click();
+  tc.assertEqual('…and armed', true, tool()?.armed);
+
+  const got = [];
+  const handle = openLabRoomEditor({
+    page: 'maze', arm: 'set', room: 0, record: library, bus: tc.eventBus,
+    onSave: (saved) => got.push(saved), onLeft: () => got.push('left'), onRefused: (why) => got.push(why),
+  });
+  try {
+    if (!await wait(() => handle.isOpen() && set()?.openRoom === 0, 'an Edit button opens its room')) return;
+    tc.reportCondition('the Hand rule tool is gone, and the Hand rules list is not', !shown() && !!doc().querySelector('#labHandRules b'));
+    noRule('the tool armed before takes no click');
+    doc().getElementById('editRoomClose').click();
+    if (!await wait(() => got.length === 1 && set()?.openRoom === null, 'CLOSE gives the room back')) return;
+    tc.assertEqual('…without a hand rule', null, (got[0].library ?? got[0]).entries?.[0]?.payload?.hand_rules ?? null);
+    if (!await openRoom('opened again on the page')) return;
+    noRule('opened again on the page');
+  } finally {
+    handle.close?.();
+  }
+
+  if (!await paste(library, 'a Lab set is held again') || !await openRoom('Lab set again')) return;
+  tc.reportCondition('Lab set again: the Hand rule tool is there again', shown());
+  armButton().click();
+  clickCell(AT.x, AT.y);
+  await wait(() => !!tool()?.id, '…and a click on the trap opens a hand rule');
+});
+
+registerTest({
+  id: EDIT_ROW_ID,
+  name: 'Maze lab: a room from an Edit button has no Hand rule tool, and a Lab set has it',
+  description: 'lab-close-once (⚖ the maintainer 2026-12-25): the hosted maze lab on the row\'s own database (asserted absent). A Lab set\'s room with an '
+    + 'arrow trap, the tool armed; the same room from an Edit button: no tool, a click on the trap makes no hand rule, also after CLOSE and '
+    + 'opening it again on the page; the Lab set loaded again: the tool is back and works. Frame put back; world reloaded; database deleted.',
+  testFunction: testMazeLabNoHandRuleAfterEdit,
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });

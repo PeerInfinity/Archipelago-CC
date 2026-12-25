@@ -127,7 +127,6 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
                 queueActions: ['regionMove', 'locationCheck'],
                 executeVia: 'solver',
                 manual: true,
-                customQueues: false,
             },
         });
         try { centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo'); } catch { /* ignore */ }

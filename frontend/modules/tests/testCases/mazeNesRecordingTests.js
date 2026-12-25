@@ -95,7 +95,8 @@ const LONG = 300;
 const instantKey = (tc) => withRecording(tc, 'nes-maze-recording-instant-key', async (W, { loops, recording }) => {
     const { actions, ...rest } = structuredClone(recording());
     const toAndFro = Array.from({ length: LONG }, () => [moveEntry('E', 1), moveEntry('W', 1)]).flat();
-    saveQueue(loops._rulesHash(), { ...rest, actions: [...toAndFro, ...actions], recordedAt: rest.recordedAt + 1 });
+    const { entry } = saveQueue(loops._rulesHash(), { ...rest, actions: [...toAndFro, ...actions], recordedAt: rest.recordedAt + 1 });
+    loops.setBlockPick(loops.blockNameOf('A'), 1, entry.recordedAt); // the visit just recorded is the block's pick
     tc.reportCondition('⛓ premise: the long recording is the block\'s', recording().actions.length > 2 * LONG);
     loops.setBlockInstant(loops.blockNameOf('A'), 1, true);
     let steps = 0;

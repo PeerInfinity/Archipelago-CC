@@ -77,6 +77,7 @@ export class StateManagerProxy {
     this.eventBus = eventBusInstance;
     this.uiCache = null; // Initialize cache to null, indicating not yet loaded
     this.staticDataCache = {}; // Initialize staticDataCache to an empty object
+    this.exitList = null; // every exit of the loaded rules (getExitList)
     // ONE id space for every entry of pendingQueries, whichever path sends it
     // (sendQueryToWorker, _sendCommand, pingWorker): see _allocateQueryId.
     this.nextQueryId = 1;
@@ -488,7 +489,9 @@ export class StateManagerProxy {
             log('info', `[StateManagerProxy] Re-linked ${relinkCount} regions to dungeon objects`);
           }
 
-          // Phase 3.2: Convert exits array to Map keyed by name
+          // Phase 3.2: Convert exits array to Map keyed by name.
+          // `exitList` keeps the whole array: rooms may share an exit name, and the Map holds only the last such exit.
+          this.exitList = Array.isArray(newCache.exits) ? newCache.exits : null;
           if (Array.isArray(newCache.exits)) {
             const exitsMap = new Map();
             newCache.exits.forEach((exit) => {
@@ -1776,6 +1779,14 @@ export class StateManagerProxy {
    */
   getOriginalExitOrder() {
     return this.staticDataCache ? this.staticDataCache.originalExitOrder : null;
+  }
+  /**
+   * Every exit of the loaded rules, room by room in the world's order, also those that share a name (`getStaticData().exits`
+   * is keyed by name). Not part of the static data: iframes and the Editor copy that whole.
+   * @returns {object[]|null}
+   */
+  getExitList() {
+    return this.exitList;
   }
   /**
    * @returns {string[]|null} Array of region names in their original order.

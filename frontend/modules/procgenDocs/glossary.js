@@ -469,7 +469,7 @@ export const TERMS = Object.freeze([
             + 'and when it runs out the run resets and starts again.',
         detail: 'The `loops` module activates when the loaded `rules.json` carries '
             + '[`loop_costs`](#loop-costs) for the loaded slot. Which affordances a given region gets — queueable '
-            + 'actions, manual play, custom queues — is declared by the `loopSupport` field on '
+            + 'actions, manual play, recordings — is declared by the `loopSupport` field on '
             + 'its substrate\'s [registry entry](#registry-entry). Per-block Manual / Record / '
             + 'Playback modes and the Instant toggle are the recording layer on top.',
         where: [

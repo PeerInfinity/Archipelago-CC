@@ -158,13 +158,11 @@ describe('LoopBlockBuilder — loopSupport capability gating', () => {
             loopSupport: {
                 queueActions: ['regionMove', 'locationCheck', 'explore'],
                 manual: true,
-                customQueues: true,
             },
         });
         stubRegionSubstrate('maze');
         const support = builder._getLoopSupport('region_0_0');
         expect(support.manual).toBe(true);
-        expect(support.customQueues).toBe(true);
         expect(builder._supportsQueueAction('region_0_0', 'explore')).toBe(true);
     });
 
@@ -174,14 +172,12 @@ describe('LoopBlockBuilder — loopSupport capability gating', () => {
             loopSupport: {
                 queueActions: ['regionMove', 'locationCheck'],
                 manual: true,
-                customQueues: false,
             },
         });
         stubRegionSubstrate('bounce');
         expect(builder._supportsQueueAction('region_1_0', 'regionMove')).toBe(true);
         expect(builder._supportsQueueAction('region_1_0', 'locationCheck')).toBe(true);
         expect(builder._supportsQueueAction('region_1_0', 'explore')).toBe(false);
-        expect(builder._getLoopSupport('region_1_0').customQueues).toBe(false);
     });
 
     it('grants NO affordances for a substrate that declares no loopSupport', () => {
@@ -189,7 +185,6 @@ describe('LoopBlockBuilder — loopSupport capability gating', () => {
         stubRegionSubstrate('mystery');
         const support = builder._getLoopSupport('region_2_0');
         expect(support.manual).toBe(false);
-        expect(support.customQueues).toBe(false);
         expect(builder._supportsQueueAction('region_2_0', 'regionMove')).toBe(false);
         expect(builder._supportsQueueAction('region_2_0', 'locationCheck')).toBe(false);
         expect(builder._supportsQueueAction('region_2_0', 'explore')).toBe(false);
@@ -217,24 +212,23 @@ describe('LoopBlockBuilder — loopSupport capability gating', () => {
         // are not fine-grained. Arc D1: omsi joins as the third FINE-GRAINED
         // substrate. Only the bare flash factory entry still doesn't declare.
         expect(maze.loopSupport).toMatchObject({
-            manual: true, customQueues: true, record: true, playback: true, instant: true,
+            manual: true, record: true, playback: true, instant: true,
         });
         expect([...maze.loopSupport.queueActions]).toEqual(['regionMove', 'locationCheck', 'explore']);
 
         expect(tasw.loopSupport).toMatchObject({
-            manual: true, customQueues: false, record: true, playback: true, instant: true,
+            manual: true, record: true, playback: true, instant: true,
         });
         expect([...tasw.loopSupport.queueActions]).toContain('explore');
 
-        // M4: jta declares record + playback + instant; customQueues stays
-        // false (queue panel deferred). regionMove remains its only
+        // M4: jta declares record + playback + instant. regionMove remains its only
         // queue-grade action — the fine script lives in the saved recording.
         // requiresLoopMode: jta's native reset-to-zone-0 economy is the
         // loop-mode reset teleport once zones are host regions — a general
         // contract flag (omsi/future loop-games adopt it), not a jta special
         // case; loops refuses a manual loop-mode disable while it is loaded.
         expect(jta.loopSupport).toMatchObject({
-            manual: true, customQueues: false, record: true, playback: true,
+            manual: true, record: true, playback: true,
             instant: true, requiresLoopMode: true,
         });
         expect([...jta.loopSupport.queueActions]).toEqual(['regionMove']);
@@ -257,7 +251,7 @@ describe('LoopBlockBuilder — loopSupport capability gating', () => {
         // (executeVia 'solver' + a fine capture shape), so this one field
         // lights up BOTH per-block checkboxes at once.
         expect(omsi.loopSupport).toMatchObject({
-            manual: true, customQueues: false, record: true, playback: true,
+            manual: true, record: true, playback: true,
             instant: true, requiresLoopMode: true, executeVia: 'solver',
         });
         expect([...omsi.loopSupport.queueActions]).toEqual(['regionMove']);
@@ -291,7 +285,7 @@ describe('LoopBlockBuilder — loopSupport capability gating', () => {
         // inherently instant, so no per-block Instant checkbox is offered).
         for (const [name, entry] of [['bounce', bounce], ['cloudberry', cloudberry]]) {
             expect(entry.loopSupport, name).toMatchObject({
-                manual: true, customQueues: false,
+                manual: true,
                 record: true, playback: true, instant: true, summaryRecording: true,
                 executeVia: 'solver',
             });
@@ -306,7 +300,7 @@ describe('LoopBlockBuilder — loopSupport capability gating', () => {
             expect(entry.loopSupport.requiresLoopMode ?? false, name).toBe(false);
         }
 
-        expect(flash.loopSupport).toMatchObject({ manual: true, customQueues: false });
+        expect(flash.loopSupport).toMatchObject({ manual: true });
         expect(flash.loopSupport.instant ?? false).toBe(false);
         expect([...flash.loopSupport.queueActions]).toEqual(['regionMove']);
         // The bare flash factory entry declares no solver: a per-game entry opts in.
@@ -318,7 +312,7 @@ describe('LoopBlockBuilder — loopSupport capability gating', () => {
         // 2026-10-11: a check loop queues the location; JtA/omsi stay move-only).
         const seedling = (await import('../flashPanel/flashSeedlingLibrary.js')).substrateRegistryEntry;
         expect(seedling.loopSupport).toMatchObject({
-            manual: true, customQueues: false, executeVia: 'solver',
+            manual: true, executeVia: 'solver',
         });
         expect([...seedling.loopSupport.queueActions]).toEqual(['regionMove', 'locationCheck']);
         expect(seedling.loopSupport.requiresLoopMode ?? false).toBe(false);
@@ -467,8 +461,8 @@ describe('LoopBlockBuilder.buildContent — the order in an opened block', () =>
         vi.spyOn(stateManagerProxySingleton, 'getStaticData').mockReturnValue({ regions: new Map(parts.map((p) => [p, region])) });
         const builder = new LoopBlockBuilder({ isLoopModeActive: true });
         const order = [];
-        builder._getLoopSupport = () => ({ manual: true, record: true, playback: true, customQueues: true, queueActions: ['explore'] });
-        for (const [name, what] of Object.entries({ addExploreButton: 'Explore', addModeRadios: 'Mode', addAnnotationBadges: 'badges', addCustomQueueDropdown: 'custom queue', addExits: 'exits', addLocations: 'locations' })) {
+        builder._getLoopSupport = () => ({ manual: true, record: true, playback: true, queueActions: ['explore'] });
+        for (const [name, what] of Object.entries({ addExploreButton: 'Explore', addModeRadios: 'Mode', addAnnotationBadges: 'badges', addExits: 'exits', addLocations: 'locations' })) {
             builder[name] = (_el, of) => order.push(parts.length > 1 ? `${what} ${of}` : what);
         }
         builder.buildContent(block, region, [], null, null, false, true, 0);
@@ -476,35 +470,12 @@ describe('LoopBlockBuilder.buildContent — the order in an opened block', () =>
     };
 
     it('an unsplit region: Explore first, as before levels were one block', () => {
-        expect(orderOf('R', ['R'])).toEqual(['Explore', 'Mode', 'badges', 'custom queue', 'exits', 'locations']);
+        expect(orderOf('R', ['R'])).toEqual(['Explore', 'Mode', 'badges', 'exits', 'locations']);
     });
 
     it('a level: what is the block\'s once, then each part under its name', () => {
         loopState._setLevels({ groups: new Map([['L', ['A', 'A2']]]), keyOf: (n) => (/^A/.test(n) ? 'L' : n), partsOf: (n) => (n === 'L' ? ['A', 'A2'] : [n]) });
-        expect(orderOf('L', ['A', 'A2'])).toEqual(['Mode L', 'badges L', 'custom queue L', 'A', 'Explore A', 'exits A', 'locations A', 'A2', 'Explore A2', 'exits A2', 'locations A2']);
-    });
-});
-
-describe('a custom-queue entry is named after its block: the queue row and the status line', () => {
-    afterEach(() => { loopState._setLevels(NO_LEVELS); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-
-    /** Both texts of an entry added in `region`, with the shared analysis the panel hands to the row. */
-    const textsOf = (region) => {
-        const entry = { type: 'customQueue', sourceRegion: region, queueName: 'q', queueRef: { recordedAt: 1 }, instanceNumber: 1 };
-        vi.stubGlobal('document', { createElement: () => ({ dataset: {}, classList: { add() {} }, querySelector: () => null }) });
-        const row = new LoopBlockBuilder({}).createActionEntry(entry, 0,
-            { description: getActionDescription(entry), finalCost: 0, manaAfterAction: 1, predictedTime: 0 });
-        expect(entry.sourceRegion).toBe(region);
-        return [/<span class="loop-action-name" title="(.*)">(.*)<\/span>/.exec(row.innerHTML).slice(1), LoopUI.prototype._getActionDisplayName(entry)];
-    };
-
-    it('a split level: the level, not the part', () => {
-        loopState._setLevels({ groups: new Map([['L', ['A', 'A2']]]), keyOf: (n) => (/^A/.test(n) ? 'L' : n), partsOf: (n) => (n === 'L' ? ['A', 'A2'] : [n]) });
-        expect(textsOf('A2')).toEqual([['customQueue: L', 'customQueue: L'], 'Replay "q" in L']);
-    });
-
-    it('an unsplit region: its own name, as ever', () => {
-        expect(textsOf('R')).toEqual([['customQueue: R', 'customQueue: R'], 'Replay "q" in R']);
+        expect(orderOf('L', ['A', 'A2'])).toEqual(['Mode L', 'badges L', 'A', 'Explore A', 'exits A', 'locations A', 'A2', 'Explore A2', 'exits A2', 'locations A2']);
     });
 });
 

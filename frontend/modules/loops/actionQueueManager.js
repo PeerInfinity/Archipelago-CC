@@ -59,8 +59,7 @@ export class ActionQueueManager {
       entry.type === 'regionMove' || entry.type === 'locationCheck' ||
       // A named custom action the table knows (explore, act).
       isQueueCustomAction(entry) ||
-      entry.type === 'manual' ||
-      entry.type === 'customQueue'));
+      entry.type === 'manual'));
   }
 
   /** The path was edited: every mark stays with its entry. `before`: getEntries() of the path as it was. */
