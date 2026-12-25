@@ -99,7 +99,7 @@ const NOT_ON_THE_NES = {
     'moving hazard': onFree((x, y) => [{ op: 'setMovingHazard', x, y, shape: 'linear', length: 2, dir: 'E' }]),
 };
 
-/** Every committed world (one player) that is a ROM as loaded and has a room the lab changes; a world in two files once. */
+/** Every committed world of maze rooms alone (one player) that is a ROM as loaded and has a room the lab changes; a world in two files once. */
 function* worlds() {
     const seen = new Set();
     for (const f of readdirSync(PRESETS, { recursive: true }).filter((x) => x.endsWith('_rules.json')).sort()) {
@@ -108,6 +108,7 @@ function* worlds() {
         const rules = JSON.parse(text);
         for (const [player, side] of Object.entries(rules.preset_sidecars ?? {})) {
             const own = Object.entries(side).filter(([, s]) => s.substrate === 'maze' && s.playable_payload && !isDerivedPayload(s.playable_payload));
+            if (Object.values(side).some((s) => s.substrate && s.substrate !== 'maze')) continue; // the walk below knows maze rooms only
             if (!own.length || seen.has(bytes(side)) || !build(rules, player)) continue;
             seen.add(bytes(side));
             yield { name: `${f.split('/').pop()} player ${player}`, rules, player, rooms: own.map(([region]) => region) };

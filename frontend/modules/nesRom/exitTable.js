@@ -97,9 +97,10 @@ function exitSource(world, room, regions, apName, target) {
  * @param {Map<string, object>} rooms   world name (a shared world's carrier) → deserialized maze world
  * @param {object} regions               rules.json `regions[player]`
  * @param {Map<string, string>} [carrier] region → the world name it plays in (readMazeRules; absent = every region its own)
- * @returns {{ exits: [{name, ap_name, region, x, y, target, entrance}], entrances: [{name, region, x, y}], start: string }}
+ * @param {Map<string, object>} [outside] region → sidecar of the rooms of another kind (readMazeRules)
+ * @returns {{ exits: [{name, ap_name, region, x, y, target, entrance, outside?}], entrances: [{name, region, x, y}], start: string, startsOutside: boolean }}
  */
-export function buildExitTable(rooms, regions, carrier = null) {
+export function buildExitTable(rooms, regions, carrier = null, outside = new Map()) {
     const c = (r) => carrier?.get(r) ?? r;
     const entrances = new Map();
     const addEntrance = (room, x, y) => {
@@ -107,7 +108,11 @@ export function buildExitTable(rooms, regions, carrier = null) {
         if (!entrances.has(name)) entrances.set(name, { name, region: room, x, y });
         return name;
     };
-    const s = startRoom(regions);
+    let s = startRoom(regions);
+    // A mixed world may start in a room of another kind. The ROM needs a start of its own, so it has the first maze room's;
+    // the app keeps the console waiting (`startsOutside`) until the player walks into one.
+    const startsOutside = !rooms.has(c(s)) && outside.has(s) && rooms.size > 0;
+    if (startsOutside) s = [...rooms.keys()][0];
     const startWorld = rooms.get(c(s));
     if (!startWorld) throw new WorldRefusal(`start region ${s} is not a maze room`);
     // the panel's first load: mazeSpawn with no arrival (a shared world's member starts on its own entrance)
@@ -123,7 +128,8 @@ export function buildExitTable(rooms, regions, carrier = null) {
             const src = world.sharedWorld ? exitSource(world, room, regions, ap, e.targetRegion) : room;
             const target = e.targetRegion;
             const into = rooms.get(c(target));
-            if (!into) throw new WorldRefusal(`exit ${exitName(src, ap)} leads ${target ? `to ${target}, not a maze room` : 'nowhere'}`);
+            const out = !into && outside.has(target);
+            if (!into && !out) throw new WorldRefusal(`exit ${exitName(src, ap)} leads ${target ? `to ${target}, not a maze room` : 'nowhere'}`);
             const apExit = apExitOf(regions, src, ap, target);
             if (!apExit) throw new WorldRefusal(`exit tile ${exitName(src, ap)} has no AP exit in region ${src}`);
             if (apExit.connected_region !== target) {
@@ -133,8 +139,10 @@ export function buildExitTable(rooms, regions, carrier = null) {
                 const owner = sharedWorldOwnerAt(world, e.x, e.y);
                 if (owner !== null && owner !== src) throw new WorldRefusal(`exit ${exitName(src, ap)} sits on a cell ${owner} owns`);
             }
-            const cell = exitLanding(rooms, carrier, src, e);
             tiles.add(`${src}|${apExit.name}`);
+            // into a room of another kind: the app parks the console. Entrance 0: with no app the exit does nothing
+            if (out) { exits.push({ name: exitName(src, ap), ap_name: ap, region: src, x: e.x, y: e.y, target, outside: true, entrance: null }); continue; }
+            const cell = exitLanding(rooms, carrier, src, e);
             exits.push({ name: exitName(src, ap), ap_name: ap, region: src, x: e.x, y: e.y, target,
                 entrance: addEntrance(target, cell.x, cell.y) });
         }
@@ -149,5 +157,17 @@ export function buildExitTable(rooms, regions, carrier = null) {
             }
         }
     }
-    return { exits, entrances: [...entrances.values()], start };
+    // the ways in from the rooms of another kind: where the panel puts the player, so that ARRIVE can name the cell
+    for (const [from, sidecar] of outside) {
+        const list = sidecar?.playable_payload?.exits;
+        const back = new Map((Array.isArray(list) ? list : []).map((x) => [x.exitName ?? x.exit_id, x]));
+        const warehouse = { get: (r) => (r === from ? { world: { exits: back } } : undefined) };
+        for (const x of regions?.[from]?.exits ?? []) {
+            const into = rooms.get(c(x.connected_region));
+            if (!into) continue;
+            const cell = mazeSpawn(into, arrivedFromFor(warehouse, { exitName: x.name, sourceRegion: from }), x.connected_region).spawnAt ?? into.entrance;
+            addEntrance(x.connected_region, cell.x, cell.y);
+        }
+    }
+    return { exits, entrances: [...entrances.values()], start, startsOutside };
 }
