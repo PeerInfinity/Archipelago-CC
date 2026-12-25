@@ -244,6 +244,17 @@ describe('the queue is changed', () => {
     expect([at(), ticked()]).toEqual([['B', 2, false], '110']);
   });
 
+  it('the way back to the start taken out: what followed it does not fit after the room before it', () => {
+    queue('A', 'B', 'Menu', 'C');
+    drop(2); // B > Menu
+    expect(ls.queueRoute()).toEqual([0, 1]);
+    start();
+    go('B');
+    expect([at(), ticked()]).toEqual([['B', 1, true], '110']);
+    go('Menu');
+    expect(at()).toEqual(['C', 3, false]); // it fits there: Menu, without a game, is left by the queue itself
+  });
+
   it('the first move taken out: manual from the start, picked up through its door', () => {
     queue('A', 'B');
     drop(0);
