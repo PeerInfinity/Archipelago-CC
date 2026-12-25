@@ -142,7 +142,6 @@ async function begin(region, { mode = 'manual', loop = true, mana = RICH, queued
     p = new MazeRoomUI(null, {});
     p.render = noop;
     p.externalInventory = new Map(Object.entries(HAVE));
-    p._isLoopModeActive = loop;
     p.applyLoadedRegion({ region_id: region, world: worlds[region], arrivedFrom: null });
     const deduct = gs.deductMana.bind(gs);
     const award = gs.addRegionXP.bind(gs);
@@ -228,6 +227,12 @@ describe('the same way out costs the same, in the room where each step was made'
             expect([steps(), p.currentRegionId, loops()]).toEqual([want, 'B', 0]);
         });
     }
+    it('a step by hand outside the block the player plays is free, also in a panel opened with Loop mode on already', async () => {
+        await begin('M');
+        ls.setPaused(true);
+        press('E');
+        expect([at(), steps()]).toEqual(['M 2,2', []]);
+    });
     it('the XP goes to the room, at its factor: the walker\'s steps, a wait and a turn', async () => {
         await begin('M', { mode: 'bot' });
         await go(9000);
