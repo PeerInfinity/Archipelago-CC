@@ -1,4 +1,8 @@
 import { registerTest } from '../testRegistry.js';
+import panelManager from '../../../app/core/panelManager.js';
+import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import { getGameStateSingleton } from '../../gameState/singleton.js';
+import { buildContext } from '../../tutorials/tutorialContext.js';
 
 // Constants for test configuration
 const PANEL_ID = 'exitsPanel';
@@ -233,6 +237,74 @@ export async function testExitPanelBasicFunctionality(testController) {
   return overallResult;
 }
 
+const SHARED_NAMES_WORLD = './presets/procgen_maze/AP_3/AP_3_rules.json';
+
+/**
+ * Rooms that share an exit name each have their own card (exits-every-exit, ⚖ the maintainer 2026-12-25), and a click on
+ * one goes through THAT room's exit. The card clicked is one the panel did not have while it listed exits by name: a later
+ * room has an exit of the same name.
+ */
+export async function testExitPanelSharedExitNames(tc) {
+  const ctx = buildContext({ eventBus: tc.eventBus });
+  const gameState = getGameStateSingleton();
+  const loopOn = () => centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.() === true;
+  const restore = [];
+  /** A control of a panel at `value` for this row, through its own event. */
+  const control = (selector, key, value, event = 'change') => {
+    const el = document.querySelector(selector);
+    if (!el || el[key] === value) return;
+    const old = el[key];
+    const put = (v) => { el[key] = v; el.dispatchEvent(new Event(event, { bubbles: true })); };
+    put(value);
+    restore.push(() => put(old));
+  };
+  try {
+    if (loopOn()) {
+      tc.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+      tc.reportCondition('Loop mode is off', await tc.pollForCondition(() => !loopOn(), 'Loop mode off', MAX_WAIT_TIME, 50));
+    }
+    await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false);
+    await ctx.setSetting('moduleSettings.exits.clickActions', { enabled: true, exit: { 'path.takeExit': 'now' } });
+    await panelManager.ensurePanel(PANEL_ID);
+    await tc.loadRulesFromFile(SHARED_NAMES_WORLD);
+    control('#exit-search', 'value', '', 'input');
+    control('#exit-sort-select', 'value', 'original');
+    control('#exit-show-traversable', 'checked', true);
+    control('#exit-show-non-traversable', 'checked', true);
+    control('#show-all-regions', 'checked', false); // ticked, a click shows the region behind the exit
+
+    const rules = await (await fetch(SHARED_NAMES_WORLD)).json();
+    const exits = Object.entries(rules.regions['1']).flatMap(([room, region]) => (region.exits ?? [])
+      .map((exit) => ({ room, name: exit.name, to: exit.connected_region })));
+    const key = (e) => `${e.room} | ${e.name} | ${e.to}`;
+    const cards = () => [...document.querySelectorAll('.exits-panel-container .exit-card[data-exit]')].map((el) => {
+      const exit = JSON.parse(decodeURIComponent(el.dataset.exit));
+      return { el, room: exit.parentRegion, name: exit.name, to: exit.connectedRegion, open: el.classList.contains('traversable') };
+    });
+    const wanted = exits.map(key).join('\n');
+    await tc.pollForCondition(() => cards().map(key).join('\n') === wanted, 'a card for every exit', MAX_WAIT_TIME, 50);
+    tc.assertEqual('the cards are the exits of the rules file, room by room', wanted, cards().map(key).join('\n'));
+
+    const here = () => gameState.getCurrentRegion();
+    const lost = (card) => exits.findLastIndex((e) => e.name === card.name) > exits.findIndex((e) => key(e) === key(card));
+    const pick = () => cards().find((c) => c.open && lost(c) && c.to !== here());
+    const card = await tc.pollForValue(pick, 'an open exit whose name a later room has too', MAX_WAIT_TIME, 50);
+    tc.reportCondition(`an open exit whose name a later room has too (${card ? key(card) : 'none'})`, !!card);
+    if (!card) return tc.getOverallResult();
+    tc.reportCondition('another room\'s card of that name says something else', cards().some((c) => c.name === card.name && c.room !== card.room && c.to !== card.to));
+    pick().el.click();
+    await tc.pollForCondition(() => here() === card.to, `the move to ${card.to}`, MAX_WAIT_TIME, 50);
+    tc.assertEqual('the click takes the player to that card\'s target', card.to, here());
+  } catch (error) {
+    tc.reportCondition(`error-free: ${error.message}`, false);
+  } finally {
+    for (const put of restore) put();
+    await ctx.restoreSettings();
+    ctx.dispose();
+  }
+  return tc.getOverallResult();
+}
+
 // Register the tests
 registerTest({
   id: 'test_library_exit_accessibility',
@@ -250,4 +322,14 @@ registerTest({
   testFunction: testExitPanelBasicFunctionality,
   //enabled: false,
   description: 'Tests basic functionality of the Exit Panel including UI elements and data loading.'
+});
+
+registerTest({
+  id: 'exits-panel-shared-names',
+  name: 'Exits panel: every exit of rooms that share an exit name',
+  category: 'Exit Panel',
+  testFunction: testExitPanelSharedExitNames,
+  enabled: false,
+  description: 'A generated maze world whose rooms share exit names: the panel has a card for every exit of the rules file, room by room, '
+    + 'and a click on an open one whose name another room has too takes the player to its own target.'
 });

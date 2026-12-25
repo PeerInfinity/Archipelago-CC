@@ -3691,6 +3691,12 @@
             "_comment": "loop-mode-bot S1: the Playback Bot plays a PLAIN rules.json directly (Adventure, loop mode off, no substrate, no controller): its own checks and moves, counted only when they land. Done = every sphere-log location checked. Fast batch."
         },
         {
+            "id": "exits-panel-shared-names",
+            "enabled": true,
+            "category": "Exit Panel",
+            "_comment": "EXITS-EVERY-EXIT: a card for every exit in a world whose rooms share exit names (procgen_maze seed 3), and a real click on one of them. Fast batch."
+        },
+        {
             "id": "panel-clicks-send-bot-adventure",
             "enabled": true,
             "category": "Playback Bot",
