@@ -66,6 +66,8 @@ export function startLoopModeForWorld({ request, whenPanelsCanOpen, getOpener, i
             const open = async () => {
                 if (!isCurrent()) return 'newer-world';
                 const opener = getOpener();
+                // A tab that is found has its panel, which heard the request: Golden Layout runs the panel's constructor (it
+                // subscribes) before it adds the item, and the phone makes both in one go. Until then `ensurePanel` waits.
                 if (!opener || opener.hasPanel(LOOPS_PANEL)) return 'has-tab';
                 await opener.ensurePanel(LOOPS_PANEL, { focus: false });
                 if (!isCurrent()) return 'newer-world';
