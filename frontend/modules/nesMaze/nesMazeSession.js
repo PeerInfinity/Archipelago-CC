@@ -499,7 +499,8 @@ export function createNesMazeSession(o) {
             crossExit.paid = crossPaid;
         }
         if (s.host !== host) return;
-        if (arrive) host.arrive(0); else host.stay();
+        if (arrive) host.arrive(0);
+        else { host.stay(); app.noteAnswer?.({ kind: 'refused' }); } // a walk's own gate, or the app went elsewhere
         s.exitsAnswered.push({ cross: to, sourceRegion, targetRegion, exitName, answer: arrive ? 'ARRIVE' : 'STAY', region });
     }
 

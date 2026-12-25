@@ -1218,7 +1218,9 @@ export class MazeRoomUI {
             },
             noteAnswer: ({ kind, sourceRegion, targetRegion, x, y }) => {
                 const entry = this._visitRecording?.rom.at(-1);
-                if (kind === 'refused') last({ refused: true });
+                // a walk asks before its step, so the list has none that was refused, as in the JS view (`_noteWalkedStep`)
+                if (kind !== 'crossing' && this._romWalks()) this._visitRecording?.rom.pop();
+                else if (kind === 'refused') last({ refused: true });
                 else if (kind === 'exit refused') last({ exitRefused: true });
                 else if (entry) Object.assign(entry, crossEntry(entry.actionType === ACTION_WAIT ? INPUT_WAIT : entry.actionId, { boundary: `${x},${y}`, sourceRegion, targetRegion }));
             },
@@ -1248,6 +1250,9 @@ export class MazeRoomUI {
             },
         };
     }
+
+    /** Is the ROM's step under way a walk's? A replay presses too, and pays and asks as a key does. */
+    _romWalks() { return !this._romReplay && this._nesView?.session?.drive?.pressing === true; }
 
     /** The console starts anew at `at`, or at the room's own entrance: the panel has the room and the player as it does. */
     _romStartedOver(at, why) {
@@ -2007,7 +2012,7 @@ export class MazeRoomUI {
      */
     _payRomStep({ region, x, y, moved }) {
         const fromLoop = this._loopsDrivenAction != null;
-        const walked = !this._romReplay && this._nesView?.session?.drive?.pressing === true; // a replay pays as a key does
+        const walked = this._romWalks();
         if (this.externalInventory === null || (walked && !fromLoop && !this._loopModeOn())) return { newLoop: false, fromLoop, lost: false };
         const check = moved ? this._openCheckAt({ x, y }) : null;
         this._ownNewLoop = false;

@@ -90,6 +90,68 @@ describe('the same keys, the same recording', () => {
         expect(nes).toEqual(js);
         expect(list(nes)).toContain('cross E! cross E! cross E');
     });
+    /** A walk to `cell` of the panel's own, until it stands or is refused; then the player goes on. */
+    const walk = async (r, x, y) => {
+        const v = r.p._visualizer;
+        v.walkToTile({ x, y });
+        v.play();
+        await r.run(6000);
+        v.stop();
+        await r.run(300);
+    };
+    it.each([
+        ['at the line of a level', cross, LEVEL, 'S S', [5, 3], 'B', 'E S S S W W E S S S W W', 'S2 E3 cross E'],
+        ['at an exit behind the line, which is crossed', opensAcross, LEVEL, 'S S S E E', [5, 4], 'Out', 'E', 'S3 E4'],
+        ['at an exit', plain, ROOM, 'E E', [8, 2], 'B', 'N S E E', 'E6 N S E'],
+    ])('a walk refused %s: the step is in neither list, and the recording plays in both views', async (_what, rules, path, before, [x, y], shut, after, starts) => {
+        const ends = [], stood = [];
+        const [js, nes] = await bothViews(rules, path, async (r) => {
+            await r.press(before);
+            r.refuse = (d) => d.targetRegion === shut;
+            await walk(r, x, y);
+            stood.push(r.where());
+            r.refuse = null;
+            for (const k of after.split(' ')) if (r.gs.getCurrentRegion() !== path.at(-1)[1]) await r.press(k);
+            expect(r.rec('A')).not.toBeNull();
+            for (const view of r.view === 'js' ? ['nes', 'js'] : ['js', 'nes']) { r.view = view; ends.push([await r.again(), r.p.message.startsWith('Replay')]); }
+        });
+        expect(stood[1]).toBe(stood[0]);
+        expect(nes).toEqual(js);
+        expect(list(nes)).toContain(starts);
+        expect(list(nes)).not.toMatch(/[!?]/);
+        expect(ends).toEqual(Array(4).fill([path.at(-1)[1], false]));
+    });
+    /** The gate says yes and the app does not make the next move to `target`: nothing in the app does that today. */
+    const swallow = (r, target) => {
+        const { dispatcher } = r.p.apis, { publish } = dispatcher;
+        dispatcher.publish = (e, d, ...more) => {
+            if (e !== 'user:regionMove' || d.targetRegion !== target) { publish(e, d, ...more); return; }
+            dispatcher.publish = publish;
+        };
+    };
+    it('a line the app does not follow: the ROM takes the step back, and the list has it as refused', async () => {
+        const r = await begin(cross, LEVEL);
+        await r.press('S S E E E');
+        swallow(r, 'B');
+        await r.press('E');
+        expect([r.where(), list({ actions: r.rom() })]).toEqual(['A 4,3', 'S S E E E cross E!']);
+        await r.press('E S S S W W');
+        expect([r.gs.getCurrentRegion(), await r.again(), r.p.message.startsWith('Replay')]).toEqual(['Out', 'Out', false]);
+    });
+    it('an exit the app does not follow: the visit is over in both views, and nobody is told', async () => {
+        const out = [];
+        for (const view of ['js', 'nes']) {
+            const r = await begin(plain, ROOM, { view });
+            await r.press('E E E E E E');
+            swallow(r, 'B');
+            await r.press('E');
+            out.push([r.gs.getCurrentRegion(), r.p._visitRecording, r.why(), r.ls.handPlay(), r.rec('A')]);
+            r.close();
+            _testOnly_clearAll();
+        }
+        expect(out[1]).toEqual(out[0]);
+        expect(out[0].slice(0, 2)).toEqual(['A', null]);
+    });
     it('to a region that is no maze', async () => {
         const [js, nes] = await bothViews(plain, ROOM, async (r) => {
             const load = r.p.applyLoadedRegion.bind(r.p);
@@ -299,6 +361,18 @@ describe('Load state', () => {
         r.nes().loadState();
         await r.run(300);
         expect([r.where(), r.why()]).toEqual(['A 2,1', LOADED]);
+    });
+    it('of the start of an earlier visit, before the first step of this one: recorded, though the ROM counts its inputs from there', async () => {
+        const r = await begin(plain, ROOM);
+        r.nes().saveState();
+        await r.press('N E E');
+        r.ls.restartFromStart({ autoStart: true });
+        await r.run(2000);
+        r.nes().loadState();
+        await r.run(300);
+        expect([r.where(), r.why()]).toEqual(['A 1,2', null]);
+        await r.press(LONG);
+        expect([list(r.rec('A')), r.errors]).toEqual(['E7', []]);
     });
     it('refused, as the state is of another room: changes nothing', async () => {
         const r = await begin(plain, [['A', 'B'], ['B', 'D']]);
