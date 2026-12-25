@@ -2,7 +2,7 @@
 
 How loop mode records what a player does in a region and plays it back: per-block modes (Manual, Record, Playback, Bot) and the Instant toggle, the saved-recording store, the capture contract that decides who records, queue annotations, summary substrates, reset handling and multi-run replay, and the strict action gate.
 
-The code lives in `frontend/modules/loops/`: `loopState.js` (mode resolution, dispatch, the action gate, charging, resets), `loopBlockBuilder.js` (the per-block radios), `blockIdentity.js`, `savedQueueStore.js`, `blockAnnotations.js` and `loopModeExemptions.js`. The per-entry predicates (`captureShapeOf`, `solverKindOf`, `botHonorsInstant`) are in `frontend/modules/procgenCore/substratePredicates.js`.
+The code lives in `frontend/modules/loops/`: `loopState.js` (mode resolution, dispatch, the action gate, charging, resets), `loopBlockBuilder.js` (the per-block radios), `savedQueueView.js` (a block's saved queues), `blockIdentity.js`, `savedQueueStore.js`, `blockAnnotations.js` and `loopModeExemptions.js`. The per-entry predicates (`captureShapeOf`, `solverKindOf`, `botHonorsInstant`) are in `frontend/modules/procgenCore/substratePredicates.js`.
 
 ## Block modes
 
@@ -11,7 +11,7 @@ A **block** is one region visit in the loops queue: the interior entries between
 | Mode | Behavior |
 |------|----------|
 | **Manual** | The queue parks and the player plays the region by hand. Live play drains mana and captures nothing. A `user:regionMove` to the expected next region completes the block; any other exit goes on at the next entry that fits, or leaves the player playing by hand ([a region left by another exit](#a-region-left-by-another-exit)). |
-| **Record** | Manual plus capture. On a successful exit the block's queued interior is rewritten to what the player actually did, and fine-grained substrates also save the full recording. With the `autoSwitchToPlaybackAfterRecord` setting (default on) the block then switches to Playback. |
+| **Record** | Manual plus capture. On the way out to the planned region the block's queued interior is rewritten to what the player actually did, and fine-grained substrates also save the full recording; they save it after any other exit too. With the `autoSwitchToPlaybackAfterRecord` setting (default on) the block then switches to Playback. |
 | **Playback** | Replays the block. Coarse substrates run the block's own interior. Fine-grained and summary substrates replay the recording bound to the block; with none bound, the block parks for live play like Manual. |
 | **Bot** | A solver plays the block live: the substrate walks to each queued target and the queue parks until it arrives. Needs no recording and costs what live play of the same content costs. A wrong exit is handled as in Manual. |
 
@@ -63,11 +63,13 @@ A substrate that declares `loopSupport.oneBlockPerDisplayRegion` also has one bl
 
 ## Recordings and the saved-queue store
 
-`savedQueueStore.js` keeps recordings in localStorage under `loops:savedQueues:v1`, bucketed by `(rulesHash, substrate, region)`. Each entry (`SavedQueue`) holds the recording `actions`, `arrivalExitId` / `departureExitId`, [`annotations`](#queue-annotations--what-a-recorded-visit-cost), an optional `summary`, mana bookkeeping (`manaAtEntry` / `manaAtExit` / `manaMin`), `locationsChecked` / `itemsPickedUp`, and `recordedAt` / `name`. The field list is the header comment of `savedQueueStore.js`.
+`savedQueueStore.js` keeps recordings in localStorage under `loops:savedQueues:v1`, bucketed by `(rulesHash, substrate, region)`. Each entry (`SavedQueue`) holds the recording `actions`, `arrivalExitId` / `departureExitId`, `leftBy` (the exit's name in the move that left), [`annotations`](#queue-annotations--what-a-recorded-visit-cost), an optional `summary`, mana bookkeeping (`manaAtEntry` / `manaAtExit` / `manaMin`), `locationsChecked` / `itemsPickedUp`, and `recordedAt` / `name`. The field list is the header comment of `savedQueueStore.js`.
 
 The store holds every capture shape. A fine-grained entry carries `actions`; a coarse entry carries annotations only; a summary entry carries `summary`. Two guards keep them apart: `hasPlayableRecording(entry)` requires non-empty `actions`, so neither kind binds to a fine-grained Playback block; `hasSummaryRecording(entry)` is the equivalent for summaries. The panel reads annotations through `loopState.getBlockAnnotations()`, since coarse blocks have annotations but no playable recording.
 
-**Note:** the duplicate check (`isDuplicate`) compares `annotations` and `summary` as well as `actions`. Coarse and summary entries all have `actions: []`, so without that a re-record would be discarded as a duplicate of its stale predecessor. Any new actions-less category must join that comparison.
+**An entry with actions is kept until the player deletes it** (⚖ the maintainer 2026-12-25, ef119637, 619abbdd), without a cap. The same actions from the same entrance to the same exit are the same queue: recording them again updates its numbers and makes it the newest. `recordedAt` is its id and never changes. **An entry without actions** (a summary, or annotations alone) is the one result of its [recording tag](#binding-a-recording-to-a-block), and a new one replaces it.
+
+`saveQueue` answers `stored: false` when the browser refuses to store more: the entry then lives until the reload, and the Loops panel says so (`loops:recordingKept`).
 
 Maze recordings may carry extra fields (`worldDigest`, `requires`) that loops never reads; the maze checks them before replaying. See [Maze Substrate](./maze.md).
 
@@ -75,9 +77,19 @@ Maze recordings may carry extra fields (`worldDigest`, `requires`) that loops ne
 
 A recording is bound to a block by its **recording tag `(arrivalKey, ordinal)`**, which is separate from the mode-map key. `arrivalKey` is the exit the player arrived through (`'entrance'` for the start region); `ordinal` counts blocks with the same `(region, arrivalKey)`. Loops derives the tag on both the save and the lookup side (`assignRecordingTags`, against the procgenPlayer warehouse), so the recorder's own ids cannot drift out of step. Where several regions have an exit of the same id, the document (and so the queue) names it `<region>__<id>` while the room reports `<id>`; `arrivalKeyOf` reads both as one exit.
 
-- Saving **replaces on tag**: re-recording a block replaces its recording.
-- Entries with other tags are kept as history, capped at `SAVED_QUEUE_PER_REGION_LIMIT` per region, oldest evicted first.
-- Recordings survive block deletion. Recreating a matching block restores its recording through the tag lookup.
+A summary or a coarse block has the one entry of its tag. A fine-grained block has every queue saved from its entrance (`arrivalKey`; the `ordinal` plays no part), and `loopState.savedQueuesOf(region, instance)` says which one plays:
+
+- **It fits** when it leads to the region the plan goes to next. One by the planned door goes before one by another door, then the newest. After those comes one that ends inside the region. A plan with no way out takes the newest of all.
+- **The player's pick** (`blockPicks`, by the queue's id) goes before all of them, but waits while it does not fit. A recording that ended at the planned region is picked by itself. Picks live as long as the block modes: a new loop keeps them, Save/Load Game too, a reload or another world does not.
+- **Nothing fits**: the block counts as not recorded, and Playback leaves it to the player.
+
+Recordings survive block deletion: a matching block finds them again.
+
+### Picking another queue
+
+A Playback block that has a queue to play shows that queue in place of its rows (`savedQueueView.js`): the way in and out, the state, what it changes, and opened its actions, drawn by the substrate's `loopQueue.draw` or in `describeAction`'s words. The pool's change is shown only where the recording measured it (`manaAtEntry` / `manaAtExit`), else as *not measured*; *needs* appears only when the lowest point lies below what the change already says. Compact View still has the rows.
+
+*Change queue…* lists every queue saved from the entrance the plan comes in by, with a filter by exit. **Use** (`useSavedQueue`) picks one, sets the block to Playback and lets the plan leave as that queue does: `setBlockExit` changes the leaving move alone (`gameState.changeMoveAt`), so later entries that no longer fit stay in the queue and fit again when the old exit comes back. If a later visit starts at the new door, the plan goes on from there. ✕ deletes a queue, after a question unless `askBeforeDeletingQueue` is off.
 
 ## The capture contract: coarse-only vs. fine-grained vs. summary substrates
 
@@ -141,13 +153,13 @@ The channel is the bridge's existing iframe-to-host eventBus relay (`publishEven
 
 **Coarse substrates.** While parked on the block, loops observes each gate-allowed `user:locationCheck` and `loop:exploreCompleted` in that region (`observeParkedLiveAction`), charges it, and appends it to `_liveCaptureBuffer`. On a successful exit the buffer becomes the block interior; only annotations go to the store.
 
-**Fine-grained substrates.** The substrate recorder never writes the store. The maze closes the visit while the step onto the exit is still running, and counts that step: telling the exit opens the next visit, and Loops pulls the stash during it. The recorder stashes its finished capture in a pull-once slot exposed as the registry entry's `takeLastRecording()`. Loops empties the slot when a Record block parks, so what it holds later is of this visit. It pulls the stash only when the block completes through its expected exit, saves it under the block's tag, and rewrites the interior.
+**Fine-grained substrates.** The substrate recorder never writes the store. The maze closes the visit while the step onto the exit is still running, and counts that step: telling the exit opens the next visit, and Loops pulls the stash during it. The recorder stashes its finished capture in a pull-once slot exposed as the registry entry's `takeLastRecording()`. Loops empties the slot when a Record block parks, so what it holds later is of this visit. It pulls the stash when the player leaves, and saves it. After the way out to the planned region it also picks that queue, rewrites the interior and switches to Playback. After any other exit the block keeps its mode, its entries and its pick, and the Loops panel says where the recording is (`loops:recordingKept`; ⚖ the maintainer 2026-12-25, 80940270).
 
-**A queue that ends at a line inside a level.** In a [level block](#level-blocks) the queue may end with the step over a line, where no exit closes the visit. Loops then asks the substrate to close it (the entry's optional `closeVisitHere()`, just before `takeLastRecording()`), and the visit up to that step is saved with `departureExitId: null`, named `auto: <way in>→?`. It replaces a complete recording of the same visit, as every new recording does. Played back it ends in the room: with the same queue the step over the line finishes the queue, with a longer one the block is the player's from there (see "A replay that ends before the exit"). When that last step also leads onto an exit, the exit is refused while recording, because the queue is finished, and the player stays before the line. Played back it stops there too, whatever the queue does next: a recording whose `departureExitId` is `null` takes no exit. If the queue goes on by that exit, the player makes the step. A queue that ends with a check behind the line is not finished by the step, so nothing is saved.
+**A queue that ends at a line inside a level.** In a [level block](#level-blocks) the queue may end with the step over a line, where no exit closes the visit. Loops then asks the substrate to close it (the entry's optional `closeVisitHere()`, just before `takeLastRecording()`), and the visit up to that step is saved with `departureExitId: null`, named `auto: <way in>→?`. It is kept beside complete recordings and plays only when none of those fits, or when it is picked. Played back it ends in the room: with the same queue the step over the line finishes the queue, with a longer one the block is the player's from there (see "A replay that ends before the exit"). When that last step also leads onto an exit, the exit is refused while recording, because the queue is finished, and the player stays before the line. Played back it stops there too, whatever the queue does next: a recording whose `departureExitId` is `null` takes no exit. If the queue goes on by that exit, the player makes the step. A queue that ends with a check behind the line is not finished by the step, so nothing is saved.
 
 **Summary substrates.** Loops observes live play as for a coarse substrate, and also counts the drain seconds and the explicitly costed actions. On a successful exit these become the `summary`, written to the store even if the visit moved no economy (the duration alone is a real recording). The departure is the exit the player actually crossed, falling back to the queued exit.
 
-**Wrong exit, mana-out or loop reset discards the capture.** Loops clears its buffer and never pulls the stash; the next visit overwrites it.
+**Mana-out or a loop reset discards the capture**, and so does another exit for a coarse or summary block, whose one result it would replace. Loops clears its buffer and never pulls the stash; the next visit overwrites it.
 
 **Reset and a change of view in the maze.** A Reset that puts the player back where the visit began starts its recording over, whatever came before. A Reset that puts them anywhere else (they came in by another exit, or are in another part of a level) and a change between the JS and the NES view after the first step end it: nothing of the visit is saved, the block stays on Record, and the Loops panel says so for the rest of the visit and at its end (the controller's `visitCutWhy()` and `notSavedWhy()`). The items and XP the block notes start over with the recording (`startedOver` in `loops:canRecordChanged`). A pickup tile taken before the Reset stays taken until the next loop: the replay collects it, and the block does not count it.
 
@@ -159,7 +171,7 @@ The **coarse replacement** (`_applyCoarseReplacement`) rewrites the interior thr
 
 **Coarse substrates.** No store lookup. The generic executor runs the block's own interior, dispatching the same events live play produces (`loop:exploreCompleted`, `user:locationCheck`, `user:regionMove`), all with `fromLoop: true`.
 
-**Fine-grained substrates.** Loops looks up the bound recording by tag, parks the queue, and calls the substrate controller's `replayActions(actions, { departureExitId, instant, recording })`. `recording` is the whole entry, so a substrate can refuse a stale recording before the first step (the maze does). The parked block advances on the region change that ends the replay, as in Manual. How the exit is taken is the substrate's:
+**Fine-grained substrates.** Loops looks up the queue to play (`savedQueuesOf`), parks the queue, and calls the substrate controller's `replayActions(actions, { departureExitId, instant, recording })`. `recording` is the whole entry, so a substrate can refuse a stale recording before the first step (the maze does). The parked block advances on the region change that ends the replay, as in Manual. How the exit is taken is the substrate's:
 
 - **The maze** records every step, the one onto the exit included, and the last recorded step leaves the room. A played step onto an open exit takes the player out as a step by hand does, also in the middle of a recording: the wanted exit lets the queue go on, another one goes by the rule below ([a region left by another exit](#a-region-left-by-another-exit)), and the unplayed rest is dropped. The maze ignores the option `departureExitId`; a `recording` whose own `departureExitId` is `null` takes no exit (see "A queue that ends at a line inside a level").
 - **JtA and omsi** record the departure apart from the actions, replay the actions, then cross `departureExitId` themselves.

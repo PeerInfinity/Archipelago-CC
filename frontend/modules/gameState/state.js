@@ -1007,39 +1007,7 @@ export class GameState {
     }
 
     /**
-     * Append a "customQueue" entry to the path. References a saved
-     * queue by recordedAt timestamp; the loops module looks it up in
-     * savedQueueStore at execution time and dispatches its actions
-     * through the substrate's replay controller. Same wrong-region
-     * detection as manual mode (the queue skips to a later entry that fits).
-     *
-     * @param {string} regionName - region the saved queue is scoped to
-     * @param {object} queueRef - { recordedAt: number } identifier
-     * @param {string} [queueName] - human label for display (e.g. "auto: A→B")
-     */
-    addCustomQueueAction(regionName, queueRef, queueName = null) {
-        const { sourceRegion, instanceNumber } = this._resolveRegionAndInstance(regionName);
-        if (!sourceRegion) {
-            console.warn('[GameState] Cannot add customQueue action: no source region');
-            return;
-        }
-        if (this.refuseQueueStart('customQueue', sourceRegion)) return false;
-        if (!queueRef || queueRef.recordedAt == null) {
-            console.warn('[GameState] Cannot add customQueue action: missing queueRef.recordedAt');
-            return;
-        }
-        this.path.push({
-            type: 'customQueue',
-            sourceRegion,
-            queueRef: { recordedAt: queueRef.recordedAt },
-            queueName: queueName ?? `queue#${queueRef.recordedAt}`,
-            instanceNumber,
-        });
-        this.emitPathUpdated();
-    }
-
-    /**
-     * Shared helper for manual / customQueue path entries (and an
+     * Shared helper for manual path entries (and an
      * empty-path locationCheck). Resolves
      * the source region (explicit param > where the queue ends) and the instance number using the same scheme
      * as addCustomAction.

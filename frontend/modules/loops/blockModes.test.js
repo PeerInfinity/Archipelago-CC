@@ -84,7 +84,7 @@ function registerManualSubstrate() {
     label: 'Test',
     panelComponentType: 'testSubstratePanel',
     loadRegionEvent: 'test:loadRegion',
-    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, customQueues: false },
+    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true },
   });
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (region) => {
     if (region === 'A' || region === 'manualRegion') {
@@ -368,30 +368,27 @@ describe('per-block mode — execution parks the right visit', () => {
     expect(loopState.isProcessing).toBe(false);
   });
 
-  it('customQueue playback suppresses panel activation when focus is locked', () => {
-    // Register a substrate panel for cqRegion + a loops.isFocusLocked.
+  it('a replay suppresses panel activation when focus is locked', () => {
+    // Register a substrate panel for room + a loops.isFocusLocked.
     try { centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo'); } catch { /* ignore */ }
     try { centralRegistry.publicFunctions.get('loops')?.delete('isFocusLocked'); } catch { /* ignore */ }
     try { substrateRegistry.clear?.(); } catch { /* ignore */ }
     substrateRegistry.register?.({
-      id: 'cq_sub', label: 'CQ', panelComponentType: 'cqPanel', loadRegionEvent: 'cq:load',
+      id: 'replay_sub', label: 'Replay', panelComponentType: 'replayPanel', loadRegionEvent: 'replay:load',
     });
     centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (
-      r === 'cqRegion' ? { substrate: 'cq_sub', label: 'CQ' } : null
+      r === 'room' ? { substrate: 'replay_sub', label: 'Replay' } : null
     ));
     let locked = true;
     centralRegistry.registerPublicFunction('loops', 'isFocusLocked', () => locked);
 
-    gs.updatePath('cqRegion', 'go', 'Menu');
-    gs.addCustomQueueAction('cqRegion', { recordedAt: 1 }, 'q');
-    gs.updatePath('after', 'n', 'cqRegion');
+    gs.updatePath('room', 'go', 'Menu');
+    gs.updatePath('after', 'n', 'room');
     loopState.currentActionIndex = 1;
     loopState.currentAction = loopState.getActionQueue()[1];
-    loopState.isProcessing = true;
-
     const activated = [];
     bus.subscribe('ui:activatePanel', (d) => activated.push(d));
-    tick(loopState);
+    loopState._handlePlaybackReplayEntry('room', { actions: [{}] });
     // Focus locked → no panel activation, but the queue still parks.
     expect(activated).toEqual([]);
     expect(loopState._manualActionEntered).toBe(true);
@@ -399,9 +396,8 @@ describe('per-block mode — execution parks the right visit', () => {
     // Now unlock and re-run: activation is published.
     locked = false;
     loopState._manualActionEntered = false;
-    loopState.isProcessing = true;
-    tick(loopState);
-    expect(activated).toContainEqual({ panelId: 'cqPanel', ensure: false });
+    loopState._handlePlaybackReplayEntry('room', { actions: [{}] });
+    expect(activated).toContainEqual({ panelId: 'replayPanel', ensure: false });
   });
 
   it('does NOT park on the A#2 (playback) visit', () => {
@@ -445,7 +441,7 @@ function registerRecordSubstrate() {
     loadRegionEvent: 'rec:loadRegion',
     loopSupport: {
       queueActions: ['regionMove', 'locationCheck'],
-      manual: true, customQueues: false, record: true, playback: true,
+      manual: true, record: true, playback: true,
     },
     takeLastRecording: () => {
       handles.takeCalls += 1;
@@ -670,7 +666,7 @@ function registerCoarseSubstrate({ regions = ['A'] } = {}) {
     loadRegionEvent: 'coarse:loadRegion',
     loopSupport: {
       queueActions: ['regionMove', 'locationCheck', 'explore'],
-      manual: true, customQueues: false, record: true, playback: true,
+      manual: true, record: true, playback: true,
     },
   });
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (region) => (
@@ -1492,7 +1488,7 @@ function registerSummarySubstrate({ regions = ['A'], playClock = false, coarse =
     loopSupport: {
       queueActions: ['regionMove', 'locationCheck'],
       executeVia: 'solver',
-      manual: true, customQueues: false,
+      manual: true,
       record: true, playback: true, instant: true,
       // coarse: no summary recorder (and no fine recorder) → the COARSE capture shape (Seedling's)
       ...(coarse ? {} : { summaryRecording: true }),
@@ -2740,7 +2736,7 @@ function registerDelegationSubstrate({ regions = ['A'], manaEnabled = true } = {
     sharing: { mana: { loopActionDelegation: true } },
     loopSupport: {
       queueActions: ['regionMove', 'locationCheck'],
-      manual: true, customQueues: false, record: true, playback: true,
+      manual: true, record: true, playback: true,
     },
     takeLastRecording: () => { const s = handles.stash; handles.stash = null; return s; },
     // The maze's controller walkTo drives its VISUALIZER, not the charging
@@ -3010,7 +3006,7 @@ function registerFineSolverSubstrate({ regions = ['A'] } = {}) {
     loopSupport: {
       queueActions: ['regionMove', 'locationCheck'],
       executeVia: 'solver',
-      manual: true, customQueues: false, record: true, playback: true, instant: true,
+      manual: true, record: true, playback: true, instant: true,
     },
     takeLastRecording: () => { const s = handles.stash; handles.stash = null; return s; },
     getPlaybackController: () => ({
@@ -3038,7 +3034,7 @@ function registerSummarySubstrateWithoutSolver({ regions = ['A'] } = {}) {
     loadRegionEvent: 'sns:loadRegion',
     loopSupport: {
       queueActions: ['regionMove', 'locationCheck'],
-      manual: true, customQueues: false,
+      manual: true,
       record: true, playback: true, instant: true, summaryRecording: true,
     },
   });
@@ -3371,7 +3367,7 @@ function registerInstantOrderedSubstrate({ fine, regions = ['A'] }) {
     loopSupport: {
       queueActions: ['regionMove', 'locationCheck'],
       executeVia: 'solver',
-      manual: true, customQueues: false,
+      manual: true,
       record: true, playback: true, instant: true,
       ...(fine ? {} : { summaryRecording: true }),
     },
@@ -3503,7 +3499,7 @@ function registerPerformSolverSubstrate({ withPerform = true } = {}) {
     getPlaybackController: () => controller,
     loopSupport: {
       queueActions: ['regionMove', 'locationCheck', 'explore'],
-      manual: true, customQueues: false,
+      manual: true,
       record: true, playback: true, instant: true,
       executeVia: 'solver',
     },

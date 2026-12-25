@@ -2441,7 +2441,7 @@ export class LoopUI {
    * an action for RENDERING (the per-entry cost badge in the queue list) at a
    * point where the loop state may not be reachable — the panel renders from
    * `getCostDataManager()` alone. It deliberately omits the substrate-aware
-   * branches (`_summaryBaseCost`, `manual`/`customQueue`/`timeDrain` = 0) that
+   * branches (`_summaryBaseCost`, `manual`/`timeDrain` = 0) that
    * the charging path has, so its answer is a generic-model estimate, never the
    * authority. It reads the same exported defaults so the two cannot disagree
    * about a NUMBER, only about which branches exist.
@@ -2679,8 +2679,6 @@ export class LoopUI {
         return `Move to ${action.destinationRegion}`;
       case 'manual':
         return `Manual in ${action.sourceRegion}`;
-      case 'customQueue':
-        return `Replay "${action.queueName ?? 'queue'}" in ${loopState.blockNameOf(action.sourceRegion)}`;
       default:
         return `${action.type}`;
     }

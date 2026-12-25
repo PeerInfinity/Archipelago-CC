@@ -9,12 +9,9 @@ import { stateManagerProxySingleton } from '../stateManager/index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { getSavedQueues } from './savedQueueStore.js';
-import { hashRulesData } from '../shared/rulesHash.js';
 import {
   manaColorClass,
   formatTime,
-  getActionDescription,
 } from '../shared/queueAnalysis.js';
 import { applyRegionXpCostEffect } from './xpFormulas.js';
 import {
@@ -45,7 +42,6 @@ function log(level, message, ...data) {
 const NO_LOOP_SUPPORT = Object.freeze({
   queueActions: Object.freeze([]),
   manual: false,
-  customQueues: false,
 });
 
 /**
@@ -304,7 +300,6 @@ export class LoopBlockBuilder {
       // registry-declared loopSupport. AP-native regions (no
       // substrate) get neither — there's no panel to hand off to and
       // nothing to record.
-      const loopSupport = this._getLoopSupport(regionName);
       const offers = this.getModeOffers(regionName);
       if (this.loopUI.isLoopModeActive && offers.hasRow) {
         // Per-block mode radios (Manual / Record / Playback). Manual and
@@ -316,13 +311,6 @@ export class LoopBlockBuilder {
         this.addModeRadios(detailsEl, regionName, instanceNumber, offers, playable, plays);
         if (!plays) this.addAnnotationBadges(detailsEl, regionName, instanceNumber, saved);
       }
-      if (this.loopUI.isLoopModeActive && loopSupport?.customQueues) {
-        // Custom Queue dropdown — lists previously-saved queues for
-        // this region/substrate so the user can append a customQueue
-        // action that replays one of them.
-        this.addCustomQueueDropdown(detailsEl, regionName);
-      }
-
       for (const part of parts) {
         const partData = parts.length > 1 ? staticData?.regions?.get(part) : regionStaticData;
         const reach = snapshot?.regionReachability?.[part];
@@ -763,95 +751,6 @@ export class LoopBlockBuilder {
   }
 
   /**
-   * Add a Custom Queue dropdown that lets the user append a customQueue
-   * action referencing one of the saved queues recorded for this
-   * region/substrate. Shows a disabled placeholder when no saved
-   * queues exist (jta regions or freshly-loaded rules).
-   */
-  addCustomQueueDropdown(detailsEl, regionName) {
-    const container = document.createElement('div');
-    container.className = 'region-custom-queue-container';
-    Object.assign(container.style, {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '6px',
-      marginTop: '4px',
-    });
-
-    const label = document.createElement('label');
-    label.textContent = 'Custom queue:';
-    label.style.fontSize = '12px';
-    container.appendChild(label);
-
-    const select = document.createElement('select');
-    select.className = 'custom-queue-select';
-    select.style.fontSize = '12px';
-
-    const queues = this._lookupSavedQueuesForRegion(regionName);
-    const placeholder = document.createElement('option');
-    placeholder.value = '';
-    placeholder.textContent = queues.length
-      ? '— select a saved queue —'
-      : '— no saved queues yet —';
-    placeholder.disabled = queues.length === 0;
-    select.appendChild(placeholder);
-    queues.forEach((q) => {
-      const opt = document.createElement('option');
-      opt.value = String(q.recordedAt);
-      const dMana = (q.manaAtEntry ?? 0) - (q.manaAtExit ?? 0);
-      const cost = (q.manaAtEntry ?? 0) - (q.manaMin ?? q.manaAtEntry ?? 0);
-      const detail = cost > 0 ? ` — Δ${dMana} (cost ${cost})` : ` — Δ${dMana}`;
-      opt.textContent = `${q.name ?? `queue#${q.recordedAt}`}${detail}`;
-      select.appendChild(opt);
-    });
-    if (queues.length === 0) select.disabled = true;
-
-    select.addEventListener('change', () => {
-      const value = select.value;
-      if (!value) return;
-      const queue = queues.find((q) => String(q.recordedAt) === value);
-      if (!queue) return;
-      this.loopUI.gameStateAPI?.addCustomQueueAction?.(
-        this._partInQueue(regionName),
-        { recordedAt: queue.recordedAt },
-        queue.name ?? null,
-      );
-      // Reset the dropdown to the placeholder so the same queue can
-      // be added again (the action was already appended).
-      select.value = '';
-    });
-
-    container.appendChild(select);
-    detailsEl.appendChild(container);
-  }
-
-  /** The region a new entry of block `name` names: the part of the level the queue was in last; an unsplit region itself. */
-  _partInQueue(name) {
-    const parts = loopState.levels().partsOf(name);
-    const last = [...(loopState.getActionQueue() ?? [])].reverse()
-      .find((entry) => entry.type === 'regionMove' && parts.includes(entry.destinationRegion));
-    return last?.destinationRegion ?? parts[0];
-  }
-
-  /**
-   * Resolve saved queues for the given region. Returns [] when the
-   * region has no substrate, when rules data isn't cached on
-   * loopState yet, or when no queues have been recorded.
-   */
-  _lookupSavedQueuesForRegion(regionName) {
-    const rulesData = loopState._cachedRulesData;
-    if (!rulesData) return [];
-    const rulesHash = hashRulesData(rulesData);
-    if (!rulesHash) return [];
-    const getRegionInfo = centralRegistry?.getPublicFunction?.('procgenPlayer', 'getRegionInfo');
-    const substrate = typeof getRegionInfo === 'function'
-      ? getRegionInfo(loopState.levels().partsOf(regionName)[0])?.substrate
-      : null;
-    if (!substrate) return [];
-    return getSavedQueues(rulesHash, regionName, substrate);
-  }
-
-  /**
    * Adds compact exits list to the details element
    * Shows a single line per exit: name → destination + status
    */
@@ -1166,9 +1065,7 @@ export class LoopBlockBuilder {
     const maxMana = this.loopUI?.gameStateAPI?.getState?.()?.maxMana || 100;
 
     if (analysisEntry) {
-      actionName = pathEntry.type === 'customQueue' // named after its block: a level, not the part it was added in
-        ? getActionDescription({ ...pathEntry, sourceRegion: loopState.blockNameOf(pathEntry.sourceRegion) })
-        : analysisEntry.description;
+      actionName = analysisEntry.description;
       manaCost = analysisEntry.finalCost;
       manaRemaining = analysisEntry.manaAfterAction;
       timeStr = formatTime(analysisEntry.predictedTime);

@@ -44,7 +44,7 @@ function wire() {
   ls._resolveLoopStartRegion = () => 'Menu';
   substrateRegistry.clear();
   substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x:load', captureShape: 'coarse',
-    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true, customQueues: false } });
+    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true } });
   centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (plain.has(r) ? null : { substrate: 'game', manaEnabled: true }));
   gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd() });

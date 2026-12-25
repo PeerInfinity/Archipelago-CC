@@ -493,7 +493,7 @@ export class MazeRoomUI {
         /** Told why when a replay cannot go on (its caller's `onRefused`), while one runs. */
         this._replayRefused = null;
         this._replayTickMs = 200;
-        // The entries of the replay the LOOPS module started (a Playback block, a custom-queue entry): its crossings are
+        // The entries of the replay the LOOPS module started (a Playback block): its crossings are
         // not hand play, so they do not ask the loop-mode gate. Emptied whenever a replay stops, however it stops.
         this._loopsReplayEntries = new WeakSet();
 
@@ -3291,7 +3291,7 @@ export class MazeRoomUI {
 
     /**
      * Append substrate-native actions to the maze queue and start the
-     * replay driver. Used by the loops customQueue action type. Fires
+     * replay driver. A Playback block of the loops module calls it. Fires
      * `opts.onComplete()` (best-effort) when the queue drains.
      * Returns true if a replay was started; false when actions is
      * empty or invalid.

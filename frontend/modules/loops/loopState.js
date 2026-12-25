@@ -30,7 +30,7 @@ import { originalOf } from '../gameState/pathEntry.js';
 import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextMatchingEntry, nextMatchingVisit, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
-  deleteSavedQueue, getSavedQueues, getSavedQueueByTag, getSavedQueuesFrom, saveQueue, hasPlayableRecording, hasSummaryRecording,
+  deleteSavedQueue, getSavedQueueByTag, getSavedQueuesFrom, saveQueue, hasPlayableRecording, hasSummaryRecording,
 } from './savedQueueStore.js';
 import { BlockAnnotationTracker, itemKey } from './blockAnnotations.js';
 import { hashRulesData } from '../shared/rulesHash.js';
@@ -311,7 +311,7 @@ export class LoopState {
     // frame while it advances through the generic auto path.
     this._boundReplayCheckedIndex = -1;
     // Region currently being played manually via the mode radios; null
-    // when parked on a legacy 'manual' / 'customQueue' entry instead.
+    // when parked on a legacy 'manual' entry instead.
     // Discriminates the two modes inside the shared wake handlers.
     this._manualRegionName = null;
     // One object per replay Loops started, while it runs in the parked block; null: nothing plays there.
@@ -333,7 +333,7 @@ export class LoopState {
     this.lastActionRefusal = null;
     // Cached raw rules data — populated by the
     // stateManager:rawJsonDataLoaded subscriber in _setupEventListeners.
-    // Used by the customQueue action's saved-queue lookup (needs the
+    // Used by the saved-queue lookup (needs the
     // rules-hash to key savedQueueStore buckets).
     this._cachedRulesData = null;
     // The slot those rules were loaded for (the same event) — S3's start rule.
@@ -505,7 +505,7 @@ export class LoopState {
       this._handleDelegatedWake_regionChanged(data);
     });
 
-    // Cache raw rules data for the customQueue action's saved-queue
+    // Cache raw rules data for the saved-queue
     // lookup. stateManager doesn't expose a persistent getter, so
     // each consumer that needs the raw JSON caches its own copy.
     this.eventBus.subscribe('stateManager:rawJsonDataLoaded', (data) => {
@@ -1646,14 +1646,6 @@ export class LoopState {
         this._handleManualEntry(this.currentAction);
         return;
       }
-      // Custom Queue: look up the saved queue and dispatch through
-      // the substrate's replayActions. Same wake / advance / paused-
-      // until-reset semantics as manual mode — _manualActionEntered
-      // doubles as the "parked, waiting for an exit" guard.
-      if (this.currentAction.type === 'customQueue') {
-        this._handleCustomQueueEntry(this.currentAction);
-        return;
-      }
       // (M6: the unconditional bot dispatch that used to sit here — the
       // last leg of the auto execution chain — is gone. Solver execution
       // is reachable only through the Bot branch above. What remains here
@@ -2477,8 +2469,7 @@ export class LoopState {
 
   /**
    * Playback with a bound recording: park the block and replay the recorded
-   * script through the substrate's replayActions (generalizes the
-   * customQueue path to mode-driven Playback). Same wake handlers as manual
+   * script through the substrate's replayActions. Same wake handlers as manual
    * mode advance past the block on the expected exit.
    */
   _handlePlaybackReplayEntry(region, saved) {
@@ -3035,13 +3026,8 @@ export class LoopState {
       return (mode === 'manual' || mode === 'record' || mode === 'bot' || this._playbackIsByHand())
         ? this._regionPlayedIn(this._manualRegionName) : null;
     }
-    // Legacy parks: a 'manual' path entry is hand-play; 'customQueue'
-    // may fall back to hand-play when no replay is available.
-    const t = this.currentAction?.type;
-    if (t === 'manual' || t === 'customQueue') {
-      return this.currentAction?.sourceRegion ?? null;
-    }
-    return null;
+    // Legacy park: a 'manual' path entry is hand-play.
+    return this.currentAction?.type === 'manual' ? this.currentAction.sourceRegion ?? null : null;
   }
 
   /** The part of level `name` the player is in; a block of one region: that region. */
@@ -3425,98 +3411,6 @@ export class LoopState {
       return getRegionInfo(this._aPartOf(regionName))?.substrate ?? null;
     } catch {
       return null;
-    }
-  }
-
-  /**
-   * Look up a saved queue by (rules-hash, region, substrate,
-   * recordedAt). Returns null on miss (rules not yet cached, no
-   * substrate, queue evicted by FIFO cap).
-   */
-  _lookupSavedQueue(regionName, recordedAt) {
-    if (!regionName || recordedAt == null) return null;
-    if (!this._cachedRulesData) return null;
-    const substrate = this._lookupSubstrateId(regionName);
-    if (!substrate) return null;
-    const rulesHash = hashRulesData(this._cachedRulesData);
-    if (!rulesHash) return null;
-    const queues = getSavedQueues(rulesHash, this.blockNameOf(regionName), substrate);
-    const target = String(recordedAt);
-    return queues.find((q) => String(q.recordedAt) === target) ?? null;
-  }
-
-  /**
-   * Called from _processFrame whenever the current action is type
-   * 'customQueue'. On the first hit per entry:
-   *   - Activate the substrate panel.
-   *   - Stop queue processing.
-   *   - Look up the saved queue (async); on hit, call the substrate's
-   *     PlaybackController.replayActions. On miss (or substrate has no
-   *     replayActions), fall back to publishing manualEntered so the
-   *     player can drive manually.
-   *   - Publish loopState:manualEntered (with queueRef in the payload
-   *     so the UI banner can show the queue name).
-   * The same wake handlers used by manual mode (regionChanged + manaChanged)
-   * advance past this entry, or go on at the next one that fits.
-   */
-  _handleCustomQueueEntry(action) {
-    if (this._manualActionEntered) return;
-    // Capture the block's Instant flag (M3) before stopProcessing, same as
-    // the mode-driven Playback path — a customQueue replay on an Instant
-    // block drains in one frame too.
-    const instant = this._currentBlockIsInstant();
-    this._manualActionEntered = true;
-
-    // Playback (customQueue) runs the block automatically — unlike a
-    // Manual entry, it should NOT steal panel focus when the user has
-    // "Keep this panel focused" on. Gate on the same isFocusLocked
-    // predicate the substrates consult before self-activating.
-    const componentType = this._lookupSubstrateComponentType(action.sourceRegion);
-    const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
-    if (componentType && !focusLocked && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
-    }
-    this.stopProcessing();
-
-    // Resolve the saved queue + dispatch through the substrate's
-    // replayActions controller. Missing queue, substrate without
-    // replay support, or replay errors all silently fall through to
-    // manual-mode semantics (banner + wake-on-exit are the same).
-    const saved = this._lookupSavedQueue(action.sourceRegion, action.queueRef?.recordedAt);
-    const refusal = this._replayRefusal();
-    if (saved) {
-      const substrate = this._lookupSubstrateId(action.sourceRegion);
-      const controller = substrate
-        ? substrateRegistry?.get?.(substrate)?.getPlaybackController?.()
-        : null;
-      if (typeof controller?.replayActions === 'function') {
-        try {
-          controller.replayActions(saved.actions, {
-            onComplete: () => { /* reserved for future UI */ },
-            onRefused: refusal.onRefused,
-            instant,
-            // See `_handlePlaybackReplayEntry` — the envelope rides along so a
-            // substrate can refuse a stale recording before step 0.
-            recording: saved,
-          });
-        } catch (err) {
-          log('warn', '[LoopState] customQueue replayActions threw:', err);
-        }
-      }
-    }
-    if (refusal.refused) return;
-
-    if (this.eventBus?.publish) {
-      this.eventBus.publish('loopState:manualEntered', {
-        regionName: action.sourceRegion,
-        expectedNextRegion: this._getExpectedNextRegion(),
-        // Custom-queue marker so the UI banner can say "Custom queue:
-        // X" instead of the generic "Manual mode" wording.
-        customQueue: {
-          queueName: action.queueName ?? null,
-          recordedAt: action.queueRef?.recordedAt ?? null,
-        },
-      });
     }
   }
 
@@ -3989,8 +3883,7 @@ export class LoopState {
     if (data?.fromReset) return;
     if (!this.currentAction && !this._offQueue) return; // off the queue there may be none: every entry was taken out
     const manualRegion = this._manualRegionName;
-    const t = this.currentAction?.type;
-    if (!manualRegion && t !== 'manual' && t !== 'customQueue') return;
+    if (!manualRegion && this.currentAction?.type !== 'manual') return;
     // Rule 2 (session 66b): live play drains — charge the departing
     // regionMove the player just performed, success or wrong exit alike
     // (the move happened either way). Coarse-only AND summary substrates
@@ -4028,7 +3921,7 @@ export class LoopState {
     }
     // Per-region manual mode scans from the current action INCLUSIVE
     // (the cursor may be parked on the leaving regionMove itself);
-    // legacy manual/customQueue entries scan from the next entry.
+    // legacy manual entries scan from the next entry.
     const wanted = this._leavingMove(manualRegion ? this.currentActionIndex : this.currentActionIndex + 1)?.pathEntry;
     if (!data?.targetRegion || !(inside || data.targetRegion === wanted?.destinationRegion)) {
       this._endRecording(data, { planned: false });
@@ -4105,8 +3998,7 @@ export class LoopState {
   _handleManualWake_mana() {
     if (!this._manualActionEntered) return;
     if (!this.currentAction && !this._offQueue) return;
-    const t = this.currentAction?.type;
-    if (!this._manualRegionName && t !== 'manual' && t !== 'customQueue') return;
+    if (!this._manualRegionName && this.currentAction?.type !== 'manual') return;
     const gs = this._gs();
     if (typeof gs?.getCurrentMana !== 'function') return;
     if (gs.getCurrentMana() > 0) return;
@@ -4824,9 +4716,7 @@ export class LoopState {
           baseCost = customActionBaseCost(action, this.costDataManager);
           break;
         case 'manual':
-        case 'customQueue':
-          // Manual / customQueue entries park the queue and let the
-          // substrate (player or replayed actions) drive directly.
+          // Manual entries park the queue and let the player drive directly.
           // No queue-side mana cost — the substrate's own actions
           // consume mana as they run.
           baseCost = 0;
@@ -4859,7 +4749,6 @@ export class LoopState {
           baseCost = DEFAULT_REGION_COST;
           break;
         case 'manual':
-        case 'customQueue':
         case 'timeDrain':
           baseCost = 0;
           break;

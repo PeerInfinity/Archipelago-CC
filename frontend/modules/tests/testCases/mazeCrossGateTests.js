@@ -9,8 +9,8 @@
  *     before; a bot-style walk over the same boundary stops at it. Parked on A's Manual block, and with loop mode off,
  *     the same press crosses and does all of it. One step that crosses and lands on an exit is told as two moves, in order.
  *   maze-cross-gate-loops-replay — a visit that crosses A -> B is recorded in loop mode: the level is one block, so its one
- *     recording holds the whole walk. The block plays it back from A to Out: as a Playback block, with Instant, and as a
- *     custom-queue entry. The replay is the queue's own, not hand play, so its crossings are not stopped at the gate.
+ *     recording holds the whole walk. The block plays it back from A to Out: as a Playback block, and with
+ *     Instant. The replay is the queue's own, not hand play, so its crossings are not stopped at the gate.
  *   maze-level-is-one-block — the level by hand on one Manual block: over the line, back, over it again and out by the exit;
  *     the queue goes on and never pauses. The Loops panel shows one block under the level's name, opened it lists both parts,
  *     and the step over the line costs nothing.
@@ -226,13 +226,6 @@ async function withRecordings(tc, scenarios) {
             loops.stopProcessing?.();
             loops.setBlockMode(LEVEL, instance(), 'playback');
             loops.setBlockInstant(LEVEL, instance(), how === 'Instant');
-            if (how === 'custom queue') {
-                const path = gs.getPath().slice();
-                gs.addCustomQueueAction('B', { recordedAt: recording.recordedAt }, 'replay');
-                const added = gs.path.pop(); // it belongs before the exit that leaves B
-                gs.path = [...path.slice(0, -1), added, ...path.slice(-1)];
-                gs.emitPathUpdated();
-            }
             loops.restartFromStart({ autoStart: true, newLoop: true });
             await tc.pollForCondition(() => where() === 'Out,Out' || /^Replay stopped/.test(getPanelInstance().message ?? ''), `${what}: the replay ends`, 15000, 50);
             return { where: where(), message: getPanelInstance().message, stopped: /^Replay stopped/.test(getPanelInstance().message ?? ''), actions: recording.actions };
@@ -261,7 +254,7 @@ async function withRecordings(tc, scenarios) {
 }
 
 const loopsReplay = (tc) => withRecordings(tc, async (recordAndReplay) => {
-    for (const [how, staggered, walk] of [['Playback', true, 'WSESS'], ['Playback', false, 'ESEEEEWSS'], ['Instant', false, 'ESEEEEWSS'], ['custom queue', true, 'WSESS']]) {
+    for (const [how, staggered, walk] of [['Playback', true, 'WSESS'], ['Playback', false, 'ESEEEEWSS'], ['Instant', false, 'ESEEEEWSS']]) {
         const end = await recordAndReplay({ staggered, how, walk });
         if (!end) return;
         tc.reportCondition(`${how}: the block finishes, panel and app both in Out (${JSON.stringify(end)})`, end.where === 'Out,Out' && !end.stopped);
@@ -271,7 +264,7 @@ const loopsReplay = (tc) => withRecordings(tc, async (recordAndReplay) => {
 registerTest({
     id: 'maze-cross-gate-loops-replay',
     name: 'Maze: a loops replay of a visit with an in-world crossing still finishes its block',
-    description: 'Records A -> B -> Out in loop mode as one visit of the level and plays its block back (Playback, Instant, custom queue): '
+    description: 'Records A -> B -> Out in loop mode as one visit of the level and plays its block back (Playback, Instant): '
         + 'the block finishes; the loop-mode gate does not stop the crossings of the queue\'s own replay.',
     testFunction: loopsReplay,
     category: 'Maze crossing gate',
@@ -676,10 +669,14 @@ const visitToTheLine = (tc) => onTheLevel(tc, 'maze-visit-to-the-line', async ({
             `${recording.actions.reduce((n, a) => n + (a.loops ?? 1), 0)} ${recording.actions.filter((a) => a.actionType === 'cross').length} ${recording.departureExitId}`);
         tc.assertEqual('the block is on Playback now', 'playback', loops.getBlockMode(LEVEL, instance));
         await tc.pollForCondition(() => !!LEVEL_BLOCK(), 'the Loops panel shows the level\'s block', 10000, 50);
-        if (!LEVEL_BLOCK()?.querySelector('.custom-queue-select')) LEVEL_BLOCK()?.querySelector('.loop-region-header')?.click();
-        const listed = () => [...(LEVEL_BLOCK()?.querySelectorAll('.custom-queue-select option') ?? [])].map((o) => o.textContent).filter((o) => o.startsWith('auto: '));
-        await tc.pollForCondition(() => listed().length > 0, 'the Custom queue list has it', 5000, 50);
-        tc.reportCondition(`the Custom queue list has it, with no way out: ${listed().join(' / ')}`, listed().length === 1 && listed()[0].includes('→?'));
+        const button = (text) => [...(LEVEL_BLOCK()?.querySelectorAll('.saved-queue-button') ?? [])].find((b) => b.textContent === text);
+        if (!button('Change queue…')) LEVEL_BLOCK()?.querySelector('.loop-region-header')?.click();
+        await tc.pollForCondition(() => !!button('Change queue…'), 'the opened block has "Change queue…"', 5000, 50);
+        button('Change queue…')?.click();
+        const listed = () => [...(LEVEL_BLOCK()?.querySelectorAll('.saved-queue-row .saved-queue-way') ?? [])].map((w) => w.textContent);
+        await tc.pollForCondition(() => listed().length > 0, 'the list has it', 5000, 50);
+        tc.assertEqual('the list has it, with no way out', 'ends in this room', listed().join(' / '));
+        button('Close')?.click();
 
         loops.restartFromStart({ autoStart: true, newLoop: true });
         const same = await tc.pollForCondition(() => where() === 'B,B' && loops.getActionQueue().every((a) => a.completed) && /^Replay stopped/.test(message()), 'the same queue: to the line', 15000, 50);

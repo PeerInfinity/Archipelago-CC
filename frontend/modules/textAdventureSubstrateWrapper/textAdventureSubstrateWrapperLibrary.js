@@ -92,11 +92,8 @@ export const substrateRegistryEntry = Object.freeze({
      */
     compositeMap: Object.freeze({ drawRegion: drawTextAdventureCompositeRegion }),
 
-    // Loop-mode capabilities. custom queues stays NO — the customQueue
-    // DROPDOWN would duplicate what the loops queue already expresses
-    // (user decision, 2026-06-12). Record/Playback are block-mode-driven
-    // and gated on the DECLARED record/playback fields (not on
-    // customQueues), so the dropdown is untouched. Both are real via the
+    // Loop-mode capabilities. Record/Playback are block-mode-driven
+    // and gated on the DECLARED record/playback fields. Both are real via the
     // loops-owned coarse path: Record = parked live play + host-side
     // capture into the block interior; Playback = the generic executor
     // over that interior. Declaring record+playback also opts this
@@ -104,7 +101,6 @@ export const substrateRegistryEntry = Object.freeze({
     loopSupport: Object.freeze({
         queueActions: Object.freeze(['regionMove', 'locationCheck', 'explore']),
         manual: true,
-        customQueues: false,
         record: true,
         playback: true,
         // instant (M3): a Playback block can drain in one burst — the

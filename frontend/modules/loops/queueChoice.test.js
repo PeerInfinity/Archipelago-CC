@@ -23,7 +23,7 @@ beforeEach(() => {
   [stash, why] = [null, null];
   substrateRegistry.clear();
   substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x:load',
-    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true, customQueues: false },
+    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true },
     takeLastRecording: () => { const s = stash; stash = null; return s; },
     getPlaybackController: () => ({ replayActions: () => true, notSavedWhy: () => why }) });
   centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');

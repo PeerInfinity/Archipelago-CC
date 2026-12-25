@@ -362,7 +362,6 @@ export function createFlashSubstrateEntry({
         loopSupport: Object.freeze({
             queueActions: Object.freeze(['regionMove']),
             manual: true,
-            customQueues: false,
         }),
 
         // Build-time hooks (generateRegionCore / placeFromItems / etc.)

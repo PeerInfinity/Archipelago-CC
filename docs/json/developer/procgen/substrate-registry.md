@@ -45,7 +45,7 @@ Every group after Identity is optional; consumers check for the fields they need
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `getPlaybackController` | `() → PlaybackController \| null` | Used by the playback bot and the loops `customQueue` action. `null` means no panel is mounted and the caller does nothing; an entry without the field has no bot. |
+| `getPlaybackController` | `() → PlaybackController \| null` | Used by the playback bot and by a Playback block of the loops module. `null` means no panel is mounted and the caller does nothing; an entry without the field has no bot. |
 | `playbackScope` | string (optional) | The condition the controller walks under, for an entry whose controller works only in some configurations. The capability chart's "The Playback Bot can walk it" cell is then ◐ with this text instead of ✓. `flash_seedling_gen`: `with the Flash Panel's JS runtime`. |
 
 A **PlaybackController** has `play(rateHz?)`, `stop()`, `step()`, `instant()`, `reset()`, `setRate(rateHz)`, `walkTo(target)` with target `{ kind: 'location'|'exit'|'tile', name?, region?, x?, y? }`, and optional `replayActions(actions, { onComplete, onRefused, onStopped, departureExitId, instant, recording })`, which replays a recorded visit and leaves the region at its end: by its last action (the maze), or by crossing `departureExitId` after a recording that holds no departure (JtA, omsi). A controller that cannot play the recording may call `onRefused(reason)`, at once or later: the queue stops with the reason instead of waiting for the player. Optional `hasGoal(region)` (the maze has it): is a walk under way there; `undefined` for a region the controller doesn't show. A controller whose replay ends with the player still in the region calls `onStopped()`, during the call or later, and not beside `onRefused`: the block is then the player's for that visit, and the Loops gate no longer says that the queue is playing the room ([loop-recording.md](./loop-recording.md#the-playback-flow)). Optional `canRecord()` (the maze has it; absent means yes): can a visit be recorded now? Optional `visitCutWhy()` (the maze): why the visit under way will not be kept, in the words of the Loops panel's line *Not recording …: why*; `null` while it will. When either answer changes, the controller's module publishes `loops:canRecordChanged`. Optional `notSavedWhy()`: the same for the visit that has just ended without a recording; Loops then says *Recording of … not saved: why.* Methods return `void` or `Promise<void>`; progress comes back as `user:locationCheck` / `user:regionMove` events. Iframe substrates implement it as a host-side proxy to a bridge in the iframe.
@@ -108,7 +108,6 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.oneBlockPerDisplayRegion` | boolean (optional) | The regions of one display region (`compositeMap.displayRegionOf`) are one block of the Loops queue, each keeping its own cost and its own XP pool. See [Subregions](./loop-recording.md#subregions). |
 | `loopSupport.endsBlock` | `(entry) => boolean` (optional) | With `oneBlockPerDisplayRegion`: whether this queue entry leaves its region, so that the next entry there begins another block. |
 | `loopSupport.samePlace` | `(a, b) => boolean` (optional) | Whether an action of region `b` is performed from region `a` with no move. An empty queue then takes an entry of `b` when `a` is the loop start. |
-| `loopSupport.customQueues` | boolean | The legacy custom-queue dropdown (attach a saved queue as a `customQueue` action). |
 | `loopSupport.actionGate` | `(action) → {ok, reason?, code?}` (optional) | The START GATE: Loops asks it before the generic executor starts a queue entry of this substrate's region. `ok: false` stops the queue at that entry, records it (`loopState.lastActionRefusal`, the loops public function `getLastActionRefusal`) and publishes `loops:actionRefused` `{label, region, reason, code, …}`; the Loops panel shows it. The entry is never skipped. Mana is no gate's business. A gate that throws refuses, naming the throw. ActionNodes answers for `act` and for a move out of a node not cleared this loop ([action-nodes.md](./action-nodes.md#the-runtime)). |
 | `loopSupport.authoredCosts` | boolean (optional) | The substrate AUTHORS its `loop_costs` entries: the cost class `authored` (`loopCostGenerator.classifyRegion`, tested first). A cost pass — the pipeline's `generateLoopCosts`, the Loops panel's Generate Costs — copies the region's entries from the block it is given, verbatim, and never re-prices them. ActionNodes declares it. |
 | `loopSupport.strictQueueActions` | boolean (optional) | ENFORCE `queueActions` (ActionNodes AN-1b). Without it the list only hides controls (the Loops block builder draws no explore button for a region whose entry lists no `explore`). With it, a custom action the list does not hold — an explore, however it was queued — is refused at QUEUE time (`gameState.setCustomActionGuard`, installed by the loops module: `addCustomAction` / `insertCustomActionAt` append nothing and record `gameState.lastQueueRefusal`) and by the entry's start gate, code `action-not-offered` (`loops/strictQueueActions.js`). Opt-in: ActionNodes alone declares it ([action-nodes.md](./action-nodes.md#no-explore)); `loops/strictQueueActions.test.js` holds every other entry's explore unrefused. |
@@ -343,7 +342,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 145 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 144 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -409,13 +408,12 @@ Groups are this document's own § headings, matched to a field by the section th
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `closeVisitHere` | — | — | — | — | — | — | fn | — | — | — | — |
 | `loopBot` | {onStop, owesAnswer, planLoop} | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport` | 11 keys | 8 keys | 9 keys | 5 keys | 5 keys | 9 keys | 9 keys | 8 keys | 9 keys | 9 keys | 8 keys |
+| `loopSupport` | 11 keys | 7 keys | 8 keys | {executeVia, manual, playClock, queueActions} | {executeVia, manual, playClock, queueActions} | 8 keys | 8 keys | 7 keys | 8 keys | 8 keys | 7 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.botActsAtOnce` | — | — | — | — | — | — | — | yes | — | — | yes |
 | `loopSupport.cannotRecordWhy` | — | — | — | — | — | — | the NES view can't record yet | — | — | — | — |
 | `loopSupport.clockLine` | fn | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport.customQueues` | — | no | no | no | no | no | yes | no | no | no | no |
 | `loopSupport.endsBlock` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.executeVia` | — | solver | solver | solver | solver | solver | — | solver | solver | solver | solver |
 | `loopSupport.instant` | — | yes | yes | — | — | yes | yes | yes | yes | yes | yes |

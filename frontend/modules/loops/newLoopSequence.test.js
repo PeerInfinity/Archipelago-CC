@@ -57,7 +57,7 @@ beforeEach(() => {
     return game;
   });
   substrateRegistry.register({ id: 'coarse', label: 'Coarse', panelComponentType: 'p', loadRegionEvent: 'x:load', captureShape: 'coarse',
-    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true, customQueues: false } });
+    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true } });
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', () => ({ substrate: 'coarse', manaEnabled: true }));
   centralRegistry.registerPublicFunction('loops', 'getLoopStartRegion', () => 'S');
   centralRegistry.registerPublicFunction('loops', 'announceForeignNewLoop', (d) => loops.announceForeignNewLoop(d));

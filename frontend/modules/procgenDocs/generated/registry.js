@@ -154,7 +154,6 @@ export const REGISTRY = frz({
                 "loopSupport.botActsAtOnce",
                 "loopSupport.cannotRecordWhy",
                 "loopSupport.clockLine",
-                "loopSupport.customQueues",
                 "loopSupport.endsBlock",
                 "loopSupport.executeVia",
                 "loopSupport.instant",
@@ -7266,10 +7265,9 @@ export const REGISTRY = frz({
                 {
                     "id": "bounce",
                     "present": true,
-                    "short": "8 keys",
+                    "short": "7 keys",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7282,10 +7280,9 @@ export const REGISTRY = frz({
                 {
                     "id": "cloudberry",
                     "present": true,
-                    "short": "9 keys",
+                    "short": "8 keys",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7299,10 +7296,9 @@ export const REGISTRY = frz({
                 {
                     "id": "flash_seedling",
                     "present": true,
-                    "short": "5 keys",
+                    "short": "{executeVia, manual, playClock, queueActions}",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "manual",
                         "playClock",
@@ -7312,10 +7308,9 @@ export const REGISTRY = frz({
                 {
                     "id": "flash_seedling_gen",
                     "present": true,
-                    "short": "5 keys",
+                    "short": "{executeVia, manual, playClock, queueActions}",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "manual",
                         "playClock",
@@ -7325,10 +7320,9 @@ export const REGISTRY = frz({
                 {
                     "id": "jta",
                     "present": true,
-                    "short": "9 keys",
+                    "short": "8 keys",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7342,11 +7336,10 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "9 keys",
+                    "short": "8 keys",
                     "type": "object",
                     "value": [
                         "cannotRecordWhy",
-                        "customQueues",
                         "instant",
                         "manual",
                         "oneBlockPerSharedWorld",
@@ -7359,11 +7352,10 @@ export const REGISTRY = frz({
                 {
                     "id": "mystery",
                     "present": true,
-                    "short": "8 keys",
+                    "short": "7 keys",
                     "type": "object",
                     "value": [
                         "botActsAtOnce",
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7375,10 +7367,9 @@ export const REGISTRY = frz({
                 {
                     "id": "noiz2sa",
                     "present": true,
-                    "short": "9 keys",
+                    "short": "8 keys",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7392,10 +7383,9 @@ export const REGISTRY = frz({
                 {
                     "id": "omsi",
                     "present": true,
-                    "short": "9 keys",
+                    "short": "8 keys",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7409,11 +7399,10 @@ export const REGISTRY = frz({
                 {
                     "id": "text_adventure",
                     "present": true,
-                    "short": "8 keys",
+                    "short": "7 keys",
                     "type": "object",
                     "value": [
                         "botActsAtOnce",
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7862,102 +7851,6 @@ export const REGISTRY = frz({
             "documentedHow": "table",
             "group": "Loop mode",
             "name": "loopSupport.clockLine"
-        },
-        {
-            "carriedBy": [
-                "bounce",
-                "cloudberry",
-                "flash_seedling",
-                "flash_seedling_gen",
-                "jta",
-                "maze",
-                "mystery",
-                "noiz2sa",
-                "omsi",
-                "text_adventure"
-            ],
-            "cells": [
-                {
-                    "id": "action_nodes",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "bounce",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "cloudberry",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "flash_seedling",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "flash_seedling_gen",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "jta",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "maze",
-                    "present": true,
-                    "short": "yes",
-                    "type": "boolean",
-                    "value": true
-                },
-                {
-                    "id": "mystery",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "noiz2sa",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "omsi",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "text_adventure",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                }
-            ],
-            "documentedHow": "table",
-            "group": "Loop mode",
-            "name": "loopSupport.customQueues"
         },
         {
             "carriedBy": [

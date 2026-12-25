@@ -175,7 +175,7 @@ export function resolveQueueBlocks(actionQueue, levels = null) {
       }, index);
       current = { name: pathEntry.destinationRegion, instance: entryInstance };
     } else {
-      // customAction / locationCheck / manual / customQueue — the entry
+      // customAction / locationCheck / manual — the entry
       // carries its own sourceRegion + instanceNumber (the instance of the
       // region it happens in). Trust them.
       // `enteredVia`: the move into the visit was taken out of the queue; its first entry keeps how it was entered.

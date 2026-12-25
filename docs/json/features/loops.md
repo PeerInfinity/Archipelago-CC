@@ -207,7 +207,7 @@ The unit of that choice is a **block**: one visit to one region, i.e. the run of
 | Mode | What happens when the queue reaches the block |
 |------|-----------------------------------------------|
 | **Manual** | The queue **parks** and hands you the controls. You play the region yourself; your actions cost mana as you perform them. Leaving through the exit the queue expected resumes the queue at the next block. Any other exit skips to the next entry that fits; if none does, you play on by hand. |
-| **Record** | Manual, plus the visit is remembered. On a successful exit the block's contents are rewritten to what you actually did, and (by default) the block flips itself to Playback so the next loop replays it. |
+| **Record** | Manual, plus the visit is remembered. When you leave to the planned room, the block's contents are rewritten to what you actually did, and (by default) the block flips itself to Playback so the next loop replays it. |
 | **Playback** | The saved recording is replayed for you. Depending on the game this is a faithful re-enactment of your inputs, or an instant application of the visit's net result. |
 | **Bot** | The game's own automation plays the block. Available only for regions whose game can drive itself to a queued target. |
 
@@ -243,9 +243,9 @@ That is also why loops are expected to be *short* in wall-clock time and *long* 
 
 ### Recordings
 
-Recordings persist. They are stored per world, per region, and per *arrival* — which exit you came in through — so a region you enter two different ways keeps a separate recording for each. A split maze level has one recording for the whole visit.
+Recordings persist. They are stored per world, per region, and per *arrival* — which exit you came in through — so a region you enter two different ways keeps separate recordings for each. A split maze level has one recording for the whole visit.
 
-- Re-recording a block **replaces** that block's recording rather than piling up duplicates.
+- Every recording is kept until you delete it. The newest one that fits the plan is used, and "Change queue…" picks another. The same actions again only update the numbers. A room without a list of actions (Bounce, for example) still keeps only its last result.
 - Recordings **survive deleting the block**. Rebuild a matching visit later and its recording comes back automatically.
 - A per-block indicator (`● recorded` / `○ not recorded`) says whether one exists, and the **Playback** radio stays disabled until the block has something to play — so the mode you can pick is always a mode that will work.
 
@@ -438,6 +438,7 @@ Settings that survive across sessions (stored in localStorage):
 | `keepFocused` | false | Keep substrate panels from coming to the front while the queue runs |
 | `defaultBlockMode` | `record` | The mode a new block starts in |
 | `autoSwitchToPlaybackAfterRecord` | true | Switch a block to Playback after recording it |
+| `askBeforeDeletingQueue` | true | Ask before deleting a saved queue |
 
 ### Settings File
 
