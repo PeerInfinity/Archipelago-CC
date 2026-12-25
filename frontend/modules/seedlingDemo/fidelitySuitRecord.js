@@ -24,7 +24,7 @@ export const SUIT_PAGE = 'seedling_bot_ap_p4g';
 export const suitRooms = (shape, sets) => (shape.embedded ? atlasLevelSource() : sets.vanillaSource);
 
 /** Held keys per tick → the tape's `inputs` spans. */
-function spansOf(ticks, keysAt) {
+export function spansOf(ticks, keysAt) {
     const open = new Map();
     const spans = [];
     for (let t = 0; t <= ticks; t += 1) {

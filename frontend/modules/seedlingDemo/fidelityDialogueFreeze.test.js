@@ -174,12 +174,14 @@ describe('DIALOGUEFREEZE — a watcher (L114, `turret@72,128` staged; the watche
 
 describe('DIALOGUEFREEZE — with wave 50\'s slot contact (`turretSuitRetaliation`), `turret@56,120` on the player', () => {
     const s = { inject: [{ type: 'turret', x: 56, y: 120 }] };
-    it('OFF wave 50 refuses the dialogue tick by name; ON the frozen slot bills nothing and nothing refuses', () => {
+    it('OFF the slot holds the touch on the dialogue\'s frozen ticks (⛓ TURRETFREEZE; wave 50 refused them); ON it bills nothing either', () => {
         const off = stage(s, { turretSuitRetaliation: true, [KEY]: false });
-        expect(off.thrown).toMatch(/contact was answered in its own slot at tick 4 in level 88, and the same tick then froze \(a placed NPC's dialogue\)/);
+        expect(off.thrown).toBe(null);
         const on = stage(s, { turretSuitRetaliation: true, [KEY]: true });
         expect(on.thrown).toBe(null);
         expect(on.hits).toEqual([[1, 'enemy'], [35, 'enemy'], [55, 'enemy'], [56, 'enemy']]);
+        // OFF the same touches: only the turret's aim and shots run on
+        expect(off.hits.filter(([, source]) => source === 'enemy')).toEqual(on.hits);
         // the same contacts as the static scan bills without wave 50's key
         expect(stage(s, { [KEY]: true }).hits).toEqual(on.hits);
     });
