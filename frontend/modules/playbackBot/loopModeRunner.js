@@ -473,9 +473,9 @@ export class LoopModeRunner {
             loopState.stopProcessing?.();
             ended(`left the plan for ${to}`);
         };
-        // ⛓ A PLANNED region, but not the one the queue wanted (⚖ the maintainer 2026-12-22, f53204c9): the queue pauses
-        // until the next loop, and the runner begins one, when a PANEL's click moved the player there. Not on every such
-        // pause: the bot's own walk can end in a wrong planned region too, and a new loop would do the same again for
+        // ⛓ A PLANNED region, but not the one the queue wanted (⚖ the maintainer 2026-12-22, f53204c9): the queue has left
+        // its plan, and the runner begins a new loop, when a PANEL's click moved the player there. Not every time the
+        // plan is left: the bot's own walk can end in a wrong planned region too, and a new loop would do the same again for
         // ever. The two events come in one dispatch, in either order; neither is kept for a later one.
         let seen = {};
         const note = (part) => {
@@ -566,7 +566,7 @@ export class LoopModeRunner {
         }));
         this._unsubs.push(d.subscribe('loopState:actionCompleted', onActionCompleted));
         this._unsubs.push(d.subscribe('gameState:regionChanged', onRegionChanged));
-        this._unsubs.push(d.subscribe('loopState:queuePausedUntilReset', onQueuePaused));
+        this._unsubs.push(d.subscribe('loopState:queueLeftPlan', onQueuePaused));
         // Loops' named stop for a Bot block whose walk cannot happen: say why, and try again next loop.
         this._unsubs.push(d.subscribe('loopState:botWalkFailed', (data) => {
             this._clearWait();

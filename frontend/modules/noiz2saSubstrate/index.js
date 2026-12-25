@@ -27,7 +27,7 @@
  *    exit}` — a move run, its clear performs the move — or `{region, kind: 'check', location}` — that location's check
  *    run, its clear checks it; null: the page offers the choice list), the ids of the region's checked locations
  *    (`checked`: the choice list hides those) and whether the queue is parked on the region (`live`: a pick's run
- *    starts then). Sent on every region load and on every change of loop mode, the tracks, the settings, the queue or the
+ *    starts then), and whether the room is played off the queue (`byHand`: a pick is played at once, nothing is queued). Sent on every region load and on every change of loop mode, the tracks, the settings, the queue or the
  *    region's checked state;
  *  - the page's REQUEST (`substrate:hostRequest`, the bridge's `requestHost`): with nothing queued for the region,
  *    the player chose from the choice list — an exit (`chooseExit`) or a location (`chooseCheck`). Queue that action
@@ -143,7 +143,8 @@ function queuedNextFor(region) {
     const ls = loopStateSingleton;
     if (!region || !ls?.getActionQueue) return null;
     const started = ls.isProcessing || ls.isPaused || ls._queueCompleted || ls._manualActionEntered;
-    const n = queuedNextFrom(ls.getActionQueue(), started ? ls.currentActionIndex : 0, region, { isChecked: isLocationChecked });
+    const n = queuedNextFrom(ls.getActionQueue(), started ? ls.currentActionIndex : 0, region,
+        { isChecked: isLocationChecked, offQueue: ls.isOffQueue() });
     if (n?.kind !== 'check') return n;
     // the page knows a location by its id in the game
     const loc = regionLocations(region).find((l) => l.name === n.locationName);
@@ -165,6 +166,7 @@ function publishHostState(extra = {}) {
     const n = _loopMode ? queuedNextFor(region) : null;
     const checked = checkedIds(region);
     _checkedSent = JSON.stringify(checked);
+    const live = _loopMode && !!region && loopStateSingleton?.livePlayRegion?.() === region;
     _eventBus?.publish(NOIZ2SA_PLAYBACK_CONTROL_EVENT, {
         method: 'hostState',
         args: [{
@@ -174,7 +176,9 @@ function publishHostState(extra = {}) {
             next: n ? { region, kind: n.kind, ...(n.kind === 'move' ? { exit: n.exit } : { location: n.location }) } : null,
             checked,
             // the queue is parked on the region for live play: a pick from the choice list starts its run then
-            live: _loopMode && !!region && loopStateSingleton?.livePlayRegion?.() === region,
+            live,
+            // no entry fits, and none added here would (⚖ the maintainer 2026-12-25, ae1ba0d8): a pick is played, not queued
+            byHand: live && loopStateSingleton.playsUnqueued(),
             ...extra,
         }],
     }, 'noiz2saSubstrate');
@@ -364,7 +368,7 @@ export function register(registrationApi) {
     registrationApi.registerEventBusSubscriberIntent('gameState:loopModeChanged');
     registrationApi.registerEventBusSubscriberIntent('stateManager:rulesLoaded');
     registrationApi.registerEventBusSubscriberIntent('stateManager:snapshotUpdated');
-    for (const ev of ['gameState:pathUpdated', 'loopState:queueUpdated', 'loopState:manualEntered', 'loopState:queueCompleted',
+    for (const ev of ['gameState:pathUpdated', 'loopState:queueUpdated', 'loopState:manualEntered', 'loopState:queueLeftPlan', 'loopState:queueCompleted',
         'loopState:loopReset', 'gameState:loopReset', 'gameState:regionChanged', 'substrate:hostRequest']) {
         registrationApi.registerEventBusSubscriberIntent(ev);
     }
@@ -455,7 +459,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
         if (region && JSON.stringify(checkedIds(region)) !== _checkedSent) publishHostState();
     }, 'noiz2saSubstrate');
     // N4b: the queued action for the region may change — tell the page.
-    for (const ev of ['gameState:pathUpdated', 'loopState:queueUpdated', 'loopState:manualEntered',
+    for (const ev of ['gameState:pathUpdated', 'loopState:queueUpdated', 'loopState:manualEntered', 'loopState:queueLeftPlan',
         'loopState:queueCompleted', 'loopState:loopReset', 'gameState:loopReset', 'gameState:regionChanged']) {
         eventBus.subscribe(ev, () => { if (_regions.has(currentRegion())) publishHostState(); }, 'noiz2saSubstrate');
     }

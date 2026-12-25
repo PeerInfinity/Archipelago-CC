@@ -104,7 +104,7 @@ async function world(game) {
     ls.costDataManager = { isLoaded: () => true, getRegionCost: () => 1, getLocationCost: () => 1, getRegionXpEffect: () => null, getRegionXpGainScale: () => 1 };
     eventBus.registerPublisher('loops:substrateActionCompleted', 'mazeRoom');
     bus.subscribe('loopState:loopReset', () => { newLoops += 1; });
-    bus.subscribe('loopState:queuePausedUntilReset', (d) => pauses.push(`${d.reason} ${d.actualRegion}`));
+    bus.subscribe('loopState:queueLeftPlan', (d) => pauses.push(`${d.reason} ${d.actualRegion}`));
     gs.setStartRegions(['Menu']);
     gs.setCurrentRegion('Menu');
     gs.isLoopModeActive = true;
@@ -153,7 +153,7 @@ describe.each(['maze', 'seedling', 'text_adventure', 'jta'])('the Playback Bot w
         expect(pauses).toEqual([`botUnexpectedRegion ${to}`]);
         await until('the new loop is under way', () => newLoops > 0 && gs.getCurrentRegion() === 'A');
         await run(200);
-        expect([newLoops, left(), runner.getLoopCount(), ls._queuePausedUntilReset]).toEqual([1, [`left the plan for ${to}`], 2, false]);
+        expect([newLoops, left(), runner.getLoopCount(), ls._offQueue !== null]).toEqual([1, [`left the plan for ${to}`], 2, false]);
     });
 
     it('a click to the room the queue wanted: it goes on in the same loop', async () => {
@@ -163,7 +163,7 @@ describe.each(['maze', 'seedling', 'text_adventure', 'jta'])('the Playback Bot w
         expect([newLoops, left(), pauses, gs.getCurrentRegion()]).toEqual([0, [], [], 'D']);
     });
 
-    it('a queue started by hand has no bot: it pauses until the next loop, as ever', async () => {
+    it('a queue started by hand has no bot: no later entry fits, and the player plays on', async () => {
         await playingB(game, 'hand');
         click('A');
         await run(60000);
@@ -179,12 +179,12 @@ it.each(['seedling', 'text_adventure', 'jta'])('the %s walk itself ends in a wro
     expect([newLoops, pauses, left()]).toEqual([0, ['botUnexpectedRegion A'], []]);
 });
 
-it('plain rooms publish no pause: a click to another room of the plan leaves the queue playing', async () => {
+it('plain rooms follow the rule too: a click to another room of the plan is one new loop', async () => {
     await world('plain');
     await playingB('plain');
     click('A');
     await run(50);
-    expect([newLoops, pauses, ls.getProcessingState()]).toEqual([0, [], 'running']);
+    expect([newLoops, pauses, ls.getProcessingState()]).toEqual([1, ['manualWrongRegion A'], 'running']);
 });
 
 describe('the bot in a maze', () => {
@@ -235,7 +235,7 @@ describe('the bot in a maze', () => {
     const moved = { newRegion: 'A', oldRegion: 'B', source: REGIONS_PANEL };
     const paused = { actualRegion: 'A', expectedRegion: 'D', reason: 'botUnexpectedRegion' };
     /** The two events, told to the runner alone: Loops' own reaction is the rows above. */
-    const tell = { move: (d = moved) => runnerHears('gameState:regionChanged', d), pause: (d = paused) => runnerHears('loopState:queuePausedUntilReset', d) };
+    const tell = { move: (d = moved) => runnerHears('gameState:regionChanged', d), pause: (d = paused) => runnerHears('loopState:queueLeftPlan', d) };
     let heard;
     const runnerHears = (event, data) => { for (const h of [...(heard.get(event) ?? [])]) h(data); };
     const alone = async () => {

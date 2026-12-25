@@ -3,7 +3,7 @@
  *
  * Manual entries pause queue processing, auto-activate the substrate
  * panel, and wait for either a region change (advance past the manual
- * entry on matching exit; otherwise set _queuePausedUntilReset) or
+ * entry on matching exit; otherwise go on at the next entry that fits) or
  * mana-zero (trigger a loop reset).
  */
 import {
@@ -182,7 +182,7 @@ describe('Manual mode — processFrame handling', () => {
         expect(resumeEvents).toEqual([{ targetRegion: 'nextRegion' }]);
         expect(loopState.currentActionIndex).toBe(2);
         expect(loopState._manualActionEntered).toBe(false);
-        expect(loopState._queuePausedUntilReset).toBe(false);
+        expect(loopState._offQueue !== null).toBe(false);
     });
 
     it('ignores a resync regionChanged (a newly connected page told where the player is)', () => {
@@ -193,20 +193,20 @@ describe('Manual mode — processFrame handling', () => {
         tick(loopState);
         const entered = loopState._manualActionEntered;
         bus.publish('gameState:regionChanged', { newRegion: 'wrongRegion', oldRegion: null, resync: true });
-        expect(loopState._queuePausedUntilReset).toBe(false);
+        expect(loopState._offQueue !== null).toBe(false);
         expect(loopState._manualActionEntered).toBe(entered);
     });
 
-    it('sets _queuePausedUntilReset on mismatched regionChanged', () => {
+    it('is manual, off the queue, on a mismatched regionChanged no later entry fits', () => {
         setupManualQueue();
         loopState.currentActionIndex = 1;
         loopState.currentAction = loopState.getActionQueue()[1];
         loopState.isProcessing = true;
         tick(loopState);
         const pausedEvents = [];
-        bus.subscribe('loopState:queuePausedUntilReset', (data) => pausedEvents.push(data));
+        bus.subscribe('loopState:queueLeftPlan', (data) => pausedEvents.push(data));
         bus.publish('gameState:regionChanged', { newRegion: 'wrongRegion' });
-        expect(loopState._queuePausedUntilReset).toBe(true);
+        expect(loopState._offQueue !== null).toBe(true);
         expect(pausedEvents).toHaveLength(1);
         expect(pausedEvents[0]).toMatchObject({
             actualRegion: 'wrongRegion',
@@ -232,26 +232,27 @@ describe('Manual mode — processFrame handling', () => {
         expect(gs.currentMana).toBe(gs.maxMana);
     });
 
-    it('_resetLoop clears _queuePausedUntilReset and _manualActionEntered', () => {
+    it('_resetLoop ends manual off the queue', () => {
         setupManualQueue();
         loopState.currentActionIndex = 1;
         loopState.currentAction = loopState.getActionQueue()[1];
         loopState.isProcessing = true;
         tick(loopState);
-        // Force the paused-until-reset state.
+        // Off the queue.
         bus.publish('gameState:regionChanged', { newRegion: 'wrongRegion' });
-        expect(loopState._queuePausedUntilReset).toBe(true);
+        expect(loopState._offQueue !== null).toBe(true);
 
         loopState._resetLoop();
 
-        expect(loopState._queuePausedUntilReset).toBe(false);
+        expect(loopState._offQueue !== null).toBe(false);
         expect(loopState._manualActionEntered).toBe(false);
     });
 
-    it('_processFrame is a no-op while _queuePausedUntilReset is set', () => {
+    it('no frame moves the queue on while the player is off it', () => {
         setupManualQueue();
-        loopState._queuePausedUntilReset = true;
-        loopState.isProcessing = true;
+        loopState._goOffQueue('elsewhere', { after: 0, reason: 'manualWrongRegion' });
+        loopState.startProcessing();
+        loopState.resumeProcessing();
         const beforeIndex = loopState.currentActionIndex;
         tick(loopState);
         expect(loopState.currentActionIndex).toBe(beforeIndex);
@@ -266,12 +267,12 @@ describe('Manual mode — processFrame handling', () => {
         loopState.startProcessing();
         const before = {
             idx: loopState.currentActionIndex,
-            paused: loopState._queuePausedUntilReset,
+            paused: loopState._offQueue !== null,
         };
         bus.publish('gameState:regionChanged', { newRegion: 'someRandomRegion' });
         bus.publish('gameState:manaChanged', {});
         expect(loopState.currentActionIndex).toBe(before.idx);
-        expect(loopState._queuePausedUntilReset).toBe(before.paused);
+        expect(loopState._offQueue !== null).toBe(before.paused);
     });
 });
 
@@ -375,16 +376,16 @@ describe('Per-region manual mode (Manual checkbox)', () => {
         // Both segment entries marked completed.
         expect(loopState.actionQueueManager.isCompleted(1)).toBe(true);
         expect(loopState.actionQueueManager.isCompleted(2)).toBe(true);
-        expect(loopState._queuePausedUntilReset).toBe(false);
+        expect(loopState._offQueue !== null).toBe(false);
     });
 
-    it('wrong exit sets _queuePausedUntilReset and keeps the cursor', () => {
+    it('a wrong exit no later entry fits: manual, and the cursor stays', () => {
         setupManualRegionQueue();
         tick(loopState);
         const paused = [];
-        bus.subscribe('loopState:queuePausedUntilReset', (data) => paused.push(data));
+        bus.subscribe('loopState:queueLeftPlan', (data) => paused.push(data));
         bus.publish('gameState:regionChanged', { newRegion: 'wrongRegion' });
-        expect(loopState._queuePausedUntilReset).toBe(true);
+        expect(loopState._offQueue !== null).toBe(true);
         expect(loopState.currentActionIndex).toBe(1);
         expect(paused[0]).toMatchObject({
             actualRegion: 'wrongRegion',
@@ -428,11 +429,11 @@ describe('Per-region manual mode (Manual checkbox)', () => {
         setupManualRegionQueue();
         tick(loopState);
         bus.publish('gameState:regionChanged', { newRegion: 'wrongRegion' });
-        expect(loopState._queuePausedUntilReset).toBe(true);
+        expect(loopState._offQueue !== null).toBe(true);
 
         loopState._resetLoop();
 
-        expect(loopState._queuePausedUntilReset).toBe(false);
+        expect(loopState._offQueue !== null).toBe(false);
         expect(loopState._manualRegionName).toBeNull();
         expect(loopState.getManualRegion('manualRegion')).toBe(true);
     });
@@ -674,10 +675,10 @@ describe('Custom Queue — processFrame handling', () => {
         bus.publish('gameState:regionChanged', { newRegion: 'after' });
         expect(loopState.currentActionIndex).toBe(2);
         expect(loopState._manualActionEntered).toBe(false);
-        expect(loopState._queuePausedUntilReset).toBe(false);
+        expect(loopState._offQueue !== null).toBe(false);
     });
 
-    it('mismatched regionChanged sets _queuePausedUntilReset (same as manual mode)', async () => {
+    it('a mismatched regionChanged is manual, off the queue (same as manual mode)', async () => {
         const { saveQueue, _testOnly_clearAll } = await import('./savedQueueStore.js');
         const { hashRulesData, clearRulesHashCache } = await import('../shared/rulesHash.js');
         _testOnly_clearAll();
@@ -701,6 +702,6 @@ describe('Custom Queue — processFrame handling', () => {
         tick(loopState);
 
         bus.publish('gameState:regionChanged', { newRegion: 'wrongRegion' });
-        expect(loopState._queuePausedUntilReset).toBe(true);
+        expect(loopState._offQueue !== null).toBe(true);
     });
 });
