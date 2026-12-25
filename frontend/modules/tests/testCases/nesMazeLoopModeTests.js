@@ -29,7 +29,7 @@ const round = (n) => Math.round(n * 1000) / 1000;
 const POOL = 5000; // no walk here runs out of it
 
 /** The world of the crossing gate with a price on every step. It brings its costs: they turn Loop mode on, which else waits for a sphere log. */
-function manaWorld() {
+export function manaWorld() {
     const rules = crossGateRules();
     const regions = { Menu: { moveCost: 10 }, [crossGatePayload().shared_world.key]: { moveCost: 30 }, Out: { moveCost: 20 } }; // A and B are one level, with one price
     rules.loop_costs = { 1: { version: '1.0', generatedFrom: 'nes-maze-loop-mode', regions, locations: { [ITEM_LOCATION]: 11 }, defaultRegionCost: 10, defaultLocationCost: 11 } };
@@ -38,7 +38,7 @@ function manaWorld() {
 }
 
 /** Loop mode for one row: `body(L)` between a world loaded in `view` with Loop mode on, and everything put back. */
-async function inLoopMode(tc, view, world, source, body) {
+export async function inLoopMode(tc, view, world, source, body) {
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
     const loops = () => centralRegistry.getPublicFunction('loops', 'getLoopState')?.();
     const costs = () => centralRegistry.getPublicFunction('loops', 'getCostDataManager')?.();
@@ -131,7 +131,7 @@ async function inLoopMode(tc, view, world, source, body) {
         ctx.dispose();
     }
 }
-const listed = (pays) => pays.map(({ room, amount }) => `${room} ${round(amount)}`).join(', ');
+export const listed = (pays) => pays.map(({ room, amount }) => `${room} ${round(amount)}`).join(', ');
 const wrongPrice = (pays) => pays.filter(({ amount, want }) => !(amount > 0) || Math.abs(amount - want) > 0.001).map(({ room, amount, want }) => `${room}: ${round(amount)} for ${round(want)}`).join(', ');
 
 async function manaInBothViews(tc) {

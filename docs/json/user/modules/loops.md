@@ -80,7 +80,7 @@ In a generated world, each region's block has a **Mode**:
 | Mode | What happens when the queue reaches the region |
 |---|---|
 | **Manual** | The queue stops so you can play the region yourself in its panel (the [Maze Room](mazeRoom.md), [Bounce Demo](bounceDemo.md), [Noiz2sa](noiz2sa.md), …). Leaving by the exit the queue expects carries it on. Any other exit skips to the next entry that fits; if none does, you play on by hand. |
-| **Record** | Like Manual, but your visit is recorded: the actions, mana and time it took. In the maze, steps it walks for you (Explore, the play button) are recorded too. If the queue ends with a step over a line inside a maze level, your visit is saved up to there; it replaces an older recording of the same visit, also a complete one. |
+| **Record** | Like Manual, but your visit is recorded: the actions, mana and time it took. In the maze, steps it walks for you (Explore, the play button) are recorded too. If the queue ends with a step over a line inside a maze level, your visit is saved up to there; it replaces an older recording of the same visit, also a complete one. In the maze, **Reset Player** (**Reset** in the NES view) starts the recording over if it puts you back where you came in; otherwise this visit isn't recorded. |
 | **Playback** | Replays the recorded visit (available once there is a recording — **● recorded**). In a maze every step costs mana again, as when you made it. If the recording stops before the exit, play the rest by hand; the next loop plays it again. **Record next time**, beside the message, sets the block to Record. A recording that ends at a line inside a level stops there in the same way when the queue goes on. |
 | **Bot** | The bot plays the region in its panel. |
 

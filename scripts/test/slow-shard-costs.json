@@ -126,6 +126,7 @@
     "frontend/modules/seedlingDemo/seedlingGenTerrains.slow.test.js": 12,
     "frontend/modules/actionNodes/actionEffects.slow.test.js": 9,
     "frontend/modules/seedlingDemo/lightsRolloutShare.slow.test.js": 7,
+    "frontend/modules/nesMaze/nesMazeItemActions.slow.test.js": 6,
     "frontend/modules/bounceDemo/generator.slow.test.js": 5,
     "frontend/modules/procgenPipeline/libraryPackWorlds.slow.test.js": 5,
     "frontend/modules/bounceDemo/braidGenerator.slow.test.js": 4,
@@ -339,6 +340,15 @@
         3.5
       ],
       "note": "new in tile-dead-prune (train 420, f99e22c833); the median of two serial slow-tier per-file lines"
+    },
+    "frontend/modules/nesMaze/nesMazeItemActions.slow.test.js": {
+      "runs": [
+        51806752153
+      ],
+      "samplesSeconds": [
+        6.3
+      ],
+      "note": "new in nes-recordings (2490b5fb4b); one sample"
     }
   }
 }

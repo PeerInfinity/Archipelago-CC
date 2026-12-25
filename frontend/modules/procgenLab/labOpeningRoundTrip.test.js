@@ -23,7 +23,7 @@ const settle = () => new Promise((done) => { setTimeout(done, 0); });
 /** The page between the bridge and the person. `gate` holds a load back until it is called. */
 async function startPage(bus, substrate, { refuse = null, sendWhy = null, gate = null, navigateGate = null, opensRooms = true, own = null } = {}) {
     const opening = createOpeningKeeper();
-    const page = { held: null, room: null, edits: 0, setArm: true, onScreen: true };
+    const page = { got: [], held: null, room: null, edits: 0, setArm: true, onScreen: true };
     const end = (how) => { if (page.room !== null) opening.roomEnded(how); page.room = null; page.edits = 0; };
     const open = (room) => { end(); page.room = room; opening.roomOpened(room); };
     const client = {
@@ -45,7 +45,8 @@ async function startPage(bus, substrate, { refuse = null, sendWhy = null, gate =
                 if (!page.held || !page.setArm) return { level: { ladder: true } };
                 return { kind: 'set-record', substrate, room: page.room, record: page.held, opening: opening.report() };
             },
-            load: async (payload) => {
+            load: async (payload, ...beside) => {
+                page.got.push(beside);
                 if (gate) await gate();
                 if (own && page.edits > 0) return { refused: 'room-open' };
                 if (refuse === 'throws') throw new Error('unreadable');
@@ -118,6 +119,21 @@ describe.each(['maze', 'seedling'])('the %s lab: what ends a room another panel 
             a.handle.close();
             expect(a.calls).toHaveLength(1);
         }
+    });
+
+    /** lab-close-once. ⛔ MUTANTS: `opening` left out of what the page gets; or sent with every load, as `null`. */
+    it('the page is told of the opening beside the document, and a document nobody waits for comes alone, as before', async () => {
+        const r = await rig(substrate);
+        const a = await r.opened('A', 1);
+        expect(r.lab.page.got).toEqual([[{ opening: r.sent[0].opening }]]);
+        expect(r.sent[0].opening.id).toBeTruthy();
+        r.lab.close();
+        a.handle.close();
+        r.panel.load(doc('B'));
+        await settle();
+        r.panel.load(doc('C'), { send: 3, library: { lineageId: 'l', parent: 'p' } });
+        await settle();
+        expect(r.lab.page.got.slice(1)).toEqual([[], [{ library: { lineageId: 'l', parent: 'p' }, send: 3 }]]);
     });
 
     const WAYS = {

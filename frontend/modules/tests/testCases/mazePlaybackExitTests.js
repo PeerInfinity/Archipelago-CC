@@ -7,7 +7,7 @@
  *   maze-playback-stops-before-the-exit — the recording is one that runs into a wall. The Loops panel says so and the block's
  *     setting stays on Playback; the real Start button changes nothing; key presses walk out and the queue goes on.
  *
- *   maze-playback-record-next-time — the same stop. The button "Record next time" goes and comes back with the NES view. Pressed,
+ *   maze-playback-record-next-time — the same stop. The button "Record next time" stays while the view goes to NES and back. Pressed,
  *     the room is on Record and the line is gone; this visit is not saved, the next one is.
  *
  *   maze-record-left-by-a-walk — the first maze on Record, two key presses, and the maze walks the rest by itself, out through the
@@ -91,15 +91,18 @@ const wallInTheWay = (tc) => inLoopWorld(tc, 'maze-playback-stops-before-the-exi
     tc.assertEqual('the line is gone, the room still on Playback, no pause', ', playback, false', `${stopped().text}, ${loops().getBlockMode(ROOM, 1)}, ${loops()._offQueue !== null}`);
 });
 
+/** `inLoopWorld` takes the items out of the next room: its locations go too, or the world makes no ROM. */
+const withoutLocations = (rules) => { rules.regions['1'][NEXT].locations = []; };
+
 const recordNextTime = (tc) => inLoopWorld(tc, 'maze-playback-record-next-time', async (rig) => {
     if (!await stopAtAWall(tc, rig)) return;
     const { p, loops, press, saved, start } = rig;
-    for (const [view, has] of [['nes', false], ['js', true]]) {
+    for (const view of ['nes', 'js']) {
         await settingsManager.updateSetting(MAZE_VIEW_SETTING, view, { persist: false });
         const switched = p().syncView();
-        const follows = await tc.pollForCondition(() => !!stopped().button === has && stopped().text === LINE, `the ${view} view: the line ${has ? 'with' : 'without'} the button`, 20000, 5);
-        tc.reportCondition(`the ${view} view: the line ${has ? 'with' : 'without'} the button`, !!follows);
         await switched;
+        const stands = await tc.pollForCondition(() => !!p()._nesView === (view === 'nes') && !!stopped().button && stopped().text === LINE, `the ${view} view: the line with the button`, 20000, 5);
+        tc.reportCondition(`the ${view} view: the line with the button${stands ? '' : ` (NES view ${!!p()._nesView}, notice ${p()._nesNotice}, button ${!!stopped().button}, line ${stopped().text})`}`, !!stands);
     }
     const old = saved(ROOM);
     stopped().button?.click();
@@ -109,7 +112,7 @@ const recordNextTime = (tc) => inLoopWorld(tc, 'maze-playback-record-next-time',
     if (!await start('the next visit', ['record', 'manual'], ROOM)) return;
     press(KEYS);
     tc.assertEqual('the next one is', `${WHOLE}, playback`, `${saved(ROOM)}, ${loops().getBlockMode(ROOM, 1)}`);
-});
+}, { prepare: withoutLocations });
 
 const leftByAWalk = (tc) => inLoopWorld(tc, 'maze-record-left-by-a-walk', async (rig) => {
     const { gs, p, loops, press, saved, start, open } = rig;

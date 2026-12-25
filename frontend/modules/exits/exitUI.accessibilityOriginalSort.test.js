@@ -23,13 +23,13 @@ vi.spyOn(console, 'log').mockImplementation(() => {}); // exitUI's own info line
 
 let snapshot = null;
 let staticData = null;
-let originalOrder = [];
+let exitList = null;
 vi.mock('../../app/core/settingsManager.js', () => ({ default: { getSetting: async () => undefined } }));
 vi.mock('../stateManager/index.js', () => ({
   stateManagerProxySingleton: {
     getLatestStateSnapshot: () => snapshot,
     getStaticData: () => staticData,
-    getOriginalExitOrder: () => originalOrder,
+    getExitList: () => exitList,
   },
 }));
 // A rule here is `{ pass: boolean }`: the sort sees what a real evaluation would return.
@@ -91,7 +91,6 @@ function panel(sortMethod) {
     isInitialized: true,
     rootElement: { querySelector: (sel) => controls[sel] ?? null },
     exitsGrid: fakeNode(),
-    originalExitOrder: originalOrder,
     columns: 2,
     colorblindSettings: false,
     isDiscoveryModeActive: false,
@@ -112,13 +111,12 @@ function render(sortMethod) {
 
 function load(exits, reach) {
   snapshot = { regionReachability: reach, checkedLocations: [] };
+  exitList = exits.map(([name, parentRegion, connectedRegion, pass]) =>
+    ({ name, parentRegion, connectedRegion, access_rule: { pass } }));
   staticData = {
-    exits: new Map(exits.map(([name, parentRegion, connectedRegion, pass]) =>
-      [name, { name, parentRegion, connectedRegion, access_rule: { pass } }])),
     items: new Map(),
     regions: new Map(),
   };
-  originalOrder = exits.map(([name]) => name);
 }
 const names = (rows) => rows.map((r) => r.name);
 

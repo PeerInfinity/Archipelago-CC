@@ -548,19 +548,13 @@ describe('a queue that ends with the step over the line, on Record', () => {
         expect([saved().length, ls.getBlockMode('L', 1)]).toEqual([1, 'record']);
     });
 
-    it('nothing is saved: the step took the last mana, a panel made the move, the room is in the NES view', () => {
+    it('nothing is saved: the step took the last mana, a panel made the move', () => {
         record([LINE], () => { east(3); gs.currentMana = 5; east(1); });
         expect([saved(), at(), ls.getBlockMode('L', 1)]).toEqual([[], 'C 1,2', 'record']);
         again('record', LINE);
         move({ sourceRegion: 'A', targetRegion: 'A2', exitName: 'to A2', source: 'regionBlockBuilder' });
         run(300);
         expect([saved(), notSaved, ls.getBlockMode('L', 1)]).toEqual([[], ['L'], 'record']);
-        again('record', LINE);
-        east(3);
-        p._nesView = { destroy() {} };
-        substrateRegistry.get('maze').closeVisitHere();
-        p._nesView = null;
-        expect(p._takeLastRecording()).toBe(null);
     });
 
     it('a substrate that declares no `closeVisitHere` saves nothing there, and the queue is finished all the same', () => {
