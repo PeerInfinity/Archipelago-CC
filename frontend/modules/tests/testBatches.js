@@ -132,8 +132,8 @@ export const TEST_BATCHES = Object.freeze({
             + 'depletion flag that runs on both. Split from fast on 2026-12-01 '
             + '(⚖ the maintainer), when fast read 60 % of its budget (358.7 s of 600 s, '
             + 'train 259-r2; HEADROOM_WARN_FRACTION is 0.7); these 41 rows were '
-            + '136.8 s of it. The Mana strip rows (2026-12-24) ride here, not in '
-            + 'fast: they load a world of this batch, and it read 23 % of its budget. On push, and on the bundled boot on push too '
+            + '136.8 s of it. The Mana strip rows and the Mini lines on the '
+            + 'phone rows (2026-12-24) ride here, not in fast: they load a world of this batch, and it read 23 % of its budget. On push, and on the bundled boot on push too '
             + '(test-templates.yml, substrates-bundled-incremental), so moving '
             + 'them out of fast kept their bundled coverage.',
         // The category is set on BOTH sides of each row: its registerTest() in
@@ -142,7 +142,7 @@ export const TEST_BATCHES = Object.freeze({
         // bot-walks: this batch claims 'Omsi substrate' only.
         // ⛓ nes-maze-rom S24 (2026-12-24): 'NES Maze Loop mode', whose rows play a ROM in Loop mode; this batch was at 23 % of its
         // budget, before the Mana strip rows.
-        categories: Object.freeze(['Omsi substrate', 'Mana depletion flag', 'JtA substrate', 'Mana strip', 'NES Maze Loop mode']),
+        categories: Object.freeze(['Omsi substrate', 'Mana depletion flag', 'JtA substrate', 'Mana strip', 'Mini lines on the phone', 'NES Maze Loop mode']),
         // No WebGPU: every one of these rows ran green in fast, which launches
         // without it.
     }),

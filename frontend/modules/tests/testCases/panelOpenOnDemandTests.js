@@ -1074,7 +1074,7 @@ async function mobileLayoutReset(tc) {
             const confirm = mlButton(w, 'mlp-reset-confirm');
             tc.reportCondition('Reset asks first, with the approved text; nothing changed yet',
                 confirm && !confirm.hidden && confirm.querySelector('.mlp-reset-confirm-text')?.textContent
-                === 'Reset the mobile arrangement to the default groups and order? Your changes will be lost. The close (×) setting is kept.'
+                === 'Reset the mobile arrangement and the mini panels to the default? Your changes will be lost. The close (×) setting is kept.'
                 && w.localStorage.getItem(ARRANGEMENT_KEY) === before && m.columnCount === 2);
             mlButton(w, 'mlp-reset-no').click();
             tc.reportCondition('Cancel changes nothing', confirm.hidden && w.localStorage.getItem(ARRANGEMENT_KEY) === before
