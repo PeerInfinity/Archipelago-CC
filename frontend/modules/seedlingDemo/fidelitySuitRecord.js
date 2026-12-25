@@ -64,7 +64,7 @@ const BOSS = 'darkSuitBossRetaliation';
 const OWL = 'owlContactInStep';
 const TURRET = 'turretSuitRetaliation';
 /** A shape is replayed under its own key alone (all four are ON by default since 2026-12-24). */
-const SUIT_KEYS_OFF = { [STATIC]: false, [BOSS]: false, [OWL]: false, [TURRET]: false };
+export const SUIT_KEYS_OFF = { [STATIC]: false, [BOSS]: false, [OWL]: false, [TURRET]: false };
 const both = (name, key, body, make) => [
     { name, key, body, suit: true, tape: () => make(true, `suitrecord-${name}`) },
     { name: `${name}-ctl`, key, body, suit: false, tape: () => make(false, `suitrecord-${name}-ctl`) },
@@ -132,13 +132,14 @@ const MODEL_BODY = Object.freeze({
 });
 
 /**
- * The model's replay with the shape's key set: `rows[t]` = `{x, y, hits, body}` after `t` advances (`hits` the
+ * The model's replay with the shape's key set (`on` a boolean, the other three OFF), or, `on` `'shipped'`, with nothing
+ * pinned: `rows[t]` = `{x, y, hits, body}` after `t` advances (`hits` the
  * player's damage taken, `body` the touched body, null when it is not in the room, `rocks` the Owl's falling rocks); plus the ledgers, and `error` with
  * the tick it was thrown on (OFF refuses a suit contact by name, so OFF has no row from there on).
  */
 export function replaySuit(shape, levelSource, on) {
     const tape = shape.tape();
-    return withContactFidelity({ ...SUIT_KEYS_OFF, [shape.key]: on }, () => {
+    return withContactFidelity(on === 'shipped' ? {} : { ...SUIT_KEYS_OFF, [shape.key]: on }, () => {
         const run = createRunForStaging(stagingFromTape(tape), levelSource, { capabilities: P4G_CAPABILITIES });
         const rows = [];
         const snap = () => rows.push({ level: run.level, x: run.state.x, y: run.state.y,

@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY SUITRECORD — the Dark Suit's contacts in the game against both arms of the switches that model
- * them (⚖ the maintainer 2026-12-23: "Record the Dark Suit contacts"). Every key ships OFF and stays OFF.
+ * them (⚖ the maintainer 2026-12-23: "Record the Dark Suit contacts"). Every key ships ON (⚖ the maintainer 2026-12-24).
  *
  * The recordings are `fixtures/suitrecord-witness/<shape>.json` (`scripts/procgen/probe-seedling-suitrecord.mjs`: the
  * p4g page, a fresh page per run, two identical runs per shape) on the rooms the model replays here; the
@@ -12,9 +12,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CONTACT_FIDELITY_DEFAULTS } from './contactFidelity.js';
+import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS } from './contactFidelity.js';
 import { l25Sets } from './fidelityL25ApItem.js';
-import { SUIT_PAGE, SUIT_SHAPES, compareSuit, gameBody, readRecording, replaySuit, suitRooms, suitShape } from './fidelitySuitRecord.js';
+import { SUIT_KEYS_OFF, SUIT_PAGE, SUIT_SHAPES, compareSuit, gameBody, readRecording, replaySuit, suitRooms, suitShape } from './fidelitySuitRecord.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SETS = l25Sets(join(HERE, '../../..'));
@@ -38,8 +38,22 @@ describe('SUITRECORD — the recordings', () => {
         expect(rec.samples.map((r) => r.t)).toEqual(Array.from({ length: s.tape().tick_count }, (_, i) => i + 1));
         // the grant lands on the first tick, and the suit is what tells a shape from its control
         expect(rec.samples.every((r) => r.suit === s.suit)).toBe(true);
-        expect(CONTACT_FIDELITY_DEFAULTS[s.key]).toBe(false);
+        expect(CONTACT_FIDELITY_DEFAULTS[s.key]).toBe(true);
     });
+});
+
+/**
+ * What ships: the four keys ON together, nothing pinned. Every other row of this file replays a shape under its own key
+ * alone, so this one is what says the keys do not disturb each other. Skipped where the environment sets a key.
+ */
+describe('SUITRECORD — the shipped defaults, all four keys together', () => {
+    it.skipIf(Object.keys(SUIT_KEYS_OFF).some((k) => CONTACT_FIDELITY[k] !== CONTACT_FIDELITY_DEFAULTS[k])).each(SUIT_SHAPES.map((s) => [s.name]))(
+        '%s: the same replay, and the same match with the game, as with the shape\'s own key alone', (name) => {
+            expect(Object.keys(SUIT_KEYS_OFF).map((k) => CONTACT_FIDELITY[k])).toEqual([true, true, true, true]);
+            const [shipped, alone] = [against(name, 'shipped'), against(name, true)];
+            expect(shipped.model).toEqual(alone.model);
+            expect(shipped.diff).toEqual(alone.diff);
+        });
 });
 
 /**
