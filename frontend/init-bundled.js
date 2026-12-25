@@ -210,6 +210,7 @@ import './modules/tests/testCases/mazeBlockWalkTests.js';
 import './modules/tests/testCases/mazeLeaveEndsWalkTests.js';
 import './modules/tests/testCases/mazeRecordLeftByPanelTests.js';
 import './modules/tests/testCases/mazePlaybackExitTests.js';
+import './modules/tests/testCases/mazeQueueSkipTests.js';
 import './modules/tests/testCases/mazeStepPriceTests.js';
 import './modules/tests/testCases/seedlingMazeManaTests.js';
 import './modules/tests/testCases/mazeBotMovedByPanelTests.js';

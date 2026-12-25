@@ -537,6 +537,7 @@ export class LoopUI {
     // doesn't match the loops queue's current end region.
     if (!this._clickIgnoredUnsubscribe) {
       const bannerEl = querySelector('#loop-feedback-banner');
+      let skipLine = null;
       const showFeedback = (message) => {
         if (!bannerEl) return;
         bannerEl.textContent = message;
@@ -591,8 +592,12 @@ export class LoopUI {
         this.eventBus.subscribe('loops:clickIgnored', handler),
         this.eventBus.subscribe('loops:recordingNotSaved', onRecordingNotSaved),
         this.eventBus.subscribe('loopState:queueLeftPlan', ({ goesOnIn, reason }) => {
-          if (goesOnIn) showFeedback(`The queue skipped to ${toldPlaceName(goesOnIn, loopState.blockNameOf(goesOnIn))}: ${reason === 'botUnexpectedRegion' ? 'the bot' : 'you'} left by another exit.`);
-          else if (bannerEl) bannerEl.style.display = 'none'; // the line that stays says where the queue is
+          if (goesOnIn) {
+            showFeedback(`The queue skipped to ${toldPlaceName(goesOnIn, loopState.blockNameOf(goesOnIn))}: ${reason === 'botUnexpectedRegion' ? 'the bot' : 'you'} left by another exit.`);
+            skipLine = bannerEl?.textContent;
+          } else if (bannerEl && bannerEl.textContent === skipLine) {
+            bannerEl.style.display = 'none'; // it no longer holds; another line (a recording not saved) stays
+          }
         }),
       ];
       this._clickIgnoredUnsubscribe = () => unsubscribes.forEach((off) => off?.());

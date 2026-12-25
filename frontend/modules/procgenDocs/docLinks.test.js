@@ -420,15 +420,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   502 → 503  an-reveal1 (2026-12-23): action-nodes.md → its own § Names a mystery keeps back (same-doc 55 → 56)
          *   503 → 507  generate-costs-open1 (2026-12-24): gotchas.md, noiz2sa.md, playback-and-debugging.md and substrate-registry.md → modules/loopsCostDebugger.md § Open ways (repo 44 → 48)
          *   507 → 508  mystery-clear1 (2026-12-24): action-nodes.md's text on clearing what was saved → mystery.md#at-play (doc 379 → 380)
+         *   508 → 510  queue-skip1 (2026-12-24): loop-recording.md § Block modes (Manual) and § The Playback flow (the maze) → § A region left by another exit (same-doc 56 → 58)
          */
         expect(by).toEqual({
-            'same-doc': 56,
+            'same-doc': 58,
             doc: 380,
             external: 24,
             repo: 48,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(508);
+        expect(CORPUS.length).toBe(510);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {

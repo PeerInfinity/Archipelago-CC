@@ -543,7 +543,7 @@ describe('M2 — Record lifecycle', () => {
     expect(loopState.getBlockMode('A', 1)).toBe('record');
   });
 
-  it('wrong exit DISCARDS the recording and pauses until reset', () => {
+  it('an exit no later entry fits DISCARDS the recording, and the player plays on by hand', () => {
     parkOnRecordBlock();
     handles.stash = makeStash();
     // Player leaves toward the wrong region.
@@ -890,7 +890,7 @@ describe('M3b — loops-owned coarse capture + live-play economy', () => {
     expect(loopState.getBlockMode('A', 1)).toBe('manual');
   });
 
-  it('wrong exit: the departing move is still charged, the capture is discarded, the queue hard-pauses', () => {
+  it('wrong exit: the departing move is still charged, the capture is discarded, the player is off the queue', () => {
     park('record');
     loopState.observeParkedLiveAction({ type: 'explore', regionName: 'A' });
     expect(loopState._liveCaptureBuffer).toHaveLength(1);
@@ -1228,7 +1228,7 @@ describe('slice 4b — a substrate-driven loop reset releases the park', () => {
     expect(getSavedQueueByTag(hashRulesData(RULES_DATA), 'A', 'rec_sub', 'go', 0)).toBeNull();
   });
 
-  it('the wrong-exit hard pause is lifted — its contract is "until the next loop reset"', () => {
+  it('the player is back on the queue after a new loop', () => {
     park('manual');
     loopState._handleManualWake_regionMove({ targetRegion: 'Elsewhere', oldRegion: 'A' });
     expect(loopState._offQueue !== null).toBe(true);
@@ -1706,7 +1706,7 @@ describe('M5 — the summary time drain', () => {
     expect(gs.getCurrentMana()).toBe(before - 5);
   });
 
-  it('charges nothing unparked, paused, or hard-paused', () => {
+  it('charges nothing unparked or paused', () => {
     setUp({ regionData: { timeDrainPerSecond: 3 } });
 
     // Never parked at all.

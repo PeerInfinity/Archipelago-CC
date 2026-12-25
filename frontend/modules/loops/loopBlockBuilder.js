@@ -458,8 +458,8 @@ export class LoopBlockBuilder {
    *   - Manual   — the queue parks on this block; the substrate panel
    *                activates and the player drives by hand. The block's
    *                queued actions display as the EXPECTED outcome; the
-   *                expected exit resumes past the segment, a wrong exit
-   *                pauses until the next loop reset.
+   *                expected exit resumes past the segment, any other
+   *                exit goes on at the next entry that fits.
    *   - Record   — hand-play that also CAPTURES the visit (M2).
    *   - Playback — the system replays the block's saved content (M2/M4/M5).
    *   - Bot      — a solver plays the block live: the substrate's own bot

@@ -411,7 +411,7 @@ describe('the NES view comes up at a region load, or is still being built', () =
         expect([pressed(), published(), said(), count('loops:actionRefused')]).toEqual(['EEEEEEE', [], [], 0]);
     });
 
-    it('another panel moves the player to another room: the queue pauses until the next loop, and the NES view refuses nothing', async () => {
+    it('another panel moves the player to another room: no later entry fits, and the NES view refuses nothing', async () => {
         expect(await queueLeaves(() => move({ targetRegion: 'B' }))).toEqual([['B'], [], 0, [0, 0]]);
         expect(of('loopState:queueLeftPlan').map((d) => [d.reason, d.actualRegion, d.expectedRegion])).toEqual([['botUnexpectedRegion', 'B', 'A']]);
         expect([count('loops:actionRefused'), said(), loops.isProcessing, loops._delegatedAction, p._loopsDrivenAction, p._visualizer.isRunning()]).toEqual([0, [], false, null, null, false]);

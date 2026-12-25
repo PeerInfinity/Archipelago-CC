@@ -46,7 +46,7 @@
  *      bridge clock stopped after leaving.
  *   5. Re-entering the omsi region resumes the clock and re-pins the
  *      (reset) budget to the pool. ⛔ It does NOT re-open the step gate:
- *      the reset's teleport hard-pauses the queue. Logged, not asserted.
+ *      the reset's teleport takes the player off the queue. Logged, not asserted.
  *
  * ⚠ REAL-TIME, BUT SHORT — MEASURED, NOT ASSUMED. Parked live play steps
  * the fork at ~50 ticks/s and each tick spends 1 mana, so leg 3 waits out
@@ -183,7 +183,7 @@ async function state() {
                 return {
                     manualEntered: ls._manualActionEntered ?? null,
                     manualRegion: ls._manualRegionName ?? null,
-                    pausedUntilReset: ls._queuePausedUntilReset ?? null,
+                    offQueue: ls._offQueue != null,
                     isPaused: ls.isPaused ?? null,
                     delegated: !!ls._delegatedAction,
                     botExecuted: !!ls._botExecutedAction,
@@ -224,16 +224,16 @@ async function waitFor(desc, fn, ms = TIMEOUT_MS) {
 
 /**
  * Wait for the step gate to open, and REFUSE EARLY on the one state it can
- * never open from. `_queuePausedUntilReset` is loops' hard pause: nothing this
+ * never open from. `_offQueue` is a player the queue has no entry for: nothing this
  * script does can clear it (see the settle note above), so polling out the
  * full 30 s only turns a named condition into a bare timeout.
  */
 async function waitForGate(desc, ms = 30000) {
     return waitFor(desc, async () => {
         const s = await state();
-        if (s?.loops?.pausedUntilReset === true) {
+        if (s?.loops?.offQueue === true) {
             console.log('  loops timeline:\n    ' + (s.timeline ?? []).join('\n    '));
-            fail(`${desc}: loops HARD-PAUSED the park (_queuePausedUntilReset) — `
+            fail(`${desc}: the player is OFF THE QUEUE (_offQueue) — `
                 + `${JSON.stringify(s.loops)}. Nothing here can clear that flag; the park `
                 + 'raced a region event. See settleRegionEvents().');
         }
@@ -284,14 +284,14 @@ async function moveTo(target, source) {
  * has parked. Loops then reads that self-move (target `region_1_1`) against
  * the parked block's expected next region (`region_1_0`), calls it
  * `manualWrongRegion`, discards the recording and sets
- * `_queuePausedUntilReset` (`loopState.js:3022`) — after which
+ * `_offQueue` (`loopState.js:3022`) — after which
  * `livePlayRegion()` answers null forever, because `startProcessing()` does
  * NOT clear that flag (only `_releaseParkForReset` / `_resetLoop` /
  * `resetForNewRules` do). Measured, three consecutive runs, identical:
  *     +69ms  regionChanged region_0_0 -> region_1_1
  *     +80ms  regionChanged null       -> region_1_1
  *     +380ms manualEntered {regionName: region_1_1, expectedNextRegion: region_1_0}
- *     +527ms queuePausedUntilReset {actual: region_1_1, expected: region_1_0,
+ *     +527ms queueLeftPlan {actual: region_1_1, expected: region_1_0,
  *                                   reason: 'manualWrongRegion'}
  * With a settle in front of the park the same probe parks clean every time.
  *
@@ -431,7 +431,7 @@ async function main() {
         }, 'check-omsi-mana');
         /**
          * ⛓ THE PARK'S FAILURE MODE, NAMED AT THE MOMENT IT HAPPENS. A park
-         * that loops hard-pauses (`_queuePausedUntilReset`, reason
+         * that loops leaves its plan (`_offQueue`, reason
          * `manualWrongRegion`) is indistinguishable, 30 s later, from a park
          * that never took: both read `livePlay: null`. `startProcessing()`
          * does NOT clear that flag (only `_releaseParkForReset`,
@@ -446,8 +446,8 @@ async function main() {
         eventBus.subscribe('gameState:regionChanged', (d) =>
             mark('regionChanged', { from: d?.oldRegion, to: d?.newRegion, fromReset: !!d?.fromReset }),
         'check-omsi-mana');
-        eventBus.subscribe('loopState:queuePausedUntilReset', (d) =>
-            mark('queuePausedUntilReset', d), 'check-omsi-mana');
+        eventBus.subscribe('loopState:queueLeftPlan', (d) =>
+            mark('queueLeftPlan', d), 'check-omsi-mana');
         eventBus.subscribe('loopState:manualEntered', (d) =>
             mark('manualEntered', d), 'check-omsi-mana');
         eventBus.subscribe('loopState:manualResumed', (d) =>
@@ -514,10 +514,10 @@ async function main() {
      * rebuilt: `fireLoopResetTeleport` moves the player out of the omsi region
      * while the queue is parked on a Manual block there, loops reads that as
      * `manualWrongRegion` (`loopState.js:3022`), and the resulting
-     * `_queuePausedUntilReset` is cleared only by `_releaseParkForReset` /
+     * `_offQueue` is cleared only by `_releaseParkForReset` /
      * `_resetLoop` / `resetForNewRules` — never by `startProcessing()`. Measured
      * three runs out of three: re-parking after the reset leaves
-     * `{manualEntered: true, pausedUntilReset: true, livePlay: null}` and the
+     * `{manualEntered: true, offQueue: true, livePlay: null}` and the
      * step gate shut. So the claim that needs the park is made while the park
      * is alive.
      */
@@ -703,7 +703,7 @@ async function main() {
     /**
      * ⛔ RE-ENTRY DOES **NOT** RE-OPEN THE STEP GATE, AND THIS INSTRUMENT NO
      * LONGER PRETENDS OTHERWISE. `isClockRunning()` is the bridge's INTERVAL,
-     * not the gate: the reset's teleport hard-paused the queue (see the ⛓⛓
+     * not the gate: the reset's teleport took the player off the queue (see the ⛓⛓
      * note at the victory leg), so the bridge resumes ticking and refuses every
      * step. Logged, not asserted — it is loops' designed `manualWrongRegion`
      * behaviour, not a property this leg is here to pin.

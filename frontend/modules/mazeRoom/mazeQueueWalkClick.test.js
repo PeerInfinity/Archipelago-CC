@@ -1,5 +1,5 @@
 // The player moves while the Loops queue walks a maze (⚖ the maintainer 2026-12-21, b4fa8211): the wanted exit lets the queue go on,
-// any other way out pauses it until the next loop. Real LoopState, gate, gameState module, maze panel and walker on one bus;
+// any other way out goes on at the next entry that fits, or leaves the player playing on. Real LoopState, gate, gameState module, maze panel and walker on one bus;
 // procgenPlayer is played by `move`: the gate, then the room, then the region.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
@@ -269,7 +269,7 @@ describe.each([['a maze', true], ['no maze: its load is still awaited', false]])
     beforeEach(() => { if (!maze) { delete worlds.B; worlds.C = room({ W: [8, 2, 'A'] }); } });
     const inside = (act) => { let done = false; bus.subscribe('gameState:regionChanged', (d) => { if (!done && d.newRegion === 'B') { done = true; act(); } }); };
 
-    it('the queue pauses, and the maze\'s late answer counts for nothing', () => {
+    it('no later entry fits, and the maze\'s late answer counts for nothing', () => {
         underWay();
         inside(() => click('C'));
         run(30000);

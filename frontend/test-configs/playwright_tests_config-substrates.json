@@ -953,7 +953,7 @@
             "id": "maze-queue-walk-exit-click",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "maze-walk-click1: the same world with mana and loop costs, Loop mode on: while the Loops queue walks the first room, an exit is clicked on its line in the Regions panel and on its card in the Exits panel. The exit the queue wants: it goes on to its end; another: it pauses until the next loop and the player stays. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+            "_comment": "maze-walk-click1: the same world with mana and loop costs, Loop mode on: while the Loops queue walks the first room, an exit is clicked on its line in the Regions panel and on its card in the Exits panel. The exit the queue wants: it goes on to its end; another, which no later entry fits: the player stays, off the queue. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
         },
         {
             "id": "maze-record-left-by-panel",
@@ -1200,6 +1200,30 @@
             "enabled": true,
             "category": "NES Maze Loop mode",
             "_comment": "nes-maze-rom S24: Save state, Pause and Reset are pressed with the focus on them and keep it: every key goes to the focused element and makes a paid step, onto a check too, and a Bot block's walk through a level leaves the focus where it is. Rides `incremental`."
+        },
+        {
+            "id": "maze-queue-skip-by-hand",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-skip1: an exit no later entry fits: the player plays on by hand, through another room, until one a later entry fits; the line and the grey rows say so. Real clicks. Rides `incremental`."
+        },
+        {
+            "id": "maze-queue-skip-while-walking",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-skip1: an exit clicked during a Bot block's walk: the queue goes on in the room behind it and plays to its end. Real clicks. Rides `incremental`."
+        },
+        {
+            "id": "maze-queue-skip-after-edit",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-skip1: ✕ on a move while the first room is played takes out that move alone; it counts when the room ends. Real clicks. Rides `incremental`."
+        },
+        {
+            "id": "maze-queue-repaired",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-skip1: after ✕ on a move an exit is clicked in the second room's block in the Loops panel: the queue is built on from where it still fits, and ends as usual. Real clicks. Rides `incremental`."
         },
         {
             "id": "maze-thing-shows-text",

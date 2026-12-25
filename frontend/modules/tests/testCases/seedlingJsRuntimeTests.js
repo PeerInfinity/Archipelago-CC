@@ -3035,7 +3035,7 @@ async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrat
         const out = {
             queueCompleted: !!ended, reason: ended?.reason ?? loopStateSingleton._queueCompletedReason ?? null,
             processing: loopStateSingleton.isProcessing, parkedAfter: loopStateSingleton.botSolverRegion?.() ?? null,
-            pausedUntilReset: loopStateSingleton._offQueue !== null === true, walkFailed,
+            offQueue: loopStateSingleton._offQueue !== null, walkFailed,
             spent: manaBefore - gs.getCurrentMana(), manaBefore, manaTrace, spends, regions, goals,
             wallSeconds: (performance.now() - t0) / 1000, log, drainBefore, drainAfter: drainPrice(),
             // What each queued Seedling action costs at its loop price (the expected charges, in queue order).
@@ -3061,7 +3061,7 @@ async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrat
 function assertLoopEndedOnItsOwn(tc, label, r) {
     tc.assertEqual(`[${label}] no Bot walk failed (loopState:botWalkFailed)`, null, r.walkFailed);
     tc.assertEqual(`[${label}] the last regionMove resumed the park and the queue ended on its own (queueEnd)`,
-        'true/queueEnd/false/null/false', `${r.queueCompleted}/${r.reason}/${r.processing}/${r.parkedAfter}/${r.pausedUntilReset}`);
+        'true/queueEnd/false/null/false', `${r.queueCompleted}/${r.reason}/${r.processing}/${r.parkedAfter}/${r.offQueue}`);
 }
 
 /** Whether `sub` is an in-order subsequence of `seq` (by JSON). */

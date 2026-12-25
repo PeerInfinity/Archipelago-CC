@@ -15,7 +15,7 @@
  *
  *   maze-queue-walk-exit-click — the same world with mana in every room and loop costs, Loop mode on. The queue walks the first
  *     room, and an exit is clicked: on its line in the Regions panel and on its card in the Exits panel. The exit the queue
- *     wants: the queue goes on to its end. Another one: it pauses until the next loop, and the player stays there.
+ *     wants: the queue goes on to its end. Another one, which no later entry fits: the player stays there, off the queue.
  *
  * It sets the discovery mode, the Exits panel's click setting, "Show all regions", the queue and the walk's speed itself, and puts them back.
  */
@@ -344,7 +344,7 @@ async function queueWalkExitClick(tc) {
         p()._visualizer.setRate(QUICK);
         return !!through;
     };
-    const said = () => { const L = loops(); return `in ${gs.getCurrentRegion()}, ${L.getProcessingState()}, entry ${L.currentActionIndex} of ${L.getActionQueue().length}, paused until reset: ${L._offQueue !== null}, answers: ${answers.join(' ')}`; };
+    const said = () => { const L = loops(); return `in ${gs.getCurrentRegion()}, ${L.getProcessingState()}, entry ${L.currentActionIndex} of ${L.getActionQueue().length}, off the queue: ${L._offQueue !== null}, answers: ${answers.join(' ')}`; };
 
     tc.eventBus.subscribe('loops:substrateActionCompleted', onAnswer, 'tests');
     try {
@@ -376,12 +376,12 @@ async function queueWalkExitClick(tc) {
             if (await clickMidWalk(panel, WANTED)) {
                 await tc.pollForCondition(() => loops().getProcessingState() === 'completed', `${panel}: the queue ends`, 15000, 25);
                 tc.assertEqual(`${panel}, the wanted exit: the queue goes on to its end, and one walk answers`,
-                    `in ${QUEUE_END.to}, completed, entry 2 of 2, paused until reset: false, answers: true`, said());
+                    `in ${QUEUE_END.to}, completed, entry 2 of 2, off the queue: false, answers: true`, said());
             }
             if (await clickMidWalk(panel, OTHER)) {
                 await new Promise((resolve) => { setTimeout(resolve, 2000); }); // at this speed the old walk would be out long ago
-                tc.assertEqual(`${panel}, another exit: the queue is paused until the next loop, the player stays, nobody answers`,
-                    `in ${OTHER.to}, idle, entry 0 of 2, paused until reset: true, answers: `, said());
+                tc.assertEqual(`${panel}, another exit: no later entry fits, the player stays, nobody answers`,
+                    `in ${OTHER.to}, idle, entry 0 of 2, off the queue: true, answers: `, said());
                 tc.reportCondition('no walk is left in the maze', !p()._loopsDrivenAction && !p()._visualizer.isRunning());
             }
         }
@@ -404,7 +404,7 @@ registerTest({
     id: 'maze-queue-walk-exit-click',
     name: 'Maze: a click on an exit while the Loops queue walks the room',
     description: 'A generated maze world in Loop mode. The queue walks the first room, and an exit is clicked in the Regions panel and in the Exits panel. '
-        + 'The exit the queue wants: it goes on to its end. Another exit: it pauses until the next loop, and the player stays there.',
+        + 'The exit the queue wants: it goes on to its end. Another exit, which no later entry fits: the player stays there, off the queue.',
     testFunction: queueWalkExitClick,
     category: 'Maze crossing gate',
     enabled: false,

@@ -237,7 +237,7 @@ describe.each([['at normal speed', false], ['Instant', true]])('a recording play
     expect(at()).toBe(`${to} 0,2`);
   });
 
-  it('the last step onto another exit leaves by that one: the queue pauses until the next loop', () => {
+  it('the last step onto another exit leaves by that one: no later entry fits', () => {
     record();
     replays([moveEntry('S', 2)]);
     newLoop();
@@ -770,7 +770,7 @@ describe('the maze walks by itself on a Record block (⚖ the maintainer 2026-12
     });
   });
 
-  it.each([['by keys', () => press('DD')], ['by a walk', () => botWalk(1, 4)]])('out through another exit %s: nothing is saved and the queue pauses', (_how, leave) => {
+  it.each([['by keys', () => press('DD')], ['by a walk', () => botWalk(1, 4)]])('out through another exit %s: nothing is saved, no later entry fits', (_how, leave) => {
     atB('record');
     leave();
     run(2000);

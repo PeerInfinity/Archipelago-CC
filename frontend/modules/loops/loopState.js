@@ -275,7 +275,7 @@ export class LoopState {
     // bounce), whose visits are priced by how long they take rather than by
     // what they do. The interval runs only while loop mode is active and
     // every tick self-gates on livePlayRegion(), so an unparked, paused or
-    // hard-paused queue costs nothing. `_summaryDrainSeconds` counts the
+    // stopped queue costs nothing. `_summaryDrainSeconds` counts the
     // ticks charged during the parked block — that count IS the recorded
     // duration (slice 3), which excludes pauses for free.
     this._drainIntervalId = null;
@@ -473,7 +473,7 @@ export class LoopState {
     this.eventBus.subscribe('gameState:regionChanged', (data) => {
       // A `resync` is a newly connected iframe/window being told where the
       // player already is (iframeAdapter, windowAdapter, gameState's
-      // appReady handler), not a move. Read as one, it hard-paused a parked
+      // appReady handler), not a move. Read as one, it stopped a parked
       // queue whose next region differs — the bundled boot connects the
       // substrate iframes during the first rows (tasw-record-coarse-autoswitch).
       if (data?.resync) return;
@@ -573,7 +573,7 @@ export class LoopState {
    *
    * The two are mutually exclusive by construction: livePlayRegion() is
    * null whenever _botExecutedAction is set, so a tick can never charge
-   * twice. Everything else — idle, replaying, paused, hard-paused, the
+   * twice. Everything else — idle, replaying, paused, the
    * wrong capture shape — costs nothing, with no separate suppression.
    */
   _timeDrainTick() {
