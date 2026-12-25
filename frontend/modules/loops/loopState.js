@@ -3313,6 +3313,7 @@ export class LoopState {
       if (pathEntry.type === 'regionMove' && !this.isInnerMove(pathEntry)) break;
     }
     this.currentActionIndex = last;
+    this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() }); // the panel draws the rows again
   }
 
   /**

@@ -74,6 +74,22 @@ const drop = (index) => gs.removeMoveAt(ls.getActionQueue()[index].pathIndex);
 const at = () => [gs.getCurrentRegion(), ls.currentActionIndex, ls._offQueue !== null];
 const ticked = () => ls.getActionQueue().map((a) => (a.completed ? 1 : 0)).join('');
 
+describe('a room is left by the planned exit', () => {
+  it.each([['played by hand', false], ['run by the timer of Loops', true]])('%s: the queue is told as done, so that its rows are drawn again', (_what, timer) => {
+    if (timer) plain.add('A');
+    queue('A', 'one!', 'two!', 'B', 'C');
+    const seen = [];
+    ls.eventBus.subscribe('loopState:queueUpdated', ({ queue: q }) => seen.push(q.map((e) => (e.completed ? 1 : 0)).join('')));
+    ls.startProcessing();
+    for (let i = 0; i < 400 && gs.getCurrentRegion() !== 'A'; i += 1) play(1);
+    if (!timer) play();
+    expect([gs.getCurrentRegion(), ticked()]).toEqual(['A', '10000']);
+    seen.length = 0;
+    gs.setCurrentRegion('B', { exitName: '>B' });
+    expect([seen.at(-1), ls.currentActionIndex]).toEqual(['11110', 4]);
+  });
+});
+
 describe('a room played by hand is left by another exit', () => {
   it('the queue goes on at the next entry that fits, and what lies between is not done', () => {
     queue('A', 'B', 'C', 'A', 'C', 'D'); // the second C is entered by the same door as from A
