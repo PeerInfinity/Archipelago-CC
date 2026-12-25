@@ -72,7 +72,7 @@ const room = (line) => line.replace(/^(Not recording|Recording) /, '').split(/:|
 const RECORDING = (room) => `Recording ${room} — play it by hand`;
 const NOT = (room, why) => `Not recording ${room}: ${why} — play it by hand`;
 const LOST = (room, why) => [`Recording of ${room} not saved: ${why}.`];
-const NES = "the NES view can't record yet", VIEW = 'you changed the view', RESET = 'you pressed Reset';
+const VIEW = 'you changed the view', RESET = 'you pressed Reset';
 const BUILD = 'you pressed Build ROM';
 const LEVEL = [['A', 'B'], ['B', 'Out']];
 const ROOM = [['A', 'B']];
@@ -167,10 +167,10 @@ describe('the view changes in the middle of a visit', () => {
         expect([r.where(), !!r.p._nesView]).toEqual([to === 'nes' ? 'B 7,1' : 'B 1,1', to === 'nes']);
         return { r, before, after: r.line() };
     }
-    it.each([['NES to JS', 'nes', 'js', NES, VIEW], ['JS to NES', 'js', 'nes', null, NES]])('%s over the line of a level: nothing saved, the block stays on Record', async (_what, from, to, was, is) => {
+    it.each([['NES to JS', 'nes', 'js'], ['JS to NES', 'js', 'nes']])('%s over the line of a level: nothing saved, the block stays on Record', async (_what, from, to) => {
         const { r, before, after } = await overTheLine(from, to);
         const name = room(after);
-        expect([before, after]).toEqual([was ? NOT(name, was) : RECORDING(name), NOT(name, is)]);
+        expect([before, after]).toEqual([RECORDING(name), NOT(name, VIEW)]);
         await r.press(to === 'nes' ? 'S S S W W' : [...wayTo(r.p, '5,4')].join(' '));
         expect(r.gs.getCurrentRegion()).toBe('Out');
         expect([r.saved('A'), r.mode('A'), r.missed]).toEqual([null, 'record', LOST(name, VIEW)]);
@@ -188,20 +188,31 @@ describe('the view changes in the middle of a visit', () => {
     });
     it('at the load of the next room: that visit is whole, and recorded', async () => {
         const r = await begin(plain, [['A', 'B'], ['B', 'D']], { view: 'nes' });
-        expect(r.line()).toBe(NOT('A', NES));
+        expect(r.line()).toBe(RECORDING('A'));
         await r.press('E');
         r.change('js');
         await r.press('E E E E E E');
         await r.run(2000);
         expect([r.gs.getCurrentRegion(), !!r.p._nesView, r.line()]).toEqual(['B', false, RECORDING('B')]);
         await r.press(LONG);
-        expect([r.gs.getCurrentRegion(), r.saved('A'), r.saved('B') !== null, r.mode('B'), r.missed]).toEqual(['D', null, true, 'playback', []]);
+        expect([r.gs.getCurrentRegion(), r.saved('A'), r.saved('B') !== null, r.mode('B'), r.missed]).toEqual(['D', 'E7', true, 'playback', []]);
     });
-    it('a step the ROM makes in the next room before its view closes: that visit is not whole', async () => {
+    it('steps the ROM makes in the next room before its view closes: that visit is not whole, and the panel says so', async () => {
         const r = await begin(plain, [['A', 'B'], ['B', 'D']], { view: 'nes' });
-        r.p._payRomStep({ region: 'A', x: 2, y: 2, moved: true });
-        r.p._closeNesView();
-        expect(r.line()).toBe(NOT('A', VIEW));
+        await r.press('E E E E E E');
+        settingsManager.getSetting.mockImplementation(async (key, fallback) => {
+            if (!/view/i.test(key)) return fallback;
+            await new Promise((done) => setTimeout(done, 1500));
+            return 'js';
+        });
+        await r.key('E');
+        await r.run(300);
+        await r.key('E');
+        expect([r.where(), !!r.p._nesView, r.line()]).toEqual(['B 2,2', true, RECORDING('B')]);
+        await r.run(3000);
+        expect([r.p._nesView, r.line(), r.saved('A')]).toEqual([null, NOT('B', VIEW), 'E7']);
+        await r.press(LONG);
+        expect([r.gs.getCurrentRegion(), r.saved('B'), r.mode('B'), r.missed]).toEqual(['D', null, 'record', LOST('B', VIEW)]);
     });
 });
 
@@ -211,7 +222,7 @@ function notAMaze(r, gone) {
     r.p.applyLoadedRegion = (payload) => { if (payload.region_id !== gone) load(payload); };
 }
 describe('out of the NES view: the reason is of the visit that has just ended', () => {
-    it.each([['a maze room', null], ['a room that is no maze', 'D']])('an earlier visit was cut, this one was not; on to %s', async (_what, gone) => {
+    it.each([['a maze room', null], ['a room that is no maze', 'D']])('an earlier visit was cut, this one was not, and is recorded; on to %s', async (_what, gone) => {
         const r = await begin(plain, [['C', 'A'], ['A', 'B'], ['B', 'D']]);
         notAMaze(r, gone);
         await r.press(LONG);
@@ -222,7 +233,7 @@ describe('out of the NES view: the reason is of the visit that has just ended', 
         await r.run(3000);
         expect([r.where(), !!r.p._nesView, r.missed]).toEqual(['B 1,2', true, LOST('A', RESET)]);
         await r.press(LONG);
-        expect([r.gs.getCurrentRegion(), r.saved('B'), r.mode('B'), r.missed]).toEqual(['D', null, 'record', LOST('A', RESET)]);
+        expect([r.gs.getCurrentRegion(), r.saved('B'), r.mode('B'), r.missed]).toEqual(['D', 'E7', 'playback', LOST('A', RESET)]);
     });
     it.each([['a maze room', null], ['a room that is no maze', 'Out']])('the view changed over the line of a level; on to %s', async (_what, gone) => {
         const r = await begin(cross, LEVEL);

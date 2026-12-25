@@ -3152,15 +3152,13 @@ export class LoopState {
 
   _controllerOf(region) { return this._entryFor(region)?.getPlaybackController?.() ?? null; }
 
-  /** Can the substrate of `region` record now? The maze can't in its NES view; one whose controller has no `canRecord()` always can. */
+  /** Can the substrate of `region` record now? One whose controller has no `canRecord()` always can. */
   _canRecordNow(region) {
     return this._controllerOf(region)?.canRecord?.() !== false;
   }
 
-  /** Why the substrate of `region` can't record now, in its own words; null when it gives none. */
-  cannotRecordWhy(region) {
-    return (this._canRecordNow(region) ? this._controllerOf(region)?.visitCutWhy?.() : this._loopSupportFor(region)?.cannotRecordWhy) ?? null;
-  }
+  /** Why the visit under way in `region` will not be kept, in the substrate's own words; null when it gives none. */
+  cannotRecordWhy(region) { return this._controllerOf(region)?.visitCutWhy?.() ?? null; }
 
   /**
    * How the player plays the waiting block by hand: 'record' (it is being recorded), 'unrecorded' (its mode is Record, and

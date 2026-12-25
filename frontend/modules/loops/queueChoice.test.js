@@ -155,10 +155,11 @@ describe('the pick', () => {
 
 describe('deleted from a Playback block', () => {
   const replays = [];
+  let given = null; // what the last of them was told
   /** The queue comes to A on Playback. */
   const reach = () => {
     replays.length = 0;
-    substrateRegistry.get('game').getPlaybackController = () => ({ replayActions: (actions) => { replays.push(actions[0].loops); return true; } });
+    substrateRegistry.get('game').getPlaybackController = () => ({ replayActions: (actions, opts) => { replays.push(actions[0].loops); given = opts; return true; } });
     ls.setBlockMode('A', 1, 'playback');
     ls._manualActionEntered = false;
     ls.currentActionIndex = 1;
@@ -192,13 +193,8 @@ describe('deleted from a Playback block', () => {
   });
 
   it('a replay that stopped before the exit is over: it is the player who leaves by another one', () => {
-    let given = null;
     save(1, 'b');
-    reach(); // sets its own controller
-    ls._manualActionEntered = false;
-    substrateRegistry.get('game').getPlaybackController = () => ({ replayActions: (_actions, opts) => { given = opts; return true; } });
-    ls.isProcessing = true;
-    makeTicker()(ls);
+    reach();
     given.onStopped();
     bus.events.length = 0;
     ls._handleManualWake_regionMove({ sourceRegion: 'A', targetRegion: 'C', exitName: 'c' });
@@ -206,7 +202,9 @@ describe('deleted from a Playback block', () => {
   });
 
   it('a replay as the last thing the queue can do: the next room is the player\'s, nothing replays there', () => {
-    gs.updatePath('D', 'C__d', 'C'); // nothing leads to C
+    gs.updatePath('C', 'B__c', 'B');
+    gs.updatePath('D', 'C__d', 'C');
+    gs.removeMoveAt(ls.getActionQueue()[2].pathIndex); // nothing leads to C any more
     save(1, 'b');
     reach();
     ls._handleManualWake_regionMove({ sourceRegion: 'A', targetRegion: 'B', exitName: 'b', fromLoop: true });

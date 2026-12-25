@@ -1011,7 +1011,7 @@
             "id": "maze-playback-record-next-time",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "recordings-exit-step1: the same world, Loop mode on: the same stop: the button \"Record next time\" goes and comes back with the NES view; pressed, this visit is not saved and the next one is. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
+            "_comment": "recordings-exit-step1: the same world, Loop mode on: the same stop: the button \"Record next time\" stays while the view goes to NES and back; pressed, this visit is not saved and the next one is. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
         },
         {
             "id": "maze-hazards-start-on-arrival",
@@ -1234,6 +1234,24 @@
             "enabled": true,
             "category": "Loops saved queues",
             "_comment": "queue-select1: three recordings of one room, one by an exit the plan did not expect: all are kept; the list filters by exit, Use changes the plan, the delete button asks. Real keys and clicks. Rides `incremental`."
+        },
+        {
+            "id": "nes-maze-recording-by-keys",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): a small level made in memory is recorded in the NES view by key presses and plays in the next loop, for the same mana in the same rooms. Rides `incremental`."
+        },
+        {
+            "id": "nes-maze-recording-runtime-change",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): Runtime set to JS while a recording plays: the NES view plays it to its end, over the line of the level too; the next room is in the JS view. Rides `incremental`."
+        },
+        {
+            "id": "nes-maze-recording-instant-key",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): a recording of some hundred steps on Instant runs in pieces: a key gets through, stops it, and is the next step. Rides `incremental`."
         },
         {
             "id": "maze-queue-skip-by-hand",

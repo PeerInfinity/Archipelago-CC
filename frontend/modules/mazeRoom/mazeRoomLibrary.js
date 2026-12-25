@@ -302,7 +302,6 @@ export const substrateRegistryEntry = Object.freeze({
         instant: true,
         oneBlockPerSharedWorld: true,
         recordingNotSavedWhy: 'you left without walking through its door',
-        cannotRecordWhy: "the NES view can't record yet", // said while the controller's `canRecord()` is false
     }),
 
     // Cross-substrate sharing: participates in the shared-mana channel
