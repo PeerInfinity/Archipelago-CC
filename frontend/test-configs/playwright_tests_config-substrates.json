@@ -807,6 +807,12 @@
             "category": "Mini lines on the phone"
         },
         {
+            "id": "region-graph-hidden-catches-up",
+            "enabled": true,
+            "category": "Region Graph hidden",
+            "_comment": "A hidden Region Graph draws nothing when Loop mode starts or a world loads, and has caught up when its tab is opened (2026-12-25). Batch incremental, which also runs on the bundled boot. It boots two copies of the app, one after the other."
+        },
+        {
             "id": "seedling-atlas-maze-boundary-crossing",
             "enabled": true,
             "category": "Seedling atlas maze",

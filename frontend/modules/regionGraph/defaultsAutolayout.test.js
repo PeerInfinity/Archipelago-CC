@@ -329,7 +329,7 @@ describe('⛓ 5. Use grid positions', () => {
 
 describe('⛓ 6. a HIDDEN panel puts its work off to the next show (⚖ js-25 / archipelago-cc-23, 2026-11-30)', () => {
     const P = RegionGraphUI.prototype;
-    const panel = (w, h) => ({ graphContainer: { getBoundingClientRect: () => ({ width: w, height: h }) }, isPanelVisible: P.isPanelVisible });
+    const panel = (w, h) => ({ graphContainer: { getBoundingClientRect: () => ({ width: w, height: h }) }, isPanelVisible: P.isPanelVisible, onDeferredRebuildSettled() {} });
     it('visible: the work runs now; hidden: it is recorded, not run', () => {
         const ui = panel(800, 600);
         let n = 0;
