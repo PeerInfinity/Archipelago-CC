@@ -220,6 +220,8 @@ const REFUSED = {
     'an exit': [[{ op: 'setExit', x: 2, y: 3 }], [{ op: 'clearExit', x: 2, y: 3 }], ' (exit A/exit_0 leads nowhere)'],
     'a moving hazard': [[{ op: 'setMovingHazard', x: 2, y: 3, shape: 'linear', length: 2, dir: 'E' }], [erase(2, 3)], ': room A uses hazards'],
     'a trap that pulls you off an item': [[{ op: 'setPull', x: 4, y: 1, item: 'Gem' }], [erase(4, 1)], ': room A uses pulls:cell'],
+    'a trap that pulls beside a block': [[{ op: 'setPull', x: 1, y: 3, item: 'Gem' }, { op: 'setBlock', x: 6, y: 2 }], [erase(6, 2)], ': room A uses pulls:room'],
+    'two traps that pull for different items': [[{ op: 'setPull', x: 1, y: 3, item: 'Gem' }, { op: 'setPull', x: 7, y: 1, item: 'Other' }], [erase(7, 1)], ': room A uses pulls:two_gates'],
     'a wall on a check': [[erase(3, 1), tile(3, 1, 'wall')], [tile(3, 1, 'floor')], ' (AP location Spot in A (region A) has no cell in any room)'],
 };
 const notice = (why, from = FROM_LAB_TEXT) => `NES view unavailable${why}; showing the JS view.${from ? ` ${from}` : ''}`;
@@ -241,6 +243,28 @@ describe('a room the NES can\'t play', () => {
         await R.next('nes');
         expect([!!R.session(), R.p._nesNotice]).toEqual([true, null]);
         expect(R.errors).toEqual([]);
+    });
+
+    it('a trap that pulls beside an exit doesn\'t reach it, and the lab lets nobody add the exit: the NES view plays the room', async () => {
+        const R = await rig(), pull = { op: 'setPull', x: 7, y: 2, item: 'Gem' };
+        await expect(R.change(pull, { op: 'togglePull', x: 8, y: 2, of: '7,2' })).rejects.toThrow(/A trap can't pull you in from an exit/);
+        lab.close();
+        await R.change(pull);
+        await R.next('nes');
+        expect([!!R.session(), R.p._nesNotice]).toEqual([true, null]);
+    });
+
+    it('rocks for the same action, with different items in two rooms: the reason, and the NES view is back once one is erased', async () => {
+        const rock = (item) => ({ op: 'setStruck', x: 2, y: 3, feature: 'rock', action: 'strike_1', item, key: null });
+        const R = await rig();
+        await R.change(rock('Gem'));
+        await R.next('js', 'B');
+        await R.change(rock('Other'));
+        await R.next('nes');
+        expect([R.p._nesView, R.p._nesNotice]).toEqual([null, notice(' (action strike_1 needs different items in different rooms (B))')]);
+        await R.change(erase(2, 3));
+        await R.next('nes');
+        expect([!!R.session(), R.p._nesNotice]).toEqual([true, null]);
     });
 
     it('a world the NES can\'t play as it was loaded: today\'s line, whatever was changed', async () => {
@@ -334,7 +358,7 @@ describe('where the player stands', () => {
         ['a block', [{ op: 'setBlock', x: 1, y: 2 }]],
         ['a lock', [{ op: 'setRuleLock', x: 1, y: 2, rule: { rule: 'Has', args: { item_name: 'Gem' } } }]],
         ['a one-way step', [{ op: 'setEntryGate', x: 1, y: 2, dir: 'N', gate: null }]],
-        ['a trap that pulls', [{ op: 'setPull', x: 1, y: 1, item: 'Gem' }]],
+        ['a trap that pulls', [{ op: 'setPull', x: 1, y: 3, item: 'Gem' }]],
     ])('%s where the player came in: the ROM has them where the JS view has', async (_n, ops) => {
         const ways = [];
         for (const view of ['js', 'nes']) {
@@ -342,10 +366,68 @@ describe('where the player stands', () => {
             let done = null;
             try { done = await R.change(...ops); } catch (e) { ways.push([e.message]); R.close(); continue; }
             await R.next(view);
+            expect(!!R.session()).toBe(view === 'nes');
             ways.push([done.changed, R.where(), ...await keys(R, 'E W S N N E')]);
             R.close();
         }
         expect(ways[1]).toEqual(ways[0]);
+    });
+
+    it.each([
+        ['a block', { op: 'setBlock', x: 1, y: 2 }],
+        ['a one-way step', { op: 'setEntryGate', x: 1, y: 2, dir: 'N', gate: null }],
+        ['a trap that pulls', { op: 'setPull', x: 1, y: 3, item: 'Gem' }],
+    ])('%s where the player came in, then a refused Build ROM: they stand and go on as after entering that room in the JS view', async (_n, op) => {
+        const [refused] = REFUSED['a one-sided lock'], ways = [];
+        for (const view of ['js', 'nes']) {
+            const R = await rig(rooms());
+            await R.change(op);
+            await R.next(view);
+            expect(!!R.session()).toBe(view === 'nes');
+            if (view === 'nes') await keys(R, 'E E');
+            await R.change(...refused);
+            if (view === 'nes') await R.p._nesView.buildRom();
+            else await R.next('js');
+            expect(R.p._nesView).toBeNull();
+            ways.push([R.where(), bytes(R.p.state.blocks), ...await keys(R, 'E W S N N E')]);
+            R.close();
+        }
+        expect(ways[1]).toEqual(ways[0]);
+    });
+
+    describe('back in a room by its exit: the player comes in on the exit\'s tile (C, at 8,2)', () => {
+        const IN = 'E E E S S', AT = { x: 8, y: 2 };
+        const RULE = { rule: 'Has', args: { item_name: 'Gem' } }, STRIKE = { action: 'strike_1', item: 'Gem', key: null };
+        it.each([
+            ['a block', { op: 'setBlock', ...AT }], ['a block moved by an item', { op: 'setBlockKind', ...AT, ...STRIKE }],
+            ['a key door', { op: 'setObstacle', ...AT, id: 'door_blue' }], ['a one-way step', { op: 'setEntryGate', ...AT, dir: 'E', gate: null }],
+        ])('%s there: the next entry, Build ROM at once and a refused Build ROM have the player where the JS view has, and they go on', async (_n, op) => {
+            const ways = [];
+            for (const mode of ['js', 'nes', 'Build ROM', 'refused']) {
+                const R = await rig(rooms()), entry = mode === 'js' || mode === 'nes';
+                await R.next(entry ? 'js' : 'nes');
+                await keys(R, IN);
+                expect(R.where()).toBe('C 8,2');
+                await R.change(op);
+                if (mode === 'refused') await R.change(...REFUSED['a one-sided lock'][0]);
+                if (entry) { await R.next(mode, 'A'); await keys(R, IN); } else await R.p._nesView.buildRom();
+                await R.run(700);
+                expect(!!R.session()).toBe(mode === 'nes' || mode === 'Build ROM');
+                ways.push([R.where(), ...await keys(R, 'W W S E N E')]);
+                R.close();
+            }
+            expect(ways[0][1]).toBe('C 7,2');
+            expect(ways.slice(1)).toEqual([ways[0], ways[0], ways[0]]);
+        });
+        it.each([
+            ['a wall', tile(8, 2, 'wall')], ['a wall after Erase', erase(8, 2), tile(8, 2, 'wall')], ['a lock', { op: 'setRuleLock', ...AT, rule: RULE }],
+            ['a one-sided lock', { op: 'setSidedLock', ...AT, side: 'E', item: 'Gem' }], ['a rock', { op: 'setStruck', ...AT, feature: 'rock', ...STRIKE }],
+            ['a moving hazard', { op: 'setMovingHazard', ...AT, shape: 'linear', length: 2, dir: 'W' }], ['no exit', { op: 'clearExit', ...AT }],
+        ])('%s: the lab refuses it', async (_n, ...ops) => {
+            const R = await rig(rooms());
+            await R.next('js', 'C');
+            await expect(R.change(...ops)).rejects.toThrow(/the lab refused/);
+        });
     });
 });
 

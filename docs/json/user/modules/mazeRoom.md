@@ -107,8 +107,13 @@ The NES screen is at the top of the panel. Under it are three sections you can f
 - **Build ROM** builds the ROM again for the loaded world (a world generated in the app included) and starts it in the room you are in, at the place where you entered it. It is greyed out while the Playback Bot, the Loops queue or a recording walks for you. **Download .nes** saves that ROM as `<game>-<rom id>.nes`, for any NES emulator.
 - **Rooms you changed in the maze lab** ([Edit in Maze Lab ▸](#edit-this-room)) are in the NES game too.
   - The NES game is built with your changes at the next region load that starts the NES view, and each time you press **Build ROM**. The message line then says **It has your changes from the maze lab.** The .nes file you download has them as well.
-  - If you change a room while an NES game runs, that game keeps the old room. A line under the screen says so, until you press **Build ROM**.
-  - The NES can't play some of the things you can place: pulsers, one-sided locks, moving hazards, arrow traps in a wall, exits, a wall on top of a check, and a trap that pulls you away from an item or a check. With one of these in any room, the panel shows the JS view for the whole world and says which room it is. You go on from where you came into the room, and the room starts afresh. Erase the thing in the lab, and the NES view is back at the next region.
+  - If you change a room while an NES game runs, that game keeps the old room. A line under the ROM's buttons says so, until you press **Build ROM**.
+  - The NES can't play some of the things you can place. With one of these in any room, the panel shows the JS view for the whole world and says why:
+    - pulsers, one-sided locks, moving hazards, arrow traps in a wall, and exits;
+    - a wall, or anything else that covers a check;
+    - a trap that pulls you in, when an item or a check is within its reach, or when the same room has a block, a button, something you strike (a rock, a pole or a rope), or another such trap that needs a different item;
+    - rocks, poles, ropes or blocks that take the same action but need different items in different rooms.
+  - After a refused **Build ROM** you go on from where you came into the room, and the room starts afresh. Erase the thing in the lab, and the NES view is back at the next region.
   - Your changes don't change the world's logic, in the NES view as in the JS view. A wall in the wrong place can make the game impossible to finish, also in the .nes file.
   - If you open a way to an item that normally needs something first, you can reach it too early. Without a server connection the NES view then takes the item off the floor and you don't get it, until you press **Build ROM** or change the view. With a server connection the check is sent.
 - **Pause**, **Reset** (a power cycle: the ROM asks again for every item it was given) and **Save state** / **Load state** (in this tab only). After Reset or Load state you are in the NES game's room everywhere in the app, not only on the NES screen. Checks stay checked.
