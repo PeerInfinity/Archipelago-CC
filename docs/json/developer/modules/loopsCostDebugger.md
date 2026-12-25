@@ -313,6 +313,6 @@ Registered with `centralRegistry`:
 
 | Event | Data | Description |
 |-------|------|-------------|
-| `loopsCostDebugger:stepPlanned` | `{ step, stepIndex }` | One action queue planned |
+| `loopsCostDebugger:stepPlanned` | `{ step, stepIndex }` | One action queue planned. The panel draws the planned steps once a frame at most, and only while it is shown |
 | `loopsCostDebugger:allPlanned` | `{ steps, total, truncated }` | `planAll()` finished; `truncated` is non-null when a guard cut it short |
 | `loopsCostDebugger:reset` | `{}` | Planner returned to its pre-planning state |

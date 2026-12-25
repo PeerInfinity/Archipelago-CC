@@ -174,6 +174,7 @@ export class CostDebuggerUI {
         pending.onSave ?? null);
     }
 
+    this.container.on('show', () => { if (this._stepsUndrawn) this._drawStepsSoon(); });
     this.container.on('destroy', () => this._onDestroy());
 
     log('info', 'CostDebuggerUI initialized');
@@ -518,12 +519,31 @@ export class CostDebuggerUI {
 
   _handleStepPlannedEvent(data) {
     this.selectedStepIndex = data.stepIndex;
+    this._stepsUndrawn = true;
+    this._drawStepsSoon();
+  }
+
+  /**
+   * Draw the planned steps on the next frame, however many are planned before it: the whole list is redrawn each time,
+   * so one draw per step took longer than the planning (⚖ the maintainer 2026-12-25). A hidden panel draws on its show.
+   */
+  _drawStepsSoon() {
+    if (this._stepsFrame) return;
+    this._stepsFrame = requestAnimationFrame(() => {
+      this._stepsFrame = null;
+      if (this.rootElement.getClientRects().length === 0) return;
+      this._stepsUndrawn = false;
+      this._drawPlannedSteps();
+    });
+  }
+
+  _drawPlannedSteps() {
     this._refreshStepList();
     this._updateSummary();
     this._updateStatus();
     this._updateButtons();
     this._refreshDetailView();
-    this._scrollToStep(data.stepIndex);
+    this._scrollToStep(this.selectedStepIndex);
   }
 
   _handleAllPlannedEvent() {
@@ -1824,6 +1844,7 @@ export class CostDebuggerUI {
   // =========================================================================
 
   _onDestroy() {
+    if (this._stepsFrame) cancelAnimationFrame(this._stepsFrame);
     this.subscriptions.forEach(unsub => {
       if (typeof unsub === 'function') unsub();
     });

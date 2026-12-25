@@ -5,6 +5,7 @@ import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { runClickActions, clickStatusOf, REGION_CLICKED, LOCATION_CLICKED } from '../regionView/clickActions.js';
 import { applyRegionsView } from './regionsView.js';
+import { applyPendingCentre } from './regionGraphCentreAction.js';
 import { REGION_GRAPH_ORIGINATORS } from './regionGraphOriginators.js';
 import {
   isRegionGroupNode, graphNodeIdOf, pathNodeSteps, mergedNodeHoverText, mergedEdgeHoverText, GROUP_CLASS, MERGED_CLASS,
@@ -33,7 +34,8 @@ export class GraphInteractionManager {
     this.ui.saveNodePositions();
     this.ui.dataManager.reseatLocationNodes();
     this.ui.updateStatus('Layout complete');
-    applyRegionsView(this.ui); // the layout has just fitted everything: a held wish wins (regionsView.js)
+    // The layout has just fitted everything: a held wish wins (regionsView.js), or a centring asked for while hidden.
+    if (!applyRegionsView(this.ui)) applyPendingCentre(this.ui);
 
     // Position the player once the first layout has landed (initial load)
     if (this.ui.initialPlayerRegion && !this.ui.cy.getElementById('player').length) {
@@ -50,6 +52,7 @@ export class GraphInteractionManager {
       const region = this.ui.getCurrentPlayerLocation?.();
       if (region) this.ui.updatePlayerLocation(region);
     }
+    this.ui.onDeferredRebuildSettled?.();
   }
 
   setupEventHandlers() {
