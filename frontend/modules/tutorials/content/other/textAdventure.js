@@ -22,12 +22,14 @@ const checked = (ctx) => [...(ctx.snapshot()?.checkedLocations ?? [])];
 /** Adventure as it was loaded: the player has not moved, and nothing is checked. */
 const isFresh = async (ctx) => ctx.region() === START && checked(ctx).length === 0
     && await ctx.isPresetLoaded(WORLD.game, WORLD.seed);
-/** The page has answered `inventory` with a list that names the key. */
-const listed = (ctx) => {
-    const lines = [...(ctx.query(page('.tae-display'))?.querySelectorAll('.tae-msg') ?? [])].map((m) => m.textContent);
-    const at = lines.findLastIndex((l) => l.trim().toLowerCase() === `> ${TYPED}`);
-    return at >= 0 && lines.slice(at + 1).some((l) => l.includes(KEY));
-};
+/**
+ * The page itself has the key. It answers `inventory` from its own copy of the items, which reaches it a moment after the
+ * app has them; typed in between, the answer is "Your inventory is empty.", and it stays.
+ */
+const pageHasKey = (ctx) => (ctx.query(page('.tae-inventory-list'))?.textContent ?? '').includes(KEY);
+/** The page has listed what the player carries, the key with it (`inv`, `items` and `i` ask for the same list). */
+const listed = (ctx) => [...(ctx.query(page('.tae-display'))?.querySelectorAll('.tae-msg') ?? [])]
+    .some((m) => m.textContent.startsWith('Inventory:') && m.textContent.includes(KEY));
 
 export const OTHER_TEXT_ADVENTURE = Object.freeze({
     id: 'other-text-adventure',
@@ -87,7 +89,8 @@ export const OTHER_TEXT_ADVENTURE = Object.freeze({
                         id: 'search',
                         text: `The exit **BlackCastlePort** is red: you have no key for it. Click **Black Castle Gate** to search there. You find the ${KEY}.`,
                         actions: [{ click: place('Black Castle Gate') }],
-                        done: (ctx) => checked(ctx).includes('Black Castle Gate') && ctx.snapshot()?.inventory?.[KEY] > 0,
+                        done: (ctx) => checked(ctx).includes('Black Castle Gate') && ctx.snapshot()?.inventory?.[KEY] > 0
+                            && pageHasKey(ctx),
                     },
                 },
                 {
