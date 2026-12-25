@@ -2930,6 +2930,48 @@
             "_comment": "TUTORIAL PANEL T1 (2026-10-10): the panel's Play over the whole Guided Tour (the walk rows use Do it). Manual batch tutorials. Restores the panel (list, merged), its settings, the active tabs and the world loaded before."
         },
         {
+            "id": "tutorial-mode-metamath",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=metamath in an iframe: its own list and the link, then every tutorial on it walked there. Manual batch tutorials. Storages and host layout put back."
+        },
+        {
+            "id": "tutorial-mode-depgraph",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=depgraph in an iframe: its own list and the link, then every tutorial on it walked there. Manual batch tutorials. Storages and host layout put back."
+        },
+        {
+            "id": "tutorial-mode-apcalc",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=apcalc in an iframe: its own list and the link, then every tutorial on it walked there. Manual batch tutorials. Storages and host layout put back."
+        },
+        {
+            "id": "tutorial-mode-vibecoding",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=vibecoding in an iframe: its own list and the link, then every tutorial on it walked there. Manual batch tutorials. Storages and host layout put back."
+        },
+        {
+            "id": "tutorial-mode-mystery",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=mystery in an iframe: its own list and the link, then every tutorial on it walked there. Manual batch tutorials. Storages and host layout put back."
+        },
+        {
+            "id": "tutorial-mode-link-opens-full-list",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). The link's address: the default mode, the full list in front. Manual batch tutorials."
+        },
+        {
+            "id": "tutorial-mode-flash",
+            "enabled": true,
+            "category": "Tutorial walks: seedling",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=flash in an iframe, as its siblings do. In the manual batch tutorials-seedling because its tutorials start the original game, which needs the WebGPU that batch launches with."
+        },
+        {
             "id": "feature-check-storage-panel-mode-key",
             "enabled": true,
             "category": "Feature checks",
