@@ -39,6 +39,15 @@ export function recordingTagOf(region, arrivalKey, ordinal) {
 }
 
 /**
+ * One name for an exit of `region`: an exit id that several regions have is `<region>__<id>` in the document
+ * (`apExitNameCandidates` in procgenCore/apLocationNaming.js), so in the queue; the room itself reports `<id>`.
+ */
+export function exitKeyOf(region, name) {
+  const prefix = `${region}__`;
+  return region && name?.startsWith(prefix) ? name.slice(prefix.length) : name;
+}
+
+/**
  * Resolve a block's canonical `arrivalKey` — the id the SUBSTRATE RECORDERS
  * capture as `arrivedFrom.exit_id ?? 'entrance'`. The recorders store a
  * DESTINATION-region exit id, obtained by mapping the source exit through
@@ -63,11 +72,8 @@ export function arrivalKeyOf(enteredVia, warehouse) {
   const world = sourceRegion ? warehouse?.get?.(sourceRegion)?.world : null;
   const exits = world?.exits;
   const known = (name) => !!exits && typeof exits.has === 'function' && exits.has(name);
-  let id = exitUsed; // source exit name — the fallback, matches handleRegionMove
-  // An exit id that several regions have is `<region>__<id>` in the document (`apExitNameCandidates` in
-  // procgenCore/apLocationNaming.js), so in the queue; the room itself reports `<id>`. One exit, one key.
-  const prefix = `${sourceRegion}__`;
-  if (sourceRegion && exitUsed.startsWith(prefix) && !known(exitUsed)) id = exitUsed.slice(prefix.length);
+  // The source exit's name is the fallback, as in handleRegionMove.
+  let id = known(exitUsed) ? exitUsed : exitKeyOf(sourceRegion, exitUsed);
   if (known(id)) {
     const targetExitId = exits.get(id)?.targetExitId;
     if (targetExitId) id = targetExitId; // → destination exit id
