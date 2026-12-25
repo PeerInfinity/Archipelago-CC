@@ -489,7 +489,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity PODTRAP: a live sand trap stops a pushed block — OFF (no flip licence).
             blockStopsOnSandTrap: false,
             // ⛓ fidelity PODTRAP: a pod closes on the player, holds and hurts them — OFF (no flip licence).
-            podHoldsPlayer: false });
+            podHoldsPlayer: false,
+            // ⛓ fidelity BLOCKENEMIES D1: ships OFF (⚖ the maintainer 2026-12-25: built switched off).
+            blockStopsOnOtherEnemies: false });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

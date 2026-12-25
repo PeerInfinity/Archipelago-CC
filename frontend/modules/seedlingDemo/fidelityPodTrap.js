@@ -27,14 +27,16 @@ function spansOf(perTick) {
 }
 
 /** A tape from `[keys, ticks]` runs. The page dies on a hit too many, so every shape has the hearts for its hits. */
-const tapeOf = ({ boot, runs, items = [], cleared = [], health = 27 }) => (name) => {
+const tapeOf = ({ boot, runs, items = [], cleared = [], health = 27 }) => (name, prefix) => {
     const perTick = runs.flatMap(([keys, n]) => Array(n).fill(keys));
-    return parseTape({ tape_version: 8, rng: { seed: 101, split: true }, game: 'seedling', name: `podtrap-${name}`, boot,
+    return parseTape({ tape_version: 8, rng: { seed: 101, split: true }, game: 'seedling', name: `${prefix}-${name}`, boot,
         noclip: false, noDamage: false, noHazards: [], grants: items.length ? [{ level: boot.level, items }] : [],
         persistence: cleared, equips: [], pins: ['sound', 'dead_frames'], save: { totem_parts: [], keys: [], seal_parts: [] },
         seam: { hits_max: 3 + health }, tick_count: perTick.length, inputs: spansOf(perTick) });
 };
-const shape = (name, key, spec) => ({ name, key, ...spec, tape: () => tapeOf(spec)(name) });
+/** A shape of this format; `fidelityBlockEnemies.js` builds its table with it too. */
+export const tapeShape = (name, key, spec, prefix) => ({ name, key, ...spec, tape: () => tapeOf(spec)(name, prefix) });
+const shape = (name, key, spec) => tapeShape(name, key, spec, 'podtrap');
 
 const TRAP = 'blockStopsOnSandTrap';
 const SOUTH_BLOCK = 'pushableblock@96,112';
@@ -114,13 +116,18 @@ export function replayPodTrap(s, levelSource, over) {
 }
 
 /**
- * The "Enemy" classes a block still goes through with every key ON, by vanilla room (the placed ones no list of
- * `levelRun.pushableCtx` holds): the game's `solids` names the type, so each of them stops a block there too. Not this
- * key's; none is recorded. A `DarkTrap` is a `SandTrap` subclass with the same box (`Enemies/DarkTrap.as:12`).
+ * The "Enemy" classes `levelRun.pushableCtx` asks besides `blockSweepBodyIds`' ones, by the key that asks them (null = no
+ * key: always).
  */
-export const BLOCK_SWEEP_UNSEEN = Object.freeze({
-    22: ['WallFlyer'], 25: ['WallFlyer'], 63: ['DarkTrap', 'Grenade'], 65: ['DarkTrap', 'Turret'],
+export const BLOCK_STOP_CLASSES = Object.freeze({
+    Spinner: null, SandTrap: TRAP, WallFlyer: 'blockStopsOnOtherEnemies', DarkTrap: 'blockStopsOnOtherEnemies',
+    Turret: 'blockStopsOnOtherEnemies', Grenade: 'blockStopsOnOtherEnemies',
 });
+/**
+ * The "Enemy" classes a block still goes through with every key ON, by vanilla room: none since BLOCKENEMIES. The game's
+ * `solids` names the type, so a class that appears here (a new room, a new placement) stops a block there too.
+ */
+export const BLOCK_SWEEP_UNSEEN = Object.freeze({});
 
 const at = (r) => `${r.x},${r.y}`;
 const live = (sample, cls) => sample.bodies.filter((b) => b.cls === cls).map(at).sort();

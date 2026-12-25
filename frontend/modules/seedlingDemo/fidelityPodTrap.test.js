@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS, withContactFidelity } from './contactFidelity.js';
 import { l25Sets } from './fidelityL25ApItem.js';
-import { BLOCK_SWEEP_UNSEEN, PODTRAP_PAGE, PODTRAP_SHAPES, comparePodTrap, podTrapShape, replayPodTrap } from './fidelityPodTrap.js';
+import { BLOCK_STOP_CLASSES, BLOCK_SWEEP_UNSEEN, PODTRAP_PAGE, PODTRAP_SHAPES, comparePodTrap, podTrapShape, replayPodTrap } from './fidelityPodTrap.js';
 import { createLevelRun } from './levelRun.js';
 import { ROLES } from './levelWorld.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
@@ -34,8 +34,8 @@ const SAME = { player: [], hits: [], blocks: [], pods: [], owl: [] };
 const KEYS = { blockStopsOnSandTrap: 'SEEDLING_BLOCK_STOPS_ON_SAND_TRAP', podHoldsPlayer: 'SEEDLING_POD_HOLDS_PLAYER' };
 
 describe('PODTRAP — the keys and the recordings', () => {
-    it('the keys are the last ones, OFF, and their env names are in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.slice(-Object.keys(KEYS).length)).toEqual(Object.keys(KEYS));
+    it('the keys are in their place, OFF, and their env names are in the solver\'s table', () => {
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('blockStopsOnSandTrap'))).toEqual([...Object.keys(KEYS), 'blockStopsOnOtherEnemies']);
         for (const [key, env] of Object.entries(KEYS)) {
             expect([key, CONTACT_FIDELITY_DEFAULTS[key]]).toEqual([key, globalThis.process?.env?.[env] === '1']);
             expect(SOLVER_ENV_NAMES).toContain(env);
@@ -98,14 +98,14 @@ describe('PODTRAP — `blockStopsOnSandTrap`', () => {
         const ys = blockY(s, rec);
         expect(ys.find((r) => r.y !== ys[0].y).t).toBeGreaterThan(gone + 1);
     });
-    it('the other enemies a block goes through are the listed ones, room by room', () => {
+    it('with every key on, the enemies a block still goes through are the listed ones, room by room', () => {
         const found = {};
         for (let n = 0; n < SETS.vanilla.rooms.length; n += 1) {
             if (!SETS.vanillaSource(n).entities.some((e) => e.type.startsWith('pushableblock'))) continue;
             const run = createLevelRun({ levelSource: SETS.vanillaSource, boot: { level: n, x: 16, y: 16 }, noclip: false,
                 noDamage: false, roles: ROLES });
             const seen = run.blockSweepBodyIds('block');
-            const names = run.world.combat.enemies.filter((e) => !['Spinner', 'SandTrap'].includes(e.as3)
+            const names = run.world.combat.enemies.filter((e) => !Object.hasOwn(BLOCK_STOP_CLASSES, e.as3)
                 && !seen.has(`${e.tag}@${e.x},${e.y}`)).map((e) => e.as3);
             if (names.length) found[n] = [...new Set(names)].sort();
         }
