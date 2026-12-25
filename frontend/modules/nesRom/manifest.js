@@ -224,6 +224,7 @@ export function buildManifest(input, opts = {}) {
             // location with no AP id as before (topdown's "Chalice Home").
             if (openerSet.has(l.name)) { openerRoom.set(l.name, region); continue; } // S11: a check with no cell (below)
             if (!cell && (l.id === null || l.id === undefined)) continue;
+            if (!cell && !rooms.has(carrierOf(region))) continue; // a check in a room of another kind is not the ROM's
             if (!cell) throw new WorldRefusal(`AP location ${l.name} (region ${region}) has no cell in any room`);
             if (carrierOf(region) !== cell.room) throw new WorldRefusal(`location ${l.name} is in region ${region} but on a cell of ${cell.room}`);
             // S9: in a shared world the cell's owner (when it names one) is the location's region
@@ -249,7 +250,7 @@ export function buildManifest(input, opts = {}) {
     const eventSet = new Set(events);
     const itemIds = idMap(itemTable);
 
-    const exitTable = buildExitTable(rooms, regions, input.carrier);
+    const exitTable = buildExitTable(rooms, regions, input.carrier, input.outside);
     const exitTableNames = assignIds(exitTable.exits.map((e) => e.name), prev?.exits);
     const entranceTable = assignIds(exitTable.entrances.map((e) => e.name), prev?.entrances);
     const entranceIds = idMap(entranceTable);
@@ -310,7 +311,7 @@ export function buildManifest(input, opts = {}) {
         exits: exitTableNames.map((e) => (e.retired ? e : {
             ...e,
             region: regionIds.get(exitByName.get(e.name).region),
-            vanilla_entrance: entranceIds.get(exitByName.get(e.name).entrance),
+            vanilla_entrance: entranceIds.get(exitByName.get(e.name).entrance) ?? 0,
         })),
         entrances: entranceTable.map((e) => (e.retired ? e : { ...e, region: regionIds.get(entranceByName.get(e.name).region) })),
         items: itemTable.map((e) => (e.retired ? e : {

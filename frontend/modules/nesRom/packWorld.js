@@ -146,7 +146,7 @@
  * It is not in data_version (the id tables), which only moves when an id's meaning does.
  */
 import { TILE_FLOOR, TILE_WALL } from '../mazeRoom/mazeRoomEngine.js';
-import { checkWorldFeatures, ENGINE_FEATURES_V1 } from './features.js';
+import { checkWorldFeatures, ENGINE_FEATURES_V1, mazeRoomsOf } from './features.js';
 import { readMazeRules } from './worldInput.js';
 import { buildManifest, hex32, openedToken, openEvents, romIdFor } from './manifest.js';
 import { struckButtons } from './strikeTokens.js';
@@ -394,13 +394,15 @@ function writePulls(w, world, ids, room) {
  * Pack a rules.json (one player). Throws, naming room and feature, when the
  * world needs a feature `engineFeatures` lacks, and (chr.js) when its looks do
  * not fit the NES palettes.
+ * `opts.mixedWorlds`: rooms of another kind are left out instead of refused (the app's, which plays them in their own panels).
  * `opts.art` = the art sources, `{ font, frames }` (chr.js buildArt; in node
  * `scripts/nesrom/nesArt.mjs` `nesArtSources`). Required: the art is world data.
  * @returns {{ bytes: Uint8Array, manifest, ids, sizes, input, built, art, absentItems: string[] }}
  */
 export function packWorld(rules, opts = {}) {
     const player = String(opts.player ?? '1');
-    checkWorldFeatures(rules?.preset_sidecars?.[player] ?? {}, opts.engineFeatures ?? ENGINE_FEATURES_V1);
+    const sidecars = rules?.preset_sidecars?.[player] ?? {};
+    checkWorldFeatures(opts.mixedWorlds ? mazeRoomsOf(sidecars) : sidecars, opts.engineFeatures ?? ENGINE_FEATURES_V1);
     const input = readMazeRules(rules, player);
     const built = buildManifest(input, { previous: opts.previous ?? null });
     const { manifest, ids, exitTable, gatesByRoom, locationCells } = built;
@@ -614,7 +616,7 @@ export function packWorld(rules, opts = {}) {
         }
         for (const l of locsByRoom.get(r.name) ?? []) entries.push([cell(l.x, l.y), KIND_LOCATION, l.id, l.vanillaItem]);
         for (const e of exitsByRoom.get(r.name) ?? []) {
-            entries.push([cell(e.x, e.y), KIND_EXIT, ids.exits.get(e.name), ids.entrances.get(e.entrance)]);
+            entries.push([cell(e.x, e.y), KIND_EXIT, ids.exits.get(e.name), ids.entrances.get(e.entrance) ?? 0]);
         }
         ia?.rocks.forEach((rock, i) => {
             for (const pk of rock.cells) { const [x, y] = pk.split(',').map(Number); entries.push([cell(x, y), KIND_ROCK, i, 0]); }
