@@ -1248,6 +1248,12 @@
             "_comment": "queue-skip1: ✕ on a move while the first room is played takes out that move alone; it counts when the room ends. Real clicks. Rides `incremental`."
         },
         {
+            "id": "maze-queue-way-back-taken-out",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-skip-kept-way: ✕ on the move back to the first room. What followed it is grey, the player plays the second room, and back in the first the queue goes on. Real clicks. Rides `incremental`."
+        },
+        {
             "id": "maze-queue-repaired",
             "enabled": true,
             "category": "Loops queue skips",

@@ -243,6 +243,39 @@ describe('the queue is changed', () => {
     expect([at(), ticked()]).toEqual([['B', 2, false], '110']);
   });
 
+  // The start's visit is the first of all and holds the first return to it: a way back that was taken out must not stand
+  // for the move before it.
+  it.each([
+    ['the way back to the start', ['A', 'B', 'Menu', 'C'], [2], [0, 1], 'B'],
+    ['the way back to the start from the first room', ['A', 'Menu', 'C'], [1], [0], 'A'],
+    ['the way back to another earlier room', ['A', 'B', 'A', 'C'], [2], [0, 1], 'B'],
+    ['two moves, the later one first', ['A', 'B', 'Menu', 'C', 'D'], [3, 2], [0, 1], 'B'],
+    ['two moves, the earlier one first', ['A', 'B', 'Menu', 'C', 'D'], [1, 1], [0], 'A'],
+  ])('%s taken out: what followed does not fit, and the player stays where the route ends', (_what, steps, taken, route, end) => {
+    for (const standing of [false, true]) { // taken out before the start, and by a player who stands in the room
+      wire();
+      queue(...steps);
+      const take = () => taken.forEach(drop);
+      const walk = () => { start(); if (end === 'B') go('B'); };
+      if (standing) { walk(); take(); if (ls.livePlayRegion() === null) play(); } else { take(); walk(); }
+      const n = ls.getActionQueue().length;
+      expect([ls.queueRoute(), [...ls.unfitEntries().keys()]]).toEqual([route, Array.from({ length: n }, (_, i) => i).slice(route.length)]);
+      expect([gs.getCurrentRegion(), ls.livePlayRegion()]).toEqual([end, end]);
+    }
+  });
+
+  it('a start room played by hand: after its way back was taken out, the player is not asked to play it from another room', () => {
+    plain.clear();
+    queue('A', 'Menu', 'C');
+    drop(1);
+    start();
+    expect(ls.livePlayRegion()).toBe('Menu');
+    go('A');
+    expect([at(), ls.livePlayRegion()]).toEqual([['A', 0, true], 'A']);
+    go('Menu'); // by the door the queue came back through
+    expect([at(), ls.livePlayRegion()]).toEqual([['Menu', 1, false], 'Menu']);
+  });
+
   it('the first move taken out: manual from the start, picked up through its door', () => {
     queue('A', 'B');
     drop(0);
