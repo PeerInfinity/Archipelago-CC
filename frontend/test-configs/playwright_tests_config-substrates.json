@@ -1230,6 +1230,12 @@
             "_comment": "nes-maze-rom S24: Save state, Pause and Reset are pressed with the focus on them and keep it: every key goes to the focused element and makes a paid step, onto a check too, and a Bot block's walk through a level leaves the focus where it is. Rides `incremental`."
         },
         {
+            "id": "maze-saved-queues",
+            "enabled": true,
+            "category": "Loops saved queues",
+            "_comment": "queue-select1: three recordings of one room, one by an exit the plan did not expect: all are kept; the list filters by exit, Use changes the plan, the delete button asks. Real keys and clicks. Rides `incremental`."
+        },
+        {
             "id": "maze-queue-skip-by-hand",
             "enabled": true,
             "category": "Loops queue skips",
