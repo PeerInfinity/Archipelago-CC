@@ -373,12 +373,13 @@ describe('the line', () => {
     expect([gs.getCurrentRegion(), ls._offQueue !== null, line()]).toEqual(['C', true, null]);
   });
 
-  it('has no button while the visit cannot be recorded, and the button follows', () => {
+  it('has no button while the substrate cannot record, and the button follows', () => {
     stoppedAtAWall();
-    p._nesView = { destroy() {} };
+    p.getPlaybackController().canRecord = () => false;
     p._tellCanRecord();
     expect(line()).toBe(LINE);
-    p._closeNesView();
+    delete p.getPlaybackController().canRecord;
+    p._tellCanRecord();
     expect(line()).toBe(`${LINE} [button]`);
   });
 
@@ -390,12 +391,12 @@ describe('the line', () => {
   });
 });
 
-describe('the line about hand play while the maze cannot record (its NES view is up)', () => {
+describe('the line about hand play while the visit will not be kept', () => {
   const RECORDING = `Recording B — play it by hand${REST}`;
-  const NOT = `Not recording B: the NES view can't record yet — play it by hand${REST}`;
-  const nesView = () => { p._nesView = { destroy() {}, follow() {} }; p._tellCanRecord(); };
+  const NOT = `Not recording B: you loaded a state — play it by hand${REST}`;
+  const cut = () => p._cutVisit('you loaded a state', { moved: true });
 
-  it('a Record block entered with the NES view up says that it is not recorded, and nothing is; in the JS view it says Recording, and it is', () => {
+  it('a Record block says Recording, and is recorded; once the visit is cut it says that it is not, and nothing is', () => {
     atB('record');
     expect(banner()).toBe(RECORDING);
     press('URRRRRRRD');
@@ -404,19 +405,17 @@ describe('the line about hand play while the maze cannot record (its NES view is
     ls.setBlockMode('B', 1, 'record');
     ls.restartFromStart();
     run(300);
-    vi.spyOn(p, 'syncView').mockResolvedValue(); // the view stays at a room load
-    nesView();
-    const leave = (from, to) => { p._finalizeVisitOnExit('E'); move({ sourceRegion: from, targetRegion: to, exitName: `to ${to}` }); run(300); }; // the ROM's walk
+    const leave = (from, to) => { p._finalizeVisitOnExit('E'); move({ sourceRegion: from, targetRegion: to, exitName: `to ${to}` }); run(300); };
     leave('A', 'B');
+    cut();
     expect([gs.getCurrentRegion(), banner()]).toEqual(['B', NOT]);
     leave('B', 'D');
     expect([queueState(), mode(), recorded()]).toEqual([DONE, 'record', 'N E7 S']); // the old one
   });
 
-  it('the NES view comes up after the block was entered, and goes again (a ROM that is refused): the line follows', () => {
+  it('the NES view comes up before the first step, and goes again (a ROM that is refused): nothing is lost', () => {
     atB('record');
-    nesView();
-    expect(banner()).toBe(NOT);
+    p._nesView = { destroy() {}, follow() {} };
     p._closeNesView();
     expect(banner()).toBe(RECORDING);
     press('RRRRRRR');
@@ -428,13 +427,12 @@ describe('the line about hand play while the maze cannot record (its NES view is
     const MANUAL = `Manual region — play B by hand${REST}`;
     stoppedAtAWall();
     expect(banner()).toBe(MANUAL);
-    nesView();
+    cut();
     expect(banner()).toBe(MANUAL);
-    p._closeNesView();
     ls.setBlockMode('B', 1, 'manual');
     newLoop();
     run(300);
-    nesView();
+    cut();
     expect(banner()).toBe(MANUAL);
   });
 
@@ -445,12 +443,11 @@ describe('the line about hand play while the maze cannot record (its NES view is
     expect([gs.getCurrentRegion(), ls._offQueue !== null]).toEqual(['C', true]);
     const nothingFits = banner();
     expect(nothingFits).toMatch(/^No later queue entry fits here\. Play C by hand;/);
-    nesView();
+    cut();
     expect(banner()).toBe(nothingFits);
-    p._closeNesView();
     ls.restartFromStart();
     expect(banner()).toBeNull();
-    nesView();
+    cut();
     expect(banner()).toBeNull();
   });
 
@@ -459,24 +456,21 @@ describe('the line about hand play while the maze cannot record (its NES view is
     bus.publish('loops:actionRefused', { label: 'Explore', region: 'B', reason: 'no' });
     const refused = banner();
     expect(refused).toMatch(/^Loop queue stopped/);
-    nesView();
+    cut();
     expect(banner()).toBe(refused);
   });
 
   it('a substrate that gives no reason: still a sentence', () => {
-    const { cannotRecordWhy, ...loopSupport } = mazeEntry.loopSupport;
-    substrateRegistry.clear();
-    substrateRegistry.register({ ...mazeEntry, loopSupport, getPlaybackController: () => p.getPlaybackController() });
+    p.getPlaybackController().canRecord = () => false;
     atB('record');
-    nesView();
-    expect([typeof cannotRecordWhy, banner()]).toEqual(['string', `Not recording B — play it by hand${REST}`]);
+    expect(banner()).toBe(`Not recording B — play it by hand${REST}`);
   });
 
-  it('a substrate whose controller has no canRecord() says Recording', () => {
-    substrateRegistry.clear();
-    substrateRegistry.register({ ...mazeEntry, getPlaybackController: () => ({ ...p.getPlaybackController(), canRecord: undefined }) });
+  it('a Reset that starts it over: Recording again', () => {
     atB('record');
-    nesView();
+    cut();
+    expect(banner()).toBe(NOT);
+    p._resetPlayer();
     expect(banner()).toBe(RECORDING);
   });
 });
@@ -1019,15 +1013,13 @@ it('a saved path played from the maze\'s own list ends with the room too', () =>
   expect([log, at(), p._replayDriver, p._mazeQueue.isExhausted()]).toEqual([['player A>B', 'player B>C'], 'C 1,4', null, true]);
 });
 
-it.each([[false, 'E7'], [true, '']])('a Record room an automatic walk leaves; the NES view plays it: %s', (nes, saved) => {
+it('a Record room an automatic walk leaves', () => {
   atB('record');
   press('RRRRRR');
   const exit = [...worlds.B.exits.values()].find((e) => e.targetRegion === 'D');
   p._noteWalkedStep({ input: 'E', crossing: null });
-  if (nes) p._nesView = { destroy() {}, follow() {} };
   p._onVisualizerExitCross(exit, 'B');
-  p._nesView = null;
-  expect([gs.getCurrentRegion(), recorded(), mode()]).toEqual(['D', saved, saved ? 'playback' : 'record']);
+  expect([gs.getCurrentRegion(), recorded(), mode()]).toEqual(['D', 'E7', 'playback']);
 });
 
 /** CLOSE in the maze lab: the same world object takes the edited room. */
