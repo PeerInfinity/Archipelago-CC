@@ -2996,6 +2996,9 @@ export class PlaybackBotUI {
         return wrap;
     }
 
+    /** What may be named changed (a discovery event): only the pick list follows; the bot's status and plan do not move. */
+    refreshRegionList() { this._populateManualWalkToRegions(); }
+
     _populateManualWalkToRegions() {
         if (!this._manualWalkToRegionSelect) return;
         const select = this._manualWalkToRegionSelect;
@@ -3004,7 +3007,8 @@ export class PlaybackBotUI {
         const regions = staticData?.regions;
         const names = [];
         if (regions && typeof regions.keys === 'function') {
-            for (const name of regions.keys()) names.push(name);
+            // A region the world keeps back (nameGate.js) is left out, as in the Region Graph's "Go to" list.
+            for (const name of regions.keys()) if (toldPlaceName(name) === name) names.push(name);
         }
         names.sort((a, b) => a.localeCompare(b));
         // Only rebuild when the list of names changed — avoids
@@ -3024,7 +3028,7 @@ export class PlaybackBotUI {
             opt.textContent = name;
             select.appendChild(opt);
         }
-        if (previous && names.includes(previous)) select.value = previous;
+        select.value = names.includes(previous) ? previous : (names[0] ?? '');
     }
 
     _render() {

@@ -9,7 +9,7 @@ Open **Mystery Game** from Quick Launch.
 - If the loaded world is a mystery case, the panel shows that case.
 - If it is any other world, the panel says so and shows nothing. Load or connect to a mystery world and the case opens.
 
-A link of the form `?mode=mystery&case=<case>` opens one hosted case in the mystery mode, which shows only Mystery Game, Action Nodes, Loops, Inventory, Locations, Console, Playback Bot and Region Graph. The cases are `custom-house-fire`, `noon-bell`, `closing-film`, `same-monday`, `before-the-poll`, `last-tide` and `count-at-ten`. Loop mode is on for the cases played on [Action Nodes](actionNodes.md) and off for Custom House Fire.
+A link of the form `?mode=mystery&case=<case>` opens one hosted case in the mystery mode, which starts with only Mystery Game, Action Nodes, Loops, Inventory, Locations, Console, Playback Bot, Region Graph and Quick Launch. The cases are `custom-house-fire`, `noon-bell`, `closing-film`, `same-monday`, `before-the-poll`, `last-tide` and `count-at-ten`. Loop mode is on for the cases played on [Action Nodes](actionNodes.md) and off for Custom House Fire.
 
 ## Playing in a multiworld
 

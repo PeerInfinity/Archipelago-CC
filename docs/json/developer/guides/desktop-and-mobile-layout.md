@@ -66,7 +66,7 @@ The file defines named presets. Each preset specifies a tree of rows, columns, a
 
 | Column | Width | Panels |
 |--------|-------|--------|
-| Left stack | 50% | Console, Inventory |
+| Left stack | 50% | Console, Quick Launch, Inventory |
 | Right stack | 50% | Locations, Regions |
 
 The active preset is selected via the `activeLayout` application setting (defaults to `"default"`), resolved at boot by `app/layout/layoutPresetChoice.js`:

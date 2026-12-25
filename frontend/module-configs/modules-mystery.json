@@ -6,7 +6,7 @@
     },
     "quickLaunch": {
       "path": "./modules/quickLaunch/index.js",
-      "enabled": false
+      "enabled": true
     },
     "mobileLayout": {
       "path": "./modules/mobileLayout/index.js",

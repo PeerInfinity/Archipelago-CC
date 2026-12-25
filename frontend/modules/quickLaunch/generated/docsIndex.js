@@ -1005,7 +1005,7 @@ export const DOCS_INDEX = Object.freeze([
         "path": "docs/json/user/modules/quickLaunch.md",
         "title": "Quick Launch Panel",
         "section": "user/modules",
-        "summary": "The Quick Launch panel is the first tab of the left column in the default layout. It lists every panel the app has registered, with a button to open each one, and links to the documentation."
+        "summary": "The Quick Launch panel is the first tab of the left column in the default layout. In the layouts made for one kind of game, such as Mystery mode, it is the second. It lists every panel the app has…"
     },
     {
         "path": "docs/json/user/modules/regionGraph.md",
