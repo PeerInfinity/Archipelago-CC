@@ -481,7 +481,7 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
     it('loop mode off: the gate is not asked, and everything comes in the order it always had', () => {
         setUp({ mutate: everything });
         const order = [];
-        panel._obstacleEvents = { collect: (n) => { if (n.length) order.push('opening'); } };
+        panel._obstacleEvents = { collect: (n) => { if (n.length) order.push('opening'); return n; } };
         const { publish } = MazeRoomUI.moduleApis.dispatcher;
         MazeRoomUI.moduleApis.dispatcher.publish = (e, d) => { order.push(d.targetRegion ?? 'check'); publish(e, d); };
         standAt(LANE.exit);
@@ -495,7 +495,7 @@ describe('an exit the loop-mode gate refuses changes nothing', () => {
             // a crossing without a name is let through while B is parked: the one way both are accepted at once
             setUp({ mutate: (p) => { everything(p); p.shared_world.links = {}; } });
             const order = [];
-            panel._obstacleEvents = { collect: (n) => { if (n.length) order.push('opening'); } };
+            panel._obstacleEvents = { collect: (n) => { if (n.length) order.push('opening'); return n; } };
             const { publish } = MazeRoomUI.moduleApis.dispatcher;
             MazeRoomUI.moduleApis.dispatcher.publish = (e, d) => { order.push(d.targetRegion ?? 'check'); publish(e, d); };
             if (loopMode) parkOn('B');

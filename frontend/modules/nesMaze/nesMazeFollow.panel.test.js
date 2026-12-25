@@ -60,7 +60,7 @@ async function up(way = PLAIN) {
     const panel = new MazeRoomUI(null, {});
     panel.render = () => {};
     panel.rootElement = { focus: () => {} };
-    panel._obstacleEvents = { collect: () => {} };
+    panel._obstacleEvents = { collect: () => [] };
     const w = { panel, gs, moves: [], checks: [], after: () => {} };
     w.move = (data) => {
         w.moves.push(`${data.sourceRegion}>${data.targetRegion}`);

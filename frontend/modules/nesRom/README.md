@@ -186,7 +186,7 @@ Each file has a vitest beside it. The four acceptance pins:
   - An event raised before the mirror shows its step waits a frame (`eventHidden`).
   - `mirror.last_input` 9 + k is the k-th action of the ROOM's list; `sel_action` counts over the world's.
   - `mazeRoom/mazeRomReplay.js` plays a recording through the walks' drive (`nesMazeDrive.js`). The key that stops it is handed to the ROM as the player's next step (`endWalk(walk, keys)`).
-  - Tests: `nesMaze/nesMazeRecord.test.js`, `nesMaze/nesMazeReplay.test.js`, `nesMaze/nesMazeItemActions.slow.test.js`, `mazeRoom/mazeVisitCut.test.js`.
+  - Tests: `nesMaze/nesMazeRecord.test.js`, `nesMaze/nesMazeReplay.test.js`, `nesMaze/nesMazeReplayWait.test.js`, `nesMaze/nesMazeItemActions.slow.test.js`, `mazeRoom/mazeVisitCut.test.js`.
 - Rooms changed in the maze lab (no new engine; ⚖ the maintainer 2026-12-24 70f7bc50, 422aad73). Every ROM the Maze panel builds has them.
   - `mazeLoadedRoomDoor.js` `rulesWithChangedRooms(rules, player, worlds)` gives a copy of the loaded rules in which each changed room has the payload its last CLOSE left. The loaded rules are not written to, and are what comes back when no room differs from them. A changed room counts only when it was opened from these rules, for this player, and its world object is still played. The panel hands this to the view as `withChanges`; `NesMazeView._buildLoaded` calls it right before `buildNesRom`.
   - Nothing is built at a CLOSE. With a ROM in play, `roomChanged(room)` shows a line of its own (`nes-maze-changed`), also when the CLOSE came during the build and after the copy was made; the next build clears it.

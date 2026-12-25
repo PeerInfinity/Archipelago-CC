@@ -33,6 +33,7 @@ import { getDiscoverySettings } from '../discovery/index.js';
 // which point `this.apis.eventBus` is still null).
 import eventBus from '../../app/core/eventBus.js';
 import { REPLAY_RESET_OR_LOADED, RomReplay } from './mazeRomReplay.js';
+import { ItemUnderWay, anItemCouldOpen } from './mazeReplayWait.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { createTilePacks } from './mazeTilePacks.js';
 import { VIEW_ONLY_ROOM_TEXT, loadedRoomDoneText, pressEditInLab, rulesWithChangedRooms } from './mazeLoadedRoomDoor.js';
@@ -483,6 +484,8 @@ export class MazeRoomUI {
         /** The replay's half that plays the ROM, while the NES view has the room (`mazeRomReplay.js`). */
         this._romReplay = null;
         this._replayTickMs = 200;
+        /** The item a replay took last: a step it could open waits for it (`_replayWaits`). */
+        this._itemUnderWay = new ItemUnderWay();
         // The entries of the replay the LOOPS module started (a Playback block, a custom-queue entry): its crossings are
         // not hand play, so they do not ask the loop-mode gate. Emptied whenever a replay stops, however it stops.
         this._loopsReplayEntries = new WeakSet();
@@ -727,6 +730,7 @@ export class MazeRoomUI {
             this._lastConsumableResetCount = Number.isFinite(count) ? count : null;
             this._visualizer?.resetCollectedConsumables?.();
             this._instantTold.clear();
+            this._itemUnderWay.forget();
             this._lastVisualizerTurn = 0;
             this._directExploreActive = false;
             this._stopReplay();
@@ -1085,6 +1089,7 @@ export class MazeRoomUI {
             this._botLeg = null;
             this._visualizer?.forgetChecks(); // another world's
             this._instantTold.clear();
+            this._itemUnderWay.forget();
             this._labText = ''; // changes from the lab went with the old world
             if (this._nesView) this._endWalkUnderWay(); // its console is closed, and only the player or a region load starts another
             this._unbindStaleRegion(payload?.rawJsonData ?? null, this._cachedRulesPlayer);
@@ -1226,7 +1231,9 @@ export class MazeRoomUI {
                 else if (kind === 'exit refused') last({ exitRefused: true });
                 else if (entry) Object.assign(entry, crossEntry(entry.actionType === ACTION_WAIT ? INPUT_WAIT : entry.actionId, { boundary: `${x},${y}`, sourceRegion, targetRegion }));
             },
+            opened: () => this._noteItemTaken(),
             check: (name) => {
+                this._noteItemTaken();
                 if (this._inInstant) this._instantTold.add(name);
                 const [cell] = [...(this.world?.itemLocationNames ?? [])].find(([, n]) => n === name) ?? [];
                 const id = this.world?.items?.get(cell);
@@ -1237,10 +1244,12 @@ export class MazeRoomUI {
                 this._finalizeVisitOnExit(exit?.exit_id ?? move.exitName ?? null);
             },
             startedOver: () => {
+                this._itemUnderWay.forget();
                 if (this._romReplay) this._romReplay.broken = REPLAY_RESET_OR_LOADED;
                 this._romStartedOver(this._resetSpot(), 'you pressed Reset');
             },
             stateLoaded: ({ moved }) => {
+                this._itemUnderWay.forget();
                 if (this._romReplay) this._romReplay.broken = REPLAY_RESET_OR_LOADED;
                 this._cutVisit('you loaded a state', { moved });
             },
@@ -3015,6 +3024,7 @@ export class MazeRoomUI {
         if (spot) this.state.player_pos = { x: spot.x, y: spot.y };
         this.currentRegionId = region;
         this._visitAfterReset(why);
+        this._itemUnderWay.forget();
         this._startHazardsOver(); // before the walk that goes on is planned
         const goOn = walkerStartsOver ? this._startWalkerOver() : this._restartWalker(region !== from);
         if (region !== from) {
@@ -3400,10 +3410,15 @@ export class MazeRoomUI {
         // queue is one entry per turn, so expand before adding.
         this._appendEntries(expandEntries(actions), this._loopsReplayEntries);
         // Instant (M3): the whole recording in this frame, by `stepOne` (which runs the executor; `drainPending` would only move
-        // the cursor). Drawn once, at the end: every paid step asks for a drawing (`_batchRenders`).
-        const atOnce = () => this._batchRenders(() => {
+        // the cursor). Drawn once, at the end: every paid step asks for a drawing (`_batchRenders`). A step that waits for an item
+        // hands over to the driver: the page has to draw and to hear of the item.
+        const drain = () => {
             let guard = this._mazeQueue.length + 1;
             while (this._loopsReplay === replay && !this._mazeQueue.isExhausted() && guard-- > 0) {
+                if (this._replayWaits()) {
+                    this._startReplayDriver({ onComplete: onReplayComplete, atOnce });
+                    break;
+                }
                 const index = this._mazeQueue.cursor;
                 const was = this._inInstant; // the step out of the room can start the next Instant recording
                 this._inInstant = true;
@@ -3412,9 +3427,13 @@ export class MazeRoomUI {
                 // R2: same rule as the ticked driver — the first refused entry stops the drain
                 if (out?.state === ActionState.FAILED && this._loopsReplay === replay) this._abortReplay(index, out);
             }
-            if (this._loopsReplay === replay) onReplayComplete();
+            if (this._loopsReplay === replay && !this._replayDriver) onReplayComplete();
             this.render();
-        });
+        };
+        const atOnce = () => {
+            this._batchRenders(drain);
+            if (!this._inInstant) this._itemUnderWay.heard();
+        };
         if (instant && !this._nesView && !this._viewIsSettling()) {
             atOnce();
         } else {
@@ -5350,6 +5369,7 @@ export class MazeRoomUI {
                 return;
             }
             this._romReplay = null;
+            if (this._replayWaits()) return;
             if (atOnce) {
                 clearInterval(this._replayDriver);
                 this._replayDriver = null;
@@ -5370,6 +5390,21 @@ export class MazeRoomUI {
             this.render();
         };
         this._replayDriver = setInterval(tick, atOnce ? INSTANT_TICK_MS : this._replayTickMs);
+    }
+
+    /** A replay has taken something that can bring an item. An Instant run of the JS view hears of nothing before it is over. */
+    _noteItemTaken() {
+        if (this._loopsReplay || this._replayDriver) this._itemUnderWay.taken({ unheard: this._inInstant === true && !this._nesView });
+    }
+
+    /** Does the replay's next step wait for an item that is still under way? */
+    _replayWaits() {
+        if (!this._itemUnderWay.pending || this.externalInventory === null || this._inputBlockedByRulesPending()) return false;
+        const entry = this._mazeQueue.currentEntry();
+        if (!anItemCouldOpen(this.world, this.state, entry, { inventory: this.externalInventory, evaluateRule: this._currentRuleEvaluator() })) return false;
+        // a hazard in the way refuses the step first, and no item moves it
+        const from = this.state.player_pos, steps = entry.actionType === ACTION_MOVE || (entry.actionType === ACTION_CROSS && !isWaitingEntry(entry));
+        return !steps || validateMoveAgainstHazards(this.world.hazards, from, intendedTileFor(from, entry.actionId));
     }
 
     /** A key or "Stop replay". On the ROM the step under way is made first, and then it hears the player's new `keys`. */
@@ -6106,7 +6141,7 @@ export class MazeRoomUI {
     _reportOpenedObstacles(world, before, after) {
         if (this._nesView) return;
         if (this.externalInventory === null) return;
-        this._obstacleEvents.collect(obstacleEventsOpened(world, before, after));
+        if (this._obstacleEvents.collect(obstacleEventsOpened(world, before, after)).length > 0) this._noteItemTaken();
         if (!this.currentRegionId) return;
         const places = placesOpened(world, this.currentRegionId, before, after);
         if (places.length === 0) return;
@@ -6146,6 +6181,7 @@ export class MazeRoomUI {
                 // than left a literal []. Unconditional (not gated on mana or
                 // on who is driving) — the recording says what the walk
                 // collected either way.
+                this._noteItemTaken();
                 if (this._inInstant) this._instantTold.add(locationName);
                 const itemName = placedItemName(ev.itemId);
                 this._notePickupForVisit(itemName);
