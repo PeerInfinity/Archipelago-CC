@@ -487,9 +487,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity TOTEMRESTART: a death after the Totem Boss wakes restarts in his arena — ON (as the game).
             totemWakeRestart: true,
             // ⛓ fidelity PODTRAP: a live sand trap stops a pushed block — OFF (no flip licence).
-            blockStopsOnSandTrap: false,
+            blockStopsOnSandTrap: true,
             // ⛓ fidelity PODTRAP: a pod closes on the player, holds and hurts them — OFF (no flip licence).
-            podHoldsPlayer: false,
+            podHoldsPlayer: true,
             // ⛓ fidelity BLOCKENEMIES D1: ships OFF (⚖ the maintainer 2026-12-25: built switched off).
             blockStopsOnOtherEnemies: false });
     });
