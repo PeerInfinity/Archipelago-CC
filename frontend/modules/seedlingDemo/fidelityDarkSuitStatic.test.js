@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY DARKSUITSTATIC (wave 46) — the dark suit's retaliation into a STATIC body
- * (`CONTACT_FIDELITY.darkSuitStaticRetaliation`, OFF), through `levelRun.stepContactsNow`'s `staticSuitRetaliation`.
+ * (`CONTACT_FIDELITY.darkSuitStaticRetaliation`, ON since 2026-12-24), through `levelRun.stepContactsNow`'s `staticSuitRetaliation`.
  *
  *     Player.as:1384-1387   if (e && hasDarkSuit) e.hit(darkSuitForce, new Point(x, y), darkSuitDamage, "Suit");
  *
@@ -21,10 +21,12 @@ import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 const levelSource = atlasLevelSource();
 const ROLES = ['blocking', 'trigger', 'pickup', 'proximity-hazard', 'combat'];
 const KEY = 'darkSuitStaticRetaliation';
+/** The other dark-suit keys, pinned OFF: these rows measure this file's key alone (all four are ON by default). */
+const OTHERS_OFF = { darkSuitBossRetaliation: false, owlContactInStep: false, turretSuitRetaliation: false };
 
 /** Boot `level` at (x, y) with the suit (and `health` extra hearts), hold `key` for `ticks`; the hits, or the throw. */
 function stage({ level, x, y, key = 'down', ticks = 30, health = 0, suit = true }, on) {
-    return withContactFidelity({ [KEY]: on }, () => {
+    return withContactFidelity({ ...OTHERS_OFF, [KEY]: on }, () => {
         const run = createLevelRun({
             levelSource, boot: { level, x, y }, pins: ['sound', 'dead_frames'], roles: ROLES,
             grants: [{ level, items: [...(suit ? ['darksuit'] : []), ...Array(health).fill('health')] }],
@@ -47,9 +49,9 @@ const REFUSAL = /hasDarkSuit` retaliates INTO the attacker/;
 
 describe('DARKSUITSTATIC — the key', () => {
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_DARK_SUIT_STATIC_RETALIATION)(
-        'ships OFF, appended after wallFlyerCorpseGone, with a worker env name', () => {
-            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
-            expect(CONTACT_FIDELITY[KEY]).toBe(false);
+        'ships ON, appended after wallFlyerCorpseGone, with a worker env name', () => {
+            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
+            expect(CONTACT_FIDELITY[KEY]).toBe(true);
             // ⛓ wave 47: L39HIT `pulserForecastPulse` was appended after this key; wave 48: DARKSUITBOSSES `darkSuitBossRetaliation` after that.
             const keys = Object.keys(CONTACT_FIDELITY_DEFAULTS);
             expect(keys.slice(keys.indexOf(KEY) + 1)).toEqual(['pulserForecastPulse', 'darkSuitBossRetaliation', 'owlContactInStep', 'turretSuitRetaliation', 'pickupTickFreeze', 'dialogueFrameFreeze', 'frozenTickUngated', 'freezeEdgeFrames', 'freezeReleaseTick', 'freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer']);
