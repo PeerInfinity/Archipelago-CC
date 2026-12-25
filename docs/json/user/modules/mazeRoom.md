@@ -125,7 +125,11 @@ The NES screen is at the top of the panel. Under it are three sections you can f
   - If you change **Runtime** during a walk, the walk goes on in the new view from the next region on. In a split level the player then starts where they entered the region.
   - If the NES game did not start, or no longer answers, the Bot stops and says so, and what to press.
   - ▶, Step, Instant and Explore of the JS view do not play the NES game. A walk you started with one of them ends when the NES view comes up.
-- **A recording** (a Playback block of the Loops queue) cannot play the NES view yet. It stops and says that it needs the JS view: pick **JS** under **Runtime**, go to another region (or, in loop mode, reset the loop), then press Play or Start again. A loop block that you play yourself works in the NES view.
+- **Recordings** (Record and Playback blocks of the Loops queue) work in the NES view as in the JS view. A recording made in one view plays in the other, and each step costs the same mana.
+  - **While a recording plays,** a key stops it after the step it is in, and that key is your own next step. Start, Select, **Pause** and **Save state** don't stop it. **Reset** and **Load state** do, and the message line says so.
+  - If you change **Runtime** while a recording plays, the new view comes at the next room. Inside a split level it comes when the recording is over; if the recording stops early there, it comes when you walk into the next part or room.
+  - **While you record a visit,** **Reset** or **Build ROM** starts the recording over if it puts you back where you came into the room. Otherwise nothing of this visit is recorded.
+  - **Load state**, or a change of view after your first step, also means that this visit isn't recorded, and the Loops panel says so. **Reset** can start the recording over.
 - **In Loop mode** a step costs the same mana as in the JS view, whoever makes it: you, a Bot block of the Loops queue or the Playback Bot. In some mazes your own steps cost mana with Loop mode off too, as in the JS view. When the mana runs out, a new loop begins and the NES game jumps to the start room.
   - Pressing A with nothing marked is a wait, and a wait costs a step.
   - Load state does not give back the mana you spent since you saved.
