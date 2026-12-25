@@ -17,6 +17,7 @@ export const DEPGRAPH_EXTRAS = Object.freeze({
     id: 'depgraph-extras',
     title: 'DepGraph: more graphs, and your own',
     summary: 'Load DepGraph\'s other bundled graphs, see one in the Region Graph, and turn a task list of your own into a game.',
+    modes: ['depgraph'],
     track: 'games',
     status: 'terminal', // ⚖ the user, 2026-10-14 (seedling-tut-tc): its walk stops at the first terminal step
     doc: 'docs/json/user/tutorials/depgraph-extras.md',

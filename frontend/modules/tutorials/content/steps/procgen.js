@@ -283,14 +283,14 @@ export function tickParam(id, key, label) {
 }
 
 /** The Flash runtime note every Seedling-carrying tutorial gives (⚖ the user, 2026-10-10: wasm, mention the switch). */
-const FLASH = Object.freeze({ panel: 'flashPanel' });
-const flashStatus = { ...FLASH, selector: '.flash-panel-status' };
+export const FLASH = Object.freeze({ panel: 'flashPanel' });
+export const flashStatus = { ...FLASH, selector: '.flash-panel-status' };
 const WASM_START_PROMPT = 'click ▶ Start in the game';
 /**
  * The panel's statuses once its game page is up (`flashPanelUI`): the wasm page waits on its ▶ Start; the JS page
  * reads *JS runtime loaded* and goes straight on to *configured*.
  */
-const PAGE_UP = Object.freeze([WASM_START_PROMPT, 'JS runtime loaded', 'configured', 'ready']);
+export const PAGE_UP = Object.freeze([WASM_START_PROMPT, 'JS runtime loaded', 'configured', 'ready']);
 
 /**
  * ⛓ USE THE SAVE / CLEAR (slice `js-save-toggle-clear`, ⚖ the maintainer 2026-11-19: "update the tutorials to clear the save

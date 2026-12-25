@@ -274,6 +274,12 @@ describe('testBatches', () => {
         expect(batchNeedsWebgpu('tutorials-seedling')).toBe(true);
     });
 
+    it('tutorials-flash claims the Flash mode\'s tutorial rows and asks for WebGPU (2026-12-24)', () => {
+        expect(categoryInBatch('Tutorial walks: flash', 'tutorials-flash')).toBe(true);
+        for (const b of ['tutorials-seedling', 'tutorials', 'fast']) expect(categoryInBatch('Tutorial walks: flash', b), b).toBe(false);
+        expect(batchNeedsWebgpu('tutorials-flash')).toBe(true);
+    });
+
     it('tutorials-seedling-whole-game claims the whole-game walk row alone and asks for WebGPU (2026-10-15)', () => {
         expect(categoryInBatch('Tutorial walks: seedling whole game', 'tutorials-seedling-whole-game')).toBe(true);
         expect(categoryInBatch('Tutorial walks: seedling whole game', 'tutorials-seedling')).toBe(false);
@@ -301,7 +307,7 @@ describe('testBatches', () => {
 
     describe('manual vs on push', () => {
         it('the user\'s manual batches are manual (rulings 2026-09-27, 2026-10-09, 2026-10-10)', () => {
-            expect(listManualBatches()).toEqual(expect.arrayContaining(['bot-walks', 'noiz2sa', 'cloudberry', 'tutorials', 'tutorials-procgen', 'tutorials-procgen-loops', 'tutorials-tracker', 'tutorials-seedling', 'tutorials-seedling-whole-game', 'feature-checks', 'seedling-wasm-solve-ahead']));
+            expect(listManualBatches()).toEqual(expect.arrayContaining(['bot-walks', 'noiz2sa', 'cloudberry', 'tutorials', 'tutorials-procgen', 'tutorials-procgen-loops', 'tutorials-tracker', 'tutorials-seedling', 'tutorials-flash', 'tutorials-seedling-whole-game', 'feature-checks', 'seedling-wasm-solve-ahead']));
         });
 
         it('on push = every batch not marked manual, the default among them', () => {

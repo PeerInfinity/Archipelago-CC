@@ -199,6 +199,7 @@ export const SEEDLING_MULTIWORLD = seedling({
     id: 'seedling-multiworld',
     title: 'Seedling: in a multiworld',
     summary: 'Generate a multiworld with Seedling Playthrough, host it locally, and connect the app to play it.',
+    modes: ['flash'],
     status: 'terminal', // ⚖ the user, 2026-10-14 (seedling-tut-tc): its walk stops at the first terminal step
     doc: 'docs/json/user/tutorials/seedling-multiworld.md',
     intro: [

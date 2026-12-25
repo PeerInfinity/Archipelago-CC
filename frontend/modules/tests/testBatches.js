@@ -256,6 +256,17 @@ export const TEST_BATCHES = Object.freeze({
         categories: Object.freeze(['Tutorial walks: seedling']),
         webgpu: true,
     }),
+    'tutorials-flash': Object.freeze({
+        description:
+            'The Flash mode\'s tutorial rows: seedling-start walked in the default '
+            + 'mode, and every tutorial of ?mode=flash in that mode. The original game '
+            + 'on wasm. Beside the bot walks of tutorials-seedling they took that '
+            + 'batch to 71 % of its budget (2026-12-24). Manual, like tutorials; '
+            + 'WebGPU, like tutorials-seedling.',
+        manual: true,
+        categories: Object.freeze(['Tutorial walks: flash']),
+        webgpu: true,
+    }),
     'tutorials-seedling-whole-game': Object.freeze({
         description:
             'The Seedling whole-game tutorial walk row alone (the bot through the '

@@ -7,6 +7,7 @@
  * Action Nodes preset carries loop_costs, and the Loops module enters loop mode on such rules and leaves it on rules
  * without).
  * ⚖ the maintainer 2026-12-24 (4f1617a6, f8b7a02b, 181b6f8e): and Quick Launch, the second tab on the left.
+ * ⚖ the maintainer 2026-12-24 (5c7d3f79): and Tutorial, the tab after Quick Launch.
  *
  * MYSTERY-MODE-2 (⚖ the maintainer 2026-12-15, 57e95a4f-6f14-446f-b23f-33031e7ab1c6): the Playback Bot plays in these
  * links. Its steps are the world's sphere log, which the `sphereState` module loads (no panel of its own).
@@ -41,7 +42,7 @@ const DEFAULT_CASE = 'custom-house-fire';
 /** The ruled panels: their tabs are the layout, exactly. */
 const MYSTERY_PANELS = Object.freeze([
     'inventoryPanel', 'regionGraphPanel', 'actionNodesPanel', 'clientPanel', 'playbackBotPanel',
-    'mysteryPanel', 'loopsPanel', 'locationsPanel', 'quickLaunchPanel',
+    'mysteryPanel', 'loopsPanel', 'locationsPanel', 'quickLaunchPanel', 'tutorialPanel',
 ]);
 /**
  * Modules the ruled panels need that register a panel of their own, never opened here: the framed page's iframe
@@ -74,7 +75,7 @@ const isActionNodesCase = (id) => MYSTERY_CASE_PRESETS[id]?.startsWith('action_n
  * `./index.html?<query>` (plus the host's `bundled` flag), waits for its layout and its rules, and returns its window.
  * The frames are removed at the end (each boot removes the previous one first: one child app at a time).
  */
-async function withChildApps(tc, body) {
+export async function withChildApps(tc, body) {
     const hostBefore = JSON.stringify(layoutShape(window.goldenLayoutInstance));
     const local = snapshotStorage(localStorage);
     const session = snapshotStorage(sessionStorage);
@@ -829,7 +830,7 @@ async function quickLaunchInACase(tc) {
         const wait = async (what, cond) => tc.reportCondition(what, await tc.pollForCondition(cond, what, SETTLE_TIMEOUT_MS, POLL_MS));
         const enabled = (m) => w.moduleManagerApi.getAllModuleStates()[m]?.enabled === true;
         const left = w.goldenLayoutInstance.rootItem.contentItems[0];
-        tc.assertEqual('the left column', 'inventoryPanel, quickLaunchPanel', left.contentItems.map((it) => it.componentType).join(', '));
+        tc.assertEqual('the left column', 'inventoryPanel, quickLaunchPanel, tutorialPanel', left.contentItems.map((it) => it.componentType).join(', '));
         tc.reportCondition('Inventory is in front', inFront(w, 'inventoryPanel'));
 
         await w.panelManager.ensurePanel('quickLaunchPanel');
@@ -869,7 +870,7 @@ async function quickLaunchInACase(tc) {
 
 const TESTS = [
     ['mystery-mode-quick-launch', 'Mystery mode: Quick Launch is behind Inventory, switches the mana line and opens panels',
-        'Opens ?mode=mystery&case=noon-bell with empty storages: Quick Launch is the second tab on the left with Inventory in front; it '
+        'Opens ?mode=mystery&case=noon-bell with empty storages: Quick Launch is the second tab on the left, before Tutorial, with Inventory in front; it '
         + 'shows no Welcome button (this mode has no welcome card); its Mana switch takes the line above the right column '
         + 'away and brings it back; it opens the Loops Cost Debugger and the Modules panel, where a module can be switched on. Storages and host layout put back.',
         quickLaunchInACase],

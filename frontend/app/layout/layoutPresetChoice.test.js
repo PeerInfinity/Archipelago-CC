@@ -263,8 +263,12 @@ describe('S4 the named modes: the small set plus what each mode needs', () => {
         for (const id of ids) expect(modes).toHaveProperty(id.slice(MODE_PRESET_PREFIX.length));
     });
 
+    // ⚖ the maintainer 2026-12-24 (5c7d3f79): in Flash, Tutorial is the next tab after Quick Launch.
+    const tutorialSecond = ([w, id, items], i) => [w, id, i === 0
+        ? [items[0], ...items.filter(([t]) => t === 'tutorialPanel'), ...items.slice(1).filter(([t]) => t !== 'tutorialPanel')] : items];
     it.each(Object.keys(MODE_EXTRAS))('default+%s = the small set with the mode\'s extras at each column\'s end', (mode) => {
-        const expected = DEFAULT_PANELS.map(([w, id, items], i) => [w, id, [...items, ...MODE_EXTRAS[mode][i]]]);
+        const base = mode === 'flash' ? DEFAULT_PANELS.map(tutorialSecond) : DEFAULT_PANELS;
+        const expected = base.map(([w, id, items], i) => [w, id, [...items, ...MODE_EXTRAS[mode][i]]]);
         expect(stacks(presets[`${MODE_PRESET_PREFIX}${mode}`])).toEqual(expected);
         expect(presets[`${MODE_PRESET_PREFIX}${mode}`].settings).toEqual(presets.default.settings);
         for (const s of presets[`${MODE_PRESET_PREFIX}${mode}`].root.content) expect(s.activeItemIndex ?? 0).toBe(0);
