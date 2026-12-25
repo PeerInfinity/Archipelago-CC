@@ -543,15 +543,15 @@ describe('M2 — Record lifecycle', () => {
     expect(loopState.getBlockMode('A', 1)).toBe('record');
   });
 
-  it('an exit no later entry fits DISCARDS the recording, and the player plays on by hand', () => {
+  it('an exit no later entry fits: the recording is kept, the block stays on Record, and the player plays on by hand', () => {
     parkOnRecordBlock();
-    handles.stash = makeStash();
+    handles.stash = makeStash({ departureExitId: 'other' });
     // Player leaves toward the wrong region.
     loopState._handleManualWake_regionMove({ targetRegion: 'Wrong' });
 
     expect(loopState._offQueue !== null).toBe(true);
-    // Nothing persisted; the stash was drained (discarded), not kept.
-    expect(getSavedQueueByTag(hashRulesData(RULES_DATA), 'A', 'rec_sub', 'go', 0)).toBeNull();
+    expect(getSavedQueueByTag(hashRulesData(RULES_DATA), 'A', 'rec_sub', 'go', 0)).toMatchObject({ actions: [{ locationName: 'Loc1' }] });
+    expect(loopState.hasBoundRecording('A', 1)).toBe(false); // it leaves by another exit than the plan
     expect(handles.takeCalls).toBe(2); // at the park, and drained here
     expect(handles.stash).toBeNull();
     expect(loopState.getBlockMode('A', 1)).toBe('record'); // not switched
@@ -1366,8 +1366,7 @@ describe('M4 — Record annotations (fine-grained)', () => {
     park();
     bus.publish('crossSubstrate:itemGranted', { to: 'rec_sub', from: 'host', itemType: 'Food', count: 9 });
     handles.stash = makeStash();
-    // Wrong exit → discard.
-    loopState._handleManualWake_regionMove({ targetRegion: 'Wrong' });
+    loopState._resetLoop(); // a new loop in the middle of the visit
     expect(savedEntry()).toBeNull();
     expect(loopState._annotationTracker).toBeNull();
 

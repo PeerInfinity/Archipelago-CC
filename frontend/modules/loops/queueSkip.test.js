@@ -637,6 +637,12 @@ describe('a block gets another exit (⚖ the maintainer 2026-12-25, 4773b4b5)', 
         expect(ls.setBlockExit(region, instance, door), label).toBe(true);
         const now = names().split(' ');
         expect(now.filter((x, i) => x !== all[i]).length, label).toBe(door === wasDoor ? 0 : 1);
+        // Each entry on the route is played in the room the one before it leads to.
+        const entries = ls.getActionQueue();
+        ls.queueRoute().forEach((i, n, all) => {
+          const last = entries[all[n - 1]];
+          expect(entries[i].sourceRegion, label).toBe(!last ? 'Menu' : last.type === 'regionMove' ? last.destinationRegion : last.sourceRegion);
+        });
         if (route.includes(move.index)) {
           if (next === null) open += 1; else linked += 1;
           if (door !== wasDoor) expect(ls.queueRoute(), label).toEqual([...route.slice(0, route.indexOf(move.index) + 1), ...tail]);

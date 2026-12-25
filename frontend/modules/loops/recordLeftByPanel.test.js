@@ -167,11 +167,12 @@ describe('a maze on Record', () => {
           expect(w.panel._takeLastRecording()).toBeNull();
         });
       }
-      it(`the door, ${exit}: as ever, and nothing told`, async () => {
+      it(`the door, ${exit}: saved, and nothing told; only the wanted one plays from now on`, async () => {
         await recordA({ leftover });
         w.press(DOOR[to], 2);
         expect(w.gs.getCurrentRegion()).toBe(to);
-        expect(w.saved('A')).toEqual(wanted ? [[2, 'A -> B']] : []);
+        expect(w.saved('A')).toEqual([[2, `A -> ${to}`]]); // ⚖ the maintainer 2026-12-25, 80940270
+        expect(w.loops.hasBoundRecording('A', 1)).toBe(wanted);
         expect(w.loops.getBlockMode('A', 1)).toBe(wanted ? 'playback' : 'record');
         expect(w.message()).toEqual([]);
         expect(w.loops._offQueue !== null).toBe(!wanted);

@@ -27,7 +27,8 @@
  *     ordinal,            // number — Nth block sharing (region, arrival);
  *                         //   part of the recording tag. Legacy entries
  *                         //   without one read as 0.
- *     departureExitId,    // string or null if the visit didn't exit
+ *     departureExitId,    // string or null if the visit didn't exit: the substrate's id of the exit
+ *     leftBy,             // the exit's name in the move that ended the visit, as a queue entry has it; null/absent without one
  *     actions,            // substrate-native action array; EMPTY for a
  *                         //   coarse substrate's annotations-only entry
  *                         //   and for a SUMMARY entry (M5)

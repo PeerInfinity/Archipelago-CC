@@ -30,7 +30,7 @@ import { originalOf } from '../gameState/pathEntry.js';
 import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextMatchingEntry, nextMatchingVisit, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
-  getSavedQueues, getSavedQueueByTag, saveQueue, hasPlayableRecording, hasSummaryRecording,
+  getSavedQueues, getSavedQueueByTag, getSavedQueuesFrom, saveQueue, hasPlayableRecording, hasSummaryRecording,
 } from './savedQueueStore.js';
 import { BlockAnnotationTracker, itemKey } from './blockAnnotations.js';
 import { hashRulesData } from '../shared/rulesHash.js';
@@ -242,6 +242,8 @@ export class LoopState {
     // GLOBAL this.instantMode debug flag (which instant-completes ALL
     // blocks) — the two OR together in the generic timer.
     this.blockInstantStates = new Map(); // 'region#instance' -> boolean
+    // The queue the player picked for a block, by its id (`savedQueuesOf`). Kept and cleared like the modes.
+    this.blockPicks = new Map(); // 'region#instance' -> recordedAt
     // Default mode applied to a block that has no stored mode. Mirrors
     // the schema-backed `defaultBlockMode` setting (loopUI pushes it in,
     // like keepFocused / instantMode). M4 flips this to 'record': a fresh
@@ -2069,10 +2071,15 @@ export class LoopState {
    */
   _recordingTagForBlock(region, instance) {
     if (!region) return null;
+    const v = this._taggedVisit(region, instance);
+    return v ? { arrivalKey: v.arrivalKey, ordinal: v.ordinal } : null;
+  }
+
+  /** A block's visit in the queue with its recording tag on it, or null. */
+  _taggedVisit(region, instance) {
     const { visits } = resolveQueueBlocks(this.getActionQueue(), this.levels());
     assignRecordingTags(visits, this._getWarehouse());
-    const v = visits.find((x) => x.name === region && x.instance === instance);
-    return v ? { arrivalKey: v.arrivalKey, ordinal: v.ordinal } : null;
+    return visits.find((x) => x.name === region && x.instance === instance) ?? null;
   }
 
   /** Content-hash of the cached rules, or null when rules aren't cached. */
@@ -2081,22 +2088,36 @@ export class LoopState {
   }
 
   /**
-   * The stored recording bound to a Playback block by its tag, or null.
-   * "Auto-restore" is an on-demand tag lookup at block entry — equivalent
-   * to binding at creation but always consistent with the current queue.
+   * The queues saved from the entrance a block is entered by, the newest first, and the one its Playback plays: the
+   * player's pick, else the newest, and either only while it leaves by the exit the plan leaves by (any, when the plan
+   * has none). So a pick waits while the plan has another exit (⚖ the maintainer 2026-12-25, 619abbdd). After those comes
+   * one that ends inside the level: it plays that far, and the rest is the player's (2026-12-23, bf71e608).
+   * @returns {{queues: object[], played: object|null}} copies
    */
-  _lookupBoundRecording(region, instance) {
+  savedQueuesOf(region, instance) {
     const rulesHash = this._rulesHash();
-    if (!rulesHash) return null;
-    const substrate = this._lookupSubstrateId(region);
-    if (!substrate) return null;
-    const tag = this._recordingTagForBlock(region, instance);
-    if (!tag) return null;
-    const entry = getSavedQueueByTag(rulesHash, region, substrate, tag.arrivalKey, tag.ordinal);
-    // An ACTIONS-LESS entry is a coarse substrate's annotations envelope
-    // (M4 slice 4), not a playable recording — replaying it would park the
-    // block on an empty script. Only playable entries bind.
-    return hasPlayableRecording(entry) ? entry : null;
+    const substrate = rulesHash && this._lookupSubstrateId(region);
+    const visit = substrate && this._taggedVisit(region, instance);
+    if (!visit) return { queues: [], played: null };
+    const queues = getSavedQueuesFrom(rulesHash, region, substrate, visit.arrivalKey);
+    const move = leavingMoveOf(visit, (e) => this.isInnerMove(e))?.pathEntry;
+    const leftBy = (q) => q.leftBy ?? q.departureExitId ?? null;
+    const planned = (q) => !move.exitUsed || exitKeyOf(move.sourceRegion, leftBy(q)) === exitKeyOf(move.sourceRegion, move.exitUsed);
+    const endsHere = (q) => leftBy(q) === null;
+    const fitting = move ? [...queues.filter((q) => !endsHere(q) && planned(q)), ...queues.filter(endsHere)] : queues;
+    const pick = this.blockPicks.get(blockKeyOf(region, instance));
+    return { queues, played: fitting.find((q) => q.recordedAt === pick) ?? fitting[0] ?? null };
+  }
+
+  /** The player picks one of the queues saved from a block's entrance, by its id (`recordedAt`); null = none any more. */
+  setBlockPick(region, instance, id) {
+    if (id === null) this.blockPicks.delete(blockKeyOf(region, instance));
+    else this.blockPicks.set(blockKeyOf(region, instance), id);
+  }
+
+  /** The recording a Playback block replays, or null. */
+  _lookupBoundRecording(region, instance) {
+    return this.savedQueuesOf(region, instance).played;
   }
 
   /**
@@ -2128,6 +2149,7 @@ export class LoopState {
    * where there is no playable recording to bind. Used by the panel.
    */
   getBlockAnnotations(region, instance) {
+    if (this._captureShapeForRegion(region) === 'fine') return this.savedQueuesOf(region, instance).played?.annotations ?? null;
     const rulesHash = this._rulesHash();
     if (!rulesHash) return null;
     const substrate = this._lookupSubstrateId(region);
@@ -2139,39 +2161,30 @@ export class LoopState {
   }
 
   /**
-   * Persist the substrate's stashed recording for a just-completed Record
-   * block under its `(region, arrivalKey, ordinal)` tag, then apply the
-   * auto-switch-to-Playback setting. Called only on a SUCCESSFUL exit (the
-   * wake handler matched the expected departing regionMove). arrivalExitId
-   * is stamped from the loops-owned arrivalKey so a later auto-restore
-   * lookup keys on the identical value.
-   *
-   * M4 slice 4: the entry also carries the block's `annotations` — the
-   * recording's item deltas + minima and its XP, as deltas from block start.
-   * The recording's own `useItem` entries are the consumption half, folded
-   * in here (blockAnnotations.js).
+   * Save the substrate's stashed recording of a Record block that was left, beside the others from its entrance. The
+   * `arrivalExitId` is the loops-owned arrivalKey, so that a later lookup keys on the identical value; `leftBy` the exit's
+   * name in the move, which is the plan's (the substrate's own `departureExitId` may be another id). The entry also
+   * carries the block's `annotations`: the item deltas + minima and the XP, as deltas from block start; the recording's
+   * own `useItem` entries are the consumption half (blockAnnotations.js).
+   * @returns {?object} the stored entry
    */
-  _persistRecordingForBlock(region, instance) {
-    const substrate = this._lookupSubstrateId(region);
-    if (!substrate) return null;
-    const rec = substrateRegistry?.get?.(substrate)?.takeLastRecording?.();
-    if (!rec) return null;
-    const tag = this._recordingTagForBlock(region, instance);
-    if (!tag) return null;
+  _persistRecordingForBlock(region, instance, leftBy, { planned }) {
+    const rec = this._takeRecording(region);
+    if (!planned && !hasPlayableRecording(rec)) return null; // it would replace the one result of its tag
+    const tag = rec && this._recordingTagForBlock(region, instance);
     const rulesHash = this._rulesHash();
-    if (!rulesHash) return null;
+    if (!tag || !rulesHash) return null;
+    const substrate = this._lookupSubstrateId(region);
     this._annotationTracker?.foldRecordedItemUses(rec.actions, substrate);
-    const annotations = this._annotationTracker?.build() ?? null;
-    saveQueue(rulesHash, {
+    return saveQueue(rulesHash, {
       ...rec,
       regionName: region,
       substrate,
       arrivalExitId: tag.arrivalKey,
       ordinal: tag.ordinal,
-      annotations,
-    });
-    this._autoSwitchAfterRecord(region, instance);
-    return rec;
+      leftBy,
+      annotations: this._annotationTracker?.build() ?? null,
+    }).entry;
   }
 
   /**
@@ -2220,15 +2233,21 @@ export class LoopState {
    *     savedQueueStore (the queue itself persists the same information;
    *     one source of truth), only the M4 annotations envelope.
    * Both paths apply the auto-switch-to-Playback setting.
+   * `planned`: false after an exit the plan did not expect. A recording with actions is kept then too, and that is all:
+   * the block keeps its mode, its entries and its pick (⚖ the maintainer 2026-12-25, 80940270).
    */
-  _finalizeRecordBlock(region, instance, departureExitId = null) {
+  _finalizeRecordBlock(region, instance, departureExitId = null, { planned = true } = {}) {
     const shape = this._captureShapeFor(this._lookupSubstrateId(region));
     if (shape === 'fine') {
-      const rec = this._persistRecordingForBlock(region, instance);
-      const why = rec ? null : this._controllerOf(region)?.notSavedWhy?.();
-      if (rec) this._applyCoarseReplacement(region, instance, rec);
+      const saved = this._persistRecordingForBlock(region, instance, departureExitId, { planned });
+      const why = saved ? null : this._controllerOf(region)?.notSavedWhy?.();
+      if (saved && planned) {
+        if (hasPlayableRecording(saved)) this.setBlockPick(region, instance, saved.recordedAt);
+        this._autoSwitchAfterRecord(region, instance);
+        this._applyCoarseReplacement(region, instance, saved);
+      }
       if (why) this.eventBus?.publish?.('loops:recordingNotSaved', { region, instance, why });
-    } else {
+    } else if (planned) {
       // COARSE and SUMMARY share the interior rewrite — the block's queued
       // interior becomes what the player actually did (ruling 6: queue
       // readability, consistent with the maze/TA UX). They differ in what
@@ -3960,9 +3979,7 @@ export class LoopState {
     // legacy manual/customQueue entries scan from the next entry.
     const wanted = this._leavingMove(manualRegion ? this.currentActionIndex : this.currentActionIndex + 1)?.pathEntry;
     if (!data?.targetRegion || !(inside || data.targetRegion === wanted?.destinationRegion)) {
-      // Another exit. A Record in progress is DISCARDED (M2 ruling).
-      this._dropRecordingLeftByPanel(this._recordingBlock, data);
-      this._discardActiveRecording();
+      this._endRecording(data, { planned: false });
       this._leaveByAnotherWay(move, { reason: 'manualWrongRegion' });
       return;
     }
@@ -3970,30 +3987,27 @@ export class LoopState {
     this._manualActionEntered = false;
     this._manualRegionName = null;
     this._boundReplayCheckedIndex = -1;
-    // Successful Record exit: finalize the capture + rewrite the
-    // block interior BEFORE completing the segment (the departing
-    // regionMove the segment-completer walks to stays untouched).
-    const recordingBlock = this._recordingBlock;
-    this._recordingBlock = null;
-    if (recordingBlock && !this._dropRecordingLeftByPanel(recordingBlock, data)) {
-      // The crossed exit, or the one the queue meant to cross. A summary
-      // recording needs it to replay the departure (M5); resolve it
-      // BEFORE _completeManualRegionSegment moves the cursor past the
-      // queued regionMove the fallback reads.
-      // The queue ends at a line inside the level: no exit closes the visit, so the substrate is asked to
-      // (⚖ the maintainer 2026-12-23, 105c8f91).
-      if (inside === 'finished') this._entryFor(recordingBlock.region)?.closeVisitHere?.();
-      this._finalizeRecordBlock(
-        recordingBlock.region,
-        recordingBlock.instance,
-        data?.exitName ?? this._queuedDepartureExit(),
-      );
-    }
+    // The queue ends at a line inside the level: no exit closes the visit, so the substrate is asked to
+    // (⚖ the maintainer 2026-12-23, 105c8f91).
+    this._endRecording(data, { planned: true, closeHere: inside === 'finished' });
     // Another door into the wanted region: the next entries begin elsewhere in it, so they do not fit.
     const otherDoor = !inside && !this._cameInAsQueued(wanted, move);
     if (manualRegion) this._completeManualRegionSegment();
     if (otherDoor) this._leaveByAnotherWay(move, { reason: 'manualWrongRegion' });
     else this._goOnAfter(this.currentActionIndex, data.targetRegion);
+  }
+
+  /**
+   * The block being recorded, if one is, was left by the move `data`; `planned`: into the region the plan wants. Before
+   * the cursor moves: the queued exit is the departure when the move names none, and the block's interior is rewritten
+   * while the queued moves around it stand.
+   */
+  _endRecording(data, { planned, closeHere = false }) {
+    const block = this._recordingBlock;
+    this._recordingBlock = null;
+    if (!block || this._dropRecordingLeftByPanel(block, data)) return;
+    if (closeHere) this._entryFor(block.region)?.closeVisitHere?.();
+    this._finalizeRecordBlock(block.region, block.instance, closeHere ? null : data?.exitName ?? (planned ? this._queuedDepartureExit() : null), { planned });
   }
 
   /**
@@ -4904,6 +4918,7 @@ export class LoopState {
     this.manualRegionStates.clear();
     this.blockModeStates.clear();
     this.blockInstantStates.clear();
+    this.blockPicks.clear();
     this._manualRegionName = null;
     this._manualActionEntered = false;
     this._delegatedAction = null;
@@ -5237,6 +5252,7 @@ export class LoopState {
       // Per-block Instant flags (M3), keyed like blockModeStates. Only
       // truthy entries are stored, so old saves simply carry none.
       blockInstantStates: Array.from(this.blockInstantStates.entries()),
+      blockPicks: Array.from(this.blockPicks.entries()),
       manualRegionStates: Array.from(this.manualRegionStates.entries()),
     };
   }
@@ -5279,6 +5295,7 @@ export class LoopState {
     this.repeatExploreStates = new Map(state.repeatExploreStates || []);
     this.blockModeStates = new Map(state.blockModeStates || []);
     this.blockInstantStates = new Map(state.blockInstantStates || []);
+    this.blockPicks = new Map(state.blockPicks || []);
     this.manualRegionStates = new Map(state.manualRegionStates || []);
 
     // Notify mana/xp change so consumers reflect the loaded values
