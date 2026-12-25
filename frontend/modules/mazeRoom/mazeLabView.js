@@ -618,6 +618,13 @@ export function main() {
     let heldForWorld = null;
     let pendingDestination = null;
     /**
+     * lab-close-once (⚖ the maintainer 2026-12-25) — was the held library handed over by an Edit button (its load came with an
+     * `opening`)? Then there is no Hand rule tool: the world the room goes back into never uses such a rule. It belongs to
+     * the LIBRARY, so it outlives the CLOSE, and the next document drops it.
+     */
+    let heldFromEdit = false;
+    let pendingFromEdit = false;
+    /**
      * ⛓⛓⛓ EDITOR INTEGRATION W4 — **THE WORLD, BESIDE THE LIBRARY.** A world
      * is held INSTEAD of a library, never as well: its parts ARE the documents,
      * and a library loaded under a world would be a third document the world's
@@ -3617,6 +3624,7 @@ export function main() {
         if (!res.ok) {
             pendingOriginal = null;
             pendingDestination = null;
+            pendingFromEdit = false;
             setNote(`⛔ REFUSED — \`validateRegionLibrary\` says: ${res.errors.join(' · ')}`, true);
             return false;
         }
@@ -3636,6 +3644,8 @@ export function main() {
         const sent = pendingDestination === null ? null : res.library.entries[0]?.payload;
         heldForWorld = sent ? { destination: pendingDestination, payload: structuredClone(sent) } : null;
         pendingDestination = null;
+        heldFromEdit = pendingFromEdit;
+        pendingFromEdit = false;
         setSource = how;
         try {
             openSetSession();
@@ -4230,7 +4240,7 @@ export function main() {
         fillLibraryPick();
         enableSetControls();
         renderSetRoomBox();
-        if (setRoomSess === null || heldWorld) renderHandRuleBox(); // ⛓ F7: hidden with no maze room open
+        if (setRoomSess === null || heldWorld || heldFromEdit) renderHandRuleBox(); // ⛓ F7: hidden with no maze room open
         renderHandRulesList(); // ⛓ F7
         /** ⛓ EDITOR INTEGRATION W4 — the door box exists only under a WORLD, and
          *  its selects are refilled here because a `connect` moves the derived
@@ -4501,9 +4511,10 @@ export function main() {
     const renderHandRuleBox = () => {
         const box = $('labSetHandRuleTool');
         if (!box) return;
-        const show = setRoomSess !== null && !heldWorld;
+        const show = setRoomSess !== null && !heldWorld && !heldFromEdit;
         box.hidden = !show;
         if (!show) {
+            handTool.armed = false; // ⛔ a tool nobody sees never takes a click
             box.textContent = '';
             handTool.key = null;
             return;
@@ -6589,7 +6600,7 @@ export function main() {
      * make the host's next navigate a second, contradictory decision about what
      * the reader is looking at.
      */
-    const loadFromHost = (payload, { original = null, destination = null, send = undefined } = {}) => {
+    const loadFromHost = (payload, { original = null, destination = null, send = undefined, opening: edit = null } = {}) => {
         // ⛓ F8: only a press of the panel's SEND is refused, and the panel points at the status line. The host's own loads never are
         if (send !== undefined && refusedOverRuleLock()) return { refused: REFUSED_UNSAVED_WORK };
         const sniff = sniffSetDocument(payload);
@@ -6605,6 +6616,7 @@ export function main() {
                 // ⛓ F2 — a VIEW-ONLY room's original, beside the document: held by `holdLibrary` for THIS load only
                 pendingOriginal = sniff.kind === 'library' ? original : null;
                 pendingDestination = sniff.kind === 'library' ? destination : null;
+                pendingFromEdit = sniff.kind === 'library' && edit !== null;
                 let taken = false;
                 try {
                     taken = takeSetJson(payload, 'the HOST', { fromHost: true });
@@ -6613,6 +6625,7 @@ export function main() {
                 } finally {
                     pendingOriginal = null;
                     pendingDestination = null;
+                    pendingFromEdit = false;
                 }
                 // ⛓ The waiting panel's sentence points at the STATUS LINE, and the LOAD box's note is not it
                 if (!taken) say(setLoadNote, true);

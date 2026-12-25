@@ -200,6 +200,7 @@ export async function createLabBridge({ substrate, client, iframeId, page, log =
         const beside = {
             ...(data.library ? { library: data.library } : {}), ...(data.original ? { original: data.original } : {}),
             ...(data.destination ? { destination: data.destination } : {}), ...(data.send !== undefined ? { send: data.send } : {}),
+            ...(data.opening ? { opening: data.opening } : {}),
         };
         let answer;
         try {
