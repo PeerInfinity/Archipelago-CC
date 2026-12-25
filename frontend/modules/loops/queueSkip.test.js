@@ -115,11 +115,11 @@ describe('a room played by hand is left by another exit', () => {
   });
 
   it('a check made on manual ticks nothing off', () => {
-    queue('A', 'B', 'spot!', 'C');
+    queue('A', 'spot!', 'B');
     start();
     go('X');
-    ls.noteLocationChecked('spot');
-    expect(ticked()).toBe('1000');
+    ls.noteLocationChecked('spot'); // the check of the room that was left
+    expect(ticked()).toBe('100');
   });
 
   it('the wanted room by another door: its entries do not fit, and the room left is done', () => {
@@ -221,6 +221,16 @@ describe('the queue is changed', () => {
     expect(at()).toEqual(['Menu', 0, true]);
     go('A');
     expect(at()).toEqual(['A', 0, false]);
+  });
+
+  it('the first move taken out and another added: the loop begins with that one, though the queue came back to the start', () => {
+    queue('A', 'Menu', 'B', 'C');
+    drop(0);
+    expect(ls.queueRoute()).toEqual([]);
+    queue('D');
+    expect(ls.queueRoute()).toEqual([3]);
+    start();
+    expect(at()[0]).toBe('D');
   });
 
   it('what is added goes on from where the fitting part ends', () => {

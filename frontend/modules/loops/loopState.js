@@ -1848,11 +1848,15 @@ export class LoopState {
     return leavingMoveOf(visitAt(this._queueBlocks(), this.currentActionIndex), (e) => this.isInnerMove(e), from);
   }
 
-  /** Where a loop begins in the queue: its first entry that no move leads to; null when its way in was taken out. */
+  /**
+   * Where a loop begins in the queue: its first entry that no move leads to; null when its way in was taken out. The start
+   * region's first visit also holds the first return to it, so there an entry added at the start is told by its number.
+   */
   _firstIndex(blocks = this._queueBlocks()) {
-    const starts = (v, i) => !v.entrances.some((e) => e.index < v.actions[0]?.index)
-      && (i === 0 || v.name === this.blockNameOf(this._resolveLoopStartRegion()));
-    return blocks.visits.find(starts)?.actions[0]?.index ?? null;
+    const start = this.blockNameOf(this._resolveLoopStartRegion());
+    const starts = (v, i) => !v.entrances.some((e) => e.index < v.actions[0]?.index) && (i === 0 || v.name === start);
+    return (blocks.visits.find(starts)?.actions[0]
+      ?? blocks.visits.find((v) => v.name === start && v.instance === 1)?.actions.find((a) => a.pathEntry.sourceInstance === 1 && !a.pathEntry.enteredVia))?.index ?? null;
   }
 
   /** The queue indices a loop plays when every room is left as queued. */
