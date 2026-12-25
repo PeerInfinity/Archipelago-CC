@@ -488,8 +488,10 @@ export class StateManagerProxy {
             log('info', `[StateManagerProxy] Re-linked ${relinkCount} regions to dungeon objects`);
           }
 
-          // Phase 3.2: Convert exits array to Map keyed by name
+          // Phase 3.2: Convert exits array to Map keyed by name.
+          // `exitList` keeps the whole array: rooms may share an exit name, and the Map holds only the last such exit.
           if (Array.isArray(newCache.exits)) {
+            newCache.exitList = newCache.exits;
             const exitsMap = new Map();
             newCache.exits.forEach((exit) => {
               if (exit && exit.name) {
