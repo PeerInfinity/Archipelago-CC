@@ -61,10 +61,11 @@
  *     else — a stray push toward a player who then walks around wedges;
  *   - a block cannot move into an ENEMY. This module only asks the caller's
  *     `collides`; `levelRun.pushableCtx` answers for the spinners, the
- *     chasers and the ice turrets, and for the sand traps with
- *     `CONTACT_FIDELITY.blockStopsOnSandTrap` ON (it ships OFF). The classes
- *     no list holds are `fidelityPodTrap.BLOCK_SWEEP_UNSEEN`: there the model
- *     allows a push the game refuses.
+ *     chasers and the ice turrets; for the sand traps with
+ *     `CONTACT_FIDELITY.blockStopsOnSandTrap` ON, and for the wallflyers, dark
+ *     traps, turrets and placed grenades with `blockStopsOnOtherEnemies` ON
+ *     (both ship OFF: there the model allows a push the game refuses). A class
+ *     no key covers would be in `fidelityPodTrap.BLOCK_SWEEP_UNSEEN`.
  *
  * ── SINKING ───────────────────────────────────────────────────────────
  *

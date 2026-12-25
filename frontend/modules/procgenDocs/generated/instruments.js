@@ -18239,6 +18239,7 @@ export const INSTRUMENTS = frz({
         },
         {
             "argvHelpers": [
+                "M",
                 "arg",
                 "flag"
             ],
@@ -18272,6 +18273,12 @@ export const INSTRUMENTS = frz({
                         "flag"
                     ],
                     "name": "record"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "table"
                 }
             ],
             "inheritedFlags": [

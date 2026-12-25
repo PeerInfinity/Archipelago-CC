@@ -293,7 +293,7 @@ import {
 import { clampFor, spawnFromBoot } from './playerPhysicsV1.js';
 // ⛓⛓⛓ SEEDLING FIDELITY LADDER2: a placed `Grenade` is a body with a fuse.
 import {
-    PLACED_GRENADE, blastReaches, createPlacedGrenade, stepPlacedGrenade,
+    PLACED_GRENADE, blastReaches, createPlacedGrenade, placedGrenadeRect, stepPlacedGrenade,
 } from './placedGrenade.js';
 // ⛓⛓⛓ SEEDLING FIDELITY K2PREP: a `LavaChain`'s arm hits the stepped `"Enemy"` bodies too.
 import {
@@ -2600,6 +2600,14 @@ export function createLevelRun({
      */
     const placedGrenadeStates = new Map();
     const placedGrenadeEvents = [];
+    /** This visit's placed grenades, built from the census on the first ask. */
+    const placedGrenadesNow = () => {
+        if (!placedGrenadeStates.has(level)) {
+            placedGrenadeStates.set(level, (world.combat?.enemies ?? []).filter((inst) => inst.tag === 'grenade')
+                .map((inst) => createPlacedGrenade(inst.cx, inst.cy, { id: `${inst.tag}@${inst.x},${inst.y}` })));
+        }
+        return placedGrenadeStates.get(level);
+    };
     /**
      * ⛓⛓⛓ SEEDLING FIDELITY K2PREP — THE LAVA CHAINS' ANIMS, per level and per visit (`stepLavaChainsNow`).
      * `{t, level, chain, body, damaged, killed, refusedAt, hitsAfter}` per arm that met a stepped body in
@@ -3221,11 +3229,9 @@ export function createLevelRun({
             throw new Error(`levelRun: a wand shot is in flight in level ${level} before \`stepPlacedGrenadesNow\` built `
                 + 'the room\'s grenades, so their live boxes are unknown. Refused by name (WANDTRAPBODIES).');
         }
-        const { w, h, ox, oy } = PLACED_GRENADE.box;
         for (const g of list) {
             if (g.removed || g.collidable === false) continue;
-            const r = { x: g.x - ox, y: g.y - oy, right: g.x - ox + w, bottom: g.y - oy + h };
-            if (rectsOverlap(box, r)) return { id: g.id, as3: 'Grenade' };
+            if (rectsOverlap(box, placedGrenadeRect(g))) return { id: g.id, as3: 'Grenade' };
         }
         return null;
     }
@@ -5810,6 +5816,33 @@ export function createLevelRun({
         return out.length === 0 ? null : out;
     };
     /**
+     * ⛓ fidelity BLOCKENEMIES D1 (`CONTACT_FIDELITY.blockStopsOnOtherEnemies`) — the other "Enemy" bodies a pushed block
+     * stops at, as `{id, kind, rect}`, or null. The flyers have stepped this tick when the block asks (one removed on it is
+     * still in the type list); the traps, turrets and grenades have not. A flyer has no place under `noclip`/`noDamage`
+     * (`stepWallFlyersNow`'s gate). No `combat` role: no census, none asked.
+     */
+    const otherEnemyBodiesNow = () => {
+        const out = [];
+        const census = worldFor(level).combat?.enemies ?? [];
+        if (!noclip && !noDamage && census.some((e) => e.as3 === 'WallFlyer')) {
+            for (const w of wallFlyerStateFor(level).values()) {
+                if (!w.removed || removedThisTickStillBlocks(w)) out.push({ id: w.id, kind: 'wallflyer', rect: wallFlyerRect(w) });
+            }
+        }
+        const states = { DarkTrap: darkTrapStates.get(level), Turret: staticBodyStates.get(level) };
+        for (const e of census) {
+            if (!Object.hasOwn(states, e.as3) || e.removed) continue;
+            const id = `${e.tag}@${e.x},${e.y}`;
+            if (!states[e.as3]?.get(id)?.removed) out.push({ id, kind: e.tag, rect: contactRect(e) });
+        }
+        if (census.some((e) => e.tag === 'grenade')) {
+            for (const g of placedGrenadesNow()) {
+                if (!g.removed && g.collidable !== false) out.push({ id: g.id, kind: 'grenade', rect: placedGrenadeRect(g) });
+            }
+        }
+        return out.length === 0 ? null : out;
+    };
+    /**
      * ⛓⛓⛓ R8 SLICE 6: the press census's join — `id -> {rect, removed}` over
      * EVERY body this visit built, the drained ones included.
      *
@@ -7509,6 +7542,8 @@ export function createLevelRun({
         const sweepBodies = CONTACT_FIDELITY.blockSweepBodies ? blockSweepBodiesNow('block') : null;
         // ⛓ fidelity PODTRAP D1 (`CONTACT_FIDELITY.blockStopsOnSandTrap`, OFF): the sand traps, as the last tick left them.
         const sandTraps = CONTACT_FIDELITY.blockStopsOnSandTrap ? sandTrapBodiesNow() : null;
+        // ⛓ fidelity BLOCKENEMIES D1 (`CONTACT_FIDELITY.blockStopsOnOtherEnemies`, OFF): flyers, dark traps, turrets, grenades.
+        const otherEnemies = CONTACT_FIDELITY.blockStopsOnOtherEnemies ? otherEnemyBodiesNow() : null;
         // ⚠ BUILT ONCE PER TICK, NOT PER PROBE. `collides` is called for
         // every 1 px step of every block on both axes, and `liveSolidOpts`
         // rebuilds eight per-visit views — hoisting it is the difference
@@ -7557,6 +7592,11 @@ export function createLevelRun({
                 if (sandTraps) {
                     for (const b of sandTraps) {
                         if (rectsOverlap(rect, b.rect)) return { tag: 'Enemy', id: b.id, body: 'sandtrap' };
+                    }
+                }
+                if (otherEnemies) {
+                    for (const b of otherEnemies) {
+                        if (rectsOverlap(rect, b.rect)) return { tag: 'Enemy', id: b.id, body: b.kind };
                     }
                 }
                 // The player, at the position the PREVIOUS tick left — which
@@ -13672,22 +13712,16 @@ export function createLevelRun({
      * by default); OFF, no model consumer counts a placed grenade out.
      */
     function stepPlacedGrenadesNow() {
-        const census = world.combat?.enemies;
-        if (!census) return;
-        let list = placedGrenadeStates.get(level);
-        if (!list) {
-            list = census.filter((inst) => inst.tag === 'grenade')
-                .map((inst) => createPlacedGrenade(inst.cx, inst.cy,
-                    { id: `${inst.tag}@${inst.x},${inst.y}` }));
-            placedGrenadeStates.set(level, list);
-        }
+        if (!world.combat?.enemies) return;
+        const list = placedGrenadesNow();
         if (list.length === 0) return;
         const solidAt = (box) => !!world.collidesSolid(box);
         for (const g of list) {
             if (g.removed) continue;
             const armedBefore = g.armedAt;
             // ⛓ fidelity WANDTRAPBODIES (ON only): the `collidable` its update writes, for a wand shot's next read.
-            const ev = stepPlacedGrenade(g, state.x, state.y, CONTACT_FIDELITY.wandShotTrapBodies
+            // ⛓ fidelity BLOCKENEMIES (ON only): and for a pushed block's.
+            const ev = stepPlacedGrenade(g, state.x, state.y, CONTACT_FIDELITY.wandShotTrapBodies || CONTACT_FIDELITY.blockStopsOnOtherEnemies
                 ? { solidAt, onCollidable: (c) => { g.collidable = c; } } : { solidAt });
             if (armedBefore === null && g.armedAt !== null) {
                 placedGrenadeEvents.push({ t: ticksCompleted, level, id: g.id, what: 'armed',

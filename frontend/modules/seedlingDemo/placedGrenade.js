@@ -52,7 +52,8 @@ export function createPlacedGrenade(cx, cy, { id = null } = {}) {
     };
 }
 
-function grenadeBox(g, y = g.y) {
+/** The 6x6 box at its live point (`setHitbox(6, 6, 3, 3)`). */
+export function placedGrenadeRect(g, y = g.y) {
     const { w, h, ox, oy } = PLACED_GRENADE.box;
     return { x: g.x - ox, y: y - oy, right: g.x - ox + w, bottom: y - oy + h };
 }
@@ -65,7 +66,7 @@ function mobileUpdate(g, solidAt) {
     const d = g.vy;
     for (let i = 0; i < Math.abs(d); i += 1) {
         const s = Math.min(1, Math.abs(d) - i) * Math.sign(d);
-        if (solidAt && solidAt(grenadeBox(g, g.y + s))) return;
+        if (solidAt && solidAt(placedGrenadeRect(g, g.y + s))) return;
         g.y += s;
     }
 }

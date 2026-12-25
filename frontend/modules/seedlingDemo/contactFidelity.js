@@ -3081,7 +3081,7 @@ export const CONTACT_FIDELITY = {
      * `addUpdate` prepends), so it reads the trap as the previous tick left it.
      * ON: `levelRun.pushableCtx`'s `collides` asks the level's sand traps too. OFF: the block goes through them.
      * Rooms with a block and a sand trap: L8, L16. Recorded in L8 (`fixtures/podtrap-witness/trap-*.json`). The other
-     * "Enemy" classes a block still goes through are `fidelityPodTrap.js`'s `BLOCK_SWEEP_UNSEEN`.
+     * "Enemy" classes are `blockStopsOnOtherEnemies`'s; what no key covers is `fidelityPodTrap.js`'s `BLOCK_SWEEP_UNSEEN`.
      * OFF: byte-identical. `SEEDLING_BLOCK_STOPS_ON_SAND_TRAP=0|1`. OFF by default (no flip licence).
      */
     blockStopsOnSandTrap: false,
@@ -3100,6 +3100,28 @@ export const CONTACT_FIDELITY = {
      * OFF: byte-identical. `SEEDLING_POD_HOLDS_PLAYER=0|1`. OFF by default (no flip licence).
      */
     podHoldsPlayer: false,
+    /**
+     * fidelity BLOCKENEMIES D1 — A PUSHED BLOCK STOPS AT A WALLFLYER, A DARK TRAP, A TURRET AND A PLACED GRENADE. The rule
+     * is `blockStopsOnSandTrap`'s ("Enemy" among the block's own `solids`), for the classes that key does not name:
+     *   WallFlyer  its 14x14 box where it is, resting or flying, "die" and the fade included. It updates BEFORE the
+     *              block (`Game.as:2422` against `:2389-2391`, `addUpdate` prepends): this tick's place, and still on the
+     *              tick it is removed.
+     *   DarkTrap   16x16, until "die1" ends; Turret 16x16, until its fade ends; both as the previous tick left them.
+     *   Grenade    6x6, while `collidable`: hanging 48 px above its cell until set off, and landed until it is gone; not
+     *              while it falls (`Enemies/Grenade.as:76-117`). As the previous tick left it.
+     * ON: `levelRun.pushableCtx`'s `collides` asks them too. OFF: the block goes through them. Neither this key nor
+     * `blockStopsOnSandTrap` does the other's work: a `DarkTrap` is this one's, though its class extends `SandTrap`.
+     * RECORDED (`fixtures/blockenemies-witness/`, p4g): L22's flyers and L63's dark trap in their own rooms; the turret,
+     * the dying dark trap and the grenade in staged ones, and L63's own grenade by a Ghost Sword push this model refuses.
+     * Not recorded in their own room: L25's flyers, L65's dark trap.
+     * KNOWN DIFFERENCE, not this key's: a grenade that lands inside a block has its last bounce stopped by it in the game;
+     * the model's grenade does not ask the blocks and rests about 1 px higher. Its fuse, its end and the block are the
+     * game's on every tick (`grenade-lands`).
+     * The press driver still refuses a `moves` press in a room with these classes (`spinner.enemiesUnseenByBlockSweep`),
+     * ON too: stricter than the game. A lean plan that meets one is refused by the block's own resting cell.
+     * OFF: byte-identical. `SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES=0|1`. OFF by default (no flip licence).
+     */
+    blockStopsOnOtherEnemies: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3612,6 +3634,9 @@ if (globalThis.process?.env?.SEEDLING_BLOCK_STOPS_ON_SAND_TRAP === '0') CONTACT_
 // ⛓ fidelity PODTRAP D2: `SEEDLING_POD_HOLDS_PLAYER=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_POD_HOLDS_PLAYER === '1') CONTACT_FIDELITY.podHoldsPlayer = true;
 if (globalThis.process?.env?.SEEDLING_POD_HOLDS_PLAYER === '0') CONTACT_FIDELITY.podHoldsPlayer = false;
+// ⛓ fidelity BLOCKENEMIES D1: `SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES === '1') CONTACT_FIDELITY.blockStopsOnOtherEnemies = true;
+if (globalThis.process?.env?.SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES === '0') CONTACT_FIDELITY.blockStopsOnOtherEnemies = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {
