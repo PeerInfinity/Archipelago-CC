@@ -103,26 +103,72 @@ describe('each input is told once', () => {
     /** The mirror's count, and every look at it. */
     const inputs = (s) => s.reader().turns();
     const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
-    it.each([['rooms', plain], ['a level', cross], ['a level with gadgets', withMana(sharedGadgetRules())]])('another key on every frame: %s', async (_what, rules) => {
+    /** Frames by hand: what the recorder is told, what is paid, and the inputs the ROM read while the app had moved the player on. */
+    function counted(r) {
+        const s = r.session(), v = r.p._nesView, n = { told: [], paid: 0, dropped: 0 }, note = v.recorder.noteInput, pay = v.payStep;
+        v.recorder.noteInput = (e) => { n.told.push(e); note(e); };
+        v.payStep = (step) => { n.paid += 1; return pay(step); };
+        v.stop();
+        const from = inputs(s);
+        n.frame = (buttons) => {
+            const [had, away] = [inputs(s), s.following()];
+            s.setButtons(buttons);
+            s.frame();
+            if (away && s.following()) n.dropped += ((inputs(s) - had + 0x8000) & 0xFFFF) - 0x8000; // back again: a look into the ROM's writing
+        };
+        n.check = () => {
+            expect(n.told.some((e) => e.unknown)).toBe(false);
+            expect(n.told.length + n.dropped).toBe((inputs(s) - from) & 0xFFFF);
+            expect(n.paid).toBe(n.told.filter((e) => !e.refused).length);
+            expect(r.errors).toEqual([]);
+        };
+        return n;
+    }
+    it.each([['rooms', plain], ['a level', cross], ['a level with gadgets', withMana(sharedGadgetRules())]])('another key on every frame, and the app moves the player now and then: %s', async (_what, rules) => {
         const start = Object.keys(rules.preset_sidecars['1'])[0];
         const r = await makeRig(rules, { view: 'nes', start });
         await r.enter(start);
-        const s = r.session(), told = [], note = r.p._nesView.recorder.noteInput;
-        r.p._nesView.recorder.noteInput = (e) => { told.push(e); note(e); };
-        r.p._nesView.stop();
-        const from = inputs(s);
-        let seed = 5, moved = 0;
+        const n = counted(r);
+        let seed = 5;
         for (let i = 0; i < 4000; i++) {
             seed = (seed * 1664525 + 1013904223) >>> 0;
-            const before = s.moves;
-            s.setButtons(i % 7 === 6 ? ['A'] : [DIRS[(seed >>> 9) % 4]]);
-            s.frame();
-            moved += s.moves - before;
+            if (i % 397 === 396) r.p.apis.dispatcher.publish('user:regionMove', { sourceRegion: r.gs.getCurrentRegion(), targetRegion: start, exitName: null, fromReset: true });
+            n.frame(i % 7 === 6 ? ['A'] : [DIRS[(seed >>> 9) % 4]]);
         }
-        expect(told.some((e) => e.unknown)).toBe(false);
-        expect(told.length).toBeGreaterThan(500);
-        if (moved === 0) expect(told.length).toBe((inputs(s) - from) & 0xFFFF);
-        expect(r.errors).toEqual([]);
+        for (let i = 0; i < 60; i++) n.frame([]);
+        expect(n.told.length).toBeGreaterThan(500);
+        n.check();
+    });
+    /** A new loop from the middle of A; the key goes down `wait` frames after it. `late`: the app sees the ROM's ack a frame late. */
+    async function keyInANewLoop(wait, { late = false } = {}) {
+        const r = await begin(plain, ROOM);
+        await r.press('E');
+        const s = r.session(), n = counted(r), { emu } = s, readMem = emu.readMem.bind(emu), before = inputs(s);
+        if (late) {
+            const old = s.host.cmdSeq;
+            emu.readMem = (space, off) => {
+                const ack = space === s.header.mailbox_space && off === s.header.mailbox_offset + MB.cmd_ack;
+                return ack && s.host.cmdSeq !== old && inputs(s) === before ? old : readMem(space, off);
+            };
+        }
+        r.ls.restartFromStart({ autoStart: true });
+        expect(s.following()).toBe(true);
+        for (let i = 0; i < wait; i++) n.frame([]);
+        for (let i = 0; i < 60; i++) n.frame(['RIGHT']);
+        n.check();
+        const told = n.told.length;
+        expect([s.place().x, list({ actions: r.rom() })]).toEqual([1 + told, told ? 'E' : '']);
+        r.close();
+        return [told, n.dropped];
+    }
+    it('a key at any time around the start of a new loop: in the new visit, before it, or not read at all', async () => {
+        const seen = [];
+        for (let wait = 0; wait < 14; wait++) seen.push((await keyInANewLoop(wait)).join());
+        // before the ROM hears of the new loop; while it draws the room (the ROM reads no pad, and a key held on is no new one); after
+        expect([...new Set(seen)]).toEqual(['0,1', '0,0', '1,0']);
+    });
+    it('a key read in the turn that begins the visit: its step is the visit\'s first', async () => {
+        expect(await keyInANewLoop(13, { late: true })).toEqual([1, 0]);
     });
     /** To the cell before the exit, with the frames in the row's hand. */
     async function atTheDoor(rules = plain, keys = 'E E E E E', path = ROOM) {

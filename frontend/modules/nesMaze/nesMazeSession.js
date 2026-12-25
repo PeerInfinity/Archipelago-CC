@@ -264,7 +264,9 @@ export function createNesMazeSession(o) {
         if (mirror === null || (shown('seq') & 1)) return;
         const now = shown16('inputs'), n = (now - read) & 0xFFFF;
         read = now;
-        if (n === 0 || waiting || sent) return; // the app has moved the player on: no step of the visit it is in now
+        // The app has moved the player on: no step of the visit it is in now. The ROM acks an ARRIVE before it reads the pad in that
+        // turn, and what it read before is shown a frame earlier: an input shown with the ack is the new visit's, and paid (`payPlain`).
+        if (n === 0 || waiting || (sent && !(s.host.acked() && s.region() === sent.region))) return;
         app.noteInput?.(n === 1 ? { input: inputName(shown('last_input')), refused: shown('last_refused') === 1, ...s.place() } : { unknown: n });
     }
     /** An exit or a crossing is raised, and its step is not in the mirror yet: the ROM writes that last, and a long frame is cut short. */
