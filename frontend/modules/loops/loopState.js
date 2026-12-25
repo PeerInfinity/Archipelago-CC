@@ -1859,10 +1859,19 @@ export class LoopState {
       ?? blocks.visits.find((v) => v.name === start && v.instance === 1)?.actions.find((a) => a.pathEntry.sourceInstance === 1 && !a.pathEntry.enteredVia))?.index ?? null;
   }
 
-  /** The queue indices a loop plays when every room is left as queued. */
-  queueRoute(blocks = this._queueBlocks()) {
+  /**
+   * The queue indices a loop plays when every room is left as queued. Kept until an entry, the levels or the loop start
+   * changes: every entry added to the queue asks for it (`queueRouteEnd`).
+   */
+  queueRoute() {
+    const from = [this.levels(), this._resolveLoopStartRegion(), ...(this.actionQueueManager?.getEntries() ?? []).map(({ entry }) => entry)];
+    const kept = this._keptRoute;
+    if (kept?.from.length === from.length && from.every((x, i) => x === kept.from[i])) return kept.route;
+    const blocks = this._queueBlocks();
     const first = this._firstIndex(blocks);
-    return first === null ? [] : routeFrom(blocks, first, (e) => this.isInnerMove(e));
+    const route = first === null ? [] : routeFrom(blocks, first, (e) => this.isInnerMove(e));
+    this._keptRoute = { from, route };
+    return route;
   }
 
   /**
@@ -1876,7 +1885,7 @@ export class LoopState {
     const blocks = this._queueBlocks();
     const begun = this.currentActionIndex > 0 || this.isProcessing || this._manualActionEntered || queue.some((a) => a.completed);
     const from = this._offQueue ? this._offQueue.after + 1 : this.currentActionIndex;
-    const route = new Set(this._offQueue ? [] : begun ? routeFrom(blocks, from, (e) => this.isInnerMove(e)) : this.queueRoute(blocks));
+    const route = new Set(this._offQueue ? [] : begun ? routeFrom(blocks, from, (e) => this.isInnerMove(e)) : this.queueRoute());
     queue.forEach((action, i) => {
       if (action.completed || route.has(i)) return;
       unfit.set(i, begun && i < from ? 'skipped' : "doesn't fit");

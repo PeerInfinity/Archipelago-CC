@@ -242,10 +242,35 @@ export function leavingMoveOf(visit, isInner = () => false, from = 0) {
   return visit?.actions.find((a) => a.index >= from && a.pathEntry.type === 'regionMove' && !isInner(a.pathEntry)) ?? null;
 }
 
+/** Where each visit is, and which one each entry leads into: made once per `resolveQueueBlocks` answer. */
+const lookups = new WeakMap();
+function lookupOf(blocks) {
+  let found = lookups.get(blocks);
+  if (!found) {
+    found = { byKey: new Map(), placeOf: new Map(), ledTo: new Map() };
+    blocks.visits.forEach((v, i) => {
+      if (!found.byKey.has(v.key)) found.byKey.set(v.key, v);
+      found.placeOf.set(v, i);
+      for (const e of v.entrances) if (!found.ledTo.has(e.index)) found.ledTo.set(e.index, v);
+    });
+    lookups.set(blocks, found);
+  }
+  return found;
+}
+
+/** The place in `visit.actions`, which are in queue order, of the first one after queue index `index`. */
+function placeAfter(visit, index) {
+  let [low, high] = [0, visit.actions.length];
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (visit.actions[mid].index > index) high = mid; else low = mid + 1;
+  }
+  return low;
+}
+
 /** The visit that queue index `index` belongs to, in `resolveQueueBlocks`' answer. */
-export function visitAt({ visits, indexToBlock }, index) {
-  const key = indexToBlock.get(index)?.key;
-  return visits.find((v) => v.key === key) ?? null;
+export function visitAt(blocks, index) {
+  return lookupOf(blocks).byKey.get(blocks.indexToBlock.get(index)?.key) ?? null;
 }
 
 /**
@@ -254,15 +279,15 @@ export function visitAt({ visits, indexToBlock }, index) {
  * `{next, visit}`: a null `next` is the route's end, in `visit`.
  */
 export function stepOnRoute(blocks, index, isInner = () => false) {
-  const { visits } = blocks;
+  const { placeOf, ledTo } = lookupOf(blocks);
   let visit = visitAt(blocks, index);
-  const entry = visit?.actions.find((a) => a.index === index)?.pathEntry;
-  if (entry?.type === 'regionMove' && !isInner(entry)) visit = visits.find((v) => v.entrances.some((e) => e.index === index)) ?? null;
-  let first = visit?.actions.find((a) => a.index > index);
+  const entry = visit?.actions[placeAfter(visit, index) - 1]?.pathEntry;
+  if (entry?.type === 'regionMove' && !isInner(entry)) visit = ledTo.get(index) ?? null;
+  let first = visit?.actions[placeAfter(visit, index)];
   // Entries of another region with no move before them (an Action Nodes `act` leads there): they follow. Not a move queued
   // from where an earlier part ends (`sourceInstance`).
-  const after = visits[visits.indexOf(visit) + 1];
-  if (!first && visit && after?.entrances.length === 0 && !after.actions[0]?.pathEntry.sourceInstance) first = after.actions.find((a) => a.index > index);
+  const after = blocks.visits[placeOf.get(visit) + 1];
+  if (!first && visit && after?.entrances.length === 0 && !after.actions[0]?.pathEntry.sourceInstance) first = after.actions[placeAfter(after, index)];
   return { next: first?.index ?? null, visit };
 }
 

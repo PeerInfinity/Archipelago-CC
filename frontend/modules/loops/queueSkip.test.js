@@ -402,6 +402,21 @@ describe('what the panel greys', () => {
     expect(marks()).toEqual(['', 'skipped', 'skipped', '']);
   });
 
+  it('the route is worked out once for each change of the queue, however often it is asked for', () => {
+    queue('A', 'B', 'C');
+    let walks = 0;
+    const walk = ls._firstIndex.bind(ls);
+    ls._firstIndex = (...a) => { walks += 1; return walk(...a); };
+    marks();
+    const before = walks;
+    queue('D', 'spot!', 'A');
+    marks();
+    expect(walks - before).toBe(3);
+    drop(1);
+    expect([ls.queueRoute(), ls.queueRoute()]).toEqual([[0], [0]]); // and it is worked out again when an entry goes
+    expect(walks - before).toBe(4);
+  });
+
   it('they cost nothing, and the other rows keep their index', () => {
     queue('A', 'B', 'C', 'D');
     drop(2);
