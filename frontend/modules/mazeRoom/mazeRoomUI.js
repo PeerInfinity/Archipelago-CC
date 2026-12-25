@@ -1125,7 +1125,7 @@ export class MazeRoomUI {
         const gs = (() => { try { return getGameStateSingleton?.(); } catch { return null; } })();
         const manaAtEntry = typeof gs?.getCurrentMana === 'function' ? gs.getCurrentMana() : 0;
         const arrivalExitId = payload?.arrivedFrom?.exit_id ?? 'entrance';
-        if (this._visitRecording) this._dropVisit(); // it ended on the ROM, or with its loop
+        this._endVisit(); // one that ended on the ROM, or with its loop, is still open
         this._visitRecording = {
             regionName: payload?.region_id ?? null,
             arrivalExitId,
@@ -1175,7 +1175,7 @@ export class MazeRoomUI {
      */
     _cutVisit(why, { moved = false } = {}) {
         const rec = this._visitRecording;
-        if (!rec || !(moved || rec.romPlayed || (this._mazeQueue?.cursor ?? 0) > rec.actionsAtStart)) return;
+        if (!rec || !(moved || this._visitPlayed(rec))) return;
         rec.cut ??= why;
         this._tellCanRecord();
     }
@@ -1195,13 +1195,28 @@ export class MazeRoomUI {
         const { regionName, arrivalExitId } = rec;
         this._startVisitRecording({ region_id: regionName, arrivedFrom: { exit_id: arrivalExitId }, world: rec.world });
         this._noteVisitStart();
-        this._tellCanRecord();
+        this._tellCanRecord({ startedOver: true });
     }
 
-    /** The visit is over and not kept; `notSavedWhy` says why, when the player did something. */
-    _dropVisit() {
-        this._notSavedWhy = this._visitRecording?.cut ?? null;
+    /** Has a step of this visit been played, in either view? */
+    _visitPlayed(rec) { return !!rec.romPlayed || (this._mazeQueue?.cursor ?? 0) > rec.actionsAtStart; }
+
+    /** Every visit ends here; the one that was open, or null. */
+    _endVisit() {
+        const rec = this._visitRecording;
+        if (rec) this._endedVisit = rec;
         this._visitRecording = null;
+        return rec;
+    }
+
+    /**
+     * Why the visit that has just ended was not kept, when the player did something. Loops asks while the way out is told. An
+     * exit in the maze's own engine, or the load of the next room, has ended the visit by then; after an exit on the ROM to a
+     * region that is no maze it is still open, and has been played.
+     */
+    _whyNotSaved() {
+        const open = this._visitRecording;
+        return (open && this._visitPlayed(open) ? open : this._endedVisit)?.cut ?? null;
     }
 
     /** Rolling-minimum update for the current visit's mana tracker. */
@@ -1228,11 +1243,9 @@ export class MazeRoomUI {
      * tag (arrivalKey, ordinal) is stamped by loopState at persist time.
      */
     _finalizeVisitOnExit(departureExitId, { walked = false } = {}) {
-        const rec = this._visitRecording;
+        const rec = this._endVisit();
         // In the NES view (`canRecord`) the steps are the ROM's, and this queue has none of them.
-        if (!rec || !rec.regionName || this._nesView || rec.cut) { this._dropVisit(); return; }
-        this._notSavedWhy = null;
-        this._visitRecording = null;
+        if (!rec?.regionName || this._nesView || rec.cut) return;
 
         // The recording is the slice of the live queue this visit executed,
         // projected into the stored shape: id-less, status-less, and run-length
@@ -2419,9 +2432,9 @@ export class MazeRoomUI {
         this._tellCanRecord();
     }
 
-    /** The controller's `canRecord()` changed: who shows a button for it asks again. */
-    _tellCanRecord() {
-        if (!this._destroyed) eventBus?.publish?.('loops:canRecordChanged', { region: this.currentRegionId }, 'mazeRoom');
+    /** The controller's `canRecord()` changed: who shows a button for it asks again. `startedOver`: what was recorded so far is gone. */
+    _tellCanRecord(more = {}) {
+        if (!this._destroyed) eventBus?.publish?.('loops:canRecordChanged', { region: this.currentRegionId, ...more }, 'mazeRoom');
     }
 
     _adoptLoadedRegion(payload, { skipRender = false } = {}) {
@@ -3238,7 +3251,7 @@ export class MazeRoomUI {
                 canRecord: () => !this._nesView,
                 // optional slots: why the visit under way will not be kept, and why the one that has ended was not
                 visitCutWhy: () => this._visitRecording?.cut ?? null,
-                notSavedWhy: () => this._notSavedWhy ?? null,
+                notSavedWhy: () => this._whyNotSaved(),
                 // X1: optional slot — lets a collect-policy-driven bot
                 // find detour targets without knowing it drives a maze.
                 listUncollectedConsumables: () => this.listUncollectedConsumables(),

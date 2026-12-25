@@ -20,6 +20,8 @@ const { LoopBlockBuilder } = await import('../loops/loopBlockBuilder.js');
 const { _testOnly_clearAll } = await import('../loops/savedQueueStore.js');
 const { sharedGadgetRules } = await import('../nesRom/sharedWorld.testkit.js');
 const { closeRigs, cross, makeRig, plain, withMana } = await import('../nesMaze/loopModeRig.testkit.js');
+const { substrateRegistry } = await import('../shared/procgen/substrateRegistry.js');
+const { initResourceChannelsLibrary } = await import('../resourceChannels/resourceChannelsLibrary.js');
 const { step } = await import('./mazeRoomEngine.js');
 
 afterEach(() => { closeRigs(); _testOnly_clearAll(); });
@@ -197,6 +199,76 @@ describe('the view changes in the middle of a visit', () => {
         r.p._payRomStep({ region: 'A', x: 2, y: 2, moved: true });
         r.p._closeNesView();
         expect(r.line()).toBe(NOT('A', VIEW));
+    });
+});
+
+/** The room `gone` belongs to another substrate: the maze panel is not told that the player is there. */
+function notAMaze(r, gone) {
+    const load = r.p.applyLoadedRegion.bind(r.p);
+    r.p.applyLoadedRegion = (payload) => { if (payload.region_id !== gone) load(payload); };
+}
+describe('out of the NES view: the reason is of the visit that has just ended', () => {
+    it.each([['a maze room', null], ['a room that is no maze', 'D']])('an earlier visit was cut, this one was not; on to %s', async (_what, gone) => {
+        const r = await begin(plain, [['C', 'A'], ['A', 'B'], ['B', 'D']]);
+        notAMaze(r, gone);
+        await r.press(LONG);
+        await r.press('N');
+        await r.reset();
+        r.change('nes');
+        await r.press(LONG);
+        await r.run(3000);
+        expect([r.where(), !!r.p._nesView, r.missed]).toEqual(['B 1,2', true, LOST('A', RESET)]);
+        await r.press(LONG);
+        expect([r.gs.getCurrentRegion(), r.saved('B'), r.mode('B'), r.missed]).toEqual(['D', null, 'record', LOST('A', RESET)]);
+    });
+    it.each([['a maze room', null], ['a room that is no maze', 'Out']])('the view changed over the line of a level; on to %s', async (_what, gone) => {
+        const r = await begin(cross, LEVEL);
+        notAMaze(r, gone);
+        await r.press('S S E E E');
+        r.change('nes');
+        await r.press('E');
+        await r.run(3000);
+        const name = room(r.line());
+        await r.press('S S S W W');
+        expect([r.gs.getCurrentRegion(), r.mode('A'), r.missed]).toEqual(['Out', 'record', LOST(name, VIEW)]);
+    });
+});
+
+describe('the items the block shows for its recording start over with it', () => {
+    /** A tile at `cell` that gives another game's item, once per loop. */
+    async function withTile(cell) {
+        const r = await begin(plain, ROOM);
+        substrateRegistry.register({ id: 'other', sharing: { items: { types: ['Bolt'] } } });
+        initResourceChannelsLibrary({ eventBus: { publish: (e, d) => { eventBus.registerPublisher(e, 'test'); eventBus.publish(e, d, 'test'); } } });
+        r.p.world.consumableTiles = new Map([[cell, { substrate: 'other', type: 'Bolt' }]]);
+        return r;
+    }
+    const said = (r) => r.ls.getBlockAnnotations('A', 1);
+    it('what was got before the Reset is not in it', async () => {
+        const r = await withTile('2,1');
+        await r.press('N E');
+        await r.reset();
+        await r.press(LONG);
+        expect([r.saved('A'), said(r)]).toEqual(['E7', null]);
+    });
+    it('without a Reset the tile counts', async () => {
+        const r = await withTile('2,1');
+        await r.press(`N E S ${LONG}`);
+        expect(said(r).items).toEqual({ 'other/Bolt': { net: 1, min: 0 } });
+    });
+    it('a Reset in a room that is not being recorded leaves the recorded block alone', async () => {
+        const r = await withTile('2,1');
+        await r.press('N E S');
+        eventBus.publish('loops:canRecordChanged', { region: 'C', startedOver: true }, 'mazeRoom');
+        await r.press(LONG);
+        expect(said(r).items).toEqual({ 'other/Bolt': { net: 1, min: 0 } });
+    });
+    it('LIMIT: a tile taken before the Reset stays taken in this loop, so the block does not count it', async () => {
+        const r = await withTile('2,2');
+        await r.press('E');
+        await r.reset();
+        await r.press(LONG);
+        expect([r.saved('A'), said(r)]).toEqual(['E7', null]);
     });
 });
 

@@ -519,6 +519,10 @@ export class LoopState {
       const count = (typeof data?.count === 'number' && data.count > 0) ? data.count : 1;
       this._annotationTracker.noteItemDelta(itemKey(data?.to, data?.itemType), count);
     });
+    // The substrate records the visit from its start again (a Reset in the maze): so does what the block says of it.
+    this.eventBus.subscribe('loops:canRecordChanged', ({ region, startedOver } = {}) => {
+      if (startedOver && this._annotationTracker && this._recordingBlock?.region === this.blockNameOf(region)) this._annotationTracker = new BlockAnnotationTracker();
+    });
 
     // M5: the summary substrates' live-play time drain runs for exactly as
     // long as loop mode does. gameState is the sole writer of the flag and
