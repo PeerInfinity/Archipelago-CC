@@ -2366,7 +2366,11 @@ export class MazeRoomUI {
         if (refusal) {
             this._nesNotice = nesFallbackNotice(refusal);
             this._closeNesView();
-            if (!this._viewSync && this.world) this._resetPlayer({ spot: this._arrivalSpot() });
+            if (!this._viewSync && this.world) {
+                this._resetPlayer({ spot: this._arrivalSpot() });
+                // in a level the player can be in another region now: from there a recording of this visit would not replay
+                if (this._visitRecording?.regionName !== this.currentRegionId) this._visitRecording = null;
+            }
             this.render();
         }
         this._visualizer?.consoleBuilt?.();

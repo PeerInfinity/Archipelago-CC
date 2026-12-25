@@ -493,4 +493,80 @@ describe('Loop mode in a changed room', () => {
         expect(seen[1]).toEqual(seen[0]);
         expect(seen[0]).toEqual([[1, [], 'A 1,2'], ['D 2,2', 'D 3,2', 'D 4,2', 'D 5,2', 'D 6,2']]);
     }, 60000);
+
+    describe('a Record block, some steps on the ROM, then a refused Build ROM', () => {
+        /** A split level (A and B), and `Out`, a room the lab can change. */
+        const split = () => {
+            const rules = crossGateRules(), { Out } = rules.preset_sidecars['1'], W = 6, H = 5;
+            const at = (i) => [i % W, Math.floor(i / W)], [exit] = Out.playable_payload.exits;
+            Out.playable_payload = labRoundTrip('Out', { ...Out.playable_payload, width: W, height: H, entrance: { x: 2, y: 1 }, exits: [{ ...exit, x: 0, y: 1, side: 'W' }],
+                tiles: Array.from({ length: W * H }, (_, i) => { const [x, y] = at(i); return i !== W && (x === 0 || y === 0 || x === W - 1 || y === H - 1) ? 1 : 0; }) });
+            return rules;
+        };
+        const LOCK = (x, y, item) => ({ op: 'setSidedLock', x, y, side: 'N', item });
+        const ROOM = [() => rooms(), 'A', LOCK(2, 3, 'Gem'), [['A', 'B'], ['B', 'D']], 'B'], LEVEL = [split, 'Out', LOCK(3, 2, 'Key'), [['A', 'B'], ['B', 'Out'], ['Out', 'B']], 'Out'];
+        const FROM_OUT = [...LEVEL.slice(0, 3), [['Out', 'B'], ['B', 'Out']], 'Out', 'Out', 'W W'];
+        const start = async ([make, changed, lock, path, out, first = 'A', way = null], onRom, onJs) => {
+            const disk = new Map();
+            vi.stubGlobal('localStorage', { getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, String(v)), removeItem: (k) => disk.delete(k), key: (i) => [...disk.keys()][i] ?? null, get length() { return disk.size; } });
+            const rules = withMana(make()), R = await rig(rules, { start: first }), saved = [], real = R.ls._persistRecordingForBlock.bind(R.ls);
+            vi.spyOn(R.ls, '_persistRecordingForBlock').mockImplementation((region, n) => {
+                const rec = real(region, n);
+                if (region !== first || !way) saved.push(rec && rec.actions.map((a) => `${a.actionType} ${a.actionId} ${a.loops ?? 1}`).join(', '));
+                return rec;
+            });
+            R.ls._cachedRulesData = rules;
+            R.mode = () => R.ls.getBlockMode(R.ls.blockNameOf(way ? 'B' : 'A'), 1);
+            await R.next('js', changed);
+            lab.ops = [lock];
+            await R.p._editInLab();
+            await R.next('nes', first);
+            R.queue(path, 'record');
+            await R.run(400);
+            if (way) await keys(R, way);
+            await R.run(400);
+            const cameIn = R.where();
+            await keys(R, onRom);
+            const region = R.gs.getCurrentRegion();
+            expect(lab.close().changed).toBe(true);
+            await R.p._nesView.buildRom();
+            await R.run(400);
+            expect([R.p._nesView, R.p._nesNotice, R.p.getPlaybackController().canRecord()]).toEqual([null, notice(`: room ${changed} uses obstacle:event_local`), true]);
+            R.view = 'js';
+            const back = R.where();
+            await keys(R, onJs);
+            await R.run(400);
+            expect(R.gs.getCurrentRegion()).toBe(out);
+            /** A new loop, by itself. */
+            R.loop = async (ms) => { R.ls.restartFromStart({ autoStart: true }); await R.run(ms); };
+            return { R, saved, cameIn, region, back };
+        };
+        it.each([
+            ['a room of its own', ROOM, 'S E E', 'N E S E E E E E E', 'move N 1, move E 1, move S 1, move E 6', 'A'],
+            ['a level, before the line', LEVEL, 'S S', 'S S S E E E E', 'move S 3, move E 3, cross E 1', 'A'],
+            ['a level, over the line and back', LEVEL, 'S E E E E W W', 'S S S E E E E', 'move S 3, move E 3, cross E 1', 'A'],
+            ['a level, in by another exit', FROM_OUT, 'E N', 'E W', 'move E 1, move W 1', 'B'],
+            ['a level, in by another exit, over the line and back', FROM_OUT, 'N W E', 'E W', 'move E 1, move W 1', 'B'],
+        ])('%s: the steps made in the JS view are kept, no others, and the next loop plays them', async (_n, world, onRom, onJs, kept, region) => {
+            const r = await start(world, onRom, onJs), { R } = r;
+            expect([r.region, r.back, r.saved, R.mode()]).toEqual([region, r.cameIn, [kept], 'playback']);
+            await R.loop(1000);
+            if (world[6]) await keys(R, world[6]); // `Out`, before the level, is played by hand
+            await R.run(8000);
+            const last = R.log.filter((l) => l.startsWith('MOVE')).at(-1);
+            expect([R.gs.getCurrentRegion(), last, R.p.message.includes('stopped'), R.errors]).toEqual([world[4], world === ROOM ? 'MOVE A>B' : 'MOVE B>Out', false, []]);
+            expect(R.log.findLastIndex((l) => l.startsWith('NEW LOOP'))).toBeLessThan(R.log.lastIndexOf(last));
+        }, 60000);
+        it('a level, over the line: the player goes on in another region than the visit began in, so nothing is kept; the next loop is recorded, and the one after plays it', async () => {
+            const r = await start(LEVEL, 'S E E E E', 'S S S W W'), { R } = r;
+            expect([r.region, r.cameIn, r.back, r.saved, R.mode()]).toEqual(['B', 'A 1,1', 'B 7,1', [null], 'record']);
+            await R.loop(1000);
+            expect(R.where()).toBe('A 1,1');
+            await keys(R, 'S S S E E E E');
+            await R.run(400);
+            expect([r.saved[1], R.mode()]).toEqual(['move S 3, move E 3, cross E 1', 'playback']);
+            await R.loop(9000);
+            expect([R.gs.getCurrentRegion(), R.errors]).toEqual(['Out', []]);
+        }, 60000);
+    });
 });
