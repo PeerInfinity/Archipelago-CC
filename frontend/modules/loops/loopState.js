@@ -2056,7 +2056,9 @@ export class LoopState {
     const shape = this._captureShapeFor(this._lookupSubstrateId(region));
     if (shape === 'fine') {
       const rec = this._persistRecordingForBlock(region, instance);
+      const why = rec ? null : this._controllerOf(region)?.notSavedWhy?.();
       if (rec) this._applyCoarseReplacement(region, instance, rec);
+      if (why) this.eventBus?.publish?.('loops:recordingNotSaved', { region, instance, why });
     } else {
       // COARSE and SUMMARY share the interior rewrite — the block's queued
       // interior becomes what the player actually did (ruling 6: queue
@@ -2890,21 +2892,26 @@ export class LoopState {
     });
   }
 
+  _controllerOf(region) { return this._entryFor(region)?.getPlaybackController?.() ?? null; }
+
   /** Can the substrate of `region` record now? The maze can't in its NES view; one whose controller has no `canRecord()` always can. */
   _canRecordNow(region) {
-    return this._entryFor(region)?.getPlaybackController?.()?.canRecord?.() !== false;
+    return this._controllerOf(region)?.canRecord?.() !== false;
   }
 
   /** Why the substrate of `region` can't record now, in its own words; null when it gives none. */
-  cannotRecordWhy(region) { return this._loopSupportFor(region)?.cannotRecordWhy ?? null; }
+  cannotRecordWhy(region) {
+    return (this._canRecordNow(region) ? this._controllerOf(region)?.visitCutWhy?.() : this._loopSupportFor(region)?.cannotRecordWhy) ?? null;
+  }
 
   /**
    * How the player plays the waiting block by hand: 'record' (it is being recorded), 'unrecorded' (its mode is Record, and
-   * the substrate can't record now) or 'manual'; null while a recording plays, or none waits.
+   * the substrate can't record now or will not keep this visit) or 'manual'; null while a recording plays, or none waits.
    */
   handPlay() {
     if (!this._manualActionEntered || !this._manualRegionName || this._queuePausedUntilReset || this._runningReplay) return null;
-    if (this._recordingBlock?.region === this._manualRegionName) return this._canRecordNow(this._manualRegionName) ? 'record' : 'unrecorded';
+    const region = this._manualRegionName;
+    if (this._recordingBlock?.region === region) return this._canRecordNow(region) && !this._controllerOf(region)?.visitCutWhy?.() ? 'record' : 'unrecorded';
     const block = this._blockForCurrentAction();
     const mode = block && this.getBlockMode(block.region, block.instance);
     return mode === 'playback' && !this._regionSupportsManual(this._manualRegionName) ? null : 'manual';

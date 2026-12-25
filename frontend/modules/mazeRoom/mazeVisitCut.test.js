@@ -1,0 +1,250 @@
+/**
+ * What becomes of the recording of a visit when the player presses Reset or the view changes in the middle of it
+ * (⚖ the maintainer 2026-12-25, 7437262a: 1 A "the recording ends", 2 A "Reset starts it over, both views"; the sentences: 8dd47418).
+ *
+ * Real: the Loops queue, the store of the recordings, the maze panel, the NES view with its ROM, the Loops panel's lines
+ * (`loopModeRig.testkit.js`). A recording counts only when the next loop plays it to the exit.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const held = vi.hoisted(() => ({ ls: null }));
+vi.mock('../loops/loopStateSingleton.js', () => ({ default: new Proxy({}, {
+    get: (_t, k) => { const v = held.ls?.[k]; return typeof v === 'function' ? v.bind(held.ls) : v; },
+    set: (_t, k, v) => { held.ls[k] = v; return true; },
+}) }));
+
+const { default: eventBus } = await import('../../app/core/eventBus.js');
+const { default: settingsManager } = await import('../../app/core/settingsManager.js');
+const { LoopUI } = await import('../loops/loopUI.js');
+const { LoopBlockBuilder } = await import('../loops/loopBlockBuilder.js');
+const { _testOnly_clearAll } = await import('../loops/savedQueueStore.js');
+const { sharedGadgetRules } = await import('../nesRom/sharedWorld.testkit.js');
+const { closeRigs, cross, makeRig, plain, withMana } = await import('../nesMaze/loopModeRig.testkit.js');
+const { step } = await import('./mazeRoomEngine.js');
+
+afterEach(() => { closeRigs(); _testOnly_clearAll(); });
+
+const element = () => ({ style: { display: 'none' }, textContent: '', querySelector: () => null, addEventListener() {} });
+const short = (rec) => rec && rec.actions.map((a) => `${a.actionType === 'cross' ? 'cross ' : ''}${a.actionId ?? '.'}${a.loops > 1 ? a.loops : ''}${a.params?.refused ? '!' : ''}`).join(' ');
+
+/** The queue `path`, its blocks on `mode`, played by hand in `view` from its first room. */
+async function begin(rules, path, { view = 'js', mode = 'record', start = path[0][0] } = {}) {
+    const r = await makeRig(rules, { view, start });
+    held.ls = r.ls;
+    r.ls._cachedRulesData = { regions: { 1: {} }, seed: 'visit-cut' };
+    const els = { '#loop-state-banner': element(), '#loop-feedback-banner': element() };
+    const bus = { publish() {}, subscribe: (e, h) => { eventBus.subscribe(e, h, 'test'); return () => eventBus.unsubscribe(e, h, 'test'); }, unsubscribe: (e, h) => eventBus.unsubscribe(e, h, 'test') };
+    const ui = Object.create(LoopUI.prototype);
+    Object.assign(ui, { eventBus: bus, _applyPoolName() {}, getActionQueue: () => r.ls.getActionQueue(), loopRenderer: { renderLoopPanel() {} },
+        rootElement: { children: [], querySelector: (s) => els[s] ?? null, querySelectorAll: () => [] } });
+    ui.loopBlockBuilder = new LoopBlockBuilder(ui);
+    ui.attachInternalListeners();
+    const missed = [];
+    bus.subscribe('loops:recordingNotSaved', () => missed.push(els['#loop-feedback-banner'].textContent));
+    await r.enter(start);
+    r.queue(path, mode);
+    await r.run(400);
+    const block = (region) => r.ls.blockNameOf(region);
+    return Object.assign(r, {
+        missed,
+        press: async (keys) => { for (const k of keys.split(' ')) await r.key(k); await r.run(600); },
+        reset: async () => { r.p._onResetPlayerClick(); await r.run(300); },
+        change: (to) => settingsManager.getSetting.mockImplementation(async (key, fallback) => (/view/i.test(key) ? to : fallback)),
+        /** The Loops panel's line, up to the way out it names. */
+        line: () => (els['#loop-state-banner'].style.display === 'block' ? els['#loop-state-banner'].textContent.split(';')[0] : null),
+        saved: (region) => short(r.ls._lookupBoundRecording(block(region), 1)) ?? null,
+        mode: (region) => r.ls.getBlockMode(block(region), 1),
+        /** The next loop, with nobody at the keys. */
+        again: async () => {
+            r.setMana(1e6);
+            r.ls.restartFromStart({ autoStart: true });
+            await r.run(9000);
+            return r.gs.getCurrentRegion();
+        },
+    });
+}
+/** The room or level the line names. */
+const room = (line) => line.replace(/^(Not recording|Recording) /, '').split(/:| — /)[0];
+const RECORDING = (room) => `Recording ${room} — play it by hand`;
+const NOT = (room, why) => `Not recording ${room}: ${why} — play it by hand`;
+const LOST = (room, why) => [`Recording of ${room} not saved: ${why}.`];
+const NES = "the NES view can't record yet", VIEW = 'you changed the view', RESET = 'you pressed Reset';
+const LEVEL = [['A', 'B'], ['B', 'Out']];
+const ROOM = [['A', 'B']];
+const LONG = 'E E E E E E E';
+
+describe('Reset Player where the visit began: recorded from there', () => {
+    it('without a Reset: the whole visit', async () => {
+        const r = await begin(plain, ROOM);
+        expect(r.line()).toBe(RECORDING('A'));
+        await r.press(`N S ${LONG}`);
+        expect([r.saved('A'), r.mode('A'), r.missed, await r.again()]).toEqual(['N S E7', 'playback', [], 'B']);
+    });
+    it.each([
+        ['the button', (r) => r.reset()],
+        ['the reset of the Playback bar', async (r) => { r.p._onPlaybackResetClick(); await r.run(300); }],
+    ])('%s: only what comes after it, and it replays', async (_how, reset) => {
+        const r = await begin(plain, ROOM);
+        await r.press('N E E');
+        await reset(r);
+        expect([r.where(), r.line()]).toEqual(['A 1,2', RECORDING('A')]);
+        const mana = r.gs.getCurrentMana();
+        await r.press(LONG);
+        const rec = r.ls._lookupBoundRecording('A', 1);
+        expect([short(rec), rec.manaAtEntry, rec.itemsPickedUp, r.mode('A'), r.missed]).toEqual(['E7', mana, [], 'playback', []]);
+        expect(await r.again()).toBe('B');
+    });
+    it('twice, and once before the first step', async () => {
+        const r = await begin(plain, ROOM);
+        await r.reset();
+        await r.press('S E');
+        await r.reset();
+        await r.press('N');
+        await r.reset();
+        await r.press(LONG);
+        expect([r.saved('A'), await r.again()]).toEqual(['E7', 'B']);
+    });
+    it('a level: over its line and back, then Reset', async () => {
+        const r = await begin(cross, LEVEL);
+        await r.press('S S E E E E W W');
+        await r.reset();
+        expect([r.where(), r.line()]).toEqual(['A 1,1', RECORDING(room(r.line()))]);
+        await r.press('S S S E E E E');
+        expect([r.gs.getCurrentRegion(), r.mode('A'), r.missed]).toEqual(['Out', 'playback', []]);
+        expect(await r.again()).toBe('Out');
+    });
+});
+
+describe('Reset Player anywhere else: nothing of the visit is kept, and the panel says so', () => {
+    const BY_C = [['C', 'A'], ['A', 'B']];
+    it.each([['after some steps', 'N'], ['before the first step', null]])('a room entered by another exit, %s', async (_when, keys) => {
+        const r = await begin(plain, BY_C);
+        await r.press(LONG);
+        const arrival = r.where();
+        expect([r.line(), arrival === 'A 1,2']).toEqual([RECORDING('A'), false]);
+        if (keys) await r.press(keys);
+        await r.reset();
+        expect([r.where(), r.line()]).toEqual(['A 1,2', NOT('A', RESET)]);
+        await r.press('N S');
+        expect(r.line()).toBe(NOT('A', RESET));
+        await r.press(LONG);
+        expect([r.gs.getCurrentRegion(), r.saved('A'), r.mode('A'), r.missed]).toEqual(['B', null, 'record', LOST('A', RESET)]);
+    });
+    it('another part of a level', async () => {
+        const r = await begin(cross, LEVEL);
+        await r.press('S S E E E E');
+        expect(r.where()).toMatch(/^B /);
+        await r.reset();
+        expect(r.line()).toMatch(/^Not recording .*: you pressed Reset — play it by hand$/);
+        expect([r.saved('A'), r.mode('A')]).toEqual([null, 'record']);
+    });
+    it('an earlier visit that nobody recorded is not saved in its place', async () => {
+        const r = await begin(plain, BY_C);
+        r.ls.setBlockMode('C', 1, 'manual');
+        r.ls.restartFromStart({ autoStart: true });
+        await r.run(400);
+        await r.press(LONG);
+        await r.reset();
+        await r.press(LONG);
+        expect([r.gs.getCurrentRegion(), r.saved('A'), r.mode('A')]).toEqual(['B', null, 'record']);
+    });
+});
+
+describe('the view changes in the middle of a visit', () => {
+    /** To the cell before the line, then the view is set to `to`, over the line, and out of the level. */
+    async function overTheLine(from, to) {
+        const r = await begin(cross, LEVEL, { view: from });
+        await r.press('S S E E E');
+        const before = r.line();
+        r.change(to);
+        await r.press('E');
+        await r.run(3000);
+        expect([r.where(), !!r.p._nesView]).toEqual([to === 'nes' ? 'B 7,1' : 'B 1,1', to === 'nes']);
+        return { r, before, after: r.line() };
+    }
+    it.each([['NES to JS', 'nes', 'js', NES, VIEW], ['JS to NES', 'js', 'nes', null, NES]])('%s over the line of a level: nothing saved, the block stays on Record', async (_what, from, to, was, is) => {
+        const { r, before, after } = await overTheLine(from, to);
+        const name = room(after);
+        expect([before, after]).toEqual([was ? NOT(name, was) : RECORDING(name), NOT(name, is)]);
+        await r.press(to === 'nes' ? 'S S S W W' : [...wayTo(r.p, '5,4')].join(' '));
+        expect(r.gs.getCurrentRegion()).toBe('Out');
+        expect([r.saved('A'), r.mode('A'), r.missed]).toEqual([null, 'record', LOST(name, VIEW)]);
+        r.change('js');
+        expect(await r.again()).toBe('A'); // it waits for the player
+    });
+    it('back to where the visit began, and Reset: recorded from there', async () => {
+        const { r } = await overTheLine('nes', 'js');
+        await r.press('S');
+        await r.reset();
+        expect([r.where(), r.line()]).toEqual(['A 1,1', RECORDING(room(r.line()))]);
+        await r.press('S S S E E E E');
+        expect([r.gs.getCurrentRegion(), r.mode('A'), r.missed]).toEqual(['Out', 'playback', []]);
+        expect(await r.again()).toBe('Out');
+    });
+    it('at the load of the next room: that visit is whole, and recorded', async () => {
+        const r = await begin(plain, [['A', 'B'], ['B', 'D']], { view: 'nes' });
+        expect(r.line()).toBe(NOT('A', NES));
+        await r.press('E');
+        r.change('js');
+        await r.press('E E E E E E');
+        await r.run(2000);
+        expect([r.gs.getCurrentRegion(), !!r.p._nesView, r.line()]).toEqual(['B', false, RECORDING('B')]);
+        await r.press(LONG);
+        expect([r.gs.getCurrentRegion(), r.saved('A'), r.saved('B') !== null, r.mode('B'), r.missed]).toEqual(['D', null, true, 'playback', []]);
+    });
+    it('a step the ROM makes in the next room before its view closes: that visit is not whole', async () => {
+        const r = await begin(plain, [['A', 'B'], ['B', 'D']], { view: 'nes' });
+        r.p._payRomStep({ region: 'A', x: 2, y: 2, moved: true });
+        r.p._closeNesView();
+        expect(r.line()).toBe(NOT('A', VIEW));
+    });
+});
+
+/** The way to `cell` by the maze's own engine, breadth first over moves. */
+function wayTo(p, cell) {
+    const ev = p._currentRuleEvaluator(), opts = ev ? { evaluateRule: ev } : undefined, inv = p.externalInventory ?? undefined;
+    const key = (s) => JSON.stringify([s.player_pos, s.facing, [...(s.block_positions ?? [])], [...(s.broken ?? [])], [...(s.latched ?? [])]]);
+    const seen = new Set([key(p.state)]), todo = [[p.state, '']];
+    for (let i = 0; i < todo.length && i < 20000; i++) {
+        for (const d of 'NESW') {
+            const next = step(p.world, todo[i][0], d, inv, opts);
+            if (!next) continue;
+            const path = `${todo[i][1]}${d}`;
+            if (`${next.player_pos.x},${next.player_pos.y}` === cell) return path;
+            if (!seen.has(key(next))) { seen.add(key(next)); todo.push([next, path]); }
+        }
+    }
+    return null;
+}
+const random = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return ((s ^ (s >>> 13)) >>> 0) / 2 ** 32; };
+const gadget = withMana(sharedGadgetRules());
+describe.each([['rooms', plain, ['A', 'B']], ['a level', cross, ['A', 'Out']], ['a level with gadgets', gadget, null]])('random keys, Reset, random keys, a way out: %s', (_what, rules, ends) => {
+    it.each([1, 2, 3, 4, 5, 6])('seed %i: the next loop gets to the same place', async (seed) => {
+        const all = rules.regions['1'], start = ends?.[0] ?? Object.keys(rules.preset_sidecars['1'])[0];
+        const out = Object.keys(rules.preset_sidecars['1']).flatMap((from) => (all[from].exits ?? []).map((e) => [from, e.connected_region, e.name]));
+        const probe = await makeRig(rules, { start });
+        await probe.enter(start);
+        const { world } = probe.p, own = new Set(world.sharedWorld?.regions ?? [start]);
+        const exit = [...world.exits.values()].find((e) => e.targetRegion && !own.has(e.targetRegion) && (!ends || e.targetRegion === ends[1]));
+        probe.close();
+        const [from] = out.find(([f, to, name]) => own.has(f) && to === exit.targetRegion && name === (exit.exitName ?? exit.exit_id)) ?? [start];
+        const r = await begin(rules, [[exit.sourceRegion ?? from, exit.targetRegion, exit.exitName ?? exit.exit_id]], { start });
+        const next = random(seed), doors = new Set([...world.exits.values()].map((e) => `${e.x},${e.y}`));
+        const some = async (n) => {
+            for (let i = 0; i < n; i++) {
+                const d = 'NESW'[Math.floor(next() * 4)], { x, y } = r.p.state.player_pos;
+                if (!doors.has(`${x + { E: 1, W: -1 }[d] || x},${y + { S: 1, N: -1 }[d] || y}`)) await r.key(next() < 0.9 ? d : '.');
+            }
+        };
+        const begun = r.p.state.player_pos;
+        for (let i = 0; i < 8 && r.p.currentRegionId === start; i++) await some(1);
+        while (r.p.currentRegionId !== start) { const back = wayTo(r.p, `${begun.x},${begun.y}`); expect(back).not.toBeNull(); await r.press([...back].join(' ')); }
+        await r.reset();
+        await some(4);
+        const path = wayTo(r.p, `${exit.x},${exit.y}`);
+        expect(path).not.toBeNull();
+        await r.press([...path].join(' '));
+        expect([r.gs.getCurrentRegion(), r.mode(start), r.missed]).toEqual([exit.targetRegion, 'playback', []]);
+        expect(await r.again()).toBe(exit.targetRegion);
+    });
+});
