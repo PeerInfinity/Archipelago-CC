@@ -4514,7 +4514,6 @@ export function main() {
         const show = setRoomSess !== null && !heldWorld && !heldFromEdit;
         box.hidden = !show;
         if (!show) {
-            handTool.armed = false; // ⛔ a tool nobody sees never takes a click
             box.textContent = '';
             handTool.key = null;
             return;

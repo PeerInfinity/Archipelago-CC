@@ -1746,6 +1746,12 @@
             "_comment": "lab-hand-rule-landing (⚖ the maintainer 2026-12-22, 70d9b1cb). The hosted maze lab on the row's own library database (asserted absent). Two pasted rooms, a corridor and a 2x3 one with two edge exits; by the lab's own clicks in the second: a trap that pulls you in with one tile taken out, a hand rule set to always open, Full check: Verified, saved. CONNECT room 0 to it: the list says Looser than the room from a fresh check, and REPORT carries hand_rule_looser. DISCONNECT: Verified again, the saved result. At base the list still said Verified after CONNECT. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-hand-rule-not-after-edit",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-close-once (⚖ the maintainer 2026-12-25). The hosted maze lab on the row's own library database (asserted absent). A Lab set's room with an always-armed arrow trap, the Hand rule tool armed; the same room from an Edit button: no tool, a click on the trap makes no hand rule, also after CLOSE and opening it again on the page; the Lab set loaded again: the tool is back and works. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-gate-in-the-way",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1804,6 +1810,12 @@
             "enabled": true,
             "category": "Lab sets: maze",
             "_comment": "lab-erased-stays-erased (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). A block and a one-sided lock are placed, CLOSE; the only block is erased and a wall put in its place, CLOSE; the only lock is erased and the wall taken away, CLOSE. After each the room played is as it was left. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-two-blocks-close",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-close-once (⚖ the maintainer 2026-12-25). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). Two blocks are placed, CLOSE; one is erased and a wall put in its place, CLOSE. After each the room played is as it was left and the panel's rules are those of a new search. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-pull-tool",

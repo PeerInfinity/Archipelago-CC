@@ -505,7 +505,7 @@ registerTest({
 
 // ⛓ lab-close-once (⚖ the maintainer 2026-12-25) — THE TOOL IS NOT THERE AFTER AN EDIT BUTTON: a one-room Lab set, open with the tool armed, is
 // followed by the same room from an Edit button. ⛔ MUTANTS: `heldFromEdit` never set → "is gone" reds; set back at CLOSE → "opened again"
-// reds; never set back → "is there again" reds; the tool hidden and still armed → "takes no click" reds.
+// reds; never set back → "is there again" reds; `resetHandTool` not called when a room ends or opens → "takes no click" reds.
 const EDIT_ROW_ID = 'maze-lab-hand-rule-not-after-edit';
 const TRAP_ROOM = (() => {
   const { hand_rules: _rules, ...room } = structuredClone(FIXTURES.trap_false_verified.payload);
