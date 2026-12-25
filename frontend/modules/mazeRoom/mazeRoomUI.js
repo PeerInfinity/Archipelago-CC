@@ -333,6 +333,9 @@ export class MazeRoomUI {
         // whole recording, or several, can be over before the snapshot comes that says a check is taken.
         this._instantTold = new Set();
         this._inInstant = false;
+        // The checks paid for in Loop mode that Archipelago has not answered yet: the next step onto one costs an ordinary step
+        // (`_payStep`; ⚖ the maintainer 2026-12-25, 4cbeface). Only the price goes by it: such a check is still open, and told again.
+        this._paidChecks = new Set();
         // AP-canonical region name for the currently-loaded region.
         // Set in playback mode; null with no loaded region. Used as
         // sourceRegion / regionName when publishing dispatcher events.
@@ -636,7 +639,10 @@ export class MazeRoomUI {
         // build the panel before maze/index.js's initialize() has run,
         // so the per-module wrapper isn't set up yet.
         const handler = (data) => {
-            for (const name of checkedLocationsFromSnapshot(data?.snapshot)) this._instantTold.delete(name);
+            for (const name of checkedLocationsFromSnapshot(data?.snapshot)) {
+                this._instantTold.delete(name);
+                this._paidChecks.delete(name);
+            }
             // Only the playback flow cares about the snapshot's inventory;
             // a world set without one keeps using state.inventory directly.
             if (this.externalInventory === null) return;
@@ -647,9 +653,15 @@ export class MazeRoomUI {
             this.render();
         };
         eventBus.subscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
-        const onClose = () => this._visualizer?.settleAllChecks?.();
+        const onClose = () => {
+            this._paidChecks.clear();
+            this._visualizer?.settleAllChecks?.();
+        };
         eventBus.subscribe('connection:close', onClose, 'mazeRoom');
-        const onRejected = (data) => { this._instantTold.delete(data?.locationName); };
+        const onRejected = (data) => {
+            this._instantTold.delete(data?.locationName);
+            this._paidChecks.delete(data?.locationName);
+        };
         eventBus.subscribe('stateManager:locationCheckRejected', onRejected, 'mazeRoom');
         this._unsubSnapshot = () => {
             eventBus.unsubscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
@@ -733,6 +745,7 @@ export class MazeRoomUI {
             this._lastConsumableResetCount = Number.isFinite(count) ? count : null;
             this._visualizer?.resetCollectedConsumables?.();
             this._instantTold.clear();
+            this._paidChecks.clear();
             this._itemUnderWay.forget();
             this._lastVisualizerTurn = 0;
             this._directExploreActive = false;
@@ -1092,6 +1105,7 @@ export class MazeRoomUI {
             this._botLeg = null;
             this._visualizer?.forgetChecks(); // another world's
             this._instantTold.clear();
+            this._paidChecks.clear();
             this._itemUnderWay.forget();
             this._labText = ''; // changes from the lab went with the old world
             if (this._nesView) this._endWalkUnderWay(); // its console is closed, and only the player or a region load starts another
@@ -1992,12 +2006,17 @@ export class MazeRoomUI {
 
     /**
      * Pay one step or turn of this room (`mazeStepCharge.js`), if the room charges now. Both sides pay here: the panel's own
-     * steps before they are told, the walker's in its `onStep`.
+     * steps before they are told, the walker's in its `onStep`. In Loop mode a check is paid once: until it is answered, the next
+     * step onto it costs an ordinary step.
      * @returns {boolean} whether a new loop began: the rest of the step is not told
      */
     _payStep({ world = this.world, region = this.currentRegionId, check = null } = {}) {
         if (!this._shouldDeductMazeMana()) return false;
-        return chargeStep({ world, region, check, endLoop: () => this._fireLoopReset() }).newLoop;
+        const once = check !== null && this._loopModeOn();
+        const price = once && this._paidChecks.has(check) ? null : check;
+        const { newLoop } = chargeStep({ world, region, check: price, endLoop: () => this._fireLoopReset() });
+        if (once && !newLoop) this._paidChecks.add(check);
+        return newLoop;
     }
 
     /**
