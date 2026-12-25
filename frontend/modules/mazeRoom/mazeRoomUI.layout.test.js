@@ -30,6 +30,7 @@
  *  S3c the load no longer removes `mazeRoom_params`        → the load row red (1).
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { ItemUnderWay } from './mazeReplayWait.js';
 
 const bus = vi.hoisted(() => ({
     published: [],
@@ -97,6 +98,7 @@ function panel({ message = '', seedling = false } = {}) {
     ui._labText = '';
     ui.seedlingArtEnabled = true;
     ui.message = message;
+    ui._itemUnderWay = new ItemUnderWay();
     ui.world = { width: 3, height: 2, actionLib: null };
     ui.state = { player_pos: { x: 0, y: 0 } };
     ui._chestNames = new Set();

@@ -120,7 +120,7 @@ function setUp() {
     panel.state = createState(world);
     panel.externalInventory = new Map();
     panel.currentRegionId = 'A';
-    panel._obstacleEvents = { collect: () => {} };
+    panel._obstacleEvents = { collect: () => [] };
     panel._viewSetting = 'js';
     moves = [];
     // every syncView call, to tell one run from two

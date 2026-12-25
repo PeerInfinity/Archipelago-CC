@@ -30,7 +30,7 @@ A Bot block whose solver cannot engage (no solver, controller not mounted, or th
 
 ### Instant
 
-**Instant** is a per-block toggle, not a mode. A Playback or Bot block whose substrate declares `loopSupport.instant` drains its replay in one frame instead of animating per tick, and suppresses panel focus-stealing meanwhile. The generic timer path honors it too.
+**Instant** is a per-block toggle, not a mode. A Playback or Bot block whose substrate declares `loopSupport.instant` drains its replay in one frame instead of animating per tick (the maze waits where a recorded step needs an item it has just taken), and suppresses panel focus-stealing meanwhile. The generic timer path honors it too.
 
 For a Bot block the checkbox appears only where the solver honors it (`loopState.regionBotHonorsInstant`: `instant`, the `walkTo` solver and a fine capture shape), which is jta and omsi. For summary blocks it is hidden: their Playback is always instant. The text adventure's Bot has nothing to skip, because each action lands in one step (`loopSupport.botActsAtOnce`).
 
