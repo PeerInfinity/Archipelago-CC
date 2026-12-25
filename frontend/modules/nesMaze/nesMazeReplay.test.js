@@ -550,14 +550,14 @@ describe('Instant, in pieces', () => {
         expect(r.p.message).toMatch(new RegExp(`^Replay stopped at action 8 \\(move [EW]\\): ${RESET}$`));
         expect([r.hand(), r.gs.getCurrentRegion()]).toEqual(['manual', 'A']);
     });
-    it('a new loop between two pieces starts it over', async () => {
+    it('a new loop between pieces starts it over', async () => {
         const r = await midway();
         r.log.length = 0;
         r.ls.restartFromStart({ autoStart: true });
         await r.run(3000);
         expect([r.gs.getCurrentRegion(), r.log.filter((l) => l.startsWith('PAY')).length]).toEqual(['B', LONG.split(' ').length]);
     });
-    it('no step begins after the 25 ms of its piece', async () => {
+    it('no step begins after the time of its piece', async () => {
         const r = await recorded(plain, ROOM, LONG);
         let t = 0, piece = -1;
         const steps = [];
