@@ -10,6 +10,7 @@
  *                     the pause menu does: the room can be read, and the next press closes it first
  *   readRoom()        { region, state, inventory }: the maze engine's state (`createState`'s fields) of the room, or null while
  *                     it is not settled. ⛔ Read it before a walk is planned: the player may have played on by hand
+ *   look()            the same as the console has it now, settled or not (null with no room): to compare, not to plan from
  *   press(input, fn)  one input of the maze engine; `fn({ how, answers })` when the ROM is ready again:
  *                       'taken'    the ROM made the step (a wait, a turn and a use too)
  *                       'refused'  the ROM refused it: nothing changed, but a bump turns the player, as in the maze engine
@@ -84,9 +85,10 @@ export function createNesMazeDrive(s, { built, layout }) {
     /** The room can be read now, and no press is under way. */
     d.canRead = () => !flight && settled();
 
-    d.readRoom = () => {
-        if (!settled()) return null;
+    d.readRoom = () => (settled() ? d.look() : null);
+    d.look = () => {
         const region = s.region(), world = worldOf(region), room = roomNow();
+        if (unreadable || !world || !room) return null;
         const keyOf = (c) => posKey(c % room.width, Math.floor(c / room.width));
         const state = createState(world);
         state.player_pos = { x: mb(MB.player_x), y: mb(MB.player_y) };

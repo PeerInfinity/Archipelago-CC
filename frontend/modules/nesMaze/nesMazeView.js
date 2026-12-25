@@ -81,10 +81,12 @@ export class NesMazeView {
      *   getResetPlace?: () => ({ region: string, x: number, y: number }|null), ownKeys?: boolean,
      *   onCollected?: (name: string) => void, onBuilt?: () => void, isWalked?: () => boolean,
      *   withChanges?: (rules: object, player: string) => object,
-     *   payStep?: (step: object) => { newLoop: boolean, fromLoop: boolean, lost?: boolean }, mayCross?: (move: object) => boolean }} opts   S21: an obstacle's event was collected; a build ended;
+     *   payStep?: (step: object) => { newLoop: boolean, fromLoop: boolean, lost?: boolean }, mayCross?: (move: object) => boolean, recorder?: object }} opts   S21: an obstacle's event was collected; a build ended;
      *   somebody walks for the player now, so Build ROM is off (`showBuildButton` after a change). S24: `payStep`, `mayCross`: the
      *   session's (`nesMazeSession.js`), answered by the host. `withChanges(rules, player)`: the rules to build from, a copy of
-     *   the loaded ones with the rooms changed in the maze lab, or the same object when there are none
+     *   the loaded ones with the rooms changed in the maze lab, or the same object when there are none. `recorder`: the list of the player's steps: the session's `noteInput`, `noteAnswer`,
+     *   `startedOver` and `stateLoaded`; `check(name)`, a check was made; `leave(move)`, before an exit's move is told; `rebuilt(at)`,
+     *   the player's place in a new ROM, or null
      */
     constructor(opts = {}) {
         if (typeof opts.getDispatcher !== 'function') throw new Error('NesMazeView: needs getDispatcher()');
@@ -97,6 +99,7 @@ export class NesMazeView {
         this.isWalked = opts.isWalked ?? (() => false);
         this.payStep = opts.payStep ?? null;
         this.mayCross = opts.mayCross ?? null;
+        this.recorder = opts.recorder ?? null;
         this.withChanges = opts.withChanges ?? ((rules) => rules);
         this.changedRoom = null; // the room changed last since the rules of this ROM were taken
         this.lastRefusal = null;
@@ -229,7 +232,12 @@ export class NesMazeView {
             remembered: (place) => mazeObstacleMemory.has(place),
             payStep: (step) => this.payStep?.(step),
             mayCross: (move) => this.mayCross?.(move) ?? true,
+            noteInput: (step) => this.recorder?.noteInput(step),
+            noteAnswer: (answer) => this.recorder?.noteAnswer(answer),
+            startedOver: () => this.recorder?.startedOver(),
+            stateLoaded: (how) => this.recorder?.stateLoaded(how),
             checkLocation: ({ locationName, regionName }, { fromLoop = false } = {}) => {
+                this.recorder?.check(locationName);
                 if ((askWalk(this, 'check', { locationName, regionName }) ?? false) !== false) return;
                 dispatcher?.publish?.('system:locationCheck', { locationName, regionName, ...(fromLoop ? { fromLoop: true } : {}) }, { initialTarget: 'bottom' });
             },
@@ -243,6 +251,7 @@ export class NesMazeView {
                 return typeof gate !== 'function' || gate({ kind: 'move', regionName: move.sourceRegion, data: { ...move } }) !== false;
             },
             moveRegion: (move, { crossing = false } = {}) => {
+                if (!crossing) this.recorder?.leave(move); // Loops takes the recording while the move is told
                 if ((askWalk(this, 'move', { ...move, crossing }) ?? false) === false) dispatcher?.publish?.('user:regionMove', { ...move }, { initialTarget: 'bottom' });
                 // the dispatcher chain runs synchronously: the app's answer is where it has the player now
                 return getGameStateSingleton()?.getCurrentRegion?.() ?? null;
@@ -362,6 +371,7 @@ export class NesMazeView {
             // S19 (⚖ the maintainer 2026-12-21 5dddbe40): in the player's room; a tape's presses start at the world's start
             const at = grantMode === 'live' ? this._startPlace() : null;
             if (at) this.session.follow(at);
+            this.recorder?.rebuilt(at);
             this._setDownload(rom);
             this._say(`Built ${rom.fileName} (${rom.built.manifest.game}, rom_id ${rom.built.manifest.rom_id}).${rom.changed ? ` ${HAS_CHANGES_TEXT}` : ''}`);
             if (autoplay) this.start();

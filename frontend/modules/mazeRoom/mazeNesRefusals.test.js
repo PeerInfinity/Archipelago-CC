@@ -955,23 +955,21 @@ describe('a recorded walk (a Playback block)', () => {
         expect([p._replayDriver, onStopped.mock.calls.length]).toEqual([null, 0]);
     });
 
-    it('canRecord: not from the moment the NES view is up, its first ROM still being built; again when the build is refused', async () => {
+    it('a visit can be recorded while the NES view comes up, and when its ROM is refused: nothing is told before the first step', async () => {
         settings.view = 'js';
         await enter('S');
         const told = [];
-        on('loops:canRecordChanged', () => told.push(p.getPlaybackController().canRecord()));
-        expect(p.getPlaybackController().canRecord()).toBe(true);
+        on('loops:canRecordChanged', (d) => told.push(d));
         let built;
         nes.hold = new Promise((r) => { built = r; });
         settings.view = 'nes';
-        expect(p.getPlaybackController().canRecord()).toBe(true); // the setting counts from the next room
         p.syncView();
         await settle();
-        expect([nes.views[0].building, told]).toEqual([true, [false]]);
+        expect([nes.views[0].building, told]).toEqual([true, []]);
         nes.refuse = 'too big';
         built();
         await settle();
-        expect(told).toEqual([false, true]);
+        expect([told, p.getPlaybackController().visitCutWhy()]).toEqual([[], null]);
     });
 
     it('a custom queue is refused the same way', async () => {
