@@ -661,37 +661,28 @@ describe('the green line (⚖ the maintainer 2026-12-23: 265725e7, 6c7d3575)', (
     expect([gs.getCurrentRegion(), banner()]).toEqual(['C', expect.stringMatching(PAUSED)]);
   });
 
-  it('the ROM takes the room under a walk of the queue, in a world whose steps cost mana in Loop mode only: it says so, and the exit by hand goes on', () => {
+  /** The queue's first block, on Bot, with the NES view `rom` up before it starts. */
+  function botInA(rom) {
     for (const w of Object.values(worlds)) { delete w.manaEnabled; w.loopModeMana = true; }
-    atB('bot');
-    run(300);
-    expect([!!p._loopsDrivenAction, banner()]).toEqual([true, null]);
-    p._nesView = { session: {}, destroy() {}, follow() {} };
-    p._nesViewStands();
-    run(300);
-    expect([gs.getCurrentRegion(), p._loopsDrivenAction, banner()]).toEqual(['B', null, `Manual region — play B by hand${REST}`]);
-    move({ sourceRegion: 'B', targetRegion: 'D', exitName: 'to D' }); // the ROM's own exit
-    run(300);
-    expect([log.at(-1), queueState(), banner()]).toEqual(['player B>D', DONE, null]);
-    p._nesView = null;
-  });
-
-  it('in such a world, the block comes up in the NES view without a ROM (Build ROM is at work, or failed): the same line, nothing walks, and the exit by hand goes on', () => {
-    for (const w of Object.values(worlds)) { delete w.manaEnabled; w.loopModeMana = true; }
-    atB('manual');
-    ls.setBlockMode('B', 1, 'bot');
+    p.applyLoadedRegion({ region_id: 'A', world: worlds.A, arrivedFrom: null });
+    gs.updatePath('B', 'to B', 'A');
+    ls.setBlockMode('A', 1, 'bot');
     // the view has been switched already; a switch would not end here, where no promise gets its turn
     vi.spyOn(p, 'syncView').mockResolvedValue();
     p._viewSync = null;
-    p._nesView = { session: null, destroy() {}, follow() {} };
-    ls.restartFromStart();
-    run(300);
-    move({ sourceRegion: 'A', targetRegion: 'B', exitName: 'to B' });
+    p._nesView = { destroy() {}, follow() {}, endWalk() {}, ...rom };
+    ls.startProcessing();
     run(3000);
-    expect([mode(), at(), p._loopsDrivenAction, banner()]).toEqual(['bot', 'B 1,2', null, `Manual region — play B by hand${REST}`]);
-    move({ sourceRegion: 'B', targetRegion: 'D', exitName: 'to D' });
-    run(300);
-    expect([queueState(), banner()]).toEqual([DONE, null]);
+  }
+  // the approved words, whole (⚖ the maintainer 2026-12-24 07fa3add)
+  it.each([
+    ['does not answer', { session: { reader: () => ({ canRead: () => false }) }, startWalk: () => ({}), whenReady: (f) => setTimeout(() => f('scrolling'), 100) },
+      'Loop queue stopped — Move to B in A was refused: the NES game does not answer. Press Reset under NES ROM. Fix the queue (or reset the loop) and press Start.'],
+    ['did not start', { session: null, startWalk: () => null },
+      'Loop queue stopped — Move to B in A was refused: the NES game did not start. Press Build ROM under NES ROM. Fix the queue (or reset the loop) and press Start.'],
+  ])('a Bot block whose NES game %s: the queue stops, and says what happened and which button helps', (_what, rom, words) => {
+    botInA(rom);
+    expect([banner(), at(), ls.getProcessingState(), p._loopsDrivenAction]).toEqual([words, 'A 1,2', 'idle', null]);
     p._nesView = null;
   });
 
