@@ -73,7 +73,7 @@ Maze recordings may carry extra fields (`worldDigest`, `requires`) that loops ne
 
 ### Binding a recording to a block
 
-A recording is bound to a block by its **recording tag `(arrivalKey, ordinal)`**, which is separate from the mode-map key. `arrivalKey` is the exit the player arrived through (`'entrance'` for the start region); `ordinal` counts blocks with the same `(region, arrivalKey)`. Loops derives the tag on both the save and the lookup side (`assignRecordingTags`, against the procgenPlayer warehouse), so the recorder's own ids cannot drift out of step.
+A recording is bound to a block by its **recording tag `(arrivalKey, ordinal)`**, which is separate from the mode-map key. `arrivalKey` is the exit the player arrived through (`'entrance'` for the start region); `ordinal` counts blocks with the same `(region, arrivalKey)`. Loops derives the tag on both the save and the lookup side (`assignRecordingTags`, against the procgenPlayer warehouse), so the recorder's own ids cannot drift out of step. Where several regions have an exit of the same id, the document (and so the queue) names it `<region>__<id>` while the room reports `<id>`; `arrivalKeyOf` reads both as one exit.
 
 - Saving **replaces on tag**: re-recording a block replaces its recording.
 - Entries with other tags are kept as history, capped at `SAVED_QUEUE_PER_REGION_LIMIT` per region, oldest evicted first.

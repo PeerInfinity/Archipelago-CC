@@ -60,11 +60,16 @@ export function recordingTagOf(region, arrivalKey, ordinal) {
 export function arrivalKeyOf(enteredVia, warehouse) {
   if (!enteredVia || !enteredVia.exitUsed) return 'entrance';
   const { sourceRegion, exitUsed } = enteredVia;
-  let id = exitUsed; // source exit name — the fallback, matches handleRegionMove
   const world = sourceRegion ? warehouse?.get?.(sourceRegion)?.world : null;
   const exits = world?.exits;
-  if (exits && typeof exits.has === 'function' && exits.has(exitUsed)) {
-    const targetExitId = exits.get(exitUsed)?.targetExitId;
+  const known = (name) => !!exits && typeof exits.has === 'function' && exits.has(name);
+  let id = exitUsed; // source exit name — the fallback, matches handleRegionMove
+  // An exit id that several regions have is `<region>__<id>` in the document (`apExitNameCandidates` in
+  // procgenCore/apLocationNaming.js), so in the queue; the room itself reports `<id>`. One exit, one key.
+  const prefix = `${sourceRegion}__`;
+  if (sourceRegion && exitUsed.startsWith(prefix) && !known(exitUsed)) id = exitUsed.slice(prefix.length);
+  if (known(id)) {
+    const targetExitId = exits.get(id)?.targetExitId;
     if (targetExitId) id = targetExitId; // → destination exit id
   }
   return id;
