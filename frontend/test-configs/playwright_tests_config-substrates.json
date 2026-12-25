@@ -1730,6 +1730,12 @@
             "_comment": "lab-moving-hazards (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). The tool 'Moving hazard' places one on two free tiles, a wall on its path is refused, CLOSE; in the Maze Room panel each key press moves it and Reset Player puts it back at its start; Erase takes it out through the same door. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "nes-maze-changed-room",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-nes-changed-rooms (⚖ the maintainer 2026-12-24, 70f7bc50). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent), a wall opened. The NES view starts, then CLOSE: a line says that the room was changed after this ROM was built, and the wall still stands; after Build ROM the player walks through it. An exit placed in the lab leads nowhere: the JS view, with the reason and where it comes from. View and frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-erased-stays-erased",
             "enabled": true,
             "category": "Lab sets: maze",
