@@ -26,6 +26,7 @@ import {
 import {
   botHonorsInstant, captureShapeOf, offersPlayback, solverKindOf, SOLVER_KINDS,
 } from '../procgenCore/substratePredicates.js';
+import { originalOf } from '../gameState/pathEntry.js';
 import { arrivalKeyOf, assignRecordingTags, blockKeyOf, leavingMoveOf, nextMatchingEntry, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
@@ -1860,7 +1861,26 @@ export class LoopState {
     return first === null ? [] : routeFrom(blocks, first, (e) => this.isInnerMove(e));
   }
 
-  /** Where that ends, `{region, instance}`, for what is added next; null when every entry is on it. */
+  /**
+   * The entries the queue passes over, `Map(index → 'skipped' | "doesn't fit")`: passed without being done, or later and
+   * not on the way from where the queue stands. Worked out, never saved.
+   */
+  unfitEntries() {
+    const queue = this.getActionQueue();
+    const unfit = new Map();
+    if (queue.length === 0) return unfit;
+    const blocks = this._queueBlocks();
+    const begun = this.currentActionIndex > 0 || this.isProcessing || this._manualActionEntered || queue.some((a) => a.completed);
+    const from = this._offQueue ? this._offQueue.after + 1 : this.currentActionIndex;
+    const route = new Set(this._offQueue ? [] : begun ? routeFrom(blocks, from, (e) => this.isInnerMove(e)) : this.queueRoute(blocks));
+    queue.forEach((action, i) => {
+      if (action.completed || route.has(i)) return;
+      unfit.set(i, begun && i < from ? 'skipped' : "doesn't fit");
+    });
+    return unfit;
+  }
+
+  /** Where `queueRoute` ends, `{region, instance}`, for what is added next; null when every entry is on it. */
   queueRouteEnd() {
     const queue = this.getActionQueue();
     const route = this.queueRoute();
@@ -1879,8 +1899,8 @@ export class LoopState {
     const now = this.actionQueueManager?.getEntries() ?? [];
     this._entriesSeen = now;
     if (this._ownQueueEdit) return;
-    const at = new Map(now.map(({ entry }, i) => [entry, i]));
-    const place = before.map(({ entry }) => at.get(entry) ?? null);
+    const at = new Map(now.map(({ entry }, i) => [originalOf(entry), i]));
+    const place = before.map(({ entry }) => at.get(originalOf(entry)) ?? null);
     if (!place.some((i) => i !== null)) return; // another queue
     if (place.some((i, was) => i !== was)) {
       this.actionQueueManager.followEdit(before);

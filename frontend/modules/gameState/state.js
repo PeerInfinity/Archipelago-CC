@@ -1,3 +1,4 @@
+import { patchedEntry } from './pathEntry.js';
 /**
  * GameState - Tracks player-specific state information
  * Tracks the player's current region, path through regions, and resource economy
@@ -653,7 +654,7 @@ export class GameState {
     _keepEntrance(index, kept, belongs) {
         const first = this.path[index];
         if (!kept || !first || first.enteredVia || !belongs(first)) return;
-        Object.assign(first, kept);
+        this.path[index] = patchedEntry(first, kept);
     }
 
     /** Take the entry at `index` out; what it held of its visit goes to the visit's next entry. */
@@ -1042,7 +1043,7 @@ export class GameState {
         const next = this.path[insertAt];
         if (next?.enteredVia && next.sourceRegion === targetRegionName && next.sourceInstance === targetInstanceNumber) { // now first of its visit
             Object.assign(locationCheckEntry, { enteredVia: next.enteredVia, sourceInstance: next.sourceInstance });
-            delete next.enteredVia;
+            this.path[insertAt] = patchedEntry(next, { enteredVia: undefined });
         }
         this.path.splice(insertAt, 0, locationCheckEntry);
         
@@ -1080,7 +1081,7 @@ export class GameState {
         const next = this.path[insertAt];
         if (next?.enteredVia && next.sourceRegion === targetRegionName && next.sourceInstance === targetInstanceNumber) { // now first of its visit
             Object.assign(customActionEntry, { enteredVia: next.enteredVia, sourceInstance: next.sourceInstance });
-            delete next.enteredVia;
+            this.path[insertAt] = patchedEntry(next, { enteredVia: undefined });
         }
         this.path.splice(insertAt, 0, customActionEntry);
         

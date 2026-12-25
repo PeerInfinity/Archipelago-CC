@@ -441,9 +441,9 @@ export class LoopUI {
       });
     }
 
-    // Persistent state banner for manual mode + queue-paused-until-reset.
+    // Persistent state banner for manual mode, on the queue and off it.
     // Distinct from the transient clickIgnored banner above — these
-    // states persist until the loop resets (paused-until-reset) or
+    // states persist until the loop resets, the queue goes on, or
     // the manual entry is resolved (manualEntered → manualResumed).
     if (!this._stateBannerUnsubscribes) {
       this._stateBannerUnsubscribes = [];
@@ -471,7 +471,7 @@ export class LoopUI {
         }
         showStateBanner(
           manualRegion
-            ? `${how === 'record' ? `Recording ${toldPlaceName(regionName)} — play it by hand` : `Manual region — play ${toldPlaceName(regionName)} by hand`}; ${exitText} (any other exit pauses the queue until reset).`
+            ? `${how === 'record' ? `Recording ${toldPlaceName(regionName)} — play it by hand` : `Manual region — play ${toldPlaceName(regionName)} by hand`}; ${exitText} (any other exit skips to the next queue entry that fits, if there is one).`
             : `Manual mode — finish in the ${toldPlaceName(regionName, loopState.blockNameOf(regionName))} panel (run out of ${poolWord()} or cross an exit).`,
           'info',
         );
@@ -480,15 +480,12 @@ export class LoopUI {
       const onManualResumed = () => {
         hideStateBanner();
       };
-      const onQueuePaused = ({ actualRegion: actual, expectedRegion: expected, reason }) => {
-        const [actualRegion, expectedRegion] = loopState.namesApart(actual, expected);
-        const reasonText = reason === 'manualWrongRegion'
-          ? `you exited to ${actualRegion ?? 'an unexpected region'}, but the queue expected ${expectedRegion ?? 'a different region'}`
-          : reason === 'botUnexpectedRegion'
-            ? `the bot-driven player ended up in ${actualRegion ?? 'an unexpected region'}, but the queue expected ${expectedRegion ?? 'a different region'}`
-            : 'an unexpected state was reached';
+      // The skip to a later entry is told by the 5-second line below; this one stays while no entry fits.
+      const onQueueLeftPlan = ({ actualRegion, goesOnIn }) => {
+        if (goesOnIn) return;
+        const byHand = loopState.handPlay() ? `Play ${toldPlaceName(actualRegion, loopState.blockNameOf(actualRegion))} by hand; the` : 'The';
         showStateBanner(
-          `Loop queue paused — ${reasonText}. Reset the loop (or wait for it to reset on ${poolWord()} zero) to resume.`,
+          `No later queue entry fits here. ${byHand} queue continues when you reach a room that fits a later entry. Restart begins a new loop.`,
           'warn',
         );
       };
@@ -511,13 +508,13 @@ export class LoopUI {
       this.eventBus.subscribe('loopState:manualEntered', onManualEntered);
       this.eventBus.subscribe('loops:playbackStopped', onPlaybackStopped);
       this.eventBus.subscribe('loopState:manualResumed', onManualResumed);
-      this.eventBus.subscribe('loopState:queueLeftPlan', onQueuePaused);
+      this.eventBus.subscribe('loopState:queueLeftPlan', onQueueLeftPlan);
       this.eventBus.subscribe('loopState:loopReset', onLoopReset);
       this._stateBannerUnsubscribes.push(
         () => this.eventBus.unsubscribe?.('loopState:manualEntered', onManualEntered),
         () => this.eventBus.unsubscribe?.('loops:playbackStopped', onPlaybackStopped),
         () => this.eventBus.unsubscribe?.('loopState:manualResumed', onManualResumed),
-        () => this.eventBus.unsubscribe?.('loopState:queueLeftPlan', onQueuePaused),
+        () => this.eventBus.unsubscribe?.('loopState:queueLeftPlan', onQueueLeftPlan),
         () => this.eventBus.unsubscribe?.('loopState:loopReset', onLoopReset),
       );
     }
@@ -569,7 +566,6 @@ export class LoopUI {
             playingOtherRoom: `the queue is playing ${expectedRegion ? this.loopBlockBuilder.blockName(expectedRegion).displayName : 'another room'}`,
             queueCompleted: 'the queue has completed',
             paused: 'the queue is paused',
-            hardPause: 'the queue is paused until the next loop reset',
           }[reason] ?? 'no Manual/Record block is parked here';
           message =
             `Blocked ${kindLabel} in ${toldPlaceName(regionName)}: ${reasonText}. ` +
@@ -594,6 +590,10 @@ export class LoopUI {
       const unsubscribes = [
         this.eventBus.subscribe('loops:clickIgnored', handler),
         this.eventBus.subscribe('loops:recordingNotSaved', onRecordingNotSaved),
+        this.eventBus.subscribe('loopState:queueLeftPlan', ({ goesOnIn, reason }) => {
+          if (goesOnIn) showFeedback(`The queue skipped to ${toldPlaceName(goesOnIn, loopState.blockNameOf(goesOnIn))}: ${reason === 'botUnexpectedRegion' ? 'the bot' : 'you'} left by another exit.`);
+          else if (bannerEl) bannerEl.style.display = 'none'; // the line that stays says where the queue is
+        }),
       ];
       this._clickIgnoredUnsubscribe = () => unsubscribes.forEach((off) => off?.());
     }

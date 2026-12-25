@@ -1,5 +1,6 @@
 // actionQueueManager.js
 import { isQueueCustomAction } from '../shared/procgen/loopCustomActions.js';
+import { originalOf } from '../gameState/pathEntry.js';
 import { createUniversalLogger } from '../../app/core/universalLogger.js';
 
 const logger = createUniversalLogger('loopUI:ActionQueue');
@@ -64,12 +65,13 @@ export class ActionQueueManager {
 
   /** The path was edited: every mark stays with its entry. `before`: getEntries() of the path as it was. */
   followEdit(before) {
-    const now = new Map(this.getEntries().map(({ entry, pathIndex }) => [entry, pathIndex]));
+    const now = new Map(this.getEntries().map(({ entry, pathIndex }) => [originalOf(entry), pathIndex]));
     const progress = new Map(), completed = new Set();
     for (const { entry, pathIndex } of before) {
-      if (!now.has(entry)) continue;
-      if (this.actionProgress.has(pathIndex)) progress.set(now.get(entry), this.actionProgress.get(pathIndex));
-      if (this.actionCompleted.has(pathIndex)) completed.add(now.get(entry));
+      const to = now.get(originalOf(entry));
+      if (to === undefined) continue;
+      if (this.actionProgress.has(pathIndex)) progress.set(to, this.actionProgress.get(pathIndex));
+      if (this.actionCompleted.has(pathIndex)) completed.add(to);
     }
     this.actionProgress = progress;
     this.actionCompleted = completed;

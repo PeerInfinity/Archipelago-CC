@@ -549,6 +549,9 @@
 .loop-action-entry .loop-action-status.status-active { color: #5af; }
 .loop-action-entry .loop-action-status.status-failed { color: #d55; }
 
+/* Kept in the queue, passed over */
+.loop-action-entry.state-unfit { filter: grayscale(1); opacity: 0.45; }
+
 /* Compact view */
 .loop-compact-table {
   display: flex;

@@ -126,7 +126,7 @@ const at = () => `${gs.getCurrentRegion()} ${p.state.player_pos.x},${p.state.pla
 const recorded = () => short(ls._lookupBoundRecording('B', 1)?.actions);
 /** The green line, or the line about a paused queue. */
 const banner = () => (els['#loop-state-banner'].style.display === 'block' ? els['#loop-state-banner'].textContent : null);
-const REST = '; exit to D to resume the queue (any other exit pauses the queue until reset).';
+const REST = '; exit to D to resume the queue (any other exit skips to the next queue entry that fits, if there is one).';
 const mode = () => ls.getBlockMode('B', 1);
 const line = () => (els['#loop-playback-stopped'].style.display === 'none' ? null : `${els.text.textContent}${els.button.style.display === 'none' ? '' : ' [button]'}`);
 const LINE = 'The recording of B stopped before the exit. Play the rest by hand; the next loop plays the recording again.';
@@ -639,7 +639,7 @@ it('the queue\'s own walk: what the maze keeps of the visit holds the step onto 
 });
 
 describe('the green line (⚖ the maintainer 2026-12-23: 265725e7, 6c7d3575)', () => {
-  const PAUSED = /^Loop queue paused — you exited to C, but the queue expected D\./;
+  const PAUSED = /^No later queue entry fits here\. Play C by hand; the queue continues when you reach a room that fits a later entry\. Restart begins a new loop\.$/;
 
   it.each([['manual', `Manual region — play B by hand${REST}`], ['record', `Recording B — play it by hand${REST}`],
     ['playback', `Manual region — play B by hand${REST}`]])('a block on %s that the player plays: until the room is left, by either exit', (m, text) => {
@@ -654,7 +654,7 @@ describe('the green line (⚖ the maintainer 2026-12-23: 265725e7, 6c7d3575)', (
     expect(banner()).toBe(text);
   });
 
-  it.each([['manual'], ['record'], ['playback']])('a block on %s left by another exit: the paused queue\'s line instead', (m) => {
+  it.each([['manual'], ['record'], ['playback']])('a block on %s left by another exit, and no later entry fits: that line instead', (m) => {
     atB(m);
     press('DD');
     run(300);
@@ -691,7 +691,7 @@ describe('the green line (⚖ the maintainer 2026-12-23: 265725e7, 6c7d3575)', (
     vi.spyOn(ls, '_getExpectedNextRegion').mockImplementation((i) => (i === 1 ? null : 'B'));
     newLoop();
     run(300);
-    expect(banner()).toBe('Recording B — play it by hand; cross an exit (any other exit pauses the queue until reset).');
+    expect(banner()).toBe('Recording B — play it by hand; cross an exit (any other exit skips to the next queue entry that fits, if there is one).');
   });
 
   it.each([['at normal speed', false], ['Instant', true]])('none while a recording plays %s, by the wanted exit or another; the Manual one when it stops', (_how, isInstant) => {

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GameState } from '../gameState/state.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { analyzeFittingQueue } from '../loopStats/fittingAnalysis.js';
 import { LoopState } from './loopState.js';
 import { installRafShim, uninstallRafShim, makeStubStateManager } from './testHarness.js';
 
@@ -22,6 +23,7 @@ function wire() {
     subscribe: (n, cb) => { subs.set(n, [...(subs.get(n) ?? []), cb]); return () => {}; },
     publish: (n, d) => {
       if (n === 'loopState:queueLeftPlan') told.push([d.actualRegion, d.expectedRegion, d.goesOnIn]);
+      if (n === 'gameState:pathUpdated') d.path.forEach(Object.freeze); // as the region view does with what it is shown
       for (const cb of subs.get(n) ?? []) cb(d);
     },
   };
@@ -204,6 +206,14 @@ describe('the queue is changed', () => {
     expect([at(), ticked()]).toEqual([['C', 3, false], '111']);
   });
 
+  it('the entry behind a move that was taken out keeps its marks, though it is a new object', () => {
+    queue('A', 'one!', 'B', 'C');
+    start();
+    go('B');
+    drop(0);
+    expect([at(), ticked()]).toEqual([['B', 2, false], '110']);
+  });
+
   it('the first move taken out: manual from the start, picked up through its door', () => {
     queue('A', 'B');
     drop(0);
@@ -263,5 +273,38 @@ describe('the queue is changed', () => {
     start();
     go('B');
     expect(at()).toEqual(['B', 1, false]);
+  });
+});
+
+describe('what the panel greys', () => {
+  const marks = () => ls.getActionQueue().map((_a, i) => ls.unfitEntries().get(i) ?? '');
+  const NOT = "doesn't fit";
+
+  it('before a start: what follows a move that was taken out', () => {
+    queue('A', 'B', 'C', 'D');
+    expect(marks()).toEqual(['', '', '', '']);
+    drop(2);
+    expect(marks()).toEqual(['', '', NOT]);
+    queue('X');
+    expect(marks()).toEqual(['', '', NOT, '']);
+  });
+
+  it('passed entries are skipped; on manual the later ones do not fit; picked up, they are normal again', () => {
+    queue('A', 'B', 'C', 'D');
+    start();
+    go('X');
+    expect(marks()).toEqual(['', 'skipped', NOT, NOT]);
+    go('C');
+    expect(marks()).toEqual(['', 'skipped', 'skipped', '']);
+  });
+
+  it('they cost nothing, and the other rows keep their index', () => {
+    queue('A', 'B', 'C', 'D');
+    drop(2);
+    queue('X');
+    const { entries, totalCost } = analyzeFittingQueue(ls.getActionQueue(), ls, gs);
+    expect(entries.map((e) => e.index)).toEqual([0, 1, 3]);
+    expect(totalCost).toBe(entries.reduce((sum, e) => sum + e.finalCost, 0));
+    expect(entries.at(-1).manaBeforeAction).toBe(entries[1].manaAfterAction);
   });
 });
