@@ -1861,7 +1861,8 @@ export class LoopState {
 
   /**
    * The queue indices a loop plays when every room is left as queued. Kept until an entry, the levels or the loop start
-   * changes: every entry added to the queue asks for it (`queueRouteEnd`).
+   * changes: every entry added to the queue asks for it (`queueRouteEnd`). This rests on an entry never being changed in
+   * place: an edit puts a new entry in its stead (`patchedEntry` in gameState/pathEntry.js).
    */
   queueRoute() {
     const from = [this.levels(), this._resolveLoopStartRegion(), ...(this.actionQueueManager?.getEntries() ?? []).map(({ entry }) => entry)];
@@ -3029,11 +3030,22 @@ export class LoopState {
     });
   }
 
-  /** How the player plays the waiting block by hand: 'record' (it is being recorded) or 'manual'; null while a recording plays, or none waits. */
+  /** Can the substrate of `region` record now? The maze can't in its NES view; one whose controller has no `canRecord()` always can. */
+  _canRecordNow(region) {
+    return this._entryFor(region)?.getPlaybackController?.()?.canRecord?.() !== false;
+  }
+
+  /** Why the substrate of `region` can't record now, in its own words; null when it gives none. */
+  cannotRecordWhy(region) { return this._loopSupportFor(region)?.cannotRecordWhy ?? null; }
+
+  /**
+   * How the player plays the waiting block by hand: 'record' (it is being recorded), 'unrecorded' (its mode is Record, and
+   * the substrate can't record now) or 'manual'; null while a recording plays, or none waits.
+   */
   handPlay() {
     if (!this._manualActionEntered || !this._manualRegionName || this._runningReplay) return null;
     if (this._offQueue) return this.livePlayRegion() ? 'manual' : null;
-    if (this._recordingBlock?.region === this._manualRegionName) return 'record';
+    if (this._recordingBlock?.region === this._manualRegionName) return this._canRecordNow(this._manualRegionName) ? 'record' : 'unrecorded';
     const block = this._blockForCurrentAction();
     const mode = block && this.getBlockMode(block.region, block.instance);
     return mode === 'playback' && !this._regionSupportsManual(this._manualRegionName) ? null : 'manual';
@@ -3052,8 +3064,7 @@ export class LoopState {
     if (!this._manualActionEntered || !this._replayStopped || !this._playbackIsByHand()) return null;
     const block = this._blockForCurrentAction();
     if (!block || this.getBlockMode(block.region, block.instance) !== 'playback') return null;
-    const canRecord = this._regionSupportsRecord(block.region)
-      && this._entryFor(block.region)?.getPlaybackController?.()?.canRecord?.() !== false;
+    const canRecord = this._regionSupportsRecord(block.region) && this._canRecordNow(block.region);
     return { region: block.region, instance: block.instance, canRecord };
   }
 

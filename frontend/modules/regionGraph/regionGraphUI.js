@@ -1198,9 +1198,10 @@ export class RegionGraphUI {
     if (this.cy && data?.snapshot && staticData?.regions && this.lastBuiltStaticData !== staticData
         && this._catchUpBuildFor !== staticData) {
       this._catchUpBuildFor = staticData;
-      this.loadGraphData();
+      this.whenVisible('rebuild', () => this.loadGraphData());
       return;
     }
+    if (this.drawsAnotherWorld()) return;
     const out = this.dataManager.onStateUpdate(data);
     this.botPlanLayer.onLabelsRewritten();
     return out;
@@ -1211,6 +1212,7 @@ export class RegionGraphUI {
   }
 
   onPathUpdate(data) {
+    if (this.drawsAnotherWorld()) return undefined;
     const out = this.navigationManager.onPathUpdate(data);
     // ⛓ bot-plan-path: Loop's path rewrote the region labels; the plan's suffixes follow (only when one is drawn).
     this.botPlanLayer.onLabelsRewritten();
@@ -1222,6 +1224,7 @@ export class RegionGraphUI {
   }
 
   updatePlayerLocation(regionName) {
+    if (this.drawsAnotherWorld()) return undefined;
     return this.navigationManager.updatePlayerLocation(regionName);
   }
 
@@ -1280,7 +1283,33 @@ export class RegionGraphUI {
     return undefined;
   }
 
-  /** Run what a hidden panel put off, once, in order: the rebuild (which supersedes the rest), else each other kind. */
+  /**
+   * A hidden panel whose rebuild waits still draws the world before the loaded one (or none): what happens in the loaded
+   * world has no place on those nodes, also where a region has the same name in both. The rebuild reads it all.
+   */
+  drawsAnotherWorld() {
+    return !!this.hiddenWork?.pending.has('rebuild') && this.lastBuiltStaticData !== stateManager.getStaticData();
+  }
+
+  /**
+   * A rebuild that waited for the show has come to rest: the path is marked again, as the game holds it now (a rebuild
+   * reads the path but does not mark it). `onLayoutSettled` calls this last; nothing to do after any other layout.
+   */
+  onDeferredRebuildSettled() {
+    if (!this.deferredRebuildRunning) return;
+    this.deferredRebuildRunning = false;
+    if (this.lastBuiltStaticData !== stateManager.getStaticData()) return; // the rebuild failed: still the old nodes
+    const gameState = getGameStateSingleton();
+    this.onPathUpdate({ path: gameState.getPath(), regionCounts: gameState.getRegionCounts() });
+    // It wrote plain names over the labels' check counts.
+    const snapshot = stateManager.getLatestStateSnapshot();
+    if (snapshot) this.onStateUpdate({ snapshot });
+  }
+
+  /**
+   * Run what a hidden panel put off, once, in order: the rebuild (which supersedes the rest), else each other kind.
+   * → true when that work places the view itself; a recolour (`discovery`) does not.
+   */
   flushHiddenWork() {
     const hw = this.hiddenWork;
     if (!hw || hw.pending.size === 0) return false;
@@ -1288,22 +1317,30 @@ export class RegionGraphUI {
     hw.pending.clear();
     hw.flushed += 1;
     if (pending.has('rebuild')) {
-      pending.get('rebuild')();
+      this.deferredRebuildRunning = true;
+      // A rebuild that starts no layout (it failed, or drew nothing) has none to wait for.
+      Promise.resolve(pending.get('rebuild')()).then(() => {
+        if (this.isLayoutRunning || !this.deferredRebuildRunning) return;
+        applyPendingCentre(this);
+        this.onDeferredRebuildSettled();
+      });
       return true;
     }
-    for (const kind of ['look', 'direction', 'useGrid']) pending.get(kind)?.();
-    return true;
+    for (const kind of ['look', 'direction', 'useGrid', 'discovery']) pending.get(kind)?.();
+    return [...pending.keys()].some((kind) => kind !== 'discovery');
   }
 
   onPanelShow() {
     logger.debug('Panel shown', { hasCytoscape: !!this.cy });
     if (this.cy) {
       this.cy.resize();
+      if (!this.isLayoutRunning) this.deferredRebuildRunning = false; // one whose layout was replaced and never ended
       // ⛓ region-graph-defaults-autolayout: the work a hidden panel put off (a world load, a setting) runs now; its
       // layout fits the view itself.
       const flushed = this.flushHiddenWork();
       // ⛓ G4: a "Centre the Region Graph on it" that landed while the tab was hidden is applied now, in place of the fit.
-      if (!applyRegionsView(this) && !applyPendingCentre(this) && !flushed) this.cy.fit(30);
+      // After a put-off rebuild it waits for that layout, which would undo it (`onLayoutSettled`).
+      if (!applyRegionsView(this) && (this.deferredRebuildRunning || !applyPendingCentre(this)) && !flushed) this.cy.fit(30);
       // ⛓ bot-plan-path: a plan that arrived while hidden is drawn now, once.
       this.botPlanLayer.onShow();
       // ⛓ region-tiles-solver-path: routes that changed while hidden are drawn now, once.
@@ -1389,9 +1426,10 @@ export class RegionGraphUI {
       logger.info(`Discovery mode changed: ${this.isDiscoveryModeActive}`);
       // Update visibility of discovery-specific controls
       this.layoutControlsManager.updateDiscoveryControlsVisibility();
-      // Rebuild the graph with discovery filtering
+      // Rebuild the graph with discovery filtering (a hidden panel: on its next show. Starting Loop mode writes eight
+      // discovery settings, and each of them comes here or to `onDiscoverySettingsChanged`.)
       if (this.cy && this.graphInitialized) {
-        this.loadGraphData();
+        this.whenVisible('rebuild', () => this.loadGraphData());
       }
     }
   }
@@ -1410,9 +1448,9 @@ export class RegionGraphUI {
         this.isDiscoveryModeActive = data.settings.enableDiscoveryMode;
       }
       logger.info('Discovery settings updated:', this.discoverySettings, 'mode active:', this.isDiscoveryModeActive);
-      // Rebuild the graph with new settings
+      // Rebuild the graph with new settings (a hidden panel: on its next show)
       if (this.cy && this.graphInitialized) {
-        this.loadGraphData();
+        this.whenVisible('rebuild', () => this.loadGraphData());
       }
     }
   }
@@ -1422,6 +1460,11 @@ export class RegionGraphUI {
     // Update the graph to show/hide nodes and edges based on new discovery state
     // This uses CSS classes to toggle visibility, preserving the layout
     if (!this.cy || !this.graphInitialized) return;
+    // A hidden panel recolours once, on its next show.
+    if (!this.isPanelVisible()) {
+      this.whenVisible('discovery', () => this.onDiscoveryChanged());
+      return;
+    }
 
     // Refresh discovery mode state in case it wasn't set correctly during initialization
     const wasActive = this.isDiscoveryModeActive;

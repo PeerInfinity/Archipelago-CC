@@ -96,6 +96,7 @@ The module supports multiple layout features:
 - Layout reset and re-layout functions
 - "Layout complete" (and `isLayoutRunning = false`) means the nodes have stopped moving: `layoutRun.js` settles a run on its own `layoutstop`, never on another layout's, and nothing moves after it
 - Export layout positions as JSON
+- A hidden panel (`whenVisible`, `flushHiddenWork` in `regionGraphUI.js`) puts off its rebuilds (a world load, a discovery setting, the first snapshot of a world it does not draw yet), its re-layouts and the recolouring on a discovery, and does each once on its next show, from the state of then. While it still draws the world before the loaded one, it ignores the loaded world's snapshots, moves and paths (`drawsAnotherWorld`)
 
 ### Discovery Mode
 

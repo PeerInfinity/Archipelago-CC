@@ -448,7 +448,9 @@ export class LoopUI {
     if (!this._stateBannerUnsubscribes) {
       this._stateBannerUnsubscribes = [];
       const stateBannerEl = querySelector('#loop-state-banner');
+      let handPlayLine = null; // what the line about hand play was made from, while it is the one that stands
       const showStateBanner = (text, kind) => {
+        handPlayLine = null;
         if (!stateBannerEl) return;
         stateBannerEl.textContent = text;
         stateBannerEl.style.background = kind === 'warn' ? '#3a2a2a' : '#2a3a2a';
@@ -457,8 +459,16 @@ export class LoopUI {
         stateBannerEl.style.display = 'block';
       };
       const hideStateBanner = () => {
+        handPlayLine = null;
         if (!stateBannerEl) return;
         stateBannerEl.style.display = 'none';
+      };
+      const byHand = (how, regionName) => {
+        const room = toldPlaceName(regionName);
+        if (how === 'manual') return `Manual region — play ${room} by hand`;
+        if (how === 'record') return `Recording ${room} — play it by hand`;
+        const why = loopState.cannotRecordWhy(regionName);
+        return `Not recording ${room}${why ? `: ${why}` : ''} — play it by hand`;
       };
       const onManualEntered = ({ regionName, expectedNextRegion, manualRegion }) => {
         const exitText = expectedNextRegion
@@ -471,11 +481,13 @@ export class LoopUI {
         }
         showStateBanner(
           manualRegion
-            ? `${how === 'record' ? `Recording ${toldPlaceName(regionName)} — play it by hand` : `Manual region — play ${toldPlaceName(regionName)} by hand`}; ${exitText} (any other exit skips to the next queue entry that fits, if there is one).`
+            ? `${byHand(how, regionName)}; ${exitText} (any other exit skips to the next queue entry that fits, if there is one).`
             : `Manual mode — finish in the ${toldPlaceName(regionName, loopState.blockNameOf(regionName))} panel (run out of ${poolWord()} or cross an exit).`,
           'info',
         );
+        if (manualRegion) handPlayLine = { regionName, expectedNextRegion, manualRegion };
       };
+      const onCanRecordChanged = () => { if (handPlayLine) onManualEntered(handPlayLine); };
       const onPlaybackStopped = ({ region, expectedNextRegion }) => onManualEntered({ regionName: region, expectedNextRegion, manualRegion: true });
       const onManualResumed = () => {
         hideStateBanner();
@@ -483,9 +495,9 @@ export class LoopUI {
       // The skip to a later entry is told by the 5-second line below; this one stays while no entry fits.
       const onQueueLeftPlan = ({ actualRegion, goesOnIn }) => {
         if (goesOnIn) return;
-        const byHand = loopState.handPlay() ? `Play ${toldPlaceName(actualRegion, loopState.blockNameOf(actualRegion))} by hand; the` : 'The';
+        const start = loopState.handPlay() ? `Play ${toldPlaceName(actualRegion, loopState.blockNameOf(actualRegion))} by hand; the` : 'The';
         showStateBanner(
-          `No later queue entry fits here. ${byHand} queue continues when you reach a room that fits a later entry. Restart begins a new loop.`,
+          `No later queue entry fits here. ${start} queue continues when you reach a room that fits a later entry. Restart begins a new loop.`,
           'warn',
         );
       };
@@ -507,12 +519,14 @@ export class LoopUI {
       );
       this.eventBus.subscribe('loopState:manualEntered', onManualEntered);
       this.eventBus.subscribe('loops:playbackStopped', onPlaybackStopped);
+      this.eventBus.subscribe('loops:canRecordChanged', onCanRecordChanged);
       this.eventBus.subscribe('loopState:manualResumed', onManualResumed);
       this.eventBus.subscribe('loopState:queueLeftPlan', onQueueLeftPlan);
       this.eventBus.subscribe('loopState:loopReset', onLoopReset);
       this._stateBannerUnsubscribes.push(
         () => this.eventBus.unsubscribe?.('loopState:manualEntered', onManualEntered),
         () => this.eventBus.unsubscribe?.('loops:playbackStopped', onPlaybackStopped),
+        () => this.eventBus.unsubscribe?.('loops:canRecordChanged', onCanRecordChanged),
         () => this.eventBus.unsubscribe?.('loopState:manualResumed', onManualResumed),
         () => this.eventBus.unsubscribe?.('loopState:queueLeftPlan', onQueueLeftPlan),
         () => this.eventBus.unsubscribe?.('loopState:loopReset', onLoopReset),

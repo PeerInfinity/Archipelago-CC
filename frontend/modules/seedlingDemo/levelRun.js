@@ -12406,7 +12406,7 @@ export function createLevelRun({
          */
         const owlOpts = normalizeLiveOpts(liveSolidOpts());
         /**
-         * ⛓ fidelity OWLSUIT D2 (`CONTACT_FIDELITY.owlContactInStep`, OFF) — `Enemy.update`'s `hitPlayer()` AT ITS
+         * ⛓ fidelity OWLSUIT D2 (`CONTACT_FIDELITY.owlContactInStep`) — `Enemy.update`'s `hitPlayer()` AT ITS
          * AS3 SLOT. ON, `stepFinalBoss` calls `owlHitPlayer` inside `super.update()` (`Enemies/FinalBoss.as:110`),
          * after the move and `hitUpdate`, so the contact sees the Owl's post-move, PRE-snap point and its `hitsTimer`
          * before a lava hit sets it; its writes land before the lava test, the cap and the phase arms read them: the
@@ -13856,7 +13856,7 @@ export function createLevelRun({
 
     /**
      * ⛓⛓ SEEDLING FIDELITY DARKSUITSTATIC D2 — **THE DARK SUIT'S RETALIATION INTO A STATIC BODY**
-     * (`CONTACT_FIDELITY.darkSuitStaticRetaliation`, OFF).
+     * (`CONTACT_FIDELITY.darkSuitStaticRetaliation`).
      *
      *     Player.as:1384-1387   if (e && hasDarkSuit) e.hit(darkSuitForce, new Point(x, y), darkSuitDamage, "Suit");
      *
@@ -13941,7 +13941,7 @@ export function createLevelRun({
 
     /**
      * ⛓⛓ SEEDLING FIDELITY TURRETSUIT D2 — **A TURRET'S `hitPlayer`, IN ITS OWN TURN**
-     * (`CONTACT_FIDELITY.turretSuitRetaliation`, OFF; with `STATIC_SWORD_ARM` ON, whose relabel prices it).
+     * (`CONTACT_FIDELITY.turretSuitRetaliation`; with `STATIC_SWORD_ARM` ON, whose relabel prices it).
      *
      *     Turret.as:47       super.update();          → Enemy.update: hitUpdate(); hitPlayer();   (Enemy.as:106-111)
      *     Turret.as:48-51    if (freezeObjects || destroy || currentAnim == "die") return;

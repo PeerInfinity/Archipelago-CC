@@ -968,7 +968,7 @@ export class GameState {
      * queue by recordedAt timestamp; the loops module looks it up in
      * savedQueueStore at execution time and dispatches its actions
      * through the substrate's replay controller. Same wrong-region
-     * detection as manual mode (warns + pauses queue until reset).
+     * detection as manual mode (the queue skips to a later entry that fits).
      *
      * @param {string} regionName - region the saved queue is scoped to
      * @param {object} queueRef - { recordedAt: number } identifier

@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY TURRETSUIT (wave 50) — a Turret's body contact at its AS3 slot, and its "Suit" retaliation
- * (`CONTACT_FIDELITY.turretSuitRetaliation`, OFF), through `levelRun.stepShootersNow`'s `onHitPlayer`.
+ * (`CONTACT_FIDELITY.turretSuitRetaliation`, ON since 2026-12-24), through `levelRun.stepShootersNow`'s `onHitPlayer`.
  *
  *     Turret.as:47       super.update();          → Enemy.update: hitUpdate(); hitPlayer();   (Enemy.as:106-111)
  *     Turret.as:48-51    if (freezeObjects || destroy || currentAnim == "die") return;
@@ -25,6 +25,8 @@ import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 const levelSource = atlasLevelSource();
 const ROLES = ['blocking', 'trigger', 'pickup', 'proximity-hazard', 'combat'];
 const KEY = 'turretSuitRetaliation';
+/** The other dark-suit keys, pinned OFF: these rows measure this file's key alone (all four are ON by default). */
+const OTHERS_OFF = { darkSuitStaticRetaliation: false, darkSuitBossRetaliation: false, owlContactInStep: false };
 const BODY = 'turret@128,192';
 const REFUSAL = /hasDarkSuit` retaliates INTO the attacker/;
 
@@ -33,7 +35,7 @@ const REFUSAL = /hasDarkSuit` retaliates INTO the attacker/;
  * observable result (or the throw).
  */
 function stage({ idle = 0, ticks = 40, health = 0, suit = true } = {}, over = {}) {
-    return withContactFidelity(over, () => {
+    return withContactFidelity({ ...OTHERS_OFF, ...over }, () => {
         const run = createLevelRun({
             levelSource, boot: { level: 29, x: 128, y: 168 }, pins: ['sound', 'dead_frames'], roles: ROLES,
             grants: [{ level: 29, items: [...(suit ? ['darksuit'] : []), ...Array(health).fill('health')] }],
@@ -57,9 +59,9 @@ const on = (o = {}) => ({ [KEY]: true, ...o });
 
 describe('TURRETSUIT — the key', () => {
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_TURRET_SUIT_RETALIATION)(
-        'ships OFF, appended after owlContactInStep, with a worker env name', () => {
-            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
-            expect(CONTACT_FIDELITY[KEY]).toBe(false);
+        'ships ON, appended after owlContactInStep, with a worker env name', () => {
+            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
+            expect(CONTACT_FIDELITY[KEY]).toBe(true);
             // ⛓ wave 51: PICKUPFREEZE `pickupTickFreeze` was appended after this key; wave 52: DIALOGUEFREEZE after it.
             const keys = Object.keys(CONTACT_FIDELITY_DEFAULTS);
             expect(keys.slice(keys.indexOf(KEY) + 1)).toEqual(['pickupTickFreeze', 'dialogueFrameFreeze', 'frozenTickUngated', 'freezeEdgeFrames', 'freezeReleaseTick', 'freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer']);
