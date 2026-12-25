@@ -35,6 +35,7 @@ const MODES = Object.freeze({
     depgraph: {},
     apcalc: {},
     vibecoding: {},
+    textadventure: {},
     mystery: {},
     flash: { query: '&layoutPreset=default%2Bflash', category: 'Tutorial walks: seedling' },
 });
@@ -62,7 +63,7 @@ async function walkHere(tc, ui, tutorial) {
     const outcome = await walkTutorial(ui.tutorial, {
         onStep: ({ index }) => ui._goTo(index),
         perform: async () => { if (!(await ui.doIt())) throw new Error(ui.lastError?.message ?? ui.status); },
-        standIn: ({ step }) => step.standIn(ui.ctx),
+        standIn: ({ step }) => step.standIn(ui.ctx), // outside and by-hand steps
         waitDone: async ({ step }) => {
             if (!step.done || ui.doneSteps.has(step.id)) return true;
             let failed = null;
