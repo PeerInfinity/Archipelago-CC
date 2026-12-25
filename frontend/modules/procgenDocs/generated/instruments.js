@@ -19688,6 +19688,12 @@ export const INSTRUMENTS = frz({
                         "arg"
                     ],
                     "name": "runs"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "topic"
                 }
             ],
             "inheritedFlags": [
@@ -19700,7 +19706,7 @@ export const INSTRUMENTS = frz({
                     "name": "wait-for-box"
                 }
             ],
-            "oneLiner": "probe-seedling-rock-leave — ⛓ SEEDLING FIDELITY ROCKLEAVE: A ROOM LEFT DURING A BREAKABLE ROCK'S BREAK ANIMATION, ON THE GAME, TICK BY TICK.",
+            "oneLiner": "probe-seedling-rock-leave — ⛓ SEEDLING FIDELITY ROCKLEAVE: A ROOM LEFT DURING A BREAKABLE ROCK'S BREAK ANIMATION, ON THE GAME, TICK BY TICK (`--topic=burn`: OR WHILE A `BurnableTree` BURNS, `fidelityBurnLeave.js`).",
             "path": "scripts/procgen/probe-seedling-rock-leave.mjs"
         },
         {

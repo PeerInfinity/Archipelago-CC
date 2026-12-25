@@ -133,12 +133,12 @@ export function checksOf(reports, flags = []) {
 const flagKeys = (rows) => rows.map((c) => `${c.level}:${c.tag}`).sort();
 
 /**
- * The model's play of a tape: `stream` = `[t, level, x, y]` per observation, `cleared` = the tape's staged
+ * The model's play of a tape (`source`: other rooms): `stream` = `[t, level, x, y]` per observation, `cleared` = the tape's staged
  * flags and the run's own at the end. */
-export function rockLeaveModel(tapeJson, { alsoCleared = [], delivered = false } = {}) {
+export function rockLeaveModel(tapeJson, { alsoCleared = [], delivered = false, source = delivered ? deliveredRooms().source : atlasLevelSource() } = {}) {
     const tape = parseTape(JSON.stringify(tapeJson));
     let run = null;
-    const st = createTapeStepper(tape, { levelSource: delivered ? deliveredRooms().source : atlasLevelSource(), onTick: (t, s, h, rn) => { run = rn; } });
+    const st = createTapeStepper(tape, { levelSource: source, onTick: (t, s, h, rn) => { run = rn; } });
     const stream = [];
     for (let r = st.next(); !r.done; r = st.next()) {
         const o = r.value.observation;
@@ -146,7 +146,8 @@ export function rockLeaveModel(tapeJson, { alsoCleared = [], delivered = false }
     }
     const staged = (tapeJson.persistence ?? []).filter((c) => c.at === undefined);
     return { stream, cleared: [...new Set([...flagKeys([...staged, ...run.earnedClears]), ...alsoCleared])].sort(), transitions: run.transitions.map((x) => ({ ...x })),
-        rocks: run.rocksBroken.map(({ level, id, hitTick, goneAt }) => ({ level, id, hitTick, goneAt })) };
+        rocks: run.rocksBroken.map(({ level, id, hitTick, goneAt }) => ({ level, id, hitTick, goneAt })),
+        burns: run.treeBurns.map(({ level, id, t, goneAt }) => ({ level, id, t, goneAt })) };
 }
 
 /** The first `[t, level, x, y]` on which two streams differ, or null; a length difference is one. */

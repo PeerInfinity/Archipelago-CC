@@ -34,8 +34,8 @@ const SAME = { player: [], hits: [], blocks: [], pods: [], owl: [] };
 const KEYS = { blockStopsOnSandTrap: 'SEEDLING_BLOCK_STOPS_ON_SAND_TRAP', podHoldsPlayer: 'SEEDLING_POD_HOLDS_PLAYER' };
 
 describe('PODTRAP — the keys and the recordings', () => {
-    it('the keys are the last ones, OFF, and their env names are in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.slice(-Object.keys(KEYS).length)).toEqual(Object.keys(KEYS));
+    it('the keys stand before `treeLeftMidBurn`, OFF, and their env names are in the solver\'s table', () => {
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('blockStopsOnSandTrap'))).toEqual([...Object.keys(KEYS), 'treeLeftMidBurn']);
         for (const [key, env] of Object.entries(KEYS)) {
             expect([key, CONTACT_FIDELITY_DEFAULTS[key]]).toEqual([key, globalThis.process?.env?.[env] === '1']);
             expect(SOLVER_ENV_NAMES).toContain(env);
