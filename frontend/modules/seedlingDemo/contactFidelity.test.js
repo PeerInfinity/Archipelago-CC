@@ -427,16 +427,16 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             corridorForecastMemo: true,
             // ⛓ fidelity WALLFLYERCORPSE D2 (wave 45): a wallflyer the run no longer holds live is not priced at its placement — ON since the WALLFLYERCORPSE flip.
             wallFlyerCorpseGone: true,
-            // ⛓ fidelity DARKSUITSTATIC D2 (wave 46): the dark suit retaliates into a static body — OFF.
-            darkSuitStaticRetaliation: false,
+            // ⛓ fidelity DARKSUITSTATIC D2 (wave 46): the dark suit retaliates into a static body — ON since the dark-suit flip (⚖ the maintainer 2026-12-24).
+            darkSuitStaticRetaliation: true,
             // ⛓ fidelity L39HIT D2 (wave 47): a spinner forecast steps the room's pulsers and their pulse on the bodies — OFF.
             pulserForecastPulse: false,
-            // ⛓ fidelity DARKSUITBOSSES D2 (wave 48): the dark suit retaliates into a boss — OFF.
-            darkSuitBossRetaliation: false,
-            // ⛓ fidelity OWLSUIT D2 (wave 49): the Owl's body contact is billed at its AS3 slot, with its "Suit" retaliation — OFF.
-            owlContactInStep: false,
-            // ⛓ fidelity TURRETSUIT D2 (wave 50): a Turret's body contact is billed at its AS3 slot, with its "Suit" retaliation — OFF.
-            turretSuitRetaliation: false,
+            // ⛓ fidelity DARKSUITBOSSES D2 (wave 48): the dark suit retaliates into a boss — ON since the dark-suit flip (⚖ the maintainer 2026-12-24).
+            darkSuitBossRetaliation: true,
+            // ⛓ fidelity OWLSUIT D2 (wave 49): the Owl's body contact is billed at its AS3 slot, with its "Suit" retaliation — ON since the dark-suit flip (⚖ the maintainer 2026-12-24).
+            owlContactInStep: true,
+            // ⛓ fidelity TURRETSUIT D2 (wave 50): a Turret's body contact is billed at its AS3 slot, with its "Suit" retaliation — ON since the dark-suit flip (⚖ the maintainer 2026-12-24).
+            turretSuitRetaliation: true,
             // ⛓ fidelity PICKUPFREEZE D2 (wave 51): a pickup's first frame freezes the families that update after it — OFF.
             pickupTickFreeze: false,
             // ⛓ fidelity DIALOGUEFREEZE D2 (wave 52): a dialogue's later frames freeze the families that update after the NPC — OFF.
@@ -485,7 +485,11 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity ROCKLEAVE: a rock whose break a crossing or a death cuts is whole again — ON (as the game; three tapes' ledgers move).
             rockLeftMidBreak: true,
             // ⛓ fidelity TOTEMRESTART: a death after the Totem Boss wakes restarts in his arena — ON (as the game).
-            totemWakeRestart: true });
+            totemWakeRestart: true,
+            // ⛓ fidelity PODTRAP: a live sand trap stops a pushed block — OFF (no flip licence).
+            blockStopsOnSandTrap: false,
+            // ⛓ fidelity PODTRAP: a pod closes on the player, holds and hurts them — OFF (no flip licence).
+            podHoldsPlayer: false });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY DARKSUITBOSSES (wave 48) — the dark suit's retaliation into a BOSS
- * (`CONTACT_FIDELITY.darkSuitBossRetaliation`, OFF).
+ * (`CONTACT_FIDELITY.darkSuitBossRetaliation`, ON since 2026-12-24).
  *
  *     Player.as:1384-1387   if (e && hasDarkSuit) e.hit(darkSuitForce, new Point(x, y), darkSuitDamage, "Suit");
  *
@@ -26,6 +26,8 @@ import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
 
 const levelSource = atlasLevelSource();
 const KEY = 'darkSuitBossRetaliation';
+/** The other dark-suit keys, pinned OFF: these rows measure this file's key alone (all four are ON by default). */
+const OTHERS_OFF = { darkSuitStaticRetaliation: false, owlContactInStep: false, turretSuitRetaliation: false };
 const REFUSAL = /hasDarkSuit` retaliates INTO the attacker/;
 
 /** Boot `tape` with the suit (and `health` extra hearts), drive its keys for `ticks` (`hold` from `from` on). */
@@ -34,7 +36,7 @@ function stage({ tape: name, ticks, hold = null, from = 0, presses = true, suit 
     const tape = loadTape(name);
     const extra = [...(suit ? ['darksuit'] : []), ...Array(health).fill('health')];
     const grants = [...(tape.grants ?? []), ...(extra.length ? [{ level: tape.boot.level, items: extra }] : [])];
-    return withContactFidelity({ [KEY]: on }, () => {
+    return withContactFidelity({ ...OTHERS_OFF, [KEY]: on }, () => {
         const st = stagingFromTape(tape);
         const run = createRunForStaging({ ...st, grants, noDamage: noDamage ?? st.noDamage }, levelSource);
         let thrown = null;
@@ -65,12 +67,12 @@ const OWL = { tape: 'r6-owl-kill', ticks: 816, sources: ['owlBody'] };
 
 describe('DARKSUITBOSSES — the key', () => {
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_DARK_SUIT_BOSS_RETALIATION)(
-        'ships OFF, appended before OWLSUIT, with a worker env name', () => {
-            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
-            expect(CONTACT_FIDELITY[KEY]).toBe(false);
+        'ships ON, appended before OWLSUIT, with a worker env name', () => {
+            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
+            expect(CONTACT_FIDELITY[KEY]).toBe(true);
             // ⛓ wave 49: OWLSUIT `owlContactInStep` was appended after this key.
             const keys = Object.keys(CONTACT_FIDELITY_DEFAULTS);
-            expect(keys.slice(keys.indexOf(KEY) + 1)).toEqual(['owlContactInStep', 'turretSuitRetaliation', 'pickupTickFreeze', 'dialogueFrameFreeze', 'frozenTickUngated', 'freezeEdgeFrames', 'freezeReleaseTick', 'freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart']);
+            expect(keys.slice(keys.indexOf(KEY) + 1)).toEqual(['owlContactInStep', 'turretSuitRetaliation', 'pickupTickFreeze', 'dialogueFrameFreeze', 'frozenTickUngated', 'freezeEdgeFrames', 'freezeReleaseTick', 'freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer']);
             expect(SOLVER_ENV_NAMES).toContain('SEEDLING_DARK_SUIT_BOSS_RETALIATION');
         });
 });

@@ -158,7 +158,7 @@ export const START_MOBILE_LAYOUT = Object.freeze({
                 {
                     step: {
                         id: 'confirm-reset',
-                        text: 'Press **Reset** in the question. The groups and their order go back to the default; the close (×) setting is kept.',
+                        text: 'Press **Reset** in the question. The groups, their order and the mini panels go back to the default; the close (×) setting is kept.',
                         actions: [{ click: { ...PANEL, selector: 'button.mlp-reset-yes' } }],
                         done: (ctx) => savedGroups() === null
                             && ctx.query({ ...PANEL, selector: '.mlp-reset-confirm' })?.hidden === true,

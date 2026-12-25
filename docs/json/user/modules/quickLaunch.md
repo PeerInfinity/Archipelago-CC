@@ -1,6 +1,6 @@
 # Quick Launch Panel
 
-The Quick Launch panel is the first tab of the left column in the default layout. It lists every panel the app has registered, with a button to open each one, and links to the documentation.
+The Quick Launch panel is the first tab of the left column in the default layout. In the layouts made for one kind of game, such as Mystery mode, it is the second. It lists every panel the app has registered, with a button to open each one, and links to the documentation.
 
 The bar at the top has two rows. The first holds the header line, which counts what the panel lists — *N panels · M docs*, where *M* is the number of documents the Help group shows — and the filter box. The second holds the buttons: **Cards** (the two views), **Collapse all** / **Expand all** (folding), **Edit** (your own groups) and **Modules ⇄**, which opens the [Modules panel](modules.md). In a narrow column (a small window, or the column dragged narrower) the rows wrap: the filter box moves under the header, and the buttons continue on another line.
 
@@ -22,7 +22,7 @@ With Checks and the Playback Bot both mini, the checks line rides in the bot's m
 
 **Locked** (the default) makes the mini row a fixed strip: no tabs, nothing to drag or close. **Draggable** gives each mini panel an ordinary tab: drag it anywhere, and it stays mini until you expand it. Locking again brings it back into the mini row.
 
-The mini row is part of the desktop layout; the mobile layout shows a note instead. Your choices are remembered (local storage `miniPanels_state`) and the mini row comes back when the page is reloaded.
+The mini row is part of the desktop layout; the mobile layout shows a note instead, and has its own mini panels, set in the [Mobile Layout](mobileLayout.md#mini-panels) panel. Your choices are remembered (local storage `miniPanels_state`) and the mini row comes back when the page is reloaded.
 
 ## All panels
 

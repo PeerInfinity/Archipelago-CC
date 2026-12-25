@@ -13,7 +13,8 @@ import {
     ARRANGEMENT_STORAGE_KEY, ARRANGEMENT_VERSION, MAX_GROUPS, MIN_GROUPS, MOVES, SHOW_CLOSE_DEFAULT, canMove,
     defaultArrangement, effectiveGroups, getLiveMobileLayout, insertAtSavedPlace, isValidGroups, loadArrangement,
     middleGroupIndex, movePanel, onArrangementSaved, parseArrangement, presetGroups, saveArrangement,
-    serializeArrangement, setGroupCount, setLiveMobileLayout, declaredGroupIndex,
+    serializeArrangement, setGroupCount, setLiveMobileLayout, declaredGroupIndex, MINI_LINES, clampMiniGroups,
+    miniLineGroup, miniLineInView, miniOf, updateArrangement, withMiniLine,
 } from './mobileArrangement.js';
 
 const presets = JSON.parse(readFileSync(new URL('../../layout-configs/layout_presets.json', import.meta.url), 'utf8'));
@@ -35,17 +36,17 @@ describe('the stored value', () => {
         expect(ARRANGEMENT_STORAGE_KEY).toBe('mobileLayout_arrangement');
         expect(ARRANGEMENT_VERSION).toBe(1);
         expect(SHOW_CLOSE_DEFAULT).toBe(false);
-        expect(defaultArrangement()).toEqual({ groups: null, showClose: false });
-        expect(loadArrangement(memoryStorage())).toEqual({ groups: null, showClose: false, readable: true });
+        expect(defaultArrangement()).toEqual({ groups: null, showClose: false, mini: null });
+        expect(loadArrangement(memoryStorage())).toEqual({ groups: null, showClose: false, mini: null, readable: true });
     });
 
     it('save → load round trip (groups and the × option)', () => {
         const storage = memoryStorage();
         expect(saveArrangement({ groups: G, showClose: true }, { storage })).toBe(true);
         expect(JSON.parse(storage.map.get(ARRANGEMENT_STORAGE_KEY))).toEqual({ version: 1, groups: G, showClose: true });
-        expect(loadArrangement(storage)).toEqual({ groups: G, showClose: true, readable: true });
+        expect(loadArrangement(storage)).toEqual({ groups: G, showClose: true, mini: null, readable: true });
         saveArrangement({ groups: null, showClose: false }, { storage });
-        expect(loadArrangement(storage)).toEqual({ groups: null, showClose: false, readable: true });
+        expect(loadArrangement(storage)).toEqual({ groups: null, showClose: false, mini: null, readable: true });
     });
 
     const corrupt = [
@@ -71,12 +72,12 @@ describe('the stored value', () => {
     });
 
     it('a bad × value → hidden, readable false; good groups beside it are kept', () => {
-        expect(parseArrangement(JSON.stringify({ version: 1, groups: G, showClose: 'yes' }))).toEqual({ groups: G, showClose: false, readable: false });
+        expect(parseArrangement(JSON.stringify({ version: 1, groups: G, showClose: 'yes' }))).toEqual({ groups: G, showClose: false, mini: null, readable: false });
     });
 
     it('a storage that throws on read or write never throws out', () => {
         const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('full'); } };
-        expect(loadArrangement(broken)).toEqual({ groups: null, showClose: false, readable: true });
+        expect(loadArrangement(broken)).toEqual({ groups: null, showClose: false, mini: null, readable: true });
         const errors = [];
         expect(saveArrangement({ groups: G, showClose: true }, { storage: broken, onError: (e) => errors.push(e.message) })).toBe(false);
         expect(errors).toEqual(['full']);
@@ -92,7 +93,7 @@ describe('the stored value', () => {
         expect(JSON.parse(serializeArrangement({ groups: G }))).toEqual({ version: 1, groups: G, showClose: false });
         const storage = memoryStorage();
         saveArrangement({ groups: [['a'], ['a']], showClose: true }, { storage });
-        expect(loadArrangement(storage)).toEqual({ groups: null, showClose: true, readable: true });
+        expect(loadArrangement(storage)).toEqual({ groups: null, showClose: true, mini: null, readable: true });
     });
 
     it('a save tells its listeners (the live mobile layout), and the seam holds the live layout', () => {
@@ -101,7 +102,7 @@ describe('the stored value', () => {
         saveArrangement({ groups: G, showClose: true }, { storage: memoryStorage() });
         off();
         saveArrangement({ groups: null }, { storage: memoryStorage() });
-        expect(heard).toEqual([{ groups: G, showClose: true }]);
+        expect(heard).toEqual([{ groups: G, showClose: true, mini: null }]);
         const live = { id: 'live' };
         setLiveMobileLayout(live);
         expect(getLiveMobileLayout()).toBe(live);
@@ -113,7 +114,7 @@ describe('the stored value', () => {
         const storage = memoryStorage();
         saveArrangement({ groups: G, showClose: true }, { storage });
         saveArrangement({ groups: null, showClose: loadArrangement(storage).showClose }, { storage });
-        expect(loadArrangement(storage)).toEqual({ groups: null, showClose: true, readable: true });
+        expect(loadArrangement(storage)).toEqual({ groups: null, showClose: true, mini: null, readable: true });
         // …and the default's groups are the small preset's, not `full`'s.
         expect(effectiveGroups(null, presetGroups(presets.default))).toEqual(presetGroups(presets.default));
         expect(effectiveGroups(null, presetGroups(presets.default))).not.toEqual(presetGroups(presets.full));
@@ -283,5 +284,80 @@ describe('the middle group and a new panel', () => {
     it('presetGroups reads a preset\'s columns', () => {
         expect(presetGroups(presets.default)[0]).toEqual(['quickLaunchPanel', 'inventoryPanel', 'tutorialPanel', 'mobileLayoutPanel']);
         expect(presetGroups(null)).toEqual([[]]);
+    });
+});
+
+describe('the mini lines (mini-panels-phone1, ⚖ the maintainer 2026-12-24)', () => {
+    const never = { on: null, group: null };
+    const DEFAULTS = { mana: never, checks: never, bot: never, ownGroupOnly: false };
+    const only = (over) => ({ ...DEFAULTS, ownGroupOnly: true, ...over });
+    const T = true; const F = false;
+
+    it('the fixed order, and a save from before the lines loads as it is, with the defaults', () => {
+        expect(MINI_LINES).toEqual(['mana', 'checks', 'bot']);
+        const old = parseArrangement(JSON.stringify({ version: 1, groups: G, showClose: true }));
+        expect(old).toEqual({ groups: G, showClose: true, mini: null, readable: true });
+        expect(miniOf(old)).toEqual(DEFAULTS);
+    });
+
+    it('settings → storage → the same settings', () => {
+        const storage = memoryStorage();
+        const mini = { ...withMiniLine(null, 'bot', { on: true, group: 2 }), ownGroupOnly: true };
+        saveArrangement({ groups: G, showClose: true, mini }, { storage });
+        expect(loadArrangement(storage)).toEqual({ groups: G, showClose: true, mini, readable: true });
+        expect(mini).toEqual({ ...DEFAULTS, bot: { on: true, group: 2 }, ownGroupOnly: true });
+    });
+
+    it.each([
+        ['mini', 'on'], ['mini', []], ['mana', 1], ['mana', { on: 'yes' }], ['mana', { group: 6 }], ['mana', { group: -1 }],
+        ['mana', { group: 1.5 }], ['ownGroupOnly', 'yes'],
+    ])('a bad %s (%j): the default there, the rest kept, readable false', (name, bad) => {
+        const good = { bot: { on: true, group: 1 } };
+        const out = parseArrangement(JSON.stringify({ version: 1, groups: G, showClose: true, mini: name === 'mini' ? bad : { ...good, [name]: bad } }));
+        expect(out).toMatchObject({ groups: G, showClose: true, readable: false });
+        expect(miniOf(out)).toEqual(name === 'mini' ? DEFAULTS : { ...DEFAULTS, bot: good.bot });
+    });
+
+    it('a save of one field keeps the others', () => {
+        const storage = memoryStorage();
+        const mini = withMiniLine(null, 'checks', { on: true });
+        updateArrangement({ groups: G }, { storage });
+        updateArrangement({ mini }, { storage });
+        updateArrangement({ showClose: true }, { storage });
+        expect(loadArrangement(storage)).toEqual({ groups: G, showClose: true, mini, readable: true });
+        updateArrangement({ groups: null, mini: null }, { storage }); // Reset
+        expect(loadArrangement(storage)).toEqual({ groups: null, showClose: true, mini: null, readable: true });
+    });
+
+    it('a line never moved: Mana the last group, the others the middle one, for 1 to 6 groups', () => {
+        const at = (line) => [1, 2, 3, 4, 5, 6].map((n) => miniLineGroup(null, line, n));
+        expect(at('mana')).toEqual([0, 1, 2, 3, 4, 5]);
+        expect(at('checks')).toEqual([0, 1, 1, 2, 2, 3]);
+        expect(at('bot')).toEqual(at('checks'));
+    });
+
+    it('fewer groups: a set group that is gone becomes the last one left, and stays there; never set stays never set', () => {
+        const mini = withMiniLine(withMiniLine(null, 'mana', { group: 5 }), 'bot', { group: 0 });
+        const fewer = clampMiniGroups(mini, 2);
+        expect(fewer).toEqual({ ...DEFAULTS, mana: { on: null, group: 1 }, bot: { on: null, group: 0 } });
+        expect(miniLineGroup(clampMiniGroups(fewer, 6), 'mana', 6)).toBe(1);
+        expect(clampMiniGroups(null, 1)).toBeNull();
+    });
+
+    it('in view: everywhere without the option, and with one group', () => {
+        for (const line of MINI_LINES) {
+            for (const g of [0, 1, 2]) expect(miniLineInView(null, line, g, [T, T, T])).toBe(true);
+            expect(miniLineInView(only(), line, 0, [T])).toBe(true);
+        }
+    });
+
+    it('in view with the option: its own group only; an own group without tabs → the last group that has some', () => {
+        const where = (mini, line, hasTabs) => hasTabs.map((_, g) => miniLineInView(mini, line, g, hasTabs));
+        expect(where(only(), 'mana', [T, T, T])).toEqual([F, F, T]);
+        expect(where(only(), 'checks', [T, T, T])).toEqual([F, T, F]);
+        expect(where(only({ mana: { on: null, group: 0 } }), 'mana', [T, T, T])).toEqual([T, F, F]);
+        expect(where(only(), 'mana', [T, T, T, F])).toEqual([F, F, T, F]);
+        expect(where(only({ mana: { on: null, group: 0 } }), 'mana', [F, T, T, F])).toEqual([F, F, T, F]);
+        expect(where(only(), 'mana', [F, F, F])).toEqual([T, T, T]); // no tab at all: nowhere better
     });
 });

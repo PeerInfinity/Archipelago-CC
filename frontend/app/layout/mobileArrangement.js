@@ -10,6 +10,9 @@
 //   page (a mode without it) is skipped but KEEPS its saved place;
 // - Reset → no saved groups: the boot's small default decides the grouping again (the × option is kept);
 // - the close (×) on the tabs is HIDDEN by default (ebb14898 + 5c0d5f63, reversing 457ffd2f).
+// ⛓ mini-panels-phone1 (⚖ the maintainer 2026-12-24): the mini lines at the top of the phone's screen (Mana, Checks,
+// Playback Bot; miniPanels/phoneLines.js draws them) are kept here too: which are on, each line's own group, and
+// whether they show only there. Reset puts them back with the groups.
 //
 // ⛔ IMPORTS NOTHING (pure, no DOM): the Mobile Layout panel (a module) and mobileLayoutManager.js (app/core) share it.
 // Module code must not import panelManager.js or mobileLayoutManager.js (that breaks the procgen CLIs); the live
@@ -39,9 +42,83 @@ export function declaredGroupIndex(column, groupCount) {
     return middleGroupIndex(groupCount);
 }
 
-/** The default arrangement: no saved groups, the × hidden. */
+/** The default arrangement: no saved groups, the × hidden, the mini lines as they start. */
 export function defaultArrangement() {
-    return { groups: null, showClose: SHOW_CLOSE_DEFAULT };
+    return { groups: null, showClose: SHOW_CLOSE_DEFAULT, mini: null };
+}
+
+// ── the mini lines ───────────────────────────────────────────────────────
+
+/** The mini lines, in the order they show (⚖ the maintainer 2026-12-24: a fixed order). */
+export const MINI_LINES = Object.freeze(['mana', 'checks', 'bot']);
+
+const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isGroupIndex = (value) => Number.isInteger(value) && value >= 0 && value < MAX_GROUPS;
+
+/**
+ * A stored `mini` value with every field present: `{ mana, checks, bot: { on, group }, ownGroupOnly }`. A line's `on`
+ * or `group` is null when the player never set it. A field of the wrong type counts as never set (`readable` false).
+ */
+function readMini(value) {
+    let readable = value == null || isObject(value);
+    const source = isObject(value) ? value : {};
+    const field = (holder, name, valid) => {
+        if (holder[name] == null) return null;
+        if (valid(holder[name])) return holder[name];
+        readable = false;
+        return null;
+    };
+    const isBoolean = (v) => typeof v === 'boolean';
+    const mini = { ownGroupOnly: field(source, 'ownGroupOnly', isBoolean) === true };
+    for (const line of MINI_LINES) {
+        const own = field(source, line, isObject) ?? {};
+        mini[line] = { on: field(own, 'on', isBoolean), group: field(own, 'group', isGroupIndex) };
+    }
+    return { mini, readable };
+}
+
+/** The mini-line settings of an arrangement, every field present (readMini). */
+export function miniOf(arrangement) {
+    return readMini(arrangement?.mini).mini;
+}
+
+/** The settings with one line's fields changed. */
+export function withMiniLine(mini, line, change) {
+    const full = readMini(mini).mini;
+    return { ...full, [line]: { ...full[line], ...change } };
+}
+
+/** A line's own group, 0-based: the one set, else Mana the last group and the others the middle one. */
+export function miniLineGroup(mini, line, groupCount) {
+    const last = Math.max(1, groupCount | 0) - 1;
+    const set = readMini(mini).mini[line].group;
+    if (set !== null) return Math.min(set, last);
+    return line === 'mana' ? last : middleGroupIndex(groupCount);
+}
+
+/**
+ * The settings after the group count was set to `count`: a line whose set group is gone goes to the last one left, as
+ * panels do, and stays there. Null stays null (nothing was set).
+ */
+export function clampMiniGroups(mini, count) {
+    if (mini == null) return null;
+    let out = readMini(mini).mini;
+    for (const line of MINI_LINES) {
+        if (out[line].group !== null && out[line].group >= count) out = withMiniLine(out, line, { group: count - 1 });
+    }
+    return out;
+}
+
+/**
+ * Whether a line shows while group `current` is in view. `hasTabs[i]` says whether group i has a tab. With "only in
+ * their own group" a line whose own group has no tab shows in the last group that has one (⚖ the maintainer
+ * 2026-12-24: "Move it to a group that exists"); nothing is stored, so it goes back by itself.
+ */
+export function miniLineInView(mini, line, current, hasTabs) {
+    if (!readMini(mini).mini.ownGroupOnly || hasTabs.length <= 1) return true;
+    const own = miniLineGroup(mini, line, hasTabs.length);
+    const shownIn = hasTabs[own] ? own : hasTabs.lastIndexOf(true);
+    return shownIn === -1 || shownIn === current;
 }
 
 /** True when `groups` is 1–6 arrays of non-empty strings with no panel listed twice. */
@@ -63,7 +140,7 @@ export function isValidGroups(groups) {
  * error, another version, the wrong shape): the default is used then, and the stored value is left as it is until
  * the user changes something.
  * @param {string|null|undefined} raw
- * @returns {{ groups: string[][]|null, showClose: boolean, readable: boolean }}
+ * @returns {{ groups: string[][]|null, showClose: boolean, mini: object|null, readable: boolean }}
  */
 export function parseArrangement(raw) {
     const out = { ...defaultArrangement(), readable: true };
@@ -86,15 +163,21 @@ export function parseArrangement(raw) {
         if (typeof value.showClose === 'boolean') out.showClose = value.showClose;
         else readable = false;
     }
+    if (value.mini != null) {
+        const read = readMini(value.mini);
+        out.mini = read.mini;
+        readable &&= read.readable;
+    }
     return { ...out, readable };
 }
 
 /** The text stored for an arrangement. */
-export function serializeArrangement({ groups = null, showClose = SHOW_CLOSE_DEFAULT } = {}) {
+export function serializeArrangement({ groups = null, showClose = SHOW_CLOSE_DEFAULT, mini = null } = {}) {
     return JSON.stringify({
         version: ARRANGEMENT_VERSION,
         groups: groups ? groups.map((g) => [...g]) : null,
         showClose: showClose === true,
+        ...(mini == null ? {} : { mini: readMini(mini).mini }),
     });
 }
 
@@ -133,6 +216,7 @@ export function saveArrangement(arrangement, { storage = defaultStorage(), onErr
     const clean = {
         groups: arrangement?.groups && isValidGroups(arrangement.groups) ? arrangement.groups.map((g) => [...g]) : null,
         showClose: arrangement?.showClose === true,
+        mini: arrangement?.mini == null ? null : readMini(arrangement.mini).mini,
     };
     let ok = true;
     try {
@@ -145,6 +229,27 @@ export function saveArrangement(arrangement, { storage = defaultStorage(), onErr
         try { fn(clean); } catch { /* one listener must not stop another */ }
     }
     return ok;
+}
+
+/** Save `change` (some of `groups`, `showClose`, `mini`) and keep every other saved field as it is. */
+export function updateArrangement(change, options = {}) {
+    const { groups, showClose, mini } = loadArrangement(options.storage);
+    return saveArrangement({ groups, showClose, mini, ...change }, options);
+}
+
+const viewListeners = new Set();
+
+/** Hear when the live mobile layout's groups, tabs or group in view may have changed. Returns the unsubscribe. */
+export function onLiveGroupsChanged(fn) {
+    viewListeners.add(fn);
+    return () => viewListeners.delete(fn);
+}
+
+/** Called by mobileLayoutManager.js, the only one that knows. */
+export function liveGroupsChanged() {
+    for (const fn of [...viewListeners]) {
+        try { fn(); } catch { /* a line at the top must not stop the tabs */ }
+    }
 }
 
 let liveLayout = null;
