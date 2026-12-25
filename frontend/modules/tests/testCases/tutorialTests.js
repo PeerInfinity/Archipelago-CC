@@ -66,6 +66,8 @@ const WALK_CATEGORY_BY_TUTORIAL = Object.freeze({
     // ⚖ The user, 2026-10-15: S4 plays to its 180 s bot-plays timeout every run, and
     // beside seedling-bot's 420 s first-checks worst case it overran tutorials-seedling's budget.
     'seedling-whole-game': 'Tutorial walks: seedling whole game',
+    // The Flash mode's own tutorial, beside its mode row (tutorialModeTests.js).
+    'seedling-start': 'Tutorial walks: flash',
     // Cloudberry plays the build the run is given (--cloudberry-zip, ⚖ 2026-12-01), which only the
     // manual, local cloudberry batches have: its walks run in `cloudberry-walks`.
     'procgen-cloudberry': 'Tutorial walks: cloudberry',

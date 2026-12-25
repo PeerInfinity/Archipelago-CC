@@ -3029,8 +3029,8 @@
         {
             "id": "tutorial-mode-flash",
             "enabled": true,
-            "category": "Tutorial walks: seedling",
-            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=flash in an iframe, as its siblings do. In the manual batch tutorials-seedling because its tutorials start the original game, which needs the WebGPU that batch launches with."
+            "category": "Tutorial walks: flash",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=flash in an iframe, as its siblings do. In the manual batch tutorials-flash because its tutorials start the original game, which needs the WebGPU that batch launches with."
         },
         {
             "id": "feature-check-storage-panel-mode-key",
@@ -3587,8 +3587,8 @@
         {
             "id": "tutorial-walk-seedling-start",
             "enabled": true,
-            "category": "Tutorial walks: seedling",
-            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, bd7566fa: the texts). The walk row of seedling-start: the stand-ins of its two by-hand steps press the arrow keys to the first house and its chest. Manual batch tutorials-seedling (WebGPU)."
+            "category": "Tutorial walks: flash",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, bd7566fa: the texts). The walk row of seedling-start: the stand-ins of its two by-hand steps press the arrow keys to the first house and its chest. Manual batch tutorials-flash (WebGPU)."
         },
         {
             "id": "tutorial-walk-seedling-recompile",

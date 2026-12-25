@@ -37,7 +37,7 @@ const MODES = Object.freeze({
     vibecoding: {},
     textadventure: {},
     mystery: {},
-    flash: { query: '&layoutPreset=default%2Bflash', category: 'Tutorial walks: seedling' },
+    flash: { query: '&layoutPreset=default%2Bflash', category: 'Tutorial walks: flash' },
 });
 
 const shape = (w) => layoutShape(w.goldenLayoutInstance);
