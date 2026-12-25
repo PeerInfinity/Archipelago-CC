@@ -148,7 +148,9 @@ export function createNesMazeDrive(s, { built, layout }) {
         for (let i = 1; i < READ_FRAMES && !read(); i++) yield [];
         if (!read()) return 'lost';
         yield []; // let go for one frame: the ROM takes a button for pressed only when it was up before
-        for (let i = 0; i < READY_FRAMES && d.notReady(); i++) yield [];
+        // a way out of the ROM's rooms (a mixed world) ends the press parked: no room to wait for
+        const parked = () => s.away() && s.romState() === ROM_STATE.PARKED;
+        for (let i = 0; i < READY_FRAMES && d.notReady() && !parked(); i++) yield [];
         if (read() > 1) return 'void';
         return at16('refusals') !== refusals ? 'refused' : 'taken';
     }
