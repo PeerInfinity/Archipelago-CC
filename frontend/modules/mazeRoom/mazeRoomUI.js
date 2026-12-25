@@ -3399,9 +3399,9 @@ export class MazeRoomUI {
         // A recording is run-length COMPRESSED (`loops: n`); the live
         // queue is one entry per turn, so expand before adding.
         this._appendEntries(expandEntries(actions), this._loopsReplayEntries);
-        const atOnce = () => {
-            // Instant (M3): the whole recording in this frame, by `stepOne` (which runs the executor; `drainPending`
-            // would only move the cursor).
+        // Instant (M3): the whole recording in this frame, by `stepOne` (which runs the executor; `drainPending` would only move
+        // the cursor). Drawn once, at the end: every paid step asks for a drawing (`_batchRenders`).
+        const atOnce = () => this._batchRenders(() => {
             let guard = this._mazeQueue.length + 1;
             while (this._loopsReplay === replay && !this._mazeQueue.isExhausted() && guard-- > 0) {
                 const index = this._mazeQueue.cursor;
@@ -3413,10 +3413,14 @@ export class MazeRoomUI {
                 if (out?.state === ActionState.FAILED && this._loopsReplay === replay) this._abortReplay(index, out);
             }
             if (this._loopsReplay === replay) onReplayComplete();
-        };
-        if (instant && !this._nesView && !this._viewIsSettling()) atOnce();
-        else this._startReplayDriver({ onComplete: onReplayComplete, atOnce: instant ? atOnce : null });
-        this.render();
+            this.render();
+        });
+        if (instant && !this._nesView && !this._viewIsSettling()) {
+            atOnce();
+        } else {
+            this._startReplayDriver({ onComplete: onReplayComplete, atOnce: instant ? atOnce : null });
+            this.render();
+        }
         return true;
     }
 
@@ -5350,7 +5354,6 @@ export class MazeRoomUI {
                 clearInterval(this._replayDriver);
                 this._replayDriver = null;
                 atOnce();
-                this.render();
                 return;
             }
             if (this._mazeQueue.isExhausted()) {

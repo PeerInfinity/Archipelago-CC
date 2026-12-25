@@ -620,6 +620,61 @@ describe.each([['at normal speed', false], ['Instant', true]])('Playback of a re
         await go(8000);
         expect([steps(), at(), worlds.A.hazards[0].phase, hits.mock.calls.length, loops() - before]).toEqual([visit, end, phase, 0, 0]);
     });
+    // ⚖ the maintainer 2026-12-25, 589ab95d: "draw once, at the end"
+    describe.runIf(instant)('is drawn once', () => {
+        /** The panel draws for real from now on; `drawn`: what it says at each drawing. */
+        const watched = () => {
+            const drawn = [];
+            p.render = MazeRoomUI.prototype.render;
+            p._renderNow = () => drawn.push([at(), p.message]);
+            return drawn;
+        };
+        /** How often one call of `_replaySavedActions` draws, the rooms it goes on to included. */
+        const during = async (region, path) => {
+            const visit = await record(region, async () => { press(path); });
+            const drawn = watched(), replay = p._replaySavedActions;
+            let n = null;
+            p._replaySavedActions = function (...a) {
+                const first = n === null, from = drawn.length;
+                n ??= 0;
+                try { return replay.apply(this, a); } finally { if (first) n = drawn.length - from; }
+            };
+            await playBack(RICH, false);
+            await go(8000);
+            expect([steps(), p.currentRegionId]).toEqual([visit, 'B']);
+            return n;
+        };
+        it('however many steps are paid', async () => {
+            expect([await during('M', WAY.M), await during('M', `${'E W '.repeat(30)}${WAY.M}`)]).toEqual([1, 1]);
+        });
+        it('over a line inside a level', async () => { expect(await during('A', WAY.A)).toBe(1); });
+        it('also when the step out of the room starts the next recording at once', async () => {
+            await record('M');
+            const drawn = watched(), load = p.applyLoadedRegion, replay = p._replaySavedActions;
+            let n = null, from = null, nested = false;
+            p._replaySavedActions = function (...a) { from ??= drawn.length; return replay.apply(this, a); };
+            p.applyLoadedRegion = function (...a) {
+                load.apply(this, a);
+                if (p.currentRegionId !== 'B' || nested) return;
+                nested = true;
+                expect(p._inInstant).toBe(true);
+                p._replaySavedActions([{ actionType: 'move', actionId: 'E' }], { instant: true });
+                n = drawn.length - from;
+            };
+            await playBack(RICH, false);
+            await go(1000);
+            expect([nested, n, at()]).toEqual([true, 0, 'B 2,2']);
+            expect(drawn[from]).toEqual(['B 2,2', p.message]);
+        });
+        it('a refused step: with the message', async () => {
+            await record('M');
+            setTile(worlds.M, 6, 2, TILE_WALL);
+            p.applyLoadedRegion({ region_id: 'M', world: worlds.M, arrivedFrom: null });
+            const drawn = watched();
+            p._replaySavedActions(Array(7).fill({ actionType: 'move', actionId: 'E' }), { instant: true });
+            expect(drawn).toEqual([[expect.stringMatching(/ 5,2$/), expect.stringMatching(/^Replay stopped at action \d+ \(move E\): /)]]);
+        });
+    });
     it('a visit walked by Explore too', async () => {
         const visit = await record('M', exploreThenOut);
         expect(visit.length).toBeGreaterThan(20);
