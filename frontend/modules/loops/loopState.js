@@ -3833,9 +3833,9 @@ export class LoopState {
     // The loop-reset teleport is not live play — the reset flow owns
     // queue state (exemption matrix: fromReset).
     if (data?.fromReset) return;
-    if (!this.currentAction) return;
+    if (!this.currentAction && !this._offQueue) return; // off the queue there may be none: every entry was taken out
     const manualRegion = this._manualRegionName;
-    const t = this.currentAction.type;
+    const t = this.currentAction?.type;
     if (!manualRegion && t !== 'manual' && t !== 'customQueue') return;
     // Rule 2 (session 66b): live play drains — charge the departing
     // regionMove the player just performed, success or wrong exit alike
@@ -3955,8 +3955,8 @@ export class LoopState {
    */
   _handleManualWake_mana() {
     if (!this._manualActionEntered) return;
-    if (!this.currentAction) return;
-    const t = this.currentAction.type;
+    if (!this.currentAction && !this._offQueue) return;
+    const t = this.currentAction?.type;
     if (!this._manualRegionName && t !== 'manual' && t !== 'customQueue') return;
     const gs = this._gs();
     if (typeof gs?.getCurrentMana !== 'function') return;

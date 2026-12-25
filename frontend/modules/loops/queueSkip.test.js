@@ -276,6 +276,38 @@ describe('the queue is changed', () => {
     expect(ls.livePlayRegion()).toBe('B');
   });
 
+  /** Every entry taken out, the last one first, while the player is in a room played by hand. */
+  const empty = () => { for (let i = ls.getActionQueue().length - 1; i >= 0; i -= 1) drop(i); };
+
+  it('every entry taken out, before or after a wrong exit: the next rooms are still looked at', () => {
+    for (const before of [true, false]) {
+      wire();
+      queue('A', 'B', 'C', 'D');
+      start();
+      go('B');
+      go('C'); // the queue is far along: what is added later begins at its front again
+      if (before) empty();
+      go('X');
+      if (!before) empty();
+      expect([at()[0], at()[2], ls.livePlayRegion()]).toEqual(['X', true, 'X']);
+      queue('A', 'C');
+      go('Y');
+      expect([at()[0], at()[2], ls.livePlayRegion()]).toEqual(['Y', true, 'Y']);
+      go('A');
+      expect(at()).toEqual(['A', 1, false]);
+    }
+  });
+
+  it('every entry taken out, then the last mana: a new loop', () => {
+    queue('A', 'B');
+    start();
+    empty();
+    go('X');
+    const loops = gs.getLoopResetCount();
+    gs.deductMana(gs.getCurrentMana());
+    expect([gs.getLoopResetCount() - loops, gs.getCurrentRegion(), ls._offQueue]).toEqual([1, 'Menu', null]);
+  });
+
   it('a check put into a visit whose way in was taken out stands at its beginning', () => {
     queue('A', 'B', 'C');
     drop(1);
