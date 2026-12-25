@@ -210,7 +210,9 @@ function resolveLevelBlocks(actionQueue, { groups, keyOf, endsBlock }) {
     const name = keyOf(region);
     const level = groups.has(name);
     if (level && current?.name === name && !ended.has(name)) return current; // a step inside: no way in
-    const n = level ? (enteredVia || ended.has(name) || !count.has(name) ? (count.get(name) ?? 0) + 1 : count.get(name)) : instance;
+    // Two moves may lead into one visit (`changeMoveAt` in gameState).
+    const same = level && enteredVia && instance && visits.find((v) => v.name === name && v.anchors.some((a) => a.region === region && a.instance === instance));
+    const n = same ? same.instance : level ? (enteredVia || ended.has(name) || !count.has(name) ? (count.get(name) ?? 0) + 1 : count.get(name)) : instance;
     const key = blockKeyOf(name, n);
     let visit = byKey.get(key);
     if (!visit) {
@@ -232,6 +234,7 @@ function resolveLevelBlocks(actionQueue, { groups, keyOf, endsBlock }) {
     if (enteredVia) current = null;
     const visit = kept || (!isMove ? open(pathEntry.sourceRegion, instance, enteredVia, index - 1, true)
       : current?.name === here ? current : open(pathEntry.sourceRegion, sourceInstance ?? 1, enteredVia, index - 1, true));
+    if (kept && enteredVia) visit.entrances.push({ index: index - 1, region: pathEntry.sourceRegion, instance: sourceInstance, via: enteredVia, kept: true });
     if (enteredVia) visit.anchors?.push({ region: pathEntry.sourceRegion, instance: sourceInstance ?? instance });
     visit.actions.push({ pathEntry, index, instanceNumber: instance });
     indexToBlock.set(index, { region: visit.name, instance: visit.instance, key: visit.key });

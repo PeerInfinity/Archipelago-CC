@@ -536,6 +536,55 @@ describe('a block gets another exit (⚖ the maintainer 2026-12-25, 4773b4b5)', 
     expect(fits()).toBe('Menu>A spot! A>B B>C C>D');
   });
 
+  it('a check added to a visit whose own way in is gone goes behind its entries, though an earlier move leads there too', () => {
+    queue('A', 'B', 'spot!', 'C', 'end!', 'D');
+    ls.setBlockExit('A', 1, '>C');
+    ls.setBlockExit('B', 1, '>D');
+    expect(names()).toBe('Menu>A A>C spot! B>D end! C>D');
+    expect([fits(), gs._insertionPoint('C', 1)]).toEqual(['Menu>A A>C end! C>D', 5]);
+  });
+
+  describe('with a level (A and B are one block)', () => {
+    beforeEach(() => {
+      const keyOf = (r) => (r === 'A' || r === 'B' ? 'L' : r);
+      ls._setLevels({ groups: new Map([['L', ['A', 'B']]]), keyOf, poolKeyOf: keyOf, partsOf: (k) => (k === 'L' ? ['A', 'B'] : [k]), endsBlock: () => false });
+    });
+    const keys = () => visits().map((v) => v.key);
+
+    it('left by an exit of the part it ends in, and by one of another part; the steps inside stay', () => {
+      queue('A', 'one!', 'B', 'C', 'D');
+      expect([ls.setBlockExit('L', 1, '>D'), names(), fits()]).toEqual([true, 'Menu>A one! A>B B>D C>D', 'Menu>A one! A>B B>D']);
+      ls.setBlockExit('L', 1, '>C');
+      expect(fits()).toBe('Menu>A one! A>B B>C C>D');
+    });
+
+    it('a later visit of the level goes on from there, and the old exit restores the plan', () => {
+      queue('C', 'D', 'spot!', 'A', 'B', 'end!', 'C');
+      ls.setBlockExit('C', 1, '>A'); // the level's visit starts at the door of that name
+      expect([fits(), keys()]).toEqual(['Menu>C C>A A>B end! B>C', ['Menu#1', 'C#1', 'L#1', 'D#1', 'C#2']]);
+      ls.setBlockExit('C', 1, '>D');
+      expect([names(), fits()]).toEqual(['Menu>C C>D spot! D>A A>B end! B>C', 'Menu>C C>D spot! D>A A>B end! B>C']);
+    });
+
+    it('the level\'s way in is changed and restored', () => {
+      queue('C', 'A', 'B', 'D');
+      ls.setBlockExit('C', 1, '>D');
+      expect(fits()).toBe('Menu>C C>D');
+      ls.setBlockExit('C', 1, '>A');
+      expect([fits(), keys()]).toEqual(['Menu>C C>A A>B B>D', ['Menu#1', 'C#1', 'L#1', 'D#1']]);
+    });
+
+    it('a visit two moves led to is still found by the door of the one taken out', () => {
+      queue('C', 'D', 'spot!', 'A', 'B', 'C');
+      ls.setBlockExit('C', 1, '>A');
+      ls.setBlockExit('D', 1, '>B'); // away from the level's visit
+      start();
+      go('D');
+      go('A');
+      expect(at()).toEqual(['A', 4, false]);
+    });
+  });
+
   it('an exit the room does not have, a block that is not there, the exit it has: nothing changes', () => {
     queue('A', 'B');
     const before = names();

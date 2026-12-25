@@ -645,9 +645,10 @@ export class GameState {
 
     /** Where an entry of the `n`th visit of a region goes: after the entries that follow the way in; -1 without the visit. */
     _insertionPoint(regionName, n) {
+        // The move into it was taken out: from its first entry on (`removeMoveAt`), though an earlier one may lead there too.
+        const kept = this.path.findIndex((e) => e.enteredVia && e.sourceRegion === regionName && (e.sourceInstance ?? e.instanceNumber) === n);
         const move = this._moveInto(regionName, n);
-        // The move into it was taken out: from its first entry on (`removeMoveAt`).
-        let at = move >= 0 ? move + 1 : this.path.findIndex((e) => e.enteredVia && e.sourceRegion === regionName && (e.sourceInstance ?? e.instanceNumber) === n);
+        let at = Math.max(kept, move >= 0 ? move + 1 : -1);
         if (at < 0) return -1;
         while (at < this.path.length && this.path[at].type !== 'regionMove') at += 1;
         return at;
