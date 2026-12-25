@@ -1,10 +1,12 @@
 # Tutorial Panel
 
-The Tutorial panel walks you through the app one step at a time — and can do each step for you, so you can watch what happens. It sits in the left column of the default layout, next to Quick Launch.
+The Tutorial panel walks you through the app one step at a time — and can do each step for you, so you can watch what happens. It sits in the left column, beside Quick Launch.
 
 ## Starting a tutorial
 
 The panel opens on a list of tutorials in sections, every one collapsed until you click its heading: one section per group of finished tutorials (**Getting started**, **Procgen**, …), then **Needs a terminal** (tutorials with a step you run in a terminal yourself), **In progress** (tutorials that are written but do not work all the way through yet) and **For developers**. Inside **Needs a terminal** and **In progress**, each group is a collapsed subsection of its own. The last section, **Feature checks**, holds scripted walks that test a feature rather than teach one; they start and play like tutorials, but have no guide. A section you open stays open while the panel is open; the next time the app loads, they are all collapsed again. Press **Start** on a tutorial. The panel then moves into a stack of its own *below* the panels it shared a stack with, so it stays visible while you open other panels on the left. (The default layout is not split until you start a tutorial.) A tutorial always starts from its first step: the earlier steps set up the state the later ones need, and reloading the page does not keep that state. When you leave a tutorial with **All tutorials**, the sections that hold it open again.
+
+In the MetaMath, DepGraph, APCalc, Vibe Coding, Text Adventure, Mystery and Flash modes the panel lists only the tutorials for that mode, without sections. The link below them, **More tutorials in the default mode ↗**, opens the full list in a new tab. The page you were on, and its world, stay as they are. A tutorial you start in its own mode leaves out the steps that switch the game's panels on and off, because they are on there already.
 
 Each step shows its section of the tutorial, with the current step marked. You can:
 

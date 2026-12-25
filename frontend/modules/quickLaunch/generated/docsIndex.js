@@ -1071,7 +1071,7 @@ export const DOCS_INDEX = Object.freeze([
         "path": "docs/json/user/modules/tutorials.md",
         "title": "Tutorial Panel",
         "section": "user/modules",
-        "summary": "The Tutorial panel walks you through the app one step at a time — and can do each step for you, so you can watch what happens. It sits in the left column of the default layout, next to Quick Launch."
+        "summary": "The Tutorial panel walks you through the app one step at a time — and can do each step for you, so you can watch what happens. It sits in the left column, beside Quick Launch."
     },
     {
         "path": "docs/json/user/modules/windowManagerPanel.md",
