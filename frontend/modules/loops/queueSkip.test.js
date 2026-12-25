@@ -264,6 +264,23 @@ describe('the queue is changed', () => {
     }
   });
 
+  // One block for several regions (`resolveLevelBlocks`). Coming back to a level begins another visit, so the first row was
+  // right before `kept` too; the second needs it.
+  it.each([
+    ['the start is a level of two rooms', ['Menu', 'M2'], ['A', 'M2', 'C'], 'A'],
+    ['the start is a room beside a level', ['A', 'A2'], ['A2', 'Menu', 'C'], 'A2'],
+  ])('a world with levels, %s: the way back taken out', (_what, parts, steps, end) => {
+    const keyOf = (r) => (parts.includes(r) ? 'L' : r);
+    ls._setLevels({ groups: new Map([['L', parts]]), keyOf, poolKeyOf: keyOf, partsOf: (k) => (k === 'L' ? parts : [k]) });
+    plain.add('M2');
+    queue(...steps);
+    expect(ls.queueRoute()).toEqual([0, 1, 2]);
+    drop(1);
+    expect([ls.queueRoute(), [...ls.unfitEntries().keys()]]).toEqual([[0], [1]]);
+    start();
+    expect([gs.getCurrentRegion(), ls.livePlayRegion()]).toEqual([end, end]);
+  });
+
   it('a start room played by hand: after its way back was taken out, the player is not asked to play it from another room', () => {
     plain.clear();
     queue('A', 'Menu', 'C');
