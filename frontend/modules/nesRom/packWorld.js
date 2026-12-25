@@ -616,7 +616,7 @@ export function packWorld(rules, opts = {}) {
         }
         for (const l of locsByRoom.get(r.name) ?? []) entries.push([cell(l.x, l.y), KIND_LOCATION, l.id, l.vanillaItem]);
         for (const e of exitsByRoom.get(r.name) ?? []) {
-            entries.push([cell(e.x, e.y), KIND_EXIT, ids.exits.get(e.name), ids.entrances.get(e.entrance) ?? 0]);
+            entries.push([cell(e.x, e.y), KIND_EXIT, ids.exits.get(e.name), e.outside ? 0 : ids.entrances.get(e.entrance)]);
         }
         ia?.rocks.forEach((rock, i) => {
             for (const pk of rock.cells) { const [x, y] = pk.split(',').map(Number); entries.push([cell(x, y), KIND_ROCK, i, 0]); }

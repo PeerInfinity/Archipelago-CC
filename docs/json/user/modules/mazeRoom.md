@@ -107,7 +107,7 @@ The NES screen is at the top of the panel. Under it are three sections you can f
 - **Build ROM** builds the ROM again for the loaded world (a world generated in the app included) and starts it in the room you are in, at the place where you entered it. It is greyed out while the Playback Bot, the Loops queue or a recording walks for you. **Download .nes** saves that ROM as `<game>-<rom id>.nes`, for any NES emulator.
 - **Worlds that also have other kinds of rooms** (a text adventure, for example) play in the NES view too. The NES game holds the maze rooms.
   - When you leave a maze for another kind of room, the NES game waits and that room's own panel plays. When you come back, you stand where the JS view would put you.
-  - If the world starts in another kind of room, the NES game starts at the first maze room you enter.
+  - If the world starts in another kind of room, the NES game starts at the first maze room you enter. **Reset** in such a world restarts the NES game in the room you are in.
   - The status line counts only the checks in the maze rooms, for example **checks 2/2 in the maze rooms**.
   - There is no **Download .nes** for such a world: the file would be only a part of it.
 - **Rooms you changed in the maze lab** ([Edit in Maze Lab ▸](#edit-this-room)) are in the NES game too.

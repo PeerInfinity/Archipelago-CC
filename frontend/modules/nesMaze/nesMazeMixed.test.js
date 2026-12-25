@@ -6,7 +6,7 @@
  * stand-in that only sends the player on.
  *
  * Mutants, each red here: the app not asked where the player is, or asked in a maze-only world too; no PARK while they are elsewhere;
- * a fresh console that does not wait; no way back from PARKED; an exit into the other room answered with STAY; the way back to the
+ * a fresh console that does not wait; no way back from PARKED; a console that starts anew at the ROM's own start in a world that begins elsewhere; an exit into the other room answered with STAY; the way back to the
  * room's entrance whatever cell the panel has; Load state or Reset that go on as if the player were there; a walk that waits for a room
  * after its last step; the download shown, or hidden for every world; the status line as in a maze-only world; the app's build refusing.
  */
@@ -174,6 +174,36 @@ describe('the console begins anew while the player is elsewhere', () => {
         r.move(move('B', 'D')); await r.run(1000);
         expect([r.session().region(), state(r)]).toEqual(['D', ROM_STATE.PLAYING]);
         await press(r, seq('E'));
+        expect(r.outcome().errors).toEqual([]);
+    });
+});
+
+describe('a world that begins in the other room: the ROM\'s own start, the first maze room, may still be closed', () => {
+    const ANEW = {
+        Reset: (r) => { r.p._nesView.reset(); },
+        'the app state goes back': (r) => { r.session().resyncFrom(new Map(), new Set()); },
+        'Load state, of a console that still waited': (r, waited) => { r.session().loadState(waited); },
+        'Build ROM': async (r) => { r.p._nesView.stop(); await r.p._nesView.buildRom(); },
+    };
+    it.each(Object.entries(ANEW))('%s in another maze room: the player and the console stay in it', async (_what, anew) => {
+        const r = await makeRig(FROM_B, { view: 'nes', start: 'B' }); // nothing leads from B or D to A, where the ROM starts
+        await r.enter('B');
+        r.move(move('B', 'D')); await r.run(600);
+        const s = r.session();
+        expect([s.tables.startRegion, s.region(), state(r)]).toEqual(['A', 'D', ROM_STATE.PLAYING]);
+        const fresh = s.saveState();
+        s.powerCycle(); s.frame();
+        const waited = s.saveState();
+        expect(waited.room).toBe(null);
+        s.loadState(fresh); await r.run(300);
+        await press(r, seq('E'));
+        r.log.length = 0;
+        await anew(r, waited); await r.run(3000);
+        expect([r.gs.getCurrentRegion(), r.session().region(), state(r)]).toEqual(['D', 'D', ROM_STATE.PLAYING]);
+        if (_what === 'Reset') expect(r.where()).toBe('D 1,2'); // where Reset Player puts them
+        await press(r, seq('E'));
+        expect(r.log.filter((l) => l.startsWith('MOVE'))).toEqual([]);
+        expect(r.where()).toMatch(/^D /);
         expect(r.outcome().errors).toEqual([]);
     });
 });

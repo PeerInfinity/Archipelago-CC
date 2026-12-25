@@ -311,7 +311,7 @@ export function buildManifest(input, opts = {}) {
         exits: exitTableNames.map((e) => (e.retired ? e : {
             ...e,
             region: regionIds.get(exitByName.get(e.name).region),
-            vanilla_entrance: entranceIds.get(exitByName.get(e.name).entrance) ?? 0,
+            vanilla_entrance: exitByName.get(e.name).outside ? 0 : entranceIds.get(exitByName.get(e.name).entrance),
         })),
         entrances: entranceTable.map((e) => (e.retired ? e : { ...e, region: regionIds.get(entranceByName.get(e.name).region) })),
         items: itemTable.map((e) => (e.retired ? e : {

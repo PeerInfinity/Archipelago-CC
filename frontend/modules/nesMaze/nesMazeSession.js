@@ -156,7 +156,8 @@ export function romTables(built) {
  *           layout?: object, grantMode?: 'live'|'held', onFrame?: Function }} o
  * `app.putPlayer(region)`: the console is in `region` by its own Reset or Load state (absent: the app is not told).
  * `app.whereIs()`: where the app has the player, with the cell when it knows one; asked in a mixed world only (absent: they are where the last `follow` says).
- * `app.staysAt()`: in loop mode the player's place, which Reset and Load state then leave as it is; else null.
+ * `app.staysAt()`: in loop mode the player's place, which Reset and Load state then leave as it is; else null. `{ always: true }`: outside
+ * loop mode too, for the Reset of a world that starts in a room of another kind: its ROM's start is not the world's.
  * `app.remember(place)`: a place was opened; false = the app keeps none (no AP state). `app.remembered(place)`: is it in the list.
  * `app.payStep({ kind: 'step'|'exit'|'crossing', region, x, y, moved })`: S24, the ROM made a step; `newLoop`: it took the last mana;
  * `fromLoop`: the Loops queue walks; `lost`: the check it stands on is not given. `app.mayCross(move)`: may the player cross into another part? Both: absent = free, never refused.
@@ -339,7 +340,12 @@ export function createNesMazeSession(o) {
     function lookAway() {
         if (!T.mixed || s.grantMode !== 'live' || !app.whereIs) return;
         const here = app.whereIs();
-        if (T.holds(here.region)) { if (away) s.follow(here); return; }
+        if (T.holds(here.region)) {
+            // the ROM's own start is not the world's, and its way in may still be closed: a console that starts anew starts where the player is
+            const lost = T.startsOutside && !waiting && !sent && s.romState() === ROM_STATE.AWAIT_ARRIVAL;
+            if (away || lost) s.follow(here);
+            return;
+        }
         if (!away) s.moves += 1;
         away = true;
         waiting = null;
@@ -376,7 +382,7 @@ export function createNesMazeSession(o) {
     let unsettled = false;
     /** S19: Reset (`fresh`) and Load state put the console in `region`: the app's player goes there too, or the console to them. */
     function tellPlace(region, { fresh = false } = {}) {
-        const stays = app.staysAt?.() ?? null;
+        const stays = app.staysAt?.({ always: fresh && T.startsOutside }) ?? null;
         if (stays) {
             if (fresh || stays.region !== region) s.follow(stays);
         } else if (region !== null) heedLoads(() => app.putPlayer?.(region), region);

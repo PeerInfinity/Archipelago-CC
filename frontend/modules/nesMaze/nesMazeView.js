@@ -265,9 +265,9 @@ export class NesMazeView {
             },
             whereIs: () => this._startPlace() ?? { region: getGameStateSingleton()?.getCurrentRegion?.() ?? null },
             // S19 (⚖ the maintainer 2026-12-21 918109fe): in loop mode the room is the loop's
-            staysAt: () => {
+            staysAt: ({ always = false } = {}) => {
                 const gs = getGameStateSingleton();
-                if (gs?.isLoopModeActive !== true) return null;
+                if (gs?.isLoopModeActive !== true && !always) return null;
                 const region = gs.getCurrentRegion(), at = this.getResetPlace();
                 return at?.region === region ? at : { region };
             },
