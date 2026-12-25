@@ -102,7 +102,7 @@ export const MYSTERY_PLANNING_A_LOOP = Object.freeze({
                 {
                     step: {
                         id: 'load',
-                        text: 'Load **Action Nodes** (seed 1), a small village. Press **Do it**: it loads the village for you.',
+                        text: 'Load **Action Nodes** (seed 1), a small village.',
                         run: (ctx) => ctx.loadPreset(VILLAGE.game, VILLAGE.seed),
                         // The world turns Loop mode on when it has loaded; before that, a click on a card acts at once.
                         done: async (ctx) => ctx.rulesLoadedSinceStep() && ctx.loopMode() && ctx.isPresetLoaded(VILLAGE.game, VILLAGE.seed),

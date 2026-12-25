@@ -32,9 +32,8 @@ const PUBLIC = readFileSync(join(REPO, 'scripts/release/preserved-dev-presets.tx
  * with its reason. Keep it short; the fix is usually a `public` line.
  */
 const DEV_ONLY = Object.freeze({
-    // Its Do it loads the village by id, on the deployed site too. Whether the site's Presets panel lists it is the maintainer's call.
-    'mystery-planning-a-loop': 'action_nodes_example',
-    // Opens the case that is open; only where none is does its Do it load one, by id.
+    // Opens the case that is open; only where none is does its Do it load one, by id. The case stays out of the
+    // site's Presets list (⚖ the maintainer 2026-12-24).
     'mystery-finding-your-way': 'mystery_custom_house_fire',
 });
 
