@@ -208,13 +208,13 @@
             },
             {
               "type": "component",
-              "componentType": "inventoryPanel",
-              "title": "Inventory"
+              "componentType": "tutorialPanel",
+              "title": "Tutorial"
             },
             {
               "type": "component",
-              "componentType": "tutorialPanel",
-              "title": "Tutorial"
+              "componentType": "inventoryPanel",
+              "title": "Inventory"
             },
             {
               "type": "component",
@@ -622,6 +622,11 @@
             },
             {
               "type": "component",
+              "componentType": "tutorialPanel",
+              "title": "Tutorial"
+            },
+            {
+              "type": "component",
               "componentType": "clientPanel",
               "title": "Console"
             },
@@ -699,6 +704,11 @@
               "type": "component",
               "componentType": "quickLaunchPanel",
               "title": "Quick Launch"
+            },
+            {
+              "type": "component",
+              "componentType": "tutorialPanel",
+              "title": "Tutorial"
             },
             {
               "type": "component",
@@ -829,6 +839,11 @@
             },
             {
               "type": "component",
+              "componentType": "tutorialPanel",
+              "title": "Tutorial"
+            },
+            {
+              "type": "component",
               "componentType": "jsonPanel",
               "title": "JSON"
             },
@@ -913,6 +928,11 @@
               "type": "component",
               "componentType": "quickLaunchPanel",
               "title": "Quick Launch"
+            },
+            {
+              "type": "component",
+              "componentType": "tutorialPanel",
+              "title": "Tutorial"
             }
           ]
         },
@@ -993,6 +1013,11 @@
             },
             {
               "type": "component",
+              "componentType": "tutorialPanel",
+              "title": "Tutorial"
+            },
+            {
+              "type": "component",
               "componentType": "clientPanel",
               "title": "Console"
             },
@@ -1060,6 +1085,11 @@
               "type": "component",
               "componentType": "quickLaunchPanel",
               "title": "Quick Launch"
+            },
+            {
+              "type": "component",
+              "componentType": "tutorialPanel",
+              "title": "Tutorial"
             },
             {
               "type": "component",

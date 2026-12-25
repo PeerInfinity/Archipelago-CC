@@ -24,6 +24,10 @@
       "path": "./modules/manaPanel/index.js",
       "enabled": true
     },
+    "tutorials": {
+      "path": "./modules/tutorials/index.js",
+      "enabled": true
+    },
     "json": {
       "path": "./modules/json/index.js",
       "enabled": true
@@ -260,6 +264,7 @@
     "miniPanels",
     "checksPanel",
     "manaPanel",
+    "tutorials",
     "json",
     "storagePanel",
     "events",
