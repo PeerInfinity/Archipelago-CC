@@ -109,12 +109,46 @@ describe('outside steps', () => {
         expect(() => validateTutorial(outside({ actions: [{ activate: { panel: 'x' } }] }))).toThrow(/no `actions` or `run`/);
         const t = tiny();
         t.sections[0].blocks[1].step.command = 'ls';
-        expect(() => validateTutorial(t)).toThrow(/belong to outside steps/);
+        expect(() => validateTutorial(t)).toThrow(/belongs? to outside steps/);
     });
 
     it('print the command as a fenced block inside the list item', () => {
         const md = tutorialMarkdown(outside({ command: 'python MultiServer.py\n--port 38281' }), 'src.js');
         expect(md).toContain('1. Run a server.\n\n   ```\n   python MultiServer.py\n   --port 38281\n   ```');
+    });
+});
+
+describe('by-hand steps', () => {
+    const byHand = (step) => {
+        const t = tiny();
+        t.sections[0].blocks.push({ step: { id: 'h', text: 'Look. *(by hand)*', byHand: true, standIn: async () => {}, ...step } });
+        return t;
+    };
+
+    it('have a stand-in, say so in their text, and nothing for Do it', () => {
+        expect(() => validateTutorial(byHand({ done: () => true }))).not.toThrow();
+        expect(() => validateTutorial(byHand({ standIn: undefined }))).toThrow(/needs a `standIn`/);
+        expect(() => validateTutorial(byHand({ text: 'Look.' }))).toThrow(/text ends in/);
+        expect(() => validateTutorial(byHand({ run: () => {} }))).toThrow(/by-hand step has no `actions` or `run`/);
+        expect(() => validateTutorial(byHand({ outside: true }))).toThrow(/not both/);
+        expect(() => validateTutorial(byHand({ byHand: 1 }))).toThrow(/`byHand` is true or absent/);
+    });
+
+    it('are walked by their stand-in, never performed', async () => {
+        const seen = [];
+        const out = await walkTutorial(byHand(), {
+            perform: async ({ step }) => seen.push(`do ${step.id}`),
+            standIn: async ({ step }) => seen.push(`stand in ${step.id}`),
+            waitDone: async () => true,
+        });
+        expect(out.end).toBe('complete');
+        expect(seen).toEqual(['do a', 'do b', 'do c', 'stand in h']);
+    });
+
+    it('a text that says "(by hand)" is on a by-hand step', () => {
+        for (const { tutorial } of TUTORIALS) {
+            for (const { step } of panelSteps(tutorial)) expect(Boolean(step.byHand), `${tutorial.id}: ${step.id}`).toBe(step.text.includes('(by hand)'));
+        }
     });
 });
 
@@ -312,7 +346,7 @@ describe('the tutorials', () => {
 
     it('every step the panel walks can be checked or performed (actions, run, done, or an outside step)', () => {
         for (const { tutorial } of TUTORIALS) {
-            const bare = panelSteps(tutorial).filter(({ step }) => !step.actions?.length && !step.run && !step.done && !step.outside);
+            const bare = panelSteps(tutorial).filter(({ step }) => !step.actions?.length && !step.run && !step.done && !step.outside && !step.byHand);
             expect(bare.map((s) => s.step.id), tutorial.id).toEqual([]);
         }
     });
@@ -434,6 +468,10 @@ describe('a tutorial in its own mode', () => {
         for (const t of withModes) for (const m of t.modes) expect(OWN_SET_MODES, `${t.id}: ${m}`).toContain(m);
         for (const m of Object.keys(MODES).filter((k) => !OWN_SET_MODES.includes(k))) expect(tutorialsOfMode(all, m), m).toEqual([]);
         expect(tutorialsOfMode(all, null)).toEqual([]);
+    });
+
+    it('every mode with a module set of its own has a tutorial of its own', () => {
+        for (const m of OWN_SET_MODES) expect(tutorialsOfMode(all, m).length, m).toBeGreaterThan(0);
     });
 
     it('never touches the Modules panel there', () => {

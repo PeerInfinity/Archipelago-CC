@@ -32,8 +32,10 @@ const PUBLIC = readFileSync(join(REPO, 'scripts/release/preserved-dev-presets.tx
  * with its reason. Keep it short; the fix is usually a `public` line.
  */
 const DEV_ONLY = Object.freeze({
-    // (empty: the last exemption, procgen-runner-demo → runner_worldgen, went with the
-    // runner substrate in Cloudberry P4b.)
+    // Its Do it loads the village by id, on the deployed site too. Whether the site's Presets panel lists it is the maintainer's call.
+    'mystery-planning-a-loop': 'action_nodes_example',
+    // Opens the case that is open; only where none is does its Do it load one, by id.
+    'mystery-finding-your-way': 'mystery_custom_house_fire',
 });
 
 /** The preset ids a tutorial loads. */

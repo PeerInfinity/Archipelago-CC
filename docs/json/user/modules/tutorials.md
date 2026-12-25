@@ -67,6 +67,7 @@ Tutorials are grouped by what they teach; procgen is the project's core use. Eac
 
 ### Seedling
 
+- **Flash: start Seedling** ([guide](../tutorials/seedling-start.md)) — Load Seedling, start the original game in the Flash Panel, and open your first chest. `?tutorial=seedling-start`
 - **Seedling: recompile the original game in your browser** ([guide](../tutorials/seedling-recompile.md)) — Turn a Flash file into a WebAssembly program in the browser and run it — then, if you like, all of Seedling. `?tutorial=seedling-recompile`
 - **Seedling: watch the bot play** ([guide](../tutorials/seedling-bot.md)) — Load the whole of Seedling as an Archipelago world and watch the Playback Bot take its first checks in the original game. `?tutorial=seedling-bot`
 
@@ -77,6 +78,12 @@ Tutorials are grouped by what they teach; procgen is the project's core use. Eac
 ### Tracking a game
 
 - **Tracking: the Region Map** ([guide](../tutorials/tracker-region-map.md)) — See a Seedling world as its real map: levels in groups, locations as squares on their tiles, and clicks that move and check. `?tutorial=tracker-region-map`
+
+### Other
+
+- **Text Adventure: explore by typing or clicking** ([guide](../tutorials/other-text-adventure.md)) — Walk through Adventure as a text game: read a room, take an exit, search a place, use what you find. `?tutorial=other-text-adventure`
+- **Mystery: finding your way around a case** ([guide](../tutorials/mystery-finding-your-way.md)) — Where things are on a case's page, and how to read on. It solves nothing and gives nothing away. `?tutorial=mystery-finding-your-way`
+- **Mystery: planning a loop** ([guide](../tutorials/mystery-planning-a-loop.md)) — Plan what to do before the loop runs out, run it, and use what you learned in the next one. On a small village, not a mystery. `?tutorial=mystery-planning-a-loop`
 
 ### Needs a terminal
 
