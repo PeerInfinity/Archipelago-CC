@@ -797,3 +797,67 @@
   border-radius: 4px;
   margin: 20px;
 }
+
+/* A block's saved queues (savedQueueView.js) */
+.saved-queue-block.state-unfit { filter: grayscale(1); opacity: 0.45; }
+
+.saved-queue-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 4px 10px;
+  font-size: 0.9em;
+}
+
+.saved-queue-way { color: #999; overflow-wrap: anywhere; min-width: 0; }
+.saved-queue-way b { color: #eee; }
+.saved-queue-dim { color: #999; font-size: 0.9em; }
+.saved-queue-dim b { color: #ccc; }
+.saved-queue-group { display: inline-flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+.saved-queue-gain { color: #7c7; }
+.saved-queue-loss { color: #e0a070; }
+
+.saved-queue-state { margin-left: auto; color: #999; font-size: 0.9em; }
+.saved-queue-state.state-completed { color: #5a5; }
+.saved-queue-state.state-active { color: #5af; }
+
+.saved-queue-actions { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 10px; }
+
+.loop-queue-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 4px;
+  border: 1px solid #383838;
+  border-radius: 2px;
+  background: #2a2a2a;
+  color: #ccc;
+  font-size: 12px;
+}
+
+.saved-queue-button {
+  padding: 4px 10px;
+  border: 1px solid #4a5568;
+  border-radius: 3px;
+  background: #4a5568;
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.saved-queue-button.plain { border-color: #555; background: none; color: #ccc; }
+.saved-queue-button:hover { background: #5a6780; }
+.saved-queue-close { margin-left: auto; }
+
+.saved-queue-list { margin: 6px 10px 10px; border: 1px solid #555; border-radius: 4px; background: #222; }
+.saved-queue-exit { max-width: 100%; font-size: 12px; }
+.saved-queue-row { display: flex; align-items: center; padding: 4px 0; border-top: 1px solid #383838; }
+.saved-queue-row.in-plan { background: #26384a; }
+.saved-queue-row-text { flex: 1; min-width: 0; }
+.saved-queue-row-text .saved-queue-line { padding: 2px 10px; }
+.saved-queue-row-buttons { display: flex; flex-shrink: 0; gap: 6px; padding-right: 8px; }
+.saved-queue-tag { padding: 1px 6px; border-radius: 3px; background: #24452a; color: #9d9; font-size: 11px; }

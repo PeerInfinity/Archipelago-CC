@@ -83,18 +83,33 @@ describe('without a pick', () => {
     expect(plays()).toBe(3);
   });
 
-  it('a plan that does not leave: the newest of all; a queued move without an exit name: the newest that leaves', () => {
-    save(1, 'c');
-    save(2, null);
+  it('a plan that does not leave: the newest of all; a queued move without an exit name: the newest that leads there', () => {
+    save(1, 'b');
+    save(2, 'c');
+    save(3, null);
     gs.removeMoveAt(1);
-    expect(plays()).toBe(2);
+    expect(plays()).toBe(3);
     gs.updatePath('B', null, 'A');
     expect(plays()).toBe(1);
   });
 
+  it('another door into the planned room is played too, after the planned one; picked, it goes first', () => {
+    gs.removeMoveAt(1);
+    gs.updatePath('C', 'A__c', 'A');
+    save(1, 'b');
+    save(9, null);
+    const other = save(2, 'c2');
+    expect(plays()).toBe(2);
+    save(3, 'c');
+    save(4, 'c2');
+    expect(plays()).toBe(3);
+    ls.setBlockPick('A', 1, other);
+    expect(plays()).toBe(2);
+  });
+
   it('another entrance is another list', () => {
     save(1, 'b', { arrivalExitId: 'side' });
-    expect(ls.savedQueuesOf('A', 1)).toEqual({ queues: [], played: null });
+    expect(ls.savedQueuesOf('A', 1)).toMatchObject({ queues: [], played: null });
   });
 
   it('what the badges read is what plays', () => {
@@ -103,7 +118,9 @@ describe('without a pick', () => {
     expect(ls.getBlockAnnotations('A', 1).xp.net).toBe(1);
     ls.setBlockExit('A', 1, 'c');
     expect(ls.getBlockAnnotations('A', 1).xp.net).toBe(2);
-    ls.setBlockExit('A', 1, 'c2');
+    ls.setBlockExit('A', 1, 'c2'); // another door into the same room
+    expect(ls.getBlockAnnotations('A', 1).xp.net).toBe(2);
+    deleteSavedQueue(hash, 'A', 'game', ls.savedQueuesOf('A', 1).played.recordedAt);
     expect(ls.getBlockAnnotations('A', 1)).toBeNull();
   });
 });
@@ -157,7 +174,58 @@ describe('the pick', () => {
   });
 });
 
+describe('"Use"', () => {
+  it('picks, sets Playback, and the plan leaves as the queue does; its entries are what the queue does', () => {
+    gs.addLocationCheck('old spot', 'A');
+    const other = save(1, 'c');
+    save(2, 'b');
+    ls.useSavedQueue('A', 1, other);
+    const move = ls.savedQueuesOf('A', 1).planned.pathEntry;
+    expect([plays(), ls.getBlockMode('A', 1), move.destinationRegion]).toEqual([1, 'playback', 'C']);
+    expect(gs.getPath().some((e) => e.locationName === 'old spot')).toBe(false);
+    expect(names('loopState:queueUpdated').length).toBeGreaterThan(0);
+  });
+
+  it('of one that ends in the room leaves the way out as it is; of one that is gone does nothing', () => {
+    const here = save(1, null);
+    save(2, 'b');
+    ls.useSavedQueue('A', 1, here);
+    expect([plays(), ls.savedQueuesOf('A', 1).planned.pathEntry.destinationRegion]).toEqual([1, 'B']);
+    ls.deleteSavedQueue('A', here);
+    ls.setBlockMode('A', 1, 'record');
+    ls.useSavedQueue('A', 1, here);
+    expect([plays(), ls.getBlockMode('A', 1)]).toEqual([2, 'record']);
+  });
+
+  it('while the room is played: the cursor stays on the move that leaves it', () => {
+    gs.addLocationCheck('old spot', 'A', 1);
+    const other = save(1, 'c');
+    ls.currentActionIndex = 1;
+    ls.currentAction = ls.getActionQueue()[1];
+    ls.useSavedQueue('A', 1, other);
+    expect(ls.getActionQueue()[ls.currentActionIndex]).toMatchObject({ type: 'regionMove', destinationRegion: 'C' });
+  });
+});
+
 describe('a recording ends', () => {
+  it('kept by another exit: told so; by the planned one: not', () => {
+    visit(5, 'c', 'C');
+    expect(bus.events.find((e) => e.name === 'loops:recordingKept').data).toEqual({ region: 'A', instance: 1, stored: true });
+    visit(6, 'b', 'B');
+    expect(names('loops:recordingKept')).toEqual([]);
+  });
+
+  it('the browser refuses to store it: told so, whichever the exit', () => {
+    const refuse = { getItem: () => null, removeItem() {}, setItem() { throw new Error('full'); } };
+    const had = globalThis.localStorage;
+    globalThis.localStorage = refuse;
+    try {
+      visit(5, 'b', 'B');
+      expect(bus.events.find((e) => e.name === 'loops:recordingKept').data).toEqual({ region: 'A', instance: 1, stored: false });
+      expect(plays()).toBe(5);
+    } finally { globalThis.localStorage = had; }
+  });
+
   it('by the planned exit: saved beside the others and picked, and the block plays it', () => {
     ls.setBlockPick('A', 1, save(1, 'b'));
     visit(5, 'b', 'B');

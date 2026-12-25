@@ -429,6 +429,11 @@ export function register(registrationApi) {
         default: true,
         label: 'Auto-switch to Playback after recording',
       },
+      askBeforeDeletingQueue: {
+        type: 'boolean',
+        default: true,
+        label: 'Ask before deleting a saved queue',
+      },
     },
   });
 
@@ -513,6 +518,8 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('loop:actionCompleted');
   // A Record block was left by a click in a panel: its recording is not saved, and the Loops panel says so.
   registrationApi.registerEventBusPublisher('loops:recordingNotSaved');
+  // One was kept though the plan did not expect that way out, or only until the reload (`stored: false`).
+  registrationApi.registerEventBusPublisher('loops:recordingKept');
   // A recording stopped before the exit: the block is the player's for this visit, and the Loops panel says so.
   registrationApi.registerEventBusPublisher('loops:playbackStopped');
   // N4: a summary Playback applied (a substrate that earns from play earns the recorded visit)

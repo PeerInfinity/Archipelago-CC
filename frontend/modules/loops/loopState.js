@@ -30,7 +30,7 @@ import { originalOf } from '../gameState/pathEntry.js';
 import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextMatchingEntry, nextMatchingVisit, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
-  getSavedQueues, getSavedQueueByTag, getSavedQueuesFrom, saveQueue, hasPlayableRecording, hasSummaryRecording,
+  deleteSavedQueue, getSavedQueues, getSavedQueueByTag, getSavedQueuesFrom, saveQueue, hasPlayableRecording, hasSummaryRecording,
 } from './savedQueueStore.js';
 import { BlockAnnotationTracker, itemKey } from './blockAnnotations.js';
 import { hashRulesData } from '../shared/rulesHash.js';
@@ -1915,6 +1915,14 @@ export class LoopState {
     return null;
   }
 
+  /** Every way out of a block, `[{sourceRegion, name, to}]`. */
+  exitsOfBlock(region) {
+    const regions = this.stateManager?.getStaticData?.()?.regions;
+    return this.levels().partsOf(region)
+      .flatMap((part) => (regions?.get?.(part)?.exits ?? []).map((e) => ({ sourceRegion: part, name: e.name, to: e.connected_region })))
+      .filter((e) => !this.isInnerMove({ type: 'regionMove', sourceRegion: e.sourceRegion, destinationRegion: e.to }));
+  }
+
   /**
    * Let a block be left by `exitName` from now on. Every other entry stays: what no longer fits is passed over, and fits
    * again with the exit it was queued behind; a later visit that starts at the new door goes on from there
@@ -2079,10 +2087,11 @@ export class LoopState {
 
   /** A block's visit in the queue with its recording tag on it, or null. */
   _taggedVisit(region, instance) {
-    const { visits } = resolveQueueBlocks(this.getActionQueue(), this.levels());
-    assignRecordingTags(visits, this._getWarehouse());
-    return visits.find((x) => x.name === region && x.instance === instance) ?? null;
+    return this.taggedBlocks().find((x) => x.name === region && x.instance === instance) ?? null;
   }
+
+  /** The queue's visits (`resolveQueueBlocks`), each with its recording tag. */
+  taggedBlocks() { return assignRecordingTags(this._queueBlocks().visits, this._getWarehouse()); }
 
   /** Content-hash of the cached rules, or null when rules aren't cached. */
   _rulesHash() {
@@ -2091,30 +2100,59 @@ export class LoopState {
 
   /**
    * The queues saved from the entrance a block is entered by, the newest first, and the one its Playback plays: the
-   * player's pick, else the newest, and either only while it leaves by the exit the plan leaves by (any, when the plan
-   * has none). So a pick waits while the plan has another exit (⚖ the maintainer 2026-12-25, 619abbdd). After those comes
-   * one that ends inside the level: it plays that far, and the rest is the player's (2026-12-23, bf71e608).
-   * @returns {{queues: object[], played: object|null}} copies
+   * player's pick, else the first one that fits. A queue fits when it leads to the room the plan goes to next, by
+   * whichever door (any, when the plan has no way out), and a pick waits while it does not fit (⚖ the maintainer
+   * 2026-12-25, 619abbdd, 65d67928). After those comes one that ends inside the level: it plays that far, and the rest is
+   * the player's (2026-12-23, bf71e608).
+   * `visit`: the block in `taggedBlocks`' answer, for a caller that asks for many.
+   * @returns {{queues: object[], played: object|null, planned: object|null, entrance: object|null}} `queues`: copies, each
+   *   with its `exit` (`_exitOfBlock`; null when it ends in the block); `planned`: the plan's way out, `{pathEntry, index}`;
+   *   `entrance`: the way in, `{sourceRegion, exitUsed}`, null at the start
    */
-  savedQueuesOf(region, instance) {
+  savedQueuesOf(region, instance, visit = null) {
     const rulesHash = this._rulesHash();
     const substrate = rulesHash && this._lookupSubstrateId(region);
-    const visit = substrate && this._taggedVisit(region, instance);
-    if (!visit) return { queues: [], played: null };
-    const queues = getSavedQueuesFrom(rulesHash, region, substrate, visit.arrivalKey);
-    const move = leavingMoveOf(visit, (e) => this.isInnerMove(e))?.pathEntry;
+    const block = substrate && (visit ?? this._taggedVisit(region, instance));
+    const planned = block ? leavingMoveOf(block, (e) => this.isInnerMove(e)) : null;
+    const found = block ? getSavedQueuesFrom(rulesHash, region, substrate, block.arrivalKey) : [];
+    if (found.length === 0) return { queues: [], played: null, planned, entrance: block?.enteredVia ?? null };
+    const move = planned?.pathEntry;
     const leftBy = (q) => q.leftBy ?? q.departureExitId ?? null;
-    const planned = (q) => !move.exitUsed || exitKeyOf(move.sourceRegion, leftBy(q)) === exitKeyOf(move.sourceRegion, move.exitUsed);
-    const endsHere = (q) => leftBy(q) === null;
-    const fitting = move ? [...queues.filter((q) => !endsHere(q) && planned(q)), ...queues.filter(endsHere)] : queues;
+    const queues = found.map((q) => ({ ...q, exit: leftBy(q) === null ? null : this._exitOfBlock(region, leftBy(q), move?.sourceRegion) }));
+    const byPlannedDoor = (q) => leftBy(q) !== null && move.exitUsed
+      && exitKeyOf(move.sourceRegion, leftBy(q)) === exitKeyOf(move.sourceRegion, move.exitUsed);
+    // Which goes first without a pick: the planned door, another door into the same room, no door.
+    const order = [byPlannedDoor, (q) => q.exit?.to === move.destinationRegion, (q) => leftBy(q) === null];
+    const fitting = move ? [...new Set(order.flatMap((fits) => queues.filter(fits)))] : queues;
     const pick = this.blockPicks.get(blockKeyOf(region, instance));
-    return { queues, played: fitting.find((q) => q.recordedAt === pick) ?? fitting[0] ?? null };
+    return { queues, played: fitting.find((q) => q.recordedAt === pick) ?? fitting[0] ?? null, planned, entrance: block.enteredVia ?? null };
   }
 
   /** The player picks one of the queues saved from a block's entrance, by its id (`recordedAt`); null = none any more. */
   setBlockPick(region, instance, id) {
     if (id === null) this.blockPicks.delete(blockKeyOf(region, instance));
     else this.blockPicks.set(blockKeyOf(region, instance), id);
+  }
+
+  /**
+   * Playback of a block plays the saved queue `id` from now on, and the plan leaves the block as that queue does. One that
+   * ends in the room leaves the plan's way out as it is. A room that is being played ends as it began.
+   */
+  useSavedQueue(region, instance, id) {
+    const queue = this.savedQueuesOf(region, instance).queues.find((q) => q.recordedAt === id);
+    if (!queue) return;
+    this.setBlockPick(region, instance, id);
+    if (queue.exit) this.setBlockExit(region, instance, queue.exit.name);
+    this.setBlockMode(region, instance, 'playback');
+    const gs = this._gs();
+    if (gs?.clearActionsAt) this._replaceInterior(gs, region, instance, queue); // as after a recording
+    this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() });
+  }
+
+  /** Delete one of the queues saved in a block's region. */
+  deleteSavedQueue(region, id) {
+    deleteSavedQueue(this._rulesHash(), region, this._lookupSubstrateId(region), id);
+    this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() });
   }
 
   /** The recording a Playback block replays, or null. */
@@ -2178,7 +2216,7 @@ export class LoopState {
     if (!tag || !rulesHash) return null;
     const substrate = this._lookupSubstrateId(region);
     this._annotationTracker?.foldRecordedItemUses(rec.actions, substrate);
-    return saveQueue(rulesHash, {
+    return this._saveQueue(rulesHash, instance, {
       ...rec,
       regionName: region,
       substrate,
@@ -2186,7 +2224,18 @@ export class LoopState {
       ordinal: tag.ordinal,
       leftBy: exitKeyOf(sourceRegion, exitName), // one spelling, whichever view of the room names it
       annotations: this._annotationTracker?.build() ?? null,
-    }).entry;
+    }, { planned });
+  }
+
+  /**
+   * Save what a visit left. The player is told when the browser refused to store it, else when it is kept though the
+   * plan did not expect that way out (⚖ the maintainer 2026-12-25, 70998c7d).
+   * @returns {?object} the stored entry
+   */
+  _saveQueue(rulesHash, instance, queue, { planned = true } = {}) {
+    const { entry, stored } = saveQueue(rulesHash, queue);
+    if (entry && !(stored && planned)) this.eventBus?.publish?.('loops:recordingKept', { region: queue.regionName, instance, stored });
+    return entry;
   }
 
   /**
@@ -2210,7 +2259,7 @@ export class LoopState {
     if (!tag) return null;
     const rulesHash = this._rulesHash();
     if (!rulesHash) return null;
-    saveQueue(rulesHash, {
+    this._saveQueue(rulesHash, instance, {
       regionName: region,
       substrate,
       arrivalExitId: tag.arrivalKey,
@@ -2319,7 +2368,7 @@ export class LoopState {
     // substrate that earns from a visit earns the same from its Playback
     // (`loops:summaryApplied`).
     if (this._lastPlayStats?.region === region) summary.playStats = { ...this._lastPlayStats.stats };
-    saveQueue(rulesHash, {
+    this._saveQueue(rulesHash, instance, {
       regionName: region,
       substrate,
       arrivalExitId: tag.arrivalKey,

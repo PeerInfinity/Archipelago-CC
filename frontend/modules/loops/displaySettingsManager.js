@@ -38,6 +38,9 @@ const DEFAULTS = {
   // flip the block to Playback so the next loop replays the fresh recording.
   // Default ON per the M2 ruling.
   autoSwitchToPlaybackAfterRecord: true,
+
+  // The ✕ on a saved queue asks first (⚖ the maintainer 2026-12-25, 70998c7d).
+  askBeforeDeletingQueue: true,
 };
 
 /**
@@ -116,6 +119,10 @@ export class DisplaySettingsManager extends DisplaySettingsBase {
     // Default-block-mode select
     const defaultBlockModeSelect = this.rootElement.querySelector('#loop-ui-default-block-mode');
     if (defaultBlockModeSelect) defaultBlockModeSelect.value = this.settings.defaultBlockMode;
+
+    // Ask-before-deleting checkbox
+    const askCheckbox = this.rootElement.querySelector('#loop-ui-ask-before-delete');
+    if (askCheckbox) askCheckbox.checked = this.settings.askBeforeDeletingQueue !== false;
 
     logger.debug('Settings synced to UI');
   }

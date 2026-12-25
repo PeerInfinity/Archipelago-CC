@@ -24,7 +24,9 @@ import {
 } from '../shared/procgen/loopCostGenerator.js';
 import { formatAnnotations } from './blockAnnotations.js';
 import { customActionDescription } from '../shared/procgen/loopCustomActions.js';
-import { toldQueueEntry } from '../discovery/nameGate.js';
+import { HELD_NAME, toldExitName, toldQueueEntry } from '../discovery/nameGate.js';
+import { exitKeyOf } from './blockIdentity.js';
+import { blockStateWord, SavedQueueView } from './savedQueueView.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -53,6 +55,7 @@ const NO_LOOP_SUPPORT = Object.freeze({
 export class LoopBlockBuilder {
   constructor(loopUI) {
     this.loopUI = loopUI;
+    this.savedQueueView = new SavedQueueView(this);
   }
 
   /**
@@ -65,6 +68,7 @@ export class LoopBlockBuilder {
    * @param {boolean} useColorblind - Whether to use colorblind mode
    * @param {boolean} isExpanded - Whether the region is expanded
    * @param {number} currentActionIndex - Index of the current action being processed
+   * @param {object} drawing - what is made once for all blocks of a drawing: this block's `visit` (`taggedBlocks`), `unfitEntries`
    * @returns {HTMLElement} The region block element
    */
   buildRegionBlock(
@@ -77,7 +81,8 @@ export class LoopBlockBuilder {
     isExpanded,
     currentActionIndex,
     analysisEntries = null,
-    instanceNumber = 1
+    instanceNumber = 1,
+    drawing = {}
   ) {
     // Create outer container. data-region-instance distinguishes blocks
     // for the same region across multiple visits — keeps querySelector
@@ -104,7 +109,8 @@ export class LoopBlockBuilder {
       isExpanded,
       currentActionIndex,
       analysisEntries,
-      instanceNumber
+      instanceNumber,
+      drawing
     );
     regionBlock.appendChild(contentEl);
 
@@ -130,6 +136,17 @@ export class LoopBlockBuilder {
     // region apart at a glance. First-visit blocks render unchanged.
     const displayName = instanceNumber > 1 ? `${baseName} (${instanceNumber})` : baseName;
     return { displayName, showAsPlaceholder };
+  }
+
+  /** Whether the player may read an exit's name and where it leads, as in the block's list of exits. */
+  isExitShown(regionName, exitName) {
+    return !this.loopUI.isDiscoveryModeActive || !!this.loopUI.discoverySettings?.showUndiscoveredDetails
+      || (discoveryStateSingleton.isRegionDiscovered(regionName) && discoveryStateSingleton.isExitDiscovered(regionName, exitName));
+  }
+
+  /** An exit's short name, or '???'. */
+  exitName(regionName, exitName) {
+    return this.isExitShown(regionName, exitName) ? exitKeyOf(regionName, toldExitName(regionName, exitName)) : HELD_NAME;
   }
 
   /**
@@ -229,7 +246,8 @@ export class LoopBlockBuilder {
     isExpanded,
     currentActionIndex,
     analysisEntries = null,
-    instanceNumber = 1
+    instanceNumber = 1,
+    { visit = null, unfitEntries = loopState.unfitEntries() } = {}
   ) {
     const contentEl = document.createElement('div');
     contentEl.className = 'loop-region-content';
@@ -240,9 +258,24 @@ export class LoopBlockBuilder {
     const isManualExpected = this.loopUI.isLoopModeActive &&
       loopState.getBlockMode(regionName, instanceNumber) === 'manual';
 
+    // The queues saved for this block. One that plays is shown in place of the block's rows (⚖ the maintainer 2026-12-25, 65d67928).
+    const saved = this.loopUI.isLoopModeActive && loopState.isFineGrainedRegion(regionName)
+      ? loopState.savedQueuesOf(regionName, instanceNumber, visit) : null;
+    const plays = !!saved?.played && loopState.getBlockMode(regionName, instanceNumber) === 'playback';
+
     // Add actions container (always visible, even when collapsed)
-    if (actions.length > 0) {
-      this.addActions(contentEl, actions, currentActionIndex, analysisEntries, isManualExpected);
+    if (plays) {
+      const state = blockStateWord(actions, saved.planned, { currentIndex: currentActionIndex, isProcessing: loopState.isProcessing, unfitEntries });
+      contentEl.appendChild(this.savedQueueView.blockLines(regionName, instanceNumber, saved, state, isExpanded));
+    } else if (actions.length > 0) {
+      this.addActions(contentEl, actions, currentActionIndex, analysisEntries, isManualExpected, unfitEntries);
+    }
+    if (isExpanded && saved?.queues.length > 0) {
+      if (this.savedQueueView.isOpen(regionName, instanceNumber)) {
+        contentEl.appendChild(this.savedQueueView.selector(regionName, instanceNumber, saved));
+        return contentEl;
+      }
+      contentEl.appendChild(this.savedQueueView.buttons(regionName, instanceNumber, saved, plays));
     }
 
     // If expanded, add region details (exits, locations, explore button)
@@ -279,9 +312,9 @@ export class LoopBlockBuilder {
         // automatically — and is disabled until the block has something to
         // play (M4). The recording-exists indicator rides in the same row,
         // and the economy annotations sit under it.
-        const playable = this.getBlockPlayableContent(regionName, instanceNumber, actions);
-        this.addModeRadios(detailsEl, regionName, instanceNumber, offers, playable);
-        this.addAnnotationBadges(detailsEl, regionName, instanceNumber);
+        const playable = this.getBlockPlayableContent(regionName, instanceNumber, actions, saved);
+        this.addModeRadios(detailsEl, regionName, instanceNumber, offers, playable, plays);
+        if (!plays) this.addAnnotationBadges(detailsEl, regionName, instanceNumber, saved);
       }
       if (this.loopUI.isLoopModeActive && loopSupport?.customQueues) {
         // Custom Queue dropdown — lists previously-saved queues for
@@ -340,11 +373,10 @@ export class LoopBlockBuilder {
    * @param {Array} actions - Array of actions
    * @param {number} currentActionIndex - Index of current action
    */
-  addActions(contentEl, actions, currentActionIndex, analysisEntries = null, isManualExpected = false) {
+  addActions(contentEl, actions, currentActionIndex, analysisEntries = null, isManualExpected = false, unfitEntries = loopState.unfitEntries()) {
     const actionsContainer = document.createElement('div');
     actionsContainer.className = 'region-actions-container';
 
-    const unfitEntries = loopState.unfitEntries();
     actions.forEach(({pathEntry, index}) => {
       // Find corresponding analysis entry
       const analysisEntry = analysisEntries
@@ -484,12 +516,12 @@ export class LoopBlockBuilder {
    *
    * @param {Array} actions - the block's queued actions ({pathEntry, index})
    */
-  getBlockPlayableContent(regionName, instanceNumber, actions = []) {
+  getBlockPlayableContent(regionName, instanceNumber, actions = [], saved = null) {
     const shape = loopState.getRegionCaptureShape?.(regionName)
       ?? (loopState.isFineGrainedRegion(regionName) ? 'fine' : 'coarse');
     let hasContent;
     if (shape === 'fine') {
-      hasContent = loopState.hasBoundRecording(regionName, instanceNumber);
+      hasContent = saved ? !!saved.played : loopState.hasBoundRecording(regionName, instanceNumber);
     } else if (shape === 'summary') {
       hasContent = loopState.hasBoundSummary(regionName, instanceNumber);
     } else {
@@ -498,17 +530,18 @@ export class LoopBlockBuilder {
     // `fineGrained` is retained for the indicator tooltips, which read
     // "a saved recording is bound" vs "this block has queued actions" —
     // a summary block answers like the former.
-    return { shape, fineGrained: shape !== 'coarse', hasContent };
+    return { shape, fineGrained: shape !== 'coarse', hasContent, ...(saved?.queues.length > 0 ? { hasOthers: true } : {}) };
   }
 
   addModeRadios(detailsEl, regionName, instanceNumber, offers = this.getModeOffers(regionName),
-    playable = { fineGrained: false, hasContent: true }) {
+    playable = { fineGrained: false, hasContent: true }, shownAbove = false) {
     const container = document.createElement('div');
     container.className = 'region-mode-container';
     Object.assign(container.style, {
       display: 'flex',
       alignItems: 'center',
-      gap: '10px',
+      flexWrap: 'wrap', // on a phone Playback and Bot stand on a second line (⚖ the maintainer 2026-12-25, 80940270)
+      gap: '2px 10px',
       marginTop: '4px',
     });
 
@@ -537,7 +570,11 @@ export class LoopBlockBuilder {
           + 'actions become the expected outcome; exiting through the expected exit '
           + 'resumes the queue, any other exit skips to the next queue entry that fits, if there is one.' },
       { value: 'record', text: 'Record', offered: offers.offersRecord,
-        title: 'Play this block by hand AND capture what you do as a reusable '
+        title: playable.shape === 'fine'
+          ? 'Play this block by hand AND capture what you do as a saved queue. Leaving to the planned room saves it '
+          + '(and, by default, switches this block to Playback). Leaving to any other room saves it too, and the block '
+          + 'stays on Record. Running out of mana discards it.'
+          : 'Play this block by hand AND capture what you do as a reusable '
           + 'recording. Exiting through the expected exit saves the recording '
           + '(and, by default, switches this block to Playback); any other exit '
           + 'or running out of mana discards it.' },
@@ -559,6 +596,8 @@ export class LoopBlockBuilder {
     // promise a replay the block can't do — the walkTo/delegation auto chain
     // is unreachable from Playback until M6's Bot radio.
     const playbackBlocked = !playable.hasContent;
+    const notRecorded = 'No saved queue from this entrance to the planned exit yet. Record one'
+      + (playable.hasOthers ? ', or pick another under "Change queue…".' : '.');
 
     for (const mode of MODES) {
       if (!mode.offered) continue;
@@ -566,7 +605,7 @@ export class LoopBlockBuilder {
       const label = document.createElement('label');
       label.className = `block-mode-label block-mode-${mode.value}`
         + (disabled ? ' block-mode-disabled' : '');
-      label.title = disabled
+      label.title = disabled && playable.shape === 'fine' ? notRecorded : disabled
         ? 'No recording for this block yet — record it once (or queue actions '
           + 'in it) and Playback becomes available. Until then this block '
           + 'parks for hand-play.'
@@ -660,7 +699,7 @@ export class LoopBlockBuilder {
       },
       fine: {
         yes: 'A saved recording is bound to this block; Playback replays it.',
-        no: 'No saved recording for this block yet — Record it once to enable Playback.',
+        no: notRecorded,
       },
       coarse: {
         yes: 'This block has queued actions; Playback runs them.',
@@ -669,7 +708,7 @@ export class LoopBlockBuilder {
     };
     const titles = TITLES[playable.shape] ?? (playable.fineGrained ? TITLES.fine : TITLES.coarse);
     indicator.title = playable.hasContent ? titles.yes : titles.no;
-    container.appendChild(indicator);
+    if (!shownAbove) container.appendChild(indicator);
 
     detailsEl.appendChild(container);
   }
@@ -684,8 +723,8 @@ export class LoopBlockBuilder {
    * (including XP, which is tracked but not displayed as a badge) rides in
    * the row's tooltip.
    */
-  addAnnotationBadges(detailsEl, regionName, instanceNumber) {
-    const annotations = loopState.getBlockAnnotations?.(regionName, instanceNumber);
+  addAnnotationBadges(detailsEl, regionName, instanceNumber, saved = null) {
+    const annotations = saved ? saved.played?.annotations : loopState.getBlockAnnotations?.(regionName, instanceNumber);
     const { nets, needs, detail } = formatAnnotations(annotations);
     if (nets.length === 0 && needs.length === 0) return;
 

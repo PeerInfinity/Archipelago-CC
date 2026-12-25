@@ -1,0 +1,158 @@
+/**
+ * What a block shows of its saved queues (⚖ the maintainer 2026-12-25, 619abbdd, 70998c7d), over a small stand-in for
+ * the document: the real LoopState singleton is asked through spies, the browser rows look at the real thing.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import loopState from './loopStateSingleton.js';
+import { blockStateWord, queueChanges, SavedQueueView } from './savedQueueView.js';
+
+class El {
+  constructor(tag) { Object.assign(this, { tag, kids: [], dataset: {}, on: {}, className: '', own: '' }); }
+  append(...kids) { this.kids.push(...kids); }
+  addEventListener(name, fn) { this.on[name] = fn; }
+  get textContent() { return this.own + this.kids.map((k) => k?.textContent ?? k).join(''); }
+  set textContent(text) { this.kids = []; this.own = text; }
+  all(test) { return this.kids.filter((k) => k instanceof El).flatMap((k) => [...(test(k) ? [k] : []), ...k.all(test)]); }
+  byClass(name) { return this.all((k) => k.className.split(' ').includes(name)); }
+  button(text, n = 0) { return this.all((k) => k.tag === 'button' && k.textContent === text)[n]; }
+}
+
+const EXITS = { A: [['A__b', 'B'], ['A__c', 'C'], ['A__c2', 'C']], M: [['go', 'A']] };
+const exit = (name) => ({ sourceRegion: 'A', name: `A__${name}`, to: name[0].toUpperCase() });
+const queue = (id, way, more = {}) => ({ recordedAt: id, substrate: 'game', actions: [{ actionType: 'x', actionId: 'dig', loops: 3 }], exit: way && exit(way), ...more });
+let view, settings, mode, builder;
+
+beforeEach(() => {
+  vi.stubGlobal('document', { createElement: (tag) => new El(tag) });
+  settings = { askBeforeDeletingQueue: true };
+  mode = 'playback';
+  builder = {
+    blockName: (name) => ({ displayName: name === 'C' ? '???' : name }), exitName: (_r, name) => name.replace('A__', ''), isExitShown: (_r, name) => name !== 'A__c2',
+    removeActionAtIndex: vi.fn(),
+    loopUI: { renderLoopPanel: vi.fn(), displaySettings: { getSetting: (k) => settings[k], setSetting: (k, v) => { settings[k] = v; } } },
+  };
+  view = new SavedQueueView(builder);
+  vi.spyOn(loopState, 'exitsOfBlock').mockImplementation((r) => (EXITS[r] ?? []).map(([name, to]) => ({ sourceRegion: r, name, to })));
+  vi.spyOn(loopState, 'getBlockMode').mockImplementation(() => mode);
+  vi.spyOn(loopState, 'useSavedQueue').mockImplementation(() => {});
+  vi.spyOn(loopState, 'deleteSavedQueue').mockImplementation(() => {});
+  substrateRegistry.clear();
+  substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x', describeAction: (a) => `do ${a.actionId}` });
+});
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); substrateRegistry.clear(); });
+
+const plan = (name) => ({ index: 7, pathEntry: { type: 'regionMove', sourceRegion: 'A', exitUsed: `A__${name}`, destinationRegion: name[0].toUpperCase() } });
+const entrance = { sourceRegion: 'M', exitUsed: 'go' };
+const saved = (queues, more = {}) => ({ queues, played: queues[0] ?? null, planned: plan('b'), entrance, ...more });
+const list = (s) => { if (!view.open) view.buttons('A', 1, s, true).button('Change queue…').on.click(); return view.selector('A', 1, s); };
+const rows = (el) => el.byClass('saved-queue-row');
+
+describe('the changes', () => {
+  it('the pool: "needs" only when the change does not say it; not measured is not 0', () => {
+    const mana = (manaAtEntry, manaAtExit, manaMin) => queueChanges({ manaAtEntry, manaAtExit, manaMin })[0].values?.[0] ?? null;
+    expect([mana(100, 79, 79), mana(100, 79, 60), mana(100, 108, 94), mana(100, 100, 100)].map((v) => [v.net, v.needs]))
+      .toEqual([[-21, null], [-21, 40], [8, 6], [0, null]]);
+    expect(mana(undefined, undefined, undefined)).toBeNull();
+  });
+
+  it('the items under the name of their owner', () => {
+    const groups = queueChanges({ annotations: { items: { 'game/gold': { net: 2, min: 0 }, 'game/herb': { net: -1, min: -3 }, 'game/none': { net: 0, min: 0 } } } }, { labelOf: () => 'Game' });
+    expect(groups.slice(1)).toEqual([{ owner: 'Game', values: [{ name: 'gold', net: 2, needs: null }, { name: 'herb', net: -1, needs: 3 }] }]);
+  });
+});
+
+it('the state word is the way out\'s; active while the queue is anywhere in the block', () => {
+  const at = (index, completed = false) => ({ index, pathEntry: { completed } });
+  const word = (actions, planned, more) => blockStateWord(actions, planned, { currentIndex: 3, isProcessing: true, unfitEntries: new Map([[5, 'skipped']]), ...more });
+  expect([word([at(3), at(4)], at(4)), word([at(3), at(4)], at(4), { isProcessing: false }), word([at(2, true)], at(2, true)), word([at(5)], at(5)), word([], null)])
+    .toEqual(['active', 'pending', 'completed', 'skipped', null]);
+});
+
+describe('a block that plays a queue', () => {
+  const text = (s, open = true) => view.blockLines('A', 1, s, 'pending', open).textContent;
+  it('collapsed: the way and the changes; expanded: the actions too', () => {
+    expect(text(saved([queue(1, 'b')]), false)).toBe('from M → to BpendingMana: not measured');
+    expect(text(saved([queue(1, 'b')]))).toContain('do dig ×3');
+  });
+  it('the exit by name where two lead to that room, and the queue\'s own door; the start; no exit; one that ends in the room', () => {
+    expect(text(saved([queue(1, 'c2')], { planned: plan('c') }))).toContain('to ??? by c2');
+    expect(text(saved([queue(1, 'b')], { entrance: null }))).toContain('from the start →');
+    expect(text(saved([queue(1, null)], { planned: null }))).toContain('→ no exit planned');
+    expect(text(saved([queue(1, null)]))).toContain('→ ends in this room');
+  });
+  it('a substrate that draws its actions does', () => {
+    substrateRegistry.clear();
+    substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x', loopQueue: { draw: (el, { recording }) => el.append(`drawn ${recording.recordedAt}`) } });
+    expect(text(saved([queue(4, 'b')]))).toContain('drawn 4');
+  });
+  it('"✕ Remove" takes the move out; not there without a move or while the rows stand', () => {
+    view.buttons('A', 1, saved([queue(1, 'b')]), true).button('✕ Remove').on.click();
+    expect(builder.removeActionAtIndex).toHaveBeenCalledWith(7);
+    expect(view.buttons('A', 1, saved([queue(1, 'b')], { planned: null }), true).button('✕ Remove')).toBeUndefined();
+    expect(view.buttons('A', 1, saved([queue(1, 'b')]), false).button('✕ Remove')).toBeUndefined();
+  });
+  it('nothing leads where the plan goes: said so', () => {
+    expect(view.buttons('A', 1, saved([queue(1, 'c')], { played: null }), false).textContent).toBe('No saved queue from here leaves to B.Change queue…');
+  });
+});
+
+describe('the list', () => {
+  it('all of them; the one in the plan is marked, shows its actions and has no "Use"; on Record none is marked', () => {
+    const s = saved([queue(1, 'b'), queue(2, 'c'), queue(3, null)]);
+    let r = rows(list(s));
+    expect(r.map((x) => [x.textContent.includes('in the plan'), x.textContent.includes('do dig'), !!x.button('Use')])).toEqual([[true, true, false], [false, false, true], [false, false, true]]);
+    expect(r[2].textContent).toContain('ends in this room');
+    mode = 'record';
+    r = rows(view.selector('A', 1, s));
+    expect(r.map((x) => !!x.button('Use'))).toEqual([true, true, true]);
+  });
+
+  it('by exit; an exit the player does not know is left out, unless a queue took it; nothing found is said', () => {
+    const s = saved([queue(1, 'b'), queue(2, null)]);
+    let el = list(s);
+    const select = el.byClass('saved-queue-exit')[0];
+    expect(select.kids.map((o) => o.textContent)).toEqual(['any exit', 'B', '??? by c', 'ends in this room']);
+    select.value = select.kids[2].value;
+    select.on.change();
+    el = view.selector('A', 1, s);
+    expect([rows(el).length, el.textContent.endsWith('No saved queue from here leaves to ??? by c.')]).toEqual([0, true]);
+    expect(list(saved([queue(1, 'c2')])).byClass('saved-queue-exit')[0].kids.map((o) => o.textContent)).toContain('??? by c2');
+  });
+
+  it('"Use" says what it does to the plan only when the exit changes, and closes the list', () => {
+    const r = rows(list(saved([queue(1, 'b'), queue(2, 'c'), queue(3, 'b')])));
+    expect([r[1].button('Use').title, r[2].button('Use').title]).toEqual(['Use this queue. The plan then leaves to ???, and later entries that no longer fit turn grey.', undefined]);
+    r[1].button('Use').on.click();
+    expect([loopState.useSavedQueue.mock.calls, view.open]).toEqual([[['A', 1, 2]], null]);
+  });
+
+  it('the arrow shows and hides the actions of one', () => {
+    const s = saved([queue(1, 'b'), queue(2, 'b')]);
+    const r = rows(list(s));
+    r[0].button('▾').on.click();
+    r[1].button('▸').on.click();
+    expect(rows(view.selector('A', 1, s)).map((x) => x.textContent.includes('do dig'))).toEqual([false, true]);
+  });
+
+  it('✕ asks; Cancel keeps it and the tick does not count; Delete deletes, and with the tick it never asks again', () => {
+    const s = saved([queue(1, 'b'), queue(2, 'b')]);
+    const asked = () => rows(view.selector('A', 1, s))[1];
+    rows(list(s))[1].button('✕').on.click();
+    expect(asked().textContent).toContain("Delete this saved queue?DeleteCancel Don't ask again");
+    let row = asked();
+    row.all((k) => k.type === 'checkbox')[0].checked = true;
+    row.button('Cancel').on.click();
+    expect([settings.askBeforeDeletingQueue, loopState.deleteSavedQueue.mock.calls.length, !!asked().button('✕')]).toEqual([true, 0, true]);
+    asked().button('✕').on.click();
+    asked().button('Delete').on.click();
+    expect([settings.askBeforeDeletingQueue, loopState.deleteSavedQueue.mock.calls]).toEqual([true, [['A', 2]]]);
+    asked().button('✕').on.click();
+    row = asked();
+    row.all((k) => k.type === 'checkbox')[0].checked = true;
+    row.button('Delete').on.click();
+    expect(settings.askBeforeDeletingQueue).toBe(false);
+    asked().button('✕').on.click();
+    expect(loopState.deleteSavedQueue.mock.calls.length).toBe(3);
+  });
+});
