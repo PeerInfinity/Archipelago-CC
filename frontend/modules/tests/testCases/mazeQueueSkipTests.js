@@ -8,6 +8,7 @@
  *   maze-queue-skip-while-walking — Bot blocks. An exit clicked during the first walk leads to a later entry: its block walks on.
  *   maze-queue-skip-after-edit — ✕ on a move in the middle while the first room is played: only that move goes, and it counts when
  *     the room ends.
+ *   maze-queue-way-back-taken-out — ✕ on the move back to the first room: the room before it stays the player's.
  *   maze-queue-repaired — after the same ✕ an exit is clicked in the second room's block: the queue ends there, and plays through.
  *   maze-queue-planned-exit-names — another world, whose document names an exit `region_1_1__exit_1` where the maze reports `exit_1`:
  *     the planned exits count as planned, and the room on Record is saved and found again.
@@ -140,6 +141,24 @@ row('maze-queue-skip-after-edit', 'Loops: ✕ on a move in the middle takes out 
         await leave(WAY.fromEast);
         await waits(ROOM);
         await rowsAre('completed, skipped, skipped, expected, expected');
+    });
+
+row('maze-queue-way-back-taken-out', 'Loops: ✕ on the move back to the first room leaves the player in the room before it',
+    'A generated maze world in Loop mode, rooms played by hand. ✕ on the way back to the first room: what followed it is grey, the player plays the second room, and back in the first the queue goes on.',
+    async (tc, { L, queue, begin, leave, waits, rowsAre, remove, banner }) => {
+        queue([WAY.toSouth, WAY.fromSouth, WAY.toWest], 'manual');
+        await remove(2);
+        await rowsAre("expected, doesn't fit");
+        await begin();
+        await waits(ROOM);
+        await leave(WAY.toSouth);
+        await waits(SOUTH);
+        tc.assertEqual('nothing fits in the second room, and it is the one to play', `${NO_ENTRY} Play ${SOUTH} by hand; the queue continues when you reach a room that fits a later entry. Restart begins a new loop.`, banner());
+        await rowsAre("completed, doesn't fit");
+        await leave(WAY.fromSouth);
+        await waits(ROOM);
+        tc.assertEqual('the queue is at its second entry', 1, L.currentActionIndex);
+        await rowsAre('completed, expected');
     });
 
 row('maze-queue-repaired', 'Loops: after ✕ on a move the queue is built on from where it still fits',
