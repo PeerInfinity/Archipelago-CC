@@ -1230,6 +1230,12 @@
             "_comment": "nes-maze-rom S24: Save state, Pause and Reset are pressed with the focus on them and keep it: every key goes to the focused element and makes a paid step, onto a check too, and a Bot block's walk through a level leaves the focus where it is. Rides `incremental`."
         },
         {
+            "id": "maze-playback-waits-for-its-key",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "maze-instant (⚖ the maintainer 2026-12-25, 589ab95d): a room of procgen_maze AP_3 is recorded by key presses, over a key and out through its door, then played on Instant without the key, in the JS view and in the NES view: the recording waits for the key and goes out, every step paid once. Loads its own rules three times, removes what it saved. Rides `incremental`."
+        },
+        {
             "id": "nes-maze-recording-by-keys",
             "enabled": true,
             "category": "NES Maze Loop mode",

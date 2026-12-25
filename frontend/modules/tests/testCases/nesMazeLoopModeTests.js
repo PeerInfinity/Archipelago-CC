@@ -10,12 +10,16 @@
  *   nes-maze-loop-mode-buttons-keep-focus — Save state, Pause and Reset are pressed with the focus on them; every key goes to the
  *     element that has the focus. A paid step, a step onto a check and a Bot block's walk through a level leave the focus where it is, so the keys go on;
  *     the next room gives it to the panel, as in the JS view.
+ *   maze-playback-waits-for-its-key — a room of a committed maze world whose way out goes over a key to the door it opens. It is
+ *     recorded by key presses, and played on Instant by a player without the key, in both views: the recording waits for the key and
+ *     goes out (⚖ the maintainer 2026-12-25, 589ab95d).
  *
  * Each row loads its own world, sets the view, the discovery mode, the queue and the mana itself, and puts back what it changed.
  */
 import { registerTest } from '../testRegistry.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
+import { clearForRegion, getSavedQueues } from '../../loops/savedQueueStore.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { crossGatePayload, crossGateRules, ITEM_LOCATION } from '../../mazeRoom/crossGateWorld.testkit.js';
@@ -97,19 +101,22 @@ export async function inLoopMode(tc, view, world, source, body) {
                 eachPay: (f) => { onPay = f; },
                 taken: () => { const all = pays; pays = []; return all; },
                 /** The queue `rooms`, one after the other from the start, each block in its mode; it runs when this returns. */
-                start: async (rooms, modes, mana = POOL) => {
+                start: async (rooms, modes, mana = POOL, instant = false) => {
                     const L = loops();
                     L.stopProcessing?.();
                     L.clearQueue();
                     if (!await inRoom(home)) return false;
                     for (let i = 1; i < rooms.length; i++) gs.updatePath(rooms[i], exitTo(rooms[i - 1], rooms[i]), rooms[i - 1]);
-                    for (const [room, mode] of modes) L.setBlockMode(L.blockNameOf(room), 1, mode);
+                    for (const [room, mode] of modes) {
+                        L.setBlockMode(L.blockNameOf(room), 1, mode);
+                        L.setBlockInstant(L.blockNameOf(room), 1, instant);
+                    }
                     gs.regionXP.clear();
                     gs.maxMana = gs.currentMana = mana;
                     pays = [];
                     const loaded = romLoadsRoom(tc, getPanelInstance(), `${view}: the queue's own move into ${home}`);
                     L.startProcessing();
-                    return modes[0][1] === 'bot' || loaded();
+                    return ['bot', 'playback'].includes(modes[0][1]) || loaded(); // these two may be out of the room by now
                 },
                 parked: async (room) => {
                     const waits = await tc.pollForCondition(() => loops().livePlayRegion() === room && placeIn(getPanelInstance()) !== null, `${view}: the Manual block waits in ${room}`, 40000, 25);
@@ -256,6 +263,58 @@ async function buttonsKeepFocus(tc) {
     return tc.getOverallResult();
 }
 
+/** A room of the committed maze, its way out, over a key and through the door it opens, and the room behind that. */
+const KEY_ROOM = { preset: './presets/procgen_maze/AP_3/AP_3_rules.json', room: 'region_1_2', way: [INPUT_W, INPUT_W, INPUT_W, INPUT_W, INPUT_N], to: 'region_1_1' };
+const BY = { [INPUT_N]: [0, -1], [INPUT_S]: [0, 1], [INPUT_E]: [1, 0], [INPUT_W]: [-1, 0] };
+
+async function waitsForItsKey(tc) {
+    const { room, way, to } = KEY_ROOM, out = way.at(-1);
+    const rules = await (await fetch(KEY_ROOM.preset)).json(), names = Object.keys(rules.regions['1']);
+    for (const { playable_payload: w } of Object.values(rules.preset_sidecars['1'])) if (w) w.manaEnabled = true;
+    rules.start_regions['1'].default = [room];
+    rules.loop_costs = { 1: { version: '1.0', generatedFrom: 'maze-playback-waits-for-its-key', regions: Object.fromEntries(names.map((n) => [n, { moveCost: 1 }])), locations: {}, defaultRegionCost: 1, defaultLocationCost: 1 } };
+    let cells = null, hash = null, steps = 0;
+    /** Does the step `i` of the way go, with what the player holds? */
+    const goes = (i) => { const { world, state, externalInventory } = getPanelInstance(); return step(world, { ...state, player_pos: cells[i] }, way[i], externalInventory) !== null; };
+    const shut = () => way.findIndex((_k, i) => !goes(i));
+    try {
+        await inLoopMode(tc, 'js', structuredClone(rules), 'maze-playback-waits-for-its-key-record', async (W) => {
+            const L = W.loops();
+            hash = L._rulesHash();
+            clearForRegion(hash, room, 'maze');
+            if (!await W.start([room, to], [[room, 'record']]) || !await W.parked(room)) return;
+            const [x, y] = placeIn(getPanelInstance()).split(',').map(Number);
+            cells = way.reduce((all, k) => [...all, { x: all.at(-1).x + BY[k][0], y: all.at(-1).y + BY[k][1] }], [{ x, y }]);
+            tc.reportCondition(`⛓ premise: without the key a door on the way is shut (step ${shut() + 1})`, shut() > 0);
+            for (let i = 0; i < way.length - 1; i++) {
+                if (!await tc.pollForCondition(() => goes(i), `recording: step ${i + 1} is open`, 10000, 10)
+                    || !await walkKeys(tc, 'js', `recording, step ${i + 1}`, [[KEYS[way[i]], `${cells[i + 1].x},${cells[i + 1].y}`]])) return;
+            }
+            tc.reportCondition('recording: the step out is open', !!await tc.pollForCondition(() => goes(way.length - 1), 'the step out is open', 10000, 10));
+            for (const type of ['keydown', 'keyup']) getPanelInstance().rootElement.dispatchEvent(new KeyboardEvent(type, { key: KEYS[out], bubbles: true }));
+            if (!await W.inRoom(to)) return;
+            const [saved] = getSavedQueues(hash, room, 'maze');
+            steps = saved?.actions.reduce((n, a) => n + (a.loops ?? 1), 0) ?? 0;
+            tc.assertEqual('the visit is saved with every step', way.length, steps);
+        });
+        if (steps !== way.length) return tc.getOverallResult();
+        for (const view of ['js', 'nes']) {
+            await inLoopMode(tc, view, structuredClone(rules), `maze-playback-waits-for-its-key-${view}`, async (W) => {
+                if (!await W.inRoom(room)) return;
+                tc.reportCondition(`${view}: the player has no key`, shut() > 0);
+                if (!await W.start([room, to], [[room, 'playback']], POOL, true)) return;
+                const there = await W.inRoom(to);
+                const { message } = getPanelInstance();
+                tc.reportCondition(`${view}: the recording on Instant goes out through the door (${message})`, there && !/Replay stopped/.test(message ?? ''));
+                tc.assertEqual(`${view}: every step is paid once`, way.length, W.taken().length);
+            });
+        }
+    } finally {
+        if (hash !== null) clearForRegion(hash, room, 'maze');
+    }
+    return tc.getOverallResult();
+}
+
 for (const [id, name, testFunction, description] of [
     ['nes-maze-loop-mode-mana', 'Maze NES view, Loop mode: a step costs what it costs in the JS view', manaInBothViews,
         'On a small world made in memory, in both views: key presses in a Manual block, the last mana, and a Bot block. The same mana is paid in the same rooms, and '
@@ -266,4 +325,7 @@ for (const [id, name, testFunction, description] of [
     ['nes-maze-loop-mode-buttons-keep-focus', 'Maze NES view, Loop mode: a paid step leaves the focus on the button', buttonsKeepFocus,
         'Save state, Pause and Reset are pressed and keep the focus; keys sent to the focused element go on making steps, onto a check too, and a Bot block\'s walk '
         + 'through a level leaves the focus where it is.'],
+    ['maze-playback-waits-for-its-key', 'Maze on Playback, Instant: the recording waits for the key it has just taken', waitsForItsKey,
+        'A room of a committed maze world, in Loop mode: over a key and out through the door it opens. Recorded by key presses, then played on Instant by a player '
+        + 'without the key, in the JS view and in the NES view: it goes out, and every step is paid once.'],
 ]) registerTest({ id, name, description, testFunction, category: 'NES Maze Loop mode', enabled: false });
