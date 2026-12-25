@@ -412,7 +412,6 @@ export const substrateRegistryEntry = Object.freeze({
         queueActions: Object.freeze(['regionMove', 'locationCheck']),
         executeVia: 'solver',
         manual: true,
-        customQueues: false,
         record: true,
         playback: true,
         instant: true,

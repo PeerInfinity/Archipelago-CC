@@ -1028,8 +1028,7 @@ export function createBounceSubstrateEntry({
         // executeVia: 'solver' — the loops queue parks and the bot
         // plays. `executeVia` stays declared for M6's Bot radio, which
         // re-homes that path; it is NOT reachable from Playback (see
-        // below). NO explore action exists for bounce. Manual play yes;
-        // custom queues judged not worthwhile (user decision 2026-06-12).
+        // below). NO explore action exists for bounce. Manual play yes.
         //
         // M5 (2026-07-23): bounce is a SUMMARY-recording substrate — the
         // third capture category beside coarse-only (text adventure) and
@@ -1046,7 +1045,6 @@ export function createBounceSubstrateEntry({
             queueActions: Object.freeze(['regionMove', 'locationCheck']),
             executeVia: 'solver',
             manual: true,
-            customQueues: false,
             record: true,
             playback: true,
             instant: true,

@@ -225,7 +225,7 @@ Town capacity comes from data: `ActionListXml.getQuantityTotalFns()` / `applyQua
 
 ## Capabilities
 
-`supportedFeatures: ['region_topology_from_source', 'arbitrary_ap_locations']`. `loopSupport` is listed [above](#record-playback-and-per-region-queues); `customQueues` is false. `sharing` declares the mana channel plus the numeric entries of the engine's per-loop `resources` bag (`sharing.items.types`); boolean entries such as glasses are unlock flags, since `addResource` assigns them. Zone metadata: `zoneCount` (a getter: the region-split count, else the town count), `extractZoneRules`, `victoryItem`. Full contract: [Substrate Registry Reference](./substrate-registry.md).
+`supportedFeatures: ['region_topology_from_source', 'arbitrary_ap_locations']`. `loopSupport` is listed [above](#record-playback-and-per-region-queues). `sharing` declares the mana channel plus the numeric entries of the engine's per-loop `resources` bag (`sharing.items.types`); boolean entries such as glasses are unlock flags, since `addResource` assigns them. Zone metadata: `zoneCount` (a getter: the region-split count, else the town count), `extractZoneRules`, `victoryItem`. Full contract: [Substrate Registry Reference](./substrate-registry.md).
 
 ## Presets and tests
 

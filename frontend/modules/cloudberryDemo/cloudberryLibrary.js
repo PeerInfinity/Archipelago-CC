@@ -455,7 +455,6 @@ export function createCloudberrySubstrateEntry({ id = CLOUDBERRY_SUBSTRATE_ID, l
             queueActions: Object.freeze(['regionMove', 'locationCheck']),
             executeVia: 'solver',
             manual: true,
-            customQueues: false,
             record: true,
             playback: true,
             instant: true,

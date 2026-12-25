@@ -423,15 +423,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   508 → 510  queue-skip1 (2026-12-24): loop-recording.md § Block modes (Manual) and § The Playback flow (the maze) → § A region left by another exit (same-doc 56 → 58)
          *   510 → 511  queue-skip1 (2026-12-24): noiz2sa.md § Loop mode, off the queue → loop-recording.md (doc 380 → 381)
          *   511 → 512  nes-recordings (2026-12-25): maze.md § Recordings under the NES view → loop-recording.md § The Record flow (doc 381 → 382)
+         *   512 → 514  queue-select1 (2026-12-25): loop-recording.md § Recordings and the saved-queue store → § Binding a recording to a block, and from there → § A region left by another exit (same-doc 58 → 60)
          */
         expect(by).toEqual({
-            'same-doc': 58,
+            'same-doc': 60,
             doc: 382,
             external: 24,
             repo: 48,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(512);
+        expect(CORPUS.length).toBe(514);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {

@@ -278,7 +278,8 @@ export class LoopUI {
                   <option value="on">On</option>
                   <option value="off">Off</option>
                 </select></label>
-                <label class="auto-switch-playback-label" title="After a block is recorded (exited through its expected exit), switch it to Playback so the next loop replays the fresh recording."><input type="checkbox" id="loop-ui-auto-switch-playback" /> Auto-switch to Playback after recording</label>
+                <label class="auto-switch-playback-label" title="After a block is recorded, switch it to Playback so the next loop replays the fresh recording."><input type="checkbox" id="loop-ui-auto-switch-playback" /> Auto-switch to Playback after recording</label>
+                <label class="ask-before-delete-label"><input type="checkbox" id="loop-ui-ask-before-delete" /> Ask before deleting a saved queue</label>
               </div>
               <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;">
                 <button id="loop-ui-save-state" class="button" title="Save the current game state to local storage">Save Game</button>
@@ -551,7 +552,7 @@ export class LoopUI {
     // doesn't match the loops queue's current end region.
     if (!this._clickIgnoredUnsubscribe) {
       const bannerEl = querySelector('#loop-feedback-banner');
-      let skipLine = null, notSavedLine = null, beforeSkip = '';
+      let skipLine = null, recordingLine = null, beforeSkip = '';
       const showFeedback = (message) => {
         if (!bannerEl) return;
         bannerEl.textContent = message;
@@ -600,21 +601,27 @@ export class LoopUI {
       };
       // A Record block left by a click in a panel. In this line, not the state banner: the next parked block writes there.
       const onRecordingNotSaved = ({ region, instance, why }) => {
-        notSavedLine = `Recording of ${this.loopBlockBuilder.blockName(region, instance).displayName} not saved: ${why}.`;
-        showFeedback(notSavedLine);
+        recordingLine = `Recording of ${this.loopBlockBuilder.blockName(region, instance).displayName} not saved: ${why}.`;
+        showFeedback(recordingLine);
+      };
+      const onRecordingNotStored = ({ region, instance }) => {
+        const name = this.loopBlockBuilder.blockName(region, instance).displayName;
+        recordingLine = `The browser's storage is full: the recording of ${name} is kept only until you reload the page. Delete saved queues to free some space.`;
+        showFeedback(recordingLine);
       };
       const unsubscribes = [
         this.eventBus.subscribe('loops:clickIgnored', handler),
         this.eventBus.subscribe('loops:recordingNotSaved', onRecordingNotSaved),
+        this.eventBus.subscribe('loops:recordingNotStored', onRecordingNotStored),
         this.eventBus.subscribe('loopState:queueLeftPlan', ({ goesOnIn, reason }) => {
           if (goesOnIn) {
             // The same way out can have ended a recording, told just before: that line stays, in front of this one.
-            beforeSkip = bannerEl?.style.display === 'block' && bannerEl.textContent === notSavedLine ? `${notSavedLine} ` : '';
-            showFeedback(`${beforeSkip}The queue skipped to ${toldPlaceName(goesOnIn, loopState.blockNameOf(goesOnIn))}: ${reason === 'botUnexpectedRegion' ? 'the bot' : 'you'} left by another exit.`);
+            beforeSkip = bannerEl?.style.display === 'block' && bannerEl.textContent === recordingLine ? `${recordingLine} ` : '';
+            showFeedback(`${beforeSkip}The queue skipped to ${toldPlaceName(goesOnIn, loopState.blockNameOf(goesOnIn))}: ${{ botUnexpectedRegion: 'the bot', recordingLeft: 'the recording' }[reason] ?? 'you'} left by another exit.`);
             skipLine = bannerEl?.textContent;
           } else if (bannerEl && bannerEl.textContent === skipLine) {
-            // it no longer holds; another line (a recording not saved) stays
-            if (beforeSkip) bannerEl.textContent = notSavedLine; else bannerEl.style.display = 'none';
+            // it no longer holds; the line about a recording stays
+            if (beforeSkip) bannerEl.textContent = recordingLine; else bannerEl.style.display = 'none';
           }
         }),
       ];
@@ -793,6 +800,12 @@ export class LoopUI {
         loopState.autoSwitchToPlaybackAfterRecord = on;
         await this.displaySettings.setSetting('autoSwitchToPlaybackAfterRecord', on, true);
       });
+    }
+
+    const askCheckbox = querySelector('#loop-ui-ask-before-delete');
+    if (askCheckbox) {
+      askCheckbox.checked = this.displaySettings.getSetting('askBeforeDeletingQueue') !== false;
+      askCheckbox.addEventListener('change', () => this.displaySettings.setSetting('askBeforeDeletingQueue', askCheckbox.checked, true));
     }
 
     log('info', 'LoopUI: Internal listeners attached.');
@@ -2426,7 +2439,7 @@ export class LoopUI {
    * an action for RENDERING (the per-entry cost badge in the queue list) at a
    * point where the loop state may not be reachable — the panel renders from
    * `getCostDataManager()` alone. It deliberately omits the substrate-aware
-   * branches (`_summaryBaseCost`, `manual`/`customQueue`/`timeDrain` = 0) that
+   * branches (`_summaryBaseCost`, `manual`/`timeDrain` = 0) that
    * the charging path has, so its answer is a generic-model estimate, never the
    * authority. It reads the same exported defaults so the two cannot disagree
    * about a NUMBER, only about which branches exist.
@@ -2664,8 +2677,6 @@ export class LoopUI {
         return `Move to ${action.destinationRegion}`;
       case 'manual':
         return `Manual in ${action.sourceRegion}`;
-      case 'customQueue':
-        return `Replay "${action.queueName ?? 'queue'}" in ${loopState.blockNameOf(action.sourceRegion)}`;
       default:
         return `${action.type}`;
     }

@@ -42,7 +42,7 @@ describe('the registry entry', () => {
         expect(entry.loopSupport.queueActions).toEqual(['regionMove', 'locationCheck']);
         // exactly runner's declarations plus the play clock: no move+check special case (N4b's is removed)
         expect(Object.keys(entry.loopSupport).sort()).toEqual([
-            'customQueues', 'executeVia', 'instant', 'manual', 'playClock', 'playback', 'queueActions', 'record',
+            'executeVia', 'instant', 'manual', 'playClock', 'playback', 'queueActions', 'record',
             'summaryRecording',
         ]);
     });

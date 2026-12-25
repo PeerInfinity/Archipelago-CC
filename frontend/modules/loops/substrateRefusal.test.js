@@ -64,10 +64,6 @@ describe('a replay', () => {
   const SAVED = { actions: [{}] };
   const enter = {
     'a Playback block': () => loops._handlePlaybackReplayEntry('A', SAVED),
-    'a custom queue': () => {
-      vi.spyOn(loops, '_lookupSavedQueue').mockReturnValue(SAVED);
-      loops._handleCustomQueueEntry(loops.currentAction);
-    },
   };
   const parked = () => [loops._manualActionEntered, loops.lastActionRefusal?.reason ?? null, names().filter((n) => n === 'loopState:manualEntered').length, of('loops:actionRefused').length];
 

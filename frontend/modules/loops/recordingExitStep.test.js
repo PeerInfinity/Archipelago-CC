@@ -855,11 +855,11 @@ describe('the maze walks by itself on a Record block (⚖ the maintainer 2026-12
     });
   });
 
-  it.each([['by keys', () => press('DD')], ['by a walk', () => botWalk(1, 4)]])('out through another exit %s: nothing is saved, no later entry fits', (_how, leave) => {
+  it.each([['by keys', () => press('DD')], ['by a walk', () => botWalk(1, 4)]])('out through another exit %s: saved like any other, no later entry fits', (_how, leave) => {
     atB('record');
     leave();
     run(2000);
-    expect([gs.getCurrentRegion(), recorded(), mode(), ls._offQueue !== null]).toEqual(['C', '', 'record', true]);
+    expect([gs.getCurrentRegion(), recorded(), mode(), ls._offQueue !== null]).toEqual(['C', 'S2', 'playback', true]);
   });
 
   it('a walked step is only written down: it runs once, costs what a key press costs, and a check on the way is told once', () => {

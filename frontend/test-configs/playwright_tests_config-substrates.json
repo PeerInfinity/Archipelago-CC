@@ -897,7 +897,7 @@
             "id": "maze-cross-gate-loops-replay",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "tile-cross-gate-name: a visit that crosses between two regions of one level is recorded in loop mode and the level's one block played back (Playback, Instant, a custom-queue entry): the whole walk is one recording, and the block finishes (level-blocks1). JS view only. Rides `fast`."
+            "_comment": "tile-cross-gate-name: a visit that crosses between two regions of one level is recorded in loop mode and the level's one block played back (Playback, Instant): the whole walk is one recording, and the block finishes (level-blocks1). JS view only. Rides `fast`."
         },
         {
             "id": "maze-level-is-one-block",
@@ -1228,6 +1228,12 @@
             "enabled": true,
             "category": "NES Maze Loop mode",
             "_comment": "nes-maze-rom S24: Save state, Pause and Reset are pressed with the focus on them and keep it: every key goes to the focused element and makes a paid step, onto a check too, and a Bot block's walk through a level leaves the focus where it is. Rides `incremental`."
+        },
+        {
+            "id": "maze-saved-queues",
+            "enabled": true,
+            "category": "Loops saved queues",
+            "_comment": "queue-select1: three recordings of one room, one by an exit the plan did not expect: all are kept; the list filters by exit, Use changes the plan, the delete button asks. Real keys and clicks. Rides `incremental`."
         },
         {
             "id": "nes-maze-recording-by-keys",

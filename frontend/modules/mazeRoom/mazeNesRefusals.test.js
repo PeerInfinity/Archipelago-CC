@@ -144,7 +144,7 @@ beforeEach(() => {
 
     substrateRegistry.register({ id: 'maze', label: 'Maze', panelComponentType: 'p', loadRegionEvent: 'x:load', sharing: { mana: { loopActionDelegation: true } },
         getPlaybackController: () => p.getPlaybackController(), takeLastRecording: () => null,
-        loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true, customQueues: true } });
+        loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true } });
     const reg = (m, n, f) => centralRegistry.registerPublicFunction(m, n, f);
     reg('procgenPlayer', 'getRegionInfo', (r) => (mazes.includes(r) ? { substrate: 'maze', manaEnabled: mana, loopModeMana: inLoopMode } : null));
     reg('loops', 'getLoopStartRegion', () => 'S');
@@ -876,7 +876,6 @@ describe('a recorded walk (a Playback block)', () => {
     beforeEach(() => {
         vi.spyOn(loops, '_captureShapeForRegion').mockReturnValue('fine');
         vi.spyOn(loops, '_lookupBoundRecording').mockImplementation((r) => (r === 'S' ? RECORDING : null));
-        vi.spyOn(loops, '_lookupSavedQueue').mockReturnValue(RECORDING);
         p.externalInventory = {};
         p.externalCheckedLocations = new Set();
     });
@@ -934,16 +933,6 @@ describe('a recorded walk (a Playback block)', () => {
         built();
         await settle();
         expect([told, p.getPlaybackController().visitCutWhy()]).toEqual([[], null]);
-    });
-
-    it('a custom queue plays the same way', async () => {
-        await enter('S');
-        gs.setLoopModeActive(true);
-        loops.currentAction = { type: 'customQueue', sourceRegion: 'S', queueRef: { recordedAt: 1 }, pathIndex: 0 };
-        loops.isProcessing = true;
-        loops._handleCustomQueueEntry(loops.currentAction);
-        await settle(20000);
-        played();
     });
 });
 
