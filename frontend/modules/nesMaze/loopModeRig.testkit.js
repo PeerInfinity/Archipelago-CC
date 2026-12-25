@@ -239,7 +239,7 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
         const keys = what[0] === 't' ? ['x', KEYS[what[1]]] : [what === '.' ? ' ' : KEYS[what]];
         for (const k of keys) down(k);
         await run(60);
-        for (const k of keys) p._nesView.handleKey({ key: k, preventDefault: noop, stopPropagation: noop }, false);
+        for (const k of keys) p._nesView?.handleKey({ key: k, preventDefault: noop, stopPropagation: noop }, false);
         await run(300);
     }
     /** The queue `path` (`[from, to]` a move, `{ check, in }`, `{ explore: region }`), every block in `mode`; it starts. */

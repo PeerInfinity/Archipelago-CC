@@ -551,7 +551,7 @@ export class LoopUI {
     // doesn't match the loops queue's current end region.
     if (!this._clickIgnoredUnsubscribe) {
       const bannerEl = querySelector('#loop-feedback-banner');
-      let skipLine = null;
+      let skipLine = null, notSavedLine = null, beforeSkip = '';
       const showFeedback = (message) => {
         if (!bannerEl) return;
         bannerEl.textContent = message;
@@ -599,18 +599,22 @@ export class LoopUI {
         showFeedback(message);
       };
       // A Record block left by a click in a panel. In this line, not the state banner: the next parked block writes there.
-      const onRecordingNotSaved = ({ region, instance, why }) => showFeedback(
-        `Recording of ${this.loopBlockBuilder.blockName(region, instance).displayName} not saved: ${why}.`,
-      );
+      const onRecordingNotSaved = ({ region, instance, why }) => {
+        notSavedLine = `Recording of ${this.loopBlockBuilder.blockName(region, instance).displayName} not saved: ${why}.`;
+        showFeedback(notSavedLine);
+      };
       const unsubscribes = [
         this.eventBus.subscribe('loops:clickIgnored', handler),
         this.eventBus.subscribe('loops:recordingNotSaved', onRecordingNotSaved),
         this.eventBus.subscribe('loopState:queueLeftPlan', ({ goesOnIn, reason }) => {
           if (goesOnIn) {
-            showFeedback(`The queue skipped to ${toldPlaceName(goesOnIn, loopState.blockNameOf(goesOnIn))}: ${reason === 'botUnexpectedRegion' ? 'the bot' : 'you'} left by another exit.`);
+            // The same way out can have ended a recording, told just before: that line stays, in front of this one.
+            beforeSkip = bannerEl?.style.display === 'block' && bannerEl.textContent === notSavedLine ? `${notSavedLine} ` : '';
+            showFeedback(`${beforeSkip}The queue skipped to ${toldPlaceName(goesOnIn, loopState.blockNameOf(goesOnIn))}: ${reason === 'botUnexpectedRegion' ? 'the bot' : 'you'} left by another exit.`);
             skipLine = bannerEl?.textContent;
           } else if (bannerEl && bannerEl.textContent === skipLine) {
-            bannerEl.style.display = 'none'; // it no longer holds; another line (a recording not saved) stays
+            // it no longer holds; another line (a recording not saved) stays
+            if (beforeSkip) bannerEl.textContent = notSavedLine; else bannerEl.style.display = 'none';
           }
         }),
       ];
