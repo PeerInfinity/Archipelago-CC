@@ -148,7 +148,7 @@ describe('the wording (⚖ the maintainer 79813004: approved as written; byte-ex
             moveLeft: 'Move to the previous group',
             moveRight: 'Move to the next group',
             showClose: 'Show close (×) on tabs',
-            miniHeading: 'Mini panels: one line each, at the top of the screen',
+            miniHeading: 'Mini panels, at the top of the screen',
             miniOwnGroupOnly: 'Show mini panels only in their own group',
             reset: 'Reset to default',
             resetConfirm: 'Reset the mobile arrangement and the mini panels to the default? Your changes will be lost. The close (×) setting is kept.',

@@ -45,7 +45,7 @@ export const TEXT = Object.freeze({
     moveLeft: 'Move to the previous group',
     moveRight: 'Move to the next group',
     showClose: 'Show close (×) on tabs',
-    miniHeading: 'Mini panels: one line each, at the top of the screen',
+    miniHeading: 'Mini panels, at the top of the screen',
     miniOwnGroupOnly: 'Show mini panels only in their own group',
     reset: 'Reset to default',
     // ⚖ the maintainer 5ec189a4 Q2 "ASK FIRST": Reset confirms in the panel before acting (wording 2026-12-24, with the mini panels).
