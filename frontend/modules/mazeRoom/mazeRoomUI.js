@@ -332,6 +332,10 @@ export class MazeRoomUI {
         // — using inventory as a proxy for "collected" makes them all
         // disappear after the first pickup.)
         this.externalCheckedLocations = null;
+        // The checks an Instant recording told and Archipelago has not answered yet. Only Instant recordings look here: a
+        // whole recording, or several, can be over before the snapshot comes that says a check is taken.
+        this._instantTold = new Set();
+        this._inInstant = false;
         // AP-canonical region name for the currently-loaded region.
         // Set in playback mode; null with no loaded region. Used as
         // sourceRegion / regionName when publishing dispatcher events.
@@ -633,6 +637,7 @@ export class MazeRoomUI {
         // build the panel before maze/index.js's initialize() has run,
         // so the per-module wrapper isn't set up yet.
         const handler = (data) => {
+            for (const name of checkedLocationsFromSnapshot(data?.snapshot)) this._instantTold.delete(name);
             // Only the playback flow cares about the snapshot's inventory;
             // a world set without one keeps using state.inventory directly.
             if (this.externalInventory === null) return;
@@ -645,9 +650,12 @@ export class MazeRoomUI {
         eventBus.subscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
         const onClose = () => this._visualizer?.settleAllChecks?.();
         eventBus.subscribe('connection:close', onClose, 'mazeRoom');
+        const onRejected = (data) => { this._instantTold.delete(data?.locationName); };
+        eventBus.subscribe('stateManager:locationCheckRejected', onRejected, 'mazeRoom');
         this._unsubSnapshot = () => {
             eventBus.unsubscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
             eventBus.unsubscribe('connection:close', onClose, 'mazeRoom');
+            eventBus.unsubscribe('stateManager:locationCheckRejected', onRejected, 'mazeRoom');
         };
     }
 
@@ -723,6 +731,7 @@ export class MazeRoomUI {
             if (Number.isFinite(count) && count === this._lastConsumableResetCount) return;
             this._lastConsumableResetCount = Number.isFinite(count) ? count : null;
             this._visualizer?.resetCollectedConsumables?.();
+            this._instantTold.clear();
             this._lastVisualizerTurn = 0;
             this._directExploreActive = false;
             this._stopReplay();
@@ -1092,6 +1101,7 @@ export class MazeRoomUI {
             if (this._seedlingArt?.status !== 'loading') this._seedlingArt = null;
             this._botLeg = null;
             this._visualizer?.forgetChecks(); // another world's
+            this._instantTold.clear();
             this._labText = ''; // changes from the lab went with the old world
             if (this._nesView) this._endWalkUnderWay(); // its console is closed, and only the player or a region load starts another
             this._unbindStaleRegion(payload?.rawJsonData ?? null, this._cachedRulesPlayer);
@@ -2160,7 +2170,8 @@ export class MazeRoomUI {
     // by item id), so the local-collected check there continues to
     // use _currentInventory.has(itemId).
     _currentCheckedLocations() {
-        return this.externalCheckedLocations ?? new Set();
+        const checked = this.externalCheckedLocations ?? new Set();
+        return this._inInstant && this._instantTold.size > 0 ? new Set([...checked, ...this._instantTold]) : checked;
     }
 
     /**
@@ -3287,7 +3298,10 @@ export class MazeRoomUI {
             let guard = this._mazeQueue.length + 1;
             while (this._loopsReplay === replay && !this._mazeQueue.isExhausted() && guard-- > 0) {
                 const index = this._mazeQueue.cursor;
-                const out = this._mazeQueue.stepOne(this._runEntry);
+                const was = this._inInstant; // the step out of the room can start the next Instant recording
+                this._inInstant = true;
+                let out;
+                try { out = this._mazeQueue.stepOne(this._runEntry); } finally { this._inInstant = was; }
                 // R2: same rule as the ticked driver — the first refused entry stops the drain
                 if (out?.state === ActionState.FAILED && this._loopsReplay === replay) this._abortReplay(index, out);
             }
@@ -5977,6 +5991,7 @@ export class MazeRoomUI {
                 // than left a literal []. Unconditional (not gated on mana or
                 // on who is driving) — the recording says what the walk
                 // collected either way.
+                if (this._inInstant) this._instantTold.add(locationName);
                 const itemName = placedItemName(ev.itemId);
                 this._notePickupForVisit(itemName);
                 if (this._roomCostsMana() && !this._loopsDrivenAction) {
