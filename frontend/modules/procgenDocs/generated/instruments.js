@@ -148,8 +148,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 175,
-            "count": 229,
+            "browser": 176,
+            "count": 230,
             "id": "probe"
         },
         {
@@ -269,13 +269,13 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 565,
-        "browser": 248,
+        "blockStyle": 566,
+        "browser": 249,
         "cited": 306,
-        "files": 587,
+        "files": 588,
         "lineStyle": 22,
-        "withDocblock": 587,
-        "withFlags": 519
+        "withDocblock": 588,
+        "withFlags": 520
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
@@ -18236,6 +18236,56 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "Seedling's PIT DOORS, ON THE GAME (fidelity PITPORT D1; `CONTACT_FIDELITY.pitTeleporterCrossing`).",
             "path": "scripts/procgen/probe-seedling-pit-doors.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg",
+                "flag"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-podtrap.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "host"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "out"
+                },
+                {
+                    "how": [
+                        "flag"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-podtrap — ⛓ SEEDLING FIDELITY PODTRAP: A SAND TRAP AGAINST A PUSHED BLOCK, AND A POD THAT CLOSES ON THE PLAYER, ON THE GAME.",
+            "path": "scripts/procgen/probe-seedling-podtrap.mjs"
         },
         {
             "argvHelpers": [

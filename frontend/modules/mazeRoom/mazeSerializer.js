@@ -244,7 +244,7 @@ export const TILE_GRID_SIDECAR_FIELDS = Object.freeze({
     }),
     loopModeMana: Object.freeze({
         type: 'boolean', required: false,
-        description: 'Steps cost mana in Loop mode only; outside it, and in the NES view, the room is free '
+        description: 'Steps cost mana in Loop mode only; outside it the room is free '
             + '(`manaEnabled` charges in both modes). The Seedling playthrough maze carries it, written by its producer. '
             + 'Omitted when off. A copy placed in another world doesn\'t keep it.',
     }),

@@ -242,8 +242,7 @@ mana is refilled and the queue runs from index 0.
 ### Substrate delegation (running sub-state)
 
 When the current action's source region is a maze substrate region
-whose steps cost mana (`manaEnabled`, or `loopModeMana` outside the
-NES view), `_processFrame` parks: it stores
+whose steps cost mana (`manaEnabled` or `loopModeMana`), `_processFrame` parks: it stores
 `_delegatedAction = currentAction`, publishes
 `loops:substrateActionBegan`, and stops scheduling animation frames.
 The substrate panel walks tile-by-tile, deducts mana per tile, and

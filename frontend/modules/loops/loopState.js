@@ -2660,7 +2660,7 @@ export class LoopState {
    *                  until the resulting event arrives (jta, runner, bounce).
    *   'delegation' — the registry entry declares sharing.mana.loopAction-
    *                  Delegation AND the region's steps cost mana (manaEnabled,
-   *                  or loopModeMana where its panel says so now). The substrate
+   *                  or loopModeMana while its panel is there). The substrate
    *                  panel walks the action itself, charging natively, and
    *                  publishes loops:substrateActionCompleted (maze).
    *
@@ -2685,8 +2685,8 @@ export class LoopState {
   /**
    * The delegation half of regionSolver: the region's substrate declares
    * the loop-action-delegation capability and the region has manaEnabled, or
-   * has loopModeMana and its panel's controller says that steps cost there now
-   * (`stepsCostHere`: not once the NES view stays). No panel, no delegation.
+   * has loopModeMana and its panel is there: without one the block would go to
+   * nobody.
    * Reads procgenPlayer.getRegionInfo via centralRegistry to avoid a hard
    * dep — false in standalone / non-procgen contexts.
    */
@@ -2701,7 +2701,7 @@ export class LoopState {
     const entry = info?.substrate ? substrateRegistry.get(info.substrate) : null;
     if (entry?.sharing?.mana?.loopActionDelegation !== true) return false;
     return info.manaEnabled === true
-      || (info.loopModeMana === true && entry.getPlaybackController?.()?.stepsCostHere?.() === true);
+      || (info.loopModeMana === true && entry.getPlaybackController?.() != null);
   }
 
   /** Whether a region can offer the Bot radio — i.e. it has a solver (M6). */
@@ -4154,9 +4154,7 @@ export class LoopState {
    * was interrupted (typically by an out-of-mana reset that already
    * cleared the path). With a `reason` the substrate REFUSED the walk: the
    * queue stops by name, and whoever drives it is told as of any Bot block
-   * that failed (`retry: false`: trying again cannot help). With `toPlayer` the
-   * substrate can't go on with the walk, but the player can: the queue comes back
-   * to the block, finds no solver for it, and waits there for the player.
+   * that failed (`retry: false`: trying again cannot help).
    */
   _handleSubstrateActionCompleted(data) {
     if (!this._delegatedAction) return;
@@ -4164,10 +4162,6 @@ export class LoopState {
     const action = this._delegatedAction;
     this._delegatedAction = null;
 
-    if (!completed && data?.toPlayer === true) {
-      this._resumeFrameLoopIfProcessing();
-      return;
-    }
     if (!completed && typeof data?.reason === 'string' && data.reason) {
       this._refuseAtSubstrate(data.reason);
       this.eventBus?.publish?.('loopState:botWalkFailed', {

@@ -6,9 +6,8 @@
  * Stand-ins: the NES view (its line, a build the test can hold, the made-up console of romConsole.testkit.js), and the chain
  * that loads a room at a move.
  *
- * ⚠ The rooms say `manaEnabled`, or Loops would give the maze no Bot block. The ROM builder refuses such a world, so the queue's
- * rows under the NES view hold what the panel does, not something a player can meet today (nesMaze/nesMazeMana.test.js). What a
- * player can meet is in 'a world without mana'.
+ * The rooms say `manaEnabled`, or Loops would give the maze no Bot block. The made-up console makes no steps to pay: what the
+ * ROM's steps cost is in mazeStepsPaid.test.js and nesMaze/nesMazeSteps.test.js.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -480,69 +479,120 @@ describe('the NES view comes up at a region load, or is still being built', () =
     });
 });
 
-describe('a Bot block of the queue, in a world whose steps cost mana in Loop mode only (`loopModeMana`: a ROM can hold it)', () => {
-    let paid, built;
+describe.each([['in Loop mode only (`loopModeMana`)', true], ['in both modes', false]])('a Bot block of the queue, in a world whose steps cost mana %s', (_w, loopOnly) => {
+    let built;
     beforeEach(() => {
-        [mana, inLoopMode] = [false, true];
-        for (const w of Object.values(worlds)) w.loopModeMana = true;
+        [mana, inLoopMode] = [!loopOnly, loopOnly];
+        for (const w of Object.values(worlds)) Object.assign(w, { manaEnabled: !loopOnly, loopModeMana: loopOnly });
         flatStepPrices({ tile: 3 });
-        [paid, built] = [0, null];
-        const deduct = gs.deductMana.bind(gs);
+        built = null;
         gs.maxMana = gs.currentMana = 1e6;
-        gs.deductMana = (n) => { paid += 1; return deduct(n); };
     });
     const hold = () => { nes.hold = new Promise((r) => { built = r; }); };
-    const stands = async () => { built(); await settle(20000); };
-    const waits = () => [of('loopState:manualEntered').map((d) => [d.regionName, d.expectedNextRegion]), loops.livePlayRegion(), loops._delegatedAction, p._loopsDrivenAction];
-    /** The queue waits at S for the player, who has got no word; nothing was walked, pressed or paid. */
-    function playersBlock() {
-        expect(waits()).toEqual([[['S', 'A']], 'S', null, null]);
-        expect([at(), gs.getCurrentRegion(), pressed(), paid, said(), count('loops:actionRefused')]).toEqual(['1,2', 'S', '', 0, [], 0]);
+    /** The queue has the block and nobody moves. */
+    const waits = () => expect([!!p._loopsDrivenAction, at(), pressed(), count('loopState:manualEntered'), count('loops:actionRefused')]).toEqual([true, '1,2', '', 0, 0]);
+    const NOT_STARTED = 'the NES game did not start. Press Build ROM under NES ROM', NO_ANSWER = 'the NES game does not answer. Press Reset under NES ROM';
+    function ended(reason) {
+        if (reason) stopped(reason);
+        else expect([gs.getCurrentRegion(), pressed(), said(), count('loops:actionRefused'), count('loopState:manualEntered')]).toEqual(['B', 'EEEEEEEEEEEEEE', [], 0, 0]);
+    }
+    /** The queue stopped with the reason, once, and nobody tries again. */
+    function stopped(reason) {
+        expect(of('loops:actionRefused').map((d) => [d.region, d.reason])).toEqual([['S', reason]]);
+        expect(of('loops:substrateActionCompleted')).toEqual([{ completed: false, reason, retry: false }]);
+        expect(of('loopState:botWalkFailed').map((d) => [d.region, d.reason, d.retry])).toEqual([['S', reason, false]]);
+        expect([at(), gs.getCurrentRegion(), loops.isProcessing, loops._delegatedAction, p._loopsDrivenAction, said()]).toEqual(['1,2', 'S', false, null, null, []]);
     }
 
-    it.each([['stands', false], ['fails', true]])('it comes up while Build ROM is at work: the player\'s, also when the build %s', async (_how, broken) => {
+    it.each([['stands', false, null], ['fails', true, NOT_STARTED]])('it comes up while Build ROM is at work: it waits, and when the build %s, it plays the ROM or says why not', async (_how, broken, reason) => {
         await enter('S');
         hold();
         nes.broken = broken;
         nes.views[0].buildRom();
         startQueue();
         await settle(1000);
-        playersBlock();
-        await stands();
-        playersBlock();
-    });
-
-    it('it comes up after a build that failed: the player\'s', async () => {
-        nes.broken = true;
-        await enter('S');
-        startQueue();
+        waits();
+        nes.hold = null;
+        built();
         await settle(20000);
-        playersBlock();
+        ended(reason);
     });
 
-    it.each([['has its ROM', false], ['has none: the build failed', true]])('it comes up while the view is being switched: the walk has it, and nobody moves; then the view %s, and it is the player\'s', async (_how, broken) => {
+    it.each([['has its ROM', false, null], ['has none: the build failed', true, NOT_STARTED]])('it comes up while the view is being switched: it waits; then the view %s', async (_how, broken, reason) => {
         hold();
         nes.broken = broken;
         await enter('S');
         startQueue();
         await settle(1000);
-        expect([!!p._loopsDrivenAction, at(), count('loopState:manualEntered')]).toEqual([true, '1,2', 0]);
+        waits();
         expect(nes.views[0].opts.isWalked()).toBe(true); // the walk that waits keeps Build ROM off
-        await stands();
-        playersBlock();
+        nes.hold = null;
+        built();
+        await settle(20000);
+        ended(reason);
     });
 
-    it('the same, and the ROM cannot hold the world: the walk goes on in JS, and pays', async () => {
+    it('it comes up while the view is being switched, and the ROM cannot hold the world: the walk goes on in JS, and pays', async () => {
+        let paid = 0;
+        const deduct = gs.deductMana.bind(gs);
+        gs.deductMana = (n) => { paid += 1; return deduct(n); };
         hold();
         nes.refuse = 'too big';
         await enter('S');
         startQueue();
         await settle(1000);
-        expect([!!p._loopsDrivenAction, at(), paid]).toEqual([true, '1,2', 0]);
+        waits();
+        expect(paid).toBe(0);
         nes.hold = null;
-        await stands();
-        await settle(40000);
+        built();
+        await settle(60000);
         expect([p._nesView, gs.getCurrentRegion(), count('loopState:manualEntered'), pressed(), paid]).toEqual([null, 'B', 0, '', 14]);
+    });
+
+    const DEAD = [
+        ['does not answer', { silent: true }, NO_ANSWER],
+        ['reads no press', { next: Array(99).fill('lost') }, NO_ANSWER],
+        ['did not start', { broken: true }, NOT_STARTED],
+    ];
+    it.each(DEAD)('the NES game %s: the queue stops and says why, once', async (_n, how, reason) => {
+        Object.assign(nes, how);
+        await enter('S');
+        startQueue();
+        await settle(20000);
+        stopped(reason);
+    });
+
+    it.each(DEAD)('the NES game %s: the Bot in Loop mode stops with the reason, after the one try', async (_n, how, reason) => {
+        Object.assign(nes, how);
+        gs.setLoopModeActive(true);
+        await enter('S');
+        await bot._playLoops();
+        await settle(60000);
+        // the approved line, whole (⚖ the maintainer 2026-12-24 07fa3add)
+        expect(bot.getStatus()).toBe(`stopped — the Bot block in S: ${reason}`);
+        expect([count('loops:actionRefused'), count('gameState:loopReset'), of('playbackBot:loopRunFailed').map((d) => d.reason)]).toEqual([1, 1, [reason]]);
+    });
+
+    it('a walk that is stuck in the room, not for the console: the queue stops without a word, as in JS', async () => {
+        await enter('S');
+        Object.assign(nes.views[0].rom, { next: Array(99).fill('refused') });
+        startQueue();
+        await settle(20000);
+        expect([of('loops:substrateActionCompleted'), count('loops:actionRefused'), count('loopState:botWalkFailed'), at()]).toEqual([[{ completed: false }], 0, 0, '1,2']);
+    });
+
+    it('the same after a walk the NES game did not answer: the older failure is not given as the reason', async () => {
+        nes.silent = true;
+        await enter('S');
+        startQueue();
+        await settle(20000);
+        stopped(NO_ANSWER);
+        nes.silent = false;
+        Object.assign(nes.views[0].rom, { ready: true, next: Array(99).fill('refused') });
+        startQueue();
+        await settle(20000);
+        expect(p._visualizer.getState().log.some((e) => e.reason === 'noAnswer')).toBe(true); // the walker still has the older line
+        expect([of('loops:substrateActionCompleted'), count('loops:actionRefused'), count('loopState:botWalkFailed'), at()]).toEqual([[{ completed: false }], 0, 0, '1,2']);
     });
 });
 
@@ -773,15 +823,15 @@ describe('the Loops queue by itself', () => {
             .toEqual([[{ completed: true }, { completed: true }], ['S', 'A', 'B'], presses, [], []]);
     });
 
-    it.each([['on', true], ['off', false]])('the NES game does not answer, Auto-restart %s: the queue stops, once, does not circle, and gives no reason', async (_n, auto) => {
+    it.each([['on', true], ['off', false]])('the NES game does not answer, Auto-restart %s: the queue stops, once, does not circle, and says why', async (_n, auto) => {
         await enter('S');
         nes.views[0].rom.ready = false;
         nes.silent = true;
         loops.setAutoRestartQueue(auto);
         startQueue();
         await settle(60000);
-        expect(of('loops:substrateActionCompleted')).toEqual([{ completed: false }]);
-        expect([count('gameState:loopReset'), count('loops:actionRefused'), count('move'), said()]).toEqual([1, 0, 1, []]);
+        expect(of('loops:substrateActionCompleted')).toEqual([{ completed: false, reason: 'the NES game does not answer. Press Reset under NES ROM', retry: false }]);
+        expect([count('gameState:loopReset'), count('loops:actionRefused'), count('move'), said()]).toEqual([1, 1, 1, []]);
         expect([loops.isProcessing, loops._delegatedAction, p._loopsDrivenAction, p._visualizer.isRunning()]).toEqual([false, null, null, false]);
     });
 
