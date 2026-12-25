@@ -58,7 +58,8 @@ async function stopAtAWall(tc, rig) {
     const { loops, p, start, open } = rig;
     const hash = loops()._rulesHash();
     const [recording] = getSavedQueues(hash, ROOM, 'maze');
-    saveQueue(hash, { ...recording, actions: [moveEntry('E', 20)], recordedAt: recording.recordedAt + 1 });
+    const { entry } = saveQueue(hash, { ...recording, actions: [moveEntry('E', 20)], recordedAt: recording.recordedAt + 1 });
+    loops().setBlockPick(ROOM, 1, entry.recordedAt); // the visit just recorded is the block's pick
     if (!await start('the recording that runs into a wall', ['playback', 'manual'], ROOM)) return false;
     tc.reportCondition(`the maze says why it stopped: ${p().message}`, /^Replay stopped at action \d+ \(move E\)/.test(p().message ?? ''));
     open('loopsPanel'); // the replay brought the maze to the front
@@ -108,7 +109,7 @@ const recordNextTime = (tc) => inLoopWorld(tc, 'maze-playback-record-next-time',
     tc.assertEqual('this visit is not saved', `${old}, record`, `${saved(ROOM)}, ${loops().getBlockMode(ROOM, 1)}`);
     if (!await start('the next visit', ['record', 'manual'], ROOM)) return;
     press(KEYS);
-    tc.assertEqual('the next one is', `${WHOLE}, playback`, `${saved(ROOM)}, ${loops().getBlockMode(ROOM, 1)}`);
+    tc.assertEqual('the next one is, beside the one that ran into the wall', `20 steps, out by ${WANTED.name}; ${WHOLE}, playback`, `${saved(ROOM)}, ${loops().getBlockMode(ROOM, 1)}`);
 });
 
 const leftByAWalk = (tc) => inLoopWorld(tc, 'maze-record-left-by-a-walk', async (rig) => {

@@ -191,6 +191,28 @@ describe('deleted from a Playback block', () => {
     expect(bus.events.filter((e) => e.name === 'loopState:queueLeftPlan').map((e) => e.data.reason)).toEqual(['recordingLeft']);
   });
 
+  it('a replay that stopped before the exit is over: it is the player who leaves by another one', () => {
+    let given = null;
+    save(1, 'b');
+    reach(); // sets its own controller
+    ls._manualActionEntered = false;
+    substrateRegistry.get('game').getPlaybackController = () => ({ replayActions: (_actions, opts) => { given = opts; return true; } });
+    ls.isProcessing = true;
+    makeTicker()(ls);
+    given.onStopped();
+    bus.events.length = 0;
+    ls._handleManualWake_regionMove({ sourceRegion: 'A', targetRegion: 'C', exitName: 'c' });
+    expect([bus.events.filter((e) => e.name === 'loopState:queueLeftPlan').map((e) => e.data.reason), ls.getActionQueue()[1].completed ?? false]).toEqual([['manualWrongRegion'], false]);
+  });
+
+  it('a replay as the last thing the queue can do: the next room is the player\'s, nothing replays there', () => {
+    gs.updatePath('D', 'C__d', 'C'); // nothing leads to C
+    save(1, 'b');
+    reach();
+    ls._handleManualWake_regionMove({ sourceRegion: 'A', targetRegion: 'B', exitName: 'b', fromLoop: true });
+    expect([ls._offQueue?.region, ls._playingRegion()]).toEqual(['B', null]);
+  });
+
   it('... and a later entry that fits there: the queue goes on at it', () => {
     gs.updatePath('C', 'A__c', 'A');
     gs.updatePath('D', 'C__d', 'C');

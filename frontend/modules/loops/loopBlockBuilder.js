@@ -518,7 +518,7 @@ export class LoopBlockBuilder {
     // `fineGrained` is retained for the indicator tooltips, which read
     // "a saved recording is bound" vs "this block has queued actions" —
     // a summary block answers like the former.
-    return { shape, fineGrained: shape !== 'coarse', hasContent,  };
+    return { shape, fineGrained: shape !== 'coarse', hasContent };
   }
 
   addModeRadios(detailsEl, regionName, instanceNumber, offers = this.getModeOffers(regionName),
@@ -561,10 +561,8 @@ export class LoopBlockBuilder {
         title: playable.shape === 'fine'
           ? 'Play this block by hand AND capture what you do as a saved queue. Leaving the room saves it '
           + '(and, by default, switches this block to Playback). Running out of mana discards it.'
-          : 'Play this block by hand AND capture what you do as a reusable '
-          + 'recording. Leaving the room saves the recording '
-          + '(and, by default, switches this block to Playback); '
-          + 'running out of mana discards it.' },
+          : 'Play this block by hand AND capture what you do as a reusable recording. Leaving the room saves it '
+          + '(and, by default, switches this block to Playback). Running out of mana discards it.' },
       { value: 'playback', text: 'Playback', offered: offers.offersPlayback,
         title: 'The system runs this block automatically when the queue reaches '
           + 'it — replaying a saved recording when one exists, else the default '
