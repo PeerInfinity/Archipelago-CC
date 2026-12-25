@@ -213,8 +213,10 @@ async function dontShowAgainPersists(tc) {
         tc.reportCondition('with that stored value a plain first screen shows no card', reread.shown === false && reread.reason === REASONS.SETTING_OFF);
 
         await window.panelManager.ensurePanel('quickLaunchPanel', { focus: true });
-        const qlButton = await tc.pollForCondition(() => document.querySelector(`.quick-launch-panel .${WELCOME_BUTTON_CLASS}`),
-            'Quick Launch\'s Welcome button', ACTION_TIMEOUT_MS, POLL_MS);
+        const qlButton = await tc.pollForCondition(
+            () => document.querySelector(`.quick-launch-panel .${WELCOME_BUTTON_CLASS}`)?.offsetHeight > 0,
+            'Quick Launch\'s Welcome button to show', ACTION_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition('Quick Launch shows its Welcome button', qlButton);
         if (qlButton) document.querySelector(`.quick-launch-panel .${WELCOME_BUTTON_CLASS}`).click();
         const back = await tc.pollForCondition(() => backdrop() !== null, 'the card to come back from Quick Launch', ACTION_TIMEOUT_MS, POLL_MS);
         tc.reportCondition('Quick Launch\'s Welcome button shows the card although the setting is off', back);
