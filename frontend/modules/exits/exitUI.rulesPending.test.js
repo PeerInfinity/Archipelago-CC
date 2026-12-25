@@ -13,11 +13,13 @@ for (const m of ['log', 'info', 'warn']) vi.spyOn(console, m).mockImplementation
 
 let snapshot = null;
 let staticData = null;
+let exitList = null;
 vi.mock('../../app/core/settingsManager.js', () => ({ default: { getSetting: async () => undefined } }));
 vi.mock('../stateManager/index.js', () => ({
   stateManagerProxySingleton: {
     getLatestStateSnapshot: () => snapshot,
     getStaticData: () => staticData,
+    getExitList: () => exitList,
   },
 }));
 vi.mock('../shared/ruleEngine.js', () => ({ evaluateRule: () => true }));
@@ -50,8 +52,8 @@ const { ExitUI } = await import('./exitUI.js');
 const BOOT = ['Adventure: Boot Exit'];
 const SLOT = ['Baking: Kitchen Door', 'Baking: Pantry Door'];
 function loadRules(names) {
+  exitList = names.map((name) => ({ name, parentRegion: 'Menu', connectedRegion: 'Menu', access_rule: null }));
   staticData = {
-    exitList: names.map((name) => ({ name, parentRegion: 'Menu', connectedRegion: 'Menu', access_rule: null })),
     items: new Map(),
     regions: new Map([['Menu', { name: 'Menu' }]]),
   };

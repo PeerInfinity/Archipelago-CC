@@ -487,6 +487,9 @@ export class ExitUI {
 
     const snapshot = stateManager.getLatestStateSnapshot();
     const staticData = stateManager.getStaticData();
+    // Every exit, room by room in the world's order. Not `staticData.exits`: that Map is keyed by name, so it holds only
+    // the last of several exits that share one.
+    const exitList = stateManager.getExitList();
 
     log('info', 
       `[ExitUI updateExitDisplay] Start State - Snapshot: ${!!snapshot} Static Data: ${!!staticData}`
@@ -495,7 +498,7 @@ export class ExitUI {
     if (
       !snapshot ||
       !staticData ||
-      !staticData.exitList ||
+      !exitList ||
       !staticData.items ||
       !staticData.regions
     ) {
@@ -542,9 +545,7 @@ export class ExitUI {
       .querySelector('#exit-search')
       .value.toLowerCase();
 
-    // Every exit, room by room in the world's order. Not `staticData.exits`: that Map is keyed by name, so it holds only
-    // the last of several exits that share one.
-    let filteredExits = [...staticData.exitList];
+    let filteredExits = [...exitList];
 
     // Initial filtering logic (more to be added)
     if (searchTerm) {

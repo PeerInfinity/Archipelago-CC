@@ -8,7 +8,8 @@
  * The chain is the real one up to the panel: StateManager → the worker's static data → StateManagerProxy → `ExitUI`,
  * with the real rule engine. Only the DOM, the settings and Discovery are fakes.
  *
- * Mutants: list by name again (`[...staticData.exits.values()]`), and order by name again (compare
+ * Mutants: list by name again (`[...staticData.exits.values()]`), keep the first world's list (`this.exitList ??=` in the
+ * proxy), and order by name again (compare
  * `exitList.findIndex((e) => e.name === …)` in the original order or in its tie-break).
  */
 import { readFileSync } from 'node:fs';
@@ -18,10 +19,11 @@ for (const m of ['log', 'info', 'warn', 'debug']) vi.spyOn(console, m).mockImple
 
 let snapshot = null;
 let staticData = null;
+let exitList = null;
 const known = { regions: new Set(), exits: new Set() };
 vi.mock('../../app/core/settingsManager.js', () => ({ default: { getSetting: async () => undefined } }));
 vi.mock('../stateManager/index.js', () => ({
-  stateManagerProxySingleton: { getLatestStateSnapshot: () => snapshot, getStaticData: () => staticData },
+  stateManagerProxySingleton: { getLatestStateSnapshot: () => snapshot, getStaticData: () => staticData, getExitList: () => exitList },
 }));
 vi.mock('../discovery/singleton.js', () => ({
   default: {
@@ -66,18 +68,19 @@ const { StateManagerProxy } = await import('../stateManager/stateManagerProxy.js
 const { evaluateRule } = await import('../shared/ruleEngine.js');
 const { workerLoggerInstance } = await import('../../app/core/universalLogger.js');
 
-/** Load a rules document the way the app does; the panel then reads what the proxy holds. */
-function load(rules) {
+const newProxy = () => new StateManagerProxy({ publish: () => {}, subscribe: () => () => {} });
+/** Load a rules document the way the app does, on a page's own proxy; the panel then reads what the proxy holds. */
+function load(rules, proxy = newProxy()) {
   const sm = new StateManager(evaluateRule, workerLoggerInstance);
   sm.loadFromJSON(structuredClone(rules), '1');
   sm.computeReachableRegions();
-  const proxy = new StateManagerProxy({ publish: () => {}, subscribe: () => () => {} });
   proxy.handleWorkerMessage({
     type: 'rulesLoadedConfirmation', playerId: '1', gameName: 'Test',
     initialSnapshot: structuredClone(sm.getSnapshot()), newStaticData: structuredClone(getStaticGameData(sm)),
   });
   snapshot = proxy.getLatestStateSnapshot();
   staticData = proxy.getStaticData();
+  exitList = proxy.getExitList();
 }
 
 /** The cards of the panel, in order. */
@@ -164,10 +167,28 @@ describe('Exits panel: rooms that share an exit name', () => {
     expect(shown({ undiscoveredDisplay: 'placeholder' })).toEqual({ [HALL]: 'door', [CELLAR]: '???' });
   });
 
+  it("another world loaded on the same page: the cards are the new world's, both ways", () => {
+    const proxy = newProxy();
+    const plain = structuredClone(SHARED);
+    plain.regions[1] = { Hall: region('Hall', [['gate', 'Yard', FREE]]), Yard: region('Yard', [['home', 'Hall', FREE]]) };
+    load(SHARED, proxy);
+    const first = ids(cards());
+    load(plain, proxy);
+    expect(ids(cards())).toEqual(['Hall|gate', 'Yard|home']);
+    load(SHARED, proxy);
+    expect(ids(cards())).toEqual(first);
+  });
+
+  it("the static data other readers copy is as it was: no second list in it", () => {
+    load(SHARED);
+    expect(Object.values(staticData)).not.toContain(exitList);
+    expect(staticData.exits.size).toBe(new Set(exitList.map((e) => e.name)).size);
+  });
+
   it('a world without repeated names shows what the list by name showed, in the same order', () => {
     load(JSON.parse(readFileSync(new URL('../../presets/procgen_topdown/AP_2/AP_2_rules.json', import.meta.url), 'utf8')));
     const byName = [...staticData.exits.values()].map((e) => `${e.parentRegion}|${e.name}`);
-    expect(new Set(staticData.exitList.map((e) => e.name)).size).toBe(staticData.exitList.length); // the premise
+    expect(new Set(exitList.map((e) => e.name)).size).toBe(exitList.length); // the premise
     expect(ids(cards())).toEqual(byName);
   });
 });
