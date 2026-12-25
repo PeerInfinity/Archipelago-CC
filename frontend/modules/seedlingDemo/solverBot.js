@@ -16365,6 +16365,11 @@ function leanForecastReplay(deferred, { forecast, chasers, spitForecast, grenade
  * reads it, while the live press asks the body's rect at the press tick, two rows earlier: a body still moving into
  * reach can be out of reach when the press is asked. That was so before this switch, and it does not change it.
  *
+ * ⛔ WHY IT STAYS OFF (measured 2026-12-24, quiet box, medians of 3): L40's Chest retry takes 60.7 s ON and 47.5 s OFF
+ * (2563 and 2129 units; 60.5 s with `pulserForecastPulse` ON too). Another strike is chosen, the full pass's dash scan
+ * then runs past its window, and `DASH_WINDOW_REFILL` adds a pass that finds nothing. Skipping that pass when little
+ * budget is left is no repair: refills cut by the budget do ship shorter plans (two L16 pits).
+ *
  * ⚖ the maintainer 2026-12-23: *"Yes, add it switched OFF"*. `SEEDLING_STRIKE_WALK_REACH=1` / `withStrikeWalkReach`.
  */
 export const STRIKE_WALK_REACH = { enabled: globalThis.process?.env?.SEEDLING_STRIKE_WALK_REACH === '1' };

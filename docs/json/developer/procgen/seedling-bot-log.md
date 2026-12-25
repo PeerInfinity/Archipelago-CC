@@ -28512,3 +28512,10 @@ the same publish order. Anything else is cut fresh. No new key; both switches st
 `PULSER_FORECAST_REUSE.recut` forces the fresh cut for tests only. Gate: `fidelityPulserForecastReuse.test.js` (reused rows
 = fresh rows on every tick: a press stepped on and left, a resting block, a latch, L40's and L39's own rooms; without
 clause 5 the press and latch rows go red). The latch clause alone has no red row: a latch also moves the press or the pulser's state.
+
+**Why both switches stay OFF** (quiet box, medians of 3; the maintainer's answer was that both stay OFF if L40 is still
+slower). L40's Chest retry: OFF 47.5 s, `pulserForecastPulse` alone 49.5 s, `STRIKE_WALK_REACH` alone 60.7 s, both 60.5 s
+(77.0 s before the reuse). L40 flag 1: 14.4, 14.7, 14.5 and 14.8 s. The pulser key alone still loses the L39 solve from t300,
+so it needs the strike switch, whose extra units on the Chest (2129 to 2563, most of them a refused `dash-refill` pass) are the
+cost left. What would have to change first: a way to run that pass, or the strikes that lead to it, without the extra work, and
+without losing the plans a budget-cut refill ships. A general rule for that is not known.
