@@ -95,6 +95,35 @@ describe('it ends as in the JS view: cell, room, mana, checks, loops', () => {
         const [js, nes] = await bothViews(cross, LEVEL, OVER, 14000, { made: 'nes' });
         expect(nes).toEqual(js);
     });
+    it.each(['js', 'nes'])('exits the document names `A__exit_01` where the room says `exit_01`, made in the %s view: found under both names', async (made) => {
+        const short = structuredClone(plain);
+        for (const [n, [name, { playable_payload: room }]] of Object.entries(short.preset_sidecars['1']).entries()) {
+            room.exits.forEach((exit, i) => { // no number twice: an exit without `targetExitId` leads to the exit of its own name, if there is one
+                const doc = short.regions['1'][name].exits.find((e) => e.name === exit.exitName);
+                exit.exit_id = exit.exitName = `exit_${n}${i + 1}`;
+                doc.name = `${name}__${exit.exit_id}`;
+            });
+        }
+        const path = [['A', 'B', 'A__exit_01'], ['B', 'D', 'B__exit_11']], keys = 'N E E S E E E E E N E S E E E E E E';
+        const r = await recorded(short, path, keys, { made });
+        expect(['A', 'B'].map((room) => [r.saved(room)?.departureExitId, r.saved(room)?.arrivalExitId])).toEqual([['exit_01', 'entrance'], ['exit_11', 'exit_01']]);
+        r.close();
+        _testOnly_clearAll();
+        const [js, nes] = await bothViews(short, path, keys, 14000, { made });
+        expect([nes, nes.end[0]]).toEqual([js, 'D']);
+    });
+    it('played out, the console is the player\'s: no walk is left, and a check told by hand is paid as ever', async () => {
+        for (const instant of [false, true]) {
+            const r = await recorded(plain, ROOM, 'E E E E E E E');
+            await r.again('nes', 6000, { instant });
+            expect([r.gs.getCurrentRegion(), r.nes().walk, r.p._inInstant, r.p._romReplay]).toEqual(['B', null, false, null]);
+            const at = r.where();
+            await r.key('E');
+            expect(r.where()).not.toBe(at);
+            r.close();
+            _testOnly_clearAll();
+        }
+    });
     it('a refused exit and a refused line in it: nobody asks again', async () => {
         for (const [rules, path, before, after] of [[plain, ROOM, 'E E E E E E', 'E E'], [cross, LEVEL, 'S S E E E', 'E E S S S W W']]) {
             const out = [];
@@ -311,6 +340,29 @@ describe('what stops it', () => {
         for (let i = 0; i < 7; i++) await r.key('E');
         await r.run(600);
         expect(r.gs.getCurrentRegion()).toBe('B');
+    });
+    it('the first ROM is still being fetched: the JS engine plays nothing meanwhile', async () => {
+        const r = await recorded(plain, ROOM, 'E E E E E E E');
+        let here;
+        r.p._viewSetting = 'nes';
+        r.p._viewSync = new Promise((done) => { here = done; });
+        await r.again('js', 3000);
+        expect([r.p._nesView, r.where(), r.p._mazeQueue.cursor]).toEqual([null, 'A 1,2', 0]);
+        r.p._viewSync = null;
+        here();
+        await r.run(6000);
+        expect(r.gs.getCurrentRegion()).toBe('B');
+    });
+    it('a walk that ends late does not end the one begun since', async () => {
+        const r = await recorded(plain, ROOM, 'E E E E E E E');
+        await r.again('nes', 0);
+        await r.until('A 2,2');
+        const [old, next] = [r.nes().walk, { move: () => false }];
+        r.nes().startWalk(next);
+        r.nes().endWalk(old);
+        expect(r.nes().walk).toBe(next);
+        r.nes().endWalk(next);
+        expect(r.nes().walk).toBe(null);
     });
     it('begun while Build ROM is at work: it waits for the ROM', async () => {
         const r = await recorded(plain, ROOM, 'E E E E E E E', { made: 'nes' });
