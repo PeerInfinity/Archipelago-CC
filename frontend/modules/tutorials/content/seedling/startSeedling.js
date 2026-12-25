@@ -28,6 +28,8 @@ const BELOW_THE_CHEST = Object.freeze([56, 20]);
 const NEAR_PX = 4;
 /** Stuck: this many of the game's own frames without a step. Frames, not seconds: a busy computer draws few of them. */
 const STUCK_FRAMES = 600;
+/** The panel takes a held key back once after ▶ Start; a leg in which it does so more often than this is a fault. */
+const MAX_RELEASES = 3;
 /** The backstop for a game that draws no frames at all. */
 const LEG_MS = 60000;
 const TICK_MS = 16;
@@ -35,7 +37,8 @@ const TICK_MS = 16;
 const chestOpened = (ctx) => (ctx.snapshot()?.checkedLocations ?? []).includes(CHEST);
 
 /**
- * Hold the arrow keys toward [x, y] until `until(player)`; throws when the player stands still for STUCK_FRAMES.
+ * Hold the arrow keys toward [x, y] until `until(player)`; throws when the player stands still for
+ * STUCK_FRAMES, or the key is taken back more than MAX_RELEASES times.
  * `held` is what the GAME still hears: the Flash Panel releases a held key itself when the canvas loses its focus
  * (flashPanel/gameInput.js), as it does once just after ▶ Start, when the game builds its room again. A real keyboard
  * repeats the key; here the next tick presses it again.
@@ -45,17 +48,18 @@ async function walkTo(ctx, [x, y], until) {
     const win = canvas.ownerDocument.defaultView;
     const player = () => JSON.parse(win.__swfBridge.game.botStatus());
     const held = new Set();
+    let releases = 0;      // held keys taken back by somebody else in this leg
     const hold = (want) => {
         for (const [name, key] of Object.entries(ARROWS)) {
             if (want.has(name) === held.has(name)) continue;
-            canvas.dispatchEvent(new win.KeyboardEvent(want.has(name) ? 'keydown' : 'keyup',
-                { ...key, which: key.keyCode, bubbles: true, cancelable: true }));
             if (want.has(name)) held.add(name);
             else held.delete(name);
+            canvas.dispatchEvent(new win.KeyboardEvent(want.has(name) ? 'keydown' : 'keyup',
+                { ...key, which: key.keyCode, bubbles: true, cancelable: true }));
         }
     };
     const onKeyUp = (e) => {
-        for (const [name, key] of Object.entries(ARROWS)) if (key.code === e.code) held.delete(name);
+        for (const [name, key] of Object.entries(ARROWS)) if (key.code === e.code && held.delete(name)) releases += 1;
     };
     win.addEventListener('keyup', onKeyUp, true);
     let frames = 0;
@@ -73,7 +77,7 @@ async function walkTo(ctx, [x, y], until) {
             if (arrived) return true;
             const at = `${p.level},${p.x},${p.y}`;
             if (at !== stoodAt) { stoodAt = at; stoodSince = frames; }
-            if (frames - stoodSince > STUCK_FRAMES) return true;
+            if (frames - stoodSince > STUCK_FRAMES || releases > MAX_RELEASES) return true;
             const want = new Set();
             if (Math.abs(x - p.x) > NEAR_PX / 2) want.add(x > p.x ? 'right' : 'left');
             if (Math.abs(y - p.y) > NEAR_PX / 2) want.add(y > p.y ? 'down' : 'up');
@@ -82,7 +86,8 @@ async function walkTo(ctx, [x, y], until) {
         }, LEG_MS, TICK_MS);
         if (!arrived) {
             const p = player();
-            throw new Error(`the walk to ${x},${y} stopped at ${p.x},${p.y} in level ${p.level} (${frames - stoodSince} frames without a step)`);
+            throw new Error(`the walk to ${x},${y} stopped at ${p.x},${p.y} in level ${p.level} (${frames - stoodSince} frames without a step, `
+                + `a held key released ${releases} times)`);
         }
     } finally {
         walking = false;
