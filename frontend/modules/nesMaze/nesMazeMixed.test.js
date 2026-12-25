@@ -25,6 +25,7 @@ vi.mock('./nesMazeRom.js', async (original) => {
     const artIo = { base: packsBaseUrl(), readJson: async (url) => JSON.parse(read(url)), decode: async (url) => { const { width, height, rgba } = decodePng(read(url), url); return { width, height, rgba }; } };
     return { ...real, fetchEngineRelease: async () => rel, buildNesRom: (o) => real.buildNesRom({ ...o, artIo }) };
 });
+const { READY_FRAMES } = await import('./nesMazeDrive.js');
 const { closeRigs, makeRig, rooms, seq, withMana } = await import('./loopModeRig.testkit.js');
 
 afterEach(() => { closeRigs(); _testOnly_clearAll(); });
@@ -212,6 +213,20 @@ describe('a world that begins in the other room: the ROM\'s own start, the first
 });
 
 describe('the queue', () => {
+    it('the press that leads out is over as soon as the console is parked, and that is rest (Instant)', async () => {
+        const r = await makeRig(PLAIN, { view: 'nes' });
+        await r.enter('A');
+        r.setMana(5000);
+        await press(r, TO_B.slice(1));
+        const s = r.session(), d = s.startDrive(), { frame } = s;
+        let frames = 0, how = null;
+        s.frame = () => { frames += 1; frame(); };
+        d.press('E', (a) => { how = a.how; });
+        const rest = d.run();
+        expect([r.gs.getCurrentRegion(), how, rest]).toEqual(['B', 'taken', true]);
+        parked(r);
+        expect(frames).toBeLessThan(READY_FRAMES / 2);
+    });
     it('walks out of the maze by itself', async () => {
         const { marks } = await both(PLAIN, async (r) => { r.queue(PATH.slice(0, 1), 'bot'); await r.run(12000); return [r.gs.getCurrentRegion(), r.ls.getProcessingState()]; });
         expect(marks).toEqual(['B', 'completed']);
