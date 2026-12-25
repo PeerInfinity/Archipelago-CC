@@ -88,7 +88,7 @@ const wallInTheWay = (tc) => inLoopWorld(tc, 'maze-playback-stops-before-the-exi
     press(KEYS.slice(1));
     const goesOn = await tc.pollForCondition(() => loops().livePlayRegion() === NEXT && gs.getCurrentRegion() === NEXT, 'by hand through the exit: the queue goes on to the next room', 10000, 25);
     tc.reportCondition('by hand through the exit: the queue goes on to the next room', !!goesOn);
-    tc.assertEqual('the line is gone, the room still on Playback, no pause', ', playback, false', `${stopped().text}, ${loops().getBlockMode(ROOM, 1)}, ${loops()._queuePausedUntilReset}`);
+    tc.assertEqual('the line is gone, the room still on Playback, no pause', ', playback, false', `${stopped().text}, ${loops().getBlockMode(ROOM, 1)}, ${loops()._offQueue !== null}`);
 });
 
 const recordNextTime = (tc) => inLoopWorld(tc, 'maze-playback-record-next-time', async (rig) => {
@@ -114,7 +114,7 @@ const recordNextTime = (tc) => inLoopWorld(tc, 'maze-playback-record-next-time',
 const leftByAWalk = (tc) => inLoopWorld(tc, 'maze-record-left-by-a-walk', async (rig) => {
     const { gs, p, loops, press, saved, start, open } = rig;
     const green = () => { const el = document.querySelector('#loop-state-banner'); return shown(el) ? el.textContent : ''; };
-    const rest = (to) => `; exit to ${to} to resume the queue (any other exit pauses the queue until reset).`;
+    const rest = (to) => `; exit to ${to} to resume the queue (any other exit skips to the next queue entry that fits, if there is one).`;
     if (!await start('a visit on Record', ['record', 'manual'], ROOM)) return;
     open('loopsPanel');
     const line = `Recording ${ROOM} — play it by hand${rest(NEXT)}`;

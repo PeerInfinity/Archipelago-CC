@@ -66,6 +66,8 @@ const WALK_CATEGORY_BY_TUTORIAL = Object.freeze({
     // ⚖ The user, 2026-10-15: S4 plays to its 180 s bot-plays timeout every run, and
     // beside seedling-bot's 420 s first-checks worst case it overran tutorials-seedling's budget.
     'seedling-whole-game': 'Tutorial walks: seedling whole game',
+    // The Flash mode's own tutorial, beside its mode row (tutorialModeTests.js).
+    'seedling-start': 'Tutorial walks: flash',
     // Cloudberry plays the build the run is given (--cloudberry-zip, ⚖ 2026-12-01), which only the
     // manual, local cloudberry batches have: its walks run in `cloudberry-walks`.
     'procgen-cloudberry': 'Tutorial walks: cloudberry',
@@ -416,6 +418,42 @@ async function tutorialUrlRequestStartsTheTutorial(tc) {
             && (ui.root.querySelector(`.${CONTROLS.list} .${CONTROLS.status}`)?.textContent ?? '').includes('no-such-tutorial'));
     } finally {
         ui.notice = null;
+        await restore(ui, settings);
+        restoreActiveTabs(tabs);
+    }
+    return tc.getOverallResult();
+}
+
+/** A by-hand step (⚖ the maintainer 2026-12-24): Do it is off and says why, Play stops there, Next works; no world is needed. */
+async function tutorialByHandStep(tc) {
+    const settings = await savedSettings();
+    const tabs = activeTabs();
+    const ui = await freshPanel(tc, { autoAdvance: true, showOutline: false });
+    if (!ui) return tc.getOverallResult();
+    const at = (cls) => ui.root.querySelector(`.${cls}`);
+    const outro = () => Boolean(ui.root.querySelector('.tut-outro'));
+    try {
+        const { tutorial } = TUTORIALS.find(({ tutorial: t }) => {
+            const steps = panelSteps(t).map((x) => x.step);
+            return steps.at(-1).byHand && steps.at(-2).byHand;
+        });
+        const last = panelSteps(tutorial).length - 1;
+        ui.start(tutorial.id, last - 1);
+        tc.assertEqual('Do it is off, and its tooltip says whose step it is', JSON.stringify([true, TEXT.byHandTitle]),
+            JSON.stringify([at(CONTROLS.doIt).disabled, at(CONTROLS.doIt).title]));
+        for (const time of ['first', 'second']) {
+            at(CONTROLS.play).click();
+            tc.assertEqual(`Play stops there, the ${time} time too`, JSON.stringify([false, TEXT.byHandStopped, TEXT.play, last - 1]),
+                JSON.stringify([ui.playing, at(CONTROLS.status).textContent, at(CONTROLS.play).textContent, ui.index]));
+        }
+        tc.reportCondition('no closing text before the last step', !outro());
+        at(CONTROLS.next).click();
+        tc.assertEqual('Next goes on, with nothing done', last, ui.index);
+        tc.reportCondition('on a by-hand last step the closing text shows at once', outro());
+        at(CONTROLS.play).click();
+        tc.assertEqual('… and Play stops there without asking for Next', JSON.stringify([false, '']),
+            JSON.stringify([ui.playing, at(CONTROLS.status).textContent]));
+    } finally {
         await restore(ui, settings);
         restoreActiveTabs(tabs);
     }
@@ -906,6 +944,10 @@ const TESTS = [
         'The request a ?tutorial= URL makes (startRequest; the parser is a unit row) brings the panel forward, starts the '
         + 'tutorial at the 1-based step and splits; an unknown id starts nothing and the list names it.',
         tutorialUrlRequestStartsTheTutorial],
+    ['tutorial-by-hand-step', 'Tutorial: a step that is yours to do stops Play and leaves Next on',
+        'Starts a tutorial at a by-hand step (read off the tutorial data): Do it is off with its tooltip, Play stops there every '
+        + 'time with the line to do it yourself, Next goes on; at a by-hand last step the closing text shows at once.',
+        tutorialByHandStep],
     ['tutorial-guided-tour-plays-every-step', 'Tutorial: Play performs every step of the Guided Tour',
         'Starts the Guided Tour and presses Play (auto-advance, no animation): every step the panel walks (read off the '
         + 'tutorial data) is performed and its done check turns true, ending on "Finished.". Reloads the world loaded before.',
@@ -933,7 +975,7 @@ for (const { tutorial, id, kind, category } of walkRows) {
     registerTest({
         id,
         name: `${kind}: ${tutorial.title}`,
-        description: `Performs every step of "${tutorial.title}" with Do it (outside steps: their stand-in) and grades `
+        description: `Performs every step of "${tutorial.title}" with Do it (outside and by-hand steps: their stand-in) and grades `
             + `the result by its record (${tutorial.status === 'ready' ? 'ready: every step must work'
                 : tutorial.status === 'terminal' ? `needs a terminal: it must stop at ${terminalStep(tutorial)?.step.id}`
                     : `in progress: firstFailingStep ${tutorial.firstFailingStep ?? 'null'}`}). Reloads the world loaded before.`,

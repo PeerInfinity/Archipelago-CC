@@ -370,6 +370,12 @@ export function xcSecondCallAdmitted(weapon, { earlier, slashing, firing, wandin
 }
 
 /**
+ * ⛓ fidelity PULSERFORECAST — TESTS ONLY: `recut` true makes `spinnerForecast` cut every forecast that carries pulsers
+ * fresh, so a test can hold the reused rows against recomputed ones. No option, environment name or request field sets it.
+ */
+export const PULSER_FORECAST_REUSE = { recut: false };
+
+/**
  * ⛓ fidelity WANDCHASERKILL — the bridged chaser classes whose WAND kill `wandShotChaserKill` stages (the death, then
  * `dieEffects("Wand")`'s Explosion): those the game witnessed. Every other class keeps `wandChaserKillStaging`'s refusal.
  */
@@ -6286,6 +6292,10 @@ export function createLevelRun({
      *      every field equal — a press that landed, a knockback, a death or a terrain write is a miss;
      *   4. every input the spinner ctx closes over is the value the last memo's rows from 1 on were stepped under
      *      (`inputs`, compared with a COPY taken when that memo was cut: a bag can alias live state).
+     *   5. (`pulserForecastPulse` ON, a room with a pulser) every pulser is, now, what that memo's row 0 left it: its
+     *      own state, its press as it stands, its resting and its latched group (`samePulserRows`), read under the same
+     *      publish order. A player who steps on or off, a block pushed onto or off a button, a latch, a ring the memo
+     *      did not hold: a miss. A memo cut with pulsers never answers a forecast without them, nor the reverse.
      * Then a fresh forecast would step the same bodies under an equal ctx from the same state, and the stepper is
      * deterministic, so its rows ARE those rows; past them the memo extends from its own `st` under this tick's ctx,
      * which is what extending a memo always did. Otherwise the forecast is cut fresh, exactly as before.
@@ -6319,8 +6329,9 @@ export function createLevelRun({
      * (a ceremony: the pulser slot is below its early return) steps no pulser. `null` with the switch OFF, under
      * `noclip`, or in a room with no pulser.
      *
-     * @returns {?{step(st: object, frozen: boolean): void, copy(): object}} `step` mutates the forecast's own `st` (its
-     *   `byId` is the forecast's copy, `stepSpinners`' contract); `copy` is an independent stepper at the same row
+     * @returns {?{step(st: object, frozen: boolean): void, copy(): object, rows(): object[], lag: boolean}} `step` mutates the forecast's own `st` (its
+     *   `byId` is the forecast's copy, `stepSpinners`' contract); `copy` is an independent stepper at the same row;
+     *   `rows` is each pulser as the NEXT row will read it (never mutated, a step replaces it), for the shift's clause 5
      */
     const pulserForecastStepper = () => {
         if (!CONTACT_FIDELITY.pulserForecastPulse || noclip) return null;
@@ -6361,12 +6372,14 @@ export function createLevelRun({
                 });
             },
             copy: () => make(rows),
+            rows: () => rows,
+            lag,
         });
         return make([...live].map(([id, p]) => ({ id,
             p: order ? { ...p, pressedLast: activators.published?.has(p.t) === true } : p, pressedNow: pressed.has(p.t),
             resting: resting.has(p.t), latched: activators.latched.get(p.t) === true })));
     };
-    const shiftedSpinnerForecast = (live) => {
+    const shiftedSpinnerForecast = (live, pulses) => {
         const prev = spinnerForecastPrev;
         spinnerForecastPrev = null;
         if (prev === null || prev.key === UNCACHEABLE || prev.state !== live || prev.level !== level
@@ -6379,6 +6392,7 @@ export function createLevelRun({
             if (!sameSpinnerFields(body, predicted[k])) return null;
             k += 1;
         }
+        if (!samePulserRows(pulses, prev)) return null;
         const ctx = spinnerCtx();
         if (!sameValue(ctx.inputs, prev.key)) return null;
         return {
@@ -6393,9 +6407,22 @@ export function createLevelRun({
             key: prev.key,
             rows: prev.rows.slice(1),
             states: prev.states.slice(1),
+            ...(pulses === null ? {} : { pulses: prev.pulses, pulserRows: prev.pulserRows.slice(1) }),
         };
     };
-    /** Two spinner states with the same own fields in the same order, each `Object.is` (they are all primitives). */
+    /** The shift's clause 5: the pulsers `pulses` starts from are the ones `prev`'s row 0 left (none on both sides: yes). */
+    const samePulserRows = (pulses, prev) => {
+        if (pulses === null || !prev.pulses) return pulses === null && !prev.pulses;
+        if (PULSER_FORECAST_REUSE.recut || pulses.lag !== prev.pulses.lag) return false;
+        const now = pulses.rows();
+        const expected = prev.pulserRows[0];
+        return now.length === expected.length && now.every((q, i) => {
+            const e = expected[i];
+            return q.id === e.id && q.pressedNow === e.pressedNow && q.resting === e.resting && q.latched === e.latched
+                && sameSpinnerFields(q.p, e.p);
+        });
+    };
+    /** Two spinner (or pulser) states with the same own fields in the same order, each `Object.is` (they are all primitives). */
     const sameSpinnerFields = (a, b) => {
         const ka = Object.keys(a);
         const kb = Object.keys(b);
@@ -21868,10 +21895,10 @@ export function createLevelRun({
                 && memo.firstTick === firstTickInWorld
                 && memo.ticks === ticksCompleted;
             if (usable && memo.rows.length >= need) return memo.rows.slice(0, need);
-            // ⛓ fidelity L39HIT D2 (`pulserForecastPulse`, OFF ⇒ null): the room's pulsers, stepped with the rows; a
-            // forecast that carries them is cut fresh (the shift's clauses compare the bodies, not the pulsers' rings)
+            // ⛓ fidelity L39HIT D2 (`pulserForecastPulse`, OFF ⇒ null): the room's pulsers, stepped with the rows;
+            // the shift asks them too (its clause 5)
             const pulses = usable ? null : pulserForecastStepper();
-            const shifted = usable || !PRESS_KILL_COST.enabled || pulses !== null ? null : shiftedSpinnerForecast(live);
+            const shifted = usable || !PRESS_KILL_COST.enabled ? null : shiftedSpinnerForecast(live, pulses);
             if (!usable && PRESS_KILL_COST.enabled) {
                 if (shifted === null) PRESS_KILL_COST_COUNTS.forecastCut += 1;
                 else PRESS_KILL_COST_COUNTS.forecastShifted += 1;
@@ -21925,14 +21952,17 @@ export function createLevelRun({
                 // ⛓ hammer-phase P1: what rows 1… are stepped under, copied now (the shift's clause 4)
                 cur.key = PRESS_KILL_COST.enabled ? snapshotValue(cur.ctxAfter.inputs) : UNCACHEABLE;
             }
-            if (!usable && pulses !== null) {
+            if (!usable && shifted === null && pulses !== null) {
                 cur.pulses = pulses;
-                cur.key = UNCACHEABLE; // ⛓ L39HIT D2: never the shift's `prev` (its rows carry the pulsers' rings)
+                cur.pulserRows = [];
             }
             for (let i = cur.rows.length; i < need; i += 1) {
                 stepSpinners(cur.st, i === 0 ? cur.ctxNow : cur.ctxAfter);
                 // ⛓ fidelity L39HIT D2: the pulse lands after the bodies' step, as `advance` orders them
-                cur.pulses?.step(cur.st, (i === 0 ? cur.ctxNow : cur.ctxAfter).inputs?.frozen === true);
+                if (cur.pulses) {
+                    cur.pulses.step(cur.st, (i === 0 ? cur.ctxNow : cur.ctxAfter).inputs?.frozen === true);
+                    cur.pulserRows.push(cur.pulses.rows()); // the pulsers each row left, for the shift
+                }
                 cur.rows.push(spinnerRects(cur.st).map((s) => s.rect));
                 // ⛓ hammer-phase P1: the bodies each row was cut from (`stepSpinner` never mutates one), for the shift
                 cur.states.push([...cur.st.byId.values()]);

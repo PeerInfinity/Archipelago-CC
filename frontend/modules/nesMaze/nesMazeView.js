@@ -53,6 +53,10 @@ const askWalk = (view, what, data) => (view.session?.drive?.pressing === true ? 
 /** S19: Load state in loop mode, a state saved in another room. */
 export const otherRoomRefusal = (region) => `Not loaded: in loop mode you stay in the loop's room, and this state was saved in ${region}.`;
 
+/** lab-nes-changed-rooms (⚖ the maintainer 2026-12-24, 70f7bc50), exactly these: a ROM with rooms changed in the maze lab, and one built before a change. */
+export const HAS_CHANGES_TEXT = 'It has your changes from the maze lab.';
+export const changedAfterText = (room) => `You changed "${room}" after this ROM was built. Press Build ROM to play it.`;
+
 /**
  * ⛓ S21 (⚖ the maintainer 2026-12-21 5dddbe40 Q2, "Make them play the ROM"): AN AUTOMATIC WALK ON THE ROM. The host's walker
  * plans; the view presses (nesMazeDrive.js):
@@ -76,9 +80,11 @@ export class NesMazeView {
      * @param {{ getDispatcher: () => object|null, getPlace?: () => ({ region: string, x: number, y: number }|null),
      *   getResetPlace?: () => ({ region: string, x: number, y: number }|null), ownKeys?: boolean,
      *   onCollected?: (name: string) => void, onBuilt?: () => void, isWalked?: () => boolean,
+     *   withChanges?: (rules: object, player: string) => object,
      *   payStep?: (step: object) => { newLoop: boolean, fromLoop: boolean, lost?: boolean }, mayCross?: (move: object) => boolean }} opts   S21: an obstacle's event was collected; a build ended;
      *   somebody walks for the player now, so Build ROM is off (`showBuildButton` after a change). S24: `payStep`, `mayCross`: the
-     *   session's (`nesMazeSession.js`), answered by the host
+     *   session's (`nesMazeSession.js`), answered by the host. `withChanges(rules, player)`: the rules to build from, a copy of
+     *   the loaded ones with the rooms changed in the maze lab, or the same object when there are none
      */
     constructor(opts = {}) {
         if (typeof opts.getDispatcher !== 'function') throw new Error('NesMazeView: needs getDispatcher()');
@@ -91,6 +97,8 @@ export class NesMazeView {
         this.isWalked = opts.isWalked ?? (() => false);
         this.payStep = opts.payStep ?? null;
         this.mayCross = opts.mayCross ?? null;
+        this.withChanges = opts.withChanges ?? ((rules) => rules);
+        this.changedRoom = null; // the room changed last since the rules of this ROM were taken
         this.lastRefusal = null;
         this.session = null;
         this.rom = null; // { bytes, built, fileName }
@@ -158,6 +166,8 @@ export class NesMazeView {
         this.statusEl.className = 'nes-maze-status';
         this.messageEl = document.createElement('div');
         this.messageEl.className = 'nes-maze-message';
+        this.changedEl = document.createElement('div');
+        this.changedEl.className = 'nes-maze-changed';
         const keys = document.createElement('div');
         keys.className = 'nes-maze-keys';
         keys.textContent = 'Click the screen, then: arrows / WASD move, Space or Z = A (wait), X = B, Enter = Start, Shift = Select.';
@@ -167,7 +177,7 @@ export class NesMazeView {
         root.append(this.canvas);
         const controls = document.createElement('div');
         controls.className = 'nes-maze-controls';
-        controls.append(bar, this.statusEl, this.messageEl);
+        controls.append(bar, this.changedEl, this.statusEl, this.messageEl);
         this.canvas.addEventListener('click', () => (this.ownKeys ? root : root.closest('[tabindex]') ?? root).focus?.());
         this.rootElement = root;
         this.controlsElement = controls;
@@ -297,26 +307,35 @@ export class NesMazeView {
 
     /**
      * The ROM of the loaded world, or null when the view was closed meanwhile. S18: a world loaded during the build makes it
-     * start again from that one, so an old world's ROM never runs and its refusal is never shown.
+     * start again from that one, so an old world's ROM never runs and its refusal is never shown. `asked` is compared with the
+     * LOADED payload; the copy with the changed rooms is made in here, as late as it can be. The answer's `changed`: it has some.
+     * A refusal's `fromChanges`: without them the world would build.
      */
     async _buildLoaded() {
-        for (;;) {
+        while (!this._destroyed) {
             const asked = this.rulesPayload;
             const over = () => this._destroyed || this.rulesPayload !== asked;
+            let withoutChanges = null;
             try {
                 const payload = asked ?? getLastRawJsonData();
                 const rules = payload?.rawJsonData;
                 if (!rules) throw new NesRomRefusal('no world is loaded: load a maze world first');
                 const player = String(payload.selectedPlayerInfo?.playerId ?? '1');
                 this.release = this.release ?? await fetchEngineRelease();
-                const rom = over() ? null : await buildNesRom({ rules, player, release: this.release });
-                if (rom) await loadJsnes();
-                if (!over()) return rom;
+                const { release } = this;
+                if (over()) continue;
+                const played = this.withChanges(rules, player);
+                this.changedRoom = null; // a CLOSE from here on is not in this ROM
+                if (played !== rules) withoutChanges = () => buildNesRom({ rules, player, release });
+                const rom = await buildNesRom({ rules: played, player, release });
+                await loadJsnes();
+                if (!over()) return { ...rom, changed: played !== rules };
             } catch (e) {
+                if (!over() && e instanceof NesRomRefusal && withoutChanges) e.fromChanges = await withoutChanges().then(() => true, () => false);
                 if (!over()) throw e;
             }
-            if (this._destroyed) return null;
         }
+        return null;
     }
 
     /**
@@ -344,7 +363,7 @@ export class NesMazeView {
             const at = grantMode === 'live' ? this._startPlace() : null;
             if (at) this.session.follow(at);
             this._setDownload(rom);
-            this._say(`Built ${rom.fileName} (${rom.built.manifest.game}, rom_id ${rom.built.manifest.rom_id}).`);
+            this._say(`Built ${rom.fileName} (${rom.built.manifest.game}, rom_id ${rom.built.manifest.rom_id}).${rom.changed ? ` ${HAS_CHANGES_TEXT}` : ''}`);
             if (autoplay) this.start();
             return this.session;
         } catch (e) {
@@ -368,6 +387,7 @@ export class NesMazeView {
     }
 
     _endSession() {
+        this.changedRoom = null;
         this.stop();
         const { walk } = this;
         this.endWalk();
@@ -465,12 +485,19 @@ export class NesMazeView {
         return result;
     }
 
+    /** A CLOSE in the maze lab changed `room`: said while a ROM runs that was built before it. */
+    roomChanged(room) {
+        this.changedRoom = room;
+        this._renderStatus();
+    }
+
     /** ⚖ the maintainer 2026-12-22: no new ROM under a walk of the Bot, the queue or a recording. The view's own builds go on. */
     showBuildButton() { this.buildButton.disabled = this.building || this.isWalked(); }
 
     _renderStatus() {
         const s = this.session;
         this.showBuildButton();
+        this.changedEl.textContent = s && this.changedRoom !== null ? changedAfterText(this.changedRoom) : '';
         if (!s) {
             const loaded = (this.rulesPayload ?? getLastRawJsonData())?.rawJsonData?.game_name;
             this.statusEl.textContent = loaded ? `Loaded world: ${loaded}. Press Build ROM to play it as an NES ROM.` : 'No world loaded.';

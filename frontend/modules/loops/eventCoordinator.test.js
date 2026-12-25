@@ -120,6 +120,7 @@ describe('EventCoordinator — subscription lifecycle', () => {
       'loopState:exploreActionRepeated',
       'loops:setLoopMode',
       'gameState:pathUpdated',
+      'loopState:queueLeftPlan',
       // sdc-waiting-screen-3: the waiting state set / cleared
       'client:slotRulesPending',
       'client:slotRulesPendingCleared',

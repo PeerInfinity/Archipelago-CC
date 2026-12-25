@@ -10,10 +10,10 @@ A **block** is one region visit in the loops queue: the interior entries between
 
 | Mode | Behavior |
 |------|----------|
-| **Manual** | The queue parks and the player plays the region by hand. Live play drains mana and captures nothing. A `user:regionMove` to the expected next region completes the block; a wrong exit pauses the queue until reset. |
+| **Manual** | The queue parks and the player plays the region by hand. Live play drains mana and captures nothing. A `user:regionMove` to the expected next region completes the block; any other exit goes on at the next entry that fits, or leaves the player playing by hand ([a region left by another exit](#a-region-left-by-another-exit)). |
 | **Record** | Manual plus capture. On a successful exit the block's queued interior is rewritten to what the player actually did, and fine-grained substrates also save the full recording. With the `autoSwitchToPlaybackAfterRecord` setting (default on) the block then switches to Playback. |
 | **Playback** | Replays the block. Coarse substrates run the block's own interior. Fine-grained and summary substrates replay the recording bound to the block; with none bound, the block parks for live play like Manual. |
-| **Bot** | A solver plays the block live: the substrate walks to each queued target and the queue parks until it arrives. Needs no recording and costs what live play of the same content costs. A wrong exit pauses until reset, as in Manual. |
+| **Bot** | A solver plays the block live: the substrate walks to each queued target and the queue parks until it arrives. Needs no recording and costs what live play of the same content costs. A wrong exit is handled as in Manual. |
 
 ### Solvers
 
@@ -149,9 +149,9 @@ The channel is the bridge's existing iframe-to-host eventBus relay (`publishEven
 
 **Wrong exit, mana-out or loop reset discards the capture.** Loops clears its buffer and never pulls the stash; the next visit overwrites it.
 
-**Reset and a change of view in the maze.** A Reset that puts the player back where the visit began starts its recording over, whatever came before. A Reset that puts them anywhere else (they came in by another exit, or are in another part of a level) and a change between the JS and the NES view after the first step end it: nothing of the visit is saved, the block stays on Record, and the Loops panel says so for the rest of the visit and at its end (the controller's `visitCutWhy()` and `notSavedWhy()`). The items the block shows start over with the recording (`startedOver` in `loops:canRecordChanged`). A pickup tile taken before the Reset stays taken until the next loop: the replay collects it, and the block does not count it.
+**Reset and a change of view in the maze.** A Reset that puts the player back where the visit began starts its recording over, whatever came before. A Reset that puts them anywhere else (they came in by another exit, or are in another part of a level) and a change between the JS and the NES view after the first step end it: nothing of the visit is saved, the block stays on Record, and the Loops panel says so for the rest of the visit and at its end (the controller's `visitCutWhy()` and `notSavedWhy()`). The items and XP the block notes start over with the recording (`startedOver` in `loops:canRecordChanged`). A pickup tile taken before the Reset stays taken until the next loop: the replay collects it, and the block does not count it.
 
-**Left by a panel.** A click on an exit in a panel (Exits, Regions, Region Graph, Region Map, Menu; `isPanelMove` in `loops/loopModeExemptions.js` names their `source` tags) ends a fine-grained recording inside the room. Nothing is saved, the block stays on Record, and the Loops panel says for five seconds *Recording of … not saved: …*, ending in the substrate's `loopSupport.recordingNotSavedWhy` (`loops:recordingNotSaved`). The queue goes on or pauses as for any exit. A game's own way out that leaves no recording (an exit in the NES view) saves nothing; the line about hand play says so while the block is played.
+**Left by a panel.** A click on an exit in a panel (Exits, Regions, Region Graph, Region Map, Menu; `isPanelMove` in `loops/loopModeExemptions.js` names their `source` tags) ends a fine-grained recording inside the room. Nothing is saved, the block stays on Record, and the Loops panel says for five seconds *Recording of … not saved: …*, ending in the substrate's `loopSupport.recordingNotSavedWhy` (`loops:recordingNotSaved`). The queue goes on or skips as for any exit. A game's own way out that leaves no recording (an exit in the NES view) saves nothing; the line about hand play says so while the block is played.
 
 The **coarse replacement** (`_applyCoarseReplacement`) rewrites the interior through `clearActionsAt` and `insertLocationCheckAt` / `insertCustomActionAt('explore')`, leaving boundary `regionMove`s alone so instance numbers do not change.
 
@@ -161,14 +161,14 @@ The **coarse replacement** (`_applyCoarseReplacement`) rewrites the interior thr
 
 **Fine-grained substrates.** Loops looks up the bound recording by tag, parks the queue, and calls the substrate controller's `replayActions(actions, { departureExitId, instant, recording })`. `recording` is the whole entry, so a substrate can refuse a stale recording before the first step (the maze does). The parked block advances on the region change that ends the replay, as in Manual. How the exit is taken is the substrate's:
 
-- **The maze** records every step, the one onto the exit included, and the last recorded step leaves the room. A played step onto an open exit takes the player out as a step by hand does, also in the middle of a recording: the wanted exit lets the queue go on, another one pauses it until the next loop, and the unplayed rest is dropped. The maze ignores the option `departureExitId`; a `recording` whose own `departureExitId` is `null` takes no exit (see "A queue that ends at a line inside a level").
+- **The maze** records every step, the one onto the exit included, and the last recorded step leaves the room. A played step onto an open exit takes the player out as a step by hand does, also in the middle of a recording: the wanted exit lets the queue go on, another one goes by the rule below ([a region left by another exit](#a-region-left-by-another-exit)), and the unplayed rest is dropped. The maze ignores the option `departureExitId`; a `recording` whose own `departureExitId` is `null` takes no exit (see "A queue that ends at a line inside a level").
 - **JtA and omsi** record the departure apart from the actions, replay the actions, then cross `departureExitId` themselves.
 
 **A replay that ends before the exit.** The controller calls `onStopped()` once: a step was refused, the player pressed a key or "Stop replay", the recording could not start, or all steps are done and the player is still in the room. For the rest of that visit the block then acts like Manual: `livePlayRegion()` names the region, the unplayed rest of the recording leaves the maze's list, and the wanted exit lets the queue go on. The block's mode stays Playback and is not written, so the next loop plays the recording again. The Loops panel says *The recording of … stopped before the exit. …* with the button **Record next time** (`loopState.stoppedPlayback()`, `loops:playbackStopped`). The button sets the block to Record: this visit is not recorded, the next one is, and the old recording stays until then. A controller whose optional `canRecord()` answers `false` (the maze under the NES view) gets the line without the button, and publishes `loops:canRecordChanged` when that changes.
 
 Loops keeps one object per replay it starts (`_runningReplay`). While it is there the queue plays the room: a click there is refused with *the queue is playing this room*, one in another room with *the queue is playing …*, naming the played room. A second `onStopped`, or one that comes after the block was left, does nothing. A controller that never calls it keeps the block shut until the player leaves or a new loop begins.
 
-**The line about hand play.** `loopState.handPlay()` says how the player plays the parked block: `'manual'`, `'record'`, `'unrecorded'` (the block is on Record, and the controller's `canRecord()` answers `false` or its `visitCutWhy()` gives a reason), or null while a recording plays. The Loops panel shows *Manual region — play … by hand; …*, *Recording … — play it by hand; …* or *Not recording …: … — play it by hand; …* with the substrate's `loopSupport.cannotRecordWhy` or that reason, and nothing for null. `loops:canRecordChanged` writes the line anew while it stands. A replay that stops brings the Manual line. The line goes when the player leaves the room; after a wrong exit the paused queue's line takes its place.
+**The line about hand play.** `loopState.handPlay()` says how the player plays the parked block: `'manual'`, `'record'`, `'unrecorded'` (the block is on Record, and the controller's `canRecord()` answers `false` or its `visitCutWhy()` gives a reason), or null while a recording plays. The Loops panel shows *Manual region — play … by hand; …*, *Recording … — play it by hand; …* or *Not recording …: … — play it by hand; …* with the substrate's `loopSupport.cannotRecordWhy` or that reason, and nothing for null. `loops:canRecordChanged` writes the line anew while it stands. A replay that stops brings the Manual line. The line goes when the player leaves the room; when no later entry fits, *No later queue entry fits here. …* takes its place.
 
 **No bound recording.** The block parks and acts like Manual for that visit, with no line. This holds for summary substrates too, and only where the substrate declares `loopSupport.manual`; any other stays shut.
 
@@ -211,9 +211,23 @@ A bot costs what live play of the same content costs, by capture shape:
 
 **Warning:** a solver park runs no frames and does not set `_manualActionEntered`, so neither the frame loop's `_maybeResetForOOM` nor the mana wake notices a depletion. `_timeDrainTick` therefore calls `_maybeResetForOOM()` itself after charging on the bot branch. Any new spend that can fire while a solver drives needs the same check, or the pool runs negative.
 
+## A region left by another exit
+
+⚖ the maintainer 2026-12-25 (4773b4b5, ae1ba0d8): entries that do not fit stay in the queue, marked, and are passed over. When a region is left by a way the queue did not mean, the queue goes on at the next entry that fits. Without one the player plays on by hand. One rule, `loopState._leaveByAnotherWay`, for a block played by hand, a replay, a Bot's walk (the maze's own walk too) and a region the timer runs.
+
+- **An entry fits** when it is the first of its visit, the visit is of the region the player is in now, and it is entered through the same door (`nextMatchingEntry` in `blockIdentity.js`, by `arrivalKeyOf`). Forward only. An exit without a name matches no later entry.
+- **The wanted region through another door** ends the block as usual, so a recording is saved; the entries behind it begin at another door and do not fit.
+- **Off the queue** (`_offQueue = { region, after }`): the queue is parked, `livePlayRegion()` answers the player's region where the game can be played by hand, nothing is recorded or ticked off, and every region entered is looked at again. Start, Resume and Step do nothing; Restart or an empty pool begins a new loop at the first entry.
+- **In a region the timer runs** only a named exit counts, never the queue's own moves (`fromLoop`), a new loop's (`fromReset`), a `resync`, or a click that plans.
+- **The route.** After an entry comes the next one of its visit, then the visit its leaving move leads to (`stepOnRoute`). A route that ends before later entries that do not fit leaves the player off the queue: no *queue complete*, so no Auto-restart. Entries that do not fit and lie before the last one that does change nothing.
+- **Edits.** ✕ on a move takes out that move alone (`gameState.removeMoveAt`). The first entry of the visit it led to keeps the way in (`enteredVia`, `sourceInstance`). What is added goes on from where the route ends (`queueStartRule.end`). The cursor and the marks stay with their entries (`_followQueueEdit`), and an edit made while a room is played counts when that room ends. A path entry is never changed in place, because the region view freezes the path it is shown; `patchedEntry` replaces it.
+- **Told** by `loopState:queueLeftPlan { actualRegion, expectedRegion, reason, goesOnIn }`; `goesOnIn` is null when nothing fits. `unfitEntries()` gives the marks (`skipped`, `doesn't fit`). They are worked out, never saved, and the forecasts leave these entries out (`loopStats/fittingAnalysis.js`).
+
+The Playback Bot keeps its own answer to a panel's click into a planned region the queue did not want: it begins a new loop (⚖ the maintainer 2026-12-22, f53204c9).
+
 ## Resets
 
-A wrong region change while a block is parked (a non-target exit, or the player taking the controls from a bot) pauses the queue until reset (`_queuePausedUntilReset`). The exit the queue wanted lets it go on with its next entry. A walk the maze does for a Bot block follows the same rules (⚖ the maintainer 2026-12-21, b4fa8211; `_handleDelegatedWake_regionChanged`): `gameState:regionChanged` carries `fromLoop` for the walk's own crossings, and any other move settles the block. An `explore` entry wants no exit, so every move pauses it. A loop-reset teleport is different and must never be treated as a wrong exit.
+A loop-reset teleport is not a wrong exit and must never be treated as one (`fromReset`).
 
 ### A new loop
 
@@ -234,7 +248,7 @@ A free pass (a queue that cost nothing) still parks instead of restarting, so Au
 
 ### Releasing a park on a reset
 
-`_resetQueueState()` puts the queue back at its first action: progress, parks (`_manualActionEntered`, `_manualRegionName`), the delegated action, an in-flight Record capture (discarded), `_boundReplayCheckedIndex` and `_queuePausedUntilReset`. Clearing `_boundReplayCheckedIndex` matters: left stale, the retry would fall through to the generic executor and cross an exit it never replayed.
+`_resetQueueState()` puts the queue back at its first action: progress, parks (`_manualActionEntered`, `_manualRegionName`), the delegated action, an in-flight Record capture (discarded), `_boundReplayCheckedIndex` and `_offQueue`. Clearing `_boundReplayCheckedIndex` matters: left stale, the retry would fall through to the generic executor and cross an exit it never replayed.
 
 In Loops' own new loop the caller decides whether the queue runs. In a game's, the queue goes on by itself after step 3:
 
@@ -304,7 +318,7 @@ A substrate may refuse a queue entry before it starts: `loopSupport.actionGate(a
 | `substrateNotGated` | The substrate does not declare both `loopSupport.record` and `loopSupport.playback` |
 | `parkedLivePlay` | `livePlayRegion()` is this region |
 
-Otherwise it blocks with `hardPause`, `queueCompleted`, `emptyQueue`, `paused`, `wrongRegion`, `playingRoom` (the queue runs this room's entry or replays its recording) or `notStarted`.
+Otherwise it blocks with `queueCompleted`, `emptyQueue`, `paused`, `wrongRegion`, `playingRoom` (the queue runs this room's entry or replays its recording) or `notStarted`.
 
 Where the gate is consulted:
 

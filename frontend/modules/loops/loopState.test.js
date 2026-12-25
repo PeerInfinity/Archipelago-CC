@@ -329,12 +329,12 @@ describe('LoopState — clearQueue (Phase 6g)', () => {
     expect(dispatcher.calls.filter((c) => c.eventName === 'user:regionMove').map((c) => c.eventData.targetRegion)).toEqual([]);
   });
 
-  it('releases a parked block and a queue paused until the reset', () => {
+  it('releases a parked block and a player off the queue', () => {
     loopState._manualActionEntered = true;
     loopState._manualRegionName = 'region_0_0';
-    loopState._queuePausedUntilReset = true;
+    loopState._offQueue = { region: null, after: 0 };
     loopState.clearQueue();
-    expect([loopState._manualActionEntered, loopState._manualRegionName, loopState._queuePausedUntilReset]).toEqual([false, null, false]);
+    expect([loopState._manualActionEntered, loopState._manualRegionName, loopState._offQueue !== null]).toEqual([false, null, false]);
   });
 
   it('teleports to procgenPlayer.getResolvedStartRegion when registered', () => {

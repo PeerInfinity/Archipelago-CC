@@ -3,7 +3,7 @@
  * price list. `view: 'js'` is the control: the same inputs and the same queue in the maze's own engine.
  *
  * Stand-ins: the state manager (`snap`), procgenPlayer's load of a room (`move`), the DOM of the NES view, and its build, which takes
- * the world's ROM from here.
+ * the world's ROM from here (`ownBuild`: the view builds it itself, from what the panel hands it). `R.view`: the setting, read at each load of a room.
  */
 import { expect, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
@@ -94,19 +94,19 @@ export function closeRigs() { for (const r of [...rigs]) r.close(); }
  * `log`: what was paid (`PAY <mana> xp <region>`), told (`MOVE`, `CHECK`, `OPEN`; `AGAIN`: a check already given) and said, in order.
  * `noReset`: Loops' "no reset at zero mana"; `xp`: XP makes steps cheaper; `held`: the items the player begins with.
  */
-export async function makeRig(rules, { view = 'js', start = 'A', noReset = false, xp = false, held = {} } = {}) {
+export async function makeRig(rules, { view = 'js', start = 'A', noReset = false, xp = false, held = {}, ownBuild = false } = {}) {
     vi.useFakeTimers();
     let clock = 1000;
     vi.stubGlobal('requestAnimationFrame', (f) => setTimeout(() => { clock += 16; f(clock); }, 16));
     vi.stubGlobal('cancelAnimationFrame', clearTimeout);
     _testOnly_resetModuleState();
     _testOnly_resetGameStateSingleton();
-    const R = { log: [], errors: [], views: [], refuse: null, buildFails: false, snap: { inventory: { ...held }, checkedLocations: [] } };
+    const R = { view, log: [], errors: [], views: [], refuse: null, buildFails: false, snap: { inventory: { ...held }, checkedLocations: [] } };
     const offs = [], say = (line) => R.log.push(line);
     for (const m of ['warn', 'log', 'info', 'debug']) vi.spyOn(console, m).mockImplementation(() => {});
     // the registry says there what is registered, and what this rig has no stand-in for
     vi.spyOn(console, 'error').mockImplementation((...a) => { const line = a.map(String).join(' '); if (!line.startsWith('[centralRegistry]')) R.errors.push(line); });
-    vi.spyOn(settingsManager, 'getSetting').mockImplementation(async (key, fallback) => (/view/i.test(key) ? view : fallback));
+    vi.spyOn(settingsManager, 'getSetting').mockImplementation(async (key, fallback) => (/view/i.test(key) ? R.view : fallback));
     const bus = {
         publish: (e, d) => { eventBus.registerPublisher(e, 'test'); eventBus.publish(e, d, 'test'); },
         subscribe: (e, h) => { eventBus.subscribe(e, h, 'test'); offs.push(() => eventBus.unsubscribe(e, h, 'test')); return () => eventBus.unsubscribe(e, h, 'test'); },
@@ -138,7 +138,7 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
         this.rulesPayload = { rawJsonData: rules };
         R.views.push(this);
     });
-    vi.spyOn(NesMazeView.prototype, '_buildLoaded').mockImplementation(async function buildLoaded() {
+    if (!ownBuild) vi.spyOn(NesMazeView.prototype, '_buildLoaded').mockImplementation(async function buildLoaded() {
         if (R.buildFails) throw new Error('no engine');
         this.release = release;
         const built = romOf(rules);
@@ -164,6 +164,7 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
     const gate = (d, kind = 'move', regionName = d.sourceRegion) => !(kind === 'move' && !d.fromReset && R.refuse?.(d)) && ls.evaluateActionGate({ kind, regionName, data: d }).allowed;
     const PUBLIC = {
         procgenPlayer: {
+            getWarehouse: () => warehouse,
             getRegionInfo: (r) => (warehouse.has(r) ? { substrate: 'maze', manaEnabled: warehouse.get(r).world?.manaEnabled === true, loopModeMana: warehouse.get(r).world?.loopModeMana === true } : null),
             getResolvedStartRegion: () => start,
         },
@@ -216,6 +217,7 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
 
     p = new MazeRoomUI(null, {});
     p.render = noop;
+    if (ownBuild) Object.assign(p, { _cachedRulesData: rules, _cachedRulesPlayer: '1' });
     p.rootElement = { focus: noop, addEventListener: noop, querySelector: () => null };
 
     const setMana = (mana) => { Object.assign(gs, { defaultMaxMana: mana, manaPerItem: 0, maxMana: mana, currentMana: mana }); };

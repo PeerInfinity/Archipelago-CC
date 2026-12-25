@@ -10,6 +10,9 @@ import { START_MOBILE_LAYOUT } from './start/mobileLayout.js';
 import { TRACKER_TRACK_A_GAME } from './tracker/trackAGame.js';
 import { LOOPS_ADVENTURE } from './loops/adventureLoopMode.js';
 import { OTHER_EMBEDDING } from './other/embedding.js';
+import { OTHER_TEXT_ADVENTURE } from './other/textAdventure.js';
+import { MYSTERY_FINDING_YOUR_WAY, MYSTERY_PLANNING_A_LOOP } from './other/mystery.js';
+import { SEEDLING_START } from './seedling/startSeedling.js';
 import { OTHER_VIBE_CODING } from './other/vibeCoding.js';
 import { PROCGEN_CLOUDBERRY, PROCGEN_LOOP_MODE_CLOUDBERRY } from './procgen/cloudberry.js';
 import { SEEDLING_BOT, SEEDLING_MULTIWORLD, SEEDLING_RECOMPILE, SEEDLING_WHOLE_GAME } from './seedling/seedling.js';
@@ -58,6 +61,7 @@ export const TUTORIALS = Object.freeze([
     entry('procgen/loopModeEverything.js', PROCGEN_LOOP_MODE_EVERYTHING),
     entry('procgen/cloudberry.js', PROCGEN_CLOUDBERRY),
     entry('procgen/cloudberry.js', PROCGEN_LOOP_MODE_CLOUDBERRY),
+    entry('seedling/startSeedling.js', SEEDLING_START),
     entry('seedling/seedling.js', SEEDLING_RECOMPILE),
     entry('seedling/seedling.js', SEEDLING_BOT),
     entry('seedling/seedling.js', SEEDLING_MULTIWORLD),
@@ -70,6 +74,9 @@ export const TUTORIALS = Object.freeze([
     entry('games/apcalc.js', APCALC_DEMO),
     entry('games/apcalc.js', APCALC_GENERATOR),
     entry('games/multiworld.js', APCALC_MULTIWORLD),
+    entry('other/textAdventure.js', OTHER_TEXT_ADVENTURE),
+    entry('other/mystery.js', MYSTERY_FINDING_YOUR_WAY),
+    entry('other/mystery.js', MYSTERY_PLANNING_A_LOOP),
     entry('games/multiworld.js', MYSTERY_MULTIWORLD),
     entry('tracker/trackAGame.js', TRACKER_TRACK_A_GAME),
     entry('tracker/panels.js', TRACKER_PATH_ANALYZER),

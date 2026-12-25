@@ -3,7 +3,7 @@ import { createUniversalLogger } from '../../app/core/universalLogger.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
-import { analyzeQueue } from '../shared/queueAnalysis.js';
+import { analyzeFittingQueue } from '../loopStats/fittingAnalysis.js';
 import { toldAnalysis } from '../loopStats/toldAnalysis.js';
 import { DEFAULT_REGION_COST, DEFAULT_LOCATION_COST } from '../shared/procgen/loopCostDefaults.js';
 import { getCostDataManager } from './index.js';
@@ -96,7 +96,7 @@ export class LoopRenderer {
     const useLoopColorblind = this.displaySettings.getColorblindMode();
 
     // Run queue analysis for predicted costs/remaining mana
-    const analysis = toldAnalysis(analyzeQueue(actionQueue, loopState, gs), actionQueue);
+    const analysis = toldAnalysis(analyzeFittingQueue(actionQueue, loopState, gs), actionQueue);
     this._lastAnalysis = analysis;
 
     // Group actions per visit (one block per region+instance pair).
@@ -505,15 +505,13 @@ export class LoopRenderer {
       // Resolve each entry's owning block so the "expected" (manual) label
       // matches the per-block mode, same as the grouped view.
       const { indexToBlock } = resolveQueueBlocks(actionQueue, loopStateSingleton.levels());
-      for (const entry of analysis.entries) {
-        // Find the original pathEntry from actionQueue
-        const pathEntry = actionQueue[entry.index] || actionQueue.find(a => a.pathIndex === entry.pathIndex);
-        if (!pathEntry) continue;
-
-        const block = indexToBlock.get(entry.index);
+      const unfitEntries = loopStateSingleton.unfitEntries();
+      const entryAt = new Map(analysis.entries.map((e) => [e.index, e])); // none for an entry that does not fit
+      for (const [index, pathEntry] of actionQueue.entries()) {
+        const block = indexToBlock.get(index);
         const isManualExpected = !!block &&
           loopStateSingleton.getBlockMode(block.region, block.instance) === 'manual';
-        const actionEl = blockBuilder.createActionEntry(pathEntry, entry.index, entry, isManualExpected);
+        const actionEl = blockBuilder.createActionEntry(pathEntry, index, entryAt.get(index) ?? null, isManualExpected, unfitEntries);
         if (actionEl) {
           table.appendChild(actionEl);
         }

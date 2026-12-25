@@ -20,6 +20,10 @@
       "path": "./modules/checksPanel/index.js",
       "enabled": false
     },
+    "tutorials": {
+      "path": "./modules/tutorials/index.js",
+      "enabled": true
+    },
     "json": {
       "path": "./modules/json/index.js",
       "enabled": true
@@ -243,6 +247,7 @@
     "mobileLayout",
     "miniPanels",
     "checksPanel",
+    "tutorials",
     "json",
     "storagePanel",
     "events",

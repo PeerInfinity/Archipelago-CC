@@ -21,6 +21,7 @@ export const OTHER_VIBE_CODING = Object.freeze({
     id: 'other-vibe-coding',
     title: 'The Vibe Coding Simulator',
     summary: 'Manage unreliable AI agents building a project, one feature (one location) at a time — a joke game, fully playable.',
+    modes: ['vibecoding'],
     track: 'other',
     status: 'in-progress',
     firstFailingStep: null,

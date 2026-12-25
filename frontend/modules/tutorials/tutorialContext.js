@@ -4,8 +4,10 @@
  * them in node), so everything a step reads or does goes through here.
  */
 import { findRulesFileFromGameSeed } from '../../app/mode/modeDataLoader.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { stateManagerProxySingleton } from '../stateManager/index.js';
+import { getGameStateSingleton } from '../gameState/singleton.js';
 import { confirmRulesLoad } from '../commonUI/otherWorldWarning.js';
 import { findControl, isPanelShowing, waitFor } from './tutorialExecutor.js';
 
@@ -152,6 +154,16 @@ export function buildContext({ eventBus }) {
         /** The control's trimmed textContent ('' when absent) — readable on a hidden tab too. */
         text: (target) => findControl(target)?.textContent.trim() ?? '',
         snapshot: () => stateManagerProxySingleton.getSnapshot?.() ?? null,
+        /** The region the player is in (null before a world is loaded). */
+        region: () => getGameStateSingleton()?.getCurrentRegion?.() ?? null,
+        loopMode: () => getGameStateSingleton()?.isLoopModeActive === true,
+        /** The plan: what Loop mode has queued, in order (gameState's path; an Action Nodes action's id is `params.nodeId`). */
+        plan: () => getGameStateSingleton()?.getPath?.() ?? [],
+        /**
+         * Back to the world's first room, as the Menu panel's Restart does (nothing where that module is off: no load
+         * skips the first room there). A load in the default mode goes straight through a start with one exit.
+         */
+        restartAtMenu: () => centralRegistry.getPublicFunction('menuPanel', 'restart')?.(),
         /** Where the loaded rules came from: a preset path, or e.g. 'procgenPipeline'. */
         rulesSource: () => stateManagerProxySingleton.getRawJsonDataSource?.() ?? null,
         presetRulesPath,

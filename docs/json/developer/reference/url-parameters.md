@@ -255,7 +255,7 @@ These parameters control automatic connection to an Archipelago server.
 
 **Usage:** `?tutorial=<id>` or `?tutorial=<id>&tutorialStep=<n>`
 
-**Valid Values:** a tutorial's `id` (`frontend/modules/tutorials/content/index.js` lists them; today `guided-tour`). `tutorialStep` is 1-based, as the panel numbers its steps; missing, zero or not a number means step 1.
+**Valid Values:** a tutorial's `id` (`frontend/modules/tutorials/content/index.js` lists them, and so does the [Tutorial panel guide](../../user/modules/tutorials.md#tutorials)). `tutorialStep` is 1-based, as the panel numbers its steps; missing, zero or not a number means step 1.
 
 **Examples:**
 - `?game=procgen_maze&seed=1&tutorial=guided-tour` — load the tour's world and start the Guided Tour (the link in the [Guided Tour](../../user/guided-tour.md) guide)
@@ -266,6 +266,7 @@ These parameters control automatic connection to an Archipelago server.
 - Read once per page load; closing and reopening the panel later does not restart it.
 - If the panel had been closed, it is reopened.
 - An unknown id leaves the panel on its list, with a note naming the id.
+- In a mode with a tutorial list of its own (`modes` in the tutorial's data) any id still starts, listed there or not. A step that needs a panel the mode does not have says so.
 
 #### `movePanel`
 

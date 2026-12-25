@@ -115,14 +115,19 @@ export function resolveQueueBlocks(actionQueue, levels = null) {
   const visitIndex = new Map(); // 'name#instance' -> index into visits
   const indexToBlock = new Map();
 
-  function ensureVisit(name, instance, enteredVia = null) {
+  // `entrances`: every way into the visit, and the queue index it follows.
+  function ensureVisit(name, instance, enteredVia = null, index = -1) {
     const key = blockKeyOf(name, instance);
     const existing = visitIndex.get(key);
-    if (existing !== undefined) return visits[existing];
+    const entrances = enteredVia ? [{ index, region: name, via: enteredVia }] : [];
+    if (existing !== undefined) {
+      visits[existing].entrances.push(...entrances);
+      return visits[existing];
+    }
     // enteredVia is captured only when the block is first created — a given
     // (region, instance) block is entered exactly once. Blocks not reached by
     // a regionMove (the start block) keep null → arrivalKey 'entrance'.
-    const visit = { key, name, instance, actions: [], enteredVia };
+    const visit = { key, name, instance, actions: [], enteredVia, entrances };
     visitIndex.set(key, visits.length);
     visits.push(visit);
     return visit;
@@ -136,11 +141,12 @@ export function resolveQueueBlocks(actionQueue, levels = null) {
     const entryInstance = pathEntry.instanceNumber || 1;
     if (pathEntry.type === 'regionMove') {
       // The move belongs to the SOURCE block we're currently in.
-      const sourceInstance =
-        (current && current.name === pathEntry.sourceRegion)
+      // `sourceInstance`: the visit it leaves, on a move that does not follow that visit's entries (`enteredVia` below).
+      const sourceInstance = pathEntry.sourceInstance
+        ?? ((current && current.name === pathEntry.sourceRegion)
           ? current.instance
-          : 1;
-      const sourceVisit = ensureVisit(pathEntry.sourceRegion, sourceInstance);
+          : 1);
+      const sourceVisit = ensureVisit(pathEntry.sourceRegion, sourceInstance, pathEntry.enteredVia, index - 1);
       sourceVisit.actions.push({ pathEntry, index, instanceNumber: entryInstance });
       indexToBlock.set(index, {
         region: sourceVisit.name,
@@ -154,13 +160,14 @@ export function resolveQueueBlocks(actionQueue, levels = null) {
       ensureVisit(pathEntry.destinationRegion, entryInstance, {
         sourceRegion: pathEntry.sourceRegion,
         exitUsed: pathEntry.exitUsed ?? null,
-      });
+      }, index);
       current = { name: pathEntry.destinationRegion, instance: entryInstance };
     } else {
       // customAction / locationCheck / manual / customQueue — the entry
       // carries its own sourceRegion + instanceNumber (the instance of the
       // region it happens in). Trust them.
-      const visit = ensureVisit(pathEntry.sourceRegion, entryInstance);
+      // `enteredVia`: the move into the visit was taken out of the queue; its first entry keeps how it was entered.
+      const visit = ensureVisit(pathEntry.sourceRegion, entryInstance, pathEntry.enteredVia, index - 1);
       visit.actions.push({ pathEntry, index, instanceNumber: entryInstance });
       indexToBlock.set(index, {
         region: visit.name,
@@ -187,37 +194,126 @@ function resolveLevelBlocks(actionQueue, { groups, keyOf, endsBlock }) {
   const indexToBlock = new Map();
   let current = null;
   const ended = new Set(); // the levels whose last visit an entry of theirs has ended
-  const open = (region, instance, enteredVia = null) => {
+  const open = (region, instance, enteredVia = null, index = -1) => {
     const name = keyOf(region);
     const level = groups.has(name);
-    if (level && current?.name === name && !ended.has(name)) return current;
+    if (level && current?.name === name && !ended.has(name)) return current; // a step inside: no way in
     const n = level ? (enteredVia || ended.has(name) || !count.has(name) ? (count.get(name) ?? 0) + 1 : count.get(name)) : instance;
     const key = blockKeyOf(name, n);
     let visit = byKey.get(key);
     if (!visit) {
-      visit = { key, name, instance: n, actions: [], enteredVia, ...(level ? { anchors: [] } : {}) };
+      visit = { key, name, instance: n, actions: [], enteredVia, entrances: [], ...(level ? { anchors: [] } : {}) };
       byKey.set(key, visit);
       visits.push(visit);
       if (level) count.set(name, n);
       ended.delete(name);
     }
+    if (enteredVia) visit.entrances.push({ index, region, via: enteredVia });
     return visit;
   };
   (actionQueue || []).forEach((pathEntry, index) => {
     const instance = pathEntry.instanceNumber || 1;
     const isMove = pathEntry.type === 'regionMove';
     const here = keyOf(pathEntry.sourceRegion);
-    const visit = !isMove ? open(pathEntry.sourceRegion, instance)
-      : current?.name === here ? current : open(pathEntry.sourceRegion, 1);
+    const { sourceInstance, enteredVia } = pathEntry; // as in resolveQueueBlocks
+    const kept = sourceInstance && visits.findLast((v) => v.anchors?.some((a) => a.region === pathEntry.sourceRegion && a.instance === sourceInstance));
+    if (enteredVia) current = null;
+    const visit = kept || (!isMove ? open(pathEntry.sourceRegion, instance, enteredVia, index - 1)
+      : current?.name === here ? current : open(pathEntry.sourceRegion, sourceInstance ?? 1, enteredVia, index - 1));
+    if (enteredVia) visit.anchors?.push({ region: pathEntry.sourceRegion, instance: sourceInstance ?? instance });
     visit.actions.push({ pathEntry, index, instanceNumber: instance });
     indexToBlock.set(index, { region: visit.name, instance: visit.instance, key: visit.key });
     current = visit;
     if (!isMove && endsBlock(pathEntry)) ended.add(visit.name);
     if (!isMove) return;
-    current = open(pathEntry.destinationRegion, instance, { sourceRegion: pathEntry.sourceRegion, exitUsed: pathEntry.exitUsed ?? null });
+    current = open(pathEntry.destinationRegion, instance, { sourceRegion: pathEntry.sourceRegion, exitUsed: pathEntry.exitUsed ?? null }, index);
     current.anchors?.push({ region: pathEntry.destinationRegion, instance });
   });
   return { visits, indexToBlock };
+}
+
+// -------------------- Which entries fit --------------------
+//
+// Play follows a ROUTE through the queue: a visit's entries, its leaving move, the visit that move leads to. An entry off
+// the route does not fit: the player would have to be elsewhere for it. It stays in the queue and is passed over.
+
+/** The entry of `visit` that leaves it, at or after queue index `from`; null without one. */
+export function leavingMoveOf(visit, isInner = () => false, from = 0) {
+  return visit?.actions.find((a) => a.index >= from && a.pathEntry.type === 'regionMove' && !isInner(a.pathEntry)) ?? null;
+}
+
+/** Where each visit is, and which one each entry leads into: made once per `resolveQueueBlocks` answer. */
+const lookups = new WeakMap();
+function lookupOf(blocks) {
+  let found = lookups.get(blocks);
+  if (!found) {
+    found = { byKey: new Map(), placeOf: new Map(), ledTo: new Map() };
+    blocks.visits.forEach((v, i) => {
+      if (!found.byKey.has(v.key)) found.byKey.set(v.key, v);
+      found.placeOf.set(v, i);
+      for (const e of v.entrances) if (!found.ledTo.has(e.index)) found.ledTo.set(e.index, v);
+    });
+    lookups.set(blocks, found);
+  }
+  return found;
+}
+
+/** The place in `visit.actions`, which are in queue order, of the first one after queue index `index`. */
+function placeAfter(visit, index) {
+  let [low, high] = [0, visit.actions.length];
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (visit.actions[mid].index > index) high = mid; else low = mid + 1;
+  }
+  return low;
+}
+
+/** The visit that queue index `index` belongs to, in `resolveQueueBlocks`' answer. */
+export function visitAt(blocks, index) {
+  return lookupOf(blocks).byKey.get(blocks.indexToBlock.get(index)?.key) ?? null;
+}
+
+/**
+ * The entry played after the one at `index`: the next of its visit; after the move that leaves it, the first of the visit
+ * it leads to. By position, for one visit may be entered twice (the start region's holds the first return to it).
+ * `{next, visit}`: a null `next` is the route's end, in `visit`.
+ */
+export function stepOnRoute(blocks, index, isInner = () => false) {
+  const { placeOf, ledTo } = lookupOf(blocks);
+  let visit = visitAt(blocks, index);
+  const entry = visit?.actions[placeAfter(visit, index) - 1]?.pathEntry;
+  if (entry?.type === 'regionMove' && !isInner(entry)) visit = ledTo.get(index) ?? null;
+  let first = visit?.actions[placeAfter(visit, index)];
+  // Entries of another region with no move before them (an Action Nodes `act` leads there): they follow. Not a move queued
+  // from where an earlier part ends (`sourceInstance`).
+  const after = blocks.visits[placeOf.get(visit) + 1];
+  if (!first && visit && after?.entrances.length === 0 && !after.actions[0]?.pathEntry.sourceInstance) first = after.actions[placeAfter(after, index)];
+  return { next: first?.index ?? null, visit };
+}
+
+/** The queue indices played from `index` on, that one included. */
+export function routeFrom(blocks, index, isInner) {
+  const route = [];
+  for (let i = blocks.indexToBlock.has(index) ? index : null; i !== null; i = stepOnRoute(blocks, i, isInner).next) route.push(i);
+  return route;
+}
+
+/**
+ * The first entry after queue index `after` that begins as the player just came in: in `region`, through the entrance
+ * `arrivalKey`. An unknown entrance (null) matches nothing.
+ * @returns {number|null} the queue index
+ */
+export function nextMatchingEntry({ visits }, { after, region, arrivalKey, warehouse = null }) {
+  if (!arrivalKey) return null;
+  let found = null;
+  for (const v of visits) {
+    for (const e of v.entrances) {
+      if (e.index < after || e.region !== region || !e.via.exitUsed || arrivalKeyOf(e.via, warehouse) !== arrivalKey) continue;
+      const first = v.actions.find((a) => a.index > e.index)?.index;
+      if (first !== undefined && (found === null || first < found)) found = first;
+    }
+  }
+  return found;
 }
 
 export default {

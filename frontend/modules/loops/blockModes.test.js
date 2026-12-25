@@ -543,13 +543,13 @@ describe('M2 — Record lifecycle', () => {
     expect(loopState.getBlockMode('A', 1)).toBe('record');
   });
 
-  it('wrong exit DISCARDS the recording and pauses until reset', () => {
+  it('an exit no later entry fits DISCARDS the recording, and the player plays on by hand', () => {
     parkOnRecordBlock();
     handles.stash = makeStash();
     // Player leaves toward the wrong region.
     loopState._handleManualWake_regionMove({ targetRegion: 'Wrong' });
 
-    expect(loopState._queuePausedUntilReset).toBe(true);
+    expect(loopState._offQueue !== null).toBe(true);
     // Nothing persisted; the stash was drained (discarded), not kept.
     expect(getSavedQueueByTag(hashRulesData(RULES_DATA), 'A', 'rec_sub', 'go', 0)).toBeNull();
     expect(handles.takeCalls).toBe(2); // at the park, and drained here
@@ -721,7 +721,7 @@ describe('M3b — strict action gate (evaluateActionGate)', () => {
     expect(evalGate({ regionName: 'A' })).toMatchObject({ allowed: true, reason: 'substrateNotGated' });
   });
 
-  it('blocked states: empty queue / not started / completed / hard-pause / paused', () => {
+  it('blocked states: empty queue / not started / completed / paused', () => {
     expect(evalGate()).toMatchObject({ allowed: false, reason: 'emptyQueue' });
 
     gs.updatePath('A', 'go', 'Menu');
@@ -731,10 +731,6 @@ describe('M3b — strict action gate (evaluateActionGate)', () => {
     loopState._queueCompleted = true;
     expect(evalGate()).toMatchObject({ allowed: false, reason: 'queueCompleted' });
     loopState._queueCompleted = false;
-
-    loopState._queuePausedUntilReset = true;
-    expect(evalGate()).toMatchObject({ allowed: false, reason: 'hardPause' });
-    loopState._queuePausedUntilReset = false;
 
     loopState.isPaused = true;
     expect(evalGate()).toMatchObject({ allowed: false, reason: 'paused' });
@@ -894,7 +890,7 @@ describe('M3b — loops-owned coarse capture + live-play economy', () => {
     expect(loopState.getBlockMode('A', 1)).toBe('manual');
   });
 
-  it('wrong exit: the departing move is still charged, the capture is discarded, the queue hard-pauses', () => {
+  it('wrong exit: the departing move is still charged, the capture is discarded, the player is off the queue', () => {
     park('record');
     loopState.observeParkedLiveAction({ type: 'explore', regionName: 'A' });
     expect(loopState._liveCaptureBuffer).toHaveLength(1);
@@ -902,7 +898,7 @@ describe('M3b — loops-owned coarse capture + live-play economy', () => {
     const before = gs.getCurrentMana();
     loopState._handleManualWake_regionMove({ targetRegion: 'Wrong', oldRegion: 'A' });
     expect(gs.getCurrentMana()).toBeLessThan(before);
-    expect(loopState._queuePausedUntilReset).toBe(true);
+    expect(loopState._offQueue !== null).toBe(true);
     expect(loopState._liveCaptureBuffer).toEqual([]);
     expect(loopState._recordingBlock).toBeNull();
     expect(loopState.getBlockMode('A', 1)).toBe('record');
@@ -1143,7 +1139,7 @@ describe('M2 — Playback replays a bound recording', () => {
 // resume halves end to end. These pin the whole field set, including the two
 // it cannot reach: `_boundReplayCheckedIndex` (the leg's queue passes through
 // a manual wake on the way back, which clears it for other reasons) and
-// `_queuePausedUntilReset`.
+// `_offQueue`.
 // ---------------------------------------------------------------------------
 
 describe('slice 4b — a substrate-driven loop reset releases the park', () => {
@@ -1232,13 +1228,13 @@ describe('slice 4b — a substrate-driven loop reset releases the park', () => {
     expect(getSavedQueueByTag(hashRulesData(RULES_DATA), 'A', 'rec_sub', 'go', 0)).toBeNull();
   });
 
-  it('the wrong-exit hard pause is lifted — its contract is "until the next loop reset"', () => {
+  it('the player is back on the queue after a new loop', () => {
     park('manual');
     loopState._handleManualWake_regionMove({ targetRegion: 'Elsewhere', oldRegion: 'A' });
-    expect(loopState._queuePausedUntilReset).toBe(true);
+    expect(loopState._offQueue !== null).toBe(true);
 
     foreignLoop();
-    expect(loopState._queuePausedUntilReset).toBe(false);
+    expect(loopState._offQueue !== null).toBe(false);
     expect(loopState.isProcessing).toBe(true);
   });
 
@@ -1376,7 +1372,7 @@ describe('M4 — Record annotations (fine-grained)', () => {
     expect(loopState._annotationTracker).toBeNull();
 
     // The next Record of the same block starts from zero, not from 9.
-    loopState._queuePausedUntilReset = false;
+    loopState._offQueue = null;
     park();
     handles.stash = makeStash({ actions: [] });
     bus.publish('crossSubstrate:itemGranted', { to: 'rec_sub', from: 'host', itemType: 'Food', count: 1 });
@@ -1710,7 +1706,7 @@ describe('M5 — the summary time drain', () => {
     expect(gs.getCurrentMana()).toBe(before - 5);
   });
 
-  it('charges nothing unparked, paused, or hard-paused', () => {
+  it('charges nothing unparked or paused', () => {
     setUp({ regionData: { timeDrainPerSecond: 3 } });
 
     // Never parked at all.
@@ -1725,11 +1721,11 @@ describe('M5 — the summary time drain', () => {
     expect(gs.getCurrentMana()).toBe(paused);
     loopState.isPaused = false;
 
-    loopState._queuePausedUntilReset = true;
+    loopState._offQueue = { region: null, after: 0 };
     const hardPaused = gs.getCurrentMana();
     vi.advanceTimersByTime(4000);
     expect(gs.getCurrentMana()).toBe(hardPaused);
-    loopState._queuePausedUntilReset = false;
+    loopState._offQueue = null;
 
     // ...and it resumes once the queue is live again — proving the zeroes
     // above are a gated drain, not a dead timer.
@@ -2540,7 +2536,7 @@ describe('M5 — summary Record capture', () => {
     expect(saved()).toBeNull();
     expect(loopState._summaryDrainSeconds).toBe(0);
     expect(loopState._summaryCostedActions).toEqual([]);
-    expect(loopState._queuePausedUntilReset).toBe(true);
+    expect(loopState._offQueue !== null).toBe(true);
   });
 
   it('a re-record with a different duration REPLACES the stale one', () => {
@@ -3236,7 +3232,7 @@ describe('M6 — Bot economy: the time drain matrix', () => {
     expect(gs.getCurrentMana()).toBe(before);
   });
 
-  it('paused, hard-paused and stopped bot parks all cost nothing', () => {
+  it('paused and stopped bot parks cost nothing', () => {
     setUp();
     loopState.startTimeDrain();
     tick(loopState);
@@ -3247,19 +3243,13 @@ describe('M6 — Bot economy: the time drain matrix', () => {
     expect(gs.getCurrentMana()).toBe(before);
 
     loopState.isPaused = false;
-    loopState._queuePausedUntilReset = true;
-    before = gs.getCurrentMana();
-    vi.advanceTimersByTime(2000);
-    expect(gs.getCurrentMana()).toBe(before);
-
-    loopState._queuePausedUntilReset = false;
     loopState.isProcessing = false;
     before = gs.getCurrentMana();
     vi.advanceTimersByTime(2000);
     expect(gs.getCurrentMana()).toBe(before);
 
     // Liveness: with the gates cleared the same clock DOES charge, so the
-    // three zeros above are gating, not a dead drain.
+    // two zeros above are gating, not a dead drain.
     loopState.isProcessing = true;
     before = gs.getCurrentMana();
     vi.advanceTimersByTime(1000);
@@ -3284,7 +3274,7 @@ describe('M6 — Bot economy: the time drain matrix', () => {
     expect(loopState.botSolverRegion()).toBe('A');
   });
 
-  it('botSolverRegion closes with the park — paused, hard-paused or stopped', () => {
+  it('botSolverRegion closes with the park — paused or stopped', () => {
     // The gate must shut again the moment the park goes dormant, or a paused
     // queue would leave the substrate free-running.
     setUp();
@@ -3294,13 +3284,10 @@ describe('M6 — Bot economy: the time drain matrix', () => {
     loopState.isPaused = true;
     expect(loopState.botSolverRegion()).toBeNull();
     loopState.isPaused = false;
-    loopState._queuePausedUntilReset = true;
-    expect(loopState.botSolverRegion()).toBeNull();
-    loopState._queuePausedUntilReset = false;
     loopState.isProcessing = false;
     expect(loopState.botSolverRegion()).toBeNull();
 
-    // Liveness: cleared, it reports again — the three nulls are gating, not
+    // Liveness: cleared, it reports again — the two nulls are gating, not
     // a getter that simply stopped answering.
     loopState.isProcessing = true;
     expect(loopState.botSolverRegion()).toBe('A');

@@ -344,12 +344,13 @@ export class LoopBlockBuilder {
     const actionsContainer = document.createElement('div');
     actionsContainer.className = 'region-actions-container';
 
+    const unfitEntries = loopState.unfitEntries();
     actions.forEach(({pathEntry, index}) => {
       // Find corresponding analysis entry
       const analysisEntry = analysisEntries
         ? analysisEntries.find(e => e.index === index || e.pathIndex === pathEntry.pathIndex)
         : null;
-      const actionEl = this.createActionEntry(pathEntry, index, analysisEntry, isManualExpected);
+      const actionEl = this.createActionEntry(pathEntry, index, analysisEntry, isManualExpected, unfitEntries);
       if (actionEl) {
         actionsContainer.appendChild(actionEl);
       }
@@ -457,8 +458,8 @@ export class LoopBlockBuilder {
    *   - Manual   — the queue parks on this block; the substrate panel
    *                activates and the player drives by hand. The block's
    *                queued actions display as the EXPECTED outcome; the
-   *                expected exit resumes past the segment, a wrong exit
-   *                pauses until the next loop reset.
+   *                expected exit resumes past the segment, any other
+   *                exit goes on at the next entry that fits.
    *   - Record   — hand-play that also CAPTURES the visit (M2).
    *   - Playback — the system replays the block's saved content (M2/M4/M5).
    *   - Bot      — a solver plays the block live: the substrate's own bot
@@ -534,7 +535,7 @@ export class LoopBlockBuilder {
       { value: 'manual', text: 'Manual', offered: offers.offersManual,
         title: 'Play this block by hand when the queue reaches it. Its queued '
           + 'actions become the expected outcome; exiting through the expected exit '
-          + 'resumes the queue, any other exit pauses it until the next loop reset.' },
+          + 'resumes the queue, any other exit skips to the next queue entry that fits, if there is one.' },
       { value: 'record', text: 'Record', offered: offers.offersRecord,
         title: 'Play this block by hand AND capture what you do as a reusable '
           + 'recording. Exiting through the expected exit saves the recording '
@@ -548,8 +549,8 @@ export class LoopBlockBuilder {
         title: 'A solver plays this block for you, live: the substrate walks to '
           + 'each queued target itself — on real physics where it has them — and '
           + 'the queue parks until it arrives. Needs no recording, and costs what '
-          + 'playing the block by hand would cost. A wrong exit pauses the queue '
-          + 'until the next loop reset, same as Manual.' },
+          + 'playing the block by hand would cost. A wrong exit skips to the '
+          + 'next queue entry that fits, if there is one, same as Manual.' },
     ];
 
     // M4: Playback is DISABLED until the block has playable content. Its
@@ -1097,7 +1098,7 @@ export class LoopBlockBuilder {
    * @param {Object|null} analysisEntry - Analysis data from shared queueAnalysis
    * @returns {HTMLElement} The action entry element
    */
-  createActionEntry(pathEntry, index, analysisEntry, isManualExpected = false) {
+  createActionEntry(pathEntry, index, analysisEntry, isManualExpected = false, unfitEntries = loopState.unfitEntries()) {
     const actionDiv = document.createElement('div');
     actionDiv.className = 'loop-action-entry';
     actionDiv.dataset.actionIndex = index;
@@ -1106,7 +1107,9 @@ export class LoopBlockBuilder {
     const isCurrentAction = index === (loopState.currentActionIndex || 0) && loopState.isProcessing;
     const isCompleted = pathEntry.completed || false;
     let status = 'pending';
+    const unfit = unfitEntries.get(index) ?? null; // passed over by the queue
     if (isCompleted) status = 'completed';
+    else if (unfit) status = 'unfit';
     else if (isCurrentAction) status = 'active';
 
     actionDiv.classList.add(`state-${status}`);
@@ -1158,15 +1161,17 @@ export class LoopBlockBuilder {
     // status styling, different label + a class hook for styling the
     // whole entry. Resolved per (region, instance) block by the caller.
     if (isManualExpected) actionDiv.classList.add('manual-expected');
-    const statusLabel = status === 'pending' && isManualExpected ? 'expected' : status;
+    const statusLabel = unfit ?? (status === 'pending' && isManualExpected ? 'expected' : status);
 
     // Format cost
-    const costStr = manaCost.toFixed(1);
+    const costStr = unfit ? '–' : `${loopState.isInnerMove(pathEntry) ? '' : '-'}${manaCost.toFixed(1)}`;
 
     // Format remaining
     let remainingStr = '';
     let remainingClass = '';
-    if (manaRemaining !== null) {
+    if (unfit) {
+      remainingStr = '–';
+    } else if (manaRemaining !== null) {
       remainingStr = manaRemaining.toFixed(1);
       remainingClass = manaColorClass(manaRemaining, maxMana);
     }
@@ -1178,7 +1183,7 @@ export class LoopBlockBuilder {
       <span class="loop-action-index">${displayIndex}</span>
       <span class="loop-action-name" title="${actionName}">${actionName}</span>
       <div class="loop-action-right-group">
-        <span class="loop-action-cost">${loopState.isInnerMove(pathEntry) ? '' : '-'}${costStr}</span>
+        <span class="loop-action-cost">${costStr}</span>
         <span class="loop-action-remaining ${remainingClass}">${remainingStr}</span>
         <span class="loop-action-time">${timeStr}</span>
         <span class="loop-action-status status-${status}">${statusLabel}</span>

@@ -13,6 +13,7 @@ export const DEPGRAPH_DEMO = Object.freeze({
     id: 'depgraph-demo',
     title: 'DepGraph: a coding adventure',
     summary: 'Play a dependency graph as an Archipelago game: each task is a location, unlocked when the tasks it depends on are done.',
+    modes: ['depgraph'],
     track: 'games',
     status: 'in-progress',
     firstFailingStep: null,

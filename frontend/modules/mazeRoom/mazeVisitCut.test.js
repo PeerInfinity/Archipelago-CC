@@ -22,6 +22,8 @@ const { sharedGadgetRules } = await import('../nesRom/sharedWorld.testkit.js');
 const { closeRigs, cross, makeRig, plain, withMana } = await import('../nesMaze/loopModeRig.testkit.js');
 const { substrateRegistry } = await import('../shared/procgen/substrateRegistry.js');
 const { initResourceChannelsLibrary } = await import('../resourceChannels/resourceChannelsLibrary.js');
+const { NesMazeView } = await import('../nesMaze/nesMazeView.js');
+const { NesRomRefusal } = await import('../nesMaze/nesMazeRom.js');
 const { step } = await import('./mazeRoomEngine.js');
 
 afterEach(() => { closeRigs(); _testOnly_clearAll(); });
@@ -48,7 +50,7 @@ async function begin(rules, path, { view = 'js', mode = 'record', start = path[0
     await r.run(400);
     const block = (region) => r.ls.blockNameOf(region);
     return Object.assign(r, {
-        missed,
+        missed, feedback: () => (els['#loop-feedback-banner'].style.display === 'block' ? els['#loop-feedback-banner'].textContent : null),
         press: async (keys) => { for (const k of keys.split(' ')) await r.key(k); await r.run(600); },
         reset: async () => { r.p._onResetPlayerClick(); await r.run(300); },
         change: (to) => settingsManager.getSetting.mockImplementation(async (key, fallback) => (/view/i.test(key) ? to : fallback)),
@@ -71,6 +73,7 @@ const RECORDING = (room) => `Recording ${room} — play it by hand`;
 const NOT = (room, why) => `Not recording ${room}: ${why} — play it by hand`;
 const LOST = (room, why) => [`Recording of ${room} not saved: ${why}.`];
 const NES = "the NES view can't record yet", VIEW = 'you changed the view', RESET = 'you pressed Reset';
+const BUILD = 'you pressed Build ROM';
 const LEVEL = [['A', 'B'], ['B', 'Out']];
 const ROOM = [['A', 'B']];
 const LONG = 'E E E E E E E';
@@ -231,6 +234,83 @@ describe('out of the NES view: the reason is of the visit that has just ended', 
         const name = room(r.line());
         await r.press('S S S W W');
         expect([r.gs.getCurrentRegion(), r.mode('A'), r.missed]).toEqual(['Out', 'record', LOST(name, VIEW)]);
+    });
+});
+
+describe('Build ROM pressed in the middle of a visit, and refused: a Reset to where the player came in', () => {
+    async function refused(r) {
+        vi.spyOn(NesMazeView.prototype, '_buildLoaded').mockRejectedValue(new NesRomRefusal('refused', { missing: [{ room: 'D', feature: 'obstacle:x' }] }));
+        await r.p._nesView.buildRom();
+        await r.run(400);
+        r.change('js');
+        expect([r.p._nesView, r.errors]).toEqual([null, []]);
+    }
+    it.each([['by its entrance', ROOM, null, 'A 1,2'], ['by another exit', [['C', 'A'], ['A', 'B']], LONG, null]])('a room entered %s: recorded from there', async (_how, path, way, at) => {
+        const r = await begin(plain, path, { view: 'nes' });
+        if (way) { await r.press(way); await r.run(1000); r.missed.length = 0; }
+        const cameIn = r.where();
+        if (at) expect(cameIn).toBe(at); else expect(cameIn).not.toBe('A 1,2');
+        await r.press('N W');
+        await refused(r);
+        expect([r.where(), r.line()]).toEqual([cameIn, RECORDING('A')]);
+        await r.press(wayTo(r.p, '8,2').split('').join(' '));
+        expect([r.gs.getCurrentRegion(), r.mode('A'), r.missed]).toEqual(['B', 'playback', []]);
+    });
+    it('another part of a level: nothing is kept, and both lines name Build ROM', async () => {
+        const r = await begin(cross, LEVEL, { view: 'nes' });
+        await r.press('S S E E E E');
+        await refused(r);
+        const line = r.line(), name = room(line);
+        expect([r.where().split(' ')[0], line]).toEqual(['B', NOT(name, BUILD)]);
+        await r.press(wayTo(r.p, '5,4').split('').join(' '));
+        expect([r.gs.getCurrentRegion(), r.mode('A'), r.missed]).toEqual(['Out', 'record', LOST(name, BUILD)]);
+    });
+    it('a visit that Reset had ended before keeps that reason', async () => {
+        const r = await begin(cross, LEVEL);
+        await r.press('S S E E E E');
+        await r.reset();
+        r.p._cutVisit(BUILD, { moved: true });
+        expect(r.line()).toBe(NOT(room(r.line()), RESET));
+    });
+});
+
+describe('the lines of a room that was left', () => {
+    /** A second door from A to B, at 4,0. */
+    const twoDoors = () => {
+        const rules = structuredClone(plain), { playable_payload: a } = rules.preset_sidecars['1'].A;
+        a.exits.push({ exit_id: 'A -> B 2', exitName: 'A -> B 2', targetRegion: 'B', x: 4, y: 0 });
+        a.tiles[4] = 0;
+        rules.regions['1'].A.exits.push({ name: 'A -> B 2', connected_region: 'B' });
+        return rules;
+    };
+    it('a cut visit left by another door: not saved, then the queue\'s skip, each word for word', async () => {
+        const r = await begin(twoDoors(), [['C', 'A'], ['A', 'B'], ['B', 'D'], ['D', 'B'], ['B', 'D']]);
+        const wanted = [['C', 'A', 1], ['A', 'B', 1], ['B', 'D', 1], ['D', 'B', 1], ['B', 'A', 2], ['A', 'B', 2, 'A -> B 2'], ['B', 'D', 3]];
+        r.ls.stopProcessing();
+        r.gs.setPath(wanted.map(([from, to, n, exit]) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: exit ?? `${from} -> ${to}`, instanceNumber: n })));
+        r.ls.startProcessing();
+        await r.run(400);
+        await r.press(LONG);
+        await r.press('N');
+        await r.reset();
+        await r.press('E E E N N');
+        expect(r.gs.getCurrentRegion()).toBe('B');
+        expect(r.feedback()).toBe(`${LOST('A', RESET)[0]} The queue skipped to B: you left by another exit.`);
+    });
+    it('a cut visit in a room off the queue: played by hand, and the panel says nothing of a recording', async () => {
+        const r = await begin(plain, [['A', 'C'], ['C', 'A']], { start: 'A' });
+        await r.press(LONG);
+        expect([r.gs.getCurrentRegion(), !!r.ls._offQueue, r.ls.handPlay()]).toEqual(['B', true, 'manual']);
+        await r.press('E E');
+        r.p._cutVisit(RESET, { moved: true });
+        expect([r.p.getPlaybackController().visitCutWhy(), r.ls.handPlay(), /ecording/.test(r.line() ?? '')]).toEqual([RESET, 'manual', false]);
+    });
+    it('cut, started over by Reset, and left by a panel at once: only the panel\'s own reason', async () => {
+        const r = await begin(plain, ROOM);
+        await r.press('N');
+        r.p._cutVisit(VIEW);
+        await r.reset();
+        expect([r.line(), r.p.getPlaybackController().notSavedWhy()]).toEqual([RECORDING('A'), null]);
     });
 });
 

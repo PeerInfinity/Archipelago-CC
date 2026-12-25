@@ -83,7 +83,7 @@ beforeEach(async () => {
     eventBus.registerPublisher('loops:substrateActionCompleted', 'mazeRoom');
     bus.subscribe('loops:substrateActionBegan', (d) => log.push(`handed over ${d.action.sourceRegion}`));
     bus.subscribe('loops:substrateActionCompleted', (d) => log.push(`answered ${d.completed}`));
-    bus.subscribe('loopState:queuePausedUntilReset', (d) => log.push(`paused: ${d.reason}, ${d.actualRegion} for ${d.expectedRegion}`));
+    bus.subscribe('loopState:queueLeftPlan', (d) => log.push(`paused: ${d.reason}, ${d.actualRegion} for ${d.expectedRegion}`));
     gs.setStartRegions(['C']);
     gs.setCurrentRegion('C');
     gs.isLoopModeActive = true;
@@ -153,10 +153,10 @@ describe('a level played by hand is one block', () => {
         expect(ls.livePlayRegion()).toBe('A');
         east(4);
         run(300);
-        expect([done(), ls.livePlayRegion(), ls._queuePausedUntilReset]).toEqual(['1100', 'A2', false]);
+        expect([done(), ls.livePlayRegion(), ls._offQueue !== null]).toEqual(['1100', 'A2', false]);
         east(3);
         run(300);
-        expect([done(), gs.getCurrentRegion(), ls._queuePausedUntilReset]).toEqual(['1110', 'B', false]);
+        expect([done(), gs.getCurrentRegion(), ls._offQueue !== null]).toEqual(['1110', 'B', false]);
     });
 
     it('over the line and back and over again: the same block, no pause', () => {
@@ -164,7 +164,7 @@ describe('a level played by hand is one block', () => {
         intoTheLevel();
         east(4);
         west(2);
-        expect([gs.getCurrentRegion(), ls.livePlayRegion(), ls._queuePausedUntilReset]).toEqual(['A', 'A', false]);
+        expect([gs.getCurrentRegion(), ls.livePlayRegion(), ls._offQueue !== null]).toEqual(['A', 'A', false]);
         east(5);
         run(300);
         expect([done(), gs.getCurrentRegion()]).toEqual(['1110', 'B']);
@@ -176,7 +176,7 @@ describe('a level played by hand is one block', () => {
         intoTheLevel();
         east(7);
         run(300);
-        expect([done(), gs.getCurrentRegion(), ls._queuePausedUntilReset]).toEqual(['110', 'B', false]);
+        expect([done(), gs.getCurrentRegion(), ls._offQueue !== null]).toEqual(['110', 'B', false]);
         expect(ls.getActionQueue().length).toBe(3); // nothing was added for the line
     });
 
@@ -185,7 +185,7 @@ describe('a level played by hand is one block', () => {
         intoTheLevel();
         east(4);
         run(300);
-        expect([done(), gs.getCurrentRegion(), ls.livePlayRegion(), ls.isProcessing, ls._queuePausedUntilReset]).toEqual(['11', 'A2', null, false, false]);
+        expect([done(), gs.getCurrentRegion(), ls.livePlayRegion(), ls.isProcessing, ls._offQueue !== null]).toEqual(['11', 'A2', null, false, false]);
         east(3); // and nobody waits for the way out any more: the gate refuses it
         expect(gs.getCurrentRegion()).toBe('A2');
     });
@@ -200,12 +200,12 @@ describe('a level played by hand is one block', () => {
         expect(log).toContain('check chest@A2');
     });
 
-    it('another way out than planned pauses the queue until the next loop', () => {
+    it('another way out than planned, and no later entry fits: the player plays on by hand', () => {
         queue('manual', ...FULL);
         intoTheLevel();
         keys('ArrowDown', 2);
         run(300);
-        expect([gs.getCurrentRegion(), ls._queuePausedUntilReset]).toEqual(['C', true]);
+        expect([gs.getCurrentRegion(), ls._offQueue !== null]).toEqual(['C', true]);
         expect(log).toContain('paused: manualWrongRegion, C for B');
     });
 
@@ -272,7 +272,7 @@ describe('recorded, played back, and played by the Bot', () => {
         log.length = 0;
         east(7);
         run(9000);
-        expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '1110', false]);
+        expect([gs.getCurrentRegion(), done(), ls._offQueue !== null]).toEqual(['B', '1110', false]);
         expect(log).toContain('walk A>A2');
         expect(log.filter((l) => /refused|paused/.test(l))).toEqual([]);
     });
@@ -294,7 +294,7 @@ describe('recorded, played back, and played by the Bot', () => {
         east(7);
         run(9000);
         // the queue is through at the line; the recording is played whole
-        expect([done(), ls.isProcessing, ls.livePlayRegion(), ls._queuePausedUntilReset, gs.getCurrentRegion()]).toEqual(['11', false, null, false, 'B']);
+        expect([done(), ls.isProcessing, ls.livePlayRegion(), ls._offQueue !== null, gs.getCurrentRegion()]).toEqual(['11', false, null, false, 'B']);
     });
 
     it('a queue that ends with the step over the line: the Bot plays it to its end', () => {
@@ -326,7 +326,7 @@ describe('recorded, played back, and played by the Bot', () => {
         queue('bot', ...hops);
         intoTheLevel();
         run(9000);
-        expect([gs.getCurrentRegion(), done().slice(0, hops.length).includes('0'), ls._queuePausedUntilReset]).toEqual(['B', false, false]);
+        expect([gs.getCurrentRegion(), done().slice(0, hops.length).includes('0'), ls._offQueue !== null]).toEqual(['B', false, false]);
     });
 });
 
@@ -388,11 +388,11 @@ describe('a queue that ends with the step over the line, on Record', () => {
         expect([at(), p._loopsReplay !== null]).toEqual(['A 3,1', true]); // under way
         gs.updatePath('B', 'to B', 'A2');
         run(9000);
-        expect([at(), done(), ls.livePlayRegion(), ls._queuePausedUntilReset]).toEqual(['A2 4,1', '110', 'A2', false]);
+        expect([at(), done(), ls.livePlayRegion(), ls._offQueue !== null]).toEqual(['A2 4,1', '110', 'A2', false]);
         expect(ls.stoppedPlayback()).toMatchObject({ region: 'L', instance: 1 });
         east(1);
         run(500);
-        expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '111', false]);
+        expect([gs.getCurrentRegion(), done(), ls._offQueue !== null]).toEqual(['B', '111', false]);
     });
 
     it('the visit is saved once, up to that step, with no way out, and the block goes to Playback', () => {
@@ -408,7 +408,7 @@ describe('a queue that ends with the step over the line, on Record', () => {
             record([LINE]);
             instant(on);
             again('playback', LINE);
-            expect([at(), done(), ls.isProcessing, ls.livePlayRegion(), ls._queuePausedUntilReset, ls.stoppedPlayback()]).toEqual(['A2 5,2', '11', false, null, false, null]);
+            expect([at(), done(), ls.isProcessing, ls.livePlayRegion(), ls._offQueue !== null, ls.stoppedPlayback()]).toEqual(['A2 5,2', '11', false, null, false, null]);
             expect(log).toEqual(['click C>A', 'walk A>A2']);
         });
 
@@ -420,7 +420,7 @@ describe('a queue that ends with the step over the line, on Record', () => {
             expect(ls.stoppedPlayback()).toMatchObject({ region: 'L', instance: 1 }); // what the Loops panel's line is read from
             east(3);
             run(500);
-            expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '1110', false]);
+            expect([gs.getCurrentRegion(), done(), ls._offQueue !== null]).toEqual(['B', '1110', false]);
             expect(saved()).toEqual(['auto: to A→?: E3, over E']);
         });
 
@@ -431,7 +431,7 @@ describe('a queue that ends with the step over the line, on Record', () => {
             expect(saves).toHaveBeenCalledTimes(1);
             instant(on);
             again('playback', ...hops);
-            expect([at(), done(), ls._queuePausedUntilReset]).toEqual(['A2 5,2', '1111', false]);
+            expect([at(), done(), ls._offQueue !== null]).toEqual(['A2 5,2', '1111', false]);
         });
 
         it('a complete recording with a queue that ends at the line is played to its end', () => {
@@ -439,7 +439,7 @@ describe('a queue that ends with the step over the line, on Record', () => {
             expect(saved()).toEqual(['auto: to A→E: E3, over E, E3']);
             instant(on);
             again('playback', LINE);
-            expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset]).toEqual(['B', '11', false]);
+            expect([gs.getCurrentRegion(), done(), ls._offQueue !== null]).toEqual(['B', '11', false]);
         });
 
         it('its last step leads onto an exit, and the queue ends with a check behind the line: the rest by hand', () => {
@@ -449,12 +449,12 @@ describe('a queue that ends with the step over the line, on Record', () => {
             record([LINE], () => { keys('ArrowUp', 1); east(4); });
             instant(on);
             again('playback', LINE, 'check');
-            expect([at(), done(), ls.livePlayRegion(), ls._queuePausedUntilReset]).toEqual(['A2 4,1', '110', 'A2', false]);
+            expect([at(), done(), ls.livePlayRegion(), ls._offQueue !== null]).toEqual(['A2 4,1', '110', 'A2', false]);
             expect(ls.stoppedPlayback()).toMatchObject({ region: 'L', instance: 1 });
             keys('ArrowDown', 1);
             east(2);
             run(500);
-            expect([made.has('chest'), done(), ls._queuePausedUntilReset]).toEqual([true, '111', false]);
+            expect([made.has('chest'), done(), ls._offQueue !== null]).toEqual([true, '111', false]);
         });
 
         for (const [who, last] of Object.entries({
@@ -505,17 +505,17 @@ describe('a queue that ends with the step over the line, on Record', () => {
             instant(on);
             for (let i = 0; i < 2; i++) {
                 again('playback', LINE); // the queue ends at the line: the player stands where the recording left them
-                expect([at(), done(), ls.isProcessing, ls.livePlayRegion(), ls._queuePausedUntilReset, ls.stoppedPlayback()])
+                expect([at(), done(), ls.isProcessing, ls.livePlayRegion(), ls._offQueue !== null, ls.stoppedPlayback()])
                     .toEqual(['A2 4,1', '11', false, null, false, null]);
                 expect(log).toEqual(['click C>A', 'walk A>A2']);
                 again('playback', ...FULL); // the queue goes on by that very exit: the player takes it by hand
-                expect([at(), done(), ls.livePlayRegion(), ls._queuePausedUntilReset]).toEqual(['A2 4,1', '1100', 'A2', false]);
+                expect([at(), done(), ls.livePlayRegion(), ls._offQueue !== null]).toEqual(['A2 4,1', '1100', 'A2', false]);
                 expect(ls.stoppedPlayback()).toMatchObject({ region: 'L', instance: 1 });
                 expect(log).toEqual(['click C>A', 'walk A>A2']);
                 log.length = 0;
                 east(1);
                 run(500);
-                expect([gs.getCurrentRegion(), done(), ls._queuePausedUntilReset, log]).toEqual(['B', '1110', false, ['click A2>B']]);
+                expect([gs.getCurrentRegion(), done(), ls._offQueue !== null, log]).toEqual(['B', '1110', false, ['click A2>B']]);
             }
         });
     });
