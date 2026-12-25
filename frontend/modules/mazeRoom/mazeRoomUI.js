@@ -9,7 +9,6 @@ import {
     createState,
     getItem,
     detectStepEvents,
-    extractPathsAndObstacles,
     isExit,
     armedTraps,
     sharedWorldCrossing,
@@ -21,6 +20,7 @@ import {
     DEFAULT_ITEMS, DEFAULT_OBSTACLES, isObstacleCleared,
 } from '../shared/procgen/library.js';
 import { compileRegion } from '../shared/procgen/pathsAndObstaclesCompiler.js';
+import { keptExtraction } from './mazeKeptSearch.js';
 import stateManagerProxySingleton from '../stateManager/stateManagerProxySingleton.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
@@ -4345,7 +4345,7 @@ export class MazeRoomUI {
     }
 
     _computeRulesReadout() {
-        const extracted = extractPathsAndObstacles(this.world);
+        const extracted = keptExtraction(this.world);
         const compiled = compileRegion(extracted, {
             obstacleLib: this.world.obstacleLib ?? DEFAULT_OBSTACLES,
         });
