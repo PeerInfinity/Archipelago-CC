@@ -276,6 +276,50 @@ describe('the queue is changed', () => {
     expect([at(), ls.livePlayRegion()]).toEqual([['Menu', 1, false], 'Menu']);
   });
 
+  it('an entry added after a move was taken out, and then the move into its room too: no loop begins with it', () => {
+    plain.add('A').add('D');
+    queue('A', 'B', 'C');
+    drop(1);
+    queue('D'); // from A, where the fitting part ends
+    drop(0); // Menu > A
+    drop(0); // B > C, which stood between them
+    expect(ls.getActionQueue().map((e) => [e.sourceRegion, e.destinationRegion])).toEqual([['A', 'D']]);
+    expect([ls.queueRoute(), [...ls.unfitEntries().keys()]]).toEqual([[], [0]]);
+    start();
+    expect(at()).toEqual(['Menu', 0, true]);
+  });
+
+  it('random edits: each entry on the route starts in the room the one before it leads to', () => {
+    let seed = 1;
+    const below = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    const rooms = ['Menu', 'A', 'B', 'C', 'D'];
+    let [joined, unfit] = [0, 0];
+    for (let round = 0; round < 300; round += 1) {
+      wire();
+      const done = [];
+      for (let edit = 0; edit < 14; edit += 1) {
+        const q = ls.getActionQueue();
+        const moves = q.flatMap((e, i) => (e.type === 'regionMove' ? [i] : []));
+        const what = edit < 5 ? below(4) : below(8);
+        if (what === 0) queue(`c${round}-${edit}!`);
+        else if (what < 4) { const to = rooms.filter((r) => r !== gs.getLastRegionInPath()); queue(to[below(to.length)]); }
+        else if (moves.length > 0) drop(moves[below(moves.length)]);
+        const now = ls.getActionQueue();
+        done.push(now.map((e) => (e.type === 'regionMove' ? `${e.sourceRegion}>${e.destinationRegion}` : e.locationName)).join(' '));
+        const route = ls.queueRoute();
+        let room = 'Menu';
+        for (const i of route) {
+          expect([now[i].sourceRegion, i], done.join('\n')).toEqual([room, i]);
+          if (now[i].type === 'regionMove') room = now[i].destinationRegion;
+        }
+        expect([...ls.unfitEntries().keys()], done.join('\n')).toEqual(now.map((_, i) => i).filter((i) => !route.includes(i)));
+        joined += route.length;
+        unfit += now.length - route.length;
+      }
+    }
+    expect([joined > 5000, unfit > 5000], `${joined} on the route, ${unfit} off it`).toEqual([true, true]);
+  });
+
   it('the first move taken out: manual from the start, picked up through its door', () => {
     queue('A', 'B');
     drop(0);
