@@ -3275,9 +3275,10 @@ export class MazeRoomUI {
             let guard = this._mazeQueue.length + 1;
             while (this._loopsReplay === replay && !this._mazeQueue.isExhausted() && guard-- > 0) {
                 const index = this._mazeQueue.cursor;
+                const was = this._inInstant; // the step out of the room can start the next Instant recording
                 this._inInstant = true;
                 let out;
-                try { out = this._mazeQueue.stepOne(this._runEntry); } finally { this._inInstant = false; }
+                try { out = this._mazeQueue.stepOne(this._runEntry); } finally { this._inInstant = was; }
                 // R2: same rule as the ticked driver — the first refused entry stops the drain
                 if (out?.state === ActionState.FAILED && this._loopsReplay === replay) this._abortReplay(index, out);
             }
