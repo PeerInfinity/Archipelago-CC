@@ -1,0 +1,144 @@
+/**
+ * In-app: the Playback Bot in Loop mode goes and breaks what blocks its way (⚖ the maintainer 2026-12-25, f933efc2).
+ *
+ *   bot-loop-breaks-obstacle-maze — the committed Seedling playthrough maze, in the Maze panel's JS view.
+ *   bot-loop-breaks-obstacle-seedling — the committed Seedling playthrough, the game itself (its JS runtime).
+ *
+ * Each row gives the player every location the bot could go to until the way to the next one is closed by an obstacle (no
+ * name typed here), then lets the bot play: one loop breaks the obstacle and ends on the game's own word for it, the next
+ * loop, a new run of the game, goes for the location, and the obstacle is still broken there: the location is checked.
+ *
+ * Each row loads its own world, sets the view, the discovery mode, the mana and the bot itself, and puts back what it changed.
+ */
+import { registerTest } from '../testRegistry.js';
+import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import { getGameStateSingleton } from '../../gameState/singleton.js';
+import { getPanelInstance } from '../../mazeRoom/index.js';
+import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { getActivePanelInstance } from '../../flashPanel/index.js';
+import { getActivePanel } from '../../playbackBot/index.js';
+import { planNextLoop } from '../../playbackBot/loopDriver.js';
+import { gameStatePlaceNames } from '../../procgenCore/eventRoute.js';
+import { buildContext } from '../../tutorials/tutorialContext.js';
+
+const POOL = 1e6; // no loop here runs out of it
+const RUNTIME_KEY = 'moduleSettings.flashPanel.runtime';
+const VIEWS = {
+    maze: {
+        preset: './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', panelId: 'mazeRoomPanel', setting: [MAZE_VIEW_SETTING, 'js'],
+        before: () => null,
+        up: (region) => getPanelInstance()?.currentRegionId === region && !!getPanelInstance().state,
+    },
+    seedling: {
+        preset: './presets/seedling_playthrough/AP_1/AP_1_rules.json', panelId: 'flashPanel', setting: [RUNTIME_KEY, 'js'],
+        before: () => getActivePanelInstance()?.adapter ?? null,
+        up: (region, stale) => {
+            const p = getActivePanelInstance();
+            return !!p?.adapter && p.adapter !== stale && p._initRuntime === 'js' && !!p.seedlingPlaybackSurface?.()?.atlas;
+        },
+    },
+};
+
+async function breaksTheObstacle(tc, viewName) {
+    const V = VIEWS[viewName];
+    const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
+    const loops = (fn) => centralRegistry.getPublicFunction('loops', fn)?.();
+    const snapshot = () => tc.stateManager.getLatestStateSnapshot();
+    const isChecked = (name) => snapshot().checkedLocations.includes(name);
+    const until = async (what, cond, ms) => {
+        const ok = await tc.pollForCondition(cond, what, ms, 50);
+        tc.reportCondition(what, !!ok);
+        return !!ok;
+    };
+    const loopMode = (on) => {
+        if (gs.isLoopModeActive !== on) tc.eventBus.publish('loops:setLoopMode', { action: on ? 'enable' : 'disable', activatePanel: false }, 'tests');
+        return until(`Loop mode ${on ? 'on' : 'off'}`, () => gs.isLoopModeActive === on, 30000);
+    };
+    let bot = null, was = null;
+    try {
+        await ctx.setSetting(...V.setting);
+        if (viewName === 'seedling') await ctx.setSetting('moduleSettings.flashPanel.seedlingSolverWalk', true);
+        if (!await loopMode(false)) return tc.getOverallResult();
+        // Loops ends its rules cycle late: until its last step, `resetForNewRules`, its auto-exit can still turn Loop mode off.
+        let settled = false;
+        const onReset = (d) => { if (d?.paused === true) settled = true; };
+        const stale = V.before();
+        const rules = await (await fetch(V.preset, { cache: 'no-store' })).json();
+        tc.eventBus.subscribe('loopState:loopReset', onReset, 'tests');
+        try {
+            const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
+            tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: V.preset });
+            await loaded;
+            if (!await until('Loops is through with the new rules', () => settled && loops('getCostDataManager')?.isLoaded?.() === false, 15000)) return tc.getOverallResult();
+        } finally {
+            tc.eventBus.unsubscribe('loopState:loopReset', onReset, 'tests');
+        }
+        await tc.stateManager.pingWorker('after-rules-load', 5000);
+        tc.eventBus.publish('ui:activatePanel', { panelId: V.panelId });
+        if (!await until('the view is up', () => V.up(gs.getCurrentRegion(), stale), 60000)) return tc.getOverallResult();
+        if (!await loopMode(true) || !await until('the costs are there', () => loops('getCostDataManager')?.isLoaded?.() === true, 30000)) return tc.getOverallResult();
+        await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
+
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+        bot = await tc.pollForValue(() => getActivePanel()?.getBot?.() ?? null, 'the Playback Bot', 5000, 50);
+        if (!bot) { tc.reportCondition('the Playback Bot is there', false); return tc.getOverallResult(); }
+        was = { source: bot.getTargetSource(), strategy: bot.getManaStrategy() };
+        bot.reset();
+        bot.setTargetSource('sphere');
+        const runner = bot.getLoopRunner();
+        if (!await until('the bot has its queue', () => { bot._ensureQueueBuilt(); return bot._queue.length > 0; }, 10000)) return tc.getOverallResult();
+        gs.maxMana = gs.currentMana = POOL;
+
+        // Every location the bot has a way to is given, until it has none to the next.
+        const plan = () => planNextLoop({ ...runner._view(), eventBefore: undefined, openingEvent: undefined });
+        let given = 0;
+        for (let p = plan(); p.kind === 'check'; p = plan(), given += 1) {
+            await tc.stateManager.checkLocation(p.location, true, true);
+            await tc.stateManager.pingWorker('given', 5000);
+        }
+        const blocked = runner._view().target;
+        const closed = plan();
+        tc.log(`${given} locations given; next ${blocked?.locationName}: ${closed.reason}`);
+        tc.assertEqual('⛓ premise: the next location has no way to it', 'unreachable', closed.kind);
+        const places = gameStatePlaceNames(rules.regions['1']);
+
+        await bot.play();
+        const broken = [];
+        let last = null;
+        const watched = await tc.pollForCondition(() => {
+            const p = runner.getLastPlan();
+            if (p !== last) { last = p; tc.log(`loop ${runner.getLoopCount()}: ${bot.getStatus()}`); if (p?.event) broken.push(p); }
+            return isChecked(blocked.locationName) || !runner.isActive();
+        }, 'the bot breaks its way to the location', 240000, 20);
+        tc.log(`at the end: ${bot.getStatus()}; in ${gs.getCurrentRegion()}`);
+        tc.reportCondition('a loop went and broke an obstacle', broken.length > 0);
+        tc.reportCondition('only events\' own places', broken.every((p) => places.has(p.event)));
+        tc.reportCondition('it said so, and named no destination', broken.every((p) => /^breaking \S+@\d+,\d+ first \(\S+\) — the route needs it$/.test(p.reason)));
+        tc.assertEqual('each was broken by one loop, and is broken still after the later loops began', broken.map((p) => p.event).join(', '),
+            [...new Set(broken.map((p) => p.event))].filter(isChecked).join(', '));
+        tc.reportCondition(`${blocked.locationName} is checked`, !!watched && isChecked(blocked.locationName));
+    } catch (error) {
+        tc.reportCondition(`error-free: ${error.message}`, false);
+    } finally {
+        bot?.stop();
+        if (was) { bot.setTargetSource(was.source); bot.setManaStrategy(was.strategy); }
+        loops('getLoopState')?.clearQueue();
+        await loopMode(false);
+        await ctx.restoreSettings();
+        ctx.dispose();
+    }
+    return tc.getOverallResult();
+}
+
+for (const [id, name, view, category] of [
+    ['bot-loop-breaks-obstacle-maze', 'Playback Bot, Loop mode: breaks the obstacle in its way (maze)', 'maze', 'Playback Bot'],
+    ['bot-loop-breaks-obstacle-seedling', 'Playback Bot, Loop mode: breaks the obstacle in its way (Seedling)', 'seedling', 'Seedling JS solver'],
+]) {
+    registerTest({
+        id, name, category,
+        description: 'The committed Seedling playthrough in Loop mode, given every location up to the first that an obstacle closes the way to: '
+            + 'one loop of the bot breaks the obstacle, and the next, a new run of the game, reaches the location through it.',
+        testFunction: (tc) => breaksTheObstacle(tc, view),
+        enabled: false,
+    });
+}

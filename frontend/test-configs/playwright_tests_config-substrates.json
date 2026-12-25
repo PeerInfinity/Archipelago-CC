@@ -1056,6 +1056,12 @@
             "_comment": "seedling-maze-mana1: the committed Seedling playthrough maze, no stored prices: key presses free with Loop mode off; with it on two Bot blocks' walks through the first two levels and key presses in the third are paid, the level's price over the room's longestShortestPath; off again, free again. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
         },
         {
+            "id": "bot-loop-breaks-obstacle-maze",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-loop-events: the committed Seedling playthrough maze in Loop mode, every location given up to the first an obstacle closes the way to: one loop of the bot breaks it, the next checks the location. Loads its own rules, sets its own settings. JS view."
+        },
+        {
             "id": "maze-bot-moved-by-panel",
             "enabled": true,
             "category": "Maze crossing gate",
@@ -1528,6 +1534,12 @@
             "enabled": true,
             "category": "Seedling JS solver",
             "_comment": "Seedling solver-walk S4. Runtime js + the solver mode ON on seedling_atlas: the sword granted through the AP item path (removed after), the page handle teleports to seedling_playthrough's level_30__r2c10 arrival; the bot walks to out_pit_3_34 (a PIT tile, no teleporter — the page used to refuse it) — the solver's reach-pit BREAKS the rock on the pit and falls to level 31; the walk completes on the fall, no pendingExit (the game writes none for a fall), 0 HALT."
+        },
+        {
+            "id": "bot-loop-breaks-obstacle-seedling",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "bot-loop-events: the same on the committed Seedling playthrough, the game itself (runtime js). Loads its own rules, sets its own settings."
         },
         {
             "id": "seedling-js-runtime-solver-opens-chest",
