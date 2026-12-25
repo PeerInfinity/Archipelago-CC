@@ -22,7 +22,7 @@ const callsRegister = (text) => text.split('\n')
 /**
  * Non-test .js files under frontend/modules that call `register(`. Excluded:
  * the shared submodule's registry itself, and `tests/` — the in-app test
- * cases register throwaway entries (`flash_demo2`) on the live page.
+ * cases register throwaway entries (`flash_demo2`) on the live page. A test kit (`*.testkit.js`) registers entries for its own rows.
  */
 function registeringFiles() {
     const out = [];
@@ -31,7 +31,7 @@ function registeringFiles() {
             const p = join(dir, name);
             if (statSync(p).isDirectory()) {
                 if (!['node_modules', 'wasm', 'generated'].includes(name) && p !== join(MODULES, 'tests')) walk(p);
-            } else if (name.endsWith('.js') && !name.includes('.test.') && !name.includes('.slow.')
+            } else if (name.endsWith('.js') && !name.includes('.test.') && !name.includes('.slow.') && !name.includes('.testkit.')
                 && callsRegister(readFileSync(p, 'latin1'))) {
                 out.push(relative(MODULES, p).split('\\').join('/'));
             }

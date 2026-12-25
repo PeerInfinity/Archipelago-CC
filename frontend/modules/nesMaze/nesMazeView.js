@@ -75,8 +75,10 @@ export class NesMazeView {
      * Player puts them; null, or a place in another region: their region's own entrance. Read in loop mode only.
      * @param {{ getDispatcher: () => object|null, getPlace?: () => ({ region: string, x: number, y: number }|null),
      *   getResetPlace?: () => ({ region: string, x: number, y: number }|null), ownKeys?: boolean,
-     *   onCollected?: (name: string) => void, onBuilt?: () => void, isWalked?: () => boolean }} opts   S21: an obstacle's event was collected; a build ended;
-     *   somebody walks for the player now, so Build ROM is off (`showBuildButton` after a change)
+     *   onCollected?: (name: string) => void, onBuilt?: () => void, isWalked?: () => boolean,
+     *   payStep?: (step: object) => { newLoop: boolean, fromLoop: boolean, lost?: boolean }, mayCross?: (move: object) => boolean }} opts   S21: an obstacle's event was collected; a build ended;
+     *   somebody walks for the player now, so Build ROM is off (`showBuildButton` after a change). S24: `payStep`, `mayCross`: the
+     *   session's (`nesMazeSession.js`), answered by the host
      */
     constructor(opts = {}) {
         if (typeof opts.getDispatcher !== 'function') throw new Error('NesMazeView: needs getDispatcher()');
@@ -87,6 +89,8 @@ export class NesMazeView {
         this.onCollected = opts.onCollected ?? null;
         this.onBuilt = opts.onBuilt ?? null;
         this.isWalked = opts.isWalked ?? (() => false);
+        this.payStep = opts.payStep ?? null;
+        this.mayCross = opts.mayCross ?? null;
         this.lastRefusal = null;
         this.session = null;
         this.rom = null; // { bytes, built, fileName }
@@ -213,9 +217,11 @@ export class NesMazeView {
                 return true;
             },
             remembered: (place) => mazeObstacleMemory.has(place),
-            checkLocation: ({ locationName, regionName }) => {
+            payStep: (step) => this.payStep?.(step),
+            mayCross: (move) => this.mayCross?.(move) ?? true,
+            checkLocation: ({ locationName, regionName }, { fromLoop = false } = {}) => {
                 if ((askWalk(this, 'check', { locationName, regionName }) ?? false) !== false) return;
-                dispatcher?.publish?.('system:locationCheck', { locationName, regionName }, { initialTarget: 'bottom' });
+                dispatcher?.publish?.('system:locationCheck', { locationName, regionName, ...(fromLoop ? { fromLoop: true } : {}) }, { initialTarget: 'bottom' });
             },
             // S12 (⚖ the maintainer 2026-12-16 691fd225): the loop-mode gate, asked before an exit's move with the move's own
             // data, as the maze panel asks it (mazeRoomUI `_exitGate`); without the exit's name it would always say yes. No

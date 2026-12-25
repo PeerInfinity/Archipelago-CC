@@ -106,12 +106,12 @@ const AP3 = './presets/procgen_maze/AP_3/AP_3_rules.json';
 const AP1 = './presets/procgen_maze/AP_1/AP_1_rules.json';
 const META_TRIAL = './presets/meta_trial/AP_1/AP_1_rules.json';
 const SEEDLING_ATLAS = './presets/seedling_atlas_maze/AP_1/AP_1_rules.json';
-const SEEDLING_WORLD = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
+export const SEEDLING_WORLD = './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json';
 const TAPE = './modules/nesRom/tapes/procgen_maze__AP_3.sphere.tape.json';
 const PLAYING = 3;
 
 /** Run `body(view)` with the view setting at `view`, restoring 'js' (and the panel's view) after. */
-async function withView(tc, view, body) {
+export async function withView(tc, view, body) {
     let previous = 'js';
     try { previous = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'js'); } catch { /* keep js */ }
     try {
@@ -124,7 +124,7 @@ async function withView(tc, view, body) {
 }
 
 /** Load a preset fresh through the production path (so the catch-up raw JSON is this document) and open the Maze panel. */
-async function loadFresh(tc, path, source) {
+export async function loadFresh(tc, path, source) {
     const doc = typeof path === 'string' ? await (await fetch(path, { cache: 'no-store' })).json() : path; // a world made in memory
     const { getGameStateSingleton } = await import('../../gameState/singleton.js');
     const gs = getGameStateSingleton();
@@ -138,7 +138,7 @@ async function loadFresh(tc, path, source) {
 }
 
 /** The Maze panel once its NES view has a session for `game` (built at the region load). */
-async function nesViewFor(tc, game) {
+export async function nesViewFor(tc, game) {
     return tc.pollForValue(() => {
         const p = getPanelInstance();
         const v = p?._nesView;
@@ -146,8 +146,8 @@ async function nesViewFor(tc, game) {
     }, `the Maze panel shows the NES view of ${game}`, 30000, 100);
 }
 
-const snapshotOf = (tc) => tc.stateManager.getLatestStateSnapshot?.() ?? null;
-const checkedSet = (snap) => new Set(snap?.checkedLocations instanceof Set ? snap.checkedLocations : (snap?.checkedLocations ?? []));
+export const snapshotOf = (tc) => tc.stateManager.getLatestStateSnapshot?.() ?? null;
+export const checkedSet = (snap) => new Set(snap?.checkedLocations instanceof Set ? snap.checkedLocations : (snap?.checkedLocations ?? []));
 const apLocations = (rules) => Object.values(rules.regions['1']).flatMap((r) => r.locations ?? []).map((l) => l.name);
 
 async function ap3TapeVictory(tc) {
@@ -283,7 +283,7 @@ async function restoreJsSaved() {
 }
 
 /** Run `body` with the folds of `ids` at their defaults, putting the user's folds back after. */
-async function withDefaultFolds(panel, ids, body) {
+export async function withDefaultFolds(panel, ids, body) {
     const had = { c: ids.filter((id) => panel.collapsedSections.has(id)), e: ids.filter((id) => panel.expandedSections.has(id)) };
     for (const id of ids) { panel.collapsedSections.delete(id); panel.expandedSections.delete(id); }
     panel.render();
@@ -541,7 +541,7 @@ function openedWorld() {
 }
 
 /** Where the view in front of the player has them: the JS panel's state, or what the ROM reports. */
-function placeIn(panel) {
+export function placeIn(panel) {
     const data = panel?._nesView?.rootElement?.dataset;
     if (data) return data.romReady === String(PLAYING) && data.romState === String(PLAYING) ? `${data.x},${data.y}` : null;
     const p = panel?.state?.player_pos;
@@ -549,7 +549,7 @@ function placeIn(panel) {
 }
 
 /** The ROM reads the pad once a frame: let it see the key up, or the next press of it is the same press held down. */
-async function padReleased(tc, panel) {
+export async function padReleased(tc, panel) {
     const session = panel._nesView?.session;
     if (!session) return;
     const frame = session.frames;
@@ -562,7 +562,7 @@ async function padReleased(tc, panel) {
  * earlier (as in any room load, it reads no pad meanwhile), and data-rom-state stays PLAYING: only its count of finished
  * commands tells. The JS view loads at once.
  */
-function romLoadsRoom(tc, panel, what) {
+export function romLoadsRoom(tc, panel, what) {
     if (!panel._nesView) return async () => true;
     const commands = () => {
         const num = (v) => (typeof v === 'string' ? parseInt(v, 16) : v), { release, session } = panel._nesView;
@@ -624,7 +624,7 @@ async function enterOpenedWorld(tc, view, source) {
 }
 
 /** Make the presses; false (reported) at the first that does not land. */
-async function walkKeys(tc, view, what, presses) {
+export async function walkKeys(tc, view, what, presses) {
     for (const [key, to] of presses) {
         if (!await pressTo(tc, key, to)) {
             tc.reportCondition(`${view}: ${what}: ${key} lands on ${to} (the player is at ${placeIn(getPanelInstance())} in ${getPanelInstance()?.currentRegionId ?? 'no region'})`, false);

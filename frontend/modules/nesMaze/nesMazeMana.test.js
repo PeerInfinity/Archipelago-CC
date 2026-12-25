@@ -1,17 +1,7 @@
 /**
- * nes-maze-rom S21: no Bot block of the Loops queue comes up in the NES view today. Loops gives a room's block to the maze panel's
- * walk only in a world with mana (`_regionSupportsDelegation`), and the ROM builder refuses such a world.
- *
- * A world whose steps cost mana in Loop mode only (`loopModeMana`) is built, and its steps are free in the NES view: there the maze
- * panel's controller says that steps cost nothing (`stepsCostHere`), so Loops gives no block to the walk. In the JS view it does.
- * What happens to a walk under way when the ROM takes the room: `mazeRoom/mazeStepsPaid.test.js`.
- *
- * ⚠ When the builder takes a world with mana, the first row goes red. Then this has to be built before it lands:
- *  - the words for a console that stops answering, or never started, under a Bot block. The maze panel answers such a block with a
- *    plain `completed: false`, so the queue stops with no banner. With a `reason` Loops shows one (`loops:actionRefused`);
- *  - how the Playback Bot's loop run hears of it. `loopState:botWalkFailed` goes out only beside a `reason`; with `retry: false`
- *    beside it the bot stops, without it the bot would try again loop after loop (`playbackBot/loopModeRunner.js`).
- * The words go to the maintainer first.
+ * nes-maze-rom S24: a world whose steps cost mana is built as a ROM, and Loops gives its Bot blocks to the maze panel's walk in both
+ * views: with `manaEnabled` always, with `loopModeMana` (mana in Loop mode only) while there is a maze panel. Mana pickups
+ * (`manaTiles`) stay refused by name. What the steps cost is in `nesMazeSteps.test.js` and `nesMazeLoopMode.test.js`.
  */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -62,31 +52,48 @@ function delegated(rules) {
 }
 
 describe('a Bot block and the NES view', () => {
-    it.each(ROOMS)('mana in %s: Loops gives its block to the walk, and the ROM builder refuses the world', (room) => {
-        expect([delegated(world(room)), builds(world(room))]).toEqual([[room], false]);
+    it.each(ROOMS)('mana in %s: Loops gives its block to the walk, and the world is built', (room) => {
+        expect([delegated(world(room)), builds(world(room))]).toEqual([[room], true]);
+    });
+
+    it.each(ROOMS)('mana pickups in %s: refused by name', (room) => {
+        const rules = world(room);
+        rules.preset_sidecars['1'][room].playable_payload.manaTiles = [{ x: 2, y: 2, amount: 5 }];
+        expect(() => checkNesBuildable(rules, '1', layout)).toThrow(`room ${room} uses mana (payload key "manaTiles")`);
+        expect(builds(rules)).toBe(false);
+    });
+
+    it('a room with moving hazards is refused by name: no step on a ROM moves any', () => {
+        const rules = world(null);
+        rules.preset_sidecars['1'][ROOMS[0]].playable_payload.hazards = [{ id: 'h1', path: [{ x: 1, y: 1 }, { x: 2, y: 1 }] }];
+        expect(() => checkNesBuildable(rules, '1', layout)).toThrow(/uses hazards \(payload key "hazards"\)/);
+    });
+
+    it('the shipped release has the counters the steps are read from', () => {
+        for (const field of ['seq', 'inputs', 'refusals', 'from_x', 'from_y']) expect(Number(layout.debug_mirror.fields[field])).toBeGreaterThanOrEqual(0);
     });
 
     it('without mana the same world is built, and Loops gives no block to the walk', () => {
         expect([delegated(world(null)), builds(world(null))]).toEqual([[], true]);
     });
 
-    it.each(ROOMS)('steps that cost mana in Loop mode only, in %s: the world is built; the walk gets the block in the JS view, not beside a ROM', (room) => {
+    it.each(ROOMS)('steps that cost mana in Loop mode only, in %s: the world is built, and the walk gets the block in both views, with a maze panel', (room) => {
         const rules = world(room, 'loopModeMana');
         expect([delegated(rules), builds(rules)]).toEqual([[], true]); // no maze panel
         panel = new MazeRoomUI(null, {});
         expect(delegated(rules)).toEqual([room]);
-        panel._nesView = { session: {} };
-        expect(delegated(rules)).toEqual([]);
-        panel._nesView = { session: null }; // Build ROM is at work, or the build failed
-        expect(delegated(rules)).toEqual([]);
+        for (const session of [{}, null]) { // null: Build ROM is at work, or the build failed
+            panel._nesView = { session };
+            expect(delegated(rules)).toEqual([room]);
+        }
         panel._nesView = null;
         panel.destroy();
     });
 
-    it('the field and a step count change no byte of the ROM, and not its id', async () => {
+    it('the fields and a step count change no byte of the ROM, and not its id', async () => {
         const rom = async (rules) => { const { bytes, built } = await buildNesRom({ rules, release, artIo }); return [built.manifest.rom_id, Buffer.from(bytes).toString('base64')]; };
         const both = world(null);
-        for (const room of ROOMS) Object.assign(both.preset_sidecars['1'][room].playable_payload, { loopModeMana: true, longestShortestPath: 99 });
+        for (const room of ROOMS) Object.assign(both.preset_sidecars['1'][room].playable_payload, { manaEnabled: true, loopModeMana: true, longestShortestPath: 99 });
         expect(await rom(both)).toEqual(await rom(world(null)));
     });
 });
