@@ -4,6 +4,10 @@
  * (app/layout/mobileArrangement.js): the number of tab groups (1–6), which group each panel is in and its order
  * there (select a panel, then ↑ ↓ ← →), the close (×) on the tabs (hidden by default), and Reset to the small default.
  *
+ * ⛓ mini-panels-phone1 (⚖ the maintainer 2026-12-24): one row per mini line at the top of the phone's screen (Mana,
+ * Checks, Playback Bot): a tick, and ← → for the line's own group; and "only in their own group" for all of them. The
+ * miniPanels module says which lines this mode has and which are on; without it there is no such section.
+ *
  * On a phone (a live mobile layout on a small preset) a change applies at once: the store's save tells the live
  * layout, which re-groups its tabs. On the desktop it edits the saved arrangement only (nothing on the desktop layout
  * moves) and offers a link to the mobile view.
@@ -16,7 +20,8 @@ import { reportStorageWriteFailure } from '../../app/core/storageQuota.js';
 import { DEFAULT_LAYOUT_PRESET, MODE_PRESET_PREFIX, isSmallPreset } from '../../app/layout/layoutPresetChoice.js';
 import {
     ARRANGEMENT_STORAGE_KEY, MAX_GROUPS, MIN_GROUPS, MOVES, canMove, effectiveGroups, getLiveMobileLayout,
-    loadArrangement, movePanel, presetGroups, saveArrangement, setGroupCount,
+    MINI_LINES, clampMiniGroups, loadArrangement, miniLineGroup, miniOf, movePanel, presetGroups, setGroupCount,
+    updateArrangement, withMiniLine,
 } from '../../app/layout/mobileArrangement.js';
 
 export const MODULE_ID = 'mobileLayout';
@@ -40,9 +45,11 @@ export const TEXT = Object.freeze({
     moveLeft: 'Move to the previous group',
     moveRight: 'Move to the next group',
     showClose: 'Show close (×) on tabs',
+    miniHeading: 'Mini panels, at the top of the screen',
+    miniOwnGroupOnly: 'Show mini panels only in their own group',
     reset: 'Reset to default',
-    // ⚖ the maintainer 5ec189a4 Q2 "ASK FIRST": Reset confirms in the panel before acting (wording 79813004).
-    resetConfirm: 'Reset the mobile arrangement to the default groups and order? Your changes will be lost. The close (×) setting is kept.',
+    // ⚖ the maintainer 5ec189a4 Q2 "ASK FIRST": Reset confirms in the panel before acting (wording 2026-12-24, with the mini panels).
+    resetConfirm: 'Reset the mobile arrangement and the mini panels to the default? Your changes will be lost. The close (×) setting is kept.',
     resetConfirmYes: 'Reset',
     resetConfirmNo: 'Cancel',
     unreadable: 'The saved mobile arrangement could not be read; showing the default.',
@@ -188,6 +195,16 @@ export class MobileLayoutUI {
 
         this.groupsEl = el('div', 'mlp-groups');
 
+        this.miniEl = el('div', 'mlp-mini');
+        this.miniEl.appendChild(el('div', 'mlp-mini-heading', TEXT.miniHeading));
+        this.miniRows = new Map(MINI_LINES.map((line) => [line, this._buildMiniRow(line)]));
+        const ownRow = el('label', 'mlp-mini-own-group');
+        this.ownGroupEl = el('input', 'mlp-mini-own-group-input');
+        this.ownGroupEl.type = 'checkbox';
+        this.ownGroupEl.addEventListener('change', () => this.setOwnGroupOnly(this.ownGroupEl.checked));
+        ownRow.append(this.ownGroupEl, document.createTextNode(` ${TEXT.miniOwnGroupOnly}`));
+        this.miniEl.appendChild(ownRow);
+
         const closeRow = el('label', 'mlp-show-close');
         this.showCloseEl = el('input', 'mlp-show-close-input');
         this.showCloseEl.type = 'checkbox';
@@ -217,8 +234,52 @@ export class MobileLayoutUI {
         controls.append(countRow, this.arrowsEl);
         const footer = el('div', 'mlp-footer');
         footer.append(closeRow, this.resetEl);
-        this.controlsEl.append(this.helpEl, this.noticeEl, controls, this.groupsEl, footer, this.confirmEl);
+        this.controlsEl.append(this.helpEl, this.noticeEl, controls, this.groupsEl, this.miniEl, footer, this.confirmEl);
         this.rootElement.append(this.desktopEl, this.controlsEl);
+    }
+
+    /** One mini line's row: `☑ Mana ← Group 3 →`. The rows stay, so a pressed arrow keeps the focus. */
+    _buildMiniRow(line) {
+        const row = el('div', 'mlp-mini-row');
+        row.dataset.line = line;
+        const label = el('label', 'mlp-mini-tick');
+        const tick = el('input', 'mlp-mini-input');
+        tick.type = 'checkbox';
+        tick.addEventListener('change', () => this.setMiniLine(line, { on: tick.checked }));
+        const title = el('span', 'mlp-mini-title');
+        label.append(tick, title);
+        const group = el('span', 'mlp-mini-group');
+        const [left, right] = [[-1, '←', TEXT.moveLeft], [1, '→', TEXT.moveRight]].map(([step, glyph, tooltip]) => {
+            const button = el('button', 'mlp-mini-move', glyph);
+            button.type = 'button';
+            button.title = tooltip;
+            button.setAttribute('aria-label', tooltip);
+            button.addEventListener('click', () => this.moveMiniLine(line, step));
+            return button;
+        });
+        row.append(label, left, group, right);
+        this.miniEl.appendChild(row);
+        return { row, tick, title, group, left, right };
+    }
+
+    _renderMini(ready) {
+        const states = centralRegistry.getPublicFunction?.('miniPanels', 'getPhoneLines')?.() ?? [];
+        this.miniEl.hidden = states.length === 0;
+        const count = this.groups.length;
+        const own = this.ownGroupEl;
+        own.disabled = !ready;
+        own.checked = miniOf(this.arrangement).ownGroupOnly;
+        for (const [line, { row, tick, title, group, left, right }] of this.miniRows) {
+            const state = states.find((s) => s.line === line);
+            row.hidden = !state;
+            const at = miniLineGroup(this.arrangement.mini, line, count);
+            title.textContent = ` ${state?.title ?? ''}`;
+            tick.checked = state?.on === true;
+            tick.disabled = !ready;
+            group.textContent = TEXT.groupHeading(at + 1);
+            left.disabled = !ready || at === 0;
+            right.disabled = !ready || at === count - 1;
+        }
     }
 
     /** The small preset's groups for this page (the live one's on a phone; this mode's on the desktop). */
@@ -273,6 +334,7 @@ export class MobileLayoutUI {
         this.noticeEl.hidden = this.arrangement.readable !== false;
         this.countEl.value = String(this.groups.length);
         this.showCloseEl.checked = this.arrangement.showClose === true;
+        this._renderMini(ready);
 
         for (const [move, button] of this.arrowButtons) {
             button.disabled = !ready || !this.selected || !canMove(this.groups, this.selected, move, visible);
@@ -318,8 +380,9 @@ export class MobileLayoutUI {
         this.render();
     }
 
-    save(next) {
-        saveArrangement(next, {
+    /** Save what changed; the other saved fields stay as they are. */
+    save(change) {
+        updateArrangement(change, {
             onError: (error, value) => reportStorageWriteFailure({ key: ARRANGEMENT_STORAGE_KEY, value, error, owner: 'Mobile Layout' }),
         });
         this.render();
@@ -329,18 +392,36 @@ export class MobileLayoutUI {
         if (!this.presetsReady || !this.selected) return;
         const visible = (t) => this.isVisible(t);
         if (!canMove(this.groups, this.selected, direction, visible)) return;
-        this.save({ groups: movePanel(this.groups, this.selected, direction, visible), showClose: this.arrangement.showClose });
+        this.save({ groups: movePanel(this.groups, this.selected, direction, visible) });
     }
 
     setCount(count) {
         if (!this.presetsReady) return this.render();
-        this.save({ groups: setGroupCount(this.groups, count), showClose: this.arrangement.showClose });
+        const groups = setGroupCount(this.groups, count);
+        this.save({ groups, mini: clampMiniGroups(this.arrangement.mini, groups.length) });
     }
 
     setShowClose(on) {
         if (!this.presetsReady) return this.render();
-        // The saved groups as they are (none stays none: the small default keeps deciding).
-        this.save({ groups: this.arrangement.groups, showClose: on === true });
+        // The saved groups stay as they are (none stays none: the small default keeps deciding).
+        this.save({ showClose: on === true });
+    }
+
+    /** One mini line's `on` or `group`. */
+    setMiniLine(line, change) {
+        if (!this.presetsReady) return this.render();
+        this.save({ mini: withMiniLine(this.arrangement.mini, line, change) });
+    }
+
+    moveMiniLine(line, step) {
+        const group = miniLineGroup(this.arrangement.mini, line, this.groups.length) + step;
+        if (group < 0 || group >= this.groups.length) return;
+        this.setMiniLine(line, { group });
+    }
+
+    setOwnGroupOnly(on) {
+        if (!this.presetsReady) return this.render();
+        this.save({ mini: { ...miniOf(this.arrangement), ownGroupOnly: on === true } });
     }
 
     /** Reset asks first (⚖ the maintainer 5ec189a4 Q2): the confirm shows; nothing changes yet. */
@@ -355,10 +436,10 @@ export class MobileLayoutUI {
         this.render();
     }
 
-    /** The confirm's Reset: no saved groups (the small default decides again); the × option is kept. */
+    /** The confirm's Reset: no saved groups (the small default decides again), the mini lines too; the × option is kept. */
     reset() {
         if (!this.confirming || !this.presetsReady) return;
         this.confirming = false;
-        this.save({ groups: null, showClose: this.arrangement.showClose });
+        this.save({ groups: null, mini: null });
     }
 }

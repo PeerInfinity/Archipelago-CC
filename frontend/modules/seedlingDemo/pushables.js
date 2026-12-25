@@ -59,13 +59,12 @@
  *   - a block cannot move into the PLAYER, which is inert for a press
  *     (the block moves AWAY from the presser) and live for everything
  *     else — a stray push toward a player who then walks around wedges;
- *   - a block cannot move into an ENEMY, which this model cannot check
- *     because the world carries no enemies at all (they do not block the
- *     player, so the blocking census never collected them). Named as a
- *     BOUND on `stepPushable`'s `enemyRects`, in the safe direction: the
- *     model allows a push the game may refuse, and the refusal is a wedge
- *     the pair fixture would show as a divergence rather than a silent
- *     pass.
+ *   - a block cannot move into an ENEMY. This module only asks the caller's
+ *     `collides`; `levelRun.pushableCtx` answers for the spinners, the
+ *     chasers and the ice turrets, and for the sand traps with
+ *     `CONTACT_FIDELITY.blockStopsOnSandTrap` ON (it ships OFF). The classes
+ *     no list holds are `fidelityPodTrap.BLOCK_SWEEP_UNSEEN`: there the model
+ *     allows a push the game refuses.
  *
  * ── SINKING ───────────────────────────────────────────────────────────
  *

@@ -22,6 +22,6 @@ On a phone (or with `?layout=mobile`) the app shows one panel at a time, with it
 ## Back to the default
 
 1. Press **Reset to default**. The panel asks first, because your changes will be lost.
-2. Press **Reset** in the question. The groups and their order go back to the default; the close (×) setting is kept.
+2. Press **Reset** in the question. The groups, their order and the mini panels go back to the default; the close (×) setting is kept.
 
 <!-- GENERATED from frontend/modules/tutorials/content/start/mobileLayout.js by scripts/tutorials/generate-tutorial-docs.mjs — edit the tutorial, then run the generator; a hand edit here fails the pin. -->

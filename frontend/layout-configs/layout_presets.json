@@ -617,6 +617,11 @@
             },
             {
               "type": "component",
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
+            },
+            {
+              "type": "component",
               "componentType": "clientPanel",
               "title": "Console"
             },
@@ -666,11 +671,6 @@
               "type": "component",
               "componentType": "storagePanel",
               "title": "Storage"
-            },
-            {
-              "type": "component",
-              "componentType": "quickLaunchPanel",
-              "title": "Quick Launch"
             }
           ]
         }
@@ -694,6 +694,11 @@
               "type": "component",
               "componentType": "proofQueuePanel",
               "title": "Connection Tracker"
+            },
+            {
+              "type": "component",
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
             },
             {
               "type": "component",
@@ -746,11 +751,6 @@
               "type": "component",
               "componentType": "storagePanel",
               "title": "Storage"
-            },
-            {
-              "type": "component",
-              "componentType": "quickLaunchPanel",
-              "title": "Quick Launch"
             }
           ]
         }
@@ -772,6 +772,11 @@
               "type": "component",
               "componentType": "clientPanel",
               "title": "Client"
+            },
+            {
+              "type": "component",
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
             },
             {
               "type": "component",
@@ -819,6 +824,11 @@
             },
             {
               "type": "component",
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
+            },
+            {
+              "type": "component",
               "componentType": "jsonPanel",
               "title": "JSON"
             },
@@ -826,11 +836,6 @@
               "type": "component",
               "componentType": "storagePanel",
               "title": "Storage"
-            },
-            {
-              "type": "component",
-              "componentType": "quickLaunchPanel",
-              "title": "Quick Launch"
             }
           ]
         },
@@ -903,6 +908,11 @@
               "type": "component",
               "componentType": "inventoryPanel",
               "title": "Inventory"
+            },
+            {
+              "type": "component",
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
             }
           ]
         },
@@ -978,6 +988,11 @@
             },
             {
               "type": "component",
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
+            },
+            {
+              "type": "component",
               "componentType": "clientPanel",
               "title": "Console"
             },
@@ -1017,11 +1032,6 @@
               "type": "component",
               "componentType": "storagePanel",
               "title": "Storage"
-            },
-            {
-              "type": "component",
-              "componentType": "quickLaunchPanel",
-              "title": "Quick Launch"
             }
           ]
         }
@@ -1045,6 +1055,11 @@
               "type": "component",
               "componentType": "regionGraphPanel",
               "title": "Region Graph"
+            },
+            {
+              "type": "component",
+              "componentType": "quickLaunchPanel",
+              "title": "Quick Launch"
             },
             {
               "type": "component",
@@ -1092,11 +1107,6 @@
               "type": "component",
               "componentType": "storagePanel",
               "title": "Storage"
-            },
-            {
-              "type": "component",
-              "componentType": "quickLaunchPanel",
-              "title": "Quick Launch"
             }
           ]
         }

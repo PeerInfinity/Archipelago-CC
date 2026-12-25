@@ -146,6 +146,29 @@ describe('⚖ fbd8c274: modes that had Modules but not Quick Launch now open Qui
         const locked = JSON.stringify(lockUnclosable(presets[name], new Set(['quickLaunchPanel'])));
         expect(locked).toMatch(/"componentType":"quickLaunchPanel","title":"Quick Launch","isClosable":false/);
     });
+    /** The front tab of the left column, by preset: the tab that was in front before Quick Launch joined that column. */
+    const LEFT_FRONT = {
+        default: 'quickLaunchPanel', 'default+loops': 'quickLaunchPanel', 'default+flash': 'quickLaunchPanel', full: 'quickLaunchPanel',
+        metamath: 'proofQueuePanel', depgraph: 'proofQueuePanel', compact: 'clientPanel', textadventure: 'inventoryPanel',
+        mystery: 'inventoryPanel', vibecoding: 'regionGraphPanel', apcalc: 'regionGraphPanel',
+    };
+    it('⚖ the maintainer 2026-12-24 (4f1617a6, f8b7a02b): every preset has Quick Launch in the left column, second where it is not first', () => {
+        expect(Object.keys(presets).sort()).toEqual(Object.keys(LEFT_FRONT).sort());
+        for (const [name, front] of Object.entries(LEFT_FRONT)) {
+            const [left, ...others] = presets[name].root.content;
+            expect([name, left.activeItemIndex ?? 0, left.content[0].componentType]).toEqual([name, 0, front]);
+            expect([name, types(left).indexOf('quickLaunchPanel')]).toEqual([name, front === 'quickLaunchPanel' ? 0 : 1]);
+            expect([name, types(others).includes('quickLaunchPanel')]).toEqual([name, false]);
+        }
+    });
+    it('every mode but test-spoilers has the module on, so the layout filter keeps the tab', () => {
+        const modes = JSON.parse(source('modes.json'));
+        const off = Object.entries(modes)
+            .filter(([, m]) => m.moduleConfig?.path
+                && !JSON.parse(source(m.moduleConfig.path.replace(/^\.\//, ''))).moduleDefinitions.quickLaunch?.enabled)
+            .map(([name]) => name);
+        expect(off).toEqual(['test-spoilers']);
+    });
     it('no preset opens Modules without Quick Launch', () => {
         for (const [name, cfg] of Object.entries(presets)) {
             const t = types(cfg);

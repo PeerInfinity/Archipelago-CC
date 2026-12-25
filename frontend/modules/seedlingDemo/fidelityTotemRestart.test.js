@@ -58,9 +58,9 @@ const player = (r) => r.slice(0, 5);
 const pair = (r) => r.slice(5);
 
 describe('fidelity TOTEMRESTART — the key', () => {
-    it('is the last key, ships ON, and its env name is in the solver\'s table (sorted, unique)', () => {
+    it('is the last key but the later slices\', ships ON, and its env name is in the solver\'s table (sorted, unique)', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(process.env[ENV] !== '0');
-        expect(CONTACT_FIDELITY_KEYS.at(-1)).toBe(KEY);
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['blockStopsOnSandTrap', 'podHoldsPlayer']);
         expect(SOLVER_ENV_NAMES).toContain(ENV);
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
         expect(new Set(SOLVER_ENV_NAMES).size).toBe(SOLVER_ENV_NAMES.length);

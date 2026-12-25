@@ -5781,6 +5781,22 @@ export function createLevelRun({
         return out.length === 0 ? null : out;
     };
     /**
+     * ⛓ fidelity PODTRAP D1 (`CONTACT_FIDELITY.blockStopsOnSandTrap`) — this level's `SandTrap`s still in the world, as
+     * `{id, rect}`, or null. A trap whose tag is off is not in the census (`SandTrap.check()`); one killed on this visit
+     * counts until its F4 row says `removed` (the "die" animation's end), whatever `noDamage` says: the trap stands there.
+     * A run built without the `combat` role has no census and asks none (every tape replay has it: `rolesForStaging`).
+     */
+    const sandTrapBodiesNow = () => {
+        const rows = staticBodyStates.get(level);
+        const out = [];
+        for (const e of worldFor(level).combat?.enemies ?? []) {
+            if (e.as3 !== 'SandTrap' || e.removed) continue;
+            const id = `${e.tag}@${e.x},${e.y}`;
+            if (!rows?.get(id)?.removed) out.push({ id, rect: contactRect(e) });
+        }
+        return out.length === 0 ? null : out;
+    };
+    /**
      * ⛓⛓⛓ R8 SLICE 6: the press census's join — `id -> {rect, removed}` over
      * EVERY body this visit built, the drained ones included.
      *
@@ -7457,6 +7473,8 @@ export function createLevelRun({
          * tick left them: this ctx is built before either is stepped. OFF: null, never asked.
          */
         const sweepBodies = CONTACT_FIDELITY.blockSweepBodies ? blockSweepBodiesNow('block') : null;
+        // ⛓ fidelity PODTRAP D1 (`CONTACT_FIDELITY.blockStopsOnSandTrap`, OFF): the sand traps, as the last tick left them.
+        const sandTraps = CONTACT_FIDELITY.blockStopsOnSandTrap ? sandTrapBodiesNow() : null;
         // ⚠ BUILT ONCE PER TICK, NOT PER PROBE. `collides` is called for
         // every 1 px step of every block on both axes, and `liveSolidOpts`
         // rebuilds eight per-visit views — hoisting it is the difference
@@ -7500,6 +7518,11 @@ export function createLevelRun({
                 if (sweepBodies) {
                     for (const b of sweepBodies) {
                         if (rectsOverlap(rect, b.rect)) return { tag: 'Enemy', id: b.id, body: b.kind };
+                    }
+                }
+                if (sandTraps) {
+                    for (const b of sandTraps) {
+                        if (rectsOverlap(rect, b.rect)) return { tag: 'Enemy', id: b.id, body: 'sandtrap' };
                     }
                 }
                 // The player, at the position the PREVIOUS tick left — which
@@ -12185,9 +12208,33 @@ export function createLevelRun({
         }
     }
 
+    /**
+     * ⛓ fidelity PODTRAP D2 (`CONTACT_FIDELITY.podHoldsPlayer`, ON only) — `Pod.update` and the pod's graphic step
+     * (`Scenery/Pod.as:48-85`, the rule at the key). The Owl's intro does not stop the hit: `Game.update` ends every
+     * frame of it with `inventory.open = false` (`Game.as:1048-1051`), which lifts his freeze until he updates again,
+     * after the pods. A rock's freeze does (`applyPlayerHit`'s `frozen`).
+     */
+    function stepPodsNow(pods) {
+        for (const p of pods) {
+            const box = { x: p.x - 8, y: p.y - 8, right: p.x + 8, bottom: p.y + 8 };
+            if (!pendingDeath && rectsOverlap(box, playerBoxAt(state.x, state.y))) {
+                if (podIsLethal(p)) {
+                    state = { ...state, x: p.x, y: p.y, vx: 0, vy: 0 };
+                    applyPlayerHit({ source: 'pod', id: p.id, force: 0, damage: 1, retaliate: null });
+                } else if (p.anim === 'opened') {
+                    setPodOpen(p, false);
+                }
+            }
+            advancePodGraphic(p);
+        }
+    }
     function stepOwlNow({ held: heldPrimary, wasHeld: wasHeldPrimary }) {
         const { bosses, pods } = owlStateFor(level);
-        if (bosses.size === 0) return { frozen: false };
+        if (bosses.size === 0) {
+            // ⛓ fidelity PODTRAP D2 (ON only): the pods of a room whose Owl is gone still close on the player.
+            if (CONTACT_FIDELITY.podHoldsPlayer) stepPodsNow(pods);
+            return { frozen: false };
+        }
         const stream = owlStreamFor(level);
         // `updateLists()`'s ADD half, drained at the TOP of the following tick
         // — the `pendingSeedAdds` convention, for the same reason: a tick can
@@ -12205,7 +12252,7 @@ export function createLevelRun({
         stepArmedRockLocksNow();
         const frozenByCeremony = ceremony !== null;
         const drawsBefore = stream.count;
-        const playerBox = playerBoxAt(state.x, state.y);
+        let playerBox = playerBoxAt(state.x, state.y);
 
         // ── 1a. the rocks, newest first ────────────────────────────────
         //
@@ -12290,7 +12337,13 @@ export function createLevelRun({
         }
 
         // ── 1c. the pods' animations ───────────────────────────────────
-        for (const p of pods) advancePodGraphic(p);
+        if (CONTACT_FIDELITY.podHoldsPlayer) {
+            stepPodsNow(pods);
+            if (pendingDeath) return { frozen: false };
+            playerBox = playerBoxAt(state.x, state.y);
+        } else {
+            for (const p of pods) advancePodGraphic(p);
+        }
         /**
          * ⛔⛔⛔ THE PIN, AS A REFUSAL — and it survives `noDamage`.
          *
@@ -12306,7 +12359,7 @@ export function createLevelRun({
          * than modelling the pin. A tape that lands in one is not a tape that
          * takes a heart; it is a tape whose every later position is a fiction.
          */
-        for (const p of pods) {
+        for (const p of CONTACT_FIDELITY.podHoldsPlayer ? [] : pods) {
             if (!podIsLethal(p)) continue;
             const box = { x: p.x - 8, y: p.y - 8, right: p.x + 8, bottom: p.y + 8 };
             if (!rectsOverlap(box, playerBox)) continue;

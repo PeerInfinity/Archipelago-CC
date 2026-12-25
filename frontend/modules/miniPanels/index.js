@@ -15,6 +15,9 @@
  * A mini-capable panel UI implements `setMiniMode(on, { onExpand })` and `getMiniContentElement()`; the bot's
  * also `setMiniChecks(on)`.
  *
+ * On the phone (the mobile layout) the same three are lines at the top of the screen: phoneLines.js, with switches of
+ * their own in the Mobile Layout panel. Everything else in this file is the desktop's.
+ *
  * State (localStorage `miniPanels_state`, applied again at boot): which panels are mini, whether Checks is
  * on, whether Mana is on (nothing stored = never switched: the default), and whether the row is locked (a fixed
  * strip) or draggable. The app does not save the layout itself,
@@ -22,10 +25,12 @@
  */
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
+import { getLiveMobileLayout } from '../../app/layout/mobileArrangement.js';
 import {
     columnActiveItem, componentItem, createInMiniRow, fitColumn, fitRightColumnWidth, inMiniRow, isDesktopLayout,
     moveToFull, moveToMiniRow, panelOf, planChecks, reactivate, relock,
 } from './miniRow.js';
+import { PHONE_LINE_EVENTS, PhoneLines, phoneLineStates } from './phoneLines.js';
 
 export const MODULE_ID = 'miniPanels';
 export const CHANGED_EVENT = 'miniPanels:changed';
@@ -63,6 +68,8 @@ let applying = false;
 let rerun = false;
 /** Its tab was closed with ×: not put back until it is switched on again, or the next start. */
 let manaClosed = false;
+/** The lines at the top of the phone's screen; null on the desktop. */
+let phone = null;
 
 function loadState() {
     try {
@@ -135,6 +142,7 @@ const manaShown = () => manaOn() && worldHasMana();
 
 /** Something that decides whether Mana shows has changed. */
 function manaChanged() {
+    phone?.refresh();
     scheduleFit();
     changed();
 }
@@ -329,6 +337,24 @@ export async function toggleTutorial() {
     changed();
 }
 
+/** The phone's lines this mode has: `[{ line, title, on }]`, for the Mobile Layout panel (also on the desktop). */
+export function getPhoneLines() {
+    const { available } = getState();
+    return phoneLineStates(getLiveMobileLayout()?.arrangement, manaOnByDefault()).filter(({ line }) => available[line]);
+}
+
+/** The phone's lines, once its layout is there. */
+function startPhone() {
+    if (phone) return;
+    phone = new PhoneLines({
+        layout: getLiveMobileLayout(), bus, manaOnByDefault,
+        worldHasMana: () => worldHasMana() && moduleEnabled(MANA.moduleId),
+        hasModule: moduleLoaded,
+        enableModule: async (moduleId) => { if (!moduleEnabled(moduleId)) await api?.getModuleManager?.()?.enableModule?.(moduleId); },
+    });
+    phone.refresh();
+}
+
 // ── module lifecycle ─────────────────────────────────────────────────────
 
 /** What can change whether Mana shows. */
@@ -340,13 +366,14 @@ export function register(registrationApi) {
     registrationApi.registerEventBusSubscriberIntent('app:readyForUiDataLoad');
     registrationApi.registerEventBusSubscriberIntent('module:stateChanged');
     registrationApi.registerEventBusSubscriberIntent('ui:panelManuallyClosed');
-    for (const event of MANA_EVENTS) registrationApi.registerEventBusSubscriberIntent(event);
+    for (const event of new Set([...MANA_EVENTS, ...PHONE_LINE_EVENTS])) registrationApi.registerEventBusSubscriberIntent(event);
     registrationApi.registerPublicFunction(MODULE_ID, 'getState', getState);
     registrationApi.registerPublicFunction(MODULE_ID, 'setBotMini', setBotMini);
     registrationApi.registerPublicFunction(MODULE_ID, 'setChecksOn', setChecksOn);
     registrationApi.registerPublicFunction(MODULE_ID, 'setManaOn', setManaOn);
     registrationApi.registerPublicFunction(MODULE_ID, 'setLocked', setLocked);
     registrationApi.registerPublicFunction(MODULE_ID, 'toggleTutorial', toggleTutorial);
+    registrationApi.registerPublicFunction(MODULE_ID, 'getPhoneLines', getPhoneLines);
 }
 
 export async function initialize(moduleId, priorityIndex, initializationApi) {
@@ -360,10 +387,12 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
             lm.__miniPanelsWired = true;
             lm.on?.('stateChanged', () => { if (!applying) { scheduleFit(); changed(); } });
         }
+        if (getLiveMobileLayout()) startPhone();
         apply();
     }, 0), MODULE_ID);
     // A mini panel closed by hand leaves the mini row: drop its wish so it does not come back.
     bus.subscribe('module:stateChanged', ({ moduleId: id, enabled } = {}) => {
+        if (phone) { phone.refresh(); return; }   // the desktop's switches are not the phone's
         if (applying || enabled !== false) return;
         if (id === BOT.moduleId && state.botMini) { state.botMini = false; saveState(); }
         if (id === CHECKS.moduleId && state.checksOn && !planChecks(state).botShowsChecks) { state.checksOn = false; saveState(); }
