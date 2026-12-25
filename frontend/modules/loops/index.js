@@ -547,6 +547,8 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     insertCustomActionAt: initializationApi.getModuleFunction('gameState', 'insertCustomActionAt'),
     removePathEntry: initializationApi.getModuleFunction('gameState', 'removePathEntry'),
     removeMoveAt: initializationApi.getModuleFunction('gameState', 'removeMoveAt'),
+    changeMoveAt: initializationApi.getModuleFunction('gameState', 'changeMoveAt'),
+    insertMoveAt: initializationApi.getModuleFunction('gameState', 'insertMoveAt'),
     removeLocationCheckAt: initializationApi.getModuleFunction('gameState', 'removeLocationCheckAt'),
     removeCustomActionAt: initializationApi.getModuleFunction('gameState', 'removeCustomActionAt'),
     clearActionsAt: initializationApi.getModuleFunction('gameState', 'clearActionsAt'),

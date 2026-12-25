@@ -67,6 +67,8 @@ export function makeWired({ snapshot, staticData, startRegion = 'Menu' } = {}) {
       addCustomQueueAction: (r, ref, n) => gs.addCustomQueueAction(r, ref, n),
       removePathEntry: (idx) => gs.removePathEntry(idx),
       removeMoveAt: (idx) => gs.removeMoveAt(idx),
+      changeMoveAt: (idx, to) => gs.changeMoveAt(idx, to),
+      insertMoveAt: (idx, from, to) => gs.insertMoveAt(idx, from, to),
       removeLocationCheckAt: (l, r, i) => gs.removeLocationCheckAt(l, r, i),
       removeCustomActionAt: (a, r, i, m) => gs.removeCustomActionAt(a, r, i, m),
       insertLocationCheckAt: (l, r, i, lr) =>

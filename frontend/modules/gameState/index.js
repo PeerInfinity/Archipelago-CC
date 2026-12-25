@@ -170,6 +170,8 @@ export async function register(registrationApi) {
         return gameState.removePathEntry(pathIndex);
     });
     registrationApi.registerPublicFunction(moduleId, 'removeMoveAt', (pathIndex) => getGameStateSingleton().removeMoveAt(pathIndex));
+    registrationApi.registerPublicFunction(moduleId, 'changeMoveAt', (pathIndex, to) => getGameStateSingleton().changeMoveAt(pathIndex, to));
+    registrationApi.registerPublicFunction(moduleId, 'insertMoveAt', (pathIndex, from, to) => getGameStateSingleton().insertMoveAt(pathIndex, from, to));
 
     registrationApi.registerPublicFunction(moduleId, 'removeLocationCheckAt', (locationName, targetRegionName, targetInstanceNumber) => {
         const gameState = getGameStateSingleton();

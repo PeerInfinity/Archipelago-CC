@@ -176,7 +176,7 @@ function sameTag(existing, candidate) {
 /** The same queue: the same actions from the same entrance to the same exit, whichever of the exit's two names it has. */
 function sameQueue(existing, candidate) {
     return existing.arrivalExitId === candidate.arrivalExitId
-        && exitKeyOf(candidate.regionName, existing.departureExitId) === exitKeyOf(candidate.regionName, candidate.departureExitId)
+        && exitKeyOf(candidate.regionName, existing.departureExitId ?? null) === exitKeyOf(candidate.regionName, candidate.departureExitId ?? null)
         && actionsEqual(existing.actions, candidate.actions);
 }
 
@@ -283,7 +283,7 @@ export function deleteSavedQueue(rulesHash, regionName, substrate, id) {
     const rest = bucket.filter((e) => e.recordedAt !== id);
     if (rest.length === bucket.length) return false;
     cache.set(key, rest);
-    persistCache();
+    persistCache(); // refused for the shorter list too: it is back after the reload
     return true;
 }
 

@@ -27,7 +27,7 @@ import {
   botHonorsInstant, captureShapeOf, offersPlayback, solverKindOf, SOLVER_KINDS,
 } from '../procgenCore/substratePredicates.js';
 import { originalOf } from '../gameState/pathEntry.js';
-import { arrivalKeyOf, assignRecordingTags, blockKeyOf, leavingMoveOf, nextMatchingEntry, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
+import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextMatchingEntry, nextMatchingVisit, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
   getSavedQueues, getSavedQueueByTag, saveQueue, hasPlayableRecording, hasSummaryRecording,
@@ -1892,6 +1892,46 @@ export class LoopState {
       unfit.set(i, begun && i < from ? 'skipped' : "doesn't fit");
     });
     return unfit;
+  }
+
+  /**
+   * The exit `exitName` of a block's region, or of a part of its level (the part it is left from now first), under either
+   * of its names: `{sourceRegion, name, to}`, or null.
+   */
+  _exitOfBlock(region, exitName, first = null) {
+    const regions = this.stateManager?.getStaticData?.()?.regions;
+    for (const part of new Set([...(first ? [first] : []), ...this.levels().partsOf(region)])) {
+      const exit = regions?.get?.(part)?.exits?.find((e) => exitKeyOf(part, e.name) === exitKeyOf(part, exitName));
+      if (exit) return { sourceRegion: part, name: exit.name, to: exit.connected_region };
+    }
+    return null;
+  }
+
+  /**
+   * Let a block be left by `exitName` from now on. Every other entry stays: what no longer fits is passed over, and fits
+   * again with the exit it was queued behind; a later visit that starts at the new door goes on from there
+   * (⚖ the maintainer 2026-12-25, 4773b4b5). A block without a leaving move gets one.
+   * @returns {boolean} whether the plan leaves the block by that exit now
+   */
+  setBlockExit(region, instance, exitName) {
+    const blocks = this._queueBlocks();
+    const visit = blocks.visits.find((v) => v.name === region && v.instance === instance);
+    if (!visit) return false;
+    const move = leavingMoveOf(visit, (e) => this.isInnerMove(e));
+    const stands = visit.anchors?.at(-1) ?? { region, instance }; // where in the level the visit ends
+    const exit = this._exitOfBlock(region, exitName, move?.pathEntry.sourceRegion ?? stands.region);
+    if (!exit) return false;
+    const old = move?.pathEntry;
+    if (old && old.sourceRegion === exit.sourceRegion && old.destinationRegion === exit.to
+      && exitKeyOf(old.sourceRegion, old.exitUsed) === exitKeyOf(old.sourceRegion, exit.name)) return true;
+    const warehouse = this._getWarehouse();
+    const after = move?.index ?? visit.actions.at(-1)?.index ?? visit.entrances.at(-1)?.index ?? -1;
+    const later = nextMatchingVisit(blocks, { after, region: exit.to, warehouse,
+      arrivalKey: arrivalKeyOf({ sourceRegion: exit.sourceRegion, exitUsed: exit.name }, warehouse) });
+    const to = { sourceRegion: exit.sourceRegion, destinationRegion: exit.to, exitUsed: exit.name, into: later?.instance ?? null };
+    if (old) return this.gameState.changeMoveAt(old.pathIndex, to);
+    this.gameState.insertMoveAt((this.getActionQueue()[after]?.pathIndex ?? -1) + 1, { sourceRegion: exit.sourceRegion, sourceInstance: stands.instance }, to);
+    return true;
   }
 
   /** Where `queueRoute` ends, `{region, instance}`, for what is added next; null when every entry is on it. */

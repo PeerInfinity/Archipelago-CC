@@ -126,11 +126,11 @@ export function resolveQueueBlocks(actionQueue, levels = null) {
   const visitIndex = new Map(); // 'name#instance' -> index into visits
   const indexToBlock = new Map();
 
-  // `entrances`: every way into the visit, and the queue index it follows.
+  // `entrances`: every way into the visit, the queue index it follows, and the visit's number.
   function ensureVisit(name, instance, enteredVia = null, index = -1) {
     const key = blockKeyOf(name, instance);
     const existing = visitIndex.get(key);
-    const entrances = enteredVia ? [{ index, region: name, via: enteredVia }] : [];
+    const entrances = enteredVia ? [{ index, region: name, instance, via: enteredVia }] : [];
     if (existing !== undefined) {
       visits[existing].entrances.push(...entrances);
       return visits[existing];
@@ -219,7 +219,7 @@ function resolveLevelBlocks(actionQueue, { groups, keyOf, endsBlock }) {
       if (level) count.set(name, n);
       ended.delete(name);
     }
-    if (enteredVia) visit.entrances.push({ index, region, via: enteredVia });
+    if (enteredVia) visit.entrances.push({ index, region, instance, via: enteredVia });
     return visit;
   };
   (actionQueue || []).forEach((pathEntry, index) => {
@@ -312,20 +312,23 @@ export function routeFrom(blocks, index, isInner) {
 /**
  * The first entry after queue index `after` that begins as the player just came in: in `region`, through the entrance
  * `arrivalKey`. An unknown entrance (null) matches nothing.
- * @returns {number|null} the queue index
+ * @returns {{index: number, instance: number}|null} its queue index, and the number of its visit of `region`
  */
-export function nextMatchingEntry({ visits }, { after, region, arrivalKey, warehouse = null }) {
+export function nextMatchingVisit({ visits }, { after, region, arrivalKey, warehouse = null }) {
   if (!arrivalKey) return null;
   let found = null;
   for (const v of visits) {
     for (const e of v.entrances) {
       if (e.index < after || e.region !== region || !e.via.exitUsed || arrivalKeyOf(e.via, warehouse) !== arrivalKey) continue;
       const first = v.actions.find((a) => a.index > e.index)?.index;
-      if (first !== undefined && (found === null || first < found)) found = first;
+      if (first !== undefined && (found === null || first < found.index)) found = { index: first, instance: e.instance };
     }
   }
   return found;
 }
+
+/** `nextMatchingVisit`'s queue index alone, or null. */
+export const nextMatchingEntry = (blocks, from) => nextMatchingVisit(blocks, from)?.index ?? null;
 
 export default {
   blockKeyOf,

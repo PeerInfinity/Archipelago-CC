@@ -8,6 +8,7 @@ import { GameState } from '../gameState/state.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { analyzeFittingQueue } from '../loopStats/fittingAnalysis.js';
+import { stepOnRoute } from './blockIdentity.js';
 import { LoopState } from './loopState.js';
 import { installRafShim, uninstallRafShim, makeStubStateManager } from './testHarness.js';
 
@@ -37,7 +38,7 @@ function wire() {
     publishToNextModule: () => {},
   };
   const api = { getState: () => gs, getQueueEndRegion: () => gs.getLastRegionInPath() };
-  for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'clearPath', 'removePathEntry', 'removeMoveAt', 'addLocationCheck']) api[f] = (...a) => gs[f](...a);
+  for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'clearPath', 'removePathEntry', 'removeMoveAt', 'changeMoveAt', 'insertMoveAt', 'addLocationCheck']) api[f] = (...a) => gs[f](...a);
   ls.setDependencies({ eventBus: bus, stateManager: makeStubStateManager(), dispatcher, gameState: api });
   ls.costDataManager = { isLoaded: () => true, getRegionCost: () => 1, getLocationCost: () => 1, getRegionXpEffect: () => null, getRegionXpGainScale: () => 1 };
   ls._resolveLoopStartRegion = () => 'Menu';
@@ -456,3 +457,149 @@ describe('what the panel greys', () => {
     expect(entries.at(-1).manaBeforeAction).toBe(entries[1].manaAfterAction);
   });
 });
+
+describe('a block gets another exit (⚖ the maintainer 2026-12-25, 4773b4b5)', () => {
+  const ROOMS = ['A', 'B', 'C', 'D'];
+  /** Every room leads to every other one by two doors, `>X` and `>X:2`. */
+  const doors = () => {
+    const regions = new Map(['Menu', ...ROOMS].map((from) => [from, { exits: ROOMS.filter((to) => to !== from)
+      .flatMap((to) => [`>${to}`, `>${to}:2`].map((name) => ({ name, connected_region: to }))) }]));
+    ls.stateManager.getStaticData = () => ({ regions });
+  };
+  const visits = () => ls._queueBlocks().visits;
+  const names = () => ls.getActionQueue().map((a) => (a.type === 'regionMove' ? `${a.sourceRegion}${a.exitUsed}` : `${a.locationName}!`)).join(' ');
+  /** The queue rows that fit, as they read. */
+  const fits = () => { const all = names().split(' '); return ls.queueRoute().map((i) => all[i]).join(' '); };
+  beforeEach(doors);
+
+  it('the plan leaves by it; what followed the old exit stays, does not fit, and fits again with the old exit', () => {
+    queue('A', 'B', 'spot!', 'C');
+    const before = visits().map((v) => v.key);
+    expect(ls.setBlockExit('A', 1, '>D')).toBe(true);
+    expect([names(), fits()]).toEqual(['Menu>A A>D spot! B>C', 'Menu>A A>D']);
+    queue('E'); // what is added goes on from the new end
+    expect(fits()).toBe('Menu>A A>D D>E');
+    ls.setBlockExit('A', 1, '>B');
+    expect(fits()).toBe('Menu>A A>B spot! B>C');
+    expect(before.every((key) => visits().some((v) => v.key === key))).toBe(true); // so their modes are theirs still
+  });
+
+  it('a later visit that starts at the new door goes on from there; at another door of that room it does not', () => {
+    queue('A', 'B', 'C', 'end!', 'D');
+    ls.setBlockExit('A', 1, '>C');
+    expect(fits()).toBe('Menu>A A>C end! C>D');
+    ls.setBlockExit('A', 1, '>C:2');
+    expect(fits()).toBe('Menu>A A>C:2');
+    start();
+    go('C:2');
+    expect([at(), told]).toEqual([['C', 1, true], [['C', null, null]]]);
+  });
+
+  it('a check added to a visit two moves lead to goes behind its own entries', () => {
+    queue('A', 'B', 'one!', 'C', 'end!', 'D');
+    ls.setBlockExit('A', 1, '>C');
+    const c = visits().find((v) => v.name === 'C');
+    expect(gs._insertionPoint('C', c.instance)).toBe(names().split(' ').indexOf('C>D'));
+  });
+
+  it('while the room is played: the queue waits for the new exit, and the cursor and the marks stay', () => {
+    queue('A', 'one!', 'B', 'C');
+    start();
+    const was = [at(), ticked()];
+    ls.setBlockExit('A', 1, '>D');
+    expect([at(), ticked()]).toEqual(was);
+    go('D');
+    expect([told, ticked().slice(0, 3)]).toEqual([[['D', null, null]], '111']);
+    expect(at()).toEqual(['D', 2, true]);
+  });
+
+  it('a block that nothing leaves gets the move', () => {
+    queue('A', 'spot!');
+    ls.setBlockExit('A', 1, '>B');
+    expect([names(), fits()]).toEqual(['Menu>A spot! A>B', 'Menu>A spot! A>B']);
+    queue('C', 'D');
+    drop(3); // B > C
+    ls.setBlockExit('B', 1, '>D');
+    expect(fits()).toBe('Menu>A spot! A>B B>D');
+    ls.setBlockExit('B', 1, '>C');
+    expect(fits()).toBe('Menu>A spot! A>B B>C C>D');
+  });
+
+  it('an exit the room does not have, a block that is not there, the exit it has: nothing changes', () => {
+    queue('A', 'B');
+    const before = names();
+    expect([ls.setBlockExit('A', 1, '>X'), ls.setBlockExit('A', 7, '>C'), ls.setBlockExit('A', 1, 'A__>B')]).toEqual([false, false, true]);
+    expect(names()).toBe(before);
+  });
+
+  it('after "Trim Path" a new visit has a number of its own, though two moves led to one', () => {
+    queue('C', 'A', 'B', 'C', 'D'); // C twice
+    ls.setBlockExit('A', 1, '>C'); // into the second one
+    gs.trimPath('A', 1);
+    queue('C', 'end!');
+    expect(visits().filter((v) => v.name === 'C').map((v) => v.instance)).toEqual([1, 2]);
+    expect(fits()).toBe(names());
+  });
+
+  it('random edits: only that move changes, the way back restores the plan, and what fits is what the new door leads to', () => {
+    let seed = 20261225;
+    const random = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    let [linked, open, inserted] = [0, 0, 0];
+    for (let round = 0; round < 150; round += 1) {
+      wire();
+      doors();
+      let here = 'Menu';
+      for (let i = 0, checks = 0; i < 4 + random(8); i += 1) {
+        if (here !== 'Menu' && random(3) === 0) { queue(`${here.toLowerCase()}${checks += 1}!`); continue; }
+        const to = ROOMS.filter((r) => r !== here)[random(here === 'Menu' ? 4 : 3)];
+        queue(random(2) ? to : `${to}:2`);
+        here = to;
+      }
+      for (let edit = 0; edit < 6; edit += 1) {
+        const all = names().split(' ');
+        const moves = ls.getActionQueue().map((a, i) => i).filter((i) => all[i].includes('>') && !all[i].startsWith('Menu'));
+        if (moves.length < 2) break;
+        if (random(5) === 0) { drop(moves[random(moves.length)]); continue; }
+        const blocks = ls._queueBlocks();
+        const { region, instance } = blocks.indexToBlock.get(moves[random(moves.length)]);
+        const visit = blocks.visits.find((v) => v.name === region && v.instance === instance);
+        const move = visit.actions.find((a) => a.pathEntry.type === 'regionMove');
+        const to = ROOMS.filter((r) => r !== region)[random(3)];
+        const door = random(2) ? `>${to}` : `>${to}:2`;
+        const [wasFit, wasDoor, route] = [fits(), move.pathEntry.exitUsed, ls.queueRoute()];
+        const label = `round ${round}, edit ${edit}: ${all.join(' ')} | ${region}#${instance} ${wasDoor} -> ${door}`;
+        // What the new door leads to, told from the queue before the change: the first later visit entered by it.
+        const starts = visit && blocks.visits.flatMap((v) => v.entrances.filter((e) => e.index >= move.index && e.region === to && e.via.exitUsed === door)
+          .map((e) => v.actions.find((a) => a.index > e.index)?.index)).filter((i) => i !== undefined);
+        const next = starts.length ? Math.min(...starts) : null;
+        const tail = [];
+        for (let i = next, n = 0; i !== null && n < 99; i = stepOnRoute(blocks, i).next, n += 1) tail.push(i);
+        expect(ls.setBlockExit(region, instance, door), label).toBe(true);
+        const now = names().split(' ');
+        expect(now.filter((x, i) => x !== all[i]).length, label).toBe(door === wasDoor ? 0 : 1);
+        if (route.includes(move.index)) {
+          if (next === null) open += 1; else linked += 1;
+          if (door !== wasDoor) expect(ls.queueRoute(), label).toEqual([...route.slice(0, route.indexOf(move.index) + 1), ...tail]);
+        } else expect(ls.queueRoute(), label).toEqual(route);
+        if (random(2)) {
+          ls.setBlockExit(region, instance, wasDoor);
+          expect(names(), label).toBe(all.join(' '));
+          expect(fits(), label).toBe(wasFit);
+        }
+      }
+      // Play what fits, by hand, to its end.
+      const route = ls.queueRoute();
+      const queued = ls.getActionQueue();
+      start();
+      for (const i of route) {
+        const a = queued[i];
+        if (a.type === 'regionMove' && a.sourceRegion !== 'Menu') go(a.exitUsed.slice(1));
+      }
+      expect(ls.getActionQueue().map((a, i) => (a.completed ? i : -1)).filter((i) => i >= 0), `round ${round}: ${names()}`)
+        .toEqual(route.slice(0, route.findLastIndex((i) => queued[i].type === 'regionMove') + 1)); // the last room is still the player's
+      inserted += route.length;
+    }
+    expect(Math.min(linked, open, inserted)).toBeGreaterThan(20); // both kinds came up
+  });
+});
+

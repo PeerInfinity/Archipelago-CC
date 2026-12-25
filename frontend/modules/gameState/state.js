@@ -634,10 +634,13 @@ export class GameState {
         return this.path.findLast((e) => e.type === 'regionMove') ?? null;
     }
 
-    /** The index of the move into the `n`th visit of a region; -1 without one. By its number: a move before it may be gone. */
+    /**
+     * The index of the move into the `n`th visit of a region; -1 without one. By its number: a move before it may be gone.
+     * The last one: `changeMoveAt` may lead an earlier move into the same visit, whose entries follow the later one.
+     */
     _moveInto(regionName, n) {
         const moves = this.path.filter((e) => e.type === 'regionMove' && e.destinationRegion === regionName);
-        return this.path.indexOf(moves.find((e) => e.instanceNumber === n) ?? (moves.some((e) => e.instanceNumber) ? null : moves[n - 1]));
+        return this.path.indexOf(moves.findLast((e) => e.instanceNumber === n) ?? (moves.some((e) => e.instanceNumber) ? null : moves[n - 1]));
     }
 
     /** Where an entry of the `n`th visit of a region goes: after the entries that follow the way in; -1 without the visit. */
@@ -675,11 +678,50 @@ export class GameState {
         const move = this.path[pathIndex];
         if (move?.type !== 'regionMove') return false;
         this.path.splice(pathIndex, 1);
-        this._keepEntrance(pathIndex, {
-            enteredVia: { sourceRegion: move.sourceRegion, exitUsed: move.exitUsed ?? null }, sourceInstance: move.instanceNumber,
-        }, (e) => (e.type === 'regionMove' ? e.sourceRegion === move.destinationRegion && e.sourceInstance === undefined : e.instanceNumber === move.instanceNumber));
+        this._keepWayIn(pathIndex, move);
         this.emitPathUpdated();
         return true;
+    }
+
+    /** The entry at `index` is the first of the visit `move` led to, if it has one: it keeps how that visit was entered. */
+    _keepWayIn(index, move) {
+        this._keepEntrance(index, {
+            enteredVia: { sourceRegion: move.sourceRegion, exitUsed: move.exitUsed ?? null }, sourceInstance: move.instanceNumber,
+        }, (e) => (e.type === 'regionMove' ? e.sourceRegion === move.destinationRegion && e.sourceInstance === undefined : e.instanceNumber === move.instanceNumber));
+    }
+
+    /**
+     * Let one move go through another exit, and leave what comes after it, as `removeMoveAt` does. `to`:
+     * `{destinationRegion, exitUsed, sourceRegion?, into?}`; `into` = the number of the later visit that starts at that very
+     * door, so that the move leads there; without it the move begins a new visit.
+     * @returns {boolean} whether there was a move
+     */
+    changeMoveAt(pathIndex, to) {
+        const move = this.path[pathIndex];
+        if (move?.type !== 'regionMove') return false;
+        this._keepWayIn(pathIndex + 1, move);
+        this.path[pathIndex] = patchedEntry(move, {
+            sourceRegion: to.sourceRegion ?? move.sourceRegion, destinationRegion: to.destinationRegion, exitUsed: to.exitUsed ?? null,
+            instanceNumber: this._visitNumber(to),
+        });
+        this.emitPathUpdated();
+        return true;
+    }
+
+    /** Put a move in at `pathIndex`, out of the visit `sourceInstance` of `sourceRegion`. `to`: as in `changeMoveAt`. */
+    insertMoveAt(pathIndex, { sourceRegion, sourceInstance }, to) {
+        this.path.splice(pathIndex, 0, {
+            type: 'regionMove', sourceRegion, destinationRegion: to.destinationRegion, exitUsed: to.exitUsed ?? null,
+            instanceNumber: this._visitNumber(to), sourceInstance,
+        });
+        this.emitPathUpdated();
+    }
+
+    _visitNumber({ destinationRegion, into = null }) {
+        if (into !== null) return into;
+        const number = (this.regionInstanceCounts.get(destinationRegion) || 0) + 1;
+        this.regionInstanceCounts.set(destinationRegion, number);
+        return number;
     }
 
     _loopStart() {
@@ -1261,6 +1303,12 @@ export class GameState {
                     this.regionInstanceCounts.delete(entry.destinationRegion);
                 }
             }
+        }
+        // Two of them may have led to one visit (`changeMoveAt`): no number that is still in the path is given again.
+        for (const entry of this.path) {
+            if (entry.type !== 'regionMove') continue;
+            const count = this.regionInstanceCounts.get(entry.destinationRegion) || 0;
+            this.regionInstanceCounts.set(entry.destinationRegion, Math.max(count, entry.instanceNumber || 0));
         }
         
         // Update current region to the last region in the path
