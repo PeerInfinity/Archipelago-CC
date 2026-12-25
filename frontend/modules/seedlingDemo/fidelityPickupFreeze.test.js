@@ -159,10 +159,11 @@ describe('PICKUPFREEZE — the lump-less families (L59, its turret swapped out)'
 describe('PICKUPFREEZE — with wave 50\'s slot contact (`turretSuitRetaliation`)', () => {
     // booted where the held-`down` walk meets `turret@128,192`, with the pickup underfoot: touch and contact on T
     const at = (pickup) => ({ x: 128, y: 182, inject: [pickup(128, 182)], ticks: 20 });
-    it('texted: the slot bills and wave 50 refuses by name OFF; ON the slot bills nothing and nothing refuses', () => {
+    it('texted: the slot bills nothing on T and nothing refuses, OFF (⛓ TURRETFREEZE; wave 50 refused it) as ON', () => {
         const off = stage(at(TEXTED), { turretSuitRetaliation: true, [KEY]: false });
-        expect(off.thrown).toMatch(/contact was answered in its own slot at tick 1 in level 29, and the same tick then froze \(a pickup ceremony\)/);
-        expect(off.thrown).toMatch(/fidelity TURRETSUIT/);
+        expect(off.thrown).toBe(null);
+        expect(off.starts).toEqual([[0, 'feather']]);
+        expect(off.hits).toEqual([]);
         const on = stage(at(TEXTED), { turretSuitRetaliation: true, [KEY]: true });
         expect(on.thrown).toBe(null);
         expect(on.hits).toEqual([]);

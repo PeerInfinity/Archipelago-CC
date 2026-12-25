@@ -188,8 +188,9 @@ describe('RELEASETICK — composition (waves 50 to 54 ON underneath)', () => {
         const scanOff = stage(s, { pickupTickFreeze: true, [KEY]: false });
         const scanOn = stage(s, { pickupTickFreeze: true, [KEY]: true });
         for (const r of [slotOff, slotOn, scanOff, scanOn]) expect(r.thrown).toBe(null);
-        // OFF the finishing tick's slot step is frozen: the slot bills a tick late
-        expect(slotOff.hits).toEqual([[24, 'enemy', 'turret@128,192']]);
+        // OFF the finishing tick's slot step is frozen: the slot holds the touch and the static scan asks it
+        // (⛓ TURRETFREEZE; before it, this row was billed a tick late)
+        expect(slotOff.hits).toEqual([[23, 'enemy', 'turret@128,192']]);
         // ON R's slot step bills it where the static scan does
         expect(slotOn.hits).toEqual([[23, 'enemy', 'turret@128,192']]);
         expect(scanOff.hits).toEqual([[23, 'enemy', 'turret@128,192']]);

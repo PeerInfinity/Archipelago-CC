@@ -20602,7 +20602,8 @@ export const INSTRUMENTS = frz({
         {
             "argvHelpers": [
                 "arg",
-                "flag"
+                "flag",
+                "outOf"
             ],
             "browser": true,
             "category": "probe",

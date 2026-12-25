@@ -4,9 +4,12 @@
  *
  * Plays each shape of `frontend/modules/seedlingDemo/fidelitySuitRecord.js` (a body touched with the suit, and the
  * same keys without it) twice, each run on a FRESH page (headless, logic-only), on the vanilla level set delivered
- * through `botLoadLevels` (an `embedded` shape: on the rooms the game was built with). The page keeps the first `botMobiles()` / `botStatus()` reading of each tick: the touched
+ * through `botLoadLevels` (an `embedded` shape: on the rooms the game was built with). The page keeps the first `botMobiles()` / `botStatus()` reading of each tick (a staged shape: the last): the touched
  * body's own fields (place, `v`, hits, `hitsTimer`, animation, fade) and the player's hit count. The player's position
  * is the game's drained stream, one row per tick.
+ *
+ * A shape of `frontend/modules/seedlingDemo/fidelityTurretFreeze.js`, asked for by name in `--only`, adds its `stage`
+ * entities to that set first, and records into its own `witness` folder.
  *
  * Run (a dev server at the repo root, and the wasm submodule at its pinned commit):
  *   python3 scripts/serve-nocache.py 8140
@@ -15,7 +18,7 @@
  *   --host=<url>    the dev server (default http://localhost:8000)
  *   --only=<name>[,…]   the shapes to play (default: all)
  *   --out=<dir>     write each recording there (default: print only)
- *   --record        write `fixtures/suitrecord-witness/<name>.json`, only when the two runs are identical and whole
+ *   --record        write `fixtures/suitrecord-witness/<name>.json` (or the shape's own `witness` folder), only when the two runs are identical and whole
  *
  * Exit 1 when two runs of a shape differ, or a run is incomplete. What the model makes of it is the test's question.
  */
@@ -41,24 +44,25 @@ if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
-    const OUT = flag('record') ? join(MODULE, 'fixtures', 'suitrecord-witness') : arg('out', '');
+    const outOf = (shape) => (flag('record') ? join(MODULE, 'fixtures', shape.witness ?? 'suitrecord-witness') : arg('out', ''));
     const M = (p) => import(join(MODULE, p));
     const { gameVisibleTape } = await M('tapeFormat.js');
     const { planLevelSetChunks } = await M('levelSetValidator.js');
     const { l25Sets } = await M('fidelityL25ApItem.js');
-    const { SUIT_PAGE, SUIT_SHAPES, suitShape } = await M('fidelitySuitRecord.js');
+    const { SUIT_PAGE, SUIT_SHAPES } = await M('fidelitySuitRecord.js');
+    const { recordShape, stagedSet } = await M('fidelityTurretFreeze.js');
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', SUIT_PAGE, 'game.html'))) {
         console.log(`SKIP: no wasm artifact ${SUIT_PAGE}`);
         process.exit(0);
     }
-    const shapes = arg('only', '') ? arg('only', '').split(',').map(suitShape) : SUIT_SHAPES;
-    const set = l25Sets(REPO).vanilla;
-    if (OUT) mkdirSync(OUT, { recursive: true });
+    const shapes = arg('only', '') ? arg('only', '').split(',').map(recordShape) : SUIT_SHAPES;
+    const { vanilla } = l25Sets(REPO);
+    for (const s of shapes) if (outOf(s)) mkdirSync(outOf(s), { recursive: true });
 
     takeBoxLockOrExit({ name: 'probe-seedling-suitrecord.mjs', kind: 'browser' });
     const browser = await chromium.launch({ args: HEADLESS_LOGIC_ONLY_ARGS });
     const T = { timeout: 180000 };
-    const play = async (shape, tape) => {
+    const play = async (shape, tape, set) => {
         const page = await browser.newPage();
         const errors = [];
         // The logic-only channel loses the GPU device on purpose; that one rejection is the page saying so.
@@ -78,13 +82,17 @@ async function main() {
             const loaded = await call('botLoadTape', JSON.stringify(gameVisibleTape(tape)));
             if (loaded !== 'ok') throw new Error(`botLoadTape: ${loaded}`);
             // One reading per animation frame, inside the page: at most one tick per frame. A gap is reported, never filled.
-            await page.evaluate((cls) => {
+            // A staged shape keeps the tick's LAST reading: its freeze can put several game frames in one tick (a pickup's
+            // release frame), and the model's row is the state after the last of them. `first` = the first one, where it differs.
+            // The tape's last tick keeps its first reading: the page runs on after the tape without counting.
+            await page.evaluate(({ cls, lastUntil }) => {
                 const g = window.__swfBridge.game;
                 const rows = window.__suitRows = [];
                 let last = -1;
                 const read = () => {
                     const m = JSON.parse(g.botMobiles());
-                    if (Number.isInteger(m.tick) && m.tick !== last) {
+                    if (Number.isInteger(m.tick) && (m.tick < lastUntil || m.tick !== last)) {
+                        const was = m.tick === last ? rows.pop() : null;
                         last = m.tick;
                         const s = JSON.parse(g.botStatus());
                         rows.push({ t: m.tick, hits: s.hits, timer: s.hits_timer, suit: s.items.hasDarkSuit,
@@ -92,11 +100,16 @@ async function main() {
                                 cls: r.cls.split(/[:.]/).pop(), x: r.x, y: r.y, vx: r.vx, vy: r.vy, ...(r.enemy === null ? {} : { hits: r.enemy.hits, max: r.enemy.hits_max,
                                 timer: r.enemy.hits_timer, dark: r.enemy.hit_by_dark_stuff, active: r.enemy.activated }),
                                 anim: r.anim, index: r.anim_index, alpha: r.alpha, destroy: r.destroy })) });
+                        if (was) {
+                            const { first = was, ...then } = was;
+                            const now = rows.at(-1);
+                            if (was.first || JSON.stringify(then) !== JSON.stringify(now)) now.first = first;
+                        }
                     }
                     requestAnimationFrame(read);
                 };
                 requestAnimationFrame(read);
-            }, [shape.body.cls, ...(shape.body.watch ?? [])]);
+            }, { cls: [shape.body.cls, ...(shape.body.watch ?? [])], lastUntil: shape.stage ? tape.tick_count : 0 });
             if (await call('botStart') !== 'ok') throw new Error('botStart');
             await page.waitForFunction(() => { const s = JSON.parse(window.__swfBridge.game.botStatus()); return s.finished === true || !!s.error; },
                 null, { timeout: 600000, polling: 250 });
@@ -114,8 +127,10 @@ async function main() {
     try {
         for (const s of shapes) {
             const tape = s.tape();
+            const set = stagedSet(vanilla, s);
+            const OUT = outOf(s);
             const runs = [];
-            for (let i = 0; i < RUNS; i += 1) runs.push(await play(s, tape));
+            for (let i = 0; i < RUNS; i += 1) runs.push(await play(s, tape, set));
             const [a, b] = runs;
             const byT = new Map(a.samples.map((r) => [r.t, JSON.stringify(r)]));
             const bad = b.samples.filter((r) => byT.has(r.t) && byT.get(r.t) !== JSON.stringify(r)).map((r) => r.t);
@@ -128,7 +143,7 @@ async function main() {
                 + `${same ? 'the runs agree' : `⛔ THE RUNS DIFFER (samples ${bad.slice(0, 3).join(' ')})`}${whole ? '' : ' ⛔ INCOMPLETE'}`);
             if (OUT && (!flag('record') || (same && whole))) {
                 writeFileSync(join(OUT, `${s.name}.json`), `${JSON.stringify({ shape: s.name, page: SUIT_PAGE, set_id: a.mounted,
-                    recordedBy: 'scripts/procgen/probe-seedling-suitrecord.mjs --record', runs: RUNS, runsAgree: same,
+                    recordedBy: 'scripts/procgen/probe-seedling-suitrecord.mjs --record', ...(s.stage ? { stage: s.stage } : {}), runs: RUNS, runsAgree: same,
                     hits: a.hits, tape, stream: a.stream, samples })}\n`);
             }
         }

@@ -405,6 +405,33 @@ describe('the sentence', () => {
     expect([feedback.style.display, state.style.display]).toEqual(['none', 'block']);
   });
 
+  it('left by a panel to a room the queue skips to: both lines in one, for 5 seconds; when the queue fits nowhere, the first stays', () => {
+    vi.useFakeTimers();
+    const lost = 'Recording of Old Maze not saved: you left without walking through its door.', skip = 'The queue skipped to C: you left by another exit.';
+    const { subs, feedback } = banners();
+    const lose = () => subs['loops:recordingNotSaved']({ region: 'Old Maze', instance: 1, why: mazeEntry.loopSupport.recordingNotSavedWhy });
+    const skips = (goesOnIn) => subs['loopState:queueLeftPlan']({ actualRegion: 'C', expectedRegion: 'B', reason: 'manualWrongRegion', goesOnIn });
+    const shown = () => (feedback.style.display === 'block' ? feedback.textContent : null);
+    skips('C');
+    expect(shown()).toBe(skip);
+    skips(null);
+    expect(shown()).toBeNull();
+    lose();
+    expect(shown()).toBe(lost);
+    skips('C');
+    expect(shown()).toBe(`${lost} ${skip}`);
+    skips(null);
+    expect(shown()).toBe(lost);
+    lose();
+    skips('C');
+    vi.advanceTimersByTime(4999);
+    expect(shown()).toBe(`${lost} ${skip}`);
+    vi.advanceTimersByTime(1);
+    expect(shown()).toBeNull();
+    skips('C');
+    expect(shown()).toBe(skip); // the first is over
+  });
+
   it("the room's name is the block header's: a second visit says so, an undiscovered region is not named", () => {
     vi.useFakeTimers();
     const { subs, feedback } = banners({ isDiscoveryModeActive: true, discoverySettings: {} });
