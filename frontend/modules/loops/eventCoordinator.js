@@ -5,8 +5,12 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { SubscriptionTracker } from '../shared/subscriptionTracker.js';
 import { getCostDataManager } from './index.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
+import { RedrawHold, planOf } from './redrawHold.js';
 
 const logger = createUniversalLogger('loopUI:EventCoordinator');
+
+/** How soon a redraw that waits is tried again. */
+const HELD_RETRY_MS = 100;
 
 /**
  * EventCoordinator
@@ -29,6 +33,8 @@ export class EventCoordinator {
     this._stateManagerReady = Boolean(stateManager.getStaticData()?.startRegions);
     // Pending id of a coalesced renderLoopPanel (see _scheduleRender).
     this._renderFrameId = null;
+    this._hold = null; // RedrawHold, while subscribed
+    this._heldRetryId = null;
 
     logger.debug('EventCoordinator constructed');
   }
@@ -71,9 +77,23 @@ export class EventCoordinator {
    * that used to follow these renders inline has to run after it — same
    * order, one place. `_updatePauseButtonState` derives everything it needs
    * from loopState when called with no arguments.
+   *
+   * While the player presses something in the list or has a menu open there, the redraw waits (redrawHold.js) and is tried
+   * again until it is done. Not when the plan's entries are others than the drawn ones: a drawn button names its entry by its
+   * place, and would then reach another one.
    * @private
    */
   _flushRender() {
+    if (this._hold?.isOn() && this.loopUI.drawnPlan === planOf(this.loopUI.getActionQueue())) {
+      this._heldRetryId ??= setTimeout(() => {
+        this._heldRetryId = null;
+        this._scheduleRender();
+      }, HELD_RETRY_MS);
+      this.loopUI._updatePauseButtonState?.();
+      return;
+    }
+    clearTimeout(this._heldRetryId);
+    this._heldRetryId = null;
     this.loopUI.renderLoopPanel();
     this.loopUI._updatePauseButtonState?.();
   }
@@ -83,6 +103,8 @@ export class EventCoordinator {
    * down). Called from unsubscribeAll, the coordinator's teardown seam.
    */
   _cancelScheduledRender() {
+    clearTimeout(this._heldRetryId);
+    this._heldRetryId = null;
     if (this._renderFrameId === null) return;
     if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
       window.cancelAnimationFrame(this._renderFrameId);
@@ -102,6 +124,7 @@ export class EventCoordinator {
     }
 
     logger.info('Subscribing to EventBus events');
+    if (this.loopUI.loopRegionsArea) this._hold = new RedrawHold(this.loopUI.loopRegionsArea);
 
     // subscribe: forwards every event to the handler.
     // subscribeIfActive: gates the dispatch on loopUI.isLoopModeActive.
@@ -170,6 +193,8 @@ export class EventCoordinator {
     logger.info(`Unsubscribing from ${this._subs.size()} events`);
     this._subs.unsubscribeAll();
     this._cancelScheduledRender();
+    this._hold?.stop();
+    this._hold = null;
   }
 
   // ==================== Event Handlers ====================

@@ -28,6 +28,7 @@ import { ExpansionStateManager } from './expansionStateManager.js';
 import { LoopRenderer } from './loopRenderer.js';
 import { EventCoordinator } from './eventCoordinator.js';
 import { LoopBlockBuilder } from './loopBlockBuilder.js';
+import { planOf } from './redrawHold.js';
 import { getGameStateAPI, getLoopsModuleDispatcher, getCostDataManager, getModuleEventBus } from './index.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
@@ -2242,6 +2243,7 @@ export class LoopUI {
 
     const actionQueue = this.getActionQueue();
     this.loopRenderer.renderLoopPanel(this.isLoopModeActive, actionQueue, loopState);
+    this.drawnPlan = planOf(actionQueue);
     this._showPlaybackStopped(); // a block's mode may have changed
   }
 

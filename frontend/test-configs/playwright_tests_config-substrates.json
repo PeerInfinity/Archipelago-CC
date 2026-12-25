@@ -1236,6 +1236,12 @@
             "_comment": "queue-select1: three recordings of one room, one by an exit the plan did not expect: all are kept; the list filters by exit, Use changes the plan, the delete button asks. Real keys and clicks. Rides `incremental`."
         },
         {
+            "id": "loops-press-holds-redraw",
+            "enabled": true,
+            "category": "Loops saved queues",
+            "_comment": "loops-redraw-hold1 (⚖ the maintainer 2026-12-25, 40ff979b): new loops redraw the Loops panel; a pressed block stays until the release and its click counts, then the panel is drawn again; a changed plan is drawn at once. Rides `incremental`."
+        },
+        {
             "id": "nes-maze-recording-by-keys",
             "enabled": true,
             "category": "NES Maze Loop mode",

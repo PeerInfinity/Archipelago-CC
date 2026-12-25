@@ -12,8 +12,9 @@
  *  - The `window.requestAnimationFrame` branch in _handleProgressUpdated
  *    (DOM-ish; we cover the data-routing parts only).
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { EventCoordinator } from './eventCoordinator.js';
+import { planOf, PRESS_LIMIT_MS, MENU_LIMIT_MS } from './redrawHold.js';
 
 function makeBus() {
   const subs = new Map(); // eventName -> Set<handler>
@@ -569,6 +570,176 @@ describe('EventCoordinator — render coalescing', () => {
     runFrame();
     expect(loopUI.calls.find(c => c.method === 'renderLoopPanel')).toBeUndefined();
     expect(coord._renderFrameId).toBe(null);
+  });
+});
+
+// ⚖ the maintainer 2026-12-25, 40ff979b: a menu stays open and no click is lost while the queue runs.
+describe('EventCoordinator — a redraw waits while the player presses or has a menu open', () => {
+  let area, win, open, plan, loopUI, bus, coord;
+  const draws = () => loopUI.calls.filter((c) => c.method === 'renderLoopPanel').length;
+  const progress = () => bus.publish('loopState:actionCompleted', { action: { id: 'a' } });
+  const fire = (target, type, over = {}) => target.dispatchEvent(Object.assign(new Event(type), over));
+  /** A press on something inside the list. */
+  const press = (over) => {
+    const e = Object.assign(new Event('pointerdown'), { button: 0 });
+    Object.defineProperty(e, 'target', { value: { closest: () => null }, ...over });
+    area.dispatchEvent(e);
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    [area, win, open] = [new EventTarget(), new EventTarget(), null];
+    area.querySelector = (selector) => { expect(selector).toBe('select:open'); return open; };
+    area.contains = () => true;
+    // Frames run by the clock, 16 ms each.
+    Object.assign(win, { requestAnimationFrame: (cb) => setTimeout(cb, 16), cancelAnimationFrame: (id) => clearTimeout(id) });
+    globalThis.window = win;
+    plan = [{ id: 'action-0', pathIndex: 0, progress: 0, completed: false }, { id: 'action-1', pathIndex: 1, progress: 0, completed: false }];
+    loopUI = makeStubLoopUI();
+    Object.assign(loopUI, {
+      loopRegionsArea: area,
+      getActionQueue: () => plan,
+      renderLoopPanel() { this.calls.push({ method: 'renderLoopPanel' }); this.drawnPlan = planOf(plan); },
+    });
+    bus = makeBus();
+    coord = new EventCoordinator(bus, loopUI);
+    coord.subscribeToEvents();
+    progress();
+    vi.advanceTimersByTime(20);
+    loopUI.calls.length = 0;
+  });
+  afterEach(() => { coord.unsubscribeAll(); vi.useRealTimers(); delete globalThis.window; });
+
+  it('nobody touches the panel: drawn in the next frame', () => {
+    progress();
+    vi.advanceTimersByTime(16);
+    expect(draws()).toBe(1);
+  });
+
+  it('a press holds every redraw; after it one is made, with the newest state', () => {
+    press();
+    for (let i = 0; i < 9; i++) { progress(); vi.advanceTimersByTime(100); }
+    expect(draws()).toBe(0);
+    expect(loopUI.calls.some((c) => c.method === '_updatePauseButtonState')).toBe(true); // the controls above the list go on
+    fire(win, 'pointerup');
+    vi.advanceTimersByTime(200);
+    expect(draws()).toBe(1);
+    vi.advanceTimersByTime(2000);
+    expect(draws()).toBe(1);
+  });
+
+  it('a press that begins after the redraw was asked for, before its frame, holds it too', () => {
+    progress();
+    press();
+    vi.advanceTimersByTime(500);
+    expect(draws()).toBe(0);
+  });
+
+  it('at the release the redraw leaves time for the click, which a finger gives a moment later', () => {
+    press();
+    progress();
+    vi.advanceTimersByTime(100); // the next try falls into the moment after the release
+    fire(win, 'pointerup');
+    vi.advanceTimersByTime(40);
+    expect(draws()).toBe(0);
+    vi.advanceTimersByTime(200);
+    expect(draws()).toBe(1);
+  });
+
+  it('a cancelled press (the finger scrolls) and one whose end is never told do not hold for good', () => {
+    press();
+    progress();
+    fire(win, 'pointercancel');
+    vi.advanceTimersByTime(250);
+    expect(draws()).toBe(1);
+    press();
+    progress();
+    vi.advanceTimersByTime(PRESS_LIMIT_MS - 100);
+    expect(draws()).toBe(1);
+    vi.advanceTimersByTime(300);
+    expect(draws()).toBe(2);
+  });
+
+  it("the list's own scrollbar and the other mouse buttons hold nothing", () => {
+    fire(area, 'pointerdown', { button: 0 });
+    progress();
+    vi.advanceTimersByTime(20);
+    expect(draws()).toBe(1);
+    const e = Object.assign(new Event('pointerdown'), { button: 2 });
+    Object.defineProperty(e, 'target', { value: { closest: () => null } });
+    area.dispatchEvent(e);
+    progress();
+    vi.advanceTimersByTime(20);
+    expect(draws()).toBe(2);
+  });
+
+  it('an open menu holds as long as it is open; chosen or not, nothing more touched, the panel goes on drawing', () => {
+    open = {};
+    progress();
+    vi.advanceTimersByTime(60000);
+    expect(draws()).toBe(0);
+    open = null; // closed; the select keeps the focus, which is not asked for
+    vi.advanceTimersByTime(120);
+    expect(draws()).toBe(1);
+    progress();
+    vi.advanceTimersByTime(20);
+    expect(draws()).toBe(2);
+  });
+
+  it('a redraw at once that takes the open menu away ends the hold', () => {
+    open = {};
+    progress();
+    vi.advanceTimersByTime(20);
+    open = null; // its select has gone with the old blocks
+    loopUI.renderLoopPanel();
+    progress();
+    vi.advanceTimersByTime(120);
+    expect(draws()).toBe(2);
+  });
+
+  it('a browser that cannot say whether a menu is open: held after the press on it, until the choice or for a while', () => {
+    area.querySelector = () => { throw new SyntaxError(':open'); };
+    const select = { closest: () => select };
+    const pressMenu = () => { press({ value: select }); fire(win, 'pointerup'); progress(); };
+    pressMenu();
+    vi.advanceTimersByTime(3000);
+    expect(draws()).toBe(0);
+    fire(area, 'change');
+    vi.advanceTimersByTime(120);
+    expect(draws()).toBe(1);
+    pressMenu();
+    vi.advanceTimersByTime(MENU_LIMIT_MS + 200);
+    expect(draws()).toBe(2);
+    pressMenu();
+    area.contains = () => false; // replaced meanwhile
+    vi.advanceTimersByTime(200);
+    expect(draws()).toBe(3);
+  });
+
+  it('entries that went, came or changed place are drawn at once: a pressed ✕ never stands for another entry', () => {
+    press();
+    plan = plan.map((e) => ({ ...e, progress: 50, completed: true }));
+    progress();
+    vi.advanceTimersByTime(300);
+    expect(draws()).toBe(0); // only how far they are
+    plan = [{ ...plan[1], id: 'action-0', pathIndex: 0 }];
+    progress();
+    vi.advanceTimersByTime(16);
+    expect(draws()).toBe(1);
+    plan = [...plan, { id: 'action-1', pathIndex: 1 }];
+    progress();
+    vi.advanceTimersByTime(16);
+    expect(draws()).toBe(2);
+  });
+
+  it('a closed panel: the held redraw is dropped and nobody listens', () => {
+    press();
+    progress();
+    vi.advanceTimersByTime(50);
+    coord.unsubscribeAll();
+    vi.advanceTimersByTime(PRESS_LIMIT_MS * 2);
+    expect(draws()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(coord._hold).toBe(null);
   });
 });
 
