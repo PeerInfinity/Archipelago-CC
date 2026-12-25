@@ -272,7 +272,7 @@ export const substrateRegistryEntry = Object.freeze({
     describeAction: (entry) => describeMazeAction(entry),
 
     // How a saved queue is drawn in the Loops panel: one sign per entry.
-    loopQueue: Object.freeze({ draw: drawMazeLoopQueue }),
+    savedQueue: Object.freeze({ draw: drawMazeLoopQueue }),
 
     // Runtime — playback. Returns the live panel's controller so the
     // bot can drive the visualizer directly. null when no panel mounted.

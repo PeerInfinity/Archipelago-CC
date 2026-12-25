@@ -1,6 +1,6 @@
 /**
  * How the maze draws its queue entries: one sign per entry, for the panel's icon row and for a saved queue in the Loops
- * panel (the registry's `loopQueue.draw`). The words are `describeMazeAction`'s.
+ * panel (the registry's `savedQueue.draw`). The words are `describeMazeAction`'s.
  */
 import {
     ACTION_CROSS, ACTION_LOCATION_CHECK, ACTION_MOVE, ACTION_TURN, ACTION_USE, ACTION_WAIT, describeMazeAction,

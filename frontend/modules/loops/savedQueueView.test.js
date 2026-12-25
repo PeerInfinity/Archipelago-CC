@@ -4,12 +4,16 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { substrateRegistryEntry as mazeEntry } from '../mazeRoom/mazeRoomLibrary.js';
+import { moveEntry, waitEntry } from '../mazeRoom/mazeKeys.js';
 import loopState from './loopStateSingleton.js';
 import { blockStateWord, queueChanges, SavedQueueView } from './savedQueueView.js';
 
 class El {
   constructor(tag) { Object.assign(this, { tag, kids: [], dataset: {}, on: {}, className: '', own: '' }); }
   append(...kids) { this.kids.push(...kids); }
+  appendChild(kid) { this.kids.push(kid); return kid; }
+  get ownerDocument() { return document; }
   addEventListener(name, fn) { this.on[name] = fn; }
   get textContent() { return this.own + this.kids.map((k) => k?.textContent ?? k).join(''); }
   set textContent(text) { this.kids = []; this.own = text; }
@@ -85,8 +89,14 @@ describe('a block that plays a queue', () => {
   });
   it('a substrate that draws its actions does', () => {
     substrateRegistry.clear();
-    substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x', loopQueue: { draw: (el, { recording }) => el.append(`drawn ${recording.recordedAt}`) } });
+    substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x', savedQueue: { draw: (el, { recording }) => el.append(`drawn ${recording.recordedAt}`) } });
     expect(text(saved([queue(4, 'b')]))).toContain('drawn 4');
+  });
+  it('the maze, by its own registry entry: signs, not words', () => {
+    substrateRegistry.clear();
+    substrateRegistry.register(mazeEntry);
+    const lines = view.blockLines('A', 1, saved([queue(1, 'b', { substrate: mazeEntry.id, actions: [moveEntry('N', 3), moveEntry('E'), waitEntry(2)] })]), 'pending', true);
+    expect(lines.byClass('loop-queue-action').map((k) => k.textContent)).toEqual(['↑ 3', '→', '◌ 2']);
   });
   it('"✕ Remove" takes the move out; not there without a move or while the rows stand', () => {
     view.buttons('A', 1, saved([queue(1, 'b')]), true).button('✕ Remove').on.click();

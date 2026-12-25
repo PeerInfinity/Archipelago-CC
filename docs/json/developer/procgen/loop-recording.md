@@ -87,7 +87,7 @@ Recordings survive block deletion: a matching block finds them again.
 
 ### Picking another queue
 
-A Playback block that has a queue to play shows that queue in place of its rows (`savedQueueView.js`): the way in and out (with the plan's own way out behind it when that is another), the state, what it changes, and opened its actions, drawn by the substrate's `loopQueue.draw` or in `describeAction`'s words. The pool's change is shown only where the recording measured it (`manaAtEntry` / `manaAtExit`), else as *not measured*; *needs* appears only when the lowest point lies below what the change already says. Compact View still has the rows.
+A Playback block that has a queue to play shows that queue in place of its rows (`savedQueueView.js`): the way in and out (with the plan's own way out behind it when that is another), the state, what it changes, and opened its actions, drawn by the substrate's `savedQueue.draw` or in `describeAction`'s words. The pool's change is shown only where the recording measured it (`manaAtEntry` / `manaAtExit`), else as *not measured*; *needs* appears only when the lowest point lies below what the change already says. Compact View still has the rows.
 
 *Change queue…* lists every queue saved from the entrance the plan comes in by, with a filter by exit. **Use** (`useSavedQueue`) picks one, sets the block to Playback and lets the plan leave as that queue does: `setBlockExit` changes the leaving move alone (`gameState.changeMoveAt`), so later entries that no longer fit stay in the queue and fit again when the old exit comes back. If a later visit starts at the new door, the plan goes on from there. ✕ deletes a queue, after a question unless `askBeforeDeletingQueue` is off.
 

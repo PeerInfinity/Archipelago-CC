@@ -3,7 +3,7 @@
  * comes in and leaves, what it changes, its actions; and "Change queue…", the list to pick another from.
  *
  * Which queue plays, and what a pick does to the plan, is loopState's (`savedQueuesOf`, `useSavedQueue`). A substrate draws
- * its own actions (`loopQueue.draw` in its registry entry); without that they are the words of its `describeAction`.
+ * its own actions (`savedQueue.draw` in its registry entry); without that they are the words of its `describeAction`.
  */
 import loopState from './loopStateSingleton.js';
 import { blockKeyOf, exitKeyOf } from './blockIdentity.js';
@@ -128,7 +128,7 @@ export class SavedQueueView {
   _actions(queue) {
     const el = h('div', 'saved-queue-actions');
     const entry = substrateRegistry.get(queue.substrate);
-    if (entry?.loopQueue?.draw) entry.loopQueue.draw(el, { recording: queue });
+    if (entry?.savedQueue?.draw) entry.savedQueue.draw(el, { recording: queue });
     else {
       for (const a of queue.actions) {
         el.append(h('span', 'loop-queue-action', (entry?.describeAction?.(a) ?? a.actionId ?? '?') + (a.loops > 1 ? ` ×${a.loops}` : '')));

@@ -7,7 +7,7 @@ import { substrateRegistryEntry } from './mazeRoomLibrary.js';
 const element = () => ({ children: [], appendChild(c) { this.children.push(c); }, ownerDocument: { createElement: () => ({}) } });
 const drawn = (actions) => {
     const el = element();
-    substrateRegistryEntry.loopQueue.draw(el, { recording: { actions } });
+    substrateRegistryEntry.savedQueue.draw(el, { recording: { actions } });
     return el.children.map((c) => [c.textContent, c.title]);
 };
 
