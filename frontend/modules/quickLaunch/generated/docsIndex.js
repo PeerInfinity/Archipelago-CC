@@ -1167,7 +1167,7 @@ export const DOCS_INDEX = Object.freeze([
         "path": "docs/json/user/tutorials/other-text-adventure.md",
         "title": "Text Adventure: explore by typing or clicking",
         "section": "user/tutorials",
-        "summary": "1. Load Adventure (seed 1). If it is already open and you have not started, this step is already done. 2. Open the Text Adventure Substrate tab. It describes the room you are in and lists its exits…"
+        "summary": "1. Load Adventure (seed 1). If it is already open and you have not started, this step is already done. If you are already in the Overworld, press Do it: it starts Adventure again in the first room…"
     },
     {
         "path": "docs/json/user/tutorials/procgen-bounce-region-editor.md",

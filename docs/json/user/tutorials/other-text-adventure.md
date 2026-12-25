@@ -2,7 +2,7 @@
 
 ## Look around
 
-1. Load **Adventure** (seed 1). If it is already open and you have not started, this step is already done.
+1. Load **Adventure** (seed 1). If it is already open and you have not started, this step is already done. If you are already in the Overworld, press **Do it**: it starts Adventure again in the first room.
 2. Open the **Text Adventure Substrate** tab. It describes the room you are in and lists its exits. Green means you can use it now, red means something is missing.
 3. Click the green exit **GameStart**. You are in the Overworld, with places to search and more exits.
 

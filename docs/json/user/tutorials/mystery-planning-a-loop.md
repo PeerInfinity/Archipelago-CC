@@ -4,7 +4,7 @@
 
 The time loop cases are played this way: there an action is a visit and the price is time. Here the price is mana. **The village replaces the world that is open now.** To go back to a case, open its link again; the last step has them.
 
-1. Load **Action Nodes** (seed 1), a small village.
+1. Load **Action Nodes** (seed 1), a small village. Press **Do it**: it loads the village for you.
 2. Open the **Region Graph** tab. Each card is one action, with its price. **???** is an action you have not discovered yet.
 3. Click the card **Train**. It joins the plan; nothing has happened yet.
 4. Open the **Loops** tab. Your plan is there, with the mana you have for this loop. Press **Start** and watch it run.

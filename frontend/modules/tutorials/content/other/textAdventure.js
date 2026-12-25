@@ -46,7 +46,7 @@ export const OTHER_TEXT_ADVENTURE = Object.freeze({
                 {
                     step: {
                         id: 'load',
-                        text: 'Load **Adventure** (seed 1). If it is already open and you have not started, this step is already done.',
+                        text: 'Load **Adventure** (seed 1). If it is already open and you have not started, this step is already done. If you are already in the Overworld, press **Do it**: it starts Adventure again in the first room.',
                         run: async (ctx) => {
                             if (await isFresh(ctx)) return;
                             await ctx.loadPreset(WORLD.game, WORLD.seed);
