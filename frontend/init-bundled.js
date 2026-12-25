@@ -235,6 +235,7 @@ import './modules/tests/testCases/manaStripTests.js';
 import './modules/tests/testCases/tutorialModeTests.js';
 import './modules/tests/testCases/phoneMiniTests.js';
 import './modules/tests/testCases/regionGraphHiddenTests.js';
+import './modules/tests/testCases/loopsTabForWorldTests.js';
 import './modules/tests/testCases/tutorialTests.js';
 import './modules/tests/testCases/storagePanelTests.js';
 import './modules/tests/testCases/ruleConverterTests.js';

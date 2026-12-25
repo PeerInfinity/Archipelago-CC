@@ -819,6 +819,22 @@
             "_comment": "A hidden Region Graph draws nothing when Loop mode starts or a world loads, and has caught up when its tab is opened (2026-12-25). Batch incremental, which also runs on the bundled boot. It boots two copies of the app, one after the other."
         },
         {
+            "id": "loops-tab-for-world-loaded",
+            "enabled": true,
+            "category": "Loops tab for a world",
+            "_comment": "A world that brings its own costs opens the Loops tab and starts Loop mode in the small layout (2026-12-25). Batch incremental, which also runs on the bundled boot. Each row boots a second copy of the app."
+        },
+        {
+            "id": "loops-tab-opened-after-load",
+            "enabled": true,
+            "category": "Loops tab for a world"
+        },
+        {
+            "id": "loops-tab-for-world-in-address",
+            "enabled": true,
+            "category": "Loops tab for a world"
+        },
+        {
             "id": "seedling-atlas-maze-boundary-crossing",
             "enabled": true,
             "category": "Seedling atlas maze",
@@ -1250,10 +1266,22 @@
             "_comment": "queue-skip1: ✕ on a move while the first room is played takes out that move alone; it counts when the room ends. Real clicks. Rides `incremental`."
         },
         {
+            "id": "maze-queue-way-back-taken-out",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-skip-kept-way: ✕ on the move back to the first room. What followed it is grey, the player plays the second room, and back in the first the queue goes on. Real clicks. Rides `incremental`."
+        },
+        {
             "id": "maze-queue-repaired",
             "enabled": true,
             "category": "Loops queue skips",
             "_comment": "queue-skip1: after ✕ on a move an exit is clicked in the second room's block in the Loops panel: the queue is built on from where it still fits, and ends as usual. Real clicks. Rides `incremental`."
+        },
+        {
+            "id": "maze-queue-planned-exit-names",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-skip-exit-names: the multiworld sample's maze, whose document names an exit region_1_1__exit_1 where the maze reports exit_1. Rooms left by key presses through the planned exits: the queue goes on, and the room on Record is saved and found. Rides `incremental`."
         },
         {
             "id": "maze-thing-shows-text",

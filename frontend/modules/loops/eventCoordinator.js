@@ -4,6 +4,7 @@ import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { SubscriptionTracker } from '../shared/subscriptionTracker.js';
 import { getCostDataManager } from './index.js';
+import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 
 const logger = createUniversalLogger('loopUI:EventCoordinator');
 
@@ -24,7 +25,8 @@ export class EventCoordinator {
     this.eventBus = eventBus;
     this.loopUI = loopUI; // Reference to LoopUI instance for callbacks
     this._subs = new SubscriptionTracker();
-    this._stateManagerReady = false;
+    // A panel opened after the world loaded has missed stateManager:ready.
+    this._stateManagerReady = Boolean(stateManager.getStaticData()?.startRegions);
     // Pending id of a coalesced renderLoopPanel (see _scheduleRender).
     this._renderFrameId = null;
 

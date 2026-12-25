@@ -116,6 +116,35 @@ describe('blockIdentity — recording tags', () => {
     expect(arrivalKeyOf({ sourceRegion: 'Z', exitUsed: 'east' }, warehouse)).toBe('east');
   });
 
+  it('arrivalKeyOf: an exit named <region>__<id> in the document is the <id> its room reports', () => {
+    const key = (sourceRegion, exitUsed, warehouse) => arrivalKeyOf({ sourceRegion, exitUsed }, warehouse);
+    const exits = (names) => new Map(names.map(([name, targetExitId]) => [name, { targetExitId }]));
+    const linked = new Map([['A', { world: { exits: exits([['exit_1', 'B_west'], ['exit_2', 'B_north']]) } }]]);
+    expect([key('A', 'A__exit_1', linked), key('A', 'exit_1', linked)]).toEqual(['B_west', 'B_west']);
+    expect(key('A', 'A__exit_2', linked)).toBe('B_north'); // another exit stays another one
+    // The room is not loaded, or its exit names no door behind it: still one key for the two names.
+    expect([key('A', 'A__exit_1', null), key('A', 'exit_1', null)]).toEqual(['exit_1', 'exit_1']);
+    // Only the room's own name counts, and a room that has an exit of the long name means that one.
+    expect(key('A', 'B__exit_1', linked)).toBe('B__exit_1');
+    const both = new Map([['A', { world: { exits: exits([['exit_1', 'B_west'], ['A__exit_1', 'B_south']]) } }]]);
+    expect([key('A', 'A__exit_1', both), key('A', 'exit_1', both)]).toEqual(['B_south', 'B_west']);
+  });
+
+  it('a recording is saved and found under the same tag, whichever name of the exit the queue holds', () => {
+    const tags = ([toB, back]) => {
+      const { visits } = resolveQueueBlocks(buildQueue((gs) => {
+        gs.updatePath('A', 'go', 'Menu');
+        gs.updatePath('B', toB, 'A');
+        gs.updatePath('A', back, 'B');
+        gs.updatePath('B', 'exit_1', 'A');
+      }));
+      return assignRecordingTags(visits, null).map((v) => v.recordingTag);
+    };
+    const bare = tags(['exit_1', 'exit_2']);
+    expect(tags(['A__exit_1', 'B__exit_2'])).toEqual(bare);
+    expect(new Set(bare).size).toBe(5); // Menu, A, B, A, B: the second visit to B by the same exit is the second one, not the first again
+  });
+
   it('assignRecordingTags numbers ordinals within each (region, arrivalKey)', () => {
     // Menu → A → B → A : two visits to A, both entered from B/Menu via
     // distinct exits, so distinct arrivalKeys → each ordinal 0. A third A

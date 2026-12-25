@@ -8,13 +8,17 @@
  *   maze-queue-skip-while-walking — Bot blocks. An exit clicked during the first walk leads to a later entry: its block walks on.
  *   maze-queue-skip-after-edit — ✕ on a move in the middle while the first room is played: only that move goes, and it counts when
  *     the room ends.
+ *   maze-queue-way-back-taken-out — ✕ on the move back to the first room: the room before it stays the player's.
  *   maze-queue-repaired — after the same ✕ an exit is clicked in the second room's block: the queue ends there, and plays through.
+ *   maze-queue-planned-exit-names — another world, whose document names an exit `region_1_1__exit_1` where the maze reports `exit_1`:
+ *     the planned exits count as planned, and the room on Record is saved and found again.
  *
  * `inLoopWorld` loads the world and puts everything back.
  */
 import { registerTest } from '../testRegistry.js';
 import { inLoopWorld } from './mazeRecordLeftByPanelTests.js';
 import { ROOM } from './mazeLeaveEndsWalkTests.js';
+import { clearForRegion } from '../../loops/savedQueueStore.js';
 
 const [EAST, SOUTH, WEST, FAR] = ['region_3_2', 'region_2_3', 'region_1_2', 'region_3_3'];
 /** Each way of the world used here: [from, to, exit]. */
@@ -139,6 +143,24 @@ row('maze-queue-skip-after-edit', 'Loops: ✕ on a move in the middle takes out 
         await rowsAre('completed, skipped, skipped, expected, expected');
     });
 
+row('maze-queue-way-back-taken-out', 'Loops: ✕ on the move back to the first room leaves the player in the room before it',
+    'A generated maze world in Loop mode, rooms played by hand. ✕ on the way back to the first room: what followed it is grey, the player plays the second room, and back in the first the queue goes on.',
+    async (tc, { L, queue, begin, leave, waits, rowsAre, remove, banner }) => {
+        queue([WAY.toSouth, WAY.fromSouth, WAY.toWest], 'manual');
+        await remove(2);
+        await rowsAre("expected, doesn't fit");
+        await begin();
+        await waits(ROOM);
+        await leave(WAY.toSouth);
+        await waits(SOUTH);
+        tc.assertEqual('nothing fits in the second room, and it is the one to play', `${NO_ENTRY} Play ${SOUTH} by hand; the queue continues when you reach a room that fits a later entry. Restart begins a new loop.`, banner());
+        await rowsAre("completed, doesn't fit");
+        await leave(WAY.fromSouth);
+        await waits(ROOM);
+        tc.assertEqual('the queue is at its second entry', 1, L.currentActionIndex);
+        await rowsAre('completed, expected');
+    });
+
 row('maze-queue-repaired', 'Loops: after ✕ on a move the queue is built on from where it still fits',
     'A generated maze world in Loop mode, every room a Bot block. ✕ on the second move, then an exit is clicked in the second room\'s block in the Loops panel: the queue plays through to it and ends as usual.',
     async (tc, { gs, p, L, ui, queue, begin, rowsAre, remove }) => {
@@ -162,3 +184,49 @@ row('maze-queue-repaired', 'Loops: after ✕ on a move the queue is built on fro
         tc.assertEqual('the queue ended as usual', `completed, ${ROOM}`, `${L.getProcessingState()}, ${gs.getCurrentRegion()}`);
         await rowsAre('completed, skipped, skipped, skipped, skipped, completed');
     });
+
+/** The multiworld sample's first maze world, with a way to pay for steps. Its rooms: 1_1 (the start) → 1_0 → 2_0. */
+async function namesWorld() {
+    const rules = await (await fetch('./presets/multiworld/AP_05594871498841892311/AP_05594871498841892311_P1_rules.json')).json();
+    for (const room of Object.values(rules.preset_sidecars['1'])) if (room.playable_payload) room.playable_payload.manaEnabled = true;
+    const regions = Object.fromEntries(Object.keys(rules.regions['1']).map((name) => [name, { moveCost: 1, xpEffect: 'cost' }]));
+    rules.loop_costs = { 1: { version: '1.0', generatedFrom: 'maze-queue-planned-exit-names', regions, locations: {}, defaultRegionCost: 1, defaultLocationCost: 1 } };
+    return rules;
+}
+
+registerTest({
+    id: 'maze-queue-planned-exit-names', category: 'Loops queue skips', enabled: false,
+    name: 'Loops: the planned exit is the planned one, whichever of its two names is used',
+    description: 'The multiworld sample\'s maze in Loop mode. The queue holds the exits as the document names them; the player walks through them by key presses. The queue goes on both times, and the second room\'s recording is saved and found.',
+    testFunction: (tc) => inLoopWorld(tc, 'maze-queue-planned-exit-names', async ({ gs, p, loops, press, saved }) => {
+        const L = loops();
+        const [FIRST, SECOND, THIRD] = ['region_1_1', 'region_1_0', 'region_2_0'];
+        const hash = L._rulesHash();
+        const exitTo = (from, to) => tc.stateManager.getStaticData().regions.get(from).exits.find((e) => e.connected_region === to).name;
+        const waits = async (region) => tc.reportCondition(`the player plays ${region}`, !!await tc.pollForCondition(
+            () => L.livePlayRegion() === region && p()?.currentRegionId === region && gs.getCurrentRegion() === region, `the player plays ${region}`, 8000, 20));
+        clearForRegion(hash, SECOND, 'maze');
+        const left = [];
+        const off = tc.eventBus.subscribe('loopState:queueLeftPlan', (d) => left.push(d.actualRegion), 'tests');
+        try {
+            L.clearQueue();
+            for (const [from, to] of [[FIRST, SECOND], [SECOND, THIRD], [THIRD, SECOND]]) gs.updatePath(to, exitTo(from, to), from);
+            tc.assertEqual('the queue holds the document\'s name of the exit', `${FIRST}__exit_1`, L.getActionQueue()[0]?.exitUsed);
+            for (const region of [FIRST, SECOND, THIRD]) for (const n of [1, 2]) L.setBlockMode(region, n, region === SECOND && n === 1 ? 'record' : 'manual');
+            L.startProcessing();
+            await waits(FIRST);
+            press('RRUUU');
+            await waits(SECOND);
+            tc.assertEqual('through the planned exit: the queue is at its second entry', '1, false', `${L.currentActionIndex}, ${L.isOffQueue()}`);
+            press('LULUUURRR');
+            await waits(THIRD);
+            tc.assertEqual('and at its third', '2, false', `${L.currentActionIndex}, ${L.isOffQueue()}`);
+            tc.assertEqual('never told that the queue was left', '', left.join());
+            tc.assertEqual('the second room is saved, and its block finds it', 'saved, playback, true',
+                `${saved(SECOND) === 'nothing' ? 'nothing' : 'saved'}, ${L.getBlockMode(SECOND, 1)}, ${L.hasBoundRecording(SECOND, 1)}`);
+        } finally {
+            off?.();
+            clearForRegion(hash, SECOND, 'maze');
+        }
+    }, { world: namesWorld }),
+});

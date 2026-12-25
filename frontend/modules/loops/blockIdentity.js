@@ -60,11 +60,16 @@ export function recordingTagOf(region, arrivalKey, ordinal) {
 export function arrivalKeyOf(enteredVia, warehouse) {
   if (!enteredVia || !enteredVia.exitUsed) return 'entrance';
   const { sourceRegion, exitUsed } = enteredVia;
-  let id = exitUsed; // source exit name — the fallback, matches handleRegionMove
   const world = sourceRegion ? warehouse?.get?.(sourceRegion)?.world : null;
   const exits = world?.exits;
-  if (exits && typeof exits.has === 'function' && exits.has(exitUsed)) {
-    const targetExitId = exits.get(exitUsed)?.targetExitId;
+  const known = (name) => !!exits && typeof exits.has === 'function' && exits.has(name);
+  let id = exitUsed; // source exit name — the fallback, matches handleRegionMove
+  // An exit id that several regions have is `<region>__<id>` in the document (`apExitNameCandidates` in
+  // procgenCore/apLocationNaming.js), so in the queue; the room itself reports `<id>`. One exit, one key.
+  const prefix = `${sourceRegion}__`;
+  if (sourceRegion && exitUsed.startsWith(prefix) && !known(exitUsed)) id = exitUsed.slice(prefix.length);
+  if (known(id)) {
+    const targetExitId = exits.get(id)?.targetExitId;
     if (targetExitId) id = targetExitId; // → destination exit id
   }
   return id;
@@ -115,11 +120,12 @@ export function resolveQueueBlocks(actionQueue, levels = null) {
   const visitIndex = new Map(); // 'name#instance' -> index into visits
   const indexToBlock = new Map();
 
-  // `entrances`: every way into the visit, and the queue index it follows.
-  function ensureVisit(name, instance, enteredVia = null, index = -1) {
+  // `entrances`: every way into the visit, and the queue index it follows. `kept`: its move was taken out of the queue, so
+  // the entry at that index leads elsewhere.
+  function ensureVisit(name, instance, enteredVia = null, index = -1, kept = false) {
     const key = blockKeyOf(name, instance);
     const existing = visitIndex.get(key);
-    const entrances = enteredVia ? [{ index, region: name, via: enteredVia }] : [];
+    const entrances = enteredVia ? [{ index, region: name, via: enteredVia, kept }] : [];
     if (existing !== undefined) {
       visits[existing].entrances.push(...entrances);
       return visits[existing];
@@ -146,7 +152,7 @@ export function resolveQueueBlocks(actionQueue, levels = null) {
         ?? ((current && current.name === pathEntry.sourceRegion)
           ? current.instance
           : 1);
-      const sourceVisit = ensureVisit(pathEntry.sourceRegion, sourceInstance, pathEntry.enteredVia, index - 1);
+      const sourceVisit = ensureVisit(pathEntry.sourceRegion, sourceInstance, pathEntry.enteredVia, index - 1, true);
       sourceVisit.actions.push({ pathEntry, index, instanceNumber: entryInstance });
       indexToBlock.set(index, {
         region: sourceVisit.name,
@@ -167,7 +173,7 @@ export function resolveQueueBlocks(actionQueue, levels = null) {
       // carries its own sourceRegion + instanceNumber (the instance of the
       // region it happens in). Trust them.
       // `enteredVia`: the move into the visit was taken out of the queue; its first entry keeps how it was entered.
-      const visit = ensureVisit(pathEntry.sourceRegion, entryInstance, pathEntry.enteredVia, index - 1);
+      const visit = ensureVisit(pathEntry.sourceRegion, entryInstance, pathEntry.enteredVia, index - 1, true);
       visit.actions.push({ pathEntry, index, instanceNumber: entryInstance });
       indexToBlock.set(index, {
         region: visit.name,
@@ -194,7 +200,7 @@ function resolveLevelBlocks(actionQueue, { groups, keyOf, endsBlock }) {
   const indexToBlock = new Map();
   let current = null;
   const ended = new Set(); // the levels whose last visit an entry of theirs has ended
-  const open = (region, instance, enteredVia = null, index = -1) => {
+  const open = (region, instance, enteredVia = null, index = -1, kept = false) => {
     const name = keyOf(region);
     const level = groups.has(name);
     if (level && current?.name === name && !ended.has(name)) return current; // a step inside: no way in
@@ -208,7 +214,7 @@ function resolveLevelBlocks(actionQueue, { groups, keyOf, endsBlock }) {
       if (level) count.set(name, n);
       ended.delete(name);
     }
-    if (enteredVia) visit.entrances.push({ index, region, via: enteredVia });
+    if (enteredVia) visit.entrances.push({ index, region, via: enteredVia, kept });
     return visit;
   };
   (actionQueue || []).forEach((pathEntry, index) => {
@@ -218,8 +224,8 @@ function resolveLevelBlocks(actionQueue, { groups, keyOf, endsBlock }) {
     const { sourceInstance, enteredVia } = pathEntry; // as in resolveQueueBlocks
     const kept = sourceInstance && visits.findLast((v) => v.anchors?.some((a) => a.region === pathEntry.sourceRegion && a.instance === sourceInstance));
     if (enteredVia) current = null;
-    const visit = kept || (!isMove ? open(pathEntry.sourceRegion, instance, enteredVia, index - 1)
-      : current?.name === here ? current : open(pathEntry.sourceRegion, sourceInstance ?? 1, enteredVia, index - 1));
+    const visit = kept || (!isMove ? open(pathEntry.sourceRegion, instance, enteredVia, index - 1, true)
+      : current?.name === here ? current : open(pathEntry.sourceRegion, sourceInstance ?? 1, enteredVia, index - 1, true));
     if (enteredVia) visit.anchors?.push({ region: pathEntry.sourceRegion, instance: sourceInstance ?? instance });
     visit.actions.push({ pathEntry, index, instanceNumber: instance });
     indexToBlock.set(index, { region: visit.name, instance: visit.instance, key: visit.key });
@@ -251,7 +257,7 @@ function lookupOf(blocks) {
     blocks.visits.forEach((v, i) => {
       if (!found.byKey.has(v.key)) found.byKey.set(v.key, v);
       found.placeOf.set(v, i);
-      for (const e of v.entrances) if (!found.ledTo.has(e.index)) found.ledTo.set(e.index, v);
+      for (const e of v.entrances) if (!e.kept) found.ledTo.set(e.index, v);
     });
     lookups.set(blocks, found);
   }
