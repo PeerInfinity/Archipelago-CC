@@ -7,11 +7,12 @@ import panelManagerInstance from '../../app/core/panelManager.js';
 // Cost generation and management
 import { CostDataManager } from './costDataManager.js';
 import { PathFinder } from '../shared/pathfinder.js';
-import { openLoopsPanelForLoopMode } from './loopModeEntry.js';
+import { endLoopModeForWorld, openLoopsPanelForLoopMode, startLoopModeForWorld } from './loopModeEntry.js';
 import { makeLoopClickActions } from './loopClickActions.js';
 import { registerClickAction, unregisterClickAction, clickActionsChanged } from '../regionView/clickActions.js';
 import { getPanelOpener, whenPanelsCanOpen } from '../../app/core/panelOpener.js';
 import { subscribeWithReplay } from '../../app/core/eventBus.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 
 // --- Module Info ---
 export const moduleInfo = {
@@ -208,13 +209,22 @@ async function handleRulesLoaded(eventData) {
   // any other source that set loop_costs). The presence of cost data
   // is a strong signal "this preset was generated with loop mode in
   // mind". activatePanel:false keeps the substrate panel visible
-  // instead of pushing the loops panel to front.
+  // instead of pushing the loops panel to front. A layout without the
+  // Loops tab gets it, behind the tab in front.
   if (_costDataManager?.isLoaded() && _moduleEventBus?.publish) {
     log('info', '[Loops Module] Cost data is loaded; auto-entering loop mode');
-    _moduleEventBus.publish('loops:setLoopMode', {
-      action: 'enable',
-      activatePanel: false,
-    });
+    const bus = _moduleEventBus;
+    const generation = _loadGeneration;
+    startLoopModeForWorld({
+      request: () => bus.publish('loops:setLoopMode', { action: 'enable', activatePanel: false }),
+      whenPanelsCanOpen: (fn) => whenPanelsCanOpen(fn, (handler) => subscribeWithReplay(bus, 'app:readyForUiDataLoad', handler)),
+      getOpener: getPanelOpener,
+      // A load that skips files:jsonLoaded moves no generation; without costs it has cleared these.
+      isCurrent: () => generation === _loadGeneration && _costDataManager?.isLoaded() === true,
+      isLoopModeOn: () => _gameStateAPI?.getState?.()?.isLoopModeActive ?? false,
+    }).then((outcome) => {
+      if (outcome !== 'has-tab') log('info', `[Loops Module] The world brings costs and there was no Loops tab: ${outcome}`);
+    }, (error) => log('warn', '[Loops Module] Could not open the Loops tab for a world with costs:', error));
   } else if (_moduleEventBus?.publish
       && (_gameStateAPI?.getState?.()?.isLoopModeActive ?? false)) {
     // Symmetric auto-exit: the freshly-loaded preset carries no
@@ -223,13 +233,17 @@ async function handleRulesLoaded(eventData) {
     // active flag would lock down the new world's mode-integrated
     // substrates (maze free play blocked with an empty queue).
     log('info', '[Loops Module] No cost data for the new rules; auto-exiting loop mode');
-    _moduleEventBus.publish('loops:setLoopMode', {
-      action: 'disable',
-      activatePanel: false,
-      // Exempt from the requiresLoopMode guard rail: this is the system
-      // auto-disable for a preset WITHOUT loop_costs (never a
-      // requires-loop-mode world), not a user-initiated leave.
-      auto: true,
+    endLoopModeForWorld({
+      request: () => _moduleEventBus.publish('loops:setLoopMode', {
+        action: 'disable',
+        activatePanel: false,
+        // Exempt from the requiresLoopMode guard rail: this is the system
+        // auto-disable for a preset WITHOUT loop_costs (never a
+        // requires-loop-mode world), not a user-initiated leave.
+        auto: true,
+      }),
+      gameState: _gameStateAPI.getState(),
+      syncDiscovery: centralRegistry.getPublicFunction('discovery', 'syncDiscoveryOverrides'),
     });
   }
 }

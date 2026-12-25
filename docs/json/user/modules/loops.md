@@ -4,7 +4,7 @@ The Loops panel runs **Loop mode**, which turns a world into an incremental game
 
 ## Starting Loop mode
 
-- A world generated with **Enable loop mode** in the [Procgen Pipeline](procgenPipeline.md) — for example the preset **Maze hazards + loop mode (sphere growth)** — turns Loop mode on when you load it.
+- A world generated with **Enable loop mode** in the [Procgen Pipeline](procgenPipeline.md) — for example the preset **Maze hazards + loop mode (sphere growth)** — turns Loop mode on when you load it. If there is no Loops tab, it opens by itself, behind the tab you are looking at. Loading a world that brings no costs turns Loop mode off again.
 - For any other world, the panel first says **No cost data loaded** and offers two buttons. **Generate Costs** works out each action's cost from the world's solution; **Accept Defaults** gives every move and every check a fixed cost. Either one enters Loop mode.
 - **Enter Loop Mode** / **Exit Loop Mode** (under **Controls**) switches it by hand. A world that only works in Loop mode (one with Journey to Ascension or Idle Loops zones) cannot leave it.
 
