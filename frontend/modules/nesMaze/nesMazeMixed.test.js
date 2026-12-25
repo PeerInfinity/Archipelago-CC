@@ -167,7 +167,10 @@ describe('the console begins anew while the player is elsewhere', () => {
         await press(r, TO_B);
         parked(r);
         const moves = r.outcome().way.filter((l) => l.startsWith('MOVE')).length;
-        await anew(r); await r.run(3000);
+        await anew(r);
+        const seen = new Set();
+        for (let i = 0; i < 190; i++) { await r.run(16); seen.add(state(r)); }
+        expect([...seen]).not.toContain(ROM_STATE.PLAYING); // not for a moment: a key held now would make a step
         expect([r.gs.getCurrentRegion(), r.session().away(), state(r) !== ROM_STATE.PLAYING]).toEqual(['B', true, true]);
         expect(r.p._nesView.message).not.toMatch(/loop mode/);
         expect(r.outcome().way.filter((l) => l.startsWith('MOVE')).length).toBe(moves);
