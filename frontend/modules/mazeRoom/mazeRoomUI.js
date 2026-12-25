@@ -50,6 +50,7 @@ import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, R
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
 import { getSavedQueues } from '../loops/savedQueueStore.js';
 import { arrivalKeyOf } from '../loops/blockIdentity.js';
+import { mazeActionSign, mazeActionTitle } from './mazeLoopQueue.js';
 import { hashRulesData } from '../shared/rulesHash.js';
 import { ACTION_QUEUE_FORMAT, ActionQueue, ActionState } from '../shared/actionQueue/index.js';
 import {
@@ -4137,11 +4138,8 @@ export class MazeRoomUI {
     }
 
     /**
-     * One icon. The GLYPH table is the panel's (it is pixels, not words); the
-     * TOOLTIP WORDING comes from the registry's `describeAction` so the panel,
-     * `blockAnnotations` and any cross-substrate viewer say the same thing —
-     * the `×n` suffix for a folded entry is appended here, per that function's
-     * contract that the caller owns it.
+     * One icon: its sign and its words are those of a saved queue in the Loops
+     * panel (`mazeLoopQueue.js`).
      *
      * @param {object} entry - a frozen `snapshot()` entry (carries `status`)
      * @param {number} index
@@ -4160,28 +4158,9 @@ export class MazeRoomUI {
             + (isNext ? ' is-next' : '');
         el.dataset.index = String(index);
 
-        let glyph;
-        if (entry.actionType === ACTION_MOVE) {
-            glyph = { N: '↑', S: '↓', E: '→', W: '←' }[entry.actionId] ?? '?';
-        } else if (entry.actionType === ACTION_WAIT) {
-            glyph = '◌';
-        } else if (entry.actionType === ACTION_LOCATION_CHECK) {
-            glyph = '✓';
-        } else if (entry.actionType === ACTION_TURN) {
-            glyph = { N: '⇡', S: '⇣', E: '⇢', W: '⇠' }[entry.actionId] ?? '?';
-        } else if (entry.actionType === ACTION_USE) {
-            glyph = '⚔';
-        } else if (entry.actionType === ACTION_CROSS) {
-            glyph = '⇥';
-        } else {
-            glyph = '?';
-        }
-        const loops = Number.isInteger(entry.loops) ? entry.loops : 1;
-        const described = substrateRegistryEntry.describeAction?.(entry) ?? entry.actionType;
-        const tooltip = loops > 1 ? `${described} ×${loops}` : described;
-        el.textContent = glyph;
+        el.textContent = mazeActionSign(entry);
         const suffix = isFailed ? ', refused' : (isDone ? ', done' : '');
-        el.title = `${tooltip} (#${index}${suffix})`
+        el.title = `${mazeActionTitle(entry)} (#${index}${suffix})`
             + (isFailed && entry.status?.error ? ` — ${entry.status.error}` : '');
 
         if (!isDone && !readOnly) {

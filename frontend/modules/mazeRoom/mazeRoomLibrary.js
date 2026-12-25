@@ -47,6 +47,7 @@ import {
 } from '../shared/procgen/contentModules/consumableTileGen.js';
 import { getPanelInstance } from './index.js';
 import { describeMazeAction } from './mazeKeys.js';
+import { drawMazeLoopQueue } from './mazeLoopQueue.js';
 import { drawMazeCompositeRegion } from './mazeCompositeMap.js';
 import {
     mazeDisplayRegionOf, mazeLayoutGraph, mazeLocationTiles, mazeRegionExtent,
@@ -269,6 +270,9 @@ export const substrateRegistryEntry = Object.freeze({
     // copy. The `×n` suffix for a run-length folded entry is the CALLER's.
     // Lives in mazeKeys.js so this file stays DOM-free and panel-free.
     describeAction: (entry) => describeMazeAction(entry),
+
+    // How a saved queue is drawn in the Loops panel: one sign per entry.
+    loopQueue: Object.freeze({ draw: drawMazeLoopQueue }),
 
     // Runtime — playback. Returns the live panel's controller so the
     // bot can drive the visualizer directly. null when no panel mounted.

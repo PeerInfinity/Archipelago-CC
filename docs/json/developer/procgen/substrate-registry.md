@@ -61,6 +61,7 @@ An optional `perform(target)` acts on the target at once, where `walkTo` may onl
 | Field | Type | Meaning |
 |-------|------|---------|
 | `describeAction` | `(entry) → string` (optional) | How this substrate names one shared `actionQueue` entry (`'move E'`, `'check Chest'`). Recordings store no label, so every surface that shows an entry calls this, including `blockAnnotations.foldRecordedItemUses`. If absent, callers use the entry's `label`, then its `actionId`. The caller adds any `×n` suffix. The maze's is `describeMazeAction` in `mazeRoom/mazeKeys.js`. |
+| `loopQueue` | `{draw(el, {recording})}` (optional) | How a saved queue of this substrate is drawn in the Loops panel: `draw` puts one `.loop-queue-action` element per entry into `el`, with the entry's words as its title. If absent, Loops writes `describeAction`'s words. The maze's is `drawMazeLoopQueue` in `mazeRoom/mazeLoopQueue.js`. |
 
 ### Composite map
 
@@ -342,7 +343,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 144 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 145 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -384,6 +385,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `describeAction` | — | — | — | — | — | fn | fn | — | — | fn | — |
+| `loopQueue` | — | — | — | — | — | — | {draw} | — | — | — | — |
 
 **Composite map**
 
