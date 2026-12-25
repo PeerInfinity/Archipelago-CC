@@ -22,6 +22,7 @@ import { returnToMenu } from '../procgenCore/restartWarp.js';
 import { creditsOfHop, eventPathFinder, gameStateEventsOf, gameStatePlaceNames, isBreakStep } from '../procgenCore/eventRoute.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
+import { loopEventGoals } from './loopEventGoal.js';
 import { LoopModeRunner } from './loopModeRunner.js';
 import { DEFAULT_MANA_STRATEGY, MANA_STRATEGIES, MANA_STRATEGY_LABELS } from './loopDriver.js';
 import { WALK_ORDERS, WALK_ORDER_LABELS, chooseWalkTarget, frozenFindPath, hypotheticalFindPath, parseWalkOrder, rowMetaOf } from './walkOrder.js';
@@ -1636,6 +1637,8 @@ export class PlaybackBotUI {
                 ...this._loopRunnerDeps,
                 flush: () => this._flushSnapshot(),
                 nextTarget: () => (this._usesReachable() ? this._nextReachableLoopTarget() : this._nextLoopTarget()),
+                eventBefore: (target) => this._loopEventGoals()?.eventBefore(this._loopRunnerDeps.getStartRegion(), target.regionName) ?? null,
+                openingEvent: () => (this._usesReachable() ? this._openingLoopEvent() : null),
                 whenNoTarget: () => (this._usesReachable() ? this._nothingReachable() : null),
                 getStrategy: () => this._manaStrategy,
                 onStatus: (text) => { this._setStatus(text); this._render(); },
@@ -1698,6 +1701,25 @@ export class PlaybackBotUI {
             exitsOf: d.exitsOf,
             isGoal: this._goalTest(),
         });
+    }
+
+    /** ⛓ A BLOCKED WAY in Loop mode — what a loop may break, judged on the latest snapshot; null without such events. */
+    _loopEventGoals() {
+        const rules = this._getRulesJson?.() ?? null;
+        const playerId = String(this._getPlayerId?.() ?? '1');
+        const ruleHolds = this._ruleHoldsWith();
+        return ruleHolds && loopEventGoals({ rules, playerId, ruleHolds, held: this._heldItems(),
+            checked: this._stateManagerProxy.getLatestStateSnapshot().checkedLocations ?? [] });
+    }
+
+    /** TARGET SOURCE 'reachable', nothing reachable: the event that opens a location, the goal's only when no other does. */
+    _openingLoopEvent() {
+        const goals = this._loopEventGoals();
+        if (!goals) return null;
+        const from = this._loopRunnerDeps.getStartRegion();
+        const isGoal = this._goalTest();
+        const left = this._uncheckedLocations().map((l) => l.name);
+        return goals.eventOpeningAny(from, left.filter((n) => !isGoal(n))) ?? goals.eventOpeningAny(from, left.filter(isGoal));
     }
 
     /**
@@ -2075,12 +2097,26 @@ export class PlaybackBotUI {
      * own hops credited counted as held. null without a snapshot or without game-state events in the slot.
      */
     _eventPath(rules, playerId) {
+        const ruleHolds = this._ruleHoldsWith(this._creditedEvents);
+        if (!ruleHolds) return null;
+        const held = () => [...new Set([...this._creditedEvents, ...this._heldItems()])];
+        return eventPathFinder({ rules, playerId, ruleHolds, held });
+    }
+
+    /** The names of the items the latest snapshot holds. */
+    _heldItems() {
+        const inventory = this._stateManagerProxy?.getLatestStateSnapshot?.()?.inventory ?? {};
+        return Object.keys(inventory).filter((n) => Number(inventory[n]) > 0);
+    }
+
+    /** `(rule, extra) → boolean` on the latest snapshot with `also` and `extra` held too; null without a snapshot. */
+    _ruleHoldsWith(also = []) {
         const snapshot = this._stateManagerProxy?.getLatestStateSnapshot?.() ?? null;
         const staticData = this._getStaticData?.() ?? null;
         if (!snapshot || !staticData) return null;
         const interfaces = new Map();
-        const ruleHolds = (rule, extra) => {
-            const names = [...new Set([...this._creditedEvents, ...(extra ?? [])])].sort();
+        return (rule, extra) => {
+            const names = [...new Set([...also, ...(extra ?? [])])].sort();
             const key = names.join('\u0000');
             if (!interfaces.has(key)) {
                 const inventory = { ...(snapshot.inventory ?? {}) };
@@ -2089,9 +2125,6 @@ export class PlaybackBotUI {
             }
             try { return evaluateRule(rule, interfaces.get(key)) === true; } catch { return false; }
         };
-        const held = () => [...new Set([...this._creditedEvents,
-            ...Object.keys(snapshot.inventory ?? {}).filter((n) => Number(snapshot.inventory[n]) > 0)])];
-        return eventPathFinder({ rules, playerId, ruleHolds, held });
     }
 
     /** ⛓ OBSTACLE EVENTS — remember the events the hop about to be walked CREDITS (the game breaks them on it). */

@@ -16,6 +16,10 @@
  *      the frontier; it ends when the mana does).
  *   4. The mana strategy decides what a loop that cannot afford its task does instead.
  *
+ * ⛓ A BLOCKED WAY (⚖ the maintainer 2026-12-25, f933efc2). No route now, but one once a game-state event is met (an
+ * obstacle the game remembers broken): the loop's target is that event's own place (`view.eventBefore`), explored for,
+ * priced and played like any other. Asked only then, so with a route, or without such events, nothing changes.
+ *
  * Nothing here is game-specific: the topology comes in as callbacks over any rules.json.
  */
 
@@ -40,6 +44,7 @@ export const MANA_STRATEGY_LABELS = Object.freeze({
 /**
  * @typedef {{name: string, to: string}} LoopExit    an exit the player can use NOW (its access rule holds)
  * @typedef {{from: string, to: string, exit: string}} LoopHop
+ * @typedef {{name: string, side: string, eventId: string|null, obstacle: Object|null}} LoopEvent  (`eventRoute.js`)
  * @typedef {Object} LoopView
  * @property {string} startRegion                  where every loop starts
  * @property {{locationName: string, regionName: string}|null} target
@@ -51,6 +56,8 @@ export const MANA_STRATEGY_LABELS = Object.freeze({
  * @property {(region: string) => boolean} [hasHidden]  something left to discover there (default: assume yes)
  * @property {(region: string) => boolean} [canCheck]   the region's queue takes a locationCheck (default: yes)
  * @property {string} [strategy]                   one of MANA_STRATEGIES
+ * @property {(target: Object) => LoopEvent|null} [eventBefore]  the event to break first on the way to `target`
+ * @property {() => LoopEvent|null} [openingEvent]  with no target: the event to break to get one
  * @property {() => Array<{kind: 'explore'|'check', region: string, location?: string}>} [availableTasks]  RANDOM only
  * @property {string|null} [lastTaskKey]           RANDOM only: the previous loop's task, avoided when possible
  * @property {() => number} [random]               RANDOM only (default Math.random)
@@ -131,6 +138,13 @@ export function nextTask(view) {
     return { kind: 'explore', region: frontier, hops: findRoute(startRegion, frontier, exitsOf, discovered) ?? prefix };
 }
 
+/** What a loop that breaks an event says: every word of it. Never the target's name, which may be undiscovered. */
+const EVENT_TEXT = Object.freeze({
+    what: ({ obstacle: o, eventId, name }) => `breaking ${o?.class ?? 'an obstacle'}@${o?.x},${o?.y} first (${eventId ?? name})`,
+    onTheWay: 'the route needs it',
+    toOpenAny: 'nothing else is reachable',
+});
+
 /** A cost for a status line: XP discounts make them fractional. */
 function fmt(cost) {
     return String(Math.round(cost * 10) / 10);
@@ -151,6 +165,7 @@ function checkOrPass(view, target, hops) {
 }
 
 function describeTask(task) {
+    if (task.kind === 'check' && task.event) return EVENT_TEXT.what(task.event);
     if (task.kind === 'pass') return `pass through ${task.region} via "${task.exit.name}" (its automation takes "${task.location}")`;
     return task.kind === 'check' ? `check "${task.location}"` : `explore ${task.region}`;
 }
@@ -177,17 +192,31 @@ function furthestAffordable(view, hops) {
  * @param {LoopView} view
  * @returns {{kind: 'done'}|{kind: 'unreachable', reason: string}|
  *   {kind: 'check'|'explore', region: string, location?: string, path: Object[], cost: number,
- *    affordable: boolean, task: Object, key: string, reason: string}}
+ *    affordable: boolean, task: Object, key: string, reason: string, event?: string}}
+ *   `event`: the check is a game-state event's place, which the game checks (no `user:locationCheck` comes)
  */
 export function planNextLoop(view) {
     const strategy = view.strategy ?? DEFAULT_MANA_STRATEGY;
     if (strategy === MANA_STRATEGIES.RANDOM) return planRandomLoop(view);
-    if (!view.target) return { kind: 'done' };
+    if (!view.target) {
+        return planEventLoop(view, view.openingEvent?.(), EVENT_TEXT.toOpenAny, strategy) ?? { kind: 'done' };
+    }
     const task = nextTask(view);
     if (task.kind === 'unreachable') {
-        return { kind: 'unreachable', reason: task.reason ?? `no route from ${view.startRegion} to ${view.target.regionName}` };
+        // A task with its own `reason` has a route: no event is in its way.
+        const event = task.reason ? null : view.eventBefore?.(view.target);
+        return planEventLoop(view, event, EVENT_TEXT.onTheWay, strategy) ?? { kind: 'unreachable', reason: task.reason ?? `no route from ${view.startRegion} to ${view.target.regionName}` };
     }
     return planTaskLoop(view, task, strategy);
+}
+
+/** A loop for `event`'s own place, or null when there is no event or the queue cannot check there. */
+function planEventLoop(view, event, why, strategy) {
+    if (!event) return null;
+    const task = nextTask({ ...view, target: { locationName: event.name, regionName: event.side } });
+    if (task.kind !== 'check' && task.kind !== 'explore') return null;
+    const plan = planTaskLoop(view, { ...task, event, why }, strategy);
+    return plan.kind === 'check' ? { ...plan, event: event.name } : plan;
 }
 
 function planTaskLoop(view, task, strategy) {
@@ -211,7 +240,7 @@ function planTaskLoop(view, task, strategy) {
         task.kind !== 'explore' ? { location: task.location } : {});
     if (affordable || strategy === MANA_STRATEGIES.KEEP_ATTEMPTING) {
         return plan(task.kind, task.region, task.hops,
-            affordable ? what : `${what} (costs ${fmt(cost)}, ${view.maxMana} mana: attempting anyway)`,
+            affordable ? (task.event && task.kind === 'check' ? `${what} — ${task.why}` : what) : `${what} (costs ${fmt(cost)}, ${view.maxMana} mana: attempting anyway)`,
             task.kind !== 'explore' ? { location: task.location } : {});
     }
     if (strategy === MANA_STRATEGIES.EXPLORE_TARGET) {
