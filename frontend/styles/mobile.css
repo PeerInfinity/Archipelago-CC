@@ -29,6 +29,31 @@ body.mobile-layout-active .mobile-layout-container {
   overflow: hidden;
 }
 
+/* The mini lines (modules/miniPanels/phoneLines.js): above the panels, and as high as the lines that show; 0 with none. */
+body.mobile-layout-active .mini-lines {
+  flex: 0 0 auto;
+  background-color: #2d2d2d;
+}
+
+body.mobile-layout-active .mini-line[hidden] {
+  display: none;
+}
+
+body.mobile-layout-active .mini-line {
+  border-bottom: 1px solid #444;
+}
+
+body.mobile-layout-active .mini-line-checks {
+  padding: 3px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+body.mobile-layout-active .mini-line-checks > .checks-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 body.mobile-layout-active .mobile-panel-content {
   flex: 1;
   position: relative;

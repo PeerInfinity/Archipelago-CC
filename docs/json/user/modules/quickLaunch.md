@@ -22,7 +22,7 @@ With Checks and the Playback Bot both mini, the checks line rides in the bot's m
 
 **Locked** (the default) makes the mini row a fixed strip: no tabs, nothing to drag or close. **Draggable** gives each mini panel an ordinary tab: drag it anywhere, and it stays mini until you expand it. Locking again brings it back into the mini row.
 
-The mini row is part of the desktop layout; the mobile layout shows a note instead. Your choices are remembered (local storage `miniPanels_state`) and the mini row comes back when the page is reloaded.
+The mini row is part of the desktop layout; the mobile layout shows a note instead, and has its own mini panels, set in the [Mobile Layout](mobileLayout.md#mini-panels) panel. Your choices are remembered (local storage `miniPanels_state`) and the mini row comes back when the page is reloaded.
 
 ## All panels
 

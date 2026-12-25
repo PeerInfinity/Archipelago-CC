@@ -3,7 +3,7 @@
 The Mobile Layout panel arranges the tabs of the **mobile layout** (the layout a phone gets, or any page opened with
 `?layout=mobile`). The mobile layout shows one panel at a time, with a bar of tabs at the bottom; the tabs are split
 into **groups**, and the ◀ ▶ buttons move between groups. This panel decides how many groups there are, which group
-each panel is in, and the order of the tabs in a group. It is the last panel of the first column in the default
+each panel is in, and the order of the tabs in a group. It also switches the **mini panels** at the top. It is the last panel of the first column in the default
 layout, and Quick Launch lists it under *Data and Configuration Panels*.
 
 ## Moving a panel
@@ -29,9 +29,32 @@ the panels of the groups taken away move, in order, to the end of the last group
 **Show close (×) on tabs** puts a × on every mobile tab. It is off by default. Closing a tab hides the panel; the
 panel keeps running, and Quick Launch opens it again.
 
+## Mini panels
+
+A mini panel is one line at the top of the screen. It stays there whatever tab is open. There are up to three, always
+in this order; each has a tick and a group:
+
+| Line | What it shows | At first |
+|---|---|---|
+| **Mana** | The mana bar and the loop number. It shows only while the world has mana costs or Loop mode is on. | On; the last group |
+| **Checks** | How many checks are done, reachable and unreachable. | Off; the middle group |
+| **Playback Bot** | The bot's buttons and its status. While it is a line, the bot has no tab. **⤢** turns the line off and opens the tab; so does opening the Playback Bot from Quick Launch. A run goes on through the change. | Off; the middle group |
+
+**←** and **→** on a line's row move it to the group before or after. The group matters only with this option:
+
+**Show mini panels only in their own group** is off at first: a line shows in every group. Tick it, and a line shows
+only while you look at its own group. If that group has no tabs, the line shows in the last group that has some, and
+goes back when its own group has a tab again. With one group, the lines always show.
+
+With fewer groups, a line whose group is taken away goes to the last group that is left.
+
+The desktop's mini row has its own switches, in [Quick Launch](quickLaunch.md#mini-panels). The two do not change each
+other.
+
 ## Reset to default
 
-**Reset to default** asks first, then puts the groups and order back to the default layout's. The × setting is kept.
+**Reset to default** asks first, then puts the groups, their order and the mini panels back to the default. The ×
+setting is kept.
 
 ## What it does not decide
 
@@ -51,4 +74,4 @@ browser only**: it applies when this browser shows the mobile layout (for exampl
 opens this page with `?layout=mobile` in a new tab). It does not reach your phone or any other device.
 
 The arrangement is one localStorage key, `mobileLayout_arrangement`; the [Storage panel](storagePanel.md) lists it.
-Test modes and automated browsers use the full layout and ignore it.
+Test modes and automated browsers use the full layout and ignore its groups.
