@@ -1073,11 +1073,12 @@ export class LoopUI {
    * canonical store on gameState (see GameState.isLoopModeActive). loopUI's
    * own ~20 reads and in-package readers (loopBlockBuilder, eventCoordinator)
    * go through this; the only writer is toggleLoopMode() via
-   * gameState.setLoopModeActive(). Returns false before the gameState API
-   * is wired (init-time), matching the previous default.
+   * gameState.setLoopModeActive(). Before this panel's own start has wired
+   * the gameState API it asks the module's: a panel opened while loop mode
+   * is on would else read "off", and a request to enable would toggle it off.
    */
   get isLoopModeActive() {
-    return this.gameStateAPI?.getState?.()?.isLoopModeActive ?? false;
+    return (this.gameStateAPI ?? getGameStateAPI())?.getState?.()?.isLoopModeActive ?? false;
   }
 
   /**

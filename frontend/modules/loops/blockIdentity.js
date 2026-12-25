@@ -126,8 +126,8 @@ export function resolveQueueBlocks(actionQueue, levels = null) {
   const visitIndex = new Map(); // 'name#instance' -> index into visits
   const indexToBlock = new Map();
 
-  // `entrances`: every way into the visit, the queue index it follows, and the visit's number. `kept`: the move was taken
-  // out, so the entry at that index leads elsewhere.
+  // `entrances`: every way into the visit, the queue index it follows and the visit's number. `kept`: its move was taken
+  // out of the queue, so the entry at that index leads elsewhere.
   function ensureVisit(name, instance, enteredVia = null, index = -1, kept = false) {
     const key = blockKeyOf(name, instance);
     const existing = visitIndex.get(key);

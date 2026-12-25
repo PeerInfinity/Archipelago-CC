@@ -688,6 +688,8 @@ export class MazeRoomUI {
      */
     _subscribeToLoopMode() {
         if (!eventBus?.subscribe) return;
+        // Loop mode may be on already when the panel opens: the event tells only of changes.
+        try { this._isLoopModeActive = getGameStateSingleton().isLoopModeActive === true; } catch { /* stays off */ }
         const handler = (data) => {
             this._isLoopModeActive = !!data?.active;
             // Loops button visibility on the inactive overlay depends
@@ -1884,7 +1886,7 @@ export class MazeRoomUI {
     _shouldDeductMazeMana() {
         if (!this._roomCostsMana()) return false;
         if (this._loopsDrivenAction || this._loopsReplay) return true;
-        // `_isLoopModeActive` starts false in a panel opened while Loop mode is on; `_roomCostsMana` has asked the game state
+        // `_roomCostsMana` has asked the game state about a world without `manaEnabled`
         if (this._isLoopModeActive || !this.world.manaEnabled) {
             // M3b rule 2 (session 66b): parked Manual/Record live play
             // drains, and the maze — a fine-grained substrate — owns its
@@ -5579,7 +5581,7 @@ export class MazeRoomUI {
         };
     }
 
-    /** Is loop mode on? The panel's own flag follows an event: a panel opened with it already on has not seen that. */
+    /** Is loop mode on? The panel's own flag follows an event; the game state is asked too. */
     _loopModeOn() {
         try { return this._isLoopModeActive || getGameStateSingleton().isLoopModeActive === true; } catch { return this._isLoopModeActive; }
     }

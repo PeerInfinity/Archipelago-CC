@@ -46,3 +46,22 @@ describe('openLoopsPanelForLoopMode', async () => {
         expect(not.calls).toEqual([]);
     });
 });
+
+describe('startLoopModeForWorld', async () => {
+    const { startLoopModeForWorld } = await import('./loopModeEntry.js');
+
+    it('a world that is replaced before the boot is over opens no tab', async () => {
+        let bootIsOver;
+        const opened = [];
+        const world = { current: true };
+        const outcome = startLoopModeForWorld({
+            request() {}, isLoopModeOn: () => false, isCurrent: () => world.current,
+            whenPanelsCanOpen: (fn) => { bootIsOver = fn; },
+            getOpener: () => ({ hasPanel: () => false, ensurePanel: async (id) => { opened.push(id); } }),
+        });
+        world.current = false;
+        bootIsOver();
+        expect(await outcome).toBe('newer-world');
+        expect(opened).toEqual([]);
+    });
+});
