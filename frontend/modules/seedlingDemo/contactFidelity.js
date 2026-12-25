@@ -2168,14 +2168,24 @@ export const CONTACT_FIDELITY = {
      * `Enemy.update` orders it); `levelRun` bills the contact there with `retaliate` declared (`turretSuitHit`:
      * `enemyHit` on F4's row; a third hit stages "die" as the sword arm does, plus its graphic step on the blow's tick),
      * so the fire gate reads `hitsTimer` 30 and a dying turret returns (a shot in the barrel is replaced). The static
-     * scan skips the turret (it was billed in its slot), with or without the suit; a freeze that starts later in the
-     * same tick (a pickup, a dialogue: their updates run BEFORE the turret's in the game) is refused by name.
+     * scan skips the turret (it was billed in its slot), with or without the suit.
      * Composes with `darkSuitStaticRetaliation`: ON here declares the Turret whatever that key says (that key's Turret
      * arm is never reached); OFF here leaves wave 46's refusal exactly as it was. OFF: byte-identical.
      * `SEEDLING_TURRET_SUIT_RETALIATION=0|1`. ⛓ ON by default (⚖ the maintainer 2026-12-24: "All four"); `0` is the old OFF arm.
-     * ⚠ Known limit, with or without the suit: the refusal above (`runFrozenTick`) HALTS the JS page when a turret touches
-     * the player on a tick that a pickup, a dialogue or a falling rock then freezes. In L29, L59, L62 and L65, the rooms
-     * with a turret, no pickup or button stands closer than 32 px to one; generated rooms were not checked.
+     * ⛓ fidelity TURRETFREEZE (⚖ the maintainer 2026-12-25: "Yes, repair it now") — A FREEZE THAT STARTS IN THE SAME TICK.
+     * With or without the suit, a touch on a tick that a pickup or a dialogue froze HALTED the JS page (`runFrozenTick`
+     * refused it). A pickup (`Game.as:2330-2351`) and a texted NPC (`:2389-2406`) update before the turret (`:2295`), so
+     * `Player.hit`'s `!Game.freezeObjects` refuses that touch. Now the slot asks the predictions `pickupTickFreeze` and
+     * `dialogueFrameFreeze` are built on, for the touch alone (both keys stay OFF: aim, `shootTimer` and shots are as
+     * they were), and bills nothing on a texted pickup's first tick and a dialogue's frozen ticks. The dialogue's closing
+     * tick bills in the slot; a texted pickup's finishing tick bills at the static scan (its release frame). A TEXT-LESS
+     * pickup's tick bills once, in the slot: the game refuses the touch on F as well and lands it on F+150, which is the
+     * same tick with the player's box unmoved.
+     * A button-dropped rock never halted: its branch returns above the turrets' slot. The game's turret may hit on the
+     * rock's release frame, the model hits one tick later, with this key at `0` too (`freezeEdgeFrames`' subject).
+     * ⚠ Still refused by name: a touch on a tick frozen by `runFrozenTick`'s other callers (the tree cutscene, the Lights
+     * intro, the final door, the moonrock, the Owl's intro, the two arenas). None shares a shipped room with a turret
+     * (L29, L59, L62, L65); a room edited by hand could hold both.
      */
     turretSuitRetaliation: true,
     /**

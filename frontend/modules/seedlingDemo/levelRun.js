@@ -4281,6 +4281,12 @@ export function createLevelRun({
      */
     let turretSlotContact = null;
     /**
+     * ⛓ fidelity TURRETFREEZE (`CONTACT_FIDELITY.turretSuitRetaliation`, ON only): the turrets whose touch their main slot
+     * left unanswered this tick because the room was frozen (`turretHitPlayerNow`'s `inSlot`), `{t, ids}`. The static
+     * scan is reached only on a tick that ends unfrozen; it asks them there. OFF it is never written.
+     */
+    let turretTouchHeld = null;
+    /**
      * ⛓ fidelity PICKUPFREEZE D2 (`CONTACT_FIDELITY.pickupTickFreeze`, ON only): this tick's prediction that a pickup
      * ceremony starts (`pickupFreezeAheadNow`), `{t, level, start: null | {tag, textless}, slots}`, asked by the
      * families that update after a pickup and re-checked at the detection. OFF it is never written.
@@ -4290,7 +4296,8 @@ export function createLevelRun({
      * ⛓ fidelity DIALOGUEFREEZE D2 (`CONTACT_FIDELITY.dialogueFrameFreeze`, ON only): this tick's prediction that a
      * texted NPC's `talk()` raises `Game.freezeObjects` and keeps it up (`dialogueFreezeAheadNow`), `{t, level, frozen,
      * slots}`, asked by the families that update after the NPC and re-checked at the talker and watcher arms; and the
-     * tick's held keys, for the talk key's release. OFF neither is ever written.
+     * tick's held keys, for the talk key's release (also written under `turretSuitRetaliation`, whose touch asks the same
+     * prediction). OFF neither is ever written.
      */
     let dialogueFreezeAhead = null;
     let dialogueHeldNow = null;
@@ -13703,6 +13710,8 @@ export function createLevelRun({
      * instead of a walk that silently took no damage.
      */
     function stepContactsNow() {
+        // ⛓ fidelity TURRETFREEZE (ON only): the touches the slot left for a freeze this tick has since come out of.
+        if (turretTouchHeld !== null) askHeldTurretTouchesNow();
         // ⛓ fidelity TURRETSUIT D2 (ON only): the scan is reached, so no freeze followed a slot contact.
         if (turretSlotContact !== null) turretSlotContact = null;
         if (noclip || noDamage) return;
@@ -13951,13 +13960,25 @@ export function createLevelRun({
      * player as the previous tick left it, `enemyHitPlayerFires` on F4's row (whose `hitUpdate` ran above, in
      * `stepStaticBodiesNow`), then `applyPlayerHit` with `retaliate` declared. A ceremony tick never reaches the scan
      * (and `Player.hit` is freeze-gated), so it is skipped here too.
+     *
+     * ⛓ fidelity TURRETFREEZE — `inSlot` (the main tick's call): a pickup and a texted NPC update BEFORE the turret, so
+     * on the tick one of them freezes the room `Player.hit`'s `!Game.freezeObjects` refuses the touch. The model finds
+     * the freeze below this slot, so it is predicted (`turretTouchFrozenNow`) and the touch is held, not billed.
      */
-    function turretHitPlayerNow(id) {
-        if (noDamage || ceremony !== null) return;
+    function turretHitPlayerNow(id, inSlot = false) {
+        if (noDamage) return;
+        if (ceremony !== null) {
+            if (inSlot) holdTurretTouch(id);
+            return;
+        }
         const inst = (world.combat?.enemies ?? []).find((e) => e.as3 === 'Turret' && `${e.tag}@${e.x},${e.y}` === id);
         if (!inst) return;
         const rect = contactRect(inst);
         if (!rect || !rectsOverlap(rect, playerBoxAt(state.x, state.y))) return;
+        if (inSlot && turretTouchFrozenNow()) {
+            holdTurretTouch(id);
+            return;
+        }
         turretSlotContact = { t: ticksCompleted + 1, id };
         const live = staticBodyStates.get(level)?.get(id) ?? null;
         const verdict = enemyHitPlayerFires(
@@ -13978,6 +13999,47 @@ export function createLevelRun({
             from: { x: inst.cx, y: inst.cy },
             retaliate: () => turretSuitHit(id),
         });
+    }
+
+    /**
+     * ⛓⛓ fidelity TURRETFREEZE — HAS A PICKUP OR A TEXTED NPC FROZEN THE ROOM AHEAD OF THE TURRETS THIS TICK?
+     *
+     * Asked only when a turret overlaps the player. The two predictions are `pickupTickFreeze`'s and
+     * `dialogueFrameFreeze`'s own pure reads; those keys stay as they are (they also freeze the aim and the shots).
+     *
+     * A TEXT-LESS pickup is NOT a frozen answer, though the game refuses its first frame F too (`pick_up` raises the
+     * flag before it looks at the text, `Pickups/Pickup.as:89-95`). The model's tick stands for F..F+150, and on F+150
+     * the `!myText` arm lowers the flag before the turret updates (`:106-112`): the touch lands there, inside this tick,
+     * against the same box (the player does not move under the freeze). So the slot's one bill on this tick is that hit.
+     *
+     * The last two lines are the cases the predictions do not cover, answered "frozen": the touch is held, and if the
+     * room did not freeze after all the static scan asks it. A Seed queued last tick joins the world below this slot,
+     * and a Watcher may still be talking on the tick a placed talker closes. No room the game ships has either beside a turret.
+     */
+    function turretTouchFrozenNow() {
+        const start = predictPickupCeremonyStart();
+        if (start !== null && !start.textless) return true;
+        if (predictDialogueFrameFrozen()) return true;
+        if (pendingSeedAdds.length > 0) return true;
+        const talking = (bodies) => [...bodies.values()].some((w) => w.talking);
+        return talking(talkerStateFor(level)) && talking(watcherStateFor(level));
+    }
+    /** ⛓ fidelity TURRETFREEZE: this turret's touch waits for the static scan, which only an unfrozen tick reaches. */
+    function holdTurretTouch(id) {
+        const t = ticksCompleted + 1;
+        if (turretTouchHeld === null || turretTouchHeld.t !== t) turretTouchHeld = { t, ids: [] };
+        turretTouchHeld.ids.push(id);
+    }
+    /**
+     * ⛓ fidelity TURRETFREEZE: the held touches, on a tick that ends unfrozen — a texted pickup's finishing tick, whose
+     * release frame lowers the flag before the turret updates (`NPC.removed()` nulls `myText`, then `pick_up`'s
+     * `!myText` arm; `Pickup.as:106-112`). The touch alone: no aim, no `shootTimer`, no shot (`freezeReleaseTick`'s).
+     */
+    function askHeldTurretTouchesNow() {
+        const { t, ids } = turretTouchHeld;
+        turretTouchHeld = null;
+        if (t !== ticksCompleted + 1) return;
+        for (const id of ids) turretHitPlayerNow(id);
     }
 
     /** ⛓ fidelity TURRETSUIT D2: the static scan's skip — this turret's contact was answered in `stepShootersNow`. */
@@ -15974,6 +16036,8 @@ export function createLevelRun({
         stepSpitsNow();
         const held = ceremony;
         ceremony = null;
+        // ⛓ fidelity TURRETFREEZE: R's step below asks the turrets' touch in its own place.
+        turretTouchHeld = null;
         try {
             // ⛓ fidelity RELEASEPICKUP D2 (`freezeSpanUpdates` ON only): C's step was the frame before R's.
             relabelBeamTowerCloseFrameNow();
@@ -24254,7 +24318,8 @@ export function createLevelRun({
             spinnerForecastPrev = PRESS_KILL_COST.enabled ? spinnerForecastMemo : null;
             spinnerForecastMemo = null;
             // ⛓ fidelity DIALOGUEFREEZE D2 (ON only): the tick's keys, for the slots' talk-key release.
-            if (CONTACT_FIDELITY.dialogueFrameFreeze) dialogueHeldNow = held;
+            // ⛓ fidelity TURRETFREEZE: and for a turret's touch, which asks the same prediction.
+            if (CONTACT_FIDELITY.dialogueFrameFreeze || CONTACT_FIDELITY.turretSuitRetaliation) dialogueHeldNow = held;
             // ⛓ U9-swim: the shield box's player, as the last frame rendered it.
             // ⛔ Its `direction` is the GAME's, which `sprites()` pins to
             // `directionFace` while a hit has parked it (`Player.hit` arms
@@ -24724,7 +24789,7 @@ export function createLevelRun({
                 stepShootersNow(undefined, { frozen: true });
             } else if (!noclip) {
                 stepShootersNow(CONTACT_FIDELITY.turretSuitRetaliation && STATIC_SWORD_ARM.enabled
-                    ? turretHitPlayerNow : undefined);
+                    ? (id) => turretHitPlayerNow(id, true) : undefined);
             }
 
             // ── ⛓⛓⛓ R5 SLICE 22: `Player.update`'s `freezeStep()` ────
@@ -25360,6 +25425,8 @@ export function createLevelRun({
                 // ⛓ CEREMONYSHOVE D2: ON, the last dead frame, before the release (`stepCeremonyReleaseFrameNow`).
                 if (finishing && ceremony.shoveLump) stepCeremonyReleaseFrameNow();
                 if (finishing && ceremony.seed) {
+                    // ⛓ fidelity TURRETFREEZE: `Seed.removeSelf` keeps the flag up, so no touch lands on this tick.
+                    turretTouchHeld = null;
                     /**
                      * ── ⛓⛓⛓ R6 SLICE 6d: `Seed.removeSelf()` — THE PICKUP
                      * THAT NEVER LEAVES AND NEVER GIVES ANYTHING ────────
