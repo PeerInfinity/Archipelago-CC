@@ -162,8 +162,8 @@ describe('a maze on Record', () => {
           expect(w.saved('A')).toEqual([]);
           expect(w.loops.getBlockMode('A', 1)).toBe('record');
           expect(w.message()).toEqual([{ region: 'A', instance: 1, why: mazeEntry.loopSupport.recordingNotSavedWhy }]);
-          expect(w.loops._queuePausedUntilReset).toBe(!wanted);
-          expect(w.told.some(([e]) => e === 'loopState:queuePausedUntilReset')).toBe(!wanted);
+          expect(w.loops._offQueue !== null).toBe(!wanted);
+          expect(w.told.some(([e]) => e === 'loopState:queueLeftPlan')).toBe(!wanted);
           expect(w.panel._takeLastRecording()).toBeNull();
         });
       }
@@ -174,7 +174,7 @@ describe('a maze on Record', () => {
         expect(w.saved('A')).toEqual(wanted ? [[2, 'A -> B']] : []);
         expect(w.loops.getBlockMode('A', 1)).toBe(wanted ? 'playback' : 'record');
         expect(w.message()).toEqual([]);
-        expect(w.loops._queuePausedUntilReset).toBe(!wanted);
+        expect(w.loops._offQueue !== null).toBe(!wanted);
       });
     }
   }
@@ -261,7 +261,7 @@ describe.each(['jta', 'omsi'])('%s on Record', (kind) => {
       expect(w.saved('B', kind)).toEqual([]);
       expect(w.loops.getBlockMode('B', 1)).toBe('record');
       expect(w.message()).toEqual([{ region: 'B', instance: 1, why }]);
-      expect(w.loops._queuePausedUntilReset).toBe(!wanted);
+      expect(w.loops._offQueue !== null).toBe(!wanted);
     });
   }
 
@@ -396,7 +396,7 @@ describe('the sentence', () => {
     vi.useFakeTimers();
     const { subs, feedback, state } = banners();
     subs['loops:recordingNotSaved']({ region: 'Old Maze', instance: 1, why: mazeEntry.loopSupport.recordingNotSavedWhy });
-    subs['loopState:queuePausedUntilReset']({ actualRegion: 'C', expectedRegion: 'B', reason: 'manualWrongRegion' });
+    subs['loopState:queueLeftPlan']({ actualRegion: 'C', expectedRegion: 'B', reason: 'manualWrongRegion' });
     expect(feedback.textContent).toBe('Recording of Old Maze not saved: you left without walking through its door.');
     expect([feedback.style.display, state.style.display]).toEqual(['block', 'block']);
     vi.advanceTimersByTime(4999);

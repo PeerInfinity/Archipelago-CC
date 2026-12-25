@@ -168,7 +168,7 @@ function stoppedAtAWall() {
   expect(at()).toBe('B 3,1');
 }
 const DONE = ['D', 'idle', 2, false]; // past its last entry (a walk by hand ends a queue so)
-const queueState = () => [gs.getCurrentRegion(), ls.getProcessingState(), ls.currentActionIndex, ls._queuePausedUntilReset];
+const queueState = () => [gs.getCurrentRegion(), ls.getProcessingState(), ls.currentActionIndex, ls._offQueue !== null];
 
 describe.each([['at normal speed', false], ['Instant', true]])('a recording played %s', (_how, isInstant) => {
   beforeEach(() => { instant = isInstant; });
@@ -230,7 +230,7 @@ describe.each([['at normal speed', false], ['Instant', true]])('a recording play
     replays(actions);
     newLoop();
     run(8000);
-    expect([log, gs.getCurrentRegion(), ls._queuePausedUntilReset, line()]).toEqual([['player A>B', `queue B>${to}`], to, pauses, null]);
+    expect([log, gs.getCurrentRegion(), ls._offQueue !== null, line()]).toEqual([['player A>B', `queue B>${to}`], to, pauses, null]);
     expect([told.filter((t) => t.startsWith('playbackStopped')), mode()]).toEqual([[], 'playback']);
     expect([p._replayDriver, p._mazeQueue.isExhausted(), at()]).toEqual([null, true, `${to} 1,2`]); // the rest is not played in the next room
     press('L');
@@ -242,7 +242,7 @@ describe.each([['at normal speed', false], ['Instant', true]])('a recording play
     replays([moveEntry('S', 2)]);
     newLoop();
     run(6000);
-    expect([log, gs.getCurrentRegion(), ls._queuePausedUntilReset, line()]).toEqual([['player A>B', 'queue B>C'], 'C', true, null]);
+    expect([log, gs.getCurrentRegion(), ls._offQueue !== null, line()]).toEqual([['player A>B', 'queue B>C'], 'C', true, null]);
   });
 });
 
@@ -313,7 +313,7 @@ describe('Start, Resume, Step and a new entry leave a waiting block alone', () =
         .toEqual([1, false, true, false, false, 17, 'B']);
       if (block !== 'Playback, playing') press(at() === 'B 3,1' ? 'DRRRRR' : 'RRRRRRR');
       run(6000);
-      expect([gs.getCurrentRegion(), ls._queuePausedUntilReset]).toEqual(['D', false]);
+      expect([gs.getCurrentRegion(), ls._offQueue !== null]).toEqual(['D', false]);
     });
   }
 
@@ -370,7 +370,7 @@ describe('the line', () => {
   it('goes when the player leaves by another exit', () => {
     stoppedAtAWall();
     press('LLDDD');
-    expect([gs.getCurrentRegion(), ls._queuePausedUntilReset, line()]).toEqual(['C', true, null]);
+    expect([gs.getCurrentRegion(), ls._offQueue !== null, line()]).toEqual(['C', true, null]);
   });
 
   it('has no button while the visit cannot be recorded, and the button follows', () => {
@@ -774,7 +774,7 @@ describe('the maze walks by itself on a Record block (⚖ the maintainer 2026-12
     atB('record');
     leave();
     run(2000);
-    expect([gs.getCurrentRegion(), recorded(), mode(), ls._queuePausedUntilReset]).toEqual(['C', '', 'record', true]);
+    expect([gs.getCurrentRegion(), recorded(), mode(), ls._offQueue !== null]).toEqual(['C', '', 'record', true]);
   });
 
   it('a walked step is only written down: it runs once, costs what a key press costs, and a check on the way is told once', () => {
@@ -862,7 +862,7 @@ describe.each([
       newLoop();
       run(6000);
       expect(log).toEqual(['player A>B', `queue B>${to}`]);
-      expect([gs.getCurrentRegion(), ls._queuePausedUntilReset, p._replayDriver, p._mazeQueue.isExhausted()]).toEqual([to, to === 'C', null, true]);
+      expect([gs.getCurrentRegion(), ls._offQueue !== null, p._replayDriver, p._mazeQueue.isExhausted()]).toEqual([to, to === 'C', null, true]);
       expect([p.message, line(), told.filter((t) => t.startsWith('playbackStopped'))]).toEqual([expect.stringMatching(OUT), null, []]);
 
       comeBack();

@@ -566,7 +566,7 @@ export class LoopModeRunner {
         }));
         this._unsubs.push(d.subscribe('loopState:actionCompleted', onActionCompleted));
         this._unsubs.push(d.subscribe('gameState:regionChanged', onRegionChanged));
-        this._unsubs.push(d.subscribe('loopState:queuePausedUntilReset', onQueuePaused));
+        this._unsubs.push(d.subscribe('loopState:queueLeftPlan', onQueuePaused));
         // Loops' named stop for a Bot block whose walk cannot happen: say why, and try again next loop.
         this._unsubs.push(d.subscribe('loopState:botWalkFailed', (data) => {
             this._clearWait();

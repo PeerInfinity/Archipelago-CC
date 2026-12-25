@@ -344,7 +344,7 @@ async function queueWalkExitClick(tc) {
         p()._visualizer.setRate(QUICK);
         return !!through;
     };
-    const said = () => { const L = loops(); return `in ${gs.getCurrentRegion()}, ${L.getProcessingState()}, entry ${L.currentActionIndex} of ${L.getActionQueue().length}, paused until reset: ${L._queuePausedUntilReset}, answers: ${answers.join(' ')}`; };
+    const said = () => { const L = loops(); return `in ${gs.getCurrentRegion()}, ${L.getProcessingState()}, entry ${L.currentActionIndex} of ${L.getActionQueue().length}, paused until reset: ${L._offQueue !== null}, answers: ${answers.join(' ')}`; };
 
     tc.eventBus.subscribe('loops:substrateActionCompleted', onAnswer, 'tests');
     try {

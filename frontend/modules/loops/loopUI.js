@@ -511,13 +511,13 @@ export class LoopUI {
       this.eventBus.subscribe('loopState:manualEntered', onManualEntered);
       this.eventBus.subscribe('loops:playbackStopped', onPlaybackStopped);
       this.eventBus.subscribe('loopState:manualResumed', onManualResumed);
-      this.eventBus.subscribe('loopState:queuePausedUntilReset', onQueuePaused);
+      this.eventBus.subscribe('loopState:queueLeftPlan', onQueuePaused);
       this.eventBus.subscribe('loopState:loopReset', onLoopReset);
       this._stateBannerUnsubscribes.push(
         () => this.eventBus.unsubscribe?.('loopState:manualEntered', onManualEntered),
         () => this.eventBus.unsubscribe?.('loops:playbackStopped', onPlaybackStopped),
         () => this.eventBus.unsubscribe?.('loopState:manualResumed', onManualResumed),
-        () => this.eventBus.unsubscribe?.('loopState:queuePausedUntilReset', onQueuePaused),
+        () => this.eventBus.unsubscribe?.('loopState:queueLeftPlan', onQueuePaused),
         () => this.eventBus.unsubscribe?.('loopState:loopReset', onLoopReset),
       );
     }
@@ -531,7 +531,7 @@ export class LoopUI {
       });
       const show = () => this._showPlaybackStopped();
       const offs = ['loops:playbackStopped', 'loops:canRecordChanged', 'loopState:manualEntered', 'loopState:manualResumed',
-        'loopState:queuePausedUntilReset', 'loopState:loopReset'].map((event) => this.eventBus.subscribe(event, show));
+        'loopState:queueLeftPlan', 'loopState:loopReset'].map((event) => this.eventBus.subscribe(event, show));
       this._playbackStoppedUnsubscribe = () => offs.forEach((off) => off?.());
     }
 
@@ -2219,21 +2219,9 @@ export class LoopUI {
     const entry = actionQueue[index];
 
     if (entry.type === 'regionMove') {
-      // For regionMove: trim path so this move and everything after it is removed.
-      // Find the previous regionMove entry and trim to that point.
-      let prevMoveRegion = null;
-      let prevMoveInstance = null;
-      for (let i = index - 1; i >= 0; i--) {
-        if (actionQueue[i].type === 'regionMove') {
-          prevMoveRegion = actionQueue[i].destinationRegion;
-          prevMoveInstance = actionQueue[i].instanceNumber;
-          break;
-        }
-      }
-      if (prevMoveRegion && this.gameStateAPI?.trimPath) {
-        this.gameStateAPI.trimPath(prevMoveRegion, prevMoveInstance);
-        this.renderLoopPanel();
-      }
+      // This move alone; what comes after it stays (⚖ the maintainer 2026-12-25, 4773b4b5).
+      this.gameStateAPI?.removeMoveAt?.(entry.pathIndex);
+      this.renderLoopPanel();
     } else if ((entry.type === 'locationCheck' || entry.type === 'customAction')
                && this.gameStateAPI?.removePathEntry) {
       // Remove by exact pathIndex — the *At lookups remove the FIRST

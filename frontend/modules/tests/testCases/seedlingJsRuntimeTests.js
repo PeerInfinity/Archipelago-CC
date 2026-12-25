@@ -3035,7 +3035,7 @@ async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrat
         const out = {
             queueCompleted: !!ended, reason: ended?.reason ?? loopStateSingleton._queueCompletedReason ?? null,
             processing: loopStateSingleton.isProcessing, parkedAfter: loopStateSingleton.botSolverRegion?.() ?? null,
-            pausedUntilReset: loopStateSingleton._queuePausedUntilReset === true, walkFailed,
+            pausedUntilReset: loopStateSingleton._offQueue !== null === true, walkFailed,
             spent: manaBefore - gs.getCurrentMana(), manaBefore, manaTrace, spends, regions, goals,
             wallSeconds: (performance.now() - t0) / 1000, log, drainBefore, drainAfter: drainPrice(),
             // What each queued Seedling action costs at its loop price (the expected charges, in queue order).

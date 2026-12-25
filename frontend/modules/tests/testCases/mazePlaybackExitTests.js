@@ -88,7 +88,7 @@ const wallInTheWay = (tc) => inLoopWorld(tc, 'maze-playback-stops-before-the-exi
     press(KEYS.slice(1));
     const goesOn = await tc.pollForCondition(() => loops().livePlayRegion() === NEXT && gs.getCurrentRegion() === NEXT, 'by hand through the exit: the queue goes on to the next room', 10000, 25);
     tc.reportCondition('by hand through the exit: the queue goes on to the next room', !!goesOn);
-    tc.assertEqual('the line is gone, the room still on Playback, no pause', ', playback, false', `${stopped().text}, ${loops().getBlockMode(ROOM, 1)}, ${loops()._queuePausedUntilReset}`);
+    tc.assertEqual('the line is gone, the room still on Playback, no pause', ', playback, false', `${stopped().text}, ${loops().getBlockMode(ROOM, 1)}, ${loops()._offQueue !== null}`);
 });
 
 const recordNextTime = (tc) => inLoopWorld(tc, 'maze-playback-record-next-time', async (rig) => {

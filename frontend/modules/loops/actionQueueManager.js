@@ -43,29 +43,36 @@ export class ActionQueueManager {
       return [];
     }
 
-    const path = this.gameStateAPI.getPath();
-    const actions = [];
+    return this.getEntries().map(({ entry, pathIndex }) => ({
+      ...entry,
+      id: `action-${pathIndex}`,
+      pathIndex,
+      progress: this.actionProgress.get(pathIndex) || 0,
+      completed: this.actionCompleted.has(pathIndex),
+    }));
+  }
 
-    path.forEach((entry, index) => {
-      // Pass through raw path entry types without renaming.
-      // Only add overlay data: id, pathIndex, progress, completed.
-      if (entry.type === 'regionMove' || entry.type === 'locationCheck' ||
-          // A named custom action the table knows (explore, act).
-          isQueueCustomAction(entry) ||
-          entry.type === 'manual' ||
-          entry.type === 'customQueue') {
-        const action = {
-          ...entry,
-          id: `action-${index}`,
-          pathIndex: index,
-          progress: this.actionProgress.get(index) || 0,
-          completed: this.actionCompleted.has(index),
-        };
-        actions.push(action);
-      }
-    });
+  /** The path's own entries that are in the queue, `{entry, pathIndex}` in queue order. */
+  getEntries() {
+    return (this.gameStateAPI?.getPath?.() ?? []).map((entry, pathIndex) => ({ entry, pathIndex })).filter(({ entry }) => (
+      entry.type === 'regionMove' || entry.type === 'locationCheck' ||
+      // A named custom action the table knows (explore, act).
+      isQueueCustomAction(entry) ||
+      entry.type === 'manual' ||
+      entry.type === 'customQueue'));
+  }
 
-    return actions;
+  /** The path was edited: every mark stays with its entry. `before`: getEntries() of the path as it was. */
+  followEdit(before) {
+    const now = new Map(this.getEntries().map(({ entry, pathIndex }) => [entry, pathIndex]));
+    const progress = new Map(), completed = new Set();
+    for (const { entry, pathIndex } of before) {
+      if (!now.has(entry)) continue;
+      if (this.actionProgress.has(pathIndex)) progress.set(now.get(entry), this.actionProgress.get(pathIndex));
+      if (this.actionCompleted.has(pathIndex)) completed.add(now.get(entry));
+    }
+    this.actionProgress = progress;
+    this.actionCompleted = completed;
   }
 
   /**
@@ -118,6 +125,7 @@ export class ActionQueueManager {
     }
 
     const actionToRemove = queue[actionIndex];
+    const before = this.getEntries();
 
     if (actionToRemove.type !== 'locationCheck' && actionToRemove.type !== 'customAction') {
       logger.warn(`Cannot remove action of type ${actionToRemove.type}`);
@@ -145,11 +153,7 @@ export class ActionQueueManager {
       );
     }
 
-    // Clean up our tracking data
-    if (actionToRemove.pathIndex !== undefined) {
-      this.actionProgress.delete(actionToRemove.pathIndex);
-      this.actionCompleted.delete(actionToRemove.pathIndex);
-    }
+    this.followEdit(before);
 
     logger.debug(`Removed action at index ${actionIndex}`);
     return true;

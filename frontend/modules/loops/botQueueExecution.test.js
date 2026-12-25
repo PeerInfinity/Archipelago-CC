@@ -281,13 +281,13 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
         setupBounceQueue(2);
         tick(loopState);
         const paused = [];
-        bus.subscribe('loopState:queuePausedUntilReset', (data) => paused.push(data));
+        bus.subscribe('loopState:queueLeftPlan', (data) => paused.push(data));
 
         bus.publish('gameState:regionChanged', { newRegion: 'somewhereElse' });
 
         expect(stopCalls).toEqual(['stop']);
         expect(loopState._botExecutedAction).toBeNull();
-        expect(loopState._queuePausedUntilReset).toBe(true);
+        expect(loopState._offQueue !== null).toBe(true);
         expect(paused[0]).toMatchObject({
             actualRegion: 'somewhereElse',
             expectedRegion: 'after',
@@ -307,14 +307,14 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
         tick(loopState);
         expect(loopState._botExecutedAction).not.toBeNull();
         const paused = [];
-        bus.subscribe('loopState:queuePausedUntilReset', (d) => paused.push(d));
+        bus.subscribe('loopState:queueLeftPlan', (d) => paused.push(d));
 
         bus.publish('gameState:regionChanged', { newRegion: 'Menu', fromReset: true });
 
         // Released cleanly: the bot stopped, no hard pause, no unexpected-region event.
         expect(stopCalls).toEqual(['stop']);
         expect(loopState._botExecutedAction).toBeNull();
-        expect(loopState._queuePausedUntilReset).toBe(false);
+        expect(loopState._offQueue !== null).toBe(false);
         expect(paused).toEqual([]);
         // The dormant frame loop (a bot park leaves _animationFrameId null, and
         // the fork-propagated reset schedules nothing) was resumed...
@@ -346,7 +346,7 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
         setupBounceQueue(2);
         tick(loopState);
         bus.publish('gameState:regionChanged', { newRegion: 'somewhereElse' });
-        expect(loopState._queuePausedUntilReset).toBe(true);
+        expect(loopState._offQueue !== null).toBe(true);
         expect(loopState._botExecutedAction).toBeNull();
     });
 

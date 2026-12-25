@@ -73,7 +73,7 @@ beforeEach(async () => {
     eventBus.registerPublisher('loops:substrateActionCompleted', 'mazeRoom');
     bus.subscribe('loops:substrateActionBegan', (d) => log.push(`handed over ${d.action.sourceRegion}`));
     bus.subscribe('loops:substrateActionCompleted', (d) => log.push(`answered ${d.completed}`));
-    bus.subscribe('loopState:queuePausedUntilReset', (d) => log.push(`paused: ${d.reason}, ${d.actualRegion} for ${d.expectedRegion}`));
+    bus.subscribe('loopState:queueLeftPlan', (d) => log.push(`paused: ${d.reason}, ${d.actualRegion} for ${d.expectedRegion}`));
     gs.setStartRegions(['A']);
     gs.setCurrentRegion('A');
     gs.isLoopModeActive = true;
@@ -117,7 +117,7 @@ function underWay(options) {
     expect(log).toEqual(['handed over A']);
     log.length = 0;
 }
-const queueState = () => [gs.getCurrentRegion(), ls.getProcessingState(), ls.currentActionIndex, ls._queuePausedUntilReset];
+const queueState = () => [gs.getCurrentRegion(), ls.getProcessingState(), ls.currentActionIndex, ls._offQueue !== null];
 const mazeState = () => [!!p._loopsDrivenAction, p._visualizer.isRunning(), p._visualizer.getState().target];
 const IDLE_MAZE = [false, false, null];
 
@@ -184,7 +184,7 @@ describe.each([['a plain maze', false], ['a maze whose level world two regions s
         expect(queueState()).toEqual(['D', 'completed', 2, false]);
     });
 
-    it.each([['another exit', 'C'], ['the menu', 'Menu'], ...(shared ? [['a door inside the level', 'A2']] : [])])('%s: the queue pauses until the next loop, and the player stays', (_way, to) => {
+    it.each([['another exit', 'C'], ['the menu', 'Menu'], ...(shared ? [['a door inside the level', 'A2']] : [])])('%s: no later entry fits, and the player plays on there', (_way, to) => {
         underWay();
         click(to);
         const after = [`click A>${to}`, `paused: botUnexpectedRegion, ${to} for B`];
@@ -193,7 +193,14 @@ describe.each([['a plain maze', false], ['a maze whose level world two regions s
         expect([log, queueState(), mazeState()]).toEqual([after, [to, 'idle', 0, true], IDLE_MAZE]);
     });
 
-    it.each(['B', 'C', 'Menu'])('an Explore entry wants no exit: %s pauses the queue', (to) => {
+    it('an Explore entry wants no exit: B fits the entry after the move, and the queue goes on there', () => {
+        underWay({ explore: true });
+        click('B');
+        run(30000);
+        expect([log, queueState()]).toEqual([['click A>B', 'paused: botUnexpectedRegion, B for A', 'handed over B', 'walk B>D', 'answered true'], ['D', 'completed', 3, false]]);
+    });
+
+    it.each(['C', 'Menu'])('an Explore entry wants no exit: %s fits no later entry, and the player plays on', (to) => {
         underWay({ explore: true });
         click(to);
         run(30000);
@@ -203,7 +210,7 @@ describe.each([['a plain maze', false], ['a maze whose level world two regions s
     it('"Trim Path" up to the room the walk is in moves nobody: the walk goes on', () => {
         underWay();
         gs.trimPath('A', 1);
-        expect([!!ls._delegatedAction, ...mazeState().slice(0, 2), ls._queuePausedUntilReset]).toEqual([true, true, true, false]);
+        expect([!!ls._delegatedAction, ...mazeState().slice(0, 2), ls._offQueue !== null]).toEqual([true, true, true, false]);
         run(30000);
         expect([gs.getCurrentRegion(), log.filter((l) => l.startsWith('answered'))]).toEqual(['B', ['answered true']]);
     });
@@ -291,7 +298,7 @@ it('the walk\'s own way out into a room that is no maze: its last move stays on 
 it('the move of a reset is never a wrong exit', () => {
     underWay();
     gs.setCurrentRegion('C', { fromReset: true });
-    expect([log, ls._queuePausedUntilReset]).toEqual([[], false]);
+    expect([log, ls._offQueue !== null]).toEqual([[], false]);
 });
 
 it('the wanted exit leads to another game: its entry starts and is not touched by the maze', () => {
@@ -335,7 +342,7 @@ it('another world is loaded under the walk: nothing answers, and no pause outliv
     gs.reset();
     ls.resetForNewRules();
     run(30000);
-    expect([log.filter((l) => l.startsWith('answered')), ls._queuePausedUntilReset, mazeState()]).toEqual([[], false, IDLE_MAZE]);
+    expect([log.filter((l) => l.startsWith('answered')), ls._offQueue !== null, mazeState()]).toEqual([[], false, IDLE_MAZE]);
 });
 
 describe('an Explore block stays in its room (⚖ the maintainer 2026-12-22)', () => {

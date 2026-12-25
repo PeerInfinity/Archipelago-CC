@@ -26,7 +26,7 @@ import {
 import {
   botHonorsInstant, captureShapeOf, offersPlayback, solverKindOf, SOLVER_KINDS,
 } from '../procgenCore/substratePredicates.js';
-import { blockKeyOf, resolveQueueBlocks, assignRecordingTags } from './blockIdentity.js';
+import { arrivalKeyOf, assignRecordingTags, blockKeyOf, leavingMoveOf, nextMatchingEntry, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
   getSavedQueues, getSavedQueueByTag, saveQueue, hasPlayableRecording, hasSummaryRecording,
@@ -208,7 +208,7 @@ export class LoopState {
     // gameState:manaChanged → 0 (triggers loop reset) or a
     // user:regionMove (advances past the manual entry if the target
     // region matches the next regionMove in the queue; otherwise
-    // sets _queuePausedUntilReset).
+    // goes on at the next entry that fits, `_leaveByAnotherWay`).
     //
     // _manualActionEntered is a guard so the auto-activate +
     // _manualEntered publish only fire once per manual entry, not on
@@ -219,8 +219,8 @@ export class LoopState {
     // flagged here, the queue parks and the player drives the region
     // by hand; its queued actions display as the expected outcome.
     // Exiting through the expected exit resumes the queue past the
-    // region's whole segment; any other exit sets
-    // _queuePausedUntilReset. Survives loop resets (cleared by
+    // region's whole segment; any other exit goes on at the
+    // next entry that fits. Survives loop resets (cleared by
     // resetForNewRules / hard reset, like repeatExploreStates).
     this.manualRegionStates = new Map(); // regionName -> true
     // Per-block mode map (the mode-radio system that replaces the Manual
@@ -321,10 +321,10 @@ export class LoopState {
     // locationCheck / regionChanged events. Holds the in-flight
     // action, like _delegatedAction does for maze delegation.
     this._botExecutedAction = null;
-    // When true, _processFrame bails immediately without advancing
-    // the queue. Cleared by _resetLoop. Set when manual mode detects
-    // the player exited to an unexpected region.
-    this._queuePausedUntilReset = false;
+    // MANUAL, OFF THE QUEUE (⚖ the maintainer 2026-12-25, ae1ba0d8): the player is where no later entry fits and plays on by
+    // hand. `{region, after}`: where they are, and the last queue index that was passed. The queue is parked meanwhile
+    // (`_manualActionEntered`); each region entered is looked at again. Null while the queue plays; a new loop clears it.
+    this._offQueue = null;
     // The last start-gate refusal (ActionNodes design §3): which entry, which
     // region, and why. Cleared by a loop reset and a rules load.
     this.lastActionRefusal = null;
@@ -460,11 +460,12 @@ export class LoopState {
     // the queue's current action (the handlers themselves bail out
     // otherwise). Mana-zero triggers a loop reset; region change
     // either advances past the manual entry (on matching destination)
-    // or sets _queuePausedUntilReset (on mismatch). We subscribe to
+    // or goes on at the next entry that fits (on mismatch). We subscribe to
     // gameState:regionChanged rather than dispatcher's user:regionMove
     // because the regionChanged event is the authoritative "player
     // is now in region X" signal — it fires after gameState's
     // handler completes, so currentRegion reflects the move.
+    this.eventBus.subscribe('gameState:pathUpdated', () => this._followQueueEdit());
     this.eventBus.subscribe('gameState:manaEmpty', () => {
       this._handleManualWake_mana();
     });
@@ -482,9 +483,11 @@ export class LoopState {
       if (live && live !== data?.newRegion && this._regionDrainsTime(live)) {
         this._settlePlayClockTail(live, { live: true });
       }
+      if (this._handleTimerWake_regionChanged(data)) return;
       this._handleManualWake_regionMove({
         targetRegion: data?.newRegion,
         oldRegion: data?.oldRegion,
+        sourceRegion: data?.sourceRegion,
         fromReset: data?.fromReset,
         // M5: the exit the player actually crossed. gameState merges it in
         // from the originating user:regionMove (gameState/index.js), so the
@@ -495,7 +498,7 @@ export class LoopState {
         source: data?.source,
         fromLoop: data?.fromLoop,
       });
-      this._handleBotWake_regionChanged(data?.newRegion, { fromReset: data?.fromReset });
+      this._handleBotWake_regionChanged(data?.newRegion, data ?? {});
       this._handleDelegatedWake_regionChanged(data);
     });
 
@@ -750,7 +753,7 @@ export class LoopState {
   botSolverRegion() {
     const region = this._botExecutedAction?.sourceRegion;
     if (!region) return null;
-    if (!this.isProcessing || this.isPaused || this._queuePausedUntilReset) return null;
+    if (!this.isProcessing || this.isPaused) return null;
     return region;
   }
 
@@ -924,7 +927,9 @@ export class LoopState {
     }
 
     // Delegate removal to ActionQueueManager (handles gameState and tracking cleanup)
-    const success = this.actionQueueManager.removeAction(index);
+    this._ownQueueEdit = true; // the cursor is moved below
+    let success;
+    try { success = this.actionQueueManager.removeAction(index); } finally { this._ownQueueEdit = false; }
 
     if (!success) {
       return false;
@@ -1185,11 +1190,17 @@ export class LoopState {
     if (queue.length === 0) return;
 
     if (resetIndex) {
-      this.currentActionIndex = 0;
+      this.currentActionIndex = this._firstIndex() ?? 0;
       // Start-from-the-top: a new pass, so a new spend tally. The resume
       // path deliberately keeps the running total — a park (manual block,
       // pause) in the middle of a pass must not make that pass look free.
       this._beginPass();
+      // No entry fits where a loop begins: its way in was taken out.
+      if (this._firstIndex() === null) {
+        this._queueCompleted = false;
+        this._goOffQueue(this.gameState?.getCurrentRegion?.() ?? null, { after: -1, reason: 'noEntryLeft' });
+        return;
+      }
     } else if (this.currentActionIndex >= queue.length) {
       // Resume path: nothing left to advance to.
       return;
@@ -1511,15 +1522,6 @@ export class LoopState {
       this._animationFrameId = null;
       return;
     }
-    // Manual mode hard-pause: once the player exited to a region the
-    // queue didn't expect, processing is locked off until _resetLoop
-    // clears the flag. The queue is still authored / inspectable;
-    // it just won't auto-advance.
-    if (this._queuePausedUntilReset) {
-      this._animationFrameId = null;
-      this.isProcessing = false;
-      return;
-    }
     if (this._tickParkedSolver()) return;
     if (!this._primeFrameClock(timestamp)) return;
 
@@ -1834,13 +1836,101 @@ export class LoopState {
    * Returns null if no further regionMove is queued.
    */
   _getExpectedNextRegion(startIndex = this.currentActionIndex + 1) {
+    return this._leavingMove(startIndex)?.pathEntry.destinationRegion ?? null;
+  }
+
+  /** The queue's visits and each entry's (`resolveQueueBlocks`). */
+  _queueBlocks() { return resolveQueueBlocks(this.getActionQueue(), this.levels()); }
+
+  /** The move the current block is left by, at or after `from`: `{pathEntry, index}`, or null. */
+  _leavingMove(from = this.currentActionIndex) {
+    return leavingMoveOf(visitAt(this._queueBlocks(), this.currentActionIndex), (e) => this.isInnerMove(e), from);
+  }
+
+  /** Where a loop begins in the queue: its first entry that no move leads to; null when its way in was taken out. */
+  _firstIndex(blocks = this._queueBlocks()) {
+    const starts = (v, i) => !v.entrances.some((e) => e.index < v.actions[0]?.index)
+      && (i === 0 || v.name === this.blockNameOf(this._resolveLoopStartRegion()));
+    return blocks.visits.find(starts)?.actions[0]?.index ?? null;
+  }
+
+  /** The queue indices a loop plays when every room is left as queued. */
+  queueRoute(blocks = this._queueBlocks()) {
+    const first = this._firstIndex(blocks);
+    return first === null ? [] : routeFrom(blocks, first, (e) => this.isInnerMove(e));
+  }
+
+  /** Where that ends, `{region, instance}`, for what is added next; null when every entry is on it. */
+  queueRouteEnd() {
     const queue = this.getActionQueue();
-    for (let i = startIndex; i < queue.length; i++) {
-      if (queue[i]?.type === 'regionMove' && !this.isInnerMove(queue[i])) {
-        return queue[i].destinationRegion ?? null;
-      }
+    const route = this.queueRoute();
+    if (route.length === queue.length) return null;
+    const last = queue[route.at(-1)];
+    if (!last) return { region: this._resolveLoopStartRegion(), instance: 1 };
+    return { region: last.type === 'regionMove' ? last.destinationRegion : last.sourceRegion, instance: last.instanceNumber || 1 };
+  }
+
+  /**
+   * The queue was edited, by any panel: the cursor and the marks stay with their entries. The entry under way was taken
+   * out: its block's next one, else the block goes on after its last; a block with none left is manual.
+   */
+  _followQueueEdit() {
+    const before = this._entriesSeen ?? [];
+    const now = this.actionQueueManager?.getEntries() ?? [];
+    this._entriesSeen = now;
+    if (this._ownQueueEdit) return;
+    const at = new Map(now.map(({ entry }, i) => [entry, i]));
+    const place = before.map(({ entry }) => at.get(entry) ?? null);
+    if (!place.some((i) => i !== null)) return; // another queue
+    if (place.some((i, was) => i !== was)) {
+      this.actionQueueManager.followEdit(before);
+      const passed = (i) => place.slice(0, i + 1).findLast((x) => x !== null) ?? -1;
+      const was = this.currentActionIndex;
+      if (this._offQueue) this._offQueue.after = passed(this._offQueue.after);
+      if (was >= before.length) this.currentActionIndex = now.length;
+      else if (place[was] !== null) this.currentActionIndex = place[was];
+      else if (this._offQueue || !(this.isProcessing || this._manualActionEntered)) this.currentActionIndex = Math.max(passed(was), 0);
+      else this._entryUnderWayGone(before, place, was, passed(was));
+      if (this.currentAction) this.currentAction = this.getActionQueue()[this.currentActionIndex] ?? this.currentAction;
     }
-    return null;
+    // Added behind the last entry that fits, where the player waits: the queue goes on.
+    if (this._offQueue?.atRouteEnd && this._offQueue.region === this.gameState?.getCurrentRegion?.() && this._indexAfter(this._offQueue.after) !== null
+      && this._offQueue.after >= 0 && this._indexAfter(this._offQueue.after) < now.length) {
+      const { after, region } = this._offQueue;
+      this._offQueue = null;
+      this._manualActionEntered = false;
+      this._manualRegionName = null;
+      this._goOnAfter(after, region);
+    }
+  }
+
+  _entryUnderWayGone(before, place, was, passed) {
+    const visit = visitAt(resolveQueueBlocks(before.map(({ entry }) => entry), this.levels()), was);
+    const left = (visit?.actions ?? []).map((a) => a.index).filter((i) => place[i] !== null);
+    const next = left.find((i) => i > was);
+    const region = this.gameState?.getCurrentRegion?.() ?? null;
+    if (left.length > 0) this.currentActionIndex = place[next ?? left.at(-1)];
+    if (left.length > 0 && this._manualActionEntered) return; // the room is still the player's
+    this.stopProcessing();
+    if (next !== undefined) this.resumeProcessing();
+    else if (left.length > 0) this._goOnAfter(this.currentActionIndex, region);
+    else {
+      this._discardActiveRecording();
+      this._runningReplay = null;
+      this.currentActionIndex = Math.max(passed, 0);
+      this._goOffQueue(region, { after: passed, reason: 'noEntryLeft' });
+    }
+  }
+
+  /**
+   * The queue index played after the one at `index`: the next on the route (`stepOnRoute`). At the route's end the queue's
+   * length; null when entries stand after `index` that do not fit (⚖ the maintainer 2026-12-25, ae1ba0d8: then manual).
+   */
+  _indexAfter(index) {
+    const { next } = stepOnRoute(this._queueBlocks(), index, (e) => this.isInnerMove(e));
+    if (next !== null) return next;
+    const length = this.getActionQueue().length;
+    return index + 1 < length ? null : length;
   }
 
   /**
@@ -1863,7 +1953,7 @@ export class LoopState {
    * for a leaving regionMove — is avoided.
    */
   _blockForCurrentAction() {
-    if (!this.currentAction) return null;
+    if (!this.currentAction || this._offQueue) return null;
     const queue = this.getActionQueue();
     const { indexToBlock } = resolveQueueBlocks(queue, this.levels());
     return indexToBlock.get(this.currentActionIndex) ?? null;
@@ -2156,6 +2246,11 @@ export class LoopState {
   _applyCoarseReplacement(region, instance, rec) {
     const gs = this._gs();
     if (!gs || typeof gs.clearActionsAt !== 'function') return;
+    this._ownQueueEdit = true; // the cursor stays in the block; `_completeManualRegionSegment` moves it
+    try { this._replaceInterior(gs, region, instance, rec); } finally { this._ownQueueEdit = false; }
+  }
+
+  _replaceInterior(gs, region, instance, rec) {
     if (this.levels().groups.has(region)) { this._rewriteLevelBlock(gs, region, instance, rec); return; }
     gs.clearActionsAt(region, instance);
     for (const a of rec?.actions ?? []) {
@@ -2282,7 +2377,7 @@ export class LoopState {
       }
     }
     // Refused, or played out of the room in this call (Instant), by whichever exit: the block waits for nobody.
-    if (!this._manualActionEntered || this._queuePausedUntilReset || this.currentActionIndex !== index) return;
+    if (!this._manualActionEntered || this._offQueue || this.currentActionIndex !== index) return;
 
     if (this.eventBus?.publish) {
       this.eventBus.publish('loopState:manualEntered', {
@@ -2749,7 +2844,7 @@ export class LoopState {
   /**
    * The region currently open for parked LIVE PLAY (a Manual or Record
    * block the queue is parked on), or null. Playback/replay parks set
-   * the same parked flags but are not live play. Hard-pause, user pause,
+   * the same parked flags but are not live play. A user pause
    * and completed/idle states all return null (ruling 3: strict gate).
    *
    * Exposed as the loops public function 'livePlayRegion' — the maze
@@ -2758,12 +2853,12 @@ export class LoopState {
    */
   livePlayRegion() {
     if (!this._manualActionEntered) return null;
-    if (this._queuePausedUntilReset) return null;
     if (this.isPaused) return null;
     // A solver is driving: not live play (M6). Its events pass the gate on
     // the 'queueExecution' exemption instead. Belt-and-braces — a solver
     // park never sets _manualActionEntered — so the negative can't rot.
     if (this._delegatedAction || this._botExecutedAction) return null;
+    if (this._offQueue) return this._regionSupportsManual(this._offQueue.region) ? this._offQueue.region : null;
     if (this._manualRegionName) {
       // Mode-driven park: discriminate hand-play (manual/record, plus a Bot
       // block whose solver could not engage and fell back to live play —
@@ -2811,7 +2906,7 @@ export class LoopState {
    *   reason ∈ exempt: 'loopModeOff'|'fromLoop'|'fromReset'|'systemEvent'|
    *     'planningSource'|'queueExecution'|'syntheticMove' — out of
    *     scope: 'noRegion'|'apNative'|'substrateNotGated' — allowed live
-   *     play: 'parkedLivePlay' — blocked: 'hardPause'|'queueCompleted'|
+   *     play: 'parkedLivePlay' — blocked: 'queueCompleted'|
    *     'emptyQueue'|'notStarted'|'playingRoom'|'paused'|'wrongRegion'.
    */
   evaluateActionGate({ kind, regionName = null, eventName = null, data = null }) {
@@ -2857,8 +2952,7 @@ export class LoopState {
     }
     // Blocked — classify for user-facing feedback.
     let reason;
-    if (this._queuePausedUntilReset) reason = 'hardPause';
-    else if (this._queueCompleted) reason = 'queueCompleted';
+    if (this._queueCompleted) reason = 'queueCompleted';
     else if ((this.getActionQueue()?.length ?? 0) === 0) reason = 'emptyQueue';
     else if (this.isPaused) reason = 'paused';
     else if (liveRegion) reason = 'wrongRegion';
@@ -2892,7 +2986,8 @@ export class LoopState {
 
   /** How the player plays the waiting block by hand: 'record' (it is being recorded) or 'manual'; null while a recording plays, or none waits. */
   handPlay() {
-    if (!this._manualActionEntered || !this._manualRegionName || this._queuePausedUntilReset || this._runningReplay) return null;
+    if (!this._manualActionEntered || !this._manualRegionName || this._runningReplay) return null;
+    if (this._offQueue) return this.livePlayRegion() ? 'manual' : null;
     if (this._recordingBlock?.region === this._manualRegionName) return 'record';
     const block = this._blockForCurrentAction();
     const mode = block && this.getBlockMode(block.region, block.instance);
@@ -2909,7 +3004,7 @@ export class LoopState {
    * `{region, instance, canRecord}`; null when there is none, or its mode was changed since.
    */
   stoppedPlayback() {
-    if (!this._manualActionEntered || this._queuePausedUntilReset || !this._replayStopped || !this._playbackIsByHand()) return null;
+    if (!this._manualActionEntered || !this._replayStopped || !this._playbackIsByHand()) return null;
     const block = this._blockForCurrentAction();
     if (!block || this.getBlockMode(block.region, block.instance) !== 'playback') return null;
     const canRecord = this._regionSupportsRecord(block.region)
@@ -3081,17 +3176,15 @@ export class LoopState {
    * play free).
    */
   _completeManualRegionSegment() {
-    const queue = this.getActionQueue();
-    let i = this.currentActionIndex;
-    for (; i < queue.length; i++) {
-      const entry = queue[i];
-      this.actionQueueManager?.markCompleted(entry.pathIndex);
-      if (entry.type === 'regionMove' && !this.isInnerMove(entry)) {
-        i += 1;
-        break;
-      }
+    const visit = visitAt(this._queueBlocks(), this.currentActionIndex);
+    let last = this.currentActionIndex;
+    for (const { pathEntry, index } of visit?.actions ?? []) {
+      if (index < this.currentActionIndex) continue;
+      this.actionQueueManager?.markCompleted(pathEntry.pathIndex);
+      last = index;
+      if (pathEntry.type === 'regionMove' && !this.isInnerMove(pathEntry)) break;
     }
-    this.currentActionIndex = i;
+    this.currentActionIndex = last;
   }
 
   /**
@@ -3104,7 +3197,7 @@ export class LoopState {
    * (mismatch = wrong-region moves only).
    */
   noteLocationChecked(locationName) {
-    if (!this._manualRegionName || !locationName) return;
+    if (!this._manualRegionName || !locationName || this._offQueue) return;
     const queue = this.getActionQueue();
     for (let i = this.currentActionIndex; i < queue.length; i++) {
       const entry = queue[i];
@@ -3186,7 +3279,7 @@ export class LoopState {
    *   - Publish loopState:manualEntered (with queueRef in the payload
    *     so the UI banner can show the queue name).
    * The same wake handlers used by manual mode (regionChanged + manaChanged)
-   * advance past this entry or set _queuePausedUntilReset on mismatch.
+   * advance past this entry, or go on at the next one that fits.
    */
   _handleCustomQueueEntry(action) {
     if (this._manualActionEntered) return;
@@ -3259,7 +3352,7 @@ export class LoopState {
     const parked = this.currentAction;
     const refusal = { refused: false };
     refusal.onRefused = (reason) => {
-      if (!this._manualActionEntered || this.currentAction !== parked) return;
+      if (!this._manualActionEntered || this._offQueue || this.currentAction !== parked) return;
       refusal.refused = true;
       this._manualActionEntered = false;
       this._manualRegionName = null;
@@ -3493,7 +3586,7 @@ export class LoopState {
    *   2. A regionMove arriving at its DESTINATION completes.
    *   3. Any OTHER region change while the bot drives (an open non-target
    *      portal swallowed a landing, the player grabbed the controls...)
-   *      keeps the paused-until-reset semantics of a manual wrong-exit.
+   *      goes on at the next entry that fits, as a manual wrong exit does.
    *
    * @param {string} newRegion
    * @param {{ fromReset?: boolean }} [opts]
@@ -3514,25 +3607,103 @@ export class LoopState {
       this._resumeFrameLoopIfProcessing();
       return;
     }
-    if (action.type === 'regionMove' && newRegion === action.destinationRegion) {
+    if (action.type === 'regionMove' && newRegion === action.destinationRegion && this._cameInAsQueued(action, opts)) {
       this._completeBotExecutedAction({ viaRegionMove: true });
       return;
     }
     this._stopBotExecutedAction();
-    this._pauseForUnexpectedRegion(action, newRegion);
+    this._leaveByAnotherWay({ ...opts, newRegion }, { action, reason: 'botUnexpectedRegion' });
   }
 
-  /** The player is somewhere the Bot block did not want them: the queue pauses until the next loop. */
-  _pauseForUnexpectedRegion(action, newRegion) {
+  /**
+   * Did the player come into the wanted region the way the queued `move` does? An exit without a name, on either side,
+   * says nothing against it.
+   */
+  _cameInAsQueued(move, { sourceRegion, oldRegion, exitName } = {}) {
+    if (!move?.exitUsed || !exitName) return true;
+    const warehouse = this._getWarehouse();
+    return arrivalKeyOf(move, warehouse) === arrivalKeyOf({ sourceRegion: sourceRegion ?? oldRegion, exitUsed: exitName }, warehouse);
+  }
+
+  /**
+   * THE RULE for a region left by a way the queue did not mean (⚖ the maintainer 2026-12-25, 4773b4b5, ae1ba0d8): the
+   * queue goes on at the next entry that fits where the player is now, forward only; without one the player plays on by
+   * hand (`_offQueue`). A block played by hand, a replay, a Bot's walk and a plain region all come here.
+   * @param {{newRegion: string, oldRegion?: string, sourceRegion?: string, exitName?: string}} move
+   */
+  _leaveByAnotherWay(move, { action = this.currentAction, reason, after = this.currentActionIndex } = {}) {
+    const { newRegion, exitName } = move;
+    // A walk wants its own entry's region; a room played by hand, the one its leaving move goes to.
+    const walked = reason === 'botUnexpectedRegion' && (action?.type === 'regionMove' ? action.destinationRegion : action?.sourceRegion);
+    const expectedRegion = this._offQueue ? null : walked || this._getExpectedNextRegion(this.currentActionIndex);
+    this._boundReplayCheckedIndex = -1;
+    this._runningReplay = null;
+    this._replayStopped = false;
     this.stopProcessing();
-    this._queuePausedUntilReset = true;
-    this.eventBus?.publish?.('loopState:queuePausedUntilReset', {
-      actualRegion: newRegion,
-      expectedRegion: action.type === 'regionMove'
-        ? action.destinationRegion
-        : action.sourceRegion,
-      reason: 'botUnexpectedRegion',
-    });
+    const warehouse = this._getWarehouse();
+    const next = nextMatchingEntry(this._queueBlocks(), { after, region: newRegion, warehouse,
+      arrivalKey: exitName ? arrivalKeyOf({ sourceRegion: move.sourceRegion ?? move.oldRegion, exitUsed: exitName }, warehouse) : null });
+    if (next === null) {
+      this._goOffQueue(newRegion, { after, expectedRegion, reason });
+      return;
+    }
+    this._offQueue = null;
+    this._manualActionEntered = false;
+    this._manualRegionName = null;
+    this.currentActionIndex = next;
+    this.currentAction = this.getActionQueue()[next];
+    this.eventBus?.publish?.('loopState:queueLeftPlan', { actualRegion: newRegion, expectedRegion, reason, goesOnIn: newRegion });
+    this.eventBus?.publish?.('loopState:manualResumed', { targetRegion: newRegion });
+    // A Step ends with the block that was left.
+    if (this._stepMode) this._pauseAfterStep();
+    else this.resumeProcessing();
+  }
+
+  /** No later entry fits in `region`: the queue parks, and the player plays on by hand. */
+  _goOffQueue(region, { after, expectedRegion = null, reason }) {
+    this.stopProcessing();
+    this._offQueue = { region, after, atRouteEnd: reason === 'noEntryLeft' };
+    this._manualActionEntered = true;
+    this._manualRegionName = region;
+    this._stepMode = false;
+    this.currentAction = this.getActionQueue()[this.currentActionIndex] ?? null;
+    this.eventBus?.publish?.('loopState:queueLeftPlan', { actualRegion: region, expectedRegion, reason, goesOnIn: null });
+  }
+
+  /**
+   * The player left a region that Loops runs by its own timer (no game holds the queue there) by an exit: the exit the
+   * queue wants does the queued move, any other goes on by the rule. Never the queue's own moves, a new loop's, a
+   * `resync`, or a click that plans; a change of region without an exit ("Trim Path") is no way out.
+   * @returns {boolean} whether that is what happened
+   */
+  _handleTimerWake_regionChanged(data) {
+    if (!this.isProcessing || this._manualActionEntered || this._botExecutedAction || this._delegatedAction) return false;
+    if (!this.currentAction || !data?.newRegion || !data.exitName) return false;
+    if (data.fromLoop || data.fromReset || isLoopModePlanningSource(data.source)) return false;
+    if (this.blockNameOf(data.newRegion) === this.blockNameOf(data.oldRegion)) return false;
+    const wanted = this._leavingMove()?.pathEntry;
+    if (wanted?.destinationRegion !== data.newRegion || !this._cameInAsQueued(wanted, data)) {
+      this._leaveByAnotherWay(data, { action: null, reason: 'manualWrongRegion' });
+      return true;
+    }
+    this.stopProcessing();
+    this._completeManualRegionSegment();
+    this._goOnAfter(this.currentActionIndex, data.newRegion);
+    return true;
+  }
+
+  /** The entry at `index` is done and the player is in `region`: the queue goes on, ends, or (nothing fits) is manual. */
+  _goOnAfter(index, region) {
+    const next = this._indexAfter(index);
+    if (next === null) {
+      this._goOffQueue(region, { after: index, reason: 'noEntryLeft' });
+      return;
+    }
+    this.currentActionIndex = next;
+    this.currentAction = this.getActionQueue()[next] ?? null;
+    this.eventBus?.publish?.('loopState:manualResumed', { targetRegion: region });
+    // Resume from the current index (do NOT use startProcessing: it begins at 0 and would re-enter the block forever).
+    this.resumeProcessing();
   }
 
   /**
@@ -3541,15 +3712,16 @@ export class LoopState {
    * walk without an answer. The walk's own crossings, into another region of a shared level world too, are followed
    * and answered by the panel. An event that names the region the player is in ("Trim Path" up to here) is no move.
    */
-  _handleDelegatedWake_regionChanged({ newRegion, fromReset, fromLoop } = {}) {
+  _handleDelegatedWake_regionChanged(data) {
+    const { newRegion, fromReset, fromLoop } = data ?? {};
     const action = this._delegatedAction;
     if (!action || !newRegion || fromReset || newRegion === this._delegatedRegion) return;
     if (fromLoop) {
       this._delegatedRegion = newRegion;
-    } else if (action.type === 'regionMove' && newRegion === action.destinationRegion) {
+    } else if (action.type === 'regionMove' && newRegion === action.destinationRegion && this._cameInAsQueued(action, data)) {
       this._handleSubstrateActionCompleted({ completed: true });
     } else {
-      this._pauseForUnexpectedRegion(action, newRegion);
+      this._leaveByAnotherWay(data, { action, reason: 'botUnexpectedRegion' });
     }
   }
 
@@ -3626,8 +3798,8 @@ export class LoopState {
   /**
    * Wake from manual mode in response to a user:regionMove event.
    * If the target matches the queue's next expected region, advance
-   * past the manual entry and resume processing. Otherwise mark the
-   * queue paused-until-reset and publish a warning.
+   * past the manual entry and resume processing. Otherwise the queue
+   * goes on by `_leaveByAnotherWay`.
    */
   _handleManualWake_regionMove(data) {
     // Not parked: nothing to wake. (M2's unparked Record capture lived
@@ -3648,8 +3820,14 @@ export class LoopState {
     // native economy per tile. M5 slice 2 splits the two pricings — a
     // summary substrate's departure costs only what loop_costs states
     // explicitly, never the 50 fallback.
-    const inside = this._steppedInsideTheLevel(manualRegion, data?.targetRegion);
+    const off = this._offQueue;
+    const inside = !off && this._steppedInsideTheLevel(manualRegion, data?.targetRegion);
     if (inside === 'goes on') return;
+    if (off && this.blockNameOf(off.region) === this.blockNameOf(data?.targetRegion)) { // a step inside a level
+      off.region = data.targetRegion;
+      this._manualRegionName = data.targetRegion;
+      return;
+    }
     const liveRegion = this.livePlayRegion();
     if (!inside && liveRegion && liveRegion === (data?.oldRegion ?? liveRegion)
         && this._captureShapeForRegion(liveRegion) !== 'fine') {
@@ -3665,70 +3843,50 @@ export class LoopState {
       const gs = this._gs();
       if (!this._manualActionEntered || (gs?.getCurrentMana?.() <= 0 && !gs.noManaDepletionReset)) return;
     }
+    const move = { ...data, newRegion: data?.targetRegion };
+    if (off) {
+      this._leaveByAnotherWay(move, { reason: 'manualWrongRegion', after: off.after });
+      return;
+    }
     // Per-region manual mode scans from the current action INCLUSIVE
     // (the cursor may be parked on the leaving regionMove itself);
     // legacy manual/customQueue entries scan from the next entry.
-    const expected = manualRegion
-      ? this._getExpectedNextRegion(this.currentActionIndex)
-      : this._getExpectedNextRegion();
-    if (data?.targetRegion && (inside || data.targetRegion === expected)) {
-      // Match — advance past the manual entry (legacy) or the whole
-      // region segment (per-region manual mode).
-      this._manualActionEntered = false;
-      this._manualRegionName = null;
-      this._boundReplayCheckedIndex = -1;
-      // Successful Record exit: finalize the capture + rewrite the
-      // block interior BEFORE completing the segment (the departing
-      // regionMove the segment-completer walks to stays untouched).
-      const recordingBlock = this._recordingBlock;
-      this._recordingBlock = null;
-      if (recordingBlock && !this._dropRecordingLeftByPanel(recordingBlock, data)) {
-        // The crossed exit, or the one the queue meant to cross. A summary
-        // recording needs it to replay the departure (M5); resolve it
-        // BEFORE _completeManualRegionSegment moves the cursor past the
-        // queued regionMove the fallback reads.
-        // The queue ends at a line inside the level: no exit closes the visit, so the substrate is asked to
-        // (⚖ the maintainer 2026-12-23, 105c8f91).
-        if (inside === 'finished') this._entryFor(recordingBlock.region)?.closeVisitHere?.();
-        this._finalizeRecordBlock(
-          recordingBlock.region,
-          recordingBlock.instance,
-          data?.exitName ?? this._queuedDepartureExit(),
-        );
-      }
-      if (manualRegion) {
-        this._completeManualRegionSegment();
-      } else {
-        this.currentActionIndex += 1;
-      }
-      const queue = this.getActionQueue();
-      this.currentAction = this.currentActionIndex < queue.length
-        ? queue[this.currentActionIndex]
-        : null;
-      if (this.eventBus?.publish) {
-        this.eventBus.publish('loopState:manualResumed', {
-          targetRegion: data.targetRegion,
-        });
-      }
-      // Resume processing from the current index (do NOT use
-      // startProcessing — that resets currentActionIndex to 0 and
-      // would re-enter the manual entry forever).
-      this.resumeProcessing?.();
+    const wanted = this._leavingMove(manualRegion ? this.currentActionIndex : this.currentActionIndex + 1)?.pathEntry;
+    if (!data?.targetRegion || !(inside || data.targetRegion === wanted?.destinationRegion)) {
+      // Another exit. A Record in progress is DISCARDED (M2 ruling).
+      this._dropRecordingLeftByPanel(this._recordingBlock, data);
+      this._discardActiveRecording();
+      this._leaveByAnotherWay(move, { reason: 'manualWrongRegion' });
       return;
     }
-    // Mismatch — disable playback until the next loop reset. A Record in
-    // progress is DISCARDED (M2 ruling: wrong exit = Manual's wrong-region
-    // semantics, recording thrown away).
-    this._dropRecordingLeftByPanel(this._recordingBlock, data);
-    this._discardActiveRecording();
-    this._queuePausedUntilReset = true;
-    if (this.eventBus?.publish) {
-      this.eventBus.publish('loopState:queuePausedUntilReset', {
-        actualRegion: data?.targetRegion ?? null,
-        expectedRegion: expected,
-        reason: 'manualWrongRegion',
-      });
+    // The wanted region: the block is done, and a Record capture is saved, by whichever door the player went.
+    this._manualActionEntered = false;
+    this._manualRegionName = null;
+    this._boundReplayCheckedIndex = -1;
+    // Successful Record exit: finalize the capture + rewrite the
+    // block interior BEFORE completing the segment (the departing
+    // regionMove the segment-completer walks to stays untouched).
+    const recordingBlock = this._recordingBlock;
+    this._recordingBlock = null;
+    if (recordingBlock && !this._dropRecordingLeftByPanel(recordingBlock, data)) {
+      // The crossed exit, or the one the queue meant to cross. A summary
+      // recording needs it to replay the departure (M5); resolve it
+      // BEFORE _completeManualRegionSegment moves the cursor past the
+      // queued regionMove the fallback reads.
+      // The queue ends at a line inside the level: no exit closes the visit, so the substrate is asked to
+      // (⚖ the maintainer 2026-12-23, 105c8f91).
+      if (inside === 'finished') this._entryFor(recordingBlock.region)?.closeVisitHere?.();
+      this._finalizeRecordBlock(
+        recordingBlock.region,
+        recordingBlock.instance,
+        data?.exitName ?? this._queuedDepartureExit(),
+      );
     }
+    // Another door into the wanted region: the next entries begin elsewhere in it, so they do not fit.
+    const otherDoor = !inside && !this._cameInAsQueued(wanted, move);
+    if (manualRegion) this._completeManualRegionSegment();
+    if (otherDoor) this._leaveByAnotherWay(move, { reason: 'manualWrongRegion' });
+    else this._goOnAfter(this.currentActionIndex, data.targetRegion);
   }
 
   /**
@@ -4022,14 +4180,16 @@ export class LoopState {
       }
     }
 
-    // Move to next action in the queue or wrap around to beginning
-    this.currentActionIndex++;
+    // Move to the next action that fits, or wrap around to beginning
+    let done = this.currentActionIndex;
+    let next = this._indexAfter(done);
 
     // Get updated queue
     let queue = this.getActionQueue();
+    this.currentActionIndex = next ?? done;
     
     // Loop to find the next valid, runnable action, skipping checked locations
-    while (this.currentActionIndex < queue.length) {
+    while (next !== null && this.currentActionIndex < queue.length) {
       const nextAction = queue[this.currentActionIndex];
 
       // Check if it's a locationCheck action for an already checked location
@@ -4045,7 +4205,9 @@ export class LoopState {
           this.actionQueueManager.setProgress(nextAction.pathIndex, 100);
 
           // Skip to next action
-          this.currentActionIndex++;
+          done = this.currentActionIndex;
+          next = this._indexAfter(done);
+          this.currentActionIndex = next ?? done;
 
           // Continue the loop to check the next action at the current index
         } else {
@@ -4056,6 +4218,12 @@ export class LoopState {
         // Found a valid action to process (not a checkLocation)
         break;
       }
+    }
+
+    // Entries are left, and none of them fits here: the player goes on by hand
+    if (next === null) {
+      this._goOffQueue(this.gameState?.getCurrentRegion?.() ?? null, { after: done, reason: 'noEntryLeft' });
+      return;
     }
 
     // If we reached the end of the queue
@@ -4632,12 +4800,12 @@ export class LoopState {
     this._manualRegionName = null;
     this._manualActionEntered = false;
     this._delegatedAction = null;
-    // The wrong-region hard-pause must not survive a WORLD change — and
+    // Manual off the queue must not survive a WORLD change — and
     // it can be freshly set by the rules switch itself: gameState.reset()
     // fires regionChanged (→ Menu) into a still-parked wake, which reads
     // as a wrong-exit mismatch. gameState's rulesLoaded handler runs
     // before ours (lower load priority), so clearing here wins.
-    this._queuePausedUntilReset = false;
+    this._offQueue = null;
     // Any in-progress Record capture belongs to the old world.
     this._discardActiveRecording();
     this.lastActionRefusal = null;
@@ -4695,7 +4863,7 @@ export class LoopState {
     // with the checkboxes intact.
     this._manualActionEntered = false;
     this._manualRegionName = null;
-    this._queuePausedUntilReset = false;
+    this._offQueue = null;
     // A Record in progress at reset (mana-out mid-record) is discarded.
     this._discardActiveRecording();
     this._boundReplayCheckedIndex = -1;

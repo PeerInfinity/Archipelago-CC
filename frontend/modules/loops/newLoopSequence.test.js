@@ -40,7 +40,7 @@ beforeEach(() => {
       if (name !== 'user:regionMove') return;
       log.push(`move ${data.sourceRegion}>${data.targetRegion}`);
       bus.publish('load', data.targetRegion);
-      gs.setCurrentRegion(data.targetRegion, { ...(data.fromReset ? { fromReset: true } : {}), ...(data.exitName ? { exitName: data.exitName } : {}) });
+      gs.setCurrentRegion(data.targetRegion, { ...(data.fromReset ? { fromReset: true } : {}), ...(data.fromLoop ? { fromLoop: true } : {}), ...(data.exitName ? { exitName: data.exitName } : {}) });
     },
     publishToNextModule: () => {},
   };

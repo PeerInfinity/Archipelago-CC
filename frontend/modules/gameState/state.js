@@ -597,6 +597,8 @@ export class GameState {
      * @returns {string|null}
      */
     getLastRegionInPath() {
+        const end = this._routeEnd();
+        if (end) return end.region;
         // Search backwards for the last regionMove entry
         for (let i = this.path.length - 1; i >= 0; i--) {
             if (this.path[i].type === 'regionMove') {
@@ -614,6 +616,69 @@ export class GameState {
      */
     setQueueStartRule(rule) {
         this.queueStartRule = rule ?? null;
+    }
+
+    /**
+     * `{region, instance}`: where the part of the queue that fits ends, when entries stand in it that do not
+     * (`queueStartRule.end`): what is added goes on from there, at the queue's end. Null = the whole queue fits.
+     */
+    _routeEnd() {
+        return (this.isLoopModeActive && this.path.length > 0 && this.queueStartRule?.end?.()) || null;
+    }
+
+    /** The move the queue's end was reached by, as an add reads it; null without one. */
+    _lastMove() {
+        const end = this._routeEnd();
+        if (end) return { destinationRegion: end.region, instanceNumber: end.instance, sourceInstance: end.instance };
+        return this.path.findLast((e) => e.type === 'regionMove') ?? null;
+    }
+
+    /** The index of the move into the `n`th visit of a region; -1 without one. By its number: a move before it may be gone. */
+    _moveInto(regionName, n) {
+        const moves = this.path.filter((e) => e.type === 'regionMove' && e.destinationRegion === regionName);
+        return this.path.indexOf(moves.find((e) => e.instanceNumber === n) ?? (moves.some((e) => e.instanceNumber) ? null : moves[n - 1]));
+    }
+
+    /** Where an entry of the `n`th visit of a region goes: after the entries that follow the way in; -1 without the visit. */
+    _insertionPoint(regionName, n) {
+        const move = this._moveInto(regionName, n);
+        // The move into it was taken out: from its first entry on (`removeMoveAt`).
+        let at = move >= 0 ? move + 1 : this.path.findIndex((e) => e.enteredVia && e.sourceRegion === regionName && (e.sourceInstance ?? e.instanceNumber) === n);
+        if (at < 0) return -1;
+        while (at < this.path.length && this.path[at].type !== 'regionMove') at += 1;
+        return at;
+    }
+
+    /** `kept`: how a visit was entered whose move was taken out. Its first entry holds it. */
+    _keepEntrance(index, kept, belongs) {
+        const first = this.path[index];
+        if (!kept || !first || first.enteredVia || !belongs(first)) return;
+        Object.assign(first, kept);
+    }
+
+    /** Take the entry at `index` out; what it held of its visit goes to the visit's next entry. */
+    _dropEntry(index) {
+        const [entry] = this.path.splice(index, 1);
+        if (!entry.enteredVia) return;
+        const instance = entry.sourceInstance ?? entry.instanceNumber;
+        this._keepEntrance(index, { enteredVia: entry.enteredVia, sourceInstance: instance },
+            (e) => (e.type === 'regionMove' ? e.sourceRegion === entry.sourceRegion : e.instanceNumber === instance));
+    }
+
+    /**
+     * Take one move out of the queue and leave what comes after it. The visit it led to has no way in from there any more:
+     * its first entry keeps how it was entered, so Loops still knows when it fits. The other visits keep their numbers.
+     * @returns {boolean} whether there was a move
+     */
+    removeMoveAt(pathIndex) {
+        const move = this.path[pathIndex];
+        if (move?.type !== 'regionMove') return false;
+        this.path.splice(pathIndex, 1);
+        this._keepEntrance(pathIndex, {
+            enteredVia: { sourceRegion: move.sourceRegion, exitUsed: move.exitUsed ?? null }, sourceInstance: move.instanceNumber,
+        }, (e) => (e.type === 'regionMove' ? e.sourceRegion === move.destinationRegion && e.sourceInstance === undefined : e.instanceNumber === move.instanceNumber));
+        this.emitPathUpdated();
+        return true;
     }
 
     _loopStart() {
@@ -714,6 +779,7 @@ export class GameState {
         }
         
         // Moving forward - add to path
+        const end = this._routeEnd();
         const instanceCount = (this.regionInstanceCounts.get(targetRegion) || 0) + 1;
         this.regionInstanceCounts.set(targetRegion, instanceCount);
         
@@ -722,7 +788,8 @@ export class GameState {
             sourceRegion: sourceRegion || lastPathRegion,
             destinationRegion: targetRegion,
             exitUsed: exitUsed,
-            instanceNumber: instanceCount
+            instanceNumber: instanceCount,
+            ...(end && (!sourceRegion || sourceRegion === end.region) ? { sourceInstance: end.instance } : {}),
         });
         
         // Emit path updated event
@@ -737,13 +804,7 @@ export class GameState {
      */
     addLocationCheck(locationName, regionName = null, staticData = null) {
         // Find the most recent regionMove entry in the path for instance number
-        let lastRegionMove = null;
-        for (let i = this.path.length - 1; i >= 0; i--) {
-            if (this.path[i].type === 'regionMove') {
-                lastRegionMove = this.path[i];
-                break;
-            }
-        }
+        const lastRegionMove = this._lastMove();
 
         // Outside Loop mode an empty path still refuses, exactly as before:
         // gameState's own user:locationCheck handler appends performed
@@ -790,7 +851,8 @@ export class GameState {
             type: 'locationCheck',
             locationName: locationName,
             sourceRegion,
-            instanceNumber
+            instanceNumber,
+            ...(lastRegionMove?.sourceInstance && !lastRegionMove.type ? { sourceInstance: instanceNumber } : {}),
         });
         
         // Emit path updated event
@@ -840,13 +902,7 @@ export class GameState {
     addCustomAction(actionName, params = {}) {
         // Find the last regionMove for the implicit-source / instance-
         // number lookup. Mirrors addLocationCheck's pattern.
-        let lastRegionMove = null;
-        for (let i = this.path.length - 1; i >= 0; i--) {
-            if (this.path[i].type === 'regionMove') {
-                lastRegionMove = this.path[i];
-                break;
-            }
-        }
+        const lastRegionMove = this._lastMove();
 
         // Resolve the source region: explicit param > where the queue ends.
         const sourceRegion = params.regionName ?? this.getLastRegionInPath();
@@ -873,6 +929,7 @@ export class GameState {
             params: params,
             sourceRegion,
             instanceNumber,
+            ...(lastRegionMove?.sourceInstance && !lastRegionMove.type ? { sourceInstance: instanceNumber } : {}),
         });
 
         // Emit path updated event
@@ -945,13 +1002,7 @@ export class GameState {
      * @private
      */
     _resolveRegionAndInstance(regionName) {
-        let lastRegionMove = null;
-        for (let i = this.path.length - 1; i >= 0; i--) {
-            if (this.path[i].type === 'regionMove') {
-                lastRegionMove = this.path[i];
-                break;
-            }
-        }
+        const lastRegionMove = this._lastMove();
         const sourceRegion =
             regionName ?? this.getLastRegionInPath();
         if (!sourceRegion) return { sourceRegion: null, instanceNumber: 1 };
@@ -970,40 +1021,12 @@ export class GameState {
      * @param {string} locationRegionName - Name of the region where the location exists (optional)
      */
     insertLocationCheckAt(locationName, targetRegionName, targetInstanceNumber, locationRegionName = null) {
-        // Find the target regionMove entry
-        let foundCount = 0;
-        let insertIndex = -1;
-
-        for (let i = 0; i < this.path.length; i++) {
-            const entry = this.path[i];
-            if (entry.type === 'regionMove' && entry.destinationRegion === targetRegionName) {
-                foundCount++;
-                if (foundCount === targetInstanceNumber) {
-                    insertIndex = i;
-                    break;
-                }
-            }
-        }
-        
-        if (insertIndex === -1) {
+        const insertAt = this._insertionPoint(targetRegionName, targetInstanceNumber);
+        if (insertAt === -1) {
             console.warn(`[GameState] Target region ${targetRegionName} instance ${targetInstanceNumber} not found in path`);
             return false;
         }
-        
-        // Find the insertion point - after the target regionMove but before the next regionMove
-        let insertAfterIndex = insertIndex;
-        
-        // Look for existing non-regionMove entries after this regionMove to insert at the end
-        for (let i = insertIndex + 1; i < this.path.length; i++) {
-            const entry = this.path[i];
-            if (entry.type === 'regionMove') {
-                // Found the next region move, insert before it
-                break;
-            }
-            // This is a location check or custom action, keep looking
-            insertAfterIndex = i;
-        }
-        
+
         // Use the provided region name or the target region
         const finalRegionName = locationRegionName || targetRegionName;
         
@@ -1016,7 +1039,12 @@ export class GameState {
         };
         
         // Insert the entry
-        this.path.splice(insertAfterIndex + 1, 0, locationCheckEntry);
+        const next = this.path[insertAt];
+        if (next?.enteredVia && next.sourceRegion === targetRegionName && next.sourceInstance === targetInstanceNumber) { // now first of its visit
+            Object.assign(locationCheckEntry, { enteredVia: next.enteredVia, sourceInstance: next.sourceInstance });
+            delete next.enteredVia;
+        }
+        this.path.splice(insertAt, 0, locationCheckEntry);
         
         // Emit path updated event
         this.emitPathUpdated();
@@ -1033,40 +1061,12 @@ export class GameState {
      */
     insertCustomActionAt(actionName, targetRegionName, targetInstanceNumber, params = {}) {
         if (this._customActionRefusal(actionName, targetRegionName)) return false;
-        // Find the target regionMove entry
-        let foundCount = 0;
-        let insertIndex = -1;
-
-        for (let i = 0; i < this.path.length; i++) {
-            const entry = this.path[i];
-            if (entry.type === 'regionMove' && entry.destinationRegion === targetRegionName) {
-                foundCount++;
-                if (foundCount === targetInstanceNumber) {
-                    insertIndex = i;
-                    break;
-                }
-            }
-        }
-        
-        if (insertIndex === -1) {
+        const insertAt = this._insertionPoint(targetRegionName, targetInstanceNumber);
+        if (insertAt === -1) {
             console.warn(`[GameState] Target region ${targetRegionName} instance ${targetInstanceNumber} not found in path`);
             return false;
         }
-        
-        // Find the insertion point - after the target regionMove but before the next regionMove
-        let insertAfterIndex = insertIndex;
-        
-        // Look for existing non-regionMove entries after this regionMove to insert at the end
-        for (let i = insertIndex + 1; i < this.path.length; i++) {
-            const entry = this.path[i];
-            if (entry.type === 'regionMove') {
-                // Found the next region move, insert before it
-                break;
-            }
-            // This is a location check or custom action, keep looking
-            insertAfterIndex = i;
-        }
-        
+
         // Create the custom action entry
         const customActionEntry = {
             type: 'customAction',
@@ -1077,7 +1077,12 @@ export class GameState {
         };
         
         // Insert the entry
-        this.path.splice(insertAfterIndex + 1, 0, customActionEntry);
+        const next = this.path[insertAt];
+        if (next?.enteredVia && next.sourceRegion === targetRegionName && next.sourceInstance === targetInstanceNumber) { // now first of its visit
+            Object.assign(customActionEntry, { enteredVia: next.enteredVia, sourceInstance: next.sourceInstance });
+            delete next.enteredVia;
+        }
+        this.path.splice(insertAt, 0, customActionEntry);
         
         // Emit path updated event
         this.emitPathUpdated();
@@ -1101,7 +1106,7 @@ export class GameState {
             console.warn(`[GameState] Cannot remove regionMove via removePathEntry`);
             return false;
         }
-        this.path.splice(pathIndex, 1);
+        this._dropEntry(pathIndex);
         this.emitPathUpdated();
         return true;
     }
@@ -1118,7 +1123,7 @@ export class GameState {
                 entry.locationName === locationName &&
                 entry.sourceRegion === targetRegionName &&
                 entry.instanceNumber === targetInstanceNumber) {
-                this.path.splice(i, 1);
+                this._dropEntry(i);
                 this.emitPathUpdated();
                 return true;
             }
@@ -1139,7 +1144,7 @@ export class GameState {
                 entry.actionName === actionName &&
                 entry.sourceRegion === targetRegionName &&
                 entry.instanceNumber === targetInstanceNumber) {
-                this.path.splice(i, 1);
+                this._dropEntry(i);
                 this.emitPathUpdated();
                 return true;
             }
@@ -1162,7 +1167,7 @@ export class GameState {
             if (entry.type !== 'regionMove' &&
                 entry.sourceRegion === targetRegionName &&
                 entry.instanceNumber === targetInstanceNumber) {
-                this.path.splice(i, 1);
+                this._dropEntry(i);
                 removedCount++;
             }
         }
@@ -1196,7 +1201,7 @@ export class GameState {
             }
             
             if (shouldRemove) {
-                this.path.splice(i, 1);
+                this._dropEntry(i);
                 removedCount++;
             }
         }
@@ -1219,20 +1224,7 @@ export class GameState {
         // Default to first start region if not specified
         const targetRegion = regionName || this.startRegions[0];
         // Find the nth instance of the specified region (only counting regionMove entries)
-        let foundCount = 0;
-        let trimIndex = -1;
-
-        for (let i = 0; i < this.path.length; i++) {
-            const entry = this.path[i];
-            // Count only regionMove entries
-            if (entry.type === 'regionMove' && entry.destinationRegion === targetRegion) {
-                foundCount++;
-                if (foundCount === instanceNumber) {
-                    trimIndex = i;
-                    break;
-                }
-            }
-        }
+        const trimIndex = this._moveInto(targetRegion, instanceNumber);
 
         if (trimIndex === -1) {
             // If trimming to a start region and it's not in the path,
@@ -1408,7 +1400,7 @@ export class GameState {
         for (const entry of this.path) {
             if (entry.type === 'regionMove') {
                 const count = (this.regionInstanceCounts.get(entry.destinationRegion) || 0) + 1;
-                this.regionInstanceCounts.set(entry.destinationRegion, count);
+                this.regionInstanceCounts.set(entry.destinationRegion, Math.max(count, entry.instanceNumber || 0)); // a move may have been taken out
             }
         }
 

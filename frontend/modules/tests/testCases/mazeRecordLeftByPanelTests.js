@@ -130,7 +130,7 @@ const leftByPanel = (tc) => inLoopWorld(tc, 'maze-record-left-by-panel', async (
         tc.reportCondition(`${what}: the player is in ${exit.to} and is told`, !!told);
         tc.assertEqual(`${what}: the line`, `Recording of ${ROOM} not saved: you left without walking through its door.`, said());
         tc.assertEqual(`${what}: nothing is saved, the room stays on Record`, 'nothing, record', `${saved(ROOM)}, ${loops().getBlockMode(ROOM, 1)}`);
-        tc.assertEqual(`${what}: the queue ${exit === WANTED ? 'goes on' : 'is paused until the next loop'}`, exit !== WANTED, loops()._queuePausedUntilReset);
+        tc.assertEqual(`${what}: the queue ${exit === WANTED ? 'goes on' : 'is paused until the next loop'}`, exit !== WANTED, loops()._offQueue !== null);
     }
 
     if (!await start('by the door', ['record', 'manual'], ROOM)) return;

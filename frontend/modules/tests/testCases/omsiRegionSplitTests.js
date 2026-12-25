@@ -1566,7 +1566,7 @@ async function botCrossesAcrossResets(testController) {
                 + `pool=${readPool()}, region=${readCurrentRegion()}, `
                 + `manualRegion=${loopState._manualRegionName}, `
                 + `isProcessing=${loopState.isProcessing}, `
-                + `pausedUntilReset=${loopState._queuePausedUntilReset}, `
+                + `pausedUntilReset=${loopState._offQueue !== null}, `
                 + `isPaused=${loopState.isPaused}, `
                 + `index=${loopState.currentActionIndex}`);
             return testController.getOverallResult();
@@ -1745,7 +1745,7 @@ async function botInstantCrossesAcrossResets(testController) {
                 // too slowly.
                 + `manualRegion=${loopState._manualRegionName}, `
                 + `isProcessing=${loopState.isProcessing}, `
-                + `pausedUntilReset=${loopState._queuePausedUntilReset}, `
+                + `pausedUntilReset=${loopState._offQueue !== null}, `
                 + `isPaused=${loopState.isPaused}, `
                 + `queueCompleted=${loopState._queueCompleted}, `
                 + `hasCurrentAction=${!!loopState.currentAction}, `

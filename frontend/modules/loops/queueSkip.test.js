@@ -1,0 +1,267 @@
+/**
+ * The queue keeps entries that no longer fit and goes on at the next one that does (⚖ the maintainer 2026-12-25, 4773b4b5,
+ * ae1ba0d8): a real GameState and LoopState over a bus that delivers. Rooms A–D are played by hand unless a test says
+ * otherwise; `plain` ones have no game, so Loops' own timer runs them.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { GameState } from '../gameState/state.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { LoopState } from './loopState.js';
+import { installRafShim, uninstallRafShim, makeStubStateManager } from './testHarness.js';
+
+let gs, ls, told, plain, clock;
+
+function wire() {
+  installRafShim();
+  told = [];
+  plain = new Set(['Menu']);
+  clock = 1000;
+  const subs = new Map();
+  const bus = {
+    subscribe: (n, cb) => { subs.set(n, [...(subs.get(n) ?? []), cb]); return () => {}; },
+    publish: (n, d) => {
+      if (n === 'loopState:queueLeftPlan') told.push([d.actualRegion, d.expectedRegion, d.goesOnIn]);
+      for (const cb of subs.get(n) ?? []) cb(d);
+    },
+  };
+  gs = new GameState(bus);
+  ls = new LoopState();
+  const dispatcher = {
+    publish: (n, d) => {
+      if (n !== 'user:regionMove') return;
+      gs.setCurrentRegion(d.targetRegion, { exitName: d.exitName, ...(d.fromLoop ? { fromLoop: true } : {}), ...(d.fromReset ? { fromReset: true } : {}) });
+    },
+    publishToNextModule: () => {},
+  };
+  const api = { getState: () => gs, getQueueEndRegion: () => gs.getLastRegionInPath() };
+  for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'clearPath', 'removePathEntry', 'removeMoveAt', 'addLocationCheck']) api[f] = (...a) => gs[f](...a);
+  ls.setDependencies({ eventBus: bus, stateManager: makeStubStateManager(), dispatcher, gameState: api });
+  ls.costDataManager = { isLoaded: () => true, getRegionCost: () => 1, getLocationCost: () => 1, getRegionXpEffect: () => null, getRegionXpGainScale: () => 1 };
+  ls._resolveLoopStartRegion = () => 'Menu';
+  substrateRegistry.clear();
+  substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x:load', captureShape: 'coarse',
+    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true, customQueues: false } });
+  centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
+  centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (plain.has(r) ? null : { substrate: 'game', manaEnabled: true }));
+  gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd() });
+  gs.setStartRegions(['Menu']);
+  gs.setCurrentRegion('Menu');
+  gs.setLoopModeActive(true);
+  gs.maxMana = gs.currentMana = 1e6;
+  ls.defaultBlockMode = 'manual';
+}
+beforeEach(wire);
+afterEach(() => { ls.stopProcessing(); substrateRegistry.clear(); uninstallRafShim(); });
+
+/** 'A' = a move there from where the queue ends, by the door `>A`; 'B:2' by its second door; 'x!' = the check x. */
+function queue(...steps) {
+  for (const s of steps) {
+    if (s.endsWith('!')) gs.addLocationCheck(s.slice(0, -1));
+    else gs.updatePath(s.split(':')[0], `>${s}`, gs.getLastRegionInPath());
+  }
+}
+/** Frames until the queue waits for the player or stops. */
+function play(frames = 400) {
+  for (let i = 0; i < frames && ls.isProcessing; i += 1) { clock += 100; ls._processFrame(clock); }
+}
+const start = () => { ls.startProcessing(); play(); };
+const go = (s, extra = {}) => { gs.setCurrentRegion(s.split(':')[0], { exitName: `>${s}`, ...extra }); play(); };
+const drop = (index) => gs.removeMoveAt(ls.getActionQueue()[index].pathIndex);
+const at = () => [gs.getCurrentRegion(), ls.currentActionIndex, ls._offQueue !== null];
+const ticked = () => ls.getActionQueue().map((a) => (a.completed ? 1 : 0)).join('');
+
+describe('a room played by hand is left by another exit', () => {
+  it('the queue goes on at the next entry that fits, and what lies between is not done', () => {
+    queue('A', 'B', 'C', 'A', 'C', 'D'); // the second C is entered by the same door as from A
+    start();
+    expect(at()).toEqual(['A', 1, false]);
+    go('C');
+    expect([at(), told, ticked()]).toEqual([['C', 3, false], [['C', 'B', 'C']], '100000']);
+    go('A');
+    expect([at(), ticked()]).toEqual([['A', 4, false], '100100']);
+  });
+
+  it('forward only: a room the queue has passed is not gone back to', () => {
+    queue('A', 'B', 'D');
+    start();
+    go('B');
+    go('A');
+    expect([at(), told]).toEqual([['A', 2, true], [['A', 'D', null]]]);
+  });
+
+  it('the way in counts: a later visit that starts at another door does not fit', () => {
+    queue('A', 'B', 'C', 'D');
+    start();
+    go('C:2');
+    expect([at(), told]).toEqual([['C', 1, true], [['C', 'B', null]]]);
+  });
+
+  it('nothing fits: manual, in every room entered, until one fits a later entry', () => {
+    queue('A', 'B', 'C', 'D');
+    start();
+    go('X');
+    expect([at(), ls.livePlayRegion(), ls.handPlay(), ls.getProcessingState()]).toEqual([['X', 1, true], 'X', 'manual', 'idle']);
+    go('Y');
+    expect([at(), ls.livePlayRegion()]).toEqual([['Y', 1, true], 'Y']);
+    ls.startProcessing(); // Start leaves the player alone
+    expect(at()).toEqual(['Y', 1, true]);
+    go('C');
+    expect([at(), ls.livePlayRegion(), ticked()]).toEqual([['C', 3, false], 'C', '1000']);
+    go('D');
+    expect([at(), ticked()]).toEqual([['D', 4, false], '1001']);
+  });
+
+  it('a check made on manual ticks nothing off', () => {
+    queue('A', 'B', 'spot!', 'C');
+    start();
+    go('X');
+    ls.noteLocationChecked('spot');
+    expect(ticked()).toBe('1000');
+  });
+
+  it('the wanted room by another door: its entries do not fit, and the room left is done', () => {
+    queue('A', 'B', 'C');
+    start();
+    go('B:2');
+    expect([at(), ticked(), told]).toEqual([['B', 1, true], '110', [['B', 'B', null]]]);
+  });
+
+  it('a new loop begins at the first entry again', () => {
+    queue('A', 'B', 'C');
+    start();
+    go('X');
+    ls._resetLoop();
+    ls.startProcessing();
+    play();
+    expect(at()).toEqual(['A', 1, false]);
+  });
+});
+
+describe('a room without a game, run by the timer', () => {
+  beforeEach(() => { plain = new Set(['Menu', 'A', 'B', 'C', 'D', 'X']); });
+  const inA = () => { queue('A', 'spot!', 'B', 'C', 'D'); ls.startProcessing(); while (gs.getCurrentRegion() !== 'A') play(1); };
+
+  it('left by another exit: the same rule', () => {
+    inA();
+    gs.setCurrentRegion('C', { exitName: '>C' });
+    expect([at(), told]).toEqual([['C', 4, false], [['C', 'B', 'C']]]);
+    play();
+    expect(ls._queueCompleted).toBe(true);
+  });
+
+  it('left by the wanted exit: the queued move is done', () => {
+    inA();
+    gs.setCurrentRegion('B', { exitName: '>B' });
+    expect([at(), told, ticked()]).toEqual([['B', 3, false], [], '11100']);
+  });
+
+  it('the queue\'s own moves, a planning click and a resync are no way out', () => {
+    inA();
+    gs.setCurrentRegion('X', { exitName: '>X', source: 'regionMap-path' });
+    gs.setCurrentRegion('A', { exitName: '>A', resync: true });
+    expect(told).toEqual([]);
+    play();
+    expect([told, ls._queueCompleted]).toEqual([[], true]);
+  });
+});
+
+describe('the queue is changed', () => {
+  it('✕ on a move takes out that move; what follows stays and does not fit', () => {
+    queue('A', 'B', 'spot!', 'C');
+    drop(1);
+    expect(ls.getActionQueue().map((a) => a.destinationRegion ?? a.locationName)).toEqual(['A', 'spot', 'C']);
+    expect(ls.queueRoute()).toEqual([0]);
+  });
+
+  it('in the middle, while a room before it plays: it counts when that room ends', () => {
+    queue('A', 'B', 'C', 'D');
+    start();
+    drop(2); // B → C
+    expect([at(), ls._manualActionEntered]).toEqual([['A', 1, false], true]);
+    go('B');
+    expect([at(), told]).toEqual([['B', 1, true], [['B', null, null]]]);
+    go('C'); // by hand, through the door whose move was taken out
+    expect(at()).toEqual(['C', 2, false]);
+  });
+
+  it('the move the room waits for is taken out: its door still leads to what follows it', () => {
+    queue('A', 'B', 'C');
+    start();
+    drop(1);
+    go('B');
+    expect([at(), ticked()]).toEqual([['B', 1, false], '10']);
+  });
+
+  it('entries before the cursor taken out: cursor and marks stay with their entries', () => {
+    queue('A', 'one!', 'B', 'C');
+    start();
+    go('B');
+    expect([at(), ticked()]).toEqual([['B', 3, false], '1110']);
+    gs.removePathEntry(1);
+    expect([at(), ticked()]).toEqual([['B', 2, false], '110']);
+    go('C');
+    expect([at(), ticked()]).toEqual([['C', 3, false], '111']);
+  });
+
+  it('the first move taken out: manual from the start, picked up through its door', () => {
+    queue('A', 'B');
+    drop(0);
+    start();
+    expect(at()).toEqual(['Menu', 0, true]);
+    go('A');
+    expect(at()).toEqual(['A', 0, false]);
+  });
+
+  it('what is added goes on from where the fitting part ends', () => {
+    queue('A', 'B', 'C');
+    drop(1);
+    expect(gs.getLastRegionInPath()).toBe('A');
+    queue('spot!', 'D');
+    expect(ls.queueRoute()).toEqual([0, 2, 3]);
+    start();
+    go('D');
+    expect([at(), ticked()]).toEqual([['D', 4, false], '1011']);
+  });
+
+  it('a repaired queue with Auto-restart loops as ever; one that ends before entries that do not fit waits', () => {
+    ls.setAutoRestartQueue(true);
+    plain.add('D');
+    queue('A', 'B', 'C');
+    drop(1);
+    queue('D', 'end!');
+    start();
+    expect(at()).toEqual(['A', 2, false]);
+    const loops = gs.getLoopResetCount();
+    go('D');
+    expect([at(), gs.getLoopResetCount() - loops]).toEqual([['A', 2, false], 1]); // the next loop, already in A again
+    wire();
+    ls.setAutoRestartQueue(true);
+    queue('A', 'B', 'C', 'D');
+    drop(2);
+    start();
+    go('B');
+    expect(at()).toEqual(['B', 1, true]);
+  });
+
+  it('an entry added where the player waits at the end of the fitting part: the queue goes on', () => {
+    queue('A', 'B', 'C', 'D');
+    drop(2);
+    start();
+    go('B');
+    expect(at()).toEqual(['B', 1, true]);
+    queue('X');
+    expect([at(), ls.livePlayRegion()]).toEqual([['B', 3, false], null]);
+    play();
+    expect(ls.livePlayRegion()).toBe('B');
+  });
+
+  it('a check put into a visit whose way in was taken out stands at its beginning', () => {
+    queue('A', 'B', 'C');
+    drop(1);
+    expect(gs.insertLocationCheckAt('spot', 'B', 1)).toBe(true);
+    start();
+    go('B');
+    expect(at()).toEqual(['B', 1, false]);
+  });
+});
