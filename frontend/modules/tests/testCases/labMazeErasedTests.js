@@ -67,3 +67,54 @@ registerTest({
   category: 'Lab sets: maze',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
+
+// ⛓ lab-close-once (⚖ the maintainer 2026-12-25) — A ROOM WITH TWO BLOCKS keeps its edit and its rules when it is closed: the panel shows the
+// rules a new search finds, after each of two visits that change one thing. ⛔ MUTANTS (`mazeKeptSearch.js`): the blocks or the tiles left out of the
+// key, or a Map written into it as nothing → the rules after the second visit are the first one's: red.
+const BLOCKS_ROW_ID = 'maze-lab-two-blocks-close';
+
+const testMazeLabTwoBlocksClose = (tc) => inPlayedRoomAndLab(tc, BLOCKS_ROW_ID, async ({ panel, room, world, S, holds, click, openInLab, close, palette }) => {
+  const { extractPathsAndObstacles } = await import(/* @vite-ignore */ new URL('./modules/mazeRoom/mazeRoomEngine.js', document.baseURI).href);
+  const pair = freePair(world, panel.state.player_pos);
+  tc.reportCondition(`premise: ${room} has no block, and two free tiles beside each other`, !!pair && (panel.world.blocks?.size ?? 0) === 0);
+  if (!pair) return;
+  const { from, to } = pair;
+  const key = ({ x, y }) => `${x},${y}`;
+  const blocks = () => [...panel.world.blocks.keys()].sort().join(' ');
+  /** The rules the panel shows are those of a new search of the room it plays. */
+  const rulesAreNew = (label) => {
+    const plain = ({ exits, locations }) => JSON.stringify([exits, locations]);
+    tc.assertEqual(`${label}: the panel's rules are the room's`, plain(extractPathsAndObstacles(panel.world)), plain(panel._rulesReadoutData().extracted));
+  };
+
+  if (!await openInLab()) return;
+  palette('block');
+  click(from);
+  click(to);
+  if (!await holds('two blocks are placed', () => S()?.openRoomOps === 2)) return;
+  await close();
+  tc.assertEqual('the room played has the two blocks', [from, to].map(key).sort().join(' '), blocks());
+  rulesAreNew('two blocks');
+
+  if (!await openInLab()) return;
+  palette('erase');
+  click(to);
+  palette('wall');
+  click(to);
+  if (!await holds('one block is a wall now', () => S()?.openRoomOps === 2)) return;
+  await close();
+  tc.assertEqual('the room played has the other block', key(from), blocks());
+  tc.assertEqual('…and the wall', 1, panel.world.tiles[to.y * panel.world.width + to.x]);
+  rulesAreNew('one block and a wall');
+});
+
+registerTest({
+  id: BLOCKS_ROW_ID,
+  name: 'Maze panel → "Edit in Maze Lab ▸": a room with two blocks keeps its edit and its rules after CLOSE',
+  description: 'procgen_maze AP_1 loaded, its first room opened by "Edit in Maze Lab ▸" on the row\'s own database. Two blocks are placed, CLOSE; one is erased and a '
+    + 'wall put in its place, CLOSE. After each, the room played is as it was left, and the rules the panel shows are those of a new search. '
+    + 'The frame is put back, the world reloaded, the database deleted.',
+  testFunction: testMazeLabTwoBlocksClose,
+  category: 'Lab sets: maze',
+  enabled: false, // off by default — runs only in the test-substrates mode
+});

@@ -86,7 +86,7 @@ export class NesMazeView {
      *   somebody walks for the player now, so Build ROM is off (`showBuildButton` after a change). S24: `payStep`, `mayCross`: the
      *   session's (`nesMazeSession.js`), answered by the host. `withChanges(rules, player)`: the rules to build from, a copy of
      *   the loaded ones with the rooms changed in the maze lab, or the same object when there are none. `recorder`: the list of the player's steps: the session's `noteInput`, `noteAnswer`,
-     *   `startedOver` and `stateLoaded`; `check(name)`, a check was made; `leave(move)`, before an exit's move is told; `rebuilt(at)`,
+     *   `startedOver` and `stateLoaded`; `check(name)`, a check was made; `opened()`, an obstacle's event was sent; `leave(move)`, before an exit's move is told; `rebuilt(at)`,
      *   the player's place in a new ROM, or null
      */
     constructor(opts = {}) {
@@ -223,7 +223,7 @@ export class NesMazeView {
             onCollected: this.onCollected,
         });
         return {
-            collectEvent: (name) => events.collect([name]),
+            collectEvent: (name) => { if (events.collect([name]).length > 0) this.recorder?.opened?.(); },
             // S14: the maze panel's own list. With no AP state the panel keeps none either.
             remember: (place) => {
                 if (!stateManagerProxySingleton.getLatestStateSnapshot?.()) return false;

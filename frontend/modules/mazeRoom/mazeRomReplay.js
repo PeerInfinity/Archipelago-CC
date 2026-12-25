@@ -39,6 +39,7 @@ export class RomReplay {
         this.late = null; // a press called lost: the ROM may have read it after all
         this.lost = 0;
         this.over = false;
+        this.waiting = false; // for an item (`_replayWaits`): the next call tries the step again
         this.broken = null; // why it cannot go on: Reset, Load state
         this.ending = null; // the player's keys that stop it, once the step under way is made
     }
@@ -46,6 +47,7 @@ export class RomReplay {
     /** One entry, unless one is under way. */
     tick() {
         if (this.over) return;
+        this.waiting = false;
         const { p, rom } = this;
         if (this.asked || this.flight) { rom.start(); return; } // the player has paused the console: the recording goes on
         if (this.broken) { this.fail(this.broken); return; }
@@ -71,6 +73,7 @@ export class RomReplay {
         this._takeRoom();
         if (late && late.entry === entry && drive.turns() !== late.turns) { this._settle(entry); return; }
         if (!entry || entry.actionType === ACTION_LOCATION_CHECK) { this._skip(entry); return; } // the ROM's check comes with its step
+        if (p._replayWaits()) { this.waiting = true; return; } // not pressed, so no turn and no mana
         const evaluateRule = p._currentRuleEvaluator();
         const { gated, crossing, reason } = executeMazeEntry(p.world, p.state, entry,
             { inventoryOverride: p.externalInventory ?? undefined, clearanceOpts: evaluateRule ? { evaluateRule } : undefined });
@@ -211,9 +214,9 @@ export class RomReplay {
         try {
             do {
                 this.tick();
-                if (this.over || (!this.asked && !this.flight && !this.rom.session)) return;
+                if (this.over || this.waiting || (!this.asked && !this.flight && !this.rom.session)) return;
                 if ((this.asked || this.flight) && !this.rom.instant() && !this.over) this.fail(REPLAY_NO_ANSWER);
-            } while (!this.over && performance.now() < end);
+            } while (!this.over && !this.waiting && performance.now() < end);
         } finally { p._inInstant = was; }
     }
 }

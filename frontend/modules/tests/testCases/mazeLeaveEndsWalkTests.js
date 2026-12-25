@@ -274,7 +274,7 @@ registerTest({
     enabled: false,
 });
 
-/** The queue out of ROOM, and an exit of ROOM it does not want. Each of the two names is on one exit of the world only: the Exits panel has a card per name. */
+/** The queue out of ROOM, and an exit of ROOM it does not want. Each of the two names is on one exit of the world only, so its card is found by the name. */
 export const WANTED = { name: 'exit_2', to: 'region_2_3' };
 export const OTHER = { name: 'exit_3', to: 'region_1_2' };
 export const QUEUE_END = { name: 'exit_0', to: 'region_2_4' };

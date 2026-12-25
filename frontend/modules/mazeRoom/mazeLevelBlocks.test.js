@@ -520,17 +520,17 @@ describe('a queue that ends with the step over the line, on Record', () => {
         });
     });
 
-    it('it replaces a complete recording of the same visit, and a complete one replaces it', () => {
+    it('it stands beside a complete recording of the same visit; the same way again is the same queue (⚖ the maintainer 2026-12-25, ef119637)', () => {
         record(FULL, () => east(7));
         expect(saved()).toEqual(['auto: to A→E: E3, over E, E3']);
         again('record', LINE);
         east(4);
         run(300);
-        expect(saved()).toEqual(['auto: to A→?: E3, over E']);
+        expect(saved()).toEqual(['auto: to A→E: E3, over E, E3', 'auto: to A→?: E3, over E']);
         again('record', ...FULL);
         east(7);
         run(300);
-        expect(saved()).toEqual(['auto: to A→E: E3, over E, E3']);
+        expect(saved()).toEqual(['auto: to A→?: E3, over E', 'auto: to A→E: E3, over E, E3']); // the newest last
     });
 
     it('in a queue that goes on nothing is saved at the line, and the visit is whole at its exit', () => {

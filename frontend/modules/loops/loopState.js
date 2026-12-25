@@ -27,10 +27,10 @@ import {
   botHonorsInstant, captureShapeOf, offersPlayback, solverKindOf, SOLVER_KINDS,
 } from '../procgenCore/substratePredicates.js';
 import { originalOf } from '../gameState/pathEntry.js';
-import { arrivalKeyOf, assignRecordingTags, blockKeyOf, leavingMoveOf, nextMatchingEntry, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
+import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextMatchingEntry, nextMatchingVisit, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
-  getSavedQueues, getSavedQueueByTag, saveQueue, hasPlayableRecording, hasSummaryRecording,
+  deleteSavedQueue, getSavedQueueByTag, getSavedQueuesFrom, saveQueue, hasPlayableRecording, hasSummaryRecording,
 } from './savedQueueStore.js';
 import { BlockAnnotationTracker, itemKey } from './blockAnnotations.js';
 import { hashRulesData } from '../shared/rulesHash.js';
@@ -242,6 +242,8 @@ export class LoopState {
     // GLOBAL this.instantMode debug flag (which instant-completes ALL
     // blocks) — the two OR together in the generic timer.
     this.blockInstantStates = new Map(); // 'region#instance' -> boolean
+    // The queue the player picked for a block, by its id (`savedQueuesOf`). Kept and cleared like the modes.
+    this.blockPicks = new Map(); // 'region#instance' -> recordedAt
     // Default mode applied to a block that has no stored mode. Mirrors
     // the schema-backed `defaultBlockMode` setting (loopUI pushes it in,
     // like keepFocused / instantMode). M4 flips this to 'record': a fresh
@@ -309,7 +311,7 @@ export class LoopState {
     // frame while it advances through the generic auto path.
     this._boundReplayCheckedIndex = -1;
     // Region currently being played manually via the mode radios; null
-    // when parked on a legacy 'manual' / 'customQueue' entry instead.
+    // when parked on a legacy 'manual' entry instead.
     // Discriminates the two modes inside the shared wake handlers.
     this._manualRegionName = null;
     // One object per replay Loops started, while it runs in the parked block; null: nothing plays there.
@@ -331,7 +333,7 @@ export class LoopState {
     this.lastActionRefusal = null;
     // Cached raw rules data — populated by the
     // stateManager:rawJsonDataLoaded subscriber in _setupEventListeners.
-    // Used by the customQueue action's saved-queue lookup (needs the
+    // Used by the saved-queue lookup (needs the
     // rules-hash to key savedQueueStore buckets).
     this._cachedRulesData = null;
     // The slot those rules were loaded for (the same event) — S3's start rule.
@@ -503,7 +505,7 @@ export class LoopState {
       this._handleDelegatedWake_regionChanged(data);
     });
 
-    // Cache raw rules data for the customQueue action's saved-queue
+    // Cache raw rules data for the saved-queue
     // lookup. stateManager doesn't expose a persistent getter, so
     // each consumer that needs the raw JSON caches its own copy.
     this.eventBus.subscribe('stateManager:rawJsonDataLoaded', (data) => {
@@ -1644,14 +1646,6 @@ export class LoopState {
         this._handleManualEntry(this.currentAction);
         return;
       }
-      // Custom Queue: look up the saved queue and dispatch through
-      // the substrate's replayActions. Same wake / advance / paused-
-      // until-reset semantics as manual mode — _manualActionEntered
-      // doubles as the "parked, waiting for an exit" guard.
-      if (this.currentAction.type === 'customQueue') {
-        this._handleCustomQueueEntry(this.currentAction);
-        return;
-      }
       // (M6: the unconditional bot dispatch that used to sit here — the
       // last leg of the auto execution chain — is gone. Solver execution
       // is reachable only through the Bot branch above. What remains here
@@ -1880,9 +1874,37 @@ export class LoopState {
     return route;
   }
 
+  /** `routeFrom` index `first`, where a Playback block leads to where its recording does: the next entry that fits there. */
+  _routeAsPlayed(blocks, first) {
+    const isInner = (e) => this.isInnerMove(e);
+    const warehouse = this._getWarehouse();
+    assignRecordingTags(blocks.visits, warehouse);
+    const route = [];
+    for (let i = blocks.indexToBlock.has(first) ? first : null; i !== null;) {
+      route.push(i);
+      const visit = visitAt(blocks, i);
+      const move = visit?.actions.find((a) => a.index === i)?.pathEntry;
+      const exit = move?.type === 'regionMove' && !isInner(move) ? this._exitOfPlayback(visit) : null;
+      const asQueued = !exit || (exit.to === move.destinationRegion && this._cameInAsQueued(move, { sourceRegion: exit.sourceRegion, exitName: exit.name }));
+      i = asQueued ? stepOnRoute(blocks, i, isInner).next
+        : nextMatchingEntry(blocks, { after: i, region: exit.to, warehouse, arrivalKey: arrivalKeyOf({ sourceRegion: exit.sourceRegion, exitUsed: exit.name }, warehouse) });
+    }
+    return route;
+  }
+
+  /** The exit a block on Playback leaves by (`_exitOfBlock`), a tagged `visit`; null when it leaves as queued. */
+  _exitOfPlayback(visit) {
+    if (this.getBlockMode(visit.name, visit.instance) !== 'playback') return null;
+    const shape = this._captureShapeForRegion(visit.name);
+    if (shape === 'fine') return this.savedQueuesOf(visit.name, visit.instance, visit).played?.exit ?? null;
+    if (shape !== 'summary') return null;
+    const by = getSavedQueueByTag(this._rulesHash(), visit.name, this._lookupSubstrateId(visit.name), visit.arrivalKey, visit.ordinal)?.departureExitId;
+    return by ? this._exitOfBlock(visit.name, by) : null;
+  }
+
   /**
    * The entries the queue passes over, `Map(index → 'skipped' | "doesn't fit")`: passed without being done, or later and
-   * not on the way from where the queue stands. Worked out, never saved.
+   * not on the way from where the queue stands, a Playback block left as its recording leaves it. Worked out, never saved.
    */
   unfitEntries() {
     const queue = this.getActionQueue();
@@ -1891,12 +1913,61 @@ export class LoopState {
     const blocks = this._queueBlocks();
     const begun = this.currentActionIndex > 0 || this.isProcessing || this._manualActionEntered || queue.some((a) => a.completed);
     const from = this._offQueue ? this._offQueue.after + 1 : this.currentActionIndex;
-    const route = new Set(this._offQueue ? [] : begun ? routeFrom(blocks, from, (e) => this.isInnerMove(e)) : this.queueRoute());
+    const route = new Set(this._offQueue ? [] : this._routeAsPlayed(blocks, begun ? from : this.queueRoute()[0] ?? null));
     queue.forEach((action, i) => {
       if (action.completed || route.has(i)) return;
       unfit.set(i, begun && i < from ? 'skipped' : "doesn't fit");
     });
     return unfit;
+  }
+
+  /**
+   * The exit `exitName` of a block's region, or of a part of its level (the part it is left from now first), under either
+   * of its names: `{sourceRegion, name, to}`, or null.
+   * This, like `savedQueuesOf`, rests on no two parts of a level having exits of one short name (`exitKeyOf`).
+   */
+  _exitOfBlock(region, exitName, first = null) {
+    const regions = this.stateManager?.getStaticData?.()?.regions;
+    for (const part of new Set([...(first ? [first] : []), ...this.levels().partsOf(region)])) {
+      const exit = regions?.get?.(part)?.exits?.find((e) => exitKeyOf(part, e.name) === exitKeyOf(part, exitName));
+      if (exit) return { sourceRegion: part, name: exit.name, to: exit.connected_region };
+    }
+    return null;
+  }
+
+  /** Every way out of a block, `[{sourceRegion, name, to}]`. */
+  exitsOfBlock(region) {
+    const regions = this.stateManager?.getStaticData?.()?.regions;
+    return this.levels().partsOf(region)
+      .flatMap((part) => (regions?.get?.(part)?.exits ?? []).map((e) => ({ sourceRegion: part, name: e.name, to: e.connected_region })))
+      .filter((e) => !this.isInnerMove({ type: 'regionMove', sourceRegion: e.sourceRegion, destinationRegion: e.to }));
+  }
+
+  /**
+   * Let a block be left by `exitName` from now on. Every other entry stays: what no longer fits is passed over, and fits
+   * again with the exit it was queued behind; a later visit that starts at the new door goes on from there
+   * (⚖ the maintainer 2026-12-25, 4773b4b5). A block without a leaving move gets one.
+   * @returns {boolean} whether the plan leaves the block by that exit now
+   */
+  setBlockExit(region, instance, exitName) {
+    const blocks = this._queueBlocks();
+    const visit = blocks.visits.find((v) => v.name === region && v.instance === instance);
+    if (!visit) return false;
+    const move = leavingMoveOf(visit, (e) => this.isInnerMove(e));
+    const stands = visit.anchors?.at(-1) ?? { region, instance }; // where in the level the visit ends
+    const exit = this._exitOfBlock(region, exitName, move?.pathEntry.sourceRegion ?? stands.region);
+    if (!exit) return false;
+    const old = move?.pathEntry;
+    if (old && old.sourceRegion === exit.sourceRegion && old.destinationRegion === exit.to
+      && exitKeyOf(old.sourceRegion, old.exitUsed) === exitKeyOf(old.sourceRegion, exit.name)) return true;
+    const warehouse = this._getWarehouse();
+    const after = move?.index ?? visit.actions.at(-1)?.index ?? visit.entrances.at(-1)?.index ?? -1;
+    const later = nextMatchingVisit(blocks, { after, region: exit.to, warehouse,
+      arrivalKey: arrivalKeyOf({ sourceRegion: exit.sourceRegion, exitUsed: exit.name }, warehouse) });
+    const to = { sourceRegion: exit.sourceRegion, destinationRegion: exit.to, exitUsed: exit.name, into: later?.instance ?? null };
+    if (old) return this.gameState.changeMoveAt(old.pathIndex, to);
+    this.gameState.insertMoveAt((this.getActionQueue()[after]?.pathIndex ?? -1) + 1, { sourceRegion: exit.sourceRegion, sourceInstance: stands.instance }, to);
+    return true;
   }
 
   /** Where `queueRoute` ends, `{region, instance}`, for what is added next; null when every entry is on it. */
@@ -2030,11 +2101,17 @@ export class LoopState {
    */
   _recordingTagForBlock(region, instance) {
     if (!region) return null;
-    const { visits } = resolveQueueBlocks(this.getActionQueue(), this.levels());
-    assignRecordingTags(visits, this._getWarehouse());
-    const v = visits.find((x) => x.name === region && x.instance === instance);
+    const v = this._taggedVisit(region, instance);
     return v ? { arrivalKey: v.arrivalKey, ordinal: v.ordinal } : null;
   }
+
+  /** A block's visit in the queue with its recording tag on it, or null. */
+  _taggedVisit(region, instance) {
+    return this.taggedBlocks().find((x) => x.name === region && x.instance === instance) ?? null;
+  }
+
+  /** The queue's visits (`resolveQueueBlocks`), each with its recording tag. */
+  taggedBlocks() { return assignRecordingTags(this._queueBlocks().visits, this._getWarehouse()); }
 
   /** Content-hash of the cached rules, or null when rules aren't cached. */
   _rulesHash() {
@@ -2042,22 +2119,55 @@ export class LoopState {
   }
 
   /**
-   * The stored recording bound to a Playback block by its tag, or null.
-   * "Auto-restore" is an on-demand tag lookup at block entry — equivalent
-   * to binding at creation but always consistent with the current queue.
+   * The queues saved from the entrance a block is entered by, the newest first, and the one its Playback plays: the
+   * player's pick, else the newest, by whichever exit it leaves (⚖ the maintainer 2026-12-25, 7c85eb2d, 26868368).
+   * `visit`: the block in `taggedBlocks`' answer, for a caller that asks for many.
+   * @returns {{queues: object[], played: object|null, planned: object|null, entrance: object|null}} `queues`: copies, each
+   *   with its `exit` (`_exitOfBlock`; null when it ends in the block); `planned`: the plan's way out, `{pathEntry, index}`;
+   *   `entrance`: the way in, `{sourceRegion, exitUsed}`, null at the start
    */
-  _lookupBoundRecording(region, instance) {
+  savedQueuesOf(region, instance, visit = null) {
     const rulesHash = this._rulesHash();
-    if (!rulesHash) return null;
-    const substrate = this._lookupSubstrateId(region);
-    if (!substrate) return null;
-    const tag = this._recordingTagForBlock(region, instance);
-    if (!tag) return null;
-    const entry = getSavedQueueByTag(rulesHash, region, substrate, tag.arrivalKey, tag.ordinal);
-    // An ACTIONS-LESS entry is a coarse substrate's annotations envelope
-    // (M4 slice 4), not a playable recording — replaying it would park the
-    // block on an empty script. Only playable entries bind.
-    return hasPlayableRecording(entry) ? entry : null;
+    const substrate = rulesHash && this._lookupSubstrateId(region);
+    const block = substrate && (visit ?? this._taggedVisit(region, instance));
+    const planned = block ? leavingMoveOf(block, (e) => this.isInnerMove(e)) : null;
+    const found = block ? getSavedQueuesFrom(rulesHash, region, substrate, block.arrivalKey) : [];
+    const leftBy = (q) => q.leftBy ?? q.departureExitId ?? null;
+    const queues = found.map((q) => ({ ...q, exit: leftBy(q) === null ? null : this._exitOfBlock(region, leftBy(q), planned?.pathEntry.sourceRegion) }));
+    const pick = this.blockPicks.get(blockKeyOf(region, instance));
+    return { queues, played: queues.find((q) => q.recordedAt === pick) ?? queues[0] ?? null, planned, entrance: block?.enteredVia ?? null };
+  }
+
+  /** The player picks one of the queues saved from a block's entrance, by its id (`recordedAt`); null = none any more. */
+  setBlockPick(region, instance, id) {
+    if (id === null) this.blockPicks.delete(blockKeyOf(region, instance));
+    else this.blockPicks.set(blockKeyOf(region, instance), id);
+  }
+
+  /**
+   * Playback of a block plays the saved queue `id` from now on, and the plan leaves the block as that queue does. One that
+   * ends in the room leaves the plan's way out as it is. A room that is being played ends as it began.
+   */
+  useSavedQueue(region, instance, id) {
+    const queue = this.savedQueuesOf(region, instance).queues.find((q) => q.recordedAt === id);
+    if (!queue) return;
+    this.setBlockPick(region, instance, id);
+    if (queue.exit) this.setBlockExit(region, instance, queue.exit.name);
+    this.setBlockMode(region, instance, 'playback');
+    const gs = this._gs();
+    if (gs?.clearActionsAt) this._replaceInterior(gs, region, instance, queue); // as after a recording
+    this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() });
+  }
+
+  /** Delete one of the queues saved in a block's region. */
+  deleteSavedQueue(region, id) {
+    deleteSavedQueue(this._rulesHash(), region, this._lookupSubstrateId(region), id);
+    this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() });
+  }
+
+  /** The recording a Playback block replays, or null. */
+  _lookupBoundRecording(region, instance) {
+    return this.savedQueuesOf(region, instance).played;
   }
 
   /**
@@ -2089,6 +2199,7 @@ export class LoopState {
    * where there is no playable recording to bind. Used by the panel.
    */
   getBlockAnnotations(region, instance) {
+    if (this._captureShapeForRegion(region) === 'fine') return this.savedQueuesOf(region, instance).played?.annotations ?? null;
     const rulesHash = this._rulesHash();
     if (!rulesHash) return null;
     const substrate = this._lookupSubstrateId(region);
@@ -2100,39 +2211,39 @@ export class LoopState {
   }
 
   /**
-   * Persist the substrate's stashed recording for a just-completed Record
-   * block under its `(region, arrivalKey, ordinal)` tag, then apply the
-   * auto-switch-to-Playback setting. Called only on a SUCCESSFUL exit (the
-   * wake handler matched the expected departing regionMove). arrivalExitId
-   * is stamped from the loops-owned arrivalKey so a later auto-restore
-   * lookup keys on the identical value.
-   *
-   * M4 slice 4: the entry also carries the block's `annotations` — the
-   * recording's item deltas + minima and its XP, as deltas from block start.
-   * The recording's own `useItem` entries are the consumption half, folded
-   * in here (blockAnnotations.js).
+   * Save the substrate's stashed recording of a Record block that was left, beside the others from its entrance. The
+   * `arrivalExitId` is the loops-owned arrivalKey, so that a later lookup keys on the identical value; `leftBy` the exit's
+   * name in the move, which is the plan's (the substrate's own `departureExitId` may be another id). The entry also
+   * carries the block's `annotations`: the item deltas + minima and the XP, as deltas from block start; the recording's
+   * own `useItem` entries are the consumption half (blockAnnotations.js).
+   * @returns {?object} the stored entry
    */
-  _persistRecordingForBlock(region, instance) {
-    const substrate = this._lookupSubstrateId(region);
-    if (!substrate) return null;
-    const rec = substrateRegistry?.get?.(substrate)?.takeLastRecording?.();
-    if (!rec) return null;
-    const tag = this._recordingTagForBlock(region, instance);
-    if (!tag) return null;
+  _persistRecordingForBlock(region, instance, exitName, sourceRegion = region) {
+    const rec = this._takeRecording(region);
+    const tag = rec && this._recordingTagForBlock(region, instance);
     const rulesHash = this._rulesHash();
-    if (!rulesHash) return null;
+    if (!tag || !rulesHash) return null;
+    const substrate = this._lookupSubstrateId(region);
     this._annotationTracker?.foldRecordedItemUses(rec.actions, substrate);
-    const annotations = this._annotationTracker?.build() ?? null;
-    saveQueue(rulesHash, {
+    return this._saveQueue(rulesHash, instance, {
       ...rec,
       regionName: region,
       substrate,
       arrivalExitId: tag.arrivalKey,
       ordinal: tag.ordinal,
-      annotations,
+      leftBy: exitKeyOf(sourceRegion, exitName), // one spelling, whichever view of the room names it
+      annotations: this._annotationTracker?.build() ?? null,
     });
-    this._autoSwitchAfterRecord(region, instance);
-    return rec;
+  }
+
+  /**
+   * Save what a visit left. The player is told when the browser refused to store it (⚖ the maintainer 2026-12-25, 70998c7d).
+   * @returns {?object} the saved entry
+   */
+  _saveQueue(rulesHash, instance, queue) {
+    const { entry, stored } = saveQueue(rulesHash, queue);
+    if (entry && !stored) this.eventBus?.publish?.('loops:recordingNotStored', { region: queue.regionName, instance });
+    return entry;
   }
 
   /**
@@ -2156,7 +2267,7 @@ export class LoopState {
     if (!tag) return null;
     const rulesHash = this._rulesHash();
     if (!rulesHash) return null;
-    saveQueue(rulesHash, {
+    this._saveQueue(rulesHash, instance, {
       regionName: region,
       substrate,
       arrivalExitId: tag.arrivalKey,
@@ -2181,13 +2292,21 @@ export class LoopState {
    *     savedQueueStore (the queue itself persists the same information;
    *     one source of truth), only the M4 annotations envelope.
    * Both paths apply the auto-switch-to-Playback setting.
+   * Whichever exit the visit left by (⚖ the maintainer 2026-12-25, 26868368); the plan's way out stays as it is.
+   * @returns {boolean} whether something was saved
    */
-  _finalizeRecordBlock(region, instance, departureExitId = null) {
+  _finalizeRecordBlock(region, instance, departureExitId = null, { sourceRegion } = {}) {
     const shape = this._captureShapeFor(this._lookupSubstrateId(region));
+    let done = true;
     if (shape === 'fine') {
-      const rec = this._persistRecordingForBlock(region, instance);
-      const why = rec ? null : this._controllerOf(region)?.notSavedWhy?.();
-      if (rec) this._applyCoarseReplacement(region, instance, rec);
+      const saved = this._persistRecordingForBlock(region, instance, departureExitId, sourceRegion);
+      done = !!saved;
+      const why = saved ? null : this._controllerOf(region)?.notSavedWhy?.();
+      if (saved) {
+        if (hasPlayableRecording(saved)) this.setBlockPick(region, instance, saved.recordedAt);
+        this._autoSwitchAfterRecord(region, instance);
+        this._applyCoarseReplacement(region, instance, saved);
+      }
       if (why) this.eventBus?.publish?.('loops:recordingNotSaved', { region, instance, why });
     } else {
       // COARSE and SUMMARY share the interior rewrite — the block's queued
@@ -2208,6 +2327,7 @@ export class LoopState {
     this._annotationTracker = null;
     this._summaryDrainSeconds = 0;
     this._summaryCostedActions = [];
+    return done;
   }
 
   /**
@@ -2259,7 +2379,7 @@ export class LoopState {
     // substrate that earns from a visit earns the same from its Playback
     // (`loops:summaryApplied`).
     if (this._lastPlayStats?.region === region) summary.playStats = { ...this._lastPlayStats.stats };
-    saveQueue(rulesHash, {
+    this._saveQueue(rulesHash, instance, {
       regionName: region,
       substrate,
       arrivalExitId: tag.arrivalKey,
@@ -2368,8 +2488,7 @@ export class LoopState {
 
   /**
    * Playback with a bound recording: park the block and replay the recorded
-   * script through the substrate's replayActions (generalizes the
-   * customQueue path to mode-driven Playback). Same wake handlers as manual
+   * script through the substrate's replayActions. Same wake handlers as manual
    * mode advance past the block on the expected exit.
    */
   _handlePlaybackReplayEntry(region, saved) {
@@ -2516,12 +2635,11 @@ export class LoopState {
       }, { direction: 'up' });
     }
 
-    // Cross the recorded departure. The TARGET comes from the queue, not
-    // the recording: it is what the wake handler compares against, so
-    // taking it from anywhere else could park the block forever on a
-    // "wrong region" mismatch. The parked block advances on the resulting
-    // regionMove wake.
-    const targetRegion = this._getExpectedNextRegion(this.currentActionIndex);
+    // Cross the recorded departure, wherever it leads (⚖ the maintainer 2026-12-25, 26868368): the wake goes on from
+    // there. The queue's own way out where the recording names no exit this region has.
+    const queued = this._leavingMove()?.pathEntry;
+    const exit = saved?.departureExitId ? this._exitOfBlock(region, saved.departureExitId, queued?.sourceRegion) : null;
+    const targetRegion = exit?.to ?? this._getExpectedNextRegion(this.currentActionIndex);
     if (targetRegion) {
       this.dispatcher?.publish?.('user:regionMove', {
         sourceRegion: region,
@@ -2926,13 +3044,8 @@ export class LoopState {
       return (mode === 'manual' || mode === 'record' || mode === 'bot' || this._playbackIsByHand())
         ? this._regionPlayedIn(this._manualRegionName) : null;
     }
-    // Legacy parks: a 'manual' path entry is hand-play; 'customQueue'
-    // may fall back to hand-play when no replay is available.
-    const t = this.currentAction?.type;
-    if (t === 'manual' || t === 'customQueue') {
-      return this.currentAction?.sourceRegion ?? null;
-    }
-    return null;
+    // Legacy park: a 'manual' path entry is hand-play.
+    return this.currentAction?.type === 'manual' ? this.currentAction.sourceRegion ?? null : null;
   }
 
   /** The part of level `name` the player is in; a block of one region: that region. */
@@ -3251,6 +3364,7 @@ export class LoopState {
       if (pathEntry.type === 'regionMove' && !this.isInnerMove(pathEntry)) break;
     }
     this.currentActionIndex = last;
+    this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() }); // the panel draws the rows again
   }
 
   /**
@@ -3313,98 +3427,6 @@ export class LoopState {
       return getRegionInfo(this._aPartOf(regionName))?.substrate ?? null;
     } catch {
       return null;
-    }
-  }
-
-  /**
-   * Look up a saved queue by (rules-hash, region, substrate,
-   * recordedAt). Returns null on miss (rules not yet cached, no
-   * substrate, queue evicted by FIFO cap).
-   */
-  _lookupSavedQueue(regionName, recordedAt) {
-    if (!regionName || recordedAt == null) return null;
-    if (!this._cachedRulesData) return null;
-    const substrate = this._lookupSubstrateId(regionName);
-    if (!substrate) return null;
-    const rulesHash = hashRulesData(this._cachedRulesData);
-    if (!rulesHash) return null;
-    const queues = getSavedQueues(rulesHash, this.blockNameOf(regionName), substrate);
-    const target = String(recordedAt);
-    return queues.find((q) => String(q.recordedAt) === target) ?? null;
-  }
-
-  /**
-   * Called from _processFrame whenever the current action is type
-   * 'customQueue'. On the first hit per entry:
-   *   - Activate the substrate panel.
-   *   - Stop queue processing.
-   *   - Look up the saved queue (async); on hit, call the substrate's
-   *     PlaybackController.replayActions. On miss (or substrate has no
-   *     replayActions), fall back to publishing manualEntered so the
-   *     player can drive manually.
-   *   - Publish loopState:manualEntered (with queueRef in the payload
-   *     so the UI banner can show the queue name).
-   * The same wake handlers used by manual mode (regionChanged + manaChanged)
-   * advance past this entry, or go on at the next one that fits.
-   */
-  _handleCustomQueueEntry(action) {
-    if (this._manualActionEntered) return;
-    // Capture the block's Instant flag (M3) before stopProcessing, same as
-    // the mode-driven Playback path — a customQueue replay on an Instant
-    // block drains in one frame too.
-    const instant = this._currentBlockIsInstant();
-    this._manualActionEntered = true;
-
-    // Playback (customQueue) runs the block automatically — unlike a
-    // Manual entry, it should NOT steal panel focus when the user has
-    // "Keep this panel focused" on. Gate on the same isFocusLocked
-    // predicate the substrates consult before self-activating.
-    const componentType = this._lookupSubstrateComponentType(action.sourceRegion);
-    const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
-    if (componentType && !focusLocked && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
-    }
-    this.stopProcessing();
-
-    // Resolve the saved queue + dispatch through the substrate's
-    // replayActions controller. Missing queue, substrate without
-    // replay support, or replay errors all silently fall through to
-    // manual-mode semantics (banner + wake-on-exit are the same).
-    const saved = this._lookupSavedQueue(action.sourceRegion, action.queueRef?.recordedAt);
-    const refusal = this._replayRefusal();
-    if (saved) {
-      const substrate = this._lookupSubstrateId(action.sourceRegion);
-      const controller = substrate
-        ? substrateRegistry?.get?.(substrate)?.getPlaybackController?.()
-        : null;
-      if (typeof controller?.replayActions === 'function') {
-        try {
-          controller.replayActions(saved.actions, {
-            onComplete: () => { /* reserved for future UI */ },
-            onRefused: refusal.onRefused,
-            instant,
-            // See `_handlePlaybackReplayEntry` — the envelope rides along so a
-            // substrate can refuse a stale recording before step 0.
-            recording: saved,
-          });
-        } catch (err) {
-          log('warn', '[LoopState] customQueue replayActions threw:', err);
-        }
-      }
-    }
-    if (refusal.refused) return;
-
-    if (this.eventBus?.publish) {
-      this.eventBus.publish('loopState:manualEntered', {
-        regionName: action.sourceRegion,
-        expectedNextRegion: this._getExpectedNextRegion(),
-        // Custom-queue marker so the UI banner can say "Custom queue:
-        // X" instead of the generic "Manual mode" wording.
-        customQueue: {
-          queueName: action.queueName ?? null,
-          recordedAt: action.queueRef?.recordedAt ?? null,
-        },
-      });
     }
   }
 
@@ -3877,8 +3899,7 @@ export class LoopState {
     if (data?.fromReset) return;
     if (!this.currentAction && !this._offQueue) return; // off the queue there may be none: every entry was taken out
     const manualRegion = this._manualRegionName;
-    const t = this.currentAction?.type;
-    if (!manualRegion && t !== 'manual' && t !== 'customQueue') return;
+    if (!manualRegion && this.currentAction?.type !== 'manual') return;
     // Rule 2 (session 66b): live play drains — charge the departing
     // regionMove the player just performed, success or wrong exit alike
     // (the move happened either way). Coarse-only AND summary substrates
@@ -3916,43 +3937,35 @@ export class LoopState {
     }
     // Per-region manual mode scans from the current action INCLUSIVE
     // (the cursor may be parked on the leaving regionMove itself);
-    // legacy manual/customQueue entries scan from the next entry.
+    // legacy manual entries scan from the next entry.
     const wanted = this._leavingMove(manualRegion ? this.currentActionIndex : this.currentActionIndex + 1)?.pathEntry;
-    if (!data?.targetRegion || !(inside || data.targetRegion === wanted?.destinationRegion)) {
-      // Another exit. A Record in progress is DISCARDED (M2 ruling).
-      this._dropRecordingLeftByPanel(this._recordingBlock, data);
-      this._discardActiveRecording();
-      this._leaveByAnotherWay(move, { reason: 'manualWrongRegion' });
-      return;
-    }
-    // The wanted region: the block is done, and a Record capture is saved, by whichever door the player went.
+    const toWanted = !!data?.targetRegion && (!!inside || data.targetRegion === wanted?.destinationRegion);
+    const replayed = this._runningReplay !== null;
+    this._runningReplay = null;
     this._manualActionEntered = false;
     this._manualRegionName = null;
     this._boundReplayCheckedIndex = -1;
-    // Successful Record exit: finalize the capture + rewrite the
-    // block interior BEFORE completing the segment (the departing
-    // regionMove the segment-completer walks to stays untouched).
-    const recordingBlock = this._recordingBlock;
+    // Whichever the exit, a Record capture is saved (⚖ the maintainer 2026-12-25, 26868368). The queue ends at a line inside
+    // the level: no exit closes the visit, so the substrate is asked to (2026-12-23, 105c8f91).
+    const recorded = this._endRecording(data, { closeHere: inside === 'finished', exitName: data?.exitName ?? (toWanted ? this._queuedDepartureExit() : null) });
+    // The block is done when it led to the wanted region, by whichever door, or did what its recording does.
+    if (manualRegion && (toWanted || recorded || replayed)) this._completeManualRegionSegment();
+    // Another entrance than the next entries begin at: they do not fit.
+    if (toWanted && (inside || this._cameInAsQueued(wanted, move))) this._goOnAfter(this.currentActionIndex, data.targetRegion);
+    else this._leaveByAnotherWay(move, { reason: replayed ? 'recordingLeft' : 'manualWrongRegion' });
+  }
+
+  /**
+   * The block being recorded, if one is, was left by the move `data`, through `exitName`. Before the cursor moves: the
+   * block's interior is rewritten while the queued moves around it stand.
+   * @returns {boolean} whether a recording was saved
+   */
+  _endRecording(data, { exitName, closeHere = false }) {
+    const block = this._recordingBlock;
     this._recordingBlock = null;
-    if (recordingBlock && !this._dropRecordingLeftByPanel(recordingBlock, data)) {
-      // The crossed exit, or the one the queue meant to cross. A summary
-      // recording needs it to replay the departure (M5); resolve it
-      // BEFORE _completeManualRegionSegment moves the cursor past the
-      // queued regionMove the fallback reads.
-      // The queue ends at a line inside the level: no exit closes the visit, so the substrate is asked to
-      // (⚖ the maintainer 2026-12-23, 105c8f91).
-      if (inside === 'finished') this._entryFor(recordingBlock.region)?.closeVisitHere?.();
-      this._finalizeRecordBlock(
-        recordingBlock.region,
-        recordingBlock.instance,
-        data?.exitName ?? this._queuedDepartureExit(),
-      );
-    }
-    // Another door into the wanted region: the next entries begin elsewhere in it, so they do not fit.
-    const otherDoor = !inside && !this._cameInAsQueued(wanted, move);
-    if (manualRegion) this._completeManualRegionSegment();
-    if (otherDoor) this._leaveByAnotherWay(move, { reason: 'manualWrongRegion' });
-    else this._goOnAfter(this.currentActionIndex, data.targetRegion);
+    if (!block || this._dropRecordingLeftByPanel(block, data)) return false;
+    if (closeHere) this._entryFor(block.region)?.closeVisitHere?.();
+    return this._finalizeRecordBlock(block.region, block.instance, closeHere ? null : exitName, { sourceRegion: data?.sourceRegion });
   }
 
   /**
@@ -3998,8 +4011,7 @@ export class LoopState {
   _handleManualWake_mana() {
     if (!this._manualActionEntered) return;
     if (!this.currentAction && !this._offQueue) return;
-    const t = this.currentAction?.type;
-    if (!this._manualRegionName && t !== 'manual' && t !== 'customQueue') return;
+    if (!this._manualRegionName && this.currentAction?.type !== 'manual') return;
     const gs = this._gs();
     if (typeof gs?.getCurrentMana !== 'function') return;
     if (gs.getCurrentMana() > 0) return;
@@ -4717,9 +4729,7 @@ export class LoopState {
           baseCost = customActionBaseCost(action, this.costDataManager);
           break;
         case 'manual':
-        case 'customQueue':
-          // Manual / customQueue entries park the queue and let the
-          // substrate (player or replayed actions) drive directly.
+          // Manual entries park the queue and let the player drive directly.
           // No queue-side mana cost — the substrate's own actions
           // consume mana as they run.
           baseCost = 0;
@@ -4752,7 +4762,6 @@ export class LoopState {
           baseCost = DEFAULT_REGION_COST;
           break;
         case 'manual':
-        case 'customQueue':
         case 'timeDrain':
           baseCost = 0;
           break;
@@ -4863,6 +4872,7 @@ export class LoopState {
     this.manualRegionStates.clear();
     this.blockModeStates.clear();
     this.blockInstantStates.clear();
+    this.blockPicks.clear();
     this._manualRegionName = null;
     this._manualActionEntered = false;
     this._delegatedAction = null;
@@ -5196,6 +5206,7 @@ export class LoopState {
       // Per-block Instant flags (M3), keyed like blockModeStates. Only
       // truthy entries are stored, so old saves simply carry none.
       blockInstantStates: Array.from(this.blockInstantStates.entries()),
+      blockPicks: Array.from(this.blockPicks.entries()),
       manualRegionStates: Array.from(this.manualRegionStates.entries()),
     };
   }
@@ -5238,6 +5249,7 @@ export class LoopState {
     this.repeatExploreStates = new Map(state.repeatExploreStates || []);
     this.blockModeStates = new Map(state.blockModeStates || []);
     this.blockInstantStates = new Map(state.blockInstantStates || []);
+    this.blockPicks = new Map(state.blockPicks || []);
     this.manualRegionStates = new Map(state.manualRegionStates || []);
 
     // Notify mana/xp change so consumers reflect the loaded values

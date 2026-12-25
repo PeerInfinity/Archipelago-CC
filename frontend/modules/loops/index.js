@@ -370,7 +370,7 @@ export function register(registrationApi) {
     // is independent of keepFocused / the active tab (an instant block must
     // not steal focus even when loops isn't the active panel). Reuses the
     // same predicate the substrates and the Playback panel-activation gates
-    // (_handlePlaybackReplayEntry / _handleCustomQueueEntry) already consult.
+    // (_handlePlaybackReplayEntry) already consult.
     if (loopStateSingleton._currentBlockIsInstant?.() === true) return true;
     // A new loop loads the start room again under a player who is already there: nobody went anywhere to look at.
     if (loopStateSingleton.isStartReload?.() === true) return true;
@@ -428,6 +428,11 @@ export function register(registrationApi) {
         type: 'boolean',
         default: true,
         label: 'Auto-switch to Playback after recording',
+      },
+      askBeforeDeletingQueue: {
+        type: 'boolean',
+        default: true,
+        label: 'Ask before deleting a saved queue',
       },
     },
   });
@@ -513,6 +518,8 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('loop:actionCompleted');
   // A Record block was left by a click in a panel: its recording is not saved, and the Loops panel says so.
   registrationApi.registerEventBusPublisher('loops:recordingNotSaved');
+  // One is kept only until the reload: the browser refused to store it.
+  registrationApi.registerEventBusPublisher('loops:recordingNotStored');
   // A recording stopped before the exit: the block is the player's for this visit, and the Loops panel says so.
   registrationApi.registerEventBusPublisher('loops:playbackStopped');
   // N4: a summary Playback applied (a substrate that earns from play earns the recorded visit)
@@ -524,8 +531,7 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('loopState:queueLeftPlan');
   registrationApi.registerEventBusPublisher('loopState:botWalkFailed');
   // loopState activates the substrate panel on manual / playback entry
-  // (loopState.js _handleManualRegionEntry / _handlePlaybackReplayEntry /
-  // customQueue). Every other ui:activatePanel publisher registers itself;
+  // (loopState.js _handleManualRegionEntry / _handlePlaybackReplayEntry). Every other ui:activatePanel publisher registers itself;
   // loops was the lone omission, which warned when Playback fired.
   registrationApi.registerEventBusPublisher('ui:activatePanel');
 
@@ -556,11 +562,12 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     addLocationCheck: initializationApi.getModuleFunction('gameState', 'addLocationCheck'),
     addCustomAction: initializationApi.getModuleFunction('gameState', 'addCustomAction'),
     addManualAction: initializationApi.getModuleFunction('gameState', 'addManualAction'),
-    addCustomQueueAction: initializationApi.getModuleFunction('gameState', 'addCustomQueueAction'),
     insertLocationCheckAt: initializationApi.getModuleFunction('gameState', 'insertLocationCheckAt'),
     insertCustomActionAt: initializationApi.getModuleFunction('gameState', 'insertCustomActionAt'),
     removePathEntry: initializationApi.getModuleFunction('gameState', 'removePathEntry'),
     removeMoveAt: initializationApi.getModuleFunction('gameState', 'removeMoveAt'),
+    changeMoveAt: initializationApi.getModuleFunction('gameState', 'changeMoveAt'),
+    insertMoveAt: initializationApi.getModuleFunction('gameState', 'insertMoveAt'),
     removeLocationCheckAt: initializationApi.getModuleFunction('gameState', 'removeLocationCheckAt'),
     removeCustomActionAt: initializationApi.getModuleFunction('gameState', 'removeCustomActionAt'),
     clearActionsAt: initializationApi.getModuleFunction('gameState', 'clearActionsAt'),

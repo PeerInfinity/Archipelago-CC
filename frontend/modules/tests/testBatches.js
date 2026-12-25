@@ -141,9 +141,9 @@ export const TEST_BATCHES = Object.freeze({
         // holds the two equal. The omsi bot walks ('Omsi bot walks') stay in
         // bot-walks: this batch claims 'Omsi substrate' only.
         // ⛓ nes-maze-rom S24 (2026-12-24): 'NES Maze Loop mode', whose rows play a ROM in Loop mode; this batch was at 23 % of its
-        // budget, before the Mana strip rows. 'Loops queue skips' (queue-skip1) rides here for the same reason, not in fast.
+        // budget, before the Mana strip rows. 'Loops queue skips' (queue-skip1) and 'Loops saved queues' (queue-select1) ride here for the same reason, not in fast.
         categories: Object.freeze(['Omsi substrate', 'Mana depletion flag', 'JtA substrate', 'Mana strip', 'Mini lines on the phone', 'NES Maze Loop mode',
-            'Region Graph hidden', 'Loops queue skips', 'Loops tab for a world']),
+            'Region Graph hidden', 'Loops queue skips', 'Loops saved queues', 'Loops tab for a world']),
         // No WebGPU: every one of these rows ran green in fast, which launches
         // without it.
     }),

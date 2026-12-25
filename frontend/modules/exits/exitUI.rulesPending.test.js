@@ -13,12 +13,13 @@ for (const m of ['log', 'info', 'warn']) vi.spyOn(console, m).mockImplementation
 
 let snapshot = null;
 let staticData = null;
+let exitList = null;
 vi.mock('../../app/core/settingsManager.js', () => ({ default: { getSetting: async () => undefined } }));
 vi.mock('../stateManager/index.js', () => ({
   stateManagerProxySingleton: {
     getLatestStateSnapshot: () => snapshot,
     getStaticData: () => staticData,
-    getOriginalExitOrder: () => [...(staticData?.exits?.keys() ?? [])],
+    getExitList: () => exitList,
   },
 }));
 vi.mock('../shared/ruleEngine.js', () => ({ evaluateRule: () => true }));
@@ -51,8 +52,8 @@ const { ExitUI } = await import('./exitUI.js');
 const BOOT = ['Adventure: Boot Exit'];
 const SLOT = ['Baking: Kitchen Door', 'Baking: Pantry Door'];
 function loadRules(names) {
+  exitList = names.map((name) => ({ name, parentRegion: 'Menu', connectedRegion: 'Menu', access_rule: null }));
   staticData = {
-    exits: new Map(names.map((name) => [name, { name, parentRegion: 'Menu', connectedRegion: 'Menu', access_rule: null }])),
     items: new Map(),
     regions: new Map([['Menu', { name: 'Menu' }]]),
   };
@@ -69,7 +70,7 @@ function panel() {
     isInitialized: true,
     rootElement: { querySelector: (sel) => controls[sel] ?? null },
     exitsGrid: fakeDocument().createElement('div'),
-    originalExitOrder: [], columns: 2, colorblindSettings: false, isDiscoveryModeActive: false, discoverySettings: {},
+    columns: 2, colorblindSettings: false, isDiscoveryModeActive: false, discoverySettings: {},
   });
   return ui;
 }

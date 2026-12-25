@@ -32,7 +32,8 @@
  * ⛔ IMPORTS: the engine, the serializers and the things' own file, never a page.
  */
 
-import { extractPathsAndObstacles, hasItemActions, serializeMazeEntities } from './mazeRoomEngine.js';
+import { hasItemActions, serializeMazeEntities } from './mazeRoomEngine.js';
+import { keptExtraction } from './mazeKeptSearch.js';
 import { serializeMazeWorld } from './mazeSerializer.js';
 import { interiorExitCount } from './mazeLibraryEntry.js';
 import { savedThingsSerializer } from './mazeThings.js';
@@ -110,7 +111,7 @@ export const isDerivedWorld = (world) => Number.isInteger(world?.atlas?.level);
 export function captureExtract(world, opts = {}) {
     return isDerivedWorld(world) || countedRequirements(world).length > 0
         ? namesOnlyExtraction(world, opts)
-        : extractPathsAndObstacles(world, opts);
+        : keptExtraction(world, opts);
 }
 
 /** The actions the serialized `obstacleLib` names in a `struck_from`. */

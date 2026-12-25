@@ -102,7 +102,8 @@ export class LoopRenderer {
     // Group actions per visit (one block per region+instance pair).
     // Mirrors the Regions panel's per-visit rendering — Menu→A→B→A
     // produces four blocks: Menu#1, A#1, B#1, A#2.
-    const visits = this.groupActionsByVisit(actionQueue);
+    const visits = this._compactView ? this.groupActionsByVisit(actionQueue) : loopStateSingleton.taggedBlocks();
+    const unfitEntries = this._compactView ? null : loopStateSingleton.unfitEntries();
     // Ensure the start region has at least an empty block when the
     // queue doesn't yet reference it — otherwise the panel comes up
     // empty on first load with no queued actions.
@@ -151,6 +152,7 @@ export class LoopRenderer {
           currentActionIndex,
           analysis.entries,
           visit.instance,
+          { visit, unfitEntries },
         );
 
         if (regionBlock) {
