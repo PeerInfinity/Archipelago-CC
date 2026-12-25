@@ -15,6 +15,7 @@ import { INPUT_WAIT, turnInput, useInput } from './mazeRoomEngine.js';
 /** ⚖ the maintainer 2026-12-25 (8dd47418), word for word: what follows "Replay stopped at action 4 (move E): ". */
 export const REPLAY_RESET_OR_LOADED = 'you pressed Reset or Load state';
 export const REPLAY_NO_ANSWER = 'the NES game does not answer. Press Reset under NES ROM, then play on by hand.';
+/** Not one of those (a new text, after `mazeRomWalk.js` ROM_NOT_STARTED). The ROM could not be built, for another reason than the ROM's own refusal (that one brings the JS view back). */
 export const REPLAY_NOT_STARTED = 'the NES game did not start. Press Build ROM under NES ROM, then play on by hand.';
 /** Presses in a row the ROM may miss, as for a walk. */
 const LOST_LIMIT = 5;
@@ -73,7 +74,7 @@ export class RomReplay {
             { inventoryOverride: p.externalInventory ?? undefined, clearanceOpts: evaluateRule ? { evaluateRule } : undefined });
         // refused by the gate when it was recorded, so nobody moved and no turn passed; a crossing whose exit was refused is told again
         if (gated && !crossing) { this._skip(entry, reason); return; }
-        const f = this.flight = { entry, world: p.world, loop: p._loopCount(), turns: drive.turns(), byLoops: p._loopsReplayEntries.has(entry), stays: gated === true, reason };
+        const f = this.flight = { entry, turns: drive.turns(), byLoops: p._loopsReplayEntries.has(entry), stays: gated === true, reason, now: null };
         p._mazeQueue.updateStatus(entry.entryId, { state: ActionState.ACTIVE });
         drive.press(inputOf(entry), ({ how }) => this._answered(f, how));
     }
@@ -81,7 +82,7 @@ export class RomReplay {
     /** What the view asks while a press is under way; `undefined` and `false`: it goes on as for a key. */
     _walk() {
         const { p } = this;
-        const refuse = (f, verdict) => { f.reason = `${describeMazeAction(f.entry)} gated: ${verdict}`; };
+        const refuse = (f, verdict) => { f.now = `${describeMazeAction(f.entry)} gated: ${verdict}`; };
         return {
             check: () => false,
             mayMove: (move) => {
@@ -116,9 +117,7 @@ export class RomReplay {
     _answered(f, how) {
         const { p } = this;
         this.flight = null;
-        // the step led out of the room, or began a new loop: the load has ended the replay
-        if (this.over || p.world !== f.world || p._loopCount() !== f.loop) { this.drop(); return; }
-        if (this.broken) { this.fail(this.broken); return; }
+        if (this.over) { this.drop(); return; } // the step led out of the room, or began a new loop: that has ended the replay
         if (how !== 'taken' && how !== 'refused') {
             this.late = f;
             this.lost += 1;
@@ -126,8 +125,9 @@ export class RomReplay {
             else if (this.ending) this.end();
             return;
         }
+        // `now`: the gate has just refused it, and the ROM counts no refusal for the step it took back
         const known = isRefused(f.entry) || isExitRefused(f.entry) || f.stays;
-        this._settle(f.entry, how === 'refused' ? f.reason ?? 'refused' : null, known);
+        this._settle(f.entry, f.now ?? (how === 'refused' ? f.reason ?? 'refused' : null), known);
     }
 
     /** An entry with nothing to press: the visit's list has it all the same, as in the JS view. */
@@ -200,7 +200,7 @@ export class RomReplay {
 
     /** Instant: every step now, undrawn. */
     drain() {
-        const { p } = this, was = p._inInstant; // as in the JS view: a check told in here is paid once, answered or not
+        const { p } = this; // `_inInstant` as in the JS view: a check told in here is paid once, answered or not
         p._inInstant = true;
         try {
             while (!this.over) {
@@ -208,6 +208,6 @@ export class RomReplay {
                 if (this.over || (!this.asked && !this.flight && !this.rom.session)) return;
                 if ((this.asked || this.flight) && !this.rom.instant() && !this.over) this.fail(REPLAY_NO_ANSWER);
             }
-        } finally { p._inInstant = was; }
+        } finally { p._inInstant = false; }
     }
 }

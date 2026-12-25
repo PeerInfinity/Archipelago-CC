@@ -2400,8 +2400,8 @@ export class MazeRoomUI {
             try { this._nesView.follow({ region: this.currentRegionId, x, y }); } catch (e) { console.error('[mazeRoom] the NES view did not follow a region load', e); }
         }
         // A change of Runtime waits for the end of a recording: over the line of a level the new view would begin at the part's start,
-        // and the recorded steps would not fit (⚖ the maintainer 2026-12-25, 7437262a)
-        if (payload?.sameWorld === true && (this._replayDriver || this._loopsReplay)) return;
+        // and the recorded steps would not fit (⚖ the maintainer 2026-12-25, 7437262a). The load of another room has ended it by now.
+        if (this._replayDriver || this._loopsReplay) return;
         this.syncView();
     }
 

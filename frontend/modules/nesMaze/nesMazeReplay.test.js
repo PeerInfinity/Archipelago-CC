@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { _testOnly_clearAll } from '../loops/savedQueueStore.js';
+import { projectActions } from '../mazeRoom/mazeQueueExecutor.js';
 import { WAYS } from '../nesRom/refusedExit.testkit.js';
 import { closeRigs, cross, makeRig, onExit, opens, opensAcross, plain, way } from './loopModeRig.testkit.js';
 import { NesRomRefusal } from './nesMazeRom.js';
@@ -134,6 +135,38 @@ describe('it ends as in the JS view: cell, room, mana, checks, loops', () => {
         expect(out[0].way.length).toBeGreaterThan(8);
         expect(out[1]).toEqual(out[0]);
     });
+    it('from the Maze panel\'s own list, over a line that is refused now: it stops there, as in the JS view', async () => {
+        const out = [];
+        for (const view of ['js', 'nes']) {
+            const r = await recorded(cross, LEVEL, OVER);
+            const { recordedAt } = r.saved('A');
+            r.ls.setBlockMode('A', 1, 'record');
+            await r.again(view, 600);
+            r.refuse = (d) => d.targetRegion === 'B';
+            r.p._replayBestPath(recordedAt);
+            await r.run(6000);
+            const list = r.p._nesView ? r.p._visitRecording.rom : r.p._mazeQueue.snapshot().entries.slice(0, r.p._mazeQueue.cursor);
+            out.push([r.where(), r.p.message, projectActions(list)]);
+            r.close();
+            _testOnly_clearAll();
+        }
+        expect(out[1]).toEqual(out[0]);
+        expect(out[0].slice(0, 2)).toEqual(['A 4,3', expect.stringMatching(/^Replay stopped at action 5 \(cross E → B\): cross E → B gated: /)]);
+    });
+    it('an old recording that names its checks: they are passed over', async () => {
+        const out = [];
+        for (const view of ['js', 'nes']) {
+            const r = await recorded(plain, ROOM, 'N E E S E E E E E');
+            const real = r.ls._lookupBoundRecording.bind(r.ls), check = { actionType: 'locationCheck', actionId: 'Spot in A', loops: 1 };
+            vi.spyOn(r.ls, '_lookupBoundRecording').mockImplementation((...a) => { const rec = real(...a); return rec && { ...rec, actions: rec.actions.flatMap((e) => (e.actionId === 'S' ? [check, e] : [e])) }; });
+            await r.again(view, 9000);
+            out.push([r.gs.getCurrentRegion(), /Replay/.test(r.p.message), r.log.filter((l) => l.startsWith('PAY')).length, r.snap.checkedLocations, r.errors]);
+            r.close();
+            _testOnly_clearAll();
+        }
+        expect(out[1]).toEqual(out[0]);
+        expect(out[0].slice(0, 2)).toEqual(['B', false]);
+    });
     it('a recording with no way out stays in the room, and says so in both places', async () => {
         for (const instant of [false, true]) {
             const r = await recorded(plain, ROOM, 'E E E E E E E');
@@ -165,7 +198,7 @@ describe('what stops it', () => {
         const r = await recorded(plain, ROOM, 'E E E E E E E');
         await r.again('nes', 0);
         await r.until(at);
-        expect(r.p._replayDriver).not.toBeNull();
+        expect([r.p._replayDriver !== null, r.nes().isWalked()]).toEqual([true, true]); // Build ROM is off
         return r;
     };
     const stopped = (r) => [r.p._replayDriver, r.p._romReplay, r.hand(), r.nes().session.drive];
@@ -231,12 +264,55 @@ describe('what stops it', () => {
         await r.key('E');
         expect(r.where()).toBe('A 2,2');
     });
+    it('steps the ROM does not read: it presses again, and after five it says what to press', async () => {
+        for (const lost of [2, 9]) {
+            const r = await playing();
+            const { drive } = r.nes().session, press = drive.press.bind(drive);
+            let n = 0;
+            drive.press = (input, done) => { if (n++ < lost) setTimeout(() => done({ how: 'lost' }), 20); else press(input, done); };
+            await r.run(6000);
+            if (lost === 2) expect([r.gs.getCurrentRegion(), /Replay/.test(r.p.message)]).toEqual(['B', false]);
+            else expect([n, r.p.message.split('): ')[1], r.hand()]).toEqual([5, SILENT, 'manual']);
+            r.close();
+            _testOnly_clearAll();
+        }
+    });
+    it('a step the ROM reads after it was called lost: it is not pressed again', async () => {
+        const r = await playing();
+        const { drive } = r.nes().session, press = drive.press.bind(drive), pressed = [];
+        drive.press = (input, done) => { pressed.push(input); press(input, (a) => done(pressed.length === 1 ? { ...a, how: 'lost' } : a)); };
+        const { x } = r.session().place();
+        await r.run(6000);
+        expect([r.gs.getCurrentRegion(), /Replay/.test(r.p.message), pressed.length]).toEqual(['B', false, 8 - x]);
+    });
     it('a console that never came up: it says what to press', async () => {
         const r = await recorded(plain, ROOM, 'E E E E E E E');
         r.buildFails = true;
         await r.again('nes', 3000);
-        expect(r.p.message).toBe(`Replay stopped at action 0 (move E): ${NO_CONSOLE}`);
-        expect(r.hand()).toBe('manual');
+        expect(r.said()).toEqual([...Array(2).fill(`Replay stopped at action 0 (move E): ${NO_CONSOLE}`), true]);
+        expect([r.hand(), r.nes().isWalked()]).toEqual(['manual', false]);
+        await r.nes().buildRom(); // fails again
+        expect([r.nes().message, r.errors.length]).toEqual(['Build failed: no engine', 2]);
+        r.buildFails = false;
+        await r.nes().buildRom();
+        await r.run(600);
+        expect(r.where()).toBe('A 1,2');
+        for (let i = 0; i < 7; i++) await r.key('E');
+        await r.run(600);
+        expect(r.gs.getCurrentRegion()).toBe('B');
+    });
+    it('begun while Build ROM is at work: it waits for the ROM', async () => {
+        const r = await recorded(plain, ROOM, 'E E E E E E E', { made: 'nes' });
+        const { NesMazeView } = await import('./nesMazeView.js');
+        const build = NesMazeView.prototype._buildLoaded.getMockImplementation();
+        let go;
+        NesMazeView.prototype._buildLoaded.mockImplementation(async function late() { await new Promise((ok) => { go = ok; }); return build.call(this); });
+        r.nes().buildRom();
+        await r.again('nes', 2000);
+        expect([r.nes().building, r.p._replayDriver !== null, r.p.message.startsWith('Replay')]).toEqual([true, true, false]);
+        go();
+        await r.run(6000);
+        expect([r.gs.getCurrentRegion(), r.p.message.startsWith('Replay')]).toEqual(['B', false]);
     });
     it('a wall in its way: the JS view\'s sentence, in both places', async () => {
         const said = [];
@@ -322,21 +398,29 @@ describe('Runtime changed while it plays', () => {
     });
 });
 
-it('a visit begun by a recording and finished by the player: the list has both parts, as in the JS view', async () => {
+it.each([
+    ['a plain one', [], 'A 4,2', 'N S E E E E', 'ENSE', 9],
+    ['one with a refused exit', ['E E E E E E', 'E', 'N S E'], 'A 7,1', 'S N S E', 'EENSNSE', 12],
+])('a visit begun by a recording and finished by the player: the list has both parts, as in the JS view: %s', async (_what, [before, refused, after], at, keys, letters, steps) => {
     const out = [];
     for (const view of ['js', 'nes']) {
-        const r = await recorded(plain, ROOM, 'E E E E E E E');
+        const r = await recorded(plain, ROOM, before ?? 'E E E E E E E');
+        if (refused) {
+            r.refuse = (d) => d.targetRegion === 'B';
+            await r.key(refused);
+            r.refuse = null;
+            for (const k of after.split(' ')) await r.key(k);
+            await r.run(800);
+        }
         const { recordedAt } = r.saved('A');
         r.ls.setBlockMode('A', 1, 'record');
         await r.again(view, 1500);
         r.p._replayBestPath(recordedAt);
-        await r.until('A 4,2');
+        await r.until(at);
         r.p._playerStopsReplay();
         await r.run(400);
         r.p._clearPendingEntries(); // the rest of a recording picked in the panel stays there, before what the player presses
-        await r.key('N');
-        await r.key('S');
-        for (let i = 0; i < 6 && r.gs.getCurrentRegion() === 'A'; i++) await r.key('E');
+        for (const k of keys.split(' ')) await r.key(k);
         await r.run(800);
         const rec = r.saved('A');
         expect(rec.recordedAt).not.toBe(recordedAt);
@@ -345,5 +429,5 @@ it('a visit begun by a recording and finished by the player: the list has both p
         _testOnly_clearAll();
     }
     expect(out[1]).toEqual(out[0]);
-    expect(out[0]).toEqual(['ENSE', 9]);
+    expect(out[0]).toEqual([letters, steps]);
 });
