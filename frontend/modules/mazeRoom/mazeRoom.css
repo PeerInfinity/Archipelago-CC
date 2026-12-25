@@ -676,6 +676,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+    /* every recording is kept: about four rows, then it scrolls */
+    max-height: 110px;
+    overflow-y: auto;
 }
 
 .maze-room-queue-replay-button {

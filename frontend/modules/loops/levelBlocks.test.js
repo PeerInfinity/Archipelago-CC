@@ -108,7 +108,7 @@ describe('subregions: one block per display region, a price and a level per part
     vi.spyOn(substrateRegistry, 'get').mockImplementation(() => ({ loopSupport: { queueActions: ['regionMove', 'act'], samePlace: (a, b) => { asked.push([a, b]); return b !== 'far'; } } }));
     expect(['near', 'far', 'room', 'Menu'].map((r) => ls.actsFromLoopStart('act', r))).toEqual([true, false, false, false]);
     expect(asked).toEqual([['start', 'near'], ['start', 'far']]);
-    for (const kind of ['move', 'location', 'exit', 'explore', 'manual', 'customQueue']) expect(ls.actsFromLoopStart(kind, 'near'), kind).toBe(false);
+    for (const kind of ['move', 'location', 'exit', 'explore', 'manual']) expect(ls.actsFromLoopStart(kind, 'near'), kind).toBe(false);
     ls._resolveLoopStartRegion = () => 'room'; // a mixed world that starts in a maze room
     expect(ls.actsFromLoopStart('act', 'near')).toBe(false);
     vi.restoreAllMocks();

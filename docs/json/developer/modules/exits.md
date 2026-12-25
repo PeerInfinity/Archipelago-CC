@@ -12,7 +12,7 @@
 
 #### Responsibilities
 
-- **Render All Exits:** Fetches the complete list of exits from the `StateManager`'s static data and displays each one as an interactive card in a configurable grid.
+- **Render All Exits:** Reads the complete list of exits (`getExitList()`: room by room, in the world's order) and displays each one as an interactive card in a configurable grid. Rooms may share an exit name; each such exit has its own card. (`staticData.exits` is a Map keyed by name and holds only the last of them.)
 - **Display Exit Information:** For each exit, it clearly shows the source region, the exit's name, and the destination region (both as clickable links). Shows player number if present.
 - **Show Accessibility Status:** Uses color-coding to show whether an exit is traversable (green), non-traversable due to rules or region inaccessibility (red), or in an unknown state (gray). Displays a human-readable status text: "Traversable", "Rule Fails", "To Locked Region", "From Locked Region, Rule OK", or "Fully Locked".
 - **Visualize Rules:** For each exit, it renders a detailed logic tree for its `access_rule`, showing exactly which conditions (items, helpers, etc.) are met or unmet based on the player's current inventory.
@@ -32,9 +32,9 @@
 
 #### Events Subscribed To
 
-- `stateManager:ready`: Triggers initial full display update and validates originalExitOrder.
+- `stateManager:ready`: Triggers initial full display update.
 - `stateManager:snapshotUpdated`: Debounced (50ms) display update on every state change.
-- `stateManager:rulesLoaded`: Fetches new originalExitOrder; triggers full display update.
+- `stateManager:rulesLoaded`: Triggers full display update.
 - `loop:stateChanged`: Debounced display update when loop state changes.
 - `loop:actionCompleted`: Debounced display update when loop action completes.
 - `discovery:changed`: Debounced display update when discovery state changes.
@@ -48,7 +48,7 @@ This module does not register any public functions.
 
 #### Dependencies & Interactions
 
-- **StateManager**: Gets the static list of all exits from `staticDataCache` and uses `createSnapshotInterface` to evaluate the `access_rule` for every exit during each render cycle.
+- **StateManager**: Gets the list of all exits (`getExitList()`) and uses `createSnapshotInterface` to evaluate the `access_rule` for every exit during each render cycle.
 - **CommonUI**: Makes extensive use of `commonUI.renderLogicTree` to display the accessibility rules and `commonUI.createRegionLink` to create clickable links for the source and destination regions.
 - **Discovery State**: Queries `discoveryStateSingleton` to determine exit and region discovery status for filtering and placeholder display.
 - **Event Dispatcher**: Exit clicks are dispatched with 'bottom' priority, allowing the Loops module or Regions module to intercept and handle the action through the dispatcher's priority chain (no direct `loopStateSingleton` dependency).

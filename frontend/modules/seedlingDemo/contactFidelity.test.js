@@ -490,6 +490,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             blockStopsOnSandTrap: false,
             // ⛓ fidelity PODTRAP: a pod closes on the player, holds and hurts them — OFF (no flip licence).
             podHoldsPlayer: false,
+            // ⛓ fidelity BLOCKENEMIES D1: ships OFF (⚖ the maintainer 2026-12-25: built switched off).
+            blockStopsOnOtherEnemies: false,
             // ⛓ fidelity BURNLEAVE: a tree left while it burns is whole again — OFF (no flip licence).
             treeLeftMidBurn: false });
     });

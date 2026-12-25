@@ -486,7 +486,6 @@ export const substrateRegistryEntry = Object.freeze({
     //
     //   queueActions — regionMove only. The fine script lives in the saved
     //     recording (jta's shape), not in the block interior.
-    //   customQueues — false: no queue-authoring panel for omsi.
     //   requiresLoopMode — the M4 loop-game contract flag, which the ruling
     //     explicitly generalizes to omsi: the fork's "budget out → restart
     //     the loop" economy IS the loop-mode reset once its zones are host
@@ -506,7 +505,6 @@ export const substrateRegistryEntry = Object.freeze({
     loopSupport: Object.freeze({
         queueActions: Object.freeze(['regionMove']),
         manual: true,
-        customQueues: false,
         record: true,
         playback: true,
         requiresLoopMode: true,

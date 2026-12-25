@@ -62,7 +62,7 @@ function setUp(rules, { mutate = () => {}, loopMode = false } = {}) {
         gameState: { getState: () => gs, getPath: () => gs.getPath(), getCurrentRegion: () => gs.getCurrentRegion(), clearPath: () => gs.clearPath() } });
     substrateRegistry.clear();
     substrateRegistry.register({ id: 'maze', label: 'Maze', panelComponentType: 'mazeRoomPanel', loadRegionEvent: 'maze:loadRegion',
-        captureShape: 'fine', loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true, customQueues: false } });
+        captureShape: 'fine', loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true } });
     centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (warehouse.has(r) ? { substrate: 'maze', manaEnabled: loopMode } : null));
     MazeRoomUI.moduleApis = { dispatcher };
     panel = new MazeRoomUI(null, {});

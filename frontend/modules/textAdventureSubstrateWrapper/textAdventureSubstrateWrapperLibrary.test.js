@@ -55,7 +55,7 @@ describe('textAdventureSubstrateWrapperLibrary substrateRegistryEntry', () => {
 
     it('declares the loop support the deprecated entry LACKS', () => {
         // The whole point of the migration. The deprecated entry declares only
-        // queueActions/manual/customQueues; these three are what a config that
+        // queueActions/manual; these three are what a config that
         // still enables it silently gives up.
         expect(substrateRegistryEntry.loopSupport.record).toBe(true);
         expect(substrateRegistryEntry.loopSupport.playback).toBe(true);
@@ -66,9 +66,6 @@ describe('textAdventureSubstrateWrapperLibrary substrateRegistryEntry', () => {
         expect([...substrateRegistryEntry.loopSupport.queueActions])
             .toEqual(['regionMove', 'locationCheck', 'explore']);
         expect(substrateRegistryEntry.loopSupport.manual).toBe(true);
-        // customQueues stays NO by decision (2026-06-12): the dropdown would
-        // duplicate what the loops queue already expresses.
-        expect(substrateRegistryEntry.loopSupport.customQueues).toBe(false);
     });
 
     it('supplies NO recorder — it is the reference coarse-only substrate', () => {

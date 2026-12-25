@@ -49,7 +49,7 @@ describe('flash_seedling substrate entry', () => {
         // The Seedling truth: the walkTo solver on the factory's manual-play base,
         // over exits AND locations (⚖ user 2026-10-11: a queued check is a solver walk).
         expect(substrateRegistryEntry.loopSupport).toMatchObject({
-            executeVia: 'solver', manual: true, customQueues: false,
+            executeVia: 'solver', manual: true,
         });
         expect([...substrateRegistryEntry.loopSupport.queueActions]).toEqual(['regionMove', 'locationCheck']);
         // No Record/Playback/Instant claim.

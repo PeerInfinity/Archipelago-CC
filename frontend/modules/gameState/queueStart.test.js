@@ -19,7 +19,6 @@ const ADDS = {
     'an act': (gs, r) => gs.addCustomAction('act', { nodeId: 'x', regionName: r }),
     'a move': (gs, r) => gs.updatePath('Far', 'gate', r),
     'a manual entry': (gs, r) => gs.addManualAction(r),
-    'a saved queue': (gs, r) => gs.addCustomQueueAction(r, { recordedAt: 1 }),
 };
 
 function world({ loop = true, here = 'Room', start = null } = {}) {

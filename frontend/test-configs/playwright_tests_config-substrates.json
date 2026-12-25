@@ -897,7 +897,7 @@
             "id": "maze-cross-gate-loops-replay",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "tile-cross-gate-name: a visit that crosses between two regions of one level is recorded in loop mode and the level's one block played back (Playback, Instant, a custom-queue entry): the whole walk is one recording, and the block finishes (level-blocks1). JS view only. Rides `fast`."
+            "_comment": "tile-cross-gate-name: a visit that crosses between two regions of one level is recorded in loop mode and the level's one block played back (Playback, Instant): the whole walk is one recording, and the block finishes (level-blocks1). JS view only. Rides `fast`."
         },
         {
             "id": "maze-level-is-one-block",
@@ -1011,7 +1011,7 @@
             "id": "maze-playback-record-next-time",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "recordings-exit-step1: the same world, Loop mode on: the same stop: the button \"Record next time\" goes and comes back with the NES view; pressed, this visit is not saved and the next one is. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
+            "_comment": "recordings-exit-step1: the same world, Loop mode on: the same stop: the button \"Record next time\" stays while the view goes to NES and back; pressed, this visit is not saved and the next one is. Loads its own rules, sets its own settings, removes what it saved. Rides `fast`."
         },
         {
             "id": "maze-hazards-start-on-arrival",
@@ -1228,6 +1228,30 @@
             "enabled": true,
             "category": "NES Maze Loop mode",
             "_comment": "nes-maze-rom S24: Save state, Pause and Reset are pressed with the focus on them and keep it: every key goes to the focused element and makes a paid step, onto a check too, and a Bot block's walk through a level leaves the focus where it is. Rides `incremental`."
+        },
+        {
+            "id": "maze-saved-queues",
+            "enabled": true,
+            "category": "Loops saved queues",
+            "_comment": "queue-select1: three recordings of one room, one by an exit the plan did not expect: all are kept; the list filters by exit, Use changes the plan, the delete button asks. Real keys and clicks. Rides `incremental`."
+        },
+        {
+            "id": "nes-maze-recording-by-keys",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): a small level made in memory is recorded in the NES view by key presses and plays in the next loop, for the same mana in the same rooms. Rides `incremental`."
+        },
+        {
+            "id": "nes-maze-recording-runtime-change",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): Runtime set to JS while a recording plays: the NES view plays it to its end, over the line of the level too; the next room is in the JS view. Rides `incremental`."
+        },
+        {
+            "id": "nes-maze-recording-instant-key",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): a recording of some hundred steps on Instant runs in pieces: a key gets through, stops it, and is the next step. Rides `incremental`."
         },
         {
             "id": "maze-queue-skip-by-hand",
@@ -1746,6 +1770,12 @@
             "_comment": "lab-hand-rule-landing (⚖ the maintainer 2026-12-22, 70d9b1cb). The hosted maze lab on the row's own library database (asserted absent). Two pasted rooms, a corridor and a 2x3 one with two edge exits; by the lab's own clicks in the second: a trap that pulls you in with one tile taken out, a hand rule set to always open, Full check: Verified, saved. CONNECT room 0 to it: the list says Looser than the room from a fresh check, and REPORT carries hand_rule_looser. DISCONNECT: Verified again, the saved result. At base the list still said Verified after CONNECT. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
+            "id": "maze-lab-hand-rule-not-after-edit",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-close-once (⚖ the maintainer 2026-12-25). The hosted maze lab on the row's own library database (asserted absent). A Lab set's room with an always-armed arrow trap, the Hand rule tool armed; the same room from an Edit button: no tool, a click on the trap makes no hand rule, also after CLOSE and opening it again on the page; the Lab set loaded again: the tool is back and works. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
             "id": "maze-lab-gate-in-the-way",
             "enabled": true,
             "category": "Lab sets: maze",
@@ -1804,6 +1834,12 @@
             "enabled": true,
             "category": "Lab sets: maze",
             "_comment": "lab-erased-stays-erased (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). A block and a one-sided lock are placed, CLOSE; the only block is erased and a wall put in its place, CLOSE; the only lock is erased and the wall taken away, CLOSE. After each the room played is as it was left. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "maze-lab-two-blocks-close",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-close-once (⚖ the maintainer 2026-12-25). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). Two blocks are placed, CLOSE; one is erased and a wall put in its place, CLOSE. After each the room played is as it was left and the panel's rules are those of a new search. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-pull-tool",
@@ -3689,6 +3725,12 @@
             "enabled": true,
             "category": "Playback Bot",
             "_comment": "loop-mode-bot S1: the Playback Bot plays a PLAIN rules.json directly (Adventure, loop mode off, no substrate, no controller): its own checks and moves, counted only when they land. Done = every sphere-log location checked. Fast batch."
+        },
+        {
+            "id": "exits-panel-shared-names",
+            "enabled": true,
+            "category": "Exit Panel",
+            "_comment": "EXITS-EVERY-EXIT: a card for every exit in a world whose rooms share exit names (procgen_maze seed 3), and a real click on one of them. Fast batch."
         },
         {
             "id": "panel-clicks-send-bot-adventure",

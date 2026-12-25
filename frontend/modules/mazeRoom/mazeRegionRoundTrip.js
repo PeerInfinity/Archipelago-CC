@@ -69,7 +69,7 @@ import { stampLibraryIdentity } from '../procgenPipeline/regionLibraryValidator.
 import { captureTileGridLibraryEntry, interiorExitCount } from './mazeLibraryEntry.js';
 import { LAB_CAPTURE_DEPS, namesOnlyExtraction } from './mazeLabCapture.js';
 import { COPY_PRESS, NATIVE_MARKER, viewOnlyKindOf } from './mazeDerivedCopy.js';
-import { extractPathsAndObstacles } from './mazeRoomEngine.js';
+import { keptExtraction } from './mazeKeptSearch.js';
 import { reseatThings } from './mazeThings.js';
 import { heldToPlay } from './mazePlayStart.js';
 import { looserRulesOf } from './mazeRoomPromises.js';
@@ -273,7 +273,7 @@ function savePayload(saved, { regionId, payload, captureDeps, native }) {
 function save(saved, ctx) {
     const { regionId } = ctx;
     const { payload: next, world } = savePayload(saved, ctx);
-    const extracted = heldToPlay(world, extractPathsAndObstacles(world, { regionId }));
+    const extracted = heldToPlay(world, keptExtraction(world, { regionId }));
     const compiled = compileRegion(extracted, { obstacleLib: obstacleLibOf(next) });
     /**
      * ⛓⛓⛓ **THE PAYLOAD NAMES ITS OWN AP LOCATIONS, AND THAT IS WHAT MAKES A

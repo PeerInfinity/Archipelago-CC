@@ -119,7 +119,7 @@ beforeEach(() => {
     loops.setDependencies({ eventBus: bus, stateManager: makeStubStateManager(), dispatcher,
         gameState: { getState: () => gs, getPath: () => gs.getPath(), getCurrentRegion: () => gs.getCurrentRegion(), clearPath: () => gs.clearPath() } });
     substrateRegistry.register({ id: 'maze', label: 'Maze', panelComponentType: 'mazeRoomPanel', loadRegionEvent: 'maze:loadRegion',
-        captureShape: 'fine', loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true, customQueues: false } });
+        captureShape: 'fine', loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true } });
     centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (worlds[r] ? { substrate: 'maze', manaEnabled: true } : null));
     centralRegistry.registerPublicFunction('loops', 'gateSubstrateAction', (q) => loops.evaluateActionGate(q).allowed);
     centralRegistry.registerPublicFunction('loops', 'livePlayRegion', () => loops.livePlayRegion());

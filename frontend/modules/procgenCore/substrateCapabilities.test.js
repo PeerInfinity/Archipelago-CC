@@ -498,7 +498,7 @@ describe('the feature wording and the uncovered fields', () => {
         for (const f of read) expect(un, f).not.toContain(f);
         /* non-vacuity: the universe is wider than the vocabulary today */
         expect(un.length).toBeGreaterThan(0);
-        expect(un).toContain('loopSupport.customQueues');
+        expect(un).toContain('loopSupport.endsBlock');
     });
 });
 

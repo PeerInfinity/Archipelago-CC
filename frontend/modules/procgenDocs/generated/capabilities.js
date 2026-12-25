@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 144,
+        "fields": 143,
         "fieldsRead": 42,
-        "fieldsUnread": 99,
+        "fieldsUnread": 98,
         "statements": 32,
         "substrates": 11
     },
@@ -6336,9 +6336,7 @@ export const CAPABILITIES = frz({
         "loopBot",
         "loopSupport.actionGate",
         "loopSupport.authoredCosts",
-        "loopSupport.cannotRecordWhy",
         "loopSupport.clockLine",
-        "loopSupport.customQueues",
         "loopSupport.endsBlock",
         "loopSupport.oneBlockPerDisplayRegion",
         "loopSupport.oneBlockPerSharedWorld",
@@ -6370,6 +6368,7 @@ export const CAPABILITIES = frz({
         "restartWarp",
         "roomSettingsIn",
         "rulesJsonBlocks",
+        "savedQueue",
         "serializeWorld",
         "settlePlayClock",
         "sidecarFields",

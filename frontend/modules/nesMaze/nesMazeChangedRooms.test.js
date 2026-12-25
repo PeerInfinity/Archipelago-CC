@@ -531,7 +531,7 @@ describe('Loop mode in a changed room', () => {
             expect(lab.close().changed).toBe(true);
             await R.p._nesView.buildRom();
             await R.run(400);
-            expect([R.p._nesView, R.p._nesNotice, R.p.getPlaybackController().canRecord()]).toEqual([null, notice(`: room ${changed} uses obstacle:event_local`), true]);
+            expect([R.p._nesView, R.p._nesNotice]).toEqual([null, notice(`: room ${changed} uses obstacle:event_local`)]);
             R.view = 'js';
             const back = R.where();
             await keys(R, onJs);

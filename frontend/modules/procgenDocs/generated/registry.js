@@ -60,7 +60,7 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js"
         },
         {
-            "fields": 49,
+            "fields": 50,
             "id": "maze",
             "label": "Maze",
             "registeredBy": "frontend/modules/mazeRoom/mazeRoomLibrary.js"
@@ -123,7 +123,8 @@ export const REGISTRY = frz({
         },
         {
             "rows": [
-                "describeAction"
+                "describeAction",
+                "savedQueue"
             ],
             "title": "Action labelling"
         },
@@ -151,9 +152,7 @@ export const REGISTRY = frz({
                 "loopSupport.actionGate",
                 "loopSupport.authoredCosts",
                 "loopSupport.botActsAtOnce",
-                "loopSupport.cannotRecordWhy",
                 "loopSupport.clockLine",
-                "loopSupport.customQueues",
                 "loopSupport.endsBlock",
                 "loopSupport.executeVia",
                 "loopSupport.instant",
@@ -7176,10 +7175,9 @@ export const REGISTRY = frz({
                 {
                     "id": "bounce",
                     "present": true,
-                    "short": "8 keys",
+                    "short": "7 keys",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7192,10 +7190,9 @@ export const REGISTRY = frz({
                 {
                     "id": "cloudberry",
                     "present": true,
-                    "short": "9 keys",
+                    "short": "8 keys",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7209,10 +7206,9 @@ export const REGISTRY = frz({
                 {
                     "id": "flash_seedling",
                     "present": true,
-                    "short": "5 keys",
+                    "short": "{executeVia, manual, playClock, queueActions}",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "manual",
                         "playClock",
@@ -7222,10 +7218,9 @@ export const REGISTRY = frz({
                 {
                     "id": "flash_seedling_gen",
                     "present": true,
-                    "short": "5 keys",
+                    "short": "{executeVia, manual, playClock, queueActions}",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "manual",
                         "playClock",
@@ -7235,10 +7230,9 @@ export const REGISTRY = frz({
                 {
                     "id": "jta",
                     "present": true,
-                    "short": "9 keys",
+                    "short": "8 keys",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7252,11 +7246,9 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "9 keys",
+                    "short": "7 keys",
                     "type": "object",
                     "value": [
-                        "cannotRecordWhy",
-                        "customQueues",
                         "instant",
                         "manual",
                         "oneBlockPerSharedWorld",
@@ -7269,11 +7261,10 @@ export const REGISTRY = frz({
                 {
                     "id": "mystery",
                     "present": true,
-                    "short": "8 keys",
+                    "short": "7 keys",
                     "type": "object",
                     "value": [
                         "botActsAtOnce",
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7285,10 +7276,9 @@ export const REGISTRY = frz({
                 {
                     "id": "noiz2sa",
                     "present": true,
-                    "short": "9 keys",
+                    "short": "8 keys",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7302,10 +7292,9 @@ export const REGISTRY = frz({
                 {
                     "id": "omsi",
                     "present": true,
-                    "short": "9 keys",
+                    "short": "8 keys",
                     "type": "object",
                     "value": [
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7319,11 +7308,10 @@ export const REGISTRY = frz({
                 {
                     "id": "text_adventure",
                     "present": true,
-                    "short": "8 keys",
+                    "short": "7 keys",
                     "type": "object",
                     "value": [
                         "botActsAtOnce",
-                        "customQueues",
                         "executeVia",
                         "instant",
                         "manual",
@@ -7601,93 +7589,6 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
-                "maze"
-            ],
-            "cells": [
-                {
-                    "id": "action_nodes",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "bounce",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "cloudberry",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "flash_seedling",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "flash_seedling_gen",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "jta",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "maze",
-                    "present": true,
-                    "short": "the NES view can't record yet",
-                    "type": "string",
-                    "value": "the NES view can't record yet"
-                },
-                {
-                    "id": "mystery",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "noiz2sa",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "text_adventure",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                }
-            ],
-            "documentedHow": "table",
-            "group": "Loop mode",
-            "name": "loopSupport.cannotRecordWhy"
-        },
-        {
-            "carriedBy": [
                 "action_nodes"
             ],
             "cells": [
@@ -7772,102 +7673,6 @@ export const REGISTRY = frz({
             "documentedHow": "table",
             "group": "Loop mode",
             "name": "loopSupport.clockLine"
-        },
-        {
-            "carriedBy": [
-                "bounce",
-                "cloudberry",
-                "flash_seedling",
-                "flash_seedling_gen",
-                "jta",
-                "maze",
-                "mystery",
-                "noiz2sa",
-                "omsi",
-                "text_adventure"
-            ],
-            "cells": [
-                {
-                    "id": "action_nodes",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
-                },
-                {
-                    "id": "bounce",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "cloudberry",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "flash_seedling",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "flash_seedling_gen",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "jta",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "maze",
-                    "present": true,
-                    "short": "yes",
-                    "type": "boolean",
-                    "value": true
-                },
-                {
-                    "id": "mystery",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "noiz2sa",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "omsi",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                },
-                {
-                    "id": "text_adventure",
-                    "present": true,
-                    "short": "no",
-                    "type": "boolean",
-                    "value": false
-                }
-            ],
-            "documentedHow": "table",
-            "group": "Loop mode",
-            "name": "loopSupport.customQueues"
         },
         {
             "carriedBy": [
@@ -11910,6 +11715,95 @@ export const REGISTRY = frz({
             "documentedHow": "table",
             "group": "Build-time — content sources (zone-based substrates)",
             "name": "rulesJsonBlocks"
+        },
+        {
+            "carriedBy": [
+                "maze"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "{draw}",
+                    "type": "object",
+                    "value": [
+                        "draw"
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Action labelling",
+            "name": "savedQueue"
         },
         {
             "carriedBy": [

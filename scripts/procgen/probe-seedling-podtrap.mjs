@@ -12,6 +12,8 @@
  *   python3 scripts/serve-nocache.py 8140
  *   node scripts/procgen/probe-seedling-podtrap.mjs --host=http://localhost:8140 --wait-for-box=3600 --only=trap-below --record
  *
+ *   --table=<t>     `podtrap` (default), or `blockenemies`: a pushed block against other enemies
+ *                   (`fidelityBlockEnemies.js`, `fixtures/blockenemies-witness/`, some shapes on a staged room)
  *   --host=<url>    the dev server (default http://localhost:8000)
  *   --only=<name>[,…]   the shapes to play (default: all)
  *   --out=<dir>     write each recording there (default: print only)
@@ -41,24 +43,33 @@ if (isEntryPoint(import.meta.url)) await main();
 
 async function main() {
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
-    const OUT = flag('record') ? join(MODULE, 'fixtures', 'podtrap-witness') : arg('out', '');
     const M = (p) => import(join(MODULE, p));
     const { gameVisibleTape } = await M('tapeFormat.js');
     const { planLevelSetChunks } = await M('levelSetValidator.js');
     const { l25Sets } = await M('fidelityL25ApItem.js');
+    const TABLE = arg('table', 'podtrap');
     const { PODTRAP_PAGE, PODTRAP_SHAPES, podTrapShape } = await M('fidelityPodTrap.js');
+    const E = await M('fidelityBlockEnemies.js');
+    const table = {
+        podtrap: { shapes: PODTRAP_SHAPES, shapeOf: podTrapShape, dir: 'podtrap-witness', setOf: (vanilla) => vanilla,
+            classes: ['PushableBlock', 'SandTrap', 'FinalBoss'], collidable: false },
+        blockenemies: { shapes: E.BLOCKENEMIES_SHAPES, shapeOf: E.blockEnemiesShape, dir: E.BLOCKENEMIES_WITNESS_DIR,
+            setOf: E.blockEnemiesSet, classes: [...E.BLOCKENEMIES_CLASSES], collidable: true },
+    }[TABLE];
+    if (!table) throw new Error(`--table=${TABLE}: podtrap or blockenemies`);
+    const OUT = flag('record') ? join(MODULE, 'fixtures', table.dir) : arg('out', '');
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PODTRAP_PAGE, 'game.html'))) {
         console.log(`SKIP: no wasm artifact ${PODTRAP_PAGE}`);
         process.exit(0);
     }
-    const shapes = arg('only', '') ? arg('only', '').split(',').map(podTrapShape) : PODTRAP_SHAPES;
-    const set = l25Sets(REPO).vanilla;
+    const shapes = arg('only', '') ? arg('only', '').split(',').map(table.shapeOf) : table.shapes;
+    const vanilla = l25Sets(REPO).vanilla;
     if (OUT) mkdirSync(OUT, { recursive: true });
 
     takeBoxLockOrExit({ name: 'probe-seedling-podtrap.mjs', kind: 'browser' });
     const browser = await chromium.launch({ args: HEADLESS_LOGIC_ONLY_ARGS });
     const T = { timeout: 180000 };
-    const play = async (tape) => {
+    const play = async (tape, set) => {
         const page = await browser.newPage();
         const errors = [];
         // The logic-only channel loses the GPU device on purpose; that one rejection is the page saying so.
@@ -78,7 +89,7 @@ async function main() {
             const loaded = await call('botLoadTape', JSON.stringify(gameVisibleTape(tape)));
             if (loaded !== 'ok') throw new Error(`botLoadTape: ${loaded}`);
             // One reading per animation frame, inside the page: at most one tick per frame. A gap is reported, never filled.
-            await page.evaluate((classes) => {
+            await page.evaluate(({ classes, collidable }) => {
                 const g = window.__swfBridge.game;
                 const rows = window.__podTrapRows = [];
                 const name = (r) => r.cls.split(/[:.]/).pop();
@@ -90,13 +101,13 @@ async function main() {
                         const s = JSON.parse(g.botStatus());
                         rows.push({ t: m.tick, hits: s.hits, timer: s.hits_timer,
                             bodies: m.mobiles.filter((r) => classes.includes(name(r))).map((r) => ({ cls: name(r), x: r.x, y: r.y,
-                                vx: r.vx, vy: r.vy, anim: r.anim, ...(r.enemy === null ? {} : { hits: r.enemy.hits }) })),
+                                vx: r.vx, vy: r.vy, anim: r.anim, ...(collidable ? { collidable: r.collidable } : {}), ...(r.enemy === null ? {} : { hits: r.enemy.hits }) })),
                             pods: m.pods.map((p) => ({ x: p.x, y: p.y, anim: p.anim, frame: p.frame })) });
                     }
                     requestAnimationFrame(read);
                 };
                 requestAnimationFrame(read);
-            }, ['PushableBlock', 'SandTrap', 'FinalBoss']);
+            }, { classes: table.classes, collidable: table.collidable });
             if (await call('botStart') !== 'ok') throw new Error('botStart');
             await page.waitForFunction(() => { const s = JSON.parse(window.__swfBridge.game.botStatus()); return s.finished === true || !!s.error; },
                 null, { timeout: 600000, polling: 250 });
@@ -114,8 +125,9 @@ async function main() {
     try {
         for (const s of shapes) {
             const tape = s.tape();
+            const set = table.setOf(vanilla, s);
             const runs = [];
-            for (let i = 0; i < RUNS; i += 1) runs.push(await play(tape));
+            for (let i = 0; i < RUNS; i += 1) runs.push(await play(tape, set));
             const [a, b] = runs;
             const byT = new Map(a.samples.map((r) => [r.t, JSON.stringify(r)]));
             const bad = b.samples.filter((r) => byT.has(r.t) && byT.get(r.t) !== JSON.stringify(r)).map((r) => r.t);
@@ -128,7 +140,7 @@ async function main() {
                 + `${same ? 'the runs agree' : `⛔ THE RUNS DIFFER (samples ${bad.slice(0, 3).join(' ')})`}${whole ? '' : ' ⛔ INCOMPLETE'}`);
             if (OUT && (!flag('record') || (same && whole))) {
                 writeFileSync(join(OUT, `${s.name}.json`), `${JSON.stringify({ shape: s.name, page: PODTRAP_PAGE, set_id: a.mounted,
-                    recordedBy: 'scripts/procgen/probe-seedling-podtrap.mjs --record', runs: RUNS, runsAgree: same,
+                    recordedBy: 'scripts/procgen/probe-seedling-podtrap.mjs' + `${TABLE === 'podtrap' ? '' : ` --table=${TABLE}`} --record`, runs: RUNS, runsAgree: same,
                     hits: a.hits, tape, stream: a.stream, samples })}\n`);
             }
         }

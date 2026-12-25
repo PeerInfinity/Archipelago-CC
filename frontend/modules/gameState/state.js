@@ -634,17 +634,21 @@ export class GameState {
         return this.path.findLast((e) => e.type === 'regionMove') ?? null;
     }
 
-    /** The index of the move into the `n`th visit of a region; -1 without one. By its number: a move before it may be gone. */
+    /**
+     * The index of the move into the `n`th visit of a region; -1 without one. By its number: a move before it may be gone.
+     * The last one: `changeMoveAt` may lead an earlier move into the same visit, whose entries follow the later one.
+     */
     _moveInto(regionName, n) {
         const moves = this.path.filter((e) => e.type === 'regionMove' && e.destinationRegion === regionName);
-        return this.path.indexOf(moves.find((e) => e.instanceNumber === n) ?? (moves.some((e) => e.instanceNumber) ? null : moves[n - 1]));
+        return this.path.indexOf(moves.findLast((e) => e.instanceNumber === n) ?? (moves.some((e) => e.instanceNumber) ? null : moves[n - 1]));
     }
 
     /** Where an entry of the `n`th visit of a region goes: after the entries that follow the way in; -1 without the visit. */
     _insertionPoint(regionName, n) {
+        // The move into it was taken out: from its first entry on (`removeMoveAt`), though an earlier one may lead there too.
+        const kept = this.path.findIndex((e) => e.enteredVia && e.sourceRegion === regionName && (e.sourceInstance ?? e.instanceNumber) === n);
         const move = this._moveInto(regionName, n);
-        // The move into it was taken out: from its first entry on (`removeMoveAt`).
-        let at = move >= 0 ? move + 1 : this.path.findIndex((e) => e.enteredVia && e.sourceRegion === regionName && (e.sourceInstance ?? e.instanceNumber) === n);
+        let at = Math.max(kept, move >= 0 ? move + 1 : -1);
         if (at < 0) return -1;
         while (at < this.path.length && this.path[at].type !== 'regionMove') at += 1;
         return at;
@@ -675,11 +679,50 @@ export class GameState {
         const move = this.path[pathIndex];
         if (move?.type !== 'regionMove') return false;
         this.path.splice(pathIndex, 1);
-        this._keepEntrance(pathIndex, {
-            enteredVia: { sourceRegion: move.sourceRegion, exitUsed: move.exitUsed ?? null }, sourceInstance: move.instanceNumber,
-        }, (e) => (e.type === 'regionMove' ? e.sourceRegion === move.destinationRegion && e.sourceInstance === undefined : e.instanceNumber === move.instanceNumber));
+        this._keepWayIn(pathIndex, move);
         this.emitPathUpdated();
         return true;
+    }
+
+    /** The entry at `index` is the first of the visit `move` led to, if it has one: it keeps how that visit was entered. */
+    _keepWayIn(index, move) {
+        this._keepEntrance(index, {
+            enteredVia: { sourceRegion: move.sourceRegion, exitUsed: move.exitUsed ?? null }, sourceInstance: move.instanceNumber,
+        }, (e) => (e.type === 'regionMove' ? e.sourceRegion === move.destinationRegion && e.sourceInstance === undefined : e.instanceNumber === move.instanceNumber));
+    }
+
+    /**
+     * Let one move go through another exit, and leave what comes after it, as `removeMoveAt` does. `to`:
+     * `{destinationRegion, exitUsed, sourceRegion?, into?}`; `into` = the number of the later visit that starts at that very
+     * door, so that the move leads there; without it the move begins a new visit.
+     * @returns {boolean} whether there was a move
+     */
+    changeMoveAt(pathIndex, to) {
+        const move = this.path[pathIndex];
+        if (move?.type !== 'regionMove') return false;
+        this._keepWayIn(pathIndex + 1, move);
+        this.path[pathIndex] = patchedEntry(move, {
+            sourceRegion: to.sourceRegion ?? move.sourceRegion, destinationRegion: to.destinationRegion, exitUsed: to.exitUsed ?? null,
+            instanceNumber: this._visitNumber(to),
+        });
+        this.emitPathUpdated();
+        return true;
+    }
+
+    /** Put a move in at `pathIndex`, out of the visit `sourceInstance` of `sourceRegion`. `to`: as in `changeMoveAt`. */
+    insertMoveAt(pathIndex, { sourceRegion, sourceInstance }, to) {
+        this.path.splice(pathIndex, 0, {
+            type: 'regionMove', sourceRegion, destinationRegion: to.destinationRegion, exitUsed: to.exitUsed ?? null,
+            instanceNumber: this._visitNumber(to), sourceInstance,
+        });
+        this.emitPathUpdated();
+    }
+
+    _visitNumber({ destinationRegion, into = null }) {
+        if (into !== null) return into;
+        const number = (this.regionInstanceCounts.get(destinationRegion) || 0) + 1;
+        this.regionInstanceCounts.set(destinationRegion, number);
+        return number;
     }
 
     _loopStart() {
@@ -964,39 +1007,7 @@ export class GameState {
     }
 
     /**
-     * Append a "customQueue" entry to the path. References a saved
-     * queue by recordedAt timestamp; the loops module looks it up in
-     * savedQueueStore at execution time and dispatches its actions
-     * through the substrate's replay controller. Same wrong-region
-     * detection as manual mode (the queue skips to a later entry that fits).
-     *
-     * @param {string} regionName - region the saved queue is scoped to
-     * @param {object} queueRef - { recordedAt: number } identifier
-     * @param {string} [queueName] - human label for display (e.g. "auto: A→B")
-     */
-    addCustomQueueAction(regionName, queueRef, queueName = null) {
-        const { sourceRegion, instanceNumber } = this._resolveRegionAndInstance(regionName);
-        if (!sourceRegion) {
-            console.warn('[GameState] Cannot add customQueue action: no source region');
-            return;
-        }
-        if (this.refuseQueueStart('customQueue', sourceRegion)) return false;
-        if (!queueRef || queueRef.recordedAt == null) {
-            console.warn('[GameState] Cannot add customQueue action: missing queueRef.recordedAt');
-            return;
-        }
-        this.path.push({
-            type: 'customQueue',
-            sourceRegion,
-            queueRef: { recordedAt: queueRef.recordedAt },
-            queueName: queueName ?? `queue#${queueRef.recordedAt}`,
-            instanceNumber,
-        });
-        this.emitPathUpdated();
-    }
-
-    /**
-     * Shared helper for manual / customQueue path entries (and an
+     * Shared helper for manual path entries (and an
      * empty-path locationCheck). Resolves
      * the source region (explicit param > where the queue ends) and the instance number using the same scheme
      * as addCustomAction.
@@ -1261,6 +1272,12 @@ export class GameState {
                     this.regionInstanceCounts.delete(entry.destinationRegion);
                 }
             }
+        }
+        // Two of them may have led to one visit (`changeMoveAt`): no number that is still in the path is given again.
+        for (const entry of this.path) {
+            if (entry.type !== 'regionMove') continue;
+            const count = this.regionInstanceCounts.get(entry.destinationRegion) || 0;
+            this.regionInstanceCounts.set(entry.destinationRegion, Math.max(count, entry.instanceNumber || 0));
         }
         
         // Update current region to the last region in the path

@@ -9,6 +9,7 @@
  * arm-aware one is the whole of W3's OUT path on this page.
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { watchBridgeSummary, watchLabPayload } from './watchBridge.js';
@@ -101,5 +102,13 @@ describe('watchBridgeSummary — the SMALL event, untouched by W3', () => {
     it('⛔ a page with no state is told as such, rather than as a stale line', () => {
         expect(watchBridgeSummary(null)).toBe(null);
         expect(watchBridgeSummary(undefined)).toBe(null);
+    });
+});
+
+/** lab-close-once: the bridge tells a page of the opening, for the maze lab. This page takes the two it took before, by name. */
+describe('what this page reads of a load', () => {
+    it('the library and the press, nothing else', () => {
+        const page = readFileSync(new URL('./watchViewer.js', import.meta.url), 'utf8');
+        expect(page.match(/async function hostLoad\((.*)\) \{/)[1]).toBe('payload, { library = null, send } = {}');
     });
 });

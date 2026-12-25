@@ -436,7 +436,7 @@ const CENSUS = {
     'modules/flashPanel/index.js': { focusOnly: 1, ensure: 0 },
     'modules/flashSubstrate/index.js': { focusOnly: 1, ensure: 0 },
     'modules/jtaSubstrateWrapper/index.js': { focusOnly: 1, ensure: 0 },
-    'modules/loops/loopState.js': { focusOnly: 5, ensure: 0 },
+    'modules/loops/loopState.js': { focusOnly: 4, ensure: 0 },
     'modules/mazeRoom/index.js': { focusOnly: 1, ensure: 0 },
     'modules/menuPanel/index.js': { focusOnly: 1, ensure: 0 },
     'modules/noiz2saSubstrate/index.js': { focusOnly: 1, ensure: 0 },
