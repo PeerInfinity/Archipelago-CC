@@ -68,11 +68,15 @@
  *               command such as starting a local MultiServer). It has no
  *               `actions`/`run`; Do it is off; Play waits for its `done` (or
  *               stops, when it has none)
+ *     byHand    optional `true`: the step is the person's to do, in the app (⚖ the
+ *               maintainer 2026-12-24). It has no `actions`/`run`; Do it is off;
+ *               Play stops there; Next always works, done or not. Its text ends
+ *               in "(by hand)". It needs a `standIn`, so a walk can pass it
  *     notInOwnMode  optional `true`: left out where the page's mode is one of
  *               the tutorial's `modes` — switching the game's modules on, and
  *               off again at the end, which would close the mode's own panels
  *     command   optional (outside steps): the command to copy, shown in a box
- *     standIn   optional (outside steps) `async (ctx) => {}`: what the TEST
+ *     standIn   (outside steps: optional; by-hand steps: needed) `async (ctx) => {}`: what the TEST
  *               does in its place (e.g. load the pre-generated preset instead of
  *               running Generate.py). Never run by the panel
  *
@@ -127,6 +131,8 @@ export const TRACKS = Object.freeze({
     other: Object.freeze({ title: 'Other' }),
     developer: Object.freeze({ title: 'For developers', collapsed: true }),
 });
+/** How a by-hand step's text ends. */
+export const BY_HAND_MARK = '*(by hand)*';
 export const ACTION_KINDS = Object.freeze(['activate', 'click', 'key', 'select', 'fill']);
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -172,9 +178,15 @@ function checkBlock(b, where, stepIds, { stepsAllowed }) {
     (s.actions ?? []).forEach((a, i) => checkAction(a, `${where} (${s.id}) action ${i}`));
     if (s.outside !== undefined && s.outside !== true) fail(`${where} (${s.id})`, '`outside` is true or absent');
     if (s.outside && (s.actions?.length || s.run)) fail(`${where} (${s.id})`, 'an outside step has no `actions` or `run`');
-    if (!s.outside && (s.command !== undefined || s.standIn !== undefined)) {
-        fail(`${where} (${s.id})`, '`command` and `standIn` belong to outside steps');
+    if (s.byHand !== undefined && s.byHand !== true) fail(`${where} (${s.id})`, '`byHand` is true or absent');
+    if (s.byHand) {
+        if (s.outside) fail(`${where} (${s.id})`, 'a step is outside or by hand, not both');
+        if (s.actions?.length || s.run) fail(`${where} (${s.id})`, 'a by-hand step has no `actions` or `run`');
+        if (!s.standIn) fail(`${where} (${s.id})`, 'a by-hand step needs a `standIn`');
+        if (!s.text.trimEnd().endsWith(BY_HAND_MARK)) fail(`${where} (${s.id})`, `a by-hand step's text ends in ${BY_HAND_MARK}`);
     }
+    if (!s.outside && s.command !== undefined) fail(`${where} (${s.id})`, '`command` belongs to outside steps');
+    if (!s.outside && !s.byHand && s.standIn !== undefined) fail(`${where} (${s.id})`, '`standIn` belongs to outside steps and by-hand steps');
     if (s.command !== undefined && (typeof s.command !== 'string' || !s.command.trim())) {
         fail(`${where} (${s.id})`, '`command` must be a non-empty string');
     }

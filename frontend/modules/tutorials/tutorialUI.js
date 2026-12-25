@@ -130,6 +130,8 @@ export const TEXT = Object.freeze({
     checksIntro: 'Not tutorials: scripted walks that test a feature. Start one to watch it, or run it as a test.',
     copy: 'Copy',
     copied: 'Copied',
+    byHandTitle: 'This step is for you to do',
+    byHandStopped: 'Do this step yourself, then press Next ▶.',
     outsideWaiting: 'Do this step yourself, outside the app — Play carries on once it is done.',
     outsideStopped: 'This step happens outside the app: do it yourself, then press Next ▶.',
 });
@@ -484,7 +486,7 @@ export class TutorialUI {
     /** Perform the current step (the "Do it" button). Resolves true when it was performed; `lastError` says why not. */
     async doIt() {
         const entry = this.current();
-        if (!entry || this.busy || entry.step.outside) return;
+        if (!entry || this.busy || entry.step.outside || entry.step.byHand) return;
         this.busy = true;
         this.status = 'Working…';
         setOutline(null);
@@ -514,6 +516,14 @@ export class TutorialUI {
     _playCurrent() {
         if (!this.playing) return;
         const entry = this.current();
+        if (entry.step.byHand) {
+            // The person's to do, every time: Play ends here. On the last step there is no Next to press.
+            this.playing = false;
+            this.status = this.isLast() ? '' : TEXT.byHandStopped;
+            hideCursor();
+            this.render();
+            return;
+        }
         if (this.doneSteps.has(entry.step.id)) {
             this._maybeAdvance();
             return;
@@ -701,6 +711,7 @@ export class TutorialUI {
         const compact = isCompactHeader({ desktop, split });
         if (compact) wrap.classList.add(CONTROLS.compact);
         const outside = Boolean(entry.step.outside);
+        const byHand = Boolean(entry.step.byHand);
         const pos = positionText(this.index, this.steps.length, { compact });
         const title = el('span', 'tut-title', t.title);
         if (compact) title.title = t.title;
@@ -728,8 +739,9 @@ export class TutorialUI {
             },
             doIt: () => {
                 const b = button(CONTROLS.doIt, TEXT.doIt,
-                    outside ? 'This step happens outside the app, so the panel cannot do it' : 'Perform this step for me', () => this.doIt());
-                b.disabled = outside || this.busy || this.playing || this.doneSteps.has(entry.step.id);
+                    outside ? 'This step happens outside the app, so the panel cannot do it'
+                        : byHand ? TEXT.byHandTitle : 'Perform this step for me', () => this.doIt());
+                b.disabled = outside || byHand || this.busy || this.playing || this.doneSteps.has(entry.step.id);
                 return b;
             },
             play: () => button(CONTROLS.play, this.playing ? TEXT.pause : TEXT.play,
@@ -792,7 +804,8 @@ export class TutorialUI {
             list.append(li);
         }
         wrap.append(body);
-        if (this.isLast() && this.doneSteps.has(entry.step.id) && t.outro) {
+        // A by-hand last step may have nothing to detect, and no Next to press: its outro shows at once.
+        if (this.isLast() && (byHand || this.doneSteps.has(entry.step.id)) && t.outro) {
             const out = el('div', 'tut-section tut-outro');
             out.append(el('h4', 'tut-section-title', t.outro.title));
             for (const b of blocksFor(t.outro.blocks, 'panel')) out.append(proseBlock(b.prose, t.doc, this.linkTarget));

@@ -15,6 +15,8 @@
  * run a terminal. It is recorded in `firstFailingStep` the same way, and the
  * verdict names it as a stop.
  *
+ * A BY-HAND step (`byHand`) is walked by its `standIn` too; it always has one.
+ *
  * A TERMINAL tutorial (⚖ the user, 2026-10-14) records no step: its walk must
  * stop exactly at `terminalStep` — the first outside step with no stand-in.
  * Ending earlier is a regression; completing means every outside step gained a
@@ -28,7 +30,7 @@ import { panelSteps, terminalStep } from './tutorialShape.js';
 /**
  * Walk every step the panel walks, in order.
  *   perform(entry)  performs an in-app step (throws when it cannot)
- *   standIn(entry)  runs an outside step's stand-in
+ *   standIn(entry)  runs an outside or by-hand step's stand-in
  *   waitDone(entry) resolves true once the step's `done` holds (true at once
  *                   for a step with no `done`)
  * `steps`: the steps to walk, as the panel holds them (in a tutorial's own mode it leaves some out).
@@ -41,7 +43,7 @@ export async function walkTutorial(tutorial, { perform, standIn, waitDone, onSte
         const at = (end, why) => ({ end, index, stepId: step.id, why });
         if (step.outside && !step.standIn) return at('stopped', 'an outside step with no stand-in');
         try {
-            if (step.outside) await standIn(entry);
+            if (step.outside || step.byHand) await standIn(entry);
             else await perform(entry);
         } catch (e) {
             return at('failed', e?.message ?? String(e));
