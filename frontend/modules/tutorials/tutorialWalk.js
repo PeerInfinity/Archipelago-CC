@@ -31,10 +31,10 @@ import { panelSteps, terminalStep } from './tutorialShape.js';
  *   standIn(entry)  runs an outside step's stand-in
  *   waitDone(entry) resolves true once the step's `done` holds (true at once
  *                   for a step with no `done`)
+ * `steps`: the steps to walk, as the panel holds them (in a tutorial's own mode it leaves some out).
  * → { end: 'complete' } | { end: 'failed' | 'stopped', index, stepId, why }
  */
-export async function walkTutorial(tutorial, { perform, standIn, waitDone, onStep }) {
-    const steps = panelSteps(tutorial);
+export async function walkTutorial(tutorial, { perform, standIn, waitDone, onStep }, steps = panelSteps(tutorial)) {
     for (const entry of steps) {
         const { step, index } = entry;
         onStep?.(entry);
@@ -53,9 +53,8 @@ export async function walkTutorial(tutorial, { perform, standIn, waitDone, onSte
     return { end: 'complete' };
 }
 
-function describe(tutorial, outcome) {
+function describe(outcome, n) {
     if (outcome.end === 'complete') return 'every step works';
-    const n = panelSteps(tutorial).length;
     const verb = outcome.end === 'stopped' ? 'stops' : 'fails';
     return `${verb} at step ${outcome.index + 1} of ${n} (${outcome.stepId}): ${outcome.why}`;
 }
@@ -64,16 +63,15 @@ function describe(tutorial, outcome) {
  * Grade a walk against the tutorial's record → { ok, message }.
  * `ready` must complete. `terminal` must stop exactly at `terminalStep`.
  * `in-progress` must end exactly at `firstFailingStep` (null = it must
- * complete).
+ * complete). `steps`: the steps that were walked.
  */
-export function ratchetVerdict(tutorial, outcome) {
-    const now = describe(tutorial, outcome);
+export function ratchetVerdict(tutorial, outcome, steps = panelSteps(tutorial)) {
+    const now = describe(outcome, steps.length);
     if (tutorial.status === 'ready') {
         return outcome.end === 'complete'
             ? { ok: true, message: `ready: ${now}` }
             : { ok: false, message: `ready, but it ${now}` };
     }
-    const steps = panelSteps(tutorial);
     if (tutorial.status === 'terminal') {
         const stop = terminalStep(tutorial, steps);
         if (outcome.end === 'stopped' && outcome.index === stop?.index) {

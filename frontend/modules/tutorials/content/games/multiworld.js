@@ -15,11 +15,12 @@ const RELEASES = 'https://github.com/PeerInfinity/Archipelago-CC/raw/main/apworl
 const SITE = 'https://peerinfinity.github.io/Archipelago-CC/';
 
 /** `modules`: the game's modules to switch on (and off again); null for a game whose module is always on (`open` then says how its panel is opened). */
-function multiworldTutorial({ id, title, game, gameName, modules = null, modeUrl, modeName, install, apworldFile, play, summary, intro, open = [] }) {
+function multiworldTutorial({ id, title, modes, game, gameName, modules = null, modeUrl, modeName, install, apworldFile, play, summary, intro, open = [] }) {
     return Object.freeze({
         id,
         title,
         summary,
+        modes,
         track: 'games',
         status: 'terminal', // ⚖ the user, 2026-10-14 (seedling-tut-tc): its walk stops at the first terminal step
         doc: `docs/json/user/tutorials/${id}.md`,
@@ -52,6 +53,7 @@ export const METAMATH_MULTIWORLD = multiworldTutorial({
     id: 'metamath-multiworld',
     title: 'MetaMath: in a multiworld',
     summary: 'Host a MetaMath proof on a local Archipelago server and prove it from the app.',
+    modes: ['metamath'],
     intro: 'MetaMath is an Archipelago game like any other: its `.apworld` is released with this project, and its proofs can be shuffled with other games.',
     game: 'MetaMath',
     gameName: 'Metamath',
@@ -73,6 +75,7 @@ export const DEPGRAPH_MULTIWORLD = multiworldTutorial({
     id: 'depgraph-multiworld',
     title: 'DepGraph: in a multiworld',
     summary: 'Host a DepGraph graph on a local Archipelago server and solve it from the app.',
+    modes: ['depgraph'],
     intro: 'DepGraph is an Archipelago game like any other: its `.apworld` is released with this project, and any graph — a bundled one or your own — can be shuffled with other games.',
     game: 'DepGraph',
     gameName: 'DepGraph',
@@ -94,6 +97,7 @@ export const APCALC_MULTIWORLD = multiworldTutorial({
     id: 'apcalc-multiworld',
     title: 'APCalc: in a multiworld',
     summary: 'Host APCalc on a local Archipelago server and play it from the app.',
+    modes: ['apcalc'],
     intro: 'APCalc is an Archipelago world in this project\'s repository (`worlds/apcalc`); no released `.apworld` yet — *APCalc: generate a world* will make one from any map.',
     game: 'APCalc',
     gameName: 'APCalc',
@@ -128,6 +132,7 @@ export const MYSTERY_MULTIWORLD = multiworldTutorial({
     id: 'mystery-multiworld',
     title: 'Mystery: a case in a multiworld',
     summary: 'Host a mystery case on a local Archipelago server, open it in Mystery Game, solve a question and receive a paper.',
+    modes: ['mystery'],
     intro: 'A mystery case is an Archipelago world in this project\'s repository (`worlds/mystery_custom_house_fire`): each question of the case is a location, and each paper is an item. The game itself is a page of its own, shown in the **Mystery Game** panel.',
     game: 'The mystery case',
     gameName: 'Mystery - The Fire at the Custom House',

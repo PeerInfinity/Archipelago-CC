@@ -29,6 +29,10 @@
  *     app state the reload does not keep (the world, a pipeline run, open
  *     panels), so a tutorial starts from step 1; `?tutorial=…&tutorialStep=`
  *     still links to a step on purpose.
+ *   - (⚖ the maintainer 2026-12-24) in a launch mode that has tutorials of its
+ *     own (their `modes`), the list is just those, as plain cards, with a link
+ *     to the full list in the default mode. A tutorial started in its own mode
+ *     leaves out the steps that switch the game's modules on and off.
  *   - an OUTSIDE step (a terminal command, e.g. a local MultiServer) shows its
  *     command with a Copy button; Do it is off for it, and Play waits for its
  *     done check (or stops, when it has none).
@@ -43,7 +47,7 @@ import { DOCS_LINK_TARGETS, docsHref } from '../../app/config/docsBase.js';
 import { inline } from '../procgenDocs/markdownLite.js';
 import { TUTORIALS } from './content/index.js';
 import { FEATURE_CHECKS } from './content/checks/index.js';
-import { TRACKS, blocksFor, panelSteps, terminalStep } from './tutorialShape.js';
+import { TRACKS, blocksFor, isOwnMode, panelSteps, terminalStep, tutorialsOfMode } from './tutorialShape.js';
 import { buildContext } from './tutorialContext.js';
 import {
     hideCursor, nextPressable, performAction, performStep, setOutline, waitFor,
@@ -67,6 +71,13 @@ export const DEFAULTS = Object.freeze({
 const DONE_POLL_MS = 300;
 const QUICK_LAUNCH = Object.freeze({ panel: 'quickLaunchPanel' });
 const URL_START_TIMEOUT_MS = 10000;
+/** The full list: the default mode, with this panel in front (`focusPanel`, app/initialization/index.js). */
+export const FULL_LIST_URL = `?mode=default&focusPanel=${COMPONENT_TYPE}`;
+
+/** The page's launch mode. ⛔ Not `window.G_currentActiveMode`: the boot sets that only after the panels have drawn. */
+const pageMode = () => settingsManager.getCurrentMode();
+/** The steps the panel walks of `t` on this page. */
+const stepsHere = (t) => panelSteps(t, { ownMode: isOwnMode(t, pageMode()) });
 
 /** One class per control, so the in-app test and the CSS address them by name. */
 export const CONTROLS = Object.freeze({
@@ -94,6 +105,7 @@ export const CONTROLS = Object.freeze({
     banner: 'tut-banner',
     checks: 'tut-checks',
     compact: 'tut-compact',
+    more: 'tut-more',
 });
 export const TEXT = Object.freeze({
     prev: '◀ Back',
@@ -112,6 +124,8 @@ export const TEXT = Object.freeze({
     terminalIntro: 'Each of these runs a command in a terminal partway through. The panel can do every step '
         + 'before that one, and the test checks those steps. At the terminal step, copy the command and run it yourself. '
         + 'The test cannot run a terminal, so it does not check the steps after that one.',
+    more: 'More tutorials in the default mode ↗',
+    moreTitle: 'Opens in a new tab. This page and its world stay as they are.',
     checks: 'Feature checks',
     checksIntro: 'Not tutorials: scripted walks that test a feature. Start one to watch it, or run it as a test.',
     copy: 'Copy',
@@ -216,6 +230,7 @@ export class TutorialUI {
     constructor(container) {
         this.container = container;
         this.root = el('div', 'tutorial-panel');
+        this.root.tutorialUI = this; // a test driving a framed copy of the app reaches that copy's panel here
         container.element.appendChild(this.root);
         this.tutorial = null;
         this.steps = [];
@@ -305,7 +320,7 @@ export class TutorialUI {
         const tutorial = findTutorial(id);
         if (!tutorial) throw new Error(`no tutorial ${id}`);
         this.tutorial = tutorial;
-        this.steps = panelSteps(this.tutorial);
+        this.steps = stepsHere(this.tutorial);
         this.doneSteps = new Set();
         this.index = Math.max(0, Math.min(index, this.steps.length - 1));
         if (isDesktopLayout()) splitOut(this.item());
@@ -571,6 +586,16 @@ export class TutorialUI {
         bar.append(ql);
         wrap.append(bar);
         const all = TUTORIALS.map((e) => e.tutorial);
+        const ofMode = tutorialsOfMode(all, pageMode());
+        if (ofMode.length) {
+            const more = el('a', CONTROLS.more, TEXT.more);
+            more.href = FULL_LIST_URL;
+            more.title = TEXT.moreTitle;
+            more.target = '_blank';
+            more.rel = 'noopener';
+            wrap.append(...ofMode.map((t) => this._card(t)), more);
+            return wrap;
+        }
         const tracks = Object.entries(TRACKS);
         const cards = (box, list) => { for (const t of list) box.append(this._card(t)); };
         // Ready tutorials: a collapsed section per track (collapsed tracks aside).
@@ -651,7 +676,7 @@ export class TutorialUI {
         if (tutorial.status === 'in-progress') title.append(' ', el('span', CONTROLS.badge, TEXT.inProgress));
         if (tutorial.status === 'terminal') title.append(' ', el('span', `${CONTROLS.badge} tut-badge-terminal`, TEXT.terminal));
         card.append(title, el('div', 'tut-card-text', tutorial.summary));
-        const steps = panelSteps(tutorial);
+        const steps = stepsHere(tutorial);
         const blocked = blockedStep(tutorial, steps);
         if (blocked) {
             card.append(el('div', 'tut-card-blocked', blockedText(blocked, steps.length)));
@@ -736,7 +761,7 @@ export class TutorialUI {
         body.append(el('h4', 'tut-section-title', sec.title));
         let n = 0;
         let list = null;
-        for (const b of blocksFor(sec.blocks, 'panel')) {
+        for (const b of blocksFor(sec.blocks, 'panel', { ownMode: isOwnMode(t, pageMode()) })) {
             if (b.prose !== undefined) {
                 list = null;
                 body.append(proseBlock(b.prose, t.doc, this.linkTarget));

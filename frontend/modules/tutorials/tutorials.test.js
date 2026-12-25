@@ -11,7 +11,9 @@ import { FEATURES, NOT_COVERED_YET, NO_TUTORIAL, PLANNED_PANELS } from './conten
 import { TUTORIALS } from './content/index.js';
 import { FEATURE_CHECKS } from './content/checks/index.js';
 import { generatedMarker, tutorialMarkdown } from './tutorialMarkdown.js';
-import { blocksFor, panelSteps, panelsCovered, terminalStep, validateTutorial } from './tutorialShape.js';
+import {
+    blocksFor, panelSteps, panelsCovered, terminalStep, tutorialsOfMode, validateTutorial,
+} from './tutorialShape.js';
 import { ratchetVerdict, walkTutorial } from './tutorialWalk.js';
 
 const tiny = (over = {}) => ({
@@ -380,6 +382,86 @@ function registeredPanels() {
     }
     return { types, unresolved };
 }
+
+// ── a mode's own tutorials (⚖ the maintainer 2026-12-24, 5c7d3f79 and bbe28e9c) ──
+
+const readJson = (path) => JSON.parse(readFileSync(join(REPO, 'frontend', path), 'utf8'));
+const MODES = readJson('modes.json');
+const FULL_CONFIG = MODES.default.moduleConfig.path;
+/** The modes a player opens that have a module set of their own (every other one shows the full list; one that names no config runs on the default's). */
+const OWN_SET_MODES = Object.keys(MODES)
+    .filter((m) => !m.startsWith('test') && (MODES[m].moduleConfig?.path ?? FULL_CONFIG) !== FULL_CONFIG);
+
+describe('a tutorial in its own mode', () => {
+    const all = TUTORIALS.map((e) => e.tutorial);
+    const withModes = all.filter((t) => t.modes);
+    const own = { ownMode: true };
+
+    it('drops the notInOwnMode steps in the panel, and only there', () => {
+        const t = tiny({ modes: ['m'] });
+        t.sections[0].blocks[1].step.notInOwnMode = true;
+        expect(panelSteps(t, own).map((s) => [s.step.id, s.index])).toEqual([['b', 0], ['c', 1]]);
+        expect(panelSteps(t).map((s) => s.step.id)).toEqual(['a', 'b', 'c']);
+        expect(blocksFor(t.sections[0].blocks, 'panel', own).map((b) => b.prose ?? b.step.id)).toEqual(['Before.', 'b', 'c']);
+        expect(tutorialMarkdown(t, 'src.js')).toContain('Do **a**.');
+    });
+
+    it('is walked and graded over the steps it has there', async () => {
+        const t = tiny({ modes: ['m'], status: 'in-progress', firstFailingStep: 'c' });
+        t.sections[0].blocks[1].step.notInOwnMode = true;
+        const steps = panelSteps(t, own);
+        const seen = [];
+        const out = await walkTutorial(t, {
+            perform: async ({ step }) => { seen.push(step.id); if (step.id === 'c') throw new Error('no'); },
+            standIn: async () => {},
+            waitDone: async () => true,
+        }, steps);
+        expect(seen).toEqual(['b', 'c']);
+        expect(ratchetVerdict(t, out, steps)).toEqual({ ok: true, message: expect.stringMatching(/fails at step 2 of 2 \(c\)/) });
+    });
+
+    it('refuses empty `modes`, a non-true notInOwnMode, and a tutorial with no step left', () => {
+        expect(() => validateTutorial(tiny({ modes: [] }))).toThrow(/`modes`/);
+        const odd = tiny();
+        odd.sections[0].blocks[1].step.notInOwnMode = 1;
+        expect(() => validateTutorial(odd)).toThrow(/notInOwnMode/);
+        const none = tiny({ modes: ['m'] });
+        for (const b of none.sections[0].blocks) if (b.step) b.step.notInOwnMode = true;
+        expect(() => validateTutorial(none)).toThrow(/no step left/);
+    });
+
+    it('`modes` names only modes with a module set of their own, so the others show the full list', () => {
+        for (const t of withModes) for (const m of t.modes) expect(OWN_SET_MODES, `${t.id}: ${m}`).toContain(m);
+        for (const m of Object.keys(MODES).filter((k) => !OWN_SET_MODES.includes(k))) expect(tutorialsOfMode(all, m), m).toEqual([]);
+        expect(tutorialsOfMode(all, null)).toEqual([]);
+    });
+
+    it('never touches the Modules panel there', () => {
+        for (const t of withModes) expect([...panelsCovered(t, own)], t.id).not.toContain('modulesPanel');
+    });
+
+    it('finds the Tutorial tab right after Quick Launch in that mode\'s layout', () => {
+        const presets = readJson('layout-configs/layout_presets.json');
+        for (const m of OWN_SET_MODES) {
+            const tabs = (presets[`default+${m}`] ?? presets[m]).root.content.map((s) => s.content.map((c) => c.componentType));
+            const at = tabs.map((t) => t.indexOf('quickLaunchPanel'));
+            const col = at.findIndex((i) => i >= 0);
+            expect([m, tabs[col][at[col] + 1], tabs.flat().filter((t) => t === 'tutorialPanel').length]).toEqual([m, 'tutorialPanel', 1]);
+        }
+    });
+
+    it('needs only panels whose module is on there, the Tutorial panel included', () => {
+        const { types } = registeredPanels();
+        for (const m of OWN_SET_MODES) {
+            const defs = readJson(MODES[m].moduleConfig.path).moduleDefinitions;
+            const on = new Set(Object.values(defs).filter((d) => d.enabled).map((d) => join('frontend', d.path)));
+            expect(on.has(types.get('tutorialPanel')), m).toBe(true);
+            for (const t of tutorialsOfMode(all, m)) {
+                for (const p of panelsCovered(t, own)) expect(on.has(types.get(p)), `${m}: ${t.id} needs ${p}`).toBe(true);
+            }
+        }
+    });
+});
 
 describe('coverage: every panel is in a tutorial, planned, or deliberately left out', () => {
     const { types, unresolved } = registeredPanels();

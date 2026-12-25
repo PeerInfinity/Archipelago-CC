@@ -24,6 +24,9 @@
  *             there. That step is DERIVED (`terminalStep`), not recorded. Steps
  *             after it are never walked. Listed in a collapsed section of its
  *             own; its guide is written like a ready one's
+ *   modes     optional: the launch modes (modes.json) this tutorial belongs to.
+ *             In such a mode the panel lists only that mode's tutorials, and
+ *             leaves the `notInOwnMode` steps out (⚖ the maintainer 2026-12-24)
  *   firstFailingStep  in-progress only: the id of the first step that does
  *             not work yet (it fails, or it is an outside step the test cannot
  *             stand in for), or null when every step works. THE RATCHET: the
@@ -65,6 +68,9 @@
  *               command such as starting a local MultiServer). It has no
  *               `actions`/`run`; Do it is off; Play waits for its `done` (or
  *               stops, when it has none)
+ *     notInOwnMode  optional `true`: left out where the page's mode is one of
+ *               the tutorial's `modes` — switching the game's modules on, and
+ *               off again at the end, which would close the mode's own panels
  *     command   optional (outside steps): the command to copy, shown in a box
  *     standIn   optional (outside steps) `async (ctx) => {}`: what the TEST
  *               does in its place (e.g. load the pre-generated preset instead of
@@ -172,6 +178,7 @@ function checkBlock(b, where, stepIds, { stepsAllowed }) {
     if (s.command !== undefined && (typeof s.command !== 'string' || !s.command.trim())) {
         fail(`${where} (${s.id})`, '`command` must be a non-empty string');
     }
+    if (s.notInOwnMode !== undefined && s.notInOwnMode !== true) fail(`${where} (${s.id})`, '`notInOwnMode` is true or absent');
     for (const fn of ['run', 'done', 'failed', 'standIn']) {
         if (s[fn] !== undefined && typeof s[fn] !== 'function') fail(`${where} (${s.id})`, `\`${fn}\` must be a function`);
     }
@@ -229,6 +236,12 @@ export function validateTutorial(t, { check = false } = {}) {
     if (t.covers !== undefined && !(Array.isArray(t.covers) && t.covers.every((c) => typeof c === 'string' && c))) {
         fail(where, '`covers` is an array of componentTypes');
     }
+    if (t.modes !== undefined) {
+        if (!(Array.isArray(t.modes) && t.modes.length && t.modes.every((m) => typeof m === 'string' && m))) {
+            fail(where, '`modes` is a non-empty array of launch modes');
+        }
+        if (panelSteps(t, { ownMode: true }).length === 0) fail(where, 'has no step left in its own mode');
+    }
     if (t.outro !== null) {
         if (!t.outro || typeof t.outro.title !== 'string' || !Array.isArray(t.outro.blocks)) {
             fail(where, '`outro` is null or { title, blocks }');
@@ -238,12 +251,25 @@ export function validateTutorial(t, { check = false } = {}) {
     return t;
 }
 
-/** Every step the PANEL walks, in order: `{ step, section, sectionIndex, index }` (docOnly steps are not walked). */
-export function panelSteps(t) {
+/** Is `mode` (the page's launch mode) one of the modes `t` belongs to? */
+export function isOwnMode(t, mode) {
+    return Boolean(mode) && (t.modes ?? []).includes(mode);
+}
+
+/** The tutorials that belong to `mode`, in order; none = the mode has no list of its own and shows them all. */
+export function tutorialsOfMode(tutorials, mode) {
+    return tutorials.filter((t) => isOwnMode(t, mode));
+}
+
+/**
+ * Every step the PANEL walks, in order: `{ step, section, sectionIndex, index }` (docOnly steps are not walked).
+ * `ownMode`: the page is in one of the tutorial's own modes, so its `notInOwnMode` steps are not walked either.
+ */
+export function panelSteps(t, { ownMode = false } = {}) {
     const out = [];
     t.sections.forEach((section, sectionIndex) => {
-        for (const b of section.blocks) {
-            if (b.step && !b.docOnly) out.push({ step: b.step, section, sectionIndex, index: out.length });
+        for (const b of blocksFor(section.blocks, 'panel', { ownMode })) {
+            if (b.step) out.push({ step: b.step, section, sectionIndex, index: out.length });
         }
     });
     return out;
@@ -257,15 +283,18 @@ export function terminalStep(t, steps = panelSteps(t)) {
     return steps.find(({ step }) => step.outside && !step.standIn) ?? null;
 }
 
-/** The blocks a reader sees on one surface: `'doc'` drops panelOnly ones, `'panel'` drops docOnly ones. */
-export function blocksFor(blocks, surface) {
-    return blocks.filter((b) => (surface === 'doc' ? !b.panelOnly : !b.docOnly));
+/**
+ * The blocks a reader sees on one surface: `'doc'` drops panelOnly ones, `'panel'` drops docOnly ones and, in the
+ * tutorial's own mode, the `notInOwnMode` steps.
+ */
+export function blocksFor(blocks, surface, { ownMode = false } = {}) {
+    return blocks.filter((b) => (surface === 'doc' ? !b.panelOnly : !b.docOnly && !(ownMode && b.step?.notInOwnMode)));
 }
 
-/** Every componentType a tutorial reaches: the panels its actions name, plus `covers`. */
-export function panelsCovered(t) {
+/** Every componentType a tutorial reaches: the panels its actions name, plus `covers` (`ownMode`: as in panelSteps). */
+export function panelsCovered(t, { ownMode = false } = {}) {
     const out = new Set(t.covers ?? []);
-    for (const { step } of panelSteps(t)) {
+    for (const { step } of panelSteps(t, { ownMode })) {
         for (const a of step.actions ?? []) out.add(actionTarget(a).target.panel);
     }
     return out;
