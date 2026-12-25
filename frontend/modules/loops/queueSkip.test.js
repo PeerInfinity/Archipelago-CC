@@ -114,6 +114,14 @@ describe('a room played by hand is left by another exit', () => {
     expect([at(), ticked()]).toEqual([['D', 4, false], '1001']);
   });
 
+  it('nothing fits in a room without a game: there is nothing to play by hand', () => {
+    plain.add('X');
+    queue('A', 'B');
+    start();
+    go('X');
+    expect([at(), ls.livePlayRegion(), ls.handPlay()]).toEqual([['X', 1, true], null, null]);
+  });
+
   it('a check made on manual ticks nothing off', () => {
     queue('A', 'spot!', 'B');
     start();
