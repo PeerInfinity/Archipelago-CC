@@ -123,7 +123,7 @@ export function buildExitTable(rooms, regions, carrier = null) {
             const src = world.sharedWorld ? exitSource(world, room, regions, ap, e.targetRegion) : room;
             const target = e.targetRegion;
             const into = rooms.get(c(target));
-            if (!into) throw new WorldRefusal(`exit ${exitName(src, ap)} leads to ${target}, not a maze room`);
+            if (!into) throw new WorldRefusal(`exit ${exitName(src, ap)} leads ${target ? `to ${target}, not a maze room` : 'nowhere'}`);
             const apExit = apExitOf(regions, src, ap, target);
             if (!apExit) throw new WorldRefusal(`exit tile ${exitName(src, ap)} has no AP exit in region ${src}`);
             if (apExit.connected_region !== target) {

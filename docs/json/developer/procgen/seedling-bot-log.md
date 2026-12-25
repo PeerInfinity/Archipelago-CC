@@ -28501,3 +28501,21 @@ stance's first program. (c) The rung's asks in one request share a pool of 0.2 o
 does not pay twice). A shove the pool stops says so in its refusal. Leg 367's two-level request solves ON on its OFF
 plan; the chest from L39 at clock 5233 solves at 2560 in 1317 t, 0 hits, as OFF. Gates: `hammerShoveBound.train.test.js`
 and the SHOVE BOUND rows of `hammerBulbShove.test.js`. Measures: report `seedling-hammer-shove-bound.md`.
+
+### Seedling fidelity PULSERFORECAST — a forecast that carries pulsers is reused again (`pulserForecastPulse`, OFF)
+
+⚖ The maintainer, 2026-12-24: *"Repair the slowdown first (Recommended)"*. With the key ON, `spinnerForecast` was cut fresh on
+every tick in a room with a pulser (L40 flag 1: 235 reused and 15 fresh OFF, 0 and 250 ON; 15.2 s to 18.2 s with
+`STRIKE_WALK_REACH` ON too). ON, a memo now keeps the pulsers each row left, and the shift's clause 5 asks that every
+pulser is, this tick, what the last memo's row 0 left: its state, its press, its resting and its latched group, by `Object.is`, under
+the same publish order. Anything else is cut fresh. No new key; both switches stay OFF, and OFF is byte-identical.
+`PULSER_FORECAST_REUSE.recut` forces the fresh cut for tests only. Gate: `fidelityPulserForecastReuse.test.js` (reused rows
+= fresh rows on every tick: a press stepped on and left, a resting block, a latch, L40's and L39's own rooms; without
+clause 5 the press and latch rows go red). The latch clause alone has no red row: a latch also moves the press or the pulser's state.
+
+**Why both switches stay OFF** (quiet box, medians of 3; the maintainer's answer was that both stay OFF if L40 is still
+slower). L40's Chest retry: OFF 47.5 s, `pulserForecastPulse` alone 49.5 s, `STRIKE_WALK_REACH` alone 60.7 s, both 60.5 s
+(77.0 s before the reuse). L40 flag 1: 14.4, 14.7, 14.5 and 14.8 s. The pulser key alone still loses the L39 solve from t300,
+so it needs the strike switch, whose extra units on the Chest (2129 to 2563, most of them a refused `dash-refill` pass) are the
+cost left. What would have to change first: a way to run that pass, or the strikes that lead to it, without the extra work, and
+without losing the plans a budget-cut refill ships. A general rule for that is not known.

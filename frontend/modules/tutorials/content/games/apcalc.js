@@ -23,6 +23,7 @@ export const APCALC_DEMO = Object.freeze({
     id: 'apcalc-demo',
     title: 'APCalc: the calculator game',
     summary: 'Play APCalc: a calculator whose number and operation keys are the items, and whose results are the locations.',
+    modes: ['apcalc'],
     track: 'games',
     status: 'in-progress',
     firstFailingStep: 'reach-target', // a by-hand step: the walk cannot know a target's digits
@@ -79,6 +80,7 @@ export const APCALC_GENERATOR = Object.freeze({
     id: 'apcalc-generator',
     title: 'APCalc: generate a world',
     summary: 'Generate a new APCalc map with the APCalc Generator, play it, and package it as a .apworld.',
+    modes: ['apcalc'],
     track: 'games',
     status: 'ready', // ⚖ the user, 2026-10-10 (tutorial-bugs)
     doc: 'docs/json/user/tutorials/apcalc-generator.md',

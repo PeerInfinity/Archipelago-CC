@@ -62,7 +62,7 @@ beforeEach(() => {
     gs = createGameStateSingleton({ subscribe: () => () => {}, unsubscribe: () => {}, publish: () => {} });
     place = resetPlace = null;
     view = Object.assign(Object.create(NesMazeView.prototype), {
-        getDispatcher: () => null, getPlace: () => place, getResetPlace: () => resetPlace, placeIsOld: false, session: null, rulesPayload: null, building: false, _unsubs: [], held: new Set(), buildButton: {}, started: [],
+        getDispatcher: () => null, getPlace: () => place, getResetPlace: () => resetPlace, withChanges: (rules) => rules, placeIsOld: false, session: null, rulesPayload: null, building: false, _unsubs: [], held: new Set(), buildButton: {}, started: [],
         _say(text, refusal = false) { this.message = text; this.refusal = refusal; },
         _renderStatus() {}, _setDownload() {}, stop() {}, start() { this.started.push(this.rom.built.manifest.game); },
     });

@@ -2100,7 +2100,11 @@ export const CONTACT_FIDELITY = {
      * `Player.hit`), on the game and in the model alike, with 0 hits billed. ON: `levelRun.spinnerForecast` steps the
      * room's pulsers after the bodies on every row (armed while latched or while a block or body rests on the button;
      * the player's own press counts only for the rows it has already decided, `pulserForecastStepper`'s INTERIM limit) and
-     * applies their enemy arm (`hitSpinner`); such a forecast is never shifted. OFF: byte-identical. ⛔ OFF by default
+     * applies their enemy arm (`hitSpinner`). Such a forecast is reused one tick on only while every pulser is what it
+     * expected (`shiftedSpinnerForecast`'s clause 5), else cut fresh: the rows are the same. OFF: byte-identical.
+     * ⛔ WHY IT STAYS OFF (measured 2026-12-24): ON ALONE it loses the L39 solve from the shaft witness's t300
+     * (`STRIKE_BOUND_EXHAUSTED`, `fidelityPulserForecastStrike.test.js`), so it needs `solverBot.STRIKE_WALK_REACH`, and
+     * that switch makes L40's Chest retry about 13 s slower (see there). ⛔ OFF by default
      * (no licence); `SEEDLING_PULSER_FORECAST_PULSE=0|1` for a node measurement.
      */
     pulserForecastPulse: false,

@@ -13,6 +13,7 @@ export const METAMATH_DEMO = Object.freeze({
     id: 'metamath-demo',
     title: 'MetaMath: prove 2 + 2 = 4',
     summary: 'Play a MetaMath proof as an Archipelago game: each proof step is a location, unlocked when the steps it depends on are proved.',
+    modes: ['metamath'],
     track: 'games',
     status: 'in-progress',
     firstFailingStep: null,

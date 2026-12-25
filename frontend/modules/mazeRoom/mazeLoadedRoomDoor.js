@@ -100,6 +100,8 @@ const ITEM_LIB = 'itemLib';
 /**
  * ⛓ The payload the door last saved for a world, keyed on the world OBJECT — so a second open of the same room starts
  * from the first edit. Runtime only: a rules reload re-deserializes, the old object goes, and its entry with it.
+ * `{payload, rules, player, regionId}`: `payload` without the items AP placed, and the sidecar entry it belongs to
+ * (`regionId`: the carrier's, not always the region being played).
  */
 const lastSaved = new WeakMap();
 
@@ -129,7 +131,7 @@ export function _resetDoorForTests() {
 
 /** ⛔ TEST-ONLY, and named so. */
 export function _lastSavedPayloadOf(world) {
-    return lastSaved.get(world) ?? null;
+    return lastSaved.get(world)?.payload ?? null;
 }
 
 const refuse = (why) => ({ ok: false, why, close() {} });
@@ -427,7 +429,7 @@ export function openLoadedRoomInLab(panel, {
         return { ...openRoom.res, regionId, again: true };
     }
 
-    const payload = lastSaved.get(world) ?? loaded;
+    const payload = lastSaved.get(world)?.payload ?? loaded;
     const base = roomBaseline(carrier.regionId, payload, { registry, loaded });
     if (!base.ok) return refuse(base.why);
 
@@ -482,7 +484,7 @@ export function openLoadedRoomInLab(panel, {
             }
             if (changed) {
                 panel.adoptRoomFromLab(world, nextWorld);
-                lastSaved.set(world, next);
+                lastSaved.set(world, { payload: next, rules, player: String(player ?? '1'), regionId: carrier.regionId });
             }
             done({ ok: true, regionId, changed, ...(says.length > 0 ? { says } : {}) });
         },
@@ -497,6 +499,28 @@ export function openLoadedRoomInLab(panel, {
     const handle = { ...res, close, regionId, text: viewOnly ? VIEW_ONLY_ROOM_TEXT : openInLabText(regionId), ...(note ? { note } : {}) };
     openRoom = { world, res: handle };
     return handle;
+}
+
+/**
+ * ⛓ lab-nes-changed-rooms (⚖ the maintainer 2026-12-24, 70f7bc50): the loaded rules with the rooms changed in the lab written
+ * over, which the NES view builds its ROM from. A copy: `rules` itself is never touched. A payload goes in without the items AP
+ * placed; the converter writes those over it, as over a loaded one.
+ * @param {object} rules             the loaded rules
+ * @param {string} player
+ * @param {Iterable<object>} worlds  the room objects in play
+ * @returns {object} `rules` itself when none of `worlds` differs from what these rules hold
+ */
+export function rulesWithChangedRooms(rules, player, worlds) {
+    const own = rules?.preset_sidecars?.[player];
+    const changed = {};
+    for (const world of worlds) {
+        const saved = lastSaved.get(world);
+        if (!saved || saved.rules !== rules || saved.player !== player) continue;
+        const entry = own[saved.regionId];
+        if (bytes(entry.playable_payload) !== bytes(saved.payload)) changed[saved.regionId] = { ...entry, playable_payload: saved.payload };
+    }
+    if (Object.keys(changed).length === 0) return rules;
+    return { ...rules, preset_sidecars: { ...rules.preset_sidecars, [player]: { ...own, ...changed } } };
 }
 
 /** ⛓ The panel's sentence for what `onDone` was told. */

@@ -1071,7 +1071,7 @@ export const DOCS_INDEX = Object.freeze([
         "path": "docs/json/user/modules/tutorials.md",
         "title": "Tutorial Panel",
         "section": "user/modules",
-        "summary": "The Tutorial panel walks you through the app one step at a time — and can do each step for you, so you can watch what happens. It sits in the left column of the default layout, next to Quick Launch."
+        "summary": "The Tutorial panel walks you through the app one step at a time — and can do each step for you, so you can watch what happens. It sits in the left column, beside Quick Launch."
     },
     {
         "path": "docs/json/user/modules/windowManagerPanel.md",
@@ -1146,10 +1146,28 @@ export const DOCS_INDEX = Object.freeze([
         "summary": "MetaMath is an Archipelago game like any other: its .apworld is released with this project, and its proofs can be shuffled with other games."
     },
     {
+        "path": "docs/json/user/tutorials/mystery-finding-your-way.md",
+        "title": "Mystery: finding your way around a case",
+        "section": "user/tutorials",
+        "summary": "Uses the case that is open. In the default mode, where none is open, the first step loads The Fire at the Custom House."
+    },
+    {
         "path": "docs/json/user/tutorials/mystery-multiworld.md",
         "title": "Mystery: a case in a multiworld",
         "section": "user/tutorials",
         "summary": "A mystery case is an Archipelago world in this project's repository (worlds/mystery_custom_house_fire): each question of the case is a location, and each paper is an item. The game itself is a page…"
+    },
+    {
+        "path": "docs/json/user/tutorials/mystery-planning-a-loop.md",
+        "title": "Mystery: planning a loop",
+        "section": "user/tutorials",
+        "summary": "The time loop cases are played this way: there an action is a visit and the price is time. Here the price is mana. The village replaces the world that is open now. To go back to a case, open its…"
+    },
+    {
+        "path": "docs/json/user/tutorials/other-text-adventure.md",
+        "title": "Text Adventure: explore by typing or clicking",
+        "section": "user/tutorials",
+        "summary": "1. Load Adventure (seed 1). If it is already open and you have not started, this step is already done. If you are already in the Overworld, press Do it: it starts Adventure again in the first room…"
     },
     {
         "path": "docs/json/user/tutorials/procgen-bounce-region-editor.md",
@@ -1246,6 +1264,12 @@ export const DOCS_INDEX = Object.freeze([
         "title": "Seedling: recompile the original game in your browser",
         "section": "user/tutorials",
         "summary": "*Seedling* is a Flash game. Flash is gone from browsers, so this project recompiles the game: SWFRecomp turns its SWF into C, and the C into WebAssembly, which any browser runs. The builds the app…"
+    },
+    {
+        "path": "docs/json/user/tutorials/seedling-start.md",
+        "title": "Flash: start Seedling",
+        "section": "user/tutorials",
+        "summary": "1. Load Seedling Playthrough (seed 1): the whole of Seedling as an Archipelago world. 2. Open the Flash Panel tab and wait until it says *click ▶ Start in the game*. The first time, the browser has…"
     },
     {
         "path": "docs/json/user/tutorials/start-mobile-layout.md",
@@ -1367,7 +1391,10 @@ export const HELP_SECTIONS = Object.freeze([
                     "docs/json/user/tutorials/depgraph-extras.md",
                     "docs/json/user/tutorials/depgraph-multiworld.md",
                     "docs/json/user/tutorials/metamath-multiworld.md",
+                    "docs/json/user/tutorials/mystery-finding-your-way.md",
                     "docs/json/user/tutorials/mystery-multiworld.md",
+                    "docs/json/user/tutorials/mystery-planning-a-loop.md",
+                    "docs/json/user/tutorials/other-text-adventure.md",
                     "docs/json/user/tutorials/procgen-bounce-region-editor.md",
                     "docs/json/user/tutorials/procgen-cloudberry.md",
                     "docs/json/user/tutorials/procgen-grid-growth.md",
@@ -1384,6 +1411,7 @@ export const HELP_SECTIONS = Object.freeze([
                     "docs/json/user/tutorials/seedling-bot.md",
                     "docs/json/user/tutorials/seedling-multiworld.md",
                     "docs/json/user/tutorials/seedling-recompile.md",
+                    "docs/json/user/tutorials/seedling-start.md",
                     "docs/json/user/tutorials/start-mobile-layout.md",
                     "docs/json/user/tutorials/tracker-region-map.md",
                     "docs/json/user/tutorials/tracker-track-a-game.md"

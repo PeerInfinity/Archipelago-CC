@@ -105,6 +105,17 @@ The NES screen is at the top of the panel. Under it are three sections you can f
 
 - **Keys** (click the screen first): arrows or WASD move, Space or Z waits (A), X is B, Enter is Start, Shift is Select. They work only while the panel has the keyboard.
 - **Build ROM** builds the ROM again for the loaded world (a world generated in the app included) and starts it in the room you are in, at the place where you entered it. It is greyed out while the Playback Bot, the Loops queue or a recording walks for you. **Download .nes** saves that ROM as `<game>-<rom id>.nes`, for any NES emulator.
+- **Rooms you changed in the maze lab** ([Edit in Maze Lab ▸](#edit-this-room)) are in the NES game too.
+  - The NES game is built with your changes at the next region load that starts the NES view, and each time you press **Build ROM**. The message line then says **It has your changes from the maze lab.** The .nes file you download has them as well.
+  - If you change a room while an NES game runs, that game keeps the old room. A line under the ROM's buttons says so, until you press **Build ROM**.
+  - The NES can't play some of the things you can place. With one of these in any room, the panel shows the JS view for the whole world and says why:
+    - pulsers, one-sided locks, moving hazards, arrow traps in a wall, and exits;
+    - a wall, or anything else that covers a check;
+    - a trap that pulls you in, when an item or a check is within its reach, or when the same room has a block, a button, something you strike (a rock, a pole or a rope), or another such trap that needs a different item;
+    - rocks, poles, ropes or blocks that take the same action but need different items in different rooms.
+  - After a refused **Build ROM** you go on from where you came into the room, and the room starts afresh. Erase the thing in the lab, and the NES view is back at the next region.
+  - Your changes don't change the world's logic, in the NES view as in the JS view. A wall in the wrong place can make the game impossible to finish, also in the .nes file.
+  - If you open a way to an item that normally needs something first, you can reach it too early. Without a server connection the NES view then takes the item off the floor and you don't get it, until you press **Build ROM** or change the view. With a server connection the check is sent.
 - **Pause**, **Reset** (a power cycle: the ROM asks again for every item it was given) and **Save state** / **Load state** (in this tab only). After Reset or Load state you are in the NES game's room everywhere in the app, not only on the NES screen. Checks stay checked.
   - **In loop mode** you stay in the loop's room. Reset restarts the NES game in the room you are in. Load state does not load a state that was saved in another room, and says so on the message line.
 - **The Playback Bot** plays the NES game by pressing its buttons. It walks as in the JS view, as fast as the game goes.
@@ -159,7 +170,7 @@ The NES screen is at the top of the panel. Under it are three sections you can f
   - A room can have up to 3,480 cells and be up to 64 cells wide or tall.
 - A door that needs an item the world does not have never opens, as in the JS view.
 - A Seedling room is drawn in the plain look: coloured squares with letters, not Seedling's pictures.
-- A world the ROM cannot hold shows the JS view instead, with one line that says why. Examples: a room that is too big (over 3,480 cells), more than three checks on one row of a room, a rule the NES game can't check, or a mechanism the ROM does not have yet, such as pulsers.
+- A world the ROM cannot hold shows the JS view instead, with one line that says why. If it comes from something you changed in the maze lab, the line says that too. Examples: a room that is too big (over 3,480 cells), more than three checks on one row of a room, a rule the NES game can't check, or a mechanism the ROM does not have yet, such as pulsers.
 - **Arrow traps** work as in the JS view: a step that would end in an armed trap's lane is refused. The lane's floor has red dots while the trap is armed and dark dots while it is silent, and a yellow bar marks the trap's own cell. A room with two groups of traps shows the JS view instead.
 - **Ropes and light poles** work as in the JS view: stand beside one, face it and use the item that strikes it. A rope is a plain square and a light pole a plain yellow square. Once cut or lit, its cells are drawn as floor and you can walk over them. If the world keeps it open, it is still open after you leave the room, after **Reset** and in the other view.
 - **A door that something elsewhere opens** is a red square until the AP state holds the event that opens it.

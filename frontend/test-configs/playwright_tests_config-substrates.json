@@ -807,6 +807,12 @@
             "category": "Mini lines on the phone"
         },
         {
+            "id": "region-graph-hidden-catches-up",
+            "enabled": true,
+            "category": "Region Graph hidden",
+            "_comment": "A hidden Region Graph draws nothing when Loop mode starts or a world loads, and has caught up when its tab is opened (2026-12-25). Batch incremental, which also runs on the bundled boot. It boots two copies of the app, one after the other."
+        },
+        {
             "id": "seedling-atlas-maze-boundary-crossing",
             "enabled": true,
             "category": "Seedling atlas maze",
@@ -1728,6 +1734,12 @@
             "enabled": true,
             "category": "Lab sets: maze",
             "_comment": "lab-moving-hazards (⚖ the maintainer 2026-12-24). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent). The tool 'Moving hazard' places one on two free tiles, a wall on its path is refused, CLOSE; in the Maze Room panel each key press moves it and Reset Player puts it back at its start; Erase takes it out through the same door. Frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
+        },
+        {
+            "id": "nes-maze-changed-room",
+            "enabled": true,
+            "category": "Lab sets: maze",
+            "_comment": "lab-nes-changed-rooms (⚖ the maintainer 2026-12-24, 70f7bc50). procgen_maze AP_1's first room, opened by 'Edit in Maze Lab ▸' on the row's own library database (asserted absent), a wall opened. The NES view starts, then CLOSE: a line says that the room was changed after this ROM was built, and the wall still stands; after Build ROM the player walks through it. An exit placed in the lab leads nowhere: the JS view, with the reason and where it comes from. View and frame put back; world reloaded; database deleted. Batch playback-bot (on push)."
         },
         {
             "id": "maze-lab-erased-stays-erased",
@@ -2973,10 +2985,64 @@
             "_comment": "TUTORIAL PANEL T1b (2026-10-10): ?tutorial=<id>&tutorialStep=<n>. Manual batch tutorials. Drives startRequest (the URL parser is a vitest row); restores the panel, its settings and the active tabs."
         },
         {
+            "id": "tutorial-by-hand-step",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, b2d052a0). A step that is the person's: Do it off, Play stops, Next on. Manual batch tutorials. Loads no world."
+        },
+        {
             "id": "tutorial-guided-tour-plays-every-step",
             "enabled": true,
             "category": "Tutorials",
             "_comment": "TUTORIAL PANEL T1 (2026-10-10): the panel's Play over the whole Guided Tour (the walk rows use Do it). Manual batch tutorials. Restores the panel (list, merged), its settings, the active tabs and the world loaded before."
+        },
+        {
+            "id": "tutorial-mode-metamath",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=metamath in an iframe: its own list and the link, then every tutorial on it walked there. Manual batch tutorials. Storages and host layout put back."
+        },
+        {
+            "id": "tutorial-mode-depgraph",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=depgraph in an iframe: its own list and the link, then every tutorial on it walked there. Manual batch tutorials. Storages and host layout put back."
+        },
+        {
+            "id": "tutorial-mode-apcalc",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=apcalc in an iframe: its own list and the link, then every tutorial on it walked there. Manual batch tutorials. Storages and host layout put back."
+        },
+        {
+            "id": "tutorial-mode-vibecoding",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=vibecoding in an iframe: its own list and the link, then every tutorial on it walked there. Manual batch tutorials. Storages and host layout put back."
+        },
+        {
+            "id": "tutorial-mode-textadventure",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=textadventure in an iframe: its own list and the link, then its tutorial walked there. Manual batch tutorials. Storages and host layout put back."
+        },
+        {
+            "id": "tutorial-mode-mystery",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=mystery in an iframe: its own list and the link, then every tutorial on it walked there. Manual batch tutorials. Storages and host layout put back."
+        },
+        {
+            "id": "tutorial-mode-link-opens-full-list",
+            "enabled": true,
+            "category": "Tutorials",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). The link's address: the default mode, the full list in front. Manual batch tutorials."
+        },
+        {
+            "id": "tutorial-mode-flash",
+            "enabled": true,
+            "category": "Tutorial walks: flash",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, 5c7d3f79, bbe28e9c, 82e29475). Boots ?mode=flash in an iframe, as its siblings do. In the manual batch tutorials-flash because its tutorials start the original game, which needs the WebGPU that batch launches with."
         },
         {
             "id": "feature-check-storage-panel-mode-key",
@@ -3175,6 +3241,24 @@
             "enabled": true,
             "category": "Tutorial walks",
             "_comment": "TUTORIAL CATALOGUE C2 (2026-10-10): the walk row of the in-progress draft apcalc-multiworld; the ratchet grades it against its recorded firstFailingStep. Manual batch tutorials. Restores the world loaded before."
+        },
+        {
+            "id": "tutorial-walk-other-text-adventure",
+            "enabled": true,
+            "category": "Tutorial walks",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, bd7566fa: the texts). The walk row of other-text-adventure; its by-hand step types in the game's own page. Manual batch tutorials."
+        },
+        {
+            "id": "tutorial-walk-mystery-finding-your-way",
+            "enabled": true,
+            "category": "Tutorial walks",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, bd7566fa: the texts). The walk row of mystery-finding-your-way: the case opens; its by-hand steps have stand-ins that do nothing, so it shows only that each can be passed. Manual batch tutorials."
+        },
+        {
+            "id": "tutorial-walk-mystery-planning-a-loop",
+            "enabled": true,
+            "category": "Tutorial walks",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, bd7566fa: the texts). The walk row of mystery-planning-a-loop: every plan of the village is made with clicks on the cards and run in Loops. Manual batch tutorials."
         },
         {
             "id": "tutorial-walk-mystery-multiworld",
@@ -3511,6 +3595,12 @@
             "enabled": true,
             "category": "Tutorial walks: cloudberry",
             "_comment": "Cloudberry P4a (2026-11-02): the walk row of procgen-loop-mode-cloudberry (the shipped Cloudberry demo generated in the panel with loop mode on, played to the end by the Playback Bot). Manual batch cloudberry, not tutorials-procgen-loops: only the cloudberry batch's job fetches the Cloudberry site."
+        },
+        {
+            "id": "tutorial-walk-seedling-start",
+            "enabled": true,
+            "category": "Tutorial walks: flash",
+            "_comment": "TUTORIALS IN EVERY MODE (\u2696 the maintainer 2026-12-24, bd7566fa: the texts). The walk row of seedling-start: the stand-ins of its two by-hand steps press the arrow keys to the first house and its chest. Manual batch tutorials-flash (WebGPU)."
         },
         {
             "id": "tutorial-walk-seedling-recompile",

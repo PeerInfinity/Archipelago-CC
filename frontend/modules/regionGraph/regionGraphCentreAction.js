@@ -47,7 +47,8 @@ export function centreGraphOn(ui, regionName) {
 }
 
 /**
- * On a show (`onPanelShow`, after `cy.resize()`): centre on the pending name, if any and still drawn. → true when it
+ * On a show (`onPanelShow`, after `cy.resize()`), or, when the show starts a rebuild that was put off, at the end of its
+ * layout (`onLayoutSettled`): centre on the pending name, if any and still drawn. → true when it
  * centred (the caller then does not fit); the pending name is cleared either way.
  */
 export function applyPendingCentre(ui) {

@@ -204,6 +204,7 @@ export const DEV_REGION_MARKING_TOOL = developer({
     id: 'dev-region-marking-tool',
     title: 'The Region Marking Tool',
     summary: 'Mark a level map\'s regions, exits and locations by hand, and save them as a region atlas.',
+    modes: ['flash'],
     firstFailingStep: 'mark-region',
     intro: [
         { prose: 'The **Region Marking Tool** draws a game\'s level maps and lets you mark them up: regions (rectangles), the exits between them, and the locations in them. The result is a **region atlas** — the JSON a substrate uses to turn a game\'s map into Archipelago regions. It opens on Seedling\'s map. (It has had little testing so far.)' },
@@ -216,6 +217,7 @@ export const DEV_REGION_MARKING_TOOL = developer({
             {
                 step: {
                     id: 'enable',
+                    notInOwnMode: true,
                     text: 'Open the **Modules** tab and tick **Region Marking Tool**: its tab opens, with a level of Seedling\'s map.',
                     actions: [markingBox(true)],
                     done: (ctx) => ctx.exists({ ...MARKING, selector: '.rmt-canvas' }),
@@ -241,6 +243,7 @@ export const DEV_REGION_MARKING_TOOL = developer({
             {
                 step: {
                     id: 'disable',
+                    notInOwnMode: true,
                     text: 'Untick **Region Marking Tool** in the **Modules** tab to close it.',
                     actions: [markingBox(false)],
                     done: (ctx) => !ctx.query(MARKING),

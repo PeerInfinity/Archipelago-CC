@@ -77,6 +77,14 @@ describe('nesRom exitTable', () => {
         expect(() => startRoom({})).toThrow(/GameStart/);
     });
 
+    it('an exit with no target leads nowhere; one to a place that is not a maze room is named with it', () => {
+        for (const [target, words] of [[null, 'leads nowhere'], ['Shop', 'leads to Shop, not a maze room']]) {
+            const input = readMazeRules(load('procgen_maze/AP_1')), [[room, world]] = input.rooms, [exit] = world.exits.values();
+            exit.targetRegion = target;
+            expect(() => buildExitTable(input.rooms, input.regions)).toThrow(`exit ${exitName(room, exit.exitName ?? exit.exit_id)} ${words}`);
+        }
+    });
+
     /**
      * S12: a name several exits carry is renamed `<source region>__<name>` in the AP regions (world_generator/extractors.py
      * `built_exit_name`) while the payload keeps it. Two small worlds in one: Out is a plain room, A + B share a level.
