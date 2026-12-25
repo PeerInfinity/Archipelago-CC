@@ -556,7 +556,8 @@ export function createNesMazeSession(o) {
 
     /**
      * The player's pad. ⛓ S21: while an automatic walk drives, the d-pad, A, B and Select do nothing, as the maze's keys do in
-     * the JS view. A button held when the walk ends stays parked until it is let go: the ROM would take it for a new press.
+     * the JS view. A button held when the walk ends stays parked until it is let go: the ROM would take it for a new press. Not the
+     * `keys` that ended it: they are the player's next step.
      */
     let hand = [], parked = new Set(), driving = null, drive = null;
     Object.defineProperty(s, 'drive', { get: () => driving }); // null: no walk drives
@@ -574,12 +575,12 @@ export function createNesMazeSession(o) {
         driving = drive;
         return drive;
     };
-    s.endDrive = () => {
+    s.endDrive = (keys = []) => {
         if (!driving) return;
         driving.end();
         driving = null;
-        parked = new Set(hand);
-        emu.setButtons([]);
+        parked = new Set(hand.filter((b) => !keys.includes(b)));
+        emu.setButtons(hand.filter((b) => !parked.has(b)));
     };
 
     function give(id) {

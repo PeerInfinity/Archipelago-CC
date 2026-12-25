@@ -1,0 +1,349 @@
+/**
+ * A recording played in the NES view (⚖ the maintainer 2026-12-25, d9a18e04): it ends as in the JS view, for the same mana; what stops it and
+ * what is said then (8dd47418), and a change of Runtime while it plays (7437262a). Real: as in `nesMazeRecord.test.js`.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { _testOnly_clearAll } from '../loops/savedQueueStore.js';
+import { WAYS } from '../nesRom/refusedExit.testkit.js';
+import { closeRigs, cross, makeRig, onExit, opens, opensAcross, plain, way } from './loopModeRig.testkit.js';
+import { NesRomRefusal } from './nesMazeRom.js';
+
+afterEach(() => { closeRigs(); _testOnly_clearAll(); });
+
+const ROOM = [['A', 'B']], TWO = [['A', 'B'], ['B', 'D']], LEVEL = [['A', 'B'], ['B', 'Out']];
+const OVER = 'S S E E E E S S S W W';
+const RESET = 'you pressed Reset or Load state', SILENT = 'the NES game does not answer. Press Reset under NES ROM, then play on by hand.';
+const NO_CONSOLE = 'the NES game did not start. Press Build ROM under NES ROM, then play on by hand.';
+const PAD = { N: 'ArrowUp', E: 'ArrowRight', S: 'ArrowDown', W: 'ArrowLeft', '.': ' ', START: 'Enter', SELECT: 'Shift' };
+
+/** `keys` played by hand in `made`, the blocks of `path` on Record; each of them is on Playback afterwards. */
+async function recorded(rules, path, keys, { made = 'js', held } = {}) {
+    const r = await makeRig(rules, { view: made, start: path[0][0], held });
+    r.ls._cachedRulesData = { regions: { 1: {} }, seed: 'nes-replay' };
+    r.p._cachedRulesData = r.ls._cachedRulesData;
+    await r.enter(path[0][0]);
+    r.queue(path, 'record');
+    await r.run(400);
+    for (const k of keys.split(' ')) await r.key(k);
+    await r.run(800);
+    const event = (key) => ({ key, preventDefault() {}, stopPropagation() {} });
+    return Object.assign(r, {
+        mode: (region) => r.ls.getBlockMode(r.ls.blockNameOf(region), 1),
+        hand: () => r.ls.handPlay(),
+        saved: (region) => r.ls._lookupBoundRecording(r.ls.blockNameOf(region), 1),
+        nes: () => r.p._nesView,
+        down: (k) => r.p._handleKeydown(event(PAD[k])),
+        up: (k) => r.p._nesView?.handleKey(event(PAD[k]), false),
+        /** A new loop in `view`, `mana` to play it with; `instant`: every block. Then `ms`. */
+        again: async (view, ms, { mana = 1e6, instant = false, loops = false } = {}) => {
+            r.view = view;
+            r.ls.autoRestartQueue = loops;
+            if (instant) vi.spyOn(r.ls, '_currentBlockIsInstant').mockReturnValue(true);
+            r.setMana(mana);
+            if (made === 'js') r.snap.checkedLocations.length = 0; // to a console of the first loop they stay given
+            r.ls.restartFromStart({ autoStart: true });
+            r.log.length = 0;
+            await r.run(ms);
+            return r;
+        },
+        said: () => [r.p.message, r.p._nesView?.message, r.p._nesView?.refusal],
+        /** Runs until the player stands on `place`, `ms` at most. */
+        until: async (place, ms = 9000) => { for (let t = 0; t < ms && r.where() !== place; t += 20) await r.run(20); expect(r.where()).toBe(place); },
+    });
+}
+/** The recording of `keys`, played in each view: how it ends. */
+async function bothViews(rules, path, keys, ms, opts = {}) {
+    const out = [];
+    for (const view of ['js', 'nes']) {
+        const r = await recorded(rules, path, keys, opts);
+        for (const [region] of path) expect(r.mode(region)).toBe('playback');
+        await r.again(view, ms, opts);
+        out.push({ ...r.outcome(), stopped: /^Replay/.test(r.p.message) });
+        expect([!!r.nes(), r.errors, !opts.loops && r.p._replayDriver !== null]).toEqual([view === 'nes', [], false]);
+        r.close();
+        _testOnly_clearAll();
+    }
+    return out;
+}
+
+describe('it ends as in the JS view: cell, room, mana, checks, loops', () => {
+    const ROWS = [
+        ['a room: a check, a bump, a wait, an exit', plain, ROOM, 'N E E N . S E E E E E'],
+        ['two rooms', plain, TWO, 'N E E S E E E E E N E S E E E E E E'],
+        ['an exit with a check on it', onExit, ROOM, 'E E E E E E E'],
+        ['a level: over the line, back, a turn, on', cross, LEVEL, 'S S E E E E W W tN E E S S S W W'],
+        ['an opening, a push, a check and an exit in one step', opens, [['A', 'B'], ['B', 'Out']], way(WAYS[0]).join(' ')],
+        ['the same in a step over a line', opensAcross, LEVEL, way(WAYS[1]).join(' ')],
+    ];
+    for (const instant of [false, true]) {
+        it.each(ROWS)(`${instant ? 'Instant' : 'at normal speed'}: %s`, async (_what, rules, path, keys) => {
+            const [js, nes] = await bothViews(rules, path, keys, 14000, { instant });
+            // the ROM tells a crossing before what its step opens or gives, the JS engine after: what is paid and where it goes, each in order
+            const apart = (o) => ({ ...o, told: o.told.filter((l) => !l.startsWith('AGAIN')), way: ['PAY', 'MOVE'].map((w) => o.way.filter((l) => l.startsWith(w))) });
+            expect(apart(nes)).toEqual(apart(js));
+        });
+    }
+    it.each([['a room', plain, TWO, 'N E E S E E E E E N E S E E E E E E', 95], ['a level', cross, LEVEL, OVER, 60]])('a new loop in the middle, and another: %s', async (_what, rules, path, keys, mana) => {
+        const [js, nes] = await bothViews(rules, path, keys, 20000, { mana, loops: true });
+        const loops = (o) => o.way.filter((l) => l === 'NEW LOOP').length;
+        expect([loops(js) > 1, loops(nes) > 1]).toEqual([true, true]);
+        const n = Math.min(js.way.length, nes.way.length, 30); // the ROM is a little slower: the same way, not as far
+        expect(nes.way.slice(0, n)).toEqual(js.way.slice(0, n));
+    });
+    it('made in the NES view, played in either', async () => {
+        const [js, nes] = await bothViews(cross, LEVEL, OVER, 14000, { made: 'nes' });
+        expect(nes).toEqual(js);
+    });
+    it('a refused exit and a refused line in it: nobody asks again', async () => {
+        for (const [rules, path, before, after] of [[plain, ROOM, 'E E E E E E', 'E E'], [cross, LEVEL, 'S S E E E', 'E E S S S W W']]) {
+            const out = [];
+            for (const view of ['js', 'nes']) {
+                const r = await recorded(rules, path, before);
+                r.refuse = (d) => d.targetRegion === 'B';
+                await r.key('E');
+                r.refuse = null;
+                for (const k of after.split(' ').slice(1)) await r.key(k);
+                await r.run(800);
+                expect(r.mode('A')).toBe('playback');
+                await r.again(view, 12000);
+                out.push(r.outcome());
+                r.close();
+                _testOnly_clearAll();
+            }
+            expect(out[1]).toEqual(out[0]);
+        }
+    });
+    it('with Loop mode off, from the Maze panel\'s own list: the same mana as in the JS view', async () => {
+        const out = [];
+        for (const view of ['js', 'nes']) {
+            const r = await recorded(plain, ROOM, 'N E E S E E E E E');
+            const { recordedAt } = r.saved('A');
+            r.ls.stopProcessing();
+            r.gs.setLoopModeActive(false);
+            r.snap.checkedLocations.length = 0;
+            r.view = view;
+            await r.enter('A');
+            r.setMana(1e6);
+            r.log.length = 0;
+            r.p._replayBestPath(recordedAt);
+            await r.run(8000);
+            out.push(r.outcome());
+            r.close();
+            _testOnly_clearAll();
+        }
+        expect(out[0].way.length).toBeGreaterThan(8);
+        expect(out[1]).toEqual(out[0]);
+    });
+    it('a recording with no way out stays in the room, and says so in both places', async () => {
+        for (const instant of [false, true]) {
+            const r = await recorded(plain, ROOM, 'E E E E E E E');
+            Object.assign(r.saved('A'), { departureExitId: null });
+            const real = r.ls._lookupBoundRecording.bind(r.ls);
+            vi.spyOn(r.ls, '_lookupBoundRecording').mockImplementation((...a) => { const rec = real(...a); return rec && { ...rec, departureExitId: null }; });
+            await r.again('nes', 6000, { instant });
+            const text = 'Replay stopped: all recorded steps are done, but the player is still in the room.';
+            expect([r.where(), r.hand(), ...r.said()]).toEqual(['A 7,2', 'manual', text, text, true]);
+            r.close();
+            _testOnly_clearAll();
+        }
+    });
+    it('another room\'s recording is refused, in both places, and the block is the player\'s', async () => {
+        const r = await recorded(plain, ROOM, 'E E E E E E E');
+        const real = r.ls._lookupBoundRecording.bind(r.ls);
+        vi.spyOn(r.ls, '_lookupBoundRecording').mockImplementation((...a) => { const rec = real(...a); return rec && { ...rec, worldDigest: 'another' }; });
+        await r.again('nes', 3000);
+        const [panel, under, red] = r.said();
+        expect(panel).toMatch(/^Replay refused before it started: /);
+        expect([under, red, r.where()]).toEqual([panel, true, 'A 1,2']);
+        await r.key('E');
+        expect(r.where()).toBe('A 2,2');
+    });
+});
+
+describe('what stops it', () => {
+    const playing = async (at = 'A 3,2') => {
+        const r = await recorded(plain, ROOM, 'E E E E E E E');
+        await r.again('nes', 0);
+        await r.until(at);
+        expect(r.p._replayDriver).not.toBeNull();
+        return r;
+    };
+    const stopped = (r) => [r.p._replayDriver, r.p._romReplay, r.hand(), r.nes().session.drive];
+    it('a key: after the step under way, and the key is the player\'s next step', async () => {
+        for (const wait of [0, 60, 120, 180]) {
+            const r = await playing();
+            await r.run(wait);
+            r.down('N');
+            await r.run(200);
+            r.up('N');
+            await r.run(3000);
+            expect([...stopped(r), /Replay/.test(r.p.message)]).toEqual([null, null, 'manual', null, false]);
+            expect(r.where()).toMatch(/^A [34],1$/);
+            r.close();
+            _testOnly_clearAll();
+        }
+    });
+    it('"Stop replay": after the step under way', async () => {
+        const r = await playing();
+        r.p._playerStopsReplay();
+        await r.run(3000);
+        expect(stopped(r)).toEqual([null, null, 'manual', null]);
+        expect(r.where()).toMatch(/^A [34],2$/);
+    });
+    it('Pause, Start, Select and Save do not', async () => {
+        const r = await playing();
+        r.nes().stop();
+        await r.run(300);
+        r.nes().saveState();
+        for (const k of ['SELECT', 'START', 'START']) { r.down(k); await r.run(60); r.up(k); await r.run(200); }
+        await r.run(6000);
+        expect([r.gs.getCurrentRegion(), r.mode('A')]).toEqual(['B', 'playback']);
+    });
+    it.each([['Reset', (r) => r.nes().reset(), 'A 1,2'], ['Load state', (r) => r.nes().loadState(), 'A 2,2']])('%s: it says so in both places, and the block is the player\'s', async (_what, press, at) => {
+        for (const wait of [0, 60, 120, 180]) {
+            const r = await playing('A 2,2');
+            await r.run(200);
+            r.nes().saveState();
+            const was = r.where();
+            await r.until('A 4,2');
+            await r.run(wait);
+            press(r);
+            await r.run(3000);
+            const [panel, under, red] = r.said();
+            expect(panel).toMatch(new RegExp(`^Replay stopped at action \\d \\(move E\\): ${RESET}$`));
+            expect([under, red, ...stopped(r), r.where()]).toEqual([panel, true, null, null, 'manual', null, at === 'A 2,2' ? was : at]);
+            r.close();
+            _testOnly_clearAll();
+        }
+    });
+    it('an NES game that does not answer: it says what to press', async () => {
+        const r = await playing();
+        const { session } = r.nes(), { reader } = session;
+        const real = r.nes().whenReady.bind(r.nes());
+        r.nes().whenReady = (fn) => real((why) => setTimeout(() => fn(why || 'scrolling'), 0));
+        await r.run(3000);
+        const text = r.p.message;
+        expect(text).toMatch(/^Replay stopped at action \d \(move E\): /);
+        expect([text.split('): ')[1], ...r.said().slice(1), r.hand(), !!reader]).toEqual([SILENT, text, true, 'manual', true]);
+        delete r.nes().whenReady;
+        r.nes().reset();
+        await r.run(600);
+        await r.key('E');
+        expect(r.where()).toBe('A 2,2');
+    });
+    it('a console that never came up: it says what to press', async () => {
+        const r = await recorded(plain, ROOM, 'E E E E E E E');
+        r.buildFails = true;
+        await r.again('nes', 3000);
+        expect(r.p.message).toBe(`Replay stopped at action 0 (move E): ${NO_CONSOLE}`);
+        expect(r.hand()).toBe('manual');
+    });
+    it('a wall in its way: the JS view\'s sentence, in both places', async () => {
+        const said = [];
+        for (const view of ['js', 'nes']) {
+            const r = await recorded(plain, ROOM, 'E E E E E E E');
+            const real = r.ls._lookupBoundRecording.bind(r.ls);
+            vi.spyOn(r.ls, '_lookupBoundRecording').mockImplementation((...a) => { const rec = real(...a); return rec && { ...rec, actions: [{ actionType: 'move', actionId: 'N', loops: 3 }, ...rec.actions] }; });
+            await r.again(view, 5000);
+            said.push(r.p.message);
+            expect([r.where(), r.hand(), r.nes()?.message ?? r.p.message]).toEqual(['A 1,1', 'manual', r.p.message]);
+            r.close();
+            _testOnly_clearAll();
+        }
+        expect(said[0]).toMatch(/^Replay stopped at action 1 \(move N\): /);
+        expect(said[1]).toBe(said[0]);
+    });
+});
+
+describe('Runtime changed while it plays', () => {
+    it('a room of its own: the view changes at the next room', async () => {
+        const r = await recorded(plain, TWO, 'E E E E E E E E E E E E E E');
+        await r.again('nes', 0);
+        await r.until('A 4,2');
+        r.view = 'js';
+        await r.until('A 6,2');
+        expect(r.nes()).not.toBeNull();
+        await r.run(6000);
+        expect([r.nes(), r.gs.getCurrentRegion(), /Replay/.test(r.p.message)]).toEqual([null, 'D', false]);
+    });
+    it.each([['NES to JS', 'nes', 'js'], ['JS to NES', 'js', 'nes']])('a level, %s: not over its line; it plays to its end, and the next room has the new view', async (_what, from, to) => {
+        const r = await recorded(cross, LEVEL, OVER);
+        await r.again(from, 0);
+        await r.until('A 3,3');
+        r.view = to;
+        for (let t = 0; t < 9000 && r.gs.getCurrentRegion() !== 'Out'; t += 20) {
+            expect(!!r.nes()).toBe(from === 'nes');
+            await r.run(20);
+        }
+        await r.run(2000);
+        expect([r.gs.getCurrentRegion(), !!r.nes(), r.mode('A')]).toEqual(['Out', to === 'nes', 'playback']);
+    });
+    it('the same from the Maze panel\'s own list', async () => {
+        const r = await recorded(cross, LEVEL, OVER);
+        const { recordedAt } = r.saved('A');
+        r.ls.stopProcessing();
+        r.gs.setLoopModeActive(false);
+        r.view = 'nes';
+        await r.enter('A');
+        r.p._replayBestPath(recordedAt);
+        await r.run(300);
+        r.view = 'js';
+        for (let t = 0; t < 9000 && r.gs.getCurrentRegion() !== 'Out'; t += 20) { expect(!!r.nes()).toBe(true); await r.run(20); }
+        await r.run(1000);
+        expect([r.gs.getCurrentRegion(), r.nes()]).toEqual(['Out', null]);
+    });
+    it('and it is stopped in the middle of a level: at the next line, not before', async () => {
+        const r = await recorded(cross, LEVEL, OVER);
+        await r.again('nes', 0);
+        await r.until('A 3,3');
+        r.view = 'js';
+        await r.key('N');
+        await r.run(500);
+        expect([!!r.nes(), r.p._replayDriver, r.gs.getCurrentRegion()]).toEqual([true, null, 'A']);
+        for (let i = 0; i < 6 && r.nes(); i++) await r.key(r.where().endsWith(',2') ? 'S' : 'E');
+        expect([r.nes(), r.gs.getCurrentRegion()]).toEqual([null, 'B']);
+    });
+    it('started while the ROM is built: it waits; the ROM refused: it plays on in the JS view', async () => {
+        for (const instant of [false, true]) {
+            const r = await recorded(plain, ROOM, 'E E E E E E E');
+            const { NesMazeView } = await import('./nesMazeView.js');
+            let refuse;
+            NesMazeView.prototype._buildLoaded.mockImplementation(() => new Promise((_ok, no) => { refuse = () => no(new NesRomRefusal('too big')); }));
+            await r.again('nes', 2000, { instant });
+            expect([r.nes().building, r.p.state.player_pos, r.gs.getCurrentRegion()]).toEqual([true, { x: 1, y: 2 }, 'A']);
+            const first = r.nes();
+            refuse();
+            await r.run(4000);
+            expect(r.nes()).not.toBe(first);
+            expect([r.gs.getCurrentRegion(), /Replay/.test(r.p.message)]).toEqual(['B', false]);
+            r.close();
+            _testOnly_clearAll();
+        }
+    });
+});
+
+it('a visit begun by a recording and finished by the player: the list has both parts, as in the JS view', async () => {
+    const out = [];
+    for (const view of ['js', 'nes']) {
+        const r = await recorded(plain, ROOM, 'E E E E E E E');
+        const { recordedAt } = r.saved('A');
+        r.ls.setBlockMode('A', 1, 'record');
+        await r.again(view, 1500);
+        r.p._replayBestPath(recordedAt);
+        await r.until('A 4,2');
+        r.p._playerStopsReplay();
+        await r.run(400);
+        r.p._clearPendingEntries(); // the rest of a recording picked in the panel stays there, before what the player presses
+        await r.key('N');
+        await r.key('S');
+        for (let i = 0; i < 6 && r.gs.getCurrentRegion() === 'A'; i++) await r.key('E');
+        await r.run(800);
+        const rec = r.saved('A');
+        expect(rec.recordedAt).not.toBe(recordedAt);
+        out.push([rec.actions.map((a) => a.actionId).join(''), rec.actions.reduce((n, a) => n + (a.loops ?? 1), 0)]);
+        r.close();
+        _testOnly_clearAll();
+    }
+    expect(out[1]).toEqual(out[0]);
+    expect(out[0]).toEqual(['ENSE', 9]);
+});

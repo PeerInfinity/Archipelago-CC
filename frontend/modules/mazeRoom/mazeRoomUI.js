@@ -32,6 +32,7 @@ import { getDiscoverySettings } from '../discovery/index.js';
 // may build panels during its own init, ahead of module init — at
 // which point `this.apis.eventBus` is still null).
 import eventBus from '../../app/core/eventBus.js';
+import { REPLAY_RESET_OR_LOADED, RomReplay } from './mazeRomReplay.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { createTilePacks } from './mazeTilePacks.js';
 import { VIEW_ONLY_ROOM_TEXT, loadedRoomDoneText, pressEditInLab, rulesWithChangedRooms } from './mazeLoadedRoomDoor.js';
@@ -166,21 +167,13 @@ const RETIRED_PARAMS_KEY = 'mazeRoom_params';
 
 /** A replay that played every step and did not reach the exit (⚖ the maintainer 2026-12-22, acaf802a). */
 export const REPLAY_ENDED_IN_ROOM = 'Replay stopped: all recorded steps are done, but the player is still in the room.';
+/** An Instant replay in the NES view, or one that waits for the view to settle: from one look to the next. */
+const INSTANT_TICK_MS = 4;
 /**
  * sdc-maze-cover-input: the refusal every game-input path gives while this slot's rules are pending (the notice's
  * own wording family). Shown under the queue's icon row (`_queueRefusal`) and on the message line.
  */
 export const RULES_PENDING_REFUSAL = "This room's rules are not loaded yet.";
-/**
- * ⛓ nes-maze-rom S21: the walks of the Playback Bot and the Loops queue play the ROM (`mazeRomWalk.js`); a recording does not
- * yet, so the replay of one is refused while the NES view plays the room (⚖ the maintainer 2026-12-21 662fd934). `NES_NEEDS_JS`
- * is the reason Loops is answered with (its banner puts its own words around it), `NES_VIEW_REFUSAL` the NES view's own line
- * (⚖ the maintainer 2026-12-23). To go when a recording plays the ROM: these, `_refuseUnderNes`, `_replayRefused`, and their callers.
- */
-const PICK_JS = 'Pick JS under Runtime in the Maze panel; it takes over at the next room load '
-    + '(go to another region, or in loop mode reset the loop). Then press Play or Start again';
-export const NES_NEEDS_JS = `this needs the JS view for now. ${PICK_JS}`;
-export const NES_VIEW_REFUSAL = `Recordings need the JS view for now. ${PICK_JS}.`;
 /**
  * ⛓ nes-maze-rom S5 (⚖ the maintainer c62a4131, 2026-12-13, "View of maze, in S5"): the panel's VIEW setting.
  * 'js' (the default) is the maze's own canvas and engine; 'nes' plays the loaded world as an NES ROM
@@ -487,8 +480,8 @@ export class MazeRoomUI {
         this._replayDriver = null;
         /** The replay Loops started, `{ onStopped }`, while it runs and the player is in its room. */
         this._loopsReplay = null;
-        /** Told why when a replay cannot go on (its caller's `onRefused`), while one runs. */
-        this._replayRefused = null;
+        /** The replay's half that plays the ROM, while the NES view has the room (`mazeRomReplay.js`). */
+        this._romReplay = null;
         this._replayTickMs = 200;
         // The entries of the replay the LOOPS module started (a Playback block, a custom-queue entry): its crossings are
         // not hand play, so they do not ask the loop-mode gate. Emptied whenever a replay stops, however it stops.
@@ -998,11 +991,6 @@ export class MazeRoomUI {
         return !!this._nesView && !this._viewSync;
     }
 
-    /** Say it where the player looks: on the NES view's own line, which goes with that view. */
-    _refuseUnderNes() {
-        this._nesView?._say?.(NES_VIEW_REFUSAL, true);
-    }
-
     /** Say why an input did nothing: under the queue's icon row, and on the message line. */
     _refuseForRulesPending() {
         const changed = this._queueRefusal !== RULES_PENDING_REFUSAL || this.message !== RULES_PENDING_REFUSAL;
@@ -1062,17 +1050,10 @@ export class MazeRoomUI {
 
     /**
      * The NES view has come up, or loaded a room. The Bot's and the queue's walk goes on, on the ROM; one begun by hand ends
-     * without a word (⚖ the maintainer 2026-12-21 f177db48): paused, it would go on in a later room once JS is back. A replay
-     * is refused by name.
+     * without a word (⚖ the maintainer 2026-12-21 f177db48): paused, it would go on in a later room once JS is back.
      */
     _nesViewStands() {
         const v = this._visualizer;
-        if (this._replayDriver) {
-            const refused = this._replayRefused;
-            this._stopReplay();
-            if (refused) this._refuseUnderNes();
-            refused?.(NES_NEEDS_JS);
-        }
         if (this._directExploreActive) {
             if (this.message === EXPLORING) this.message = '';
             if (this._loopsDrivenAction) this._directExploreActive = false; // the walk is the queue's by now, and goes on
@@ -1242,16 +1223,23 @@ export class MazeRoomUI {
                 else if (entry) Object.assign(entry, crossEntry(entry.actionType === ACTION_WAIT ? INPUT_WAIT : entry.actionId, { boundary: `${x},${y}`, sourceRegion, targetRegion }));
             },
             check: (name) => {
+                if (this._inInstant) this._instantTold.add(name);
                 const [cell] = [...(this.world?.itemLocationNames ?? [])].find(([, n]) => n === name) ?? [];
                 const id = this.world?.items?.get(cell);
                 if (id) this._notePickupForVisit(placedItemName(id));
             },
             leave: (move) => {
-                const exit = [...(this.world?.exits?.values() ?? [])].find((e) => e.targetRegion === move.targetRegion && (e.exitName ?? e.exit_id) === move.exitName);
+                const exit = this._exitOfMove(move);
                 this._finalizeVisitOnExit(exit?.exit_id ?? move.exitName ?? null);
             },
-            startedOver: () => this._romStartedOver(this._resetSpot(), 'you pressed Reset'),
-            stateLoaded: ({ moved }) => this._cutVisit('you loaded a state', { moved }),
+            startedOver: () => {
+                if (this._romReplay) this._romReplay.broken = REPLAY_RESET_OR_LOADED;
+                this._romStartedOver(this._resetSpot(), 'you pressed Reset');
+            },
+            stateLoaded: ({ moved }) => {
+                if (this._romReplay) this._romReplay.broken = REPLAY_RESET_OR_LOADED;
+                this._cutVisit('you loaded a state', { moved });
+            },
             // the ROM the view builds as it comes up is none the player asked for: the change of view has cut the visit
             rebuilt: (at) => {
                 const why = 'you pressed Build ROM';
@@ -2019,7 +2007,7 @@ export class MazeRoomUI {
      */
     _payRomStep({ region, x, y, moved }) {
         const fromLoop = this._loopsDrivenAction != null;
-        const walked = this._nesView?.session?.drive?.pressing === true;
+        const walked = !this._romReplay && this._nesView?.session?.drive?.pressing === true; // a replay pays as a key does
         if (this.externalInventory === null || (walked && !fromLoop && !this._loopModeOn())) return { newLoop: false, fromLoop, lost: false };
         const check = moved ? this._openCheckAt({ x, y }) : null;
         this._ownNewLoop = false;
@@ -2406,6 +2394,9 @@ export class MazeRoomUI {
             const { x, y } = this.state.player_pos;
             try { this._nesView.follow({ region: this.currentRegionId, x, y }); } catch (e) { console.error('[mazeRoom] the NES view did not follow a region load', e); }
         }
+        // A change of Runtime waits for the end of a recording: over the line of a level the new view would begin at the part's start,
+        // and the recorded steps would not fit (⚖ the maintainer 2026-12-25, 7437262a)
+        if (payload?.sameWorld === true && (this._replayDriver || this._loopsReplay)) return;
         this.syncView();
     }
 
@@ -2454,7 +2445,7 @@ export class MazeRoomUI {
                     getPlace: () => this._playersPlace(),
                     getResetPlace: () => this._resetSpot(),
                     payStep: (step) => this._payRomStep(step),
-                    mayCross: (move) => (this._crossGate()?.(move) ?? true) === true,
+                    mayCross: (move) => !!this._romReplay?.flight?.byLoops || (this._crossGate()?.(move) ?? true) === true,
                     recorder: this._romRecorder(),
                     onCollected: (name) => this._visualizer?.noteHeldEvent?.(name),
                     withChanges: (rules, player) => rulesWithChangedRooms(rules, player, this._worldsInPlay()),
@@ -3364,6 +3355,7 @@ export class MazeRoomUI {
         });
         if (problem === null) return null;
         this.message = `Replay refused before it started: ${problem}`;
+        this._sayUnderNes(this.message);
         this._queueRefusal = problem;
         // eslint-disable-next-line no-console
         console.warn(`[mazeRoom] ${this.message}`);
@@ -3372,13 +3364,11 @@ export class MazeRoomUI {
     }
 
     _replaySavedActions(actions, {
-        onComplete, onRefused = null, onStopped = null, instant = false, recording = null,
+        onComplete, onStopped = null, instant = false, recording = null,
     } = {}) {
         if (!Array.isArray(actions) || actions.length === 0) return false;
         // sdc-maze-cover-input: "not started" — the loops block stays PARKED, the player's, with the reason shown.
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); onStopped?.(); return false; }
-        // ⛓ S19: "not started" too, and the caller is told why, so its block does not wait for the player
-        if (this._nesTakesTheRoom()) { this._refuseUnderNes(); onRefused?.(NES_NEEDS_JS); return false; }
         // ⛓ R-b: the RECORDING (loops passes the whole envelope) is asked before
         // anything is queued. A caller that passes only actions — a pre-R-b
         // recording, or a test — is unaffected: absent fields answer `null`.
@@ -3392,6 +3382,7 @@ export class MazeRoomUI {
             // The last step took the player out: the region load or the region change has ended this replay (`_stopReplay`).
             if (this._loopsReplay === replay) {
                 this.message = REPLAY_ENDED_IN_ROOM;
+                this._sayUnderNes(this.message);
                 this._endReplayInRoom();
             }
             if (typeof onComplete === 'function') {
@@ -3401,7 +3392,7 @@ export class MazeRoomUI {
         // A recording is run-length COMPRESSED (`loops: n`); the live
         // queue is one entry per turn, so expand before adding.
         this._appendEntries(expandEntries(actions), this._loopsReplayEntries);
-        if (instant) {
+        const atOnce = () => {
             // Instant (M3): the whole recording in this frame, by `stepOne` (which runs the executor; `drainPending`
             // would only move the cursor).
             let guard = this._mazeQueue.length + 1;
@@ -3415,10 +3406,9 @@ export class MazeRoomUI {
                 if (out?.state === ActionState.FAILED && this._loopsReplay === replay) this._abortReplay(index, out);
             }
             if (this._loopsReplay === replay) onReplayComplete();
-        } else {
-            this._startReplayDriver({ onComplete: onReplayComplete });
-            this._replayRefused = onRefused; // the NES view can come up while it runs (`_nesViewStands`)
-        }
+        };
+        if (instant && !this._nesView && !this._viewIsSettling()) atOnce();
+        else this._startReplayDriver({ onComplete: onReplayComplete, atOnce: instant ? atOnce : null });
         this.render();
         return true;
     }
@@ -4098,7 +4088,7 @@ export class MazeRoomUI {
             stopBtn.className = 'maze-room-queue-clear';
             stopBtn.textContent = 'Stop replay';
             stopBtn.addEventListener('click', () => {
-                this._endReplayInRoom();
+                this._playerStopsReplay();
                 this.render();
                 this.rootElement?.focus();
             });
@@ -5161,7 +5151,14 @@ export class MazeRoomUI {
 
     _handleKeydown(e) {
         // ⛓ S5: in the NES view every key is the pad's; the JS engine takes none (one view active at a time).
-        if (this._nesView) { this._nesView.handleKey(e, true); return; }
+        if (this._nesView) {
+            const had = new Set(this._nesView.held);
+            this._nesView.handleKey(e, true);
+            // Start and Select stop nothing (⚖ the maintainer 2026-12-25, d9a18e04): the pause menu, and which action is marked
+            const pressed = [...this._nesView.held].filter((b) => !had.has(b) && b !== 'START' && b !== 'SELECT');
+            if (this._replayDriver && pressed.length) this._playerStopsReplay(pressed);
+            return;
+        }
         if (!this.world || !this.state) return;
         // sdc-maze-cover-input: the covered maze takes no key. The GAME keys are still swallowed (the root has focus
         // here by construction), so an arrow does not scroll the panel under the notice instead.
@@ -5322,10 +5319,33 @@ export class MazeRoomUI {
         return queues.find((q) => String(q.recordedAt) === target) ?? null;
     }
 
-    _startReplayDriver({ onComplete } = {}) {
+    /** A region load is still settling which view plays, and it may be the NES one: a replay waits. */
+    _viewIsSettling() {
+        return !!this._viewSync && (!!this._nesView || this._viewSetting === 'nes');
+    }
+
+    /**
+     * The replay goes on in the view that plays the room: the JS engine, or the ROM (`mazeRomReplay.js`). `atOnce`: Instant; it
+     * runs the whole recording in the JS view, where the ROM of the room was refused after all.
+     */
+    _startReplayDriver({ onComplete, atOnce = null } = {}) {
         if (this._replayDriver) return;
         this._replayCompletionCallback = typeof onComplete === 'function' ? onComplete : null;
         const tick = () => {
+            if (this._viewIsSettling()) return;
+            if (this._nesView) {
+                this._romReplay ??= new RomReplay(this);
+                if (atOnce) this._romReplay.drain(); else this._romReplay.tick();
+                return;
+            }
+            this._romReplay = null;
+            if (atOnce) {
+                clearInterval(this._replayDriver);
+                this._replayDriver = null;
+                atOnce();
+                this.render();
+                return;
+            }
             if (this._mazeQueue.isExhausted()) {
                 this._stopReplay({ fireCompletion: true });
                 this.render();
@@ -5339,7 +5359,20 @@ export class MazeRoomUI {
             }
             this.render();
         };
-        this._replayDriver = setInterval(tick, this._replayTickMs);
+        this._replayDriver = setInterval(tick, atOnce ? INSTANT_TICK_MS : this._replayTickMs);
+    }
+
+    /** A key or "Stop replay". On the ROM the step under way is made first, and then it hears the player's new `keys`. */
+    _playerStopsReplay(keys = []) {
+        if (this._romReplay) this._romReplay.stop(keys); else this._endReplayInRoom();
+    }
+
+    /** What the Maze panel says about a replay, where the player looks in the NES view: under NES ROM (⚖ the maintainer 2026-12-25, 8dd47418). */
+    _sayUnderNes(text) { this._nesView?._say?.(text, true); }
+
+    /** The exit of this room that a region move of the NES view goes through. */
+    _exitOfMove(move) {
+        return [...(this.world?.exits?.values() ?? [])].find((e) => e.targetRegion === move.targetRegion && (e.exitName ?? e.exit_id) === move.exitName) ?? null;
     }
 
     /**
@@ -5354,6 +5387,7 @@ export class MazeRoomUI {
         const label = describeMazeAction(out?.entry) || `action ${index}`;
         this._queueRefusal = reason;
         this.message = `Replay stopped at action ${index} (${label}): ${reason}`;
+        this._sayUnderNes(this.message);
         // eslint-disable-next-line no-console
         console.warn(`[mazeRoom] ${this.message}`);
         this.render();
@@ -5375,8 +5409,10 @@ export class MazeRoomUI {
     _stopReplay({ fireCompletion = false } = {}) {
         // Exhausted, the driver stops itself first and then asks `onReplayComplete` where the player is.
         if (!fireCompletion) this._loopsReplay = null;
+        const { _romReplay: onRom } = this;
+        this._romReplay = null;
+        onRom?.drop();
         this._loopsReplayEntries = new WeakSet();
-        this._replayRefused = null;
         if (this._replayDriver) {
             clearInterval(this._replayDriver);
             this._replayDriver = null;

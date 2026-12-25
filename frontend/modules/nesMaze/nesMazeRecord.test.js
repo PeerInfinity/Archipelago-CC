@@ -60,6 +60,7 @@ describe('the same keys, the same recording', () => {
         ['a check, a bump, a wait, an exit', plain, ROOM, 'N E E N . S E E E E E', 'N E2 N! . S E5'],
         ['an exit with a check on it', onExit, ROOM, LONG, 'E7'],
         ['a level: over its line onto a check, back, a turn into nothing', cross, LEVEL, 'S S E E E E W W E E S S S W W', null],
+        ['a level: a shut door on its line', cross, LEVEL, 'S S S S E E E E E N N E S', null],
         ['an opening, a push, a check and an exit in one step', opens, [['A', 'B'], ['B', 'Out']], way(WAYS[0]).join(' '), null],
         ['the same in a step over a line', opensAcross, LEVEL, way(WAYS[1]).join(' '), null],
     ])('%s', async (_what, rules, path, keys, short) => {
@@ -272,7 +273,7 @@ describe('Load state', () => {
         await r.press('E');
         r.nes().loadState();
         await r.run(300);
-        expect([r.where(), r.why(), r.ls.handPlay()]).toEqual(['A 1,1', LOADED, 'unrecorded']);
+        expect([r.where(), r.why(), r.ls.handPlay(), r.errors]).toEqual(['A 1,1', LOADED, 'unrecorded', []]);
         r.nes().reset();
         await r.run(600);
         expect([r.where(), r.why(), r.ls.handPlay()]).toEqual(['A 1,2', null, 'record']);

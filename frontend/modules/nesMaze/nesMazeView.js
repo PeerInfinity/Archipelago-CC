@@ -61,7 +61,8 @@ export const changedAfterText = (room) => `You changed "${room}" after this ROM 
  * ⛓ S21 (⚖ the maintainer 2026-12-21 5dddbe40 Q2, "Make them play the ROM"): AN AUTOMATIC WALK ON THE ROM. The host's walker
  * plans; the view presses (nesMazeDrive.js):
  *
- *   startWalk(walk) → the session's drive, or null with no console; endWalk()
+ *   startWalk(walk) → the session's drive, or null with no console; endWalk(walk, keys): not when another one has begun since;
+ *                   `keys`: the buttons that ended it, which the ROM hears now
  *   walk.check({ locationName, regionName }) / walk.move({ sourceRegion, targetRegion, exitName, crossing })
  *                   what a step of the walk set off, for the host to publish as its own walk's; `false` = the view publishes it
  *   walk.mayMove(move)
@@ -279,9 +280,10 @@ export class NesMazeView {
         return this.session.startDrive();
     }
 
-    endWalk() {
+    endWalk(walk = this.walk, keys = []) {
+        if (walk !== this.walk) return;
         this.walk = null;
-        this.session?.endDrive();
+        this.session?.endDrive(keys);
     }
 
     whenReady(fn) {

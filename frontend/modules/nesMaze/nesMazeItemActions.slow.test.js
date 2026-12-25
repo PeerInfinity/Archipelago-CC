@@ -72,7 +72,7 @@ const waysOut = (world, region) => [...world.exits.values()].filter((e) => side[
     return { from: Object.keys(regions).find((r) => (regions[r].exits ?? []).some((x) => x.name === name && x.connected_region === e.targetRegion)), to: e.targetRegion, name, cell: `${e.x},${e.y}` };
 }).filter((e) => e.from);
 
-describe('every item action of a room, by hand: the same recording as in the JS view', () => {
+describe('every item action of a room, by hand: the same recording as in the JS view, and it plays', () => {
     it('there are such rooms', () => {
         expect(ROOMS.length).toBeGreaterThan(1);
     });
@@ -102,5 +102,18 @@ describe('every item action of a room, by hand: the same recording as in the JS 
         await r.run(600);
         expect(r.errors).toEqual([]);
         expect(r.recording()).toEqual(js);
+
+        // the JS view's recording and this one are the same: it plays in both views, and ends the same
+        const ends = []; // the steps paid, by region: XP makes them cheaper from loop to loop
+        for (const view of ['js', 'nes']) {
+            r.view = view;
+            r.ls.restartFromStart({ autoStart: true });
+            r.log.length = 0;
+            await r.run(400 * all.length + 6000);
+            ends.push([r.log.filter((l) => l.startsWith('PAY')).map((l) => l.split(' xp ')[1]), r.gs.getCurrentRegion(), r.p.message.startsWith('Replay'), !!r.p._nesView, r.errors]);
+        }
+        expect(ends[0][0].length).toBeGreaterThan(0);
+        expect(ends[1]).toEqual([...ends[0].slice(0, 3), true, []]);
+        expect([ends[0][1], ends[0][2], ends[0][3]]).toEqual([exit.to, false, false]);
     });
 });
