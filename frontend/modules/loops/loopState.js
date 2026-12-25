@@ -2890,10 +2890,21 @@ export class LoopState {
     });
   }
 
-  /** How the player plays the waiting block by hand: 'record' (it is being recorded) or 'manual'; null while a recording plays, or none waits. */
+  /** Can the substrate of `region` record now? The maze can't in its NES view; one whose controller has no `canRecord()` always can. */
+  _canRecordNow(region) {
+    return this._entryFor(region)?.getPlaybackController?.()?.canRecord?.() !== false;
+  }
+
+  /** Why the substrate of `region` can't record now, in its own words; null when it gives none. */
+  cannotRecordWhy(region) { return this._loopSupportFor(region)?.cannotRecordWhy ?? null; }
+
+  /**
+   * How the player plays the waiting block by hand: 'record' (it is being recorded), 'unrecorded' (its mode is Record, and
+   * the substrate can't record now) or 'manual'; null while a recording plays, or none waits.
+   */
   handPlay() {
     if (!this._manualActionEntered || !this._manualRegionName || this._queuePausedUntilReset || this._runningReplay) return null;
-    if (this._recordingBlock?.region === this._manualRegionName) return 'record';
+    if (this._recordingBlock?.region === this._manualRegionName) return this._canRecordNow(this._manualRegionName) ? 'record' : 'unrecorded';
     const block = this._blockForCurrentAction();
     const mode = block && this.getBlockMode(block.region, block.instance);
     return mode === 'playback' && !this._regionSupportsManual(this._manualRegionName) ? null : 'manual';
@@ -2912,8 +2923,7 @@ export class LoopState {
     if (!this._manualActionEntered || this._queuePausedUntilReset || !this._replayStopped || !this._playbackIsByHand()) return null;
     const block = this._blockForCurrentAction();
     if (!block || this.getBlockMode(block.region, block.instance) !== 'playback') return null;
-    const canRecord = this._regionSupportsRecord(block.region)
-      && this._entryFor(block.region)?.getPlaybackController?.()?.canRecord?.() !== false;
+    const canRecord = this._regionSupportsRecord(block.region) && this._canRecordNow(block.region);
     return { region: block.region, instance: block.instance, canRecord };
   }
 

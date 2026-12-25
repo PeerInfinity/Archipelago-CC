@@ -149,7 +149,7 @@ The channel is the bridge's existing iframe-to-host eventBus relay (`publishEven
 
 **Wrong exit, mana-out or loop reset discards the capture.** Loops clears its buffer and never pulls the stash; the next visit overwrites it.
 
-**Left by a panel.** A click on an exit in a panel (Exits, Regions, Region Graph, Region Map, Menu; `isPanelMove` in `loops/loopModeExemptions.js` names their `source` tags) ends a fine-grained recording inside the room. Nothing is saved, the block stays on Record, and the Loops panel says for five seconds *Recording of … not saved: …*, ending in the substrate's `loopSupport.recordingNotSavedWhy` (`loops:recordingNotSaved`). The queue goes on or pauses as for any exit. A game's own way out that leaves no recording (an exit in the NES view) saves nothing and says nothing.
+**Left by a panel.** A click on an exit in a panel (Exits, Regions, Region Graph, Region Map, Menu; `isPanelMove` in `loops/loopModeExemptions.js` names their `source` tags) ends a fine-grained recording inside the room. Nothing is saved, the block stays on Record, and the Loops panel says for five seconds *Recording of … not saved: …*, ending in the substrate's `loopSupport.recordingNotSavedWhy` (`loops:recordingNotSaved`). The queue goes on or pauses as for any exit. A game's own way out that leaves no recording (an exit in the NES view) saves nothing; the line about hand play says so while the block is played.
 
 The **coarse replacement** (`_applyCoarseReplacement`) rewrites the interior through `clearActionsAt` and `insertLocationCheckAt` / `insertCustomActionAt('explore')`, leaving boundary `regionMove`s alone so instance numbers do not change.
 
@@ -166,7 +166,7 @@ The **coarse replacement** (`_applyCoarseReplacement`) rewrites the interior thr
 
 Loops keeps one object per replay it starts (`_runningReplay`). While it is there the queue plays the room: a click there is refused with *the queue is playing this room*, one in another room with *the queue is playing …*, naming the played room. A second `onStopped`, or one that comes after the block was left, does nothing. A controller that never calls it keeps the block shut until the player leaves or a new loop begins.
 
-**The line about hand play.** `loopState.handPlay()` says how the player plays the parked block: `'manual'`, `'record'`, or null while a recording plays. The Loops panel shows *Manual region — play … by hand; …* or *Recording … — play it by hand; …*, and nothing for null. A replay that stops brings the Manual line. The line goes when the player leaves the room; after a wrong exit the paused queue's line takes its place.
+**The line about hand play.** `loopState.handPlay()` says how the player plays the parked block: `'manual'`, `'record'`, `'unrecorded'` (the block is on Record, and the controller's `canRecord()` answers `false`), or null while a recording plays. The Loops panel shows *Manual region — play … by hand; …*, *Recording … — play it by hand; …* or *Not recording …: … — play it by hand; …* with the substrate's `loopSupport.cannotRecordWhy`, and nothing for null. `loops:canRecordChanged` writes the line anew while it stands. A replay that stops brings the Manual line. The line goes when the player leaves the room; after a wrong exit the paused queue's line takes its place.
 
 **No bound recording.** The block parks and acts like Manual for that visit, with no line. This holds for summary substrates too, and only where the substrate declares `loopSupport.manual`; any other stays shut.
 
