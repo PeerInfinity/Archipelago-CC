@@ -49,6 +49,7 @@ import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js'
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
 import { getSavedQueues } from '../loops/savedQueueStore.js';
+import { arrivalKeyOf } from '../loops/blockIdentity.js';
 import { hashRulesData } from '../shared/rulesHash.js';
 import { ACTION_QUEUE_FORMAT, ActionQueue, ActionState } from '../shared/actionQueue/index.js';
 import {
@@ -297,6 +298,7 @@ export class MazeRoomUI {
          * and never assigned before T4.
          */
         this.arrivedFromExitId = null;
+        this._unknownWayIn = null; // `_arrivalKey`
         this.arrivalDoorId = null;
         /** ⛓ tile-arrival-fix: the cell this visit's arrival put the player on (the game's tile, or the exit back / the
          *  sub-region's entrance); the hazard teleport's target. */
@@ -1793,7 +1795,7 @@ export class MazeRoomUI {
      * is the first candidate so the caller never gets null.
      */
     _pickBestExit(candidates) {
-        const arrivedFrom = this.arrivedFromExitId ?? 'entrance';
+        const arrivedFrom = this._arrivalKey();
 
         // 1. Saved-queue winner: pick the exit with the lowest mana
         //    cost (entry - min) across all saved queues that left
@@ -2535,6 +2537,8 @@ export class MazeRoomUI {
         // shared world the exit back the ENTERED sub-region owns (hence `region`).
         const { arrival, spawnAt } = mazeSpawn(this.world, payload.arrivedFrom, payload?.region_id ?? null);
         this.arrivedFromExitId = payload?.arrivedFrom?.exit_id ?? null;
+        const { exit_id: exitUsed, source_region: sourceRegion, source_exit: found } = payload?.arrivedFrom ?? {};
+        this._unknownWayIn = exitUsed && sourceRegion && !found ? { sourceRegion, exitUsed } : null;
         this.arrivalDoorId = arrival?.exitId ?? null;
         // ⛓ A fresh entry into a shared level world with no arrival exit lands
         // on the ENTERED region's own entrance (the world's `entrance` is its
@@ -5257,6 +5261,15 @@ export class MazeRoomUI {
         return loopState?.blockNameOf?.(region) ?? region;
     }
 
+    /**
+     * The entrance the recordings from here are saved under. Loops names it (`arrivalKeyOf`), and knows an exit by both of
+     * its names; a move that came under the one the room left does not know (`<region>__<id>`) is asked about there.
+     */
+    _arrivalKey() {
+        if (!this._unknownWayIn) return this.arrivedFromExitId ?? 'entrance';
+        return arrivalKeyOf(this._unknownWayIn, centralRegistry.getPublicFunction?.('procgenPlayer', 'getWarehouse')?.() ?? null);
+    }
+
     _lookupSavedQueueByRecordedAt(recordedAt) {
         if (!this._cachedRulesData || !this.currentRegionId) return null;
         const rulesHash = hashRulesData(this._cachedRulesData);
@@ -5351,7 +5364,7 @@ export class MazeRoomUI {
         if (!this._cachedRulesData || !this.currentRegionId) return [];
         const rulesHash = hashRulesData(this._cachedRulesData);
         if (!rulesHash) return [];
-        const arrivalExitId = this.arrivedFromExitId ?? 'entrance';
+        const arrivalExitId = this._arrivalKey();
         const queues = getSavedQueues(rulesHash, this._blockName(), 'maze')
             .filter((q) => q.arrivalExitId === arrivalExitId)
             .filter((q) => q.departureExitId);

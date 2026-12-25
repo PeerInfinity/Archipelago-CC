@@ -20,6 +20,7 @@ import {
 import { mazeWorldDigest } from './mazeQueueExecutor.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import eventBus from '../../app/core/eventBus.js';
+import { arrivedFromFor } from '../procgenPlayer/procgenPlayerEngine.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 
 /**
@@ -1514,6 +1515,24 @@ describe('MazeRoomUI — saved queue replay', () => {
             arrivedFrom: { exit_id: 'exit_a' },
         });
         expect(panel._getReplayableTargets().map((t) => t.label)).toEqual(['exit: east_door']);
+    });
+
+    it('⛔ …also after a move sent under the exit\'s long name, which the room it left does not know', () => {
+        const world = makeWorld({ entrance: { x: 4, y: 3 }, exits: ['exit_a', 'exit_b', 'exit_c'].map((id, i) => ({ exit_id: id, x: 7, y: 1 + i, side: 'E', targetRegion: 'B', exitName: id })) });
+        const cave = { exits: new Map([['exit_1', { exit_id: 'exit_1', targetExitId: 'exit_a' }], ['exit_a', { exit_id: 'exit_a', targetExitId: 'elsewhere' }]]) };
+        const warehouse = new Map([['Cave', { world: cave }]]);
+        centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getWarehouse');
+        centralRegistry.registerPublicFunction('procgenPlayer', 'getWarehouse', () => warehouse);
+        for (const [arrivalExitId, departureExitId] of [['exit_a', 'exit_b'], ['Cave__exit_1', 'exit_c']]) {
+            saveQueue(hashRulesData(RULES_DATA), { regionName: 'Forest', substrate: 'maze', arrivalExitId, departureExitId, actions: [moveEntry('E', 1)], manaAtEntry: 100, manaMin: 99 });
+        }
+        const panel = panelWithRules();
+        for (const exitName of ['exit_1', 'Cave__exit_1']) {
+            panel.applyLoadedRegion({ region_id: 'Forest', world, arrivedFrom: arrivedFromFor(warehouse, { sourceRegion: 'Cave', exitName }) });
+            expect(panel._getReplayableTargets().map((t) => t.label), exitName).toEqual(['exit: exit_b']);
+            expect(panel._pickBestExit([...world.exits.values()]).exit_id, exitName).toBe('exit_b');
+        }
+        centralRegistry.publicFunctions.get('procgenPlayer').delete('getWarehouse');
     });
 
     it('_getReplayableTargets uses "entrance" sentinel when arrivedFromExitId is null', () => {
