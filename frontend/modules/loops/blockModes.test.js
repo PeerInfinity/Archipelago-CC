@@ -539,7 +539,7 @@ describe('M2 — Record lifecycle', () => {
     expect(loopState.getBlockMode('A', 1)).toBe('record');
   });
 
-  it('an exit no later entry fits: the recording is kept, the block stays on Record, and the player plays on by hand', () => {
+  it('an exit no later entry fits: the recording is saved and played from now on, and the player plays on by hand', () => {
     parkOnRecordBlock();
     handles.stash = makeStash({ departureExitId: 'other' });
     // Player leaves toward the wrong region.
@@ -547,10 +547,10 @@ describe('M2 — Record lifecycle', () => {
 
     expect(loopState._offQueue !== null).toBe(true);
     expect(getSavedQueueByTag(hashRulesData(RULES_DATA), 'A', 'rec_sub', 'go', 0)).toMatchObject({ actions: [{ locationName: 'Loc1' }] });
-    expect(loopState.hasBoundRecording('A', 1)).toBe(false); // it leaves by another exit than the plan
+    expect(loopState.hasBoundRecording('A', 1)).toBe(true); // ⚖ the maintainer 2026-12-25, 26868368
     expect(handles.takeCalls).toBe(2); // at the park, and drained here
     expect(handles.stash).toBeNull();
-    expect(loopState.getBlockMode('A', 1)).toBe('record'); // not switched
+    expect(loopState.getBlockMode('A', 1)).toBe('playback');
     expect(loopState._recordingBlock).toBeNull();
   });
 
@@ -886,7 +886,7 @@ describe('M3b — loops-owned coarse capture + live-play economy', () => {
     expect(loopState.getBlockMode('A', 1)).toBe('manual');
   });
 
-  it('wrong exit: the departing move is still charged, the capture is discarded, the player is off the queue', () => {
+  it('wrong exit: the departing move is charged, the block is what the player did, the player is off the queue', () => {
     park('record');
     loopState.observeParkedLiveAction({ type: 'explore', regionName: 'A' });
     expect(loopState._liveCaptureBuffer).toHaveLength(1);
@@ -897,9 +897,11 @@ describe('M3b — loops-owned coarse capture + live-play economy', () => {
     expect(loopState._offQueue !== null).toBe(true);
     expect(loopState._liveCaptureBuffer).toEqual([]);
     expect(loopState._recordingBlock).toBeNull();
-    expect(loopState.getBlockMode('A', 1)).toBe('record');
-    const interior = gs.getPath().filter((e) => e.sourceRegion === 'A' && e.type === 'locationCheck');
-    expect(interior.map((e) => e.locationName)).toEqual(['Planned']);
+    expect(loopState.getBlockMode('A', 1)).toBe('playback');
+    const interior = gs.getPath().filter((e) => e.sourceRegion === 'A');
+    expect(interior.map((e) => e.actionName ?? e.locationName ?? e.destinationRegion)).toEqual(['explore', 'B']); // the plan's way out stays
+    loopState._resetLoop();
+    expect(loopState.unfitEntries().size).toBe(0); // and its Playback leaves by it
   });
 
   it('fromReset wake: no charge, no finalize — the reset flow owns queue state', () => {
@@ -2521,14 +2523,15 @@ describe('M5 — summary Record capture', () => {
     expect(saved().summary).toEqual({ durationSeconds: 2, checks: [], costedActions: [] });
   });
 
-  it('discards everything on a WRONG exit', () => {
+  it('a WRONG exit: saved with that exit, in place of the one before', () => {
     setUp();
     park();
     vi.advanceTimersByTime(3000);
     loopState.observeParkedLiveAction({ type: 'locationCheck', locationName: 'Loc1', regionName: 'A' });
     loopState._handleManualWake_regionMove({ targetRegion: 'Elsewhere', oldRegion: 'A', exitName: 'other' });
 
-    expect(saved()).toBeNull();
+    expect(saved()).toMatchObject({ departureExitId: 'other', summary: { durationSeconds: 3, checks: ['Loc1'] } });
+    expect(loopState.getBlockMode('A', 1)).toBe('playback');
     expect(loopState._summaryDrainSeconds).toBe(0);
     expect(loopState._summaryCostedActions).toEqual([]);
     expect(loopState._offQueue !== null).toBe(true);
@@ -2655,6 +2658,22 @@ describe('M5 — instant-apply Playback', () => {
     });
     // Reaches procgenPlayer, which sits below loops in the chain.
     expect(moves[0].opts).toMatchObject({ initialTarget: 'bottom' });
+  });
+
+  it('a departure the plan does not have leads where it leads, and the entries behind it are marked beforehand', () => {
+    setUp({ summary: { durationSeconds: 1, checks: [], costedActions: [] } });
+    gs.updatePath('D', 'on', 'B');
+    const exits = [{ name: 'exit', connected_region: 'B' }, { name: 'other', connected_region: 'C' }];
+    vi.spyOn(loopState.stateManager, 'getStaticData').mockReturnValue({ regions: new Map([['A', { exits }]]) });
+    expect([...loopState.unfitEntries()]).toEqual([]);
+    saveQueue(hashRulesData(RULES_DATA), { ...makeSummaryEntry({ summary: { durationSeconds: 1, checks: [], costedActions: [] } }), departureExitId: 'other' });
+    expect([...loopState.unfitEntries()]).toEqual([[3, "doesn't fit"]]);
+    run();
+    expect(dispatched.find((e) => e.name === 'user:regionMove').data).toMatchObject({ targetRegion: 'C', exitName: 'other' });
+    loopState.setAutoRestartQueue(true);
+    loopState._handleManualWake_regionMove({ targetRegion: 'C', oldRegion: 'A', exitName: 'other', fromLoop: true });
+    for (let i = 0; i < 5; i++) tick(loopState);
+    expect([loopState._offQueue?.region, loopState.isProcessing, dispatched.filter((e) => e.name === 'user:regionMove').length]).toEqual(['C', false, 1]);
   });
 
   it('the game replays NOTHING — no walkTo, no replayActions', () => {

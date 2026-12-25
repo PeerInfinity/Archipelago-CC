@@ -1,5 +1,5 @@
 /**
- * What a block shows of its saved queues (⚖ the maintainer 2026-12-25, 619abbdd, 70998c7d), over a small stand-in for
+ * What a block shows of its saved queues (⚖ the maintainer 2026-12-25, 619abbdd, 70998c7d, 03f47983), over a small stand-in for
  * the document: the real LoopState singleton is asked through spies, the browser rows look at the real thing.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -76,7 +76,9 @@ describe('a block that plays a queue', () => {
     expect(text(saved([queue(1, 'b')]))).toContain('do dig ×3');
   });
   it('the exit by name where two lead to that room, and the queue\'s own door; the start; no exit; one that ends in the room', () => {
-    expect(text(saved([queue(1, 'c2')], { planned: plan('c') }))).toContain('to ??? by c2');
+    expect(text(saved([queue(1, 'c2')], { planned: plan('c') }))).toContain('→ to ??? by c2 (planned: ??? by c)');
+    expect(text(saved([queue(1, 'c')]))).toContain('→ to ??? by c (planned: B)');
+    expect(text(saved([queue(1, 'b')]))).not.toContain('planned');
     expect(text(saved([queue(1, 'b')], { entrance: null }))).toContain('from the start →');
     expect(text(saved([queue(1, null)], { planned: null }))).toContain('→ no exit planned');
     expect(text(saved([queue(1, null)]))).toContain('→ ends in this room');
@@ -91,9 +93,6 @@ describe('a block that plays a queue', () => {
     expect(builder.removeActionAtIndex).toHaveBeenCalledWith(7);
     expect(view.buttons('A', 1, saved([queue(1, 'b')], { planned: null }), true).button('✕ Remove')).toBeUndefined();
     expect(view.buttons('A', 1, saved([queue(1, 'b')]), false).button('✕ Remove')).toBeUndefined();
-  });
-  it('nothing leads where the plan goes: said so', () => {
-    expect(view.buttons('A', 1, saved([queue(1, 'c')], { played: null }), false).textContent).toBe('No saved queue from here leaves to B.Change queue…');
   });
 });
 
@@ -140,17 +139,17 @@ describe('the list', () => {
     const asked = () => rows(view.selector('A', 1, s))[1];
     rows(list(s))[1].button('✕').on.click();
     expect(asked().textContent).toContain("Delete this saved queue?DeleteCancel Don't ask again");
-    let row = asked();
-    row.all((k) => k.type === 'checkbox')[0].checked = true;
-    row.button('Cancel').on.click();
+    const tick = () => { const [box] = asked().all((k) => k.type === 'checkbox'); box.checked = true; box.on.change(); };
+    tick();
+    expect(asked().all((k) => k.type === 'checkbox')[0].checked).toBe(true); // drawn again: still ticked
+    asked().button('Cancel').on.click();
     expect([settings.askBeforeDeletingQueue, loopState.deleteSavedQueue.mock.calls.length, !!asked().button('✕')]).toEqual([true, 0, true]);
     asked().button('✕').on.click();
     asked().button('Delete').on.click();
     expect([settings.askBeforeDeletingQueue, loopState.deleteSavedQueue.mock.calls]).toEqual([true, [['A', 2]]]);
     asked().button('✕').on.click();
-    row = asked();
-    row.all((k) => k.type === 'checkbox')[0].checked = true;
-    row.button('Delete').on.click();
+    tick();
+    asked().button('Delete').on.click();
     expect(settings.askBeforeDeletingQueue).toBe(false);
     asked().button('✕').on.click();
     expect(loopState.deleteSavedQueue.mock.calls.length).toBe(3);

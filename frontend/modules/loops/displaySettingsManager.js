@@ -34,7 +34,7 @@ const DEFAULTS = {
   // hand-play where its substrate supports manual.
   defaultBlockMode: 'playback',
 
-  // After a successful Record segment (exited through the expected exit),
+  // After a Record segment that was saved,
   // flip the block to Playback so the next loop replays the fresh recording.
   // Default ON per the M2 ruling.
   autoSwitchToPlaybackAfterRecord: true,

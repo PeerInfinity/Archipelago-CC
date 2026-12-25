@@ -518,7 +518,7 @@ export class LoopBlockBuilder {
     // `fineGrained` is retained for the indicator tooltips, which read
     // "a saved recording is bound" vs "this block has queued actions" —
     // a summary block answers like the former.
-    return { shape, fineGrained: shape !== 'coarse', hasContent, ...(saved?.queues.length > 0 ? { hasOthers: true } : {}) };
+    return { shape, fineGrained: shape !== 'coarse', hasContent,  };
   }
 
   addModeRadios(detailsEl, regionName, instanceNumber, offers = this.getModeOffers(regionName),
@@ -559,13 +559,12 @@ export class LoopBlockBuilder {
           + 'resumes the queue, any other exit skips to the next queue entry that fits, if there is one.' },
       { value: 'record', text: 'Record', offered: offers.offersRecord,
         title: playable.shape === 'fine'
-          ? 'Play this block by hand AND capture what you do as a saved queue. Leaving to the planned room saves it '
-          + '(and, by default, switches this block to Playback). Leaving to any other room saves it too, and the block '
-          + 'stays on Record. Running out of mana discards it.'
+          ? 'Play this block by hand AND capture what you do as a saved queue. Leaving the room saves it '
+          + '(and, by default, switches this block to Playback). Running out of mana discards it.'
           : 'Play this block by hand AND capture what you do as a reusable '
-          + 'recording. Exiting through the expected exit saves the recording '
-          + '(and, by default, switches this block to Playback); any other exit '
-          + 'or running out of mana discards it.' },
+          + 'recording. Leaving the room saves the recording '
+          + '(and, by default, switches this block to Playback); '
+          + 'running out of mana discards it.' },
       { value: 'playback', text: 'Playback', offered: offers.offersPlayback,
         title: 'The system runs this block automatically when the queue reaches '
           + 'it — replaying a saved recording when one exists, else the default '
@@ -584,8 +583,7 @@ export class LoopBlockBuilder {
     // promise a replay the block can't do — the walkTo/delegation auto chain
     // is unreachable from Playback until M6's Bot radio.
     const playbackBlocked = !playable.hasContent;
-    const notRecorded = 'No saved queue from this entrance to the planned exit yet. Record one'
-      + (playable.hasOthers ? ', or pick another under "Change queue…".' : '.');
+    const notRecorded = 'No saved queue from this entrance yet. Record one.';
 
     for (const mode of MODES) {
       if (!mode.offered) continue;

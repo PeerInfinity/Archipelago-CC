@@ -278,7 +278,7 @@ export class LoopUI {
                   <option value="on">On</option>
                   <option value="off">Off</option>
                 </select></label>
-                <label class="auto-switch-playback-label" title="After a block is recorded (exited through its expected exit), switch it to Playback so the next loop replays the fresh recording."><input type="checkbox" id="loop-ui-auto-switch-playback" /> Auto-switch to Playback after recording</label>
+                <label class="auto-switch-playback-label" title="After a block is recorded, switch it to Playback so the next loop replays the fresh recording."><input type="checkbox" id="loop-ui-auto-switch-playback" /> Auto-switch to Playback after recording</label>
                 <label class="ask-before-delete-label"><input type="checkbox" id="loop-ui-ask-before-delete" /> Ask before deleting a saved queue</label>
               </div>
               <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;">
@@ -604,22 +604,20 @@ export class LoopUI {
         recordingLine = `Recording of ${this.loopBlockBuilder.blockName(region, instance).displayName} not saved: ${why}.`;
         showFeedback(recordingLine);
       };
-      const onRecordingKept = ({ region, instance, stored }) => {
+      const onRecordingNotStored = ({ region, instance }) => {
         const name = this.loopBlockBuilder.blockName(region, instance).displayName;
-        recordingLine = stored
-          ? `Recording of ${name} saved. You can find it in its block, under "Change queue…".`
-          : `The browser's storage is full: the recording of ${name} is kept only until you reload the page. Delete saved queues to free some space.`;
+        recordingLine = `The browser's storage is full: the recording of ${name} is kept only until you reload the page. Delete saved queues to free some space.`;
         showFeedback(recordingLine);
       };
       const unsubscribes = [
         this.eventBus.subscribe('loops:clickIgnored', handler),
         this.eventBus.subscribe('loops:recordingNotSaved', onRecordingNotSaved),
-        this.eventBus.subscribe('loops:recordingKept', onRecordingKept),
+        this.eventBus.subscribe('loops:recordingNotStored', onRecordingNotStored),
         this.eventBus.subscribe('loopState:queueLeftPlan', ({ goesOnIn, reason }) => {
           if (goesOnIn) {
             // The same way out can have ended a recording, told just before: that line stays, in front of this one.
             beforeSkip = bannerEl?.style.display === 'block' && bannerEl.textContent === recordingLine ? `${recordingLine} ` : '';
-            showFeedback(`${beforeSkip}The queue skipped to ${toldPlaceName(goesOnIn, loopState.blockNameOf(goesOnIn))}: ${reason === 'botUnexpectedRegion' ? 'the bot' : 'you'} left by another exit.`);
+            showFeedback(`${beforeSkip}The queue skipped to ${toldPlaceName(goesOnIn, loopState.blockNameOf(goesOnIn))}: ${{ botUnexpectedRegion: 'the bot', recordingLeft: 'the recording' }[reason] ?? 'you'} left by another exit.`);
             skipLine = bannerEl?.textContent;
           } else if (bannerEl && bannerEl.textContent === skipLine) {
             // it no longer holds; the line about a recording stays

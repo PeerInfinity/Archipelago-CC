@@ -66,7 +66,7 @@ export class SavedQueueView {
   /** `builder`: the LoopBlockBuilder, for names as the player may read them. */
   constructor(builder) {
     this.builder = builder;
-    this.open = null; // the block whose list is open: `{key, exit, flipped, asking}`
+    this.open = null; // the block whose list is open: `{key, exit, flipped, asking, neverAsk}`. A redraw loses nothing of it.
   }
 
   isOpen(region, instance) { return this.open?.key === blockKeyOf(region, instance); }
@@ -91,11 +91,22 @@ export class SavedQueueView {
     return this._place(this._room(from), ways, { sourceRegion: entrance.sourceRegion, name: entrance.exitUsed, to: region });
   }
 
-  /** `from Room → to Room`, and the state word. The way out is the queue's own: it may use another door than the plan. */
+  /** The plan's way out, `{sourceRegion, name, to}`, as an exit of the block. */
+  _plannedExit({ sourceRegion, exitUsed, destinationRegion }) { return { sourceRegion, name: exitUsed, to: destinationRegion }; }
+
+  /** Whether the plan leaves by `exit`; a queued move without an exit's name: whether it leads there. */
+  _isPlanned(move, exit) {
+    if (!move) return false;
+    if (!move.exitUsed) return move.destinationRegion === exit.to;
+    return move.sourceRegion === exit.sourceRegion && exitKeyOf(move.sourceRegion, move.exitUsed) === exitKeyOf(move.sourceRegion, exit.name);
+  }
+
+  /** `from Room → to Room`, and the state word. The way out is the queue's own, with the plan's behind it when that is another. */
   _wayLine(region, { played, planned, entrance }, state) {
     const move = planned?.pathEntry;
-    const exit = played?.exit ?? (played && move ? null : move && { sourceRegion: move.sourceRegion, name: move.exitUsed, to: move.destinationRegion });
+    const exit = played?.exit ?? null;
     const out = exit ? ['to ', ...this._exitPlace(region, exit)] : [move ? 'ends in this room' : 'no exit planned'];
+    if (exit && move && !this._isPlanned(move, exit)) out.push(h('span', 'saved-queue-dim', ' (planned: ', ...this._exitPlace(region, this._plannedExit(move)), ')'));
     return h('div', 'saved-queue-line',
       h('span', 'saved-queue-way', 'from ', ...this._entrancePlace(region, entrance), ' → ', ...out),
       state && h('span', `saved-queue-state state-${state === 'completed' || state === 'active' ? state : 'other'}`, state));
@@ -138,16 +149,13 @@ export class SavedQueueView {
   /** The buttons of an open block. `plays`: its rows are replaced, so the ✕ of its move stands here. */
   buttons(region, instance, saved, plays) {
     const move = saved.planned;
-    const line = h('div', 'saved-queue-line',
+    return h('div', 'saved-queue-line',
       button('Change queue…', 'saved-queue-button', null, () => {
         this.open = { key: blockKeyOf(region, instance), exit: '', flipped: new Set(), asking: null };
         this._redraw();
       }),
       plays && move ? button('✕ Remove', 'saved-queue-button plain', 'Take this move out of the plan. The saved queue is kept.',
         () => this.builder.removeActionAtIndex(move.index)) : null);
-    if (saved.played || !move) return line;
-    const { sourceRegion, exitUsed, destinationRegion } = move.pathEntry;
-    return h('div', '', this._noneLine(region, { sourceRegion, name: exitUsed, to: destinationRegion }), line);
   }
 
   _noneLine(region, exit) {
@@ -174,7 +182,7 @@ export class SavedQueueView {
 
     const el = h('div', 'saved-queue-list', h('div', 'saved-queue-line',
       h('span', 'saved-queue-way', 'Saved queues that start from ', ...this._entrancePlace(region, entrance)),
-      h('label', 'saved-queue-dim', 'Leaves to: ', select),
+      h('label', 'saved-queue-dim', 'Leaves to ', select),
       button('Close', 'saved-queue-button plain saved-queue-close', null, () => { this.open = null; this._redraw(); })));
     const listed = queues.filter((q) => !this.open.exit || keyOf(q.exit) === this.open.exit);
     for (const q of listed) el.append(this._row(region, instance, saved, q, q === plays));
@@ -198,8 +206,7 @@ export class SavedQueueView {
       return row;
     }
     const move = planned?.pathEntry;
-    const sameExit = !queue.exit || (move?.sourceRegion === queue.exit.sourceRegion
-      && exitKeyOf(move.sourceRegion, move.exitUsed) === exitKeyOf(move.sourceRegion, queue.exit.name));
+    const sameExit = !queue.exit || this._isPlanned(move, queue.exit);
     row.append(h('div', 'saved-queue-row-buttons',
       plays ? null : button('Use', 'saved-queue-button',
         sameExit ? null : `Use this queue. The plan then leaves to ${this._room(queue.exit.to)}, and later entries that no longer fit turn grey.`,
@@ -210,7 +217,7 @@ export class SavedQueueView {
       }),
       button('✕', 'saved-queue-button plain saved-queue-delete', 'Delete this saved queue', () => {
         if (this.builder.loopUI.displaySettings?.getSetting('askBeforeDeletingQueue') === false) this._delete(region, id);
-        else { this.open.asking = id; this._redraw(); }
+        else { Object.assign(this.open, { asking: id, neverAsk: false }); this._redraw(); }
       })));
     return row;
   }
@@ -218,9 +225,11 @@ export class SavedQueueView {
   _question(region, id) {
     const box = h('input', '');
     box.type = 'checkbox';
+    box.checked = this.open.neverAsk;
+    box.addEventListener('change', () => { this.open.neverAsk = box.checked; });
     return h('div', 'saved-queue-line saved-queue-question', 'Delete this saved queue?',
       button('Delete', 'saved-queue-button', null, () => {
-        if (box.checked) this.builder.loopUI.displaySettings?.setSetting('askBeforeDeletingQueue', false, true);
+        if (this.open.neverAsk) this.builder.loopUI.displaySettings?.setSetting('askBeforeDeletingQueue', false, true);
         this._delete(region, id);
       }),
       button('Cancel', 'saved-queue-button plain', null, () => { this.open.asking = null; this._redraw(); }),
