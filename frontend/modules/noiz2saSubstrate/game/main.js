@@ -16,7 +16,7 @@
  *                      or {kind: 'portal', id: exitName} (play the move run to its clear, leaving by it); options = the
  *                      host's bot settings {knobs, tracks, botSeed, speed, retryCap} (noiz2saTraining.js
  *                      botWalkOptions); botStop() hands the region back.
- *   host state (N4b):  setHostState({loopMode, bot, region, next, checked, live}) — whether loop mode is on, the
+ *   host state (N4b):  setHostState({loopMode, bot, region, next, checked, live, byHand}) — whether loop mode is on, the
  *                      bot's options for this visit (the visit's bot seed, the knobs at the CURRENT tracks), the next
  *                      action the loops queue holds for the region (`next`: {region, kind: 'move', exit} or {region,
  *                      kind: 'check', location}, or null), the ids of its checked locations, and whether the queue is parked on
@@ -179,7 +179,7 @@ function startRegion({ regionId, spans, exits, configChecked }) {
     // a pick from the choice list survives the region configured again (a queue never started starts from its first
     // move, which enters the region again): the run starts once the host reports the pick queued
     if (regionId !== prevRegion) app.chosen = null;
-    app.hostChecked = null; app.hostLive = false; app.assistCarry = false; // the host's word is per region (setHostState)
+    app.hostChecked = null; app.hostLive = false; app.hostByHand = false; app.assistCarry = false; // the host's word is per region (setHostState)
     if (app.next && app.next.region !== regionId) app.next = null;
     // a region always has a run to draw: the move run until something else is decided
     prepareRun('move', null);
@@ -274,8 +274,8 @@ function decide() {
 function choose(kind, id) {
     if (app.state !== 'choosing' || (app.loopMode && app.chosen)) return false;
     if (!choices().some((c) => c.kind === kind && c.id === id)) return false;
-    if (!app.loopMode) {
-        // outside loop mode nothing is queued and nothing drains: the run starts at once
+    if (!app.loopMode || app.hostByHand) {
+        // outside loop mode, and off the Loops queue (`byHand`), nothing is queued: the run starts at once
         return prepareRun(kind, id, { start: true });
     }
     app.chosen = { kind, id };
@@ -551,9 +551,12 @@ function setHostState(state) {
     if ('next' in state) app.next = state.next && typeof state.next === 'object' ? state.next : null;
     if (Array.isArray(state.checked) && state.region === app.regionId) app.hostChecked = state.checked.slice();
     if (typeof state.live === 'boolean' && state.region === app.regionId) app.hostLive = state.live;
+    if (typeof state.byHand === 'boolean' && state.region === app.regionId) app.hostByHand = state.byHand;
+    if (app.hostByHand) app.chosen = null; // its entry was taken out of the queue
     if (state.refused && app.chosen && app.state === 'choosing') {
         app.message = `could not queue ${app.chosen.kind === 'check' ? `the check of ${app.chosen.id}` : `the move by ${app.chosen.id}`}: ${state.refused.why ?? 'refused'}`;
         app.chosen = null;
+        showStatus();
     }
     decide();
     renderExits();
@@ -720,6 +723,7 @@ window.__noiz2saDebug = () => ({
     botFrames: app.botFrames,
     next: app.next,
     hostLive: app.hostLive,
+    hostByHand: app.hostByHand,
     chosen: app.chosen,
 });
 window.__noiz2saTest = {

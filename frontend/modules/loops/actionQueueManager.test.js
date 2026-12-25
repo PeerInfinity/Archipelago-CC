@@ -25,10 +25,12 @@ function makeStubAPI({ path = [] } = {}) {
     },
     removeLocationCheckAt: (locationName, regionName, instanceNumber) => {
       calls.push({ method: 'removeLocationCheckAt', locationName, regionName, instanceNumber });
+      state.path = state.path.filter((e) => e.locationName !== locationName);
       return true;
     },
     removeCustomActionAt: (actionName, regionName, instanceNumber, metadata) => {
       calls.push({ method: 'removeCustomActionAt', actionName, regionName, instanceNumber, metadata });
+      state.path = state.path.filter((e) => e.actionName !== actionName);
       return true;
     },
     removeAllActionsOfType: (actionType, specificName) => {

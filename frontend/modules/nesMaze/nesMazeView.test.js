@@ -53,7 +53,7 @@ describe('the NES view\'s end of the remembered places (S14)', () => {
     });
 
     it('the status line counts none of them', () => {
-        const view = { statusEl: {}, rom: { built: { manifest: { game: 'G', rom_id: 'R', locations: [
+        const view = { statusEl: {}, changedEl: {}, changedRoom: null, rom: { built: { manifest: { game: 'G', rom_id: 'R', locations: [
             { name: 'Spot' }, { name: 'Old', retired: true }, { name: placeName('r|1,1'), opens: 'memory' }, { name: 'ev', opens: 'event' }] } } },
             session: { frames: 5, romState: () => 2, region: () => 'r', goal: () => 0, checksReported: () => 1, itemCounts: () => ({ done: 3, total: 4 }) } };
         for (const b of ['pauseButton', 'resetButton', 'saveButton', 'loadButton']) view[b] = {};
@@ -120,7 +120,7 @@ describe('an automatic walk on the NES view (S21)', () => {
 
     it('Build ROM is off while a ROM is built or somebody walks, as the host says; every frame drawn asks', () => {
         const view = Object.create(NesMazeView.prototype), seen = [];
-        Object.assign(view, { buildButton: {}, building: false, isWalked: () => false, session: null, rulesPayload: { rawJsonData: null }, statusEl: {},
+        Object.assign(view, { buildButton: {}, building: false, isWalked: () => false, session: null, rulesPayload: { rawJsonData: null }, statusEl: {}, changedEl: {}, changedRoom: null,
             pauseButton: {}, resetButton: {}, saveButton: {}, loadButton: {} });
         for (const [building, walked] of [[false, false], [false, true], [true, false], [false, false]]) {
             Object.assign(view, { building, isWalked: () => walked });

@@ -629,12 +629,12 @@ const levelIsOneBlock = (tc) => onTheLevel(tc, 'maze-level-is-one-block', async 
     if (!await parkedOn('B', 'over the line: the same block waits in B')) return;
     hand('W');
     if (!await parkedOn('A', 'back over it: the same block waits in A')) return;
-    tc.assertEqual('the queue is not paused', false, loops._queuePausedUntilReset);
+    tc.assertEqual('the queue is not paused', false, loops._offQueue !== null);
     hand('E');
     if (!await parkedOn('B', 'over it again')) return;
     hand('ESSW');
     if (!await parkedOn('Out', 'out by the exit: the queue goes on to the next block')) return;
-    tc.assertEqual('both moves of the level are done, no pause', 'true,true,false', [...loops.getActionQueue().slice(-3, -1).map((a) => !!a.completed), loops._queuePausedUntilReset].join(','));
+    tc.assertEqual('both moves of the level are done, no pause', 'true,true,false', [...loops.getActionQueue().slice(-3, -1).map((a) => !!a.completed), loops._offQueue !== null].join(','));
     await tc.pollForCondition(() => green().includes(`exit to ${LEVEL} `), 'the green line of Out', 5000, 50);
     tc.reportCondition(`the way back is named by the level: ${green()}`, green().includes(`exit to ${LEVEL} `));
 });
@@ -684,7 +684,7 @@ const visitToTheLine = (tc) => onTheLevel(tc, 'maze-visit-to-the-line', async ({
         loops.restartFromStart({ autoStart: true, newLoop: true });
         const same = await tc.pollForCondition(() => where() === 'B,B' && loops.getActionQueue().every((a) => a.completed) && /^Replay stopped/.test(message()), 'the same queue: to the line', 15000, 50);
         tc.reportCondition(`the same queue: walked to the line, the queue is finished (${where()}; ${message()})`, !!same);
-        tc.assertEqual('nobody waits, nothing is paused, no line in the Loops panel', 'null,false,', [loops.livePlayRegion(), loops._queuePausedUntilReset, line()].map(String).join(','));
+        tc.assertEqual('nobody waits, nothing is paused, no line in the Loops panel', 'null,false,', [loops.livePlayRegion(), loops._offQueue !== null, line()].map(String).join(','));
 
         gs.updatePath('Out', 'B -> Out', 'B');
         gs.updatePath('B', 'Out -> B', 'Out');

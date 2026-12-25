@@ -521,7 +521,7 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('loops:manaSpent');
   registrationApi.registerEventBusPublisher('loopState:manualEntered');
   registrationApi.registerEventBusPublisher('loopState:manualResumed');
-  registrationApi.registerEventBusPublisher('loopState:queuePausedUntilReset');
+  registrationApi.registerEventBusPublisher('loopState:queueLeftPlan');
   registrationApi.registerEventBusPublisher('loopState:botWalkFailed');
   // loopState activates the substrate panel on manual / playback entry
   // (loopState.js _handleManualRegionEntry / _handlePlaybackReplayEntry /
@@ -560,6 +560,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     insertLocationCheckAt: initializationApi.getModuleFunction('gameState', 'insertLocationCheckAt'),
     insertCustomActionAt: initializationApi.getModuleFunction('gameState', 'insertCustomActionAt'),
     removePathEntry: initializationApi.getModuleFunction('gameState', 'removePathEntry'),
+    removeMoveAt: initializationApi.getModuleFunction('gameState', 'removeMoveAt'),
     removeLocationCheckAt: initializationApi.getModuleFunction('gameState', 'removeLocationCheckAt'),
     removeCustomActionAt: initializationApi.getModuleFunction('gameState', 'removeCustomActionAt'),
     clearActionsAt: initializationApi.getModuleFunction('gameState', 'clearActionsAt'),
@@ -598,6 +599,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
   initializationApi.getModuleFunction('gameState', 'setQueueStartRule')?.({
     start: () => loopStateSingleton._resolveLoopStartRegion(),
     allows: (kind, regionName) => loopStateSingleton.actsFromLoopStart(kind, regionName),
+    end: () => loopStateSingleton.queueRouteEnd(),
     refused: publishClickIgnored,
   });
   

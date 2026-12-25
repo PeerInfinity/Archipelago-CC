@@ -74,7 +74,7 @@ export const SOURCE_MODULE = 'mysteryArchipelago';
 /** The events after which the answer of `getLivePlay` may have changed (index.js declares the intents). */
 export const LIVE_PLAY_EVENTS = Object.freeze([
   'gameState:loopModeChanged', 'loopState:manualEntered', 'loopState:manualResumed', 'loopState:pauseStateChanged',
-  'loopState:queuePausedUntilReset', 'loopState:loopReset', 'loopState:queueCompleted', 'loopState:newActionStarted',
+  'loopState:queueLeftPlan', 'loopState:loopReset', 'loopState:queueCompleted', 'loopState:newActionStarted',
   'loopState:processingStopped',
 ]);
 

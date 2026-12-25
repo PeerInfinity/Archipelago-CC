@@ -60,6 +60,9 @@ seedling_generated_room
 seedling_generated_swim
 seedling_playthrough public
 seedling_playthrough_maze public
+# The village of the tutorial "Mystery: planning a loop" (⚖ the maintainer 2026-12-24: on the site's Presets list). The
+# other Action Nodes worlds and the mystery cases are not listed there.
+action_nodes_example public
 seedling_sphere_room
 seedling_spiral_room
 concept_trial

@@ -34,7 +34,7 @@ import { getDiscoverySettings } from '../discovery/index.js';
 import eventBus from '../../app/core/eventBus.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { createTilePacks } from './mazeTilePacks.js';
-import { VIEW_ONLY_ROOM_TEXT, loadedRoomDoneText, pressEditInLab } from './mazeLoadedRoomDoor.js';
+import { VIEW_ONLY_ROOM_TEXT, loadedRoomDoneText, pressEditInLab, rulesWithChangedRooms } from './mazeLoadedRoomDoor.js';
 import { MazeRoomVisualizer, roomKeyOf } from './mazeRoomVisualizer.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
@@ -191,14 +191,17 @@ export const NES_VIEW_REFUSAL = `Recordings need the JS view for now. ${PICK_JS}
 export const MAZE_VIEW_SETTING = 'moduleSettings.mazeRoom.view';
 export const MAZE_VIEWS = Object.freeze(['js', 'nes']);
 export const MAZE_NES_FALLBACK_CLASS = 'maze-room-nes-fallback';
+/** ⚖ the maintainer 2026-12-24 (70f7bc50), exactly this: the world would build without the rooms changed in the maze lab. */
+export const FROM_LAB_TEXT = 'This comes from your changes in the maze lab.';
 /** The one-line fallback notice for a refused NES build (`NesRomRefusal`, whose `missing` names room + feature). */
 export function nesFallbackNotice(refusal) {
+    const from = refusal?.fromChanges ? ` ${FROM_LAB_TEXT}` : '';
     const missing = Array.isArray(refusal?.missing) ? refusal.missing : [];
-    if (!missing.length) return `NES view unavailable (${refusal?.message ?? 'the ROM did not build'}); showing the JS view.`;
+    if (!missing.length) return `NES view unavailable (${refusal?.message ?? 'the ROM did not build'}); showing the JS view.${from}`;
     const first = missing[0];
     const rooms = new Set(missing.map((m) => `${m.room}/${m.feature}`)).size;
     return `NES view unavailable: room ${first.room} uses ${first.feature}`
-        + `${rooms > 1 ? ` (and ${rooms - 1} more room/feature pair${rooms > 2 ? 's' : ''})` : ''}; showing the JS view.`;
+        + `${rooms > 1 ? ` (and ${rooms - 1} more room/feature pair${rooms > 2 ? 's' : ''})` : ''}; showing the JS view.${from}`;
 }
 /**
  * ⛓ nes-maze-rom S6b (⚖ the maintainer 2026-12-14 f8763ea4 Q2 "Next load + notice", dba091b1 Q1): the panel's
@@ -329,6 +332,10 @@ export class MazeRoomUI {
         // — using inventory as a proxy for "collected" makes them all
         // disappear after the first pickup.)
         this.externalCheckedLocations = null;
+        // The checks an Instant recording told and Archipelago has not answered yet. Only Instant recordings look here: a
+        // whole recording, or several, can be over before the snapshot comes that says a check is taken.
+        this._instantTold = new Set();
+        this._inInstant = false;
         // AP-canonical region name for the currently-loaded region.
         // Set in playback mode; null with no loaded region. Used as
         // sourceRegion / regionName when publishing dispatcher events.
@@ -630,6 +637,7 @@ export class MazeRoomUI {
         // build the panel before maze/index.js's initialize() has run,
         // so the per-module wrapper isn't set up yet.
         const handler = (data) => {
+            for (const name of checkedLocationsFromSnapshot(data?.snapshot)) this._instantTold.delete(name);
             // Only the playback flow cares about the snapshot's inventory;
             // a world set without one keeps using state.inventory directly.
             if (this.externalInventory === null) return;
@@ -642,9 +650,12 @@ export class MazeRoomUI {
         eventBus.subscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
         const onClose = () => this._visualizer?.settleAllChecks?.();
         eventBus.subscribe('connection:close', onClose, 'mazeRoom');
+        const onRejected = (data) => { this._instantTold.delete(data?.locationName); };
+        eventBus.subscribe('stateManager:locationCheckRejected', onRejected, 'mazeRoom');
         this._unsubSnapshot = () => {
             eventBus.unsubscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
             eventBus.unsubscribe('connection:close', onClose, 'mazeRoom');
+            eventBus.unsubscribe('stateManager:locationCheckRejected', onRejected, 'mazeRoom');
         };
     }
 
@@ -722,6 +733,7 @@ export class MazeRoomUI {
             if (Number.isFinite(count) && count === this._lastConsumableResetCount) return;
             this._lastConsumableResetCount = Number.isFinite(count) ? count : null;
             this._visualizer?.resetCollectedConsumables?.();
+            this._instantTold.clear();
             this._lastVisualizerTurn = 0;
             this._directExploreActive = false;
             this._stopReplay();
@@ -1091,6 +1103,7 @@ export class MazeRoomUI {
             if (this._seedlingArt?.status !== 'loading') this._seedlingArt = null;
             this._botLeg = null;
             this._visualizer?.forgetChecks(); // another world's
+            this._instantTold.clear();
             this._labText = ''; // changes from the lab went with the old world
             if (this._nesView) this._endWalkUnderWay(); // its console is closed, and only the player or a region load starts another
             this._unbindStaleRegion(payload?.rawJsonData ?? null, this._cachedRulesPlayer);
@@ -2159,7 +2172,8 @@ export class MazeRoomUI {
     // by item id), so the local-collected check there continues to
     // use _currentInventory.has(itemId).
     _currentCheckedLocations() {
-        return this.externalCheckedLocations ?? new Set();
+        const checked = this.externalCheckedLocations ?? new Set();
+        return this._inInstant && this._instantTold.size > 0 ? new Set([...checked, ...this._instantTold]) : checked;
     }
 
     /**
@@ -2291,7 +2305,7 @@ export class MazeRoomUI {
     /**
      * ⛓ S5: apply the `view` setting at a region load. 'nes': open the NES view (once; a region load the ROM's own
      * exit caused keeps it) and build the loaded world's ROM if it has none; a refused build closes it again and
-     * leaves the fallback notice. 'js': let the NES console finish its step (S16), then close the NES view if open.
+     * leaves the fallback notice (`_nesBuilt`). 'js': let the NES console finish its step (S16), then close the NES view if open.
      * Renders only when the view changed.
      * Returns a promise (the in-app rows await it); concurrent calls share one run.
      */
@@ -2335,7 +2349,8 @@ export class MazeRoomUI {
                     payStep: (step) => this._payRomStep(step),
                     mayCross: (move) => (this._crossGate()?.(move) ?? true) === true,
                     onCollected: (name) => this._visualizer?.noteHeldEvent?.(name),
-                    onBuilt: () => this._visualizer?.consoleBuilt?.(),
+                    withChanges: (rules, player) => rulesWithChangedRooms(rules, player, this._worldsInPlay()),
+                    onBuilt: () => this._nesBuilt(),
                     isWalked: () => this._walkUnderWay() || !!this._replayDriver || !!this._visualizer?.isPlayingRom?.(),
                 });
                 this._nesNotice = null;
@@ -2344,12 +2359,7 @@ export class MazeRoomUI {
             }
             const v = this._nesView;
             if (v.session || v.building) return;
-            const session = await v.buildRom();
-            if (!session && v.lastRefusal && this._nesView === v) {
-                this._nesNotice = nesFallbackNotice(v.lastRefusal);
-                this._closeNesView();
-                this.render();
-            }
+            await v.buildRom();
         })().finally(() => {
             this._viewSync = null;
             if (!this._destroyed && this._nesView) this._nesViewStands();
@@ -2358,6 +2368,30 @@ export class MazeRoomUI {
             if (!this._destroyed && this._viewPendingNotice()) this.render();
         });
         return this._viewSync;
+    }
+
+    /**
+     * A build of the NES view has ended, a region load's or the button's. Refused, the JS view is back at once and says why.
+     * After the button the player is where they came into the room: a walk on the ROM has moved the panel's own player too.
+     */
+    _nesBuilt() {
+        const refusal = this._nesView?.lastRefusal;
+        if (refusal) {
+            this._nesNotice = nesFallbackNotice(refusal);
+            this._closeNesView();
+            if (!this._viewSync && this.world) {
+                this._resetPlayer({ spot: this._arrivalSpot() });
+                // in a level the player can be in another region now: from there a recording of this visit would not replay
+                if (this._visitRecording?.regionName !== this.currentRegionId) this._visitRecording = null;
+            }
+            this.render();
+        }
+        this._visualizer?.consoleBuilt?.();
+    }
+
+    /** Where the player came into the room; in a level, where Reset Player puts them. */
+    _arrivalSpot() {
+        return this.world.sharedWorld || !this.arrivalSpawn ? this._resetSpot() : { region: this.currentRegionId, ...this.arrivalSpawn };
     }
 
     /** The room and cell the panel has the player at: `{region, x, y}`, or null before any room. */
@@ -2870,9 +2904,8 @@ export class MazeRoomUI {
         this._resetPlayer({ walkerStartsOver: true });
     }
 
-    _resetPlayer({ walkerStartsOver = false } = {}) {
+    _resetPlayer({ walkerStartsOver = false, spot = this._resetSpot() } = {}) {
         const from = this.currentRegionId;
-        const spot = this._resetSpot();
         const region = spot?.region ?? from;
         this.state = this._freshState(this.world, region);
         this._takeChestNames(region);
@@ -3038,6 +3071,7 @@ export class MazeRoomUI {
         const res = await pressEditInLab(this, {
             onDone: (r) => {
                 this._labText = loadedRoomDoneText(r);
+                if (r.changed) this._nesView?.roomChanged(r.regionId);
                 this.render();
                 if (r.ok && (r.changed || r.says)) eventBus?.publish?.('ui:activatePanel', { panelId: 'mazeRoomPanel' }, 'mazeRoom');
             },
@@ -3266,7 +3300,10 @@ export class MazeRoomUI {
             let guard = this._mazeQueue.length + 1;
             while (this._loopsReplay === replay && !this._mazeQueue.isExhausted() && guard-- > 0) {
                 const index = this._mazeQueue.cursor;
-                const out = this._mazeQueue.stepOne(this._runEntry);
+                const was = this._inInstant; // the step out of the room can start the next Instant recording
+                this._inInstant = true;
+                let out;
+                try { out = this._mazeQueue.stepOne(this._runEntry); } finally { this._inInstant = was; }
                 // R2: same rule as the ticked driver — the first refused entry stops the drain
                 if (out?.state === ActionState.FAILED && this._loopsReplay === replay) this._abortReplay(index, out);
             }
@@ -4346,8 +4383,13 @@ export class MazeRoomUI {
 
     /** Does the loaded world still hold this room object? The Maze Lab door asks at CLOSE. */
     holdsLoadedWorld(world) {
+        return this._worldsInPlay().includes(world);
+    }
+
+    /** The room objects of the loaded world. */
+    _worldsInPlay() {
         const regions = centralRegistry.getPublicFunction?.('procgenPlayer', 'getWarehouse')?.()?.regions;
-        return [...(regions?.values?.() ?? [])].some((entry) => entry.world === world);
+        return [...(regions?.values?.() ?? [])].map((entry) => entry.world);
     }
 
     _runVerifier() {
@@ -5951,6 +5993,7 @@ export class MazeRoomUI {
                 // than left a literal []. Unconditional (not gated on mana or
                 // on who is driving) — the recording says what the walk
                 // collected either way.
+                if (this._inInstant) this._instantTold.add(locationName);
                 const itemName = placedItemName(ev.itemId);
                 this._notePickupForVisit(itemName);
                 if (this._roomCostsMana() && !this._loopsDrivenAction) {

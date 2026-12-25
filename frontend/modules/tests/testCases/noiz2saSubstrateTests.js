@@ -1218,6 +1218,84 @@ async function noiz2saChoiceListOutsideLoopMode(testController) {
 }
 
 /**
+ * Off the Loops queue (⚖ the maintainer 2026-12-25, ae1ba0d8: no entry fits, so the room is played by hand) a pick from the
+ * choice list is played at once and nothing is queued. The start region is entered again by a way no later entry comes in
+ * by. A click on the check, then one on the exit; B's bot clears both runs (seed 1, tracks 100 By hand). The region behind
+ * holds a passed entry: its exit is not offered. Then ✕ on the move out of the start region while it is played: the fitting
+ * part of the queue ends there, so a pick is queued as ever and the queue goes on with it.
+ */
+async function noiz2saOffQueueByHand(testController) {
+    return withTrainer(testController, async (mod, service, gs) => {
+        const label = 'off the queue';
+        const L = loopStateSingleton;
+        handTrainer(service, 8, CHECK_TRACKS);
+        mod.pinBotSeed(1);
+        const r = await loadStartRegion(testController, label);
+        if (!r) return;
+        testController.eventBus.publish('ui:activatePanel', { panelId: 'noiz2saSubstratePanel' });
+        const until = async (what, cond, ms = 20000) => {
+            const ok = !!await testController.pollForCondition(cond, `[${label}] ${what}`, ms, 50);
+            testController.reportCondition(`[${label}] ${what}`, ok);
+            if (!ok) testController.log(`DIAG: page ${JSON.stringify(debugState())} at ${currentRegion()} off ${JSON.stringify(L._offQueue)} state ${L.getProcessingState()}`, 'error');
+            return ok;
+        };
+        const exitsOf = (region) => testController.stateManager.getStaticData().regions.get(region).exits;
+        const back = exitsOf(r.target).find((e) => e.connected_region === r.region);
+        const on = exitsOf(r.target).find((e) => e.connected_region !== r.region);
+        const enter = exitsOf('Menu').find((e) => e.connected_region === r.region);
+        const queueUp = (...ways) => {
+            L.clearQueue();
+            for (const [from, e] of ways) gs.updatePath(e.connected_region, e.name, from);
+            for (const region of [r.region, r.target]) for (const n of [1, 2]) L.setBlockMode(region, n, 'manual');
+            gs.refillMana();
+            L.startProcessing();
+        };
+        const leave = (e) => L.dispatcher.publish('user:regionMove',
+            { sourceRegion: currentRegion(), targetRegion: e.connected_region, exitName: e.name }, { initialTarget: 'bottom' });
+        const marks = () => JSON.stringify(L.getActionQueue().map((a) => [a.exitUsed ?? a.locationName, a.completed]));
+        const page = (region, state) => { const d = debugState(); return d?.regionId === region && d.state === state && d.hostByHand; };
+        /** a real click on a button of the choice list */
+        const pick = (sel) => gameWindow().document.querySelector(`button[data-${sel}]`)?.click();
+        const status = () => gameWindow().document.body.textContent;
+
+        queueUp(['Menu', enter], [r.region, r.exit], [r.target, on], [on.connected_region, exitsOf(on.connected_region)[0]]);
+        if (!await until('the player plays the start region', () => L.livePlayRegion() === r.region)) return;
+        leave(r.exit);
+        if (!await until('the player plays the region behind', () => L.livePlayRegion() === r.target)) return;
+        leave(back);
+        if (!await until('back by a way no entry comes in by: off the queue, the page offers its list', () => L.isOffQueue() && page(r.region, 'choosing'))) return;
+        const before = marks();
+
+        pick('location="check1"');
+        if (!await until('the check\'s run starts at once', () => page(r.region, 'playing') && debugState().runKind === 'check', 3000)) return;
+        testController.assertEqual(`[${label}] nothing is said to be queued`, false, /queueing/.test(status()));
+        pressKey('KeyB');
+        if (!await until('its clear: the location is checked, the list offers the exits only', () => page(r.region, 'choosing')
+            && debugState().choices.every((c) => c.kind === 'move') && snapshotHasLocation(testController.stateManager.getSnapshot(), r.location), 90000)) return;
+        testController.assertEqual(`[${label}] the check queued nothing and ticked nothing off`, before, marks());
+
+        pick(`exit="${r.exit.name}"`);
+        if (!await until('the exit\'s run starts at once', () => page(r.region, 'playing') && debugState().runExit === r.exit.name, 3000)) return;
+        pressKey('KeyB');
+        if (!await until(`its clear leaves by ${r.exit.name}`, () => currentRegion() === r.target, 90000)) return;
+        testController.assertEqual(`[${label}] the move queued nothing and ticked nothing off`, before, marks());
+        await until('the region behind: still by hand, the passed entry\'s exit is not its run', () => page(r.target, 'choosing') && debugState().next === null);
+
+        queueUp(['Menu', enter], [r.region, r.exit], [r.target, on]);
+        if (!await until('a new loop: the player plays the start region', () => L.livePlayRegion() === r.region && !L.isOffQueue())) return;
+        gs.removeMoveAt(L.getActionQueue()[1].pathIndex);
+        if (!await until('the move out taken out: the queue ends here, the page offers its list', () => L.isOffQueue()
+            && debugState()?.regionId === r.region && debugState().state === 'choosing' && !debugState().hostByHand)) return;
+        pick(`exit="${r.exit.name}"`);
+        if (!await until('a pick is queued here, and the queue goes on with it', () => !L.isOffQueue() && L.livePlayRegion() === r.region
+            && debugState().state === 'playing' && debugState().next?.exit === r.exit.name)) return;
+        pressKey('KeyB');
+        if (!await until('its clear leaves by the exit', () => currentRegion() === r.target, 90000)) return;
+        testController.assertEqual(`[${label}] and the queued move is ticked off`, JSON.stringify([[enter.name, true], [on.name, false], [r.exit.name, true]]), marks());
+    });
+}
+
+/**
  * N4c correction (⚖ "I want to keep the ability for Noiz2sa regions to contain location checks. But I don't want to
  * force them each to have exactly one. And I want them to have none by default."; each location stores its own check
  * span). The preset's three regions cover the cases: 1:1 has one location, 1:2–1:3 none, 1:boss–2:1 two. Outside loop
@@ -1382,6 +1460,17 @@ registerTest({
         + 'clears it and the location is checked; back at the choice list (exits only); the exit starts the move run '
         + 'and its clear leaves by it. No mana moved and nothing was queued.',
     testFunction: restoresSavedQueues(noiz2saChoiceListOutsideLoopMode),
+    category: 'noiz2saSubstrate',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+registerTest({
+    id: 'noiz2sa-off-queue-by-hand',
+    name: 'Noiz2sa: where no queue entry fits, a pick from the list is played at once and nothing is queued',
+    description: 'Loop mode, the start region entered again by a way no later entry comes in by. Clicks on the check and on the '
+        + 'exit start their runs; the bot\'s clears check the location and leave by the exit; the queue is as it was. Where '
+        + 'the fitting part of the queue ends, a pick is queued and the queue goes on.',
+    testFunction: restoresSavedQueues(noiz2saOffQueueByHand),
     category: 'noiz2saSubstrate',
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)
 });

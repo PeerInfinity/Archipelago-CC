@@ -28,6 +28,8 @@ import { itemActionPicture, SWORD } from './mazeItemActions.fixtures.js';
 const RICH = 1e6;
 const HAVE = { 'Dark Suit': 1, [SWORD]: 1 };
 let gs, ls, p, worlds, receive, log, offs, checked, pays, start;
+/** `answers`: the check's name to the ms after which Archipelago answers it (`{ refused }`: with a refusal). Null: at once. */
+let answers = null;
 
 /** A 9x5 open room, entrance 1,2. `exits`: exit id to `[x, y, the region behind it]`. */
 const room = (exits, more = {}) => Object.assign(createWorld(9, 5, { entrance: { x: 1, y: 2 },
@@ -80,7 +82,17 @@ function move(data) {
 }
 function check({ locationName, regionName }) {
     log.push(`check ${locationName} in ${regionName}`);
-    checked.add(locationName);
+    if (!answers) checked.add(locationName);
+    else {
+        const { ms = answers[locationName], refused = false } = answers[locationName] ?? {};
+        if (ms !== undefined) {
+            setTimeout(() => {
+                if (refused) bus.publish('stateManager:locationCheckRejected', { locationName, reason: 'not_accessible' });
+                else checked.add(locationName);
+                bus.publish('stateManager:snapshotUpdated', { snapshot: { inventory: HAVE, checkedLocations: [...checked] } });
+            }, ms);
+        }
+    }
     ls.noteLocationChecked(locationName);
     ls._handleBotWake_locationCheck(locationName);
 }
@@ -180,6 +192,7 @@ function end() {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    answers = null;
     p = null;
 }
 afterEach(end);
@@ -621,6 +634,95 @@ describe.each([['at normal speed', false], ['Instant', true]])('Playback of a re
         await playBack(RICH, false);
         await go(8000);
         expect([steps(), p.currentRegionId]).toEqual([Array(7).fill('7 M'), 'B']);
+    });
+    describe('that steps onto the check, off it and on again', () => {
+        const TWICE = 'E E E W E E E E E';
+        const PAID = ['7 M', '7 M', '11 M', '7 M', '7 M', '7 M', '7 M', '7 M', '7 M'];
+        const told = (name = 'Spot') => log.filter((l) => l === `check ${name} in M`).length;
+        /** M, B and M again, each recorded; `keys` for each visit of M. */
+        async function threeVisits(keys, change = null) {
+            await begin('M', { mode: 'record', exit: false, change: (all) => {
+                Object.assign(all.B.exits.get('E'), { targetRegion: 'M', exitName: 'to M' });
+                change?.(all);
+            } });
+            for (const [to, from] of [['B', 'M'], ['M', 'B'], ['B', 'M']]) gs.updatePath(to, `to ${to}`, from);
+            for (const [r, n] of [['B', 1], ['M', 2]]) ls.setBlockMode(r, n, 'record');
+            ls.startProcessing();
+            await go(100);
+            for (const way of [keys[0], WAY.M, keys[1]]) { press(way); await go(500); }
+            expect(log.filter((l) => l.includes('>'))).toEqual(['M>B', 'B>M', 'M>B']);
+            ls.stopProcessing();
+            gs.regionXP.clear();
+            checked.clear();
+            p.externalCheckedLocations = new Set();
+            if (instant) vi.spyOn(ls, '_currentBlockIsInstant').mockReturnValue(true);
+        }
+        const inM = () => steps().filter((x) => x.endsWith(' M'));
+
+        it.each([0, 50])('the check\'s price once, told once (answered after %i ms)', async (ms) => {
+            await record('M', async () => { press(TWICE); });
+            answers = { Spot: ms };
+            await playBack(RICH, false);
+            await go(9000);
+            expect([steps(), told(), p.currentRegionId]).toEqual([PAID, 1, 'B']);
+        });
+        it('the room again before the answer is there: a tile, and not told again', async () => {
+            await threeVisits([TWICE, TWICE]);
+            answers = { Spot: instant ? 100 : 50 };
+            await playBack(RICH, false);
+            await go(15000);
+            expect([inM(), told(), p.currentRegionId]).toEqual([[...PAID, ...Array(9).fill('7 M')], 1, 'B']);
+        });
+        it('two checks, and only the first is answered before the room comes again: neither is told twice', async () => {
+            await threeVisits(['E E E E E E E', TWICE], ({ M }) => {
+                M.items.set('6,2', 'gem');
+                M.itemLocationNames.set('6,2', 'chest');
+            });
+            answers = { Spot: 1, chest: instant ? 5000 : 50 };
+            await playBack(RICH, false);
+            await go(15000);
+            expect([told(), told('chest'), inM().filter((x) => x === '11 M').length]).toEqual([1, 1, 2]);
+        });
+        it('refused by Archipelago: told again when the room comes again', async () => {
+            await threeVisits([WAY.M, WAY.M]);
+            answers = { Spot: { ms: 1, refused: true } };
+            await playBack(RICH, false);
+            await go(15000);
+            expect([told(), inM().filter((x) => x === '11 M').length]).toEqual([2, 2]);
+        });
+        it('never answered: open for a key, and again in the next loop', async () => {
+            await record('M', async () => { press(TWICE); });
+            answers = {};
+            await playBack(RICH, false);
+            await go(9000);
+            const first = told();
+            await playBack(RICH, false);
+            await go(9000);
+            expect([first, told()]).toEqual(instant ? [1, 1] : [2, 2]); // `playBack` empties the log
+            expect(p._openCheckAt({ x: 4, y: 2 })).toBeNull(); // B has none
+            p.applyLoadedRegion({ region_id: 'M', world: worlds.M, arrivedFrom: null });
+            expect(p._openCheckAt({ x: 4, y: 2 })).toBe('Spot');
+        });
+        it('other rules are loaded: nothing of the old world is kept', async () => {
+            await record('M', async () => { press(TWICE); });
+            answers = {};
+            await playBack(RICH, false);
+            await go(9000);
+            expect([...p._instantTold]).toEqual(instant ? ['Spot'] : []);
+            bus.publish('stateManager:rawJsonDataLoaded', { rawJsonData: { preset_sidecars: { 1: {} } }, selectedPlayerInfo: { playerId: '1' } });
+            expect([...p._instantTold]).toEqual([]);
+        });
+        it('a Bot block, the room again before the answer is there: a tile, and not told again', async () => {
+            await begin('M', { mode: 'bot', exit: false, change: ({ B }) => { Object.assign(B.exits.get('E'), { targetRegion: 'M', exitName: 'to M' }); } });
+            if (instant) vi.spyOn(ls, '_currentBlockIsInstant').mockReturnValue(true);
+            for (const [to, from] of [['B', 'M'], ['M', 'B'], ['B', 'M']]) gs.updatePath(to, `to ${to}`, from);
+            for (const [r, n] of [['B', 1], ['M', 2]]) ls.setBlockMode(r, n, 'bot');
+            answers = { Spot: 60000 };
+            ls.startProcessing();
+            await go(20000);
+            expect(log.filter((l) => l.includes('>'))).toEqual(['M>B', 'B>M', 'M>B']);
+            expect([told(), steps().filter((x) => x.startsWith('11 ')).length]).toEqual([1, 1]);
+        });
     });
     it('dearer than the mana, auto-restart off: a new loop, and the queue stops at the start', async () => {
         await record('M');

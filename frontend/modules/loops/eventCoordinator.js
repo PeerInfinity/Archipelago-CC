@@ -134,6 +134,8 @@ export class EventCoordinator {
     subscribeIfActive('loopState:loopReset', this._handleLoopReset);
     subscribeIfActive('loopState:exploreActionRepeated', this._handleExploreRepeated);
     subscribeIfActive('gameState:pathUpdated', this._handlePathUpdated);
+    // Entries turn grey, or normal again.
+    subscribeIfActive('loopState:queueLeftPlan', this._scheduleRender);
 
     // Ungated handlers: do work regardless of loop-mode state.
     //   queueCompleted: runs auto-remove housekeeping

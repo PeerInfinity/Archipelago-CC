@@ -26,7 +26,7 @@ A walk you started yourself in a maze ends when a new loop starts, also in the s
 
 ## The queue
 
-Below the mana bar there is one block per region the queue visits, starting with the region you start in. Each block's header shows the region's name, its **Level**, its discount and an experience bar; click the header to open or fold it. A maze level that is split into several regions is one block, under the level's name: a queued move over a line inside it costs nothing, leaving the level costs the level's price once (in a maze where every step costs mana, the step over the line costs what any step does), and the level has one Level and one experience bar. Opened, the block lists the exits and locations of each part. The queued actions are listed in the block they run in, each with its cost, the mana that will be left after it (red when there will not be enough), and how long it will take. **✕** removes an action — removing a move also removes everything after it.
+Below the mana bar there is one block per region the queue visits, starting with the region you start in. Each block's header shows the region's name, its **Level**, its discount and an experience bar; click the header to open or fold it. A maze level that is split into several regions is one block, under the level's name: a queued move over a line inside it costs nothing, leaving the level costs the level's price once (in a maze where every step costs mana, the step over the line costs what any step does), and the level has one Level and one experience bar. Opened, the block lists the exits and locations of each part. The queued actions are listed in the block they run in, each with its cost, the mana that will be left after it (red when there will not be enough), and how long it will take. **✕** removes an action; removing a move keeps what comes after it; entries that no longer fit are grey, and the queue skips them.
 
 Open a block to add actions:
 
@@ -79,7 +79,7 @@ In a generated world, each region's block has a **Mode**:
 
 | Mode | What happens when the queue reaches the region |
 |---|---|
-| **Manual** | The queue stops so you can play the region yourself in its panel (the [Maze Room](mazeRoom.md), [Bounce Demo](bounceDemo.md), [Noiz2sa](noiz2sa.md), …). Leaving by the exit the queue expects carries it on. |
+| **Manual** | The queue stops so you can play the region yourself in its panel (the [Maze Room](mazeRoom.md), [Bounce Demo](bounceDemo.md), [Noiz2sa](noiz2sa.md), …). Leaving by the exit the queue expects carries it on. Any other exit skips to the next entry that fits; if none does, you play on by hand. |
 | **Record** | Like Manual, but your visit is recorded: the actions, mana and time it took. In the maze, steps it walks for you (Explore, the play button) are recorded too. If the queue ends with a step over a line inside a maze level, your visit is saved up to there; it replaces an older recording of the same visit, also a complete one. |
 | **Playback** | Replays the recorded visit (available once there is a recording — **● recorded**). In a maze every step costs mana again, as when you made it. If the recording stops before the exit, play the rest by hand; the next loop plays it again. **Record next time**, beside the message, sets the block to Record. A recording that ends at a line inside a level stops there in the same way when the queue goes on. |
 | **Bot** | The bot plays the region in its panel. |

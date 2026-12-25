@@ -364,7 +364,9 @@ describe('⛓ the links the render emits', () => {
         //   502 → 503: an-reveal1 (2026-12-23): action-nodes.md → its own § Names a mystery keeps back (1 same-doc)
         //   503 → 507: generate-costs-open1 (2026-12-24): gotchas.md, noiz2sa.md, playback-and-debugging.md and substrate-registry.md → modules/loopsCostDebugger.md § Open ways (4 repo)
         //   507 → 508: mystery-clear1 (2026-12-24): action-nodes.md's text on clearing what was saved → mystery.md#at-play
-        expect(checked).toBe(508);
+        //   508 → 510: queue-skip1 (2026-12-24): loop-recording.md § Block modes (Manual) and § The Playback flow (the maze) → § A region left by another exit (2 same-doc)
+        //  510 → 511: queue-skip1 (2026-12-24): noiz2sa.md § Loop mode, off the queue → loop-recording.md
+        expect(checked).toBe(511);
     });
 
     it('tags each link with the kind that produced it', () => {

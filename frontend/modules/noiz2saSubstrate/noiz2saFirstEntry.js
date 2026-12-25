@@ -46,9 +46,11 @@ export function createFirstEntryWatcher() {
  *    checked one too) → `{kind: 'check', locationName, index}`;
  *  - a `regionMove` out of the region → `{kind: 'move', exit, target, index}`.
  * A move from another region first, or nothing, is no next action (null): the page offers the choice list. `from` is
- * the cursor (0 for a queue that has not started). Other entry types are passed over.
+ * the cursor (0 for a queue that has not started). Other entry types are passed over. Off the queue (`offQueue`) there is
+ * no next action: the entries left are passed, or wait for another room.
  */
-export function queuedNextFrom(queue, from, region, { isChecked = () => false } = {}) {
+export function queuedNextFrom(queue, from, region, { isChecked = () => false, offQueue = false } = {}) {
+    if (offQueue) return null;
     const q = Array.isArray(queue) ? queue : [];
     for (let i = Math.max(0, from | 0); i < q.length; i++) {
         const a = q[i];

@@ -206,7 +206,7 @@ The unit of that choice is a **block**: one visit to one region, i.e. the run of
 
 | Mode | What happens when the queue reaches the block |
 |------|-----------------------------------------------|
-| **Manual** | The queue **parks** and hands you the controls. You play the region yourself; your actions cost mana as you perform them. Leaving through the exit the queue expected resumes the queue at the next block. |
+| **Manual** | The queue **parks** and hands you the controls. You play the region yourself; your actions cost mana as you perform them. Leaving through the exit the queue expected resumes the queue at the next block. Any other exit skips to the next entry that fits; if none does, you play on by hand. |
 | **Record** | Manual, plus the visit is remembered. On a successful exit the block's contents are rewritten to what you actually did, and (by default) the block flips itself to Playback so the next loop replays it. |
 | **Playback** | The saved recording is replayed for you. Depending on the game this is a faithful re-enactment of your inputs, or an instant application of the visit's net result. |
 | **Bot** | The game's own automation plays the block. Available only for regions whose game can drive itself to a queued target. |
@@ -478,6 +478,7 @@ The action queue is built on top of GameState's path system:
 - Region moves, location checks, and explore actions are stored as GameState path entries
 - The `ActionQueueManager` maps path entries to loop action objects with progress/completion tracking
 - Queue modifications (add, remove, clear) delegate to GameState's API
+- Removing a move keeps what comes after it. Entries that no longer fit stay in the queue, grey, and are skipped (see [loop recording](../developer/procgen/loop-recording.md#a-region-left-by-another-exit))
 
 ### Region Graph
 

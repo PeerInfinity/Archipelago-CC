@@ -7,6 +7,9 @@
  * Each tick is `optional` (it names the UNticked box), so a module that is
  * already on is left alone; `done` asks for the panel itself.
  *
+ * Both steps are `notInOwnMode`: in the game's own mode its modules are on,
+ * and unticking them would close the panels you play with.
+ *
  * ⛔ Imports nothing from the app (the guide generator imports it in node).
  */
 
@@ -27,6 +30,7 @@ export function enableModules(id, modules, { modeName, modeUrl }) {
     return [{
         step: {
             id,
+            notInOwnMode: true,
             text: `Open the **Modules** tab and tick ${names}. Each one's panel opens as you tick it. (Opened from [${modeName}'s own mode](${modeUrl}), the page has them on already, and you can skip this step.)`,
             actions: modules.map((m) => ({ click: box(m.moduleId, ':not(:checked)') })),
             done: (ctx) => modules.every((m) => Boolean(ctx.query({ panel: m.panel }))),
@@ -40,6 +44,7 @@ export function disableModules(id, modules) {
     return [{
         step: {
             id,
+            notInOwnMode: true,
             text: `To put the default layout back, untick ${names} in the **Modules** tab.`,
             actions: modules.map((m) => ({ click: box(m.moduleId, ':checked') })),
             done: (ctx) => modules.every((m) => !ctx.query({ panel: m.panel })),

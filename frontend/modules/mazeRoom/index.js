@@ -136,6 +136,7 @@ export function register(registrationApi) {
         registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'gameState:loopReset');
         registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'loopState:loopReset');
         registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'connection:close');
+        registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'stateManager:locationCheckRejected');
         registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'gameState:regionChanged');
         for (const name of [MEMORY_RULES_EVENT, ...MEMORY_RESTORE_EVENTS]) {
             registrationApi.registerEventBusSubscriberIntent('mazeRoom', name);

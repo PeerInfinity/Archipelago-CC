@@ -277,17 +277,17 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
         expect(dispatcherPublishes.some((p) => p.eventName === 'loop:moveCompleted')).toBe(true);
     });
 
-    it('unexpected region during a bot walk stops the bot and pauses until reset', () => {
+    it('unexpected region during a bot walk stops the bot; no later entry fits, so the player is off the queue', () => {
         setupBounceQueue(2);
         tick(loopState);
         const paused = [];
-        bus.subscribe('loopState:queuePausedUntilReset', (data) => paused.push(data));
+        bus.subscribe('loopState:queueLeftPlan', (data) => paused.push(data));
 
         bus.publish('gameState:regionChanged', { newRegion: 'somewhereElse' });
 
         expect(stopCalls).toEqual(['stop']);
         expect(loopState._botExecutedAction).toBeNull();
-        expect(loopState._queuePausedUntilReset).toBe(true);
+        expect(loopState._offQueue !== null).toBe(true);
         expect(paused[0]).toMatchObject({
             actualRegion: 'somewhereElse',
             expectedRegion: 'after',
@@ -301,20 +301,20 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
         // reset teleports the player to the start region mid-walk; that is the
         // reset flow owning queue state, NOT a wrong exit. The park is released
         // and the frame loop resumes so the queue re-drives (the generic
-        // queue-restart retry) — without this the bot hard-paused on every
+        // queue-restart retry) — without this the bot left the plan on every
         // reset that teleported off the region it was walking.
         setupBounceQueue(2);
         tick(loopState);
         expect(loopState._botExecutedAction).not.toBeNull();
         const paused = [];
-        bus.subscribe('loopState:queuePausedUntilReset', (d) => paused.push(d));
+        bus.subscribe('loopState:queueLeftPlan', (d) => paused.push(d));
 
         bus.publish('gameState:regionChanged', { newRegion: 'Menu', fromReset: true });
 
         // Released cleanly: the bot stopped, no hard pause, no unexpected-region event.
         expect(stopCalls).toEqual(['stop']);
         expect(loopState._botExecutedAction).toBeNull();
-        expect(loopState._queuePausedUntilReset).toBe(false);
+        expect(loopState._offQueue !== null).toBe(false);
         expect(paused).toEqual([]);
         // The dormant frame loop (a bot park leaves _animationFrameId null, and
         // the fork-propagated reset schedules nothing) was resumed...
@@ -341,12 +341,12 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
         expect(gs.getCurrentMana()).toBe(manaBefore);          // and not charged
     });
 
-    it('a NON-reset unexpected region still hard-pauses (the guard is intact)', () => {
+    it('a NON-reset unexpected region still leaves the plan (the guard is intact)', () => {
         // The fromReset exemption must not soften the real wrong-exit guard.
         setupBounceQueue(2);
         tick(loopState);
         bus.publish('gameState:regionChanged', { newRegion: 'somewhereElse' });
-        expect(loopState._queuePausedUntilReset).toBe(true);
+        expect(loopState._offQueue !== null).toBe(true);
         expect(loopState._botExecutedAction).toBeNull();
     });
 

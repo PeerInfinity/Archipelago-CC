@@ -9,8 +9,8 @@ import {
   calculateActionCost,
   getActionDescription,
   truncateDescription,
-  analyzeQueue,
 } from '../shared/queueAnalysis.js';
+import { analyzeFittingQueue } from './fittingAnalysis.js';
 import { toldAnalysis } from './toldAnalysis.js';
 import {
   DEFAULT_REGION_COST,
@@ -90,7 +90,7 @@ export class QueueAnalyzer {
    * @returns {Object} Analysis result
    */
   analyze(actionQueue, loopState, gameState) {
-    const analysis = toldAnalysis(analyzeQueue(actionQueue, loopState, gameState), actionQueue);
+    const analysis = toldAnalysis(analyzeFittingQueue(actionQueue, loopState, gameState), actionQueue);
 
     // Cache current analysis
     this.currentAnalysis = analysis;

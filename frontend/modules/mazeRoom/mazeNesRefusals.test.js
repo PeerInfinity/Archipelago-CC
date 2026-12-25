@@ -90,7 +90,7 @@ const on = (event, handler) => { eventBus.subscribe(event, handler, 'test'); off
 const PUBLISHERS = {
     gameState: ['gameState:regionChanged', 'gameState:loopReset', 'gameState:manaChanged'],
     loops: ['loops:substrateActionBegan', 'loops:actionRefused', 'loopState:botWalkFailed', 'loopState:loopReset', 'loopState:queueCompleted',
-        'loopState:actionCompleted', 'loopState:manualEntered', 'loopState:pauseStateChanged', 'loopState:queuePausedUntilReset'],
+        'loopState:actionCompleted', 'loopState:manualEntered', 'loopState:pauseStateChanged', 'loopState:queueLeftPlan'],
     mazeRoom: ['loops:substrateActionCompleted', 'loops:canRecordChanged', PLAYBACK_WALK_FAILED_EVENT],
     playbackBot: ['playbackBot:loopRunFailed'],
 };
@@ -110,10 +110,10 @@ function agreed(region) {
 }
 
 /** One `user:regionMove`, as the app plays it: the room is loaded first, then gameState takes the region. */
-function move({ targetRegion, exitName = null, fromReset = false }) {
+function move({ targetRegion, exitName = null, fromReset = false, fromLoop = false }) {
     heard.push(['move', targetRegion]);
     if (mazes.includes(targetRegion)) p.applyLoadedRegion({ region_id: targetRegion, world: worlds[targetRegion], arrivedFrom: null });
-    gs.setCurrentRegion(targetRegion, { ...(fromReset ? { fromReset } : {}), ...(exitName ? { exitName } : {}) });
+    gs.setCurrentRegion(targetRegion, { ...(fromReset ? { fromReset } : {}), ...(fromLoop ? { fromLoop } : {}), ...(exitName ? { exitName } : {}) });
 }
 
 beforeEach(() => {
@@ -411,15 +411,15 @@ describe('the NES view comes up at a region load, or is still being built', () =
         expect([pressed(), published(), said(), count('loops:actionRefused')]).toEqual(['EEEEEEE', [], [], 0]);
     });
 
-    it('another panel moves the player to another room: the queue pauses until the next loop, and the NES view refuses nothing', async () => {
+    it('another panel moves the player to another room: no later entry fits, and the NES view refuses nothing', async () => {
         expect(await queueLeaves(() => move({ targetRegion: 'B' }))).toEqual([['B'], [], 0, [0, 0]]);
-        expect(of('loopState:queuePausedUntilReset').map((d) => [d.reason, d.actualRegion, d.expectedRegion])).toEqual([['botUnexpectedRegion', 'B', 'A']]);
+        expect(of('loopState:queueLeftPlan').map((d) => [d.reason, d.actualRegion, d.expectedRegion])).toEqual([['botUnexpectedRegion', 'B', 'A']]);
         expect([count('loops:actionRefused'), said(), loops.isProcessing, loops._delegatedAction, p._loopsDrivenAction, p._visualizer.isRunning()]).toEqual([0, [], false, null, null, false]);
     });
 
     it('another panel moves the player to the room its block wants: that block is done, and the next one plays the ROM', async () => {
         expect(await queueLeaves(() => move({ targetRegion: 'A', exitName: 'to A' }))).toEqual([['A', 'B'], [true], 2, [100, 100]]);
-        expect([count('loopState:queuePausedUntilReset'), pressed(), published(), said()]).toEqual([0, 'EEEEEEE', [], []]);
+        expect([count('loopState:queueLeftPlan'), pressed(), published(), said()]).toEqual([0, 'EEEEEEE', [], []]);
     });
 
     it('the queue\'s walk, its own room loaded again: that load ends it with today\'s answer, the NES view adds none', async () => {
