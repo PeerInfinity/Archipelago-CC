@@ -19,6 +19,7 @@ import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { registerTest } from '../testRegistry.js';
 import { MYSTERY_CASE_PRESETS } from '../../../app/mode/mysteryCases.js';
 import { ROOT_CLASS as WELCOME_ROOT_CLASS } from '../../welcome/welcomeOverlay.js';
+import { WELCOME_BUTTON_CLASS } from '../../quickLaunch/quickLaunchUI.js';
 import { MYSTERY_WALK_FAILURES } from '../../mysteryArchipelago/mysteryPlaybackController.js';
 import { BOT_SOLVE_PACE_SETTING } from '../../mysteryArchipelago/mysteryPage.js';
 import { layoutShape, snapshotStorage, restoreStorage } from './panelOpenOnDemandTests.js';
@@ -833,6 +834,11 @@ async function quickLaunchInACase(tc) {
 
         await w.panelManager.ensurePanel('quickLaunchPanel');
         await wait('Quick Launch comes to the front', () => inFront(w, 'quickLaunchPanel'));
+        // ⚖ the maintainer 2026-12-24: this mode has no welcome card, so no button for it. Asked once the panel is drawn.
+        await wait('Quick Launch is drawn, its "Modules ⇄" button showing', () => !!w.document.querySelector('.quick-launch-panel .ql-panel')
+            && w.document.querySelector('.quick-launch-panel .ql-modules')?.offsetHeight > 0);
+        tc.reportCondition('Quick Launch shows no Welcome button',
+            !(w.document.querySelector(`.quick-launch-panel .${WELCOME_BUTTON_CLASS}`)?.offsetHeight > 0));
         const press = async (selector) => {
             const button = await tc.pollForValue(() => w.document.querySelector(`.quick-launch-panel ${selector}`), selector, SETTLE_TIMEOUT_MS, POLL_MS);
             tc.reportCondition(`Quick Launch has ${selector}`, !!button);
@@ -863,9 +869,9 @@ async function quickLaunchInACase(tc) {
 
 const TESTS = [
     ['mystery-mode-quick-launch', 'Mystery mode: Quick Launch is behind Inventory, switches the mana line and opens panels',
-        'Opens ?mode=mystery&case=noon-bell with empty storages: Quick Launch is the second tab on the left with Inventory in front; its '
-        + 'Mana switch takes the line above the right column away and brings it back; it opens the Loops Cost Debugger and the Modules '
-        + 'panel, where a module can be switched on. Storages and host layout put back.',
+        'Opens ?mode=mystery&case=noon-bell with empty storages: Quick Launch is the second tab on the left with Inventory in front; it '
+        + 'shows no Welcome button (this mode has no welcome card); its Mana switch takes the line above the right column '
+        + 'away and brings it back; it opens the Loops Cost Debugger and the Modules panel, where a module can be switched on. Storages and host layout put back.',
         quickLaunchInACase],
     ['mystery-mode-clear-saved', 'Mystery mode: a case played before asks whether to clear what was saved (The Same Monday)',
         'With empty storages, opens the link, opens it again with nothing done (no question), performs a node, opens it again: the '

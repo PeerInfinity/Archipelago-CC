@@ -81,6 +81,11 @@ export function showWelcome(registry = centralRegistry) {
     try { show = registry.getPublicFunction('welcome', 'show'); } catch { show = null; }
     return typeof show === 'function' ? show() === true : false;
 }
+
+/** Whether the welcome module is loaded here (a probe: `getPublicFunction` logs an error when it is not). */
+export function hasWelcome(registry = centralRegistry) {
+    return registry.publicFunctions?.get?.('welcome')?.has?.('show') === true;
+}
 export const EDIT_TEXT = 'Edit';
 export const CARDS_TEXT = 'Cards';
 export const NO_MATCH_TEXT = 'Nothing matches the filter.';
@@ -271,12 +276,15 @@ export class QuickLaunchUI {
         modulesButton.textContent = MODULES_TEXT;
         modulesButton.title = 'Open the Modules panel';
         modulesButton.addEventListener('click', () => activate(MODULES_TARGET.moduleId, MODULES_TARGET.componentType));
-        const welcomeButton = document.createElement('button');
-        welcomeButton.type = 'button';
-        welcomeButton.className = WELCOME_BUTTON_CLASS;
-        welcomeButton.textContent = WELCOME_TEXT;
-        welcomeButton.title = 'Show the welcome card (six ways to start)';
-        welcomeButton.addEventListener('click', () => showWelcome());
+        // Shown only in a mode that has the welcome card (⚖ the maintainer 2026-12-24). Every render asks again: a
+        // module loaded after the first one publishes `module:stateChanged`, which redraws (REFRESH_EVENTS).
+        this.welcomeButton = document.createElement('button');
+        this.welcomeButton.type = 'button';
+        this.welcomeButton.className = WELCOME_BUTTON_CLASS;
+        this.welcomeButton.textContent = WELCOME_TEXT;
+        this.welcomeButton.title = 'Show the welcome card (six ways to start)';
+        this.welcomeButton.hidden = !hasWelcome();
+        this.welcomeButton.addEventListener('click', () => showWelcome());
         this.editButton = document.createElement('button');
         this.editButton.type = 'button';
         this.editButton.className = CONTROLS.edit;
@@ -324,7 +332,7 @@ export class QuickLaunchUI {
         top.append(this.headerEl, this.filterInput, this.countEl);
         const buttons = document.createElement('div');
         buttons.className = 'ql-bar-row ql-bar-buttons';
-        buttons.append(this.viewButton, this.foldButton, this.editButton, modulesButton, welcomeButton);
+        buttons.append(this.viewButton, this.foldButton, this.editButton, modulesButton, this.welcomeButton);
         bar.append(top, buttons);
         this.groupsEl = document.createElement('div');
         this.groupsEl.className = 'ql-groups';
@@ -438,6 +446,7 @@ export class QuickLaunchUI {
         this.rootElement.classList.toggle('ql-cards', this.view === VIEWS.cards);
         const catalog = this.catalog(developerDocs === true);
         this.headerEl.textContent = headerText(catalog);
+        this.welcomeButton.hidden = !hasWelcome();
         const model = buildViewModel(this.tree, catalog);
         const shown = filterView(model, this.query);
         // While filtering, every group drawn is open (it holds a match); `collapsed` is left as it is.
