@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY OWLSUIT (wave 49) — the Owl's body contact at its AS3 slot, and his "Suit" retaliation
- * (`CONTACT_FIDELITY.owlContactInStep`, OFF).
+ * (`CONTACT_FIDELITY.owlContactInStep`, ON since 2026-12-24).
  *
  *     FinalBoss.as:110      super.update();      // Enemy.update → mobileUpdate, hitUpdate, hitPlayer (Enemy.as:106-111)
  *     FinalBoss.as:116-124  the lava self-hit     // reads hitsTimer / destroy
@@ -30,6 +30,8 @@ import { P4G_CAPABILITIES } from './modelBuild.js';
 
 const levelSource = atlasLevelSource();
 const KEY = 'owlContactInStep';
+/** The other dark-suit keys, pinned OFF: these rows measure this file's key alone (all four are ON by default). */
+const OTHERS_OFF = { darkSuitStaticRetaliation: false, darkSuitBossRetaliation: false, turretSuitRetaliation: false };
 const ID = 'finalboss@64,96';
 const REFUSAL = /hasDarkSuit` retaliates INTO the attacker/;
 const D1_TEXT = /fidelity DARKSUITBOSSES D1: `FinalBoss.hit` is `Enemy.hit` with `onlyHitBy = "Lava"`/;
@@ -39,7 +41,7 @@ const ROCK_REFUSAL = /the Owl's body touched the player at tick 58 on a tick tha
 function stage({ ticks, suit = false, keysAt, peek = [] }, on, dsbr = false) {
     const tape = loadTape('r6-owl-kill');
     const grants = [...(tape.grants ?? []), ...(suit ? [{ level: tape.boot.level, items: ['darksuit'] }] : [])];
-    return withContactFidelity({ [KEY]: on, darkSuitBossRetaliation: dsbr }, () => {
+    return withContactFidelity({ ...OTHERS_OFF, [KEY]: on, darkSuitBossRetaliation: dsbr }, () => {
         const run = createRunForStaging({ ...stagingFromTape(tape), grants }, levelSource, { capabilities: P4G_CAPABILITIES });
         let thrown = null;
         const seen = {};
@@ -67,9 +69,9 @@ const ROCK = { ticks: 60, keysAt: holdAfter(30, ['up', 'right'], 26), peek: [57,
 
 describe('OWLSUIT — the key', () => {
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_OWL_CONTACT_IN_STEP)(
-        'ships OFF, appended after darkSuitBossRetaliation, with a worker env name', () => {
-            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
-            expect(CONTACT_FIDELITY[KEY]).toBe(false);
+        'ships ON, appended after darkSuitBossRetaliation, with a worker env name', () => {
+            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
+            expect(CONTACT_FIDELITY[KEY]).toBe(true);
             // ⛓ wave 50: TURRETSUIT `turretSuitRetaliation` was appended after this key.
             const keys = Object.keys(CONTACT_FIDELITY_DEFAULTS);
             expect(keys.slice(keys.indexOf(KEY) + 1)).toEqual(['turretSuitRetaliation', 'pickupTickFreeze', 'dialogueFrameFreeze', 'frozenTickUngated', 'freezeEdgeFrames', 'freezeReleaseTick', 'freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart']);

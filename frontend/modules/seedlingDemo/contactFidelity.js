@@ -2082,9 +2082,10 @@ export const CONTACT_FIDELITY = {
      * is NOT declared: its fire gate reads `hitsTimer` after `super.update()` (`Enemies/Turret.as:45-79`) and the model
      * steps that half above the scan, so it stays refused, and the refusal now says why. ON: the scan passes the
      * declared `retaliate`, and the row lands in `playerHits[].retaliation`. OFF: byte-identical.
-     * `SEEDLING_DARK_SUIT_STATIC_RETALIATION=0|1`. ⛔ OFF by default (no flip licence).
+     * `SEEDLING_DARK_SUIT_STATIC_RETALIATION=0|1`.
+     * ⛓ ON by default (⚖ the maintainer 2026-12-24: "All four"); `0` is the old OFF arm.
      */
-    darkSuitStaticRetaliation: false,
+    darkSuitStaticRetaliation: true,
     /**
      * fidelity L39HIT D2 (wave 47) — A SPINNER FORECAST STEPS THE ROOM'S PULSERS, AND THEIR PULSE HITS ITS BODIES.
      *
@@ -2126,9 +2127,11 @@ export const CONTACT_FIDELITY = {
      *     arms then read `v.length` (`:126-155`). The model bills the contact AFTER `stepFinalBoss`'s arms, so it stays
      *     refused, and the refusal now says why.
      * The row lands in `playerHits[].retaliation`. OFF: byte-identical. `SEEDLING_DARK_SUIT_BOSS_RETALIATION=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ⛓ ON by default (⚖ the maintainer 2026-12-24: "All four"); `0` is the old OFF arm.
+     * Read from the AS3 and not recorded in the game: the Totem Boss once he walks or fires, and the Bob Boss's third
+     * form touching with his body (the recordings, `fidelitySuitRecord.js`, have his sword).
      */
-    darkSuitBossRetaliation: false,
+    darkSuitBossRetaliation: true,
     /**
      * fidelity OWLSUIT D2 (wave 49) — THE OWL'S BODY CONTACT AT ITS AS3 SLOT, AND HIS "Suit" RETALIATION. `FinalBoss.update`
      * calls `super.update()` (`Enemies/FinalBoss.as:110`) → `Enemy.update` → `mobileUpdate` (friction, the move), then
@@ -2147,9 +2150,9 @@ export const CONTACT_FIDELITY = {
      * the game's). The row lands in `playerHits[].retaliation` (with the Owl's `v` after the shove). Composes with
      * `darkSuitBossRetaliation`: ON here declares the Owl whatever that key says; OFF here leaves wave 48's refusal
      * (and its D1 text when that key is ON) exactly as it was. OFF: byte-identical. `SEEDLING_OWL_CONTACT_IN_STEP=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * ⛓ ON by default (⚖ the maintainer 2026-12-24: "All four"); `0` is the old OFF arm.
      */
-    owlContactInStep: false,
+    owlContactInStep: true,
     /**
      * fidelity TURRETSUIT D2 (wave 50) — A TURRET'S BODY CONTACT AT ITS AS3 SLOT, AND ITS "Suit" RETALIATION.
      * `Turret.update` calls `super.update()` FIRST (`Enemies/Turret.as:47`) → `Enemy.update` → `hitUpdate()` and
@@ -2169,9 +2172,12 @@ export const CONTACT_FIDELITY = {
      * same tick (a pickup, a dialogue: their updates run BEFORE the turret's in the game) is refused by name.
      * Composes with `darkSuitStaticRetaliation`: ON here declares the Turret whatever that key says (that key's Turret
      * arm is never reached); OFF here leaves wave 46's refusal exactly as it was. OFF: byte-identical.
-     * `SEEDLING_TURRET_SUIT_RETALIATION=0|1`. ⛔ OFF by default (no flip licence).
+     * `SEEDLING_TURRET_SUIT_RETALIATION=0|1`. ⛓ ON by default (⚖ the maintainer 2026-12-24: "All four"); `0` is the old OFF arm.
+     * ⚠ Known limit, with or without the suit: the refusal above (`runFrozenTick`) HALTS the JS page when a turret touches
+     * the player on a tick that a pickup, a dialogue or a falling rock then freezes. In L29, L59, L62 and L65, the rooms
+     * with a turret, no pickup or button stands closer than 32 px to one; generated rooms were not checked.
      */
-    turretSuitRetaliation: false,
+    turretSuitRetaliation: true,
     /**
      * fidelity PICKUPFREEZE D2 (wave 51) — A PICKUP'S FIRST FRAME FREEZES THE FAMILIES THAT UPDATE AFTER IT.
      * `Game.loadlevel` adds `drill` (`Game.as:2290`), `turret` (`:2295`), `iceturret` (`:2296`) and `beamtower`

@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY SUITRECORD — the Dark Suit's contacts, recorded in the game and replayed in the model
- * (⚖ the maintainer 2026-12-23: "Record the Dark Suit contacts"; recordings only, every key stays OFF).
+ * (⚖ the maintainer 2026-12-23: "Record the Dark Suit contacts"; recordings only; the keys went ON 2026-12-24).
  *
  * One table of shapes for the four keys, shared by the probe (`scripts/procgen/probe-seedling-suitrecord.mjs`) and the
  * node rows (`fidelitySuitRecord*.test.js`), so the tape the game played is the tape the rows replay. Every shape is
@@ -63,6 +63,8 @@ const STATIC = 'darkSuitStaticRetaliation';
 const BOSS = 'darkSuitBossRetaliation';
 const OWL = 'owlContactInStep';
 const TURRET = 'turretSuitRetaliation';
+/** A shape is replayed under its own key alone (all four are ON by default since 2026-12-24). */
+const SUIT_KEYS_OFF = { [STATIC]: false, [BOSS]: false, [OWL]: false, [TURRET]: false };
 const both = (name, key, body, make) => [
     { name, key, body, suit: true, tape: () => make(true, `suitrecord-${name}`) },
     { name: `${name}-ctl`, key, body, suit: false, tape: () => make(false, `suitrecord-${name}-ctl`) },
@@ -136,7 +138,7 @@ const MODEL_BODY = Object.freeze({
  */
 export function replaySuit(shape, levelSource, on) {
     const tape = shape.tape();
-    return withContactFidelity({ [shape.key]: on }, () => {
+    return withContactFidelity({ ...SUIT_KEYS_OFF, [shape.key]: on }, () => {
         const run = createRunForStaging(stagingFromTape(tape), levelSource, { capabilities: P4G_CAPABILITIES });
         const rows = [];
         const snap = () => rows.push({ level: run.level, x: run.state.x, y: run.state.y,
