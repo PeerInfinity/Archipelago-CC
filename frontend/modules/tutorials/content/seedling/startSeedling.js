@@ -26,13 +26,21 @@ const HOUSE_LEVEL = 86;
 const CHEST = 'Level 086 - Chest';
 const BELOW_THE_CHEST = Object.freeze([56, 20]);
 const NEAR_PX = 4;
-const LEG_MS = 10000;
+/** Stuck: this many of the game's own frames without a step. Frames, not seconds: a busy computer draws few of them. */
+const STUCK_FRAMES = 600;
+/** The backstop for a game that draws no frames at all. */
+const LEG_MS = 60000;
 const TICK_MS = 16;
 
 const chestOpened = (ctx) => (ctx.snapshot()?.checkedLocations ?? []).includes(CHEST);
 
-/** Hold the arrow keys toward [x, y] until `until(player)`; throws when `ms` pass first. */
-async function walkTo(ctx, [x, y], until, ms = LEG_MS) {
+/**
+ * Hold the arrow keys toward [x, y] until `until(player)`; throws when the player stands still for STUCK_FRAMES.
+ * `held` is what the GAME still hears: the Flash Panel releases a held key itself when the canvas loses its focus
+ * (flashPanel/gameInput.js), as it does once just after ▶ Start, when the game builds its room again. A real keyboard
+ * repeats the key; here the next tick presses it again.
+ */
+async function walkTo(ctx, [x, y], until) {
     const canvas = ctx.query({ ...FLASH, frame: 'iframe', selector: 'canvas' });
     const win = canvas.ownerDocument.defaultView;
     const player = () => JSON.parse(win.__swfBridge.game.botStatus());
@@ -46,23 +54,40 @@ async function walkTo(ctx, [x, y], until, ms = LEG_MS) {
             else held.delete(name);
         }
     };
+    const onKeyUp = (e) => {
+        for (const [name, key] of Object.entries(ARROWS)) if (key.code === e.code) held.delete(name);
+    };
+    win.addEventListener('keyup', onKeyUp, true);
+    let frames = 0;
+    let walking = true;
+    const countFrame = () => { frames += 1; if (walking) win.requestAnimationFrame(countFrame); };
+    win.requestAnimationFrame(countFrame);
+    let stoodAt = '';
+    let stoodSince = 0;
+    let arrived = false;
     canvas.focus({ preventScroll: true });
     try {
-        const reached = await ctx.waitFor(() => {
+        await ctx.waitFor(() => {
             const p = player();
-            if (until(p)) return true;
+            arrived = !!until(p);
+            if (arrived) return true;
+            const at = `${p.level},${p.x},${p.y}`;
+            if (at !== stoodAt) { stoodAt = at; stoodSince = frames; }
+            if (frames - stoodSince > STUCK_FRAMES) return true;
             const want = new Set();
             if (Math.abs(x - p.x) > NEAR_PX / 2) want.add(x > p.x ? 'right' : 'left');
             if (Math.abs(y - p.y) > NEAR_PX / 2) want.add(y > p.y ? 'down' : 'up');
             hold(want);
             return false;
-        }, ms, TICK_MS);
-        if (!reached) {
+        }, LEG_MS, TICK_MS);
+        if (!arrived) {
             const p = player();
-            throw new Error(`the walk to ${x},${y} stopped at ${p.x},${p.y} in level ${p.level}`);
+            throw new Error(`the walk to ${x},${y} stopped at ${p.x},${p.y} in level ${p.level} (${frames - stoodSince} frames without a step)`);
         }
     } finally {
+        walking = false;
         hold(new Set());
+        win.removeEventListener('keyup', onKeyUp, true);
     }
 }
 
@@ -127,7 +152,7 @@ export const SEEDLING_START = Object.freeze({
                     id: 'open-the-chest',
                     text: 'Inside, walk up against the chest. It opens and shows what you found. *(by hand)*',
                     byHand: true,
-                    standIn: (ctx) => walkTo(ctx, BELOW_THE_CHEST, () => chestOpened(ctx), 20000),
+                    standIn: (ctx) => walkTo(ctx, BELOW_THE_CHEST, () => chestOpened(ctx)),
                     done: chestOpened,
                 },
             },
