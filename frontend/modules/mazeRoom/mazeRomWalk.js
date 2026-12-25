@@ -27,6 +27,7 @@ export class RomWalk {
         this.w = walker;
         this.rom = null; // the NES view
         this.drive = null; // its drive, while the walk plays the console
+        this.walk = null; // what the view asks meanwhile
         this.flight = null; // the press under way
         this.asked = false; // waiting for the ROM to be ready
         this.wanted = null; // no console yet: what starts when there is one, 'tick' or 'instant'
@@ -88,7 +89,7 @@ export class RomWalk {
             return;
         }
         if (w._waiting || (w._externallyControlled && !w._target)) return;
-        this.drive ??= rom.startWalk(this._walk());
+        if (!this.drive) this.drive = rom.startWalk(this.walk = this._walk());
         if (!this.drive) {
             if (this.comes(rom)) this.wanted ??= 'tick';
             else this.fail(ROM_NOT_STARTED);
@@ -316,7 +317,7 @@ export class RomWalk {
     halt() {
         this.stopped = true;
         this.wanted = null;
-        if (this.asked) { this.asked = false; this.rom.endWalk(); this.drive = null; }
+        if (this.asked) { this.asked = false; this.rom.endWalk(this.walk); this.drive = null; }
         this.rest();
     }
 
@@ -324,6 +325,6 @@ export class RomWalk {
     rest() {
         if (!this.drive || this.flight || this.asked || this.instantly || this.w._clock.isRunning()) return;
         this.drive = null;
-        this.rom.endWalk();
+        this.rom.endWalk(this.walk);
     }
 }
