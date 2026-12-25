@@ -33,6 +33,10 @@ describe('queuedNextFrom (N4c)', () => {
     const mv = (s, d, e) => ({ type: 'regionMove', sourceRegion: s, destinationRegion: d, exitUsed: e });
     const ck = (r, l = `${r}__clear`) => ({ type: 'locationCheck', sourceRegion: r, locationName: l });
     const queue = [mv('Menu', 'A', 'm'), ck('A'), mv('A', 'B', 'ab'), mv('B', 'C', 'bc')];
+    it('off the Loops queue there is none, whatever entries are left', () => {
+        expect(queuedNextFrom(queue, 2, 'A', { offQueue: true })).toBe(null);
+        expect(queuedNextFrom(queue, 2, 'A', { offQueue: false })).toMatchObject({ kind: 'move', exit: 'ab' });
+    });
     it('the region\'s check, or the next move leaving the region, skipping the move into it', () => {
         expect(queuedNextFrom(queue, 0, 'A')).toEqual({ kind: 'check', locationName: 'A__clear', index: 1 });
         expect(queuedNextFrom(queue, 2, 'A')).toEqual({ kind: 'move', exit: 'ab', target: 'B', index: 2 });

@@ -1905,6 +1905,7 @@ export class LoopState {
     if (this._ownQueueEdit) return;
     const at = new Map(now.map(({ entry }, i) => [originalOf(entry), i]));
     const place = before.map(({ entry }) => at.get(originalOf(entry)) ?? null);
+    if (now.length === 0 && this._offQueue) this._offQueue.after = -1; // what is added next is a new queue
     if (!place.some((i) => i !== null)) return; // another queue
     if (place.some((i, was) => i !== was)) {
       this.actionQueueManager.followEdit(before);
@@ -2863,6 +2864,17 @@ export class LoopState {
   _substrateGateEnforced(region) {
     const ls = this._loopSupportFor(region);
     return !!ls?.record && !!ls?.playback;
+  }
+
+  /** Is the player off the queue, no later entry fitting where they are (`_offQueue`)? */
+  isOffQueue() {
+    return this._offQueue !== null;
+  }
+
+  /** Off the queue, and an entry added now would not be played here either: `queueRoute` does not end where they stand. */
+  playsUnqueued() {
+    const off = this._offQueue;
+    return off !== null && !(off.atRouteEnd && off.after >= 0 && this.queueRoute().at(-1) === off.after);
   }
 
   /**

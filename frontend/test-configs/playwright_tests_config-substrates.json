@@ -407,6 +407,12 @@
             "_comment": "bulletml-incremental N4c (b): the choice list. Loop mode, nothing queued on 1:1: the page offers every exit and the check; choosing the check queues a locationCheck, the queue parks a Record block and the check run starts; the bot (B, seed 1, tracks 100 By hand, 4x) clears it, the location is checked and the list offers the exits only; choosing the exit queues the move and its clear performs it (the summary holds the check, departing by the exit). Batch fast: two 4x bot clears."
         },
         {
+            "id": "noiz2sa-off-queue-by-hand",
+            "enabled": true,
+            "category": "noiz2saSubstrate",
+            "_comment": "queue-skip1: where no entry of the Loops queue fits, a pick from the choice list is played at once and nothing is queued. Four 8x bot clears."
+        },
+        {
             "id": "noiz2sa-check-then-move",
             "enabled": true,
             "category": "noiz2saSubstrate",

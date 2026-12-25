@@ -419,17 +419,17 @@ describe('the corpus census — printed, then pinned', () => {
          *   500 → 502  an-subregions1 (2026-12-23): action-nodes.md § Regions and exits and substrate-registry.md's `oneBlockPerDisplayRegion` → loop-recording.md § Subregions (doc 377 → 379)
          *   502 → 503  an-reveal1 (2026-12-23): action-nodes.md → its own § Names a mystery keeps back (same-doc 55 → 56)
          *   503 → 507  generate-costs-open1 (2026-12-24): gotchas.md, noiz2sa.md, playback-and-debugging.md and substrate-registry.md → modules/loopsCostDebugger.md § Open ways (repo 44 → 48)
-         *   507 → 508  mystery-clear1 (2026-12-24): action-nodes.md's text on clearing what was saved → mystery.md#at-play (doc 379 → 380)
-         *   508 → 510  queue-skip1 (2026-12-24): loop-recording.md § Block modes (Manual) and § The Playback flow (the maze) → § A region left by another exit (same-doc 56 → 58)
+         *   507 → 508  mystery-clear1 (2026-12-24): action-nodes.md's text on clearing what was saved → mystery.md#at-play (doc 379 → 381)
+         *   508 → 511  queue-skip1 (2026-12-24): loop-recording.md § Block modes (Manual) and § The Playback flow (the maze) → § A region left by another exit (same-doc 56 → 58)
          */
         expect(by).toEqual({
             'same-doc': 58,
-            doc: 380,
+            doc: 381,
             external: 24,
             repo: 48,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(510);
+        expect(CORPUS.length).toBe(511);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -469,8 +469,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   373 → 375: level-blocks1 (2026-12-23): maze.md's level row and substrate-registry.md's `oneBlockPerSharedWorld` → loop-recording.md § Level blocks
         //   375 → 377: fidelity ROCKLEAVE (2026-12-23): README.md's row and seedling-bot.md's paragraph → seedling-original-game-bugs.md
         //   377 → 379: an-subregions1 (2026-12-23): action-nodes.md § Regions and exits and substrate-registry.md's `oneBlockPerDisplayRegion` → loop-recording.md § Subregions
-        //   379 → 380: mystery-clear1 (2026-12-24): action-nodes.md's text on clearing what was saved → mystery.md#at-play
-        expect(docs).toHaveLength(380);
+        //   379 → 381: mystery-clear1 (2026-12-24): action-nodes.md's text on clearing what was saved → mystery.md#at-play
+        expect(docs).toHaveLength(381);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);

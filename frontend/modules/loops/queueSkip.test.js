@@ -103,13 +103,13 @@ describe('a room played by hand is left by another exit', () => {
     queue('A', 'B', 'C', 'D');
     start();
     go('X');
-    expect([at(), ls.livePlayRegion(), ls.handPlay(), ls.getProcessingState()]).toEqual([['X', 1, true], 'X', 'manual', 'idle']);
+    expect([at(), ls.livePlayRegion(), ls.isOffQueue(), ls.handPlay(), ls.getProcessingState()]).toEqual([['X', 1, true], 'X', true, 'manual', 'idle']);
     go('Y');
     expect([at(), ls.livePlayRegion()]).toEqual([['Y', 1, true], 'Y']);
     ls.startProcessing(); // Start leaves the player alone
     expect(at()).toEqual(['Y', 1, true]);
     go('C');
-    expect([at(), ls.livePlayRegion(), ticked()]).toEqual([['C', 3, false], 'C', '1000']);
+    expect([at(), ls.livePlayRegion(), ls.isOffQueue(), ticked()]).toEqual([['C', 3, false], 'C', false, '1000']);
     go('D');
     expect([at(), ticked()]).toEqual([['D', 4, false], '1001']);
   });
@@ -298,6 +298,17 @@ describe('the queue is changed', () => {
     }
   });
 
+  it('every entry taken out where the fitting part ends, and a new queue made: it is not gone on with from here', () => {
+    queue('A', 'B', 'C', 'D');
+    drop(2);
+    start();
+    go('B');
+    empty();
+    queue('C', 'D');
+    play();
+    expect(at()).toEqual(['B', 0, true]);
+  });
+
   it('every entry taken out, then the last mana: a new loop', () => {
     queue('A', 'B');
     start();
@@ -306,6 +317,57 @@ describe('the queue is changed', () => {
     const loops = gs.getLoopResetCount();
     gs.deductMana(gs.getCurrentMana());
     expect([gs.getLoopResetCount() - loops, gs.getCurrentRegion(), ls._offQueue]).toEqual([1, 'Menu', null]);
+  });
+
+  it('where the player stands: would an entry added now be played there?', () => {
+    queue('A', 'B', 'C', 'D');
+    drop(2);
+    start();
+    expect(ls.playsUnqueued()).toBe(false); // on the queue
+    go('B'); // where the fitting part ends
+    expect([ls.isOffQueue(), ls.playsUnqueued()]).toEqual([true, false]);
+    wire();
+    queue('A', 'B', 'C', 'D');
+    drop(2);
+    start();
+    go('B:2'); // the same room by another door
+    expect([gs.getLastRegionInPath(), ls.isOffQueue(), ls.playsUnqueued()]).toEqual(['B', true, true]);
+    wire();
+    queue('A', 'B', 'C', 'A', 'X', 'D');
+    drop(4);
+    drop(1);
+    start();
+    go('C'); // skipped to a later part that ends in A too, while the fitting part from the start ends in the first A
+    go('A');
+    expect([gs.getLastRegionInPath(), ls._offQueue?.atRouteEnd, ls.playsUnqueued()]).toEqual(['A', true, true]);
+  });
+
+  it('a move queued from the start is no way on from another room', () => {
+    queue('A', 'B', 'C');
+    drop(0);
+    start();
+    go('A');
+    drop(1); // A's visit ends the fitting part, while the queue as a whole still begins at the start
+    expect([at(), gs.getLastRegionInPath()]).toEqual([['A', 0, false], 'Menu']);
+    queue('C');
+    go('B');
+    expect([gs.getCurrentRegion(), ls.isOffQueue(), ls.livePlayRegion(), ticked()]).toEqual(['B', true, 'B', '10']);
+  });
+
+  it('a room played unqueued becomes the end of the fitting part, and an entry is added: its move is done once', () => {
+    queue('E', 'D', 'E', 'D', 'A', 'C', 'D');
+    drop(1);
+    drop(2);
+    start();
+    go('D');
+    go('E');
+    expect([ls.isOffQueue(), ls.playsUnqueued()]).toEqual([true, true]);
+    drop(1);
+    queue('C');
+    play();
+    expect([ls.isOffQueue(), ls.livePlayRegion(), ticked()]).toEqual([false, 'E', '10000']);
+    go('C');
+    expect([gs.getCurrentRegion(), ticked()]).toEqual(['C', '10001']);
   });
 
   it('a check put into a visit whose way in was taken out stands at its beginning', () => {

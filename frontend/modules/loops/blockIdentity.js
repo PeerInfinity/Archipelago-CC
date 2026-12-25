@@ -259,9 +259,10 @@ export function stepOnRoute(blocks, index, isInner = () => false) {
   const entry = visit?.actions.find((a) => a.index === index)?.pathEntry;
   if (entry?.type === 'regionMove' && !isInner(entry)) visit = visits.find((v) => v.entrances.some((e) => e.index === index)) ?? null;
   let first = visit?.actions.find((a) => a.index > index);
-  // Entries of another region with no move before them (an Action Nodes `act` leads there): they follow.
+  // Entries of another region with no move before them (an Action Nodes `act` leads there): they follow. Not a move queued
+  // from where an earlier part ends (`sourceInstance`).
   const after = visits[visits.indexOf(visit) + 1];
-  if (!first && visit && after?.entrances.length === 0) first = after.actions.find((a) => a.index > index);
+  if (!first && visit && after?.entrances.length === 0 && !after.actions[0]?.pathEntry.sourceInstance) first = after.actions.find((a) => a.index > index);
   return { next: first?.index ?? null, visit };
 }
 
