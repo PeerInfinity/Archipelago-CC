@@ -137,6 +137,27 @@ describe('a room played by hand is left by another exit', () => {
     expect([at(), ticked(), told]).toEqual([['B', 1, true], '110', [['B', 'B', null]]]);
   });
 
+  it('the planned exit under the name its room reports: the queue goes on (exit ids that several regions have)', () => {
+    for (const [to, exit, from] of [['A', 'go', 'Menu'], ['B', 'A__exit_1', 'A'], ['C', 'B__exit_1', 'B'], ['D', 'C__exit_1', 'C'], ['E', 'D__exit_1', 'D']]) gs.updatePath(to, exit, from);
+    start();
+    gs.setCurrentRegion('B', { exitName: 'exit_1' });
+    play();
+    expect([at(), told, ticked()]).toEqual([['B', 2, false], [], '11000']);
+    gs.setCurrentRegion('D', { exitName: 'exit_1' }); // not planned from here, but the entry behind D's own entrance fits
+    play();
+    expect([at()[0], told]).toEqual(['D', [['D', 'C', 'D']]]);
+  });
+
+  it('... and another exit of the same room to the same place is still another one', () => {
+    gs.updatePath('A', 'go', 'Menu');
+    gs.updatePath('B', 'A__exit_1', 'A');
+    gs.updatePath('C', 'B__exit_1', 'B');
+    start();
+    gs.setCurrentRegion('B', { exitName: 'exit_2' });
+    play();
+    expect([at(), told]).toEqual([['B', 1, true], [['B', 'B', null]]]);
+  });
+
   it('a new loop begins at the first entry again', () => {
     queue('A', 'B', 'C');
     start();

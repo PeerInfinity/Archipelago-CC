@@ -1238,6 +1238,12 @@
             "_comment": "queue-skip1: after ✕ on a move an exit is clicked in the second room's block in the Loops panel: the queue is built on from where it still fits, and ends as usual. Real clicks. Rides `incremental`."
         },
         {
+            "id": "maze-queue-planned-exit-names",
+            "enabled": true,
+            "category": "Loops queue skips",
+            "_comment": "queue-skip-exit-names: the multiworld sample's maze, whose document names an exit region_1_1__exit_1 where the maze reports exit_1. Rooms left by key presses through the planned exits: the queue goes on, and the room on Record is saved and found. Rides `incremental`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",

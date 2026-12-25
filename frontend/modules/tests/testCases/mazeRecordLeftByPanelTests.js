@@ -25,8 +25,8 @@ const KEY = { U: 'ArrowUp', D: 'ArrowDown', L: 'ArrowLeft', R: 'ArrowRight' };
 /** The keys from the entrance of each room through its door; the last one is the door itself, a recorded step like the others. */
 export const WAY = { [ROOM]: 'RDDLL', [WANTED.to]: 'DDRRRDDD' };
 
-/** Load the world (`prepare(rules)` changes it first), Loop mode on, the panels open; `play(rig)`; then everything back as it was. */
-export async function inLoopWorld(tc, name, play, { prepare = null } = {}) {
+/** Load the world (`prepare(rules)` changes it first; `world()` gives another one), Loop mode on, the panels open; `play(rig)`; then everything back as it was. */
+export async function inLoopWorld(tc, name, play, { prepare = null, world = null } = {}) {
     const gs = getGameStateSingleton();
     const ctx = buildContext({ eventBus: tc.eventBus });
     const p = () => getPanelInstance();
@@ -66,8 +66,8 @@ export async function inLoopWorld(tc, name, play, { prepare = null } = {}) {
         await ctx.setSetting(MAZE_VIEW_SETTING, 'js');
         await ctx.setSetting('moduleSettings.exits.clickActions', { enabled: true, exit: { 'path.takeExit': 'now' } });
         await loopMode(false); // so that Loop mode on says the load is through
-        const rules = await loopWorld();
-        rules.preset_sidecars['1'][WANTED.to].playable_payload.items = []; // steps only
+        const rules = await (world ?? loopWorld)();
+        if (!world) rules.preset_sidecars['1'][WANTED.to].playable_payload.items = []; // steps only
         prepare?.(rules);
         const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
         tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: name }, 'tests');
