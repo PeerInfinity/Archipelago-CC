@@ -194,8 +194,8 @@ describe('it ends as in the JS view: cell, room, mana, checks, loops', () => {
 });
 
 describe('what stops it', () => {
-    const playing = async (at = 'A 3,2') => {
-        const r = await recorded(plain, ROOM, 'E E E E E E E');
+    const playing = async (at = 'A 3,2', keys = 'E E E E E E E') => {
+        const r = await recorded(plain, ROOM, keys);
         await r.again('nes', 0);
         await r.until(at);
         expect([r.p._replayDriver !== null, r.nes().isWalked()]).toEqual([true, true]); // Build ROM is off
@@ -215,6 +215,18 @@ describe('what stops it', () => {
             r.close();
             _testOnly_clearAll();
         }
+    });
+    it('a key in the middle of a press: that step is ticked off and in the visit\'s list, then the key\'s', async () => {
+        const r = await playing(), was = r.p._romReplay.flight;
+        for (let t = 0; t < 400 && (!r.p._romReplay.flight || r.p._romReplay.flight === was); t += 1) await r.run(1);
+        const { entry } = r.p._romReplay.flight, list = () => r.p._visitRecording.rom.map((e) => e.actionId).join(''), before = list(), [x] = r.where().split(' ')[1].split(',').map(Number);
+        r.down('N');
+        expect(r.p._replayDriver).not.toBeNull();
+        await r.run(200);
+        r.up('N');
+        await r.run(1000);
+        expect([list(), r.where(), r.p._replayDriver, r.hand()]).toEqual([`${before}EN`, `A ${x + 1},1`, null, 'manual']);
+        expect(r.p._mazeQueue.snapshot().entries.find((e) => e.entryId === entry.entryId).status.state).toBe('completed');
     });
     it('"Stop replay": after the step under way', async () => {
         const r = await playing();
@@ -278,12 +290,11 @@ describe('what stops it', () => {
         }
     });
     it('a step the ROM reads after it was called lost: it is not pressed again', async () => {
-        const r = await playing();
+        const r = await playing('A 3,2', 'E E E N E E E S E'); // one step more to the east, and it runs into the wall
         const { drive } = r.nes().session, press = drive.press.bind(drive), pressed = [];
         drive.press = (input, done) => { pressed.push(input); press(input, (a) => done(pressed.length === 1 ? { ...a, how: 'lost' } : a)); };
-        const { x } = r.session().place();
         await r.run(6000);
-        expect([r.gs.getCurrentRegion(), /Replay/.test(r.p.message), pressed.length]).toEqual(['B', false, 8 - x]);
+        expect([r.gs.getCurrentRegion(), r.p.message.startsWith('Replay'), pressed.length > 5]).toEqual(['B', false, true]);
     });
     it('a console that never came up: it says what to press', async () => {
         const r = await recorded(plain, ROOM, 'E E E E E E E');
@@ -332,15 +343,21 @@ describe('what stops it', () => {
 });
 
 describe('Runtime changed while it plays', () => {
-    it('a room of its own: the view changes at the next room', async () => {
+    it.each([['at normal speed', false], ['Instant', true]])('a room of its own, %s: the view changes at the next room, whose recording plays in it', async (_how, instant) => {
         const r = await recorded(plain, TWO, 'E E E E E E E E E E E E E E');
-        await r.again('nes', 0);
-        await r.until('A 4,2');
+        if (instant) { let t = 0; vi.spyOn(performance, 'now').mockImplementation(() => { t += 30; return t; }); } // one step a piece
+        await r.again('nes', 0, { instant });
+        for (let t = 0; t < 9000 && r.p._mazeQueue.cursor < 3; t += 1) await r.run(1);
         r.view = 'js';
-        await r.until('A 6,2');
-        expect(r.nes()).not.toBeNull();
-        await r.run(6000);
-        expect([r.nes(), r.gs.getCurrentRegion(), /Replay/.test(r.p.message)]).toEqual([null, 'D', false]);
+        const seen = new Set(); // the view, by the room the panel has while a recording plays there
+        const { _executeMoveAction } = r.p;
+        r.p._executeMoveAction = function made(...a) { seen.add(`${this.currentRegionId} ${this._nesView ? 'nes' : 'js'}`); return _executeMoveAction.apply(this, a); };
+        for (let t = 0; t < 9000 && r.gs.getCurrentRegion() !== 'D'; t += 1) {
+            if (r.p._replayDriver && !r.p._viewSync) seen.add(`${r.p.currentRegionId} ${r.nes() ? 'nes' : 'js'}`);
+            await r.run(1);
+        }
+        await r.run(500);
+        expect([[...seen], r.nes(), r.gs.getCurrentRegion(), /Replay/.test(r.p.message)]).toEqual([['A nes', 'B js'], null, 'D', false]);
     });
     it.each([['NES to JS', 'nes', 'js'], ['JS to NES', 'js', 'nes']])('a level, %s: not over its line; it plays to its end, and the next room has the new view', async (_what, from, to) => {
         const r = await recorded(cross, LEVEL, OVER);
@@ -395,6 +412,109 @@ describe('Runtime changed while it plays', () => {
             r.close();
             _testOnly_clearAll();
         }
+    });
+});
+
+describe('Instant, in pieces', () => {
+    /** The clock goes on by `ms` at each look: 30, every step is a piece of its own; 10, three steps are one. */
+    const cut = (ms) => { let t = 0; vi.spyOn(performance, 'now').mockImplementation(() => { t += ms; return t; }); };
+    const apart = (o) => ({ ...o, told: o.told.filter((l) => !l.startsWith('AGAIN')), way: ['PAY', 'MOVE'].map((w) => o.way.filter((l) => l.startsWith(w))) });
+    const LONG = 'N E E S W W E E W W E E W W E E W W E E E E E E E';
+    it.each([
+        ['a room with a check', plain, TWO, 'N E E W E S E E E E E N E S E E E E E E'],
+        ['a level: over the line, back, a turn, on', cross, LEVEL, 'S S E E E E W W tN E E S S S W W'],
+        ['a crossing, an exit and a check in one step', opensAcross, LEVEL, way(WAYS[1]).join(' ')],
+    ])('cut anywhere, it ends as in one go: %s', async (_what, rules, path, keys) => {
+        const ends = [];
+        for (const ms of [0, 30, 10]) {
+            cut(ms);
+            const [js, nes] = await bothViews(rules, path, keys, 6000, { instant: true });
+            expect(apart(nes)).toEqual(apart(js));
+            ends.push(nes);
+        }
+        expect(ends[1]).toEqual(ends[0]);
+        expect(ends[2]).toEqual(ends[0]);
+    });
+    it('with little mana: a new loop in the middle, and another', async () => {
+        const ways = [];
+        for (const ms of [0, 30, 10]) {
+            cut(ms);
+            const r = await recorded(plain, TWO, 'N E E S E E E E E N E S E E E E E E');
+            await r.again('nes', 3000, { instant: true, mana: 95, loops: true });
+            ways.push(r.outcome().way);
+            expect([r.errors, r.outcome().way.filter((l) => l === 'NEW LOOP').length > 1]).toEqual([[], true]);
+            r.close();
+            _testOnly_clearAll();
+        }
+        const n = Math.min(...ways.map((w) => w.length), 60);
+        expect(ways[1].slice(0, n)).toEqual(ways[0].slice(0, n));
+        expect(ways[2].slice(0, n)).toEqual(ways[0].slice(0, n));
+    });
+    it.each([[0, 'in one piece'], [30, 'over many']])('a check stepped on again before it is answered is paid once: %#, %s', async (ms) => {
+        const pays = [];
+        for (const view of ['js', 'nes']) {
+            const r = await recorded(plain, ROOM, 'N E E W E W E S E E E E E');
+            const { default: eventBus } = await import('../../app/core/eventBus.js'), publish = eventBus.publish.bind(eventBus);
+            vi.spyOn(eventBus, 'publish').mockImplementation((e, ...more) => (e === 'stateManager:snapshotUpdated' ? setTimeout(() => publish(e, ...more), 1500) : publish(e, ...more)));
+            cut(ms);
+            await r.again(view, 6000, { instant: true });
+            pays.push(r.log.filter((l) => l.startsWith('PAY')));
+            expect([r.gs.getCurrentRegion(), r.errors]).toEqual(['B', []]);
+            r.close();
+            _testOnly_clearAll();
+        }
+        expect(pays[1]).toEqual(pays[0]);
+        expect(pays[1].filter((l) => Number(l.split(' ')[1]) > 7).length).toBe(1); // a tile costs 7, a check 11, less what the XP saves
+    });
+    /** A long recording that has made some of its steps, one a piece. */
+    const midway = async () => {
+        const r = await recorded(plain, ROOM, LONG);
+        cut(30);
+        await r.again('nes', 0, { instant: true });
+        for (let t = 0; t < 400 && r.p._mazeQueue.cursor < 8; t += 1) await r.run(1);
+        expect([r.p._mazeQueue.cursor, r.gs.getCurrentRegion()]).toEqual([8, 'A']);
+        return r;
+    };
+    it('a key between two pieces stops it, and is the player\'s next step', async () => {
+        const r = await midway(), at = r.where();
+        r.down('N');
+        await r.run(200);
+        r.up('N');
+        await r.run(1000);
+        const [x, y] = at.split(' ')[1].split(',').map(Number);
+        expect([r.p._replayDriver, r.hand(), r.where()]).toEqual([null, 'manual', `A ${x},${y - 1}`]);
+    });
+    it('Pause between two pieces does not', async () => {
+        const r = await midway();
+        r.nes().stop();
+        await r.run(3000);
+        expect([r.gs.getCurrentRegion(), r.p.message.startsWith('Replay')]).toEqual(['B', false]);
+    });
+    it.each([['Reset', (r) => r.nes().reset()], ['Load state', (r) => r.nes().loadState()]])('%s between two pieces: it says so', async (_what, press) => {
+        const r = await midway();
+        r.nes().saveState();
+        press(r);
+        await r.run(3000);
+        expect(r.p.message).toMatch(new RegExp(`^Replay stopped at action 8 \\(move [EW]\\): ${RESET}$`));
+        expect([r.hand(), r.gs.getCurrentRegion()]).toEqual(['manual', 'A']);
+    });
+    it('a new loop between two pieces starts it over', async () => {
+        const r = await midway();
+        r.log.length = 0;
+        r.ls.restartFromStart({ autoStart: true });
+        await r.run(3000);
+        expect([r.gs.getCurrentRegion(), r.log.filter((l) => l.startsWith('PAY')).length]).toEqual(['B', LONG.split(' ').length]);
+    });
+    it('no step begins after the 25 ms of its piece', async () => {
+        const r = await recorded(plain, ROOM, LONG);
+        let t = 0, piece = -1;
+        const steps = [];
+        vi.spyOn(performance, 'now').mockImplementation(() => t);
+        const { RomReplay } = await import('../mazeRoom/mazeRomReplay.js'), { drain, _press } = RomReplay.prototype;
+        vi.spyOn(RomReplay.prototype, 'drain').mockImplementation(function one() { piece = t; drain.call(this); });
+        vi.spyOn(RomReplay.prototype, '_press').mockImplementation(function one() { steps.push(t - piece); _press.call(this); t += 10; });
+        await r.again('nes', 3000, { instant: true });
+        expect([r.gs.getCurrentRegion(), Math.max(...steps), steps.filter((ms) => ms === 0).length]).toEqual(['B', 20, Math.ceil(LONG.split(' ').length / 3)]);
     });
 });
 

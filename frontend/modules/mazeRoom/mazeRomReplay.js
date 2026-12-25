@@ -17,6 +17,8 @@ export const REPLAY_RESET_OR_LOADED = 'you pressed Reset or Load state';
 export const REPLAY_NO_ANSWER = 'the NES game does not answer. Press Reset under NES ROM, then play on by hand.';
 /** Not one of those (a new text, after `mazeRomWalk.js` ROM_NOT_STARTED). The ROM could not be built, for another reason than the ROM's own refusal (that one brings the JS view back). */
 export const REPLAY_NOT_STARTED = 'the NES game did not start. Press Build ROM under NES ROM, then play on by hand.';
+/** Instant stops for the page after this long: a stop of the page is one step longer at most, and the load of the next room. */
+const INSTANT_PIECE_MS = 25;
 /** Presses in a row the ROM may miss, as for a walk. */
 const LOST_LIMIT = 5;
 
@@ -198,16 +200,20 @@ export class RomReplay {
         this.rom.endWalk(this.walk, keys);
     }
 
-    /** Instant: every step now, undrawn. */
+    /**
+     * Instant: as many steps as fit into one piece, undrawn; the driver's next call goes on. Between two pieces the page draws and
+     * hears keys, and no step is under way. A check told in here is paid once, answered or not, as in the JS view (`_inInstant`);
+     * the names told stay with the panel from piece to piece.
+     */
     drain() {
-        const { p } = this; // `_inInstant` as in the JS view: a check told in here is paid once, answered or not
+        const { p } = this, was = p._inInstant, end = performance.now() + INSTANT_PIECE_MS;
         p._inInstant = true;
         try {
-            while (!this.over) {
+            do {
                 this.tick();
                 if (this.over || (!this.asked && !this.flight && !this.rom.session)) return;
                 if ((this.asked || this.flight) && !this.rom.instant() && !this.over) this.fail(REPLAY_NO_ANSWER);
-            }
-        } finally { p._inInstant = false; }
+            } while (!this.over && performance.now() < end);
+        } finally { p._inInstant = was; }
     }
 }

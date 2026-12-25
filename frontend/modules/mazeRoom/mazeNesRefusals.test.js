@@ -1,6 +1,6 @@
 /**
  * nes-maze-rom S21 (⚖ the maintainer 2026-12-21 5dddbe40, f177db48): in the NES view the Playback Bot's and the Loops queue's walks
- * play the ROM and end as in the JS view; a walk started by hand ends there without a word, and a replay is still refused.
+ * play the ROM and end as in the JS view; a walk started by hand ends there without a word, and a recording plays on (more of that: `nesMaze/nesMazeReplay.test.js`).
  *
  * Real: `MazeRoomUI` with its walker, `LoopState`, `GameState`, `PlaybackBotUI` with its `LoopModeRunner`, the event bus.
  * Stand-ins: the NES view (its line, a build the test can hold, the made-up console of romConsole.testkit.js), and the chain
@@ -195,10 +195,6 @@ function startQueue(mode = 'bot') {
     heard.length = 0;
     loops.restartFromStart({ autoStart: true });
 }
-/** The NES view's line for a recording, written out: the player reads these words (⚖ the maintainer 2026-12-23). */
-const RECORDINGS_NEED_JS = 'Recordings need the JS view for now. Pick JS under Runtime in the Maze panel; it takes over at the next room load '
-    + '(go to another region, or in loop mode reset the loop). Then press Play or Start again.';
-/** A replay: Loops and the NES view say it once each, and nothing walks or waits for an answer. */
 
 describe('the Bot in Loop mode, real panel and real runner', () => {
     const PRESSES = { S: 'EEEEEEE' + 'EEEEEEE' + 'EEE', A: 'EEEEEEE' + 'EEE' };
