@@ -180,6 +180,12 @@ describe('a recording ends', () => {
     expect(plays()).toBe(5);
   });
 
+  it('the exit is kept under one spelling, whichever the move had', () => {
+    visit(5, 'A__b', 'B');
+    visit(6, 'b', 'B');
+    expect(getSavedQueues(hash, 'A', 'game').map((q) => q.leftBy)).toEqual(['b', 'b']);
+  });
+
   it('by another exit, without an action: nothing is saved, and the one result of its tag stays', () => {
     saveQueue(hash, { regionName: 'A', substrate: 'game', arrivalExitId: 'go', actions: [], annotations: { xp: { net: 9 } } });
     visit(0, 'c', 'C');

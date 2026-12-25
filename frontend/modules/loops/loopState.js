@@ -1903,6 +1903,7 @@ export class LoopState {
   /**
    * The exit `exitName` of a block's region, or of a part of its level (the part it is left from now first), under either
    * of its names: `{sourceRegion, name, to}`, or null.
+   * This, like `savedQueuesOf`, rests on no two parts of a level having exits of one short name (`exitKeyOf`).
    */
   _exitOfBlock(region, exitName, first = null) {
     const regions = this.stateManager?.getStaticData?.()?.regions;
@@ -2168,7 +2169,7 @@ export class LoopState {
    * own `useItem` entries are the consumption half (blockAnnotations.js).
    * @returns {?object} the stored entry
    */
-  _persistRecordingForBlock(region, instance, leftBy, { planned }) {
+  _persistRecordingForBlock(region, instance, exitName, { planned, sourceRegion = region }) {
     const rec = this._takeRecording(region);
     if (!planned && !hasPlayableRecording(rec)) return null; // it would replace the one result of its tag
     const tag = rec && this._recordingTagForBlock(region, instance);
@@ -2182,7 +2183,7 @@ export class LoopState {
       substrate,
       arrivalExitId: tag.arrivalKey,
       ordinal: tag.ordinal,
-      leftBy,
+      leftBy: exitKeyOf(sourceRegion, exitName), // one spelling, whichever view of the room names it
       annotations: this._annotationTracker?.build() ?? null,
     }).entry;
   }
@@ -2236,10 +2237,10 @@ export class LoopState {
    * `planned`: false after an exit the plan did not expect. A recording with actions is kept then too, and that is all:
    * the block keeps its mode, its entries and its pick (⚖ the maintainer 2026-12-25, 80940270).
    */
-  _finalizeRecordBlock(region, instance, departureExitId = null, { planned = true } = {}) {
+  _finalizeRecordBlock(region, instance, departureExitId = null, { planned = true, sourceRegion } = {}) {
     const shape = this._captureShapeFor(this._lookupSubstrateId(region));
     if (shape === 'fine') {
-      const saved = this._persistRecordingForBlock(region, instance, departureExitId, { planned });
+      const saved = this._persistRecordingForBlock(region, instance, departureExitId, { planned, sourceRegion });
       const why = saved ? null : this._controllerOf(region)?.notSavedWhy?.();
       if (saved && planned) {
         if (hasPlayableRecording(saved)) this.setBlockPick(region, instance, saved.recordedAt);
@@ -4007,7 +4008,7 @@ export class LoopState {
     this._recordingBlock = null;
     if (!block || this._dropRecordingLeftByPanel(block, data)) return;
     if (closeHere) this._entryFor(block.region)?.closeVisitHere?.();
-    this._finalizeRecordBlock(block.region, block.instance, closeHere ? null : data?.exitName ?? (planned ? this._queuedDepartureExit() : null), { planned });
+    this._finalizeRecordBlock(block.region, block.instance, closeHere ? null : data?.exitName ?? (planned ? this._queuedDepartureExit() : null), { planned, sourceRegion: data?.sourceRegion });
   }
 
   /**
