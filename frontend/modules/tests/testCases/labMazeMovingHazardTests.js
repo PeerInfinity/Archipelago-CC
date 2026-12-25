@@ -121,7 +121,7 @@ export async function inPlayedRoomAndLab(tc, rowId, body) {
       el.dispatchEvent(new (win().Event)('change', { bubbles: true }));
     };
     const tool = (label) => [...box().querySelectorAll('button')].find((b) => b.textContent.includes(label)).click();
-    await body({ panel, room, world, S, status, holds, click, openInLab, close, palette, box, field, choose, tool });
+    await body({ panel, room, world, doc, S, status, holds, click, openInLab, close, palette, box, field, choose, tool });
   } catch (e) {
     tc.reportCondition(`the row ran without throwing: ${e.message}`, false);
   } finally {

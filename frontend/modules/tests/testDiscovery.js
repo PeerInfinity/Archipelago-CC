@@ -139,6 +139,7 @@ export const TEST_CASE_FILES = [
   // ⛓ lab-placed-items: a loaded room edited in the lab and then played, on its own database.
   './testCases/labPlacedItemsTests.js',
   './testCases/labMazeMovingHazardTests.js',
+  './testCases/labNesChangedRoomsTests.js',
   './testCases/labMazeErasedTests.js',
   './testCases/labMazeOwnWorkTests.js',
   './testCases/labMazeWorldReloadTests.js',
