@@ -1230,6 +1230,18 @@
             "_comment": "nes-maze-rom S24: Save state, Pause and Reset are pressed with the focus on them and keep it: every key goes to the focused element and makes a paid step, onto a check too, and a Bot block's walk through a level leaves the focus where it is. Rides `incremental`."
         },
         {
+            "id": "nes-maze-mixed-world",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "nes-mixed-worlds (⚖ the maintainer 2026-12-25 028b9ddf): concept_trial AP_1 in the NES view, begun in its text adventure room. Into the first maze room, out again (the console waits, Reset leaves the player where they are), back, and by key presses to the goal in the second. No Download .nes, and the status line counts the checks in the maze rooms. Rides `incremental`."
+        },
+        {
+            "id": "nes-maze-mixed-world-bot",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "nes-mixed-worlds: the world of playback-bot-loop-mode-mixed (maze, text adventure, bounce) with the Maze panel in the NES view. The Playback Bot plays it in Loop mode to Victory; the console plays only while the player is in the room it shows, and waits otherwise. Rides `incremental`."
+        },
+        {
             "id": "nes-maze-recording-by-keys",
             "enabled": true,
             "category": "NES Maze Loop mode",

@@ -143,6 +143,7 @@ export const TEST_CASE_FILES = [
   './testCases/labPlacedItemsTests.js',
   './testCases/labMazeMovingHazardTests.js',
   './testCases/labNesChangedRoomsTests.js',
+  './testCases/nesMazeMixedWorldTests.js',
   './testCases/labMazeErasedTests.js',
   './testCases/labMazeOwnWorkTests.js',
   './testCases/labMazeWorldReloadTests.js',
