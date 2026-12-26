@@ -291,7 +291,7 @@ describe('the planner', () => {
     });
     it('an event is broken at its own place, also where a credit for it is as near', () => {
         const regions = { Hub: { exits: [{ name: 'x', connected_region: 'Z', access_rule: has('E') }, { name: 's', connected_region: 'Side' }],
-            locations: [event('a credit', { item: { name: 'E' }, credit_of: 'E', side: 'Hub' })] },
+            locations: [event('A credit', { item: { name: 'E' }, credit_of: 'E', side: 'Hub' })] },
             Side: { exits: [], locations: [event('E', { side: 'Side' })] }, Z: {} };
         const g = loopEventGoals({ rules: { regions: { 1: regions } }, playerId: '1', held: [], ruleHolds: (r, extra) => extra.has(r.args.item_name) });
         expect(g.eventsBefore('Hub', 'Z').map((e) => [e.name, e.region])).toEqual([['E', 'Side']]);
