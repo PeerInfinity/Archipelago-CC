@@ -16,7 +16,7 @@ import stateManagerProxySingleton from '../stateManager/stateManagerProxySinglet
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { _testOnly_resetModuleState } from './index.js';
 import { findPath, plansByStates, stateWalkPlanner, stepsToActions, stepsToInputs } from './mazeAutopather.js';
-import { createState, createWorld, deserializeMazeWorld, hasItemActions, setBlock, step } from './mazeRoomEngine.js';
+import { createState, createWorld, deserializeMazeWorld, hasItemActions, setBlock, setButton, step } from './mazeRoomEngine.js';
 
 vi.mock('../shared/playbackControlBar.js', () => ({ PlaybackControlBar: class {
     constructor({ actions }) { this.actions = actions; }
@@ -181,14 +181,16 @@ const corridor = (more = {}) => {
     return world;
 };
 
-describe('which rooms are planned with their blocks', () => {
+describe('which rooms are planned over the engine\'s states', () => {
     const worlds = Object.entries(RULES.preset_sidecars['1']).filter(([, s]) => s.playable_payload).map(([name, s]) => [name, deserializeMazeWorld(s.playable_payload)]);
 
-    it('a room with blocks is; without blocks, item actions or pulls it is not; with moving hazards never', () => {
+    it('a room with blocks or a button is; without blocks, buttons, item actions or pulls it is not; with moving hazards never', () => {
         expect(plansByStates(corridor())).toBe(true);
         expect(plansByStates(createWorld(5, 2, { entrance: { x: 0, y: 0 }, exits: [] }))).toBe(false);
         expect(plansByStates(corridor({ hazards: [{ shape: 'linear', tiles: [{ x: 0, y: 1 }, { x: 1, y: 1 }], cycleLength: 2, phase: 0 }] }))).toBe(false);
-        for (const [name, w] of worlds) expect([name, plansByStates(w)]).toEqual([name, w.blocks.size > 0 || hasItemActions(w) || w.pulls?.length > 0]);
+        const pressed = (more = {}) => { const world = Object.assign(createWorld(5, 2, { entrance: { x: 0, y: 0 }, exits: [] }), more); setButton(world, 2, 0, 'b'); return world; };
+        expect([plansByStates(pressed()), plansByStates(pressed({ hazards: [{ shape: 'linear', tiles: [{ x: 0, y: 1 }, { x: 1, y: 1 }], cycleLength: 2, phase: 0 }] }))]).toEqual([true, false]);
+        for (const [name, w] of worlds) expect([name, plansByStates(w)]).toEqual([name, w.blocks.size > 0 || w.buttons.size > 0 || hasItemActions(w) || w.pulls?.length > 0]);
     });
 
     const withBlocks = worlds.filter(([, w]) => w.blocks.size > 0 && !hasItemActions(w) && !(w.pulls?.length > 0));

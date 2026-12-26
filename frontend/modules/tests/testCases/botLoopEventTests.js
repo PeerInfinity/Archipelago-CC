@@ -14,6 +14,8 @@
  *   bot-from-the-start-maze — nothing given, Loop mode off: from the start to the location after the first one that needs a Restart.
  *   bot-restarts-maze, -maze-nes, bot-restarts-seedling — the Menu panel's Restart by hand and the bot's own, "Skip the menu" on and off;
  *   in the maze the bot's Reset too.
+ *   bot-button-lock-maze — Level 20, whose way on is a lock that a button opens (⚖ the maintainer 2026-12-26, cdfe0790): the bot from the start
+ *   of the world with Loop mode off, a walk sent by a click, and a Bot block of the Loops queue.
  *
  * Each row loads its own world, sets the view, the discovery mode, the mana and the bot (its Instant box too) itself, and puts back what it changed.
  */
@@ -22,11 +24,12 @@ import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
 import { setSkipMenuEnabled } from '../../menuPanel/index.js';
 import { getActivePanelInstance } from '../../flashPanel/index.js';
 import { getActivePanel } from '../../playbackBot/index.js';
-import { planNextLoop } from '../../playbackBot/loopDriver.js';
+import { buildLoopPath, findRoute, planNextLoop } from '../../playbackBot/loopDriver.js';
 import { gameStatePlaceNames } from '../../procgenCore/eventRoute.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 
@@ -129,7 +132,63 @@ async function restarts(tc, { bot, gs, rules, until, isChecked, viewName }) {
     }
 }
 
-/** `play`: 'fromTheStart', 'restarts', or null: the way to an obstacle. */
+const [BUTTON_SIDE, LOCK_SIDE] = ['level_20__r1c4', 'level_20__r3c1'];
+
+/** The way through Level 20's lock: the bot opens it on its way from the start, then a click's walk and a Loops block take it both ways and one way. */
+async function throughTheButtonLock(tc, { bot, gs, runner, until, loopMode, loops, discoveryOff }) {
+    const names = bot._queue.map((q) => q.locationName), after = names.indexOf('Level 020 - Shield') + 1;
+    // what the bot has checked when it comes to the lock; the obstacles on its way are its own to open
+    for (const name of names.slice(0, after - 1)) await tc.stateManager.checkLocation(name, true, true);
+    await tc.stateManager.pingWorker('given', 5000);
+    const through = [];
+    const watch = (d) => { if (d?.newRegion && through.at(-1) !== d.newRegion) through.push(d.newRegion); };
+    const crossed = (from, to) => through.some((r, i) => r === from && through[i + 1] === to);
+    tc.eventBus.subscribe('gameState:regionChanged', watch, 'tests');
+    try {
+        bot.setInstant(true);
+        await bot.play();
+        const there = await until('Loop mode off, the bot from the start: over the lock\'s line', () => crossed(BUTTON_SIDE, LOCK_SIDE) || /^error/.test(bot.getStatus()), 120000);
+        tc.log(`${through.slice(-6).join(' > ')}; ${bot.getStatus()}`);
+        tc.reportCondition('it went through the lock, without an error', there && crossed(BUTTON_SIDE, LOCK_SIDE));
+        bot.stop();
+
+        const exit = (from, to) => tc.stateManager.getStaticData().regions.get(from).exits.find((e) => e.connected_region === to).name;
+        const inRoom = (region) => until(`the player is in ${region}`, () => gs.getCurrentRegion() === region && getPanelInstance().currentRegionId === region, 20000);
+        loopStateSingleton.dispatcher.publish('user:regionMove', { sourceRegion: gs.getCurrentRegion(), targetRegion: BUTTON_SIDE, exitName: null, fromReset: true, updatePath: false }, { initialTarget: 'bottom' });
+        if (!await inRoom(BUTTON_SIDE)) return;
+        for (const [from, to] of [[BUTTON_SIDE, LOCK_SIDE], [LOCK_SIDE, BUTTON_SIDE]]) {
+            tc.assertEqual(`a click sends the bot from ${from} to ${to}`, true, bot.sendByClick({ kind: 'exit', name: exit(from, to), regionName: from }).ok);
+            if (!await inRoom(to)) return;
+        }
+        bot.stop();
+
+        if (!await loopMode(true) || !await until('the costs are there', () => loops('getCostDataManager')?.isLoaded?.() === true, 30000)) return;
+        await discoveryOff();
+        const { startRegion: start, exitsOf, eventBefore } = runner._view(), ls = loops('getLoopState');
+        // a loop begins in the start region: what still closes the way from there is opened
+        for (let e = eventBefore({ regionName: BUTTON_SIDE }); e; e = eventBefore({ regionName: BUTTON_SIDE })) {
+            tc.log(`given: ${e.name}`);
+            await tc.stateManager.checkLocation(e.name, true, true);
+            await tc.stateManager.pingWorker('given', 5000);
+        }
+        // the way in goes over the lock's line too, from the other side
+        const hops = [...findRoute(start, BUTTON_SIDE, exitsOf), { from: BUTTON_SIDE, to: LOCK_SIDE, exit: exit(BUTTON_SIDE, LOCK_SIDE) }];
+        ls.clearQueue();
+        await until('the loop is at its start', () => gs.getCurrentRegion() === start, 20000);
+        gs.setSubstrateMaxManaBonus('tests', POOL);
+        gs.currentMana = POOL;
+        gs.setPath(buildLoopPath(hops));
+        for (const { name, instance } of resolveQueueBlocks(ls.getActionQueue(), ls.levels()).visits) ls.setBlockMode(name, instance, 'bot');
+        through.length = 0;
+        ls.startProcessing();
+        await until('Loop mode: a Bot block takes the player through the lock', () => crossed(BUTTON_SIDE, LOCK_SIDE), 180000);
+        tc.log(`Loop mode: ${through.join(' > ')}`);
+    } finally {
+        tc.eventBus.unsubscribe('gameState:regionChanged', watch, 'tests');
+    }
+}
+
+/** `play`: 'fromTheStart', 'restarts', 'buttonLock', or null: the way to an obstacle. */
 async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     const V = VIEWS[viewName];
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
@@ -182,6 +241,10 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
 
         if (play === 'restarts') {
             await restarts(tc, { bot, gs, rules, until, isChecked, viewName });
+            return tc.getOverallResult();
+        }
+        if (play === 'buttonLock') {
+            await throughTheButtonLock(tc, { bot, gs, runner, until, loopMode, loops, discoveryOff: () => ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false) });
             return tc.getOverallResult();
         }
         if (play === 'fromTheStart') {
@@ -330,4 +393,13 @@ registerTest({
     name: 'Playback Bot: Restart to the start of the world (Seedling)',
     category: 'Seedling JS solver',
     ...restartRow('seedling'),
+});
+registerTest({
+    id: 'bot-button-lock-maze',
+    name: 'Playback Bot and Loops: through a lock that a button opens (maze, Level 20)',
+    category: 'Playback Bot in Loop mode',
+    description: 'The committed Seedling playthrough maze. Loop mode off: the bot walks from the start into Level 20, presses the button and goes on through the lock; '
+        + 'then a click sends it through the lock and back. Loop mode on: a Bot block of the queue walks through it.',
+    testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'buttonLock'),
+    enabled: false,
 });

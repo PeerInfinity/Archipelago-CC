@@ -1068,6 +1068,12 @@
             "_comment": "bot-loop-events: the same in the NES view."
         },
         {
+            "id": "bot-button-lock-maze",
+            "enabled": true,
+            "category": "Playback Bot in Loop mode",
+            "_comment": "maze-button-locks: the committed Seedling playthrough maze: the bot walks from the start through Level 20's lock, which a button opens (Loop mode off, Instant); a click sends it through and back; in Loop mode a Bot block of the queue walks through. Loads its own rules, sets its own settings. JS view."
+        },
+        {
             "id": "bot-breaks-obstacle-maze",
             "enabled": true,
             "category": "Playback Bot",
