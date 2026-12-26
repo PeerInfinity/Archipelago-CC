@@ -2487,6 +2487,32 @@ describe('time before Start and in a pause is free', () => {
     expect(charged(() => play(2))).toBe(2);
   });
 
+  // What was played up to the pause may be more than the mana left.
+  it('a pause that takes the last mana, in a room played by hand: a new loop, paused at its start with full mana', () => {
+    setUp({ mode: 'manual' });
+    start();
+    gs.currentMana = RATE;
+    now += 2;
+    loopState.setPaused(true);
+    expect([gs.getCurrentMana(), loopState.getProcessingState(), loopState.currentActionIndex]).toEqual([1000, 'paused', 0]);
+    expect(charged(() => play(3))).toBe(0);
+    expect(charged(() => { start(); play(2); })).toBe(2);
+  });
+
+  it('a pause that takes the last mana, in a Bot block: none left while paused, the new loop comes after Resume', () => {
+    setUp({ mode: 'bot', coarse: true });
+    loopState.setAutoRestartQueue(true);
+    start();
+    gs.currentMana = RATE;
+    now += 2;
+    loopState.setPaused(true);
+    play(3);
+    expect([gs.getCurrentMana(), loopState.getProcessingState()]).toEqual([0, 'paused']);
+    start();
+    play(1);
+    expect([gs.getCurrentMana(), loopState.getProcessingState(), loopState.currentActionIndex]).toEqual([1000, 'running', 0]);
+  });
+
   it('a clock that begins again at 0 after Start is counted from 0', () => {
     setUp({ mode: 'bot', coarse: true });
     play(6);

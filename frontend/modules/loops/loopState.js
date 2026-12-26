@@ -1313,7 +1313,8 @@ export class LoopState {
     const queue = this.getActionQueue();
     if (this._queueCompleted || this._offQueue) return null;
     let index = this.currentActionIndex;
-    // Done in this pass. Not "its location is checked": a check given in an earlier loop is still walked to, as from the start.
+    // Done in this pass. Not "its location is checked": such an entry still has its turn, as from the start (a Bot that walks
+    // passes it over there).
     while (index !== null && queue[index]?.completed) index = this._indexAfter(index);
     const entry = index === null ? null : queue[index];
     const here = this.gameState?.getCurrentRegion?.() ?? null;
