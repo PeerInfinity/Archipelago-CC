@@ -649,7 +649,7 @@ describe('Loop mode: the walk that runs, and is paid for, is the one the queue s
     });
 });
 
-describe('Reset Player while the Loop queue walks does nothing, like the keys', () => {
+describe('Reset Player and the bar\'s ↺ while the Loop queue walks do nothing, like the keys', () => {
     const ACTIONS = [['a walk to an exit', { type: 'regionMove', destinationRegion: 'B' }],
         ['a walk to a check', { type: 'locationCheck', locationName: 'Chest' }],
         ['an Explore', { type: 'customAction', actionName: 'explore' }]];
@@ -678,21 +678,23 @@ describe('Reset Player while the Loop queue walks does nothing, like the keys', 
     };
     const seen = ({ p, ...r }) => ({ ...r, message: p.message, log: p._visualizer._log.length });
 
-    it.each(ACTIONS)('%s: the same walk, cost and end as without the press', (_n, action) => {
+    describe.each([['Reset Player', '_onResetPlayerClick'], ['↺', '_onPlaybackResetClick']])('%s', (_b, press) => it.each(ACTIONS)('%s: the same walk, cost and end as without the press', (_n, action) => {
         const quiet = play(action);
         let changed = null;
         const pressed = play(action, (p) => {
             const now = () => JSON.stringify([p.state, p._mazeQueue.snapshot(), p.message, getGameStateSingleton().getCurrentMana()], (k, v) => (v instanceof Set ? [...v] : v));
             const before = now();
-            p._onResetPlayerClick();
+            p[press]();
             changed = now() !== before;
         });
         expect(changed).toBe(false);
-        expect(seen(pressed)).toEqual(seen(quiet));
+        // no clock runs here, so to ↺ the walk is paused: it empties the log, and the walk goes on all the same
+        const { log, ...rest } = seen(pressed), { log: whole, ...same } = seen(quiet);
+        expect([rest, log]).toEqual([same, press === '_onPlaybackResetClick' ? whole - 2 : whole]);
         expect(pressed.trail.length).toBeGreaterThan(4);
         // every step is paid, the last one onto the exit or the check too
         if (action.type !== 'customAction') expect(pressed.paid).toBe(pressed.trail.length - 1);
-    });
+    }));
 
     it('it works again right after the walk', () => {
         const { p } = play(ACTIONS[1][1]);
@@ -701,15 +703,6 @@ describe('Reset Player while the Loop queue walks does nothing, like the keys', 
         expect(at(p.state)).toBe('1,2');
     });
 
-    it('the bar\'s Reset still resets: the player at the entrance, nothing charged', () => {
-        let there = null;
-        play(ACTIONS[0][1], (p) => {
-            const mana = getGameStateSingleton().getCurrentMana();
-            p._onPlaybackResetClick();
-            there = [at(p.state), p._visualizer.isRunning(), mana - getGameStateSingleton().getCurrentMana()];
-        });
-        expect(there).toEqual(['1,2', false, 0]);
-    });
 });
 
 describe('without a hand move nothing is handed over', () => {

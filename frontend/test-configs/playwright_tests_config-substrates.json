@@ -4070,6 +4070,12 @@
             "_comment": "jta-loop-mode (2026-10-12): a three-zone JtA-only world starting in a JtA zone (the procgen-loop-mode-jta tutorial's shape)."
         },
         {
+            "id": "playback-bot-manual-walk-ends",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-manual-walk: procgen_maze AP_3, Loop mode off: the panel's own Go, Stop and Play. Loads its own rules, sets its own settings."
+        },
+        {
             "id": "mini-panels-checks-then-bot-then-expand",
             "enabled": true,
             "category": "Mini Panels",
