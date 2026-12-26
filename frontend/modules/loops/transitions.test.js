@@ -39,10 +39,14 @@ describe('Transitions — startProcessing', () => {
     expect(loopState._queueCompleted).toBe(false);
   });
 
-  it('resets currentActionIndex to 0', () => {
+  it('goes on at the entry the queue stands at, in its room; elsewhere it begins at 0', () => {
     gs.addCustomAction('explore');
     gs.addCustomAction('explore');
     loopState.currentActionIndex = 1;
+    loopState.startProcessing();
+    expect(loopState.currentActionIndex).toBe(1);
+    loopState.stopProcessing();
+    gs.setCurrentRegion('Elsewhere');
     loopState.startProcessing();
     expect(loopState.currentActionIndex).toBe(0);
   });
@@ -209,13 +213,13 @@ describe('Transitions — setPaused(false)', () => {
     expect(loopState.isProcessing).toBe(true);
   });
 
-  it('resets currentActionIndex to 0 (via startProcessing)', () => {
+  it('goes on at the entry the queue stands at (via startProcessing)', () => {
     gs.addCustomAction('explore');
     gs.addCustomAction('explore');
     loopState.isPaused = true;
     loopState.currentActionIndex = 1;
     loopState.setPaused(false);
-    expect(loopState.currentActionIndex).toBe(0);
+    expect(loopState.currentActionIndex).toBe(1);
   });
 
   it('calls _resetLoop when _shouldResetOnResume returns true (currentActionIndex past end)', () => {

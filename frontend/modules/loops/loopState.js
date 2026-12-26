@@ -1196,7 +1196,10 @@ export class LoopState {
     const queue = this.getActionQueue();
     if (queue.length === 0) return;
 
-    if (resetIndex) {
+    const goesOnAt = resetIndex ? this._indexToGoOnAt() : null;
+    if (goesOnAt !== null) {
+      this.currentActionIndex = goesOnAt; // the pass goes on: its tally stays
+    } else if (resetIndex) {
       this.currentActionIndex = this._firstIndex() ?? 0;
       // Start-from-the-top: a new pass, so a new spend tally. The resume
       // path deliberately keeps the running total — a park (manual block,
@@ -1247,6 +1250,24 @@ export class LoopState {
       isPaused: this.isPaused,
       processingState: this.getProcessingState(),
     });
+  }
+
+  /**
+   * Where Start and Resume go on: at the entry the queue stands at (the next one that is not done), if the player is in its
+   * room (⚖ the maintainer 2026-12-26, 65a1d37d). Null: the queue begins at its first entry, as when nothing has run yet, when
+   * it has run to its end, or when the player is elsewhere.
+   */
+  _indexToGoOnAt() {
+    const queue = this.getActionQueue();
+    if (this._queueCompleted || this._offQueue) return null;
+    let index = this.currentActionIndex;
+    const checked = this.stateManager?.getLatestStateSnapshot?.()?.checkedLocations;
+    const done = (e) => e?.completed || (e?.type === 'locationCheck' && checked?.includes?.(e.locationName));
+    while (index !== null && done(queue[index])) index = this._indexAfter(index);
+    const entry = index === null ? null : queue[index];
+    const here = this.gameState?.getCurrentRegion?.() ?? null;
+    if (!entry || !index || !here || this.blockNameOf(entry.sourceRegion) !== this.blockNameOf(here)) return null;
+    return index;
   }
 
   /**
