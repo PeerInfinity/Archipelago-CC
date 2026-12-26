@@ -212,6 +212,7 @@ import { WALK_BLADE_ARM, WALK_BLADE_ARM_COUNTS, walkBladeArmSlot } from './walkB
 import {
     WALK_BLADE_ARM_VERB_HOLD, WALK_BLADE_ARM_VERB_HOLD_COUNTS, verbHoldSlot, walkBladeArmHeld,
 } from './walkBladeArm.js';
+import { ROCK_BREAK_EQUIP, ROCK_BREAK_EQUIP_COUNTS, rockBladeFor, rockBladeSlot } from './rockBreakEquip.js';
 // ⛓ hammer-phase L72→L73 LAVACHAIN: the PHASE arm's `partial` stall is certified before its stop (`PHASE_PARTIAL_PREFIX`, ON by default).
 import { PHASE_PARTIAL_PREFIX, phasePartialPrefixClean } from './phasePartialPrefix.js';
 // ⛓ hammer-phase ENTRY-38 SHOVE: a spear thrust waits out the gate that would swallow it (`SPEAR_PRESS_GATE_WAIT`, a family file, OFF).
@@ -1378,11 +1379,15 @@ function resolveBaitStrategy(run, obstacle, aim, allowTeleporter) {
 function execBait(run, perTick, resolved, ctx) {
     const from = perTick.length;
     const what = `${ctx.what} (${resolved.target})`;
+    let restoreSlot = () => {}; // ⛓ ROCK-EQUIP: what was held, selected again after chain 1 and on a refusal
     const refuse = (why) => {
+        restoreSlot();
         throw new SolverRefusal(`${what}: ${why}`,
             { obstacle: { kind: 'solid', tag: 'crusher', id: resolved.target } });
     };
     const chains = [];
+    // ⛓ ROCK-EQUIP (OFF: null): the shield swing's blade, selected before the first fork (a fork replays the equips)
+    if (resolved.shield) restoreSlot = equipRockBlade(run, perTick, ctx, 'bait', refuse);
     resolved.chains.forEach(({ chain, row }, i) => {
         const label = `${what} chain ${i + 1}/${resolved.chains.length} ${chain.id} ${row.charges.join('')}`;
         if (i > 0) ctx.walkTo(ctx.goal, { ...row.stance }, { what: `${label} stance` });
@@ -1513,6 +1518,7 @@ function execBait(run, perTick, resolved, ctx) {
         }
         chains.push({ id: chain.id, charges: row.charges.join(''), park: { ...row.park },
             alignTicks: chosen.ticks.length, tried, ticks: rec.ticks });
+        restoreSlot();
     });
     return { verb: 'bait', target: resolved.target, from, ticks: perTick.length - from, chains };
 }
@@ -11066,7 +11072,8 @@ export function deriveBlockRoute(run, row, goal, contacts, blocked = [],
             if (state.rocks.has(rock.rockId)) continue;
             if (refusedMoves.has(`${key}|break:${rock.rockId}`)) continue;
             const weapon = run.progress('primaryWeapon');
-            if (weapon !== 'sword') {
+            // ⛓ ROCK-EQUIP (OFF: null): the plain Sword only, the one blade this search takes
+            if (weapon !== 'sword' && rockBladeToTake(run, 'route') !== 'sword') {
                 if (atStart) {
                     rejected.push(phrase.rock(rock.rockId, weapon === null
                         ? 'the run\'s `primary` slot holds NOTHING, so a swing is a SILENT '
@@ -12338,7 +12345,8 @@ function rockHypothesis(run, wall) {
     const weapon = run.progress('primaryWeapon');
     const inventory = run.progress('inventory');
     const swings = weapon === 'sword'
-        || (weapon === 'ghostsword' && GHOSTSWORD_PRESS.enabled && !ghostSwingRefusal(inventory));
+        || (weapon === 'ghostsword' && GHOSTSWORD_PRESS.enabled && !ghostSwingRefusal(inventory))
+        || rockBladeToTake(run, 'hypothesis') !== null; // ⛓ ROCK-EQUIP (OFF: null)
     // ⛓ fidelity FIREBREAK D1 (`fireBreakArm`, OFF): a run whose breaker is Fire admits a rock on the same two guards —
     // and on a THIRD the swing does not need: the flame has no aim, so "this run can break it at all" also asks for a
     // cell whose flame reaches the rock alone (`fireBreakStances`). L40's three and L41's two have none, and stay walls.
@@ -12353,6 +12361,50 @@ function rockHypothesis(run, wall) {
         out.push({ id: s.rockId, kind: 'rock', tag: s.tag, strategy });
     }
     return out;
+}
+
+/**
+ * ⛓ hammer-phase ROCK-EQUIP (`ROCK_BREAK_EQUIP`, OFF): the blade this run would select for a rock, or null when it has
+ * one selected or none to take (`rockBreakEquip.js`). Every reader of the weapon at a rock asks this one function, so
+ * none admits a rock another refuses; `reader` only names the counter.
+ */
+function rockBladeToTake(run, reader) {
+    if (!ROCK_BREAK_EQUIP.enabled) return null;
+    ROCK_BREAK_EQUIP_COUNTS.reads += 1;
+    const blade = rockBladeFor(run.progress('inventory'), run.progress('primaryWeapon'), GHOSTSWORD_PRESS.enabled);
+    if (blade !== null) ROCK_BREAK_EQUIP_COUNTS.asked[reader] += 1;
+    return blade;
+}
+
+/**
+ * ⛓ ROCK-EQUIP: select the blade for the swing `verb` is about to press. Returns the function that selects the old slot
+ * again (a no-op when nothing was selected, and on its second call). One idle tick is spent when the blade's slot has
+ * not arrived yet: it follows the item by a frame, and selecting an absent slot disarms the game's bot.
+ */
+function equipRockBlade(run, perTick, ctx, verb, refuse) {
+    const blade = rockBladeToTake(run, verb);
+    if (blade === null) return () => {};
+    if (typeof ctx.equip !== 'function') refuse(rockWeaponWords(run.progress('primaryWeapon')));
+    if (rockBladeSlot(run.progress('inventorySlots'), blade) < 0) {
+        const idle = new Set();
+        perTick.push(idle);
+        if (run.advance(idle).transition) refuse('the idle tick that lets the blade\'s slot arrive left the level.');
+    }
+    const slot = rockBladeSlot(run.progress('inventorySlots'), blade);
+    if (slot < 0) refuse(`the inventory holds the ${blade} and no slot of it.`);
+    let prior = run.progress('primary');
+    if (prior === slot) return () => {};
+    ROCK_BREAK_EQUIP_COUNTS.equipped[verb] += 1;
+    ROCK_BREAK_EQUIP_COUNTS.rows.push({ t: run.ticksCompleted, level: run.level, verb,
+        from: run.progress('primaryWeapon') ?? null, slot });
+    if (ROCK_BREAK_EQUIP_COUNTS.rows.length > 64) ROCK_BREAK_EQUIP_COUNTS.rows.shift();
+    ctx.equip(slot);
+    return () => {
+        if (prior === null) return;
+        ctx.equip(prior);
+        ROCK_BREAK_EQUIP_COUNTS.restored[verb] += 1;
+        prior = null;
+    };
 }
 
 /**
@@ -26240,28 +26292,15 @@ function resolveBreakStrategy(run, obstacle, contacts, blocked = []) {
             rejected: [{ option: `break ${obstacle.id}`, why: ghostWhy }],
         };
     }
-    if (weapon !== 'sword' && !ghostOk) {
+    const blade = rockBladeToTake(run, 'resolve'); // ⛓ ROCK-EQUIP (OFF: null)
+    if (weapon !== 'sword' && !ghostOk && blade === null) {
         return {
             strategy: 'break',
             held: false,
             rock: obstacle.id,
             rejected: [{
                 option: `break ${obstacle.id}`,
-                why: weapon === null
-                    ? 'the run\'s `primary` slot holds NOTHING — `weaponForPress` returns '
-                        + 'null and `Player.useItem`\'s switch matches no arm, so the press '
-                        + 'would be a SILENT no-op. ⛔ The sword is a SUB-ORDER the macro '
-                        + 'layer owes (a `collect-placement` goal), not a parameter of this '
-                        + 'verb: swinging at the rock without it would spend the whole bound '
-                        + 'and report the ROOM for a fact about the INVENTORY.'
-                    : `the run's \`primary\` slot fires \`${weapon}\`, and only the plain `
-                        + 'SWORD breaks a rock in this model. `Player.as:1071-1074` routes '
-                        + `\`hit()\` from a slash, and a \`${weapon}\` press is a different `
-                        + `rect through a different \`genericHit\` arm — for \`ghostsword\` `
-                        + '`levelRun.applyThrust` THROWS by name (the Spear arm doubles the '
-                        + 'rect height from the sprite WIDTH, unmodelled since R5). ⇒ the '
-                        + 'work order is to EQUIP the sword, or to model the ghostsword '
-                        + 'slash rect.',
+                why: rockWeaponWords(weapon),
             }],
         };
     }
@@ -26303,6 +26342,7 @@ function resolveBreakStrategy(run, obstacle, contacts, blocked = []) {
         stance,
         discharged,
         wait: WAIT_AFTER_PRESS_TICKS,
+        ...(blade !== null ? { blade } : {}),
         rejected: [{
             option: 'hold / shove / kill',
             why: `${obstacle.id} answers to no group, no push and no death: `
@@ -26397,6 +26437,25 @@ function fireBreakStances(run, rock) {
         viable.push({ x: c.x, y: c.y, lean });
     }
     return { candidates, viable, missed, crowded, unsafe };
+}
+
+/** Why a selected `weapon` that is no blade does not break a rock (`resolveBreakStrategy`'s first guard). */
+function rockWeaponWords(weapon) {
+    return weapon === null
+        ? 'the run\'s `primary` slot holds NOTHING — `weaponForPress` returns '
+            + 'null and `Player.useItem`\'s switch matches no arm, so the press '
+            + 'would be a SILENT no-op. ⛔ The sword is a SUB-ORDER the macro '
+            + 'layer owes (a `collect-placement` goal), not a parameter of this '
+            + 'verb: swinging at the rock without it would spend the whole bound '
+            + 'and report the ROOM for a fact about the INVENTORY.'
+        : `the run's \`primary\` slot fires \`${weapon}\`, and only the plain `
+            + 'SWORD breaks a rock in this model. `Player.as:1071-1074` routes '
+            + `\`hit()\` from a slash, and a \`${weapon}\` press is a different `
+            + `rect through a different \`genericHit\` arm — for \`ghostsword\` `
+            + '`levelRun.applyThrust` THROWS by name (the Spear arm doubles the '
+            + 'rect height from the sprite WIDTH, unmodelled since R5). ⇒ the '
+            + 'work order is to EQUIP the sword, or to model the ghostsword '
+            + 'slash rect.';
 }
 
 /**
@@ -26867,7 +26926,9 @@ function execBreak(run, perTick, resolved, ctx) {
      * refusal, and the two older executors' arms are named as residue rather
      * than changed under this slice's licence.
      */
+    let restoreSlot = () => {}; // ⛓ ROCK-EQUIP: what was held, selected again on every way out
     const refuse = (why) => {
+        restoreSlot();
         throw new SolverRefusal(why, { obstacle: { kind: 'solid', id: resolved.rock } });
     };
     if (resolved.held === false) {
@@ -26890,9 +26951,11 @@ function execBreak(run, perTick, resolved, ctx) {
     const bound = 2 * (2 + resolved.wait) + HOLD_SLACK;
     let pressedAt = null;
     let aimed = false;
+    let armed = false; // ⛓ ROCK-EQUIP: asked once, at the stance
     for (let spent = 0; spent <= bound; spent += 1) {
         if (gone() && pressedAt !== null
             && run.ticksCompleted >= pressedAt + resolved.wait) {
+            restoreSlot();
             return { verb: 'break', target: resolved.rock, from,
                 ticks: perTick.length - from, pressedAt, stance: resolved.stance };
         }
@@ -26916,6 +26979,10 @@ function execBreak(run, perTick, resolved, ctx) {
                         : 'THE LIVE POSITION (no approach was owed — the walk was already '
                             + 'in reach when the verb was resolved)'} — a walk that ends `
                     + 'somewhere else is a corridor finding, not a rock one.');
+            }
+            if (!armed) {
+                armed = true;
+                restoreSlot = equipRockBlade(run, perTick, ctx, 'break', (why) => refuse(`${ctx.what}: ${resolved.rock} cannot be broken by this run — ${why}`));
             }
             if (aimed || run.direction === want) {
                 held = PRESS;
@@ -38373,7 +38440,7 @@ function solveSegmentUnder({
                 // ⛓ FIREBREAK: a Fire order also gets the segment's `equip` and `fork` (its slot, its certificate)
                 const rec = STRATEGY_EXECUTORS.break(run, perTick, { ...resolved, stance: null },
                     { what: `${whatExit} -> break ${rock.rockId} (step-off)`,
-                        ...(resolved.weapon === 'fire' ? { equip, fork } : {}) });
+                        ...(resolved.weapon === 'fire' || resolved.blade ? { equip, fork } : {}) });
                 records.push({ goal: goal.kind, strategy: 'break', ...rec });
                 brokeForStepOff = true;
                 return stepOffIfLatched(goal, index, teleporter, whatExit);
