@@ -973,16 +973,18 @@ describe.each([['at normal speed', false], ['Instant', true]])('Playback of a re
         expect(loops() - before).toBeGreaterThan(3);
         expect(total() / (loops() - before + 1)).toBeLessThanOrEqual(47);
     });
-    it('dearer than the mana, auto-restart on: Pause ends it', async () => {
+    it('dearer than the mana, auto-restart on: Pause holds it at the next step, and nothing more is paid', async () => {
         await record('M', exploreThenOut);
         await playBack(40, true);
         await go(4000);
         ls.setPaused(true);
-        await go(3000); // the playback under way walks to the end of its mana
-        const then = [loops(), pays.length];
+        const then = [loops(), pays.length, at(), 'paused'];
         expect(then[0]).toBeGreaterThan(2);
         await go(20000);
-        expect([loops(), pays.length, at(), ls.getProcessingState()]).toEqual([...then, 'M 1,2', 'paused']);
+        expect([loops(), pays.length, at(), ls.getProcessingState()]).toEqual(then);
+        ls.setPaused(false);
+        await go(4000);
+        expect(pays.length).toBeGreaterThan(then[1]);
     });
     it('one that stops before the exit is paid up to there', async () => {
         await record('M');

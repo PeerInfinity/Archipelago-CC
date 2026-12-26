@@ -497,7 +497,7 @@ export class LoopUI {
         );
         stopLine = true;
       };
-      const startButton = () => (loopState.getProcessingState() === 'paused' ? 'Resume' : 'Start');
+      const startButton = () => (['paused', 'pausing'].includes(loopState.getProcessingState()) ? 'Resume' : 'Start');
       // ⚖ the maintainer 2026-12-26 (65a1d37d, be6a84b2): these words. A game names a cause, never the words.
       const onBotStopped = ({ region, label, cause }) => {
         const why = BOT_STOP_WORDS.get(cause) ?? 'Perhaps something there is still closed.';
@@ -1674,7 +1674,7 @@ export class LoopUI {
   /**
    * Update the pause button text and status line to reflect the current state
    * @param {boolean} isPaused - Whether the system is currently paused (legacy, used as fallback)
-   * @param {string} [processingState] - 'idle', 'running', 'paused', or 'completed'
+   * @param {string} [processingState] - as `loopState.getProcessingState()`; 'pausing' keeps the line that stands
    */
   _updatePauseButtonState(isPaused, processingState) {
     // Derive state from loopState if not provided explicitly

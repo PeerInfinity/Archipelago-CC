@@ -323,6 +323,9 @@ export class LoopState {
     // One object per replay Loops started, while it runs in the parked block; null: nothing plays there.
     this._runningReplay = null;
     this._replayStopped = false;
+    // PAUSE HOLDS THE PLAYER (⚖ the maintainer 2026-12-26, 6a3f81b5): `{controller, still}` while a game holds the walk or the
+    // recording Loops started there; `still`: the step under way has ended. A Bot's `_delegatedAction` stays meanwhile.
+    this._hold = null;
     // Bot-backed queue execution (substrates whose loopSupport
     // declares executeVia: 'solver', e.g. bounce). The queue
     // parks on the action while the playback bot walks to the target
@@ -541,7 +544,10 @@ export class LoopState {
     // publishes only on an actual change, so this is the one edge to track.
     this.eventBus.subscribe('gameState:loopModeChanged', (data) => {
       if (data?.active) this.startTimeDrain();
-      else this.stopTimeDrain();
+      else {
+        this.stopTimeDrain();
+        this._endHeld();
+      }
     });
     // N3b: a play-clock substrate's page reports whether its clock runs
     // (flashSubstrate/bridge.js relays `__swfBridge.setPlayClock`). A region
@@ -1057,6 +1063,7 @@ export class LoopState {
     if (this.isProcessing) {
       this.stopProcessing();
     }
+    this._dropHold();
     this._queueCompleted = false;
 
     // Clear tracking in ActionQueueManager (progress, completion)
@@ -1343,8 +1350,8 @@ export class LoopState {
 
     // Drop any in-flight substrate delegation. The substrate's own
     // walk-completion / reset path is responsible for cleanup on its
-    // side; we just stop waiting.
-    this._delegatedAction = null;
+    // side; we just stop waiting. One that is only held is waited for.
+    if (!this._hold) this._delegatedAction = null;
     // Stop an in-flight bot walk (bot-backed queue execution). The
     // parked action stays at the cursor, so resuming re-dispatches
     // walkTo from wherever the player ended up.
@@ -1400,7 +1407,9 @@ export class LoopState {
     }
 
     this._stepMode = true;
-    if (this.isPaused) {
+    if (this._hold) {
+      this._goOnFromHold();
+    } else if (this.isPaused) {
       // Use resumeProcessing (not setPaused(false), which calls
       // startProcessing and resets currentActionIndex to 0). Stepping
       // from paused must advance from where the queue left off.
@@ -1448,7 +1457,10 @@ export class LoopState {
     this.isPaused = isPaused;
 
     if (isPaused) {
+      this._holdPlayer();
       this.stopProcessing();
+    } else if (this._hold) {
+      this._goOnFromHold();
     } else {
       const queue = this.getActionQueue();
       if (queue.length > 0) {
@@ -1473,18 +1485,87 @@ export class LoopState {
     });
   }
 
+  // -------------------- Pause holds the player --------------------
+
+  /**
+   * Pause: a game that can (`hold` of its playback controller) stops the walk or the recording it plays for Loops at the
+   * next step, and keeps it. Other games stop as ever.
+   */
+  _holdPlayer() {
+    if (this._hold) return;
+    const region = this._delegatedAction ? this._delegatedAction.sourceRegion : this._heldReplayRegion();
+    const controller = region ? this._controllerOf(region) : null;
+    if (typeof controller?.hold !== 'function') return;
+    const hold = this._hold = { controller, still: false };
+    let asking = true;
+    const holds = controller.hold(() => {
+      if (hold.still) return;
+      hold.still = true;
+      if (!asking && this._hold === hold) this._publishPauseState();
+    });
+    asking = false;
+    if (holds !== true && this._hold === hold) this._hold = null;
+  }
+
+  /** The region of the recording that plays, where the game can hold it; else null. */
+  _heldReplayRegion() {
+    if (!this._manualActionEntered || !this._runningReplay || !this._manualRegionName) return null;
+    return typeof this._controllerOf(this._manualRegionName)?.hold === 'function' ? this._manualRegionName : null;
+  }
+
+  /** Resume or Step: what is held goes on where it stands. A walk whose block is no Bot's any more is over, and its entry begins anew. */
+  _goOnFromHold() {
+    const { controller } = this._hold;
+    this.isPaused = false;
+    if (this._delegatedAction) {
+      const block = this._blockForCurrentAction();
+      if (!block || this.getBlockMode(block.region, block.instance) !== 'bot') this._dropHold();
+      this._hold = null;
+      this.resumeProcessing({ goesOn: true });
+      if (!this._delegatedAction) return;
+    }
+    this._hold = null;
+    controller.release();
+    this._publishPauseState(); // a recording: nothing else told it
+  }
+
+  /** What is held is over, whoever ended it: nothing of it is taken up again. */
+  _dropHold() {
+    const hold = this._hold;
+    if (!hold) return;
+    this._hold = null;
+    this._delegatedAction = null;
+    hold.controller.release({ over: true });
+    if (!hold.still) this._publishPauseState();
+  }
+
+  /** `_dropHold` where the room stays the player's: a held recording has stopped in it. */
+  _endHeld() {
+    if (this._hold && this._runningReplay) {
+      this._runningReplay = null;
+      this._replayStopped = true;
+    }
+    this._dropHold();
+  }
+
+  _publishPauseState() {
+    this.eventBus?.publish?.('loopState:pauseStateChanged', { isPaused: this.isPaused, processingState: this.getProcessingState() });
+  }
+
   /**
    * Get the current processing state:
    *   'idle'      — queue not started or empty; button: "Start"
-   *   'running'   — actively processing actions; button: "Pause"
+   *   'running'   — actively processing actions, or a recording plays that a pause can hold; button: "Pause"
+   *   'pausing'   — paused, and the player's step under way has not ended; button: "Pausing…", grey
    *   'paused'    — user paused mid-queue; button: "Resume"
    *   'completed' — queue ran to the end; button: "Restart"
    *   'waiting'   — queue completed, auto-resume enabled, waiting for new actions
-   * @returns {'idle'|'running'|'paused'|'completed'|'waiting'}
+   * @returns {'idle'|'running'|'pausing'|'paused'|'completed'|'waiting'}
    */
   getProcessingState() {
     if (this.isProcessing) return 'running';
-    if (this.isPaused) return 'paused';
+    if (this.isPaused) return this._hold && !this._hold.still ? 'pausing' : 'paused';
+    if (this._heldReplayRegion()) return 'running';
     if (this._queueCompleted) {
       return this.autoResumeOnNewAction ? 'waiting' : 'completed';
     }
@@ -2191,7 +2272,10 @@ export class LoopState {
     const at = new Map(now.map(({ entry }, i) => [originalOf(entry), i]));
     const place = before.map(({ entry }) => at.get(originalOf(entry)) ?? null);
     if (now.length === 0 && this._offQueue) this._offQueue.after = -1; // what is added next is a new queue
-    if (!place.some((i) => i !== null)) return; // another queue
+    if (!place.some((i) => i !== null)) { // another queue
+      if (before.length > 0) this._endHeld();
+      return;
+    }
     if (place.some((i, was) => i !== was)) {
       this.actionQueueManager.followEdit(before);
       const passed = (i) => place.slice(0, i + 1).findLast((x) => x !== null) ?? -1;
@@ -2199,7 +2283,10 @@ export class LoopState {
       if (this._offQueue) this._offQueue.after = passed(this._offQueue.after);
       if (was >= before.length) this.currentActionIndex = now.length;
       else if (place[was] !== null) this.currentActionIndex = place[was];
-      else if (this._offQueue || !(this.isProcessing || this._manualActionEntered)) this.currentActionIndex = Math.max(passed(was), 0);
+      else if (this._offQueue || !(this.isProcessing || this._manualActionEntered)) {
+        this._dropHold(); // a held walk to an entry that is gone
+        this.currentActionIndex = Math.max(passed(was), 0);
+      }
       else this._entryUnderWayGone(before, place, was, passed(was));
       if (this.currentAction) this.currentAction = this.getActionQueue()[this.currentActionIndex] ?? this.currentAction;
     }
@@ -2700,11 +2787,11 @@ export class LoopState {
     this._manualRegionName = region;
 
     this._bringGameForward(region);
-    this.stopProcessing();
-
     const index = this.currentActionIndex;
     const replay = {};
-    this._runningReplay = replay;
+    this._runningReplay = replay; // before the stop below, which tells the state
+    this.stopProcessing();
+
     const controller = substrateRegistry?.get?.(this._lookupSubstrateId(region))?.getPlaybackController?.();
     const refusal = this._replayRefusal();
     if (typeof controller?.replayActions === 'function') {
@@ -3281,7 +3368,8 @@ export class LoopState {
     }
     // The queue's own execution must always pass: substrate delegation
     // (maze walks) and solver/bot-backed actions dispatch real events.
-    if (this._delegatedAction || this._botExecutedAction) {
+    // A held walk makes no step: what comes then is the player's.
+    if ((this._delegatedAction && !this._hold?.still) || this._botExecutedAction) {
       return { allowed: true, reason: 'queueExecution' };
     }
     // A regionMove WITHOUT an exit is a synthetic reposition (test
@@ -3337,6 +3425,8 @@ export class LoopState {
     if (!this._manualActionEntered || this._runningReplay !== replay) return;
     this._runningReplay = null;
     this._replayStopped = true;
+    this._hold = null;
+    this._publishPauseState();
     this.eventBus?.publish?.('loops:playbackStopped', {
       region: this._manualRegionName, expectedNextRegion: this._getExpectedNextRegion(this.currentActionIndex),
     });
@@ -3966,6 +4056,7 @@ export class LoopState {
     const walked = reason === 'botUnexpectedRegion' && (action?.type === 'regionMove' ? action.destinationRegion : action?.sourceRegion);
     const expectedRegion = this._offQueue ? null : walked || this._getExpectedNextRegion(this.currentActionIndex);
     this._boundReplayCheckedIndex = -1;
+    this._dropHold();
     this._runningReplay = null;
     this._replayStopped = false;
     this.stopProcessing();
@@ -3991,6 +4082,7 @@ export class LoopState {
   /** No later entry fits in `region`: the queue parks, and the player plays on by hand. */
   _goOffQueue(region, { after, expectedRegion = null, reason }) {
     this.stopProcessing();
+    this._dropHold();
     this._offQueue = { region, after, atRouteEnd: reason === 'noEntryLeft' };
     this._manualActionEntered = true;
     this._manualRegionName = region;
@@ -4182,6 +4274,7 @@ export class LoopState {
     const wanted = this._leavingMove(manualRegion ? this.currentActionIndex : this.currentActionIndex + 1)?.pathEntry;
     const toWanted = !!data?.targetRegion && (!!inside || data.targetRegion === wanted?.destinationRegion);
     const replayed = this._runningReplay !== null;
+    this._dropHold();
     this._runningReplay = null;
     this._manualActionEntered = false;
     this._manualRegionName = null;
@@ -4653,6 +4746,10 @@ export class LoopState {
     const completed = data?.completed === true;
     const action = this._delegatedAction;
     this._delegatedAction = null;
+    if (this._hold) { // the step under way when Pause was pressed was its last, or the walk has ended while it was held
+      this._hold = null;
+      this._publishPauseState();
+    }
 
     if (!completed && typeof data?.reason === 'string' && data.reason) {
       this._refuseAtSubstrate(data.reason);
@@ -5132,6 +5229,7 @@ export class LoopState {
     this.blockModeStates.clear();
     this.blockInstantStates.clear();
     this.blockPicks.clear();
+    this._dropHold();
     this._manualRegionName = null;
     this._manualActionEntered = false;
     this._delegatedAction = null;
@@ -5193,6 +5291,7 @@ export class LoopState {
   _resetQueueState() {
     this._resetActionsProgress();
     this.currentAction = this.getActionQueue()[0] ?? null;
+    this._dropHold();
     this._delegatedAction = null;
     // The per-region manual CHECKBOX states (manualRegionStates) deliberately survive: the queue resumes from the top
     // with the checkboxes intact.

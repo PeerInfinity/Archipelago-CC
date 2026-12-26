@@ -15,6 +15,7 @@ describe('what the two buttons say', () => {
     ['nothing runs', {}, 'Start, Step'],
     ['nothing runs, no entry', { length: 0 }, 'Start, Step (grey)'],
     ['the queue runs', { state: 'running' }, 'Pause, Step (grey)'],
+    ['paused, and the step under way has not ended', { state: 'pausing' }, 'Pausing… (grey), Step (grey)'],
     ['paused', { state: 'paused' }, 'Resume, Step'],
     ['at the end', { state: 'completed', index: 2 }, 'Restart, Reset'],
     ['at the end, with a new entry after it', { state: 'completed', index: 1 }, 'Restart, Step'],
@@ -22,6 +23,10 @@ describe('what the two buttons say', () => {
     ['Loop mode off', { loopMode: false, state: 'completed', index: 2 }, 'Restart (grey), Step (grey)'],
     ['a state it does not know', { state: 'other' }, 'Start, Step'],
   ])('%s', (_what, over, expected) => expect(seen(over)).toBe(expected));
+
+  it('Pausing… says what it waits for', () => { // ⚖ the maintainer 2026-12-26, 09108ef6
+    expect(view({ state: 'pausing' }).pause.title).toBe('The player stops after this step');
+  });
 
   it('Reset names the world\'s own pool', () => {
     expect(view({ state: 'completed', index: 2, pool: 'time' }).step.title).toBe('Return to the start of the queue, refill time, and stay paused');
