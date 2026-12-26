@@ -174,7 +174,7 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         bot = await tc.pollForValue(() => getActivePanel()?.getBot?.() ?? null, 'the Playback Bot', 5000, 50);
         if (!bot) { tc.reportCondition('the Playback Bot is there', false); return tc.getOverallResult(); }
         was = { source: bot.getTargetSource(), strategy: bot.getManaStrategy(), instant: bot.isInstant() };
-        bot.setInstant(!inLoops && !play && viewName === 'maze'); // at normal speed answers also come between two steps; no effect in Loop mode
+        bot.setInstant(!inLoops && !play); // the rows from the start and with a Restart play at normal speed: answers also come between two steps there, and the start is seen. No effect in Loop mode
         if (inLoops) bot.reset(); // its Reset puts a maze walker on the level's first entrance; Loop mode's new loop sets that right
         bot.setTargetSource('sphere');
         const runner = bot.getLoopRunner();
