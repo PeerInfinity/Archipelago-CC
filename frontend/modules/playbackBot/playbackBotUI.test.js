@@ -2557,7 +2557,7 @@ describe('PlaybackBotUI — target source "any reachable location"', () => {
         expect(bot.getStatus()).toMatch(/^finished/);
     });
 
-    it('Stop, a change of source and Reset each end the run', async () => {
+    it('Stop, a change of source and a new world (`reset()`) each end the run', async () => {
         for (const end of [(b) => b.stop(), (b) => b.setTargetSource('sphere'), (b) => b.reset()]) {
             const { bot, world } = makeReachableWorld({ reachable: [], connected: true });
             await bot.play();

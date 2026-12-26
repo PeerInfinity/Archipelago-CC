@@ -1966,7 +1966,7 @@ export class PlaybackBotUI {
         const flush = this._flushSnapshot();
         if (flush) {
             await flush;
-            // a Stop or a Reset (a new world resets too) during the round trip stands: a Play after it has a plan of its own
+            // a Stop, or a new world, during the round trip stands: a Play after it has a plan of its own
             if (stops !== this._stops || !this._queue) return;
         }
         // ⛓ THE MYSTERY PAGE — a question counts as checked whoever checked it (a server's release, another client), so it
