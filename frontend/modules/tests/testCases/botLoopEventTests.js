@@ -182,6 +182,7 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     let bot = null, was = null;
     try {
         const stale = V.before(); // before the setting: that puts up a new game, and the same world loaded again keeps it
+        if (viewName === 'seedling' && await ctx.getSetting(RUNTIME_KEY, 'auto') === 'js') await ctx.setSetting(RUNTIME_KEY, 'auto'); // on it already: the setting alone would put up none
         await ctx.setSetting(...V.setting);
         if (viewName === 'seedling') await ctx.setSetting('moduleSettings.flashPanel.seedlingSolverWalk', true);
         if (!await loopMode(false)) return tc.getOverallResult();
