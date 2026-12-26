@@ -248,6 +248,7 @@ export class PlaybackBotUI {
         this._caseFinished = false;
         this._stops = 0;
         this._targetStands = false; // whether the target `_lastPublishedTarget` names was taken
+        this._wholeWalk = false; // whether that target is a location in another part of the level (`_sendWholeWalk`)
         // ⛓ BOT PLAN (botPlan.js) — the plan the bot holds for its current goal (null = none), and the sink that
         // publishes it (`playbackBot:planUpdated`; the panel wires the eventBus). Display only: never read by a choice.
         this._plan = null;
@@ -918,6 +919,11 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
+        // The target stays pending: a later crossing asks again.
+        if (target.kind === 'location' && this._sendWholeWalk(target.name, `walking to "${toldPlaceName(target.name)}"`)) {
+            this._render();
+            return;
+        }
         this._noteHopCredits(path.steps[1]);
         this._setStatus(`routing via "${toldExitName(this._currentRegion, nextExit)}" → ${dest}`);
         this._publishWalkTo({ kind: 'exit', name: nextExit });
@@ -1089,6 +1095,10 @@ export class PlaybackBotUI {
             }
             const fromRegion = this._currentRegion;
             this._currentRegion = target;
+            // One walk to the location goes over lines nobody sent it to: each is credited as it is crossed.
+            if (this._wholeWalk && (this._walking() || this._clickWalk) && fromRegion && target !== fromRegion && data?.exitName) {
+                this._noteHopCredits({ region: target, exitUsed: data.exitName }, fromRegion);
+            }
             // The same region again, its room loaded anew: a controller that answers `hasGoal` says whether the walk asked
             // for there is over. Then it is asked for again (`_publishWalkTo` drops a repeated target).
             // Another region: the target asked for in the last one is over, also when the player comes back before the next plan.
@@ -2075,6 +2085,10 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
+        if (this._sendWholeWalk(head.locationName, `${sphereTag}walking to "${toldPlaceName(head.locationName)}" ${progress}`, this._sphereRoutePlan(head, null))) {
+            this._render();
+            return;
+        }
         this._noteHopCredits(path.steps[1]);
         this._setStatus(`${sphereTag}routing via "${toldExitName(this._currentRegion, nextExit)}" → ${toldPlaceName(head.regionName)} ${progress}`);
         this._publishWalkTo({ kind: 'exit', name: nextExit });
@@ -2140,13 +2154,28 @@ export class PlaybackBotUI {
         };
     }
 
-    /** ⛓ OBSTACLE EVENTS — remember the events the hop about to be walked CREDITS (the game breaks them on it). */
-    _noteHopCredits(step) {
+    /**
+     * ⚖ (the maintainer 2026-12-26, 5d29f88c) In the level of its location the bot plans ONE walk all the way there: walked part
+     * by part it can spend on the first part what the next one needs (Seedling's Level 67, a block struck into a hole). The room's
+     * controller says whether it has the place and finds a way now (`wayTo`, optional); false = the caller sends the next exit.
+     * `plan`: what the plan display shows for it.
+     */
+    _sendWholeWalk(name, status, plan = null) {
+        const target = { kind: 'location', name };
+        if (this._resolveController()?.wayTo?.(target) !== true) return false;
+        if (plan) this._setPlan(plan);
+        this._setStatus(status);
+        this._publishWalkTo(target, { whole: true });
+        return true;
+    }
+
+    /** ⛓ OBSTACLE EVENTS — remember the events a hop CREDITS (the game breaks them on it): one about to be walked, or just crossed. */
+    _noteHopCredits(step, from = this._currentRegion) {
         const rules = this._getRulesJson?.() ?? null;
         const playerId = String(this._getPlayerId?.() ?? '1');
         const events = gameStateEventsOf(rules, playerId);
         if (events.length === 0) return;
-        for (const e of creditsOfHop({ regions: rules?.regions?.[playerId], events, from: this._currentRegion, step,
+        for (const e of creditsOfHop({ regions: rules?.regions?.[playerId], events, from, step,
             held: [...this._creditedEvents] })) {
             this._creditedEvents.add(e.item);
             this._log.push(`crossing "${step.exitUsed}" passes through ${e.obstacle?.class ?? 'the obstacle'}`
@@ -2435,7 +2464,7 @@ export class PlaybackBotUI {
             .catch(() => { /* timeout / worker error — fall through */ });
     }
 
-    _publishWalkTo(target) {
+    _publishWalkTo(target, { whole = false } = {}) {
         // ⛓ ROPE GOAL — any other target ends the pending BREAK step (the route moved on without it).
         if (this._pendingBreak !== null && !(target.kind === 'location' && target.name === this._pendingBreak)) this._pendingBreak = null;
         if (this._routeEventTarget && !(target.kind === 'location' && target.name === this._routeEventTarget.name)) this._routeEventTarget = null;
@@ -2456,6 +2485,7 @@ export class PlaybackBotUI {
         if (sig === this._lastPublishedTarget) return;
         this._lastPublishedTarget = sig;
         this._targetStands = false;
+        this._wholeWalk = whole;
         this._shownTarget = { region: this._currentRegion, target }; // what `sig` is made of, for the Target line
         // ⛓ S2 — a new target: the last walk's note is stale.
         this._walkNote = null;

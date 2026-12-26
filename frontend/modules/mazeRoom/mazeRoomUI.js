@@ -3287,12 +3287,7 @@ export class MazeRoomUI {
             return false;
         }
         // The way over a line of the level is planned here already, so the inventory comes first.
-        const snap = stateManagerProxySingleton.getLatestStateSnapshot?.();
-        const takeSnapshot = () => {
-            this.externalInventory = inventoryFromSnapshot(snap);
-            this.externalCheckedLocations = checkedLocationsFromSnapshot(snap);
-        };
-        if (snap && this.externalInventory !== null) takeSnapshot(); // null: a world without AP state, until a walk in it is taken
+        if (this.externalInventory !== null) this._takeSnapshot(); // null: a world without AP state, until a walk in it is taken
         const tile = this._resolveWalkToTile(target, world);
         if (!tile) {
             // Report the failure to the CALLER rather than only to the console.
@@ -3305,6 +3300,29 @@ export class MazeRoomUI {
             console.warn('[mazeRoom] walkTo: could not resolve target', target);
             return false;
         }
+        this._readyWalker();
+        // The bot asks again at each line it crosses on one walk through several parts: that walk goes on by its plan.
+        if (this._botWalksTo(target) && !this._visualizer.isWaiting()) return true;
+        // Set BEFORE walkToTile: an unreachable tile sets the visualizer stuck
+        // synchronously, and _onVisualizerChange reports it to the bot then.
+        this._botWalkTarget = { ...target };
+        this._botLeg = { target: { ...target }, world, region: this.currentRegionId };
+        this._goalsFrom = 'bot';
+        this._visualizer.walkToTile({ x: tile.x, y: tile.y, name: target.name ?? null, by: 'bot', again: tile.again });
+        return true;
+    }
+
+    /** What Archipelago holds now, from the latest snapshot; false without one. */
+    _takeSnapshot() {
+        const snap = stateManagerProxySingleton.getLatestStateSnapshot?.();
+        if (!snap) return false;
+        this.externalInventory = inventoryFromSnapshot(snap);
+        this.externalCheckedLocations = checkedLocationsFromSnapshot(snap);
+        return true;
+    }
+
+    /** The walker plans from what is held now, by the evaluator of now. */
+    _readyWalker() {
         // Refresh externalInventory from the latest cached snapshot
         // before the visualizer's tile-pathfinder runs. The snapshot
         // we cached at setWorld time may not have reflected starting
@@ -3322,23 +3340,36 @@ export class MazeRoomUI {
         // set never sees starting_items — push the fresh snapshot
         // into the visualizer too so isObstacleCleared inside
         // _planTilePath sees the same world the renderer does.
-        if (snap) {
-            takeSnapshot();
-            this._visualizer.setInventory?.(this.externalInventory);
-        }
+        if (this._takeSnapshot()) this._visualizer.setInventory?.(this.externalInventory);
         // ONE evaluator, both paths. The keyboard / queue path has always
         // stepped through _currentRuleEvaluator (the full Rule Builder schema
         // over stateManager's snapshot interface); the walkTo path planned and
         // stepped with only the procgen-local subset evaluator, so the two
         // could disagree about any gate the subset cannot express — and did.
         this._refreshWalkerEvaluator();
-        // Set BEFORE walkToTile: an unreachable tile sets the visualizer stuck
-        // synchronously, and _onVisualizerChange reports it to the bot then.
-        this._botWalkTarget = { ...target };
-        this._botLeg = { target: { ...target }, world, region: this.currentRegionId };
-        this._goalsFrom = 'bot';
-        this._visualizer.walkToTile({ x: tile.x, y: tile.y, name: target.name ?? null, by: 'bot', again: tile.again });
-        return true;
+    }
+
+    /** Is the walker on the bot's walk to this location, in this room? Not one that was stopped, has ended or got stuck. */
+    _botWalksTo(target) {
+        const leg = this._botLeg;
+        return this._goalsFrom === 'bot' && !!leg && !leg.over && leg.world === this.world && target.kind === 'location'
+            && leg.target.kind === 'location' && leg.target.name === target.name && this._visualizer.isWalking();
+    }
+
+    /**
+     * Does this room (a whole level, where several regions share one) hold the location, and does the walker find a walk to it now?
+     * The bot asks before it sends a location of another part. While it walks there the answer is yes, whatever a search would say in
+     * the middle of a step. Asking begins nothing. In the NES view right after a step the ROM can't be read; the search is then made
+     * from the room as the walker expects it, and the walk is planned again once it can be read.
+     */
+    _wayTo(target) {
+        if (target?.kind !== 'location' || !this._visualizer || !this.world || this._inputBlockedByRulesPending()) return false;
+        if (this._botWalksTo(target)) return true;
+        const cell = this._cellOfPlace(target.name, this.world);
+        if (!cell) return false;
+        this._visualizer.lookAtRom?.();
+        this._readyWalker();
+        return this._visualizer.hasWayTo(cell);
     }
 
     /** The bot's walk is taken, and fails by name once this call has returned. */
@@ -3371,6 +3402,8 @@ export class MazeRoomUI {
                 },
                 setRate: (rateHz) => this._visualizer?.setRate(rateHz),
                 walkTo:  (target) => this._handleWalkToCommand(target),
+                // optional slot: could `walkTo` take the player to this location in one walk, now?
+                wayTo:   (target) => this._wayTo(target),
                 // optional slot: is a walk under way in `region`? undefined for a region this panel does not show
                 hasGoal: (region) => (region === this.currentRegionId ? !!this._visualizer?.getState().target : undefined),
                 replayActions: (actions, opts) => this._replaySavedActions(actions, opts),

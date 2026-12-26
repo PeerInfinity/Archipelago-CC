@@ -1074,6 +1074,12 @@
             "_comment": "maze-button-locks: the committed Seedling playthrough maze: the bot walks from the start through Level 20's lock, which a button opens (Loop mode off, Instant); a click sends it through and back; in Loop mode a Bot block of the queue walks through. Loads its own rules, sets its own settings. JS view."
         },
         {
+            "id": "bot-whole-walk-maze",
+            "enabled": true,
+            "category": "Playback Bot in Loop mode",
+            "_comment": "bot-whole-walk: the committed Seedling playthrough maze, Loop mode off: one walk to a location in another part of the level, Level 67's chest on Play at 20 steps a second, Level 80's by a click with Instant. Loads its own rules, sets its own settings. JS view."
+        },
+        {
             "id": "bot-breaks-obstacle-maze",
             "enabled": true,
             "category": "Playback Bot",

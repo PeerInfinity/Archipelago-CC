@@ -255,7 +255,8 @@ export function plansByStates(world) {
 }
 
 /**
- * The planner of a world `plansByStates` names: `(target) => {inputs, length, end} | null`, from `state`.
+ * The planner of a world `plansByStates` names: `(target) => {inputs, length, end} | null`, from `state`. `capped: true` beside
+ * them: the search gave up, and the plan is `findPath`'s guess, which can end somewhere else.
  *  - An item-action world: `planItemActions`, one search a target.
  *  - ⛓ PULLS: a cell BFS cannot see that a step into a trap's disc lands on the trap, nor that a WAIT beside an armed one
  *    does, so its plan runs into a wall after the first reel and finds no way over lava that only a reel crosses. The plan
@@ -291,7 +292,7 @@ export function stateWalkPlanner(world, state, opts = {}) {
         }
         if (!found.capped) return null;
         const path = findPath(world, state.player_pos, target, opts);
-        return path ? { inputs: stepsToInputs(path.steps), length: path.length, end: path.steps.at(-1) } : null;
+        return path ? { inputs: stepsToInputs(path.steps), length: path.length, end: path.steps.at(-1), capped: true } : null;
     };
 }
 
