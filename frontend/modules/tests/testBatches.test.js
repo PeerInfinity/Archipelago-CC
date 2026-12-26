@@ -236,6 +236,31 @@ describe('testBatches', () => {
         expect(listOnPushBatches()).toContain('seedling-wasm');
     });
 
+    it('the two Seedling wasm on-push batches: WebGPU, no row in both, the door-set rows apart from the cross-atlas row (split 2026-12-26)', () => {
+        const names = ['seedling-wasm', 'seedling-wasm-restart-lab'];
+        const categories = ['Seedling wasm runtime', 'Seedling wasm restart and lab'];
+        const rows = substrateRows();
+        const [first, second] = names.map((name, i) => {
+            expect(listOnPushBatches()).toContain(name);
+            expect(batchNeedsWebgpu(name)).toBe(true);
+            expect(categoryInBatch(categories[i], 'fast')).toBe(false);
+            const ids = rows.filter((r) => testInBatch(r, name)).map((r) => r.id);
+            expect(ids.length).toBeGreaterThan(0);
+            return ids;
+        });
+        expect(first.filter((id) => second.includes(id))).toEqual([]);
+        expect([...first, ...second].sort()).toEqual(rows.filter((r) => categories.includes(r.category)).map((r) => r.id).sort());
+        // directly behind a row that leaves an atlas panel up, the door-set rows go red
+        const doorSet = rows.map((r) => r.id).filter((id) => id.startsWith('seedling-wasm-runtime-lab-apworld-door-set-'));
+        expect(doorSet.length).toBeGreaterThan(0);
+        expect(doorSet.filter((id) => !second.includes(id))).toEqual([]);
+        expect(second).not.toContain('seedling-wasm-runtime-loop-bot-blocks-cross-atlas-rooms');
+        // most lab rows are factory-built: no lab*.js file still registers a row under the old category
+        const dir = join(REPO, 'frontend/modules/tests/testCases');
+        expect(readdirSync(dir).filter((f) => /^lab.*\.js$/.test(f))
+            .filter((f) => readFileSync(join(dir, f), 'utf8').includes("'Seedling wasm runtime'"))).toEqual([]);
+    });
+
     it('noiz2sa claims its category, and fast no longer does', () => {
         expect(categoryInBatch('noiz2saSubstrate', 'noiz2sa')).toBe(true);
         expect(categoryInBatch('noiz2saSubstrate', 'fast')).toBe(false);
