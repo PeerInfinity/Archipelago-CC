@@ -236,7 +236,7 @@ export class MazeRoomVisualizer {
     }
 
     /**
-     * Reset Player and the bar's ↺ Reset: this visit starts over at `at`, in `regionId`, on a fresh level. The walk's
+     * Reset Player: this visit starts over at `at`, in `regionId`, on a fresh level. The walk's
      * plan is dropped (the caller sets a new one going); the log, the inventory, the checks, the clock and a wait for
      * Archipelago stay.
      */
@@ -312,8 +312,8 @@ export class MazeRoomVisualizer {
     /**
      * Full reset entry point — clears everything including inventory.
      * Used by the Playback Bot's controller and by panel-Generate
-     * (where we want a clean session); the playback bar's ↺ Reset calls
-     * `reset` and then `restartAt` (the panel's `_onPlaybackResetClick`).
+     * (where we want a clean session). The playback bar's ↺ is
+     * `forgetPlayed`, which leaves the room and the player alone.
      */
     freshStart() {
         this.reset({ silent: false });
@@ -346,6 +346,25 @@ export class MazeRoomVisualizer {
         this._externallyControlled = false;
         this._publishSnapshot();
         if (!silent) this._notifyChange();
+    }
+
+    /**
+     * The playback bar's ↺ (⚖ the maintainer 2026-12-26): forget which exits were used, whether the walk was done or stuck, and
+     * the log, so ▶ plays the room from where the player stands. The room, the player, the checks made, the inventory and the
+     * mana tiles taken stay. So does a goal somebody else gave, unless the walk was stuck on it: a paused walk still goes on.
+     */
+    forgetPlayed() {
+        if (this._stuck || !this._externallyControlled) {
+            this._target = null;
+            this._plan = [];
+            this._planIdx = 0;
+        }
+        this._visitedItemPositions = new Set();
+        this._visitedExits = new Set();
+        this._log = [];
+        this._completed = false;
+        this._stuck = false;
+        this._notifyChange();
     }
 
     /** Other rules are loaded: the checks made were another world's. */

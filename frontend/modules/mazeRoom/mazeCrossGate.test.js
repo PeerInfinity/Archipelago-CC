@@ -827,8 +827,8 @@ describe('Reset Player in loop mode stays in the part the player is in', () => {
     });
 });
 
-/** The playback bar's ↺ Reset while the loop queue drives the walker (a Bot block), pressed one step into the walk. */
-describe('↺ Reset in loop mode, pressed while a block walks', () => {
+/** The playback bar's ↺ while the loop queue drives the walker (a Bot block), pressed one step into the walk. */
+describe('↺ in loop mode, pressed while a block walks: nothing', () => {
     const DOOR = { x: 5, y: LANE.exit };
     let paid, done;
     /** In by B's door, on to `from`, then the block walks one step. */
@@ -849,31 +849,27 @@ describe('↺ Reset in loop mode, pressed while a block walks', () => {
         panel._visualizer.step();
         expect([panel._loopsDrivenAction, paid.mock.calls.length, done.mock.calls.length]).toEqual([action, 1, 0]);
     };
-    const pressed = () => {
-        const { cursor } = panel._mazeQueue;
-        const mana = gs.getCurrentMana();
+    const BLOCKS = [['an exit block', { type: 'regionMove', sourceRegion: 'B', destinationRegion: 'Out', exitName: 'B -> Out' }],
+        ['an Explore block', { type: 'customAction', actionName: 'explore', sourceRegion: 'B' }]];
+
+    it.each(BLOCKS)('%s: it walks on; after Stop ↺ keeps its goal and ▶ goes on with it', (_n, action) => {
+        Object.assign(gs, { defaultMaxMana: 1e6, manaPerItem: 0, maxMana: 1e6, currentMana: 1e6 });
+        blockWalks({ x: 7, y: LANE.exit }, action);
+        const now = () => structuredClone([paid.mock.calls.length, panel._mazeQueue.cursor, gs.getCurrentMana(), moves(), panel.state.player_pos,
+            panel._visualizer.getRoomState(), panel.currentRegionId, panel._visualizer.getState().target]);
+        const was = now(), { length } = panel._visualizer.getState().log;
         panel._onPlaybackResetClick();
-        // the jump is no step: no mana, no tick of the maze's own queue, no region move
-        expect([paid.mock.calls.length, panel._mazeQueue.cursor, gs.getCurrentMana(), moves()]).toEqual([1, cursor, mana, []]);
-        expect([panel.state.player_pos, panel._visualizer.getState().player_pos]).toEqual([DOOR, DOOR]);
-        expect([panel.currentRegionId, panel._visualizer.regionId]).toEqual(['B', 'B']);
-    };
-
-    it('an exit block: the walk stops and the block stays unfinished', () => {
-        const action = { type: 'regionMove', sourceRegion: 'B', destinationRegion: 'Out', exitName: 'B -> Out' };
-        blockWalks({ x: 7, y: LANE.exit }, action);
-        pressed();
-        expect([panel._visualizer.isRunning(), panel._loopsDrivenAction, done.mock.calls]).toEqual([false, action, []]);
-    });
-
-    it('an Explore block: it goes on from there', () => {
-        const action = { type: 'customAction', actionName: 'explore', sourceRegion: 'B' };
-        blockWalks({ x: 7, y: LANE.exit }, action);
-        pressed();
-        expect([panel._visualizer.isRunning(), panel._loopsDrivenAction, done.mock.calls]).toEqual([true, action, []]);
-        panel._visualizer.step();
-        expect(panel.state.player_pos).not.toEqual(DOOR);
-        expect(paid).toHaveBeenCalledTimes(2);
+        expect(now()).toEqual(was);
+        expect([panel._visualizer.isRunning(), panel._visualizer.getState().log.length]).toEqual([true, length]);
+        panel._visualizer.stop();
+        panel._onPlaybackResetClick();
+        expect(now()).toEqual(was);
+        expect([panel._visualizer.getState().log, panel._loopsDrivenAction, done.mock.calls]).toEqual([[], action, []]);
+        panel._playByHand('step');
+        expect([panel.state.player_pos, paid.mock.calls.length]).not.toEqual([was[4], 1]);
+        for (let i = 0; i < 3; i++) panel._playByHand('step');
+        // the exit is out by then; the Explore has more to see (its answer to the queue: `mazePlaybackReset.test.js`)
+        expect([paid.mock.calls.length, done.mock.calls]).toEqual(action.type === 'regionMove' ? [2, [[true]]] : [5, []]);
         panel._visualizer.stop();
     });
 });
