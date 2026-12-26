@@ -136,9 +136,9 @@ default) that first hop is taken automatically at load, exactly as
 
 | Control | Function |
 |---------|----------|
-| **Start** | Take the player to the start region and process the action queue from its first action |
+| **Start** | Take the player to the start region and process the action queue from its first action. When the queue stopped at a later entry (or Step took it there) and the player is in that entry's room, Start goes on with that entry instead: no new loop, no mana filled up, nothing already done played or paid again |
 | **Pause** | Stop processing mid-queue (resume from same point) |
-| **Resume** | Continue from where you paused |
+| **Resume** | Continue from where you paused, as Start does |
 | **Restart** | Start a new loop (refill mana, back to the start region) and run the queue from the beginning |
 | **Speed slider** | Adjust game speed (0.5x to 1000x, default 100x; the number box beside it takes 0.1x to 1000x) |
 | **Instant mode** | Global: timer actions complete in one frame (disables speed slider). Same outcome as normal speed, only faster: an action the pool cannot pay for drains what is left into region XP, does not complete, and the loop resets. Distinct from the per-block **Instant** checkbox described under [Block Modes](#playing-a-substrate-region-block-modes) |
@@ -210,6 +210,16 @@ The unit of that choice is a **block**: one visit to one region, i.e. the run of
 | **Record** | Manual, plus the visit is remembered. When you leave, by whichever exit, the block's contents are rewritten to what you actually did, and (by default) the block flips itself to Playback so the next loop replays it. |
 | **Playback** | The saved recording is replayed for you. Depending on the game this is a faithful re-enactment of your inputs, or an instant application of the visit's net result. |
 | **Bot** | The game's own automation plays the block. Available only for regions whose game can drive itself to a queued target. |
+
+When a block's turn comes and its game's panel is not open, Loops opens it and the block goes on once it is there; the
+game then comes in front of Loops as for a panel that was already open (not with **Keep this panel focused** on). A panel
+you closed yourself stays closed: the line under the mana bar then says that the queue waits for it ("The queue waits for
+the … panel, which is closed. Open it in Quick Launch, then press Restart (under Controls).", or, for a room you play by
+hand, "Open the … panel in Quick Launch to play it."). A game that plays on without its tab (a maze; any game on the phone,
+where a closed tab keeps its panel) is not waited for. A Bot entry that ends without its goal says so in the same line
+("The queue stopped: the Bot could not finish … Perhaps something there is still closed. Press Start to try again.");
+the games' own reasons are written for developers, so the line does not give them. While the Bot plays, the status line
+names the entry without a mana cost or bar: the game spends its own.
 
 **Record is the default**, which gives loop mode its intended rhythm: the first time you reach a region you play it by hand, and every loop after that replays it while you push on to the next one.
 
