@@ -7361,7 +7361,7 @@
       "surface": "import",
       "name": "DESTROYING_TILE_TYPES",
       "module": "frontend/modules/seedlingDemo/pushables.js",
-      "line": 127,
+      "line": 128,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -7380,7 +7380,7 @@
       "surface": "import",
       "name": "hitPushableFromPoint",
       "module": "frontend/modules/seedlingDemo/pushables.js",
-      "line": 436,
+      "line": 437,
       "class": "seedling",
       "form": "function",
       "files": {
@@ -7399,7 +7399,7 @@
       "surface": "import",
       "name": "newPushable",
       "module": "frontend/modules/seedlingDemo/pushables.js",
-      "line": 220,
+      "line": 221,
       "class": "seedling",
       "form": "function",
       "files": {
@@ -7418,7 +7418,7 @@
       "surface": "import",
       "name": "PUSHABLE_SPEED",
       "module": "frontend/modules/seedlingDemo/pushables.js",
-      "line": 107,
+      "line": 108,
       "class": "seedling",
       "form": "constant",
       "files": {

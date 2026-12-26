@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY PODTRAP — `CONTACT_FIDELITY.blockStopsOnSandTrap`: a live sand trap stops a pushed block, as in the
- * game; `podHoldsPlayer`: a pod closes on the player, holds them and hurts them. Both keys ship OFF.
+ * game; `podHoldsPlayer`: a pod closes on the player, holds them and hurts them. Both keys ship ON (⚖ the maintainer 2026-12-25).
  *
  * GAME ROWS: `fixtures/podtrap-witness/<shape>.json` (p4g, vanilla set, two fresh pages per shape,
  * `probe-seedling-podtrap.mjs --record`); the shapes are `fidelityPodTrap.js`.
@@ -34,10 +34,10 @@ const SAME = { player: [], hits: [], blocks: [], pods: [], owl: [] };
 const KEYS = { blockStopsOnSandTrap: 'SEEDLING_BLOCK_STOPS_ON_SAND_TRAP', podHoldsPlayer: 'SEEDLING_POD_HOLDS_PLAYER' };
 
 describe('PODTRAP — the keys and the recordings', () => {
-    it('the keys are in their place, OFF, and their env names are in the solver\'s table', () => {
+    it('the keys are in their place, ON, and their env names are in the solver\'s table', () => {
         expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('blockStopsOnSandTrap'))).toEqual([...Object.keys(KEYS), 'blockStopsOnOtherEnemies', 'treeLeftMidBurn']);
         for (const [key, env] of Object.entries(KEYS)) {
-            expect([key, CONTACT_FIDELITY_DEFAULTS[key]]).toEqual([key, globalThis.process?.env?.[env] === '1']);
+            expect([key, CONTACT_FIDELITY_DEFAULTS[key]]).toEqual([key, true]);
             expect(SOLVER_ENV_NAMES).toContain(env);
         }
     });
