@@ -10,6 +10,7 @@ import { startAppBotTestSpeed } from '../botTestSpeed.js';
 import { getActivePanel } from '../../playbackBot/index.js';
 import { restoringBotInstant } from '../botInstantRestore.js';
 import { isAutoCollectedEvent } from '../../playbackBot/reachableTargets.js';
+import { WALK_ORDERS } from '../../playbackBot/walkOrder.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { _testOnly_getWarehouse } from '../../procgenPlayer/index.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
@@ -18,6 +19,10 @@ import discoveryStateSingleton from '../../discovery/singleton.js';
 import { arrangeShuffledSpiral, buildRulesJson } from '../../procgenPipeline/procgenPipelineEngine.js';
 import { openWaysFor } from '../../procgenCore/openWays.js';
 import { getPanelInstance as getMazePanel } from '../../mazeRoom/index.js';
+import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { getGameStateSingleton } from '../../gameState/singleton.js';
+import { buildContext } from '../../tutorials/tutorialContext.js';
+import loopStateSingleton from '../../loops/loopStateSingleton.js';
 import { getJtaEmitZoneLocations, setJtaEmitZoneLocations } from '../../jtaSubstrateWrapper/jtaSubstrateWrapperLibrary.js';
 
 const APCALC_RULES = './presets/apcalc/AP_14089154938208861744/AP_14089154938208861744_rules.json';
@@ -28,6 +33,8 @@ const APCALC_RULES = './presets/apcalc/AP_14089154938208861744/AP_14089154938208
 // APWORLD SUBSTRATE CHANGE PM1 this pointed at procgen_maze_worldgen's
 // Generate.py export of the same three payloads — deleted in ccfc5bad02.)
 const PROCGEN_MAZE_RULES = './presets/procgen_maze/AP_1/AP_1_rules.json';
+// Mazes in a row, all open from the start: region_1_2 – region_2_2 (where the player starts) – region_3_2 – region_3_3.
+const MAZE_ROW_RULES = './presets/procgen_maze/AP_3/AP_3_rules.json';
 // A plain (non-procgen) rules.json: no sidecars, no substrate, no controller — the bot plays it DIRECTLY.
 const ADVENTURE_RULES = './presets/adventure/AP_14089154938208861744/AP_14089154938208861744_rules.json';
 // A top-down A Link to the Past world in maze rooms, whose boss rules ask about "this location".
@@ -1357,6 +1364,120 @@ registerTest({
     'Generates a three-zone JtA world whose loops start in a JtA zone and presses the bot\'s Play: each loop is a '
     + 'pass-through whose Bot walk plays the zone, until every sphere-log location is checked.',
   testFunction: playbackBotLoopModeJtaStartTest,
+  category: 'Playback Bot',
+  enabled: false,
+});
+
+/**
+ * ⛓ MANUAL WALK-TO (⚖ the maintainer 2026-12-26, 77c8ce18) — the panel's own buttons, in a world of mazes: Go sends the bot two rooms on;
+ * its Stop can be pressed on the way and ends the walk for good, and Play takes over from it.
+ */
+async function playbackBotManualWalkEndsTest(tc) {
+  const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
+  const here = () => gs.getCurrentRegion(), maze = () => getMazePanel(), walks = () => maze()?._visualizer?.isRunning() === true;
+  const until = async (what, cond, ms = 15000) => {
+    const ok = await tc.pollForCondition(cond, what, ms, 20);
+    tc.reportCondition(what, !!ok);
+    return !!ok;
+  };
+  const loopModeOff = () => {
+    if (gs.isLoopModeActive) tc.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+    return until('Loop mode off', () => !gs.isLoopModeActive);
+  };
+  const rooms = [];
+  const onRegion = (d) => { if (d?.newRegion && d.resync !== true) rooms.push(d.newRegion); };
+  tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
+  let bot = null, was = null;
+  try {
+    await ctx.setSetting(MAZE_VIEW_SETTING, 'js');
+    if (!await loopModeOff()) return tc.getOverallResult();
+    // Loops ends its rules cycle late: until its last step it can still change Loop mode, and that ends a walk.
+    let settled = false;
+    const onReset = (d) => { if (d?.paused === true) settled = true; };
+    const rules = await (await fetch(MAZE_ROW_RULES, { cache: 'no-store' })).json();
+    tc.eventBus.subscribe('loopState:loopReset', onReset, 'tests');
+    try {
+      const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
+      tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: MAZE_ROW_RULES }, 'tests');
+      await loaded;
+      if (!await until('Loops is through with the new rules', () => settled)) return tc.getOverallResult();
+    } finally {
+      tc.eventBus.unsubscribe('loopState:loopReset', onReset, 'tests');
+    }
+    await tc.stateManager.pingWorker('after-rules-load', 5000);
+    await getSphereStateSingleton().loadSphereLog('embedded:manualWalkEnds', rules.sphere_log.map((e) => JSON.stringify(e)).join('\n'));
+    if (!await loopModeOff()) return tc.getOverallResult();
+    await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false);
+    for (const panelId of ['mazeRoomPanel', 'playbackBotPanel']) tc.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
+    bot = await tc.pollForValue(() => getActivePanel()?.getBot?.() ?? null, 'the Playback Bot', 10000, 50);
+    if (!bot) { tc.reportCondition('the Playback Bot is there', false); return tc.getOverallResult(); }
+    was = { source: bot.getTargetSource(), order: bot.getWalkOrder(), instant: bot.isInstant(), rate: bot._rate };
+    bot.stop();
+    bot.setInstant(false);
+    bot.setTargetSource('sphere');
+    bot.setWalkOrder(WALK_ORDERS.inOrder);
+    const start = 'region_2_2', next = 'region_3_2', far = 'region_3_3', other = 'region_1_2';
+    if (!await until(`the maze is up in ${start}, and the bot knows`,
+      () => here() === start && maze()?.currentRegionId === start && !!maze().state && bot.getCurrentRegion() === start)) return tc.getOverallResult();
+
+    const el = (cls) => bot.getElement().querySelector(`.${cls}`);
+    const button = (name) => el(`playback-control-bar-button-${name}`);
+    const press = (b, what) => { tc.reportCondition(`${what} can be pressed`, !!b && !b.disabled); b?.click(); };
+    const go = async () => {
+      bot.setRate(2);
+      const select = el('playback-bot-manual-walkto-region');
+      select.value = far;
+      el('playback-bot-manual-walkto-x').value = '1';
+      el('playback-bot-manual-walkto-y').value = '4';
+      tc.assertEqual('the list has the far room', far, select.value);
+      press(el('playback-bot-manual-walkto-go'), 'Go');
+      return until(`the bot walks towards ${far}, still in ${start}`, () => walks() && here() === start);
+    };
+    const byHand = async (to) => {
+      loopStateSingleton.dispatcher.publish('user:regionMove', { sourceRegion: here(), targetRegion: to, exitName: null, fromReset: true, updatePath: false }, { initialTarget: 'bottom' });
+      await until(`the player is taken to ${to}`, () => here() === to && maze().currentRegionId === to && bot.getCurrentRegion() === to);
+      // the bot plans after one answer of the state manager: two later ones come after that
+      for (const n of [1, 2]) await tc.stateManager.pingWorker(`moved-${n}`, 5000);
+    };
+
+    tc.reportCondition('Stop is grey while the bot is idle', button('stop').disabled);
+    if (!await go()) return tc.getOverallResult();
+    press(button('stop'), 'Stop, during the walk,');
+    tc.reportCondition('the walk in the room has ended, and Stop is grey again', !walks() && button('stop').disabled && here() === start);
+    const said = bot.getLog().length;
+    await byHand(next);
+    tc.assertEqual('in the next room the bot sets off to nowhere', '; false', `${bot.getLog().slice(said).join(' | ')}; ${walks()}`);
+    await byHand(start);
+
+    if (!await go()) return tc.getOverallResult();
+    rooms.length = 0;
+    press(button('play'), 'Play, during the walk,');
+    bot.setRate(20);
+    const goal = bot._queue.find((q) => q.regionName === other).locationName;
+    const isChecked = () => tc.stateManager.getLatestStateSnapshot().checkedLocations.includes(goal);
+    await until(`the bot goes for its own location, ${goal}`, isChecked);
+    bot.stop();
+    tc.assertEqual('straight there, not by way of the spot', other, rooms.slice(0, rooms.indexOf(other) + 1).join(' > '));
+    tc.reportCondition(`and it did not turn round (${rooms.join(' > ')})`, !rooms.includes(next) && !rooms.includes(far));
+  } catch (error) {
+    tc.reportCondition(`error-free: ${error.message}`, false);
+  } finally {
+    bot?.stop();
+    if (was) { bot.setTargetSource(was.source); bot.setWalkOrder(was.order); bot.setInstant(was.instant); bot.setRate(was.rate); }
+    tc.eventBus.unsubscribe('gameState:regionChanged', onRegion, 'tests');
+    await ctx.restoreSettings();
+    ctx.dispose();
+  }
+  return tc.getOverallResult();
+}
+
+registerTest({
+  id: 'playback-bot-manual-walk-ends',
+  name: 'Playback Bot: Stop and Play end a Manual walk-to',
+  description:
+    'A world of mazes, Loop mode off. Go sends the bot two rooms on; Stop can be pressed on the way and halts it, and a room change '
+    + 'by hand does not set it off again. On a second walk Play takes over: the bot goes straight for its own location.',
+  testFunction: playbackBotManualWalkEndsTest,
   category: 'Playback Bot',
   enabled: false,
 });

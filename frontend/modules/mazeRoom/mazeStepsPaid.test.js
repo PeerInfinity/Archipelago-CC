@@ -1130,7 +1130,7 @@ describe('the hazards move once with every step, whoever makes it, and a walk is
     });
 
     // ⚖ the maintainer (f278af1c): "I want the hazards to start consistently no matter how the room was entered."
-    it.each([['Reset Player', () => p._resetPlayer()], ['the bar\'s ↺ Reset', () => p._onPlaybackResetClick()]])('%s puts the hazards at their start too, and the next walk is planned with them there', async (_what, reset) => {
+    it.each([['Reset Player puts the hazards at their start too', () => p._resetPlayer(), true], ['the bar\'s ↺ leaves the hazards and the player where they are', () => p._onPlaybackResetClick(), false]])('%s, and the next walk is planned with them there', async (_what, reset, fresh) => {
         for (const loop of [true, false]) {
             for (const n of [0, 3]) { // from the entrance itself, after a wait, or from further on
                 await watch('H', { loop });
@@ -1138,10 +1138,13 @@ describe('the hazards move once with every step, whoever makes it, and a walk is
                 for (let i = 0; i < n; i++) c.step();
                 c.stop();
                 if (!n) press('_');
+                const now = () => [at(), worlds.H.hazards.map((h) => h.phase)], was = now();
+                expect(was).not.toEqual(['H 1,2', [0, 0]]);
                 reset();
-                expect([at(), worlds.H.hazards.map((h) => h.phase)]).toEqual(['H 1,2', [0, 0]]);
+                expect(now()).toEqual(fresh ? ['H 1,2', [0, 0]] : was);
                 await BY['the Playback Bot, by steps']();
-                expect([p.currentRegionId, turns(), hits.mock.calls.length]).toEqual(['B', 7, 0]);
+                expect([p.currentRegionId, hits.mock.calls.length]).toEqual(['B', 0]);
+                if (fresh) expect(turns()).toBe(7);
             }
         }
     });

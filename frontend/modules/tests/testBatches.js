@@ -83,7 +83,7 @@ export const TEST_BATCHES = Object.freeze({
         // config. Most are factory-built (one registerTest per runtime), which the
         // literal-registration pin cannot read, so testBatches.test.js also holds
         // the lab*.js files free of 'Seedling JS runtime'. The wasm twins stay
-        // 'Seedling wasm runtime' (seedling-wasm).
+        // 'Seedling wasm restart and lab' (seedling-wasm-restart-lab).
         categories: Object.freeze(['Seedling JS lab']),
         // No WebGPU, like seedling-js: the JS page draws none.
     }),
@@ -92,11 +92,28 @@ export const TEST_BATCHES = Object.freeze({
             'The Seedling wasm (and Flash) runtime rows: the recompiled game '
             + 'booted for Loops Bot blocks, the play clock, touch controls and '
             + 'refusals. Split from seedling-js on 2026-10-28, when the one batch '
-            + 'reached 94 % of its budget. On push.',
+            + 'reached 94 % of its budget. Its Restart and lab rows moved to '
+            + 'seedling-wasm-restart-lab on 2026-12-26. On push.',
         categories: Object.freeze(['Seedling wasm runtime']),
         // ⛓ SEEDLING LOOP MODE (2026-10-11): a wasm row boots the recompiled
         // game, which needs a WebGPU adapter — the same headless WebGPU launch
         // as tutorials-procgen.
+        webgpu: true,
+    }),
+    'seedling-wasm-restart-lab': Object.freeze({
+        description:
+            'The Seedling wasm rows for Restart, a switch of rooms, delivered '
+            + 'sets and the lab. Split from seedling-wasm on 2026-12-26, when that '
+            + 'batch read 74 % of its budget (447.0 s of 600 s; '
+            + 'HEADROOM_WARN_FRACTION is 0.7); these rows were 224.2 s of it. '
+            + 'On push.',
+        // One cut in the run order: the first Restart row, and every wasm row
+        // registered after it, so each batch keeps the order it had. ⛔ The two
+        // lab-apworld-door-set rows go red directly behind a row that leaves an
+        // atlas panel up (loop-bot-blocks-cross-atlas-rooms, in seedling-wasm).
+        // The category is set on BOTH sides of each row, as for seedling-lab.
+        categories: Object.freeze(['Seedling wasm restart and lab']),
+        // The wasm game needs a WebGPU adapter, like seedling-wasm.
         webgpu: true,
     }),
     'seedling-wasm-solve-ahead': Object.freeze({

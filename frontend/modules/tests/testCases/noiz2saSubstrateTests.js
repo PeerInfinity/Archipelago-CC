@@ -843,12 +843,21 @@ async function noiz2saBotArrivalQuiet(testController) {
         on('substrate:playClock', (d) => (log.includes(`clock ${d.region}`) ? null : `clock ${d.region}`));
         on('loops:manaSpent', (d) => (log.includes(`spent ${d.region}`) ? null : `spent ${d.region}`));
         try {
+            const configuresBefore = debugState()?.configures ?? 0;
             const r = await loadStartRegion(testController, label);
             if (!r) return;
             service.reset('even');
             service.applySettings({ botSpeed: 4, botRetryCap: 0 });
             mod.pinBotSeed(1);
             if (!queueBlock(testController, r, 'bot', label)) return;
+            // The page first: this row pins the arrival, not the loading (a walk that comes before the patterns is kept by the
+            // page: noiz2sa-bot-early-start).
+            testController.eventBus.publish('ui:activatePanel', { panelId: 'noiz2saSubstratePanel' });
+            const configured = await testController.pollForCondition(
+                () => { const d = debugState(); return d?.configures > configuresBefore && d.regionId === r.region && d.state === 'ready'; },
+                `[${label}] the game page is configured with ${r.region}`, 30000, 100);
+            testController.reportCondition(`[${label}] the game page is configured with ${r.region}`, !!configured);
+            if (!configured) return;
             gs.refillMana();
             const before = JSON.stringify(service.trainer.tracks);
             log.length = 0;
@@ -869,6 +878,94 @@ async function noiz2saBotArrivalQuiet(testController) {
             for (const off of offs) off?.();
         }
     });
+}
+
+/**
+ * Load the Noiz2sa frame again with its pattern files held back: the new page's `fetch` waits for `release()`. The page asks for
+ * them in several rounds after its script ran, so the first look that finds the new window is early enough; `asked()` proves it.
+ */
+async function reloadFrameHoldingPatterns(testController, label) {
+    const before = gameWindow();
+    before.__beforeReload = true; // the frame's window stays the same object to us; its globals do not
+    before.location.reload();
+    let letGo = null, asked = 0, page = null, realFetch = null;
+    const gate = new Promise((done) => { letGo = done; });
+    const wrapped = await testController.pollForCondition(() => {
+        const w = gameWindow();
+        if (!w || w.__beforeReload || typeof w.fetch !== 'function' || w.location.href === 'about:blank') return false;
+        page = w; realFetch = w.fetch;
+        w.fetch = async (...args) => {
+            if (String(args[0]?.url ?? args[0]).includes('patterns')) { asked++; await gate; }
+            return realFetch.apply(w, args);
+        };
+        return true;
+    }, `[${label}] the game frame loads again`, 15000, 0);
+    testController.reportCondition(`[${label}] the game frame loads again`, !!wrapped);
+    return { asked: () => asked, release: () => { letGo(); if (page && !page.__beforeReload) page.fetch = realFetch; } };
+}
+
+/**
+ * A Bot block whose turn comes while the game still loads (⚖ the maintainer 2026-12-26): its walk reaches the page before the
+ * pattern files, the page keeps it, and the bot starts when they are there, with nothing pressed. Loading costs no mana.
+ */
+async function noiz2saBotEarlyStart(testController) {
+    const label = 'bot early start';
+    let held = null;
+    const offs = [];
+    try {
+        await withTrainer(testController, async (mod, service, gs) => {
+            const r = await loadStartRegion(testController, label);
+            if (!r) return;
+            service.reset('even');
+            service.applySettings({ botSpeed: 4, botRetryCap: 0 });
+            mod.pinBotSeed(1);
+            testController.eventBus.publish('ui:activatePanel', { panelId: 'noiz2saSubstratePanel' });
+            const loaded = await testController.pollForCondition(() => debugState()?.patternsLoaded === true,
+                `[${label}] the game page is there`, 30000, 100);
+            testController.reportCondition(`[${label}] the game page is there`, !!loaded);
+            if (!loaded || !queueBlock(testController, r, 'bot', label)) return;
+
+            let frameUp = false, walksHeld = 0, spent = 0;
+            const on = (event, f) => offs.push(testController.eventBus.subscribe(event, (d) => f(d ?? {}), 'tests'));
+            on('iframe:appReady', (d) => { if (/noiz2sa/i.test(d.iframeId ?? '')) frameUp = true; });
+            on('noiz2sa:playbackControl', (d) => { if (d.method === 'walkTo' && frameUp && debugState()?.patternsLoaded === false) walksHeld++; });
+            on('loops:manaSpent', (d) => { if (d.region === r.region) spent += d.mana ?? 0; });
+            held = await reloadFrameHoldingPatterns(testController, label);
+            gs.refillMana();
+            loopStateSingleton.startProcessing();
+            const sent = await testController.pollForCondition(() => walksHeld > 0 && held.asked() > 0,
+                `[${label}] the walk was sent to the page while its patterns were held back`, 30000, 20);
+            testController.reportCondition(`[${label}] the walk was sent to the page while its patterns were held back`, !!sent);
+            if (!sent) { testController.log(`DIAG: ${JSON.stringify({ frameUp, walksHeld, asked: held.asked(), page: debugState() })}`, 'error'); return; }
+            const kept = await testController.pollForCondition(() => debugState()?.pendingWalk?.goal?.id === r.exit.name,
+                `[${label}] the page keeps the walk`, 5000, 20);
+            testController.reportCondition(`[${label}] the page keeps the walk`, !!kept);
+            await new Promise((done) => setTimeout(done, 1500)); // more than a drain tick
+            const d = debugState();
+            testController.assertEqual(`[${label}] nothing plays yet, and loading cost no mana`,
+                JSON.stringify([false, 'waiting', null, r.region, 0]),
+                JSON.stringify([d?.patternsLoaded, d?.state, d?.bot ?? null, currentRegion(), spent]));
+            held.release();
+            const left = await testController.pollForCondition(() => currentRegion() === r.target,
+                `[${label}] the patterns are there: the bot started by itself and left into ${r.target}`, 60000, 50);
+            testController.reportCondition(`[${label}] the patterns are there: the bot started by itself and left into ${r.target}`, !!left);
+            if (!left) testController.log(`DIAG: ${JSON.stringify(debugState())}`, 'error');
+        });
+    } finally {
+        for (const off of offs) off?.();
+        if (held) {
+            // the next row gets a frame nobody touched, loaded and with its region
+            held.release();
+            const w = gameWindow();
+            if (w) { w.__beforeReload = true; w.location.reload(); }
+            const ready = await testController.pollForCondition(() => {
+                const g = gameWindow(), d = debugState();
+                return !!g && !g.__beforeReload && d?.patternsLoaded === true && d.configures > 0;
+            }, `[${label}] cleaned up: a fresh game frame`, 30000, 50);
+            testController.reportCondition(`[${label}] cleaned up: a fresh game frame`, !!ready);
+        }
+    }
+    return testController.getOverallResult();
 }
 
 /**
@@ -1492,6 +1589,17 @@ registerTest({
         + 'bot as the next region loads; the finished walk is not sent again and Loops blocks no move. The region cost '
         + 'nothing before the page\'s first clock report.',
     testFunction: restoresSavedQueues(noiz2saBotArrivalQuiet),
+    category: 'noiz2saSubstrate',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+registerTest({
+    id: 'noiz2sa-bot-early-start',
+    name: 'Noiz2sa: a Bot block whose turn comes while the game still loads starts by itself when it is loaded',
+    description: 'The game frame loads again with its pattern files held back and the queue starts at once: the walk reaches '
+        + 'the page, which keeps it; nothing plays and no mana is spent. The files let go, the bot starts with nothing '
+        + 'pressed, clears 1:1 and leaves.',
+    testFunction: restoresSavedQueues(noiz2saBotEarlyStart),
     category: 'noiz2saSubstrate',
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)
 });

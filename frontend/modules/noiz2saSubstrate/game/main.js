@@ -15,7 +15,8 @@
  *   the bot (N4):      botWalkTo(goal, options) — goal {kind: 'pickup', id: <location id>} (play its check run to its clear)
  *                      or {kind: 'portal', id: exitName} (play the move run to its clear, leaving by it); options = the
  *                      host's bot settings {knobs, tracks, botSeed, speed, retryCap} (noiz2saTraining.js
- *                      botWalkOptions); botStop() hands the region back.
+ *                      botWalkOptions); botStop() hands the region back. A walk that comes while the patterns still
+ *                      load is kept, and starts with its region.
  *   host state (N4b):  setHostState({loopMode, bot, region, next, checked, live, byHand}) — whether loop mode is on, the
  *                      bot's options for this visit (the visit's bot seed, the knobs at the CURRENT tracks), the next
  *                      action the loops queue holds for the region (`next`: {region, kind: 'move', exit} or {region,
@@ -75,6 +76,7 @@ const embedded = window !== window.parent;
 const app = {
     patterns: null, loadError: null,
     pending: null,          // a configure that arrived before the patterns
+    pendingWalk: null,      // the bot's walk {goal, options} that arrived before them (the last one): it starts with that region
     regionId: null, exits: [],
     configChecked: [],      // the ids of the region's locations checked when it was configured
     spans: null,            // N4c: the region's {move, seed, locations: [{id, check}]}
@@ -480,6 +482,7 @@ function normalizeBotOptions(o = {}) {
 
 /** the bot plays the region toward `goal` (see the header) */
 function botWalkTo(goal, options) {
+    if (!app.patterns && app.pending && goal) { app.pendingWalk = { goal, options }; return true; }
     if (!app.run || !goal) return false;
     const opts = normalizeBotOptions(options);
     if (app.bot && app.bot.goal.kind === goal.kind && app.bot.goal.id === goal.id) {
@@ -660,7 +663,12 @@ function showStatus() {
 // ── game side of the __swfBridge contract ──
 const gameSide = {
     configure(config) {
-        if (!app.patterns) { app.pending = config; return; }
+        if (!app.patterns) {
+            // another region forgets the walk; the same one configured again (the bridge's fresh checks) keeps it
+            if (config?.regionId !== app.pending?.regionId) app.pendingWalk = null;
+            app.pending = config;
+            return;
+        }
         try {
             configureNow(config);
         } catch (err) {
@@ -669,6 +677,7 @@ const gameSide = {
         }
     },
     reset() {
+        app.pendingWalk = null;
         stopBot();
         if (app.run) {
             if (!app.run.cleared) app.scoreFolded += app.run.score;
@@ -679,6 +688,7 @@ const gameSide = {
     setHostState: (state) => setHostState(state),
     botStop() {
         const was = !!app.bot;
+        app.pendingWalk = null;
         stopBot();
         if (was && app.state === 'playing') setState('ready');
     },
@@ -718,6 +728,7 @@ window.__noiz2saDebug = () => ({
     speed: app.speed,
     bot: app.bot ? { goal: app.bot.goal, failed: app.bot.failed, tracks: app.bot.opts.tracks } : null,
     lastBot: app.lastBot,
+    pendingWalk: app.pendingWalk,
     loopMode: app.loopMode,
     visitBotSeed: visitBotSeed(),
     botFrames: app.botFrames,
@@ -752,7 +763,12 @@ window.__noiz2saTest = {
 // ── boot ──
 loadNoiz2saPatternsWeb(new URL('../../bulletml-dodge/', import.meta.url)).then((patterns) => {
     app.patterns = patterns;
-    if (app.pending) { const c = app.pending; app.pending = null; gameSide.configure(c); }
+    if (app.pending) {
+        const c = app.pending, walk = app.pendingWalk;
+        app.pending = null; app.pendingWalk = null;
+        gameSide.configure(c);
+        if (walk) botWalkTo(walk.goal, walk.options);
+    }
     else if (!embedded) {
         // standalone: the region in the URL
         const q = new URLSearchParams(location.search);

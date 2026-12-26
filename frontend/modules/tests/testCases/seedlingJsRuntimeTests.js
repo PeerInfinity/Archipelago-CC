@@ -86,6 +86,7 @@ const STEP_MS = 40;
  * The row's CATEGORY, which picks its CI batch (testBatches.js): the JS-runtime rows are `seedling-js`; the wasm
  * and Flash rows (a wasm row boots the recompiled game, which needs the WebGPU launch) are `seedling-wasm`. Split on
  * 2026-10-28, when the one batch reached 94 % of its budget. Batch membership only: no row's logic depends on it.
+ * The first Restart row and the wasm rows registered after it name `seedling-wasm-restart-lab`'s category themselves (2026-12-26).
  */
 const seedlingRuntimeCategory = (id) => (id.startsWith('seedling-js-') ? 'Seedling JS runtime' : 'Seedling wasm runtime');
 
@@ -6091,7 +6092,7 @@ registerTest({
         + 'door and walks on by hand; the Menu\'s Restart leaves them on the menu, and Play takes the exit from there. The row holds the start teleport\'s push back until the bot\'s goal comes, so that '
         + 'the goal meets it under way on every run. The walk begins at the start spot.',
     testFunction: seedlingWasmRuntimeRestartArrival,
-    category: 'Seedling wasm runtime',
+    category: 'Seedling wasm restart and lab',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
@@ -6174,7 +6175,7 @@ registerTest({
         + 'walks seedling_playthrough, and Restart is pressed three times during its walk. Each time it walks again from the start, '
         + 'without the 15 s wait for a landing that the other engine took.',
     testFunction: seedlingWasmRuntimeRestartTwoEngines,
-    category: 'Seedling wasm runtime',
+    category: 'Seedling wasm restart and lab',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
@@ -6505,7 +6506,7 @@ registerTest({
         + 'engine use), stopped; then the Menu\'s Restart with no walk in flight (lastRestart stoppedWalks 0, watching 0); '
         + 'then the same stairs by keys: the player crosses and the game is not held.',
     testFunction: seedlingWasmRuntimeRestartNoWalkHandWalk,
-    category: seedlingRuntimeCategory('seedling-wasm-runtime-restart-no-walk-hand-walk'),
+    category: 'Seedling wasm restart and lab',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
@@ -6575,7 +6576,7 @@ for (const [id, fn, rt] of [
             + `the atlas preset's rooms, and the Playback Bot walks "${TOOLS_START} -> ${TOOLS_OWLS}" — an exit only those `
             + 'rooms have — into the owl\'s nest.',
         testFunction: fn,
-        category: seedlingRuntimeCategory(id),
+        category: rt === 'wasm' ? 'Seedling wasm restart and lab' : seedlingRuntimeCategory(id),
         enabled: false, // off by default — runs only in the test-substrates mode
     });
 }
@@ -6865,7 +6866,7 @@ for (const [id, fn, rt, what] of [
             + '(rules, region-atlas, level-set members), loaded through the Presets panel\'s file door; the AP load is '
             + `delivered the HELD set, so the delivered room 10 has the tree; ${what}.`,
         testFunction: fn,
-        category: seedlingRuntimeCategory(id),
+        category: rt === 'wasm' ? 'Seedling wasm restart and lab' : seedlingRuntimeCategory(id),
         enabled: false, // off by default — runs only in the test-substrates mode
     });
 }
@@ -7047,7 +7048,7 @@ registerTest({
         + 'committed tape outside L57/L112 (r9-l6-sword-dash-hit) runs on it and on the p4g control, and the two '
         + 'botDrain streams are byte-identical.',
     testFunction: seedlingWasmP4hCandidateSmoke,
-    category: seedlingRuntimeCategory('seedling-wasm-runtime-p4h-candidate-smoke'),
+    category: 'Seedling wasm restart and lab',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
