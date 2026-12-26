@@ -4552,7 +4552,10 @@ export class LoopState {
       if (this._stepMode) this._pauseAfterStep();
       // Not for a walk that was ended rather than failed (the maze's room loaded again: "Edit in Maze Lab", a new world).
       // Nor for one that spent the last mana: its new loop follows, and the line comes after it (`announceForeignNewLoop`).
-      if (data?.manaOut === true) this._stoppedByManaOut = true;
+      if (data?.manaOut === true) {
+        this._stoppedByManaOut = true;
+        queueMicrotask(() => { this._stoppedByManaOut = false; }); // that loop begins in the same turn: a later one is not its
+      }
       else if (data?.ended !== true) this._tellBotStopped(action);
       return;
     }
@@ -4985,7 +4988,7 @@ export class LoopState {
     goOn?.();
     const stopped = this._stoppedByManaOut;
     this._stoppedByManaOut = false;
-    if (stopped && !this.isProcessing) this._tellManaRanOut();
+    if (stopped && !this.isProcessing && this._gs()?.isLoopModeActive) this._tellManaRanOut();
   }
 
   /**

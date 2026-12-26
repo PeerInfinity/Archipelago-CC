@@ -145,6 +145,22 @@ describe('SeedlingPlaybackController — the contract', () => {
         expect(failed[2].reason).toMatch(/"Nowhere" is not an AP location/);
     });
 
+    it('a give-up names `notRunning` only while the game is not started: a running one can lack its map or its engine too', () => {
+        const target = { kind: 'location', name: 'region_0_0__key_blue_pickup' };
+        const causeOf = (surface) => {
+            const failed = [];
+            const ft = fakeTimers();
+            const c = new SeedlingPlaybackController({ getSurface: () => surface, timers: ft.timers, now: ft.now, onWalkFailed: (e) => failed.push(e), wasm: {} });
+            c.walkTo(target);
+            ft.fire(PENDING_GIVE_UP_MS + 1);
+            return [failed.length, failed[0]?.cause ?? null];
+        };
+        const wasm = (game) => ({ transport: 'wasm', setting: 'wasm', report: null, jsRuntime: null, wasm: { getGame: () => game } });
+        const js = (jsRuntime) => ({ transport: 'js', setting: 'js', report: null, jsRuntime });
+        expect([wasm(null), wasm({}), js(null), js({ run: null }), js({ run: {} })].map(causeOf))
+            .toEqual([[1, 'notRunning'], [1, null], [1, 'notRunning'], [1, 'notRunning'], [1, null]]);
+    });
+
     it('a live walk the PAGE gives up on is relayed through onWalkFailed', () => {
         const failed = [];
         const { rt } = liveRuntime();

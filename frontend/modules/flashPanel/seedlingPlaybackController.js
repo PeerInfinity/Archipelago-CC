@@ -989,6 +989,11 @@ export class SeedlingPlaybackController {
         return false;
     }
 
+    /** Has the game been started (▶ Start pressed, or the page has its run)? A running game can still lack its map or its engine. */
+    _gameRuns(s) {
+        return s?.transport === 'wasm' ? Boolean(s.wasm?.getGame?.()) : Boolean(s?.jsRuntime?.run);
+    }
+
     /** true / false (refused) / 'pending' (not resolvable YET). */
     _apply(target, s) {
         if (s?.transport === 'wasm' && this.wasm) return this._applyWasm(target, s);
@@ -1122,7 +1127,7 @@ export class SeedlingPlaybackController {
             this._fail(target, `the walkTo was never handed to the JS runtime — no `
                 + `${!s ? 'flash panel' : !this._mapOf(s) ? `name → cell map for the ${ROOMS_OF[this.substrate] ?? this.substrate} (the AP placement load)`
                     : s.transport === 'wasm' ? 'started wasm game / playback engine' : 'JS runtime page'} `
-                + `within ${PENDING_GIVE_UP_MS / 1000} s`, null, 'notRunning');
+                + `within ${PENDING_GIVE_UP_MS / 1000} s`, null, this._gameRuns(s) ? null : 'notRunning');
         }
     }
 

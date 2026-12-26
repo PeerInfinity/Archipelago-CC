@@ -152,6 +152,24 @@ describe('the mana ran out', () => {
     expect([line(), shown]).toEqual([null, []]);
   });
 
+  it('the walk said that the mana is gone, but its new loop never came: a later one, begun otherwise, says nothing', async () => {
+    const answer = async () => {
+      await run('bot');
+      ls._stopBotExecutedAction();
+      ls._delegatedAction = ls.currentAction;
+      ls._handleSubstrateActionCompleted({ completed: false, manaOut: true });
+    };
+    const laterLoop = () => runNewLoop({ reset: () => gs.triggerLoopReset(), move: () => true, announce: (moved) => ls.announceForeignNewLoop({ moved }) });
+    await answer();
+    await frames();
+    laterLoop();
+    expect([line(), shown]).toEqual([null, []]);
+    await answer();
+    gs.isLoopModeActive = false; // off in between: there is no queue to speak of
+    laterLoop();
+    expect([line(), shown]).toEqual([null, []]);
+  });
+
   it('the player\'s own pause and a finished Step: no line', async () => {
     await run('bot');
     ls.setPaused(true);
