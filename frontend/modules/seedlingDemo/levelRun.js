@@ -17730,6 +17730,8 @@ export function createLevelRun({
      * what lets a test assert the TRUE one left the ledger again.
      */
     const lockWrites = [];
+    /** ⛓ fidelity WANDLOCKS (`CONTACT_FIDELITY.lockFlagsEarned`): the lock flags already off before the run's first write of them. */
+    const lockFlagsOffBefore = new Set();
 
     function applyLockEvents(events) {
         for (const ev of events) {
@@ -17757,6 +17759,10 @@ export function createLevelRun({
                 const flag = tag < 0
                     ? outOfBandFlagForWriter({ as3: 'Lock', level, tag })
                     : outOfBandFlagFor(level, tag);
+                if (!lockWrites.some((w) => w.flag.level === flag.level && w.flag.tag === flag.tag)
+                    && (clearedByLevel.get(flag.level) ?? []).includes(flag.tag)) {
+                    lockFlagsOffBefore.add(`${flag.level}:${flag.tag}`);
+                }
                 lockWrites.push({
                     id: ev.id, level, flag, t: ticksCompleted,
                     value: ev.kind === 'lockclose',
@@ -21391,6 +21397,17 @@ export function createLevelRun({
                 by: r.which === 'room' ? `${r.id} (L${r.from} -> L${r.level})` : r.id,
                 t: r.t,
             });
+        }
+        // ⛓ fidelity WANDLOCKS (OFF never read): a group's lock that faded open. A toggle like the pole's, so the LAST
+        // write of a flag decides. Not filtered on `clearedByLevel`: a rebuilt room cashes the run's own flag into it.
+        if (CONTACT_FIDELITY.lockFlagsEarned) {
+            const last = new Map();
+            for (const w of lockWrites) last.set(`${w.flag.level}:${w.flag.tag}`, w);
+            for (const [key, w] of last) {
+                if (w.value !== false || lockFlagsOffBefore.has(key)) continue;
+                if (out.some((o) => o.level === w.flag.level && o.tag === w.flag.tag)) continue;
+                out.push({ level: w.flag.level, tag: w.flag.tag, by: w.id, t: w.t });
+            }
         }
         // R5: a broken rock. ⚠ NOT a toggle — `endAnim` writes `false`
         // once and the entity is gone — so unlike the lightpole this is

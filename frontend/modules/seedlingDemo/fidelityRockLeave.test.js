@@ -44,7 +44,7 @@ describe('fidelity ROCKLEAVE — the key', () => {
     it('stands before `totemWakeRestart`, its default is the shipped one, and its env name is in the solver\'s table (sorted, unique)', () => {
         const env = globalThis.process?.env?.[ENV];
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(env === undefined ? SHIPPED : env === '1');
-        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn']);
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(KEY) + 1)).toEqual(['totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned']);
         expect(SOLVER_ENV_NAMES).toContain(ENV);
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
         expect(new Set(SOLVER_ENV_NAMES).size).toBe(SOLVER_ENV_NAMES.length);
