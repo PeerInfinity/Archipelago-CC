@@ -24,6 +24,7 @@ Every layer (generator, solver, runtime and emitted rules) is built on one physi
 | `bounceLibraryEntry.js` | Capture and instantiate region-library entries. |
 | `bounceProcgenParams.js` | Pipeline knobs and defaults (`DEFAULT_BOUNCE_PROCGEN_PARAMS`). |
 | `botDriver.js` | The playback bot. |
+| `playClock.js` | The page's play clock: the seconds played on this visit, reported to Loops. |
 | `gameCore.js`, `game/` | The in-browser game session and canvas renderer. |
 | `djReal/` | The real-Doodle-Jump renderer page. |
 | `index.js` | Module registration and the panel class. |
@@ -137,7 +138,7 @@ Bounce reuses `flashSubstrate` code, not its instances: the panel class comes fr
 
 **Playback.** `getPlaybackController` returns a host-side proxy that publishes commands on `bounce:playbackControl`. The in-iframe bridge hands `walkTo` targets to `botDriver.js` (`createBotDriver`), which re-plans on every landing: it finds the shortest path over the `canJump` graph and picks an input by forward-simulating candidates through `step`. There is no stored plan. A goal below the player is reached by returning to the entrance, through a teleport host (braids) or by falling off the level (columns).
 
-**Loop mode.** Bounce is a summary substrate (`summaryRecording: true`): Record keeps a visit's net result and Playback applies it instantly, with time-based costs; a Bot block runs the bot with `executeVia: 'solver'`. See [Loop Recording and Block Modes](./loop-recording.md).
+**Loop mode.** Bounce is a summary substrate (`summaryRecording: true`): Record keeps a visit's net result and Playback applies it instantly, with time-based costs; a Bot block runs the bot with `executeVia: 'solver'`. The time is game time (`loopSupport.playClock`): `playClock.js` counts the page's steps on this visit and reports them at the configure, once per whole second and, as stopped, just before a check or an exit. So loading a room, a page without frames (behind another tab in Firefox, a hidden window) and a stutter over a quarter of a second cost no mana (⚖ the maintainer 2026-12-26, d515a1c6). The Doodle Jump page never reports; the entry's `playClockReports()` says so, and Loops charges it by the wall clock. See [Loop Recording and Block Modes](./loop-recording.md).
 
 ## CLI tools
 

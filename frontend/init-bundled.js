@@ -236,6 +236,7 @@ import './modules/tests/testCases/mysteryModeTests.js';
 import './modules/tests/testCases/miniPanelsTests.js';
 import './modules/tests/testCases/manaStripTests.js';
 import './modules/tests/testCases/manaRow2Tests.js';
+import './modules/tests/testCases/bouncePlayClockTests.js';
 import './modules/tests/testCases/tutorialModeTests.js';
 import './modules/tests/testCases/phoneMiniTests.js';
 import './modules/tests/testCases/regionGraphHiddenTests.js';

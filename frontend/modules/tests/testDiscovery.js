@@ -110,6 +110,7 @@ export const TEST_CASE_FILES = [
   './testCases/miniPanelsTests.js',
   './testCases/manaStripTests.js',
   './testCases/manaRow2Tests.js',
+  './testCases/bouncePlayClockTests.js',
   './testCases/tutorialModeTests.js',
   './testCases/phoneMiniTests.js',
   './testCases/regionGraphHiddenTests.js',

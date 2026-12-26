@@ -794,6 +794,12 @@
             "_comment": "mana-row2: a phone 360 px wide: one line, at most 58 px with the Mana line, 36 px of touch height; off holds. Rides `mystery`."
         },
         {
+            "id": "bounce-play-clock",
+            "enabled": true,
+            "category": "Bounce play clock",
+            "_comment": "bounce-clock1: without frames a Bounce room costs nothing and Loops says that it waits; with them it costs the whole seconds played. Rides `mystery`."
+        },
+        {
             "id": "mana-strip-shows-and-hides",
             "enabled": true,
             "category": "Mana strip",

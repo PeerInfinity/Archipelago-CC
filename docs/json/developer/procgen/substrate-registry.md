@@ -105,7 +105,7 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.recordingNotSavedWhy` | string | For a substrate with `takeLastRecording`: how the Loops panel's line *Recording of … not saved: …* ends when a Record block was left by a click in a panel. See "The Record flow" in `loop-recording.md`. |
 | `loopSupport.playClock` | boolean | The substrate's page reports whether its own clock runs (`substrate:playClock` {region, running[, stats]}, through `flashSubstrate/bridge.js` `setPlayClock`); a summary region whose last report says stopped is not drained and its seconds are not recorded. A report whose `stats` carry `gameSeconds` is charged per game second played instead, and a summary keeps the last `stats` as `playStats`. Without it, reports are ignored. See [loop-recording.md](./loop-recording.md#the-play-clock). |
 | `settlePlayClock` | `(region) → report \| null` (optional; top-level entry field) | For a play clock the host POLLS: report the clock of the visit to `region` now, so Loops can charge the play since the last poll when the park ends (`loopState._settlePlayClockTail`; the Seedling entries' `settleSeedlingPlayClock`). A page that reports on every game second and every stop needs none. See [loop-recording.md](./loop-recording.md#the-play-clock). |
-| `playClockReports` | `() → boolean` (optional; top-level entry field) | For an entry with `loopSupport.playClock`: false while the version of the game that is mounted never reports its clock, so Loops charges it by the wall clock. Absent or anything else: Loops charges nothing before the region's first report. Seedling's entries declare it for the Flash runtime (`seedlingPlayClockReports`). |
+| `playClockReports` | `() → boolean` (optional; top-level entry field) | For an entry with `loopSupport.playClock`: false while the version of the game that is mounted never reports its clock, so Loops charges it by the wall clock. Absent or anything else: Loops charges nothing before the region's first report. A report left by another version is ignored while it says false. Seedling's entries declare it for the Flash runtime (`seedlingPlayClockReports`), Bounce's for its Doodle Jump look. |
 | `loopSupport.oneBlockPerSharedWorld` | boolean (optional) | The regions of one `shared_world` are one block of the Loops queue, with one cost and one XP pool. See [Level blocks](./loop-recording.md#level-blocks). |
 | `loopSupport.oneBlockPerDisplayRegion` | boolean (optional) | The regions of one display region (`compositeMap.displayRegionOf`) are one block of the Loops queue, each keeping its own cost and its own XP pool. See [Subregions](./loop-recording.md#subregions). |
 | `loopSupport.endsBlock` | `(entry) => boolean` (optional) | With `oneBlockPerDisplayRegion`: whether this queue entry leaves its region, so that the next entry there begins another block. |
@@ -410,7 +410,7 @@ Groups are this document's own § headings, matched to a field by the section th
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `closeVisitHere` | — | — | — | — | — | — | fn | — | — | — | — |
 | `loopBot` | {onStop, owesAnswer, planLoop} | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport` | 11 keys | 7 keys | 8 keys | {executeVia, manual, playClock, queueActions} | {executeVia, manual, playClock, queueActions} | 8 keys | 7 keys | 7 keys | 8 keys | 8 keys | 7 keys |
+| `loopSupport` | 11 keys | 8 keys | 8 keys | {executeVia, manual, playClock, queueActions} | {executeVia, manual, playClock, queueActions} | 8 keys | 7 keys | 7 keys | 8 keys | 8 keys | 7 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.botActsAtOnce` | — | — | — | — | — | — | — | yes | — | — | yes |
@@ -422,7 +422,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `loopSupport.oneBlockPerDisplayRegion` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.oneBlockPerSharedWorld` | — | — | — | — | — | — | yes | — | — | — | — |
 | `loopSupport.placeLine` | fn | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport.playClock` | — | — | yes | yes | yes | — | — | — | yes | — | — |
+| `loopSupport.playClock` | — | yes | yes | yes | yes | — | — | — | yes | — | — |
 | `loopSupport.playback` | — | yes | yes | — | — | yes | yes | yes | yes | yes | yes |
 | `loopSupport.pool` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.queueActions` | regionMove, act, wait | regionMove, locationCheck | regionMove, locationCheck | regionMove, locationCheck | regionMove, locationCheck | regionMove | regionMove, locationCheck, explore | regionMove, locationCheck | regionMove, locationCheck | regionMove | regionMove, locationCheck, explore |
@@ -432,7 +432,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `loopSupport.samePlace` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.strictQueueActions` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.summaryRecording` | — | yes | yes | — | — | — | — | — | yes | — | — |
-| `playClockReports` | — | — | — | fn | fn | — | — | — | — | — | — |
+| `playClockReports` | — | fn | — | fn | fn | — | — | — | — | — | — |
 | `priceRegions` | — | — | — | — | — | — | — | — | fn | — | — |
 | `settlePlayClock` | — | — | — | fn | fn | — | — | — | — | — | — |
 | `takeLastRecording` | — | — | — | — | — | fn | fn | — | — | fn | — |
