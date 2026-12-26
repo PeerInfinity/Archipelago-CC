@@ -86,6 +86,17 @@ export function stopBotWalksOf(controllers) {
     return walks;
 }
 
+/**
+ * ⛓ WALK IDENTITY — the `expectBotArrivals` the panel hands the glue: the wasm engine that walks the TARGET region's kind of
+ * room (`substrate`: generated rooms, real rooms) watches for the landing, and answers how many do (0 or 1).
+ * ⛔ Never both: one landing comes, and the first engine to see it HOLDS it, which clears the game's begin record, so the
+ * bot's own engine never saw it, waited 15 s and re-entered, or gave up. An unknown kind, and an engine not built yet, arm nothing:
+ * the goal then finds the teleport under way itself (`awaitedTeleports`).
+ */
+export function expectBotArrivalsOf(controllers, substrate) {
+    return controllers.filter((c) => c?.substrate === substrate && c.expectArrival?.() === true).length;
+}
+
 /** The player's centre (what a position read reports) from its constructor position (`new Game(level, x, y)`). */
 const PLAYER_CENTRE_PX = 8;
 /** How many tiles out a spot on crossing material looks for its sub-region. */
@@ -576,7 +587,7 @@ export class SeedlingRegionGlue {
         // ⛓ WALK IDENTITY — the stopped engines watch for the hop's arrival BEFORE it is queued (its landing is held).
         // ⛔ Only behind a stopped walk, as in `teleportTool`: the watch HOLDS the landing until the bot's next goal, and
         // with no walk stopped none is coming, so a player who then walks by hand is stranded (wasm: `held: true`, 0 ticks).
-        const watching = stopped > 0 ? this.expectBotArrivals() : 0;
+        const watching = stopped > 0 ? this.expectBotArrivals(substrate) : 0;
         const r = procgen?.retakeStartHop?.() ?? { taken: false, why: 'procgenPlayer has no retakeStartHop' };
         if (r.taken) this.stats.restarts += 1;
         // ⛓ WALK IDENTITY — the stop above released the room BEFORE the hop queued its teleport, so nothing pushed it:
@@ -634,7 +645,7 @@ export class SeedlingRegionGlue {
         // ⛔ the wasm engine's arrival watch HOLDS the landing until the bot's next goal: only a stopped walk has one
         // coming (the bot re-plans). With no walk, a hold would strand a player who walks by hand (CI, seedling-js batch:
         // `held: true`, 0 ticks through a held key)
-        const watching = stopped > 0 ? this.expectBotArrivals() : 0;
+        const watching = stopped > 0 ? this.expectBotArrivals(substrate) : 0;
         const from = this.getLoop()?.getCurrentRegion?.() ?? this.binding.region;
         this._toolSpot = spot ? { region: target, ...spot } : null;
         this.stats.toolTeleports += 1;
@@ -821,7 +832,7 @@ export class SeedlingRegionGlue {
         const stopped = this.stopBotWalks();
         // ⛓ RESTART HOLD — the same handshake as the Menu's Restart: the stopped engines watch for the hop's arrival
         // BEFORE the move queues it (its teleport is pushed at the start-hop load, `restartPushes` `at: 'start-hop'`).
-        const watching = this.expectBotArrivals();
+        const watching = this.expectBotArrivals(substrate);
         dispatcher.publish('user:regionMove', {
             sourceRegion: here,
             targetRegion: start,

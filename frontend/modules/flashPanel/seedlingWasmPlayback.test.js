@@ -31,6 +31,8 @@ import { DASH_SHAPE_DEFAULTS, applyDashShape, dashShapeRead } from '../seedlingD
 import { LOAD_FADE_FRAMES } from '../seedlingDemo/gameClock.js';
 import { replayTape } from '../seedlingDemo/jsRuntimeSolver.js';
 import { resolveSeedlingGoal } from './seedlingPlaybackController.js';
+import { SeedlingRegionGlue, expectBotArrivalsOf, stopBotWalksOf } from './seedlingRegionGlue.js';
+import { FLASH_SEEDLING_LOAD_REGION_EVENT } from './flashSeedlingLibrary.js';
 import { P4G_CAPABILITIES } from '../seedlingDemo/modelBuild.js';
 import { adoptAt, cutAtOnce } from '../seedlingDemo/solveAheadRetryRig.js';
 import { createAheadRetry } from '../seedlingDemo/solveAheadRetry.js';
@@ -2624,5 +2626,105 @@ describe('the running build reaches the engine\'s models (p4h capability plumbin
     it('a reader that throws or answers a non-array is null (the default build), never a crash', () => {
         expect(engineOver(A, { getModelCapabilities: () => { throw new Error('gone'); } }).engine.modelBuild()).toEqual({ capabilities: null, bossDraws: true });
         expect(engineOver(A, { getModelCapabilities: () => 'bossdraws' }).engine.modelBuild()).toEqual({ capabilities: null, bossDraws: true });
+    });
+});
+
+/**
+ * ⛓ RESTART ARRIVAL, TWO ENGINES — generated rooms and real rooms each have a walk engine, both on the ONE game. A landing
+ * comes once: held by the engine that has no goal there, it was never seen by the bot's own (the hold clears the begin record).
+ */
+describe('⛓ TWO ENGINES, ONE LANDING — each caller arms the engine of the target region\'s kind of room', () => {
+    const [REAL, GEN] = ['flash_seedling', 'flash_seedling_gen'];
+    const CLEAR = { marks: [], queued: 0, pushedOn: null, pushes: 0 };
+    /** Today's arming before this fix: every engine. */
+    const armAll = (cs) => cs.filter((c) => c.expectArrival() === true).length;
+    function rig({ order, target, arm = expectBotArrivalsOf, unbuilt = [], loop = true }) {
+        const e = engineOver(A, { swap: CLEAR, game: { realSeam: true } });
+        const teleports = [], failures = [];
+        let t = 0;
+        const twin = createWasmPlayback({ getGame: () => e.game, getSwapState: () => e.swap.state, getWin: () => null,
+            teleport: (p) => { teleports.push(p); e.game.land(); return true; }, getCheckBinding: () => ({ ignoreHostStart: () => true }),
+            records: RECORDS, generated: false, producer: null, solveService: e.service, timers: e.timers, now: () => (t += 1),
+            onNote: () => {}, onFailed: (r) => failures.push(r), onDone: () => {} });
+        const other = target === REAL ? GEN : REAL;
+        const engines = { [target]: e.engine, [other]: twin };
+        const cs = order.map((substrate) => ({ substrate, status: () => ({ wasm: engines[substrate].status() }),
+            busy: () => engines[substrate].status().phase !== 'idle', stop: () => engines[substrate].stop(),
+            expectArrival: () => !unbuilt.includes(substrate) && engines[substrate].expectArrival() === true }));
+        const subs = new Map();
+        const glue = new SeedlingRegionGlue({
+            eventBus: { subscribe: (n, fn) => { subs.set(n, fn); return () => subs.delete(n); }, publish: () => {} },
+            getDispatcher: () => ({ publish: () => {} }),
+            loadRegionEvent: FLASH_SEEDLING_LOAD_REGION_EVENT,
+            getProcgen: () => ({ getResolvedStartRegion: () => 's', getRegionInfo: () => ({ substrate: target }),
+                retakeStartHop: () => ({ taken: true, why: null, region: 's' }) }),
+            getLoop: () => ({ isLoopModeActive: () => loop, getCurrentRegion: () => 'r', getStartRegions: () => ['s'], getActionQueue: () => [] }),
+            stopBotWalks: () => stopBotWalksOf(cs),
+            expectBotArrivals: (substrate) => arm(cs, substrate),
+        });
+        glue.start();
+        glue.adapter = { teleport: () => true, pushNow: () => true };
+        glue.binding.baselineSeen = true;
+        return { e, twin, other, teleports, failures, glue, subs };
+    }
+    const TOOLS = 'the Tools teleport'; // refused in Loop mode; a loop reset comes only there
+    const CALLERS = {
+        'the Menu\'s Restart': ({ subs, glue }) => { subs.get('menuPanel:restarted')({ mode: 'world' }); return glue.lastRestart; },
+        [TOOLS]: ({ glue }) => glue.teleportTool({ region: 's' }),
+        'a loop reset': ({ subs, glue }) => { subs.get('loopState:loopReset')({ mana: { current: 100, max: 100 } }); return glue.lastLoopReset; },
+    };
+    /** The bot's walk is under way, the caller moves the player, the bot's next goal comes, the teleport lands. */
+    function moved(r, call) {
+        const { e } = r;
+        e.engine.walkTo(CHEST);
+        e.timers.run(3);
+        expect(e.engine.status().phase).not.toBe('idle');
+        const other = r.twin.stats.held;
+        const verdict = call(r);
+        e.swap.state = { ...CLEAR, queued: 1, toLevel: HOUSE };
+        e.timers.run(4);
+        const held = e.engine.stats.held;
+        const before = e.teleports.length;
+        const { action } = e.engine.walkTo(CHEST);
+        e.timers.run(4);
+        e.swap.state = CLEAR;
+        e.game.be = { ...A.seam.beginEntry };
+        e.timers.run(4);
+        return { verdict, action, held: e.engine.stats.held - held, teleports: e.teleports.length - before,
+            otherHeld: r.twin.stats.held - other };
+    }
+    const cases = Object.keys(CALLERS).flatMap((c) => [REAL, GEN].flatMap((target) => [[REAL, GEN], [GEN, REAL]].map((order) => [c, target, order])));
+
+    it.each(cases)('%s into a %s region, engines in the order %j: served by that landing, twice in a row; the other stays silent', (c, target, order) => {
+        const r = rig({ order, target, loop: c !== TOOLS });
+        r.twin.walkTo(CHEST); // the other kind of room: its walk is under way, as the player's was
+        for (let n = 1; n <= 2; n += 1) {
+            const m = moved(r, CALLERS[c]);
+            expect(m.verdict).toMatchObject({ taken: true, stoppedWalks: n === 1 ? 2 : 1, watching: 1 });
+            expect(m).toMatchObject({ action: 'await-arrival', held: 1, teleports: 0, otherHeld: 0 });
+            expect(r.twin.status()).toMatchObject({ phase: 'idle', arriving: false });
+        }
+        expect(r.failures).toEqual([]);
+        expect(r.e.failures).toEqual([]);
+        expect(r.e.engine.stats.forcedBy['no-held-arrival'] ?? 0).toBe(0);
+    });
+
+    it.each(Object.keys(CALLERS))('MUTANT: %s arming every engine (main before this fix): with the other engine first, it takes the landing', (c) => {
+        const r = rig({ order: [GEN, REAL], target: REAL, arm: armAll, loop: c !== TOOLS });
+        const m = moved(r, CALLERS[c]);
+        expect(m.verdict).toMatchObject({ watching: 2 });
+        expect(m).toMatchObject({ held: 0, otherHeld: 1 });
+    });
+
+    it.each(Object.keys(CALLERS))('%s, the target\'s engine not built yet: nothing is armed, and the goal finds the teleport under way itself', (c) => {
+        const r = rig({ order: [GEN, REAL], target: REAL, unbuilt: [REAL], loop: c !== TOOLS });
+        const m = moved(r, CALLERS[c]);
+        expect(m.verdict).toMatchObject({ watching: 0 });
+        expect(m).toMatchObject({ action: 'await-arrival', held: 1, teleports: 0, otherHeld: 0 });
+    });
+
+    it('an unknown kind of room arms no engine', () => {
+        const cs = [REAL, GEN].map((substrate) => ({ substrate, expectArrival: () => true }));
+        expect([REAL, GEN, 'maze', null, undefined].map((k) => expectBotArrivalsOf(cs, k))).toEqual([1, 1, 0, 0, 0]);
     });
 });
