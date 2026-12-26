@@ -804,6 +804,17 @@ describe('Start and Resume go on where the queue stands', () => {
     expect(mana - gs.currentMana).toBeLessThanOrEqual(1 + 1e-6);
   });
 
+  it('stopped at the first entry: Start is today\'s start, a new pass with a new spend tally', () => {
+    queue('m1!', 'A');
+    plain = new Set(['Menu', ...'ABCD']);
+    ls.startProcessing();
+    for (let i = 0; i < 9999 && ls._passManaSpent === 0; i += 1) { clock += 10; ls._processFrame(clock); }
+    ls.stopProcessing();
+    expect([ls.currentActionIndex, ls._passManaSpent > 0]).toEqual([0, true]);
+    ls.setPaused(false);
+    expect([ls.currentActionIndex, ls._passManaSpent]).toEqual([0, 0]);
+  });
+
   it('Step into a later room, then Resume', () => {
     queue('A', 'B', 'C');
     plain = new Set(['Menu', ...'ABCD']);
