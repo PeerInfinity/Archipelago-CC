@@ -153,13 +153,6 @@ export function predictJsArrivalRequest(prev, plan, goal, { levelSource, roomRec
     return { request, run: B };
 }
 
-/** The clears a replayed run banked (`jsRuntimeCore.bankableClears`'s ledgers; tag ≥ 0). */
-export function bankableClearsOf(run) {
-    return [...(run.earnedClears ?? []), ...(run.ledger?.('bankedClears') ?? []),
-        ...(run.ledger?.('appliedTimedClears') ?? []), ...(run.scratchClears ?? [])]
-        .filter((c) => Number.isInteger(c.tag) && c.tag >= 0).map((c) => ({ level: c.level, tag: c.tag }));
-}
-
 /** Sorted unique union of integer lists. */
 const union = (a, b) => [...new Set([...(a ?? []), ...(b ?? [])])].filter(Number.isInteger).sort((x, y) => x - y);
 
@@ -193,7 +186,7 @@ export function predictedArrivalStaging(prev, R) {
     const ctor = R.worldCtor ?? null;
     staging.boot = { ...staging.boot, level: R.level, x: ctor?.x ?? R.state.x, y: ctor?.y ?? R.state.y };
     const have = new Set((staging.persistence ?? []).map((c) => `${c.level}:${c.tag}`));
-    for (const c of bankableClearsOf(R)) {
+    for (const c of runBankableClears(R)) {
         const k = `${c.level}:${c.tag}`;
         if (!have.has(k)) { have.add(k); staging.persistence.push({ level: c.level, tag: c.tag }); }
     }
