@@ -221,6 +221,16 @@ describe('when the bot may not be sent (⚖ the maintainer 2026-12-20)', () => {
         expect(bot.getStatusText()).toBeNull();
     });
 
+    it('Stop after it: the line on the screen goes too, at once', () => {
+        const { bot } = world({ sphereData: LOG });
+        bot.play();
+        bot.sendByClick(exit('to middle'));
+        const line = () => bot._statusEl.textContent; // what is drawn
+        expect(line()).toBe(RUN);
+        bot.stop();
+        expect(line()).toBe('Sphere log loaded: 1 entries.');
+    });
+
     it('a run of "Any reachable location": refused; the run ends by itself, and its own last words replace the refusal', async () => {
         const { w, bot, run } = world();
         bot.setTargetSource('reachable');

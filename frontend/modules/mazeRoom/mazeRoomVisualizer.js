@@ -32,7 +32,7 @@ import {
     whyBlocked,
 } from './mazeRoomEngine.js';
 import { PlaybackClock } from '../shared/playbackClock.js';
-import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner } from './mazeAutopather.js';
+import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner, WHOLE_WALK_STATES } from './mazeAutopather.js';
 import { RomWalk } from './mazeRomWalk.js';
 import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
 
@@ -674,6 +674,23 @@ export class MazeRoomVisualizer {
             `walkToTile: no path from (${this._state.player_pos.x},${this._state.player_pos.y}) to (${x},${y}) under current inventory.`);
     }
 
+    /**
+     * Is there a walk from here to (x, y) now, by the search `walkToTile` makes, but over `WHOLE_WALK_STATES` states at
+     * most? Nothing is begun. A guess (`capped`) is none. A yes is always the walk `walkToTile` makes from here: both search in the same
+     * order and take the first way found, and `walkToTile`'s limit is the higher one. The plan is kept for a `walkToTile` in the same
+     * turn, so that asking first doesn't search a large level twice.
+     */
+    hasWayTo({ x, y }) {
+        if (!this._world || !this._state) return false;
+        this._catchUp();
+        const way = this._findWay({ x, y }, this._stateWalkPlanner(WHOLE_WALK_STATES));
+        if (!way || way.capped) return false;
+        const found = { state: this._state, x, y, inputs: way.inputs };
+        this._foundWay = found;
+        Promise.resolve().then(() => { if (this._foundWay === found) this._foundWay = null; });
+        return true;
+    }
+
     /** Walk by `plan`; with none, wait for Archipelago's open answers, or be stuck, and say `why`. */
     _takePlan({ x, y, name, by }, plan, why) {
         const target = { x, y, kind: 'walkTo', name };
@@ -1189,22 +1206,32 @@ export class MazeRoomVisualizer {
         return [...items, ...exits];
     }
 
-    /** The planner of a world planned over the engine's states, from where the walker stands; null on any other world. */
-    _stateWalkPlanner() {
+    /** The planner of a world planned over the engine's states, from where the walker stands, looking at `cap` states at most
+     *  (without it: the planner's own limit); null on any other world. */
+    _stateWalkPlanner(cap = undefined) {
         return plansByStates(this._world) ? stateWalkPlanner(this._world, this._state, {
             inventory: this._inventory,
             obstacleLib: this._world.obstacleLib,
             clearanceOpts: this._clearanceOpts ?? undefined,
             excludeOtherExits: true,
+            cap,
         }) : null;
     }
 
-    _planTilePath(target, planner = this._stateWalkPlanner()) {
+    _planTilePath(target, planner = undefined) {
+        const found = this._foundWay;
+        this._foundWay = null;
+        if (found && found.state === this._state && found.x === target.x && found.y === target.y) return found.inputs;
+        return this._findWay(target, planner)?.inputs ?? null;
+    }
+
+    /** `{ inputs, capped? }` from where the walker stands, or null. */
+    _findWay(target, planner = this._stateWalkPlanner()) {
         // ⛓ ITEM ACTIONS (⚖ "Plan strikes"), PULLS: on such a world without
         // hazards the plan is made over the ENGINE's own states, so it may
         // turn and strike a rock on the way, or be reeled by a trap; every
         // other world keeps the tile planner below, unchanged.
-        if (planner) return planner({ kind: 'tile', x: target.x, y: target.y })?.inputs ?? null;
+        if (planner) return planner({ kind: 'tile', x: target.x, y: target.y });
         // Delegates to the shared autopather. Inventory + obstacleLib
         // give it the same locked-door-aware behavior as the previous
         // inline BFS. excludeOtherExits matches the prior heuristic of
@@ -1235,8 +1262,7 @@ export class MazeRoomVisualizer {
                 allowWait: true,
             },
         );
-        if (!result) return null;
-        return stepsToInputs(result.steps);
+        return result ? { inputs: stepsToInputs(result.steps) } : null;
     }
 
     // --- snapshot publishing ---
