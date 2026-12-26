@@ -80,8 +80,10 @@ closed and an enabled panel the layout never had.
   To send a follow-up event (a navigate, a scroll) to a panel that may have just been created, use
   `afterPanelOpen(panelId, fn)` from `app/core/panelOpener.js`: `fn` runs at once when the panel is open, and
   after the panel mounts otherwise.
-- Under Loops' *Keep this panel focused* lock (`isFocusLocked`), or with `ensurePanel(id, { focus: false })`,
-  a panel is opened without taking focus.
+- `ensurePanel(id, { focus: false })` opens a panel without taking focus.
+- **Loops' `isFocusLocked`** ("Auto-open games" off, or an instant block) is asked by whatever wants to come up *by
+  itself*: a game at its region load, and Loops for a block. A panel that is asked for with `ensurePanel` or
+  `ui:activatePanel` is not held back by it.
 
 ## Tier 2: The Event Dispatcher
 

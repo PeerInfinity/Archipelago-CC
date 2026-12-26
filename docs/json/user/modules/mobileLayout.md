@@ -31,12 +31,12 @@ panel keeps running, and Quick Launch opens it again.
 
 ## Mini panels
 
-A mini panel is one line at the top of the screen. It stays there whatever tab is open. There are up to three, always
+A mini panel is a line or two at the top of the screen. It stays there whatever tab is open. There are up to three, always
 in this order; each has a tick and a group:
 
 | Line | What it shows | At first |
 |---|---|---|
-| **Mana** | The mana bar and the loop number. It shows only while the world has mana costs or Loop mode is on. | On; the last group |
+| **Mana** | The mana bar and the loop number, and under it the [row of buttons](quickLaunch.md#mini-panels) that its small arrow hides and shows. It shows only while the world has mana costs or Loop mode is on. | On; the last group |
 | **Checks** | How many checks are done, reachable and unreachable. | Off; the middle group |
 | **Playback Bot** | The bot's buttons and its status. While it is a line, the bot has no tab. **⤢** turns the line off and opens the tab; so does opening the Playback Bot from Quick Launch. A run goes on through the change. | Off; the middle group |
 
