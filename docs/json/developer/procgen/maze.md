@@ -340,9 +340,12 @@ Two rare cases differ (⚖ the maintainer 2026-12-17: whatever is simplest). Whe
 - The order for every step: the obstacle it opened, the mana, a walker's hazards, the check, the crossing or the exit. The walker pays in its `onStep`, a key press in `_executeMoveAction`. A crossing is paid in the part it arrives in.
 - The last mana ends the step there: the crossing or the exit is not told, and nothing walks on. The check it paid for still counts (`_tellPaidCheck`), but not with Loop mode off, by hand, away from the start room: there it is lost, in both views, and can be collected later.
 - With `noManaDepletionReset` no step, wait or turn begins a new loop.
+- **A check is paid once** (Loop mode; ⚖ the maintainer 2026-12-25, 4cbeface). `_payStep` keeps the checks it has taken the full price for (`_paidChecks`) until Archipelago answers; meanwhile a step onto one costs a tile. Only the price goes by it: the JS view tells the check again with each such step, the NES view's host reports it once per console. A refusal takes a check off it, a new loop and loaded rules empty it, and the full price is due again; a closed connection changes nothing (after a refusal in the NES view the step that costs it tells nothing). Loops' queue, its location list, Loop Stats and the Playback Bot's plan show the check's own price all the while.
 - In the NES view the ROM makes the steps and the panel charges for them at the same prices, by the same table (⚖ the maintainer 2026-12-22 68f00246). `nesMazeSession` counts them and calls `_payRomStep` once a step, before its check, crossing or exit is told. A wait is any A press with nothing marked, so it costs a step. When the last mana goes, the console follows the player to the start. Load state gives no mana back (⚖ the maintainer 2026-12-24). A maze with `manaTiles` is not built as a ROM. While the ROM is being built a Bot block waits; if it could not be built, the queue stops and says so.
 
-Pinned by `mazeRoom/mazeStepCharge.test.js` and `mazeRoom/mazeStepsPaid.test.js`.
+**What a step uncovers** (Fog of war on; ⚖ the maintainer 2026-12-25, c5da3003). Every step marks its cell and the four around it as seen, in both views, whoever makes it and also with Loop mode off, in the room (a crossing: the part it arrives in) where it was made; exits and checks among them are discovered. In the NES view `_payRomStep` does it, before the exit's move is told. The NES picture has no fog.
+
+Pinned by `mazeRoom/mazeStepCharge.test.js` and `mazeRoom/mazeStepsPaid.test.js`; in both views by `nesMaze/nesMazePaidOnce.test.js` and `nesMaze/nesMazeFog.test.js`.
 
 ## Content modules
 
