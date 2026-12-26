@@ -665,8 +665,8 @@ export function createWasmPlayback({
         // ⛓ RESTART ARRIVAL — nor may a cold start answer a teleport the glue has under way into this very level (a
         // Restart with no walk stopped, so nothing watches yet): a re-entry queued behind it would put the player back
         // where they stood. Its landing is watched for and held, as a crossing's is.
-        const landing = action === 'force-re-arrival' && holds && !room && teleportUnderWayTo(g.level);
-        if (landing) { action = 'await-arrival'; stats.awaitedTeleports += 1; }
+        const teleportLanding = action === 'force-re-arrival' && holds && !room && teleportUnderWayTo(g.level);
+        if (teleportLanding) { action = 'await-arrival'; stats.awaitedTeleports += 1; }
         watchRow('walkTo', { goal: g.level, action, landed: beginTag(seam().beginEntry ?? null) });
         tl('begin', { to: g.name ?? null, action, heldLevel, liveLevel: live.level });
         if (action === 'queue') {
@@ -690,7 +690,7 @@ export function createWasmPlayback({
         release();
         reset();
         if (!keepWatch) stopWatch();
-        if (landing) arriving = true;
+        if (teleportLanding) arriving = true;
         spawn = action === 'force-re-arrival' ? { x: live.playerPositionX, y: live.playerPositionY } : null;
         if (action === 'force-re-arrival') {
             // ⛓ W8 — the cold start: ADOPT the unwatched room when it provably is "its arrival + idle ticks".
