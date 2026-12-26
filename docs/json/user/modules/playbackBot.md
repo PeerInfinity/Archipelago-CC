@@ -41,7 +41,7 @@ A click in another panel can send the bot. Each panel has its own setting for th
 
 The bot goes to the place you clicked, checks or takes only that, and stops. It works in a game without rooms too: the bot then goes from region to region by itself. A newer click replaces an older one, and **⏹** ends it. A place the bot cannot go to is refused, and the strip's second line says why. If the Playback Bot panel is closed, the click opens it.
 
-While the bot is in a run, a click does not send it and the run goes on; stop or reset it first. In Loop mode a click never sends the bot.
+While the bot is in a run, a click does not send it and the run goes on; press **⏹** Stop first. In Loop mode a click never sends the bot.
 
 With any other choice the bot leaves your clicks alone. It never takes a check that a game makes by itself.
 

@@ -2853,7 +2853,7 @@ describe('PlaybackBotUI — Instant keeps every leg instant', () => {
         ]);
     });
 
-    // ⚖ the maintainer 2026-12-04 (ed08264e): the ☑ Instant box is the only thing that turns Instant on or off. ▶, ⏯, ⏹, ↺
+    // ⚖ the maintainer 2026-12-04 (ed08264e): the ☑ Instant box is the only thing that turns Instant on or off. ▶, ⏯, ⏹, `reset()`
     // and the Speed never clear it; `instant()` is "tick the box, then ▶".
     const lastKick = (controller) => {
         const i = controller.calls.map((c) => c.method).lastIndexOf('walkTo');
@@ -2893,7 +2893,7 @@ describe('PlaybackBotUI — Instant keeps every leg instant', () => {
         expect(controller._instant).toBe(true);
     });
 
-    it('↺ Reset keeps the box: a later Step is kicked with instant', async () => {
+    it('a new world (`reset()`) keeps the box: a later Step is kicked with instant', async () => {
         const controller = makeInstantFlagController();
         const bot = makeThreeLegBot(controller);
         bot.setRate(6);
@@ -2948,13 +2948,19 @@ describe('PlaybackBotUI — Instant keeps every leg instant', () => {
         expect(cb.checked).toBe(false);
     });
 
-    it('⏭ and ↺ are hidden for the bot by its own stylesheet only, scoped to .playback-bot', () => {
+    it('⏭ is hidden for the bot by its own stylesheet only, scoped to .playback-bot', () => {
         const css = readFileSync(new URL('./playbackBot.css', import.meta.url), 'utf8');
-        const rule = css.match(/([^{}]*)\{\s*display:\s*none;\s*\}/g)?.find((r) => r.includes('button-reset')) ?? '';
-        expect(rule).toMatch(/\.playback-bot \.playback-control-bar-button-instant\s*,/);
-        expect(rule).toMatch(/\.playback-bot \.playback-control-bar-button-reset\s*\{/);
+        const rule = css.match(/([^{}]*)\{\s*display:\s*none;\s*\}/g)?.find((r) => r.includes('button-instant')) ?? '';
+        expect(rule).toMatch(/\.playback-bot \.playback-control-bar-button-instant\s*\{/);
         // Scoped: no bare selector that would reach the Maze Room's bar.
         expect(css).not.toMatch(/(^|[},]\s*)\.playback-control-bar-button-(instant|reset)\b/m);
+    });
+
+    it('⚖ the bot has no Reset button (82082b34): its row is ⏭ ▶| ▶ ⏹ and the ☑ Instant box, nothing else', () => {
+        const root = makeThreeLegBot(makeInstantFlagController()).getElement();
+        const row = root.queryAll((el) => el.className === 'playback-control-bar-buttons')[0];
+        expect(row.children.map((el) => el.textContent || el.className)).toEqual(['⏭', BOT_STEP_GLYPH, '▶', '⏹', 'playback-bot-instant-toggle']);
+        expect(root.queryAll((el) => /button-reset/.test(el.className) || el.title === 'Reset' || el.textContent === '↺')).toEqual([]);
     });
 
     it("⚖ the bot's Step button reads ▶| with the tooltip 'Step: advance one move' (one constant each)", () => {
@@ -2965,7 +2971,7 @@ describe('PlaybackBotUI — Instant keeps every leg instant', () => {
         expect(BOT_STEP_TITLE).toBe('Step: advance one move');
         expect(step.textContent).toBe(BOT_STEP_GLYPH);
         expect(step.title).toBe(BOT_STEP_TITLE);
-        // The other buttons keep the shared bar's glyphs: ▶ Play and ⏹ Stop (⏭ and ↺ are in the DOM, hidden by css).
+        // The other buttons keep the shared bar's glyphs: ▶ Play and ⏹ Stop (⏭ is in the DOM, hidden by css).
         const byTitle = (t) => row.children.find((el) => el.title === t);
         expect(byTitle('Play').textContent).toBe('▶');
         expect(byTitle('Stop').textContent).toBe('⏹');

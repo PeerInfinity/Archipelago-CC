@@ -156,7 +156,7 @@ describe('a direct move that waits for its moment', () => {
     });
 });
 
-describe('Stop, Reset or a new target while the bot waits for the state', () => {
+describe('Stop, a new world or a new target while the bot waits for the state', () => {
     /** Play in Start; the bot comes to another room and asks; `then` happens; the answer comes. What was sent after `then`. */
     async function during(then, { hop = 'GameStart' } = {}) {
         const app = makeApp({ start: 'Start', hop });
@@ -173,7 +173,7 @@ describe('Stop, Reset or a new target while the bot waits for the state', () => 
     it.each([['GameStart'], [null]])('Stop, and the player goes where no way leads on: nothing is sent, no Restart (hop %s)', async (hop) => {
         expect(await during((app) => { app.bot.stop(); app.move('player', 'Pit'); }, { hop })).toEqual([[], [], false]);
     });
-    it('Reset, as a new world does too', async () => {
+    it('a new world, which resets the bot', async () => {
         expect(await during((app) => { app.bot.reset(); app.move('player', 'Pit'); })).toEqual([[], [], false]);
     });
     it('Stop, then Play: one plan goes on, not two', async () => {

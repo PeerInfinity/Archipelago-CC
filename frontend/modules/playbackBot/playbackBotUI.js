@@ -205,7 +205,7 @@ export function escapeStopWords(escape, region, flag) {
 }
 
 /** Why a click (or Manual walk-to) does not send the bot now. */
-const QUEUE_ACTIVE = 'sphere queue is active — stop or reset first';
+export const QUEUE_ACTIVE = 'sphere queue is active — press Stop first';
 const NOT_IN_LOOP_MODE = 'a click does not send the bot in Loop mode';
 
 export class PlaybackBotUI {
@@ -472,7 +472,7 @@ export class PlaybackBotUI {
 
     /**
      * The clock, once `plan` is through: only when its target stands with the controller, sent now or before a Stop, and nobody
-     * pressed Stop or Reset meanwhile. A plan that sent none (a Restart, a direct move, a walk refused) leaves the clock alone:
+     * pressed Stop, and no new world came, meanwhile. A plan that sent none (a Restart, a direct move, a walk refused) leaves the clock alone:
      * a walker with a clock and no target plays by itself. The plan that follows starts it with its target (`_publishWalkTo`).
      */
     async _clockAfter(plan, start) {
@@ -489,7 +489,7 @@ export class PlaybackBotUI {
     /**
      * ⚖ (the maintainer 2026-12-04, ed08264e) The ☑ Instant box is the ONLY thing that turns Instant on or off: while it is
      * ticked, every leg runs at once, whether ▶ Play or ⏯ Step started it (sphere queue, discovery, direct play).
-     * ▶, ⏯, ⏹, ↺ and the Speed never clear it. It has no effect in Loop mode, and it is not
+     * ▶, ⏯, ⏹, `reset()` and the Speed never clear it. It has no effect in Loop mode, and it is not
      * saved (it starts off, like the Speed). Takes effect from the next leg.
      */
     setInstant(on) {
@@ -550,6 +550,10 @@ export class PlaybackBotUI {
         return this.play();
     }
 
+    /**
+     * Everything back to a clean slate, for the app: a new world (`playbackBotPanel.js`), a checkpoint resume (`flashPanelUI.js`)
+     * and the in-app tests call it. No button does (⚖ the maintainer 2026-12-26, 82082b34).
+     */
     reset() {
         this._checker.stop();
         this._isActive = false;
@@ -589,7 +593,7 @@ export class PlaybackBotUI {
         this._dispatcherLog = [];       // dispatcher event log is run-scoped
         this._cancelDirectTimer();
         this._directOnce = false;
-        // ⚖ ↺ Reset keeps the ☑ Instant box (only the box changes it).
+        // ⚖ The ☑ Instant box stays as it is (only the box changes it).
         this._loopRunner?.stop();
         this._loopRunner = null;
         this._dispatch('reset');
@@ -2775,20 +2779,23 @@ export class PlaybackBotUI {
                 step:    () => this.step(),
                 play:    (rateHz) => this.play(rateHz),
                 stop:    () => this.stop(),
-                reset:   () => this.reset(),
                 setRate: (rateHz) => this.setRate(rateHz),
             },
         });
         const barEl = this._controlBar.getElement();
         if (barEl) {
             root.appendChild(barEl);
-            // ⚖ The ☑ Instant box takes ⏭'s place in the button row (⏭ and ↺ are hidden for the bot in
-            // playbackBot.css; `reset()` stays the bot's API). The Step button is relabelled here, bot-side: the shared
-            // bar sets a button's glyph and title once, at mount, and never rewrites them.
+            // ⚖ The ☑ Instant box takes ⏭'s place in the button row (⏭ is hidden for the bot in playbackBot.css), and
+            // the shared bar's Reset is taken out of it: the bot has no such button (⚖ 82082b34). The Step button is
+            // relabelled here, bot-side: the shared bar sets a button's glyph and title once, at mount, and never
+            // rewrites them.
             const buttonsRow = [...(barEl.children ?? [])].find((el) => el.className === 'playback-control-bar-buttons');
+            const button = (name) => [...(buttonsRow?.children ?? [])]
+                .find((el) => String(el.className).split(' ').includes(`playback-control-bar-button-${name}`));
+            const resetButton = button('reset');
+            if (resetButton) buttonsRow.removeChild(resetButton);
             (buttonsRow ?? barEl).appendChild(this._mountInstantToggle());
-            const stepButton = [...(buttonsRow?.children ?? [])]
-                .find((el) => String(el.className).split(' ').includes('playback-control-bar-button-step'));
+            const stepButton = button('step');
             if (stepButton) {
                 stepButton.textContent = BOT_STEP_GLYPH;
                 stepButton.title = BOT_STEP_TITLE;

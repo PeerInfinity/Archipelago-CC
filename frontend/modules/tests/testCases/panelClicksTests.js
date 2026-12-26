@@ -4,6 +4,7 @@
 
 import { registerTest } from '../testRegistry.js';
 import { getActivePanel } from '../../playbackBot/index.js';
+import { QUEUE_ACTIVE } from '../../playbackBot/playbackBotUI.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
@@ -182,7 +183,7 @@ async function panelClicksAdventure(tc) {
     await tc.pollForCondition(() => t.bot.isActive(), 'the run to start', WAIT, 25);
     const place = t.locations(true).at(-1);
     await t.click('locations', place.name);
-    const busy = await tc.pollForCondition(() => t.bot.getLog().some((l) => l === 'sphere queue is active — stop or reset first'), 'the click to be refused', WAIT, 25);
+    const busy = await tc.pollForCondition(() => t.bot.getLog().includes(QUEUE_ACTIVE), 'the click to be refused', WAIT, 25);
     tc.reportCondition(`a click on "${place.name}" during the run is refused, the run goes on`, busy && t.bot.isActive());
     t.bot.setRate(rate);
     await t.bot.instant();

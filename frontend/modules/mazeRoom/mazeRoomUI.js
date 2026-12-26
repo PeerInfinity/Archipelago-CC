@@ -554,7 +554,7 @@ export class MazeRoomUI {
         this._botWalkTarget = null;
         // Who gave the walker its last goal: 'explore' (the button), 'bot', 'queue', or null once ▶ took over (`_playByHand`).
         this._goalsFrom = null;
-        // The Playback Bot's last leg `{target, world, region, over}`, until its reset or ↺: ▶ and Explore may take the walker
+        // The Playback Bot's last leg `{target, world, region, over}`, until its `reset()` or this panel's ↺: ▶ and Explore may take the walker
         // meanwhile, and the Bot, which asks for a goal only once, goes on with it unless it is `over` (`_botWalk`).
         this._botLeg = null;
 
