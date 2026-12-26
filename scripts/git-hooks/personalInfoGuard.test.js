@@ -364,11 +364,10 @@ describe('pre-merge-commit warns and pre-push refuses', () => {
   const push = (to, env) => git(['push', '-q', 'origin', `HEAD:refs/heads/${to}`], { env });
   const STOP = 'a train: STOP and send this text to the coordinator;';
 
-  it.each([['the owner has no local branch', false], ['the owner has the branch already', true]])(
+  it.each([['the owner has no local branch', false], ['the owner\'s branch is behind', true]])(
     'a train of two, one with a hit: it stops, and names that one; %s', (_, exists) => {
       const owner = train([['one', 'clean'], ['two', HIT]]);
-      if (exists) ok(['switch', '-q', 'two'], { cwd: owner });
-      if (exists) ok(['switch', '-q', 'main'], { cwd: owner });
+      if (exists) ok(['branch', '-q', 'two', 'origin/two~1'], { cwd: owner });
       const head = ok(['rev-parse', 'HEAD']);
       let r;
       for (const to of ['js-land/t', 'main']) {
@@ -386,13 +385,15 @@ describe('pre-merge-commit warns and pre-push refuses', () => {
       expect(ok(['rev-parse', 'HEAD'])).toBe(head);
     });
 
-  it('main: the refusal does not offer the override, and the override still works and says so', () => {
+  it('main, no train: it stops with nothing to run and no override offered; the override still works and says so', () => {
     origin();
     plant('new.txt', HIT);
     const r = push('main');
     expect(r.exit).not.toBe(0);
+    expect(r.out).toContain('     new.txt:1\n   fix       main moves only by train: STOP and send this text to the coordinator\n   by hand');
     expect(r.out).toContain('override: not for a train or main; send this to the coordinator');
     expect(r.out).not.toContain(GUARD_ENV);
+    expect(r.out).not.toContain('clean_personal_info');
     const over = push('main', { [GUARD_ENV]: 'warn' });
     expect(over.exit).toBe(0);
     expect(over.out).toContain(`${GUARD_ENV}=warn USED`);

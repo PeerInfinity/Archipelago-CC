@@ -254,6 +254,8 @@ function pushFix({ check, hits, top, remote, clean, cwd }) {
 
   const members = trainMembers({ check, tip: commit, hits, cwd });
   if (members) {
+    const from = named ? shellPath(remote) : 'origin';
+    const onRemote = (b) => gitLine(['rev-parse', '-q', '--verify', `refs/remotes/${named ? remote : 'origin'}/${b}`], { cwd });
     const each = members.map((m) => ({ ...m, name: branchOf(m.c, cwd).name }));
     const names = each.map((m) => m.name ?? m.c).join(' and ');
     const who = each.length > 1 ? `the members' owners clean ${names} in their own trees`
@@ -261,14 +263,18 @@ function pushFix({ check, hits, top, remote, clean, cwd }) {
     const rest = hits.filter((h) => !members.some((m) => m.hits.includes(h)));
     return [`   fix       a train: STOP and send this text to the coordinator; ${who}, then the train is rebuilt`,
       ...each.map(({ c, name, hits: mine }) => `     (for the owner of ${name ?? c}, in their own tree)\n${numbered([
-        /* `git switch` takes a branch that is there, and makes one that only the remote has */
-        `git fetch ${named ? shellPath(remote) : 'origin'} && git switch ${name ? shellPath(name) : `--detach ${c}`}`,
+        /* `git switch` takes a branch that is there (it may be behind), and makes one that only the remote has */
+        `git fetch ${from} && git switch ${name ? shellPath(name) : `--detach ${c}`}`
+          + (name && onRemote(name) ? ` && git merge --ff-only ${from}/${shellPath(name)}` : ''),
         `(${clean('"$(git rev-parse --show-toplevel)"', mine)} --commit)`,
-        name ? `git push ${named ? shellPath(remote) : 'origin'} HEAD:refs/heads/${shellPath(name)}` : 'push it to its branch',
+        name ? `git push ${from} HEAD:refs/heads/${shellPath(name)}` : 'push it to its branch',
       ])}`),
       ...(rest.length ? [`     in no member, so made on the train itself:\n${listHits(rest)}`] : [])].join('\n');
   }
 
+  if (check.ref === 'refs/heads/main') {
+    return '   fix       main moves only by train: STOP and send this text to the coordinator';
+  }
   if (commit === gitLine(['rev-parse', 'HEAD'], { cwd })) {
     return `   fix       (${clean(shellPath(top), hits)} --commit)\n             then push again`;
   }
@@ -283,7 +289,7 @@ function pushFix({ check, hits, top, remote, clean, cwd }) {
   return `   fix       the pushed commit is not checked out here. Clean it on ${name ? `branch ${name}` : `commit ${commit}`}:\n${numbered([
     ...(branch.dir ? [] : [`git -C ${dir} ${checkout}`]),
     `(${clean(dir, hits)} --commit)`,
-    named && pushed && pushed !== 'main'
+    named && pushed
       ? `git -C ${dir} push ${shellPath(remote)} HEAD:refs/heads/${shellPath(pushed)}`
       : 'then push again',
   ])}`;
@@ -359,7 +365,8 @@ export function main(hook, { env = process.env, cwd = process.cwd(), args = proc
   say(`${refused ? `⛔ ${tag}: ${verb.toUpperCase()} REFUSED` : `⚠ ${tag}: WARNING, not refused`}: `
     + `personal info in lines this ${verb} adds${against}:\n${listHits(own)}\n`
     + `${fix}\n`
-    + '             (it rewrites the WHOLE of each file, old hits too, and lists what needs a hand edit)\n'
+    + (fix.includes('clean_personal_info')
+      ? '             (it rewrites the WHOLE of each file, old hits too, and lists what needs a hand edit)\n' : '')
     + "   by hand   write 'the maintainer' for the name, and repo-relative or ~/ paths"
     + (hook === 'pre-push' ? '\n   trains    a branch with hits (a cloud session\'s, say) is cleaned BEFORE it joins a train' : '')
     + (refused ? `\n   ${override}` : ''));
