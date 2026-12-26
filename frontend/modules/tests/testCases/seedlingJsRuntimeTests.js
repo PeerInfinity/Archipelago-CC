@@ -3100,7 +3100,7 @@ export function assertSeedlingCharged(tc, label, r, seedlingRegions) {
         const { gameSeconds: waited } = r.atStart;
         const before = r.atStart.region === region && reports.every((e) => e.gameSeconds >= waited) ? waited : 0;
         const seconds = reports.length ? reports[reports.length - 1].gameSeconds - before : 0;
-        const whole = Math.floor(seconds);
+        const whole = Math.floor(seconds + 1e-9); // 4.1 - 0.1 is 3.999…, as in loopState._takeDueDrainSeconds
         const hi = r.drainBefore[region] * whole;
         const lo = r.drainAfter[region] * Math.max(0, whole - 2);
         tc.assertEqual(`[${label}] ${region}: the drain (${drain}) is the game's ${seconds.toFixed(2)} s after Start (${before.toFixed(2)} s before it, free) × its drain price `
@@ -3356,7 +3356,7 @@ const loopBotWalksGeneratedRoom = (runtime) => async (tc) => withRuntimeRestored
     tc.log(`[${runtime}] ${GEN_START}: ${JSON.stringify(charged[GEN_START])}; game seconds charged as time ${timeCharged}`);
     tc.assertEqual(`[${runtime}] Loops charged the start room's GAME seconds as time (${timeCharged} of `
         + `${charged[GEN_START].seconds.toFixed(2)}), and mana fell by that drain (${charged[GEN_START].drain})`, true,
-    timeCharged >= 1 && timeCharged <= Math.floor(charged[GEN_START].seconds)
+    timeCharged >= 1 && timeCharged <= Math.floor(charged[GEN_START].seconds + 1e-9)
         && charged[GEN_START].drain > 0);
     assertNoDeathNoHalt(tc, runtime, up.rt);
 });
