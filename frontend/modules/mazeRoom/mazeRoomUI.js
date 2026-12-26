@@ -3082,7 +3082,7 @@ export class MazeRoomUI {
         if (walker.isWaiting()) return undefined; // it plans again, from here, when Archipelago answers
         if (this._directExploreActive) return () => this._chainDirectExplore();
         // the Playback Bot hears a region change and plans anew; in the same region its leg is still the one it wants
-        return target && !regionChanged && walker.isExternallyControlled() ? () => walker.walkToTile({ ...target, by }) : undefined;
+        return target && !regionChanged && walker.isExternallyControlled() ? () => walker.walkAgain(target, by) : undefined;
     }
 
     /**

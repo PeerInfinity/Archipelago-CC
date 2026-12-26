@@ -613,10 +613,13 @@ export class MazeRoomVisualizer {
      * caller's "we're already there" check sees a null target), except
      * on an exit: that walk steps off and on again (`planOffAndOn`). Sets
      * _stuck when the tile is unreachable under the current inventory.
+     *
+     * `again()`: for a goal of more than one cell, the cell to go to when the walk is planned anew (null: the same cell).
      */
     walkToTile({ x, y, name = null, by = null, again = null } = {}) {
         this._externallyControlled = true;
         this._startedBy = by;
+        this._again = again;
         if (!this._world || !this._state) return;
         this._catchUp();
         this._endWaiting();
@@ -658,7 +661,7 @@ export class MazeRoomVisualizer {
                     checked: this._checkedLocations,
                     region: this._regionId,
                 });
-                this._takePlan({ x, y, name, by, again }, offAndOn, CANT_STEP_OFF);
+                this._takePlan({ x, y, name, by }, offAndOn, CANT_STEP_OFF);
                 return;
             }
             this._target = null;
@@ -667,15 +670,12 @@ export class MazeRoomVisualizer {
             this._notifyChange();
             return;
         }
-        this._takePlan({ x, y, name, by, again }, this._planTilePath({ x, y, kind: 'walkTo', name }),
+        this._takePlan({ x, y, name, by }, this._planTilePath({ x, y, kind: 'walkTo', name }),
             `walkToTile: no path from (${this._state.player_pos.x},${this._state.player_pos.y}) to (${x},${y}) under current inventory.`);
     }
 
-    /**
-     * Walk by `plan`; with none, wait for Archipelago's open answers, or be stuck, and say `why`. `again()`: the cell to go
-     * to once an answer is there, for a goal that is more than one cell (null: the same cell as before).
-     */
-    _takePlan({ x, y, name, by, again }, plan, why) {
+    /** Walk by `plan`; with none, wait for Archipelago's open answers, or be stuck, and say `why`. */
+    _takePlan({ x, y, name, by }, plan, why) {
         const target = { x, y, kind: 'walkTo', name };
         if (plan === null) {
             this._target = target;
@@ -683,7 +683,7 @@ export class MazeRoomVisualizer {
             this._planIdx = 0;
             if (this.hasOpenCheck()) {
                 const forget = () => { this._target = null; };
-                this.waitForAp({ resume: () => this.walkToTile({ x, y, name, by, again, ...again?.() }), ended: forget });
+                this.waitForAp({ resume: () => this.walkAgain({ x, y, name }, by), ended: forget });
                 return;
             }
             this._stuck = true;
@@ -887,10 +887,15 @@ export class MazeRoomVisualizer {
         return this._plan[this._planIdx];
     }
 
+    /** The same walk from here, to the cell its goal has now (`walkToTile`'s `again`). */
+    walkAgain({ x, y, name }, by) {
+        this.walkToTile({ x, y, name, by, again: this._again, ...this._again?.() });
+    }
+
     /** Plan to the same target from here. A controller's leg answers as `walkToTile` does; the walker's own picks another. */
     _planAgain() {
         if (this._externallyControlled) {
-            this.walkToTile({ ...this._target, by: this._startedBy });
+            this.walkAgain(this._target, this._startedBy);
             return;
         }
         this._plan = this._planTilePath(this._target) ?? [];

@@ -12,6 +12,7 @@ import { playthroughRules } from '../nesRom/sharedWorld.harness.testkit.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { obstacleWords } from './mazeObstacleEvents.js';
 import { stepPrice } from './mazeStepCharge.js';
+import { WAREHOUSE } from './tileArrival.fixture.js';
 
 afterEach(closeRigs);
 
@@ -111,10 +112,12 @@ describe.each(['js', 'nes'])('in the %s view', (view) => {
     }, 60000);
     // The late walk is the one made with the key held from the start. level_3 and level_5: the part is entered on an exit
     // cell, so the player goes on through it, and its first free cell is out of reach or there is none.
-    it.each([['level_15__r1c5', 'level_15__r1c9', 'Progressive Sword'], ['level_3__r0c4', 'level_3__r8c6', 'Progressive Sword'], ['level_5__r1c5', 'level_5__r1c1', 'Progressive Swim']]
-        .flatMap((way) => [[...way, 'the Bot', false], [...way, 'a Loops block', true]]))('%s -> %s, and its key %s comes late: %s waits for it, and goes', async (from, to, key, _who, inLoops) => {
+    // level_40: the part's entrance is out of reach too, so the walk must ask for its cell again when the answer comes.
+    it.each([['level_15__r1c5', 'level_15__r1c9', 'Progressive Sword'], ['level_3__r0c4', 'level_3__r8c6', 'Progressive Sword'], ['level_5__r1c5', 'level_5__r1c1', 'Progressive Swim'],
+        ['level_40__r36c35', 'level_40__r32c36', 'Fire', { 'Progressive Sword': 1 }]]
+        .flatMap(([from, to, key, others = {}]) => [[from, to, key, 'the Bot', false, others], [from, to, key, 'a Loops block', true, others]]))('%s -> %s, and its key %s comes late: %s waits for it, and goes', async (from, to, key, _who, inLoops, others) => {
         const go = async (late) => {
-            const R = await rigAt(view, { region: from, item: { name: null } }, { held: late ? {} : { [key]: 1 } });
+            const R = await rigAt(view, { region: from, item: { name: null } }, { held: late ? others : { ...others, [key]: 1 } });
             if (late) R.p._visualizer._openChecks.add('the check with the key'); // sent, and not answered yet
             if (inLoops) R.queue([[from, to]], 'bot');
             else { const c = R.p.getPlaybackController(); expect(c.walkTo({ kind: 'exit', name: `${from} -> ${to}` })).not.toBe(false); c.play(); }
@@ -127,7 +130,7 @@ describe.each(['js', 'nes'])('in the %s view', (view) => {
                 R.p._visualizer.settleCheck('the check with the key');
             }
             await R.run(15000);
-            const end = [R.log.filter((l) => l.startsWith('MOVE')), R.failed, R.p.currentRegionId, !!R.p._loopsDrivenAction];
+            const end = [R.log.filter((l) => l.startsWith('MOVE')), R.failed, R.p.currentRegionId, !!R.p._loopsDrivenAction, R.where()];
             R.close();
             return end;
         };
@@ -156,6 +159,36 @@ describe.each(['js', 'nes'])('in the %s view', (view) => {
 });
 
 describe('in either view', () => {
+    it.each(['js', 'nes'])('%s: a level that changes while the walk waits ends the wait: the answer asks for no cell in the new one', async (view) => {
+        const from = 'level_40__r36c35', R = await rigAt(view, { region: from, item: { name: null } }, { held: { 'Progressive Sword': 1 } });
+        const walker = R.p._visualizer, c = R.p.getPlaybackController();
+        walker._openChecks.add('the check with the key');
+        expect(c.walkTo({ kind: 'exit', name: `${from} -> level_40__r32c36` })).not.toBe(false);
+        expect([walker.isWaiting(), walker.getState().target?.kind]).toEqual([true, 'walkTo']);
+        walker.setWorld(WAREHOUSE.get('level_15__r1c5').world, 'level_15__r1c5');
+        const asked = vi.spyOn(R.p, '_nearestTileNotIn');
+        walker.settleCheck('the check with the key');
+        expect([walker.isWaiting(), walker.getState().target, asked.mock.calls.length]).toEqual([false, null, 0]);
+    }, 60000);
+    it.each([['before the walk is planned', true], ['while the walk waits', false]])('the ROM is on its way when the Bot is sent over a line, and the key comes %s: it goes', async (_when, early) => {
+        const from = 'level_40__r36c35', to = 'level_40__r32c36', R = await rigAt('nes', { region: from, item: { name: null } }, { held: { 'Progressive Sword': 1 } });
+        const walker = R.p._visualizer, c = R.p.getPlaybackController();
+        const key = async () => {
+            R.snap.inventory.Fire = 1;
+            R.p.constructor.moduleApis.eventBus.publish('stateManager:snapshotUpdated', { snapshot: structuredClone(R.snap) });
+            await R.run(500);
+            walker.settleCheck('the check with the key');
+        };
+        walker._openChecks.add('the check with the key');
+        const knows = vi.spyOn(walker._romWalk, 'knowsRoom').mockReturnValueOnce(false);
+        expect(c.walkTo({ kind: 'exit', name: `${from} -> ${to}` })).not.toBe(false);
+        expect([knows.mock.calls.length > 0, walker.getState().target?.kind, walker.isWaiting()]).toEqual([true, 'walkTo', false]);
+        if (early) await key();
+        c.play();
+        if (!early) { await R.run(3000); expect(walker.isWaiting()).toBe(true); await key(); }
+        await R.run(15000);
+        expect([R.log.filter((l) => l.startsWith('MOVE')), R.failed]).toEqual([[`MOVE ${from}>${to}`], []]);
+    }, 60000);
     it('every exit between two parts of a level leads the Bot where it leads a Loops block, two exits into one part too', async () => {
         const R = await rigAt('js', { region: 'level_16__r1c1', item: { name: null } });
         const side = rules.preset_sidecars['1'];
