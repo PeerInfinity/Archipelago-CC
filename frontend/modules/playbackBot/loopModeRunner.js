@@ -101,6 +101,8 @@ export class LoopModeRunner {
      * @param {() => Object|null} deps.getGameState        gameState's state (setPath, getMaxMana / maxMana)
      * @param {() => string|null} deps.getStartRegion      the loop start region
      * @param {() => {locationName: string, regionName: string}|null} deps.nextTarget
+     * @param {(target: Object) => Object|null} [deps.eventBefore]   the game-state event to break first on the way
+     * @param {() => Object|null} [deps.openingEvent]                with no target: the event to break to get one
      * @param {() => {wait?: string, note?: string}|null} [deps.whenNoTarget]  no target now: wait for one (`wait`), or
      *   end and add `note` to the finished line; null = every target is checked
      * @param {(region: string) => Array<{name: string, to: string}>} deps.exitsOf    ACCESSIBLE exits now
@@ -314,6 +316,8 @@ export class LoopModeRunner {
             canCheck: (region) => d.supportsQueueAction?.(region, 'locationCheck') !== false,
             startRegion,
             target: d.nextTarget(),
+            eventBefore: (target) => d.eventBefore?.(target) ?? null,
+            openingEvent: () => d.openingEvent?.() ?? null,
             exitsOf: d.exitsOf,
             isExitDiscovered,
             isLocationDiscovered,
@@ -579,6 +583,19 @@ export class LoopModeRunner {
             }
             this._retry(`waiting: the Bot block in ${data?.region ?? '?'} stopped — ${data?.reason ?? 'its walk failed'}`);
         }));
+        // ⛓ A GAME-STATE EVENT is checked by the game's own flag: no `user:locationCheck` completes the queue's entry, only
+        // the snapshot shows it. It may be there before the queue gets to the entry; the loop has done its work either way.
+        // Last, because it asks once now: a snapshot may have come since the plan was made.
+        if (plan.event) {
+            const onSnapshot = () => {
+                if (!this._active || !d.getSnapshot?.()?.checkedLocations?.includes(plan.event)) return;
+                this._freshLoopMana = null; // breaking it was play
+                loopState.stopProcessing?.();
+                ended();
+            };
+            this._unsubs.push(d.subscribe('stateManager:snapshotUpdated', onSnapshot));
+            onSnapshot();
+        }
         return undefined;
     }
 }

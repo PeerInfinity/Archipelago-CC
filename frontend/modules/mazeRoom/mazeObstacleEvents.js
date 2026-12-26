@@ -61,6 +61,29 @@ export function obstacleEventsOpened(world, before, after, isHeld = () => false)
     return [...names].filter((name) => !isHeld(name));
 }
 
+/**
+ * The cell to walk to for the event `name`: its obstacle's own (a struck one is struck on the way onto it), or its
+ * latching button's; null when this world holds neither. A PICK-UP's cell is its location's (`world.itemLocationNames`).
+ *
+ * @returns {{x: number, y: number}|null}
+ */
+export function cellOfObstacleEvent(world, name) {
+    const at = (key) => { const [x, y] = key.split(',').map(Number); return { x, y }; };
+    for (const [key, id] of world?.obstacles ?? []) {
+        const entry = world.obstacleLib?.[id];
+        if (entry?.opened_by && !entry.struck_by) continue; // something elsewhere opens it: walking to it opens nothing
+        if (entry?.event === name || entry?.events?.some((ev) => !ev.local && ev.name === name)) return at(key);
+    }
+    const button = world ? latchCells(world).find((cell) => cell.entry.latch.event === name) : null;
+    return button ? at(button.key) : null;
+}
+
+/** What the messages call the obstacle of the event location `location` (static data's entry): `rope@32,16`; else its name. */
+export function obstacleWords(name, location = null) {
+    const o = location?.obstacle;
+    return o?.class ? `${o.class}@${o.x},${o.y}` : name;
+}
+
 /** True when a state-manager snapshot already has the event (checked, or its item held). */
 export function snapshotHoldsEvent(snapshot, name) {
     const checked = snapshot?.checkedLocations;

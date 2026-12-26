@@ -12,12 +12,12 @@ import { _testOnly_resetModuleState } from './index.js';
 import {
     INPUT_E, USE_PREFIX, createState, deserializeMazeWorld, detectStepEvents, isExit, latchCells, mazeVisitedKey, sharedWorldOwnerAt, sidedOpeners, step, worldInputs,
 } from './mazeRoomEngine.js';
-import { inputsToEntries } from './mazeAutopather.js';
+import { findPath, inputsToEntries, plansByStates, stateWalkPlanner, stepsToInputs } from './mazeAutopather.js';
 import { createLabStrikeTool } from './mazeLabStrikeTools.js';
 import { room } from './mazeDerivationStatus.fixture.js';
 import { applyEditOp } from './mazeRoomEditor.js';
 import { projectActions } from './mazeQueueExecutor.js';
-import { createObstacleEventCollector, obstacleEventsOpened, snapshotHoldsEvent } from './mazeObstacleEvents.js';
+import { cellOfObstacleEvent, createObstacleEventCollector, obstacleEventsOpened, snapshotHoldsEvent } from './mazeObstacleEvents.js';
 import { makeRomConsole } from './romConsole.testkit.js';
 import { RULES, WAREHOUSE } from './tileArrival.fixture.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
@@ -177,6 +177,35 @@ describe('every event of the Seedling playthrough maze', () => {
             }
         });
     }
+});
+
+describe('a Loops block asks for an event: the walk goes to the obstacle and opens it', () => {
+    for (const ev of EVENTS) {
+        it(ev.name, () => {
+            const { world, group } = PLACES.get(ev.name);
+            const inventory = inventoryWithout([ev.name]);
+            const target = panelAt(world, ev.region, { x: 0, y: 0 }, inventory)._resolveLoopsActionTarget({ type: 'locationCheck', locationName: ev.name, sourceRegion: ev.region });
+            expect(target).toMatchObject({ name: ev.name });
+            const cell = `${target.x},${target.y}`;
+            if (group === 'pickup') { expect(world.itemLocationNames.get(cell)).toBe(ev.name); return; }
+            expect(cellOfObstacleEvent(world, ev.name)).toEqual({ x: target.x, y: target.y });
+            const opening = planOpening(ev, inventory);
+            if (`${opening.start.x},${opening.start.y}` === cell) return; // the part of the room is the button's cell: coming in is the press
+            const first = createState(world);
+            first.player_pos = { ...opening.start };
+            const at = { inventory, obstacleLib: world.obstacleLib, excludeOtherExits: true }, goal = { kind: 'tile', x: target.x, y: target.y };
+            const inputs = plansByStates(world) ? stateWalkPlanner(world, first, at)(goal)?.inputs : stepsToInputs(findPath(world, first.player_pos, goal, at)?.steps ?? []);
+            const panel = panelAt(world, ev.region, opening.start, inventory);
+            log = [];
+            DRIVES.visualizer(panel, inputs);
+            expect(checksOf(ev.name)).toEqual([['check', ev.name, true, true]]);
+        });
+    }
+    it('no event of this room: no target', () => {
+        const [a, b] = [EVENTS[0], EVENTS.find((e) => PLACES.get(e.name).world !== PLACES.get(EVENTS[0].name).world)];
+        expect(cellOfObstacleEvent(PLACES.get(a.name).world, b.name)).toBeNull();
+        expect(cellOfObstacleEvent(null, a.name)).toBeNull();
+    });
 });
 
 describe('⛓ an event credit (rules-near-side-fixes): its event, opened from the credit\'s own region', () => {

@@ -215,6 +215,7 @@ import './modules/tests/testCases/mazeQueueSkipTests.js';
 import './modules/tests/testCases/mazeSavedQueuesTests.js';
 import './modules/tests/testCases/mazeStepPriceTests.js';
 import './modules/tests/testCases/seedlingMazeManaTests.js';
+import './modules/tests/testCases/botLoopEventTests.js';
 import './modules/tests/testCases/mazeBotMovedByPanelTests.js';
 import './modules/tests/testCases/mazeCrossGateTests.js';
 import './modules/tests/testCases/mazeQueueExploreTests.js';
