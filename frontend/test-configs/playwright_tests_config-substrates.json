@@ -4292,6 +4292,12 @@
             "_comment": "SOUND EFFECTS. runtime = js + seedling_generated_room (session overrides): the test-mode bypass boots with no Start; Sound/Volume rows applied live; seedlingJsStart = click makes the panel ask for Start and the page wait until pressed. Settings restored. seedling-js batch."
         },
         {
+            "id": "seedling-js-line-while-game-waits",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "The Loops panel's line about a game that waits behind another tab: the JS page waits for Start, Loops is in front, a Bot block's turn. seedling-js batch."
+        },
+        {
             "id": "seedling-js-runtime-touch-controls",
             "enabled": true,
             "category": "Seedling JS runtime",

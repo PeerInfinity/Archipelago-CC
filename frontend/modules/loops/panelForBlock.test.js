@@ -319,6 +319,25 @@ describe('a game that has not begun, its tab behind another', () => {
     expect(line()).toBe(CLOSED);
   });
 
+  it('Playback, paused: no line while it is paused', async () => {
+    await start('playback');
+    await seconds(16);
+    ls.isPaused = true;
+    await seconds(1);
+    expect(line()).toBe(null);
+  });
+
+  it('another line that came meanwhile stays when the wait is over', async () => {
+    await start('bot');
+    await seconds(16);
+    bus.publish('loops:botStopped', { region: 'A', label: 'x' });
+    const other = line();
+    expect(other).toMatch(/^The queue stopped/);
+    behind = false;
+    await seconds(1);
+    expect(line()).toBe(other);
+  });
+
   it('a Loops panel opened later says it too', async () => {
     await start('bot');
     await seconds(16);
