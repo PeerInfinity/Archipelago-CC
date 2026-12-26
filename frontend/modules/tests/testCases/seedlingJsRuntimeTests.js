@@ -3019,6 +3019,10 @@ export async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, s
         gs.refillMana();
         const manaBefore = gs.getCurrentMana();
         const completed = tc.waitForEvent('loopState:queueCompleted', maxMs).catch(() => null);
+        // The game's clock at Start: the time before it is free (⚖ the maintainer 2026-12-26).
+        const clock = getSeedlingPlayClock();
+        const now = clock?.sampleNow() ?? clock?.stats.last ?? null;
+        const atStart = { region: now?.region ?? null, gameSeconds: now?.stats?.gameSeconds ?? 0 };
         loopStateSingleton.startProcessing();
         const parked = await tc.pollForCondition(() => seedlingRegions.includes(loopStateSingleton.botSolverRegion?.()),
             `[${label}] a Bot block parked on a Seedling region (walkTo handed over)`, 15000, 20);
@@ -3039,7 +3043,7 @@ export async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, s
             processing: loopStateSingleton.isProcessing, parkedAfter: loopStateSingleton.botSolverRegion?.() ?? null,
             offQueue: loopStateSingleton._offQueue !== null, walkFailed,
             spent: manaBefore - gs.getCurrentMana(), manaBefore, manaTrace, spends, regions, goals,
-            wallSeconds: (performance.now() - t0) / 1000, log, drainBefore, drainAfter: drainPrice(),
+            wallSeconds: (performance.now() - t0) / 1000, log, atStart, drainBefore, drainAfter: drainPrice(),
             // What each queued Seedling action costs at its loop price (the expected charges, in queue order).
             priced: queued.map((q) => ({ region: q.split(':')[1].split('>')[0], mana: prices.get(q) ?? null })),
         };
@@ -3076,7 +3080,7 @@ function isSubsequence(sub, seq) {
 /**
  * ⛓ MANA — every queued Seedling action is charged once at its own price, in order; ⛓ PLAY CLOCK — the rest of the
  * region's spend is the time drain, which the game's own reported seconds bound: at most the drain price of the
- * whole seconds of each visit, at least that less two (a report and a drain tick each land once a second, so up to
+ * whole seconds of each visit after Start, at least that less two (a report and a drain tick each land once a second, so up to
  * two of a visit's last seconds are unsettled when its region changes). Returns `{region: {drain, seconds}}`.
  */
 export function assertSeedlingCharged(tc, label, r, seedlingRegions) {
@@ -3090,13 +3094,16 @@ export function assertSeedlingCharged(tc, label, r, seedlingRegions) {
         const spent = seedlingSpends.filter((sp) => sp.region === region).reduce((a, sp) => a + sp.mana, 0);
         const priced = r.priced.filter((p) => p.region === region).reduce((a, p) => a + p.mana, 0);
         const drain = Math.round((spent - priced) * 1000) / 1000;
-        // The visit's seconds: the last gameSeconds the game reported for the region (one visit per region here).
+        // The visit's seconds: the last gameSeconds the game reported for the region (one visit per region here), from Start
+        // on where the visit was under way by then (a count that went back since is a new one, all of it after Start).
         const reports = r.log.filter((e) => e.kind === 'clock' && e.region === region);
-        const seconds = reports.length ? reports[reports.length - 1].gameSeconds : 0;
+        const { gameSeconds: waited } = r.atStart;
+        const before = r.atStart.region === region && reports.every((e) => e.gameSeconds >= waited) ? waited : 0;
+        const seconds = reports.length ? reports[reports.length - 1].gameSeconds - before : 0;
         const whole = Math.floor(seconds);
         const hi = r.drainBefore[region] * whole;
         const lo = r.drainAfter[region] * Math.max(0, whole - 2);
-        tc.assertEqual(`[${label}] ${region}: the drain (${drain}) is the game's ${seconds.toFixed(2)} s × its drain price `
+        tc.assertEqual(`[${label}] ${region}: the drain (${drain}) is the game's ${seconds.toFixed(2)} s after Start (${before.toFixed(2)} s before it, free) × its drain price `
             + `(${r.drainBefore[region]}→${r.drainAfter[region]}/s): within [${lo}, ${hi}] — never the ${r.wallSeconds.toFixed(1)} wall seconds`,
             true, drain >= lo - 1e-6 && drain <= hi + 1e-6);
         out[region] = { drain, seconds };
