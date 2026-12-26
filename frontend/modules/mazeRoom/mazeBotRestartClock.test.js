@@ -10,7 +10,7 @@ import eventBus from '../../app/core/eventBus.js';
 import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import { PlaybackBotUI } from '../playbackBot/playbackBotUI.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
-import { everyone, regions, rules } from './mazeBotReset.testkit.js';
+import { everyone, regions, rules } from './playthroughMaze.testkit.js';
 
 const START = regions.Menu.exits[0].connected_region, STUCK = 'level_0__r2c13', GOAL = 'Level 086 - Chest', GOAL_ROOM = 'level_86';
 const world = { ...rules, exporter: { 1: { return_to_menu: true } }, start_regions: { 1: ['Menu'] } };

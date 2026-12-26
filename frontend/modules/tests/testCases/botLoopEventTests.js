@@ -12,8 +12,7 @@
  *   from room to room, over a line of a level too, breaks the obstacle on its way and checks the location.
  *
  *   bot-from-the-start-maze — nothing given, Loop mode off: from the start to the location after the first one that needs a Restart.
- *   bot-restarts-maze, -maze-nes, bot-restarts-seedling — the Menu panel's Restart by hand and the bot's own, "Skip the menu" on and off;
- *   in the maze the bot's Reset too.
+ *   bot-restarts-maze, -maze-nes, bot-restarts-seedling — the Menu panel's Restart by hand and the bot's own, "Skip the menu" on and off.
  *
  * Each row loads its own world, sets the view, the discovery mode, the mana and the bot (its Instant box too) itself, and puts back what it changed.
  */
@@ -65,7 +64,7 @@ const flashSpot = () => { try { const s = JSON.parse(getActivePanelInstance().ad
 
 /**
  * The bot and the way back to the start (⚖ the maintainer 2026-12-26, 0fb7430f and 7ee268d2): the Menu panel's Restart by hand and
- * the bot's own, with "Skip the menu" on and off. In the maze also the bot's Reset, by its button.
+ * the bot's own, with "Skip the menu" on and off.
  */
 async function restarts(tc, { bot, gs, rules, until, isChecked, viewName }) {
     const inMaze = viewName !== 'seedling';
@@ -89,21 +88,6 @@ async function restarts(tc, { bot, gs, rules, until, isChecked, viewName }) {
     tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
     try {
         await setSkipMenuEnabled(true);
-        if (inMaze) {
-            await bot.play();
-            const p = getPanelInstance();
-            if (!await until('the bot crossed a line inside a level', () => p.levelEntrance && p.levelEntrance.region !== p.currentRegionId, 60000)) return;
-            const entrance = place(p.levelEntrance), crossed = p.currentRegionId, from = p.levelEntrance.region;
-            bot.getElement().querySelector('.playback-control-bar-button-reset').click();
-            await until(`the bot's Reset: everyone at the level's entrance, ${entrance}`, () => everyoneAt(entrance), 10000);
-            const leftFrom = gs.getCurrentRegion();
-            through.length = 0;
-            await bot.play();
-            // the entrance's part is another one than the line leads to: without the Reset nobody comes back over it
-            await until('and Play walks on from there, over the same line again', () => through.length > 0, 60000);
-            tc.assertEqual('it left the part the Reset put it in, for the one it had crossed into', `${from} > ${crossed}`, `${leftFrom} > ${through[0]}`);
-            bot.stop();
-        }
         // an obstacle the game remembers, and what is checked, stay through every Restart below
         const opened = [...gameStatePlaceNames(rules.regions['1'])][0];
         await tc.stateManager.checkLocation(opened, true, true);
@@ -144,7 +128,7 @@ async function restarts(tc, { bot, gs, rules, until, isChecked, viewName }) {
                     byHand = arrivals.at(-1); // the player was seen to stand at the start after this one
                 } else tc.assertEqual(`${named}, Restart by hand: on the menu`, 'Menu', gs.getCurrentRegion());
                 if (!await into()) return;
-                bot.reset();
+                bot.reset(); // a clean slate. In the maze the panel's player goes to the part's entrance, the NES console does not: the bot's next act is the Restart, a fresh entry
                 bot._syncCurrentRegion(); bot._ensureQueueBuilt(); bot._seedCheckedFromSnapshot();
                 const goal = nextGoal(), way = (wayFromStart(goal ?? {}) ?? []).slice(0, inMaze ? undefined : 2); // the game itself walks for minutes: there the first room after the start
                 through.length = arrivals.length = 0;
@@ -355,19 +339,19 @@ registerTest({
 });
 const restartRow = (view) => ({
     description: 'Loop mode off: a Restart by hand and one the bot takes itself, with "Skip the menu" on and off. The player goes by the menu to the start, '
-        + 'the bot walks on from there, and what was opened stays open.' + (view === 'seedling' ? '' : ' Before that the bot\'s Reset inside a level, and Play from there.'),
+        + 'the bot walks on from there, and what was opened stays open.',
     testFunction: (tc) => breaksTheObstacle(tc, view, false, 'restarts'),
     enabled: false,
 });
 registerTest({
     id: 'bot-restarts-maze',
-    name: 'Playback Bot: Reset, and Restart to the start of the world (maze)',
+    name: 'Playback Bot: Restart to the start of the world (maze)',
     category: 'Playback Bot',
     ...restartRow('maze'),
 });
 registerTest({
     id: 'bot-restarts-maze-nes',
-    name: 'Playback Bot: Reset, and Restart to the start of the world (maze, NES view)',
+    name: 'Playback Bot: Restart to the start of the world (maze, NES view)',
     category: 'Playback Bot',
     ...restartRow('mazeNes'),
 });

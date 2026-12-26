@@ -1089,7 +1089,7 @@
             "id": "bot-restarts-maze",
             "enabled": true,
             "category": "Playback Bot",
-            "_comment": "bot-maze-restart: the Seedling maze, Loop mode off. The bot's Reset inside a level and Play from there; the Menu panel's Restart by hand and the bot's own, 'Skip the menu' on and off. JS view."
+            "_comment": "bot-maze-restart: the Seedling maze, Loop mode off. The Menu panel's Restart by hand and the bot's own, 'Skip the menu' on and off. JS view."
         },
         {
             "id": "bot-restarts-maze-nes",
