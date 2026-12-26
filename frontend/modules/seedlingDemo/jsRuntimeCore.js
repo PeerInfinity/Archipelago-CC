@@ -149,6 +149,8 @@ import { buildLevelWorld, ENTITY_CLASSES, entityRect, STAIRS_TAGS, tagOf } from 
 import { chestStanceBand } from './chest.js';
 import { HITBOX } from './playerPhysicsV1.js';
 import { playerBoxAt } from './playerPhysicsV2.js';
+import { outOfBandFlagFor } from './breakableRocks.js';
+import { outOfBandFlagForWriter } from './outOfBandLedger.js';
 import { BUILD_SPAWN, heldKeysAt, INVENTORY_ITEM_IDS, ITEM_PROPERTIES, parseTape, SAVE_SLOTS } from './tapeFormat.js';
 import { stagingFromTape } from './tapeRunner.js';
 import { createRuntimeWalker, goalTiles, WALK_STATES } from './jsRuntimeWalker.js';
@@ -279,6 +281,44 @@ export function exitTypeAt(record, x, y) {
 }
 
 /**
+ * ⛓ fidelity TREEPAGE — **THE FLAGS THE MODEL BOOKS BEFORE THE GAME WRITES THEM, AND MAY TAKE BACK.** One row per kind:
+ * `key`, the `CONTACT_FIDELITY` key under which the model takes the flag back when the room is left first; `rows(run)`,
+ * its `{level, tag, goneAt}`. Both enter `earnedClears` at the hit and the game writes them at the end: a rock in
+ * `endAnim` (`fixtures/rockleave-witness/`), a tree in `removed()` (`fixtures/burnleave-witness/`). This page reports,
+ * carries and saves such a flag once it is written (rocks: ⚖ the maintainer 2026-12-26). With its key OFF the model never
+ * takes the flag back, and the page has it at the hit.
+ */
+const EARLY_BOOKED_CLEARS = Object.freeze([
+    { key: 'rockLeftMidBreak', rows: (run) => (run.rocksBroken ?? []).map((r) => ({ goneAt: r.goneAt, ...(r.tag < 0
+        ? outOfBandFlagForWriter({ as3: 'BreakableRock', level: r.level, tag: r.tag }) : outOfBandFlagFor(r.level, r.tag)) })) },
+    { key: 'treeLeftMidBurn', rows: (run) => (run.ledger('treeBurns') ?? []).map((b) => ({ ...b.flag, goneAt: b.goneAt })) },
+]);
+
+/** The booked flags, `"level:tag"`: `waiting` for the game's write, or `written`. Two bodies can share a flag: the first one gone writes it. */
+function bookedClears(run) {
+    const waiting = new Set();
+    const written = new Set();
+    for (const kind of EARLY_BOOKED_CLEARS) {
+        if (!CONTACT_FIDELITY[kind.key]) continue;
+        for (const r of kind.rows(run)) (run.ticksCompleted > r.goneAt ? written : waiting).add(`${r.level}:${r.tag}`);
+    }
+    for (const k of written) waiting.delete(k);
+    return { waiting, written };
+}
+
+/** The booked flags the game has not written yet, `"level:tag"`. */
+export function unwrittenClears(run) {
+    return bookedClears(run).waiting;
+}
+
+/** `earnedClears` without the flags the game has not written yet: what this page may report, carry or save. */
+function writtenEarnedClears(run) {
+    const earned = run.earnedClears ?? [];
+    const waiting = unwrittenClears(run);
+    return waiting.size === 0 ? earned : earned.filter((c) => !waiting.has(`${c.level}:${c.tag}`));
+}
+
+/**
  * ⛓ J3 — every persistence slot the run has CLEARED, across the four ledgers
  * that hold one (`director.jsLiveEnvelope`'s fold, minus window 1's boot
  * block, which a page run does not have).
@@ -293,7 +333,7 @@ export function liveClears(run) {
         seen.add(k);
         out.push({ level, tag });
     };
-    for (const c of run.ledger('earnedClears') ?? []) add(c.level, c.tag);
+    for (const c of writtenEarnedClears(run)) add(c.level, c.tag);
     for (const c of run.ledger('bankedClears') ?? []) add(c.level, c.tag);
     for (const c of run.ledger('appliedTimedClears') ?? []) add(c.level, c.tag);
     for (const w of run.ledger('spinnerWrites') ?? []) if (w.outOfBand) add(w.flag?.level, w.flag?.tag);
@@ -455,7 +495,7 @@ export function stagingDigest(staging) {
 
 /** The run's clears a boot carries (`bankClears`'s ledgers; tag ≥ 0). */
 export function runBankableClears(run) {
-    return [...(run.earnedClears ?? []), ...(run.ledger?.('bankedClears') ?? []),
+    return [...writtenEarnedClears(run), ...(run.ledger?.('bankedClears') ?? []),
         ...(run.ledger?.('appliedTimedClears') ?? []), ...(run.scratchClears ?? [])]
         .filter((c) => Number.isInteger(c.tag) && c.tag >= 0).map((c) => ({ level: c.level, tag: c.tag }));
 }
@@ -856,6 +896,9 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
             throw new Error(`jsRuntimeCore: the ${mounted ? 'mounted set' : 'vanilla map'} has no level ${level} `
                 + `(it has ${src.records.size} rooms)`);
         }
+        // ⛓ fidelity TREEPAGE — a tick that ends in a death reports nothing itself: a flag held back until that very tick
+        // is reported before its run is replaced, or it would be carried and never heard.
+        if (session) reportClears(session.run, bookedClears(session.run).written);
         bankClears();
         foldGainedItems();
         foldGainedKeys();
@@ -1330,7 +1373,10 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
      */
     function botJsLatch() {
         if (!session) return 'null';
-        return JSON.stringify(jsLiveEnvelope(session.run, tape.chainBoot?.persistence ?? [], tape.chainBoot?.pins ?? []));
+        const latch = jsLiveEnvelope(session.run, tape.chainBoot?.persistence ?? [], tape.chainBoot?.pins ?? []);
+        const waiting = unwrittenClears(session.run);
+        if (waiting.size > 0) latch.cleared = latch.cleared.filter((c) => !waiting.has(`${c.level}:${c.tag}`));
+        return JSON.stringify(latch);
     }
 
     /** `botDrain` — `Bot.as:2870-2886`: the buffer since the last drain, `t` from its base; then cleared, base kept. */
@@ -1344,12 +1390,12 @@ export function createJsRuntime({ onStateChanged = null, log = () => {}, solveSe
     /**
      * ⛓ J3 — one `pendingCheck` per persistence slot the run newly cleared,
      * each FLUSHED as its own report: two clears in one tick would otherwise
-     * collapse into one changed value and the first would be lost.
+     * collapse into one changed value and the first would be lost. `only`: just these flags.
      */
-    function reportClears(run) {
+    function reportClears(run, only = null) {
         for (const c of liveClears(run)) {
             const k = `${c.level}:${c.tag}`;
-            if (reportedClears.has(k)) continue;
+            if (reportedClears.has(k) || (only && !only.has(k))) continue;
             reportedClears.add(k);
             pendingCheck = `${++pendingCheckSeq}|${c.level}|${c.tag}|0`;
             note({ type: 'check', level: c.level, tag: c.tag, clear: true,
