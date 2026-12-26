@@ -25,6 +25,7 @@ import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
 import { setSkipMenuEnabled } from '../../menuPanel/index.js';
 import { getActivePanelInstance } from '../../flashPanel/index.js';
+import { BUILD_SPAWN } from '../../seedlingDemo/seedlingBootSpawn.js';
 import { getActivePanel } from '../../playbackBot/index.js';
 import { planNextLoop } from '../../playbackBot/loopDriver.js';
 import { gameStatePlaceNames } from '../../procgenCore/eventRoute.js';
@@ -57,6 +58,8 @@ const mazePlaces = () => {
     const p = getPanelInstance(), w = p._visualizer;
     return [{ region: p.currentRegionId, ...p.state.player_pos }, { region: w.regionId, ...w._state.player_pos }, ...(p._nesView ? [p._nesView.session.place()] : [])].map(place);
 };
+/** The start of a new Seedling game, as `flashSpot` says it: the game counts the middle of the player's tile. */
+const flashStart = `${BUILD_SPAWN.level} ${BUILD_SPAWN.x + 8},${BUILD_SPAWN.y + 8}`;
 /** Where the Seedling game has the player; '' before its first room (level -1). */
 const flashSpot = () => { try { const s = JSON.parse(getActivePanelInstance().adapter._getFlash().botStatus()); return s.level < 0 ? '' : `${s.level} ${Math.round(s.x)},${Math.round(s.y)}`; } catch { return ''; } };
 
@@ -181,9 +184,7 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     };
     let bot = null, was = null;
     try {
-        const stale = V.before(); // before the setting: that puts up a new game, and the same world loaded again keeps it
-        if (viewName === 'seedling' && await ctx.getSetting(RUNTIME_KEY, 'auto') === 'js') await ctx.setSetting(RUNTIME_KEY, 'auto'); // on it already: the setting alone would put up none
-        await ctx.setSetting(...V.setting);
+        if (viewName !== 'seedling') await ctx.setSetting(...V.setting);
         if (viewName === 'seedling') await ctx.setSetting('moduleSettings.flashPanel.seedlingSolverWalk', true);
         if (!await loopMode(false)) return tc.getOverallResult();
         // Loops ends its rules cycle late: until its last step, `resetForNewRules`, its auto-exit can still turn Loop mode off.
@@ -200,8 +201,17 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
             tc.eventBus.unsubscribe('loopState:loopReset', onReset, 'tests');
         }
         await tc.stateManager.pingWorker('after-rules-load', 5000);
+        // Seedling: the runtime AFTER the world, so that a new game comes up on it. The other way round this row met a fault of the app: the
+        // same world loaded again into a game that is up puts the player at the start room's first exit, not at the start (`_loadSubRegions`
+        // drops the partition the start is read from and fetches it anew). `stale` right before the setting: the world may put up a game too.
+        const stale = V.before();
+        if (viewName === 'seedling') {
+            if (await ctx.getSetting(RUNTIME_KEY, 'auto') === 'js') await ctx.setSetting(RUNTIME_KEY, 'auto'); // on it already: setting it would do nothing
+            await ctx.setSetting(...V.setting);
+        }
         tc.eventBus.publish('ui:activatePanel', { panelId: V.panelId });
         if (!await until('the view is up', () => V.up(gs.getCurrentRegion(), stale), 60000)) return tc.getOverallResult();
+        if (viewName === 'seedling' && !await until('the game came up with the player at its start', () => flashSpot() === flashStart, 20000)) return tc.getOverallResult();
         if (inLoops && (!await loopMode(true) || !await until('the costs are there', () => loops('getCostDataManager')?.isLoaded?.() === true, 30000))) return tc.getOverallResult();
         await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
 
