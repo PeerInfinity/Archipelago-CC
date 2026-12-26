@@ -25,7 +25,7 @@ import { WorldRefusal } from './worldRefusal.js';
 
 /**
  * @returns {{ game, player, sidecars: {room: sidecar}, rooms: Map<carrier, world>, carrier: Map<region, carrier>,
- *   regionOrder: string[], regions, items, itempoolCounts, completion }}
+ *   regionOrder: string[], outside: Map<region, sidecar>, regions, items, itempoolCounts, completion }}
  */
 export function readMazeRules(document, player = '1') {
     const p = String(player);
@@ -36,7 +36,9 @@ export function readMazeRules(document, player = '1') {
     const carrier = new Map();
     const byKey = new Map(); // shared_world key → carrier name
     const members = [];
+    const outside = new Map(); // region → its sidecar, a room of another kind: the app plays it in its own panel
     for (const [name, sidecar] of Object.entries(sidecars)) {
+        if (sidecar?.substrate !== 'maze') { outside.set(name, sidecar); continue; }
         if (sidecar?.playable_payload === undefined && typeof sidecar?.shared_world === 'string') { members.push([name, sidecar.shared_world]); continue; }
         const world = readRoomWithPlaces(sidecar.playable_payload, name);
         rooms.set(name, world);
@@ -65,7 +67,8 @@ export function readMazeRules(document, player = '1') {
         sidecars,
         rooms,
         carrier,
-        regionOrder: Object.keys(sidecars),
+        regionOrder: Object.keys(sidecars).filter((n) => !outside.has(n)),
+        outside,
         regions: rules.regions?.[p] ?? {},
         items: ownItems(rules, p),
         itempoolCounts: rules.itempool_counts?.[p] ?? {},

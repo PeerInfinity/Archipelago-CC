@@ -26,7 +26,7 @@
  * the game name and the packed world (⚖ 8aa75dd8), so two different worlds get two names.
  */
 import { buildRomImage, checkEngineLayout } from '../nesRom/romImage.js';
-import { checkWorldFeatures } from '../nesRom/features.js';
+import { checkWorldFeatures, mazeRoomsOf } from '../nesRom/features.js';
 import { WorldRefusal } from '../nesRom/worldRefusal.js';
 import { sha256, toHex } from '../nesRom/hash.js';
 import { browserNesArtIo, loadNesArtSources } from './nesMazeArt.js';
@@ -92,7 +92,7 @@ export function checkNesBuildable(rules, player, layout) {
         throw new NesRomRefusal(`this world has no maze rooms for player ${p}: only a maze world can be an NES ROM`);
     }
     try {
-        return checkWorldFeatures(sidecars, layout.features, `${layout.engine} ${layout.engine_version}`);
+        return checkWorldFeatures(mazeRoomsOf(sidecars), layout.features, `${layout.engine} ${layout.engine_version}`);
     } catch (e) {
         if (e instanceof WorldRefusal) throw new NesRomRefusal(e.message, { cause: e });
         if (!Array.isArray(e.missing)) throw e;
@@ -119,7 +119,7 @@ export async function buildNesRom({ rules, player = '1', release, artIo = null }
     const art = await loadNesArtSources(rules, p, artIo ?? browserNesArtIo());
     let built;
     try {
-        built = buildRomImage({ engine: release.engine, layout: release.layout, rules, art, player: p });
+        built = buildRomImage({ engine: release.engine, layout: release.layout, rules, art, player: p, packOpts: { mixedWorlds: true } });
     } catch (e) {
         throw e instanceof WorldRefusal ? new NesRomRefusal(e.message, { cause: e }) : e;
     }

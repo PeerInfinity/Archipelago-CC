@@ -81,6 +81,8 @@ export function createNesMazeDrive(s, { built, layout }) {
         return at('menu_open') ? 'menu' : '';
     };
     const settled = () => ['', 'menu'].includes(d.notReady());
+    /** A way out of the ROM's rooms (a mixed world) ends a press parked: there is no room to wait for. */
+    const parked = () => s.away() && s.romState() === ROM_STATE.PARKED;
     d.turns = () => at16('inputs');
     /** The room can be read now, and no press is under way. */
     d.canRead = () => !flight && settled();
@@ -148,7 +150,7 @@ export function createNesMazeDrive(s, { built, layout }) {
         for (let i = 1; i < READ_FRAMES && !read(); i++) yield [];
         if (!read()) return 'lost';
         yield []; // let go for one frame: the ROM takes a button for pressed only when it was up before
-        for (let i = 0; i < READY_FRAMES && d.notReady(); i++) yield [];
+        for (let i = 0; i < READY_FRAMES && d.notReady() && !parked(); i++) yield [];
         if (read() > 1) return 'void';
         return at16('refusals') !== refusals ? 'refused' : 'taken';
     }
@@ -200,8 +202,8 @@ export function createNesMazeDrive(s, { built, layout }) {
     };
 
     d.run = () => {
-        for (let i = 0; i < 2 * READY_FRAMES && (flight || !settled()); i++) s.frame();
-        return !flight && settled();
+        for (let i = 0; i < 2 * READY_FRAMES && (flight || !(settled() || parked())); i++) s.frame();
+        return !flight && (settled() || parked());
     };
     /** A walk starts: `hand` is what the player holds. The ROM has had it. */
     d.begin = (hand) => { lastPad = [...hand]; startHeard = hand.includes('START'); };

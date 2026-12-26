@@ -11,6 +11,7 @@ import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import { playthroughRules } from '../nesRom/sharedWorld.harness.testkit.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { obstacleWords } from './mazeObstacleEvents.js';
+import { stepPrice } from './mazeStepCharge.js';
 
 afterEach(closeRigs);
 
@@ -58,6 +59,16 @@ describe.each(['js', 'nes'])('in the %s view', (view) => {
             expect([heard(R, place.name), R.failed, !!R.p._loopsDrivenAction]).toEqual([[`LOST ${place.name}`], ['rope@32,16 did not open'], false]);
         }, 60000);
     });
+    it.each(KINDS)('%s, a Loops block walks there: every step is paid once, as an ordinary one', async (_kind, place) => {
+        const R = await rigAt(view, place);
+        const at = { world: R.p.world, region: place.region }, before = stepPrice(at), asCheck = stepPrice({ ...at, check: place.name });
+        await HOW['a Loops block asks for it'](R, place.name, place.region);
+        const pays = R.log.filter((l) => l.startsWith('PAY')).map((l) => Number(l.split(' ')[1]));
+        expect([pays.length, pays[0]]).toEqual([R.p._visualizer.getState().turn, before]);
+        expect(pays.every((p, i) => p <= (pays[i - 1] ?? before))).toBe(true); // it falls with the XP, and never rises
+        expect(pays.at(-1)).toBeGreaterThanOrEqual(stepPrice(at));
+        expect(asCheck).not.toBe(before); // a check's own price would be seen
+    }, 60000);
     it('a Loops block for an obstacle that is open already: it is done, without a word', async () => {
         const place = named('L16 flag 0:'), R = await rigAt(view, place, { held: { ...all(place.item.name), [place.item.name]: 1 } });
         await HOW['a Loops block asks for it'](R, place.name, place.region);

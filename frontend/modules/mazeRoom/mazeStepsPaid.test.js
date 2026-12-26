@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import discoveryStateSingleton from '../discovery/singleton.js';
 import * as gameStateModule from '../gameState/index.js';
 import { getGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
 import { CostDataManager } from '../loops/costDataManager.js';
@@ -298,6 +299,80 @@ describe('Explore', () => {
     });
 });
 
+/** ⚖ the maintainer 2026-12-25, c5da3003: "Every step counts, in both views, and only in the room where you made it." */
+describe('what a step uncovers, in the JS view', () => {
+    const cells = (...list) => list.sort(), around = (x, y) => [[x, y], [x, y - 1], [x, y + 1], [x - 1, y], [x + 1, y]]
+        .filter(([a, b]) => a >= 0 && a < 9 && b >= 0 && b < 5).map((c) => c.join());
+    const seen = (region) => [...(p.seenTilesByRegion.get(region) ?? [])].sort();
+    const row = (from, to) => cells(...new Set(Array.from({ length: to - from + 1 }, (_, i) => around(from + i, 2)).flat()));
+    // B's own exit lies where M's does, and a check beside it
+    const change = (all) => { withCheck(all.B, '7,2', 'far'); for (const w of Object.values(all)) w.fogEnabled = true; };
+    let exits, places;
+    /** `begin` with the fog on from the first room; what is discovered goes to `exits` and `places`. */
+    async function foggy(region, opts = {}) {
+        await begin(region, { change, ...opts });
+        [exits, places] = [[], []];
+        vi.spyOn(discoveryStateSingleton, 'discoverExit').mockImplementation((r, name) => { exits.push(`${r} ${name}`); return true; });
+        vi.spyOn(discoveryStateSingleton, 'discoverLocation').mockImplementation((name) => { places.push(name); return true; });
+        if (opts.mode !== 'bot') fog(); // a Bot block is under way by now
+    }
+    const outOfM = () => {
+        expect([p.currentRegionId, seen('M'), seen('B')]).toEqual(['B', row(1, 8), cells(...around(1, 2))]);
+        expect([[...new Set(exits)], [...new Set(places)]]).toEqual([['M to B'], ['Spot']]);
+    };
+    it.each(Object.keys(BY))('out of the room by %s: nothing of the next one, and the exit\'s cells in the one left', async (who) => {
+        await foggy('M');
+        if (/^(▶|Instant)/.test(who)) { // they walk on in the next room: only the way out
+            const load = p.applyLoadedRegion.bind(p);
+            p.applyLoadedRegion = (...a) => { load(...a); p._visualizer.stop(); outOfM(); };
+        }
+        await BY[who]('M');
+        if (!Object.hasOwn(p, 'applyLoadedRegion')) outOfM(); else expect(seen('B').length).toBeGreaterThan(0);
+    });
+    it('out of the room in a Bot block', async () => {
+        await foggy('M', { mode: 'bot' });
+        await go(9000);
+        outOfM();
+    });
+    it.each([['at normal speed', false], ['Instant', true]])('out of the room by a recording, %s', async (_how, instant) => {
+        await foggy('M', { mode: 'record' });
+        press(WAY.M);
+        await go(500);
+        ls.stopProcessing();
+        checked.clear();
+        p.externalCheckedLocations = new Set();
+        if (instant) vi.spyOn(ls, '_currentBlockIsInstant').mockImplementation(() => p.currentRegionId !== 'B');
+        exits.length = places.length = 0;
+        p.seenTilesByRegion.clear();
+        ls.restartFromStart({ autoStart: true });
+        await go(8000);
+        outOfM();
+    });
+    it.each([...Object.keys(BY), 'a Bot block'].flatMap((who) => [[who, true], [who, false]]).filter(([who, loop]) => loop || who !== 'a Bot block'))('a check right beside the exit is discovered once on the way out by %s, Loop mode %s', async (who, loop) => {
+        await foggy('M', { loop, mode: who === 'a Bot block' ? 'bot' : 'manual', change: (all) => {
+            change(all);
+            all.M.items.set('8,1', 'gem');
+            all.M.itemLocationNames.set('8,1', 'beside');
+        } });
+        if (who === 'a Bot block') await go(9000); else await BY[who]('M');
+        expect([p.currentRegionId, places.filter((n) => n === 'beside')]).toEqual(['B', ['beside']]);
+        // the panel's own walks fetch it on the way; the others only see it from the exit
+        expect(checked.has('beside')).toBe(who.endsWith('of the panel'));
+    });
+    it('over a line inside a level: in the part it arrives in', async () => {
+        await foggy('A');
+        press('E E E');
+        const before = seen('A');
+        press('E');
+        expect([p.currentRegionId, seen('A'), seen('A2')]).toEqual(['A2', before, cells(...around(5, 2))]);
+    });
+    it('the step that ends the loop counts, in the room it was made in', async () => {
+        await foggy('M', { mana: 10 });
+        press('E E');
+        expect([loops(), at(), seen('M')]).toEqual([1, 'M 1,2', row(1, 3)]);
+    });
+});
+
 describe('the last mana', () => {
     const LAST = {
         'a move': ['M', 10, 14, []],
@@ -460,6 +535,107 @@ describe('a world whose steps cost mana in Loop mode only', () => {
         nes({});
         p._nesViewStands();
         expect([!!p._loopsDrivenAction, p._visualizer.isRunning(), entered.mock.calls]).toEqual([true, true, []]);
+    });
+});
+
+/** ⚖ the maintainer 2026-12-25, 4cbeface: "The maze remembers that you have paid for a check as soon as you step on it." */
+describe('a check stepped on again before it is answered', () => {
+    const ON = ['7 M', '7 M', '11 M'], told = () => log.filter((l) => l === 'check Spot in M').length;
+    const setLoopMode = (on) => { gs.isLoopModeActive = on; p._isLoopModeActive = on; };
+    const again = () => { pays.length = 0; press('W E'); return steps(); };
+    /** The player steps onto the check, by keys unless `opts` says otherwise; `answer`: Archipelago's (null: never). */
+    async function onto({ answer = null, keys = 'E E E', ...opts } = {}) {
+        await begin('M', opts);
+        answers = answer ? { Spot: answer } : {};
+        press(keys);
+    }
+
+    it('costs an ordinary step, however often, and tells the check each time', async () => {
+        await onto();
+        expect(steps()).toEqual(ON);
+        expect([again(), again(), told()]).toEqual([['7 M', '7 M'], ['7 M', '7 M'], 3]);
+    });
+    it.each(['Step of the panel', 'the Playback Bot, by steps'])('paid by %s, then by keys: an ordinary step', async (who) => {
+        await onto({ keys: '_' });
+        pays.length = 0;
+        const c = who.startsWith('Step') ? { step: () => p._playByHand('step') } : toExit();
+        for (let i = 0; i < 3; i++) c.step();
+        expect([at(), steps()]).toEqual(['M 4,2', ON]);
+        c.stop?.();
+        expect(again()).toEqual(['7 M', '7 M']);
+    });
+    it('answered: an ordinary step, and nothing is kept', async () => {
+        await onto({ answer: 50 });
+        expect([...p._paidChecks]).toEqual(['Spot']);
+        await go(60);
+        expect([again(), told(), [...p._paidChecks]]).toEqual([['7 M', '7 M'], 1, []]);
+    });
+    const FULL = {
+        'refused by Archipelago': [{ answer: { ms: 5, refused: true } }, () => go(10)],
+        'other rules are loaded': [{}, () => {
+            bus.publish('stateManager:rawJsonDataLoaded', { rawJsonData: { preset_sidecars: { 1: { M: { substrate: 'maze' } } } }, selectedPlayerInfo: { playerId: '1' } });
+        }],
+    };
+    it.each(Object.entries(FULL))('%s: the full price again', async (_what, [opts, happens]) => {
+        await onto(opts);
+        await happens();
+        if (at() !== 'M 4,2') { p.applyLoadedRegion({ region_id: 'M', world: worlds.M, arrivedFrom: null }); p.externalInventory = new Map(Object.entries(HAVE)); press('E E E'); }
+        expect([at(), again()]).toEqual(['M 4,2', ['7 M', '11 M']]);
+    });
+    it.each([['a new loop', false], ['the connection closes: an ordinary step, and in the new loop', true]])('%s: the full price again', async (_what, closes) => {
+        await onto();
+        if (closes) {
+            bus.publish('connection:close', {});
+            expect([again(), again()]).toEqual([['7 M', '7 M'], ['7 M', '7 M']]);
+        }
+        ls.restartFromStart({ autoStart: true });
+        await go(100);
+        pays.length = 0;
+        press('E E E');
+        expect([steps(), told()]).toEqual([ON, closes ? 4 : 2]);
+    });
+    // 19 mana: 14 for two tiles, and less than its price for the check
+    it('the mana ran out at that very step: a new loop, and the full price in it', async () => {
+        await onto({ mana: 19, keys: '_' });
+        gs.currentMana = 19;
+        pays.length = 0;
+        ls.setAutoRestartQueue(true); // the block is the player's in the new loop too
+        press('E E E');
+        expect([total(), loops(), at(), told(), [...p._paidChecks]]).toEqual([25, 1, 'M 1,2', 1, []]);
+        gs.maxMana = gs.currentMana = RICH;
+        await go(100);
+        pays.length = 0;
+        press('E E E');
+        expect(steps().at(-1)).toMatch(/^1[01](\.\d+)? M$/); // 11, less what the XP saves
+    });
+    it('with "no reset at zero mana" there is no new loop: it is paid, and the next step an ordinary one', async () => {
+        await onto({ mana: 19, flag: true });
+        expect([steps(), gs.getCurrentMana(), loops()]).toEqual([ON, -6, 0]);
+        expect(again()).toEqual(['7 M', '7 M']);
+    });
+    it('Loop mode off: each step onto it costs the full price, as ever', async () => {
+        await onto({ loop: false });
+        expect([steps(), again(), [...p._paidChecks]]).toEqual([ON, ['7 M', '11 M'], []]);
+    });
+    it('Loop mode switched off and on again in between: it is still paid; what was paid while it was off is not', async () => {
+        await onto();
+        setLoopMode(false);
+        expect(again()).toEqual(['7 M', '11 M']);
+        setLoopMode(true);
+        expect(again()).toEqual(['7 M', '7 M']);
+        await onto({ loop: false });
+        setLoopMode(true);
+        vi.spyOn(p, '_shouldDeductMazeMana').mockReturnValue(true); // no queue runs here
+        expect(again()).toEqual(['7 M', '11 M']);
+    });
+    it('told by a step that was free: nobody has paid for it', async () => {
+        await begin('M', { exit: false });
+        ls.stopProcessing();
+        answers = {};
+        press('E E E');
+        expect([steps(), told()]).toEqual([[], 1]);
+        vi.spyOn(p, '_shouldDeductMazeMana').mockReturnValue(true);
+        expect(again()).toEqual(['7 M', '11 M']);
     });
 });
 
@@ -750,9 +926,11 @@ describe.each([['at normal speed', false], ['Instant', true]])('Playback of a re
             answers = {};
             await playBack(RICH, false);
             await go(9000);
-            const first = told();
+            const first = told(), paid = steps();
             await playBack(RICH, false);
             await go(9000);
+            // the check's price once in each loop
+            expect([paid, steps().map((x) => parseFloat(x) > 10)]).toEqual([PAID, PAID.map((x) => x === '11 M')]);
             expect([first, told()]).toEqual(instant ? [1, 1] : [2, 2]); // `playBack` empties the log
             expect(p._openCheckAt({ x: 4, y: 2 })).toBeNull(); // B has none
             p.applyLoadedRegion({ region_id: 'M', world: worlds.M, arrivedFrom: null });

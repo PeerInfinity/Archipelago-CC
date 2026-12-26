@@ -36,3 +36,27 @@ The other rocks within 40 px of a door write slots that nothing owns, except L15
 **What a fix would be.** Either the rock remembers its own level when it is built and passes it, `Game.setPersistence(tag, false, ownLevel)` (the third argument already exists), so the rock stays broken; or `endAnim` writes nothing once its room has been left, so the rock comes back and nothing else is touched. Either one needs a rebuild of the game, and the model's key changed with it.
 
 **Burnable trees** (`Scenery/BurnableTree.as`, `removed()`): same shape in the source, not recorded.
+
+## A tree that finishes burning as the player leaves marks something in the next room
+
+**What happens.** The same as the rock's bug above. A burnable tree is only gone when its burn ends, 41 updates after the fire first touches it. If the player goes through a door on the exact update it ends, the game marks the tree's number as taken in the room being *entered*. The tree is whole again on return.
+
+**The cause.** `BurnableTree.removed` calls `Game.setPersistence(tag, false)` with no level (`Scenery/BurnableTree.as`), so the write goes to `Main.level`. It runs when FlashPunk removes the tree at the end of the update (`net/flashpunk/World.as`, `updateLists`), after every entity has moved. A door on that update has already set the next level, so unlike the rock's, this write goes astray whichever of the two updates first. A death stays in the same room, and its write is right.
+
+A tree with no tag (-1) writes the last slot of the level *before* the one entered. No room of the game has one.
+
+**What it reaches.** Only two trees stand near enough to an exit to leave during the burn: the others are 104 px or more from any door, and the most a player covered in 41 updates in the model was 46 px (a measured lane, not a proof). No Archipelago check is among the slots. L44 → L45 follows from the source; the other two are recorded.
+
+| Door | Slot | What has that number |
+|---|---|---|
+| L24 → L23 | `23:0` | nothing |
+| L44 → L45 | `45:0` | nothing |
+| L44 → L87 | `87:0` | a talking statue (`adnanchar@208,224`) |
+
+A statue whose number is taken removes itself when its room is built (`NPCs/NPC.as`, `check`), so L87 is without it from then on. Recorded: the player walks through its place on that first arrival and again after leaving and coming back, where its body stops them if the write was not made.
+
+**The recordings.** `frontend/modules/seedlingDemo/fixtures/burnleave-witness/`, made by `scripts/procgen/probe-seedling-rock-leave.mjs --topic=burn`: eighteen shapes, two fresh game pages each. The shapes `l24-same-update`, `l44-same-update`, `untagged-same-update` and `statue-gone` are this bug.
+
+**The model copies it** only with `CONTACT_FIDELITY.treeLeftMidBurn`, OFF by default (`SEEDLING_TREE_LEFT_MID_BURN=1` turns it on). The same key holds the ordinary case, where the player leaves, or dies, *before* the burn ends: nothing is written and the tree is whole on return, which is not counted as a bug here.
+
+**What a fix would be.** The rock's: pass the tree's own level to `Game.setPersistence`, or write nothing once its room has been left.

@@ -55,7 +55,7 @@ describe('the NES view\'s end of the remembered places (S14)', () => {
     it('the status line counts none of them', () => {
         const view = { statusEl: {}, changedEl: {}, changedRoom: null, rom: { built: { manifest: { game: 'G', rom_id: 'R', locations: [
             { name: 'Spot' }, { name: 'Old', retired: true }, { name: placeName('r|1,1'), opens: 'memory' }, { name: 'ev', opens: 'event' }] } } },
-            session: { frames: 5, romState: () => 2, region: () => 'r', goal: () => 0, checksReported: () => 1, itemCounts: () => ({ done: 3, total: 4 }) } };
+            session: { tables: { mixed: false }, frames: 5, romState: () => 2, region: () => 'r', goal: () => 0, checksReported: () => 1, itemCounts: () => ({ done: 3, total: 4 }) } };
         for (const b of ['pauseButton', 'resetButton', 'saveButton', 'loadButton']) view[b] = {};
         view._mirrorState = () => {};
         view.showBuildButton = () => {};

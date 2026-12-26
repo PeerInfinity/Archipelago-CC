@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * probe-seedling-rock-leave — ⛓ SEEDLING FIDELITY ROCKLEAVE: A ROOM LEFT DURING A BREAKABLE ROCK'S BREAK ANIMATION,
- * ON THE GAME, TICK BY TICK.
+ * ON THE GAME, TICK BY TICK (`--topic=burn`: OR WHILE A `BurnableTree` BURNS, `fidelityBurnLeave.js`).
  *
  * `BreakableRock.hit` only starts the "break" animation; `endAnim` writes `Game.setPersistence(tag, false)` and removes
  * the rock (`Puzzlements/BreakableRock.as`). A crossing before `endAnim`'s update should leave no write, so the rock is
@@ -14,9 +14,9 @@
  *
  * Run (a dev server at the repo root):
  *   node scripts/procgen/probe-seedling-rock-leave.mjs [--host=http://localhost:8000] [--page=seedling_bot_ap_p4h]
- *        [--only=<name>[,…]] [--runs=2] [--record]
- *   --record   write `fixtures/rockleave-witness/<name>.json`, only when every run of the shape is identical.
- * Compares each shape with the model, `rockLeftMidBreak` ON, and prints `ROW {json}`. The game's runs agreeing
+ *        [--topic=rock|burn] [--only=<name>[,…]] [--runs=2] [--record]
+ *   --record   write `fixtures/<rockleave|burnleave>-witness/<name>.json`, only when every run of the shape is identical.
+ * Compares each shape with the model, the topic's key ON, and prints `ROW {json}`. The game's runs agreeing
  * is a check; the model's difference is one too. Prints `PASS:`/`FAIL:` rows and `ALL CHECKS PASSED` / `N CHECK(S)
  * FAILED`. Takes the box lock (kind `browser`).
  */
@@ -43,13 +43,21 @@ async function main() {
     const HOST = arg('host', 'http://localhost:8000').replace(/\/+$/, '');
     const PAGE = arg('page', 'seedling_bot_ap_p4h');
     const RUNS = Number(arg('runs', '2'));
-    const { ROCKLEAVE_TAPES, ROCKLEAVE_WITNESS_DIR, checksOf, deliveredRooms, firstStreamDiff, rockLeaveModel, rockLeaveTape } = await import(
-        join(MODULE, 'fidelityRockLeave.js'));
+    const TOPIC = arg('topic', 'rock');
+    if (!['rock', 'burn'].includes(TOPIC)) throw new Error(`--topic=${TOPIC}: rock or burn`);
+    const rockLeave = await import(join(MODULE, 'fidelityRockLeave.js'));
+    const burnLeave = await import(join(MODULE, 'fidelityBurnLeave.js'));
+    const { checksOf, deliveredRooms, firstStreamDiff } = rockLeave;
+    const { TAPES, WITNESS_DIR, tapeOf, modelOf, roomsOf, keys } = TOPIC === 'burn'
+        ? { TAPES: burnLeave.BURNLEAVE_TAPES, WITNESS_DIR: burnLeave.BURNLEAVE_WITNESS_DIR, tapeOf: burnLeave.burnLeaveTape,
+            modelOf: burnLeave.burnLeaveModel, roomsOf: burnLeave.burnLeaveRooms, keys: { treeLeftMidBurn: true } }
+        : { TAPES: rockLeave.ROCKLEAVE_TAPES, WITNESS_DIR: rockLeave.ROCKLEAVE_WITNESS_DIR, tapeOf: rockLeave.rockLeaveTape,
+            modelOf: rockLeave.rockLeaveModel, roomsOf: (spec) => (spec.delivered ? deliveredRooms() : null), keys: { rockLeftMidBreak: true } };
     const { gameVisibleTape, parseTape } = await import(join(MODULE, 'tapeFormat.js'));
     const APP = JSON.parse(readFileSync(join(REPO, 'frontend/modules/flashPanel/games/seedling.json'), 'utf8'));
     const { planLevelSetChunks } = await import(join(MODULE, 'levelSetValidator.js'));
     const { withContactFidelity } = await import(join(MODULE, 'contactFidelity.js'));
-    const only = arg('only', Object.keys(ROCKLEAVE_TAPES).join(',')).split(',');
+    const only = arg('only', Object.keys(TAPES).join(',')).split(',');
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PAGE, 'game.html'))) {
         console.log(`SKIP: no wasm artifact ${PAGE}`);
         process.exit(0);
@@ -63,7 +71,7 @@ async function main() {
     takeBoxLockOrExit({ name: 'probe-seedling-rock-leave.mjs', kind: 'browser' });
     const browser = await chromium.launch({ args: HEADLESS_LOGIC_ONLY_ARGS });
     const T = { timeout: 180000 };
-    const play = async (tapeJson, delivered) => {
+    const play = async (tapeJson, rooms, delivered) => {
         const page = await browser.newPage();
         const errors = [];
         // The logic-only channel loses the GPU device on purpose; that one rejection is the page saying so.
@@ -76,12 +84,12 @@ async function main() {
             await assertLogicOnlyChannel(page);
             const call = (n, a) => page.evaluate(([name, x]) => String(x === null ? window.__swfBridge.game[name]()
                 : window.__swfBridge.game[name](x)), [n, a ?? null]);
-            if (delivered) {
+            if (rooms) {
                 const configured = await call('configure', JSON.stringify({ classes: APP.classes,
                     state_properties: APP.state_properties, path_reads: APP.path_reads }));
                 if (configured !== 'ok') throw new Error(`configure: ${configured}`);
                 const answers = [];
-                for (const c of planLevelSetChunks(deliveredRooms().set).chunks) answers.push(await call('botLoadLevels', JSON.stringify(c)));
+                for (const c of planLevelSetChunks(rooms.set).chunks) answers.push(await call('botLoadLevels', JSON.stringify(c)));
                 if (answers.at(-1) !== 'ok') throw new Error(`botLoadLevels: ${answers.join(', ')}`);
             }
             const loaded = await call('botLoadTape', JSON.stringify(gameVisibleTape(parseTape(JSON.stringify(tapeJson)))));
@@ -126,31 +134,32 @@ async function main() {
     };
     try {
         for (const name of only) {
-            const tape = rockLeaveTape(name);
-            const { rock } = ROCKLEAVE_TAPES[name];
+            const tape = tapeOf(name);
+            const { rock } = TAPES[name];
             const runs = [];
-            for (let i = 0; i < RUNS; i += 1) runs.push(await play(tape, ROCKLEAVE_TAPES[name].delivered === true));
-            const model = withContactFidelity({ rockLeftMidBreak: true }, () => rockLeaveModel(tape, ROCKLEAVE_TAPES[name]));
+            for (let i = 0; i < RUNS; i += 1) runs.push(await play(tape, roomsOf(TAPES[name]), TAPES[name].delivered === true));
+            const model = withContactFidelity(keys, () => modelOf(tape, TAPES[name]));
             const g = runs[0];
             const crossing = g.stream.find((o) => o[1] !== tape.boot.level)?.[0] ?? null;
             console.log(`ROW ${JSON.stringify({ name, page: PAGE, observations: g.stream.length, of: tape.tick_count,
                 rock, crossing, flags: g.flags, cleared: g.cleared, end: g.stream.at(-1),
-                model: { transitions: model.transitions, rocks: model.rocks, cleared: model.cleared, end: model.stream.at(-1) } })}`);
+                model: { transitions: model.transitions, rocks: model.rocks, burns: model.burns, cleared: model.cleared, end: model.stream.at(-1) } })}`);
             const same = runs.every((r) => JSON.stringify([r.stream, r.cleared]) === JSON.stringify([g.stream, g.cleared]));
             check(`${name}: ${RUNS} run(s) agree on every position and on the flags`, same);
             const diff = firstStreamDiff(g.stream, model.stream);
-            check(`${name}: the model walks the game's stream`, diff === null, diff ? JSON.stringify(diff) : '');
+            if (TAPES[name].known) console.log(`KNOWN: ${name}: ${TAPES[name].known} — ${JSON.stringify(diff)}`);
+            else check(`${name}: the model walks the game's stream`, diff === null, diff ? JSON.stringify(diff) : '');
             check(`${name}: the model's flags are the game's`, JSON.stringify(model.cleared) === JSON.stringify(g.cleared),
                 `game ${g.cleared.join(' ') || '-'}, model ${model.cleared.join(' ') || '-'}`);
-            const checks = ROCKLEAVE_TAPES[name].delivered ? checksOf(g.reports, g.flags) : null;
+            const checks = TAPES[name].delivered ? checksOf(g.reports, g.flags) : null;
             if (checks) console.log(`CHECKS ${JSON.stringify({ name, reports: runs.map((r) => r.reports), checks })}`);
             if (flag('record') && same) {
-                mkdirSync(ROCKLEAVE_WITNESS_DIR, { recursive: true });
-                writeFileSync(join(ROCKLEAVE_WITNESS_DIR, `${name}.json`), `${JSON.stringify({ name, page: PAGE, runs: RUNS,
-                    recordedBy: 'scripts/procgen/probe-seedling-rock-leave.mjs --record', rock,
-                    ...(ROCKLEAVE_TAPES[name].fixture ? { tapeFrom: ROCKLEAVE_TAPES[name].fixture } : { tape }),
+                mkdirSync(WITNESS_DIR, { recursive: true });
+                writeFileSync(join(WITNESS_DIR, `${name}.json`), `${JSON.stringify({ name, page: PAGE, runs: RUNS,
+                    recordedBy: `scripts/procgen/probe-seedling-rock-leave.mjs${TOPIC === 'burn' ? ' --topic=burn' : ''} --record`, rock,
+                    ...(TAPES[name].fixture ? { tapeFrom: TAPES[name].fixture } : { tape }),
                     crossing, ...(checks ? { delivered: true, reports: g.reports } : {}), flags: g.flags, cleared: g.cleared, rows: '[t, level, x, y]', stream: g.stream })}\n`);
-                console.log(`recorded fixtures/rockleave-witness/${name}.json`);
+                console.log(`recorded ${name}.json`);
             }
         }
     } catch (e) {

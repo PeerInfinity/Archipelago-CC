@@ -226,6 +226,15 @@ function pullLimits(p) {
 const SIDECAR_KEYS = new Set(['substrate', 'render_hint', 'grid_cell', 'playable_payload', 'biome', 'grow_telemetry']);
 
 /**
+ * The maze rooms of a mixed world (⚖ the maintainer 2026-12-25 028b9ddf: the NES view plays them in the app; a room of another kind
+ * stays in its own panel). A world with no maze room comes back whole, so it is refused by the name of each of its rooms.
+ */
+export function mazeRoomsOf(sidecars) {
+    const maze = Object.entries(sidecars).filter(([, s]) => s?.substrate === 'maze');
+    return maze.length ? Object.fromEntries(maze) : sidecars;
+}
+
+/**
  * Every feature each room of a world needs: `[{ room, feature, detail }]`, in
  * room order then key order. `sidecars` is `{ roomName: sidecar }` (a rules.json
  * `preset_sidecars[player]`).

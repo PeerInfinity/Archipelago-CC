@@ -98,6 +98,7 @@ const live = (table) => table.filter((e) => !e.retired);
 /** The id ↔ name tables of a built ROM (buildRomImage's result). */
 export function romTables(built) {
     const m = built.manifest;
+    const { input } = built.packed;
     const regionName = new Map(live(m.regions).map((e) => [e.id, e.name]));
     const items = live(m.items);
     const entrances = new Map(live(m.entrances).map((e) => [e.name, e.id]));
@@ -121,11 +122,12 @@ export function romTables(built) {
             return x1 ? [...exits.values()].find((e) => e.name === x1.name) ?? null : null;
         },
         // S24: the check on a cell, by name, or null
-        checkAt: ({ region, x, y }) => {
-            const input = built.packed.input;
-            return input.rooms.get(input.carrier?.get(region) ?? region)?.itemLocationNames?.get(`${x},${y}`) ?? null;
-        },
+        checkAt: ({ region, x, y }) => input.rooms.get(input.carrier?.get(region) ?? region)?.itemLocationNames?.get(`${x},${y}`) ?? null,
         startEntrance: m.start_entrance,
+        // A mixed world (⚖ the maintainer 2026-12-25 028b9ddf) has rooms of another kind, which the ROM does not hold.
+        mixed: input.outside.size > 0,
+        holds: (region) => input.rooms.has(input.carrier?.get(region) ?? region),
+        startsOutside: built.packed.built.exitTable.startsOutside,
         startRegion: regionName.get(live(m.entrances).find((e) => e.id === m.start_entrance)?.region) ?? null,
         // S18: the entrance on a cell, else the region's own (every region has one); null = a region the ROM does not hold
         entranceAt: (region, x, y) => {
@@ -146,14 +148,16 @@ export function romTables(built) {
 
 /**
  * @param {{ rom: Uint8Array, built: object, app: { checkLocation: Function, moveRegion: Function, mayMove?: Function, collectEvent?: Function,
- *           putPlayer?: (region: string) => void,
+ *           putPlayer?: (region: string) => void, whereIs?: () => ({ region: string|null, x?: number, y?: number }),
  *           staysAt?: () => ({ region: string, x?: number, y?: number }|null), remember?: (place: string) => boolean, remembered?: (place: string) => boolean, goal?: Function,
  *           payStep?: (step: object) => { newLoop: boolean, fromLoop: boolean, lost?: boolean }, mayCross?: (move: object) => boolean,
  *           noteInput?: (step: object) => void, noteAnswer?: (answer: object) => void, startedOver?: () => void,
  *           stateLoaded?: (how: { moved: boolean }) => void },
  *           layout?: object, grantMode?: 'live'|'held', onFrame?: Function }} o
  * `app.putPlayer(region)`: the console is in `region` by its own Reset or Load state (absent: the app is not told).
- * `app.staysAt()`: in loop mode the player's place, which Reset and Load state then leave as it is; else null.
+ * `app.whereIs()`: where the app has the player, with the cell when it knows one; asked in a mixed world only (absent: they are where the last `follow` says).
+ * `app.staysAt()`: in loop mode the player's place, which Reset and Load state then leave as it is; else null. `{ always: true }`: outside
+ * loop mode too, for the Reset of a world that starts in a room of another kind: its ROM's start is not the world's.
  * `app.remember(place)`: a place was opened; false = the app keeps none (no AP state). `app.remembered(place)`: is it in the list.
  * `app.payStep({ kind: 'step'|'exit'|'crossing', region, x, y, moved })`: S24, the ROM made a step; `newLoop`: it took the last mana;
  * `fromLoop`: the Loops queue walks; `lost`: the check it stands on is not given. `app.mayCross(move)`: may the player cross into another part? Both: absent = free, never refused.
@@ -266,7 +270,7 @@ export function createNesMazeSession(o) {
         read = now;
         // The app has moved the player on: no step of the visit it is in now. The ROM acks an ARRIVE before it reads the pad in that
         // turn, and what it read before is shown a frame earlier: an input shown with the ack is the new visit's, and paid (`payPlain`).
-        if (n === 0 || waiting || (sent && !(s.host.acked() && s.region() === sent.region))) return;
+        if (n === 0 || waiting || away || (sent && !(s.host.acked() && s.region() === sent.region))) return;
         app.noteInput?.(n === 1 ? { input: inputName(shown('last_input')), refused: shown('last_refused') === 1, ...s.place() } : { unknown: n });
     }
     /** An exit or a crossing is raised, and its step is not in the mirror yet: the ROM writes that last, and a long frame is cut short. */
@@ -274,7 +278,7 @@ export function createNesMazeSession(o) {
 
     function payPlain(arrived = false) {
         seen = (seen + 1) & 0xFFFF;
-        if (waiting || (sent && !s.host.acked())) return FREE; // the app has moved the player on
+        if (waiting || away || (sent && !s.host.acked())) return FREE; // the app has moved the player on
         const p = s.place();
         return pay({ kind: 'step', ...p, moved: arrived || shown('from_x') !== p.x || shown('from_y') !== p.y });
     }
@@ -322,10 +326,31 @@ export function createNesMazeSession(o) {
     /** S18: where the app has the player and the ROM is not told yet, `{ region, entrance }`; and the one whose ARRIVE is out. */
     let waiting = null, sent = null;
     /** An ARRIVE that is out got lost (`settleSent`: a power cycle, a crossing): it is to be sent again. */
-    const sendAgain = () => { waiting ??= sent; sent = null; };
-    const goTo = (place) => { waiting = place; s.moves += 1; };
+    const sendAgain = () => { if (!away) waiting ??= sent; sent = null; };
+    const goTo = (place) => { away = false; waiting = place; s.moves += 1; };
     /** S21: the console is still on its way to where the app has the player. */
     s.following = () => waiting !== null || sent !== null || unsettled;
+    /**
+     * A mixed world: the app has the player outside the ROM's rooms. A state, not a command sent once: while it holds, a console in
+     * play is parked (again, when a PARK got lost), and one that starts anew waits for its first room. Before each frame the app is
+     * asked where the player is (`lookAway`), so the order in which it told of its moves does not matter. A tape has no app to ask.
+     */
+    let away = T.startsOutside;
+    s.away = () => away;
+    function lookAway() {
+        if (!T.mixed || s.grantMode !== 'live' || !app.whereIs) return;
+        const here = app.whereIs();
+        if (T.holds(here.region)) {
+            // the ROM's own start is not the world's, and its way in may still be closed: a console that starts anew starts where the player is
+            const lost = T.startsOutside && !waiting && !sent && s.romState() === ROM_STATE.AWAIT_ARRIVAL;
+            if (away || lost) s.follow(here);
+            return;
+        }
+        if (!away) s.moves += 1;
+        away = true;
+        waiting = null;
+        unsettled = false;
+    }
     /** The loads heard while the app answers a move of the ROM, or null. */
     let inAnswer = null;
     s.follow = ({ region, x, y }) => {
@@ -357,7 +382,7 @@ export function createNesMazeSession(o) {
     let unsettled = false;
     /** S19: Reset (`fresh`) and Load state put the console in `region`: the app's player goes there too, or the console to them. */
     function tellPlace(region, { fresh = false } = {}) {
-        const stays = app.staysAt?.() ?? null;
+        const stays = app.staysAt?.({ always: fresh && T.startsOutside }) ?? null;
         if (stays) {
             if (fresh || stays.region !== region) s.follow(stays);
         } else if (region !== null) heedLoads(() => app.putPlayer?.(region), region);
@@ -430,7 +455,7 @@ export function createNesMazeSession(o) {
         const before = !asked && loadedCross && behind() < 1; // one more step shown: a new one, onto the exit
         loadedCross = false;
         if (!asked && !before) countEvent();
-        if (waiting) { // S18: the app has moved the player on. A step whose crossing it took is told; else the step is undone
+        if (waiting || away) { // S18: the app has moved the player on. A step whose crossing it took is told; else the step is undone
             if (asked?.yes) release(host, asked.paid);
             host.stay();
             s.exitsAnswered.push({ exit: id, sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, answer: 'STAY', region: null, why: 'moved on' });
@@ -447,8 +472,9 @@ export function createNesMazeSession(o) {
         }
         if (s.host !== host) return; // the app's state went back meanwhile: that host and its console are gone
         const arrive = yes && region === x.targetRegion;
-        if (arrive) { takePlaces(); host.arrive(x.entrance); } else host.stay();
-        s.exitsAnswered.push({ exit: id, sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, answer: arrive ? 'ARRIVE' : 'STAY', region });
+        const park = arrive && !T.holds(x.targetRegion);
+        if (park) { away = true; host.park(); } else if (arrive) { takePlaces(); host.arrive(x.entrance); } else host.stay();
+        s.exitsAnswered.push({ exit: id, sourceRegion: x.sourceRegion, targetRegion: x.targetRegion, answer: park ? 'PARK' : arrive ? 'ARRIVE' : 'STAY', region });
     }
 
     /** S12: the crossing into `region` was taken: is its step's cell an exit of that region? Ask now, keep the answer. */
@@ -466,7 +492,7 @@ export function createNesMazeSession(o) {
         const sourceRegion = T.regionName.get(mb16(MB.region_id)) ?? null;
         const targetRegion = T.regionName.get(to) ?? null;
         countEvent();
-        if (waiting) { host.stay(); s.exitsAnswered.push({ cross: to, sourceRegion, targetRegion, answer: 'STAY', region: null, why: 'moved on' }); return; }
+        if (waiting || away) { host.stay(); s.exitsAnswered.push({ cross: to, sourceRegion, targetRegion, answer: 'STAY', region: null, why: 'moved on' }); return; }
         const exitName = sourceRegion && targetRegion ? T.crossLink(sourceRegion, targetRegion) : null;
         const step = { ...s.place(), kind: 'crossing', region: targetRegion, moved: true };
         app.noteAnswer?.({ kind: 'crossing', sourceRegion, targetRegion, x: step.x, y: step.y });
@@ -529,6 +555,7 @@ export function createNesMazeSession(o) {
 
     /** One emulator frame, then one host pass (attach, event, checks, ring), then the answers it needs. */
     s.frame = () => {
+        lookAway();
         const walk = driving;
         if (walk) emu.setButtons(walk.pad(hand));
         emu.frame();
@@ -548,9 +575,12 @@ export function createNesMazeSession(o) {
         if (!s.host.pendingCross && s.host.acked()) { crossPaid = null; loadedCross = false; }
         paySteps();
         if (s.romState() === ROM_STATE.AWAIT_ARRIVAL && s.host.acked()) {
-            if (waiting) arriveWaiting(); else s.host.arrive(T.startEntrance);
-            s.arrivals += 1;
-        } else if (waiting && s.romState() === ROM_STATE.PLAYING && s.host.acked()) arriveWaiting();
+            if (!away) {
+                if (waiting) arriveWaiting(); else s.host.arrive(T.startEntrance);
+                s.arrivals += 1;
+            }
+        } else if (waiting && (s.romState() === ROM_STATE.PLAYING || s.romState() === ROM_STATE.PARKED) && s.host.acked()) arriveWaiting();
+        else if (away && s.romState() === ROM_STATE.PLAYING && s.host.acked()) s.host.park();
         settlePlace();
         if (!s.goalReported && s.goal() === 1) { s.goalReported = true; app.goal?.(); }
     };
@@ -680,13 +710,14 @@ export function createNesMazeSession(o) {
     /** §7 reset, as the player's Reset button: the host re-attaches and replays; of the AP side only the player moves (S19). */
     s.reset = () => {
         finishAnswer();
+        lookAway();
         s.goalReported = false;
         renewPlaces();
         s.powerCycle();
         waiting = sent = null;
         loadedCross = false;
         unsettled = false;
-        tellPlace(T.startRegion, { fresh: true });
+        if (!away) tellPlace(T.startRegion, { fresh: true });
         app.startedOver?.();
     };
 
@@ -709,8 +740,10 @@ export function createNesMazeSession(o) {
         });
         return [...first, ...rest.filter((id) => id !== 0)];
     }
-    /** @returns {boolean} false: refused, nothing changed (loop mode, a state of another room than the player's) */
+    /** @returns {boolean} false: refused, nothing changed (loop mode, a state of another room than the player's, the player outside the ROM's rooms) */
     s.loadState = (state) => {
+        lookAway();
+        if (away) return false;
         const stays = app.staysAt?.() ?? null;
         if (stays && state.room && state.room !== stays.region) return false;
         finishAnswer();
