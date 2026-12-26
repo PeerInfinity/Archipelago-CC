@@ -90,17 +90,6 @@ export function announcePanelReady(componentType, bus = eventBus) {
   }
 }
 
-/** Loops' "Keep this panel focused" lock (false when Loops is absent). */
-function isLoopsFocusLocked() {
-  try {
-    // Probe first: getPublicFunction logs an error when Loops is absent.
-    if (!centralRegistry.publicFunctions?.get?.('loops')?.has?.('isFocusLocked')) return false;
-    return centralRegistry.getPublicFunction('loops', 'isFocusLocked')?.() === true;
-  } catch {
-    return false;
-  }
-}
-
 function log(level, message, ...data) {
   if (typeof window !== 'undefined' && window.logger) {
     window.logger[level]('panelManager', message, ...data);
@@ -1026,7 +1015,7 @@ class PanelManager {
    *
    * - Desktop: a missing tab is created by the module manager's `enableModule`
    *   (the module's declared column; a never-loaded module is imported).
-   *   Loops' focus lock, or `focus: false`, creates it WITHOUT focusing (the
+   *   `focus: false` creates it WITHOUT focusing (the
    *   stack's previous tab is put back in front).
    * - Mobile: the mobile layout builds its panels up front; this creates the
    *   instance if needed and shows it (if `focus`).
@@ -1054,7 +1043,7 @@ class PanelManager {
       const pending = this._ensuring.get(componentType);
       if (pending) {
         return pending.then((container) => {
-          if (focus && !isLoopsFocusLocked()) this.activatePanel(componentType);
+          if (focus) this.activatePanel(componentType);
           return container;
         });
       }
@@ -1224,8 +1213,7 @@ class PanelManager {
         throw new PanelOpenRefused(reason, componentType, moduleId);
       }
     }
-    const wantFocus = focus && !isLoopsFocusLocked();
-    const activeBefore = wantFocus ? null : this._activeItemsByStack();
+    const activeBefore = focus ? null : this._activeItemsByStack();
     const ready = this._waitForPanelReady(componentType, timeoutMs);
     try {
       await manager.enableModule(moduleId);
@@ -1345,6 +1333,12 @@ class PanelManager {
       return stack.getActiveComponentItem() === item;
     }
     return false;
+  }
+
+  /** True while `componentType` has a tab, and another one is in front of it (on the phone: another panel shows). */
+  isPanelBehind(componentType) {
+    if (this.goldenLayout) return this.hasPanel(componentType) && !this.isPanelActive(componentType);
+    return this.mobileLayout?.isPanelOpen?.(componentType) === true && this.mobileLayout.activePanel !== componentType;
   }
 
   removeMappingByPanelId(panelId) {

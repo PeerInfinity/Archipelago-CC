@@ -63,6 +63,8 @@ import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
  * Record park IS the visit's recorded duration.
  */
 const TIME_DRAIN_INTERVAL_MS = 1000;
+/** So long a game may take to begin before Loops says that it waits behind another tab (⚖ the maintainer 2026-12-26, d515a1c6). */
+const GAME_WAIT_SECONDS = 15;
 // Percent-of-progress slack for "the pool pays exactly this action" (LOOPS-I1).
 const PROGRESS_EPSILON = 1e-9;
 
@@ -192,15 +194,14 @@ export class LoopState {
     // walks (whole logical action) and out-of-mana resets (reset is
     // the step). Set by step(); cleared on completion or reset.
     this._stepMode = false;
-    // "Keep this panel focused" toggle. When true AND the loops panel
-    // is the active tab in its Golden Layout stack, substrate index
-    // modules (maze, textAdventure) skip their ui:activatePanel
-    // publish on loadRegion so the loops tab stays in front. The
-    // active-tab check (loops/index.js's isFocusLocked) makes the
-    // gate timing-independent — no need to track when the queue is
-    // running, stepping, or resetting. Pushed in by displaySettings
-    // on load and on UI changes. Default off.
-    this.keepFocused = false;
+    // The setting "Auto-open games" (box in the Loops panel, button in row 2 of the Mana line): off, no room's game comes
+    // to the front by itself. Kept up to date by loops/index.js; the games ask it through `loops.isFocusLocked`.
+    this.autoOpenGames = true;
+    // The game that waits behind another tab, {region, panel}, or null (`_watchGameStart`); the block whose turn is counted,
+    // and its seconds.
+    this.waitingGame = null;
+    this.gameWaitSeconds = GAME_WAIT_SECONDS;
+    this._turn = { key: null, seconds: 0 };
     // Phase 6g: signal flag set across _handleSubstrateActionCompleted →
     // _completeCurrentAction → _applyActionEffects. Read by the
     // regionMove case to suppress its user:regionMove dispatch when
@@ -250,7 +251,7 @@ export class LoopState {
     this.blockPicks = new Map(); // 'region#instance' -> recordedAt
     // Default mode applied to a block that has no stored mode. Mirrors
     // the schema-backed `defaultBlockMode` setting (loopUI pushes it in,
-    // like keepFocused / instantMode). M4 flips this to 'record': a fresh
+    // like instantMode). M4 flips this to 'record': a fresh
     // run live-plays each block once and (with auto-switch, default ON)
     // replays it thereafter. Capability-clamped in getBlockMode — a
     // substrate without Record falls back to Manual, then to Playback.
@@ -548,7 +549,9 @@ export class LoopState {
     // "no report" (free) until the page speaks again.
     this.eventBus.subscribe('substrate:playClock', (data) => {
       this.notePlayClock(data?.region, data?.running, data?.stats);
+      this._watchGameStart(0);
     });
+    this.eventBus.subscribe('loopState:pauseStateChanged', () => this._watchGameStart(0));
     // A location can be checked without a `user:locationCheck` (an event the game reports to the state manager itself).
     // After every listener of the snapshot: whoever drives the queue may end it on the same news (the Playback Bot does),
     // and an entry is finished once.
@@ -572,7 +575,10 @@ export class LoopState {
   startTimeDrain() {
     if (this._drainIntervalId !== null) return;
     if (typeof setInterval !== 'function') return;
-    this._drainIntervalId = setInterval(() => this._timeDrainTick(), TIME_DRAIN_INTERVAL_MS);
+    this._drainIntervalId = setInterval(() => {
+      this._timeDrainTick();
+      this._watchGameStart(TIME_DRAIN_INTERVAL_MS / 1000);
+    }, TIME_DRAIN_INTERVAL_MS);
   }
 
   /** Stop the live-play time drain (M5). Idempotent. */
@@ -580,6 +586,7 @@ export class LoopState {
     if (this._drainIntervalId === null) return;
     clearInterval(this._drainIntervalId);
     this._drainIntervalId = null;
+    this._setWaitingGame(null);
   }
 
   /**
@@ -1847,13 +1854,28 @@ export class LoopState {
       this._lastFrameTime = null;
       this._animationFrameId = requestAnimationFrame(this._processFrame.bind(this));
     };
-    // Not focused here: Loops brings the game in front as it does for an open panel, unless "Keep this panel focused" is on.
-    getPanelOpener().ensurePanel(type, { focus: false }).then(goOn, (error) => {
+    // Not focused by the opener: the game asked for the front at the region load, when it had no panel yet, and for a Bot
+    // block nothing asks again. So it is asked for here, once it is there and unless something holds it back.
+    getPanelOpener().ensurePanel(type, { focus: false }).then(() => {
+      if (this._openingPanel === waiting) this._bringGameForward(block.region);
+      goOn();
+    }, (error) => {
       log('warn', `[LoopState] The panel '${type}' was not opened:`, error);
       this._closedPanels.add(type);
       goOn();
     });
     return true;
+  }
+
+  /**
+   * The game of `region` comes to the front; a closed panel is not opened. Not with "Auto-open games" off, also for a
+   * block the player plays by hand (⚖ the maintainer 2026-12-26, "Your panel stays"). `byHand`: such a block asks the
+   * setting alone, because an Instant mark left from its time as Playback holds back only what plays by itself.
+   */
+  _bringGameForward(region, { byHand = false } = {}) {
+    const panelId = this._lookupSubstrateComponentType(region);
+    const stays = byHand ? !this.autoOpenGames : centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() === true;
+    if (panelId && !stays) this.eventBus?.publish?.('ui:activatePanel', { panelId, ensure: false });
   }
 
   /** A recording is played in its game, or the player plays the room; a summary, and a block's own entries, need no game. */
@@ -1872,6 +1894,33 @@ export class LoopState {
     const controller = substrateRegistry?.get?.(this._lookupSubstrateId(region))?.getPlaybackController?.() ?? null;
     if (controller && !controller.needsPanel?.()) return;
     this.eventBus?.publish?.('loops:panelMissing', { region, panel });
+  }
+
+  /**
+   * Says that the game a Bot or Playback block plays in has not begun, 15 seconds into the block's turn, while its tab is
+   * behind another (⚖ the maintainer 2026-12-26, d515a1c6): a browser may give such a page no frames, and Seedling waits there
+   * for its Start button. Only a game that reports a play clock can be asked. It has begun once that clock has counted
+   * time: "running" alone is also said by a page that gets no frame.
+   * @param {number} seconds since the last look; a pause is not counted
+   */
+  _watchGameStart(seconds) {
+    const region = this.isPaused ? null : this.botSolverRegion() ?? (this._runningReplay ? this._manualRegionName : null);
+    const block = region && this._playClockAwaited(region) ? this._blockForCurrentAction() : null;
+    if (!block) { this._setWaitingGame(null); return; }
+    const key = JSON.stringify([block.region, block.instance, this._gs()?.loopResetCount ?? 0]);
+    if (this._turn.key !== key) this._turn = { key, seconds: 0 };
+    this._turn.seconds += seconds;
+    const clock = this._playClock?.region === region ? this._playClock : null;
+    const begun = clock?.gameSeconds === undefined ? clock?.running === true : clock.gameSeconds > 0;
+    const panel = this._lookupSubstrateComponentType(region);
+    const waits = !begun && this._turn.seconds >= this.gameWaitSeconds && getPanelOpener()?.isPanelBehind?.(panel) === true;
+    this._setWaitingGame(waits ? { region, panel } : null);
+  }
+
+  _setWaitingGame(game) {
+    if (this.waitingGame?.panel === game?.panel) return;
+    this.waitingGame = game;
+    this.eventBus?.publish?.('loops:gameWaits', { region: game?.region ?? null, panel: game?.panel ?? null });
   }
 
   /**
@@ -1963,10 +2012,7 @@ export class LoopState {
     if (this._manualActionEntered) return;
     this._manualActionEntered = true;
 
-    const componentType = this._lookupSubstrateComponentType(action.sourceRegion);
-    if (componentType && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
-    }
+    this._bringGameForward(action.sourceRegion, { byHand: true });
 
     this.stopProcessing();
 
@@ -2653,11 +2699,7 @@ export class LoopState {
     this._manualActionEntered = true;
     this._manualRegionName = region;
 
-    const componentType = this._lookupSubstrateComponentType(region);
-    const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
-    if (componentType && !focusLocked && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
-    }
+    this._bringGameForward(region);
     this.stopProcessing();
 
     const index = this.currentActionIndex;
@@ -2745,11 +2787,7 @@ export class LoopState {
     this._manualRegionName = region;
     this._runningReplay = {}; // Loops plays it, in this call
 
-    const componentType = this._lookupSubstrateComponentType(region);
-    const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
-    if (componentType && !focusLocked && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
-    }
+    this._bringGameForward(region);
     this.stopProcessing();
 
     // Published BEFORE the apply, unlike the fine-grained replay path: the
@@ -3484,10 +3522,7 @@ export class LoopState {
     this._summaryDrainSeconds = 0;
     this._summaryCostedActions = [];
 
-    const componentType = this._lookupSubstrateComponentType(regionName);
-    if (componentType && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
-    }
+    this._bringGameForward(regionName, { byHand: true });
 
     this.stopProcessing();
 

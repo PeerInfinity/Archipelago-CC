@@ -2,11 +2,12 @@
 import loopStateSingleton from './loopStateSingleton.js';
 import { LoopUI } from './loopUI.js';
 import { handleUserLocationCheckForLoops, handleUserItemCheckForLoops, handleUserExitClickedForLoops, handleLoopExploreCompletedForLoops, initializeLoopEvents, publishClickIgnored } from './loopEvents.js'; // Import handlers
-import panelManagerInstance from '../../app/core/panelManager.js';
 
 // Cost generation and management
 import { CostDataManager } from './costDataManager.js';
 import { PathFinder } from '../shared/pathfinder.js';
+import { poolWord } from '../resourceChannels/poolName.js';
+import { pressPause, pressStep, queueButtonsNow } from './queueButtons.js';
 import { endLoopModeForWorld, openLoopsPanelForLoopMode, startLoopModeForWorld } from './loopModeEntry.js';
 import { makeLoopClickActions } from './loopClickActions.js';
 import { registerClickAction, unregisterClickAction, clickActionsChanged } from '../regionView/clickActions.js';
@@ -312,18 +313,6 @@ export function register(registrationApi) {
     return _gameStateAPI?.getState?.()?.isLoopModeActive ?? false;
   });
 
-  // Substrate index modules (maze, textAdventure) consult this before
-  // publishing ui:activatePanel on loadRegion — when the user has
-  // "Keep this panel focused" on AND the loops panel is the active
-  // tab in its Golden Layout stack, substrates skip their self-
-  // activation so the active loops tab stays in front.
-  //
-  // Using "is loops the active tab" as the gate makes this independent
-  // of timing (no flags tracking isProcessing / step mode / reset
-  // microtasks) and naturally handles both same-stack focus stealing
-  // (loops + substrate share a tab group → suppress) and different-
-  // stack layouts (panels are independent → activation doesn't push
-  // loops off → suppression unnecessary).
   // M3b: the region currently open for parked Manual/Record live play,
   // or null. Substrates consult this for the live-play drain rule —
   // e.g. the maze enables its native per-tile mana drain during parked
@@ -363,20 +352,22 @@ export function register(registrationApi) {
     return false;
   });
 
+  // The one question every game asks before it brings its own panel to the front at a region load: true = stay where you
+  // are. It holds for what comes up by itself only; a panel the PLAYER opens is not asked (panelManager.ensurePanel).
   registrationApi.registerPublicFunction(moduleInfo.name, 'isFocusLocked', () => {
-    // Instant (M3): while the running block is set to Instant, suppress
-    // substrate panel self-activation for its whole run — an instant block
-    // completes headlessly in one frame, so there's nothing to watch. This
-    // is independent of keepFocused / the active tab (an instant block must
-    // not steal focus even when loops isn't the active panel). Reuses the
-    // same predicate the substrates and the Playback panel-activation gates
-    // (_handlePlaybackReplayEntry) already consult.
+    // Instant (M3): an instant block completes in one frame, so there is nothing to watch, whatever the setting says.
     if (loopStateSingleton._currentBlockIsInstant?.() === true) return true;
     // A new loop loads the start room again under a player who is already there: nobody went anywhere to look at.
     if (loopStateSingleton.isStartReload?.() === true) return true;
-    return loopStateSingleton.keepFocused === true
-      && panelManagerInstance.isPanelActive(moduleInfo.componentType);
+    return loopStateSingleton.autoOpenGames === false;
   });
+
+  // Row 2 of the Mana line: the queue's own two buttons, and the auto-open switch; none needs a Loops panel.
+  registrationApi.registerPublicFunction(moduleInfo.name, 'queueButtons', () => queueButtonsNow(
+    loopStateSingleton, _gameStateAPI?.getState?.()?.isLoopModeActive === true, poolWord()));
+  registrationApi.registerPublicFunction(moduleInfo.name, 'pressPause', () => pressPause(loopStateSingleton));
+  registrationApi.registerPublicFunction(moduleInfo.name, 'pressStep', () => pressStep(loopStateSingleton));
+  registrationApi.registerPublicFunction(moduleInfo.name, 'autoOpenGames', () => loopStateSingleton.autoOpenGames !== false);
 
   // Register Loops settings schema snippet
   registrationApi.registerSettingsSchema({
@@ -413,10 +404,10 @@ export function register(registrationApi) {
         default: false,
         label: 'Instant Mode',
       },
-      keepFocused: {
+      autoOpenGames: {
         type: 'boolean',
-        default: false,
-        label: 'Keep This Panel Focused',
+        default: true,
+        label: 'Auto-Open Games',
       },
       defaultBlockMode: {
         type: 'string',
@@ -533,6 +524,7 @@ export function register(registrationApi) {
   // The Loops panel's lines: a Bot entry ended without its goal; a block waits for a game whose panel is closed; the mana ran out.
   registrationApi.registerEventBusPublisher('loops:botStopped');
   registrationApi.registerEventBusPublisher('loops:panelMissing');
+  registrationApi.registerEventBusPublisher('loops:gameWaits');
   registrationApi.registerEventBusPublisher('loops:manaRanOut');
   // loopState activates the substrate panel on manual / playback entry
   // (loopState.js _handleManualRegionEntry / _handlePlaybackReplayEntry). Every other ui:activatePanel publisher registers itself;
@@ -633,6 +625,13 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
       loopStateSingleton.initialize();
       // Apply settings
       loopStateSingleton.setGameSpeed(moduleSettings?.defaultSpeed ?? 100);
+      // Read here and not in the Loops panel: a page without a Loops tab never makes the panel, and rooms are entered there too.
+      loopStateSingleton.autoOpenGames = moduleSettings?.autoOpenGames !== false;
+      _moduleEventBus.subscribe('settings:changed', ({ key, settings } = {}) => {
+        if (key === 'moduleSettings.loops.autoOpenGames' || key === '*') {
+          loopStateSingleton.autoOpenGames = settings?.moduleSettings?.loops?.autoOpenGames !== false;
+        }
+      });
       loopStateSingleton.setAutoRestartQueue(
         moduleSettings?.autoRestart ?? false
       );

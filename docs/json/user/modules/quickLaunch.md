@@ -18,6 +18,13 @@ The first section, above *All panels*: a row for each panel that has a **mini vi
 
 **Mana** is one line above the **right** column, whatever tab is open there: the mana bar and the number of the loop. It is on from the start and shows while the world has mana costs or Loop mode is on; elsewhere its row here says *no mana here*. With Loop mode off the line is grey and says *Loop mode off*. Below zero the number is negative and the bar is red. When a new loop begins, the bar flashes red once and the loop's number is yellow for 3 seconds. Close every tab on the right and the line goes with the column; open a tab there and it is back.
 
+Under the line is a row of buttons. The small arrow at the end of the line hides and shows it, and the app remembers your choice.
+
+- **Start** (or **Pause**, **Resume**) and **Step** are the same buttons as in the [Loops](loops.md) panel. They work while that panel is closed too. With Loop mode off they are grey.
+- **Loops** opens the Loops panel.
+- The next one carries the name of the game in the room you are in, such as **Maze Room**, and opens its panel. In a room without a game it is grey and says *No game*.
+- **Auto-open: on** brings a room's game to the front when you enter the room. **Auto-open: off** keeps the panel you are looking at, also when a room waits for you to play it by hand. It is the same switch as **Auto-open games** in the Loops panel.
+
 With Checks and the Playback Bot both mini, the checks line rides in the bot's mini row and the Checks panel is taken out; expanding the bot gives Checks its own row back.
 
 **Locked** (the default) makes the mini row a fixed strip: no tabs, nothing to drag or close. **Draggable** gives each mini panel an ordinary tab: drag it anywhere, and it stays mini until you expand it. Locking again brings it back into the mini row.

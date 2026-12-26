@@ -212,7 +212,7 @@ The unit of that choice is a **block**: one visit to one region, i.e. the run of
 | **Bot** | The game's own automation plays the block. Available only for regions whose game can drive itself to a queued target. |
 
 When a block's turn comes and its game's panel is not open, Loops opens it and the block goes on once it is there; the
-game then comes in front of Loops as for a panel that was already open (not with **Keep this panel focused** on). A panel
+game then comes in front of Loops as for a panel that was already open (not with **Auto-open games** off). A panel
 you closed yourself stays closed: the line under the mana bar then says that the queue waits for it ("The queue waits for
 the … panel, which is closed. Open it in Quick Launch, then press Restart (under Controls).", or, for a room you play by
 hand, "Open the … panel in Quick Launch to play it."). A game that plays on without its tab (a maze) is not waited for. On the
@@ -449,7 +449,7 @@ Settings that survive across sessions (stored in localStorage):
 | `autoResumeOnNewAction` | false | Resume a finished queue when an action is added |
 | `autoRemoveCompleted` | false | Drop completed actions from the queue |
 | `instantMode` | false | Complete actions in one frame |
-| `keepFocused` | false | Keep substrate panels from coming to the front while the queue runs |
+| `autoOpenGames` | true | Entering a room brings its game to the front; the button *Auto-open* under the Mana line is the same setting |
 | `defaultBlockMode` | `record` | The mode a new block starts in |
 | `autoSwitchToPlaybackAfterRecord` | true | Switch a block to Playback after recording it |
 | `askBeforeDeletingQueue` | true | Ask before deleting a saved queue |

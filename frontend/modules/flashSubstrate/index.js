@@ -80,8 +80,8 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     // When procgen dispatches flash:loadRegion (e.g. on a transition
     // from a maze or text-adventure region into a flash one), bring
     // the flash panel forward in its Golden Layout stack. Mirrors the
-    // same handler in jtaSubstrateWrapper/index.js. Skipped when loops is
-    // focus-locking another panel (the "Keep this panel focused" toggle);
+    // same handler in jtaSubstrateWrapper/index.js. Skipped when
+    // loops.isFocusLocked() says so;
     // the bridge still picks up the loadRegion via its own iframe-protocol
     // subscription, only the tab-switch is suppressed.
     eventBus.subscribe('flash:loadRegion', () => {

@@ -51,15 +51,6 @@ const tabItems = (componentType) => (window.goldenLayoutInstance?.getAllContentI
 const tabItem = (componentType) => tabItems(componentType)[0] ?? null;
 const isFront = (item) => Boolean(item && item.parent?.getActiveComponentItem?.() === item);
 
-/** componentType of each stack's front tab, keyed by the stack. */
-function frontTabs() {
-    const fronts = new Map();
-    for (const it of window.goldenLayoutInstance?.getAllContentItems?.() ?? []) {
-        if (it.isStack) fronts.set(it, it.getActiveComponentItem?.()?.container?.componentType ?? null);
-    }
-    return fronts;
-}
-
 function publish(tc, event, payload) {
     tc.eventBus.registerPublisher(event, PUBLISHER);
     tc.eventBus.publish(event, payload, PUBLISHER);
@@ -145,8 +136,8 @@ async function twicePublishedOneTab(tc) {
     return tc.getOverallResult();
 }
 
-/** Loops' "Keep this panel focused" lock: the panel is created, its stack's front tab is unchanged. */
-async function focusLockCreatesWithoutFocus(tc) {
+/** ⚖ the maintainer 2026-12-26: "Auto-open games" off (Loops' isFocusLocked) holds back what comes up by itself, never a panel that is asked for. */
+async function focusLockIsNotForAskedPanels(tc) {
     const loopsFns = centralRegistry.publicFunctions?.get?.('loops');
     const original = loopsFns?.get?.('isFocusLocked') ?? null;
     tc.reportCondition('Loops registers isFocusLocked', typeof original === 'function');
@@ -154,17 +145,13 @@ async function focusLockCreatesWithoutFocus(tc) {
     try {
         const moduleId = await closeTab(tc, EVENTS_PANEL);
         if (!moduleId) return tc.getOverallResult();
-        const before = frontTabs();
-        loopsFns.set('isFocusLocked', () => true); // the lock, as the queue holds it
+        loopsFns.set('isFocusLocked', () => true); // auto-open off
         publish(tc, 'ui:activatePanel', { panelId: EVENTS_PANEL });
         const created = await tc.pollForCondition(() => tabItem(EVENTS_PANEL) !== null,
             `${EVENTS_PANEL} to be created under the lock`, ACTION_TIMEOUT_MS, POLL_MS);
         tc.reportCondition('the panel is created while the lock holds', created);
-        const item = tabItem(EVENTS_PANEL);
-        const stack = item?.parent;
-        tc.reportCondition('it is NOT brought to the front', created && !isFront(item));
-        tc.reportCondition(`its stack's front tab is unchanged (${before.get(stack)})`,
-            Boolean(stack) && stack.getActiveComponentItem?.()?.container?.componentType === before.get(stack));
+        const front = await tc.pollForCondition(() => isFront(tabItem(EVENTS_PANEL)), `${EVENTS_PANEL} to be in front`, ACTION_TIMEOUT_MS, POLL_MS);
+        tc.reportCondition('it is brought to the front all the same', front);
     } finally {
         loopsFns.set('isFocusLocked', original);
         await restore(tc, EVENTS_PANEL);
@@ -1202,10 +1189,10 @@ const TESTS = [
     ['panel-on-demand-twice-one-tab', 'Open on demand: two requests make one tab',
         'Closes Events, publishes ui:activatePanel for it twice in a row; exactly one Events tab exists after.',
         twicePublishedOneTab],
-    ['panel-on-demand-focus-lock-no-focus', 'Open on demand: under the Loops focus lock the panel opens unfocused',
-        'With Loops\' isFocusLocked answering true, a closed Events panel asked for is created, but its stack\'s '
-        + 'front tab is unchanged.',
-        focusLockCreatesWithoutFocus],
+    ['panel-on-demand-focus-lock-no-focus', 'Open on demand: with auto-open off, a panel that is asked for still comes to the front',
+        'With Loops\' isFocusLocked answering true ("Auto-open games" off), a closed Events panel asked for is created '
+        + 'and comes to the front.',
+        focusLockIsNotForAskedPanels],
     ['panel-on-demand-modules-off-stays-off', 'Open on demand: a module switched off in Modules stays off',
         'Disables Events as the Modules checkbox does; ui:activatePanel for it leaves it with no tab and disabled.',
         modulesOffStaysOff],
