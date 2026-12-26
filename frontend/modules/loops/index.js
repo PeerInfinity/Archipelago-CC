@@ -530,6 +530,9 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('loopState:manualResumed');
   registrationApi.registerEventBusPublisher('loopState:queueLeftPlan');
   registrationApi.registerEventBusPublisher('loopState:botWalkFailed');
+  // The Loops panel's lines: a Bot entry ended without its goal; a block waits for a game whose panel is closed.
+  registrationApi.registerEventBusPublisher('loops:botStopped');
+  registrationApi.registerEventBusPublisher('loops:panelMissing');
   // loopState activates the substrate panel on manual / playback entry
   // (loopState.js _handleManualRegionEntry / _handlePlaybackReplayEntry). Every other ui:activatePanel publisher registers itself;
   // loops was the lone omission, which warned when Playback fired.

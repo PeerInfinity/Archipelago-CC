@@ -1741,10 +1741,16 @@ export class LoopState {
     this._delegatedAction = this.currentAction;
     this._delegatedRegion = this.currentAction?.sourceRegion ?? null;
     this._lastFrameTime = null;
+    this._tellBotBegins();
     this.eventBus?.publish('loops:substrateActionBegan', {
       action: this.currentAction,
     });
     this._animationFrameId = null;
+  }
+
+  /** The Bot takes the current entry: a game that is not there to play it is told of. */
+  _tellBotBegins() {
+    this._tellPanelMissing(this.currentAction?.sourceRegion);
   }
 
   // -------------------- The game's panel --------------------
@@ -1796,6 +1802,15 @@ export class LoopState {
   _playbackNeedsPanel({ region, instance }) {
     const shape = this._captureShapeForRegion(region);
     return shape === 'fine' || (shape === 'summary' && !this._lookupBoundSummary(region, instance));
+  }
+
+  /** Says that a block waits for a game whose panel is closed. A game that plays on without its tab (a phone tab keeps its panel) is not waited for. */
+  _tellPanelMissing(region) {
+    const panel = this.closedPanelOf(region);
+    if (!panel || getPanelOpener()?.hasPanelInstance?.(panel)) return;
+    const controller = substrateRegistry?.get?.(this._lookupSubstrateId(region))?.getPlaybackController?.() ?? null;
+    if (controller && !controller.needsPanel?.()) return;
+    this.eventBus?.publish?.('loops:panelMissing', { region, panel });
   }
 
   /**
@@ -2625,6 +2640,7 @@ export class LoopState {
         playback: true,
       });
     }
+    this._tellPanelMissing(region); // after the event above, which takes the line of hand play away
   }
 
   /**
@@ -3580,6 +3596,7 @@ export class LoopState {
     this._botExecutedAction = action;
     this._lastFrameTime = null;
     this._animationFrameId = null;
+    this._tellBotBegins();
 
     const substrate = this._lookupSubstrateId(action.sourceRegion);
     const controller = substrate
@@ -3687,6 +3704,16 @@ export class LoopState {
       isPaused: this.isPaused,
       processingState: this.getProcessingState(),
     });
+    this._tellBotStopped(action); // the game's reason is written for developers: the line does not give it
+  }
+
+  /**
+   * The Loops panel's line for a Bot entry that ended without its goal. Only while the player is still in its room: whoever
+   * left it ended the walk themselves.
+   */
+  _tellBotStopped(action) {
+    if (!action || this.isProcessing || this.gameState?.getCurrentRegion?.() !== action.sourceRegion) return;
+    this.eventBus?.publish?.('loops:botStopped', { region: action.sourceRegion, label: this._describeQueueEntry(action) });
   }
 
   _dropBotWalkFailedListener() {
@@ -4503,6 +4530,7 @@ export class LoopState {
       // Step mode: reset counts as the step. Land in paused so the
       // user can resume from the (now-cleared) queue position.
       if (this._stepMode) this._pauseAfterStep();
+      this._tellBotStopped(action);
       return;
     }
 

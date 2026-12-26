@@ -481,6 +481,7 @@ describe('× closes a tab: keep and hide (⚖ S2, js-39 item 3a)', () => {
         expect(manager.calls).toEqual([]);
         expect(closed).toEqual([`m_${type}`]);
         expect(panelManager.hasPanel(type)).toBe(false);
+        expect(panelManager.hasPanelInstance(type)).toBe(true); // its game plays on: Loops does not say it waits for it
 
         // Quick Launch's opener.
         await panelManager.ensurePanel(type, { moduleId: `m_${type}`, allowDisabled: true });

@@ -451,8 +451,10 @@ export class LoopUI {
       this._stateBannerUnsubscribes = [];
       const stateBannerEl = querySelector('#loop-state-banner');
       let handPlayLine = null; // what the line about hand play was made from, while it is the one that stands
+      let stopLine = false; // does a line stand that ends when the queue goes on?
       const showStateBanner = (text, kind) => {
         handPlayLine = null;
+        stopLine = false;
         if (!stateBannerEl) return;
         stateBannerEl.textContent = text;
         stateBannerEl.style.background = kind === 'warn' ? '#3a2a2a' : '#2a3a2a';
@@ -462,6 +464,7 @@ export class LoopUI {
       };
       const hideStateBanner = () => {
         handPlayLine = null;
+        stopLine = false;
         if (!stateBannerEl) return;
         stateBannerEl.style.display = 'none';
       };
@@ -471,6 +474,11 @@ export class LoopUI {
         if (how === 'record') return `Recording ${room} — play it by hand`;
         const why = loopState.cannotRecordWhy(regionName);
         return `Not recording ${room}${why ? `: ${why}` : ''} — play it by hand`;
+      };
+      const panelName = (type) => centralRegistry.panelComponents?.get?.(type)?.moduleInfo?.title ?? type; // as Quick Launch names it
+      const openPanelToPlay = (regionName) => {
+        const panel = loopState.closedPanelOf?.(regionName);
+        return panel ? ` Open the ${panelName(panel)} panel in Quick Launch to play it.` : '';
       };
       const onManualEntered = ({ regionName, expectedNextRegion, manualRegion }) => {
         const exitText = expectedNextRegion
@@ -483,7 +491,7 @@ export class LoopUI {
         }
         showStateBanner(
           manualRegion
-            ? `${byHand(how, regionName)}; ${exitText} (any other exit skips to the next queue entry that fits, if there is one).`
+            ? `${byHand(how, regionName)}; ${exitText} (any other exit skips to the next queue entry that fits, if there is one).${openPanelToPlay(regionName)}`
             : `Manual mode — finish in the ${toldPlaceName(regionName, loopState.blockNameOf(regionName))} panel (run out of ${poolWord()} or cross an exit).`,
           'info',
         );
@@ -514,7 +522,27 @@ export class LoopUI {
           + 'Fix the queue (or reset the loop) and press Start.',
           'warn',
         );
+        stopLine = true;
       };
+      // ⚖ the maintainer 2026-12-26 (65a1d37d): these words.
+      const onBotStopped = ({ region, label }) => {
+        const button = loopState.getProcessingState() === 'paused' ? 'Resume' : 'Start';
+        showStateBanner(`The queue stopped: the Bot could not finish "${label}" in ${toldPlaceName(region, loopState.blockNameOf(region))}. Perhaps something there is still closed. Press ${button} to try again.`, 'warn');
+        stopLine = true;
+      };
+      const onPanelMissing = ({ panel }) => {
+        showStateBanner(`The queue waits for the ${panelName(panel)} panel, which is closed. Open it in Quick Launch, then press Restart (under Controls).`, 'warn');
+        stopLine = true;
+      };
+      // The queue goes on (Start, Resume, Step), or the entry it waited for is done: a line about its stop is over.
+      const onQueueGoesOn = (data) => {
+        if (stopLine && (data?.processingState === undefined || data.processingState === 'running')) hideStateBanner();
+      };
+      for (const [event, handler] of [['loops:botStopped', onBotStopped], ['loops:panelMissing', onPanelMissing],
+        ['loopState:pauseStateChanged', onQueueGoesOn], ['loopState:actionCompleted', onQueueGoesOn]]) {
+        this.eventBus.subscribe(event, handler);
+        this._stateBannerUnsubscribes.push(() => this.eventBus.unsubscribe?.(event, handler));
+      }
       this.eventBus.subscribe('loops:actionRefused', onActionRefused);
       this._stateBannerUnsubscribes.push(
         () => this.eventBus.unsubscribe?.('loops:actionRefused', onActionRefused),

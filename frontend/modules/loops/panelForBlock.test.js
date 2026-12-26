@@ -1,6 +1,6 @@
 /**
  * A block's turn comes and its game's panel is not open (⚖ the maintainer 2026-12-26, 65a1d37d): Loops opens it, unless the
- * player closed it. A real GameState, LoopState and LoopUI over a bus that delivers; the panels are a stand-in.
+ * player closed it. And the Loops panel's lines: a Bot entry that ended without its goal, and a closed panel. A real GameState, LoopState and LoopUI over a bus that delivers; the panels are a stand-in.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameState } from '../gameState/state.js';
@@ -72,6 +72,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 const start = async (mode) => { ls.setBlockMode('A', 1, mode); ls.setPaused(false); await frames(); };
+const CLOSED = 'The queue waits for the Game Room panel, which is closed. Open it in Quick Launch, then press Restart (under Controls).';
+const TO_PLAY = ' Open the Game Room panel in Quick Launch to play it.';
 
 describe('the panel of the block whose turn comes', () => {
   it('Bot: it is opened, once, and the walk begins when it is there', async () => {
@@ -121,6 +123,36 @@ describe('the panel of the block whose turn comes', () => {
     expect(controller.walks).toEqual(['to B']);
   });
 
+  it.each([['the player closed it', () => ls.notePanelClosed('gamePanel'), []], ['its module is switched off', () => { answer = 'refuses'; }, ['gamePanel']]])('%s: it stays closed, and the lines say so', async (_why, how, asked) => {
+    how();
+    await start('bot');
+    expect([opened, line()]).toEqual([asked, CLOSED]);
+    ls.restartFromStart({ autoStart: false });
+    expect(line()).toBe(null);
+    await start('playback');
+    expect(line()).toBe(CLOSED);
+    ls.restartFromStart({ autoStart: false });
+    await start('manual');
+    expect(line()).toBe(`Manual region — play A by hand; exit to B to resume the queue (any other exit skips to the next queue entry that fits, if there is one).${TO_PLAY}`);
+    ls.restartFromStart({ autoStart: false });
+    await start('record');
+    expect(line().endsWith(TO_PLAY)).toBe(true);
+  });
+
+  it('on the phone a closed tab keeps its panel, and its game plays on: nothing is said', async () => {
+    ls.notePanelClosed('gamePanel');
+    setPanelOpener({ hasPanel: () => false, hasPanelInstance: () => true, ensurePanel: () => Promise.resolve() });
+    await start('bot');
+    expect([controller.walks, line()]).toEqual([['to B'], null]);
+  });
+
+  it('a game that plays on without its tab is not waited for', async () => {
+    ls.notePanelClosed('gamePanel');
+    delete controller.needsPanel;
+    await start('bot');
+    expect([opened, controller.walks, line()]).toEqual([[], ['to B'], null]);
+  });
+
   it('closed by the player and opened again by them: Loops opens it again after that only if it was not closed since', async () => {
     ls.notePanelClosed('gamePanel');
     open.add('gamePanel');
@@ -129,5 +161,67 @@ describe('the panel of the block whose turn comes', () => {
     ls.restartFromStart({ autoStart: false });
     await start('bot');
     expect(opened).toEqual(['gamePanel']);
+  });
+});
+
+describe('a Bot entry that ended without its goal', () => {
+  beforeEach(() => open.add('gamePanel'));
+  const words = (why, button) => `The queue stopped: the Bot could not finish "Move to B" in A. ${why} Press ${button} to try again.`;
+
+  it('no reason: perhaps something is still closed; Start takes the line away', async () => {
+    await start('bot');
+    ls._stopBotExecutedAction();
+    ls._delegatedAction = ls.currentAction;
+    ls._handleSubstrateActionCompleted({ completed: false });
+    expect([line(), ls.getProcessingState()]).toEqual([words('Perhaps something there is still closed.', 'Start'), 'idle']);
+    ls.setPaused(false);
+    expect(line()).toBe(null);
+  });
+
+  it('after Step the button is Resume', async () => {
+    ls.setBlockMode('A', 1, 'bot');
+    ls.step();
+    await frames();
+    ls._stopBotExecutedAction();
+    ls._delegatedAction = ls.currentAction;
+    ls._handleSubstrateActionCompleted({ completed: false });
+    expect(line()).toBe(words('Perhaps something there is still closed.', 'Resume'));
+  });
+
+  // Today's game reasons are written for developers: the line never gives them.
+  it.each(['the lift is stuck', ''])('the game reports the walk failed (%j), or refuses it at once: its reason is not given', async (reason) => {
+    await start('bot');
+    ls._handleBotWalkFailed({ reason });
+    expect(line()).toBe(words('Perhaps something there is still closed.', 'Resume'));
+    ls.setPaused(false);
+    await frames();
+    controller.walkTo = () => false;
+    controller.lastRefusal = 'no name → cell map';
+    ls.restartFromStart({ autoStart: false });
+    await start('bot');
+    expect(line()).toBe(words('Perhaps something there is still closed.', 'Resume'));
+  });
+
+  it('a new loop at the end of the mana, and the player\'s own pause: nothing is said', async () => {
+    await start('bot');
+    ls._stopBotExecutedAction();
+    ls._delegatedAction = ls.currentAction;
+    ls._handleSubstrateActionCompleted({ completed: false });
+    ls._resetLoop();
+    expect(line()).toBe(null);
+    await start('bot');
+    ls.setPaused(true);
+    ls._handleSubstrateActionCompleted({ completed: false });
+    expect(line()).toBe(null);
+  });
+
+  it('a refusal with a reason keeps its own line, alone, and Start takes it away', async () => {
+    await start('bot');
+    ls._stopBotExecutedAction();
+    ls._delegatedAction = ls.currentAction;
+    ls._handleSubstrateActionCompleted({ completed: false, reason: 'the rope did not open' });
+    expect(line()).toBe('Loop queue stopped — Move to B in A was refused: the rope did not open. Fix the queue (or reset the loop) and press Start.');
+    ls.setPaused(false);
+    expect(line()).toBe(null);
   });
 });
