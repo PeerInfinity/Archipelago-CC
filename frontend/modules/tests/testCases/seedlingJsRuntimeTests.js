@@ -5952,12 +5952,12 @@ export const seedlingWasmRuntimeRestartArrival = async (tc) => withRuntimeRestor
             if (underWay === null) {
                 let live = null;
                 try { live = JSON.parse(getSeedlingRegionGlue().adapter._getFlash().botSeam()).beginEntry ?? null; } catch { live = null; }
-                underWay = sw.toLevel === 0 && (sw.queued > 0 || JSON.stringify(sw.pushedOn) === JSON.stringify(live));
+                underWay = sw.toLevel === 0 && (sw.queued > 0 || (!!live && JSON.stringify(sw.pushedOn) === JSON.stringify(live)));
             }
             return `goal ${g?.name} (queued ${sw.queued}, pushes ${sw.pushes}, to level ${sw.toLevel})`;
         });
         const stats = () => controller?._wasmEngine?.stats ?? null;
-        const before = structuredClone({ forced: stats()?.forced ?? null, awaited: stats()?.awaitedTeleports ?? null });
+        const before = structuredClone({ forced: stats()?.forced ?? null, awaited: stats()?.awaitedTeleports ?? 0 });
         // where the player stands in the start level from GameStart on, each new spot once
         const spots = [], through = [];
         timer = setInterval(() => {
@@ -5979,6 +5979,7 @@ export const seedlingWasmRuntimeRestartArrival = async (tc) => withRuntimeRestor
             + `engine ${JSON.stringify(s && { before, forced: s.forced, forcedBy: s.forcedBy, awaited: s.awaitedTeleports, refused: s.adoptRefused, adopted: s.adopted, held: s.held, blocked: s.holdBlocked, fallbacks: s.fallbacks })}`);
         const isTeleport = (o) => / teleport 0:/.test(o);
         tc.reportCondition('the teleport to the start was under way when the bot\'s first goal came (the fix rests on that order)', underWay === true);
+        tc.assertEqual('the first goal waited for that teleport (one more `awaitedTeleports`)', before.awaited + 1, s?.awaitedTeleports ?? null);
         tc.reportCondition('the bot took GameStart once', through.filter((r) => r === MENU_START).length === 1);
         tc.reportCondition('the player was put at the start spot', first >= 0);
         tc.reportCondition(`and nowhere else after that: the walk began there${jump >= 0 ? ` (jumped to ${spots[jump].at})` : ''}`, first >= 0 && jump < 0);
