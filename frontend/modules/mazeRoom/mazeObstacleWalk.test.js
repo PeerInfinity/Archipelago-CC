@@ -70,6 +70,49 @@ describe.each(['js', 'nes'])('in the %s view', (view) => {
         expect(R.failed).toEqual(['the maze has no way to open rope@32,16', 'the maze has no way to open bosslock@48,32']);
         expect(heard(R, rope.name)).toEqual([]);
     }, 60000);
+    it('the same block begun again asks again, and an answer to the start before it is nobody\'s', async () => {
+        const place = named('L16 flag 0:'), R = await rigAt(view, place, { lost: true }), pings = [];
+        const done = [];
+        R.p.constructor.moduleApis.eventBus.subscribe('loops:substrateActionCompleted', (d) => done.push(d.reason ?? d.completed));
+        vi.spyOn(stateManager, 'pingWorker').mockImplementation(() => new Promise((resolve) => { pings.push(resolve); }));
+        R.queue([{ check: place.name, in: place.region }], 'bot');
+        await R.run(20000);
+        const action = R.p._loopsDrivenAction;
+        expect([pings.length, done, !!action]).toEqual([1, [], true]);
+        R.p._endWalkOfTheOldLoop(); // a new loop
+        R.p._onLoopsSubstrateActionBegan({ action }); // and the same object once more, the player on the cell
+        await R.run(2000);
+        expect([pings.length, done]).toEqual([2, []]);
+        pings[0]();
+        await R.run(100);
+        expect([done, R.p._loopsDrivenAction === action]).toEqual([[], true]);
+        pings[1]();
+        await R.run(100);
+        expect([done, R.p._loopsDrivenAction]).toEqual([['rope@32,16 did not open'], null]);
+    }, 60000);
+    it('a player\'s own block for it, in two loops running: it ends in both', async () => {
+        const place = named('L16 flag 0:'), R = await rigAt(view, place, { lost: true }), go = HOW['a Loops block asks for it'];
+        await go(R, place.name, place.region);
+        await R.enter(place.region);
+        await go(R, place.name, place.region);
+        const why = 'rope@32,16 did not open';
+        expect([R.failed, !!R.p._loopsDrivenAction, R.ls.isProcessing]).toEqual([[why, why], false, false]);
+    }, 60000);
+    it.each([['the Bot', false], ['a Loops block', true]])('the key for the way to a line comes late: %s waits for it, and goes', async (_who, inLoops) => {
+        const from = 'level_15__r1c5', to = 'level_15__r1c9', key = 'Progressive Sword';
+        const R = await rigAt(view, { region: from, item: { name: null } }, { held: {} });
+        R.p._visualizer._openChecks.add('the check with the key'); // sent, and not answered yet
+        if (inLoops) R.queue([[from, to]], 'bot');
+        else { const c = R.p.getPlaybackController(); expect(c.walkTo({ kind: 'exit', name: `${from} -> ${to}` })).not.toBe(false); c.play(); }
+        await R.run(3000);
+        expect([R.log.filter((l) => l.startsWith('MOVE')), R.failed]).toEqual([[], []]);
+        R.snap.inventory[key] = 1;
+        R.p.constructor.moduleApis.eventBus.publish('stateManager:snapshotUpdated', { snapshot: structuredClone(R.snap) });
+        await R.run(500);
+        R.p._visualizer.settleCheck('the check with the key');
+        await R.run(15000);
+        expect([R.log.filter((l) => l.startsWith('MOVE')), R.failed, !!R.p._loopsDrivenAction]).toEqual([[`MOVE ${from}>${to}`], [], false]);
+    }, 60000);
     it('the Bot goes over a line of the level, and there the walk is over', async () => {
         const R = await rigAt(view, { region: 'level_15__r1c5', item: { name: null } });
         const c = R.p.getPlaybackController();

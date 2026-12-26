@@ -14,6 +14,8 @@ import {
     sharedWorldCrossing,
     sharedWorldOwnerAt,
     INPUT_WAIT,
+    getExitAt,
+    isFloor,
     posKey,
 } from './mazeRoomEngine.js';
 import {
@@ -1524,6 +1526,7 @@ export class MazeRoomUI {
         // Mark walk as queue-driven so dispatched events carry
         // fromLoop:true.
         this._loopsDrivenAction = action;
+        this._blockStart = { asked: false }; // this start of the block: an answer still on its way belongs to one
         // Loops-driven walk tracking. The step buffer is still used
         // for cost accumulation and side-effect tracking during the
         // walk; the saved-queue recording lives separately on
@@ -1700,6 +1703,7 @@ export class MazeRoomUI {
 
     _clearLoopsDrivenTracking() {
         this._loopsDrivenAction = null;
+        this._blockStart = null;
         this._loopsDrivenSteps = null;
         this._loopsDrivenArrivedFrom = null;
         this._loopsDrivenItems = null;
@@ -3247,10 +3251,11 @@ export class MazeRoomUI {
         }
         // The way over a line of the level is planned here already, so the inventory comes first.
         const snap = stateManagerProxySingleton.getLatestStateSnapshot?.();
-        if (snap) {
+        const takeSnapshot = () => {
             this.externalInventory = inventoryFromSnapshot(snap);
             this.externalCheckedLocations = checkedLocationsFromSnapshot(snap);
-        }
+        };
+        if (snap && this.externalInventory !== null) takeSnapshot(); // null: a world without AP state, until a walk in it is taken
         const tile = this._resolveWalkToTile(target, world);
         if (!tile) {
             // Report the failure to the CALLER rather than only to the console.
@@ -3280,7 +3285,10 @@ export class MazeRoomUI {
         // set never sees starting_items — push the fresh snapshot
         // into the visualizer too so isObstacleCleared inside
         // _planTilePath sees the same world the renderer does.
-        if (snap) this._visualizer.setInventory?.(this.externalInventory);
+        if (snap) {
+            takeSnapshot();
+            this._visualizer.setInventory?.(this.externalInventory);
+        }
         // ONE evaluator, both paths. The keyboard / queue path has always
         // stepped through _currentRuleEvaluator (the full Rule Builder schema
         // over stateManager's snapshot interface); the walkTo path planned and
@@ -3454,7 +3462,16 @@ export class MazeRoomUI {
             return sharedWorldOwnerAt(this.world, x, y) !== region;
         };
         const next = this._nearestTileNotIn({ has: elsewhere });
-        return next.alreadyComplete ? null : next;
+        if (!next.alreadyComplete) return next;
+        // No way now, but a check has no answer yet, and its item may be the key: the walker waits for it, as before a door
+        // (`_takePlan`), if it is given a cell of that part.
+        if (!this._visualizer?.hasOpenCheck?.()) return null;
+        for (let y = 0; y < this.world.height; y++) {
+            for (let x = 0; x < this.world.width; x++) {
+                if (!elsewhere(posKey(x, y)) && isFloor(this.world, x, y) && !getExitAt(this.world, x, y)) return { x, y, name: null };
+            }
+        }
+        return null;
     }
 
     _resolveWalkToTile(target, world) {
@@ -3626,9 +3643,10 @@ export class MazeRoomUI {
             this._publishLoopsCompleted(!reason, reason);
         };
         if (!this._isObstacleEvent(action.locationName)) { end(); return; }
-        if (this._askedOfEvent === action) return;
-        this._askedOfEvent = action;
-        this._askIfOpened(action.locationName, () => this._loopsDrivenAction === action, end);
+        const start = this._blockStart;
+        if (!start || start.asked) return;
+        start.asked = true;
+        this._askIfOpened(action.locationName, () => this._blockStart === start, end);
     }
 
     /** Is `name` the place of an obstacle's event (the walk opens the obstacle), and not a cell with something to take? */
@@ -3893,6 +3911,7 @@ export class MazeRoomUI {
         const driven = this._loopsDrivenAction;
         if (stepHappened && driven?.type === 'regionMove' && this._inThisWorld(driven.destinationRegion)
             && this.currentRegionId === driven.destinationRegion) {
+            if (vState?.target) this._visualizer?.endWalk?.(); // the cell it was given while it waited may lie farther in
             this._mazeQueue?.drainPending();
             this._clearLoopsDrivenTracking();
             this._publishLoopsCompleted(true);

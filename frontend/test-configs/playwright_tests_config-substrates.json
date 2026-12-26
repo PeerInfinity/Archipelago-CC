@@ -1058,13 +1058,13 @@
         {
             "id": "bot-loop-breaks-obstacle-maze",
             "enabled": true,
-            "category": "Playback Bot",
+            "category": "Playback Bot in Loop mode",
             "_comment": "bot-loop-events: the committed Seedling playthrough maze in Loop mode, every location given up to the first an obstacle closes the way to: one loop of the bot breaks it, the next checks the location. Loads its own rules, sets its own settings. JS view."
         },
         {
             "id": "bot-loop-breaks-obstacle-maze-nes",
             "enabled": true,
-            "category": "Playback Bot",
+            "category": "Playback Bot in Loop mode",
             "_comment": "bot-loop-events: the same in the NES view."
         },
         {

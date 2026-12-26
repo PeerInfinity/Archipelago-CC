@@ -151,19 +151,42 @@ async function breaksTheObstacle(tc, viewName, inLoops = true) {
     return tc.getOverallResult();
 }
 
-for (const [id, name, view, category, inLoops = true] of [
-    ['bot-loop-breaks-obstacle-maze', 'Playback Bot, Loop mode: breaks the obstacle in its way (maze)', 'maze', 'Playback Bot'],
-    ['bot-loop-breaks-obstacle-maze-nes', 'Playback Bot, Loop mode: breaks the obstacle in its way (maze, NES view)', 'mazeNes', 'Playback Bot'],
-    ['bot-breaks-obstacle-maze', 'Playback Bot: walks into the next part of a level and breaks the obstacle in its way (maze)', 'maze', 'Playback Bot', false],
-    ['bot-breaks-obstacle-maze-nes', 'Playback Bot: walks into the next part of a level and breaks the obstacle in its way (maze, NES view)', 'mazeNes', 'Playback Bot', false],
-    ['bot-loop-breaks-obstacle-seedling', 'Playback Bot, Loop mode: breaks the obstacle in its way (Seedling)', 'seedling', 'Seedling JS solver'],
-]) {
-    registerTest({
-        id, name, category,
-        description: 'The committed Seedling playthrough, given every location up to the first that an obstacle closes the way to: '
-            + (inLoops ? 'one loop of the bot breaks the obstacle, and the next, a new run of the game, reaches the location through it.'
-                : 'with Loop mode off the bot walks there, breaks the obstacle on its way and checks the location.'),
-        testFunction: (tc) => breaksTheObstacle(tc, view, inLoops),
-        enabled: false,
-    });
-}
+const row = (view, inLoops) => ({
+    description: 'The committed Seedling playthrough, given every location up to the first that an obstacle closes the way to: '
+        + (inLoops ? 'one loop of the bot breaks the obstacle, and the next, a new run of the game, reaches the location through it.'
+            : 'with Loop mode off the bot walks there, breaks the obstacle on its way and checks the location.'),
+    testFunction: (tc) => breaksTheObstacle(tc, view, inLoops),
+    enabled: false,
+});
+
+// Literal ids and categories: `testBatches.test.js` compares them with the config's.
+registerTest({
+    id: 'bot-loop-breaks-obstacle-maze',
+    name: 'Playback Bot, Loop mode: breaks the obstacle in its way (maze)',
+    category: 'Playback Bot in Loop mode',
+    ...row('maze', true),
+});
+registerTest({
+    id: 'bot-loop-breaks-obstacle-maze-nes',
+    name: 'Playback Bot, Loop mode: breaks the obstacle in its way (maze, NES view)',
+    category: 'Playback Bot in Loop mode',
+    ...row('mazeNes', true),
+});
+registerTest({
+    id: 'bot-breaks-obstacle-maze',
+    name: 'Playback Bot: walks into the next part of a level and breaks the obstacle in its way (maze)',
+    category: 'Playback Bot',
+    ...row('maze', false),
+});
+registerTest({
+    id: 'bot-breaks-obstacle-maze-nes',
+    name: 'Playback Bot: walks into the next part of a level and breaks the obstacle in its way (maze, NES view)',
+    category: 'Playback Bot',
+    ...row('mazeNes', false),
+});
+registerTest({
+    id: 'bot-loop-breaks-obstacle-seedling',
+    name: 'Playback Bot, Loop mode: breaks the obstacle in its way (Seedling)',
+    category: 'Seedling JS solver',
+    ...row('seedling', true),
+});
