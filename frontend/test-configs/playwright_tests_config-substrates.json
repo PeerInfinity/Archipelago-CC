@@ -1356,6 +1356,12 @@
             "_comment": "loops-says-why1: a Bot walk stopped at a lock says why in the Loops line; Start goes on in that room, no new loop, no mana filled up; the status line names the Bot's entry. Real clicks. Rides `incremental`."
         },
         {
+            "id": "loops-mana-out-says-why",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "game-reasons1: the last mana goes on real steps, in a room played by hand and in a Bot block, Auto-restart off: a new loop, the queue stands at the start, the Loops line says that the mana ran out, and Start takes it away. Rides `incremental`."
+        },
+        {
             "id": "loops-opens-block-panel",
             "enabled": true,
             "category": "Loops says why",
@@ -1720,6 +1726,12 @@
             "enabled": true,
             "category": "Seedling wasm runtime",
             "_comment": "Seedling loop mode, the WASM runtime (WebGPU): the JS row's stairs, descent and logical-link credit under Bot blocks."
+        },
+        {
+            "id": "seedling-wasm-runtime-loop-bot-finds-no-way",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "game-reasons1: seedling_playthrough on the wasm game (WebGPU), no weapon held, a Bot block sent to the breakable rock of the start room: the solver declines, and the Loops line says in plain words that the Bot found no way and that Manual is there. Real click on Start."
         },
         {
             "id": "seedling-js-runtime-same-wiring-switch-loads-new-rooms",
