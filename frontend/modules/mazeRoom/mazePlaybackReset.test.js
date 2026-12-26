@@ -59,6 +59,22 @@ const EXIT = [['A', 'B']], CHECK = [{ check: 'Spot in A', in: 'A' }], EXPLORE = 
 const move = (actionId, loops = 1) => ({ actionType: 'move', actionId, loops });
 const recorded = (r, actions, opts = {}) => r.p._replaySavedActions(actions, opts);
 
+describe('held by a pause of Loops (⚖ the maintainer 2026-12-26)', () => {
+    it.each(['js', 'nes'])('%s: ▶, Step, Stop and Instant are grey until Resume; ↺ is free, nothing moves', async (view) => {
+        const r = await begin(plain, { view }), keys = () => ['play', 'step', 'stop', 'instant', 'reset'].map((n) => r.button(n).disabled);
+        r.queue(EXIT, 'bot');
+        await r.until(() => r.log.some((l) => l.startsWith('PAY')));
+        expect(keys()).toEqual([true, false, false, false, true]);
+        r.ls.setPaused(true);
+        await r.run(1000);
+        expect([r.ls.getProcessingState(), ...keys()]).toEqual(['paused', true, true, true, true, false]);
+        r.ls.setPaused(false);
+        await r.run(200);
+        expect(keys()).toEqual([true, false, false, false, true]);
+        await r.until(() => r.gs.getCurrentRegion() === 'B');
+    });
+});
+
 const VIEWS = ['js', 'nes'];
 /** How each walk starts; those of the bar and of Explore do nothing in the NES view. */
 const WALKS = {

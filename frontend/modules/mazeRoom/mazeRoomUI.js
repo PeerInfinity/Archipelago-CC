@@ -3137,9 +3137,9 @@ export class MazeRoomUI {
         return true;
     }
 
-    /** `release`: Resume, or with `over` the end of what is held. */
+    /** `release`: Resume, or with `over` the end of what is held. False: nothing is held here any more. */
     _releaseForLoops({ over = false } = {}) {
-        if (!this._heldByLoops()) return;
+        if (!this._heldByLoops()) return false;
         if (this._replayHeld) {
             this._replayHeld = null;
             if (over) {
@@ -3153,6 +3153,7 @@ export class MazeRoomUI {
             this._visualizer.goOn();
         }
         this.render();
+        return true;
     }
 
     _tellReplayStill() { this._replayHeld?.onStill?.(); }

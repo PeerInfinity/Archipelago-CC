@@ -3,6 +3,7 @@
  * Resume goes on from there, and no step is paid twice. "Pausing…" until the player stands. Real: as in `nesMazeReplay.test.js`.
  */
 import { afterEach, describe, expect, it } from 'vitest';
+import eventBus from '../../app/core/eventBus.js';
 import { queueButtons } from '../loops/queueButtons.js';
 import { _testOnly_clearAll } from '../loops/savedQueueStore.js';
 import { closeRigs, makeRig, plain } from './loopModeRig.testkit.js';
@@ -14,18 +15,18 @@ const VIEWS = ['js', 'nes'], KINDS = ['bot', 'playback'];
 const EACH = VIEWS.flatMap((view) => KINDS.map((kind) => [view, kind]));
 
 /** The queue A > B > D, every block on `kind`, begun anew in `view`. */
-async function playing(view, kind, path = TWO) {
+async function playing(view, kind, path = TWO, mana = 1e6) {
     const r = await makeRig(plain, { view: kind === 'bot' ? view : 'js' });
     r.ls._cachedRulesData = r.p._cachedRulesData = { regions: { 1: {} }, seed: 'pause' };
     await r.enter('A');
-    if (kind === 'bot') r.queue(path, 'bot');
+    if (kind === 'bot') r.queue(path, 'bot', { mana });
     else {
         r.queue(TWO, 'record');
         await r.run(400);
         for (const k of KEYS.split(' ')) await r.key(k);
         await r.run(800);
         r.view = view;
-        r.setMana(1e6);
+        r.setMana(mana);
         r.snap.checkedLocations.length = 0;
         r.ls.restartFromStart({ autoStart: true });
         r.log.length = 0;
@@ -121,7 +122,68 @@ describe.each(EACH)('%s view, %s', (view, kind) => {
     });
 });
 
+describe.each(EACH)('%s view, %s, held:', (view, kind) => {
+    it('Runtime is changed: the next room has it, and the queue plays to its end', async () => {
+        const r = await playing(view, kind);
+        await r.steps(2);
+        await r.pause();
+        r.view = view === 'js' ? 'nes' : 'js';
+        await r.still();
+        expect(!!r.p._nesView).toBe(view === 'nes');
+        r.resume();
+        await r.run(25000);
+        expect([r.gs.getCurrentRegion(), !!r.p._nesView]).toEqual(['D', view === 'js']);
+    });
+    it('the room is loaded again, as "Edit in Maze Lab" does: the walk begins anew at Resume, and after a recording the room is the player\'s', async () => {
+        const r = await playing(view, kind);
+        await r.steps(2);
+        await r.pause();
+        r.p.applyLoadedRegion({ region_id: 'A', world: structuredClone(r.p.world), arrivedFrom: null });
+        await r.run(3000);
+        expect([r.p._heldByLoops(), r.state()]).toEqual([false, 'paused']);
+        r.resume();
+        await r.run(20000);
+        expect(kind === 'bot' ? r.gs.getCurrentRegion() : r.ls.handPlay()).toBe(kind === 'bot' ? 'D' : 'manual');
+    });
+    it('the last mana goes with the step under way: the queue stays paused, and Resume plays a new loop', async () => {
+        const r = await playing(view, kind, TWO, 20); // a tile costs 7: the third is the last
+        await r.steps(2);
+        if (view === 'nes') for (let t = 0; t < 3000 && !(r.p._romReplay?.flight || r.p._visualizer._romWalk.flight); t += 4) await r.run(4);
+        await r.pause();
+        await r.run(1000); // the console follows into the new loop
+        await r.still();
+        expect([r.state(), r.gs.getCurrentRegion()]).toEqual(['paused', 'A']);
+        const paid = r.pays();
+        r.resume();
+        await r.run(3000);
+        expect(r.pays()).toBeGreaterThan(paid);
+    });
+});
+
 describe('the Bot\'s walk', () => {
+    it.each(VIEWS)('%s: held, an exit is refused as in any pause', async (view) => {
+        const r = await playing(view, 'bot');
+        const ask = () => r.ls.evaluateActionGate({ kind: 'move', regionName: 'A', data: { sourceRegion: 'A', targetRegion: 'C', exitName: 'A -> C' } });
+        await r.steps(2);
+        await r.pause();
+        expect(ask()).toMatchObject({ allowed: false, reason: 'paused' });
+    });
+    it.each(VIEWS)('%s: held on its way to a check that another player gives meanwhile: as without a pause', async (view) => {
+        const logs = [];
+        for (const held of [false, true]) {
+            const r = await playing(view, 'bot', [{ check: 'Spot in A', in: 'A' }, ...TWO]);
+            await r.steps(1);
+            if (held) await r.pause();
+            r.snap.checkedLocations.push('Spot in A');
+            eventBus.publish('stateManager:snapshotUpdated', { snapshot: structuredClone(r.snap) }, 'test');
+            if (held) { await r.still(); r.resume(); }
+            await r.run(20000);
+            expect(r.gs.getCurrentRegion()).toBe('D');
+            logs.push(r.log);
+            r.close();
+        }
+        expect(logs[1]).toEqual(logs[0]);
+    });
     it.each(VIEWS)('%s: the block is on Manual at Resume: the walk is over, and the room is the player\'s', async (view) => {
         const r = await playing(view, 'bot');
         await r.steps(2);
@@ -170,6 +232,15 @@ describe('the NES view', () => {
         expect(r.button()).toBe('Pausing… grey, Step grey');
         for (let t = 0; t < 3000 && r.state() !== 'paused'; t += 4) await r.run(4);
         expect([r.button(), !!flight()]).toEqual(['Resume, Step', false]);
+        await r.still();
+    });
+    it.each(KINDS)('%s: the console is on Pause in the middle of the step: it runs until the step has ended', async (kind) => {
+        const r = await playing('nes', kind);
+        await r.steps(2);
+        for (let t = 0; t < 3000 && !(r.p._romReplay?.flight || r.p._visualizer._romWalk.flight); t += 4) await r.run(4);
+        r.p._nesView.stop();
+        await r.run(200);
+        await r.pause();
         await r.still();
     });
     it.each([['Reset', (n) => n.reset()], ['Load state', (n) => n.loadState()]])('%s while a recording is held: it says so at Resume, and the room is the player\'s', async (_what, press) => {

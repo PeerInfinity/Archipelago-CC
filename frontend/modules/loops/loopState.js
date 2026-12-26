@@ -1515,7 +1515,10 @@ export class LoopState {
     return typeof this._controllerOf(this._manualRegionName)?.hold === 'function' ? this._manualRegionName : null;
   }
 
-  /** Resume or Step: what is held goes on where it stands. A walk whose block is no Bot's any more is over, and its entry begins anew. */
+  /**
+   * Resume or Step: what is held goes on where it stands. A walk whose block is no Bot's any more is over, and its entry begins
+   * anew; so does one the game has lost meanwhile (its room was loaded again), and a lost recording has stopped.
+   */
   _goOnFromHold() {
     const { controller } = this._hold;
     this.isPaused = false;
@@ -1527,7 +1530,13 @@ export class LoopState {
       if (!this._delegatedAction) return;
     }
     this._hold = null;
-    controller.release();
+    if (controller.release() === false) {
+      if (this._delegatedAction) {
+        this.stopProcessing();
+        this.resumeProcessing({ goesOn: true });
+      } else if (this._runningReplay) this._onReplayStopped(this._runningReplay);
+      return;
+    }
     this._publishPauseState(); // a recording: nothing else told it
   }
 
