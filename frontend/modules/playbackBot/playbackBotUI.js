@@ -2499,6 +2499,7 @@ export class PlaybackBotUI {
             // so (`lastRefusal`): e.g. a generated Seedling room under the wasm
             // runtime, which has no feet. Without one, the router's case.
             const why = this._resolveController()?.lastRefusal;
+            this._lastPublishedTarget = null;   // it was not taken: Play asks again, the way may be open by then
             if (this._giveUpRouteEventWalk(target, typeof why === 'string' && why ? why : 'the controller has no target for it')) return;
             this._setStatus(typeof why === 'string' && why
                 ? `error: ${this._currentRegion ?? '?'}: the bot cannot walk to ${target.kind} "${this._toldTarget(target)}" — ${toldIn(why, target.name)}`

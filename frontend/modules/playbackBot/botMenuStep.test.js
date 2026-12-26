@@ -250,6 +250,17 @@ describe('the clock starts with a target, on every road into Play', () => {
             expect(app.clock).toEqual([]);
         }
     });
+    it.each([['Play', (bot) => bot.play()], ['Step', (bot) => bot.step()]])('a walk the room refused, then the way is open: %s asks for it again', async (_n, go) => {
+        const app = makeApp({ start: 'Start' });
+        app.noTile = true;
+        await app.bot.play();
+        expect(app.bot.getStatus()).toMatch(/^error: /);
+        await go(app.bot);
+        expect(app.bot.getStatus()).toMatch(/^error: /); // still refused: it says so again
+        app.noTile = false;
+        await go(app.bot);
+        expect(app.clock.slice(0, 2)).toEqual(['Start: east', 'Start: PLAY']);
+    });
     it('Step: a tick with a target, none for a Restart', async () => {
         const app = makeApp({ hop: 'GameStart' });
         await app.bot.step();
