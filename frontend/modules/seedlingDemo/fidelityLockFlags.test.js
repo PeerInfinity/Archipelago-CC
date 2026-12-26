@@ -50,8 +50,8 @@ const committed = (name, on) => withContactFidelity({ [KEY]: on },
     () => runTape(json(join(HERE, 'fixtures', 'tapes', `${name}.json`)), { levelSource: source }));
 
 describe('fidelity WANDLOCKS — the key', () => {
-    it('is the last one, OFF, and its env name is in the solver\'s table (sorted, unique)', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(globalThis.process?.env?.[ENV] === '1');
+    it('is the last one, ON, and its env name is in the solver\'s table (sorted, unique)', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(globalThis.process?.env?.[ENV] !== '0');
         expect(CONTACT_FIDELITY_KEYS.at(-1)).toBe(KEY);
         expect(SOLVER_ENV_NAMES).toContain(ENV);
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);

@@ -95,7 +95,10 @@ describe('PRESS_WAIT_HIT_REFUSED — the one reader', () => {
 
 describe('the witness: L63 with the W74 key on (spearPressGateWait.test.js staging, SPEAR_PRESS_GATE_WAIT on)', () => {
     const levelSource = atlasLevelSource();
-    const KEYS = { wandShotTrapBodies: true, wandShotEnemyBodies: true, wandShotChaserHit: true };
+    // ⛓ `blockStopsOnOtherEnemies` pinned OFF (⚖ the maintainer 2026-12-26): this staging keeps a live dark trap in the block's
+    // way; the game stops the block there (fixtures/blockenemies-witness/trap-stops.json), and the rules never use this push
+    // (lightpole@64,88 must be lit).
+    const KEYS = { wandShotTrapBodies: true, wandShotEnemyBodies: true, wandShotChaserHit: true, blockStopsOnOtherEnemies: false };
     const fixture = () => {
         const tape = parseTape(JSON.parse(readFileSync(join(HERE, 'fixtures', 'tapes', 'r8-solve-11.json'), 'utf8')));
         const staging = solveStaging(stagingFromTape(tape));

@@ -64,8 +64,8 @@
  *     chasers and the ice turrets; for the sand traps with
  *     `CONTACT_FIDELITY.blockStopsOnSandTrap` (it ships ON), and for the
  *     wallflyers, dark traps, turrets and placed grenades with
- *     `blockStopsOnOtherEnemies` ON (it ships OFF: there the model allows a push
- *     the game refuses). A class no key covers would be in
+ *     `blockStopsOnOtherEnemies` (it ships ON; OFF the model allows a push the
+ *     game refuses). A class no key covers would be in
  *     `fidelityPodTrap.BLOCK_SWEEP_UNSEEN`.
  *
  * ── SINKING ───────────────────────────────────────────────────────────

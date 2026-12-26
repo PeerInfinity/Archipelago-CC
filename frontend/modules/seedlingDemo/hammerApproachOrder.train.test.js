@@ -172,6 +172,11 @@ describe('hammer-phase BK2-APPROACH-ORDER — L40 flag 8 (`bosslock@480,352`) fr
         expect(s.approaches[0]).toEqual({ turret: TURRET, t: expect.any(Number), side: 'right', via: null, wait: 29,
             forks: 70, order: 'volley', anchor: 32, rank: 5 });
         expect(digest(s.answer.plan)).toBe(offDigest);
-        expect(drive(s, true)).toEqual({ hits: 0, deaths: 0, clears: ['40:8'] });
+        // 40:8 is the goal's. The other six are wandlocks, listed since `lockFlagsEarned` ships ON (⚖ the maintainer 2026-12-26):
+        // the fixture stages the ButtonRooms 40:1 (locks 2, 3), 40:7 (4, 5, 6) and 40:12 (11) as cleared, so they press at the
+        // build, the locks fade open in this run and write their flags. From the game's source (`ButtonRoom.check`,
+        // `Lock.turnOff`), not from a recording.
+        expect(drive(s, true)).toEqual({ hits: 0, deaths: 0,
+            clears: ['40:11', '40:2', '40:3', '40:4', '40:5', '40:6', '40:8'] });
     }, TIMEOUT);
 });

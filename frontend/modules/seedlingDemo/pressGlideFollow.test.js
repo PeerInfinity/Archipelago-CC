@@ -212,7 +212,10 @@ describe('PRESS_GLIDE_FOLLOW — the two guarded readers', () => {
 
 describe('the witness: entry 38\'s push chain in miniature (r8-solve-11 staging, L63, sword selected)', () => {
     const levelSource = atlasLevelSource();
-    const WAND_KEYS = { wandShotTrapBodies: true, wandShotEnemyBodies: true };
+    // ⛓ `blockStopsOnOtherEnemies` pinned OFF (⚖ the maintainer 2026-12-26): this staging keeps a live dark trap in the block's
+    // way; the game stops the block there (fixtures/blockenemies-witness/trap-stops.json), and the rules never use this push
+    // (lightpole@64,88 must be lit).
+    const WAND_KEYS = { wandShotTrapBodies: true, wandShotEnemyBodies: true, blockStopsOnOtherEnemies: false };
     const fixture = () => {
         const tape = parseTape(JSON.parse(readFileSync(join(HERE, 'fixtures', 'tapes', 'r8-solve-11.json'), 'utf8')));
         const staging = solveStaging(stagingFromTape(tape));

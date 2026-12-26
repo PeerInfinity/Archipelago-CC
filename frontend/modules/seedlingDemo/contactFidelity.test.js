@@ -490,12 +490,12 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             blockStopsOnSandTrap: true,
             // ⛓ fidelity PODTRAP: a pod closes on the player, holds and hurts them — ON (⚖ the maintainer 2026-12-25).
             podHoldsPlayer: true,
-            // ⛓ fidelity BLOCKENEMIES D1: ships OFF (⚖ the maintainer 2026-12-25: built switched off).
-            blockStopsOnOtherEnemies: false,
+            // ⛓ fidelity BLOCKENEMIES D1: a pushed block stops at the other "Enemy" bodies — ON (⚖ the maintainer 2026-12-26).
+            blockStopsOnOtherEnemies: true,
             // ⛓ fidelity BURNLEAVE: a tree left while it burns is whole again — OFF (no flip licence).
             treeLeftMidBurn: false,
-            // ⛓ fidelity WANDLOCKS: an opened lock's flag is in the earned list — OFF (no flip licence).
-            lockFlagsEarned: false });
+            // ⛓ fidelity WANDLOCKS: an opened lock's flag is in the earned list — ON (⚖ the maintainer 2026-12-26).
+            lockFlagsEarned: true });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)
