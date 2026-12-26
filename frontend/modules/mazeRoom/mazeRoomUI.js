@@ -434,6 +434,9 @@ export class MazeRoomUI {
             onStep: (world, before, after, walked) => {
                 this._noteWalkedStep(walked);
                 this._reportOpenedObstacles(world, before, after);
+                // The step onto an exit counts in the room it leaves (⚖ the maintainer 2026-12-25, c5da3003), and that room is gone when
+                // the step is reported (`_onVisualizerChange`, which uncovers for every other step).
+                if (this.fogEnabled && walked.exit) this._expandFogVisibility(this._computeVisibleAt(after.player_pos), walked.crossing?.targetRegion);
                 const newLoop = this._payWalkedStep(world, before, after, walked);
                 // As by a key: the step out of the room, or into a new loop, is no turn of the hazards. They move before the
                 // step is told, because whoever hears it may plan the next walk.
@@ -2164,8 +2167,8 @@ export class MazeRoomUI {
      * null) so fog of war and the Explore button work uniformly
      * across both flows.
      */
-    _seenSetKey() {
-        return this.currentRegionId ?? '__local__';
+    _seenSetKey(region = this.currentRegionId) {
+        return region ?? '__local__';
     }
 
     /**
@@ -2174,8 +2177,8 @@ export class MazeRoomUI {
      * exist yet. Always returns a Set — uses _seenSetKey()'s sentinel
      * when no procgen region is loaded.
      */
-    _seenTilesForCurrentRegion() {
-        const key = this._seenSetKey();
+    _seenTilesForCurrentRegion(region = this.currentRegionId) {
+        const key = this._seenSetKey(region);
         let s = this.seenTilesByRegion.get(key);
         if (!s) {
             s = new Set();
@@ -2225,10 +2228,11 @@ export class MazeRoomUI {
      * Add tiles to the seen-set for the current region, then fire
      * discovery for any item / exit whose tile newly entered the set.
      * Called from _adoptLoadedRegion (with the spawn-visibility set)
-     * and from _onStep (with post-step visibility).
+     * and from _onStep (with post-step visibility). `region`: the part of
+     * this world the step was made in, where the panel is not told of it yet.
      */
-    _expandFogVisibility(visibleTiles) {
-        const seen = this._seenTilesForCurrentRegion();
+    _expandFogVisibility(visibleTiles, region = this.currentRegionId) {
+        const seen = this._seenTilesForCurrentRegion(region);
         if (!seen || !this.world) return;
         if (this.world.sharedWorld) {
             const level = this._seenByLevel.get(this.world) ?? new Set();
@@ -2261,7 +2265,7 @@ export class MazeRoomUI {
             const exit = exitAt.get(k);
             if (exit) {
                 const name = exit.exitName ?? exit.exit_id;
-                if (name) discoveryStateSingleton.discoverExit?.(this.currentRegionId, name);
+                if (name) discoveryStateSingleton.discoverExit?.(region, name);
             }
         }
     }

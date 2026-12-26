@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import discoveryStateSingleton from '../discovery/singleton.js';
 import * as gameStateModule from '../gameState/index.js';
 import { getGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
 import { CostDataManager } from '../loops/costDataManager.js';
@@ -295,6 +296,80 @@ describe('Explore', () => {
         p._onExploreButtonClick();
         await go(8000);
         expect([total(), loops(), at(), p._directExploreActive, p._visualizer.isRunning()]).toEqual([46, 1, 'M 1,2', false, false]);
+    });
+});
+
+/** ⚖ the maintainer 2026-12-25, c5da3003: "Every step counts, in both views, and only in the room where you made it." */
+describe('what a step uncovers, in the JS view', () => {
+    const cells = (...list) => list.sort(), around = (x, y) => [[x, y], [x, y - 1], [x, y + 1], [x - 1, y], [x + 1, y]]
+        .filter(([a, b]) => a >= 0 && a < 9 && b >= 0 && b < 5).map((c) => c.join());
+    const seen = (region) => [...(p.seenTilesByRegion.get(region) ?? [])].sort();
+    const row = (from, to) => cells(...new Set(Array.from({ length: to - from + 1 }, (_, i) => around(from + i, 2)).flat()));
+    // B's own exit lies where M's does, and a check beside it
+    const change = (all) => { withCheck(all.B, '7,2', 'far'); for (const w of Object.values(all)) w.fogEnabled = true; };
+    let exits, places;
+    /** `begin` with the fog on from the first room; what is discovered goes to `exits` and `places`. */
+    async function foggy(region, opts = {}) {
+        await begin(region, { change, ...opts });
+        [exits, places] = [[], []];
+        vi.spyOn(discoveryStateSingleton, 'discoverExit').mockImplementation((r, name) => { exits.push(`${r} ${name}`); return true; });
+        vi.spyOn(discoveryStateSingleton, 'discoverLocation').mockImplementation((name) => { places.push(name); return true; });
+        if (opts.mode !== 'bot') fog(); // a Bot block is under way by now
+    }
+    const outOfM = () => {
+        expect([p.currentRegionId, seen('M'), seen('B')]).toEqual(['B', row(1, 8), cells(...around(1, 2))]);
+        expect([[...new Set(exits)], [...new Set(places)]]).toEqual([['M to B'], ['Spot']]);
+    };
+    it.each(Object.keys(BY))('out of the room by %s: nothing of the next one, and the exit\'s cells in the one left', async (who) => {
+        await foggy('M');
+        if (/^(▶|Instant)/.test(who)) { // they walk on in the next room: only the way out
+            const load = p.applyLoadedRegion.bind(p);
+            p.applyLoadedRegion = (...a) => { load(...a); p._visualizer.stop(); outOfM(); };
+        }
+        await BY[who]('M');
+        if (!Object.hasOwn(p, 'applyLoadedRegion')) outOfM(); else expect(seen('B').length).toBeGreaterThan(0);
+    });
+    it('out of the room in a Bot block', async () => {
+        await foggy('M', { mode: 'bot' });
+        await go(9000);
+        outOfM();
+    });
+    it.each([['at normal speed', false], ['Instant', true]])('out of the room by a recording, %s', async (_how, instant) => {
+        await foggy('M', { mode: 'record' });
+        press(WAY.M);
+        await go(500);
+        ls.stopProcessing();
+        checked.clear();
+        p.externalCheckedLocations = new Set();
+        if (instant) vi.spyOn(ls, '_currentBlockIsInstant').mockImplementation(() => p.currentRegionId !== 'B');
+        exits.length = places.length = 0;
+        p.seenTilesByRegion.clear();
+        ls.restartFromStart({ autoStart: true });
+        await go(8000);
+        outOfM();
+    });
+    it.each([...Object.keys(BY), 'a Bot block'].flatMap((who) => [[who, true], [who, false]]).filter(([who, loop]) => loop || who !== 'a Bot block'))('a check right beside the exit is discovered once on the way out by %s, Loop mode %s', async (who, loop) => {
+        await foggy('M', { loop, mode: who === 'a Bot block' ? 'bot' : 'manual', change: (all) => {
+            change(all);
+            all.M.items.set('8,1', 'gem');
+            all.M.itemLocationNames.set('8,1', 'beside');
+        } });
+        if (who === 'a Bot block') await go(9000); else await BY[who]('M');
+        expect([p.currentRegionId, places.filter((n) => n === 'beside')]).toEqual(['B', ['beside']]);
+        // the panel's own walks fetch it on the way; the others only see it from the exit
+        expect(checked.has('beside')).toBe(who.endsWith('of the panel'));
+    });
+    it('over a line inside a level: in the part it arrives in', async () => {
+        await foggy('A');
+        press('E E E');
+        const before = seen('A');
+        press('E');
+        expect([p.currentRegionId, seen('A'), seen('A2')]).toEqual(['A2', before, cells(...around(5, 2))]);
+    });
+    it('the step that ends the loop counts, in the room it was made in', async () => {
+        await foggy('M', { mana: 10 });
+        press('E E');
+        expect([loops(), at(), seen('M')]).toEqual([1, 'M 1,2', row(1, 3)]);
     });
 });
 
