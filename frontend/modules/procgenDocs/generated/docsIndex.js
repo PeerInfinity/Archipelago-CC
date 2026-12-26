@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 34,
         "headings": 1418,
         "indexHeadings": 2,
-        "lines": 38582,
+        "lines": 38584,
         "pages": 4,
-        "words": 647270
+        "words": 647610
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -203,7 +203,7 @@ export const DOCS_INDEX = frz({
             "file": "loop-recording.md",
             "h1": "Loop Recording and Block Modes",
             "headings": 30,
-            "lines": 370,
+            "lines": 372,
             "links": [
                 "action-nodes.md",
                 "bounce.md",
@@ -217,7 +217,7 @@ export const DOCS_INDEX = frz({
                 "text-adventure.md"
             ],
             "path": "docs/json/developer/procgen/loop-recording.md",
-            "words": 8413
+            "words": 8753
         },
         {
             "description": "The maze substrate (`frontend/modules/mazeRoom/`, substrate id `maze`) renders each region as a grid-of-tiles room: the player walks tile by tile, picks up items by stepping onto location tiles, and leaves through exit tiles. It is the only substrate with saved custom queues, and it doubles as the second binding of the procgen level generator.",

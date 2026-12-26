@@ -21,6 +21,7 @@ import {
     beforeEach,
     beforeAll,
     afterAll,
+    vi,
 } from 'vitest';
 import {
     installRafShim,
@@ -32,6 +33,7 @@ import { LoopState } from './loopState.js';
 import { GameState } from '../gameState/state.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { Noiz2saBotProxy } from '../noiz2saSubstrate/noiz2saBotProxy.js';
 
 beforeAll(installRafShim);
 afterAll(uninstallRafShim);
@@ -67,7 +69,7 @@ function makeFunctionalBus() {
 describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
     let loopState, gs, bus;
     let tick;
-    let dispatcherPublishes;
+    let dispatcherPublishes, checked;
     const walkToCalls = [];
     const stopCalls = [];
     let controller;
@@ -82,12 +84,13 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
             },
         };
         dispatcherPublishes = [];
+        checked = [];
         bus = makeFunctionalBus();
         gs = new GameState(bus);
         loopState = new LoopState();
         loopState.setDependencies({
             eventBus: bus,
-            stateManager: makeStubStateManager(),
+            stateManager: makeStubStateManager({ checkedLocations: checked }),
             dispatcher,
             gameState: {
                 getState: () => gs,
@@ -246,6 +249,170 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
         expect(loopState.getRegionXP('bounceRegion').xp).toBe(xpBefore + 20);
         // Cursor advanced to the leaving regionMove.
         expect(loopState.currentActionIndex).toBe(2);
+    });
+
+    // An event the game reports to the state manager itself: only the snapshot shows it, no `user:locationCheck` comes.
+    describe('a check that only the snapshot shows', () => {
+        const told = async (...names) => { checked.push(...names); bus.publish('stateManager:snapshotUpdated', {}); await null; };
+        const done = () => bus.events.filter((e) => e.name === 'loopState:actionCompleted').map((e) => e.data.action.locationName ?? e.data.action.exitUsed);
+
+        it('finishes the parked entry once, at the price of any check, and the queue goes on', async () => {
+            setupBounceQueue(1);
+            tick(loopState);
+            const mana = gs.getCurrentMana();
+            await told('Coin');
+            await told();
+            loopState._handleBotWake_locationCheck('Coin');
+            expect(done()).toEqual(['Coin']);
+            expect(gs.getCurrentMana()).toBe(mana - 20);
+            expect(loopState.currentActionIndex).toBe(2);
+            expect(dispatcherPublishes).toEqual([]); // the state manager has it: it is not sent again
+            tick(loopState);
+            expect(walkToCalls).toEqual([{ kind: 'location', name: 'Coin' }, { kind: 'exit', name: 'bounceRegion__east' }]);
+        });
+
+        // The check may be somebody else's, the Bot still on its way.
+        it.each([
+            ['the way out follows: its walk takes the place of this one', { way: true, stops: 0 }],
+            ['the queue ends here: the Bot stops', { stops: 1 }],
+            ['an explore follows, which the player does by hand: the Bot stops', { explore: true, stops: 1 }],
+            ['a Step ends here: the Bot stops', { way: true, step: true, stops: 1 }],
+        ])('%s', async (_, { way, explore, step, stops }) => {
+            gs.updatePath('bounceRegion', 'go', 'Menu');
+            gs.addLocationCheck('Coin', 'bounceRegion');
+            if (explore) gs.addCustomAction('explore', { regionName: 'bounceRegion' });
+            if (way) gs.updatePath('after', 'bounceRegion__east', 'bounceRegion');
+            loopState.setBlockMode('bounceRegion', 1, 'bot');
+            loopState.currentActionIndex = 1;
+            loopState.currentAction = loopState.getActionQueue()[1];
+            loopState.isProcessing = true;
+            tick(loopState);
+            loopState._stepMode = step === true;
+            await told('Coin');
+            expect(done()).toEqual(['Coin']);
+            expect(stopCalls).toHaveLength(stops);
+        });
+
+        it('the walk it replaced can neither finish nor fail the next entry (Noiz2sa\'s own controller)', async () => {
+            controller = new Noiz2saBotProxy({ eventBus: bus, controlEvent: 'test:control', botOptions: () => ({ speed: 1 }) });
+            const sent = () => bus.events.filter((e) => e.name === 'test:control').map((e) => [e.data.method, e.data.args?.[0]?.name].filter(Boolean).join(' '))
+                .filter((m) => /^(walkTo|stop)/.test(m));
+            setupBounceQueue(1);
+            tick(loopState);
+            await told('Coin');
+            const late = () => {
+                bus.publish('playback:walkFailed', { substrate: 'bounce_test', target: { kind: 'location', name: 'Coin' }, reason: 'late' });
+                loopState._handleBotWake_locationCheck('Coin');
+            };
+            late(); // before the next walk begins
+            tick(loopState);
+            late(); // and while it is under way
+            expect(loopState._botExecutedAction?.exitUsed).toBe('bounceRegion__east');
+            expect([loopState.isProcessing, done()]).toEqual([true, ['Coin']]);
+            expect(sent()).toEqual(['walkTo Coin', 'walkTo bounceRegion__east']);
+        });
+
+        it('another location\'s check, or a snapshot without news, leaves the walk alone', async () => {
+            setupBounceQueue(1);
+            tick(loopState);
+            await told();
+            await told('Other');
+            expect(done()).toEqual([]);
+            expect(loopState._botExecutedAction?.locationName).toBe('Coin');
+        });
+
+        it('one that comes while another entry runs finishes nothing; its own turn passes it over, with no walk and no price', async () => {
+            gs.updatePath('bounceRegion', 'go', 'Menu');
+            gs.addLocationCheck('First', 'bounceRegion');
+            gs.addLocationCheck('Coin', 'bounceRegion');
+            gs.updatePath('after', 'bounceRegion__east', 'bounceRegion');
+            loopState.setBlockMode('bounceRegion', 1, 'bot');
+            loopState.currentActionIndex = 1;
+            loopState.currentAction = loopState.getActionQueue()[1];
+            loopState.isProcessing = true;
+            tick(loopState);
+            const mana = gs.getCurrentMana();
+            await told('Coin');
+            expect(done()).toEqual([]);
+            await told('First');
+            expect(done()).toEqual(['First']);
+            expect(loopState.currentActionIndex).toBe(3);
+            tick(loopState);
+            expect(walkToCalls.map((t) => t.name)).toEqual(['First', 'bounceRegion__east']);
+            expect(gs.getCurrentMana()).toBe(mana - 20);
+        });
+
+        it('one that is there when the queue begins with it: passed over as well', async () => {
+            setupBounceQueue(1);
+            checked.push('Coin');
+            loopState._stepMode = true; // a Step goes on to what there is to do
+            vi.spyOn(loopState, '_resumeFrameLoopIfProcessing');
+            const mana = gs.getCurrentMana();
+            tick(loopState);
+            expect(loopState._resumeFrameLoopIfProcessing).toHaveBeenCalledTimes(1); // the next entry's turn is asked for
+            expect(loopState.currentActionIndex).toBe(2);
+            expect(loopState.isProcessing).toBe(true);
+            expect(gs.getCurrentMana()).toBe(mana);
+            expect([done(), dispatcherPublishes]).toEqual([[], []]);
+            tick(loopState);
+            expect(walkToCalls.map((t) => t.name)).toEqual(['bounceRegion__east']);
+        });
+
+        it('one a Bot that acts at once finds checked: finished once at the normal price, a late report changes nothing', () => {
+            const entry = substrateRegistry.get('bounce_test');
+            substrateRegistry.clear();
+            substrateRegistry.register({ ...entry, loopSupport: { ...entry.loopSupport, botActsAtOnce: true } });
+            setupBounceQueue(1);
+            checked.push('Coin');
+            const mana = gs.getCurrentMana();
+            tick(loopState);
+            loopState._handleBotWake_locationCheck('Coin');
+            expect(done()).toEqual(['Coin']);
+            expect(gs.getCurrentMana()).toBe(mana - 20);
+            expect(loopState.currentActionIndex).toBe(2);
+            tick(loopState);
+            expect(walkToCalls.map((t) => t.name)).toEqual(['bounceRegion__east']);
+            expect(dispatcherPublishes).toEqual([]);
+        });
+
+        it('Auto-restart: a queue of nothing else ends its pass free, and rests', () => {
+            gs.setStartRegions(['bounceRegion']);
+            gs.setCurrentRegion('bounceRegion');
+            gs.setLoopModeActive(true); // a check may stand first in the queue
+            gs.clearPath();
+            gs.addLocationCheck('Coin', 'bounceRegion');
+            loopState.setBlockMode('bounceRegion', 1, 'bot');
+            loopState.setAutoRestartQueue(true);
+            checked.push('Coin');
+            const mana = gs.getCurrentMana();
+            loopState.startProcessing();
+            for (let i = 0; i < 5; i++) tick(loopState);
+            expect(loopState.getProcessingState()).toBe('completed');
+            expect(bus.events.filter((e) => e.name === 'loopState:queueCompleted').map((e) => e.data.reason)).toEqual(['zeroCostPass']);
+            expect(bus.events.some((e) => e.name === 'loopState:loopReset')).toBe(false);
+            expect([walkToCalls, gs.getCurrentMana()]).toEqual([[], mana]);
+        });
+
+        it('during a pause it finishes nothing; Resume passes it over', async () => {
+            setupBounceQueue(1);
+            tick(loopState);
+            loopState.stopProcessing();
+            await told('Coin');
+            expect(done()).toEqual([]);
+            loopState.resumeProcessing();
+            tick(loopState);
+            expect(loopState.currentActionIndex).toBe(2);
+            expect(walkToCalls).toHaveLength(1);
+        });
+
+        it('whoever stops the queue on the same snapshot is first: nothing is finished', async () => {
+            setupBounceQueue(1);
+            tick(loopState);
+            bus.subscribe('stateManager:snapshotUpdated', () => loopState.stopProcessing());
+            await told('Coin');
+            expect(done()).toEqual([]);
+            expect(loopState.currentActionIndex).toBe(1);
+        });
     });
 
     it('ignores checks for other locations while parked', () => {

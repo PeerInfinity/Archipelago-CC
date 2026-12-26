@@ -1452,6 +1452,18 @@
             "_comment": "loops-repairs3: a maze Bot block out of mana with Auto-restart ticked: the queue goes on by itself and the Bot reaches the next room; a Step stops there. Real clicks. Rides `incremental`."
         },
         {
+            "id": "loops-event-block-finishes",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "loops-two-faults1: a Bot block for a Seedling event (a rock) is done once the game reports it; the Bot takes the way out. Rides `incremental`."
+        },
+        {
+            "id": "loops-second-visit-paid-once",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "loops-two-faults1: Seedling (JS), maze, Seedling again: the second visit costs its own seconds on the game's clock. Rides `incremental`."
+        },
+        {
             "id": "loops-load-game-nothing-saved",
             "enabled": true,
             "category": "Loops says why",

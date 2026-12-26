@@ -2946,7 +2946,7 @@ const queueLine = (a) => `${a.type}:${a.sourceRegion}>${a.destinationRegion ?? a
  * run the queue to its end. Returns the measured facts, or null (named). `substrateId` = the entry whose controller
  * walks the queue (`flash_seedling` for the atlas rooms, `flash_seedling_gen` for the generated ones).
  */
-async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrateId = 'flash_seedling' } = {}) {
+export async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrateId = 'flash_seedling' } = {}) {
     const gs = getGameStateSingleton();
     gs.setLoopModeActive(true);
     const on = await tc.pollForCondition(() => gs.isLoopModeActive === true, `[${label}] loop mode on`, 5000, 100);
@@ -3019,6 +3019,10 @@ async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrat
         gs.refillMana();
         const manaBefore = gs.getCurrentMana();
         const completed = tc.waitForEvent('loopState:queueCompleted', maxMs).catch(() => null);
+        // The game's clock at Start: the time before it is free (⚖ the maintainer 2026-12-26).
+        const clock = getSeedlingPlayClock();
+        const now = clock?.sampleNow() ?? clock?.stats.last ?? null;
+        const atStart = { region: now?.region ?? null, gameSeconds: now?.stats?.gameSeconds ?? 0 };
         loopStateSingleton.startProcessing();
         const parked = await tc.pollForCondition(() => seedlingRegions.includes(loopStateSingleton.botSolverRegion?.()),
             `[${label}] a Bot block parked on a Seedling region (walkTo handed over)`, 15000, 20);
@@ -3039,7 +3043,7 @@ async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrat
             processing: loopStateSingleton.isProcessing, parkedAfter: loopStateSingleton.botSolverRegion?.() ?? null,
             offQueue: loopStateSingleton._offQueue !== null, walkFailed,
             spent: manaBefore - gs.getCurrentMana(), manaBefore, manaTrace, spends, regions, goals,
-            wallSeconds: (performance.now() - t0) / 1000, log, drainBefore, drainAfter: drainPrice(),
+            wallSeconds: (performance.now() - t0) / 1000, log, atStart, drainBefore, drainAfter: drainPrice(),
             // What each queued Seedling action costs at its loop price (the expected charges, in queue order).
             priced: queued.map((q) => ({ region: q.split(':')[1].split('>')[0], mana: prices.get(q) ?? null })),
         };
@@ -3060,7 +3064,7 @@ async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrat
 }
 
 /** The queue's end, asserted the same way on every row: on its own (`queueEnd`), the park released, no hard pause. */
-function assertLoopEndedOnItsOwn(tc, label, r) {
+export function assertLoopEndedOnItsOwn(tc, label, r) {
     tc.assertEqual(`[${label}] no Bot walk failed (loopState:botWalkFailed)`, null, r.walkFailed);
     tc.assertEqual(`[${label}] the last regionMove resumed the park and the queue ended on its own (queueEnd)`,
         'true/queueEnd/false/null/false', `${r.queueCompleted}/${r.reason}/${r.processing}/${r.parkedAfter}/${r.offQueue}`);
@@ -3076,10 +3080,10 @@ function isSubsequence(sub, seq) {
 /**
  * ⛓ MANA — every queued Seedling action is charged once at its own price, in order; ⛓ PLAY CLOCK — the rest of the
  * region's spend is the time drain, which the game's own reported seconds bound: at most the drain price of the
- * whole seconds of each visit, at least that less two (a report and a drain tick each land once a second, so up to
+ * whole seconds of each visit after Start, at least that less two (a report and a drain tick each land once a second, so up to
  * two of a visit's last seconds are unsettled when its region changes). Returns `{region: {drain, seconds}}`.
  */
-function assertSeedlingCharged(tc, label, r, seedlingRegions) {
+export function assertSeedlingCharged(tc, label, r, seedlingRegions) {
     const seedlingSpends = r.spends.filter((sp) => seedlingRegions.includes(sp.region));
     tc.assertEqual(`[${label}] mana: one charge per queued Seedling action at its own price, in order (the drain between)`,
         true, isSubsequence(r.priced, seedlingSpends));
@@ -3090,13 +3094,16 @@ function assertSeedlingCharged(tc, label, r, seedlingRegions) {
         const spent = seedlingSpends.filter((sp) => sp.region === region).reduce((a, sp) => a + sp.mana, 0);
         const priced = r.priced.filter((p) => p.region === region).reduce((a, p) => a + p.mana, 0);
         const drain = Math.round((spent - priced) * 1000) / 1000;
-        // The visit's seconds: the last gameSeconds the game reported for the region (one visit per region here).
+        // The visit's seconds: the last gameSeconds the game reported for the region (one visit per region here), from Start
+        // on where the visit was under way by then (a count that went back since is a new one, all of it after Start).
         const reports = r.log.filter((e) => e.kind === 'clock' && e.region === region);
-        const seconds = reports.length ? reports[reports.length - 1].gameSeconds : 0;
+        const { gameSeconds: waited } = r.atStart;
+        const before = r.atStart.region === region && reports.every((e) => e.gameSeconds >= waited) ? waited : 0;
+        const seconds = reports.length ? reports[reports.length - 1].gameSeconds - before : 0;
         const whole = Math.floor(seconds);
         const hi = r.drainBefore[region] * whole;
         const lo = r.drainAfter[region] * Math.max(0, whole - 2);
-        tc.assertEqual(`[${label}] ${region}: the drain (${drain}) is the game's ${seconds.toFixed(2)} s × its drain price `
+        tc.assertEqual(`[${label}] ${region}: the drain (${drain}) is the game's ${seconds.toFixed(2)} s after Start (${before.toFixed(2)} s before it, free) × its drain price `
             + `(${r.drainBefore[region]}→${r.drainAfter[region]}/s): within [${lo}, ${hi}] — never the ${r.wallSeconds.toFixed(1)} wall seconds`,
             true, drain >= lo - 1e-6 && drain <= hi + 1e-6);
         out[region] = { drain, seconds };
@@ -3200,7 +3207,7 @@ function assertNoDeathNoHalt(tc, runtime, rt) {
     tc.assertEqual(`[${runtime}] no death and no halt on the JS runtime`, '0/null', `${rt.deaths.length}/${rt.halted ? rt.halted.message : null}`);
 }
 
-async function withRuntimeRestored(tc, body) {
+export async function withRuntimeRestored(tc, body) {
     let previous = 'auto';
     try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
     try {
@@ -3703,7 +3710,7 @@ registerTest({
 });
 
 /** The rock beside the start of the playthrough world: no weapon is held, so the solver finds no way to it. */
-const ROCK = Object.freeze({ region: 'level_0__r7c6', check: 'L0 flag 4: breakablerock@80,112 cleared' });
+export const ROCK = Object.freeze({ region: 'level_0__r7c6', check: 'L0 flag 4: breakablerock@80,112 cleared' });
 
 /** The Loops panel says what the solver's refusal means to the player (⚖ the maintainer 2026-12-26, be6a84b2), never its reason. */
 const seedlingWasmLoopBotFindsNoWay = (tc) => withRuntimeRestored(tc, async () => {
@@ -4146,7 +4153,7 @@ const ROPE_EVENT = Object.freeze({ eventId: 'flag:L16:0', side: 'level_16__r1c1'
  * for a preset whose rules load outlives that helper's 8 s wait: `seedling_playthrough` (measured: no
  * `stateManager:rulesLoaded` inside 8 s on the box). Appended, not a parameter of the shared helper.
  */
-async function botOnLargeSeedlingPreset(tc, presetPath, { rulesLoadMs = 60000 } = {}) {
+export async function botOnLargeSeedlingPreset(tc, presetPath, { rulesLoadMs = 60000, editRules = null } = {}) {
     tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
     const botPanel = await tc.pollForValue(() => getBotPanel(), 'playback bot panel instance', 5000, 100);
     const bot = botPanel?.getBot?.() ?? null;
@@ -4157,6 +4164,7 @@ async function botOnLargeSeedlingPreset(tc, presetPath, { rulesLoadMs = 60000 } 
     await settingsManager.updateSetting(RUNTIME_KEY, 'js', { persist: false });
     tc.log(`runtime = js (session override); loading ${presetPath}…`);
     const rulesJson = await (await fetch(presetPath)).json();
+    editRules?.(rulesJson);
     const loaded = tc.waitForEvent('stateManager:rulesLoaded', rulesLoadMs);
     tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: presetPath });
     await loaded;
