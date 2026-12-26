@@ -93,7 +93,7 @@
 import { parseSeqPayload } from './seqPayload.js';
 import { returnKey } from './seedlingReturnSpawns.js';
 import { DOOR_GATE_ERROR_DEFAULT, lockedDoorMessage, ruleItemNames } from './seedlingDoorGate.js';
-import { levelHasSubRegions, linkPath, subRegionAt } from './seedlingSubRegions.js';
+import { SUB_REGION_PARTITION, levelHasSubRegions, linkPath, subRegionAt } from './seedlingSubRegions.js';
 // ⛓ LIGHT: imports nothing (`Main.as:51`'s boot position, census-pinned).
 import { BUILD_SPAWN } from '../seedlingDemo/seedlingBootSpawn.js';
 
@@ -185,14 +185,14 @@ export function resolveArrivalSpawn(world, arrivedFrom, returnSpawns = null) {
  * front"* — a new game starts where the game itself starts, in front of the house.)
  *
  * `world` is a region payload; `partition` is the sub-region partition document
- * (`atlases/seedling-subregion-partition.json`, injected: this module does no fetch); `boot` is
+ * (`seedlingSubRegions.SUB_REGION_PARTITION`, the binding's default); `boot` is
  * `Main.as:51`'s `new Game(level, x, y)`. The boot position answers for the region only when:
  *   - the region's level IS the level the game boots into, and
  *   - the PLAYER BOX at the boot position — one cell of the atlas's grid, top-left at (x, y), the
  *     `resolveArrivalSpawn` convention — lies wholly in this region's OWN sub-region, by the payload's
  *     own `atlas_ref` / `atlas_region` / `atlas_sub_region` read in the partition.
  *
- * Anything the partition cannot vouch for (no partition yet, an atlas or region it does not carry, a
+ * Anything the partition cannot vouch for (no partition, an atlas or region it does not carry, a
  * payload with no sub-region, a generated room) is null: the caller keeps its old answer. Not a
  * literal, and not a region id: the playthrough's `level_0__r7c6`, the atlas's `overworld_start__r8c0`
  * and the spiral's `region_0_0` (which is that same sub-region placed) all answer by the same test.
@@ -419,7 +419,7 @@ export class SeedlingRegionBinding {
      * @param {function} [opts.canPass]  G4 — `canPass(exit, {region})` → a door
      *   verdict (`doorVerdict`); null = every door passes, today's behaviour
      */
-    constructor({ now, canPass } = {}) {
+    constructor({ now, canPass, partition = SUB_REGION_PARTITION } = {}) {
         this._now = now ?? (() => Date.now());
         this.canPass = canPass ?? null;
         this.region = null;
@@ -463,8 +463,8 @@ export class SeedlingRegionBinding {
         this.warnedLevels = new Set();
         /** T2b U2b — the game's own return spawns (`setReturnSpawns`); null = door tiles. */
         this.returnSpawns = null;
-        /** ⛓ START IN FRONT — the sub-region partition document (`setPartition`); null = the boot position unproven. */
-        this.partition = null;
+        /** ⛓ START IN FRONT — the sub-region partition document, for the binding's life; null = the boot position unproven. */
+        this.partition = partition;
         /** ⛓ LOGICAL LINKS — `seedlingSubRegions.buildSubRegionMap`'s map (null = no sub-regions known). */
         this.subRegions = null;
         /** The sub-region the player was last SEEN in (a position read); the edge the watcher fires on. */
@@ -537,7 +537,7 @@ export class SeedlingRegionBinding {
         return seedlingStartSpawn({ world: this.startWorld, returnSpawns: this.returnSpawns, set, partition: this.partition });
     }
 
-    /** ⛓ LOGICAL LINKS — the host hands over the sub-region map once the rules and the partition are in. */
+    /** ⛓ LOGICAL LINKS — the host hands over the sub-region map once the rules are in. */
     setSubRegions(map) {
         this.subRegions = map ?? null;
         this.physicalSub = null;
@@ -665,18 +665,6 @@ export class SeedlingRegionBinding {
      */
     setReturnSpawns(table) {
         this.returnSpawns = table ?? null;
-        if (this.pendingSpawn && this.world) {
-            this.pendingSpawn = this._arrivalSpawn();
-        }
-    }
-
-    /**
-     * ⛓ START IN FRONT — the host hands over the sub-region partition document (the same fetch as the
-     * sub-region map), which is what proves the start region holds the game's boot position. Like the
-     * return spawns, an arrival already QUEUED is resolved again.
-     */
-    setPartition(doc) {
-        this.partition = doc ?? null;
         if (this.pendingSpawn && this.world) {
             this.pendingSpawn = this._arrivalSpawn();
         }

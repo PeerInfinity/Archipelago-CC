@@ -290,9 +290,8 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
             tc.eventBus.unsubscribe('loopState:loopReset', onReset, 'tests');
         }
         await tc.stateManager.pingWorker('after-rules-load', 5000);
-        // Seedling: the runtime AFTER the world, so that a new game comes up on it. The other way round this row met a fault of the app: the
-        // same world loaded again into a game that is up puts the player at the start room's first exit, not at the start (`_loadSubRegions`
-        // drops the partition the start is read from and fetches it anew). `stale` right before the setting: the world may put up a game too.
+        // Seedling: the runtime AFTER the world, so that a new game comes up on it. (A world loaded into a game that is already up has a row of
+        // its own, `seedling-js-runtime-start-in-front`.) `stale` right before the setting: the world may put up a game too.
         const stale = V.before();
         if (viewName === 'seedling') {
             if (await ctx.getSetting(RUNTIME_KEY, 'auto') === 'js') await ctx.setSetting(RUNTIME_KEY, 'auto'); // on it already: setting it would do nothing

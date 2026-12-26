@@ -9,7 +9,8 @@
  * the credited link was "not a logical sub-region link of this preset".
  *
  * Driven on a bare panel (the prototype's own methods; `flashPanelInitEpoch.test.js`'s pattern) over the two
- * REAL presets and the REAL partition document, the fetch held per call so the race is ordered by the test.
+ * REAL presets and the REAL partition document. The map is built in the turn the rules are in (the partition is a
+ * module import); the return spawns' document is still fetched, held per call so that race is ordered by the test.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,13 +30,12 @@ vi.mock('./index.js', async (importOriginal) => ({
 
 const { FlashPanelUI } = await import('./flashPanelUI.js');
 const { SeedlingRegionGlue } = await import('./seedlingRegionGlue.js');
-const { buildSubRegionMap, SUB_REGION_PARTITION_PATH } = await import('./seedlingSubRegions.js');
+const { buildSubRegionMap, SUB_REGION_PARTITION: PARTITION } = await import('./seedlingSubRegions.js');
 
 const FRONTEND = path.resolve(import.meta.dirname, '../..');
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(FRONTEND, rel), 'utf8'));
 const ATLAS = readJson('presets/seedling_atlas/AP_1/AP_1_rules.json');
 const LOCATION = readJson('presets/seedling_atlas_location/AP_1/AP_1_rules.json');
-const PARTITION = readJson(SUB_REGION_PARTITION_PATH.replace(/^\.\//, ''));
 
 const payloadOf = (rules, source) => ({ source, rawJsonData: rules, selectedPlayerInfo: { playerId: '1' } });
 /** Every link name the map a preset's rules build carries (sorted). */
@@ -68,6 +68,7 @@ function barePanel(adapter) {
         isInitialized: true,
         _lastFlashPanelKey: JSON.stringify(state.staticData.flash_panel),
         _panelLog: () => {},
+        _applyReturnSpawns: vi.fn(),
     });
     return panel;
 }
@@ -107,20 +108,19 @@ describe('the region data follows the loaded rules', () => {
         state.payload = payloadOf(LOCATION, 'location');
         const panel = barePanel(adapter);
         panel._attachRegionGlue(adapter);
-        fetchStub.releaseAll();
-        await settle();
         expect(linkNames(state.glue.binding.subRegions)).toEqual(expectedLinks(LOCATION));
 
         state.payload = payloadOf(ATLAS, 'atlas'); // files:jsonLoaded → …
         panel._onRulesLoaded(); // … stateManager:rulesLoaded, same flash_panel wiring
-        fetchStub.releaseAll();
-        await settle();
+        // in that turn, with every request still out — and none of them is for the partition
         expect(linkNames(state.glue.binding.subRegions)).toEqual(expectedLinks(ATLAS));
+        expect(fetchStub.calls.length).toBeGreaterThan(0);
+        expect(fetchStub.calls.filter((c) => /partition/.test(c.url))).toEqual([]);
         const link = expectedLinks(ATLAS).find((n) => !expectedLinks(LOCATION).includes(n));
         expect(state.glue.binding.creditLink(link).reason ?? '').not.toMatch(/is not a logical sub-region link/);
     });
 
-    it('the attach\'s fetch answers AFTER the newer rules\' one: the stale answer is dropped', async () => {
+    it('the attach\'s return-spawn document answers AFTER the newer rules\' one: the stale answer is dropped', async () => {
         const adapter = {};
         state.payload = payloadOf(LOCATION, 'location');
         const panel = barePanel(adapter);
@@ -131,12 +131,14 @@ describe('the region data follows the loaded rules', () => {
         // the newer load's requests answer first, then the attach's (the race the CI box lost, reversed)
         for (const c of fetchStub.calls.slice(first)) c.release();
         await settle();
+        expect(panel._applyReturnSpawns).toHaveBeenCalledTimes(1);
         for (const c of fetchStub.calls.slice(0, first)) c.release();
         await settle();
+        expect(panel._applyReturnSpawns).toHaveBeenCalledTimes(1);
         expect(linkNames(state.glue.binding.subRegions)).toEqual(expectedLinks(ATLAS));
     });
 
-    it('…and the other way round: a stale answer built for the OLD preset is not installed over the new one\'s', async () => {
+    it('…and the other way round, from the preset with links to the one without: the stale answer and the old map are gone', async () => {
         const adapter = {};
         state.payload = payloadOf(ATLAS, 'atlas');
         const panel = barePanel(adapter);
@@ -146,8 +148,10 @@ describe('the region data follows the loaded rules', () => {
         panel._onRulesLoaded();
         for (const c of fetchStub.calls.slice(first)) c.release();
         await settle();
+        expect(panel._applyReturnSpawns).toHaveBeenCalledTimes(1);
         for (const c of fetchStub.calls.slice(0, first)) c.release();
         await settle();
+        expect(panel._applyReturnSpawns).toHaveBeenCalledTimes(1);
         expect(linkNames(state.glue.binding.subRegions)).toEqual(expectedLinks(LOCATION));
     });
 

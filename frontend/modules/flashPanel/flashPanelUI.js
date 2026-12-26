@@ -65,7 +65,7 @@ import {
 // ⛓ SOLVER LIMIT OFF — import-free: the Solver section's limit controls and Stop.
 import { SOLVER_LIMIT_PROPS, anySolving, backstopMsOf, buildSolverLimitRow, stopSolves, wasmBudgetKnobOf } from './seedlingSolverLimitControls.js';
 import { SOLVE_DEMO_EVENT, SOLVE_DEMOS, pushDemoWindow, solveDemoMissing, solveDemoMoved, solveDemoStage } from './seedlingSolveDemo.js';
-import { SUB_REGION_PARTITION_PATH, buildSubRegionMap } from './seedlingSubRegions.js';
+import { SUB_REGION_PARTITION, buildSubRegionMap } from './seedlingSubRegions.js';
 import { KILLLOCK_SETTING_KEYS, killLockPageQuery } from './seedlingKillLockSettings.js';
 import { KILLLOCK_BODIES_DEFAULTS, applyKillLockBodies, formatKillLockBodies } from '../seedlingDemo/killLockBodies.js';
 import { CONTACT_SETTING_KEYS, contactPageParam } from './seedlingContactSettings.js';
@@ -3542,7 +3542,7 @@ export class FlashPanelUI {
   _loadRulesDerived(adapter) {
     this._rulesDerivedFor = this._loadedRulesKey();
     this._loadReturnSpawns(adapter);
-    this._loadSubRegions(adapter);
+    this._applySubRegions();
     this._applySlotData(adapter);
   }
 
@@ -3582,37 +3582,19 @@ export class FlashPanelUI {
    * the rules' logical links. Without it the binding cannot tell a seam was crossed (it still learns the
    * bot's credited links and a door's sibling), and the log says so.
    *
-   * ⛓ START IN FRONT — the same document is what proves the start region holds the game's own boot
-   * position (`seedlingRegionBinding.bootSpawnIn`), so the binding gets it whether or not a map results
-   * (a spiral's start room is a placed sub-region with no `__` id). Until it is in, a new game starts
-   * at the start region's first exit, as before.
+   * The partition is a module import (`SUB_REGION_PARTITION`), so the map is there in the turn the rules are.
    */
-  async _loadSubRegions(adapter) {
+  _applySubRegions() {
     const raw = rulesOfRawPayload(getLastRawJsonData?.());
     const player = playerOfRawPayload(getLastRawJsonData?.());
-    const glue = getSeedlingRegionGlue();
-    glue?.setSubRegions?.(null);
-    glue?.binding?.setPartition?.(null);
-    if (!raw?.region_atlas?.[player]) return;
-    try {
-      const res = await fetch(new URL(SUB_REGION_PARTITION_PATH, document.baseURI).href);
-      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      const partition = await res.json();
-      if (this._rulesDerivedStale(adapter, raw)) return;
-      glue?.binding?.setPartition?.(partition);
-      const { map, why } = buildSubRegionMap({ rules: raw, partition, player });
-      if (!map) {
-        if (why) this._panelLog(`[region atlas] ${why}`, 'error');
-        return;
-      }
-      glue?.setSubRegions?.(map);
-      const links = [...map.links.values()].reduce((n, l) => n + l.length, 0);
-      this._panelLog(`[region atlas] sub-regions: ${[...map.levels.values()].flat().length} level(s) partitioned, `
-        + `${links} logical link(s) (${map.atlasId})`);
-    } catch (err) {
-      this._panelLog(`[region atlas] the sub-region partition did NOT load from ${SUB_REGION_PARTITION_PATH} — `
-        + `a seam crossed on foot is not recognised: ${err.message}`, 'error');
-    }
+    const { map, why } = raw?.region_atlas?.[player]
+      ? buildSubRegionMap({ rules: raw, partition: SUB_REGION_PARTITION, player }) : { map: null, why: null };
+    getSeedlingRegionGlue()?.setSubRegions?.(map);
+    if (why) this._panelLog(`[region atlas] ${why}`, 'error');
+    if (!map) return;
+    const links = [...map.links.values()].reduce((n, l) => n + l.length, 0);
+    this._panelLog(`[region atlas] sub-regions: ${[...map.levels.values()].flat().length} level(s) partitioned, `
+      + `${links} logical link(s) (${map.atlasId})`);
   }
 
   /**
