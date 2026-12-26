@@ -80,6 +80,7 @@ async function restarts(tc, { bot, gs, rules, until, isChecked, viewName }) {
     // place, or the arrival the Seedling panel sends to its game.
     const arrivals = [], through = [];
     const onRegion = (d) => {
+        if (d?.resync === true) return; // no move: an embedded page got ready and is told where the player is
         if (d?.newRegion && through.at(-1) !== d.newRegion) through.push(d.newRegion);
         if (inMaze && d?.newRegion === start) queueMicrotask(() => arrivals.push(mazePlaces()[0]));
     };
