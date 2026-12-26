@@ -416,7 +416,7 @@ export class PlaybackBotUI {
         this._dispatcherLog = [];
 
         // Manual cross-region walkTo target — set by walkToLocation,
-        // cleared on arrival or on reset(). Re-dispatched on every
+        // cleared on arrival or by `_endSentWalk`. Re-dispatched on every
         // onRegionMove so a multi-region route finishes one exit at
         // a time.
         this._pendingManualTarget = null;
@@ -449,7 +449,7 @@ export class PlaybackBotUI {
 
     async play(rateHz = this._rate) {
         this._rate = rateHz;
-        this._endClickWalk();    // a run takes over from a click
+        this._endSentWalk();    // a run takes over from a click and from a Manual walk-to
         if (this._usesReachable()) return this._inLoopMode() ? this._playLoops() : this._checkReachable();
         if (this._usesDiscovery()) return this._playDiscovery('play');
         if (this._inLoopMode()) return this._playLoops();
@@ -512,7 +512,7 @@ export class PlaybackBotUI {
         this._directOnce = false;
         this._loopRunner?.stop();
         this._checker.stop();
-        this._endClickWalk({ arrived: true });
+        this._endSentWalk({ arrived: true });
         if (this._status === QUEUE_ACTIVE) this._status = 'idle';
         this._setPlan(null);
         this._dispatch('stop');
@@ -522,7 +522,7 @@ export class PlaybackBotUI {
     }
 
     async step() {
-        this._endClickWalk();
+        this._endSentWalk();
         if (this._usesReachable()) return this._inLoopMode() ? this._playLoops({ once: true }) : this._checkOneReachable();
         if (this._usesDiscovery()) return this._playDiscovery('step');
         if (this._inLoopMode()) return this._playLoops({ once: true });
@@ -568,8 +568,7 @@ export class PlaybackBotUI {
         this._walkNote = null;
         this._walkHold = null;
         this._log = [];                 // start a fresh transition history
-        this._endClickWalk();
-        this._pendingManualTarget = null;
+        this._endSentWalk();
         this._chosen = null;
         this._routeStats = { restarts: 0, transitions: 0, legs: 0 };
         this._choiceTimings = null;
@@ -636,12 +635,24 @@ export class PlaybackBotUI {
         this._syncControlBar();
     }
 
-    /** True while the sphere queue walks, a click's walk or a Loops run (a stepped loop included) is in flight, or the reachable checker runs. */
+    // Every write of the goal reaches the control bar too: ⏹ Stop can be pressed while a Manual walk-to goes on over rooms.
+    get _pendingManualTarget() { return this._manualTarget; }
+    set _pendingManualTarget(target) {
+        this._manualTarget = target;
+        this._syncControlBar();
+    }
+
+    /**
+     * ⏹ can be pressed while the sphere queue walks, a Loops run (a stepped loop included) is in flight or the reachable
+     * checker runs, and while a click's walk or a Manual walk-to goes on; ▶ may take over from those two.
+     */
     _syncControlBar() {
-        this._controlBar?.setRunning(this._active || !!this._clickWalk || !!this._loopRunner?.isActive() || this._checker.isRunning());
-        // ⏹ ends a click's walk, and ▶ may take over from it.
-        const play = this._controlBar?.getElement?.()?.querySelector?.('.playback-control-bar-button-play');
-        if (play && this._clickWalk && !this._active) play.disabled = false;
+        if (!this._controlBar) return;
+        const run = this._active || !!this._loopRunner?.isActive() || this._checker.isRunning();
+        const sent = !!this._clickWalk || !!this._pendingManualTarget;
+        this._controlBar.setRunning(run || sent);
+        const play = this._controlBar.getElement?.()?.querySelector?.('.playback-control-bar-button-play');
+        if (play && sent && !run) play.disabled = false;
     }
     getLog() { return this._log.slice(); }
     getDispatcherLog() { return this._dispatcherLog.slice(); }
@@ -758,14 +769,28 @@ export class PlaybackBotUI {
 
     /** The click's walk is over: its permission, its route and its pending step go. `arrived`: the status goes idle. */
     _endClickWalk({ arrived = false } = {}) {
-        if (!this._clickWalk) return;
+        if (this._clickWalk) this._dropSentWalk(arrived);
+    }
+
+    /**
+     * The player ends whatever walk the bot was sent on, a click's or a Manual walk-to (⚖ the maintainer 2026-12-26,
+     * 77c8ce18): Stop, Play, Step, Loop mode going on, another target source, a new world. True when there was one.
+     * A Manual walk-to has no goal left once its last stretch is sent: the walk in that room is the room's own.
+     */
+    _endSentWalk({ arrived = false } = {}) {
+        if (!this._clickWalk && !this._pendingManualTarget) return false;
+        if (!this._clickWalk) this._dropRestartDeferral();   // a Restart that waits was this walk's
+        this._dropSentWalk(arrived);
+        return true;
+    }
+
+    _dropSentWalk(arrived) {
         this._clickWalk = null;
         this._pendingManualTarget = null;
         this._pendingBreak = null;
         this._lastPublishedTarget = null;
         if (!this._isActive) this._cancelDirectTimer();
         if (arrived) this._status = 'idle';
-        this._syncControlBar();
     }
 
     /** Is the bot waiting for what happens to the check of `name`? */
@@ -779,8 +804,7 @@ export class PlaybackBotUI {
             this._status = 'idle';
             this._render();
         }
-        if (!active || !this._clickWalk) return;
-        this._endClickWalk({ arrived: true });
+        if (!active || !this._endSentWalk({ arrived: true })) return;
         this._dispatch('stop');
         this._render();
     }
@@ -1189,12 +1213,13 @@ export class PlaybackBotUI {
     getTargetSource() { return this._targetSource; }
 
     /**
-     * Switch what the bot checks next. Whatever runs stops first: two sources never run together.
+     * Switch what the bot checks next. Whatever runs stops first: two sources never run together. A Manual walk-to ends too.
      */
     setTargetSource(source) {
         if (!Object.values(TARGET_SOURCES).includes(source) || source === this._targetSource) return;
         if (source === TARGET_SOURCES.discovery && !this._discovery) return; // the panel wired no discovery state
-        if (this._isActive || this._loopRunner?.isActive() || this._checker.isRunning()) this.stop();
+        if (this._isActive || this._loopRunner?.isActive() || this._checker.isRunning()
+            || (this._pendingManualTarget && !this._clickWalk)) this.stop();
         this._setPlan(null);
         this._targetSource = source;
         saveTargetSourceToLS(source);
