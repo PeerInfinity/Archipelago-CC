@@ -14,14 +14,30 @@
  *   loops-mana-out-goes-on — the same in a Bot block with Auto-restart ticked by a real click: the queue goes on by itself and the
  *     Bot reaches the next room; a Step stops at the new loop all the same.
  *   loops-load-game-nothing-saved — Load Game with nothing saved: the 5-second line says so.
+ *   loops-event-block-finishes — a Bot block whose location is an event only the game reports (⚖ the maintainer 2026-12-26,
+ *     ee95c25d): once it has happened the entry is done, and the queue goes on.
+ *   loops-second-visit-paid-once — a Seedling room visited twice, a maze between (same ruling): the second visit pays its own
+ *     seconds, counted here on the game's own clock.
  *
- * `inLoopWorld` loads the world and puts everything back; each row puts back what it changed itself.
+ * `inLoopWorld` loads the world and puts everything back (`withRuntimeRestored` for the Seedling rows); each row puts back
+ * what it changed itself.
  */
 import { registerTest } from '../testRegistry.js';
 import { inLoopWorld, WAY } from './mazeRecordLeftByPanelTests.js';
 import { loopWorld, PRESET_PATH, ROOM, WANTED, QUEUE_END } from './mazeLeaveEndsWalkTests.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import { getPanelInstance } from '../../mazeRoom/index.js';
+import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
+import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { stepPrice } from '../../mazeRoom/mazeStepCharge.js';
+import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
+import { gameFramesOf, SEEDLING_FRAMES_PER_GAME_SECOND } from '../../flashPanel/seedlingPlayClock.js';
+import { getGameStateSingleton } from '../../gameState/singleton.js';
+import settingsManager from '../../../app/core/settingsManager.js';
+import { restoresSavedQueues } from '../savedQueueIsolation.js';
+import {
+    withRuntimeRestored, botOnLargeSeedlingPreset, seedlingLoopBotQueue, assertLoopEndedOnItsOwn, assertSeedlingCharged, PLAYTHROUGH_PATH, ROCK,
+} from './seedlingJsRuntimeTests.js';
 
 const CATEGORY = 'Loops says why';
 const MAZE_PANEL = 'mazeRoomPanel';
@@ -210,6 +226,110 @@ async function loadGameNothingSaved(tc) {
     return tc.getOverallResult();
 }
 
+/** The JS game page of the panel, once its room runs. */
+const pageUp = async (tc, panel) => {
+    const rt = await tc.pollForValue(() => {
+        const page = document.getElementById(panel.flashObjectId)?.contentWindow?.__seedlingJsRuntime;
+        return panel._apLoadResult && page?.run ? page : null;
+    }, 'the game runs', 30000, 50);
+    tc.reportCondition('the game runs', !!rt);
+    return rt;
+};
+
+const eventBlockFinishes = (tc) => withRuntimeRestored(tc, async () => {
+    const ready = await botOnLargeSeedlingPreset(tc, PLAYTHROUGH_PATH);
+    if (!ready || !await pageUp(tc, ready.panel)) return;
+    await tc.stateManager.addItemToInventory('Progressive Sword', 1); // the rock breaks at a sword's hit
+    const checked = () => (tc.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []).includes(ROCK.check);
+    const held = await tc.pollForCondition(() => tc.stateManager.getLatestStateSnapshot()?.inventory?.['Progressive Sword'] > 0
+        && getGameStateSingleton().getCurrentRegion() === ROCK.region, 'the sword is held, the player is beside the rock', 10000, 25);
+    tc.reportCondition('the sword is held, the player is beside the rock', !!held);
+    tc.assertEqual('the rock still stands', false, checked());
+    if (!held) return;
+    const out = tc.stateManager.getStaticData().regions.get(ROCK.region).exits.find((e) => e.connected_region === 'level_2');
+    const r = await seedlingLoopBotQueue(tc, 'js', [{ check: ROCK.check, region: ROCK.region }, { exit: out.name, from: ROCK.region, to: out.connected_region }], { maxMs: 30000 });
+    if (!r) return;
+    tc.assertEqual('the rock is broken', true, checked());
+    tc.assertEqual('the Bot took the rock, then the way out', JSON.stringify([`location:${ROCK.check}`, `exit:${out.name}`]), JSON.stringify(r.goals));
+    tc.assertEqual('the player is in the next region', out.connected_region, getGameStateSingleton().getCurrentRegion());
+    assertLoopEndedOnItsOwn(tc, 'js', r);
+    assertSeedlingCharged(tc, 'js', r, [ROCK.region]);
+});
+
+const HOST = Object.freeze({ path: './presets/seedling_generated_host/AP_1/AP_1_rules.json', seedling: 'region_2_2', maze: 'region_2_3', out: 'exit', back: 'region_2_2', keys: ['key_blue', 'key_red'] });
+
+/** The world, with a price for every region: it names none itself. */
+function priced(rules) {
+    for (const room of Object.values(rules.preset_sidecars['1'])) if (room.playable_payload) room.playable_payload.manaEnabled = true;
+    rules.loop_costs = { 1: { version: '1.0', generatedFrom: 'loops-second-visit-paid-once', locations: {}, defaultRegionCost: 1, defaultLocationCost: 1,
+        regions: Object.fromEntries(Object.keys(rules.regions['1']).map((name) => [name, { moveCost: 1, xpEffect: 'cost' }])) } };
+}
+
+const secondVisitPaidOnce = (tc) => withRuntimeRestored(tc, async () => {
+    const gs = getGameStateSingleton();
+    const view = await settingsManager.getSetting(MAZE_VIEW_SETTING, 'auto');
+    const spent = [];
+    const off = tc.eventBus.subscribe('loops:manaSpent', (d) => { if (d?.region === HOST.seedling) spent.push(d.mana); }, 'tests');
+    try {
+        await settingsManager.updateSetting(MAZE_VIEW_SETTING, 'js', { persist: false });
+        const ready = await botOnLargeSeedlingPreset(tc, HOST.path, { editRules: priced });
+        const rt = ready && await pageUp(tc, ready.panel);
+        if (!rt) return;
+        for (const id of ['mazeRoomPanel', 'loopsPanel']) tc.eventBus.publish('ui:activatePanel', { panelId: id }, 'tests');
+        for (const key of HOST.keys) await tc.stateManager.addItemToInventory(key, 1);
+        const L = centralRegistry.getPublicFunction('loops', 'getLoopState')();
+        const seconds = () => gameFramesOf(rt.game.botStatus()) / SEEDLING_FRAMES_PER_GAME_SECOND;
+        const on = await tc.pollForCondition(() => gs.isLoopModeActive && gs.getCurrentRegion() === HOST.seedling && !!getPanelInstance(), 'Loop mode is on, the player is in the Seedling room', 15000, 25);
+        tc.reportCondition('Loop mode is on, the player is in the Seedling room', !!on);
+        if (!on) return;
+        L.setAutoRestartQueue(false);
+        L.clearQueue();
+        gs.maxMana = gs.currentMana = 5000;
+        const begun = seconds();
+        await tc.pollForCondition(() => seconds() >= begun + 3, 'the first visit lasts a while', 10000, 25);
+        gs.updatePath(HOST.maze, HOST.out, HOST.seedling);
+        gs.updatePath(HOST.seedling, HOST.back, HOST.maze);
+        gs.updatePath(HOST.maze, HOST.out, HOST.seedling);
+        for (const { name, instance } of resolveQueueBlocks(L.getActionQueue()).visits) L.setBlockMode(name, instance, 'bot');
+        const move = L._calculateActionCost(L.getActionQueue()[2]);
+        const second = L._calculateActionCost({ type: 'timeDrain', sourceRegion: HOST.seedling });
+        const moves = []; // the game's clock and the spends at each move between the two rooms
+        const offMove = tc.eventBus.subscribe('gameState:regionChanged', (d) => {
+            if ([HOST.maze, HOST.seedling].includes(d?.newRegion)) moves.push({ to: d.newRegion, at: seconds(), spends: spent.length });
+        }, 'tests');
+        // The second visit has whole seconds to pay: its walk begins later, and the game runs on meanwhile.
+        const bot = substrateRegistry.get('flash_seedling_gen').getPlaybackController();
+        const walkTo = bot.walkTo;
+        let later = null;
+        bot.walkTo = (target) => {
+            if (moves.length !== 2 || later !== null) return walkTo.call(bot, target);
+            later = setTimeout(() => walkTo.call(bot, target), 2200);
+            return true;
+        };
+        try {
+            const start = await tc.pollForValue(() => { const b = startButton(); return b && !b.disabled && b.textContent === 'Start' ? b : null; }, 'Start can be pressed', 8000, 25);
+            tc.reportCondition('Start can be pressed', !!start);
+            start?.click();
+            const done = await tc.pollForCondition(() => L.getProcessingState() === 'completed', 'the Bot goes to the maze, back, and to the maze again', 20000, 20);
+            tc.reportCondition('the Bot goes to the maze, back, and to the maze again', !!done);
+            tc.assertEqual('the moves', [HOST.maze, HOST.seedling, HOST.maze].join(', '), moves.map((m) => m.to).join(', '));
+            if (!done || moves.length !== 3) return;
+            const paid = (from, to) => spent.slice(from, to).reduce((x, y) => x + y, 0);
+            const [first, visit, own] = [paid(0, moves[0].spends), paid(moves[1].spends), moves[2].at - moves[1].at];
+            tc.assertEqual(`the first visit paid for its seconds (${first})`, true, first >= move + 2 * second);
+            tc.assertEqual(`the second visit lasted two seconds of the game (${own.toFixed(2)})`, true, own >= 2);
+            // Every whole second, or one less: the part of a second unread when the player leaves for the maze.
+            tc.assertEqual(`the second visit paid ${visit}: the move (${move}) and its own ${own.toFixed(2)} s, nothing of the time before it`, true,
+                visit >= move + (Math.floor(own) - 1) * second - 1e-6 && visit <= move + Math.floor(own) * second + 1e-6);
+        } finally { offMove?.(); clearTimeout(later); delete bot.walkTo; }
+    } catch (error) {
+        tc.reportCondition(`error-free: ${error.message}`, false);
+    } finally {
+        off?.();
+        await settingsManager.updateSetting(MAZE_VIEW_SETTING, view, { persist: false });
+    }
+});
+
 for (const [id, name, description, testFunction] of [
     ['loops-bot-stop-says-why', 'Loops: a Bot walk stopped at a lock says why, and Start goes on there',
         'A generated maze world in Loop mode, two Bot blocks, the second room\'s exit locked. The status line names the entry while the Bot walks; at the lock the line says the queue stopped; Start tries the walk again in that room, with no new loop and no mana filled up.', botStopSaysWhy],
@@ -221,4 +341,8 @@ for (const [id, name, description, testFunction] of [
         'A generated maze world in Loop mode, Auto-restart ticked by a real click. The mana runs out in the middle of a maze Bot block: a new loop starts, the queue goes on by itself and the Bot reaches the next room. Started with Step, it stops there and the line says so.', manaOutGoesOn],
     ['loops-load-game-nothing-saved', 'Loops: Load Game with nothing saved says so',
         'Load Game in the Loops panel with no saved game: the 5-second line says "No saved game found."', loadGameNothingSaved],
+    ['loops-event-block-finishes', 'Loops: a Bot block for an event is done once it has happened',
+        'A Seedling world (JS), a Bot block with the breakable rock of the start room, then the way out. The game reports the broken rock itself; the entry is done, and the Bot goes on to the next region.', restoresSavedQueues(eventBlockFinishes)],
+    ['loops-second-visit-paid-once', 'Loops: the second visit to a Seedling room pays its own time',
+        'A generated world with a Seedling room (JS) beside a maze. The Bot goes to the maze, back, and to the maze again; the second visit costs its move and its own seconds on the game\'s clock, not the first visit\'s again.', restoresSavedQueues(secondVisitPaidOnce)],
 ]) registerTest({ id, name, description, category: CATEGORY, enabled: false, testFunction });

@@ -2945,7 +2945,7 @@ const queueLine = (a) => `${a.type}:${a.sourceRegion}>${a.destinationRegion ?? a
  * run the queue to its end. Returns the measured facts, or null (named). `substrateId` = the entry whose controller
  * walks the queue (`flash_seedling` for the atlas rooms, `flash_seedling_gen` for the generated ones).
  */
-async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrateId = 'flash_seedling' } = {}) {
+export async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrateId = 'flash_seedling' } = {}) {
     const gs = getGameStateSingleton();
     gs.setLoopModeActive(true);
     const on = await tc.pollForCondition(() => gs.isLoopModeActive === true, `[${label}] loop mode on`, 5000, 100);
@@ -3059,7 +3059,7 @@ async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrat
 }
 
 /** The queue's end, asserted the same way on every row: on its own (`queueEnd`), the park released, no hard pause. */
-function assertLoopEndedOnItsOwn(tc, label, r) {
+export function assertLoopEndedOnItsOwn(tc, label, r) {
     tc.assertEqual(`[${label}] no Bot walk failed (loopState:botWalkFailed)`, null, r.walkFailed);
     tc.assertEqual(`[${label}] the last regionMove resumed the park and the queue ended on its own (queueEnd)`,
         'true/queueEnd/false/null/false', `${r.queueCompleted}/${r.reason}/${r.processing}/${r.parkedAfter}/${r.offQueue}`);
@@ -3078,7 +3078,7 @@ function isSubsequence(sub, seq) {
  * whole seconds of each visit, at least that less two (a report and a drain tick each land once a second, so up to
  * two of a visit's last seconds are unsettled when its region changes). Returns `{region: {drain, seconds}}`.
  */
-function assertSeedlingCharged(tc, label, r, seedlingRegions) {
+export function assertSeedlingCharged(tc, label, r, seedlingRegions) {
     const seedlingSpends = r.spends.filter((sp) => seedlingRegions.includes(sp.region));
     tc.assertEqual(`[${label}] mana: one charge per queued Seedling action at its own price, in order (the drain between)`,
         true, isSubsequence(r.priced, seedlingSpends));
@@ -3199,7 +3199,7 @@ function assertNoDeathNoHalt(tc, runtime, rt) {
     tc.assertEqual(`[${runtime}] no death and no halt on the JS runtime`, '0/null', `${rt.deaths.length}/${rt.halted ? rt.halted.message : null}`);
 }
 
-async function withRuntimeRestored(tc, body) {
+export async function withRuntimeRestored(tc, body) {
     let previous = 'auto';
     try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
     try {
@@ -3702,7 +3702,7 @@ registerTest({
 });
 
 /** The rock beside the start of the playthrough world: no weapon is held, so the solver finds no way to it. */
-const ROCK = Object.freeze({ region: 'level_0__r7c6', check: 'L0 flag 4: breakablerock@80,112 cleared' });
+export const ROCK = Object.freeze({ region: 'level_0__r7c6', check: 'L0 flag 4: breakablerock@80,112 cleared' });
 
 /** The Loops panel says what the solver's refusal means to the player (⚖ the maintainer 2026-12-26, be6a84b2), never its reason. */
 const seedlingWasmLoopBotFindsNoWay = (tc) => withRuntimeRestored(tc, async () => {
@@ -4145,7 +4145,7 @@ const ROPE_EVENT = Object.freeze({ eventId: 'flag:L16:0', side: 'level_16__r1c1'
  * for a preset whose rules load outlives that helper's 8 s wait: `seedling_playthrough` (measured: no
  * `stateManager:rulesLoaded` inside 8 s on the box). Appended, not a parameter of the shared helper.
  */
-async function botOnLargeSeedlingPreset(tc, presetPath, { rulesLoadMs = 60000 } = {}) {
+export async function botOnLargeSeedlingPreset(tc, presetPath, { rulesLoadMs = 60000, editRules = null } = {}) {
     tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
     const botPanel = await tc.pollForValue(() => getBotPanel(), 'playback bot panel instance', 5000, 100);
     const bot = botPanel?.getBot?.() ?? null;
@@ -4156,6 +4156,7 @@ async function botOnLargeSeedlingPreset(tc, presetPath, { rulesLoadMs = 60000 } 
     await settingsManager.updateSetting(RUNTIME_KEY, 'js', { persist: false });
     tc.log(`runtime = js (session override); loading ${presetPath}…`);
     const rulesJson = await (await fetch(presetPath)).json();
+    editRules?.(rulesJson);
     const loaded = tc.waitForEvent('stateManager:rulesLoaded', rulesLoadMs);
     tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: presetPath });
     await loaded;
