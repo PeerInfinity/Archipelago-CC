@@ -101,7 +101,7 @@
 import { RANDOMIZER_ARMS } from './seedlingRandomizerEligibility.js';
 import { ATLAS_CHECK_PLAYER, atlasRoomRegions, roomPlayerOf } from '../seedlingDemo/seedlingAtlasCheckTable.js';
 // ⛓ WAVE-6 CONSUMER — import-free too (an arrival-inside-solid's way out, translated to AP exits).
-import { arrivalEscape } from './seedlingArrivalEscape.js';
+import { arrivalEscape, isArrivalInsideSolid } from './seedlingArrivalEscape.js';
 // ⛓ SOLVE AHEAD — model-free: the route → goals helper (the chain itself lives beside each runtime's solve service).
 import { aheadGoalsOf } from '../seedlingDemo/solveAheadCore.js';
 // ⛓ OBSTACLE EVENTS — import-free (the rules' game-state events, read off the raw rules).
@@ -1076,7 +1076,7 @@ export class SeedlingPlaybackController {
                 return;
             }
             if (e?.state !== 'failed') return;
-            this._fail(this._lastTarget, `the JS runtime's walk failed: ${e.message ?? page.reason ?? 'no reason given'}`, e.obstacle ?? null);
+            this._fail(this._lastTarget, `the JS runtime's walk failed: ${e.message ?? page.reason ?? 'no reason given'}`, e.obstacle ?? null, e.cause ?? null);
         }) : null;
     }
 
@@ -1085,6 +1085,7 @@ export class SeedlingPlaybackController {
      * `arrival-inside-solid`, its way out in the AP's terms (`seedlingArrivalEscape.arrivalEscape`: the Restart
      * offer and the other arrivals as AP exits, read off this instance's map `regions`). The bot decides.
      * `cause`: what the Loops panel says in the player's words (`procgenCore/playbackEvents.js`); none where it has none.
+     * Never for an `arrival-inside-solid`: only a Restart helps there, so "found no way, you may need an item" would mislead.
      */
     _fail(target, reason, obstacle = null, cause = null) {
         this.lastRefusal = reason;
@@ -1096,7 +1097,7 @@ export class SeedlingPlaybackController {
         }
         try {
             this._onWalkFailed({ substrate: this.substrate, target, reason,
-                ...(obstacle ? { obstacle } : {}), ...(escape ? { escape } : {}), ...(cause ? { cause } : {}) });
+                ...(obstacle ? { obstacle } : {}), ...(escape ? { escape } : {}), ...(cause && !isArrivalInsideSolid(obstacle) ? { cause } : {}) });
         } catch { /* a listener's bug */ }
     }
 

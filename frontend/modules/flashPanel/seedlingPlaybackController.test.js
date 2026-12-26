@@ -680,6 +680,12 @@ describe('⛓ WAVE-6 CONSUMER — an arrival inside a solid reaches the bot with
         deps.onFailed('z', { obstacle: { kind: 'hazard-floor', id: 'f' } });
         expect(failed.at(-1).obstacle).toEqual({ kind: 'hazard-floor', id: 'f' });
         expect(failed.at(-1)).not.toHaveProperty('escape');
+        // `cause`, for the player's line: handed on, but not where only a Restart helps
+        deps.onFailed('z', { obstacle: { kind: 'hazard-floor', id: 'f' }, cause: 'noWay' });
+        expect(failed.at(-1).cause).toBe('noWay');
+        deps.onFailed('a', { obstacle: OBSTACLE, cause: 'noWay' });
+        expect(failed.at(-1)).toMatchObject({ obstacle: OBSTACLE });
+        expect(failed.at(-1)).not.toHaveProperty('cause');
     });
 
     it('JS: the page walker\'s FAILED event carries the obstacle → the same payload', () => {
@@ -695,6 +701,11 @@ describe('⛓ WAVE-6 CONSUMER — an arrival inside a solid reaches the bot with
         expect(failed).toHaveLength(1);
         expect(failed[0]).toMatchObject({ reason: 'the JS runtime\'s walk failed: the solver declined — arrival-inside-solid …',
             obstacle: OBSTACLE, escape: ESCAPE, target: { kind: 'location', name: 'Starting House - Chest' } });
+        // `cause`, for the player's line: handed on, but not where only a Restart helps
+        for (const [event, cause] of [[{ cause: 'noWay' }, 'noWay'], [{}, undefined], [{ cause: 'noWay', obstacle: OBSTACLE }, undefined]]) {
+            listener({ type: 'failed', state: 'failed', message: 'm', ...event });
+            expect(failed.at(-1).cause).toBe(cause);
+        }
     });
 });
 

@@ -182,6 +182,13 @@ describe('jsRuntimeSolveService — the worker round-trip ≡ the in-place (S1) 
     }
 });
 
+/** The `cause` of each FAILED walk of `rt` from here on (null: none): what the Loops panel says hangs on it. */
+const failCauses = (rt) => {
+    const causes = [];
+    rt.playback.onWalk((e) => { if (e.state === WALK_STATES.FAILED) causes.push(e.cause ?? null); });
+    return causes;
+};
+
 describe('jsRuntimeSolveService — the budget, the retry, and no stale plan', () => {
     // ⛓ seedling-js-held-retry — RE-RECORDED (the reason: the JS page now runs the wasm page's held-retry policy). Before it,
     // this cut refusal was a DECLINE and the walker walked the goal; now the cut is asked ONCE more at 4× (1 → 4 units,
@@ -193,11 +200,13 @@ describe('jsRuntimeSolveService — the budget, the retry, and no stale plan', (
         const rt = midRoom({ ...WITNESSES[1], solveService: service, solverBudgetWork: 1 });
         expect(rt.playback.solverBudgetWork).toBe(1);
         rt.playback.setSolverWalk(true);
+        const causes = failCauses(rt);
         const t0 = Date.now();
         while (rt.playback.state !== WALK_STATES.FAILED && Date.now() - t0 < 60000) {
             rt.tick();
             await sleep(5);
         }
+        expect(causes).toEqual(['noWay']);
         const s = rt.playback.solverStats;
         // ⛓ seedling-held-retry-continue (ON): the first ask's `walk` trip runs on into its retry (4 units) in the same
         // answer, which is cut again: ONE cut answer, counted as the retry (`continues`), no second ask
@@ -234,6 +243,7 @@ describe('jsRuntimeSolveService — the budget, the retry, and no stale plan', (
         const rt = midRoom({ ...WITNESSES[2], walkTicks: 0, solveService: service, solverBudgetWork: 1e9, solverBackstopMs: 300 });
         expect(rt.playback.solverBackstopMs).toBe(300);
         rt.playback.setSolverWalk(true);
+        const causes = failCauses(rt);
         const t0 = Date.now();
         while (rt.playback.state !== WALK_STATES.FAILED && Date.now() - t0 < 30000) {
             rt.tick();
@@ -242,6 +252,7 @@ describe('jsRuntimeSolveService — the budget, the retry, and no stale plan', (
         const s = rt.playback.solverStats;
         expect(rt.playback.state).toBe(WALK_STATES.FAILED);
         expect(s).toMatchObject({ solves: 0, declines: 0, played: 0, backstops: 1 });
+        expect(causes).toEqual(['noWay']);
         expect(rt.playback.reason).toMatch(/the solve exceeded the backstop on this machine \(0\.3 s\) on reach-exit in level 12 \(terminated; the solve's own budget is 1000000000 work units\)/);
         expect(workers[0].posted.map((m) => m.type)).toEqual(['solve']); // the real request went out, unanswered
         expect(workers[0].terminated).toBe(true);
