@@ -2042,11 +2042,13 @@ export class MazeRoomUI {
 
     /**
      * A step the ROM made (`nesMazeSession`, `payStep`), paid as a key's or, while a walk presses, as a walker's: with Loop mode
-     * off that one is free. The ROM tells the check itself, also when a new loop began.
+     * off that one is free. The ROM tells the check itself, also when a new loop began. Free or not, it uncovers what the player
+     * sees from there, in the room it was made in (⚖ the maintainer 2026-12-25, c5da3003): an exit's move is not told yet.
      * @returns {{ newLoop: boolean, fromLoop: boolean, lost: boolean }} `fromLoop`: the Loops queue walks; `lost`: the check is not
      *   given, where a key's step in the JS view loses it too (`_tellPaidCheck`; ⚖ the maintainer 2026-12-24 92923d60)
      */
     _payRomStep({ region, x, y, moved }) {
+        if (this.fogEnabled) this._expandFogVisibility(this._computeVisibleAt({ x, y }), region);
         const fromLoop = this._loopsDrivenAction != null;
         const walked = this._romWalks();
         if (this.externalInventory === null || (walked && !fromLoop && !this._loopModeOn())) return { newLoop: false, fromLoop, lost: false };
@@ -3883,8 +3885,9 @@ export class MazeRoomUI {
         }
         // Fog of war: expand the seen-set on each visualizer step
         // the same way keyboard play does, so fog-on playback uncovers
-        // tiles as the bot explores.
-        if (this.fogEnabled && this.state) {
+        // tiles as the bot explores. In the NES view each step has done it
+        // (`_payRomStep`), and `state` is not where the ROM's player is.
+        if (this.fogEnabled && this.state && !this._nesView) {
             this._expandFogVisibility(this._computeVisibleAt(this.state.player_pos));
         }
         // Phase 6c: under loops-queue direction, a "stuck" visualizer
