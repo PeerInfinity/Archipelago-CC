@@ -70,3 +70,22 @@ export async function rockEquipPlan(w) {
     });
     return { solved, tape: { ...tape, description: `hammer ROCK-EQUIP: the solver's plan with the ${w.select} in hand` } };
 }
+
+/** The slot the model has selected at each tick's end, by observation: what the game's own `Main.primary` is compared with. */
+export async function rockEquipModelSlots(tapeJson) {
+    const { parseTape } = await import('./tapeFormat.js');
+    const { createTapeStepper } = await import('./tapeRunner.js');
+    const { atlasLevelSource } = await import('./levelSource.js');
+    const slots = [];
+    let run = null;
+    const st = createTapeStepper(parseTape(JSON.stringify(tapeJson)), { levelSource: atlasLevelSource(),
+        onTick: (t, s, h, rn) => { run = rn; } });
+    for (let r = st.next(); !r.done; r = st.next()) slots[r.value.observation.t] = run ? run.progress('primary') : null;
+    return slots;
+}
+
+/** Where a recording's slot and the model's part: `['t 101: game 0 model 1', …]`, empty when they agree on every tick. */
+export function compareRockEquipSlots(samples, slots) {
+    return samples.filter((g) => slots[g.t] !== null && g.primary !== slots[g.t])
+        .map((g) => `t ${g.t}: game ${g.primary} model ${slots[g.t]}`);
+}

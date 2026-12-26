@@ -42,6 +42,7 @@
     "pressKillGuards.js",
     "pressNoFacing.js",
     "pressWaitHitRefused.js",
+    "rockBreakEquip.js",
     "solveProgress.js",
     "solverBot.js",
     "solverEnvChannel.js",
@@ -208,10 +209,10 @@
         "botDriverV2.js": 27,
         "bulbShove.js": 1,
         "lightsVerb.js": 1,
-        "solverBot.js": 90,
+        "solverBot.js": 91,
         "wandChaserWindow.js": 1
       },
-      "sites": 120,
+      "sites": 121,
       "seen": "both",
       "via": [
         "direct",
@@ -1078,10 +1079,10 @@
         "dangerMap.js": 16,
         "director.js": 1,
         "solveProgress.js": 2,
-        "solverBot.js": 147,
+        "solverBot.js": 148,
         "wandChaserWindow.js": 2
       },
-      "sites": 210,
+      "sites": 211,
       "seen": "both",
       "via": [
         "direct",
@@ -1264,10 +1265,10 @@
         "bulbPlacement.js": 1,
         "director.js": 1,
         "lightsVerb.js": 5,
-        "solverBot.js": 204,
+        "solverBot.js": 211,
         "strikePolicy.js": 2
       },
-      "sites": 240,
+      "sites": 247,
       "seen": "both",
       "via": [
         "direct",
@@ -1302,10 +1303,10 @@
           "botDriverV2.js": 7,
           "bulbPlacement.js": 1,
           "lightsVerb.js": 3,
-          "solverBot.js": 67
+          "solverBot.js": 68
         },
         "inventorySlots": {
-          "solverBot.js": 33
+          "solverBot.js": 35
         },
         "keys": {
           "botDriverV2.js": 6,
@@ -1313,12 +1314,12 @@
         },
         "primary": {
           "botDriverV2.js": 1,
-          "solverBot.js": 41
+          "solverBot.js": 42
         },
         "primaryWeapon": {
           "botDriverV2.js": 3,
           "lightsVerb.js": 1,
-          "solverBot.js": 33
+          "solverBot.js": 36
         },
         "saveState": {
           "director.js": 1
@@ -1582,10 +1583,10 @@
         "bulbShove.js": 5,
         "dangerMap.js": 15,
         "lightsVerb.js": 7,
-        "solverBot.js": 176,
+        "solverBot.js": 177,
         "wandChaserWindow.js": 2
       },
-      "sites": 210,
+      "sites": 211,
       "seen": "both",
       "via": [
         "direct",
@@ -5262,9 +5263,9 @@
       "form": "constant",
       "files": {
         "ghostRopeCut.js": 1,
-        "solverBot.js": 4
+        "solverBot.js": 5
       },
-      "sites": 5,
+      "sites": 6,
       "seen": "static",
       "via": [
         "import"
@@ -7769,13 +7770,14 @@
       "class": "seedling",
       "form": "constant",
       "files": {
+        "rockBreakEquip.js": 1,
         "solverBot.js": 42,
         "spearArm.js": 1,
         "tbWeaponArms.js": 1,
         "walkBladeArm.js": 2,
         "wandChaserWindow.js": 1
       },
-      "sites": 47,
+      "sites": 48,
       "seen": "static",
       "via": [
         "import"
