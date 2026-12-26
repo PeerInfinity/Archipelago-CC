@@ -1264,9 +1264,8 @@ export class LoopState {
     const queue = this.getActionQueue();
     if (this._queueCompleted || this._offQueue) return null;
     let index = this.currentActionIndex;
-    const checked = this.stateManager?.getLatestStateSnapshot?.()?.checkedLocations;
-    const done = (e) => e?.completed || (e?.type === 'locationCheck' && checked?.includes?.(e.locationName));
-    while (index !== null && done(queue[index])) index = this._indexAfter(index);
+    // Done in this pass. Not "its location is checked": a check given in an earlier loop is still walked to, as from the start.
+    while (index !== null && queue[index]?.completed) index = this._indexAfter(index);
     const entry = index === null ? null : queue[index];
     const here = this.gameState?.getCurrentRegion?.() ?? null;
     if (!entry || !index || !here || this.blockNameOf(entry.sourceRegion) !== this.blockNameOf(here)) return null;
@@ -4539,7 +4538,8 @@ export class LoopState {
       // Step mode: reset counts as the step. Land in paused so the
       // user can resume from the (now-cleared) queue position.
       if (this._stepMode) this._pauseAfterStep();
-      this._tellBotStopped(action);
+      // Not for a walk that was ended rather than failed (the maze's room loaded again: "Edit in Maze Lab", a new world).
+      if (data?.ended !== true) this._tellBotStopped(action);
       return;
     }
 

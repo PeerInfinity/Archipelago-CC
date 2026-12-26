@@ -106,6 +106,17 @@ describe('the panel of the block whose turn comes', () => {
     expect(opened).toEqual([]);
   });
 
+  // Action Nodes: no Manual, no Record, no recorder and no walk of its own. The default block mode (Record) clamps to
+  // Playback, which Loops plays by itself: nothing needs the panel, so nothing is opened.
+  it('a game whose blocks Loops plays by itself (Action Nodes): at the default mode, no panel is opened', async () => {
+    substrateRegistry.clear();
+    substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'gamePanel', loadRegionEvent: 'x:load',
+      loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: false } });
+    ls.setPaused(false);
+    await frames(12);
+    expect([ls.getBlockMode('A', 1), opened, gs.getCurrentRegion()]).toEqual(['playback', [], 'B']);
+  });
+
   it('already open: nothing is opened', async () => {
     open.add('gamePanel');
     await start('bot');
@@ -202,6 +213,15 @@ describe('a Bot entry that ended without its goal', () => {
     ls.restartFromStart({ autoStart: false });
     await start('bot');
     expect(line()).toBe(words('Perhaps something there is still closed.', 'Resume'));
+  });
+
+  // Ended, not failed: the maze's room loaded again ("Edit in Maze Lab", a new world); the player stays in the room.
+  it('a walk the game says was ended: nothing is said, and the queue stops', async () => {
+    await start('bot');
+    ls._stopBotExecutedAction();
+    ls._delegatedAction = ls.currentAction;
+    ls._handleSubstrateActionCompleted({ completed: false, ended: true });
+    expect([line(), ls.getProcessingState(), told.includes('loops:botStopped')]).toEqual([null, 'idle', false]);
   });
 
   it('a new loop at the end of the mana, and the player\'s own pause: nothing is said', async () => {
