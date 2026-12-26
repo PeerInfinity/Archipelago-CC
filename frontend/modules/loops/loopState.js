@@ -296,7 +296,8 @@ export class LoopState {
     // N4: a GAME-TIME play clock (a report that carries `stats.gameSeconds`)
     // is charged per whole game second the page played, not per wall second:
     // this counts the game seconds already charged for {region} on the
-    // current visit. `_lastPlayStats` is the last stats object any play-clock
+    // current visit (`from`: the game second they are counted from,
+    // `_countPlayFromNow`). `_lastPlayStats` is the last stats object any play-clock
     // report carried ({region, stats}); a summary recording keeps it as
     // `playStats`. Neither is dropped by a region change before the capture
     // reads it (the departure's own wake persists the summary).
@@ -676,10 +677,10 @@ export class LoopState {
     const clock = this._playClock;
     if (clock?.region === region && typeof clock.gameSeconds === 'number') {
       const charged = this._gameClockCharged?.region === region ? this._gameClockCharged : null;
-      const due = Math.floor(clock.gameSeconds) - (charged?.seconds ?? 0);
+      const due = Math.floor(clock.gameSeconds - (charged?.from ?? 0) + 1e-9) - (charged?.seconds ?? 0); // 4.1 - 1.1 is 2.999…
       if (due <= 0) return 0;
       // marked BEFORE the charge: charging can run the depletion reset
-      this._gameClockCharged = { region, seconds: (charged?.seconds ?? 0) + due };
+      this._gameClockCharged = { ...charged, region, seconds: (charged?.seconds ?? 0) + due };
       return due;
     }
     if (clock?.region !== region && this._playClockAwaited(region)) return 0;
@@ -702,16 +703,17 @@ export class LoopState {
    * `live`: the park is hand-play, whose seconds are also the Record capture's duration (`_summaryDrainSeconds`).
    * The charge does not run the depletion reset: the caller is mid-transition, and the next frame's
    * `_maybeResetForOOM` takes a pool this emptied (as for a Bot completion's own charge).
+   * `pausing`: also for a game that reports by itself, up to its last report (`_chargePlayUpToPause`).
    */
-  _settlePlayClockTail(region, { live = false } = {}) {
+  _settlePlayClockTail(region, { live = false, pausing = false } = {}) {
     if (this._settlingPlayClock || this._drainIntervalId === null) return;
     const clock = this._playClock;
     if (!region || clock?.region !== region || typeof clock.gameSeconds !== 'number') return;
     const settle = this._playClockSettler(region);
-    if (!settle) return;
+    if (!settle && !pausing) return;
     this._settlingPlayClock = true;
     try {
-      try { settle(region); } catch { /* the last report stands */ }
+      try { settle?.(region); } catch { /* the last report stands */ }
       if (this._playClock?.region !== region || typeof this._playClock.gameSeconds !== 'number') return;
       const seconds = this._takeDueDrainSeconds(region);
       if (seconds <= 0) return;
@@ -720,6 +722,28 @@ export class LoopState {
     } finally {
       this._settlingPlayClock = false;
     }
+  }
+
+  /**
+   * Only time while the queue runs costs mana (⚖ the maintainer 2026-12-26, 05d956dd). A visit's clock runs on while the
+   * queue stands still, so a queue that starts or resumes counts the visit's play from now. Not where Loops stops the queue
+   * and goes on by itself: it ran all along, and what is due stays due. The part of a second is dropped.
+   * ⛔ Such a caller of startProcessing/resumeProcessing must say `goesOn`: one that forgets it gives up to about two
+   * played seconds away. The default errs for the player, never against them.
+   */
+  _countPlayFromNow() {
+    const region = this.gameState?.getCurrentRegion?.() ?? null;
+    if (!region || !this._regionReportsPlayClock(region)) return;
+    try { this._playClockSettler(region)?.(region); } catch { /* the last report stands */ }
+    const clock = this._playClock;
+    if (clock?.region === region && typeof clock.gameSeconds === 'number') this._gameClockCharged = { region, from: clock.gameSeconds, seconds: 0 };
+  }
+
+  /** The other end: what was played up to a pause is charged before the queue stands still. */
+  _chargePlayUpToPause() {
+    const live = this.livePlayRegion();
+    const region = live ?? this.botSolverRegion();
+    if (region && this._regionDrainsTime(region)) this._settlePlayClockTail(region, { live: live !== null, pausing: true });
   }
 
   /** The region's substrate's `settlePlayClock(region)`, or null (it reports on its own; see above). */
@@ -968,6 +992,7 @@ export class LoopState {
     }
 
     // LoopState-specific logic: Handle processing state
+    const goesOn = this.isProcessing;
     if (index === this.currentActionIndex && this.isProcessing) {
       // If we removed the current action, stop processing
       this.stopProcessing();
@@ -988,7 +1013,7 @@ export class LoopState {
       if (this.currentActionIndex >= updatedQueue.length) {
         this.currentActionIndex = 0;
       }
-      this.startProcessing();
+      this.startProcessing({ goesOn });
     }
 
     return true;
@@ -1190,17 +1215,18 @@ export class LoopState {
    * currentActionIndex to 0; use resumeProcessing() to continue from
    * where the queue left off.
    */
-  startProcessing() {
-    this._beginProcessing({ resetIndex: true, publishProcessingStarted: true });
+  startProcessing({ goesOn = false } = {}) {
+    this._beginProcessing({ resetIndex: true, publishProcessingStarted: true, goesOn });
   }
 
   /**
    * Resume processing from the current action index. Unlike
    * startProcessing(), preserves currentActionIndex — used by
    * auto-resume on new action and by step() from a paused state.
+   * `goesOn`: the queue ran until now (`_countPlayFromNow`).
    */
-  resumeProcessing() {
-    this._beginProcessing({ resetIndex: false, publishProcessingStarted: false });
+  resumeProcessing({ goesOn = false } = {}) {
+    this._beginProcessing({ resetIndex: false, publishProcessingStarted: false, goesOn });
   }
 
   /**
@@ -1209,7 +1235,7 @@ export class LoopState {
    * currentActionIndex to 0, and (b) whether they publish the
    * processingStarted event (only the start path does).
    */
-  _beginProcessing({ resetIndex, publishProcessingStarted }) {
+  _beginProcessing({ resetIndex, publishProcessingStarted, goesOn }) {
     if (this.isPaused || this.isProcessing) return;
     // A block waits for the player, or its recording plays: Start, Resume and Step leave it alone (⚖ the maintainer
     // 2026-12-22, 769d9b82). What begins a new loop has given the wait up before it comes here.
@@ -1220,6 +1246,7 @@ export class LoopState {
 
     const queue = this.getActionQueue();
     if (queue.length === 0) return;
+    if (!goesOn) this._countPlayFromNow();
 
     const goesOnAt = resetIndex ? this._indexToGoOnAt() : null;
     if (goesOnAt !== null) {
@@ -1369,6 +1396,7 @@ export class LoopState {
       // Use resumeProcessing (not setPaused(false), which calls
       // startProcessing and resets currentActionIndex to 0). Stepping
       // from paused must advance from where the queue left off.
+      this._countPlayFromNow(); // for a block that waits, too
       this.isPaused = false;
       this.resumeProcessing();
     } else {
@@ -1407,6 +1435,8 @@ export class LoopState {
    */
   setPaused(isPaused) {
     const begins = !isPaused && this._queueNotBegun();
+    if (isPaused) this._chargePlayUpToPause();
+    else if (this.isPaused) this._countPlayFromNow(); // for a block that waits, too
     this.isPaused = isPaused;
 
     if (isPaused) {
@@ -2145,7 +2175,7 @@ export class LoopState {
     if (left.length > 0) this.currentActionIndex = place[next ?? left.at(-1)];
     if (left.length > 0 && this._manualActionEntered) return; // the room is still the player's
     this.stopProcessing();
-    if (next !== undefined) this.resumeProcessing();
+    if (next !== undefined) this.resumeProcessing({ goesOn: true });
     else if (left.length > 0) this._goOnAfter(this.currentActionIndex, region);
     else {
       this._discardActiveRecording();
@@ -3919,7 +3949,7 @@ export class LoopState {
     this.eventBus?.publish?.('loopState:manualResumed', { targetRegion: newRegion });
     // A Step ends with the block that was left.
     if (this._stepMode) this._pauseAfterStep();
-    else this.resumeProcessing();
+    else this.resumeProcessing({ goesOn: true });
   }
 
   /** No later entry fits in `region`: the queue parks, and the player plays on by hand. */
@@ -3966,7 +3996,7 @@ export class LoopState {
     this.currentAction = this.getActionQueue()[next] ?? null;
     this.eventBus?.publish?.('loopState:manualResumed', { targetRegion: region });
     // Resume from the current index (do NOT use startProcessing: it begins at 0 and would re-enter the block forever).
-    this.resumeProcessing();
+    this.resumeProcessing({ goesOn: true });
   }
 
   /**
@@ -4196,7 +4226,7 @@ export class LoopState {
     if (gs.noManaDepletionReset || this._startingNewLoop) return;
     const paused = this.isPaused; // by the player: the mana did not stop it
     this._resetLoop();
-    if (this.autoRestartQueue && !this._stepMode) this.resumeProcessing();
+    if (this.autoRestartQueue && !this._stepMode) this.resumeProcessing({ goesOn: true });
     else if (!paused) this._tellManaRanOut();
   }
 
@@ -5029,9 +5059,9 @@ export class LoopState {
    * A queue that was stopped otherwise, or paused, stays so.
    */
   _resetQueueForForeignLoop() {
-    this._goOnAfterForeignLoop = this._manualActionEntered ? () => this.resumeProcessing()
+    this._goOnAfterForeignLoop = this._manualActionEntered ? () => this.resumeProcessing({ goesOn: true })
       : (this._botExecutedAction || this._delegatedAction) ? () => this._resumeFrameLoopIfProcessing()
-        : (this._stoppedByManaOut && this.autoRestartQueue) ? () => this.resumeProcessing() : null; // paused (a Step, the player): it stays
+        : (this._stoppedByManaOut && this.autoRestartQueue) ? () => this.resumeProcessing({ goesOn: true }) : null; // paused (a Step, the player): it stays
     this._stopBotExecutedAction();
     this._resetQueueState();
   }
@@ -5295,6 +5325,7 @@ export class LoopState {
    *   begun (the Playback Bot, after a mana-out), so only its queue starts.
    */
   restartFromStart({ autoStart = true, newLoop = true } = {}) {
+    const goesOn = this.isProcessing || this.livePlayRegion() !== null;
     if (this.isProcessing) {
       this.stopProcessing();
     }
@@ -5315,7 +5346,7 @@ export class LoopState {
       // "Restart" semantics: the user said go. Unpause and run.
       this.isPaused = false;
       if (this.getActionQueue().length > 0) {
-        this.startProcessing(); // publishes pauseStateChanged
+        this.startProcessing({ goesOn }); // publishes pauseStateChanged
       } else {
         this.eventBus.publish('loopState:pauseStateChanged', {
           isPaused: this.isPaused,

@@ -286,7 +286,7 @@ const secondVisitPaidOnce = (tc) => withRuntimeRestored(tc, async () => {
         L.clearQueue();
         gs.maxMana = gs.currentMana = 5000;
         const begun = seconds();
-        await tc.pollForCondition(() => seconds() >= begun + 3, 'the first visit lasts a while', 10000, 25);
+        await tc.pollForCondition(() => seconds() >= begun + 3, 'the player waits in the room before Start', 10000, 25);
         gs.updatePath(HOST.maze, HOST.out, HOST.seedling);
         gs.updatePath(HOST.seedling, HOST.back, HOST.maze);
         gs.updatePath(HOST.maze, HOST.out, HOST.seedling);
@@ -309,6 +309,7 @@ const secondVisitPaidOnce = (tc) => withRuntimeRestored(tc, async () => {
         try {
             const start = await tc.pollForValue(() => { const b = startButton(); return b && !b.disabled && b.textContent === 'Start' ? b : null; }, 'Start can be pressed', 8000, 25);
             tc.reportCondition('Start can be pressed', !!start);
+            const startedAt = seconds();
             start?.click();
             const done = await tc.pollForCondition(() => L.getProcessingState() === 'completed', 'the Bot goes to the maze, back, and to the maze again', 20000, 20);
             tc.reportCondition('the Bot goes to the maze, back, and to the maze again', !!done);
@@ -316,7 +317,10 @@ const secondVisitPaidOnce = (tc) => withRuntimeRestored(tc, async () => {
             if (!done || moves.length !== 3) return;
             const paid = (from, to) => spent.slice(from, to).reduce((x, y) => x + y, 0);
             const [first, visit, own] = [paid(0, moves[0].spends), paid(moves[1].spends), moves[2].at - moves[1].at];
-            tc.assertEqual(`the first visit paid for its seconds (${first})`, true, first >= move + 2 * second);
+            const played = moves[0].at - startedAt;
+            tc.assertEqual(`the player waited three seconds before Start (${(startedAt - begun).toFixed(2)})`, true, startedAt - begun >= 3);
+            tc.assertEqual(`the first visit paid ${first}: the move (${move}) and its ${played.toFixed(2)} s after Start, nothing of the wait`, true,
+                first >= move && first <= move + Math.floor(played) * second + 1e-6);
             tc.assertEqual(`the second visit lasted two seconds of the game (${own.toFixed(2)})`, true, own >= 2);
             // Every whole second, or one less: the part of a second unread when the player leaves for the maze.
             tc.assertEqual(`the second visit paid ${visit}: the move (${move}) and its own ${own.toFixed(2)} s, nothing of the time before it`, true,
@@ -344,5 +348,5 @@ for (const [id, name, description, testFunction] of [
     ['loops-event-block-finishes', 'Loops: a Bot block for an event is done once it has happened',
         'A Seedling world (JS), a Bot block with the breakable rock of the start room, then the way out. The game reports the broken rock itself; the entry is done, and the Bot goes on to the next region.', restoresSavedQueues(eventBlockFinishes)],
     ['loops-second-visit-paid-once', 'Loops: the second visit to a Seedling room pays its own time',
-        'A generated world with a Seedling room (JS) beside a maze. The Bot goes to the maze, back, and to the maze again; the second visit costs its move and its own seconds on the game\'s clock, not the first visit\'s again.', restoresSavedQueues(secondVisitPaidOnce)],
+        'A generated world with a Seedling room (JS) beside a maze. The Bot goes to the maze, back, and to the maze again; the wait before Start is free; the second visit costs its move and its own seconds on the game\'s clock, not the first visit\'s again.', restoresSavedQueues(secondVisitPaidOnce)],
 ]) registerTest({ id, name, description, category: CATEGORY, enabled: false, testFunction });
