@@ -7602,7 +7602,7 @@ export function createLevelRun({
         const sweepBodies = CONTACT_FIDELITY.blockSweepBodies ? blockSweepBodiesNow('block') : null;
         // ⛓ fidelity PODTRAP D1 (`CONTACT_FIDELITY.blockStopsOnSandTrap`): the sand traps, as the last tick left them.
         const sandTraps = CONTACT_FIDELITY.blockStopsOnSandTrap ? sandTrapBodiesNow() : null;
-        // ⛓ fidelity BLOCKENEMIES D1 (`CONTACT_FIDELITY.blockStopsOnOtherEnemies`, OFF): flyers, dark traps, turrets, grenades.
+        // ⛓ fidelity BLOCKENEMIES D1 (`CONTACT_FIDELITY.blockStopsOnOtherEnemies`): flyers, dark traps, turrets, grenades.
         const otherEnemies = CONTACT_FIDELITY.blockStopsOnOtherEnemies ? otherEnemyBodiesNow() : null;
         // ⚠ BUILT ONCE PER TICK, NOT PER PROBE. `collides` is called for
         // every 1 px step of every block on both axes, and `liveSolidOpts`

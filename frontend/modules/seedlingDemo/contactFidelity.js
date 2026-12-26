@@ -3120,9 +3120,10 @@ export const CONTACT_FIDELITY = {
      * game's on every tick (`grenade-lands`).
      * The press driver still refuses a `moves` press in a room with these classes (`spinner.enemiesUnseenByBlockSweep`),
      * ON too: stricter than the game. A lean plan that meets one is refused by the block's own resting cell.
-     * OFF: byte-identical. `SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES=0|1`. OFF by default (no flip licence).
+     * OFF: byte-identical. `SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES=0|1`. ⛓ ON by default (⚖ the maintainer 2026-12-26); `0` is
+     * the old OFF arm.
      */
-    blockStopsOnOtherEnemies: false,
+    blockStopsOnOtherEnemies: true,
     /**
      * fidelity BURNLEAVE — A TREE LEFT WHILE IT BURNS IS WHOLE AGAIN. ⚖ the maintainer 2026-12-25 (a recording first; lands
      * OFF). The game: Fire only plays "burn"; `burnEnd` -> `die()` queues the removal, and `BurnableTree.removed()` writes
