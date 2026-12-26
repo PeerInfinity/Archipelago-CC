@@ -373,12 +373,24 @@ check(run.spinnerWrites.length === 0,
     + 'bouncing into a hazard as readily as by a kill, so an empty list is a claim.');
 
 /**
- * ⛔⛔ AND THE KILL EARNS NO LEDGER ENTRY AT ALL, which is the half of the
+ * ⛔⛔ AND THE KILL ITSELF EARNS NO LEDGER ENTRY, which is the half of the
  * claim a passing recording cannot make on its own.
+ *
+ * ⚖ the maintainer 2026-12-26 (`lockFlagsEarned` ON): a lock its group opened books its own flag, as `Lock.turnOff`
+ * does (`setPersistence(tag, false)`). The expected list is read from the level: link 3's buttonroom, and the locks
+ * on its group and on the group of the button the corpse holds. That button is a plain one: if it were released,
+ * `Lock.returnToNormal` would take its two locks' flags back, so this holds only while the corpse lies on it.
  */
-check(run.earnedClears.length === 1 && run.earnedClears[0].tag === 12,
-    '⛔ THE ONLY LEDGER ENTRY IS LINK 3\'s BUTTONROOM — the kill writes NOTHING',
-    `[${run.earnedClears.map((w) => `${w.level}:${w.tag}`).join(' ')}]. `
+const placed = levelSource(40).entities;
+const openerAt = (type, x, y) => placed.find((e) => e.type === type && e.x === x && e.y === y);
+const link3 = openerAt('buttonroom', 880, 768);
+const link4 = openerAt('button', 480, 384);
+const wantLedger = [link3, ...placed.filter((e) => e.type === 'wandlock'
+    && [link3.attrs.tset, link4.attrs.tset].includes(e.attrs.tset))].map((e) => `40:${e.attrs.tag}`).sort();
+const gotLedger = run.earnedClears.map((w) => `${w.level}:${w.tag}`).sort();
+check(gotLedger.join(' ') === wantLedger.join(' '),
+    '⛔ THE LEDGER IS LINK 3\'s BUTTONROOM AND THE LOCKS LINKS 3 AND 4 OPEN — the kill itself writes NOTHING',
+    `[${gotLedger.join(' ')}] against [${wantLedger.join(' ')}]. `
     + '`IceTurret` has no `removed()`, no `check()`, no `setPersistence` and no tag '
     + 'anywhere in the class, and its body is not removed by a kill in any case — so a '
     + 'turret kill is invisible to the ledger in BOTH directions and the button going '

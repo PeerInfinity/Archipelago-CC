@@ -267,10 +267,18 @@ check(run.collected[0]?.item === null,
         + 'right and the cause wrong.');
 }
 {
+    // ⚖ the maintainer 2026-12-26 (`lockFlagsEarned` ON): a lock its group opened books its own flag, as
+    // `Lock.turnOff` does (`setPersistence(tag, false)`). Read from the level: the locks on the two buttonrooms' groups.
+    const placed = levelSource(L40_NW.level).entities;
+    const groups = [L40_NW.buttonroom0, L40_NW.buttonroom1].map((b) => placed
+        .find((e) => e.type === 'buttonroom' && e.x === b.x && e.y === b.y).attrs.tset);
+    const locks = placed.filter((e) => e.type === 'wandlock' && groups.includes(e.attrs.tset))
+        .map((e) => `${L40_NW.level}:${e.attrs.tag}`);
     const got = [...new Set(run.earnedClears.map((wr) => `${wr.level}:${wr.tag}`))].sort();
-    check(got.join(' ') === [...L40_NW.earned].sort().join(' '),
-        '⛓⛓ …and the ledger is the three rock tags and the two buttonroom tags, exactly',
-        `[${got.join(' ')}] against [${[...L40_NW.earned].sort().join(' ')}]`);
+    const want = [...L40_NW.earned, ...locks].sort();
+    check(got.join(' ') === want.join(' '),
+        '⛓⛓ …and the ledger is the three rock tags, the two buttonroom tags and the locks they open, exactly',
+        `[${got.join(' ')}] against [${want.join(' ')}]`);
 }
 check(run.spinnerWrites.length === 0,
     '⛓⛓ …and NONE of the three spinners dies',
