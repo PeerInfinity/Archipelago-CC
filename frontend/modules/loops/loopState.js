@@ -172,6 +172,7 @@ export class LoopState {
     // alone would call their passes free.
     this._passStartMana = null;
     this.autoRestartQueue = false; // Flag to auto-restart queue when complete
+    this._stoppedByManaOut = false; // a game's walk for the queue spent the last mana; its new loop is about to begin
     this.autoResumeOnNewAction = false; // Flag to auto-resume when a new action is added after completion
     this.autoRemoveCompleted = false; // Flag to auto-remove completed actions from queue
     this.gameSpeed = 100; // Multiplier for processing speed
@@ -3688,7 +3689,7 @@ export class LoopState {
     const want = action.type === 'locationCheck' ? action.locationName : action.exitUsed;
     if (data?.target?.name && want && data.target.name !== want) return;
     this._failBotExecutedAction(
-      typeof data?.reason === 'string' && data.reason ? data.reason : `the ${substrate} walk failed`);
+      typeof data?.reason === 'string' && data.reason ? data.reason : `the ${substrate} walk failed`, data?.cause);
   }
 
   /**
@@ -3697,7 +3698,7 @@ export class LoopState {
    * (never a silent wait). The user — or the Playback Bot's loop runner —
    * decides what next.
    */
-  _failBotExecutedAction(reason) {
+  _failBotExecutedAction(reason, cause) {
     const action = this._botExecutedAction;
     this._stopBotExecutedAction();
     log('warn', `[LoopState] Bot block in '${action?.sourceRegion}' stopped: ${reason}`);
@@ -3712,16 +3713,24 @@ export class LoopState {
       isPaused: this.isPaused,
       processingState: this.getProcessingState(),
     });
-    this._tellBotStopped(action); // the game's reason is written for developers: the line does not give it
+    this._tellBotStopped(action, cause); // the game's reason is written for developers: the line does not give it, only what `cause` stands for
   }
 
   /**
    * The Loops panel's line for a Bot entry that ended without its goal. Only while the player is still in its room: whoever
    * left it ended the walk themselves.
    */
-  _tellBotStopped(action) {
+  _tellBotStopped(action, cause) {
     if (!action || this.isProcessing || this.gameState?.getCurrentRegion?.() !== action.sourceRegion) return;
-    this.eventBus?.publish?.('loops:botStopped', { region: action.sourceRegion, label: this._describeQueueEntry(action) });
+    this.eventBus?.publish?.('loops:botStopped', { region: action.sourceRegion, label: this._describeQueueEntry(action), ...(cause ? { cause } : {}) });
+  }
+
+  /**
+   * The Loops panel's line for a queue that stopped because the mana ran out (⚖ the maintainer 2026-12-26, be6a84b2). After the
+   * new loop is announced, which takes every line away. Not for a queue that goes on, nor one the player had paused before.
+   */
+  _tellManaRanOut() {
+    this.eventBus?.publish?.('loops:manaRanOut', {});
   }
 
   _dropBotWalkFailedListener() {
@@ -4131,8 +4140,10 @@ export class LoopState {
     // like the generic timer's _maybeResetForOOM — mana runs negative
     // (manaDebt) instead.
     if (gs.noManaDepletionReset || this._startingNewLoop) return;
+    const paused = this.isPaused; // by the player: the mana did not stop it
     this._resetLoop();
     if (this.autoRestartQueue && !this._stepMode) this.resumeProcessing();
+    else if (!paused) this._tellManaRanOut();
   }
 
   /**
@@ -4289,6 +4300,7 @@ export class LoopState {
         isPaused: true,
         processingState: this.getProcessingState(),
       });
+      this._tellManaRanOut();
     } else {
       this._animationFrameId = requestAnimationFrame(
         this._processFrame.bind(this)
@@ -4539,7 +4551,9 @@ export class LoopState {
       // user can resume from the (now-cleared) queue position.
       if (this._stepMode) this._pauseAfterStep();
       // Not for a walk that was ended rather than failed (the maze's room loaded again: "Edit in Maze Lab", a new world).
-      if (data?.ended !== true) this._tellBotStopped(action);
+      // Nor for one that spent the last mana: its new loop follows, and the line comes after it (`announceForeignNewLoop`).
+      if (data?.manaOut === true) this._stoppedByManaOut = true;
+      else if (data?.ended !== true) this._tellBotStopped(action);
       return;
     }
 
@@ -4969,6 +4983,9 @@ export class LoopState {
     const goOn = this._goOnAfterForeignLoop;
     this._goOnAfterForeignLoop = null;
     goOn?.();
+    const stopped = this._stoppedByManaOut;
+    this._stoppedByManaOut = false;
+    if (stopped && !this.isProcessing) this._tellManaRanOut();
   }
 
   /**

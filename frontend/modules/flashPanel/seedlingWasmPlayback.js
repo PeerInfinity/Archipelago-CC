@@ -1588,9 +1588,10 @@ export function createWasmPlayback({
                 schedule(pollSolve, SOLVE_POLL_MS);
                 return;
             }
+            const looked = handle.started; // cut while it looked for a way, not before it began
             handle.cancel();
             stats.backstops += 1;
-            fail(why);
+            fail(why, looked ? { cause: 'noWay' } : null);
             return;
         }
         let res = handle.result;
@@ -1617,7 +1618,7 @@ export function createWasmPlayback({
                 const refusal = betterAnswer(play.best, res) ? res : play.best;
                 const why = expiryFailure({ goal, budgets: play.budgets, refusal });
                 if (play.continuation) { contFallback(why, 'continuation-budget'); return; }
-                fail(why);
+                fail(why, { cause: 'noWay' });
                 return;
             }
         }
@@ -1629,7 +1630,9 @@ export function createWasmPlayback({
             if (play.continuation) { contFallback(why, 'continuation-declined'); return; }
             // ⛓ WAVE-6 CONSUMER — the refusal's `obstacle` (an `arrival-inside-solid` and its `wayOut`) goes with
             // the failure, as data, so the host reads the NAME and the way out rather than the words.
-            fail(why, res?.obstacle ? { obstacle: res.obstacle } : null);
+            // `cause`: the solver looked and found no way. An answer without passes is a worker that broke before any ran.
+            const looked = res?.kind === 'refusal' && res.passes?.length > 0;
+            fail(why, res?.obstacle || looked ? { ...(res.obstacle ? { obstacle: res.obstacle } : {}), ...(looked ? { cause: 'noWay' } : {}) } : null);
             return;
         }
         play.plan = res.plan;

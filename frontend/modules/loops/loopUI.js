@@ -46,6 +46,12 @@ function log(level, message, ...data) {
 
 // import { logger } from '../../app/core/logger.js';
 
+/** What the Loops panel says of a Bot stop whose game names a cause (`procgenCore/playbackEvents.js`; ⚖ the maintainer 2026-12-26, be6a84b2). */
+const BOT_STOP_WORDS = new Map([
+  ['notRunning', 'The game is not running yet. Open the Flash Panel, and press ▶ Start there if you see it.'],
+  ['noWay', 'It found no way. You may need an item first. You can also try it yourself: choose Manual in its block.'],
+]);
+
 export class LoopUI {
   constructor(container, componentState) {
     // MODIFIED: GL constructor
@@ -524,10 +530,15 @@ export class LoopUI {
         );
         stopLine = true;
       };
-      // ⚖ the maintainer 2026-12-26 (65a1d37d): these words.
-      const onBotStopped = ({ region, label }) => {
-        const button = loopState.getProcessingState() === 'paused' ? 'Resume' : 'Start';
-        showStateBanner(`The queue stopped: the Bot could not finish "${label}" in ${toldPlaceName(region, loopState.blockNameOf(region))}. Perhaps something there is still closed. Press ${button} to try again.`, 'warn');
+      const startButton = () => (loopState.getProcessingState() === 'paused' ? 'Resume' : 'Start');
+      // ⚖ the maintainer 2026-12-26 (65a1d37d, be6a84b2): these words. A game names a cause, never the words.
+      const onBotStopped = ({ region, label, cause }) => {
+        const why = BOT_STOP_WORDS.get(cause) ?? 'Perhaps something there is still closed.';
+        showStateBanner(`The queue stopped: the Bot could not finish "${label}" in ${toldPlaceName(region, loopState.blockNameOf(region))}. ${why} Press ${startButton()} to try again.`, 'warn');
+        stopLine = true;
+      };
+      const onManaRanOut = () => {
+        showStateBanner(`The ${poolWord()} ran out, so a new loop started. Press ${startButton()} to go on.`, 'warn');
         stopLine = true;
       };
       const onPanelMissing = ({ panel }) => {
@@ -538,7 +549,7 @@ export class LoopUI {
       const onQueueGoesOn = (data) => {
         if (stopLine && (data?.processingState === undefined || data.processingState === 'running')) hideStateBanner();
       };
-      for (const [event, handler] of [['loops:botStopped', onBotStopped], ['loops:panelMissing', onPanelMissing],
+      for (const [event, handler] of [['loops:botStopped', onBotStopped], ['loops:panelMissing', onPanelMissing], ['loops:manaRanOut', onManaRanOut],
         ['loopState:pauseStateChanged', onQueueGoesOn], ['loopState:actionCompleted', onQueueGoesOn]]) {
         this.eventBus.subscribe(event, handler);
         this._stateBannerUnsubscribes.push(() => this.eventBus.unsubscribe?.(event, handler));

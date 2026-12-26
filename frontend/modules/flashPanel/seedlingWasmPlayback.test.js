@@ -472,9 +472,29 @@ describe('named refusals and failures', () => {
             e.engine.walkTo(CHEST);
             runUntil(e, () => e.failures.length > 0, 20000);
             expect(e.failures[0]).toMatch(/the solver declined Starting House - Chest in level 86 \(refusal\): solverBot\(x\): arrival-inside-solid/);
-            expect(e.failExtras[0]).toEqual(obstacle ? { obstacle } : null);
+            expect(e.failExtras[0]).toEqual({ ...(obstacle ? { obstacle } : {}), cause: 'noWay' });
             expect(e.engine.stats.history.at(-1).obstacle ?? null).toEqual(obstacle);
         }
+    });
+
+    it('`cause`: "found no way" only from a solver that looked; not from a worker that broke, or that never began', () => {
+        const ran = [{ pass: 'dashless', ok: false, kind: 'refusal', ticks: null }];
+        for (const [result, cause] of [
+            [{ kind: 'refusal', message: 'no corridor', passes: ran }, { cause: 'noWay' }],
+            [{ kind: 'refusal', message: 'the solver worker failed — x' }, null],
+            [{ kind: 'divergence', message: 'the shadow left the plan', passes: ran }, null],
+        ]) {
+            const e = engineOver(A);
+            e.service.start = () => ({ settled: true, started: true, startedAt: 0, result: { ok: false, ...result }, provisional: null, answered: 1, passes: [], cancel() {} });
+            e.engine.walkTo(CHEST);
+            runUntil(e, () => e.failures.length > 0, 20000);
+            expect([result.message, e.failExtras]).toEqual([result.message, [cause]]);
+        }
+        const e = engineOver(A);
+        e.service.start = () => ({ settled: false, started: false, startedAt: null, result: null, provisional: null, answered: 0, passes: [], cancel() {} });
+        e.engine.walkTo(CHEST);
+        runUntil(e, () => e.failures.length > 0, 400000);
+        expect([e.failures[0], e.failExtras]).toEqual([expect.stringMatching(/^the solver did not start/), [null]]);
     });
 
     it('⛓ WAVE-6 CONSUMER — the plan\'s new optional fields pass through: verbs `pulse`/`brave`, `fineLatticeWalks`, an `axe-dodge` deadline', () => {
@@ -799,6 +819,7 @@ describe('⛓ ANYTIME / O2 / O3 → DETERMINISTIC BUDGET — a solve cut at its 
         runUntil(e, () => e.failures.length > 0, 80000);
         expect(e.failures).toEqual([`the solver ran out of ${SOLVER_BUDGET_WORK}, then ${R} work units on its held retry on location in level 86: ${CUT_MSG}`]);
         expect(e.engine.stats).toMatchObject({ expiries: 2, retries: 1, backstops: 0 });
+        expect(e.failExtras).toEqual([{ cause: 'noWay' }]);
         expect(e.game.calls).toContain('botReset');
         expect(e.engine.status().phase).toBe('idle');
     });
@@ -959,6 +980,7 @@ describe('⛓ ANYTIME / O2 / O3 → DETERMINISTIC BUDGET — a solve cut at its 
         expect(e.service.seen).toHaveLength(1);
         expect(e.failures).toEqual([`the solve exceeded the backstop on this machine (5 s) on location in level 86 (terminated; the solve's own budget is ${SOLVER_BUDGET_WORK} work units)`]);
         expect(e.engine.stats).toMatchObject({ backstops: 1, retries: 0, expiries: 0 });
+        expect(e.failExtras).toEqual([{ cause: 'noWay' }]);
         expect(e.service.seen[0].handle.cancelled).toBe(true);
         expect(e.game.calls).toContain('botReset');
     });
@@ -2410,6 +2432,7 @@ describe('⛓ SOLVER LIMIT OFF — Stop, no work limit and the backstop knob on 
         expect(e.service.seen[0].handle.stopped).toBe('the solve was stopped by the player');
         expect(e.failures).toHaveLength(1);
         expect(e.failures[0]).toMatch(STOPPED);
+        expect(e.failExtras).toEqual([null]); // the player's own Stop names no cause
         expect(e.engine.stats).toMatchObject({ stops: 1, backstops: 0, retries: 0 });
         expect(e.engine.status().phase).toBe('idle');
         expect(e.game.calls).toContain('botReset'); // released, not left frozen on the solve

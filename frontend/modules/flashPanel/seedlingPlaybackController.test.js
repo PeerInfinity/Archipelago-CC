@@ -130,7 +130,7 @@ describe('SeedlingPlaybackController — the contract', () => {
         ft.fire(PENDING_GIVE_UP_MS + 1);
         expect(ft.armed).toBe(false);
         expect(failed).toEqual([{ substrate: 'flash_seedling_gen', target,
-            reason: 'the walkTo was never handed to the JS runtime — no flash panel within 60 s' }]);
+            reason: 'the walkTo was never handed to the JS runtime — no flash panel within 60 s', cause: 'notRunning' }]);
 
         c.walkTo(target);
         surface = { transport: 'wasm', setting: 'wasm', report, jsRuntime: null };

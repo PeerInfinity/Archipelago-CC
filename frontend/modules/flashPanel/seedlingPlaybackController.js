@@ -884,7 +884,7 @@ export class SeedlingPlaybackController {
             getDelivery: () => this._getSurface?.()?.wasm?.delivery ?? null,
             log: this._log,
             onNote: (n) => this._relayNote(n),
-            onFailed: (reason, extra) => this._fail(this._lastTarget, `the wasm playback failed: ${reason}`, extra?.obstacle ?? null),
+            onFailed: (reason, extra) => this._fail(this._lastTarget, `the wasm playback failed: ${reason}`, extra?.obstacle ?? null, extra?.cause ?? null),
         };
         Promise.resolve().then(() => this._loadWasmEngine(deps)).then((engine) => {
             if (this._wasmLoading !== loading) { try { engine?.dispose?.(); } catch { /* gone */ } return; }
@@ -1079,8 +1079,9 @@ export class SeedlingPlaybackController {
      * ⛓ WAVE-6 CONSUMER — a failure that carries the solver's `obstacle` also carries, for an
      * `arrival-inside-solid`, its way out in the AP's terms (`seedlingArrivalEscape.arrivalEscape`: the Restart
      * offer and the other arrivals as AP exits, read off this instance's map `regions`). The bot decides.
+     * `cause`: what the Loops panel says in the player's words (`procgenCore/playbackEvents.js`); none where it has none.
      */
-    _fail(target, reason, obstacle = null) {
+    _fail(target, reason, obstacle = null, cause = null) {
         this.lastRefusal = reason;
         this.lastObstacle = obstacle ?? null;
         this._log(`[playback] ${reason}`, 'warn');
@@ -1090,7 +1091,7 @@ export class SeedlingPlaybackController {
         }
         try {
             this._onWalkFailed({ substrate: this.substrate, target, reason,
-                ...(obstacle ? { obstacle } : {}), ...(escape ? { escape } : {}) });
+                ...(obstacle ? { obstacle } : {}), ...(escape ? { escape } : {}), ...(cause ? { cause } : {}) });
         } catch { /* a listener's bug */ }
     }
 
@@ -1121,7 +1122,7 @@ export class SeedlingPlaybackController {
             this._fail(target, `the walkTo was never handed to the JS runtime — no `
                 + `${!s ? 'flash panel' : !this._mapOf(s) ? `name → cell map for the ${ROOMS_OF[this.substrate] ?? this.substrate} (the AP placement load)`
                     : s.transport === 'wasm' ? 'started wasm game / playback engine' : 'JS runtime page'} `
-                + `within ${PENDING_GIVE_UP_MS / 1000} s`);
+                + `within ${PENDING_GIVE_UP_MS / 1000} s`, null, 'notRunning');
         }
     }
 
