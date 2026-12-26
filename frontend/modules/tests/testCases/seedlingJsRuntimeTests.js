@@ -33,6 +33,7 @@ const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSave
 const atTestSpeed = (fn) => atSeedlingJsTestSpeed(fn);
 import settingsManager from '../../../app/core/settingsManager.js';
 import { stateLevel } from '../../flashPanel/seedlingSolveHandover.js';
+import { BUILD_SPAWN } from '../../seedlingDemo/seedlingBootSpawn.js';
 import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices, getSeedlingWasmAheadChains } from '../../flashPanel/index.js';
 // ⛓ seedling-checkpoint-resume — light: the resume module imports nothing statically.
 import { apStateAtArrival, makeCheckpointRecord, resumeSeedlingCheckpoint, solveRequestIdentity } from '../../flashPanel/seedlingCheckpointResume.js';
@@ -5933,6 +5934,248 @@ for (const [runtime, fn] of [['js', seedlingJsRuntimeToolsRestartTeleport], ['wa
         enabled: false, // off by default — runs only in the test-substrates mode
     });
 }
+
+// ── ⛓ RESTART ARRIVAL (⚖ the maintainer 2026-12-26, ecc3208b) ────────────────────────────────────────────────────────
+// The original game, "Skip the menu" off, no bot walk under way, the walk engine loaded. The player stands in the start
+// LEVEL, having come in by another door and walked on by hand. Restart leaves them on the menu; Play takes GameStart, whose
+// teleport is still under way when the bot's goal comes. The walk must begin at the start spot, not at that door.
+const MENU_START = 'level_0__r7c6';
+const MENU_OTHER = 'level_2';
+
+export const seedlingWasmRuntimeRestartArrival = async (tc) => withRuntimeRestored(tc, async () => {
+    const menu = (fn, ...args) => window.centralRegistry.getPublicFunction('menuPanel', fn)(...args);
+    const skipped = menu('isSkipMenuEnabled');
+    const { setSkipMenuEnabled } = await import('../../menuPanel/index.js');
+    let bot = null, source = null;
+    const undo = [];
+    try {
+        await setSkipMenuEnabled(true);
+        const up = await atlasPresetOn(tc, 'wasm', DEEP_PRESET_PATH, MENU_START);
+        if (!up) return;
+        const born = await toolsSettledIn(tc, `the new game stands in ${MENU_START}`, MENU_START, 0, 60000);
+        // red here = not this row's fault: a new game begun before the region partition is in (⚖ the maintainer 5240e52f, to be fixed)
+        const start = `${BUILD_SPAWN.level}:${BUILD_SPAWN.x + 8},${BUILD_SPAWN.y + 8}`; // the game reports the middle of the player's tile
+        tc.assertEqual('the new game stands at the real start', start, born && `${born.level}:${born.x},${born.y}`);
+        if (!born || `${born.level}:${born.x},${born.y}` !== start) return;
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+        bot = (await tc.pollForValue(() => getBotPanel(), 'the Playback Bot', 5000, 100))?.getBot?.() ?? null;
+        tc.reportCondition('the Playback Bot is there', !!bot);
+        if (!bot) return;
+        source = bot.getTargetSource();
+        bot.setTargetSource('sphere');
+        const listed = await tc.pollForCondition(() => (getSphereStateSingleton().getSphereData()?.length ?? 0) > 0, 'the sphere log', 10000, 100);
+        tc.reportCondition('the sphere log is there', !!listed);
+        bot.reset();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+
+        // ⛓ THIS ROW'S OWN STATE: a walk an earlier row left (an engine still holding a room) is stopped, on every Seedling engine.
+        // A Restart in a walk, with both engines loaded, is the next row's (`…-restart-two-engines`).
+        const stopLeftWalks = () => getSeedlingRegionGlue().stopBotWalks();
+        stopLeftWalks();
+
+        // THE ORDER, from events and calls (nothing sampled on a timer: a busy runner fires it late): each teleport asked of
+        // the game, each region entered, and each goal handed to the walk, with the glue's swap state as it came
+        const order = [], through = [];
+        const t0 = performance.now();
+        const say = (what) => order.push(`${Math.round(performance.now() - t0)} ms ${what}`);
+        const wrap = (o, fn, make) => {
+            const was = Object.getOwnPropertyDescriptor(o, fn);
+            o[fn] = make(o[fn]);
+            undo.push(() => { if (was) Object.defineProperty(o, fn, was); else delete o[fn]; });
+        };
+        const { adapter } = getSeedlingRegionGlue();
+        const controller = substrateRegistry.get('flash_seedling')?.getPlaybackController?.();
+        // ⛓ THE ROW HOLDS ONE PUSH BACK (`holdPush`, set after the Restart): the start teleport's, until the bot's first goal
+        // comes; at most HOLD_MS, then it goes and the row fails by name. Nothing else waits, and the `finally` lets go.
+        const HOLD_MS = 10000;
+        let holdPush = false, heldSince = null, heldOut = false;
+        let goalSwap = null; // the swap state the first goal came to
+        undo.push(() => { holdPush = false; });
+        wrap(adapter, '_pushTick', (run) => function pushTick() {
+            if (holdPush && this.queuedSwapLevel() === 0) {
+                heldSince ??= performance.now();
+                if (performance.now() - heldSince < HOLD_MS) return false;
+                holdPush = false;
+                heldOut = true;
+            }
+            return run.call(this);
+        });
+        wrap(adapter, 'teleport', (run) => function teleport(p) { say(`teleport ${p.level}:${p.x},${p.y}`); return run.call(this, p); });
+        wrap(controller, 'walkTo', (run) => function walkTo(g) {
+            const sw = getSeedlingRegionGlue().swapState();
+            let live = null;
+            try { live = JSON.parse(this._wasmEngine ? adapter._getFlash().botSeam() : 'null')?.beginEntry ?? null; } catch { live = null; }
+            const tag = (be) => (be ? `${be['begin.level']}@${be['save.time']}` : null);
+            say(`goal ${g?.name} (queued ${sw.queued}, pushes ${sw.pushes} on ${tag(sw.pushedOn)}, live ${tag(live)}, to level ${sw.toLevel})`);
+            goalSwap ??= sw;
+            holdPush = false;
+            return run.call(this, g);
+        });
+        const onRegion = (e) => {
+            if (e?.resync) return;
+            through.push(e?.newRegion);
+            say(`in ${e?.newRegion}`);
+            if (warming && e?.newRegion !== MENU_START) { warming = false; bot.stop(); }
+        };
+        let warming = true;
+        tc.eventBus.subscribe('gameState:regionChanged', onRegion);
+        undo.push(() => tc.eventBus.unsubscribe?.('gameState:regionChanged', onRegion));
+
+        // a first walk, stopped in the next room: the walk engine is loaded then, and answers the later Play at once
+        await bot.play();
+        const warm = await tc.pollForCondition(() => !warming, 'a first walk', 90000, 50);
+        tc.reportCondition('a first walk, stopped', !!warm);
+        await new Promise((r) => setTimeout(r, 1500)); // a crossing under way at the stop lands
+        if (readCurrentRegion() !== MENU_OTHER) toolsMove(readCurrentRegion(), MENU_OTHER, null);
+        await toolsSettledIn(tc, `in ${MENU_OTHER}`, MENU_OTHER, 2);
+        toolsMove(MENU_OTHER, MENU_START, `${MENU_OTHER} -> ${MENU_START}`);
+        const door = await toolsSettledIn(tc, `back in ${MENU_START} by its door`, MENU_START, 0);
+        tc.reportCondition('premise: back in the start level at another spot', !!door && (door.x !== born.x || door.y !== born.y));
+        const key = { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 };
+        up.panel._sendTouchKey('keydown', key);
+        await new Promise((r) => setTimeout(r, 400));
+        up.panel._sendTouchKey('keyup', key);
+        const stood = await toolsSettledIn(tc, 'walked on by hand', MENU_START, 0);
+        await setSkipMenuEnabled(false);
+        const left = stopLeftWalks();
+        menu('restart');
+        const { stoppedWalks, watching } = getSeedlingRegionGlue().lastRestart ?? {};
+        tc.assertEqual('premise: no walk was under way at the Restart, and no engine was armed for its landing', '0+0 walks, 0 armed',
+            `${left}+${stoppedWalks} walks, ${watching} armed`);
+        tc.assertEqual('"Skip the menu" is off: Restart leaves the player on the menu', 'Menu', readCurrentRegion());
+
+        const stats = () => controller?._wasmEngine?.stats ?? null;
+        const before = structuredClone({ forced: stats()?.forced ?? null, awaited: stats()?.awaitedTeleports ?? 0 });
+        // where the player stood: the engine's own read of each landing, in the landing's turn
+        const landings = () => (controller?._wasmEngine?.arrivalReads ?? []).map(({ seam, status }) => ({ key: JSON.stringify(seam.beginEntry), level: status.level, x: status.x, y: status.y }));
+        const old = new Set(landings().map((l) => l.key));
+        tc.log(`ORDER of the first walk ${order.join(' | ')}; its engine ${JSON.stringify((stats()?.timeline ?? []).filter((r) => /begin|hold|re-arrive|adopt|release/.test(r.e)))}`);
+        // The bot's goal follows the region change by a round trip to the worker, and the teleport's push by up to 100 ms, so
+        // which of the two comes first is chance. Here the push waits for the goal: the case the fix is for, on every run.
+        order.length = 0;
+        through.length = 0;
+        goalSwap = null;
+        holdPush = true;
+        await bot.play();
+        const out = await tc.pollForCondition(() => through.some((r) => r !== 'Menu' && r !== MENU_START) || bot.getStatus().startsWith('error'),
+            'the bot walks out of the start level', 90000, 50);
+        const landed = landings().filter((l) => !old.has(l.key) && l.level === 0);
+        const s = stats();
+        tc.log(`ORDER ${order.join(' | ')}`);
+        tc.log(`ORDER start ${born.x},${born.y}; before the Restart ${stood?.level}:${stood?.x},${stood?.y}; through ${through.join(' > ')}; `
+            + `landed ${landed.map((l) => `${l.x},${l.y}`).join(' ')}; status "${bot.getStatus()}"; `
+            + `engine ${JSON.stringify(s && { before, forced: s.forced, forcedBy: s.forcedBy, awaited: s.awaitedTeleports, refused: s.adoptRefused, adopted: s.adopted, held: s.held, blocked: s.holdBlocked, fallbacks: s.fallbacks })}`);
+        const isTeleport = (o) => / teleport 0:/.test(o);
+        tc.reportCondition(`the bot's goal came within ${HOLD_MS / 1000} s of the held start teleport`, !heldOut);
+        tc.assertEqual('the teleport to the start was asked for before the bot\'s first goal came, and still waited then (the fix rests on that order)',
+            '1 to level 0', `${goalSwap?.queued} to level ${goalSwap?.toLevel}`);
+        tc.assertEqual('the first goal waited for that teleport (one more `awaitedTeleports`)', before.awaited + 1, s?.awaitedTeleports ?? null);
+        tc.reportCondition('the bot took GameStart once', through.filter((r) => r === MENU_START).length === 1);
+        tc.assertEqual('the walk began where a new game stands, from one landing in the start level', `${born.x},${born.y}`,
+            landed.map((l) => `${l.x},${l.y}`).join(' '));
+        tc.assertEqual('one teleport took them there: the bot asked for no second one', 1, order.filter(isTeleport).length);
+        tc.reportCondition('the walk left the start level', !!out && !bot.getStatus().startsWith('error'));
+    } finally {
+        for (const u of undo) u();
+        bot?.stop();
+        if (source) bot.setTargetSource(source);
+        await setSkipMenuEnabled(skipped);
+    }
+});
+
+registerTest({
+    id: 'seedling-wasm-runtime-restart-arrival',
+    name: 'Seedling wasm runtime: after a Restart with no bot walk under way, Play walks from the start spot',
+    description: 'On seedling_playthrough on the original game (WebGPU), "Skip the menu" off: the player comes into the start level by another '
+        + 'door and walks on by hand; the Menu\'s Restart leaves them on the menu, and Play takes the exit from there. The row holds the start teleport\'s push back until the bot\'s goal comes, so that '
+        + 'the goal meets it under way on every run. The walk begins at the start spot.',
+    testFunction: seedlingWasmRuntimeRestartArrival,
+    category: 'Seedling wasm runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── ⛓ RESTART ARRIVAL, TWO ENGINES (⚖ the maintainer 2026-12-26, ecc3208b) ───────────────────────────────────────
+// Generated rooms and real rooms each have their own walk engine, on the one game. The row leaves the generated rooms'
+// engine loaded and watching (it walks a generated door), then the bot walks the real world and Restart comes in that walk,
+// three times. One landing comes per Restart: the engine that has the goal must get it, or the bot stands for 15 s or gives up.
+export const seedlingWasmRuntimeRestartTwoEngines = async (tc) => withRuntimeRestored(tc, async () => {
+    const menu = (fn, ...args) => window.centralRegistry.getPublicFunction('menuPanel', fn)(...args);
+    const skipped = menu('isSkipMenuEnabled');
+    const { setSkipMenuEnabled } = await import('../../menuPanel/index.js');
+    const controllerOf = (id) => substrateRegistry.get(id)?.getPlaybackController?.();
+    const engineOf = (id) => controllerOf(id)?._wasmEngine ?? null;
+    const [GEN, REAL] = ['flash_seedling_gen', 'flash_seedling'];
+    let bot = null, source = null;
+    try {
+        await setSkipMenuEnabled(true);
+        if (!await generatedPresetOn(tc, 'wasm')) return;
+        getSeedlingRegionGlue().stopBotWalks(); // this row's own state
+        controllerOf(GEN).walkTo({ kind: 'location', name: GEN_APITEM });
+        const taken = await tc.pollForCondition(() => snapshotFacts(tc).checked.has(GEN_APITEM) && engineOf(GEN)?.status().phase === 'held',
+            'the generated room\'s item is walked to', 60000, 100);
+        tc.reportCondition('the generated room\'s item is walked to', !!taken);
+        if (!taken) return;
+        controllerOf(GEN).walkTo({ kind: 'exit', name: GEN_EXIT });
+        const crossed = await tc.pollForCondition(() => readCurrentRegion() === GEN_NEXT, 'a generated door is walked', 60000, 100);
+        tc.reportCondition('a generated door is walked', !!crossed);
+        if (!crossed) return;
+
+        const up = await atlasPresetOn(tc, 'wasm', DEEP_PRESET_PATH, MENU_START);
+        if (!up) return;
+        const born = await toolsSettledIn(tc, `the new game stands in ${MENU_START}`, MENU_START, 0, 60000);
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+        bot = (await tc.pollForValue(() => getBotPanel(), 'the Playback Bot', 5000, 100))?.getBot?.() ?? null;
+        tc.reportCondition('the Playback Bot is there', !!bot);
+        if (!born || !bot) return;
+        source = bot.getTargetSource();
+        bot.setTargetSource('sphere');
+        const listed = await tc.pollForCondition(() => (getSphereStateSingleton().getSphereData()?.length ?? 0) > 0, 'the sphere log', 10000, 100);
+        tc.reportCondition('the sphere log is there', !!listed);
+        bot.reset();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+        const other = engineOf(GEN)?.status() ?? null;
+        tc.log(`TWO ENGINES: the generated rooms' engine ${JSON.stringify(other && { phase: other.phase, arriving: other.arriving, driving: other.driving })}`);
+        tc.reportCondition('premise: the generated rooms\' engine is loaded, and its walk was never stopped', !!other && other.phase !== 'idle');
+
+        await bot.play();
+        const walks = () => engineOf(REAL)?.status().phase === 'playing' && toolsFacts().level === 0;
+        for (let n = 1; n <= 3; n += 1) {
+            const walking = await tc.pollForCondition(walks, `Restart ${n}: the bot walks in the start level`, 60000, 50);
+            tc.reportCondition(`Restart ${n}: the bot walks in the start level`, !!walking);
+            if (!walking) return;
+            await new Promise((r) => setTimeout(r, 1000)); // some way from the start spot
+            const [forced, held] = [engineOf(REAL).stats.forced, engineOf(GEN).stats.held];
+            const t0 = performance.now();
+            menu('restart');
+            const verdict = getSeedlingRegionGlue().lastRestart;
+            await new Promise((r) => setTimeout(r, 300)); // the stopped walk is over
+            const again = await tc.pollForCondition(walks, `Restart ${n}: the bot walks again`, 40000, 50);
+            const took = Math.round(performance.now() - t0);
+            const s = engineOf(REAL).stats;
+            tc.log(`TWO ENGINES ${n}: ${took} ms; stopped ${verdict?.stoppedWalks}, watching ${verdict?.watching}; ${JSON.stringify({ forcedBy: s.forcedBy, awaited: s.awaitedTeleports })}; bot "${bot.getStatus()}"`);
+            tc.reportCondition(`Restart ${n}: the bot walks again`, !!again);
+            tc.assertEqual(`Restart ${n}: its landing was there for the walk: no wait run out, no second teleport`, forced, s.forced);
+            tc.assertEqual(`Restart ${n}: the generated rooms' engine took no landing`, held, engineOf(GEN).stats.held);
+            if (!again) return;
+        }
+    } finally {
+        bot?.stop();
+        getSeedlingRegionGlue()?.stopBotWalks();
+        if (source) bot.setTargetSource(source);
+        await setSkipMenuEnabled(skipped);
+    }
+});
+
+registerTest({
+    id: 'seedling-wasm-runtime-restart-two-engines',
+    name: 'Seedling wasm runtime: Restart in a bot walk, after the bot also walked a generated world',
+    description: 'On the original game (WebGPU): the Playback Bot\'s engine for generated rooms walks a door of seedling_generated_room, then the bot '
+        + 'walks seedling_playthrough, and Restart is pressed three times during its walk. Each time it walks again from the start, '
+        + 'without the 15 s wait for a landing that the other engine took.',
+    testFunction: seedlingWasmRuntimeRestartTwoEngines,
+    category: 'Seedling wasm runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
 
 // ── ⛓ CA-S4 / PANEL-CLICKS-2: A CLICK TELEPORTS ONLY THROUGH THE CLICKED PANEL'S OWN OPTION (js) ─────────────────────
 //

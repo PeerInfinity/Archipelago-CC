@@ -433,6 +433,8 @@ export function createWasmPlayback({
         latchWaits: [],
         // ⛓ WALK IDENTITY — arrivals the glue told the engine to expect (a Restart's start hop)
         expectedArrivals: 0,
+        // ⛓ RESTART ARRIVAL — cold starts that waited for a teleport under way into the goal's level (`teleportUnderWayTo`)
+        awaitedTeleports: 0,
         // ⛓ W8c — the new-game arm's ceremonies waited out, and the tutorial Helps dismissed (one arrow pair each)
         ceremonies: [], dismissed: [],
         // ⛓ WIND CUTSCENE — cold starts that found the scene under a resolved record (each still waited out)
@@ -660,6 +662,11 @@ export function createWasmPlayback({
         let action = goalAction({ goal: g, liveLevel: live.level, playing: phase === 'playing', heldLevel });
         // ⛓ W7 — an exit plan's crossing is in flight: the goal waits for the HELD arrival, never a teleport back.
         if (action === 'force-re-arrival' && glueQuery && arriving) action = 'await-arrival';
+        // ⛓ RESTART ARRIVAL — nor may a cold start answer a teleport the glue has under way into this very level while
+        // nothing watches (a Restart with no walk stopped; a goal sent just after a stop): a re-entry queued behind it would put the player back
+        // where they stood. Its landing is watched for and held, as a crossing's is.
+        const teleportLanding = action === 'force-re-arrival' && holds && !room && teleportUnderWayTo(g.level);
+        if (teleportLanding) { action = 'await-arrival'; stats.awaitedTeleports += 1; }
         watchRow('walkTo', { goal: g.level, action, landed: beginTag(seam().beginEntry ?? null) });
         tl('begin', { to: g.name ?? null, action, heldLevel, liveLevel: live.level });
         if (action === 'queue') {
@@ -683,6 +690,7 @@ export function createWasmPlayback({
         release();
         reset();
         if (!keepWatch) stopWatch();
+        if (teleportLanding) arriving = true;
         spawn = action === 'force-re-arrival' ? { x: live.playerPositionX, y: live.playerPositionY } : null;
         if (action === 'force-re-arrival') {
             // ⛓ W8 — the cold start: ADOPT the unwatched room when it provably is "its arrival + idle ticks".
@@ -711,6 +719,23 @@ export function createWasmPlayback({
             }
         }
         return { ok: true, action };
+    }
+
+    /**
+     * ⛓ RESTART ARRIVAL — has the glue a teleport into `level` queued, or pushed and not landed? Pushed on the live
+     * begin record = its room has not begun; with that record cleared by our own tape load (`cleared`), a push
+     * counted since then = the same. Never while parked, or when the level it goes to is unknown.
+     * ⛔ Not in a new game's own room (begin.level −1) nor while its opening scene or its Help shows: there `adoptLive`
+     * waits the ceremony out, the teleport lands meanwhile, and a held landing would freeze the scene.
+     */
+    function teleportUnderWayTo(level) {
+        const sw = swapState();
+        if (!sw || sw.toLevel !== level || (sw.marks ?? []).includes('parked')) return false;
+        const be = seam().beginEntry ?? null;
+        if (Number(be?.['begin.level']) < 0 || newGameCeremony({ status: status(), state: readState() })) return false;
+        if ((sw.queued ?? 0) > 0) return true;
+        if (be) return !!sw.pushedOn && JSON.stringify(sw.pushedOn) === JSON.stringify(be);
+        return !!cleared && Number.isInteger(cleared.pushes) && sw.pushes > cleared.pushes;
     }
 
     /**

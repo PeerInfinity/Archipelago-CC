@@ -45,7 +45,7 @@ import { PLAYBACK_WALK_FAILED_EVENT, PLAYBACK_WALK_NOTE_EVENT } from '../procgen
 import { PLAN_UPDATED_EVENT } from '../playbackBot/botPlan.js';
 import { SOLVE_AHEAD_EVENT } from '../seedlingDemo/solveAheadCore.js';
 import { AP_ITEM_FOUND_EVENT, CONNECTED_STATE_APPLIED_EVENT, DOOR_LOCKED_EVENT, LOOP_RESET_EVENT, RULES_RELOADED_IN_PLACE_EVENT,
-  SeedlingRegionGlue, stopBotWalksOf } from './seedlingRegionGlue.js';
+  SeedlingRegionGlue, expectBotArrivalsOf, stopBotWalksOf } from './seedlingRegionGlue.js';
 import { createDoorGate, createSnapshotInterfaceLoader } from './seedlingDoorGate.js';
 import { PLAY_CLOCK_EVENT, PLAY_CLOCK_SAMPLE_EVENTS, SeedlingPlayClock } from './seedlingPlayClock.js';
 import { getLastRawJsonData, stateManagerProxySingleton } from '../stateManager/index.js';
@@ -559,8 +559,8 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
     // ⛓ RESTART — a walk in flight is stopped before the warp (the bot re-plans from the start), and so is a wasm
     // engine that is idle but still DRIVING; only the walks are counted (`stopBotWalksOf`).
     stopBotWalks: () => stopBotWalksOf(playbackControllers),
-    // ⛓ WALK IDENTITY — after that stop, the wasm engines watch for the Restart's start-hop arrival (held at its landing).
-    expectBotArrivals: () => playbackControllers.filter((c) => c?.expectArrival?.() === true).length,
+    // ⛓ WALK IDENTITY — after that stop, the wasm engine of the target region's kind of room watches for the arrival.
+    expectBotArrivals: (substrate) => expectBotArrivalsOf(playbackControllers, substrate),
     // ⛓ OBSTACLE EVENTS — the runtime collector: the loaded slot's game-state events, collected on the GAME's flag
     // as a local event check (forced: the game is the truth, not the logic's reach), never a server check.
     getEvents: eventsOfLoadedSlot,
