@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS } from './contactFidelity.js';
+import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
 import { l25Sets } from './fidelityL25ApItem.js';
 import { SUIT_KEYS_OFF, SUIT_PAGE, SUIT_SHAPES, compareSuit, gameBody, readRecording, replaySuit, suitRooms, suitShape } from './fidelitySuitRecord.js';
 
@@ -174,10 +174,17 @@ describe('SUITRECORD — `owlContactInStep`: the Owl\'s touch in his own turn', 
         expect(billed).not.toBe(touch);
         expect(off.diff.hits[0]).toBe(Math.min(touch, billed ?? touch));
     });
-    // Not this key's: the model's pods never hold the player. The slice's snap arm rests on one.
-    it('a player resting on a pod: the game\'s pod closes on them, and neither arm models it', () => {
+    // `podHoldsPlayer`'s, on both arms of this key. The slice's snap arm rests on a pod.
+    it('a player resting on a pod, `podHoldsPlayer` ON: the pod closes on them, and it is the game at every tick', () => {
         for (const on of [false, true]) {
-            const { rec, diff, game } = against('owl-pod', on);
+            const { rec, model, diff, game } = withContactFidelity({ podHoldsPlayer: true }, () => against('owl-pod', on));
+            expect([on, model.error, diff]).toEqual([on, null, { compared: rec.tape.tick_count, ...NONE }]);
+            expect(model.playerHits.filter((h) => h.source === 'pod').map((h) => h.t)).toEqual(game.playerHits.slice(1));
+        }
+    });
+    it('the same with `podHoldsPlayer` OFF: the model leaves the game when the pod closes', () => {
+        for (const on of [false, true]) {
+            const { rec, diff, game } = withContactFidelity({ podHoldsPlayer: false }, () => against('owl-pod', on));
             const grab = game.playerHits[1];
             expect([on, diff.player[0], diff.hits[0]]).toEqual([on, grab, grab]);
             expect(diff.body).toEqual([]);

@@ -30,8 +30,12 @@ import { P4G_CAPABILITIES } from './modelBuild.js';
 
 const levelSource = atlasLevelSource();
 const KEY = 'owlContactInStep';
-/** The other dark-suit keys, pinned OFF: these rows measure this file's key alone (all four are ON by default). */
-const OTHERS_OFF = { darkSuitStaticRetaliation: false, darkSuitBossRetaliation: false, turretSuitRetaliation: false };
+/**
+ * The other dark-suit keys, pinned OFF: these rows measure this file's key alone (all are ON by default). So is the pod's:
+ * SNAP rests the player on a pod, which would close on them (`fidelitySuitRecord.test.js` replays that against the game).
+ */
+const OTHERS_OFF = { darkSuitStaticRetaliation: false, darkSuitBossRetaliation: false, turretSuitRetaliation: false,
+    podHoldsPlayer: false };
 const ID = 'finalboss@64,96';
 const REFUSAL = /hasDarkSuit` retaliates INTO the attacker/;
 const D1_TEXT = /fidelity DARKSUITBOSSES D1: `FinalBoss.hit` is `Enemy.hit` with `onlyHitBy = "Lava"`/;

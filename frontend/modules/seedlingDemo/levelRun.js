@@ -7600,7 +7600,7 @@ export function createLevelRun({
          * tick left them: this ctx is built before either is stepped. OFF: null, never asked.
          */
         const sweepBodies = CONTACT_FIDELITY.blockSweepBodies ? blockSweepBodiesNow('block') : null;
-        // ⛓ fidelity PODTRAP D1 (`CONTACT_FIDELITY.blockStopsOnSandTrap`, OFF): the sand traps, as the last tick left them.
+        // ⛓ fidelity PODTRAP D1 (`CONTACT_FIDELITY.blockStopsOnSandTrap`): the sand traps, as the last tick left them.
         const sandTraps = CONTACT_FIDELITY.blockStopsOnSandTrap ? sandTrapBodiesNow() : null;
         // ⛓ fidelity BLOCKENEMIES D1 (`CONTACT_FIDELITY.blockStopsOnOtherEnemies`, OFF): flyers, dark traps, turrets, grenades.
         const otherEnemies = CONTACT_FIDELITY.blockStopsOnOtherEnemies ? otherEnemyBodiesNow() : null;
