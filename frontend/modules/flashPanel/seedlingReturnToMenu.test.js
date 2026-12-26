@@ -51,17 +51,20 @@ describe('the declaration', () => {
 });
 
 describe('every committed Seedling preset — DERIVED from the presets', () => {
-    it('a preset that realises a Seedling room declares return_to_menu; one that realises none does not', () => {
+    // the maze world of the whole playthrough: the maze panel takes its Restart on (`mazeRoom/mazeMenuRestart.js`; ⚖ the
+    // maintainer 2026-12-26, 0fb7430f), so its producer passes the flag
+    const MAZE_RESTART = 'seedling_playthrough_maze';
+    it('a preset that realises a Seedling room declares return_to_menu, and so does the playthrough\'s maze; no other does', () => {
         const census = Object.fromEntries(SEEDLING_PRESETS.map((p) => {
             const rules = rulesOf(p);
-            expect(returnToMenu(rules), p).toBe(realisesOurs(rules));
+            expect(returnToMenu(rules), p).toBe(realisesOurs(rules) || p === MAZE_RESTART);
             return [p, returnToMenu(rules)];
         }));
-        // ⛓ the ones that realise no Seedling room are the maze PROJECTIONS — of the starter atlas, and (since
-        //   tile-primitives Stage 2) of the playthrough atlas's growing level list: the maze substrate declares
-        //   no warp, so they keep real soft-lock detection (the rule, not an exception list).
+        expect(realisesOurs(rulesOf(MAZE_RESTART))).toBe(false);
+        // ⛓ the others are maze PROJECTIONS of the starter atlas: the maze substrate declares no warp, so they keep
+        //   real soft-lock detection.
         expect(Object.entries(census).filter(([, v]) => !v).map(([p]) => p))
-            .toEqual(['seedling_atlas_maze', 'seedling_atlas_sphere', 'seedling_playthrough_maze']);
+            .toEqual(['seedling_atlas_maze', 'seedling_atlas_sphere']);
     });
 
     it('⛔ and NO preset carries an exit into Menu — the flag is not an edge', () => {
