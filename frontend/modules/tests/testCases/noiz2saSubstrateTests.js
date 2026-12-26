@@ -850,8 +850,8 @@ async function noiz2saBotArrivalQuiet(testController) {
             service.applySettings({ botSpeed: 4, botRetryCap: 0 });
             mod.pinBotSeed(1);
             if (!queueBlock(testController, r, 'bot', label)) return;
-            // The page first: until its patterns are loaded it has no room, and it drops a walk that comes then, for good (alone on
-            // the bundled boot this row outran it, 8 of 8 in CI). That fault is older than this row and not what it pins.
+            // The page first: this row pins the arrival, not the loading (a walk that comes before the patterns is kept by the
+            // page: noiz2sa-bot-early-start).
             testController.eventBus.publish('ui:activatePanel', { panelId: 'noiz2saSubstratePanel' });
             const configured = await testController.pollForCondition(
                 () => { const d = debugState(); return d?.configures > configuresBefore && d.regionId === r.region && d.state === 'ready'; },
