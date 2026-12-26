@@ -837,6 +837,8 @@ export function buildPlaythroughMaze({
         completionItem: completionItemFor(restricted),
         embedSphereLog,
         sidecarFlavor: 'maze',
+        // the Menu panel's Restart leads to the start of this world (`mazeRoom/mazeMenuRestart.js`; ⚖ the maintainer 2026-12-26, 0fb7430f)
+        returnToMenu: true,
         mazeProjection,
         events: [...layer.events, ...ropes.events],
         internalExitRules: layer.internalExitRules,
