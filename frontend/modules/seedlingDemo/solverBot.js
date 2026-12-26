@@ -11072,8 +11072,11 @@ export function deriveBlockRoute(run, row, goal, contacts, blocked = [],
             if (state.rocks.has(rock.rockId)) continue;
             if (refusedMoves.has(`${key}|break:${rock.rockId}`)) continue;
             const weapon = run.progress('primaryWeapon');
-            // ⛓ ROCK-EQUIP (OFF: null): the plain Sword only, the one blade this search takes
-            if (weapon !== 'sword' && rockBladeToTake(run, 'route') !== 'sword') {
+            // ⛓ ROCK-EQUIP (OFF: null): the plain Sword only, the one blade this search takes, and only for a route that
+            // gets a block out of the way. `press` (a block onto a button) does not ask: measured on L40's recorded
+            // requests with the Wand or the Spear in hand, asking there took 82 work units instead of 16 on requests
+            // that stay refused either way.
+            if (weapon !== 'sword' && (goal.kind !== 'clear-path' || rockBladeToTake(run, 'route') !== 'sword')) {
                 if (atStart) {
                     rejected.push(phrase.rock(rock.rockId, weapon === null
                         ? 'the run\'s `primary` slot holds NOTHING, so a swing is a SILENT '
@@ -12345,8 +12348,7 @@ function rockHypothesis(run, wall) {
     const weapon = run.progress('primaryWeapon');
     const inventory = run.progress('inventory');
     const swings = weapon === 'sword'
-        || (weapon === 'ghostsword' && GHOSTSWORD_PRESS.enabled && !ghostSwingRefusal(inventory))
-        || rockBladeToTake(run, 'hypothesis') !== null; // ⛓ ROCK-EQUIP (OFF: null)
+        || (weapon === 'ghostsword' && GHOSTSWORD_PRESS.enabled && !ghostSwingRefusal(inventory));
     // ⛓ fidelity FIREBREAK D1 (`fireBreakArm`, OFF): a run whose breaker is Fire admits a rock on the same two guards —
     // and on a THIRD the swing does not need: the flame has no aim, so "this run can break it at all" also asks for a
     // cell whose flame reaches the rock alone (`fireBreakStances`). L40's three and L41's two have none, and stay walls.
@@ -12365,8 +12367,9 @@ function rockHypothesis(run, wall) {
 
 /**
  * ⛓ hammer-phase ROCK-EQUIP (`ROCK_BREAK_EQUIP`, OFF): the blade this run would select for a rock, or null when it has
- * one selected or none to take (`rockBreakEquip.js`). Every reader of the weapon at a rock asks this one function, so
- * none admits a rock another refuses; `reader` only names the counter.
+ * one selected or none to take (`rockBreakEquip.js`). The break verb, the bait's shield swing and the block route's
+ * clear-path search ask it; `rockHypothesis` and the route's `press` search do not (`rockBreakEquip.js` says why).
+ * `reader` only names the counter.
  */
 function rockBladeToTake(run, reader) {
     if (!ROCK_BREAK_EQUIP.enabled) return null;

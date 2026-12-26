@@ -12,7 +12,7 @@ import { atlasLevelSource } from './levelSource.js';
 import { createRunForStaging } from './tapeRunner.js';
 import { withRockBreakEquip } from './rockBreakEquip.js';
 import { compareFireBreak, fireBreakModelSamples } from './fidelityFireBreak.js';
-import { ROCKEQUIP_WITNESS_DIR, ROCKEQUIP_WITNESSES, compareRockEquipSlots, rockEquipModelSlots, rockEquipPlan,
+import { ROCKEQUIP_WITNESS_DIR, ROCKEQUIP_WITNESSES, compareRockEquipSlots, rockEquipBootSelection, rockEquipModelSlots, rockEquipPlan,
     rockEquipStaging }
     from './rockBreakEquipRows.js';
 
@@ -28,7 +28,10 @@ describe('ROCK-EQUIP — the plans on the game', () => {
         expect(rec.samples.length).toBeGreaterThan(rec.tape.tick_count / 2);
         const model = await fireBreakModelSamples(rec.tape, {});
         expect(compareFireBreak(rec.samples, model.samples, w.rocks.map((r) => r.tag))).toEqual([]);
-        expect(compareRockEquipSlots(rec.samples, await rockEquipModelSlots(rec.tape))).toEqual([]);
+        const slots = await rockEquipModelSlots(rec.tape);
+        expect(compareRockEquipSlots(rec.samples, slots)).toEqual([]);
+        // the staging's selection, applied within tick 0 (the tape's first equip; the rest are the solver's)
+        expect(rockEquipBootSelection(rec.samples, slots, rec.equips, rec.tape.equips.slice(1))).toEqual([]);
         expect(rec.equips.map(({ t, slot }) => ({ t, slot }))).toEqual(rec.tape.equips);
         // the blade was in the game's hand between the two equips, and the held item before and after
         const [held, blade, back] = rec.tape.equips;

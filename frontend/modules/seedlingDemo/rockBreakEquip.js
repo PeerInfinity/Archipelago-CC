@@ -15,6 +15,11 @@
  * The slot is read off the run's own `inventorySlots` at the press, not at the resolution: a slot can arrive a frame
  * after its item, and the walk between the two may already have selected the blade (`walkBladeArm.js`).
  *
+ * NOT ASKED: `rockHypothesis` (a rock in front of a place the run has to stand on first) and the block route's `press`
+ * search (a block onto a button) keep the rock a wall with another item in hand, as OFF. Measured on L40's recorded
+ * requests with the Wand or the Spear in hand, refused either way: 16 work units OFF, 206 with both asking, 82 with the
+ * route alone.
+ *
  * Read inside `solveSegment` (the page's solve worker and node). OFF nothing here is asked: byte-identical.
  */
 import { INVENTORY_ITEM_IDS } from './solverView.js';
@@ -26,11 +31,10 @@ export const ROCK_BREAK_EQUIP_DEFAULT = false;
 
 /**
  * The instrument (ON only): `reads` every question put to the rule; per reader `asked`, how often one was given a blade
- * the run has not selected (`hypothesis` `rockHypothesis`, `resolve` `resolveBreakStrategy`, `route`
- * `deriveBlockRoute`, `break` / `bait` the two presses); `equipped` / `restored` the presses' slot changes; `rows` the
+ * the run has not selected (`resolve` `resolveBreakStrategy`, `route` `deriveBlockRoute`'s clear-path search, `break` / `bait` the two presses); `equipped` / `restored` the presses' slot changes; `rows` the
  * last 64 of the former (`{t, level, verb, from, slot}`). Forks count too. Nothing reads it but rows and probes.
  */
-const zero = () => ({ reads: 0, asked: { hypothesis: 0, resolve: 0, route: 0, break: 0, bait: 0 }, equipped: { break: 0, bait: 0 },
+const zero = () => ({ reads: 0, asked: { resolve: 0, route: 0, break: 0, bait: 0 }, equipped: { break: 0, bait: 0 },
     restored: { break: 0, bait: 0 }, rows: [] });
 export const ROCK_BREAK_EQUIP_COUNTS = zero();
 

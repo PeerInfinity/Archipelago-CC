@@ -148,8 +148,8 @@ export const INSTRUMENTS = frz({
             "id": "plan"
         },
         {
-            "browser": 176,
-            "count": 230,
+            "browser": 177,
+            "count": 231,
             "id": "probe"
         },
         {
@@ -269,23 +269,17 @@ export const INSTRUMENTS = frz({
         }
     ],
     "counts": {
-        "blockStyle": 566,
-        "browser": 249,
-        "cited": 306,
-        "files": 588,
+        "blockStyle": 567,
+        "browser": 250,
+        "cited": 307,
+        "files": 589,
         "lineStyle": 22,
-        "withDocblock": 588,
-        "withFlags": 520
+        "withDocblock": 589,
+        "withFlags": 521
     },
     "dir": "scripts/procgen",
     "docblockRule": "the file's HEADER is everything before its first executable line (blank lines, `#!`, comments and `import`/`export` lines are header), and the docblock is the FIRST comment block in it — a `/** */` block or a run of `//` lines. The one-liner is the first SENTENCE of its first paragraph.",
-    "findings": [
-        {
-            "name": "probe-seedling-rock-equip.mjs",
-            "severity": "cited without a path; it lives elsewhere in the tree",
-            "what": "`probe-seedling-rock-equip.mjs` is named in [docs/json/developer/procgen/seedling-bot.md] and there is no such file in `scripts/procgen/`. It IS in the tree, at [scripts/procgen/probe-seedling-rock-equip.mjs] — so the citation is a bare file name whose directory the reader has to guess. ⛔ Reported, not fixed."
-        }
-    ],
+    "findings": [],
     "flagRule": "a flag is counted where the script READS ARGV for it. A `--x=` literal alone is not enough: `--enable-features=` and `--use-angle=` are the two commonest in this directory and both are Chrome launch arguments. What the file's own `Run:` block shows is published separately as `documentedFlags`.",
     "patterns": {
         "cite": "/(?<![\\w/*.-])(?:scripts\\/procgen\\/)?([a-z][a-zA-Z0-9-]*\\.mjs)\\b/g",
@@ -19558,6 +19552,45 @@ export const INSTRUMENTS = frz({
             ],
             "oneLiner": "probe-seedling-rock-button — ⛓⛓⛓ seedling-fidelity-rockbutton (wave 41): A LANDED FALLROCK HOLDS A BUTTON DOWN (`CONTACT_FIDELITY.fallRockHoldsButton`), PLAYED ON THE GAME.",
             "path": "scripts/procgen/probe-seedling-rock-button.mjs"
+        },
+        {
+            "argvHelpers": [
+                "arg"
+            ],
+            "browser": true,
+            "category": "probe",
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-bot.md"
+            ],
+            "docblockStyle": "block",
+            "documentedFlags": [],
+            "file": "probe-seedling-rock-equip.mjs",
+            "flags": [
+                {
+                    "how": [
+                        "arg"
+                    ],
+                    "name": "only"
+                },
+                {
+                    "how": [
+                        "includes"
+                    ],
+                    "name": "record"
+                }
+            ],
+            "inheritedFlags": [
+                {
+                    "from": "argvHelp.js",
+                    "name": "help"
+                },
+                {
+                    "from": "boxLock.js",
+                    "name": "wait-for-box"
+                }
+            ],
+            "oneLiner": "probe-seedling-rock-equip — hammer-phase ROCK-EQUIP (`rockBreakEquip.ROCK_BREAK_EQUIP`): THE BLADE TAKEN TO A ROCK WITH ANOTHER ITEM IN HAND, THE SOLVER'S PLANS PLAYED ON THE GAME.",
+            "path": "scripts/procgen/probe-seedling-rock-equip.mjs"
         },
         {
             "argvHelpers": [

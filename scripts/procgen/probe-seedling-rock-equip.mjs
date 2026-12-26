@@ -24,7 +24,7 @@ import { assertLogicOnlyChannel } from './seedlingChannel.js';
 import { argvHelp, isEntryPoint } from './argvHelp.js';
 import { compareFireBreak, fireBreakModelSamples, fireBreakSampleOf }
     from '../../frontend/modules/seedlingDemo/fidelityFireBreak.js';
-import { ROCKEQUIP_WITNESS_DIR, ROCKEQUIP_WITNESSES, compareRockEquipSlots, rockEquipModelSlots, rockEquipPlan }
+import { ROCKEQUIP_WITNESS_DIR, ROCKEQUIP_WITNESSES, compareRockEquipSlots, rockEquipBootSelection, rockEquipModelSlots, rockEquipPlan }
     from '../../frontend/modules/seedlingDemo/rockBreakEquipRows.js';
 
 argvHelp(import.meta.url);
@@ -99,8 +99,11 @@ async function main() {
         const bad = compareFireBreak(samples, model.samples, w.rocks.map((r) => r.tag));
         check(`${w.name}: the game is the model at 0 px on all ${samples.length} sampled tick(s)`, bad.length === 0,
             bad.slice(0, 4).join('; '));
-        const slots = compareRockEquipSlots(samples, await rockEquipModelSlots(tape));
-        check(`${w.name}: the game's own selected slot is the model's on every sampled tick`, slots.length === 0, slots.slice(0, 4).join('; '));
+        const modelSlots = await rockEquipModelSlots(tape);
+        const boot = rockEquipBootSelection(samples, modelSlots, status.equips ?? [], solved.out.equips);
+        check(`${w.name}: the staging's selection, applied within tick 0`, boot.length === 0, boot.join('; '));
+        const slots = compareRockEquipSlots(samples, modelSlots);
+        check(`${w.name}: the game's own selected slot is the model's on every sampled tick after 0`, slots.length === 0, slots.slice(0, 4).join('; '));
         const fired = JSON.stringify((status.equips ?? []).map((e) => ({ t: e.t, slot: e.slot })));
         check(`${w.name}: the game fired the plan's equips at the plan's ticks`, fired === JSON.stringify(tape.equips), fired);
         for (const r of w.rocks) {

@@ -12,13 +12,14 @@
  *   m7 the route reader keeps `weapon !== 'sword'` alone                                        -> "L15" reds
  *   m8 the bait asks no blade                                                                   -> "L41" reds
  *   m9 no idle tick for a slot that has not arrived                                             -> "a slot a tick late" reds
- *   m10 `rockHypothesis` does not ask                                                           -> "the hypothesis" reds
+ *   m10 `rockHypothesis` asks                                                                   -> "L40's rocks" reds
+ *   m11 the route's `press` search asks                                                         -> "L40's rocks" reds
  */
 import { describe, expect, it } from 'vitest';
 
 import { atlasLevelSource } from './levelSource.js';
 import { createRunForStaging } from './tapeRunner.js';
-import { withGhostSwordPress } from './ghostSword.js';
+import { GHOSTSWORD_PRESS } from './ghostSword.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { SolverRefusal, STRATEGY_EXECUTORS, solveSegment, stanceHypothesisProbe } from './solverBot.js';
 import { INVENTORY_ITEM_IDS } from './tapeFormat.js';
@@ -100,12 +101,20 @@ describe('ROCK-EQUIP — a rock in a room without strike bodies (L0)', () => {
         expect(on.run.progress('inventorySlots')[on.out.equips[0].slot]).toBe(INVENTORY_ITEM_IDS.ghostsword);
         expect(on.held).toBe(INVENTORY_ITEM_IDS.wand);
     });
-    it('the Ghost Sword owned and its press not modelled: ON refuses what OFF refuses', () => withGhostSwordPress(false, async () => {
-        const [off, on] = [await solve(false, ['hasSword', 'hasGhostSword', 'hasWand'], 'wand'),
-            await solve(true, ['hasSword', 'hasGhostSword', 'hasWand'], 'wand')];
-        expect(off.refusal).not.toBeNull();
-        expect(on.refusal.message).toBe(off.refusal.message);
-    }));
+    it('the Ghost Sword owned and its press not modelled: ON refuses what OFF refuses', async () => {
+        // the switch is held until both solves are over (`withGhostSwordPress` would restore it at the first await)
+        const was = GHOSTSWORD_PRESS.enabled;
+        GHOSTSWORD_PRESS.enabled = false;
+        try {
+            const off = await solve(false, ['hasSword', 'hasGhostSword', 'hasWand'], 'wand');
+            const on = await solve(true, ['hasSword', 'hasGhostSword', 'hasWand'], 'wand');
+            expect(off.refusal).not.toBeNull();
+            expect(on.refusal?.message).toBe(off.refusal.message);
+            expect(on.counts.equipped.break).toBe(0);
+        } finally {
+            GHOSTSWORD_PRESS.enabled = was;
+        }
+    });
     it('no Sword: ON refuses in the words OFF uses, and nothing is asked', async () => {
         const [off, on] = [await solve(false, ['hasWand'], 'wand'), await solve(true, ['hasWand'], 'wand')];
         expect(off.refusal).not.toBeNull();
@@ -158,16 +167,21 @@ describe('ROCK-EQUIP — the other readers', () => {
         expect(on.counts).toMatchObject({ equipped: { bait: 1 }, restored: { bait: 1 } });
         expect(on.held).toBe(INVENTORY_ITEM_IDS.wand);
     });
-    it('the hypothesis: L40\'s rocks are ones the Wand run can break, as they are for the Sword in hand', async () => {
-        const rocksOf = async (on, select) => {
+    it('L40\'s rocks stay walls to a stance and to a block pushed onto a button: neither asks for the blade', async () => {
+        const probe = async (on, select) => {
             const staging = await rockEquipStaging({ boot: { level: 40, x: 848, y: 16 }, items: ['hasSword', 'hasWand'], select });
             const run = createRunForStaging(staging, SRC);
-            return withRockBreakEquip(on, () => stanceHypothesisProbe(run).filter((h) => h.kind === 'rock').map((h) => h.id));
+            return withRockBreakEquip(on, () => {
+                resetRockBreakEquipCounts();
+                const listed = stanceHypothesisProbe(run);
+                return { listed, rocks: listed.filter((h) => h.kind === 'rock').length, counts: structuredClone(ROCK_BREAK_EQUIP_COUNTS) };
+            });
         };
-        const sword = await rocksOf(false, null);
-        expect(sword.length).toBeGreaterThan(0);
-        expect(await rocksOf(false, 'wand')).toEqual([]);
-        expect(await rocksOf(true, 'wand')).toEqual(sword);
+        expect((await probe(false, null)).rocks).toBeGreaterThan(0);
+        const [off, on] = [await probe(false, 'wand'), await probe(true, 'wand')];
+        expect(off.rocks).toBe(0);
+        expect(on.listed).toEqual(off.listed);
+        expect(on.counts.reads).toBe(0);
     });
     it('a ghost rock without the Ghost Sword keeps its own refusal, whatever is in hand', async () => {
         const run = createRunForStaging(await rockEquipStaging({ boot: { level: 3, x: 96, y: 128 },

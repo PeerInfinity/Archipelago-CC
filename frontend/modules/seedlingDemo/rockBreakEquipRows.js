@@ -84,8 +84,27 @@ export async function rockEquipModelSlots(tapeJson) {
     return slots;
 }
 
-/** Where a recording's slot and the model's part: `['t 101: game 0 model 1', …]`, empty when they agree on every tick. */
+/**
+ * Where a recording's slot and the model's part: `['t 101: game 0 model 1', …]`, empty when they agree. Both are read
+ * before the tick's own equip is applied. Tick 0 is left out: the staging's selection there is already made at the
+ * model's first observation, and the game makes it within that tick: `rockEquipBootSelection` is its own check.
+ */
 export function compareRockEquipSlots(samples, slots) {
-    return samples.filter((g) => slots[g.t] !== null && g.primary !== slots[g.t])
+    return samples.filter((g) => g.t > 0 && slots[g.t] !== null && g.primary !== slots[g.t])
         .map((g) => `t ${g.t}: game ${g.primary} model ${slots[g.t]}`);
+}
+
+/**
+ * The staging's selection, applied within tick 0: what is wrong with it, empty when nothing is. The game fires it at
+ * tick 0, both sides hold it at tick 1, and no equip of the solver's own sits at tick 0, where it would go unseen.
+ */
+export function rockEquipBootSelection(samples, slots, fired, solverEquips) {
+    const slot = fired[0]?.slot;
+    const wrong = [];
+    if (fired[0]?.t !== 0) wrong.push(`the first equip fired at t ${fired[0]?.t}`);
+    if (fired.filter((e) => e.t === 0).length !== 1) wrong.push('not exactly one equip at t 0');
+    if (samples.find((s) => s.t === 1)?.primary !== slot) wrong.push('the game does not hold it at t 1');
+    if (slots[1] !== slot) wrong.push('the model does not hold it at t 1');
+    if (solverEquips.some((e) => e.t === 0)) wrong.push('the solver selects at t 0');
+    return wrong;
 }
