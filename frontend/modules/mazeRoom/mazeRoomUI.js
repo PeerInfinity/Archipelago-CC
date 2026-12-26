@@ -1775,7 +1775,7 @@ export class MazeRoomUI {
      * becomes seen on arrival via _onVisualizerChange's per-step fog
      * expansion — that primes the next chain leg.
      */
-    /** ⛓ ITEM ACTIONS, PULLS: plan over engine states (strikes and reels included) on this world? */
+    /** ⛓ ITEM ACTIONS, PULLS, BLOCKS, BUTTONS: plan over engine states on this world (`plansByStates`)? */
     _plansByStates() {
         return plansByStates(this.world) && !!this.state;
     }

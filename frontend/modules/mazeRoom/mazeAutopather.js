@@ -241,16 +241,17 @@ function searchStates(world, state, { inventory, clearanceOpts, excludeOtherExit
 }
 
 /**
- * How many states a plan in a room with PULLS or BLOCKS looks at before it gives up. A state is a cell and the set of traps armed
+ * How many states a plan in a room with PULLS, BLOCKS or BUTTONS looks at before it gives up. A state is a cell and the set of traps armed
  * there, and each trap in range can double the sets, so a hand-made room has no natural bound. 5000 is 17 times what the
  * largest Seedling level with pulls needs (level 77, 282 states) and takes about a fifth of a second; past it the walker
  * plans as if the pulls were not there (`findPath`), so it can end in the wrong place but never holds up the page.
  */
 export const PULL_PLAN_STATES = 5000;
 
-/** Is a walk in this world planned over the engine's states (strikes, reels, pushes), and not over its cells? Never with hazards. */
+/** Is a walk in this world planned over the engine's states (strikes, reels, pushes, pressed buttons), and not over its cells? Never with hazards. */
 export function plansByStates(world) {
-    return !!world && !(world.hazards?.length > 0) && (hasItemActions(world) || world.pulls?.length > 0 || world.blocks?.size > 0);
+    return !!world && !(world.hazards?.length > 0) && (hasItemActions(world) || world.pulls?.length > 0 || world.blocks?.size > 0
+        || world.buttons?.size > 0);
 }
 
 /**
@@ -263,6 +264,10 @@ export function plansByStates(world) {
  *  - ⛓ BLOCKS (⚖ the maintainer 2026-12-24): the same search. A cell BFS takes a block for floor, so its plan could push one
  *    onto the exit it walks to and stop there (Seedling's Level 8). The plan is the shortest in steps, not in pushes, so a
  *    walk can leave a block where a later one needs the cell.
+ *  - ⛓ BUTTONS (⚖ the maintainer 2026-12-26): the same search. A cell BFS judges every lock by the carried items alone, so a
+ *    lock that a pressed button holds open, or that a latching one opened (this visit, or by its carried event), stayed
+ *    shut for it, and it found no way through (Seedling's Levels 20 and 71). Asked of every room with a button, not only of
+ *    one whose button opens a lock: a lock can name a button in several ways, and a form missed here is that fault again.
  *
  * @param {object} world
  * @param {object} state the state to plan FROM (its armed traps count)
