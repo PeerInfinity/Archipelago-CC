@@ -217,6 +217,9 @@ export class SeedlingPlayClock {
     sampleNow() {
         const region = this.getRegion();
         if (!this.wants()) {
+            // The player went to another substrate's region: the visit is over, and so is its count. The next one to the
+            // same region starts its own (the game may have run on meanwhile).
+            if (region !== this.reporter.region) { this.reporter.reset(); return null; }
             // Leaving the readable state is a stop, said once (a running clock nobody reads is not running).
             return this._publish(this.reporter.sample({ region: this.reporter.region, frames: null }));
         }

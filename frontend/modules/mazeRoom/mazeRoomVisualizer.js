@@ -32,7 +32,7 @@ import {
     whyBlocked,
 } from './mazeRoomEngine.js';
 import { PlaybackClock } from '../shared/playbackClock.js';
-import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner, WHOLE_WALK_STATES } from './mazeAutopather.js';
+import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner, planToExit, EXIT_WALK_STATES, WHOLE_WALK_STATES } from './mazeAutopather.js';
 import { RomWalk } from './mazeRomWalk.js';
 import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
 
@@ -674,13 +674,7 @@ export class MazeRoomVisualizer {
                     this._notifyChange();
                     return;
                 }
-                const offAndOn = planOffAndOn(this._world, this._state, {
-                    inventory: this._inventory,
-                    clearanceOpts: this._clearanceOpts ?? undefined,
-                    checked: this._checkedLocations,
-                    region: this._regionId,
-                });
-                this._takePlan({ x, y, name, by }, offAndOn, CANT_STEP_OFF);
+                this._takePlan({ x, y, name, by }, this._offAndOn(), CANT_STEP_OFF);
                 return;
             }
             this._target = null;
@@ -696,18 +690,53 @@ export class MazeRoomVisualizer {
     /**
      * Is there a walk from here to (x, y) now, by the search `walkToTile` makes, but over `WHOLE_WALK_STATES` states at
      * most? Nothing is begun. A guess (`capped`) is none. A yes is always the walk `walkToTile` makes from here: both search in the same
-     * order and take the first way found, and `walkToTile`'s limit is the higher one. The plan is kept for a `walkToTile` in the same
-     * turn, so that asking first doesn't search a large level twice.
+     * order and take the first way found, and `walkToTile`'s limit is the higher one. The plan is kept for it (`_keepWay`).
      */
     hasWayTo({ x, y }) {
         if (!this._world || !this._state) return false;
         this._catchUp();
         const way = this._findWay({ x, y }, this._stateWalkPlanner(WHOLE_WALK_STATES));
         if (!way || way.capped) return false;
-        const found = { state: this._state, x, y, inputs: way.inputs };
+        this._keepWay({ x, y }, way.inputs);
+        return true;
+    }
+
+    /** The answer for (x, y), a plan or null, for a `walkToTile` in the same turn: asking first doesn't search a large level twice. */
+    _keepWay({ x, y }, inputs) {
+        const found = { state: this._state, x, y, inputs };
         this._foundWay = found;
         Promise.resolve().then(() => { if (this._foundWay === found) this._foundWay = null; });
-        return true;
+    }
+
+    /** One step off the exit the player stands on, and one back on; null where that can't be done. */
+    _offAndOn() {
+        return planOffAndOn(this._world, this._state, {
+            inventory: this._inventory,
+            clearanceOpts: this._clearanceOpts ?? undefined,
+            checked: this._checkedLocations,
+            region: this._regionId,
+        });
+    }
+
+    /**
+     * ⚖ (the maintainer 2026-12-26, 0c3a66a1) The exit to walk to for `named`: itself where there is a way now; else the nearest of
+     * `others`, exits that lead to the same place, that has one; with no way to any, `named` again, and the walk there says so.
+     * The search looks at `EXIT_WALK_STATES` states at most. Nothing is begun; the answer is kept for a `walkToTile` in this turn.
+     */
+    exitInReach(named, others) {
+        if (!this._world || !this._state) return named;
+        this._catchUp();
+        const { x, y } = this._state.player_pos;
+        const onIt = named.x === x && named.y === y;
+        if (onIt && this._offAndOn()) return named;
+        const way = planToExit(this._world, this._state, named, others.filter((e) => e.x !== x || e.y !== y), {
+            ...this._planOpts(), cap: EXIT_WALK_STATES,
+        });
+        // standing on it with no other to go to: `walkToTile` says that the player can't step off
+        if (onIt && !way) return named;
+        const goal = way ? { x: way.x, y: way.y } : named;
+        this._keepWay(goal, way?.inputs ?? null);
+        return goal;
     }
 
     /** Walk by `plan`; with none, wait for Archipelago's open answers, or be stuck, and say `why`. */
@@ -1257,31 +1286,31 @@ export class MazeRoomVisualizer {
         // treating off-route exit tiles as walls so the visualizer
         // doesn't silently teleport through them mid-walk (apcalc's
         // hub-spoke layouts make this happen otherwise).
-        const result = findPath(
-            this._world,
-            this._state.player_pos,
-            { kind: 'tile', x: target.x, y: target.y },
-            {
-                inventory: this._inventory,
-                obstacleLib: this._world?.obstacleLib,
-                // The SAME bag _tick hands to step(). One evaluator, both
-                // paths — a route the planner allows is a route the engine
-                // will walk, and vice versa.
-                clearanceOpts: this._clearanceOpts ?? undefined,
-                excludeOtherExits: true,
-                // Hazard-aware planning: when world.hazards is set,
-                // findPath uses time-expanded BFS to route around the
-                // hazards. Null/empty hazards falls back to the plain
-                // (faster) BFS path.
-                hazards: this._world?.hazards,
-                // Allow waiting in the plan — a WAIT is an engine input
-                // (S2a), so _tick steps it like any other and the turn
-                // advances with the player still; the substrate's
-                // `onStep` moves the hazards on every step, a wait too.
-                allowWait: true,
-            },
-        );
+        const result = findPath(this._world, this._state.player_pos, { kind: 'tile', x: target.x, y: target.y }, this._planOpts());
         return result ? { inputs: stepsToInputs(result.steps) } : null;
+    }
+
+    /** `findPath`'s options for a walk from here. */
+    _planOpts() {
+        return {
+            inventory: this._inventory,
+            obstacleLib: this._world?.obstacleLib,
+            // The SAME bag _tick hands to step(). One evaluator, both
+            // paths — a route the planner allows is a route the engine
+            // will walk, and vice versa.
+            clearanceOpts: this._clearanceOpts ?? undefined,
+            excludeOtherExits: true,
+            // Hazard-aware planning: when world.hazards is set,
+            // findPath uses time-expanded BFS to route around the
+            // hazards. Null/empty hazards falls back to the plain
+            // (faster) BFS path.
+            hazards: this._world?.hazards,
+            // Allow waiting in the plan — a WAIT is an engine input
+            // (S2a), so _tick steps it like any other and the turn
+            // advances with the player still; the substrate's
+            // `onStep` moves the hazards on every step, a wait too.
+            allowWait: true,
+        };
     }
 
     // --- snapshot publishing ---

@@ -14,9 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 
 import {
-    creditsOfHop, eventPathFinder, GAME_STATE_EVENT_KIND, gameStateEventsOf, hopCredits, isBreakStep, planEventRoute,
+    creditsOfHop, EVENT_ROUTE_ENTRIES, eventPathFinder, GAME_STATE_EVENT_KIND, gameStateEventsOf, gameStatePlaceNames, hopCredits, isBreakStep, planEventRoute,
 } from './eventRoute.js';
-import { planRoute } from './restartRoute.js';
+import { isRestartStep, planRoute } from './restartRoute.js';
 import { declareReturnToMenu } from './restartWarp.js';
 import { makeRuleHolds, regionOfLocation, regionPathHops } from '../../../scripts/procgen/surveyRoute.js';
 
@@ -291,5 +291,93 @@ describe('the committed playthrough — a rock that gates its own landing', () =
         const r = planEventRoute({ from: 'level_36', to: SHIELD, regions, events, ruleHolds: ruleHolds([]) });
         expect(r.breaks.map((b) => b.eventId)).toEqual(['flag:L16:0']);
         expect(r.steps.map((s) => s.exitUsed)).toContain('level_12__r0c19 -> level_0__r11c18');
+    });
+});
+
+/**
+ * ⚖ (the maintainer 2026-12-26, 0c3a66a1) The search has a limit. Each row fails by name where the planning asks for more sets of broken
+ * events than two limited searches can take, instead of standing still for minutes as it did.
+ */
+describe('the limit of the search', () => {
+    const rules = JSON.parse(readFileSync(fileURLToPath(new URL(
+        '../../presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', import.meta.url)), 'utf8'));
+    const regions = rules.regions['1'], events = gameStateEventsOf(rules, '1'), rh = makeRuleHolds(rules);
+    const places = Object.values(regions).flatMap((r) => r.locations), eventPlaces = gameStatePlaceNames(regions);
+    const START = regions.Menu.exits[0].connected_region;
+    const goals = [...new Set(rules.sphere_log.flatMap((e) => e.player_data?.['1']?.sphere_locations
+        ?? e.player_data?.['1']?.new_accessible_locations ?? []))].filter((n) => places.some((l) => l.name === n) && !eventPlaces.has(n));
+    const itemOf = (name) => places.find((l) => l.name === name).item.name;
+    const firstOfLog = (k) => goals.slice(0, k).map(itemOf).reduce((inv, i) => ({ ...inv, [i]: (inv[i] ?? 0) + 1 }), {});
+    const allItems = Object.fromEntries(Object.entries(rules.items['1']).filter(([n]) => n !== 'Goal' && !events.some((e) => e.item === n))
+        .map(([n, i]) => [n, i.max_count ?? 9]));
+    const holdsOf = (inv) => (rule, extra = []) => rh(rule, { ...inv, ...Object.fromEntries([...extra].map((n) => [n, 1])) });
+    /** `planRoute` as the bot asks it, and how often it planned over the events. */
+    const plan = (inv, from, to) => {
+        const sets = new Set(), holds = holdsOf(inv);
+        const ruleHolds = (rule, extra) => {
+            sets.add([...extra].sort().join('|'));
+            if (sets.size > 4 * EVENT_ROUTE_ENTRIES) throw new Error(`${from} to ${to}: over ${sets.size} sets of broken events`);
+            return holds(rule, extra);
+        };
+        const eventPath = eventPathFinder({ rules, playerId: '1', ruleHolds, held: () => Object.keys(inv) });
+        const asked = [];
+        const answer = planRoute({ from, to, rules, eventPath: (a, b) => { asked.push(a); return eventPath(a, b); },
+            findPath: (a, b) => {
+                const p = regionPathHops(regions, rh, a, b, inv);
+                return p && { steps: p.path.map((region, i) => ({ region, exitUsed: i ? p.exits[i - 1] : null })), length: p.path.length - 1 };
+            } });
+        return { ...answer, asked };
+    };
+    /** Walk `route` rule by rule, with what it breaks and passes itself; where it ends, or the step that can't be made. */
+    const replay = (inv, route) => {
+        const holds = holdsOf(inv), got = new Set();
+        let at = route.steps[0].region;
+        for (const s of route.steps.slice(1)) {
+            if (s.restart) { at = s.region; continue; }
+            if (s.event) {
+                const e = events.find((x) => x.name === s.event.name);
+                if (e.region !== at || !holds(e.rule, got)) return `can't break ${e.name} at ${at}`;
+                got.add(e.item);
+                continue;
+            }
+            const exit = regions[at].exits.find((x) => x.name === s.exitUsed);
+            if (exit?.connected_region !== s.region || !holds(exit.access_rule ?? null, got)) return `can't take ${s.exitUsed} at ${at}`;
+            for (const c of s.credits ?? []) got.add(c.item);
+            at = s.region;
+        }
+        return at;
+    };
+
+    it('a click in Level 40 with 18 items held: the walk is found, and no Restart is planned beside it', () => {
+        const inv = firstOfLog(18), from = 'level_40__r35c20', to = regionOfLocation(regions, 'Level 040 - Boss Key 2');
+        const { route, kind, asked } = plan(inv, from, to);
+        expect([kind, asked, replay(inv, route)]).toEqual(['walk', [from], to]);
+        // the Restart, where it is asked for, ends too
+        const again = plan(inv, 'Menu', to);
+        expect(replay(inv, again.route)).toBe(to);
+    });
+    it('from the start with 12 items held, to every location: an answer each, and each route holds', () => {
+        const inv = firstOfLog(12), found = [];
+        for (const goal of goals) {
+            const to = regionOfLocation(regions, goal);
+            const { route } = to === START ? {} : plan(inv, START, to);
+            if (route) found.push([replay(inv, route), to]);
+        }
+        expect(found.length).toBeGreaterThan(0);
+        expect(found.filter(([end, to]) => end !== to)).toEqual([]);
+    });
+    it('Level 19 with every item: what the way needs is cut by a one-way drop, so the bot goes by a Restart', () => {
+        const from = 'level_19__r1c1', to = regionOfLocation(regions, 'Level 019 - Boss Key 0');
+        const { route, kind } = plan(allItems, from, to);
+        expect([kind, isRestartStep(route.steps[1]), replay(allItems, route)]).toEqual(['restart', true, to]);
+    });
+    it('past the limit the route is one over the events the way needs; within it the best, as without a limit', () => {
+        const g = graph().regions[1], ask = { from: 'Start', to: 'Vault2', regions: g, events: gameStateEventsOf(graph(), '1'), ruleHolds: holdsWith({ Sword: 1 }) };
+        const best = planEventRoute({ ...ask, limit: Infinity });
+        expect(planEventRoute(ask)).toEqual(best);
+        const few = Array.from({ length: 12 }, (_, i) => planEventRoute({ ...ask, limit: i + 1 }));
+        expect(few[0]).toBeNull();
+        expect(few.filter(Boolean).map((r) => r.steps.at(-1).region)).toEqual(few.filter(Boolean).map(() => 'Vault2'));
+        expect(few.at(-1)).toEqual(best);
     });
 });

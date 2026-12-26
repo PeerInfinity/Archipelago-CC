@@ -154,6 +154,22 @@ describe('⛓ PLAY CLOCK — the wiring', () => {
         expect(published[0].data.stats.gameSeconds).toBe(9); // 10 reads, the first was the visit's baseline
     });
 
+    // Another substrate's region between two visits to the same one: the game may stand still or run on behind it.
+    it.each([['stands still', 0], ['runs on', 300], ['began again at 0', null]])('a visit to another game\'s region ends the count; the game %s meanwhile', (_, meanwhile) => {
+        make();
+        clock.sampleNow();
+        frames = 600; clock.sampleNow(); // 20 s
+        published = [];
+        region = 'maze'; parked = true; clock.sampleNow();
+        expect(published).toEqual([]); // the visit is over: Loops dropped its report at the same change
+        frames = meanwhile === null ? 0 : frames + meanwhile;
+        vi.advanceTimersByTime(PLAY_CLOCK_POLL_MS * 3);
+        region = 'A'; parked = false; clock.sampleNow();
+        frames += 60; clock.sampleNow();
+        expect(published.map((p) => p.data)).toEqual([
+            { region: 'A', running: false, stats: { gameSeconds: 0 } }, { region: 'A', running: true, stats: { gameSeconds: 2 } }]);
+    });
+
     it('leaving Loop mode stops a running clock, once', () => {
         make();
         vi.advanceTimersByTime(PLAY_CLOCK_POLL_MS);
