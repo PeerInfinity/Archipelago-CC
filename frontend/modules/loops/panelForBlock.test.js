@@ -14,6 +14,7 @@ const held = vi.hoisted(() => ({ ls: null }));
 vi.mock('./loopStateSingleton.js', () => ({ default: new Proxy({}, { get: (_t, k) => { const v = held.ls?.[k]; return typeof v === 'function' ? v.bind(held.ls) : v; }, set: (_t, k, v) => { held.ls[k] = v; return true; } }) }));
 const { LoopState } = await import('./loopState.js');
 const { default: LoopUI } = await import('./loopUI.js');
+const { LoopRenderer } = await import('./loopRenderer.js');
 
 let gs, ls, ui, els, told, open, opened, answer, controller, shape;
 const el = () => ({ style: { display: 'none' }, textContent: '', addEventListener() {}, querySelector: () => null });
@@ -224,6 +225,28 @@ describe('a Bot entry that ended without its goal', () => {
     expect(line()).toBe('Loop queue stopped — Move to B in A was refused: the rope did not open. Fix the queue (or reset the loop) and press Start.');
     ls.setPaused(false);
     expect(line()).toBe(null);
+  });
+});
+
+// ⚖ the maintainer 2026-12-26 (65a1d37d): the status line names the entry the Bot plays. A Bot park runs no frames, so
+// nothing else draws it: it kept "Queue idle".
+describe('the status line while the Bot plays', () => {
+  beforeEach(() => open.add('gamePanel'));
+  const label = (byBot) => {
+    const box = { innerHTML: '' };
+    const r = new LoopRenderer(null, null, { querySelector: (q) => (q === '#current-action-container' ? box : null) }, null, null);
+    r.updateCurrentActionDisplay({ progress: 0 }, { currentActionIndex: 0, isBotPlaying: () => byBot }, () => [{}, {}], () => 5, () => 'Move to B', true);
+    return box.innerHTML.replace(/\s+/g, ' ');
+  };
+
+  it('the Bot taking the entry tells the status line, which names it without a mana cost or bar', async () => {
+    await start('bot');
+    expect([told.filter((n) => n === 'loopState:newActionStarted').length, ls.isBotPlaying()]).toEqual([1, true]);
+    expect(label(true)).toContain('Action 1 of 2: Move to B');
+    expect(label(true)).not.toContain('mana-cost');
+    expect(label(true)).toContain('display: none');
+    expect(label(false)).toContain('class="mana-cost"');
+    expect(label(false)).not.toContain('display: none');
   });
 });
 
