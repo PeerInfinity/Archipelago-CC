@@ -35,7 +35,7 @@ await loadJsnes();
 const release = loadEngineRelease();
 const roms = new Map();
 function romOf(rules) {
-    if (!roms.has(rules)) roms.set(rules, buildRomImage({ engine: release.engine, layout: release.layout, rules, art: nesArtSourcesSync(rules) }));
+    if (!roms.has(rules)) roms.set(rules, buildRomImage({ engine: release.engine, layout: release.layout, rules, art: nesArtSourcesSync(rules), packOpts: { mixedWorlds: true } }));
     return roms.get(rules);
 }
 
@@ -92,6 +92,7 @@ export function closeRigs() { for (const r of [...rigs]) r.close(); }
 
 /**
  * `log`: what was paid (`PAY <mana> xp <region>`), told (`MOVE`, `CHECK`, `OPEN`; `AGAIN`: a check already given) and said, in order.
+ * `onOther`: called while a room of another kind loads, before the player is in it.
  * `noReset`: Loops' "no reset at zero mana"; `xp`: XP makes steps cheaper; `held`: the items the player begins with.
  */
 export async function makeRig(rules, { view = 'js', start = 'A', noReset = false, xp = false, held = {}, ownBuild = false } = {}) {
@@ -101,7 +102,7 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
     vi.stubGlobal('cancelAnimationFrame', clearTimeout);
     _testOnly_resetModuleState();
     _testOnly_resetGameStateSingleton();
-    const R = { view, log: [], errors: [], views: [], refuse: null, buildFails: false, snap: { inventory: { ...held }, checkedLocations: [] } };
+    const R = { view, log: [], errors: [], views: [], refuse: null, onOther: null, buildFails: false, snap: { inventory: { ...held }, checkedLocations: [] } };
     const offs = [], say = (line) => R.log.push(line);
     for (const m of ['warn', 'log', 'info', 'debug']) vi.spyOn(console, m).mockImplementation(() => {});
     // the registry says there what is registered, and what this rig has no stand-in for
@@ -149,6 +150,17 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
     let p;
     substrateRegistry.clear();
     substrateRegistry.register({ ...mazeEntry, getPlaybackController: () => p.getPlaybackController() });
+    // a stand-in for a room of another kind: asked for an exit it takes it at once, as the text adventure does
+    const perform = ({ kind, name }) => {
+        const sourceRegion = gs.getCurrentRegion(), exit = rules.regions['1'][sourceRegion].exits.find((e) => e.name === name);
+        if (kind !== 'exit' || !exit) return false;
+        move({ sourceRegion, targetRegion: exit.connected_region, exitName: name, fromLoop: true });
+        return true;
+    };
+    for (const id of new Set(Object.values(rules.preset_sidecars['1']).map((x) => x.substrate))) {
+        if (id !== 'maze') substrateRegistry.register({ id, label: id, panelComponentType: `${id}Panel`, loadRegionEvent: `${id}:loadRegion`, loopSupport: { executeVia: 'solver', queueActions: ['regionMove'], manual: true }, getPlaybackController: () => ({ walkTo: perform }),
+            deserializeWorld: (w) => ({ manaEnabled: w.manaEnabled === true, exits: new Map((w.exits ?? []).map((x) => [x.exitName ?? x.exit_id, x])) }) });
+    }
     await gameStateModule.register({ registerDispatcherReceiver: (_m, e, f) => { receive[e] = f; }, registerEventBusPublisher: noop, registerPublicFunction: noop,
         registerDispatcherSender: noop, registerSettingsSchema: noop, registerEventBusSubscriberIntent: noop });
     await gameStateModule.initialize('gameState', 0, { getEventBus: () => bus, getDispatcher: () => ({ publishToNextModule: noop }) });
@@ -165,7 +177,7 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
     const PUBLIC = {
         procgenPlayer: {
             getWarehouse: () => warehouse,
-            getRegionInfo: (r) => (warehouse.has(r) ? { substrate: 'maze', manaEnabled: warehouse.get(r).world?.manaEnabled === true, loopModeMana: warehouse.get(r).world?.loopModeMana === true } : null),
+            getRegionInfo: (r) => (warehouse.has(r) ? { substrate: warehouse.get(r).substrate, manaEnabled: warehouse.get(r).world?.manaEnabled === true, loopModeMana: warehouse.get(r).world?.loopModeMana === true } : null),
             getResolvedStartRegion: () => start,
         },
         loops: {
@@ -183,10 +195,11 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
         say(`MOVE ${d.sourceRegion}>${d.targetRegion}${d.fromReset ? ' reset' : ''}${allowed ? '' : ' REFUSED'}`);
         if (!allowed) return;
         const entry = warehouse.get(d.targetRegion), sameWorld = !d.fromReset && d.sourceRegion && sharesWorld(warehouse, d.sourceRegion, d.targetRegion);
-        if (entry) {
+        if (entry?.substrate === 'maze') {
             p.applyLoadedRegion({ region_id: d.targetRegion, world: entry.world, arrivedFrom: d.sourceRegion && !d.fromReset ? arrivedFromFor(warehouse, d) : null,
                 ...(sameWorld ? { sameWorld: true } : {}) });
         }
+        if (entry && entry.substrate !== 'maze') R.onOther?.(d);
         receive['user:regionMove'](d);
     }
     const dispatcher = {
@@ -275,7 +288,7 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
     }
     rigs.add(R);
     return Object.assign(R, {
-        p, gs, ls, run, key, queue, makeBot, session, where, setMana,
+        move, p, gs, ls, run, key, queue, makeBot, session, where, setMana,
         enter: async (region) => { move({ sourceRegion: null, targetRegion: region, exitName: null, fromReset: true }); await run(3000); R.log.length = 0; },
         /** What is paid and where the player goes, in order; what else is told, in no order; and where all of them are at the end. */
         outcome: () => ({

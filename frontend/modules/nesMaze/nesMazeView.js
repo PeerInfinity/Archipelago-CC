@@ -263,10 +263,11 @@ export class NesMazeView {
                 if (from === region) return;
                 dispatcher?.publish?.('user:regionMove', { sourceRegion: from, targetRegion: region, exitName: null }, { initialTarget: 'bottom' });
             },
+            whereIs: () => this._startPlace() ?? { region: getGameStateSingleton()?.getCurrentRegion?.() ?? null },
             // S19 (⚖ the maintainer 2026-12-21 918109fe): in loop mode the room is the loop's
-            staysAt: () => {
+            staysAt: ({ always = false } = {}) => {
                 const gs = getGameStateSingleton();
-                if (gs?.isLoopModeActive !== true) return null;
+                if (gs?.isLoopModeActive !== true && !always) return null;
                 const region = gs.getCurrentRegion(), at = this.getResetPlace();
                 return at?.region === region ? at : { region };
             },
@@ -392,10 +393,13 @@ export class NesMazeView {
 
     _setDownload(rom) {
         if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);
+        this.downloadUrl = null;
+        // a mixed world plays in the app only (⚖ the maintainer 2026-12-25 028b9ddf): the file alone would be a part of it
+        this.download.hidden = this.session.tables.mixed;
+        if (this.download.hidden) return;
         this.downloadUrl = URL.createObjectURL(new Blob([rom.bytes], { type: 'application/octet-stream' }));
         this.download.href = this.downloadUrl;
         this.download.download = rom.fileName;
-        this.download.hidden = false;
     }
 
     _endSession() {
@@ -451,7 +455,10 @@ export class NesMazeView {
     }
     loadState() {
         if (!this.session || !this.saved) return;
-        if (!this.session.loadState(this.saved)) { this._say(otherRoomRefusal(this.saved.room), true); return; }
+        if (!this.session.loadState(this.saved)) {
+            if (!this.session.away()) this._say(otherRoomRefusal(this.saved.room), true); // elsewhere, the button is covered
+            return;
+        }
         this.draw();
         this._say(`State loaded (frame ${this.saved.frames}).`);
         this._renderStatus();
@@ -524,7 +531,7 @@ export class NesMazeView {
         const items = s.itemCounts();
         this.statusEl.textContent = [
             `${m.game}  rom_id ${m.rom_id}  ${this.running ? 'running' : 'paused'}  frame ${s.frames}`,
-            `state ${STATE_NAMES[s.romState()] ?? s.romState()}  room ${s.region() ?? '-'}  checks ${s.checksReported()}/${locs}  items ${items.done}/${items.total}${s.goal() ? '  GOAL' : ''}`,
+            `state ${STATE_NAMES[s.romState()] ?? s.romState()}  room ${s.region() ?? '-'}  checks ${s.checksReported()}/${locs}${s.tables.mixed ? ' in the maze rooms' : ''}  items ${items.done}/${items.total}${s.goal() ? '  GOAL' : ''}`,
         ].join('\n');
     }
 

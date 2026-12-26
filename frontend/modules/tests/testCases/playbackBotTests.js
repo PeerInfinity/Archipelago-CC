@@ -1153,9 +1153,10 @@ async function playbackBotLoopModeJtaStartTest(testController) {
   }
 }
 
-async function playbackBotLoopModeWorld(testController, {
+/** `goalItem`: the goal's item as the rules name it. */
+export async function playbackBotLoopModeWorld(testController, {
   quotas, start, seed, solvers, watchPanel, itemPool, budgetMs = 120000, expectVictory = false, timeBotActions = false,
-  performEvent = null,
+  performEvent = null, goalItem = 'victory',
 }) {
   const api = (mod, fn) => centralRegistry.getPublicFunction(mod, fn);
   const loopModeOn = () => api('loops', 'isLoopModeActive')?.() === true;
@@ -1175,7 +1176,7 @@ async function playbackBotLoopModeWorld(testController, {
     growthParams: { substrateQuotas: quotas, maxItemsPerRegion: 2, startSubstrate: start },
   });
   const rulesJson = buildRulesJson(grid, {
-    startCell, seed, enableLoopMode: true, openWaysFor, regionXpEffect: 'cost', completionConditionItem: 'victory',
+    startCell, seed, enableLoopMode: true, openWaysFor, regionXpEffect: 'cost', completionConditionItem: goalItem,
     procgenMetadata: { driver: 'playback-bot-loop-mode-maze', stop_reason: stats.stopReason },
   });
   const loaded = testController.waitForEvent('stateManager:rulesLoaded', 8000);
