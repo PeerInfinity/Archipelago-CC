@@ -31,7 +31,7 @@ The user's rulings for this substrate (2026-10-04/05):
 | `noiz2saPricing.js` | N5: the generation-time pricing — the walk over the cost planner's plan (`planNoiz2saPricing`, `planNoiz2saWorld`), the payload writer (`applyNoiz2saPricing`), the registry hook (`priceNoiz2saRegions`), the trainer prediction (`predictedSkill`, `pointsPerManaFor`). Pure. |
 | `noiz2saFirstEntry.js` | The first-entry watcher, how many explores explore a region fully, and the next action the loops queue holds for a region (`queuedNextFrom`). Pure. |
 | `noiz2saTraining.js` | The host-side training glue around the game repo's `src/game/tracks.js`: the settings and their schema, the stored trainer, earning from mana (`earnMana`) at the world's pace or the user's (`effectivePointsPerMana`), the bot's walk options, and `createTrainerService`. Pure. |
-| `noiz2saBotProxy.js` | `Noiz2saBotProxy`, the bot's playback controller: the shared `PlaybackProxy` whose `walkTo` also carries the bot's settings. |
+| `noiz2saBotProxy.js` | `Noiz2saBotProxy`, the bot's playback controller: the shared `PlaybackProxy` whose `walkTo` also carries the bot's settings. New settings send the walk again, but never a walk whose region was left (the page would take its exit twice). |
 | `noiz2saTrainingSection.js`, `noiz2saSubstrate.css` | The training section of the host panel. |
 | `game/index.html`, `game/main.js` | The iframe page. It imports the engine and the game's simple drawing (`web/draw.js`) from the submodule; an import map points `@xmldom/xmldom` at the submodule's `web/xmldom-shim.js` (the browser's `DOMParser`). |
 | `game/bot-worker.js` | The page's bot in a Web Worker: one attempt of the region, as `segment-run.js` plays it. |
