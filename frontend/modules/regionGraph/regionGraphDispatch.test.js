@@ -158,7 +158,7 @@ describe('CA-S5: no regionGraph:nodeSelected; one generic event per click', () =
 
 // ⚖ the maintainer 2026-12-26 (65a1d37d): a click whose action was not done says why, in the status bar, as text.
 describe('a refused click says why in the status bar', () => {
-    it('the action\'s refusal stands there, written as text; a click that was done leaves the bar as it was', () => {
+    it('the action\'s refusal stands there, written as text; the next click that was done takes it away', () => {
         const ui = makeUi(withRegion({ [CA.BUILT_IN_IDS.route]: false, 'cards.act': true }));
         ui.tellStatus = (t) => ui.statuses.push(['text', t]);
         let ok = false;
@@ -169,6 +169,23 @@ describe('a refused click says why in the status bar', () => {
         expect(ui.statuses).toEqual([['text', '<b>Bread</b>: needs Bread 1 (has 0)']]);
         ok = true;
         im.handleRegionNodeClick(regionNode('Field'));
-        expect(ui.statuses).toHaveLength(1);
+        expect(ui.statuses).toEqual([['text', '<b>Bread</b>: needs Bread 1 (has 0)'], 'Loaded 0 regions, 0 connections']);
+        im.handleRegionNodeClick(regionNode('Field'));
+        expect(ui.statuses).toHaveLength(2); // nothing of ours stands there any more: the bar is left as it is
+    });
+
+    it('a refusal some other line has replaced meanwhile is not taken away', () => {
+        const ui = makeUi(withRegion({ [CA.BUILT_IN_IDS.route]: false, 'cards.act': true }));
+        ui.statusBar = { textContent: '' };
+        ui.tellStatus = (t) => { ui.statusBar.textContent = t; ui.statuses.push(['text', t]); };
+        let ok = false;
+        CA.registerClickAction({ id: 'cards.act', owner: 'cards', target: 'region', kind: 'toggle', run: () => ({ ok }),
+            refusalText: (r) => (r.ok ? null : 'Loops start here: this card has no action.') });
+        const im = new GraphInteractionManager(ui);
+        im.handleRegionNodeClick(regionNode('Field'));
+        ui.statusBar.textContent = 'Something else';
+        ok = true;
+        im.handleRegionNodeClick(regionNode('Field'));
+        expect([ui.statuses.length, ui.statusBar.textContent]).toEqual([1, 'Something else']);
     });
 });
