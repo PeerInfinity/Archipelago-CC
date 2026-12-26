@@ -71,6 +71,25 @@ describe.each(['js', 'nes'])('%s view: Level 67\'s chest, in the part behind the
     }, 60000);
 });
 
+describe.each(['js', 'nes'])('%s view: Stop, a turn of the panel\'s own, then the bot\'s Play', (view) => {
+    it.each(['Play', 'Explore'].flatMap((by) => [[by, true], [by, false]]))('the panel\'s %s, the line crossed: %s: the chest', async (by, crossed) => {
+        const R = await atLevel67(view);
+        void R.bot.play(20);
+        await R.until(() => (R.gs.getCurrentRegion() !== IN) === crossed && R.p._visualizer._log.some((l) => l.type === 'step'), 20000, 10);
+        await R.run(60); // over the line, the bot has asked for its walk again
+        R.bot.stop();
+        await R.run(300);
+        expect([R.gs.getCurrentRegion() !== IN, R.has(CHEST)]).toEqual([crossed, false]);
+        if (by === 'Play') R.p._playByHand('play');
+        else R.p._onExploreButtonClick();
+        R.p._stopWalk();
+        await R.run(300);
+        void R.bot.play(20);
+        await R.until(() => R.has(CHEST) || /^error/.test(R.bot.getStatus()), 20000);
+        expect([R.has(CHEST), R.errors]).toEqual([true, []]);
+    }, 60000);
+});
+
 /** Level 20 with a check beyond the lock that its button opens. The way there leads first through a lock that the same walk opens, which no plan counts on. */
 const BEYOND = 'Beyond the lock', twenty = structuredClone(rules);
 twenty.regions['1'].level_20__r3c1.locations.push({ name: BEYOND, id: 999999, item: { name: 'Progressive Shield', player: 1 } });
@@ -106,6 +125,15 @@ describe('what the bot goes to', () => {
         expect(R.gs.getPath().slice(-2).map((q) => [q.type, q.exitUsed ?? q.locationName])).toEqual([['regionMove', exitOf(IN, regionOf(CHEST))], ['locationCheck', CHEST]]);
         expect([asked.mock.calls.length, R.bot.sendByClick({ kind: 'location', name: CHEST }).ok, R.sent]).toEqual([0, false, []]);
     }, 60000);
+    it.each(['coming on in a run', 'a walk to a named location'])('Loop mode, %s: the exit, and the room is not asked', async (how) => {
+        const R = await atLevel67('js', { loop: true }), asked = vi.spyOn(R.controller, 'wayTo');
+        R.bot.onRegionMove(DOOR);
+        if (how === 'coming on in a run') void R.bot.play(20); // it waits for the state manager's word first
+        R.gs.setLoopModeActive(true);
+        if (how !== 'coming on in a run') R.bot.walkToLocation(CHEST);
+        await R.run(100);
+        expect([asked.mock.calls.length, R.sent]).toEqual([0, [FIRST_LEG]]);
+    });
 });
 
 describe('the slot `wayTo`', () => {

@@ -2162,6 +2162,7 @@ export class PlaybackBotUI {
      */
     _sendWholeWalk(name, status, plan = null) {
         const target = { kind: 'location', name };
+        if (this._isLoopModeActive?.()) return false; // Loop mode goes as before, also in a run that was under way when it came on
         if (this._resolveController()?.wayTo?.(target) !== true) return false;
         if (plan) this._setPlan(plan);
         this._setStatus(status);

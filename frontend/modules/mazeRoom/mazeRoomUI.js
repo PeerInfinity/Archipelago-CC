@@ -3302,7 +3302,10 @@ export class MazeRoomUI {
         }
         this._readyWalker();
         // The bot asks again at each line it crosses on one walk through several parts: that walk goes on by its plan.
-        if (this._botWalksTo(target) && !this._visualizer.isWaiting()) return true;
+        if (this._botWalksTo(target) && !this._visualizer.isWaiting()) {
+            this._botLeg.region = this.currentRegionId; // where it is taken up again from (`_botWalk`)
+            return true;
+        }
         // Set BEFORE walkToTile: an unreachable tile sets the visualizer stuck
         // synchronously, and _onVisualizerChange reports it to the bot then.
         this._botWalkTarget = { ...target };
