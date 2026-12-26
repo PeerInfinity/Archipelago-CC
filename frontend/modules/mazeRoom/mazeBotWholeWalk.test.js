@@ -71,6 +71,21 @@ describe.each(['js', 'nes'])('%s view: Level 67\'s chest, in the part behind the
     }, 60000);
 });
 
+/**
+ * Level 40: the way in opens for the rules with an obstacle that the region route breaks first. The room has another way in, on which that
+ * obstacle stays: at its end the app refused the check, and the bot stood there. (`REFUSED`: the kit's gate, as the app's.)
+ */
+it.each(['js', 'nes'])('%s view: the rules open the location only behind an obstacle (Level 40): that first, and the check lands', async (view) => {
+    const KEY = 'Level 040 - Boss Key 2', LOCK = 'L40 flag 12: wandlock@480,560 cleared', held = allItems();
+    delete held[LOCK];
+    const R = await rig({ view, start: 'level_39__r0c9', goals: [KEY], held }), into = doorInto('level_40__r35c20');
+    await R.come(into);
+    expect([into.sourceRegion, R.controller.wayTo({ kind: 'location', name: KEY })]).toEqual(['level_39__r0c9', true]);
+    void R.bot.play(20);
+    await R.until(() => R.has(KEY) || /^(error|blocked)/.test(R.bot.getStatus()), 120000);
+    expect([R.has(KEY), R.way().filter((l) => [KEY, LOCK].some((n) => l.endsWith(n))), R.errors]).toEqual([true, [`OPEN ${LOCK}`, `CHECK ${KEY}`], []]);
+}, 60000);
+
 describe.each(['js', 'nes'])('%s view: Stop, a turn of the panel\'s own, then the bot\'s Play', (view) => {
     it.each(['Play', 'Explore'].flatMap((by) => [[by, true], [by, false]]))('the panel\'s %s, the line crossed: %s: the chest', async (by, crossed) => {
         const R = await atLevel67(view);

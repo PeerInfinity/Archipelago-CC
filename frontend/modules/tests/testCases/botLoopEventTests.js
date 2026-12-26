@@ -239,7 +239,8 @@ async function walksWhole(tc, { bot, gs, until, isChecked }) {
             else await bot.play();
             const there = await until(`${name} is checked${click ? ', by a click with Instant' : `, at ${RATE} steps a second`}`, () => isChecked(name) || /^error/.test(bot.getStatus()), 60000);
             bot.stop();
-            const lines = bot.getLog().slice(logged);
+            const said = bot.getLog().slice(logged);
+            const lines = said.slice(0, said.findLastIndex((l) => l.includes(`walking to "${name}"`)) + 1); // after it the bot goes on to its next location
             tc.log(`${told.join(' > ')} | ${lines.join(' | ')}`);
             tc.reportCondition('it is, without an error', there && isChecked(name));
             const inside = told.filter((r) => regions.has(r) && level(r) === level(home));

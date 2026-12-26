@@ -41,10 +41,20 @@ export async function botInMaze({ view = 'js', start, held = {}, goals, slot = t
         wayTo: slot ? (t) => { asked.n += 1; return controller.wayTo(t); } : undefined,
     };
     // the state manager's word for the regions: every one that the open exits lead to
+    const holds = (rule) => !rule || evaluateRule(rule, createSnapshotInterface(R.snap, staticData)) === true;
+    const reachable = (...from) => {
+        const reached = new Set(from);
+        for (const r of reached) for (const e of graph[r].exits) if (holds(e.access_rule)) reached.add(e.connected_region);
+        return reached;
+    };
     const snapshot = () => {
-        const at = createSnapshotInterface(R.snap, staticData), reached = new Set(['Menu', start]);
-        for (const r of reached) for (const e of graph[r].exits) if (!e.access_rule || evaluateRule(e.access_rule, at) === true) reached.add(e.connected_region);
+        const reached = reachable('Menu', start);
         return { ...R.snap, regionReachability: Object.fromEntries(Object.keys(graph).map((r) => [r, reached.has(r) ? 'reachable' : 'unreachable'])) };
+    };
+    // the app refuses a check that the rules don't allow yet, from the start of the world
+    const refused = (name) => {
+        const [region, { locations }] = Object.entries(graph).find(([, r]) => r.locations.some((l) => l.name === name));
+        return !holds(locations.find((l) => l.name === name).access_rule) || !reachable('Menu').has(region);
     };
     const pathFinder = new PathFinder({ getStaticData: () => staticData, getLatestStateSnapshot: snapshot, getEffectiveBidirectionalSetting: () => ({ assumeBidirectional: false }) });
     const go = (d) => { R.move(d); bot.onRegionMove(d); };
@@ -58,7 +68,8 @@ export async function botInMaze({ view = 'js', start, held = {}, goals, slot = t
     const { dispatcher } = R.p.constructor.moduleApis, { publish } = dispatcher;
     dispatcher.publish = (event, d) => {
         const before = R.gs.getCurrentRegion();
-        publish(event, d);
+        if (event.endsWith(':locationCheck') && refused(d.locationName)) R.log.push(`REFUSED ${d.locationName}`);
+        else publish(event, d);
         if (event === 'user:regionMove') { if (R.gs.getCurrentRegion() !== before) bot.onRegionMove(d); } else if (event.endsWith(':locationCheck')) bot.onLocationCheck(d);
     };
     const on = { 'stateManager:snapshotUpdated': () => bot.onSnapshotUpdated(), 'playback:walkFailed': (d) => bot.onWalkFailed(d) };
@@ -71,7 +82,7 @@ export async function botInMaze({ view = 'js', start, held = {}, goals, slot = t
         /** In through `door` (`doorInto`), and the room loaded. */
         async come(door) { await R.enter(door.sourceRegion); R.move(door); await R.run(1500); R.log.length = 0; },
         has: (name) => R.snap.checkedLocations.includes(name),
-        way: () => R.log.filter((l) => /^(MOVE|CHECK|OPEN)/.test(l)),
+        way: () => R.log.filter((l) => /^(MOVE|CHECK|OPEN|REFUSED)/.test(l)),
         close: () => { bot.stop(); for (const [e, f] of Object.entries(on)) eventBus.unsubscribe(e, f, 'test'); close(); },
     });
 }

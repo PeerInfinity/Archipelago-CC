@@ -920,7 +920,7 @@ export class PlaybackBotUI {
             return;
         }
         // The target stays pending: a later crossing asks again.
-        if (target.kind === 'location' && this._sendWholeWalk(target.name, `walking to "${toldPlaceName(target.name)}"`)) {
+        if (target.kind === 'location' && this._sendWholeWalk(path, target.name, `walking to "${toldPlaceName(target.name)}"`)) {
             this._render();
             return;
         }
@@ -2085,7 +2085,7 @@ export class PlaybackBotUI {
             this._render();
             return;
         }
-        if (this._sendWholeWalk(head.locationName, `${sphereTag}walking to "${toldPlaceName(head.locationName)}" ${progress}`, this._sphereRoutePlan(head, null))) {
+        if (this._sendWholeWalk(path, head.locationName, `${sphereTag}walking to "${toldPlaceName(head.locationName)}" ${progress}`, this._sphereRoutePlan(head, null))) {
             this._render();
             return;
         }
@@ -2158,9 +2158,12 @@ export class PlaybackBotUI {
      * ⚖ (the maintainer 2026-12-26, 5d29f88c) In the level of its location the bot plans ONE walk all the way there: walked part
      * by part it can spend on the first part what the next one needs (Seedling's Level 67, a block struck into a hole). The room's
      * controller says whether it has the place and finds a way now (`wayTo`, optional); false = the caller sends the next exit.
+     * `path`: the region route. One that restarts or breaks an obstacle first is gone hop by hop: the rules open the location only
+     * then, and a check made before is refused, also where the room has a way round (Level 40's "Boss Key 2").
      * `plan`: what the plan display shows for it.
      */
-    _sendWholeWalk(name, status, plan = null) {
+    _sendWholeWalk(path, name, status, plan = null) {
+        if (path.steps.some((s) => isRestartStep(s) || isBreakStep(s))) return false;
         const target = { kind: 'location', name };
         if (this._isLoopModeActive?.()) return false; // Loop mode goes as before, also in a run that was under way when it came on
         if (this._resolveController()?.wayTo?.(target) !== true) return false;
