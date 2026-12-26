@@ -334,7 +334,8 @@ export class MazeRoomUI {
         this._instantTold = new Set();
         this._inInstant = false;
         // The checks paid for in Loop mode that Archipelago has not answered yet: the next step onto one costs an ordinary step
-        // (`_payStep`; ⚖ the maintainer 2026-12-25, 4cbeface). Only the price goes by it: such a check is still open, and told again.
+        // (`_payStep`; ⚖ the maintainer 2026-12-25, 4cbeface), also when the connection has closed. Only the price goes by it: such a
+        // check is still open, and told again.
         this._paidChecks = new Set();
         // AP-canonical region name for the currently-loaded region.
         // Set in playback mode; null with no loaded region. Used as
@@ -656,10 +657,7 @@ export class MazeRoomUI {
             this.render();
         };
         eventBus.subscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
-        const onClose = () => {
-            this._paidChecks.clear();
-            this._visualizer?.settleAllChecks?.();
-        };
+        const onClose = () => this._visualizer?.settleAllChecks?.();
         eventBus.subscribe('connection:close', onClose, 'mazeRoom');
         const onRejected = (data) => {
             this._instantTold.delete(data?.locationName);

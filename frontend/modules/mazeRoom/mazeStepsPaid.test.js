@@ -572,7 +572,6 @@ describe('a check stepped on again before it is answered', () => {
     });
     const FULL = {
         'refused by Archipelago': [{ answer: { ms: 5, refused: true } }, () => go(10)],
-        'the connection is closed': [{}, () => bus.publish('connection:close', {})],
         'other rules are loaded': [{}, () => {
             bus.publish('stateManager:rawJsonDataLoaded', { rawJsonData: { preset_sidecars: { 1: { M: { substrate: 'maze' } } } }, selectedPlayerInfo: { playerId: '1' } });
         }],
@@ -583,13 +582,17 @@ describe('a check stepped on again before it is answered', () => {
         if (at() !== 'M 4,2') { p.applyLoadedRegion({ region_id: 'M', world: worlds.M, arrivedFrom: null }); p.externalInventory = new Map(Object.entries(HAVE)); press('E E E'); }
         expect([at(), again()]).toEqual(['M 4,2', ['7 M', '11 M']]);
     });
-    it('a new loop: the full price again', async () => {
+    it.each([['a new loop', false], ['the connection closes: an ordinary step, and in the new loop', true]])('%s: the full price again', async (_what, closes) => {
         await onto();
+        if (closes) {
+            bus.publish('connection:close', {});
+            expect([again(), again()]).toEqual([['7 M', '7 M'], ['7 M', '7 M']]);
+        }
         ls.restartFromStart({ autoStart: true });
         await go(100);
         pays.length = 0;
         press('E E E');
-        expect([steps(), told()]).toEqual([ON, 2]);
+        expect([steps(), told()]).toEqual([ON, closes ? 4 : 2]);
     });
     // 19 mana: 14 for two tiles, and less than its price for the check
     it('the mana ran out at that very step: a new loop, and the full price in it', async () => {

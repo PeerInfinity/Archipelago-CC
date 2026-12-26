@@ -48,20 +48,20 @@ describe.each(VIEWS)('%s view, by keys', (view) => {
         expect(await r.pay('W E W E')).toEqual(Array(4).fill(TILE));
         expect([r.told(), r.where()]).toEqual([view === 'js' ? 3 : 1, 'A 3,1']);
     });
-    const FULL = {
-        'refused by Archipelago': () => publish('stateManager:locationCheckRejected', { locationName: SPOT, reason: 'not_accessible' }),
-        'the connection is closed': () => publish('connection:close', {}),
-    };
-    it.each(Object.entries(FULL))('%s: the full price again', async (_what, happens) => {
+    it('refused by Archipelago: the full price again', async () => {
         const r = await begin(view);
         await r.pay('N E E');
-        happens();
+        publish('stateManager:locationCheckRejected', { locationName: SPOT, reason: 'not_accessible' });
         expect(await r.pay('W E W E')).toEqual([TILE, CHECK, TILE, TILE]);
         expect(r.told()).toBe(view === 'js' ? 3 : 1); // on the ROM a refused check is paid in full again, and told no second time
     });
-    it('a new loop: the full price again', async () => {
+    it.each([['a new loop', false], ['the connection closes: an ordinary step, and in the new loop', true]])('%s: the full price again', async (_what, closes) => {
         const r = await begin(view);
         await r.pay('N E E');
+        if (closes) {
+            publish('connection:close', {});
+            expect(await r.pay('W E W E')).toEqual([TILE, TILE, TILE, TILE]);
+        }
         r.ls.restartFromStart({ autoStart: true });
         await r.run(3000);
         expect(r.where()).toBe('A 1,2');
