@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 34,
         "headings": 1418,
         "indexHeadings": 2,
-        "lines": 38572,
+        "lines": 38573,
         "pages": 4,
-        "words": 646463
+        "words": 646509
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -539,7 +539,7 @@ export const DOCS_INDEX = frz({
             "file": "noiz2sa.md",
             "h1": "Noiz2sa Substrate",
             "headings": 13,
-            "lines": 181,
+            "lines": 182,
             "links": [
                 "bounce.md",
                 "flash.md",
@@ -547,7 +547,7 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/noiz2sa.md",
-            "words": 8241
+            "words": 8287
         },
         {
             "description": "The mystery substrate (`frontend/modules/mysteryArchipelago/mysterySubstrateLibrary.js`, id `mystery`) makes one case of the mystery clue game a procgen region: the office. The game is the git submodule `frontend/modules/mystery-clue-game/`, framed as a page by the Mystery Game panel.",

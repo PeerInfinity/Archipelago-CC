@@ -828,6 +828,50 @@ async function noiz2saBotPlaysCheck(testController) {
 }
 
 /**
+ * A Bot block's arrival is quiet (⚖ the maintainer 2026-12-26): the mana the visit spent trains the bot (strategy Even) as the next
+ * region loads, and the finished walk is not sent to the page again, so the exit is taken once and Loops blocks no move.
+ * And the region costs nothing before the page's first clock report.
+ */
+async function noiz2saBotArrivalQuiet(testController) {
+    return withTrainer(testController, async (mod, service, gs) => {
+        const label = 'bot arrival';
+        const log = [];
+        const offs = [];
+        const on = (event, f) => offs.push(testController.eventBus.subscribe(event, (d) => { const e = f(d ?? {}); if (e) log.push(e); }, 'tests'));
+        on('loops:clickIgnored', (d) => `blocked ${d.kind} ${d.regionName}`);
+        on('noiz2sa:playbackControl', (d) => (d.method === 'walkTo' ? `walk ${d.args?.[0]?.name}` : null));
+        on('substrate:playClock', (d) => (log.includes(`clock ${d.region}`) ? null : `clock ${d.region}`));
+        on('loops:manaSpent', (d) => (log.includes(`spent ${d.region}`) ? null : `spent ${d.region}`));
+        try {
+            const r = await loadStartRegion(testController, label);
+            if (!r) return;
+            service.reset('even');
+            service.applySettings({ botSpeed: 4, botRetryCap: 0 });
+            mod.pinBotSeed(1);
+            if (!queueBlock(testController, r, 'bot', label)) return;
+            gs.refillMana();
+            const before = JSON.stringify(service.trainer.tracks);
+            log.length = 0;
+            loopStateSingleton.startProcessing();
+            const left = await testController.pollForCondition(() => currentRegion() === r.target,
+                `[${label}] the bot cleared ${r.region} and left into ${r.target}`, 60000, 50);
+            testController.reportCondition(`[${label}] the bot cleared ${r.region} and left into ${r.target}`, !!left);
+            await new Promise((done) => setTimeout(done, 1000)); // a second exit came at once, before the page had the next region
+            testController.log(`[${label}] ${JSON.stringify(log)}`);
+            testController.assertEqual(`[${label}] the visit trained the bot (else nothing would send its walk again)`, true,
+                JSON.stringify(service.trainer.tracks) !== before);
+            testController.assertEqual(`[${label}] the walk is not sent again once the visit was played`, -1,
+                log.slice(log.indexOf(`spent ${r.region}`)).findIndex((e) => e.startsWith('walk ')));
+            testController.assertEqual(`[${label}] no move was blocked`, '', log.filter((e) => e.startsWith('blocked')).join(', '));
+            testController.assertEqual(`[${label}] ${r.region} cost nothing before the page's first clock report`, true,
+                log.includes(`clock ${r.region}`) && log.indexOf(`clock ${r.region}`) < log.indexOf(`spent ${r.region}`));
+        } finally {
+            for (const off of offs) off?.();
+        }
+    });
+}
+
+/**
  * N4c (a) — ⚖ "the location check to be a separate action from the move ... the location check launch a longer set of
  * stages, maybe twice as long as the move action". A queued `locationCheck` (no move) on 1:1, a Record block parked on
  * it: the page plays the CHECK run (1:1–1:2), which B's bot (seed 1, tracks 100 By hand, 4×) plays to its clear — its
@@ -1437,6 +1481,17 @@ registerTest({
         + 'bot (seed 1, tracks 100 By hand, 4×) clears it in an attempt that ends two scenes (1:1 at 1002 frames), the clear '
         + 'checks the location, and the player stays in the region, the page back at the choice list with the exits only.',
     testFunction: restoresSavedQueues(noiz2saQueuedCheck),
+    category: 'noiz2saSubstrate',
+    enabled: false, // off by default — runs only in the test-substrates mode (full module config)
+});
+
+registerTest({
+    id: 'noiz2sa-bot-arrival-quiet',
+    name: 'Noiz2sa: a Bot block leaves by its exit once — no blocked move at the arrival, no mana before the first clock report',
+    description: 'A fresh Even trainer at 4× (bot seed 1): a Bot block clears 1:1 and leaves. The visit\'s mana trains the '
+        + 'bot as the next region loads; the finished walk is not sent again and Loops blocks no move. The region cost '
+        + 'nothing before the page\'s first clock report.',
+    testFunction: restoresSavedQueues(noiz2saBotArrivalQuiet),
     category: 'noiz2saSubstrate',
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)
 });
