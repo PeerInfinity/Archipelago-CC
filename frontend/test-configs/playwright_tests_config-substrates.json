@@ -794,6 +794,36 @@
             "_comment": "mana-row2: a phone 360 px wide: one line, at most 58 px with the Mana line, 36 px of touch height; off holds. Rides `mystery`."
         },
         {
+            "id": "maze-pause-bot-walk",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "pause-stops1: Pause in row 2 stops the Bot's walk in the maze at the next step; Resume walks on for the price of a walk without a pause. Rides `mystery`."
+        },
+        {
+            "id": "maze-pause-recording",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "pause-stops1: the same for a recording; a key does nothing while it is held. Rides `mystery`."
+        },
+        {
+            "id": "maze-pause-then-clear",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "pause-stops1: Clear Queue while a recording is held ends it: nothing walks, and the keys are the player's. Rides `mystery`."
+        },
+        {
+            "id": "nes-maze-pause",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "pause-stops1: in the NES view the button says Pausing… until the ROM's step has ended. Rides `mystery`."
+        },
+        {
+            "id": "loops-step-one-recording",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "pause-stops1: one Step plays one recording, then the queue is paused. Rides `mystery`."
+        },
+        {
             "id": "mana-strip-shows-and-hides",
             "enabled": true,
             "category": "Mana strip",
