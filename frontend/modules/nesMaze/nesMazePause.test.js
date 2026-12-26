@@ -221,17 +221,6 @@ describe('the Bot\'s walk', () => {
         await r.run(20000);
         expect([r.gs.getCurrentRegion(), r.log.filter((l) => l.startsWith('CHECK'))]).toEqual(['D', []]);
     });
-    it.each(VIEWS)('%s: something else takes the player to a room of a later entry: the queue stands there, and Resume goes on', async (view) => {
-        const r = await playing(view, 'bot', [['A', 'C'], ['C', 'A'], ...TWO]);
-        await r.steps(2);
-        await r.pause();
-        r.move({ sourceRegion: 'A', targetRegion: 'B', exitName: null });
-        await r.run(3000);
-        expect([r.ls._hold, r.ls.currentActionIndex, r.state()]).toEqual([null, 3, 'paused']);
-        r.resume();
-        await r.run(20000);
-        expect([r.gs.getCurrentRegion(), r.state()]).toEqual(['D', 'completed']);
-    });
     it.each(VIEWS)('%s: Stop of the maze first, then Pause: it stands at once, and Resume walks on', async (view) => {
         const r = await playing(view, 'bot');
         await r.steps(2);

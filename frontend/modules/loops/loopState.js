@@ -4066,7 +4066,6 @@ export class LoopState {
     const walked = reason === 'botUnexpectedRegion' && (action?.type === 'regionMove' ? action.destinationRegion : action?.sourceRegion);
     const expectedRegion = this._offQueue ? null : walked || this._getExpectedNextRegion(this.currentActionIndex);
     this._boundReplayCheckedIndex = -1;
-    this._dropHold();
     this._runningReplay = null;
     this._replayStopped = false;
     this.stopProcessing();
