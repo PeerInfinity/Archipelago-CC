@@ -12,7 +12,6 @@ import {
     isExit,
     armedTraps,
     sharedWorldCrossing,
-    getExitAt,
     sharedWorldOwnerAt,
     INPUT_WAIT,
     posKey,
@@ -3315,11 +3314,11 @@ export class MazeRoomUI {
 
     /**
      * For the bot's walk to an exit: which exit it can go to now (`exitInReach`), asked whenever the walk is planned. The others are the
-     * exits of the same part to the same region, as far as their own rules hold now. Null for any other goal.
+     * exits of the same part to the same region, as far as their own rules hold now. Undefined for any other goal.
      */
     _exitInReach(target, tile) {
-        const named = target.kind === 'exit' ? getExitAt(this.world, tile.x, tile.y) : null;
-        if (!named?.targetRegion) return null;
+        const named = target.kind === 'exit' ? [...this.world.exits.values()].find((e) => e.x === tile.x && e.y === tile.y) : null;
+        if (!named?.targetRegion) return undefined;
         const part = (e) => sharedWorldOwnerAt(this.world, e.x, e.y);
         const others = () => {
             const known = stateManagerProxySingleton.getStaticData?.()?.regions?.get?.(this.currentRegionId)?.exits ?? [];
