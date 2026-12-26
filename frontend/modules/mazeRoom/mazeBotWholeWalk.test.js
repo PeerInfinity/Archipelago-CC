@@ -140,6 +140,13 @@ describe('what the bot goes to', () => {
         expect(R.gs.getPath().slice(-2).map((q) => [q.type, q.exitUsed ?? q.locationName])).toEqual([['regionMove', exitOf(IN, regionOf(CHEST))], ['locationCheck', CHEST]]);
         expect([asked.mock.calls.length, R.bot.sendByClick({ kind: 'location', name: CHEST }).ok, R.sent]).toEqual([0, false, []]);
     }, 60000);
+    it.each(['Play', 'a click'])('the room finds no walk, by %s: the exit', async (how) => {
+        const R = await atLevel67('js'), asked = vi.spyOn(R.controller, 'wayTo').mockReturnValue(false);
+        if (how === 'Play') void R.bot.play(20);
+        else R.bot.sendByClick({ kind: 'location', name: CHEST });
+        await R.run(100);
+        expect([asked.mock.calls.length, R.sent]).toEqual([1, [FIRST_LEG]]);
+    });
     it.each(['coming on in a run', 'a walk to a named location'])('Loop mode, %s: the exit, and the room is not asked', async (how) => {
         const R = await atLevel67('js', { loop: true }), asked = vi.spyOn(R.controller, 'wayTo');
         R.bot.onRegionMove(DOOR);
