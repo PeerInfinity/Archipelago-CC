@@ -54,8 +54,8 @@
  * frame is counted in two visits.
  *
  * ⛔ The Flash (Ruffle) runtime gets NO report from here: its SWF does not call `setPlayClock`, and a report off its
- * `botStatus` would be a second, unmeasured reader of a game this file has not validated. A Flash-runtime region is
- * charged per queued action only (the coarse rule without a clock).
+ * `botStatus` would be a second, unmeasured reader of a game this file has not validated. `seedlingPlayClockReports`
+ * says so, and Loops charges a Flash-runtime region one second a wall second, on top of its queued actions.
  */
 
 /** The clock `settleSeedlingPlayClock` reads (the one `start()`ed; flashPanel runs one). */
@@ -68,6 +68,11 @@ let activeClock = null;
  */
 export function settleSeedlingPlayClock(region) {
     return activeClock?.settle(region) ?? null;
+}
+
+/** The substrates' `playClockReports`: false while the panel runs the Flash (Ruffle) version, which never reports. */
+export function seedlingPlayClockReports() {
+    return activeClock?.getSurface()?.transport !== 'flash';
 }
 
 /** The event (`flashSubstrate/bridge.js` `_onSetPlayClock`; `loopState` subscribes). */
@@ -182,8 +187,8 @@ export class SeedlingPlayClock {
         if (this._timer) return;
         this._timer = this._timers.setInterval(() => this.sampleNow(), this.pollMs);
         if (this.eventBus?.subscribe) {
-            // A region change and Loop mode turning on are read AT ONCE: until a region's first report Loops charges
-            // it per wall second (its rule for a clock that has not spoken), so the first report must not wait a poll.
+            // A region change and Loop mode turning on are read AT ONCE: before a region's first report Loops
+            // charges nothing for it, so the first report must not wait a poll.
             for (const event of PLAY_CLOCK_SAMPLE_EVENTS) {
                 const h = () => this.sampleNow();
                 const off = this.eventBus.subscribe(event, h);

@@ -1850,23 +1850,33 @@ describe('N3b — the play clock gates the summary drain', () => {
     expect(loopState._summaryDrainSeconds).toBe(3);
   });
 
-  it('no report at all is charged (fail safe)', () => {
-    setUp();
+  it.each([['record'], ['manual'], ['bot']])('before the first report the game is not running: nothing is charged (%s)', (mode) => {
+    setUp({ mode });
     const before = gs.getCurrentMana();
     vi.advanceTimersByTime(3000);
-    expect(gs.getCurrentMana()).toBe(before - 9);
-    expect(loopState._summaryDrainSeconds).toBe(3);
+    expect([gs.getCurrentMana(), loopState._summaryDrainSeconds]).toEqual([before, 0]);
+    report('A', true);
+    vi.advanceTimersByTime(1000);
+    expect(gs.getCurrentMana()).toBe(before - 3);
   });
 
-  it('a report for another region does not stop this one', () => {
+  it.each([[false, 9], [true, 0]])('a version of the game that says it never reports is charged by the wall clock (playClockReports() %j)', (reports, spent) => {
     setUp();
-    report('B', false);
+    substrateRegistry.get('sum_sub').playClockReports = () => reports;
+    const before = gs.getCurrentMana();
+    vi.advanceTimersByTime(3000);
+    expect(before - gs.getCurrentMana()).toBe(spent);
+  });
+
+  it('a report for another region says nothing of this one: still nothing is charged', () => {
+    setUp();
+    report('B', true);
     const before = gs.getCurrentMana();
     vi.advanceTimersByTime(2000);
-    expect(gs.getCurrentMana()).toBe(before - 6);
+    expect(gs.getCurrentMana()).toBe(before);
   });
 
-  it('a region change drops the report, so a revisit is charged until the page speaks again', () => {
+  it('a region change drops the report, so a later visit costs nothing until the page speaks again', () => {
     setUp();
     report('A', false);
     expect(loopState._playClock).toEqual({ region: 'A', running: false });
@@ -1879,6 +1889,10 @@ describe('N3b — the play clock gates the summary drain', () => {
     report('A', false);
     bus.publish('gameState:regionChanged', { oldRegion: 'Menu', newRegion: 'A' }, 'test');
     expect(loopState._playClock).toEqual({ region: 'A', running: false });
+
+    expect(loopState._takeDueDrainSeconds('B')).toBe(0);
+    report('B', true);
+    expect(loopState._takeDueDrainSeconds('B')).toBe(1);
   });
 
   it('a substrate that did not opt in cannot stop its drain', () => {

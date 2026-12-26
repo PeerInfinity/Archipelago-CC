@@ -46,7 +46,7 @@
  */
 
 import { RESTART_WARP } from '../procgenCore/restartWarp.js';
-import { settleSeedlingPlayClock } from './seedlingPlayClock.js';
+import { seedlingPlayClockReports, settleSeedlingPlayClock } from './seedlingPlayClock.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { createFlashSubstrateEntry } from '../flashSubstrate/flashSubstrateLibrary.js';
 import {
@@ -540,6 +540,7 @@ export const substrateRegistryEntry = Object.freeze({
     }),
     // ⛓ PLAY CLOCK TAIL — Loops reads the visit's last frames when the park ends (`seedlingPlayClock.js` header).
     settlePlayClock: settleSeedlingPlayClock,
+    playClockReports: seedlingPlayClockReports,
 
     /** A generated room's exits are SIDES — labels; the door stands where the flood put it. */
     /**
