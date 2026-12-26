@@ -3708,10 +3708,15 @@ const seedlingWasmLoopBotFindsNoWay = (tc) => withRuntimeRestored(tc, async () =
     const up = await atlasPresetOn(tc, 'wasm', PLAYTHROUGH_PATH, ROCK.region, { rulesLoadMs: 60000 });
     if (!up) return;
     const gs = getGameStateSingleton();
-    gs.setLoopModeActive(true);
     tc.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' });
-    const start = await tc.pollForValue(() => document.querySelector('#loop-ui-toggle-pause'), 'the Loops panel is there', 10000, 50);
-    tc.reportCondition('the Loops panel is there', !!start);
+    if (!gs.isLoopModeActive) tc.eventBus.publish('loops:setLoopMode', { action: 'enable', activatePanel: false }, 'tests');
+    // The world names no costs: the panel shows no queue until the player takes the defaults.
+    const start = await tc.pollForValue(() => {
+        document.querySelector('#loop-ui-accept-defaults')?.click();
+        const el = document.querySelector('#loop-ui-toggle-pause');
+        return el && el.offsetParent !== null && !el.disabled && !document.querySelector('#loop-ui-accept-defaults') ? el : null;
+    }, 'the Loops panel is there, and Start can be pressed', 10000, 100);
+    tc.reportCondition('the Loops panel is there, and Start can be pressed', !!start);
     if (!start) return;
     loopStateSingleton.clearQueue();
     gs.addLocationCheck(ROCK.check, ROCK.region);

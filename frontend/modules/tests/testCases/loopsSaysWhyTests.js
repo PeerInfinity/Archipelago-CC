@@ -19,6 +19,7 @@ import { registerTest } from '../testRegistry.js';
 import { inLoopWorld, WAY } from './mazeRecordLeftByPanelTests.js';
 import { loopWorld, PRESET_PATH, ROOM, WANTED, QUEUE_END } from './mazeLeaveEndsWalkTests.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import { stepPrice } from '../../mazeRoom/mazeStepCharge.js';
 
 const CATEGORY = 'Loops says why';
 const MAZE_PANEL = 'mazeRoomPanel';
@@ -117,13 +118,13 @@ async function opensBlockPanel(tc) {
 }
 
 async function manaOutSaysWhy(tc) {
-    return inLoopWorld(tc, 'loops-mana-out-says-why', async ({ gs, loops, press, start }) => {
+    return inLoopWorld(tc, 'loops-mana-out-says-why', async ({ gs, p, loops, press, start }) => {
         const L = loops();
         const words = 'The mana ran out, so a new loop started. Press Start to go on.';
-        /** The pool is all but empty, `spend` takes the rest: the new loop has begun, the player is at the start, the queue stands. */
+        /** One step's price and a half is left, `spend` takes it on the second step: the new loop has begun, the player is at the start, the queue stands. */
         const runsOut = async (what, spend) => {
             const loopsBegun = gs.loopResetCount;
-            gs.currentMana = 1.5;
+            gs.currentMana = 1.5 * stepPrice({ world: p().world, region: ROOM });
             spend();
             const told = await tc.pollForCondition(() => gs.loopResetCount > loopsBegun && banner() === words, `${what}: the line`, 10000, 25);
             tc.reportCondition(`${what}: the line comes`, !!told);
