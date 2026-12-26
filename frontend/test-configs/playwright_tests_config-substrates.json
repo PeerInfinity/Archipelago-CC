@@ -394,6 +394,12 @@
             "_comment": "loops-repairs3: a Bot block leaves by its exit once. A fresh Even trainer, 4x, bot seed 1: the visit's mana trains the bot as the next region loads, the finished walk is not sent again, no move is blocked; no mana before the page's first clock report. Manual batch noiz2sa."
         },
         {
+            "id": "noiz2sa-bot-early-start",
+            "enabled": true,
+            "category": "noiz2saSubstrate",
+            "_comment": "loops-repairs3: a Bot block whose turn comes while the game still loads. The frame loads again with its pattern files held back, the queue starts at once; the page keeps the walk, nothing plays and no mana is spent; the files let go, the bot starts by itself and leaves. Leaves a fresh frame behind. Manual batch noiz2sa."
+        },
+        {
             "id": "noiz2sa-bot-plays-check",
             "enabled": true,
             "category": "noiz2saSubstrate",
