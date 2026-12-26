@@ -31,7 +31,7 @@ the bot does not know has `destinationRegion: null, destinationKnown: false`. No
 | the bot chooses a goal (every replan) | replaced whole |
 | a hop lands (`onRegionMove`, the head's exit or destination) | its head is dropped and `currentRegion` follows (it **shrinks hop by hop**) |
 | the goal exit itself lands / the goal check lands while not walking | `null` (done) |
-| Stop, Reset (a new world resets the bot), finished, an error stop, a target-source change, discovery mode turned off | `null` |
+| Stop, a new world (it resets the bot), finished, an error stop, a target-source change, discovery mode turned off | `null` |
 
 **The event** `playbackBot:planUpdated`, published by `playbackBot` (registered in `playbackBot/index.js`) **only when
 the plan changes** (compared by content). The payload is the plan, or `{source, currentRegion, reason: '', goal: null,

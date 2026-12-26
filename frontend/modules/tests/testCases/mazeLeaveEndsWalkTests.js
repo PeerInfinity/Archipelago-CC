@@ -190,7 +190,7 @@ async function playAfterExplore(tc) {
         await click("the Bot's Stop", () => botBar('stop'));
         tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
         await thenPlay('the Bot, Stop');
-        await click("the Bot's ↺", () => botBar('reset'));
+        getBotPanel()?.getBot?.()?.reset(); // the next row finds a bot that has played nothing
     } finally {
         tc.eventBus.unsubscribe?.('gameState:regionChanged', onMove);
         p()?._visualizer?.stop();
