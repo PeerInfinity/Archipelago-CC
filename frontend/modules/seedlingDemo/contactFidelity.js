@@ -3082,9 +3082,10 @@ export const CONTACT_FIDELITY = {
      * ON: `levelRun.pushableCtx`'s `collides` asks the level's sand traps too. OFF: the block goes through them.
      * Rooms with a block and a sand trap: L8, L16. Recorded in L8 (`fixtures/podtrap-witness/trap-*.json`). The other
      * "Enemy" classes are `blockStopsOnOtherEnemies`'s; what no key covers is `fidelityPodTrap.js`'s `BLOCK_SWEEP_UNSEEN`.
-     * OFF: byte-identical. `SEEDLING_BLOCK_STOPS_ON_SAND_TRAP=0|1`. OFF by default (no flip licence).
+     * OFF: byte-identical. `SEEDLING_BLOCK_STOPS_ON_SAND_TRAP=0|1`. ⛓ ON by default (⚖ the maintainer 2026-12-25); `0` is the
+     * old OFF arm.
      */
-    blockStopsOnSandTrap: false,
+    blockStopsOnSandTrap: true,
     /**
      * fidelity PODTRAP D2 — A POD CLOSES ON THE PLAYER, HOLDS THEM AND HURTS THEM. `Pod.update` (`Scenery/Pod.as:48-85`),
      * for a player whose box meets the pod's 16x16 cell, every tick: "closed" → the player at the pod's own point, `v` 0,
@@ -3097,9 +3098,9 @@ export const CONTACT_FIDELITY = {
      * ON: `levelRun.stepPodsNow`, with or without the Owl in the room. OFF: an "opened" pod never closes on the player,
      * and a "closed" one met by the player is a refusal by name.
      * Rooms with a pod: L112. Recorded there (`fixtures/podtrap-witness/pod-*.json`).
-     * OFF: byte-identical. `SEEDLING_POD_HOLDS_PLAYER=0|1`. OFF by default (no flip licence).
+     * OFF: byte-identical. `SEEDLING_POD_HOLDS_PLAYER=0|1`. ⛓ ON by default (⚖ the maintainer 2026-12-25); `0` is the old OFF arm.
      */
-    podHoldsPlayer: false,
+    podHoldsPlayer: true,
     /**
      * fidelity BLOCKENEMIES D1 — A PUSHED BLOCK STOPS AT A WALLFLYER, A DARK TRAP, A TURRET AND A PLACED GRENADE. The rule
      * is `blockStopsOnSandTrap`'s ("Enemy" among the block's own `solids`), for the classes that key does not name:
