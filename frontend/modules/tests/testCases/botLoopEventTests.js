@@ -181,13 +181,13 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     };
     let bot = null, was = null;
     try {
+        const stale = V.before(); // before the setting: that puts up a new game, and the same world loaded again keeps it
         await ctx.setSetting(...V.setting);
         if (viewName === 'seedling') await ctx.setSetting('moduleSettings.flashPanel.seedlingSolverWalk', true);
         if (!await loopMode(false)) return tc.getOverallResult();
         // Loops ends its rules cycle late: until its last step, `resetForNewRules`, its auto-exit can still turn Loop mode off.
         let settled = false;
         const onReset = (d) => { if (d?.paused === true) settled = true; };
-        const stale = V.before();
         const rules = await (await fetch(V.preset, { cache: 'no-store' })).json();
         tc.eventBus.subscribe('loopState:loopReset', onReset, 'tests');
         try {
