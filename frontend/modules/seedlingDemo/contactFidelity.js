@@ -3164,11 +3164,13 @@ export const CONTACT_FIDELITY = {
      * lands in another room's slot; none is shipped). A kill lock (`tset` -1) never writes `lockWrites`: a group activates
      * a responder only for `tset` 0 or more (`stepActivators`). Its write is `scratchClears`'. No position, lock or built room reads the row; the solver's `clear-tag`, the
      * survey and the JS page's clear lists do.
-     * NOT this key's: as shipped the model writes these flags one update before the game (1093 here, where the button's
-     * offset is one: 993). `responderStepAfterReaders`, OFF, closes that; on the backlog by the maintainer's ruling.
-     * OFF: byte-identical. `SEEDLING_LOCK_FLAGS_EARNED=0|1`. OFF by default (no flip licence).
+     * LIMIT, accepted with the flip: a lock's flag can count as earned one update before the game holds it. The model
+     * writes these flags one update early (1093 here, where the button's offset is one: 993), key ON or OFF.
+     * `responderStepAfterReaders`, OFF, closes that; on the backlog by the maintainer's ruling.
+     * OFF: byte-identical. `SEEDLING_LOCK_FLAGS_EARNED=0|1`. ⛓ ON by default (⚖ the maintainer 2026-12-26); `0` is the old
+     * OFF arm.
      */
-    lockFlagsEarned: false,
+    lockFlagsEarned: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
