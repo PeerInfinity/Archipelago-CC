@@ -3709,8 +3709,8 @@ const seedlingWasmLoopBotFindsNoWay = (tc) => withRuntimeRestored(tc, async () =
     if (!up) return;
     const gs = getGameStateSingleton();
     tc.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' });
-    if (!gs.isLoopModeActive) tc.eventBus.publish('loops:setLoopMode', { action: 'enable', activatePanel: false }, 'tests');
-    // The world names no costs: the panel shows no queue until the player takes the defaults.
+    // The world names no costs: the panel shows no queue until the player takes the defaults, which turns Loop mode on. Asked
+    // for by `loops:setLoopMode` first, Loops would wait for a sphere log this world lacks, and price the NEXT row's world.
     const start = await tc.pollForValue(() => {
         document.querySelector('#loop-ui-accept-defaults')?.click();
         const el = document.querySelector('#loop-ui-toggle-pause');
