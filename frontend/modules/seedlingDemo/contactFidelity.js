@@ -3159,8 +3159,9 @@ export const CONTACT_FIDELITY = {
      * bank empties when the room is built again: from then on no list of the run's clears named the flag.
      * ON (`levelRun.earnedClearsNow`): one row per flag whose LAST lock write is false, stamped at that write, for every
      * `Lock`, `WandLock` and `GrassLock` a group opens (`tset` 0 or more, the only locks that reach `lockWrites`). A flag
-     * already listed, or already off before the run's first write of it, gets none. A kill lock (`tset` -1) writes through
-     * `scratchClears` and gets none here. No position, lock or built room reads the row; the solver's `clear-tag`, the
+     * already listed, or already off before the run's first write of it, gets none; nor does an untagged lock (its write
+     * lands in another room's slot; none is shipped). A kill lock (`tset` -1) never writes `lockWrites`: a group activates
+     * a responder only for `tset` 0 or more (`stepActivators`). Its write is `scratchClears`'. No position, lock or built room reads the row; the solver's `clear-tag`, the
      * survey and the JS page's clear lists do.
      * NOT this key's: as shipped the model writes these flags one update before the game (1093 here, where the button's
      * offset is one: 993). `responderStepAfterReaders`, OFF, closes that; on the backlog by the maintainer's ruling.

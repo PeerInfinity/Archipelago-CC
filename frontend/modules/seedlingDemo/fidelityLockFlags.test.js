@@ -12,7 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 import { CONTACT_FIDELITY_DEFAULTS, CONTACT_FIDELITY_KEYS, withContactFidelity } from './contactFidelity.js';
 import { ROCKLEAVE_WITNESS_DIR, firstStreamDiff, rockLeaveTape } from './fidelityRockLeave.js';
+import { createJsRuntime } from './jsRuntimeCore.js';
 import { atlasLevelSource } from './levelSource.js';
+import { ROLES, buildLevelWorld } from './levelWorld.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { parseTape } from './tapeFormat.js';
 import { createTapeStepper, runTape } from './tapeRunner.js';
@@ -125,20 +127,77 @@ describe('fidelity WANDLOCKS — which lock writes make a row', () => {
         expect(writes.map((w) => staged.includes(key(w.flag)))).toEqual([true]);
         expect(rows).toEqual([]);
     });
-    it('no shipped flag is both a group\'s lock and a kill lock\'s (`tset` -1), so the two writers never meet', () => {
-        const map = json(join(HERE, '..', 'flashPanel', 'atlases', 'seedling-map.json'));
-        const sets = { group: new Set(), kill: new Set() };
-        const visit = (o, level) => {
-            if (Array.isArray(o)) o.forEach((v) => visit(v, level));
-            else if (o && typeof o === 'object') {
-                if (['lock', 'wandlock', 'grasslock'].includes(o.type) && o.attrs) {
-                    sets[Number(o.attrs.tset) < 0 ? 'kill' : 'group'].add(`${level}:${o.attrs.tag}`);
-                }
-                Object.values(o).forEach((v) => visit(v, level));
-            }
-        };
-        map.levels.forEach((l, i) => visit(l, i));
-        expect(Math.min(sets.group.size, sets.kill.size)).toBeGreaterThan(0);
-        expect([...sets.group].filter((f) => sets.kill.has(f))).toEqual([]);
+    /** The map's locks: `{level, tag, type, id}` by whether a group (`tset` 0 or more) or a kill count opens them. */
+    const map = json(join(HERE, '..', 'flashPanel', 'atlases', 'seedling-map.json'));
+    const lockRows = map.levels.flatMap((l) => l.entities.filter((e) => ['lock', 'wandlock', 'grasslock'].includes(e.type))
+        .map((e) => ({ level: l.level, tag: Number(e.attrs.tag), group: Number(e.attrs.tset) >= 0, type: e.type, id: `${e.type}@${e.x},${e.y}` })));
+    it('no shipped flag is both a group\'s lock and a kill lock\'s (`tset` -1), and none is untagged', () => {
+        const group = lockRows.filter((r) => r.group).map(key);
+        const kill = lockRows.filter((r) => !r.group).map(key);
+        expect(Math.min(group.length, kill.length)).toBeGreaterThan(0);
+        expect(group.filter((f) => kill.includes(f))).toEqual([]);
+        expect(lockRows.filter((r) => r.tag < 0)).toEqual([]);
     });
+    it('every class: a group\'s lock is built standing with its flag off, a kill lock is not built', () => {
+        const standing = (r) => (buildLevelWorld(map.levels[r.level], { roles: ROLES, cleared: [r.tag] }).activators ?? [])
+            .some((a) => a.id === r.id);
+        expect(new Set(lockRows.filter((r) => r.group).map((r) => r.type))).toEqual(new Set(['lock', 'wandlock', 'grasslock']));
+        expect(lockRows.filter((r) => standing(r) !== r.group)).toEqual([]);
+    });
+});
+
+describe('fidelity WANDLOCKS — the JS page: L15\'s button lock is shut at every entry, its flag off or not', () => {
+    const GAME = json(join(HERE, '..', 'flashPanel', 'games', 'seedling.json'));
+    const MAP = json(join(HERE, '..', 'flashPanel', 'atlases', 'seedling-map.json'));
+    const BUTTON_AT = [15, 112, 32];
+    const LOCK = 'lock@128,48';
+    const page = (on, body) => withContactFidelity({ [KEY]: on }, () => {
+        const rt = createJsRuntime();
+        rt.game.configure(JSON.stringify({ classes: GAME.classes, state_properties: GAME.state_properties }));
+        rt.setVanilla(MAP);
+        const hold = (keys, n, until = () => false) => {
+            for (let i = 0; i < n; i += 1) {
+                const out = rt.tick(new Set(keys));
+                if (until(out)) return out;
+            }
+            return null;
+        };
+        const enter = (level, x, y) => {
+            rt.queueItems([{ class: 'game', property: 'menu', value: false },
+                { invocation: 'new_instance', className: 'Game', args: [level, x, y] }]);
+            rt.tick();
+        };
+        const state = () => ({ level: rt.run.level, open: [...rt.run.openActivators].includes(LOCK),
+            off: JSON.parse(rt.game.botStatus()).persistence_cleared.map(key).includes('15:0'),
+            listed: rt.run.earnedClears.map(key).includes('15:0') });
+        return body({ rt, hold, enter, state });
+    });
+    for (const on of [false, true]) {
+        it(`${on ? 'ON' : 'OFF'}: left open, the flag is carried; the next boot and a walk out and back find it shut`, () => {
+            page(on, ({ hold, enter, state }) => {
+                enter(...BUTTON_AT);
+                hold([], 110);
+                expect(state()).toEqual({ level: 15, open: true, off: true, listed: on });
+                enter(15, 48, 64);
+                hold([], 120);
+                expect(state()).toEqual({ level: 15, open: false, off: true, listed: false });
+                expect(hold(['left'], 60, (o) => o.crossing)).not.toBe(null);
+                expect(state().level).toBe(14);
+                hold([], 5);
+                expect(hold(['left'], 60, (o) => o.crossing)).not.toBe(null);
+                expect(state()).toEqual({ level: 15, open: false, off: true, listed: false });
+            });
+        });
+        it(`${on ? 'ON' : 'OFF'}: shut again in the same run, by a step off or on the way to a drowning, the flag leaves the list`, () => {
+            page(on, ({ rt, hold, enter, state }) => {
+                enter(...BUTTON_AT);
+                hold([], 110);
+                expect(hold(['down', 'left'], 150, (o) => o.death)).not.toBe(null);
+                expect(rt.run.lockWrites.map((w) => w.value)).toEqual([false, true]);
+                expect(state()).toEqual({ level: 15, open: false, off: false, listed: false });
+                enter(15, 48, 64);
+                expect(state()).toEqual({ level: 15, open: false, off: false, listed: false });
+            });
+        });
+    }
 });

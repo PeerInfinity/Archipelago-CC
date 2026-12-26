@@ -21400,11 +21400,12 @@ export function createLevelRun({
         }
         // ⛓ fidelity WANDLOCKS (OFF never read): a group's lock that faded open. A toggle like the pole's, so the LAST
         // write of a flag decides. Not filtered on `clearedByLevel`: a rebuilt room cashes the run's own flag into it.
+        // An UNTAGGED lock writes another room's slot (`outOfBand`): no entity reads it and a build refuses it, so no row.
         if (CONTACT_FIDELITY.lockFlagsEarned) {
             const last = new Map();
             for (const w of lockWrites) last.set(`${w.flag.level}:${w.flag.tag}`, w);
             for (const [key, w] of last) {
-                if (w.value !== false || lockFlagsOffBefore.has(key)) continue;
+                if (w.value !== false || w.flag.outOfBand || lockFlagsOffBefore.has(key)) continue;
                 if (out.some((o) => o.level === w.flag.level && o.tag === w.flag.tag)) continue;
                 out.push({ level: w.flag.level, tag: w.flag.tag, by: w.id, t: w.t });
             }
