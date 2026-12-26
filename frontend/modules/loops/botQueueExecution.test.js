@@ -33,6 +33,7 @@ import { LoopState } from './loopState.js';
 import { GameState } from '../gameState/state.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { Noiz2saBotProxy } from '../noiz2saSubstrate/noiz2saBotProxy.js';
 
 beforeAll(installRafShim);
 afterAll(uninstallRafShim);
@@ -268,6 +269,47 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
             expect(dispatcherPublishes).toEqual([]); // the state manager has it: it is not sent again
             tick(loopState);
             expect(walkToCalls).toEqual([{ kind: 'location', name: 'Coin' }, { kind: 'exit', name: 'bounceRegion__east' }]);
+        });
+
+        // The check may be somebody else's, the Bot still on its way.
+        it.each([
+            ['the way out follows: its walk takes the place of this one', { way: true, stops: 0 }],
+            ['the queue ends here: the Bot stops', { stops: 1 }],
+            ['an explore follows, which the player does by hand: the Bot stops', { explore: true, stops: 1 }],
+            ['a Step ends here: the Bot stops', { way: true, step: true, stops: 1 }],
+        ])('%s', async (_, { way, explore, step, stops }) => {
+            gs.updatePath('bounceRegion', 'go', 'Menu');
+            gs.addLocationCheck('Coin', 'bounceRegion');
+            if (explore) gs.addCustomAction('explore', { regionName: 'bounceRegion' });
+            if (way) gs.updatePath('after', 'bounceRegion__east', 'bounceRegion');
+            loopState.setBlockMode('bounceRegion', 1, 'bot');
+            loopState.currentActionIndex = 1;
+            loopState.currentAction = loopState.getActionQueue()[1];
+            loopState.isProcessing = true;
+            tick(loopState);
+            loopState._stepMode = step === true;
+            await told('Coin');
+            expect(done()).toEqual(['Coin']);
+            expect(stopCalls).toHaveLength(stops);
+        });
+
+        it('the walk it replaced can neither finish nor fail the next entry (Noiz2sa\'s own controller)', async () => {
+            controller = new Noiz2saBotProxy({ eventBus: bus, controlEvent: 'test:control', botOptions: () => ({ speed: 1 }) });
+            const sent = () => bus.events.filter((e) => e.name === 'test:control').map((e) => [e.data.method, e.data.args?.[0]?.name].filter(Boolean).join(' '))
+                .filter((m) => /^(walkTo|stop)/.test(m));
+            setupBounceQueue(1);
+            tick(loopState);
+            await told('Coin');
+            const late = () => {
+                bus.publish('playback:walkFailed', { substrate: 'bounce_test', target: { kind: 'location', name: 'Coin' }, reason: 'late' });
+                loopState._handleBotWake_locationCheck('Coin');
+            };
+            late(); // before the next walk begins
+            tick(loopState);
+            late(); // and while it is under way
+            expect(loopState._botExecutedAction?.exitUsed).toBe('bounceRegion__east');
+            expect([loopState.isProcessing, done()]).toEqual([true, ['Coin']]);
+            expect(sent()).toEqual(['walkTo Coin', 'walkTo bounceRegion__east']);
         });
 
         it('another location\'s check, or a snapshot without news, leaves the walk alone', async () => {

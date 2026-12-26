@@ -3815,10 +3815,18 @@ export class LoopState {
   /**
    * The same wake for a check no `user:locationCheck` tells of: the snapshot holds the parked entry's location. Only the
    * entry whose turn it is; one that is checked before its turn is passed over when the queue comes to it.
+   * The check may not be the Bot's own: it may still be on its way. The next walk takes its place; where none follows, it is
+   * stopped, or it would walk on while the player plays. Asked now: whatever the queue goes on with begins in a later frame.
    */
   _handleBotWake_snapshot() {
     const action = this._botExecutedAction;
-    if (action?.type === 'locationCheck' && this._isLocationChecked(action.locationName)) this._completeBotExecutedAction({ alreadyTold: true });
+    if (action?.type !== 'locationCheck' || !this._isLocationChecked(action.locationName)) return;
+    this._completeBotExecutedAction({ alreadyTold: true });
+    const walksOn = this.isProcessing && this.currentAction?.sourceRegion === action.sourceRegion && this._shouldBotExecuteCurrentAction();
+    if (walksOn) return;
+    try {
+      this._controllerOf(action.sourceRegion)?.stop?.();
+    } catch { /* best-effort */ }
   }
 
   _isLocationChecked(name) {
