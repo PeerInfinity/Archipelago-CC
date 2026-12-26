@@ -5871,6 +5871,8 @@ export class MazeRoomUI {
                     };
                     this._ownNewLoop = false; // whether THIS spend makes the panel start it itself (`_fireLoopReset`)
                     // The step took the last mana and a new loop began: the rest of it belongs to the room before.
+                    // Its cells are uncovered there already: the new loop ends the walk, and that draws the old room once more
+                    // (`_onVisualizerChange`).
                     if (this._payStep({ check: this._openCheckAt(next.player_pos) })) {
                         if (!this._ownNewLoop || lastStep.regionId === this.currentRegionId) this._tellPaidCheck(lastStep);
                         return null;

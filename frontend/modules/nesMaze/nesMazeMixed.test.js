@@ -61,6 +61,17 @@ async function both(rules, play, { start = 'A', ...opts } = {}) {
 }
 
 describe('out and back', () => {
+    it('with the fog on, the way out uncovers the cells beside the exit in the maze room', async () => {
+        const { marks } = await both(PLAIN, async (r) => {
+            r.p.fogEnabled = true;
+            r.p.seenTilesByRegion.clear();
+            await press(r, TO_B);
+            expect(r.gs.getCurrentRegion()).toBe('B');
+            return [...r.p.seenTilesByRegion].filter(([, s]) => s.size).map(([room, s]) => [room, [...s].sort()]);
+        });
+        expect(marks.map(([room]) => room)).toEqual(['A']);
+        expect(marks[0][1]).toEqual(expect.arrayContaining(['8,1', '8,2', '8,3']));
+    });
     it('by the way out, and in again by every way there is', async () => {
         const { marks } = await both(PLAIN, async (r) => {
             const at = [];

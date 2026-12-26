@@ -76,6 +76,15 @@ describe.each(VIEWS)('%s view, by keys', (view) => {
         r.setMana(1e6);
         expect(await r.pay('N E E')).toEqual([TILE, TILE, CHECK]);
     });
+    it('the mana runs out at the ordinary step onto it: a new loop, and the full price in it', async () => {
+        const r = await begin(view, { mana: 33 }); // 1 is left for the last step
+        r.ls.setAutoRestartQueue(true);
+        expect(await r.pay('N E E W E')).toEqual([TILE, TILE, CHECK, TILE, TILE]);
+        await r.run(3000);
+        expect([r.gs.loopResetCount, r.where(), [...r.p._paidChecks]]).toEqual([1, 'A 1,2', []]);
+        r.setMana(1e6);
+        expect(await r.pay('N E E')).toEqual([TILE, TILE, CHECK]);
+    });
     it('Loop mode off: each step onto it costs the full price, as ever', async () => {
         const r = await begin(view, { loop: false });
         expect(await r.pay('N E E W E')).toEqual([TILE, TILE, CHECK, TILE, CHECK]);

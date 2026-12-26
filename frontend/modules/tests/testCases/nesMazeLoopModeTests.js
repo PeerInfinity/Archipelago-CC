@@ -322,7 +322,7 @@ async function waitsForItsKey(tc) {
 const around = (cell) => { const [x, y] = cell.split(',').map(Number); return [...getPanelInstance()._computeVisibleAt({ x, y })].sort(); };
 
 async function fogEveryStep(tc) {
-    const EXIT = '5,4';
+    const EXIT = '5,4', stored = () => localStorage.getItem('mazeRoom_view'), before = stored();
     for (const view of ['js', 'nes']) {
         const world = manaWorld();
         // `Out` as large as the level: a cell of the level that is wrongly uncovered there is inside it
@@ -368,6 +368,7 @@ async function fogEveryStep(tc) {
             if (panel && fog !== null) panel.fogEnabled = fog;
         }
     }
+    tc.assertEqual('the stored settings of the panel, the fog among them, are as before', before, stored());
     return tc.getOverallResult();
 }
 
