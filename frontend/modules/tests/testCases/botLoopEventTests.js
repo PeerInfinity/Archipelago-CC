@@ -205,7 +205,7 @@ registerTest({
 registerTest({
     id: 'bot-from-the-start-maze',
     name: 'Playback Bot: from the start of the world, nothing given, to the first locations (maze)',
-    category: 'Playback Bot',
+    category: 'Seedling JS solver',
     description: 'The committed Seedling playthrough with Loop mode off: the bot walks to the first locations, and on its way strikes a rock from the exit cell it arrived on.',
     testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, true),
     enabled: false,

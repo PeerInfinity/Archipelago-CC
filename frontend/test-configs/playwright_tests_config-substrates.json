@@ -1082,7 +1082,7 @@
         {
             "id": "bot-from-the-start-maze",
             "enabled": true,
-            "category": "Playback Bot",
+            "category": "Seedling JS solver",
             "_comment": "bot-loop-events: Loop mode off, from the start of the world with nothing given; the bot strikes a rock from the exit cell it arrived on (level_3)."
         },
         {
