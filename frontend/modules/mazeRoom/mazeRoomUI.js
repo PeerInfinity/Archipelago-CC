@@ -4197,7 +4197,6 @@ export class MazeRoomUI {
         // status line stay in sync after each tick.
         const vState = this._visualizer?.getState();
         if (this._playbackBar) {
-            this._playbackBar.setRunning(!!vState?.running || !!vState?.waiting);
             const status = this._buildPlaybackStatus(vState);
             this._playbackBar.setStatus(status);
             this._greyPlaybackReset();
@@ -4214,13 +4213,15 @@ export class MazeRoomUI {
         return this._playbackBar?.getElement?.()?.querySelector?.('.playback-control-bar-button-reset') ?? null;
     }
 
+    /** The bar's buttons, from what moves the player now. Also called where nothing is drawn. */
     _greyPlaybackReset() {
+        const state = this._visualizer?.getState();
+        this._playbackBar?.setRunning(!!state?.running || !!state?.waiting); // greys ▶ or Stop
         const reset = this._playbackResetButton();
         if (reset) reset.disabled = this._playerIsMoved();
         const held = this._heldByLoops();
         for (const name of ['instant', 'step', 'play', 'stop']) {
             const button = this._playbackBar?.getElement?.()?.querySelector?.(`.playback-control-bar-button-${name}`);
-            // the bar itself greys ▶ or Stop (`setRunning`, before this)
             if (button) button.disabled = held || (button.disabled && (name === 'play' || name === 'stop'));
         }
     }

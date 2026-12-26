@@ -73,6 +73,28 @@ describe('held by a pause of Loops (⚖ the maintainer 2026-12-26)', () => {
         expect(keys()).toEqual([true, false, false, false, true]);
         await r.until(() => r.gs.getCurrentRegion() === 'B');
     });
+
+    const ENDS = {
+        'Clear Queue': (r) => { r.ls.isPaused = false; r.ls.clearQueue(); },
+        'other rules': (r) => r.ls.resetForNewRules(),
+        'Reset of the ROM, then Resume': (r) => { r.p._nesView?.reset(); r.ls.setPaused(false); r.ls.setPaused(true); r.ls.clearQueue(); },
+        'the last mana': (r) => r.gs.deductMana(r.gs.currentMana),
+    };
+    const ROWS = ['js', 'nes'].flatMap((view) => ['bot', 'playback'].flatMap((mode) => Object.keys(ENDS).map((end) => [view, mode, end])));
+    it.each(ROWS)('%s, %s, ended by %s: ▶ and Stop are the bar\'s own at once, though nothing is drawn', async (view, mode, end) => {
+        const r = await begin(plain, { view });
+        vi.spyOn(r.ls, '_lookupBoundRecording').mockReturnValue({ actions: Array.from({ length: 7 }, () => move('E')), departureExitId: 'A -> B' });
+        r.queue(EXIT, mode);
+        await r.until(() => r.log.some((l) => l.startsWith('PAY')));
+        r.ls.setPaused(true);
+        await r.run(1000);
+        expect([r.p._heldByLoops(), r.button('play').disabled, r.button('stop').disabled]).toEqual([true, true, true]);
+        r.p.render = () => {};
+        ENDS[end](r);
+        const held = r.p._heldByLoops(), { running, waiting } = r.p._visualizer.getState(), on = !!running || !!waiting;
+        if (end !== 'the last mana') expect(held).toBe(false);
+        expect([r.button('play').disabled, r.button('stop').disabled, r.button('step').disabled]).toEqual([held || on, held || !on, held]);
+    });
 });
 
 const VIEWS = ['js', 'nes'];
