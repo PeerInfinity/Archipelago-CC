@@ -4337,7 +4337,7 @@
             "id": "seedling-js-runtime-start-in-front",
             "enabled": true,
             "category": "Seedling JS runtime",
-            "_comment": "seedling-start-place (the maintainer 2026-12-26). seedling_playthrough on js, no request for the region partition answered: a new game, and the same world loaded again from another room, both start in front of the house. Batch seedling-js."
+            "_comment": "seedling-start-place (the maintainer 2026-12-26). seedling_atlas on js, no request for the region partition answered: a new game, and the same world loaded again from another room, both start in front of the house. Batch seedling-js."
         },
         {
             "id": "seedling-js-runtime-app-move-lands-on-door",
