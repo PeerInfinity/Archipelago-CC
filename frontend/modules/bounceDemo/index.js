@@ -242,8 +242,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     // When procgen dispatches bounce:loadRegion (e.g. on a transition
     // from a maze or flash region into a bounce one), bring the bounce
     // panel forward in its Golden Layout stack. Skipped when
-    // loops.isFocusLocked() says so ("Auto-open games" off, or an
-    // instant block); the bridge still picks up the loadRegion via its own
+    // loops.isFocusLocked() says so; the bridge still picks up the loadRegion via its own
     // iframe-protocol subscription, only the tab-switch is suppressed.
     eventBus.subscribe(BOUNCE_LOAD_REGION_EVENT, () => {
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');

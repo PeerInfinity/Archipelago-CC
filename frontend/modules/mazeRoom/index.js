@@ -60,8 +60,7 @@ function handleLoadRegion(payload) {
     // `ensure: false` (S1): a region load never reopens a tab the user
     // closed — this is a background raise, not a request for the panel.
     //
-    // Skip activation when loops.isFocusLocked() says so: "Auto-open games"
-    // is off, or an instant block runs.
+    // Skip activation when loops.isFocusLocked() says so.
     // The substrate still picks up the loadRegion payload for rendering;
     // only the tab-switch is suppressed.
     const focusLocked = centralRegistry.getPublicFunction?.('loops', 'isFocusLocked')?.();

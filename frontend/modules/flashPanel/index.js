@@ -481,8 +481,7 @@ export function getActivePanelInstance() {
  * placed Seedling room left the Maze Room tab in front, showing *"Currently
  * playing Seedling (region atlas)"*, and the person had to find the tab.
  *
- * Skipped when loops' `isFocusLocked` says so ("Auto-open games" off, or an
- * instant block); the glue still takes the region, only the tab switch is
+ * Skipped when loops' `isFocusLocked` says so; the glue still takes the region, only the tab switch is
  * suppressed.
  */
 export function activateOnLoadRegion(bus, isFocusLocked, focusGame) {

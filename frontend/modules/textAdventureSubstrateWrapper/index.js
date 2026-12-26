@@ -275,8 +275,7 @@ export async function initialize(_moduleId, _priorityIndex, initializationApi) {
     // one), bring the wrapper's panel forward in its Golden Layout
     // stack. Mirrors textAdventureSubstrate's handleLoadRegion.
     eventBus.subscribe('textAdventure:loadRegion', () => {
-        // Skip activation when loops.isFocusLocked() says so
-        // ("Auto-open games" off, or an instant block). The
+        // Skip activation when loops.isFocusLocked() says so. The
         // bridge still picks up the loadRegion via its own iframe-
         // protocol subscription; only the tab-switch is suppressed.
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');
