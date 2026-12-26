@@ -1092,6 +1092,18 @@
             "_comment": "bot-whole-walk: the committed Seedling playthrough maze, Loop mode off: one walk to a location in another part of the level, Level 67's chest on Play at 20 steps a second, Level 80's by a click with Instant. Loads its own rules, sets its own settings. JS view."
         },
         {
+            "id": "bot-route-limit-press",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-route-limit: the committed Seedling playthrough maze, Loop mode off, the items found before Level 40 held and no obstacle opened: a click sends the bot to a location behind an obstacle of the level. Red (the poll runs out) where the planning has no limit. Loads its own rules, sets its own settings. JS view."
+        },
+        {
+            "id": "bot-hole-exit-maze",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-route-limit: the same maze: from the middle of Level 84's hole the bot goes down by an exit beside the one its route names. Loads its own rules, sets its own settings. JS view."
+        },
+        {
             "id": "bot-breaks-obstacle-maze",
             "enabled": true,
             "category": "Playback Bot",

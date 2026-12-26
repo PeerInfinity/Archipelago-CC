@@ -394,6 +394,7 @@ describe('MazeRoomUI — walkTo command resolution', () => {
         // resolution side is under test here.
         const calls = [];
         panel._visualizer.walkToTile = (arg) => calls.push(arg);
+        panel._visualizer.exitInReach = ({ x, y }) => ({ x, y }); // this world has no tiles to search
         return { panel, calls };
     }
 
@@ -406,14 +407,14 @@ describe('MazeRoomUI — walkTo command resolution', () => {
     it('resolves a kind: exit target by exit_id (Map key)', () => {
         const { panel, calls } = panelWithLoadedWorld();
         panel._handleWalkToCommand({ kind: 'exit', name: 'east_id' });
-        expect(calls).toEqual([{ x: 7, y: 3, name: 'east_id', by: 'bot' }]);
+        expect(calls).toEqual([{ x: 7, y: 3, name: 'east_id', by: 'bot', again: expect.any(Function) }]);
     });
 
     it('resolves a kind: exit target by exitName fallback', () => {
         const { panel, calls } = panelWithLoadedWorld();
         // Caller passed the AP-side exit name rather than the exit_id.
         panel._handleWalkToCommand({ kind: 'exit', name: 'east_to_b' });
-        expect(calls).toEqual([{ x: 7, y: 3, name: 'east_to_b', by: 'bot' }]);
+        expect(calls).toEqual([{ x: 7, y: 3, name: 'east_to_b', by: 'bot', again: expect.any(Function) }]);
     });
 
     it('drops unknown location names without throwing', () => {
