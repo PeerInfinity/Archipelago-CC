@@ -109,20 +109,31 @@ describe.each(['js', 'nes'])('in the %s view', (view) => {
         const why = 'rope@32,16 did not open';
         expect([R.failed, !!R.p._loopsDrivenAction, R.ls.isProcessing]).toEqual([[why, why], false, false]);
     }, 60000);
-    it.each([['the Bot', false], ['a Loops block', true]])('the key for the way to a line comes late: %s waits for it, and goes', async (_who, inLoops) => {
-        const from = 'level_15__r1c5', to = 'level_15__r1c9', key = 'Progressive Sword';
-        const R = await rigAt(view, { region: from, item: { name: null } }, { held: {} });
-        R.p._visualizer._openChecks.add('the check with the key'); // sent, and not answered yet
-        if (inLoops) R.queue([[from, to]], 'bot');
-        else { const c = R.p.getPlaybackController(); expect(c.walkTo({ kind: 'exit', name: `${from} -> ${to}` })).not.toBe(false); c.play(); }
-        await R.run(3000);
-        expect([R.log.filter((l) => l.startsWith('MOVE')), R.failed]).toEqual([[], []]);
-        R.snap.inventory[key] = 1;
-        R.p.constructor.moduleApis.eventBus.publish('stateManager:snapshotUpdated', { snapshot: structuredClone(R.snap) });
-        await R.run(500);
-        R.p._visualizer.settleCheck('the check with the key');
-        await R.run(15000);
-        expect([R.log.filter((l) => l.startsWith('MOVE')), R.failed, !!R.p._loopsDrivenAction]).toEqual([[`MOVE ${from}>${to}`], [], false]);
+    // The late walk is the one made with the key held from the start. level_3 and level_5: the part is entered on an exit
+    // cell, so the player goes on through it, and its first free cell is out of reach or there is none.
+    it.each([['level_15__r1c5', 'level_15__r1c9', 'Progressive Sword'], ['level_3__r0c4', 'level_3__r8c6', 'Progressive Sword'], ['level_5__r1c5', 'level_5__r1c1', 'Progressive Swim']]
+        .flatMap((way) => [[...way, 'the Bot', false], [...way, 'a Loops block', true]]))('%s -> %s, and its key %s comes late: %s waits for it, and goes', async (from, to, key, _who, inLoops) => {
+        const go = async (late) => {
+            const R = await rigAt(view, { region: from, item: { name: null } }, { held: late ? {} : { [key]: 1 } });
+            if (late) R.p._visualizer._openChecks.add('the check with the key'); // sent, and not answered yet
+            if (inLoops) R.queue([[from, to]], 'bot');
+            else { const c = R.p.getPlaybackController(); expect(c.walkTo({ kind: 'exit', name: `${from} -> ${to}` })).not.toBe(false); c.play(); }
+            await R.run(3000);
+            if (late) {
+                expect([R.log.filter((l) => l.startsWith('MOVE')), R.failed]).toEqual([[], []]);
+                R.snap.inventory[key] = 1;
+                R.p.constructor.moduleApis.eventBus.publish('stateManager:snapshotUpdated', { snapshot: structuredClone(R.snap) });
+                await R.run(500);
+                R.p._visualizer.settleCheck('the check with the key');
+            }
+            await R.run(15000);
+            const end = [R.log.filter((l) => l.startsWith('MOVE')), R.failed, R.p.currentRegionId, !!R.p._loopsDrivenAction];
+            R.close();
+            return end;
+        };
+        const inTime = await go(false);
+        expect([inTime[0][0], inTime[1], inTime[3]]).toEqual([`MOVE ${from}>${to}`, [], false]);
+        expect(await go(true)).toEqual(inTime);
     }, 60000);
     it('it stands on an exit cell with a rock before it: it strikes from there, and leaves by the asked exit only', async () => {
         const from = 'level_3__r8c6', to = 'level_3__r0c4', R = await rigAt(view, { region: from, item: { name: null } });

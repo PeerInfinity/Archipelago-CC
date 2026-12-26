@@ -14,8 +14,6 @@ import {
     sharedWorldCrossing,
     sharedWorldOwnerAt,
     INPUT_WAIT,
-    getExitAt,
-    isFloor,
     posKey,
 } from './mazeRoomEngine.js';
 import {
@@ -1583,7 +1581,7 @@ export class MazeRoomUI {
         // on completion. Queue stays read-only while loops drives.
         this._populateLoopsDrivenQueue(action, startPos, target);
         this._goalsFrom = 'queue';
-        visualizer.walkToTile({ x: target.x, y: target.y, name: target.name ?? null });
+        visualizer.walkToTile({ x: target.x, y: target.y, name: target.name ?? null, again: target.again });
         // walkToTile only plans the path; the caller is responsible
         // for starting the clock so _tick actually fires. Without
         // this, queue-driven walks just sit there with a plan and the
@@ -3323,7 +3321,7 @@ export class MazeRoomUI {
         this._botWalkTarget = { ...target };
         this._botLeg = { target: { ...target }, world, region: this.currentRegionId };
         this._goalsFrom = 'bot';
-        this._visualizer.walkToTile({ x: tile.x, y: tile.y, name: target.name ?? null, by: 'bot' });
+        this._visualizer.walkToTile({ x: tile.x, y: tile.y, name: target.name ?? null, by: 'bot', again: tile.again });
         return true;
     }
 
@@ -3487,14 +3485,10 @@ export class MazeRoomUI {
         const next = this._nearestTileNotIn({ has: elsewhere });
         if (!next.alreadyComplete) return next;
         // No way now, but a check has no answer yet, and its item may be the key: the walker waits for it, as before a door
-        // (`_takePlan`), if it is given a cell of that part.
-        if (!this._visualizer?.hasOpenCheck?.()) return null;
-        for (let y = 0; y < this.world.height; y++) {
-            for (let x = 0; x < this.world.width; x++) {
-                if (!elsewhere(posKey(x, y)) && isFloor(this.world, x, y) && !getExitAt(this.world, x, y)) return { x, y, name: null };
-            }
-        }
-        return null;
+        // (`_takePlan`). Until then it is given the part's entrance; with the answer it asks again for the nearest cell.
+        const at = this._visualizer?.hasOpenCheck?.() ? this.world.sharedWorld?.entrances?.[region] : null;
+        const again = () => { const cell = this._nearestTileNotIn({ has: elsewhere }); return cell.alreadyComplete ? null : cell; };
+        return at ? { x: at.x, y: at.y, name: null, again } : null;
     }
 
     _resolveWalkToTile(target, world) {

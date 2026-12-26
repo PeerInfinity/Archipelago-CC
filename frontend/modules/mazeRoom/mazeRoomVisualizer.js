@@ -614,7 +614,7 @@ export class MazeRoomVisualizer {
      * on an exit: that walk steps off and on again (`planOffAndOn`). Sets
      * _stuck when the tile is unreachable under the current inventory.
      */
-    walkToTile({ x, y, name = null, by = null } = {}) {
+    walkToTile({ x, y, name = null, by = null, again = null } = {}) {
         this._externallyControlled = true;
         this._startedBy = by;
         if (!this._world || !this._state) return;
@@ -658,7 +658,7 @@ export class MazeRoomVisualizer {
                     checked: this._checkedLocations,
                     region: this._regionId,
                 });
-                this._takePlan({ x, y, name, by }, offAndOn, CANT_STEP_OFF);
+                this._takePlan({ x, y, name, by, again }, offAndOn, CANT_STEP_OFF);
                 return;
             }
             this._target = null;
@@ -667,12 +667,15 @@ export class MazeRoomVisualizer {
             this._notifyChange();
             return;
         }
-        this._takePlan({ x, y, name, by }, this._planTilePath({ x, y, kind: 'walkTo', name }),
+        this._takePlan({ x, y, name, by, again }, this._planTilePath({ x, y, kind: 'walkTo', name }),
             `walkToTile: no path from (${this._state.player_pos.x},${this._state.player_pos.y}) to (${x},${y}) under current inventory.`);
     }
 
-    /** Walk by `plan`; with none, wait for Archipelago's open answers, or be stuck, and say `why`. */
-    _takePlan({ x, y, name, by }, plan, why) {
+    /**
+     * Walk by `plan`; with none, wait for Archipelago's open answers, or be stuck, and say `why`. `again()`: the cell to go
+     * to once an answer is there, for a goal that is more than one cell (null: the same cell as before).
+     */
+    _takePlan({ x, y, name, by, again }, plan, why) {
         const target = { x, y, kind: 'walkTo', name };
         if (plan === null) {
             this._target = target;
@@ -680,7 +683,7 @@ export class MazeRoomVisualizer {
             this._planIdx = 0;
             if (this.hasOpenCheck()) {
                 const forget = () => { this._target = null; };
-                this.waitForAp({ resume: () => this.walkToTile({ x, y, name, by }), ended: forget });
+                this.waitForAp({ resume: () => this.walkToTile({ x, y, name, by, again, ...again?.() }), ended: forget });
                 return;
             }
             this._stuck = true;
