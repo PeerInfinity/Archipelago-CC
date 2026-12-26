@@ -5883,6 +5883,126 @@ for (const [runtime, fn] of [['js', seedlingJsRuntimeToolsRestartTeleport], ['wa
     });
 }
 
+// ── ⛓ RESTART ARRIVAL (⚖ the maintainer 2026-12-26, ecc3208b) ────────────────────────────────────────────────────────
+// The original game, "Skip the menu" off, no bot walk under way, the walk engine loaded. The player stands in the start
+// LEVEL, having come in by another door and walked on by hand. Restart leaves them on the menu; Play takes GameStart, whose
+// teleport is still under way when the bot's goal comes. The walk must begin at the start spot, not at that door.
+const MENU_START = 'level_0__r7c6';
+const MENU_OTHER = 'level_2';
+
+export const seedlingWasmRuntimeRestartArrival = async (tc) => withRuntimeRestored(tc, async () => {
+    const menu = (fn, ...args) => window.centralRegistry.getPublicFunction('menuPanel', fn)(...args);
+    const skipped = menu('isSkipMenuEnabled');
+    const { setSkipMenuEnabled } = await import('../../menuPanel/index.js');
+    let bot = null, source = null, timer = null;
+    const undo = [];
+    try {
+        await setSkipMenuEnabled(true);
+        const up = await atlasPresetOn(tc, 'wasm', DEEP_PRESET_PATH, MENU_START);
+        if (!up) return;
+        const born = await toolsSettledIn(tc, `the new game stands in ${MENU_START}`, MENU_START, 0, 60000);
+        tc.reportCondition(`the new game stands in ${MENU_START}`, !!born);
+        if (!born) return;
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+        bot = (await tc.pollForValue(() => getBotPanel(), 'the Playback Bot', 5000, 100))?.getBot?.() ?? null;
+        tc.reportCondition('the Playback Bot is there', !!bot);
+        if (!bot) return;
+        source = bot.getTargetSource();
+        bot.setTargetSource('sphere');
+        const listed = await tc.pollForCondition(() => (getSphereStateSingleton().getSphereData()?.length ?? 0) > 0, 'the sphere log', 10000, 100);
+        tc.reportCondition('the sphere log is there', !!listed);
+        bot.reset();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+
+        // a first walk, stopped in the next room: the walk engine is loaded then, and answers the later Play at once
+        await bot.play();
+        const warm = await tc.pollForCondition(() => readCurrentRegion() !== MENU_START, 'a first walk', 90000, 50);
+        bot.stop();
+        tc.reportCondition('a first walk, stopped', !!warm);
+        await new Promise((r) => setTimeout(r, 1500)); // a crossing under way at the stop lands
+        if (readCurrentRegion() !== MENU_OTHER) toolsMove(readCurrentRegion(), MENU_OTHER, null);
+        await toolsSettledIn(tc, `in ${MENU_OTHER}`, MENU_OTHER, 2);
+        toolsMove(MENU_OTHER, MENU_START, `${MENU_OTHER} -> ${MENU_START}`);
+        const door = await toolsSettledIn(tc, `back in ${MENU_START} by its door`, MENU_START, 0);
+        tc.reportCondition('premise: back in the start level at another spot', !!door && (door.x !== born.x || door.y !== born.y));
+        const key = { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 };
+        up.panel._sendTouchKey('keydown', key);
+        await new Promise((r) => setTimeout(r, 400));
+        up.panel._sendTouchKey('keyup', key);
+        const stood = await toolsSettledIn(tc, 'walked on by hand', MENU_START, 0);
+        await setSkipMenuEnabled(false);
+        menu('restart');
+        tc.assertEqual('"Skip the menu" is off: Restart leaves the player on the menu', 'Menu', readCurrentRegion());
+
+        // THE ORDER: each teleport asked of the game and each goal handed to the walk, as they come
+        const order = [];
+        const t0 = performance.now();
+        const spy = (o, fn, say) => {
+            const was = Object.getOwnPropertyDescriptor(o, fn);
+            const run = o[fn];
+            o[fn] = function spied(...a) { order.push(`${Math.round(performance.now() - t0)} ms ${say(...a)}`); return run.apply(this, a); };
+            undo.push(() => { if (was) Object.defineProperty(o, fn, was); else delete o[fn]; });
+        };
+        const controller = substrateRegistry.get('flash_seedling')?.getPlaybackController?.();
+        spy(getSeedlingRegionGlue().adapter, 'teleport', (p) => `teleport ${p.level}:${p.x},${p.y}`);
+        // …and whether that teleport was still queued, or pushed and not landed, when the first goal came
+        let underWay = null;
+        spy(controller, 'walkTo', (g) => {
+            const sw = getSeedlingRegionGlue().swapState();
+            if (underWay === null) {
+                let live = null;
+                try { live = JSON.parse(getSeedlingRegionGlue().adapter._getFlash().botSeam()).beginEntry ?? null; } catch { live = null; }
+                underWay = sw.toLevel === 0 && (sw.queued > 0 || JSON.stringify(sw.pushedOn) === JSON.stringify(live));
+            }
+            return `goal ${g?.name} (queued ${sw.queued}, pushes ${sw.pushes}, to level ${sw.toLevel})`;
+        });
+        const stats = () => controller?._wasmEngine?.stats ?? null;
+        const before = structuredClone({ forced: stats()?.forced ?? null, awaited: stats()?.awaitedTeleports ?? null });
+        // where the player stands in the start level from GameStart on, each new spot once
+        const spots = [], through = [];
+        timer = setInterval(() => {
+            const f = toolsFacts();
+            if (through.at(-1) !== f.region) { through.push(f.region); order.push(`${Math.round(performance.now() - t0)} ms in ${f.region}`); }
+            const at = `${f.x},${f.y}`;
+            if (f.region === MENU_START && f.level === 0 && spots.at(-1)?.at !== at) spots.push({ at, x: f.x, y: f.y, ms: Math.round(performance.now() - t0) });
+        }, 10);
+        await bot.play();
+        const out = await tc.pollForCondition(() => through.some((r) => r !== 'Menu' && r !== MENU_START) || bot.getStatus().startsWith('error'),
+            'the bot walks out of the start level', 90000, 50);
+        clearInterval(timer);
+        const first = spots.findIndex((p) => Math.abs(p.x - born.x) + Math.abs(p.y - born.y) <= 6);
+        const jump = first < 0 ? -1 : spots.findIndex((p, i) => i > first && Math.hypot(p.x - spots[i - 1].x, p.y - spots[i - 1].y) > 24);
+        const s = stats();
+        tc.log(`ORDER ${order.join(' | ')}`);
+        tc.log(`ORDER start ${born.x},${born.y}; before the Restart ${stood?.level}:${stood?.x},${stood?.y}; through ${through.join(' > ')}; `
+            + `spots ${spots.slice(0, 6).map((p) => `${p.at}@${p.ms}`).join(' ')}; status "${bot.getStatus()}"; `
+            + `engine ${JSON.stringify(s && { before, forced: s.forced, forcedBy: s.forcedBy, awaited: s.awaitedTeleports, refused: s.adoptRefused, adopted: s.adopted, held: s.held, blocked: s.holdBlocked, fallbacks: s.fallbacks })}`);
+        const isTeleport = (o) => / teleport 0:/.test(o);
+        tc.reportCondition('the teleport to the start was under way when the bot\'s first goal came (the fix rests on that order)', underWay === true);
+        tc.reportCondition('the bot took GameStart once', through.filter((r) => r === MENU_START).length === 1);
+        tc.reportCondition('the player was put at the start spot', first >= 0);
+        tc.reportCondition(`and nowhere else after that: the walk began there${jump >= 0 ? ` (jumped to ${spots[jump].at})` : ''}`, first >= 0 && jump < 0);
+        tc.assertEqual('one teleport took them there: the bot asked for no second one', 1, order.filter(isTeleport).length);
+        tc.reportCondition('the walk left the start level', !!out && !bot.getStatus().startsWith('error'));
+    } finally {
+        clearInterval(timer);
+        for (const u of undo) u();
+        bot?.stop();
+        if (source) bot.setTargetSource(source);
+        await setSkipMenuEnabled(skipped);
+    }
+});
+
+registerTest({
+    id: 'seedling-wasm-runtime-restart-arrival',
+    name: 'Seedling wasm runtime: after a Restart with no bot walk under way, Play walks from the start spot',
+    description: 'On seedling_playthrough on the original game (WebGPU), "Skip the menu" off: the player comes into the start level by another '
+        + 'door and walks on by hand; the Menu\'s Restart leaves them on the menu, and Play takes the exit from there. The walk begins at the start spot.',
+    testFunction: seedlingWasmRuntimeRestartArrival,
+    category: 'Seedling wasm runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── ⛓ CA-S4 / PANEL-CLICKS-2: A CLICK TELEPORTS ONLY THROUGH THE CLICKED PANEL'S OWN OPTION (js) ─────────────────────
 //
 // ⚖ user, session 84c8ab35, 2026-11-20T16:29:00Z, "Per-map option (Recommended)"; ⚖ the maintainer 2026-12-20 (6cbdbfed):
