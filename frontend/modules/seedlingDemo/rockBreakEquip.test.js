@@ -9,11 +9,10 @@
  *   m4 `execBreak`'s refusal does not restore                                                   -> "a refusal after the equip" reds
  *   m5 `rockBladeToTake` ungated (the switch test dropped)                                      -> the OFF rows red
  *   m6 the step-off hands no `equip`                                                            -> "L3's pocket" reds
- *   m7 the route reader keeps `weapon !== 'sword'` alone                                        -> "L15" reds
+ *   m7 the block-route search asks                                                             -> "L15" and "L40's rocks" red
  *   m8 the bait asks no blade                                                                   -> "L41" reds
  *   m9 no idle tick for a slot that has not arrived                                             -> "a slot a tick late" reds
  *   m10 `rockHypothesis` asks                                                                   -> "L40's rocks" reds
- *   m11 the route's `press` search asks                                                         -> "L40's rocks" reds
  */
 import { describe, expect, it } from 'vitest';
 
@@ -141,18 +140,13 @@ describe('ROCK-EQUIP — the other readers', () => {
         expect(on.run.level).toBe(11);
         expect(on.held).toBe(INVENTORY_ITEM_IDS.wand);
     });
-    it('L15 (the block route): two rocks broken between the shoves, the Wand held between them; the Ghost Sword keeps them walls', async () => {
+    it('L15 (the block route): its rocks stay walls with the Wand in hand, ON as OFF, and nothing is asked', async () => {
         const w = { boot: { level: 15, x: 48, y: 64 }, goals: [exit(144, 16)] };
-        expect((await solve(false, ['hasSword', 'hasWand'], 'wand', w)).refusal).not.toBeNull();
-        const on = await solve(true, ['hasSword', 'hasWand'], 'wand', w);
-        expect(on.run.level).toBe(16);
-        const shove = on.out.records.find((r) => r.strategy === 'shove');
-        expect(shove.steps.map((s) => s.verb)).toEqual(['shove', 'break', 'shove', 'break', 'shove']);
-        expect(on.out.equips.map((e) => on.run.progress('inventorySlots')[e.slot]))
-            .toEqual(['sword', 'wand', 'sword', 'wand'].map((i) => INVENTORY_ITEM_IDS[i]));
-        const ghost = await solve(true, ['hasSword', 'hasGhostSword', 'hasWand'], 'wand', w);
-        expect(ghost.refusal).not.toBeNull();
-        expect(ghost.counts.equipped.break).toBe(0);
+        expect((await solve(true, ['hasSword', 'hasWand'], null, w)).run.level).toBe(16);
+        const [off, on] = [await solve(false, ['hasSword', 'hasWand'], 'wand', w), await solve(true, ['hasSword', 'hasWand'], 'wand', w)];
+        expect(off.refusal).not.toBeNull();
+        expect(on.refusal?.message).toBe(off.refusal.message);
+        expect(on.counts.reads).toBe(0);
     });
     it('L41 (the bait\'s shield swing): OFF the shield stands; ON it falls, and the Wand is held again', async () => {
         const w = { boot: { level: 41, x: 16, y: 160 }, goals: [{ kind: 'collect-placement', placement: { x: 240, y: 144 } }] };

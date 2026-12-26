@@ -11072,11 +11072,7 @@ export function deriveBlockRoute(run, row, goal, contacts, blocked = [],
             if (state.rocks.has(rock.rockId)) continue;
             if (refusedMoves.has(`${key}|break:${rock.rockId}`)) continue;
             const weapon = run.progress('primaryWeapon');
-            // ⛓ ROCK-EQUIP (OFF: null): the plain Sword only, the one blade this search takes, and only for a route that
-            // gets a block out of the way. `press` (a block onto a button) does not ask: measured on L40's recorded
-            // requests with the Wand or the Spear in hand, asking there took 82 work units instead of 16 on requests
-            // that stay refused either way.
-            if (weapon !== 'sword' && (goal.kind !== 'clear-path' || rockBladeToTake(run, 'route') !== 'sword')) {
+            if (weapon !== 'sword') {
                 if (atStart) {
                     rejected.push(phrase.rock(rock.rockId, weapon === null
                         ? 'the run\'s `primary` slot holds NOTHING, so a swing is a SILENT '
@@ -12367,8 +12363,8 @@ function rockHypothesis(run, wall) {
 
 /**
  * ⛓ hammer-phase ROCK-EQUIP (`ROCK_BREAK_EQUIP`, OFF): the blade this run would select for a rock, or null when it has
- * one selected or none to take (`rockBreakEquip.js`). The break verb, the bait's shield swing and the block route's
- * clear-path search ask it; `rockHypothesis` and the route's `press` search do not (`rockBreakEquip.js` says why).
+ * one selected or none to take (`rockBreakEquip.js`). The break verb and the bait's shield swing ask it;
+ * `rockHypothesis` and the block-route search do not (`rockBreakEquip.js` says why).
  * `reader` only names the counter.
  */
 function rockBladeToTake(run, reader) {

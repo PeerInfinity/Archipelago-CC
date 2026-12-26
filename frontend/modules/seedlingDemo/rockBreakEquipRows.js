@@ -27,8 +27,6 @@ export const L0_ROCK = rockGoal(0, 4, 80, 112);
  *   rockequip-l0-wand    the rock's flag with the Wand in hand
  *   rockequip-l0-spear   the same rock with the Spear in hand, and on through its cell to L1
  *   rockequip-l0-ghost   the Wand in hand and the Ghost Sword owned: the Ghost Sword is the blade taken
- *   rockequip-l15-route  L15's five-order block route with the Wand in hand: two rocks broken between three shoves, the
- *                        Wand back in hand each time, and the crossing to L16
  */
 export const ROCKEQUIP_WITNESSES = Object.freeze([
     { name: 'rockequip-l0-wand', boot: L0_BOOT, items: ['hasSword', 'hasWand'], select: 'wand', goals: [L0_ROCK],
@@ -37,8 +35,6 @@ export const ROCKEQUIP_WITNESSES = Object.freeze([
         rocks: [{ id: 'breakablerock@80,112', tag: 4 }], breaks: 1, to: 1 },
     { name: 'rockequip-l0-ghost', boot: L0_BOOT, items: ['hasSword', 'hasGhostSword', 'hasWand'], select: 'wand',
         goals: [L0_ROCK], rocks: [{ id: 'breakablerock@80,112', tag: 4 }], breaks: 1, to: 0 },
-    { name: 'rockequip-l15-route', boot: at(15, 48, 64), items: ['hasSword', 'hasWand'], select: 'wand',
-        goals: [exit(144, 16)], rocks: [], breaks: 2, to: 16 },
 ].map((w) => Object.freeze({ persistence: [], ...w })));
 
 /** A row's staging, its `select` item's slot (none: slot 0) selected at t0. */
