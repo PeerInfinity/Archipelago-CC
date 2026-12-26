@@ -96,9 +96,9 @@ beforeEach(() => {
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
 
 describe('pre-commit', () => {
-  it('all three hooks are executable, and only pre-commit refuses', () => {
+  it('all three hooks are executable, and a merge is the one that only warns', () => {
     for (const h of Object.keys(MODES)) expect(statSync(join(HERE, h)).mode & 0o111, h).not.toBe(0);
-    expect(MODES).toEqual({ 'pre-commit': 'refuse', 'pre-merge-commit': 'warn', 'pre-push': 'warn' });
+    expect(MODES).toEqual({ 'pre-commit': 'refuse', 'pre-merge-commit': 'warn', 'pre-push': 'refuse' });
   });
 
   it('refuses an added hit by file:line, without its text', () => {
@@ -254,7 +254,7 @@ describe('(c) and (d) no guard, a broken guard, the override', () => {
   });
 });
 
-describe('pre-merge-commit and pre-push warn', () => {
+describe('pre-merge-commit warns and pre-push refuses', () => {
   /** A bare origin holding main, and a clone's view of it. */
   function origin() {
     const bare = join(ROOT, `origin${n}.git`);
@@ -290,7 +290,7 @@ describe('pre-merge-commit and pre-push warn', () => {
     expect(git(['push', '-q', 'other', 'main:again'])).toEqual({ exit: 0, out: '' });
   });
 
-  it('a push warns for the lines it adds, not for main\'s; the one-word flip refuses it', () => {
+  it('a push is refused for the lines it adds, not for main\'s; the override and a deletion pass', () => {
     plant('old.txt', HIT);
     origin();
     ok(['switch', '-qc', 'slice']);
@@ -303,11 +303,66 @@ describe('pre-merge-commit and pre-push warn', () => {
     ok(['merge', '-q', '-m', 'm', 'main']);
     expect(git(['push', '-q', 'origin', 'slice'])).toEqual({ exit: 0, out: '' });
     plant('slice.txt', HIT);
-    expect(git(['push', '-q', 'origin', 'slice'], { env: { [GUARD_ENV]: 'refuse' } }).exit).not.toBe(0);
     const r = git(['push', '-q', 'origin', 'slice']);
-    expect(r.exit).toBe(0);
-    expect(r.out).toContain('(pre-push): WARNING, not refused');
+    expect(r.exit).not.toBe(0);
+    expect(r.out).toContain('⛔ personal-info guard (pre-push): PUSH REFUSED');
     expect(r.out).toContain('     slice.txt:1\n   fix');
+    expect(r.out).toContain(`${GUARD_ENV}=warn git push`);
+    expect(r.out).not.toContain('MARKERWORD');
+    const over = git(['push', '-q', 'origin', 'slice'], { env: { [GUARD_ENV]: 'warn' } });
+    expect(over.exit).toBe(0);
+    expect(over.out).toContain('(pre-push): WARNING, not refused');
     expect(git(['push', '-q', 'origin', '--delete', 'slice']).out).not.toContain('personal-info guard');
+  });
+
+  /** The refusal's numbered steps, run as pasted, from a directory outside the repository. */
+  function follow(out) {
+    const steps = [...out.matchAll(/^ {5}\d\. (.*)$/gm)].map((m) => m[1]);
+    for (const step of steps) {
+      const ran = spawnSync('bash', ['-c', step], { cwd: ROOT, encoding: 'utf8', env: ENV });
+      expect(ran.status, `${step}\n${ran.stderr}`).toBe(0);
+    }
+    return steps;
+  }
+  const onOrigin = (ref, file) => ok(['--git-dir', join(ROOT, `origin${n}.git`), 'show', `${ref}:${file}`]);
+
+  it.each([
+    ['a local branch', () => {}, 'branch slice', 3],
+    ['a branch another work tree has checked out', () => ok(['worktree', 'add', '-q', join(ROOT, `side ${n}`), 'slice']), 'branch slice', 2],
+    ['a commit no branch names', () => ok(['branch', '-qD', 'slice']), 'branch x', 3],
+    ['a commit no branch names, and the name is taken', () => ok(['branch', '-qM', 'slice', 'x'])
+      + ok(['branch', '-qf', 'x', 'main']), 'branch x', 3],
+  ])('a pushed commit that is not checked out, %s: the printed steps clean and push it', (_, arrange, named, count) => {
+    origin();
+    ok(['switch', '-qc', 'slice']);
+    plant('slice.txt', HIT);
+    const sha = ok(['rev-parse', 'HEAD']).trim();
+    ok(['switch', '-q', 'main']);
+    arrange();
+    const r = git(['push', '-q', 'origin', `${sha}:refs/heads/x`]);
+    expect(r.exit).not.toBe(0);
+    expect(r.out).toContain(`the pushed commit is not checked out here. Clean it on ${named}:`);
+    expect(follow(r.out)).toHaveLength(count);
+    expect(onOrigin('x', 'slice.txt')).toContain('cleaned');
+  });
+
+  it('a train is not cleaned: the steps clean the member branch that brought the hit', () => {
+    origin();
+    for (const [name, text] of [['one', 'clean'], ['two', HIT], ['three', 'clean']]) {
+      ok(['switch', '-qc', name, 'main']);
+      plant(`${name}.txt`, text);
+    }
+    ok(['switch', '-q', '--detach', 'main']);
+    for (const m of ['one', 'two', 'three']) ok(['merge', '-q', '--no-ff', '--no-verify', '-m', `train: ${m}`, m]);
+    const train = ok(['rev-parse', 'HEAD']).trim();
+    for (const to of ['js-land/t', 'main']) {
+      const r = git(['push', '-q', 'origin', `HEAD:refs/heads/${to}`]);
+      expect(r.exit).not.toBe(0);
+      expect(r.out).toContain('a train: the hits are in its member branch two. Clean it there, then rebuild the train:');
+      if (to === 'main') follow(r.out);
+    }
+    expect(onOrigin('two', 'two.txt')).toContain('cleaned');
+    ok(['switch', '-q', '--detach', train]);
+    expect(git(['push', '-q', 'origin', 'HEAD:refs/heads/main']).exit).not.toBe(0);
   });
 });
