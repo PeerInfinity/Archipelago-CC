@@ -306,7 +306,7 @@ describe('pre-merge-commit warns and pre-push refuses', () => {
     const r = git(['push', '-q', 'origin', 'slice']);
     expect(r.exit).not.toBe(0);
     expect(r.out).toContain('⛔ personal-info guard (pre-push): PUSH REFUSED');
-    expect(r.out).toContain('     slice.txt:1\n   fix');
+    expect(r.out).toMatch(/lines this push adds \(against origin\/slice at [0-9a-f]{10}\):\n {5}slice\.txt:1\n {3}fix/);
     expect(r.out).toContain(`${GUARD_ENV}=warn git push`);
     expect(r.out).not.toContain('MARKERWORD');
     const over = git(['push', '-q', 'origin', 'slice'], { env: { [GUARD_ENV]: 'warn' } });
@@ -316,10 +316,10 @@ describe('pre-merge-commit warns and pre-push refuses', () => {
   });
 
   /** The refusal's numbered steps, run as pasted, from a directory outside the repository. */
-  function follow(out) {
+  function follow(out, cwd = ROOT) {
     const steps = [...out.matchAll(/^ {5}\d\. (.*)$/gm)].map((m) => m[1]);
     for (const step of steps) {
-      const ran = spawnSync('bash', ['-c', step], { cwd: ROOT, encoding: 'utf8', env: ENV });
+      const ran = spawnSync('bash', ['-c', step], { cwd, encoding: 'utf8', env: ENV });
       expect(ran.status, `${step}\n${ran.stderr}`).toBe(0);
     }
     return steps;
@@ -341,28 +341,81 @@ describe('pre-merge-commit warns and pre-push refuses', () => {
     arrange();
     const r = git(['push', '-q', 'origin', `${sha}:refs/heads/x`]);
     expect(r.exit).not.toBe(0);
+    expect(r.out).toMatch(/\(against origin\/main, forked at [0-9a-f]{10}\)/);
     expect(r.out).toContain(`the pushed commit is not checked out here. Clean it on ${named}:`);
     expect(follow(r.out)).toHaveLength(count);
     expect(onOrigin('x', 'slice.txt')).toContain('cleaned');
   });
 
-  it('a train is not cleaned: the steps clean the member branch that brought the hit', () => {
+  /** A train of `members` ([name, line]), pushed from a detached HEAD, and an owner's clone. */
+  function train(members) {
     origin();
-    for (const [name, text] of [['one', 'clean'], ['two', HIT], ['three', 'clean']]) {
+    for (const [name, text] of members) {
       ok(['switch', '-qc', name, 'main']);
       plant(`${name}.txt`, text);
+      ok(['push', '-q', '--no-verify', 'origin', name]);
     }
     ok(['switch', '-q', '--detach', 'main']);
-    for (const m of ['one', 'two', 'three']) ok(['merge', '-q', '--no-ff', '--no-verify', '-m', `train: ${m}`, m]);
-    const train = ok(['rev-parse', 'HEAD']).trim();
-    for (const to of ['js-land/t', 'main']) {
-      const r = git(['push', '-q', 'origin', `HEAD:refs/heads/${to}`]);
-      expect(r.exit).not.toBe(0);
-      expect(r.out).toContain('a train: the hits are in its member branch two. Clean it there, then rebuild the train:');
-      if (to === 'main') follow(r.out);
-    }
-    expect(onOrigin('two', 'two.txt')).toContain('cleaned');
-    ok(['switch', '-q', '--detach', train]);
-    expect(git(['push', '-q', 'origin', 'HEAD:refs/heads/main']).exit).not.toBe(0);
+    for (const [m] of members) ok(['merge', '-q', '--no-ff', '--no-verify', '-m', `train: ${m}`, m]);
+    const owner = join(ROOT, `owner${n}`);
+    ok(['clone', '-q', join(ROOT, `origin${n}.git`), owner]);
+    return owner;
+  }
+  const push = (to, env) => git(['push', '-q', 'origin', `HEAD:refs/heads/${to}`], { env });
+  const STOP = 'a train: STOP and send this text to the coordinator;';
+
+  it.each([['the owner has no local branch', false], ['the owner has the branch already', true]])(
+    'a train of two, one with a hit: it stops, and names that one; %s', (_, exists) => {
+      const owner = train([['one', 'clean'], ['two', HIT]]);
+      if (exists) ok(['switch', '-q', 'two'], { cwd: owner });
+      if (exists) ok(['switch', '-q', 'main'], { cwd: owner });
+      const head = ok(['rev-parse', 'HEAD']);
+      let r;
+      for (const to of ['js-land/t', 'main']) {
+        r = push(to);
+        expect(r.exit).not.toBe(0);
+        expect(r.out).toContain(`${STOP} the member's owner cleans two in their own tree, then the train is rebuilt\n`
+          + '     (for the owner of two, in their own tree)\n     1. ');
+        expect(r.out).not.toContain('owner of one');
+        expect(r.out).toContain('override: not for a train or main; send this to the coordinator');
+        expect(r.out).not.toContain(GUARD_ENV);
+        expect(r.out.slice(r.out.indexOf(STOP), r.out.indexOf('by hand'))).not.toContain(REPO);
+      }
+      expect(follow(r.out, owner)).toHaveLength(3);
+      expect(onOrigin('two', 'two.txt')).toContain('cleaned');
+      expect(ok(['rev-parse', 'HEAD'])).toBe(head);
+    });
+
+  it('main: the refusal does not offer the override, and the override still works and says so', () => {
+    origin();
+    plant('new.txt', HIT);
+    const r = push('main');
+    expect(r.exit).not.toBe(0);
+    expect(r.out).toContain('override: not for a train or main; send this to the coordinator');
+    expect(r.out).not.toContain(GUARD_ENV);
+    const over = push('main', { [GUARD_ENV]: 'warn' });
+    expect(over.exit).toBe(0);
+    expect(over.out).toContain(`${GUARD_ENV}=warn USED`);
+    expect(over.out).toContain('     new.txt:1\n');
+    expect(onOrigin('main', 'new.txt')).toContain('MARKERWORD');
+  });
+
+  it('a train of two, both with hits: both are named, each with its own file', () => {
+    const owner = train([['one', HIT], ['two', HIT]]);
+    const r = push('js-land/t');
+    expect(r.exit).not.toBe(0);
+    expect(r.out).toContain(`${STOP} the members' owners clean one and two in their own trees, then the train is rebuilt`);
+    expect(r.out).toMatch(/owner of one,[^]*--paths one\.txt --commit[^]*owner of two,[^]*--paths two\.txt --commit/);
+    expect(follow(r.out, owner)).toHaveLength(6);
+    for (const b of ['one', 'two']) expect(onOrigin(b, `${b}.txt`)).toContain('cleaned');
+  });
+
+  it('a train with a commit of its own still names the member; a hit of the train\'s own is listed apart', () => {
+    train([['one', HIT]]);
+    plant('own.txt', HIT);
+    const r = push('js-land/t');
+    expect(r.exit).not.toBe(0);
+    expect(r.out).toContain('(for the owner of one, in their own tree)');
+    expect(r.out).toContain('in no member, so made on the train itself:\n     own.txt:1\n');
   });
 });
