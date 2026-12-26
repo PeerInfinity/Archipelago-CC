@@ -517,6 +517,7 @@ export class PlaybackBotUI {
         this._dispatch('stop');
         this._stopPage();
         this._syncControlBar();
+        this._render(); // the refusal of a click goes from the screen too
     }
 
     async step() {
