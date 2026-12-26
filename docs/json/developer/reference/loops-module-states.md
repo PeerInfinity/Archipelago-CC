@@ -90,8 +90,9 @@ Anything that changes the state flags goes through one of these methods
 (step mode is irrelevant once the queue ends).
 
 **Going on where the queue stands** (⚖ the maintainer 2026-12-26): `startProcessing` (so Start, Resume through
-`setPaused(false)`, and Step from idle) goes on at the entry the queue stands at, the next one not done (an entry whose
-location is checked counts as done, as in `_completeCurrentAction`), when the player is in that entry's room. No new loop,
+`setPaused(false)`, and Step from idle) goes on at the entry the queue stands at, the next one not completed in this pass (an
+entry whose location was checked in an earlier loop is still walked to, as from the start), when the player is in that
+entry's room. No new loop,
 no mana filled up, the pass's spend tally kept. It begins at the first entry, as before, when nothing has run yet, when the
 queue stands at its first entry, when it has run to its end, when it is off the queue, or when the player is elsewhere.
 
