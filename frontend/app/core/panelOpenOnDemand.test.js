@@ -256,6 +256,19 @@ describe('ensurePanel', () => {
         expect(activeType()).toBe(typeOf('s1Alpha'));
     });
 
+    it('…nor is it one on a panel that is open behind another, or still being opened', async () => {
+        centralRegistry.registerPublicFunction('loops', 'isFocusLocked', () => true);
+        const behind = () => gl.stacks[0].setActiveComponentItem(gl.stacks[0].contentItems[0]);
+        gl.add(0, typeOf('s1Beta'));
+        behind();
+        await pm.ensurePanel(typeOf('s1Beta'));
+        expect(activeType()).toBe(typeOf('s1Beta'));
+        behind();
+        const quietly = pm.ensurePanel(typeOf('s1Alpha'), { focus: false });
+        await Promise.all([quietly, pm.ensurePanel(typeOf('s1Alpha'))]);
+        expect(activeType()).toBe(typeOf('s1Alpha'));
+    });
+
     it('a module switched off in Modules rejects with MODULE_DISABLED', async () => {
         mm.switchOff('s1Gamma');
         await expect(pm.ensurePanel(typeOf('s1Gamma'))).rejects.toMatchObject({

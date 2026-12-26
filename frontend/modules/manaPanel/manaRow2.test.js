@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakePage } from '../miniPanels/fakePage.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import settingsManager from '../../app/core/settingsManager.js';
+import { GameState } from '../gameState/state.js';
 import { setPanelOpener } from '../../app/core/panelOpener.js';
 import { AUTO_OPEN_SETTING, ManaRow2, ROW2_EVENTS } from './manaRow2.js';
 
@@ -51,6 +52,13 @@ describe('row 2 of the Mana line', () => {
         send(event);
         expect(words()).toEqual(['Resume', 'Step', 'Loops', 'No game (grey)', 'Auto-open: off']);
         expect([row.game.title, row.auto.title]).toEqual(['There is no game in this room', 'Entering a room leaves the panel you are looking at in front. Press to have games come to the front.']);
+    });
+    it('a new entry in the queue draws it again: Step is no longer grey', () => {
+        const gs = new GameState({ publish: (event) => (subs[event] ?? []).forEach((h) => h({})) });
+        queue = { ...queue, step: { text: 'Step', title: 's', disabled: false } };
+        gs.emitPathUpdated();
+        vi.runAllTimers();
+        expect(words()[1]).toBe('Step');
     });
     it('a game whose panel nobody registered is no game', () => {
         game = { componentType: 'unknownPanel' };

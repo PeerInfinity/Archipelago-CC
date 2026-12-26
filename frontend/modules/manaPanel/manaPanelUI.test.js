@@ -79,6 +79,11 @@ describe('ManaPanelUI', () => {
         expect(buttons.filter((e) => !row2().contains(e)).map((e) => e.className)).toEqual(['mana-line-arrow']);
         expect(all.some((e) => 'tabIndex' in e || 'tabindex' in e)).toBe(false);
     });
+    it('row 2 is open before the setting has answered: the strip does not grow under the player', () => {
+        const fresh = new ManaPanelUI(null, null, null, { bus: { subscribe: () => () => {} }, gameState: () => gs, poolName: () => pool });
+        expect(fresh.getMiniContentElement().querySelector('.mana-row2').hidden).toBe(false);
+        fresh.destroy();
+    });
     it('row 2 is there from the start; the setting hides and shows it, and the strip is measured with it', () => {
         const setTo = (secondRow, key = ROW2_SETTING) => send('settings:changed', { key, settings: { moduleSettings: { manaPanel: { secondRow } } } });
         const seen = () => [row2().hidden, part('arrow').title];
