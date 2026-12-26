@@ -54,9 +54,6 @@ with that entry if you are in its room: no new loop, the mana is not refilled, a
 When a block's turn comes and its game's panel is not open, Loops opens it. A panel you closed yourself stays closed; the line under the
 mana bar then says that the queue waits for it, and how to open it. The same line says when the Bot could not finish an entry.
 
-On the phone, if you close Journey to Ascension's tab, the Bot stops there and Loops does not say why. Open the tab again
-and press **Restart** (under Controls).
-
 | Control | What it does |
 |---|---|
 | **Start** / **Pause** / **Resume** | Run the queue, or pause it. |
