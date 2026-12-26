@@ -84,6 +84,13 @@ export class RomReplay {
         drive.press(inputOf(entry), ({ how }) => this._answered(f, how));
     }
 
+    /** The replay is held: a press under way ends first, in a console the player has paused too. True when none is. */
+    hold() {
+        if (this.asked) { this.asked = false; this.drive?.forget(); }
+        if (this.flight) this.rom.start();
+        return !this.flight;
+    }
+
     /** What the view asks while a press is under way; `undefined` and `false`: it goes on as for a key. */
     _walk() {
         const { p } = this;
@@ -115,13 +122,19 @@ export class RomReplay {
             gone: () => {
                 this.drive = this.flight = this.late = null;
                 this.asked = false;
+                p._tellReplayStill();
             },
         };
     }
 
     _answered(f, how) {
-        const { p } = this;
         this.flight = null;
+        this._takeAnswer(f, how);
+        this.p._tellReplayStill();
+    }
+
+    _takeAnswer(f, how) {
+        const { p } = this;
         if (this.over) { this.drop(); return; } // the step led out of the room, or began a new loop: that has ended the replay
         if (how !== 'taken' && how !== 'refused') {
             this.late = f;

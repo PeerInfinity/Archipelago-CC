@@ -899,6 +899,8 @@ describe('Start and Resume go on where the queue stands', () => {
         const resumes = steps && ls.isPaused; // Step on a paused queue plays the entry it paused at, as ever
         if (steps) { ls.step(); seen.steps += 1; story.push('step'); } else { ls.setPaused(false); story.push('start'); }
         // From the first entry with the player elsewhere: as before this rule, nothing is promised until it goes on again.
+        // Paused at the first entry, which was then taken out: Step plays the one now first, wherever the player is. Older than Step's repair.
+        if (resumes && stands === null && ls.getActionQueue()[ls.currentActionIndex]?.sourceRegion !== gs.getCurrentRegion()) asBefore = true;
         if (!resumes) asBefore = stands === null && gs.getCurrentRegion() !== 'Menu';
         if (stands !== null && ls.isProcessing && !asBefore) {
           seen.on += 1;

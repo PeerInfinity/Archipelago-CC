@@ -115,6 +115,8 @@ export class MazeRoomVisualizer {
         this._openChecks = new Set();
         // Null, or what waits for Archipelago's next word: `{resume?, ended?, instant?}` (`waitForAp`).
         this._waiting = null;
+        // Null, or `{onStill}`: the walk is held (`hold`), goal and plan kept.
+        this._held = null;
         this._freshState = freshState;
         this._eventBus = eventBus;
         this._onRegionCross = onRegionCross;
@@ -374,7 +376,34 @@ export class MazeRoomVisualizer {
     _halt() {
         this._clock.stop();
         this._startedBy = null;
+        this.unhold();
         this._romWalk.halt();
+    }
+
+    /**
+     * Loops is paused: the walk stands after the step under way, with its goal, its plan and what it waits for. `onStill` is
+     * called once it stands: at once in the JS view, after the ROM's answer in the NES view, whose pad it keeps.
+     */
+    hold(onStill) {
+        this._clock.stop();
+        this._held = { onStill };
+        this._romWalk.hold();
+        this._notifyChange();
+    }
+
+    /** The held walk goes on, at the speed it had. */
+    goOn() {
+        this._held = null;
+        this.play(this._clock.getRate(), { by: this._startedBy });
+    }
+
+    isHeld() { return this._held !== null; }
+
+    /** It is held no more, and stands: whoever ends the walk goes on from there. */
+    unhold() {
+        const held = this._held;
+        this._held = null;
+        held?.onStill?.();
     }
 
     /** Who started the walk under way: 'bot', or null. */
@@ -525,7 +554,7 @@ export class MazeRoomVisualizer {
         const { resume, instant } = this._waiting;
         this._waiting = null;
         resume?.();
-        if (instant) this.instant({ by: this._startedBy });
+        if (instant && !this.isHeld()) this.instant({ by: this._startedBy });
         else this._notifyChange();
     }
 
