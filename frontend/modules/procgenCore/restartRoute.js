@@ -76,7 +76,10 @@ export function planRoute({ from, to, findPath: graphWalk, rules, playerId = '1'
     if (!from || !to || typeof findPath !== 'function') {
         return { route: null, kind: null, why: 'no route asked (a missing region or planner)' };
     }
+    // The tie-break, asked in its order: `preferRoute` takes a walk over any Restart, so with a walk no Restart is planned (over
+    // obstacle events that can cost far more than the walk did).
     const walk = usable(findPath(from, to));
+    if (walk) return { route: preferRoute(walk, null), kind: 'walk', why: null };
     let restart = null;
     let why = null;
     if (!returnToMenu(rules, playerId)) {
@@ -89,9 +92,8 @@ export function planRoute({ from, to, findPath: graphWalk, rules, playerId = '1'
         restart = restartRoute(from, restartTarget, to, findPath);
         if (!restart) why = `no path from ${from} to ${to}, nor from the restart target ${restartTarget}`;
     }
-    const route = preferRoute(walk, restart);
-    if (!route) return { route: null, kind: null, why };
-    return { route, kind: route === walk ? 'walk' : 'restart', why: null };
+    const route = preferRoute(null, restart);
+    return route ? { route, kind: 'restart', why: null } : { route: null, kind: null, why };
 }
 
 /** A Restart route: `from` → (RESTART) → `target`, then the graph's walk from `target` to `to`. */

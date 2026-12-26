@@ -49,7 +49,7 @@
  */
 
 import { RESTART_WARP } from '../procgenCore/restartWarp.js';
-import { settleSeedlingPlayClock } from './seedlingPlayClock.js';
+import { seedlingPlayClockReports, settleSeedlingPlayClock } from './seedlingPlayClock.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { createFlashSubstrateEntry } from '../flashSubstrate/flashSubstrateLibrary.js';
 import { REQUIRED_ENVELOPE_FIELD } from '../procgenCore/sidecarFields.js';
@@ -823,8 +823,8 @@ export const substrateRegistryEntry = Object.freeze({
      * (`seedlingPlayClock.js`: `Game.time` off `botStatus`, on the JS and wasm runtimes) as `substrate:playClock`, and
      * Loops charges the region per GAME second played (`loopState._regionDrainsTime`: coarse + playClock), on top of
      * each queued action's own price. `flash_seedling_gen` declares the same three (its generated rooms); the generic
-     * flash entry declares none. The Flash (Ruffle) runtime sends no report, so Loops' own rule for a clock that never
-     * spoke applies there.
+     * flash entry declares none. The Flash (Ruffle) runtime sends no report: `playClockReports` says so, and Loops
+     * charges it one second a wall second.
      */
     loopSupport: Object.freeze({
         ...runtime.loopSupport,
@@ -834,6 +834,7 @@ export const substrateRegistryEntry = Object.freeze({
     }),
     // ⛓ PLAY CLOCK TAIL — Loops reads the visit's last frames when the park ends (`seedlingPlayClock.js` header).
     settlePlayClock: settleSeedlingPlayClock,
+    playClockReports: seedlingPlayClockReports,
     // ⛓ RESTART WARP: the Menu panel's Restart re-takes the start hop and warps the game to seedlingStartSpawn
     //   (seedlingRegionGlue), so a world with this room declares exporter[p].return_to_menu (procgenCore/restartWarp.js).
     restartWarp: RESTART_WARP,

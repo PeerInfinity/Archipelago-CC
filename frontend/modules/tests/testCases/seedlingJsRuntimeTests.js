@@ -2946,7 +2946,7 @@ const queueLine = (a) => `${a.type}:${a.sourceRegion}>${a.destinationRegion ?? a
  * run the queue to its end. Returns the measured facts, or null (named). `substrateId` = the entry whose controller
  * walks the queue (`flash_seedling` for the atlas rooms, `flash_seedling_gen` for the generated ones).
  */
-async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrateId = 'flash_seedling' } = {}) {
+export async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrateId = 'flash_seedling' } = {}) {
     const gs = getGameStateSingleton();
     gs.setLoopModeActive(true);
     const on = await tc.pollForCondition(() => gs.isLoopModeActive === true, `[${label}] loop mode on`, 5000, 100);
@@ -3019,6 +3019,10 @@ async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrat
         gs.refillMana();
         const manaBefore = gs.getCurrentMana();
         const completed = tc.waitForEvent('loopState:queueCompleted', maxMs).catch(() => null);
+        // The game's clock at Start: the time before it is free (⚖ the maintainer 2026-12-26).
+        const clock = getSeedlingPlayClock();
+        const now = clock?.sampleNow() ?? clock?.stats.last ?? null;
+        const atStart = { region: now?.region ?? null, gameSeconds: now?.stats?.gameSeconds ?? 0 };
         loopStateSingleton.startProcessing();
         const parked = await tc.pollForCondition(() => seedlingRegions.includes(loopStateSingleton.botSolverRegion?.()),
             `[${label}] a Bot block parked on a Seedling region (walkTo handed over)`, 15000, 20);
@@ -3039,7 +3043,7 @@ async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrat
             processing: loopStateSingleton.isProcessing, parkedAfter: loopStateSingleton.botSolverRegion?.() ?? null,
             offQueue: loopStateSingleton._offQueue !== null, walkFailed,
             spent: manaBefore - gs.getCurrentMana(), manaBefore, manaTrace, spends, regions, goals,
-            wallSeconds: (performance.now() - t0) / 1000, log, drainBefore, drainAfter: drainPrice(),
+            wallSeconds: (performance.now() - t0) / 1000, log, atStart, drainBefore, drainAfter: drainPrice(),
             // What each queued Seedling action costs at its loop price (the expected charges, in queue order).
             priced: queued.map((q) => ({ region: q.split(':')[1].split('>')[0], mana: prices.get(q) ?? null })),
         };
@@ -3060,7 +3064,7 @@ async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, substrat
 }
 
 /** The queue's end, asserted the same way on every row: on its own (`queueEnd`), the park released, no hard pause. */
-function assertLoopEndedOnItsOwn(tc, label, r) {
+export function assertLoopEndedOnItsOwn(tc, label, r) {
     tc.assertEqual(`[${label}] no Bot walk failed (loopState:botWalkFailed)`, null, r.walkFailed);
     tc.assertEqual(`[${label}] the last regionMove resumed the park and the queue ended on its own (queueEnd)`,
         'true/queueEnd/false/null/false', `${r.queueCompleted}/${r.reason}/${r.processing}/${r.parkedAfter}/${r.offQueue}`);
@@ -3076,10 +3080,10 @@ function isSubsequence(sub, seq) {
 /**
  * ⛓ MANA — every queued Seedling action is charged once at its own price, in order; ⛓ PLAY CLOCK — the rest of the
  * region's spend is the time drain, which the game's own reported seconds bound: at most the drain price of the
- * whole seconds of each visit, at least that less two (a report and a drain tick each land once a second, so up to
+ * whole seconds of each visit after Start, at least that less two (a report and a drain tick each land once a second, so up to
  * two of a visit's last seconds are unsettled when its region changes). Returns `{region: {drain, seconds}}`.
  */
-function assertSeedlingCharged(tc, label, r, seedlingRegions) {
+export function assertSeedlingCharged(tc, label, r, seedlingRegions) {
     const seedlingSpends = r.spends.filter((sp) => seedlingRegions.includes(sp.region));
     tc.assertEqual(`[${label}] mana: one charge per queued Seedling action at its own price, in order (the drain between)`,
         true, isSubsequence(r.priced, seedlingSpends));
@@ -3090,13 +3094,16 @@ function assertSeedlingCharged(tc, label, r, seedlingRegions) {
         const spent = seedlingSpends.filter((sp) => sp.region === region).reduce((a, sp) => a + sp.mana, 0);
         const priced = r.priced.filter((p) => p.region === region).reduce((a, p) => a + p.mana, 0);
         const drain = Math.round((spent - priced) * 1000) / 1000;
-        // The visit's seconds: the last gameSeconds the game reported for the region (one visit per region here).
+        // The visit's seconds: the last gameSeconds the game reported for the region (one visit per region here), from Start
+        // on where the visit was under way by then (a count that went back since is a new one, all of it after Start).
         const reports = r.log.filter((e) => e.kind === 'clock' && e.region === region);
-        const seconds = reports.length ? reports[reports.length - 1].gameSeconds : 0;
-        const whole = Math.floor(seconds);
+        const { gameSeconds: waited } = r.atStart;
+        const before = r.atStart.region === region && reports.every((e) => e.gameSeconds >= waited) ? waited : 0;
+        const seconds = reports.length ? reports[reports.length - 1].gameSeconds - before : 0;
+        const whole = Math.floor(seconds + 1e-9); // 4.1 - 0.1 is 3.999…, as in loopState._takeDueDrainSeconds
         const hi = r.drainBefore[region] * whole;
         const lo = r.drainAfter[region] * Math.max(0, whole - 2);
-        tc.assertEqual(`[${label}] ${region}: the drain (${drain}) is the game's ${seconds.toFixed(2)} s × its drain price `
+        tc.assertEqual(`[${label}] ${region}: the drain (${drain}) is the game's ${seconds.toFixed(2)} s after Start (${before.toFixed(2)} s before it, free) × its drain price `
             + `(${r.drainBefore[region]}→${r.drainAfter[region]}/s): within [${lo}, ${hi}] — never the ${r.wallSeconds.toFixed(1)} wall seconds`,
             true, drain >= lo - 1e-6 && drain <= hi + 1e-6);
         out[region] = { drain, seconds };
@@ -3200,7 +3207,7 @@ function assertNoDeathNoHalt(tc, runtime, rt) {
     tc.assertEqual(`[${runtime}] no death and no halt on the JS runtime`, '0/null', `${rt.deaths.length}/${rt.halted ? rt.halted.message : null}`);
 }
 
-async function withRuntimeRestored(tc, body) {
+export async function withRuntimeRestored(tc, body) {
     let previous = 'auto';
     try { previous = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
     try {
@@ -3349,7 +3356,7 @@ const loopBotWalksGeneratedRoom = (runtime) => async (tc) => withRuntimeRestored
     tc.log(`[${runtime}] ${GEN_START}: ${JSON.stringify(charged[GEN_START])}; game seconds charged as time ${timeCharged}`);
     tc.assertEqual(`[${runtime}] Loops charged the start room's GAME seconds as time (${timeCharged} of `
         + `${charged[GEN_START].seconds.toFixed(2)}), and mana fell by that drain (${charged[GEN_START].drain})`, true,
-    timeCharged >= 1 && timeCharged <= Math.floor(charged[GEN_START].seconds)
+    timeCharged >= 1 && timeCharged <= Math.floor(charged[GEN_START].seconds + 1e-9)
         && charged[GEN_START].drain > 0);
     assertNoDeathNoHalt(tc, runtime, up.rt);
 });
@@ -3703,7 +3710,7 @@ registerTest({
 });
 
 /** The rock beside the start of the playthrough world: no weapon is held, so the solver finds no way to it. */
-const ROCK = Object.freeze({ region: 'level_0__r7c6', check: 'L0 flag 4: breakablerock@80,112 cleared' });
+export const ROCK = Object.freeze({ region: 'level_0__r7c6', check: 'L0 flag 4: breakablerock@80,112 cleared' });
 
 /** The Loops panel says what the solver's refusal means to the player (⚖ the maintainer 2026-12-26, be6a84b2), never its reason. */
 const seedlingWasmLoopBotFindsNoWay = (tc) => withRuntimeRestored(tc, async () => {
@@ -4146,7 +4153,7 @@ const ROPE_EVENT = Object.freeze({ eventId: 'flag:L16:0', side: 'level_16__r1c1'
  * for a preset whose rules load outlives that helper's 8 s wait: `seedling_playthrough` (measured: no
  * `stateManager:rulesLoaded` inside 8 s on the box). Appended, not a parameter of the shared helper.
  */
-async function botOnLargeSeedlingPreset(tc, presetPath, { rulesLoadMs = 60000 } = {}) {
+export async function botOnLargeSeedlingPreset(tc, presetPath, { rulesLoadMs = 60000, editRules = null } = {}) {
     tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
     const botPanel = await tc.pollForValue(() => getBotPanel(), 'playback bot panel instance', 5000, 100);
     const bot = botPanel?.getBot?.() ?? null;
@@ -4157,6 +4164,7 @@ async function botOnLargeSeedlingPreset(tc, presetPath, { rulesLoadMs = 60000 } 
     await settingsManager.updateSetting(RUNTIME_KEY, 'js', { persist: false });
     tc.log(`runtime = js (session override); loading ${presetPath}…`);
     const rulesJson = await (await fetch(presetPath)).json();
+    editRules?.(rulesJson);
     const loaded = tc.waitForEvent('stateManager:rulesLoaded', rulesLoadMs);
     tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: presetPath });
     await loaded;
@@ -5954,7 +5962,6 @@ export const seedlingWasmRuntimeRestartArrival = async (tc) => withRuntimeRestor
         const up = await atlasPresetOn(tc, 'wasm', DEEP_PRESET_PATH, MENU_START);
         if (!up) return;
         const born = await toolsSettledIn(tc, `the new game stands in ${MENU_START}`, MENU_START, 0, 60000);
-        // red here = not this row's fault: a new game begun before the region partition is in (⚖ the maintainer 5240e52f, to be fixed)
         const start = `${BUILD_SPAWN.level}:${BUILD_SPAWN.x + 8},${BUILD_SPAWN.y + 8}`; // the game reports the middle of the player's tile
         tc.assertEqual('the new game stands at the real start', start, born && `${born.level}:${born.x},${born.y}`);
         if (!born || `${born.level}:${born.x},${born.y}` !== start) return;
@@ -6092,6 +6099,61 @@ registerTest({
         + 'the goal meets it under way on every run. The walk begins at the start spot.',
     testFunction: seedlingWasmRuntimeRestartArrival,
     category: 'Seedling wasm restart and lab',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── ⛓ START IN FRONT (⚖ the maintainer 2026-12-26, 5240e52f) ───────────────────────────────────────────────────────
+// A new game's start in front of the house is read from the sub-region partition, which the app has before any game is
+// up. The row leaves every request for that file unanswered: for a new game, and for the same world loaded again.
+export const seedlingStartInFront = async (tc) => withRuntimeRestored(tc, async () => {
+    const glue = getSeedlingRegionGlue();
+    const realFetch = window.fetch;
+    const waiting = [];
+    const sent = []; // the glue's own arrivals
+    const { apply } = glue;
+    const asText = (t) => `${t.level}:${t.x},${t.y}`;
+    const START = asText(BUILD_SPAWN);
+    const atStart = async (label) => {
+        const f = await toolsSettledIn(tc, label, TOOLS_START, BUILD_SPAWN.level);
+        tc.assertEqual(label, `${BUILD_SPAWN.x + 8},${BUILD_SPAWN.y + 8}`, f && `${f.x},${f.y}`); // the middle of the player's tile
+        return !!f;
+    };
+    try {
+        window.fetch = function held(url, ...rest) {
+            if (!String(url?.url ?? url).includes('seedling-subregion-partition.json')) return realFetch.call(window, url, ...rest);
+            return new Promise((resolve) => { waiting.push(() => resolve(realFetch.call(window, url, ...rest))); });
+        };
+        glue.apply = function seen(effects) {
+            for (const e of effects ?? []) if (e.type === 'teleport') sent.push(asText(e));
+            return apply.call(this, effects);
+        };
+        if (!await atlasPresetOn(tc, 'js', ATLAS_PATH, TOOLS_START)) return;
+        if (!await atStart('a new game: the player stands in front of the house')) return;
+
+        toolsMove(TOOLS_START, TOOLS_OWLS, null);
+        const away = await toolsSettledIn(tc, `in ${TOOLS_OWLS}`, TOOLS_OWLS, 2);
+        tc.reportCondition('premise: the player is in another room', !!away);
+        sent.length = 0;
+        const rulesJson = await (await realFetch.call(window, ATLAS_PATH)).json();
+        const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: ATLAS_PATH });
+        await loaded;
+        await atStart('same world loaded again: the player stands in front of the house');
+        tc.assertEqual('same world loaded again: one arrival took them there', START, sent.join(' '));
+    } finally {
+        for (const go of waiting) go();
+        window.fetch = realFetch;
+        delete glue.apply;
+    }
+});
+
+registerTest({
+    id: 'seedling-js-runtime-start-in-front',
+    name: 'Seedling JS runtime: a new game starts in front of the house, also when the same world is loaded again',
+    description: 'seedling_atlas on the JS runtime, no request for the region file answered: a new game starts in front of the house. Then the same world is '
+        + 'loaded again with the player in another room: one arrival puts them back in front of the house.',
+    testFunction: seedlingStartInFront,
+    category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 

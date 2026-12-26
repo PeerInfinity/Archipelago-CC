@@ -1850,23 +1850,33 @@ describe('N3b — the play clock gates the summary drain', () => {
     expect(loopState._summaryDrainSeconds).toBe(3);
   });
 
-  it('no report at all is charged (fail safe)', () => {
-    setUp();
+  it.each([['record'], ['manual'], ['bot']])('before the first report the game is not running: nothing is charged (%s)', (mode) => {
+    setUp({ mode });
     const before = gs.getCurrentMana();
     vi.advanceTimersByTime(3000);
-    expect(gs.getCurrentMana()).toBe(before - 9);
-    expect(loopState._summaryDrainSeconds).toBe(3);
+    expect([gs.getCurrentMana(), loopState._summaryDrainSeconds]).toEqual([before, 0]);
+    report('A', true);
+    vi.advanceTimersByTime(1000);
+    expect(gs.getCurrentMana()).toBe(before - 3);
   });
 
-  it('a report for another region does not stop this one', () => {
+  it.each([[false, 9], [true, 0]])('a version of the game that says it never reports is charged by the wall clock (playClockReports() %j)', (reports, spent) => {
     setUp();
-    report('B', false);
+    substrateRegistry.get('sum_sub').playClockReports = () => reports;
+    const before = gs.getCurrentMana();
+    vi.advanceTimersByTime(3000);
+    expect(before - gs.getCurrentMana()).toBe(spent);
+  });
+
+  it('a report for another region says nothing of this one: still nothing is charged', () => {
+    setUp();
+    report('B', true);
     const before = gs.getCurrentMana();
     vi.advanceTimersByTime(2000);
-    expect(gs.getCurrentMana()).toBe(before - 6);
+    expect(gs.getCurrentMana()).toBe(before);
   });
 
-  it('a region change drops the report, so a revisit is charged until the page speaks again', () => {
+  it('a region change drops the report, so a later visit costs nothing until the page speaks again', () => {
     setUp();
     report('A', false);
     expect(loopState._playClock).toEqual({ region: 'A', running: false });
@@ -1879,6 +1889,10 @@ describe('N3b — the play clock gates the summary drain', () => {
     report('A', false);
     bus.publish('gameState:regionChanged', { oldRegion: 'Menu', newRegion: 'A' }, 'test');
     expect(loopState._playClock).toEqual({ region: 'A', running: false });
+
+    expect(loopState._takeDueDrainSeconds('B')).toBe(0);
+    report('B', true);
+    expect(loopState._takeDueDrainSeconds('B')).toBe(1);
   });
 
   it('a substrate that did not opt in cannot stop its drain', () => {
@@ -2243,6 +2257,289 @@ describe('play clock tail — a polled clock\'s visit is charged in full at its 
     // 1×: the last tick took the report of a second earlier (17.0 s); 4×: of a wall second earlier (12.0 game s) —
     // the in-app row's measured "drain 12 for 16.40 game s".
     expect([r1.drained, r4.drained]).toEqual([17, 12]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Only time while the queue runs costs mana (⚖ the maintainer 2026-12-26, 05d956dd): a visit's clock runs on before Start
+// and in a pause. Two shapes: a POLLED clock (Seedling: Loops reads it when it needs to) and one that reports by itself.
+// ---------------------------------------------------------------------------
+
+describe('time before Start and in a pause is free', () => {
+  const RATE = 3;
+  let loopState, gs, bus, tick, now;
+
+  /** The player stands in A, the queue holds A's visit; `now` is the game's clock. */
+  function setUp({ mode, polled = true, coarse = false, wayOut = true, locations = ['Loc1'] }) {
+    ({ loopState, gs, bus } = wire({ startRegion: 'A' }));
+    tick = makeTicker();
+    now = 0;
+    registerSummarySubstrate({
+      regions: ['A', 'B'], playClock: true, coarse,
+      settlePlayClock: polled ? () => report() : null,
+    });
+    const cdm = new CostDataManager();
+    cdm.setCostData({ regions: { A: { timeDrainPerSecond: RATE } }, locations: {} }, 'test');
+    loopState.setCostDataManager(cdm);
+    loopState._cachedRulesData = RULES_DATA;
+    gs.maxMana = gs.currentMana = 1000;
+    gs.setLoopModeActive(true); // a queue that begins in the start room is made in Loop mode
+    for (const name of locations) gs.addLocationCheck(name, 'A');
+    if (wayOut) gs.updatePath('B', 'exit', 'A');
+    loopState.setBlockMode('A', 1, mode);
+    report();
+  }
+  const report = () => bus.publish('substrate:playClock', { region: 'A', running: true, stats: { gameSeconds: now } }, 'test');
+  /** The game's clock and the wall clock go on: a report and a drain tick each second, the rest of a second unreported. */
+  const play = (seconds) => {
+    for (let left = seconds; left > 0; left -= 1) {
+      now += Math.min(1, left);
+      if (left < 1) return;
+      report();
+      vi.advanceTimersByTime(1000);
+    }
+  };
+  /** The seconds charged while `fn` runs. */
+  const charged = (fn) => {
+    const before = gs.getCurrentMana();
+    fn();
+    return (before - gs.getCurrentMana()) / RATE;
+  };
+  const start = () => { loopState.setPaused(false); tick(loopState); };
+
+  beforeEach(() => { resetSavedQueueStore(); clearRulesHashCache(); vi.useFakeTimers(); });
+  afterEach(() => { loopState?.stopTimeDrain(); vi.useRealTimers(); });
+
+  for (const [shape, coarse, mode] of [['a Bot block', true, 'bot'], ['a block played by hand', false, 'manual']]) {
+    it(`${shape}: the wait before Start is free, what is played after it is paid`, () => {
+      setUp({ mode, coarse });
+      expect(charged(() => play(5))).toBe(0);
+      now += 1.5; // since the last report: Start reads the clock itself
+      expect(charged(() => { start(); play(2); })).toBe(2);
+      expect(mode === 'bot' ? loopState.botSolverRegion() : loopState.livePlayRegion()).toBe('A');
+    });
+
+    it(`${shape}: a pause is free, and what was played up to it is charged when it begins`, () => {
+      setUp({ mode, coarse });
+      start();
+      play(2);
+      now += 1.4; // neither reported nor ticked yet
+      expect(charged(() => loopState.setPaused(true))).toBe(1);
+      expect(charged(() => play(5.2))).toBe(0);
+      expect(charged(() => { start(); play(2); })).toBe(2);
+    });
+  }
+
+  it('a clock that reports by itself: counted from its last report, and a pause charges what it has reported', () => {
+    setUp({ mode: 'bot', polled: false });
+    play(4);
+    expect(charged(() => { start(); play(2); })).toBe(2);
+    now += 1;
+    report(); // no tick has charged it
+    expect(charged(() => loopState.setPaused(true))).toBe(1);
+    expect(charged(() => play(5))).toBe(0);
+    expect(charged(() => { start(); play(2); })).toBe(2);
+  });
+
+  it('Step out of a pause: a block that waits goes on from there', () => {
+    setUp({ mode: 'manual' });
+    start();
+    loopState.setPaused(true);
+    play(5);
+    expect(charged(() => { loopState.step(); play(2); })).toBe(2);
+    expect(loopState.livePlayRegion()).toBe('A');
+  });
+
+  it('Start on a block that waits and is not paused gives nothing away', () => {
+    setUp({ mode: 'manual' });
+    start();
+    play(1);
+    now += 2;
+    report(); // played, not charged yet
+    expect(charged(() => { loopState.setPaused(false); vi.advanceTimersByTime(1000); })).toBe(2);
+  });
+
+  it('a new loop in the same room, the queue going on by itself: every second is paid once', () => {
+    setUp({ mode: 'bot', coarse: true });
+    play(3);
+    start();
+    loopState.setAutoRestartQueue(true);
+    const drained = [];
+    const charge = loopState._chargeLiveAction.bind(loopState);
+    loopState._chargeLiveAction = (action, n) => { if (action.type === 'timeDrain') drained.push(n); return charge(action, n); };
+    play(2);
+    gs.currentMana = RATE; // the next second empties it
+    play(1);
+    expect(gs.getCurrentMana()).toBeGreaterThan(RATE);
+    expect(loopState.isProcessing).toBe(true);
+    tick(loopState);
+    play(2);
+    expect(drained.reduce((a, b) => a + b, 0)).toBe(5);
+  });
+
+  // Loops stops the queue and goes on by itself: the queue ran all along, so what is due stays due.
+  describe('the queue goes on by itself: what is due is still charged', () => {
+    /** Two seconds played, reported and not charged yet; `goOn`; then the next drain tick. */
+    const owed = (goOn) => {
+      now += 2;
+      report();
+      return charged(() => { goOn(); tick(loopState); vi.advanceTimersByTime(1000); });
+    };
+    const botRunning = (options = {}) => {
+      setUp({ mode: 'bot', polled: false, coarse: true, ...options });
+      play(3);
+      start();
+      play(1);
+      expect(loopState.botSolverRegion()).toBe('A');
+    };
+
+    it('the entry under way is taken out of the queue by another panel', () => {
+      botRunning({ locations: ['Loc1', 'Loc2'] });
+      const { pathIndex } = loopState.currentAction;
+      expect(owed(() => gs.removePathEntry(pathIndex))).toBe(2);
+      expect(loopState.currentAction.locationName).toBe('Loc2');
+    });
+
+    it('the entry under way is taken out in the Loops panel', () => {
+      botRunning({ locations: ['Loc1', 'Loc2'] });
+      loopState.gameState.removePathEntry = (i) => gs.removePathEntry(i);
+      expect(owed(() => loopState.removeAction(loopState.currentActionIndex))).toBe(2);
+      expect(loopState.currentAction.locationName).toBe('Loc2');
+    });
+
+    it('an entry that fits is added where the player plays on off the queue', () => {
+      botRunning({ wayOut: false });
+      loopState._goOffQueue('A', { after: 0, reason: 'noEntryLeft' });
+      expect(loopState.livePlayRegion()).toBe('A');
+      expect(owed(() => gs.addLocationCheck('Loc2', 'A'))).toBe(2);
+      expect(loopState.botSolverRegion()).toBe('A');
+    });
+
+    it('a game begins a new loop of its own, in a room played by hand', () => {
+      setUp({ mode: 'manual', polled: false });
+      start();
+      expect(owed(() => { loopState._resetQueueForForeignLoop(); loopState.announceForeignNewLoop(); })).toBe(2);
+      expect(loopState.livePlayRegion()).toBe('A');
+    });
+
+    it('the player leaves the Bot\'s room by another way, and a later entry fits where they are', () => {
+      setUp({ mode: 'bot', polled: false, coarse: true });
+      gs.addLocationCheck('LocB', 'B');
+      loopState.setBlockMode('B', 1, 'bot');
+      start();
+      now = 2; // B's page has played two seconds by the time Loops hears of the move
+      bus.publish('substrate:playClock', { region: 'B', running: true, stats: { gameSeconds: now } }, 'test');
+      expect(charged(() => {
+        gs.currentRegion = 'B';
+        bus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B', exitName: 'exit' }, 'test');
+        tick(loopState);
+        vi.advanceTimersByTime(1000);
+      }) * RATE).toBe(2 * loopState._calculateActionCost({ type: 'timeDrain', sourceRegion: 'B' }));
+      expect(loopState.botSolverRegion()).toBe('B');
+    });
+
+    it('Restart while the queue runs', () => {
+      botRunning();
+      now += 2;
+      report();
+      loopState.restartFromStart(); // fills the mana
+      tick(loopState);
+      expect(charged(() => vi.advanceTimersByTime(1000))).toBe(2);
+    });
+
+    it('the mana runs out in a room played by hand, with Auto-restart on', () => {
+      setUp({ mode: 'manual' });
+      start();
+      loopState.setAutoRestartQueue(true);
+      now += 1.6;
+      report();
+      now += 1.4; // not reported when the mana runs out
+      gs.currentMana = RATE;
+      vi.advanceTimersByTime(1000);
+      expect(gs.getCurrentMana()).toBeGreaterThan(RATE);
+      tick(loopState);
+      expect(loopState.livePlayRegion()).toBe('A');
+      expect(charged(() => { report(); vi.advanceTimersByTime(1000); })).toBe(2);
+    });
+  });
+
+  it('an entry taken out or added during a pause: Resume charges nothing for the pause', () => {
+    for (const edit of [() => gs.removePathEntry(loopState.currentAction.pathIndex), () => gs.addLocationCheck('Loc3', 'A')]) {
+      setUp({ mode: 'bot', coarse: true, wayOut: false, locations: ['Loc1', 'Loc2'] });
+      start();
+      play(2);
+      loopState.setPaused(true);
+      play(3);
+      expect(charged(() => { edit(); play(3); })).toBe(0);
+      expect(charged(() => { start(); play(2); })).toBe(2);
+      loopState.stopTimeDrain();
+    }
+  });
+
+  it('Restart from a pause: the pause is free', () => {
+    setUp({ mode: 'bot', coarse: true });
+    start();
+    play(2);
+    loopState.setPaused(true);
+    play(5);
+    loopState.restartFromStart();
+    tick(loopState);
+    expect(charged(() => play(2))).toBe(2);
+  });
+
+  // What was played up to the pause may be more than the mana left.
+  it('a pause that takes the last mana, in a room played by hand: a new loop, paused at its start with full mana', () => {
+    setUp({ mode: 'manual' });
+    start();
+    gs.currentMana = RATE;
+    now += 2;
+    loopState.setPaused(true);
+    expect([gs.getCurrentMana(), loopState.getProcessingState(), loopState.currentActionIndex]).toEqual([1000, 'paused', 0]);
+    expect(charged(() => play(3))).toBe(0);
+    expect(charged(() => { start(); play(2); })).toBe(2);
+  });
+
+  it('a pause that takes the last mana, in a Bot block: none left while paused, the new loop comes after Resume', () => {
+    setUp({ mode: 'bot', coarse: true });
+    loopState.setAutoRestartQueue(true);
+    start();
+    gs.currentMana = RATE;
+    now += 2;
+    loopState.setPaused(true);
+    play(3);
+    expect([gs.getCurrentMana(), loopState.getProcessingState()]).toEqual([0, 'paused']);
+    start();
+    play(1);
+    expect([gs.getCurrentMana(), loopState.getProcessingState(), loopState.currentActionIndex]).toEqual([1000, 'running', 0]);
+  });
+
+  it('a clock that begins again at 0 after Start is counted from 0', () => {
+    setUp({ mode: 'bot', coarse: true });
+    play(6);
+    start();
+    now = 0;
+    report();
+    expect(charged(() => play(2))).toBe(2);
+  });
+
+  it('a Record visit with a pause in it: the recording lasts what the visit paid, and its Playback costs the same', () => {
+    setUp({ mode: 'record' });
+    const { arrivalKey, ordinal } = loopState._recordingTagForBlock('A', 1);
+    play(4);
+    const paid = charged(() => {
+      start();
+      play(2);
+      now += 1.4;
+      loopState.setPaused(true);
+      play(5);
+      start();
+      play(3);
+      bus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B', exitName: 'exit' }, 'test');
+    });
+    expect(paid).toBe(6);
+    const summary = getSavedQueueByTag(hashRulesData(RULES_DATA), 'A', 'sum_sub', arrivalKey, ordinal)?.summary;
+    expect(summary?.durationSeconds).toBe(paid);
+    expect(loopState._priceSummaryReplay('A', summary) / RATE).toBe(paid);
   });
 });
 

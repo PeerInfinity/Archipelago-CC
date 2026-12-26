@@ -84,7 +84,7 @@ describe('seedlingStartSpawn — the one start', async () => {
         expect(seedlingStartSpawn({ world, returnSpawns, partition })).toEqual({ level: 0, x: 80, y: 128, source: 'boot' });
     });
 
-    it('without the partition (not loaded yet) the old answer stands: the first exit\'s return spawn, (16, 128)', () => {
+    it('without the partition the old answer stands: the first exit\'s return spawn, (16, 128)', () => {
         expect(seedlingStartSpawn({ world, returnSpawns })).toEqual({
             level: 0, x: 16, y: 128, source: 'arrival', exitId: 'out_teleporter_0_128', landing: 'return-spawn' });
     });
@@ -159,7 +159,7 @@ describe('the binding — a start-hop load arrives at seedlingStartSpawn', () =>
     it('the start hop teleports to seedlingStartSpawn, remembers the start, and a re-take uses the delivered set', () => {
         const b = booted();
         const hop = { region_id: 'overworld_start__r8c0', world: start, arrivedFrom: { exit_id: 'GameStart', source_region: 'Menu' }, startHop: true };
-        const want = seedlingStartSpawn({ world: start });
+        const want = seedlingStartSpawn({ world: start, partition: PARTITION });
         expect(teleports(b.onLoadRegion(hop))).toEqual([[want.level, want.x, want.y]]);
         expect(b.startRegion).toBe('overworld_start__r8c0');
         // into the house, then Restart with a set that carries a position: the warp goes THERE.
@@ -173,13 +173,11 @@ describe('the binding — a start-hop load arrives at seedlingStartSpawn', () =>
         expect(effects.filter((e) => ['locationCheck', 'regionMove'].includes(e.type))).toEqual([]);
     });
 
-    it('⚖ START IN FRONT — a queued start-hop arrival is re-resolved when the partition arrives (like the return spawns)', () => {
+    it('⚖ START IN FRONT — a start-hop arrival queued before the game reports is the boot position from the first turn', () => {
         const rules = rulesOf('seedling_playthrough');
         const hub = seedlingEntry.deserializeWorld(rules.preset_sidecars['1'].level_0__r7c6.playable_payload);
         const b = new SeedlingRegionBinding();
         b.onLoadRegion({ region_id: 'level_0__r7c6', world: hub, arrivedFrom: { exit_id: 'GameStart', source_region: 'Menu' }, startHop: true });
-        expect(b.pendingSpawn).toMatchObject({ level: 0, source: 'arrival' });
-        b.setPartition(PARTITION);
         expect(b.pendingSpawn).toEqual({ level: 0, x: 80, y: 128, source: 'boot' });
         expect(b.startSpawn({ set: null })).toEqual({ level: 0, x: 80, y: 128, source: 'boot' });
         // ⛓ the game's own first frame (the baseline) releases it: the teleport is still sent, to the spot it booted on.

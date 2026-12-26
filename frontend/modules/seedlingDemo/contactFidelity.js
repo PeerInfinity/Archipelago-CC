@@ -3125,8 +3125,8 @@ export const CONTACT_FIDELITY = {
      */
     blockStopsOnOtherEnemies: true,
     /**
-     * fidelity BURNLEAVE — A TREE LEFT WHILE IT BURNS IS WHOLE AGAIN. ⚖ the maintainer 2026-12-25 (a recording first; lands
-     * OFF). The game: Fire only plays "burn"; `burnEnd` -> `die()` queues the removal, and `BurnableTree.removed()` writes
+     * fidelity BURNLEAVE — A TREE LEFT WHILE IT BURNS IS WHOLE AGAIN. ⚖ the maintainer 2026-12-25 (a recording
+     * first). The game: Fire only plays "burn"; `burnEnd` -> `die()` queues the removal, and `BurnableTree.removed()` writes
      * `Game.setPersistence(tag, false)` from that frame's `World.updateLists` (`Scenery/BurnableTree.as`). Leaving a room runs
      * no `removed()` (`Engine.checkWorld` swaps the world), and `check()` drops a tree at build time only when its tag is
      * 0 or more and its flag is off.
@@ -3146,9 +3146,12 @@ export const CONTACT_FIDELITY = {
      * build of L87 handed `{87,0}` is still refused by name.
      * NOT this key's: an UNTAGGED tree whose burn FINISHED. The game rebuilds it (`untagged-late`); the run keeps it gone,
      * ON and OFF. No shipped tree is untagged.
-     * OFF: byte-identical. `SEEDLING_TREE_LEFT_MID_BURN=0|1`. OFF by default (no flip licence).
+     * The JS page reports, carries and saves the flag when the burn ends (`jsRuntimeCore.EARLY_BOOKED_CLEARS`); so a tree's
+     * event goal ends there, 41 updates after the first hit.
+     * OFF: byte-identical. `SEEDLING_TREE_LEFT_MID_BURN=0|1`. ⛓ ON by default (⚖ the maintainer 2026-12-26); `0` is the old
+     * OFF arm.
      */
-    treeLeftMidBurn: false,
+    treeLeftMidBurn: true,
     /**
      * fidelity WANDLOCKS — AN OPENED LOCK'S FLAG IS IN THE RUN'S EARNED LIST. ⚖ the maintainer 2026-12-25 ("Record them,
      * switch OFF"). The game: `Lock.turnOff()` writes `Game.setPersistence(tag, false)` when the fade ends and

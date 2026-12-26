@@ -388,6 +388,18 @@
             "_comment": "bulletml-incremental N5: a world priced against the Loops cost planner at generation time (noiz2sa_priced_test, built in loop mode by the pipeline). Its first region plays the walk's move span (1:9, skill 0), getRegionInfo and the live loop_costs carry its rate (the latter only with the shared writer's payload-rate rule, feature-detected), the trainer earns at the world's pace. Bot blocks on its move at bot seeds 2 and 3 (fresh Even trainer, 4x): each visit costs floor(game seconds) x the rate and trains the bot by mana x pace to the walk's predicted skill; the mean mana is the planned cost within a factor of 2. Batch fast: two 4x bot clears of one scene (~15 s)."
         },
         {
+            "id": "noiz2sa-bot-arrival-quiet",
+            "enabled": true,
+            "category": "noiz2saSubstrate",
+            "_comment": "loops-repairs3: a Bot block leaves by its exit once. A fresh Even trainer, 4x, bot seed 1: the visit's mana trains the bot as the next region loads, the finished walk is not sent again, no move is blocked; no mana before the page's first clock report. Manual batch noiz2sa."
+        },
+        {
+            "id": "noiz2sa-bot-early-start",
+            "enabled": true,
+            "category": "noiz2saSubstrate",
+            "_comment": "loops-repairs3: a Bot block whose turn comes while the game still loads. The frame loads again with its pattern files held back, the queue starts at once; the page keeps the walk, nothing plays and no mana is spent; the files let go, the bot starts by itself and leaves. Leaves a fresh frame behind. Manual batch noiz2sa."
+        },
+        {
             "id": "noiz2sa-bot-plays-check",
             "enabled": true,
             "category": "noiz2saSubstrate",
@@ -1080,6 +1092,18 @@
             "_comment": "bot-whole-walk: the committed Seedling playthrough maze, Loop mode off: one walk to a location in another part of the level, Level 67's chest on Play at 20 steps a second, Level 80's by a click with Instant. Loads its own rules, sets its own settings. JS view."
         },
         {
+            "id": "bot-route-limit-press",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-route-limit: the committed Seedling playthrough maze, Loop mode off, the items found before Level 40 held and no obstacle opened: a click sends the bot to a location behind an obstacle of the level. Red (the poll runs out) where the planning has no limit. Loads its own rules, sets its own settings. JS view."
+        },
+        {
+            "id": "bot-hole-exit-maze",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-route-limit: the same maze: from the middle of Level 84's hole the bot goes down by an exit beside the one its route names. Loads its own rules, sets its own settings. JS view."
+        },
+        {
             "id": "bot-breaks-obstacle-maze",
             "enabled": true,
             "category": "Playback Bot",
@@ -1396,6 +1420,24 @@
             "enabled": true,
             "category": "Loops says why",
             "_comment": "loops-says-why1: the Maze Room panel closed by the player stays closed and the hand-play line says to open it; never closed, Loops opens it for a Bot block, which walks on. Real clicks. Rides `incremental`."
+        },
+        {
+            "id": "loops-mana-out-goes-on",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "loops-repairs3: a maze Bot block out of mana with Auto-restart ticked: the queue goes on by itself and the Bot reaches the next room; a Step stops there. Real clicks. Rides `incremental`."
+        },
+        {
+            "id": "loops-event-block-finishes",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "loops-two-faults1: a Bot block for a Seedling event (a rock) is done once the game reports it; the Bot takes the way out. Rides `incremental`."
+        },
+        {
+            "id": "loops-second-visit-paid-once",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "loops-two-faults1: Seedling (JS), maze, Seedling again: the second visit costs its own seconds on the game's clock. Rides `incremental`."
         },
         {
             "id": "loops-load-game-nothing-saved",
@@ -4070,6 +4112,12 @@
             "_comment": "jta-loop-mode (2026-10-12): a three-zone JtA-only world starting in a JtA zone (the procgen-loop-mode-jta tutorial's shape)."
         },
         {
+            "id": "playback-bot-manual-walk-ends",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-manual-walk: procgen_maze AP_3, Loop mode off: the panel's own Go, Stop and Play. Loads its own rules, sets its own settings."
+        },
+        {
             "id": "mini-panels-checks-then-bot-then-expand",
             "enabled": true,
             "category": "Mini Panels",
@@ -4326,6 +4374,12 @@
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "seedling-checkpoint-deep-resume (the maintainer 2026-12-07, 'Retry until settled'). seedling_playthrough seed 1 on js: the L69 pit-arrival checkpoint record (hammer-l69-s2; fixture frontend/modules/flashPanel/fixtures/seedling-checkpoint-l69-record.json, mount key by sha256) resumed on a FRESH page. Its sorted checks put 4 chests (L12/L15/L46/L48) before what opens them; the resume re-sends the rejected ones in passes and takes all six steps. Registered after the S3 rows. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-start-in-front",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "seedling-start-place (the maintainer 2026-12-26). seedling_atlas on js, no request for the region partition answered: a new game, and the same world loaded again from another room, both start in front of the house. Batch seedling-js."
         },
         {
             "id": "seedling-js-runtime-app-move-lands-on-door",

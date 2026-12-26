@@ -47,7 +47,7 @@ With any other choice the bot leaves your clicks alone. It never takes a check t
 
 ### Manual walk-to
 
-Pick a region, type a cell's **x** and **y**, and press **Go**: the bot walks the player there, across other regions if it must. Useful for looking at one room. It is greyed out while a run is playing.
+Pick a region, type a cell's **x** and **y**, and press **Go**: the bot walks the player there, across other regions if it must. Useful for looking at one room. **⏹** ends the walk, and so do **▶**, **⏯**, turning Loop mode on and choosing another target source. It is greyed out while a run is playing.
 
 ### Target and status
 

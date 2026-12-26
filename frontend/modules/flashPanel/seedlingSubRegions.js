@@ -14,12 +14,18 @@
  *   links      the rules' exits between two sub-regions of one level that no sidecar names (a sidecar
  *              exit is a door), each with its `access_rule`.
  *
- * Pure: no DOM, no fetch. `buildSubRegionMap` joins the two with the rules' sidecars; the binding asks
+ * Pure: no DOM, no fetch (the partition is a module import). `buildSubRegionMap` joins the two with the rules' sidecars; the binding asks
  * `subRegionAt` and `linkPath`.
  */
 
-/** The partition document's file, beside the atlases (served path relative to `frontend/`). */
-export const SUB_REGION_PARTITION_PATH = './modules/flashPanel/atlases/seedling-subregion-partition.json';
+import SUB_REGION_PARTITION from './atlases/seedling-subregion-partition.json' with { type: 'json' };
+
+/**
+ * The partition document: ONE generated file for every atlas, loaded with the module, so whoever needs it has it before
+ * any game is up. (The panel used to fetch it per rules load; a new game begun before the answer started at the start
+ * region's first exit instead of in front of the house — ⚖ the maintainer 2026-12-26.)
+ */
+export { SUB_REGION_PARTITION };
 
 /** Why a rules file got no sub-region map (null = it got one, or it has no sub-regions at all). */
 export const NO_PARTITION = (atlasId) => `the sub-region partition has no entry for atlas "${atlasId}" — `

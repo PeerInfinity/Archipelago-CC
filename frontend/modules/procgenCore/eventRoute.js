@@ -24,11 +24,22 @@
  * is not this module's (the caller's graph walk answers it, so the two cannot disagree).
  */
 
+import { eventsNeededFinder } from './eventsNeeded.js';
+
 /** The one kind this planner reads (`seedlingObstacleEvents.OBSTACLE_EVENT_KIND`, restated: procgenCore imports no panel). */
 export const GAME_STATE_EVENT_KIND = 'game_state';
 
 /** A route's cost: a BREAK outweighs any number of hops (the fewest breaks first, then the shortest walk). */
 const BREAK_COST = 1_000_000;
+
+/**
+ * How many entries (a region and the set of events broken so far) one search of `planEventRoute` takes from its waiting list
+ * before it gives up. Every set met on the way is an entry of its own, so without a limit a world with 43 such events held up
+ * the page for minutes. Measured 2026-12-26 in the committed Seedling playthrough maze over 601 asks without a plain walk: with
+ * 1000, 282 reach the limit and the longest whole answer takes 61 ms in node (190 ms with 2000, 677 ms with 5000). None of the
+ * three loses a route: at the limit the events are chosen first (`eventsNeeded.js`), and the route is searched over those alone.
+ */
+export const EVENT_ROUTE_ENTRIES = 1000;
 
 /**
  * The slot's game-state events: `{name, item, region, rule, eventId, level, tag, obstacle, action, side, across}`
@@ -115,14 +126,31 @@ export function hopCredits(events, a, b, exit) {
  *   CREDITED (the game breaks the obstacle on the walk, the collector has not seen the flag yet) it adds itself
  * @param {boolean} [args.credit=true]  crossing credit (off = goal-first alone; a test knob)
  * @param {boolean} [args.breaks=true]  goal-first BREAK steps (off = crossing credit alone)
+ * @param {number} [args.limit]  the entries one search may take (`EVENT_ROUTE_ENTRIES`)
  * @returns {{steps: Array<object>, length: number, breaks: Array<object>, credits: Array<object>}|null}
- *   null when no route exists, or when the route found uses NO event (the caller's graph walk owns that answer)
+ *   null when no route was found, or when the route found uses NO event (the caller's graph walk owns that answer).
+ *   A search that ends within the limit is exact: the fewest breaks, then the fewest hops, and null = no route. Past it the
+ *   route is one over the events the way needs (`eventsNeeded.js`): it can be longer than the best, and null can also mean
+ *   that no single walk breaks those, though one over others might exist.
  */
-export function planEventRoute({ from, to, regions, events, ruleHolds, held = [], credit = true, breaks = true }) {
+export function planEventRoute(args) {
+    const { from, to, regions, events, ruleHolds, held = [], limit = EVENT_ROUTE_ENTRIES } = args;
     if (!from || !to || from === to || !regions?.[from]) return null;
     const heldSet = new Set(held);
     const pending = (events ?? []).filter((e) => !heldSet.has(e.item));
     if (pending.length === 0) return null;
+    const best = searchEventRoute(args, pending, heldSet, limit);
+    if (best !== GAVE_UP) return best;
+    const needed = eventsNeededFinder(pending, ruleHolds)(regions, from, to);
+    const route = needed.length ? searchEventRoute(args, needed, heldSet, limit) : null;
+    return route === GAVE_UP ? null : route;
+}
+
+/** `searchEventRoute`'s answer when it took more entries than it may. */
+const GAVE_UP = Symbol('gave up');
+
+/** One search over the events of `pending` alone: `planEventRoute`'s answer, or `GAVE_UP`. */
+function searchEventRoute({ from, to, regions, events, ruleHolds, credit = true, breaks = true }, pending, heldSet, limit) {
     const bit = new Map(pending.map((e, i) => [e.item, 1n << BigInt(i)]));
     const creditedOf = (mask) => new Set(pending.filter((e) => (mask & bit.get(e.item)) !== 0n).map((e) => e.item));
     const holdsMemo = new Map();
@@ -140,21 +168,31 @@ export function planEventRoute({ from, to, regions, events, ruleHolds, held = []
     const keyOf = (s) => `${s.region}\u0000${s.mask}`;
     const best = new Map([[keyOf(start), 0]]);
     const prev = new Map();
-    const open = [{ ...start, cost: 0 }];
+    const open = [];
+    let added = 0;
+    const wait = (s, cost) => pushFirst(open, { ...s, cost, n: added += 1 });
+    wait(start, 0);
+    const taken = new Map();  // region → the masks it was taken with, none of them within another
+    let entries = 0;
     let goal = null;
     while (open.length) {
-        let i = 0;
-        for (let j = 1; j < open.length; j += 1) if (open[j].cost < open[i].cost) i = j;
-        const cur = open.splice(i, 1)[0];
+        const cur = popFirst(open);
+        entries += 1;
+        if (entries > limit) return GAVE_UP;
         const ck = keyOf(cur);
         if (cur.cost !== best.get(ck)) continue;
+        // Taken before, no dearer, with at least these events broken: whatever this entry leads to, that one does too (rules
+        // only gain by an event).
+        const masks = taken.get(cur.region) ?? [];
+        if (masks.some((m) => (m & cur.mask) === cur.mask)) continue;
+        taken.set(cur.region, [...masks.filter((m) => (m & cur.mask) !== m), cur.mask]);
         if (cur.region === to) { goal = cur; break; }
         const relax = (next, cost, how) => {
             const nk = keyOf(next);
             if (best.has(nk) && best.get(nk) <= cost) return;
             best.set(nk, cost);
             prev.set(nk, { from: ck, how });
-            open.push({ ...next, cost });
+            wait(next, cost);
         };
         for (const exit of regions[cur.region]?.exits ?? []) {
             const v = exit.connected_region;
@@ -196,6 +234,37 @@ export function planEventRoute({ from, to, regions, events, ruleHolds, held = []
         }
     }
     return { steps, length: steps.length - 1, breaks: usedBreaks.map(eventRef), credits: usedCredits.map(eventRef) };
+}
+
+/** The waiting list's order: the cheapest entry first; of equals, the one that has waited longest. */
+const comesBefore = (a, b) => a.cost < b.cost || (a.cost === b.cost && a.n < b.n);
+
+/** Put `x` on the binary heap `heap`. */
+function pushFirst(heap, x) {
+    let i = heap.push(x) - 1;
+    while (i > 0) {
+        const up = (i - 1) >> 1;
+        if (!comesBefore(x, heap[up])) break;
+        heap[i] = heap[up];
+        i = up;
+    }
+    heap[i] = x;
+}
+
+/** Take the first entry off the binary heap `heap`. */
+function popFirst(heap) {
+    const first = heap[0];
+    const x = heap.pop();
+    if (heap.length === 0) return first;
+    let i = 0;
+    for (let c = 1; c < heap.length; c = 2 * i + 1) {
+        if (c + 1 < heap.length && comesBefore(heap[c + 1], heap[c])) c += 1;
+        if (!comesBefore(heap[c], x)) break;
+        heap[i] = heap[c];
+        i = c;
+    }
+    heap[i] = x;
+    return first;
 }
 
 /** The region a move left (the previous move's region, or `from`). */

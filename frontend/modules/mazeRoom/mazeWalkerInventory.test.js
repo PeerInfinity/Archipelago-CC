@@ -464,7 +464,7 @@ describe('the walker in the panel: Archipelago decides', () => {
             expect(walker().stuck).toBe(true);
             say({ give: { key_red: 1 }, accept: ['at 2'] });
             expect(walker().stuck).toBe(true);
-            expect(status()).toBe('Stuck — reset to retry.');
+            expect(status()).toBe('Stuck. Press ↺, then ▶, to try again from here, or Reset Player to start the room again.');
             bar('reset');
             panel._handleWalkToCommand({ kind: 'location', name: 'at 5' });
             bar('instant');

@@ -554,7 +554,7 @@ export class MazeRoomUI {
         this._botWalkTarget = null;
         // Who gave the walker its last goal: 'explore' (the button), 'bot', 'queue', or null once ▶ took over (`_playByHand`).
         this._goalsFrom = null;
-        // The Playback Bot's last leg `{target, world, region, over}`, until its `reset()` or this panel's ↺: ▶ and Explore may take the walker
+        // The Playback Bot's last leg `{target, world, region, over}`, until its `reset()`: ▶ and Explore may take the walker
         // meanwhile, and the Bot, which asks for a goal only once, goes on with it unless it is `over` (`_botWalk`).
         this._botLeg = null;
 
@@ -1721,6 +1721,7 @@ export class MazeRoomUI {
         this._loopsDrivenArrivedFrom = null;
         this._loopsDrivenItems = null;
         this._loopsDrivenLocations = null;
+        this._greyPlaybackReset(); // not every caller draws the panel
     }
 
     /**
@@ -3026,21 +3027,26 @@ export class MazeRoomUI {
     }
 
     /**
-     * The playback bar's ↺ Reset: the walker starts over with nothing played (it stops, and its log, its checks and its
-     * pickups are forgotten), at the place Reset Player goes to, loop mode included (⚖ the maintainer 2026-12-20). An
-     * Explore, by hand or as a loop block, goes on from there, as it always did after ↺; any other walk stays stopped.
+     * The playback bar's ↺: only the playback tool starts over (`forgetPlayed`); the player and the room stay as they are
+     * (⚖ the maintainer 2026-12-26). Nothing while something walks the player: the button is grey then.
      */
     _onPlaybackResetClick() {
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
-        if (!this.world) { this._visualizer?.reset(); return; }
-        this._botWalkTarget = null;
-        this._botLeg = null;
-        // silent: told now, the panel would take the jump for a step, and a loop block would pay mana for it
-        this._visualizer?.reset({ silent: true });
-        this._resetPlayer({ walkerStartsOver: true });
+        if (this._playerIsMoved()) return;
+        this._visualizer?.forgetPlayed();
     }
 
-    _resetPlayer({ walkerStartsOver = false, spot = this._resetSpot(), why } = {}) {
+    /**
+     * Does something move the player right now: a walk (▶, Explore, the Playback Bot, the Loops queue) or a recording? Not a
+     * walk that Stop has paused, the queue's included; that one still holds the keys (`_walkUnderWay`).
+     */
+    _playerIsMoved() {
+        const walker = this._visualizer;
+        return !!walker?.isWalking?.() || (!!this._loopsDrivenAction && !!walker?.isRunning?.())
+            || !!this._loopsReplay || !!this._replayDriver;
+    }
+
+    _resetPlayer({ spot = this._resetSpot(), why } = {}) {
         const from = this.currentRegionId;
         const region = spot?.region ?? from;
         this.state = this._freshState(this.world, region);
@@ -3050,7 +3056,7 @@ export class MazeRoomUI {
         this._visitAfterReset(why);
         this._itemUnderWay.forget();
         this._startHazardsOver(); // before the walk that goes on is planned
-        const goOn = walkerStartsOver ? this._startWalkerOver() : this._restartWalker(region !== from);
+        const goOn = this._restartWalker(region !== from);
         if (region !== from) {
             this.apis?.dispatcher?.publish?.('user:regionMove',
                 { sourceRegion: from, targetRegion: region, exitName: null }, { initialTarget: 'bottom' });
@@ -3183,16 +3189,6 @@ export class MazeRoomUI {
         this._unsubRegionChanged = () => eventBus.unsubscribe?.('gameState:regionChanged', handler, 'mazeRoom');
     }
 
-    /** As `_restartWalker`, for ↺ Reset, after the walker forgot everything: in loop mode too, and only an Explore goes on. */
-    _startWalkerOver() {
-        this._visualizer?.restartAt(this.currentRegionId, this.state.player_pos);
-        this._giveRoomStateToWalker();
-        this._lastVisualizerTurn = null; // its turns start at 0 again, which is no wait that a loop block pays for
-        if (this._directExploreActive) return () => this._chainDirectExplore();
-        const block = this._loopsDrivenAction;
-        return block?.type === 'customAction' && block.actionName === 'explore' ? () => this._chainExploreOrComplete() : undefined;
-    }
-
     /** "Edit this room": the way into the Maze Lab with what came of it, then the Verifier. */
     _renderEditSection() {
         const wrap = document.createElement('div');
@@ -3311,8 +3307,29 @@ export class MazeRoomUI {
         this._botWalkTarget = { ...target };
         this._botLeg = { target: { ...target }, world, region: this.currentRegionId };
         this._goalsFrom = 'bot';
-        this._visualizer.walkToTile({ x: tile.x, y: tile.y, name: target.name ?? null, by: 'bot', again: tile.again });
+        const again = tile.again ?? this._exitInReach(target, tile);
+        this._visualizer.walkToTile({ x: tile.x, y: tile.y, ...(tile.again ? null : again?.()), name: target.name ?? null, by: 'bot', again });
         return true;
+    }
+
+    /**
+     * For the bot's walk to an exit: which exit it can go to now (`exitInReach`), asked whenever the walk is planned. The others are the
+     * exits of the same part to the same region, as far as their own rules hold now; none for an exit that the player named
+     * (`target.only`). Undefined for any other goal.
+     */
+    _exitInReach(target, tile) {
+        const named = target.kind === 'exit' ? [...this.world.exits.values()].find((e) => e.x === tile.x && e.y === tile.y) : null;
+        if (!named?.targetRegion) return undefined;
+        const part = (e) => sharedWorldOwnerAt(this.world, e.x, e.y);
+        const others = () => {
+            if (target.only) return [];
+            const known = stateManagerProxySingleton.getStaticData?.()?.regions?.get?.(this.currentRegionId)?.exits ?? [];
+            const holds = this._currentRuleEvaluator();
+            const isOpen = (e) => known.some((k) => k?.name === e.exitName && (!k.access_rule || holds?.(k.access_rule) === true));
+            return [...this.world.exits.values()].filter((e) => e !== named && e.targetRegion === named.targetRegion
+                && part(e) === part(named) && isOpen(e));
+        };
+        return () => this._visualizer.exitInReach(named, others());
     }
 
     /** What Archipelago holds now, from the latest snapshot; false without one. */
@@ -4145,6 +4162,8 @@ export class MazeRoomUI {
                     setRate: (rateHz) => this._visualizer?.setRate(rateHz),
                 },
             });
+            const reset = this._playbackResetButton();
+            if (reset) reset.title = 'Forget what ▶ has done here (you stay where you are)';
         }
         // Reflect visualizer state on every render so the buttons +
         // status line stay in sync after each tick.
@@ -4153,12 +4172,23 @@ export class MazeRoomUI {
             this._playbackBar.setRunning(!!vState?.running || !!vState?.waiting);
             const status = this._buildPlaybackStatus(vState);
             this._playbackBar.setStatus(status);
+            this._greyPlaybackReset();
         }
         const wrapper = document.createElement('div');
         wrapper.className = 'maze-room-playback';
         const el = this._playbackBar.getElement();
         if (el) wrapper.appendChild(el);
         return wrapper;
+    }
+
+    /** The shared bar's ↺, which is this panel's alone (the Playback Bot takes it out of its bar); null without a page. */
+    _playbackResetButton() {
+        return this._playbackBar?.getElement?.()?.querySelector?.('.playback-control-bar-button-reset') ?? null;
+    }
+
+    _greyPlaybackReset() {
+        const reset = this._playbackResetButton();
+        if (reset) reset.disabled = this._playerIsMoved();
     }
 
     /**
@@ -4406,7 +4436,7 @@ export class MazeRoomUI {
 
     _buildPlaybackStatus(vState) {
         if (!vState) return '';
-        if (vState.stuck) return 'Stuck — reset to retry.';
+        if (vState.stuck) return 'Stuck. Press ↺, then ▶, to try again from here, or Reset Player to start the room again.';
         if (vState.completed) return 'Done.';
         if (vState.waiting) return 'Waiting for Archipelago to answer a check…';
         if (vState.target) {
@@ -5591,6 +5621,7 @@ export class MazeRoomUI {
             clearInterval(this._replayDriver);
             this._replayDriver = null;
         }
+        this._greyPlaybackReset();
         const cb = this._replayCompletionCallback;
         this._replayCompletionCallback = null;
         if (fireCompletion && typeof cb === 'function') {
