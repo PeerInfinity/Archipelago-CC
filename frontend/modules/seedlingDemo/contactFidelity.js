@@ -3147,7 +3147,7 @@ export const CONTACT_FIDELITY = {
      * ON and OFF. No shipped tree is untagged.
      * OFF: byte-identical. `SEEDLING_TREE_LEFT_MID_BURN=0|1`. OFF by default (no flip licence).
      */
-    treeLeftMidBurn: false,
+    treeLeftMidBurn: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
