@@ -4988,7 +4988,7 @@ export class LoopState {
     goOn?.();
     const stopped = this._stoppedByManaOut;
     this._stoppedByManaOut = false;
-    if (stopped && !this.isProcessing && this._gs()?.isLoopModeActive) this._tellManaRanOut();
+    if (stopped && !this.isProcessing) this._tellManaRanOut();
   }
 
   /**

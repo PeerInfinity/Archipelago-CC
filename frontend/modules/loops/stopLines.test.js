@@ -165,7 +165,7 @@ describe('the mana ran out', () => {
     laterLoop();
     expect([line(), shown]).toEqual([null, []]);
     await answer();
-    gs.isLoopModeActive = false; // off in between: there is no queue to speak of
+    gs.isLoopModeActive = false; // off in between
     laterLoop();
     expect([line(), shown]).toEqual([null, []]);
   });
