@@ -14,6 +14,8 @@ import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { AUTO_OPEN_SETTING } from '../../manaPanel/manaRow2.js';
 
 const PRESET = './presets/bounce_worldgen/AP_14089154938208861744/AP_14089154938208861744_rules.json';
+/** The room next to the first one that asks for no more than the item the first room itself holds (the preset's exit rule). */
+const NEXT = 'region_2_0';
 const PANEL = 'bounceDemoPanel';
 const RENDERER_SETTING = 'moduleSettings.bounceDemo.renderer';
 /** Longer than two of the drain's one-second looks. */
@@ -65,6 +67,7 @@ async function bouncePlayClock(tc) {
         release = holdFrames(gamePage());
 
         const rules = await (await fetch(PRESET)).json();
+        rules.loop_costs = { 1: { regions: {}, locations: {}, defaultTimeDrainPerSecond: 1 } }; // turns Loop mode on
         const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
         tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'bounce-play-clock' }, 'tests');
         await loaded;
@@ -77,12 +80,11 @@ async function bouncePlayClock(tc) {
         const check = room.locations?.[0]?.name;
         tc.reportCondition(`a check in ${first} (${check})`, !!check);
         const way = room.exits
-            .map((e) => ({ name: e.name, to: e.connected_region ?? e.connectedRegion })).find((e) => levels.has(e.to));
+            .map((e) => ({ name: e.name, to: e.connected_region ?? e.connectedRegion })).find((e) => e.to === NEXT);
         tc.reportCondition(`a way out of ${first} to another room (${way?.name})`, !!way);
 
         await panelManager.ensurePanel('loopsPanel');
-        tc.eventBus.publish('loops:setLoopMode', { action: 'enable', activatePanel: false }, 'tests');
-        await until('Loop mode is on', () => gs.isLoopModeActive);
+        if (!await until('Loop mode is on', () => gs.isLoopModeActive)) return tc.getOverallResult();
         loops.clearQueue();
         gs.addLocationCheck(check, first); // the way out alone can take less than a second
         gs.updatePath(way.to, way.name, first);
