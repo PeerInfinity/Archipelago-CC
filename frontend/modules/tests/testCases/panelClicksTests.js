@@ -3,6 +3,7 @@
 // own strip says. Each sets its world, its settings and the bot, and puts them back.
 
 import { registerTest } from '../testRegistry.js';
+import { restoringBotInstant } from '../botInstantRestore.js';
 import { getActivePanel } from '../../playbackBot/index.js';
 import { QUEUE_ACTIVE } from '../../playbackBot/playbackBotUI.js';
 import { getSphereStateSingleton } from '../../sphereState/singleton.js';
@@ -669,7 +670,7 @@ for (const [id, name, description, testFunction] of [
   ['panel-clicks-send-bot-adventure', 'Panel clicks: "Send the bot" in the Locations and Exits panels (Adventure)',
     'Adventure, Loop mode off. "Check it now" checks at once; set to "Send the bot", a click on an open exit and on a location of '
     + 'another region sends the bot there, the newer of two clicks counts, a locked exit and a location out of logic are refused in '
-    + 'the panel\'s second line, so is a click in Loop mode and during a run, and a click after a finished run sends the bot again.', panelClicksAdventure],
+    + 'the panel\'s second line, so is a click in Loop mode and during a run, and a click after a finished run sends the bot again.', restoringBotInstant(panelClicksAdventure)],
   ['panel-clicks-send-bot-maze', 'Panel clicks: "Send the bot" in a world of mazes',
     'A generated maze world: a locked exit is refused; after a walk with no way, a click on a location in the room '
     + 'still walks the bot there; a second click on it does nothing; a click on an open exit walks the bot through.', panelClicksMaze],
