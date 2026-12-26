@@ -1083,7 +1083,7 @@ class PanelManager {
 
   /**
    * True while `panelId`'s panel lives, with or without a tab: on the desktop a closed tab is gone, on the phone it
-   * keeps its instance (the maze, Bounce and Noiz2sa play on there; Journey to Ascension does not, a known limit). Loops
+   * keeps its instance (the games tried there play on: the maze, Bounce, Noiz2sa, Journey to Ascension). Loops
    * asks it before it says a block waits for a closed panel.
    */
   hasPanelInstance(panelId) {
