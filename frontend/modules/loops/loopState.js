@@ -54,6 +54,7 @@ import {
 import { SKIP_MENU_DEFAULT, skipsStart } from '../menuPanel/menuPanelEngine.js';
 import { strictQueueRefusal } from './strictQueueActions.js';
 import { runNewLoop } from './newLoop.js';
+import { getPanelOpener } from '../../app/core/panelOpener.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 
 /**
@@ -148,6 +149,8 @@ export class LoopState {
 
     // Action processing - now based on gameState path
     this.currentActionIndex = 0; // Index in the gameState path
+    this._closedPanels = new Set(); // panels the player closed, or that were refused: Loops opens none of them again until they are open
+    this._openingPanel = null; // while a block's panel opens: whoever waits for it
     this.currentAction = null; // Current action being processed
     this.isProcessing = false;
     this.isPaused = false; // Not paused — idle (no queue started yet)
@@ -1280,6 +1283,7 @@ export class LoopState {
     }
 
     this.isProcessing = false;
+    this._openingPanel = null;
 
     // Drop any in-flight substrate delegation. The substrate's own
     // walk-completion / reset path is responsible for cleanup on its
@@ -1566,6 +1570,7 @@ export class LoopState {
       const blockMode = modeBlock
         ? this.getBlockMode(modeBlock.region, modeBlock.instance)
         : null;
+      if (modeBlock && this._opensPanelFor(modeBlock, blockMode)) return;
       // Manual OR Record: park and let the player drive the whole region
       // segment. Record additionally flags the block so the wake handler
       // pulls + persists the substrate's capture on a successful exit.
@@ -1740,6 +1745,57 @@ export class LoopState {
       action: this.currentAction,
     });
     this._animationFrameId = null;
+  }
+
+  // -------------------- The game's panel --------------------
+
+  /** The player closed a panel's tab: Loops leaves it closed until the player opens it (⚖ the maintainer 2026-12-26, 65a1d37d). */
+  notePanelClosed(componentType) {
+    if (componentType) this._closedPanels.add(componentType);
+  }
+
+  /** The panel of `region`'s game, when no panel of it is open; else null. */
+  closedPanelOf(region) {
+    const type = this._lookupSubstrateComponentType(region);
+    const opener = getPanelOpener();
+    return type && opener && !opener.hasPanel(type) ? type : null;
+  }
+
+  /**
+   * A block's turn comes and its game's panel was never opened: it is opened, and the block goes on once it is there (or once
+   * it is refused: the module is switched off; then it counts as closed). A block that Loops plays by itself needs no panel.
+   * @returns {boolean} whether the frame ends here
+   */
+  _opensPanelFor(block, mode) {
+    if (this._openingPanel) return true;
+    if (mode === 'playback' && !this._playbackNeedsPanel(block)) return false;
+    const type = this.closedPanelOf(block.region);
+    if (!type) {
+      this._closedPanels.delete(this._lookupSubstrateComponentType(block.region)); // open again
+      return false;
+    }
+    if (this._closedPanels.has(type)) return false;
+    const waiting = this._openingPanel = {};
+    this._animationFrameId = null;
+    const goOn = () => {
+      if (this._openingPanel !== waiting) return; // stopped meanwhile
+      this._openingPanel = null;
+      this._lastFrameTime = null;
+      this._animationFrameId = requestAnimationFrame(this._processFrame.bind(this));
+    };
+    // Not focused here: Loops brings the game in front as it does for an open panel, unless "Keep this panel focused" is on.
+    getPanelOpener().ensurePanel(type, { focus: false }).then(goOn, (error) => {
+      log('warn', `[LoopState] The panel '${type}' was not opened:`, error);
+      this._closedPanels.add(type);
+      goOn();
+    });
+    return true;
+  }
+
+  /** A recording is played in its game, or the player plays the room; a summary, and a block's own entries, need no game. */
+  _playbackNeedsPanel({ region, instance }) {
+    const shape = this._captureShapeForRegion(region);
+    return shape === 'fine' || (shape === 'summary' && !this._lookupBoundSummary(region, instance));
   }
 
   /**

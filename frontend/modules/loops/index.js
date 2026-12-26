@@ -778,7 +778,9 @@ loops.queue          - Current action queue
       loopUnsubscribeHandles.push(() => unregisterClickAction(row.id));
     }
     loopUnsubscribeHandles.push(
-      _moduleEventBus.subscribe('gameState:loopModeChanged', clickActionsChanged)
+      _moduleEventBus.subscribe('gameState:loopModeChanged', clickActionsChanged),
+      _moduleEventBus.subscribe('ui:panelManuallyClosed', ({ moduleId: closed }) =>
+        loopStateSingleton.notePanelClosed(centralRegistry.getComponentTypeForModule?.(closed)))
     );
   } else {
     log('error',
