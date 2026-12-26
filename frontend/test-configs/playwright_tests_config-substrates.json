@@ -1350,6 +1350,24 @@
             "_comment": "queue-skip-exit-names: the multiworld sample's maze, whose document names an exit region_1_1__exit_1 where the maze reports exit_1. Rooms left by key presses through the planned exits: the queue goes on, and the room on Record is saved and found. Rides `incremental`."
         },
         {
+            "id": "loops-bot-stop-says-why",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "loops-says-why1: a Bot walk stopped at a lock says why in the Loops line; Start goes on in that room, no new loop, no mana filled up; the status line names the Bot's entry. Real clicks. Rides `incremental`."
+        },
+        {
+            "id": "loops-opens-block-panel",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "loops-says-why1: the Maze Room panel closed by the player stays closed and the hand-play line says to open it; never closed, Loops opens it for a Bot block, which walks on. Real clicks. Rides `incremental`."
+        },
+        {
+            "id": "loops-load-game-nothing-saved",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "loops-says-why1: Load Game with nothing saved says so in the 5-second line. Real click. Rides `incremental`."
+        },
+        {
             "id": "maze-thing-shows-text",
             "enabled": true,
             "category": "Maze things",

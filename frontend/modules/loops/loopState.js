@@ -54,6 +54,7 @@ import {
 import { SKIP_MENU_DEFAULT, skipsStart } from '../menuPanel/menuPanelEngine.js';
 import { strictQueueRefusal } from './strictQueueActions.js';
 import { runNewLoop } from './newLoop.js';
+import { getPanelOpener } from '../../app/core/panelOpener.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 
 /**
@@ -148,6 +149,8 @@ export class LoopState {
 
     // Action processing - now based on gameState path
     this.currentActionIndex = 0; // Index in the gameState path
+    this._closedPanels = new Set(); // panels the player closed, or that were refused: Loops opens none of them again until they are open
+    this._openingPanel = null; // while a block's panel opens: whoever waits for it
     this.currentAction = null; // Current action being processed
     this.isProcessing = false;
     this.isPaused = false; // Not paused — idle (no queue started yet)
@@ -1196,7 +1199,10 @@ export class LoopState {
     const queue = this.getActionQueue();
     if (queue.length === 0) return;
 
-    if (resetIndex) {
+    const goesOnAt = resetIndex ? this._indexToGoOnAt() : null;
+    if (goesOnAt !== null) {
+      this.currentActionIndex = goesOnAt; // the pass goes on: its tally stays
+    } else if (resetIndex) {
       this.currentActionIndex = this._firstIndex() ?? 0;
       // Start-from-the-top: a new pass, so a new spend tally. The resume
       // path deliberately keeps the running total — a park (manual block,
@@ -1250,6 +1256,23 @@ export class LoopState {
   }
 
   /**
+   * Where Start and Resume go on: at the entry the queue stands at (the next one that is not done), if the player is in its
+   * room (⚖ the maintainer 2026-12-26, 65a1d37d). Null: the queue begins at its first entry, as when nothing has run yet, when
+   * it has run to its end, or when the player is elsewhere.
+   */
+  _indexToGoOnAt() {
+    const queue = this.getActionQueue();
+    if (this._queueCompleted || this._offQueue) return null;
+    let index = this.currentActionIndex;
+    // Done in this pass. Not "its location is checked": a check given in an earlier loop is still walked to, as from the start.
+    while (index !== null && queue[index]?.completed) index = this._indexAfter(index);
+    const entry = index === null ? null : queue[index];
+    const here = this.gameState?.getCurrentRegion?.() ?? null;
+    if (!entry || !index || !here || this.blockNameOf(entry.sourceRegion) !== this.blockNameOf(here)) return null;
+    return index;
+  }
+
+  /**
    * Stop processing the current action
    */
   stopProcessing() {
@@ -1259,6 +1282,7 @@ export class LoopState {
     }
 
     this.isProcessing = false;
+    this._openingPanel = null;
 
     // Drop any in-flight substrate delegation. The substrate's own
     // walk-completion / reset path is responsible for cleanup on its
@@ -1545,6 +1569,7 @@ export class LoopState {
       const blockMode = modeBlock
         ? this.getBlockMode(modeBlock.region, modeBlock.instance)
         : null;
+      if (modeBlock && this._opensPanelFor(modeBlock, blockMode)) return;
       // Manual OR Record: park and let the player drive the whole region
       // segment. Record additionally flags the block so the wake handler
       // pulls + persists the substrate's capture on a successful exit.
@@ -1715,10 +1740,85 @@ export class LoopState {
     this._delegatedAction = this.currentAction;
     this._delegatedRegion = this.currentAction?.sourceRegion ?? null;
     this._lastFrameTime = null;
+    this._tellBotBegins();
     this.eventBus?.publish('loops:substrateActionBegan', {
       action: this.currentAction,
     });
     this._animationFrameId = null;
+  }
+
+  /** Is the Bot playing the current entry? Its progress is the game's own, so none is shown for it. */
+  isBotPlaying() {
+    return !!(this._delegatedAction || this._botExecutedAction);
+  }
+
+  /** The Bot takes the current entry: the status line names it, and a game that is not there to play it is told of. */
+  _tellBotBegins() {
+    this.eventBus?.publish?.('loopState:newActionStarted', { action: this.currentAction });
+    this._tellPanelMissing(this.currentAction?.sourceRegion);
+  }
+
+  // -------------------- The game's panel --------------------
+
+  /** The player closed a panel's tab: Loops leaves it closed until the player opens it (⚖ the maintainer 2026-12-26, 65a1d37d). */
+  notePanelClosed(componentType) {
+    if (componentType) this._closedPanels.add(componentType);
+  }
+
+  /** The panel of `region`'s game, when no panel of it is open; else null. */
+  closedPanelOf(region) {
+    const type = this._lookupSubstrateComponentType(region);
+    const opener = getPanelOpener();
+    return type && opener && !opener.hasPanel(type) ? type : null;
+  }
+
+  /**
+   * A block's turn comes and its game's panel was never opened: it is opened, and the block goes on once it is there (or once
+   * it is refused: the module is switched off; then it counts as closed). A block that Loops plays by itself needs no panel.
+   * @returns {boolean} whether the frame ends here
+   */
+  _opensPanelFor(block, mode) {
+    if (this._openingPanel) return true;
+    if (mode === 'playback' && !this._playbackNeedsPanel(block)) return false;
+    const type = this.closedPanelOf(block.region);
+    if (!type) {
+      this._closedPanels.delete(this._lookupSubstrateComponentType(block.region)); // open again
+      return false;
+    }
+    if (this._closedPanels.has(type)) return false;
+    const waiting = this._openingPanel = {};
+    this._animationFrameId = null;
+    const goOn = () => {
+      if (this._openingPanel !== waiting) return; // stopped meanwhile
+      this._openingPanel = null;
+      this._lastFrameTime = null;
+      this._animationFrameId = requestAnimationFrame(this._processFrame.bind(this));
+    };
+    // Not focused here: Loops brings the game in front as it does for an open panel, unless "Keep this panel focused" is on.
+    getPanelOpener().ensurePanel(type, { focus: false }).then(goOn, (error) => {
+      log('warn', `[LoopState] The panel '${type}' was not opened:`, error);
+      this._closedPanels.add(type);
+      goOn();
+    });
+    return true;
+  }
+
+  /** A recording is played in its game, or the player plays the room; a summary, and a block's own entries, need no game. */
+  _playbackNeedsPanel({ region, instance }) {
+    const shape = this._captureShapeForRegion(region);
+    return shape === 'fine' || (shape === 'summary' && !this._lookupBoundSummary(region, instance));
+  }
+
+  /**
+   * Says that a block waits for a game whose panel is closed. A game that plays on without its tab (the maze) is not waited
+   * for, nor one whose closed phone tab keeps its panel: there Journey to Ascension stops unsaid, a known limit.
+   */
+  _tellPanelMissing(region) {
+    const panel = this.closedPanelOf(region);
+    if (!panel || getPanelOpener()?.hasPanelInstance?.(panel)) return;
+    const controller = substrateRegistry?.get?.(this._lookupSubstrateId(region))?.getPlaybackController?.() ?? null;
+    if (controller && !controller.needsPanel?.()) return;
+    this.eventBus?.publish?.('loops:panelMissing', { region, panel });
   }
 
   /**
@@ -2548,6 +2648,7 @@ export class LoopState {
         playback: true,
       });
     }
+    this._tellPanelMissing(region); // after the event above, which takes the line of hand play away
   }
 
   /**
@@ -3503,6 +3604,7 @@ export class LoopState {
     this._botExecutedAction = action;
     this._lastFrameTime = null;
     this._animationFrameId = null;
+    this._tellBotBegins();
 
     const substrate = this._lookupSubstrateId(action.sourceRegion);
     const controller = substrate
@@ -3610,6 +3712,16 @@ export class LoopState {
       isPaused: this.isPaused,
       processingState: this.getProcessingState(),
     });
+    this._tellBotStopped(action); // the game's reason is written for developers: the line does not give it
+  }
+
+  /**
+   * The Loops panel's line for a Bot entry that ended without its goal. Only while the player is still in its room: whoever
+   * left it ended the walk themselves.
+   */
+  _tellBotStopped(action) {
+    if (!action || this.isProcessing || this.gameState?.getCurrentRegion?.() !== action.sourceRegion) return;
+    this.eventBus?.publish?.('loops:botStopped', { region: action.sourceRegion, label: this._describeQueueEntry(action) });
   }
 
   _dropBotWalkFailedListener() {
@@ -4426,6 +4538,8 @@ export class LoopState {
       // Step mode: reset counts as the step. Land in paused so the
       // user can resume from the (now-cleared) queue position.
       if (this._stepMode) this._pauseAfterStep();
+      // Not for a walk that was ended rather than failed (the maze's room loaded again: "Edit in Maze Lab", a new world).
+      if (data?.ended !== true) this._tellBotStopped(action);
       return;
     }
 

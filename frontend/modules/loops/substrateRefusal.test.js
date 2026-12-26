@@ -30,15 +30,23 @@ afterEach(() => { loops.stopTimeDrain(); vi.restoreAllMocks(); });
 describe('a Bot block\'s walk', () => {
   const answer = (data) => { loops._beginDelegatedAction(); bus.events.length = 0; loops._handleSubstrateActionCompleted(data); };
 
-  it.each([[{ completed: false }], [{ completed: false, reason: '' }], [{ completed: false, retry: false }]])('%j, no reason: the queue stops as it always did, and nobody is told why', (data) => {
+  it.each([[{ completed: false }], [{ completed: false, reason: '' }], [{ completed: false, retry: false }]])('%j, no reason: the queue stops as it always did, and only the Loops panel is told', (data) => {
     answer(data);
     expect([loops.isProcessing, loops.isPaused, loops.lastActionRefusal]).toEqual([false, false, null]);
-    expect(names()).toEqual(['loopState:processingStopped', 'loopState:pauseStateChanged']);
+    expect(names()).toEqual(['loopState:processingStopped', 'loopState:pauseStateChanged', 'loops:botStopped']);
+    expect(of('loops:botStopped')).toEqual([{ region: 'A', label: 'Move to B' }]);
+  });
+
+  it('no reason, and the player is in another room: whoever left it ended the walk, so nothing is said', () => {
+    loops.gameState.getState().setCurrentRegion('B');
+    answer({ completed: false });
+    expect([loops.isProcessing, of('loops:botStopped')]).toEqual([false, []]);
   });
 
   it.each([[{}, {}], [{ retry: true }, {}], [{ retry: false }, { retry: false }]])('a reason, with %j: one banner, and the block said to have failed', (more, told) => {
     answer({ completed: false, reason: 'no legs', ...more });
     expect(of('loops:actionRefused').map((d) => [d.label, d.region, d.reason, d.substrate])).toEqual([['Move to B', 'A', 'no legs', 'game']]);
+    expect(of('loops:botStopped')).toEqual([]);
     expect(of('loopState:botWalkFailed')).toEqual([{ region: 'A', action: MOVE, reason: 'no legs', ...told }]);
     expect([loops.isProcessing, loops.isPaused, loops._delegatedAction]).toEqual([false, false, null]);
   });

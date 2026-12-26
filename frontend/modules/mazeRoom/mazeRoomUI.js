@@ -1923,11 +1923,16 @@ export class MazeRoomUI {
         return candidates[0];
     }
 
-    /** `reason` (with `completed` false): why the walk could not go on. Trying again can't help then. */
-    _publishLoopsCompleted(completed, reason = null) {
+    /**
+     * `reason` (with `completed` false): why the walk could not go on. Trying again can't help then. `ended` (without a
+     * reason): the walk did not fail, it was ended (its room loaded again, by the player's "Edit in Maze Lab" or a new
+     * world), so the Loops line does not say that the Bot could not finish it.
+     */
+    _publishLoopsCompleted(completed, reason = null, { ended = false } = {}) {
         const bus = eventBus;
         if (!bus?.publish) return;
-        bus.publish('loops:substrateActionCompleted', { completed, ...(reason ? { reason, retry: false } : {}) }, 'mazeRoom');
+        const why = reason ? { reason, retry: false } : (ended ? { ended: true } : {});
+        bus.publish('loops:substrateActionCompleted', { completed, ...why }, 'mazeRoom');
     }
 
     /**
@@ -3126,7 +3131,7 @@ export class MazeRoomUI {
             this._clearLoopsDrivenTracking();
         }
         walker.endWalk();
-        if (driven) this._publishLoopsCompleted(false);
+        if (driven) this._publishLoopsCompleted(false, null, { ended: true });
     }
 
     /**

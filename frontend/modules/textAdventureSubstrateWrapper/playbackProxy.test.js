@@ -346,3 +346,32 @@ describe('PlaybackProxy on the REAL eventBus — what the deferred re-send rests
         }
     });
 });
+
+// ⚖ the maintainer 2026-12-26 (65a1d37d): Loops opens the game's panel itself, so the order can go out before its page listens.
+describe('TextAdventurePlaybackProxy: an order given before its page listens', () => {
+    const rig = () => {
+        const subs = new Map();
+        const sent = [];
+        const eventBus = {
+            subscribe: (n, cb) => { subs.set(n, [...(subs.get(n) ?? []), cb]); return () => {}; },
+            publish: (n, d) => { if (n === PLAYBACK_CONTROL_EVENT) sent.push([d.method, d.args[0]?.name ?? d.args[0]?.kind]); for (const cb of subs.get(n) ?? []) cb(d); },
+        };
+        return { sent, eventBus, proxy: new TextAdventurePlaybackProxy({ eventBus, frameListens: () => true }) };
+    };
+    const up = async (r) => { r.sent.length = 0; r.eventBus.publish('iframe:appReady', { iframeId: 'ta' }); await Promise.resolve(); return r.sent; };
+
+    it.each(['exit', 'location'])('%s: sent again as `perform` when the page is up', async (kind) => {
+        const r = rig();
+        r.proxy.perform({ kind, name: 'x' });
+        expect(await up(r)).toEqual([['perform', 'x']]);
+    });
+
+    it('not after a stop, not after the move, and an explore never (Loops completes it at once)', async () => {
+        const [stopped, moved, explore] = [rig(), rig(), rig()];
+        for (const r of [stopped, moved]) r.proxy.perform({ kind: 'exit', name: 'x' });
+        stopped.proxy.stop();
+        moved.eventBus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B' });
+        explore.proxy.perform({ kind: 'explore', region: 'A' });
+        expect([await up(stopped), await up(moved), await up(explore)]).toEqual([[], [], []]);
+    });
+});

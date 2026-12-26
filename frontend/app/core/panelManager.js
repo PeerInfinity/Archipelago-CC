@@ -1082,6 +1082,16 @@ class PanelManager {
   }
 
   /**
+   * True while `panelId`'s panel lives, with or without a tab: on the desktop a closed tab is gone, on the phone it
+   * keeps its instance (the maze, Bounce and Noiz2sa play on there; Journey to Ascension does not, a known limit). Loops
+   * asks it before it says a block waits for a closed panel.
+   */
+  hasPanelInstance(panelId) {
+    if (this.mobileLayout && !this.goldenLayout) return !!this.mobileLayout.panels?.get?.(panelId)?.instance;
+    return this.hasPanel(panelId);
+  }
+
+  /**
    * Close `componentType`'s tab, keeping its module on (⚖ S2: close ≠ disable): the desktop removes the tab, the
    * mobile layout hides it (its ×). For module code that closes a panel by rule, e.g. Dungeons on a world without
    * dungeons (frontend-firstload-fixes); reached through panelOpener, never by importing this file.

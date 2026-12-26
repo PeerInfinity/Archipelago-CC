@@ -55,6 +55,7 @@ export class PlaybackProxy {
         // - ONE LIVE PROXY PER CONTROL EVENT: a module re-initialised in the page (disabled, then enabled) builds a
         //   new proxy; the new one disposes the previous one on the same event, so a stale walk cannot go out.
         this._walk = null;
+        this._walkMethod = 'walkTo'; // how it was sent: the text adventure's `perform` is held and sent again as one
         this._instant = undefined;   // the latest instant(on) argument, or undefined when none was sent
         this._playRate = undefined;  // the play rate while playing (play → setRate updates it; stop/reset end it)
         this._frameListens = frameListens;
@@ -105,6 +106,8 @@ export class PlaybackProxy {
     instant(on = true)  { this._send('instant', [on]); }
     reset()         { this._send('reset', []); }
     setRate(rateHz) { this._send('setRate', [rateHz]); }
+    /** The game is a page in its panel: with the panel closed, nothing plays (Loops asks). */
+    needsPanel()    { return true; }
     // options (optional): passed to the game page's botWalkTo untouched (the flash bridge's walkTo second argument);
     // without it the message is the one-argument walkTo it always was.
     walkTo(target, options) { this._send('walkTo', options === undefined ? [target] : [target, options]); }
@@ -116,7 +119,8 @@ export class PlaybackProxy {
     // loopState's fine-grained replay path away from this substrate.
 
     _send(method, args) {
-        if (method === 'walkTo') {
+        if (method === 'walkTo' || method === 'perform') {
+            this._walkMethod = method;
             const kind = Array.isArray(args) ? args[0]?.kind : undefined;
             this._walk = kind === 'exit' || kind === 'location' ? [...args] : null;
         } else if (method === 'stop' || method === 'reset') {
@@ -155,7 +159,7 @@ export class PlaybackProxy {
             console.log(`[playbackProxy] ${data.iframeId} is up: sending the walk in progress again on ${this._controlEvent} (${JSON.stringify(this._walk[0])})`);
             if (this._instant !== undefined) this._eventBus.publish(this._controlEvent, { method: 'instant', args: [this._instant] });
             if (this._playRate !== undefined) this._eventBus.publish(this._controlEvent, { method: 'play', args: [this._playRate] });
-            this._eventBus.publish(this._controlEvent, { method: 'walkTo', args: [...this._walk] });
+            this._eventBus.publish(this._controlEvent, { method: this._walkMethod, args: [...this._walk] });
         });
     }
 }

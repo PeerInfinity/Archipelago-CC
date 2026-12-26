@@ -20,7 +20,7 @@
  * Regions panel's location clicks too (PANEL-CLICKS-2).
  *
  * AN ACTION is `{ id, owner, label, target: 'region'|'location'|'exit', kind: 'toggle'|'choice', choices?, order?, run,
- *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo?, offLabel?, shown?, replaces?, appliesTo?, confirmChoice? }`.
+ *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo?, offLabel?, shown?, replaces?, appliesTo?, confirmChoice?, refusalText? }`.
  *   - `id` is namespaced by its owner: `path.route`, `path.checkAll`, `path.check`, `regions.open`, `flash.teleport`.
  *   - `kind: 'toggle'` is on when the panel's setting for it is `true`. `kind: 'choice'` is on when the setting is a
  *     value (`choices` lists the allowed values), off when it is `false`, `null` or absent.
@@ -44,6 +44,8 @@
  *     does not run, and an action it `replaces` runs as if this one were off. The strip does not ask it.
  *   - `confirmChoice(value)` (optional): a question the strip asks when the person chooses `value`, or null. "No" keeps the
  *     old choice.
+ *   - `refusalText(result)` (optional): what the clicked panel says of a click whose action was not done (plain text), or
+ *     null; `runClickActions` hands it on as the result's `refusal`.
  *   - `run(h, ctx)` gets the panel's handles and `{ panelId, target, regionName, locationName?, exitName?, discovery?,
  *     settings, value }` (`value` = this action's setting). It returns the `regionActions` result shape (`{ ok, … }`).
  *
@@ -197,7 +199,7 @@ export function sendsBot(settings, targets = TARGETS, panelId = null) {
 export function registerClickAction(desc) {
     if (!desc || typeof desc !== 'object') throw new Error('registerClickAction: a descriptor object is required');
     const { id, owner, label, target, kind, choices, order, run, summary, choiceLabels, choiceOffered, choiceLoaded, initial,
-        offeredTo, offLabel, shown, replaces, appliesTo, confirmChoice } = desc;
+        offeredTo, offLabel, shown, replaces, appliesTo, confirmChoice, refusalText } = desc;
     if (typeof id !== 'string' || !id) throw new Error('registerClickAction: `id` must be a non-empty string');
     if (typeof owner !== 'string' || !owner) throw new Error(`registerClickAction(${id}): \`owner\` must be a non-empty string`);
     if (!id.startsWith(`${owner}.`)) {
@@ -217,7 +219,7 @@ export function registerClickAction(desc) {
         throw new Error(`registerClickAction(${id}): \`choiceLabels\` must be an object`);
     }
     if (initial !== undefined && typeof initial !== 'function') throw new Error(`registerClickAction(${id}): \`initial\` must be a function`);
-    for (const [name, fn] of Object.entries({ choiceOffered, choiceLoaded, shown, appliesTo, confirmChoice })) {
+    for (const [name, fn] of Object.entries({ choiceOffered, choiceLoaded, shown, appliesTo, confirmChoice, refusalText })) {
         if (fn !== undefined && typeof fn !== 'function') throw new Error(`registerClickAction(${id}): \`${name}\` must be a function`);
     }
     if (offeredTo !== undefined && typeof offeredTo !== 'function') {
@@ -229,7 +231,7 @@ export function registerClickAction(desc) {
     }
     const frozen = Object.freeze({ id, owner, label: label ?? id, target, kind, choices, order: order ?? ORDER.panel, run,
         summary, choiceLabels: choiceLabels ? Object.freeze({ ...choiceLabels }) : undefined, choiceOffered, choiceLoaded, initial, offeredTo,
-        offLabel, shown, replaces, appliesTo, confirmChoice });
+        offLabel, shown, replaces, appliesTo, confirmChoice, refusalText });
     registry.set(id, { desc: frozen, seq: seq++ });
     notifyChanged();
     return frozen;
@@ -339,7 +341,8 @@ export function runClickActions(panelId, target, ctx, settings, h) {
     }
     for (const { desc, value } of activeActions(target, panelId, wanted, ctx)) {
         const result = desc.run(h, { ...ctx, panelId, target, settings, value });
-        results.push({ id: desc.id, owner: desc.owner, result });
+        const refusal = desc.refusalText?.(result) ?? null; // what the clicked panel says of an action that was not done
+        results.push({ id: desc.id, owner: desc.owner, result, ...(refusal ? { refusal } : {}) });
     }
     return { ran: true, results, skipped };
 }
