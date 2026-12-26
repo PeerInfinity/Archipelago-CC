@@ -248,6 +248,15 @@ function searchStates(world, state, { inventory, clearanceOpts, excludeOtherExit
  */
 export const PULL_PLAN_STATES = 5000;
 
+/**
+ * How many states the question for one whole walk (`hasWayTo` of the walker) looks at before the answer is no, and the Playback Bot goes
+ * part by part. Only the question: a walk that is asked for keeps the limit of its planner. Seedling's Level 67, whose chest only a
+ * whole walk reaches, takes 816 from its door; this is 1.8 times that. Level 40 takes up to 7481, about 0.4 s in which the page stands
+ * still, for walks that are no shorter than part by part. Of 1000, 1500 and 2000 it is the lowest with which all 91 walks compared in
+ * the committed playthrough maze stay as they are without a limit (measured 2026-12-26).
+ */
+export const WHOLE_WALK_STATES = 1500;
+
 /** Is a walk in this world planned over the engine's states (strikes, reels, pushes, pressed buttons), and not over its cells? Never with hazards. */
 export function plansByStates(world) {
     return !!world && !(world.hazards?.length > 0) && (hasItemActions(world) || world.pulls?.length > 0 || world.blocks?.size > 0

@@ -13,6 +13,7 @@ import { closeRigs } from '../nesMaze/loopModeRig.testkit.js';
 import { TARGET_SOURCES } from '../playbackBot/playbackBotUI.js';
 import { EVENTS, allItems, botInMaze, regionOf } from './botInMaze.testkit.js';
 import { plansByStates, stateWalkPlanner } from './mazeAutopather.js';
+import { PULL_PLAN_STATES, WHOLE_WALK_STATES } from './mazeAutopather.js';
 import { createState, hasItemActions } from './mazeRoomEngine.js';
 import { doorInto, everyone, regions, rules } from './playthroughMaze.testkit.js';
 import { WAREHOUSE } from './tileArrival.fixture.js';
@@ -223,6 +224,29 @@ describe('the slot `wayTo`', () => {
         vi.spyOn(v, '_findWay').mockImplementation((...a) => ({ ...find(...a), capped: true }));
         expect(R.controller.wayTo(chest)).toBe(false);
     });
+    it.each(['js', 'nes'])('%s view: Level 67 stays well under the limit of the question: found with two thirds of it', async (view) => {
+        const R = await atLevel67(view), v = R.p._visualizer, [cell] = [...R.p.world.itemLocationNames].find(([, n]) => n === CHEST), [x, y] = cell.split(',').map(Number);
+        const way = v._findWay({ x, y }, v._stateWalkPlanner(Math.floor(WHOLE_WALK_STATES / 1.5)));
+        expect([way?.inputs.length > 0, !!way?.capped]).toEqual([true, false]);
+    });
+    it.each(['js', 'nes'])('%s view: a yes is the walk that walkToTile makes, also when it comes a turn later and has to search again', async (view) => {
+        const R = await atLevel67(view), v = R.p._visualizer, [cell] = [...R.p.world.itemLocationNames].find(([, n]) => n === CHEST), [x, y] = cell.split(',').map(Number);
+        expect(v.hasWayTo({ x, y })).toBe(true);
+        const kept = v._foundWay.inputs;
+        await Promise.resolve();
+        expect(v._foundWay).toBe(null);
+        expect(v._planTilePath({ x, y, kind: 'walkTo', name: CHEST })).toEqual(kept);
+        expect(WHOLE_WALK_STATES).toBeLessThan(PULL_PLAN_STATES);
+    });
+    it('a walk that takes a longer search (Level 40, from the north to the Chest): no, and the bot gets there part by part', async () => {
+        const FAR = 'Level 040 - Chest', IN40 = 'level_40__r0c53', R = await rig({ start: doorInto(IN40).sourceRegion, goals: [FAR], held: allItems() }), v = R.p._visualizer;
+        await R.come(doorInto(IN40));
+        const [cell] = [...R.p.world.itemLocationNames].find(([, n]) => n === FAR), [x, y] = cell.split(',').map(Number);
+        expect([v._findWay({ x, y })?.inputs.length > 0, R.controller.wayTo({ kind: 'location', name: FAR })]).toEqual([true, false]);
+        void R.bot.play(20);
+        await R.until(() => R.has(FAR) || /^(error|blocked)/.test(R.bot.getStatus()));
+        expect([R.has(FAR), R.sent[0].split(' ')[0], R.errors]).toEqual([true, 'exit', []]);
+    }, 60000);
     it('NES view, right after a step, when the ROM can\'t be read: the answer is the search\'s, from the room as the walker expects it', async () => {
         const R = await atLevel67('nes'), v = R.p._visualizer;
         R.controller.walkTo(chest);

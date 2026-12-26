@@ -32,7 +32,7 @@ import {
     whyBlocked,
 } from './mazeRoomEngine.js';
 import { PlaybackClock } from '../shared/playbackClock.js';
-import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner } from './mazeAutopather.js';
+import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner, WHOLE_WALK_STATES } from './mazeAutopather.js';
 import { RomWalk } from './mazeRomWalk.js';
 import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
 
@@ -675,13 +675,15 @@ export class MazeRoomVisualizer {
     }
 
     /**
-     * Is there a walk from here to (x, y) now, by the search `walkToTile` makes? Nothing is begun. A guess (`capped`) is none. The
-     * plan is kept for a `walkToTile` in the same turn, so that asking first doesn't search a large level twice.
+     * Is there a walk from here to (x, y) now, by the search `walkToTile` makes, but over `WHOLE_WALK_STATES` states at
+     * most? Nothing is begun. A guess (`capped`) is none. A yes is always the walk `walkToTile` makes from here: both search in the same
+     * order and take the first way found, and `walkToTile`'s limit is the higher one. The plan is kept for a `walkToTile` in the same
+     * turn, so that asking first doesn't search a large level twice.
      */
     hasWayTo({ x, y }) {
         if (!this._world || !this._state) return false;
         this._catchUp();
-        const way = this._findWay({ x, y });
+        const way = this._findWay({ x, y }, this._stateWalkPlanner(WHOLE_WALK_STATES));
         if (!way || way.capped) return false;
         const found = { state: this._state, x, y, inputs: way.inputs };
         this._foundWay = found;
@@ -1204,13 +1206,15 @@ export class MazeRoomVisualizer {
         return [...items, ...exits];
     }
 
-    /** The planner of a world planned over the engine's states, from where the walker stands; null on any other world. */
-    _stateWalkPlanner() {
+    /** The planner of a world planned over the engine's states, from where the walker stands, looking at `cap` states at most
+     *  (without it: the planner's own limit); null on any other world. */
+    _stateWalkPlanner(cap = undefined) {
         return plansByStates(this._world) ? stateWalkPlanner(this._world, this._state, {
             inventory: this._inventory,
             obstacleLib: this._world.obstacleLib,
             clearanceOpts: this._clearanceOpts ?? undefined,
             excludeOtherExits: true,
+            cap,
         }) : null;
     }
 
