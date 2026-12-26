@@ -3,6 +3,8 @@ import {
     PLAY_CLOCK_EVENT, PLAY_CLOCK_POLL_MS, PLAY_CLOCK_SAMPLE_EVENTS, PLAY_CLOCK_TRANSPORTS, PlayClockReporter, SEEDLING_FRAMES_PER_GAME_SECOND,
     SeedlingPlayClock, gameFramesOf, seedlingPlayClockReports, settleSeedlingPlayClock,
 } from './seedlingPlayClock.js';
+import { LoopState } from '../loops/loopState.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { TICKS_PER_SECOND } from '../seedlingDemo/jsRuntimePage.js';
 import { PROFILE } from '../seedlingDemo/seedlingProfile.js';
 import { createJsRuntime } from '../seedlingDemo/jsRuntimeCore.js';
@@ -246,6 +248,22 @@ describe('⛓ PLAY CLOCK — the wiring', () => {
         clock.stop();
         frames = 90;
         expect(settleSeedlingPlayClock('A')).toBeNull();
+    });
+
+    it('Seedling changed to its Flash version inside a room: Loops drops the old version\'s report', () => {
+        make();
+        const loops = Object.create(LoopState.prototype);
+        loops._lookupSubstrateId = () => 'flash_seedling';
+        const entry = vi.spyOn(substrateRegistry, 'get').mockReturnValue({ loopSupport: { playClock: true }, playClockReports: seedlingPlayClockReports });
+        try {
+            loops._playClock = { region: 'A', running: false, gameSeconds: 4 };
+            loops._gameClockCharged = { region: 'A', seconds: 4 };
+            expect(loops._takeDueDrainSeconds('A')).toBe(0);
+            transport = 'flash';
+            expect(loops._takeDueDrainSeconds('A')).toBe(1); // the wall clock
+        } finally {
+            entry.mockRestore();
+        }
     });
 
     it.each([['./flashSeedlingLibrary.js'], ['./flashSeedlingGenLibrary.js']])('%s declares it', async (file) => {

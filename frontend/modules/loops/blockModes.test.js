@@ -2060,6 +2060,86 @@ describe('N4 — the game-time play clock charges per game second', () => {
     expect(gs.getCurrentMana()).toBe(before - 12);
   });
 
+  it('a visit under a second: nothing is charged; its recording of 0 seconds is saved, bound, and played back for nothing', () => {
+    setUp();
+    const before = gs.getCurrentMana();
+    report('A', true, 0);
+    loopState.observeParkedLiveAction({ type: 'locationCheck', locationName: 'Loc1', regionName: 'A' });
+    report('A', false, 0.8);
+    bus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B', exitName: 'exit' }, 'test');
+    expect(getSavedQueueByTag(hashRulesData(RULES_DATA), 'A', 'sum_sub', 'go', 0)).toMatchObject({
+      departureExitId: 'exit',
+      summary: { durationSeconds: 0, checks: ['Loc1'], costedActions: [], playStats: { gameSeconds: 0.8 } },
+    });
+    expect(loopState.hasBoundSummary('A', 1)).toBe(true);
+
+    loopState.setBlockMode('A', 1, 'playback');
+    const sent = vi.spyOn(loopState.dispatcher, 'publish');
+    const checks = vi.spyOn(loopState.dispatcher, 'publishToNextModule');
+    loopState._manualActionEntered = false;
+    loopState.currentActionIndex = 1;
+    loopState.currentAction = loopState.getActionQueue()[1];
+    loopState.isProcessing = true;
+    tick(loopState);
+    expect(checks.mock.calls.map((c) => [c[1], c[2].locationName])).toEqual([['user:locationCheck', 'Loc1']]);
+    expect(sent.mock.calls.map((c) => [c[0], c[1].exitName])).toEqual([['user:regionMove', 'exit']]);
+    expect(gs.getCurrentMana()).toBe(before);
+  });
+
+  describe.each([['record'], ['bot']])('the player changes the version of the game inside the room (%s)', (mode) => {
+    let reports;
+    const spentIn = (ms) => {
+      const before = gs.getCurrentMana();
+      vi.advanceTimersByTime(ms);
+      return before - gs.getCurrentMana();
+    };
+    beforeEach(() => {
+      setUp({ mode });
+      reports = true;
+      substrateRegistry.get('sum_sub').playClockReports = () => reports;
+      report('A', true, 0);
+      report('A', true, 5);
+      expect(spentIn(1000)).toBe(15);
+      reports = false;
+    });
+
+    it('to one that never reports: the old report does not count, the wall clock charges', () => {
+      expect(spentIn(3000)).toBe(9);
+    });
+
+    it('a stopped old report does not make the new version free', () => {
+      reports = true;
+      report('A', false, 5.5);
+      reports = false;
+      expect(spentIn(3000)).toBe(9);
+    });
+
+    it('a pause and a Resume there do not read the old report either', () => {
+      loopState._playClock = { region: 'A', running: true, gameSeconds: 8 };
+      const before = gs.getCurrentMana();
+      const charged = loopState._gameClockCharged;
+      loopState._chargePlayUpToPause();
+      expect(gs.getCurrentMana()).toBe(before);
+      gs.setCurrentRegion('A');
+      loopState._countPlayFromNow();
+      expect(loopState._gameClockCharged).toBe(charged);
+    });
+
+    it('and back: free until the page speaks, then from 0, nothing twice and nothing left out', () => {
+      expect(spentIn(2000)).toBe(6);
+      reports = true;
+      expect(spentIn(2000)).toBe(0); // loading
+      report('A', true, 0);
+      expect(spentIn(1000)).toBe(0);
+      report('A', true, 1);
+      report('A', true, 2);
+      expect(spentIn(1000)).toBe(6);
+      const before = gs.getCurrentMana();
+      report('A', false, 6.4); // past the 5 that was charged before the change
+      expect(before - gs.getCurrentMana()).toBe(12);
+    });
+  });
+
   it('a report without gameSeconds is a wall-clock clock, exactly as before', () => {
     setUp();
     bus.publish('substrate:playClock', { region: 'A', running: true, stats: { score: 5 } }, 'test');

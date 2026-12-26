@@ -174,12 +174,12 @@ export const TEST_BATCHES = Object.freeze({
             + 'it. On push, and on the bundled boot on push too '
             + '(test-templates.yml, substrates-bundled-mystery), so moving them '
             + 'out of fast kept their bundled coverage. The Mana row 2 rows '
-            + '(2026-12-26) ride here only for the room in its budget (22 to '
+            + '(2026-12-26) and the Bounce play clock row ride here only for the room in its budget (22 to '
             + '25 % of it) and its two boots.',
         // The category is set on BOTH sides of each row, as for incremental. The
         // Action Nodes rows of category 'Playback Bot' stay in playback-bot.
-        // 'Mana row 2' (mana-row2): incremental read 62 % and playback-bot 55 %, this one 25 % at most.
-        categories: Object.freeze(['Mystery mode', 'ActionNodes', 'Mana row 2']),
+        // 'Bounce play clock' (bounce-clock1) and 'Mana row 2' (mana-row2): incremental read 62 % and playback-bot 55 %, this one 25 % at most.
+        categories: Object.freeze(['Mystery mode', 'ActionNodes', 'Mana row 2', 'Bounce play clock']),
         // No WebGPU: every one of these rows ran green in fast, which launches
         // without it.
     }),
