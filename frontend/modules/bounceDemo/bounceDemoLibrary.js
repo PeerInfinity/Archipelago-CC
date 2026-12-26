@@ -1049,7 +1049,11 @@ export function createBounceSubstrateEntry({
             playback: true,
             instant: true,
             summaryRecording: true,
+            // the page reports the seconds it played (playClock.js), and the time drain charges only those
+            playClock: true,
         }),
+        // the Doodle Jump page never reports: Loops charges it by the wall clock
+        playClockReports: () => !isDjRenderer(),
 
         // The substrate's zone table places this item itself (fork's
         // loc_left in the fixture set; generateZoneSet's last zone).

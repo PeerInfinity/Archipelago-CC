@@ -14,6 +14,7 @@
  *  - __swfBridge.sendExit(portalId, side) — portal landed. NOTE: a
  *    bridge extension; the real flash bridge doesn't implement it yet
  *    (documented embed-time work: dispatch user:regionMove).
+ *  - __swfBridge.setPlayClock(running, {gameSeconds}) — the seconds played on this visit (playClock.js).
  *
  * Auto-start: the loop runs from page load (capability start:'auto').
  */
@@ -21,6 +22,7 @@
 import { resolvePhysicsStamp } from '../physics.js';
 import { createGameSession } from '../gameCore.js';
 import { createBotDriver } from '../botDriver.js';
+import { createPlayClock } from '../playClock.js';
 import { renderFrame } from './render.js';
 import { installDevHarness } from './devBridge.js';
 import {
@@ -50,6 +52,7 @@ let messageTimer = 0;
 // standalone dev harness calls configure during module init (with the
 // declaration further down, that call hit the TDZ and killed the page)
 let frameMs = 1000 / 60;
+const playClock = createPlayClock((running, stats) => window.__swfBridge?.setPlayClock?.(running, stats));
 
 // Playback-bot driver (botDriver.js). Engaged via the optional
 // __swfBridge.botWalkTo / botStop contract methods — the host bridge
@@ -149,6 +152,7 @@ const gameSide = {
         // their in-game ids; the bridge inverts ap_locations for us.
         session.seedCollected(config?.checkedLocations);
         session.setItems(lastItems);
+        playClock.start(constants.TICK_HZ || 60);
         if (params.touchControls !== undefined) installTouch(!!params.touchControls);
         // Gate states start open (the session default). NOT carried
         // across configure like lastItems: ids are region-local, and
@@ -232,6 +236,7 @@ function handleEvent(ev) {
         if (botTarget?.kind === 'pickup' && botTarget.id === ev.id) {
             botDriver.clearTarget(); // arrived — next walkTo comes from the bot
         }
+        playClock.settle();
         bridge.sendLocation?.(ev.id);
     } else if (ev.type === 'lockedPickup' || ev.type === 'lockedPortal') {
         setMessage('locked — something is still missing');
@@ -241,6 +246,7 @@ function handleEvent(ev) {
         if (botTarget?.kind === 'portal' && botTarget.id === ev.portalId) {
             botDriver.clearTarget(); // region unloads; bridge re-targets after configure
         }
+        playClock.settle();
         bridge.sendExit?.(ev.portalId, side);
     } else if (ev.type === 'fell') {
         botDriver.notifyFell();
@@ -252,6 +258,7 @@ function handleEvent(ev) {
         if (fallBehavior === 'previous' && backExitSide && !fellExitSent) {
             fellExitSent = true;
             setMessage(`${how}! back to the previous level`);
+            playClock.settle();
             bridge.sendExit?.('__fall_back', backExitSide);
         } else {
             setMessage(`${how}! back to the entrance`);
@@ -272,6 +279,7 @@ function frame(now) {
     while (acc >= frameMs) {
         acc -= frameMs;
         if (session) {
+            playClock.step();
             // Bot input merges with (never blocks) the keyboard. The
             // driver sees the PREVIOUS tick's state, so it observes
             // each landing exactly once — its re-plan trigger.

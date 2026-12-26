@@ -824,6 +824,12 @@
             "_comment": "pause-stops1: one Step plays one recording, then the queue is paused. Rides `mystery`."
         },
         {
+            "id": "bounce-play-clock",
+            "enabled": true,
+            "category": "Bounce play clock",
+            "_comment": "bounce-clock1: without frames a Bounce room costs nothing and Loops says that it waits; with them it costs the whole seconds played. Rides `mystery`."
+        },
+        {
             "id": "mana-strip-shows-and-hides",
             "enabled": true,
             "category": "Mana strip",

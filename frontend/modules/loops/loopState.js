@@ -687,8 +687,8 @@ export class LoopState {
    * or has not reported for this region yet (`_playClockAwaited`).
    */
   _takeDueDrainSeconds(region) {
-    const clock = this._playClock;
-    if (clock?.region === region && typeof clock.gameSeconds === 'number') {
+    const clock = this._playClockOf(region);
+    if (typeof clock?.gameSeconds === 'number') {
       const charged = this._gameClockCharged?.region === region ? this._gameClockCharged : null;
       const due = Math.floor(clock.gameSeconds - (charged?.from ?? 0) + 1e-9) - (charged?.seconds ?? 0); // 4.1 - 1.1 is 2.999…
       if (due <= 0) return 0;
@@ -696,7 +696,7 @@ export class LoopState {
       this._gameClockCharged = { ...charged, region, seconds: (charged?.seconds ?? 0) + due };
       return due;
     }
-    if (clock?.region !== region && this._playClockAwaited(region)) return 0;
+    if (!clock && this._playClockAwaited(region)) return 0;
     return this._playClockStopped(region) ? 0 : 1;
   }
 
@@ -720,14 +720,13 @@ export class LoopState {
    */
   _settlePlayClockTail(region, { live = false, pausing = false } = {}) {
     if (this._settlingPlayClock || this._drainIntervalId === null) return;
-    const clock = this._playClock;
-    if (!region || clock?.region !== region || typeof clock.gameSeconds !== 'number') return;
+    if (!region || typeof this._playClockOf(region)?.gameSeconds !== 'number') return;
     const settle = this._playClockSettler(region);
     if (!settle && !pausing) return;
     this._settlingPlayClock = true;
     try {
       try { settle?.(region); } catch { /* the last report stands */ }
-      if (this._playClock?.region !== region || typeof this._playClock.gameSeconds !== 'number') return;
+      if (typeof this._playClockOf(region)?.gameSeconds !== 'number') return;
       const seconds = this._takeDueDrainSeconds(region);
       if (seconds <= 0) return;
       if (live) this._summaryDrainSeconds += seconds;
@@ -748,8 +747,8 @@ export class LoopState {
     const region = this.gameState?.getCurrentRegion?.() ?? null;
     if (!region || !this._regionReportsPlayClock(region)) return;
     try { this._playClockSettler(region)?.(region); } catch { /* the last report stands */ }
-    const clock = this._playClock;
-    if (clock?.region === region && typeof clock.gameSeconds === 'number') this._gameClockCharged = { region, from: clock.gameSeconds, seconds: 0 };
+    const clock = this._playClockOf(region);
+    if (typeof clock?.gameSeconds === 'number') this._gameClockCharged = { region, from: clock.gameSeconds, seconds: 0 };
   }
 
   /** The other end: what was played up to a pause is charged before the queue stands still. */
@@ -797,12 +796,19 @@ export class LoopState {
   }
 
   /**
+   * The region's last report, or null when there is none that counts: a player who changes the version of the game inside a
+   * room leaves the old version's report behind, and the new one may never report (`playClockReports`).
+   */
+  _playClockOf(region) {
+    return this._playClock?.region === region && this._playClockAwaited(region) ? this._playClock : null;
+  }
+
+  /**
    * True only when the region's play clock was REPORTED stopped (N3b). No
    * report, a report for another region, or a running clock → false.
    */
   _playClockStopped(region) {
-    const clock = this._playClock;
-    return !!clock && clock.region === region && clock.running === false;
+    return this._playClockOf(region)?.running === false;
   }
 
   /**
