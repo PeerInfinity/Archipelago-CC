@@ -758,6 +758,42 @@
             "category": "Mana depletion flag"
         },
         {
+            "id": "mana-row2-buttons-as-loops",
+            "enabled": true,
+            "category": "Mana row 2",
+            "_comment": "mana-row2: the two queue buttons in row 2 equal the Loops panel's in every state, and a press does the same. Rides `mystery`."
+        },
+        {
+            "id": "mana-row2-pause-first-press",
+            "enabled": true,
+            "category": "Mana row 2",
+            "_comment": "mana-row2: Pause in row 2 takes the first press while the Bot's game comes in front of Loops. Rides `mystery`."
+        },
+        {
+            "id": "mana-row2-auto-open-off",
+            "enabled": true,
+            "category": "Mana row 2",
+            "_comment": "mana-row2: off: Loops stays in front through a new room and a block played by hand; on: the game comes, also one that had no panel, in its first room. Rides `mystery`."
+        },
+        {
+            "id": "mana-row2-without-loops-panel",
+            "enabled": true,
+            "category": "Mana row 2",
+            "_comment": "mana-row2: with the Loops panel closed Start and Pause work, and the two panel buttons open closed panels with auto-open off. Rides `mystery`."
+        },
+        {
+            "id": "mana-row2-arrow",
+            "enabled": true,
+            "category": "Mana row 2",
+            "_comment": "mana-row2: the arrow hides and shows the row, is remembered, and reloads no page beside it. Rides `mystery`."
+        },
+        {
+            "id": "mana-row2-phone-360",
+            "enabled": true,
+            "category": "Mana row 2",
+            "_comment": "mana-row2: a phone 360 px wide: one line, at most 58 px with the Mana line, 36 px of touch height; off holds. Rides `mystery`."
+        },
+        {
             "id": "mana-strip-shows-and-hides",
             "enabled": true,
             "category": "Mana strip",

@@ -35,8 +35,8 @@ const LOOP_MAZE_PRESET_PATH = './presets/seedling_playthrough_maze/AP_1/AP_1_rul
 const [NEXT, LAST] = ['level_2', 'level_3__r0c4'];
 const TIMEOUT_MS = 20000;
 const POLL_MS = 50;
-/** One line of text with its padding: more is a strip that was not fitted. */
-const ONE_LINE_MAX_PX = 40;
+/** The line and its row of buttons with their padding (54 px): more is a strip that was not fitted, or one with a tab. */
+const FITTED_MAX_PX = 60;
 
 const mini = (name) => centralRegistry.getPublicFunction('miniPanels', name);
 const loops = (name) => centralRegistry.getPublicFunction('loops', name)?.();
@@ -100,8 +100,8 @@ function row(run) {
     };
 }
 
-const shown = (tc, what) => tc.pollForCondition(() => stripHeight() > 0 && stripHeight() <= ONE_LINE_MAX_PX, `the line to show: ${what}`, TIMEOUT_MS, POLL_MS)
-    .then((ok) => tc.reportCondition(`the line shows, one line high (${stripHeight()} px): ${what}`, ok));
+const shown = (tc, what) => tc.pollForCondition(() => stripHeight() > 0 && stripHeight() <= FITTED_MAX_PX, `the line to show: ${what}`, TIMEOUT_MS, POLL_MS)
+    .then((ok) => tc.reportCondition(`the line shows, fitted to its content (${stripHeight()} px): ${what}`, ok));
 
 /** Not shown: no height, and the right column's tabs lose none (as high as the left column's). */
 async function gone(tc, what) {
@@ -230,7 +230,7 @@ const quickLaunchSwitches = row(async (tc) => {
     const item = itemIn(window.goldenLayoutInstance, 'manaPanel');
     press('locked');
     await says('locked', 'false');
-    const tab = await tc.pollForCondition(() => strip().headerShow !== false && stripHeight() > ONE_LINE_MAX_PX, 'the strip with its tab', TIMEOUT_MS, POLL_MS);
+    const tab = await tc.pollForCondition(() => strip().headerShow !== false && stripHeight() > FITTED_MAX_PX, 'the strip with its tab', TIMEOUT_MS, POLL_MS);
     tc.reportCondition(`draggable: the strip has a tab (${stripHeight()} px)`, tab);
     press('locked');
     await says('locked', 'true');
