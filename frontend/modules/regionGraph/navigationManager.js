@@ -39,13 +39,15 @@ export class NavigationManager {
   /** "No path" in the status bar for 2 s, then the region/connection count again. */
   _flashNoPath(text) {
     this.ui.updateStatus(text);
-    setTimeout(() => {
-      if (this.ui.cy) {
-        const nodeCount = this.ui.cy.nodes().filter((n) => !isRegionGroupNode(n)).length;
-        const edgeCount = this.ui.cy.edges().length;
-        this.ui.updateStatus(`Loaded ${nodeCount} regions, ${edgeCount} connections`);
-      }
-    }, 2000);
+    setTimeout(() => this.showLoaded(), 2000);
+  }
+
+  /** The status bar's resting line: what the graph holds. */
+  showLoaded() {
+    if (!this.ui.cy) return;
+    const nodeCount = this.ui.cy.nodes().filter((n) => !isRegionGroupNode(n)).length;
+    const edgeCount = this.ui.cy.edges().length;
+    this.ui.updateStatus(`Loaded ${nodeCount} regions, ${edgeCount} connections`);
   }
 
   /**

@@ -69,12 +69,12 @@ Anything that changes the state flags goes through one of these methods
 
 | Method | Sets `isProcessing` | Sets `isPaused` | Sets `_queueCompleted` | Resets `currentActionIndex`? |
 |---|---|---|---|---|
-| `startProcessing` | true | (unchanged) | false | yes (→ 0) |
+| `startProcessing` | true | (unchanged) | false | yes (→ the first entry), unless the queue stands at a later entry in the player's room: it goes on there (`_indexToGoOnAt`) |
 | `resumeProcessing` | true | (unchanged) | false | no |
 | `stopProcessing` | false | (unchanged) | (unchanged) | no |
 | `setPaused(true)` | false (via `stopProcessing`) | true | (unchanged) | no |
-| `setPaused(false)` | true (via `startProcessing`, plus `_resetLoop` if `_shouldResetOnResume`) | false | false (via `_resetLoop`) | yes (→ 0) |
-| `step()` (from idle) | true (via `startProcessing`) | (unchanged) | false | yes (→ 0) |
+| `setPaused(false)` | true (via `startProcessing`, plus `_resetLoop` if `_shouldResetOnResume`) | false | false (via `_resetLoop`) | as `startProcessing` |
+| `step()` (from idle) | true (via `startProcessing`) | (unchanged) | false | as `startProcessing` |
 | `step()` (from paused) | true (via `resumeProcessing`) | false | false | no |
 | `step()` (from completed-with-new) | true (via `resumeProcessing`) | (unchanged) | false | no |
 | `_pauseAfterStep` | false (via `stopProcessing`) | true | (unchanged) | no |
@@ -88,6 +88,19 @@ Anything that changes the state flags goes through one of these methods
 
 `_completeCurrentAction` also clears `_stepMode` in the queue-end branch
 (step mode is irrelevant once the queue ends).
+
+**Going on where the queue stands** (⚖ the maintainer 2026-12-26): `startProcessing` (so Start, Resume through
+`setPaused(false)`, and Step from idle) goes on at the entry the queue stands at, the next one not completed in this pass (an
+entry whose location was checked in an earlier loop is still walked to, as from the start), when the player is in that
+entry's room. No new loop,
+no mana filled up, the pass's spend tally kept. It begins at the first entry, as before, when nothing has run yet, when the
+queue stands at its first entry, when it has run to its end, when it is off the queue, or when the player is elsewhere.
+
+**A block's game panel** (⚖ the maintainer 2026-12-26): when a block's turn comes and its game's panel is not open,
+`_processFrame` opens it (`_opensPanelFor`, `ensurePanel` without focus) and goes on once it is there. A panel the
+player closed (`ui:panelManuallyClosed`), or one whose opening was refused, stays closed until it is open again. A
+Playback block that Loops plays by itself (coarse capture, or a bound summary) opens nothing. A stop while the panel
+opens drops the wait.
 
 ---
 
@@ -165,7 +178,7 @@ Removal is two-stage:
 
 | Source state | Behavior |
 |---|---|
-| running, removed current action | stop, then restart from `currentActionIndex` (now pointing at what was the next action). If the removed action was the last, snaps to index 0. |
+| running, removed current action | stop, then start again: it goes on with what was the next action if the player is in its room, else from the first entry. If the removed action was the last, the queue has ended. |
 | running, removed a different action | no stop, no restart; queue keeps running |
 | idle (queue had items) | restart |
 | paused | stay paused (gated) |

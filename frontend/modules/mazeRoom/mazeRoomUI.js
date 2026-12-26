@@ -1923,11 +1923,16 @@ export class MazeRoomUI {
         return candidates[0];
     }
 
-    /** `reason` (with `completed` false): why the walk could not go on. Trying again can't help then. */
-    _publishLoopsCompleted(completed, reason = null) {
+    /**
+     * `reason` (with `completed` false): why the walk could not go on. Trying again can't help then. `ended` (without a
+     * reason): the walk did not fail, it was ended (its room loaded again, by the player's "Edit in Maze Lab" or a new
+     * world), so the Loops line does not say that the Bot could not finish it.
+     */
+    _publishLoopsCompleted(completed, reason = null, { ended = false } = {}) {
         const bus = eventBus;
         if (!bus?.publish) return;
-        bus.publish('loops:substrateActionCompleted', { completed, ...(reason ? { reason, retry: false } : {}) }, 'mazeRoom');
+        const why = reason ? { reason, retry: false } : (ended ? { ended: true } : {});
+        bus.publish('loops:substrateActionCompleted', { completed, ...why }, 'mazeRoom');
     }
 
     /**
@@ -3024,34 +3029,17 @@ export class MazeRoomUI {
      * pickups are forgotten), at the place Reset Player goes to, loop mode included (⚖ the maintainer 2026-12-20). An
      * Explore, by hand or as a loop block, goes on from there, as it always did after ↺; any other walk stays stopped.
      */
-    _onPlaybackResetClick() { this._startOver({ exploreGoesOn: true }); }
-
-    /** The Playback Bot's ↺ Reset does the same (⚖ the maintainer 2026-12-26, 0fb7430f), but stops everything: no Explore goes on. */
-    _startOver({ exploreGoesOn = false } = {}) {
+    _onPlaybackResetClick() {
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         if (!this.world) { this._visualizer?.reset(); return; }
-        if (!exploreGoesOn) this._directExploreActive = false;
         this._botWalkTarget = null;
         this._botLeg = null;
         // silent: told now, the panel would take the jump for a step, and a loop block would pay mana for it
         this._visualizer?.reset({ silent: true });
-        this._resetPlayer({ walkerStartsOver: true, exploreGoesOn });
+        this._resetPlayer({ walkerStartsOver: true });
     }
 
-    /**
-     * The Playback Bot asks every world's maze panel to reset, wherever the player is. If they are not in the room shown here (on the
-     * Menu, or in a room of another kind), only the walker starts over: nobody is moved, and the visit's recording stays.
-     */
-    _botReset() {
-        let region = null;
-        try { region = getGameStateSingleton().getCurrentRegion(); } catch { /* no gameState: nobody is here */ }
-        if (region !== null && region === this.currentRegionId) { this._startOver(); return; }
-        this._botLeg = null;
-        this._agreedRoom = null;
-        this._visualizer?.freshStart();
-    }
-
-    _resetPlayer({ walkerStartsOver = false, exploreGoesOn = true, spot = this._resetSpot(), why } = {}) {
+    _resetPlayer({ walkerStartsOver = false, spot = this._resetSpot(), why } = {}) {
         const from = this.currentRegionId;
         const region = spot?.region ?? from;
         this.state = this._freshState(this.world, region);
@@ -3067,9 +3055,7 @@ export class MazeRoomUI {
                 { sourceRegion: from, targetRegion: region, exitName: null }, { initialTarget: 'bottom' });
         }
         this.message = '';
-        // the NES console goes there too: `sameWorld` loads are the console's own steps, and not followed
-        if (this._nesView && this.state.player_pos) this._nesView.follow({ region, x: this.state.player_pos.x, y: this.state.player_pos.y });
-        if (exploreGoesOn) goOn?.();
+        goOn?.();
         this.render();
     }
 
@@ -3145,7 +3131,7 @@ export class MazeRoomUI {
             this._clearLoopsDrivenTracking();
         }
         walker.endWalk();
-        if (driven) this._publishLoopsCompleted(false);
+        if (driven) this._publishLoopsCompleted(false, null, { ended: true });
     }
 
     /**
@@ -3377,7 +3363,11 @@ export class MazeRoomUI {
                 stop:    () => this._stopWalk(),
                 step:    () => this._botWalk('step'),
                 instant: () => this._botWalk('instant'),
-                reset:   () => this._botReset(),
+                reset:   () => {
+                    this._botLeg = null;
+                    this._agreedRoom = null; // the walker starts over, and the player with it, wherever either stood
+                    this._visualizer?.freshStart();
+                },
                 setRate: (rateHz) => this._visualizer?.setRate(rateHz),
                 walkTo:  (target) => this._handleWalkToCommand(target),
                 // optional slot: is a walk under way in `region`? undefined for a region this panel does not show

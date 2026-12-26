@@ -414,10 +414,10 @@ describe('the NES view comes up at a region load, or is still being built', () =
         expect([count('loopState:queueLeftPlan'), pressed(), published(), said()]).toEqual([0, 'EEEEEEE', [], []]);
     });
 
-    it('the queue\'s walk, its own room loaded again: that load ends it with today\'s answer, the NES view adds none', async () => {
+    it('the queue\'s walk, its own room loaded again: that load ends it, answered as ended, the NES view adds none', async () => {
         const drive = () => { gs.setLoopModeActive(true); loops.currentAction = { ...MOVES[0], pathIndex: 0 }; loops.isProcessing = true; loops._beginDelegatedAction(); };
         expect(await overtaken(drive, () => move({ targetRegion: 'S' }))).toEqual([1, 1]);
-        expect(of('loops:substrateActionCompleted')).toEqual([{ completed: false }]);
+        expect(of('loops:substrateActionCompleted')).toEqual([{ completed: false, ended: true }]);
         expect([count('loops:actionRefused'), count('loopState:botWalkFailed'), said()]).toEqual([0, 0, []]);
     });
 

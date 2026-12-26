@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Warn when a push adds personal info (personalInfoGuard.js; the mode is its MODES row).
+// Refuse a push that adds personal info (personalInfoGuard.js; the mode is its MODES row).
 // Install per clone/worktree: git config core.hooksPath scripts/git-hooks
 import { main } from './personalInfoGuard.js';
 

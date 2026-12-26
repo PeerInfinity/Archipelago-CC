@@ -48,7 +48,11 @@ While the queue waits for you to play the region yourself, a click there acts at
 
 The queue always begins in the start region. While it is empty, a click that would add something in a later region is ignored, and the
 panel says so. **Start** takes you back to the start region when the queue begins from its first action; **Resume** leaves you where you
-are. Hard Reset takes you there too.
+are. Hard Reset takes you there too. When the queue stopped at a later entry, or **Step** took it there, **Start** and **Resume** go on
+with that entry if you are in its room: no new loop, the mana is not refilled, and nothing already done is played or paid again.
+
+When a block's turn comes and its game's panel is not open, Loops opens it. A panel you closed yourself stays closed; the line under the
+mana bar then says that the queue waits for it, and how to open it. The same line says when the Bot could not finish an entry.
 
 | Control | What it does |
 |---|---|
@@ -70,7 +74,7 @@ Click **▼ Controls** to unfold the rest:
 - **Auto-resume on new action** — a finished queue carries on as soon as you add an action.
 - **Auto-remove completed actions** — drop actions from the list once they have run.
 - **Keep this panel focused** — stop the game panels coming to the front while the queue runs.
-- **Save Game** / **Load Game** keep the loop's progress — mana, experience, block settings — in your browser; **Export** / **Import** save it to or load it from a file. **Hard Reset** clears the queue, all experience and what has been discovered, and refills the mana (it asks first).
+- **Save Game** / **Load Game** keep the loop's progress — mana, experience, block settings — in your browser; **Export** / **Import** save it to or load it from a file; with nothing saved, or a file that can't be read, the panel says so. **Hard Reset** clears the queue, all experience and what has been discovered, and refills the mana (it asks first).
 - **Clear Explore Actions** removes every queued explore.
 
 ## Generated worlds: playing a region yourself, or by the bot
@@ -82,7 +86,7 @@ In a generated world, each region's block has a **Mode**:
 | **Manual** | The queue stops so you can play the region yourself in its panel (the [Maze Room](mazeRoom.md), [Bounce Demo](bounceDemo.md), [Noiz2sa](noiz2sa.md), …). Leaving by the exit the queue expects carries it on. Any other exit skips to the next entry that fits; if none does, you play on by hand. |
 | **Record** | Like Manual, but your visit is recorded: the actions, mana and time it took. In the maze, steps it walks for you (Explore, the play button) are recorded too. If the queue ends with a step over a line inside a maze level, your visit is saved up to there. Every recording is kept until you delete it. The newest one from the same entrance is used, and "Change queue…" picks another. If it leaves by another exit than planned, later entries that start elsewhere are skipped. The same actions again only update the numbers. A room without a list of actions (Bounce, for example) still keeps only its last result. In the maze, **Reset Player** (**Reset** in the NES view) starts the recording over if it puts you back where you came in; otherwise this visit isn't recorded. |
 | **Playback** | Replays the recorded visit (available once there is a recording — **● recorded**). In a maze every step costs mana again, as when you made it. If the recording stops before the exit, play the rest by hand; the next loop plays it again. **Record next time**, beside the message, sets the block to Record. A recording that ends at a line inside a level stops there in the same way when the queue goes on. |
-| **Bot** | The bot plays the region in its panel. |
+| **Bot** | The bot plays the region in its panel. The line above the blocks names the entry it plays. |
 
 New blocks start in **Record**, and switch to **Playback** after a recording (**Auto-switch to Playback after recording**). Under **Controls**, **Default block mode**, **Set all blocks** and **Set all Instant** change every block at once; a block's own **Instant** box replays it at once. In an opened block, **Change queue…** lists the saved queues that start where you come in; **Use** picks one, and the plan then leaves by its exit.
 

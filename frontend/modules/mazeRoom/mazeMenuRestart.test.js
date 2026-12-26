@@ -20,7 +20,7 @@ import { buildWarehouse, findStartRegion } from '../procgenPlayer/procgenPlayerE
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import * as mazeRoom from './index.js';
-import { PARTS, everyone, regions, rules } from './mazeBotReset.testkit.js';
+import { PARTS, everyone, regions, rules } from './playthroughMaze.testkit.js';
 import { mazeAnswersRestart, onMenuRestarted } from './mazeMenuRestart.js';
 
 const START = regions.Menu.exits[0].connected_region, seedlingStart = START, seedlingMaze = rules;

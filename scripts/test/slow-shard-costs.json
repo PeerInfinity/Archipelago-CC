@@ -88,7 +88,6 @@
     "frontend/modules/seedlingDemo/fidelityWandChaserKill.slow.test.js": 43,
     "frontend/modules/nesRom/romBlocksExhaustive.slow.test.js": 41,
     "frontend/modules/seedlingDemo/hammerW58ApChest.slow.test.js": 38,
-    "frontend/modules/mazeRoom/mazeBotReset.slow.test.js": 37,
     "frontend/modules/seedlingDemo/hammerDashShape.slow.test.js": 36,
     "frontend/modules/seedlingDemo/seedlingGenGoalChestPipeline.slow.test.js": 36,
     "frontend/modules/seedlingDemo/fidelityDeadFrame.slow.test.js": 35,
@@ -350,12 +349,6 @@
         6.3
       ],
       "note": "new in nes-recordings (2490b5fb4b); one sample"
-    },
-    "frontend/modules/mazeRoom/mazeBotReset.slow.test.js": {
-      "samplesSeconds": [
-        37.1
-      ],
-      "note": "new in bot-maze-restart; one sample, on a developer's machine"
     }
   }
 }
