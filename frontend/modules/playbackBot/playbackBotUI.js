@@ -840,7 +840,7 @@ export class PlaybackBotUI {
         this._pendingManualTarget = null;
         // The status first: what the walk answers at once (a refusal) must stay.
         this._setStatus(`routing via "${toldExitName(this._currentRegion, name)}"`);
-        this._publishWalkTo({ kind: 'exit', name });
+        this._publishWalkTo({ kind: 'exit', name, only: true }); // the player named this exit: no other one will do
         this._render();
     }
 
