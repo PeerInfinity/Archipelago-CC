@@ -166,6 +166,7 @@ async function manaOutGoesOn(tc) {
             L.setBlockMode(ROOM, 1, 'bot');
             gs.currentMana = 1.5 * stepPrice({ world: p().world, region: ROOM });
             events.length = 0;
+            await tc.pollForCondition(() => document.querySelector(button)?.disabled === false, `${what}: the button is there to press`, 5000, 20); // grey until the panel has the new queue
             document.querySelector(button)?.click();
             const out = await tc.pollForCondition(() => events[0] === 'new loop', `${what}: the mana runs out on the way, a new loop starts`, 10000, 20);
             tc.reportCondition(`${what}: the mana runs out on the way, a new loop starts`, !!out);
