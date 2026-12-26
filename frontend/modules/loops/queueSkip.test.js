@@ -779,3 +779,143 @@ describe('a block gets another exit (⚖ the maintainer 2026-12-25, 4773b4b5)', 
   });
 });
 
+
+// ⚖ the maintainer 2026-12-26 (65a1d37d): Start and Resume go on with the entry where the queue stands, if the player is in its room.
+describe('Start and Resume go on where the queue stands', () => {
+  const ROOMS = ['A', 'B', 'C', 'D'];
+  const names = () => ls.getActionQueue().map((a) => (a.type === 'regionMove' ? `${a.sourceRegion}${a.exitUsed}` : `${a.locationName}!`)).join(' ');
+  const press = () => { ls.setPaused(false); play(); }; // what the Start / Resume button does
+  /** Every room run by Loops' own timer; frames until the queue stands at entry `n`, then the stop. */
+  function standsAt(n, stop) {
+    plain = new Set(['Menu', ...'ABCD']);
+    ls.startProcessing();
+    for (let i = 0; i < 9999 && ls.currentActionIndex < n; i += 1) { clock += 100; ls._processFrame(clock); }
+    stop();
+    expect([ls.currentActionIndex, ls.isProcessing]).toEqual([n, false]);
+  }
+  const stops = { 'a stop': () => ls.stopProcessing(), 'a pause': () => ls.setPaused(true) };
+
+  it.each(Object.keys(stops))('%s in a later room: that entry is played next; no new loop, and what is done is not paid again', (stop) => {
+    queue('A', 'B', 'C');
+    standsAt(2, stops[stop]);
+    const [mana, loopsBegun] = [gs.currentMana, gs.loopResetCount];
+    press();
+    expect([gs.getCurrentRegion(), ticked(), gs.loopResetCount - loopsBegun]).toEqual(['C', '111', 0]);
+    expect(mana - gs.currentMana).toBeLessThanOrEqual(1 + 1e-6);
+  });
+
+  it('stopped at the first entry: Start is today\'s start, a new pass with a new spend tally', () => {
+    queue('m1!', 'A');
+    plain = new Set(['Menu', ...'ABCD']);
+    ls.startProcessing();
+    for (let i = 0; i < 9999 && ls._passManaSpent === 0; i += 1) { clock += 10; ls._processFrame(clock); }
+    ls.stopProcessing();
+    expect([ls.currentActionIndex, ls._passManaSpent > 0]).toEqual([0, true]);
+    ls.setPaused(false);
+    expect([ls.currentActionIndex, ls._passManaSpent]).toEqual([0, 0]);
+  });
+
+  it('Step into a later room, then Resume', () => {
+    queue('A', 'B', 'C');
+    plain = new Set(['Menu', ...'ABCD']);
+    ls.step(); play();
+    ls.step(); play();
+    expect([at(), ls.getProcessingState()]).toEqual([['B', 2, false], 'paused']);
+    press();
+    expect([gs.getCurrentRegion(), ticked()]).toEqual(['C', '111']);
+  });
+
+  it('the queue has run to its end: Start begins a new loop, as ever', () => {
+    queue('A', 'B');
+    plain = new Set(['Menu', ...'ABCD']);
+    start();
+    expect([ls.getProcessingState(), ticked()]).toEqual(['completed', '11']);
+    const before = gs.loopResetCount;
+    ls.setPaused(false);
+    expect([gs.loopResetCount - before, gs.getCurrentRegion(), ls.currentActionIndex, ls.isProcessing]).toEqual([1, 'Menu', 0, true]);
+    play();
+    expect(ticked()).toBe('11');
+  });
+
+  it.each([['taken out', 3, () => { gs.removePathEntry(ls.getActionQueue()[0].pathIndex); }], ['put in', 5, () => { gs.addLocationCheck('m2', 'Menu'); const q = gs.path.pop(); gs.path.splice(1, 0, q); gs.eventBus.publish('gameState:pathUpdated', { path: gs.getPath() }); }]])(
+    'an entry before it is %s after the stop: the queue stays with its entry, not its number', (_what, length, edit) => {
+      queue('m1!', 'A', 'B', 'C');
+      standsAt(2, () => ls.stopProcessing());
+      const stood = ls.getActionQueue()[2].destinationRegion;
+      edit();
+      expect([ls.getActionQueue().length, ls.getActionQueue()[ls.currentActionIndex].destinationRegion]).toEqual([length, stood]);
+      press();
+      expect(gs.getCurrentRegion()).toBe('C');
+    });
+
+  it('the entry it stands at is taken out: it goes on with the next one of the room', () => {
+    queue('A', 'a1!', 'a2!', 'B');
+    standsAt(1, () => ls.stopProcessing());
+    gs.removePathEntry(ls.getActionQueue()[1].pathIndex);
+    press();
+    expect([gs.getCurrentRegion(), ticked(), gs.loopResetCount]).toEqual(['B', '111', 0]);
+  });
+
+  it('that entry was the last one: a new loop, as with every finished queue', () => {
+    queue('A', 'a1!');
+    standsAt(1, () => ls.stopProcessing());
+    gs.removePathEntry(ls.getActionQueue()[1].pathIndex);
+    press();
+    expect([ls.getProcessingState(), gs.getCurrentRegion(), ticked(), gs.loopResetCount]).toEqual(['completed', 'A', '1', 1]);
+  });
+
+  it('random queues, stops, Steps and edits: after Start nothing done is played or paid again, and what is played is in the player\'s room', () => {
+    let seed = 65137;
+    const random = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    const seen = { on: 0, anew: 0, edits: 0, steps: 0, paid: 0 };
+    for (let round = 0; round < 250; round += 1) {
+      wire();
+      plain = new Set(['Menu', ...'ABCD']);
+      let checks = 0;
+      for (let i = 0; i < 3 + random(6); i += 1) {
+        const here = gs.getLastRegionInPath();
+        if (here !== 'Menu' && random(3) === 0) { queue(`c${checks += 1}!`); continue; }
+        const to = ROOMS.filter((r) => r !== here);
+        queue(to[random(to.length)]);
+      }
+      const story = [names()];
+      let [loop, asBefore] = [gs.loopResetCount, false];
+      const frame = () => {
+        const entry = ls.currentAction;
+        const index = ls.currentActionIndex;
+        const [mana, was] = [gs.currentMana, ls.getActionQueue()[index]?.completed === true];
+        const room = gs.getCurrentRegion();
+        clock += 1 + random(3000);
+        ls._processFrame(clock);
+        if (loop !== gs.loopResetCount) { loop = gs.loopResetCount; return; }
+        if (!entry || gs.currentMana === mana || asBefore) return;
+        seen.paid += 1;
+        expect([was, entry.sourceRegion], `round ${round}: ${story.join(' / ')} | entry ${index}`).toEqual([false, room]);
+      };
+      for (let turn = 0; turn < 8 && ls.getActionQueue().length > 0; turn += 1) {
+        const doneBefore = ls.getActionQueue().filter((e) => e.completed).length;
+        const [loopsBefore, stands] = [gs.loopResetCount, ls._indexToGoOnAt()];
+        const steps = random(3) === 0;
+        const resumes = steps && ls.isPaused; // Step on a paused queue plays the entry it paused at, as ever
+        if (steps) { ls.step(); seen.steps += 1; story.push('step'); } else { ls.setPaused(false); story.push('start'); }
+        // From the first entry with the player elsewhere: as before this rule, nothing is promised until it goes on again.
+        if (!resumes) asBefore = stands === null && gs.getCurrentRegion() !== 'Menu';
+        if (stands !== null && ls.isProcessing && !asBefore) {
+          seen.on += 1;
+          expect([gs.loopResetCount, ls.currentActionIndex, ls.getActionQueue().filter((e) => e.completed).length], story.join(' / ')).toEqual([loopsBefore, stands, doneBefore]);
+        } else seen.anew += 1;
+        for (let n = random(40); n > 0 && ls.isProcessing; n -= 1) frame();
+        if (ls.isProcessing) { if (random(2)) ls.setPaused(true); else ls.stopProcessing(); story.push(`stopped at ${ls.currentActionIndex} in ${gs.getCurrentRegion()}`); }
+        const q = ls.getActionQueue();
+        if (random(3) === 0 && q.length > 1) {
+          const e = q[random(q.length)];
+          if (e.type === 'regionMove') gs.removeMoveAt(e.pathIndex); else gs.removePathEntry(e.pathIndex);
+          seen.edits += 1;
+          story.push(`out ${e.type} ${e.pathIndex}: ${names()}`);
+        } else if (random(4) === 0) { queue(`d${round}-${turn}!`); story.push(`in: ${names()}`); }
+      }
+      ls.stopProcessing();
+    }
+    expect(Object.entries(seen).filter(([, n]) => n < 100), JSON.stringify(seen)).toEqual([]);
+  });
+});

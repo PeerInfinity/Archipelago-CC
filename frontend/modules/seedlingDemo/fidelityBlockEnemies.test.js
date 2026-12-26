@@ -49,7 +49,7 @@ const FALLS = 'grenade-falls';
 
 describe('BLOCKENEMIES — the key and the recordings', () => {
     it('the key stands before `treeLeftMidBurn`, OFF, and its env name is in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.at(-2)).toBe(KEY);
+        expect(CONTACT_FIDELITY_KEYS.at(-3)).toBe(KEY);
         expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(globalThis.process?.env?.[ENV] === '1');
         expect(SOLVER_ENV_NAMES).toContain(ENV);
     });

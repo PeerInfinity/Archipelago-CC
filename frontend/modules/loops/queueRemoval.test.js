@@ -181,11 +181,9 @@ describe('removeAction — currentActionIndex bookkeeping (queue running)', () =
     loopState.currentAction = loopState.getActionQueue()[1];
   });
 
-  it('removing the current action stops processing', () => {
+  it('removing the current action: the one after it takes its place, and runs', () => {
     loopState.removeAction(1);
-    // After stop + restart, isProcessing flips back to true (queue still
-    // has actions, not paused) — but processing was reset to start from 0.
-    expect(loopState.currentActionIndex).toBe(0);
+    expect([loopState.currentActionIndex, loopState.isProcessing]).toEqual([1, true]);
   });
 
   it('removing an action BEFORE current decrements currentActionIndex AND keeps running', () => {
@@ -201,7 +199,7 @@ describe('removeAction — currentActionIndex bookkeeping (queue running)', () =
   });
 });
 
-describe('removeAction — restart-from-zero behavior after current-action removal', () => {
+describe('removeAction — after the current action is removed', () => {
   let loopState, gs;
   beforeEach(() => {
     ({ loopState, gs } = makeWired());
@@ -213,14 +211,18 @@ describe('removeAction — restart-from-zero behavior after current-action remov
     loopState.currentAction = loopState.getActionQueue()[1];
   });
 
-  it('after removing the current action, queue restarts from index 0 (not the next action)', () => {
-    // Note: this is a behavior worth noticing — after removing action 1
-    // the user might expect to continue with what was action 2 (now
-    // action 1). Instead, startProcessing resets to 0. Captures the
-    // current behavior so any change is intentional.
+  it('the queue goes on with the next action, not from index 0 (⚖ the maintainer 2026-12-26, 65a1d37d)', () => {
+    const next = loopState.getActionQueue()[2].instanceNumber;
+    loopState.removeAction(1);
+    expect(loopState.currentActionIndex).toBe(1);
+    expect(loopState.currentAction.instanceNumber).toBe(next);
+    expect(loopState.isProcessing).toBe(true);
+  });
+
+  it('elsewhere than in its room the queue begins at index 0, as ever', () => {
+    gs.setCurrentRegion('Elsewhere');
     loopState.removeAction(1);
     expect(loopState.currentActionIndex).toBe(0);
-    expect(loopState.isProcessing).toBe(true);
   });
 });
 

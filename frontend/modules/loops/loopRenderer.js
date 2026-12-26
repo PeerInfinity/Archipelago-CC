@@ -290,14 +290,15 @@ export class LoopRenderer {
     const manaCostSoFar = (action.progress / 100) * actionCost;
     const displayIndex = loopState.currentActionIndex + 1;
     const actionName = getActionDisplayNameFn(action);
+    const byBot = loopState.isBotPlaying?.() === true; // the game's own progress is not known here
 
     const queueLength = getActionQueueFn().length;
     actionContainer.innerHTML = `
       <div class="current-action-label">
         <span>Action ${displayIndex} of ${queueLength}: ${actionName}</span>
-        <span class="mana-cost">${queueProgressText(manaCostSoFar, actionCost)}</span>
+        ${byBot ? '' : `<span class="mana-cost">${queueProgressText(manaCostSoFar, actionCost)}</span>`}
       </div>
-      <div class="current-action-progress">
+      <div class="current-action-progress"${byBot ? ' style="display: none;"' : ''}>
         <div class="current-action-progress-bar" style="width: ${action.progress}%"></div>
       </div>
     `;

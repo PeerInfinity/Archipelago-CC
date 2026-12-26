@@ -23,20 +23,23 @@
  * conflict, `git am`, `git rebase` and a fast-forward run none of the three. pre-push
  * sees their lines. `cherry-pick -n` and `merge --squash` leave no source to read, so
  * their lines count as the commit's own.
+ *
+ * A push counts what is not on main yet, also when another branch of the fork has it
+ * already: cloud sessions have no guard, so the push is the last check before main.
  */
 
 import { spawnSync } from 'node:child_process';
-import { accessSync, constants, readFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { generatedSpans, producerOfLine } from './generatedLines.js';
 
-/** What a hit does in each hook. Turning a warning into a refusal is the maintainer's decision. */
+/** What a hit does in each hook: pushes refuse, merges warn (⚖ the maintainer 2026-12-26). */
 export const MODES = {
   'pre-commit': 'refuse',
   'pre-merge-commit': 'warn',
-  'pre-push': 'warn',
+  'pre-push': 'refuse',
 };
 
 /** The override for one command: `warn` or `off` (`refuse` is accepted too). */
@@ -169,20 +172,25 @@ export function classify({ hits, trees, target, cwd }) {
   return out;
 }
 
-/** What a push adds: `[{range, base, tip}]` from the hook's stdin. Deletions and tags of non-commits are skipped. */
+/** What a push adds: `[{range, tip, trees, fork, ref, against}]` (`ref`: the remote's name for it;
+ * `against`: the base, in words) from the hook's stdin. Deletions and tags of non-commits are skipped. */
 function pushRanges({ stdin, remote, cwd }) {
   /* a remote never fetched (or given as a URL) is measured against origin's main, not against nothing */
   const main = defaultRef(remote, cwd) ?? defaultRef('origin', cwd);
+  const short = (r) => r.replace(/^refs\/(heads|remotes|tags)\//, '');
+  const named = gitLine(['config', '--get', `remote.${remote}.url`], { cwd }) ? remote : 'the remote\'s';  // a typed URL may hold a password
   const out = [];
   for (const line of stdin.split('\n').filter(Boolean)) {
-    const [, tip, , had] = line.split(' ');
+    const [, tip, ref, had] = line.split(' ');
     if (!tip || ZERO.test(tip) || !gitLine(['rev-parse', '-q', '--verify', `${tip}^{commit}`], { cwd })) continue;
     const fork = main && gitLine(['merge-base', main, tip], { cwd });
     const known = !ZERO.test(had) && gitLine(['rev-parse', '-q', '--verify', `${had}^{commit}`], { cwd });
     const base = known || fork || gitLine(['hash-object', '-t', 'tree', '--stdin'], { cwd, input: '' });
     if (base === tip) continue;
     /* ⛓ `fork` is a source too: a branch that merged main is not charged with main's lines */
-    out.push({ range: `${base}..${tip}`, tip, trees: [...new Set([base, fork].filter(Boolean))] });
+    out.push({ range: `${base}..${tip}`, tip, ref, fork, trees: [...new Set([base, fork].filter(Boolean))],
+      against: known ? `${named}/${short(ref)} at ${known.slice(0, 10)}`
+        : fork ? `${short(main)}, forked at ${fork.slice(0, 10)}` : 'nothing: no main to compare with' });
   }
   return out;
 }
@@ -198,6 +206,93 @@ function listHits(hits) {
   const shown = hits.slice(0, SHOWN).map((h) => `     ${utf8(h.path)}:${h.line}`);
   if (hits.length > SHOWN) shown.push(`     … and ${hits.length - SHOWN} more`);
   return shown.join('\n');
+}
+
+/** Where commit `c` can be cleaned: its branch's name, and the work tree that has it checked out (or null). */
+function branchOf(c, cwd) {
+  const refs = gitLine(['for-each-ref', `--points-at=${c}`, '--format=%(refname)', 'refs/heads', 'refs/remotes'], { cwd })
+    ?.split('\n').filter((r) => !r.endsWith('/HEAD')) ?? [];
+  const local = refs.filter((r) => r.startsWith('refs/heads/'));
+  const at = new Map((git(['worktree', 'list', '--porcelain'], { cwd }) ?? '').split('\n\n')
+    .map((w) => [/^branch (.*)$/m.exec(w)?.[1], utf8(/^worktree (.*)$/m.exec(w)?.[1] ?? '')])
+    .filter(([b, dir]) => b && existsSync(dir)));
+  const ref = local.find((r) => at.has(r)) ?? local[0] ?? refs[0];
+  return { name: ref && utf8(ref.replace(/^refs\/(heads|remotes\/[^/]+)\//, '')), local: local.includes(ref), dir: at.get(ref) ?? null };
+}
+
+/** A push the finisher makes: to main, or a train on its way there. */
+const landing = ({ ref }) => /^refs\/heads\/(main$|js-land\/)/.test(ref);
+
+/**
+ * The members of a train that brought `hits`, in merge order: `[{c, hits}]`; null when `check`
+ * is no train. A train is merges on top of main. Pushed to main or js-land/ it may
+ * hold commits of its own too; under another name that is an ordinary branch.
+ */
+function trainMembers({ check, tip, hits, cwd }) {
+  const members = [];
+  for (let c = tip; c && c !== check.fork;) {
+    const [, first, second] = gitLine(['rev-list', '--parents', '-n1', c], { cwd })?.split(' ') ?? [];
+    if (!second && !landing(check)) return null;
+    if (second && git(['merge-base', '--is-ancestor', second, check.fork ?? second], { cwd }) === null) members.unshift(second);
+    c = first;
+  }
+  if (members.length === 0 && !check.ref.startsWith('refs/heads/js-land/')) return null;
+  return members.map((c) => ({ c, hits: classify({ hits, trees: [c], target: tip, cwd }).incoming }))
+    .filter((m) => m.hits.length);
+}
+
+/**
+ * How to clean what a push was refused for, as steps that work when pasted. The cleaner
+ * rewrites what is CHECKED OUT, so a pushed commit that is not (`git push origin <sha>:…`)
+ * is checked out first. A train is never cleaned: whoever pushes it stops, and the owner
+ * of each member cleans that branch in their own tree, so those steps name no tree.
+ */
+function pushFix({ check, hits, top, remote, clean, cwd }) {
+  const commit = gitLine(['rev-parse', `${check.tip}^{commit}`], { cwd });
+  const named = gitLine(['config', '--get', `remote.${remote}.url`], { cwd });   // a typed URL may hold a password
+  const numbered = (steps) => steps.map((s, i) => `     ${i + 1}. ${s}`).join('\n');
+
+  const members = trainMembers({ check, tip: commit, hits, cwd });
+  if (members) {
+    const from = named ? shellPath(remote) : 'origin';
+    const onRemote = (b) => gitLine(['rev-parse', '-q', '--verify', `refs/remotes/${named ? remote : 'origin'}/${b}`], { cwd });
+    const each = members.map((m) => ({ ...m, name: branchOf(m.c, cwd).name }));
+    const names = each.map((m) => m.name ?? m.c).join(' and ');
+    const who = each.length > 1 ? `the members' owners clean ${names} in their own trees`
+      : `the member's owner cleans ${names || 'it'} in their own tree`;
+    const rest = hits.filter((h) => !members.some((m) => m.hits.includes(h)));
+    return [`   fix       a train: STOP and send this text to the coordinator; ${who}, then the train is rebuilt`,
+      ...each.map(({ c, name, hits: mine }) => `     (for the owner of ${name ?? c}, in their own tree)\n${numbered([
+        /* `git switch` takes a branch that is there (it may be behind), and makes one that only the remote has */
+        `git fetch ${from} && git switch ${name ? shellPath(name) : `--detach ${c}`}`
+          + (name && onRemote(name) ? ` && git merge --ff-only ${from}/${shellPath(name)}` : ''),
+        `(${clean('"$(git rev-parse --show-toplevel)"', mine)} --commit)`,
+        name ? `git push ${from} HEAD:refs/heads/${shellPath(name)}` : 'push it to its branch',
+      ])}`),
+      ...(rest.length ? [`     in no member, so made on the train itself:\n${listHits(rest)}`] : [])].join('\n');
+  }
+
+  if (check.ref === 'refs/heads/main') {
+    return '   fix       main moves only by train: STOP and send this text to the coordinator';
+  }
+  if (commit === gitLine(['rev-parse', 'HEAD'], { cwd })) {
+    return `   fix       (${clean(shellPath(top), hits)} --commit)\n             then push again`;
+  }
+  const pushed = /^refs\/heads\/(.*)$/.exec(check.ref)?.[1];
+  const branch = branchOf(commit, cwd);
+  const name = branch.name ?? pushed;
+  const dir = shellPath(branch.dir ?? top);
+  const taken = name && !branch.local && gitLine(['rev-parse', '-q', '--verify', `refs/heads/${name}`], { cwd });
+  let checkout = `switch --detach ${commit}`;
+  if (branch.local) checkout = `switch ${shellPath(name)}`;
+  else if (name && !taken) checkout = `switch --no-track -c ${shellPath(name)} ${commit}`;
+  return `   fix       the pushed commit is not checked out here. Clean it on ${name ? `branch ${name}` : `commit ${commit}`}:\n${numbered([
+    ...(branch.dir ? [] : [`git -C ${dir} ${checkout}`]),
+    `(${clean(dir, hits)} --commit)`,
+    named && pushed
+      ? `git -C ${dir} push ${shellPath(remote)} HEAD:refs/heads/${shellPath(pushed)}`
+      : 'then push again',
+  ])}`;
 }
 
 /** Run one hook's check: print, and return the exit code. */
@@ -223,8 +318,10 @@ export function main(hook, { env = process.env, cwd = process.cwd(), args = proc
     ? pushRanges({ stdin: readStdin(), remote: args[0] ?? 'origin', cwd })
     : [{ range: '--cached', tip: '', trees: null }];
   const own = [];
+  const refusedChecks = [];
   const generated = [];
-  for (const { range, tip, trees } of checks) {
+  for (const check of checks) {
+    const { range, tip, trees } = check;
     const r = spawnSync(guard, [top, '--added', range],
       { cwd, env: { ...env, PI_REPO_NAME: REPO_NAME }, encoding: 'latin1', maxBuffer: 2 ** 30, stdio: ['ignore', 'pipe', 'ignore'] });
     if (r.status === 0) continue;
@@ -241,6 +338,7 @@ export function main(hook, { env = process.env, cwd = process.cwd(), args = proc
     }
     const split = classify({ hits, trees: trees ?? sourceTrees({ hook, cwd, env }), target: tip, cwd });
     own.push(...split.own);
+    if (split.own.length) refusedChecks.push({ check, hits: split.own });
     generated.push(...split.generated);
   }
 
@@ -251,16 +349,26 @@ export function main(hook, { env = process.env, cwd = process.cwd(), args = proc
   }
   if (own.length === 0) return 0;
   const refused = mode === 'refuse';
-  const files = [...new Set(own.map((h) => shellPath(utf8(h.path))))].join(' ');
-  const clean = `cd ${shellPath(top)} && ${shellPath(join(dirname(guard), 'clean_personal_info'))} --repo ${REPO_NAME}`
-    + ` --paths ${files}`;
-  const fix = hook === 'pre-commit' ? `(${clean} && git add -- ${files})` : `(${clean} --commit)`;
+  const fileList = (hits) => [...new Set(hits.map((h) => shellPath(utf8(h.path))))].join(' ');
+  const clean = (dir, hits) => `cd ${dir} && ${shellPath(join(dirname(guard), 'clean_personal_info'))}`
+    + ` --repo ${REPO_NAME} --paths ${fileList(hits)}`;
+  let fix = `   fix       (${clean(shellPath(top), own)} --commit)`;
+  if (hook === 'pre-commit') fix = `   fix       (${clean(shellPath(top), own)} && git add -- ${fileList(own)})`;
+  if (hook === 'pre-push') {
+    fix = refusedChecks.map((r) => pushFix({ ...r, top, remote: args[0] ?? 'origin', clean, cwd })).join('\n');
+  }
   const verb = { 'pre-commit': 'commit', 'pre-merge-commit': 'merge', 'pre-push': 'push' }[hook];
+  const against = hook === 'pre-push' ? ` (against ${[...new Set(refusedChecks.map((r) => r.check.against))].join('; ')})` : '';
+  const override = refusedChecks.some((r) => r.check.ref && landing(r.check))
+    ? 'override: not for a train or main; send this to the coordinator'
+    : `override  ${GUARD_ENV}=warn git ${verb} …   (one command; it is printed when used)`;
   say(`${refused ? `⛔ ${tag}: ${verb.toUpperCase()} REFUSED` : `⚠ ${tag}: WARNING, not refused`}: `
-    + `personal info in lines this ${verb} adds:\n${listHits(own)}\n`
-    + `   fix       ${fix}\n`
-    + '             (it rewrites the WHOLE of each file, old hits too, and lists what needs a hand edit)\n'
+    + `personal info in lines this ${verb} adds${against}:\n${listHits(own)}\n`
+    + `${fix}\n`
+    + (fix.includes('clean_personal_info')
+      ? '             (it rewrites the WHOLE of each file, old hits too, and lists what needs a hand edit)\n' : '')
     + "   by hand   write 'the maintainer' for the name, and repo-relative or ~/ paths"
-    + (refused ? `\n   override  ${GUARD_ENV}=warn git ${verb} …   (one command; it is printed when used)` : ''));
+    + (hook === 'pre-push' ? '\n   trains    a branch with hits (a cloud session\'s, say) is cleaned BEFORE it joins a train' : '')
+    + (refused ? `\n   ${override}` : ''));
   return refused ? 1 : 0;
 }

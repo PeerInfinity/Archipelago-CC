@@ -493,7 +493,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity BLOCKENEMIES D1: ships OFF (⚖ the maintainer 2026-12-25: built switched off).
             blockStopsOnOtherEnemies: false,
             // ⛓ fidelity BURNLEAVE: a tree left while it burns is whole again — OFF (no flip licence).
-            treeLeftMidBurn: false });
+            treeLeftMidBurn: false,
+            // ⛓ fidelity WANDLOCKS: an opened lock's flag is in the earned list — OFF (no flip licence).
+            lockFlagsEarned: false });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)

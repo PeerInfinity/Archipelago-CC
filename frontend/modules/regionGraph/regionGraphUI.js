@@ -1246,6 +1246,11 @@ export class RegionGraphUI {
     }
   }
 
+  /** The status bar with a text that holds names from the world: never read as HTML. */
+  tellStatus(text) {
+    if (this.statusBar) this.statusBar.textContent = text;
+  }
+
   /**
    * sdc-waiting-screen: while this slot's rules are pending the graph drawn is the loaded rules', not this slot's, so
    * it is covered (visibility: the cytoscape box keeps its size, nothing is torn down) under the notice; cleared, it

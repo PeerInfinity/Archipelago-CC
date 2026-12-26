@@ -280,12 +280,25 @@ describe('a walk the Loops queue drives', () => {
         expect([state(), answers, told]).toEqual([['C', '1,2', false, null, false], [], []]);
     });
 
-    it('its own room loaded again: answered once, by `false`', () => {
+    // The Loops line (⚖ the maintainer 2026-12-26, 65a1d37d): "The queue stopped: the Bot could not finish …" for a walk
+    // that failed, not for one that was ended. Registered here: an unregistered publish would be dropped, and pass.
+    const lines = () => { const said = []; eventBus.registerPublisher('loops:botStopped', 'loops'); on('loops:botStopped', (d) => said.push(d.region)); return said; };
+
+    it('its own room loaded again: answered once, by `false`, as ended; the Loops line says nothing', () => {
+        const said = lines();
         underWay(queue);
         move({ targetRegion: 'A' });
         move({ targetRegion: 'A' });
         vi.advanceTimersByTime(20000);
-        expect([answers, at(p), told]).toEqual([[false], '1,2', []]);
+        expect([answers, at(p), told, said]).toEqual([[false], '1,2', [], []]);
+    });
+
+    it('its way cut off under it (CLOSE in the maze lab): the walker is stuck, and the Loops line says the Bot could not finish', () => {
+        const said = lines();
+        underWay(queue);
+        closeWithWalls([0, 1, 2, 3, 4].map((y) => [7, y]));
+        vi.advanceTimersByTime(20000);
+        expect([answers, gs.getCurrentRegion(), said]).toEqual([[false], 'A', ['A']]);
     });
 });
 

@@ -32,7 +32,7 @@ import { ACT_ACTION } from './actionGraphCompiler.js';
 import { WAIT_ACTION } from '../shared/procgen/loopCustomActions.js';
 import { formatClock } from './actionModel.js';
 import { NODE_STATES } from './nodeStates.js';
-import { planPerform, wayIn } from './nodePerformPlan.js';
+import { PERFORM_REFUSALS, planPerform, wayIn } from './nodePerformPlan.js';
 import { asksTheRoute, routeDialogOf, showRouteDialog } from './routeDialog.js';
 import { ROUTE_ACCEPT } from './regionWords.js';
 
@@ -223,6 +223,11 @@ export function actClickActionDescriptor(deps) {
         appliesTo: ({ regionName }) => deps.runtime.nodeIndex(regionName) !== undefined || deps.runtime.exitIndex(regionName) !== undefined,
         run: (h, ctx) => performNode({ ...deps, dispatcher: h?.dispatcher ?? deps.dispatcher ?? null,
             gameState: deps.gameState ?? (() => h?.gameState ?? null) }, ctx.regionName, { times: 1, panelId: ctx.panelId }),
+        // ⚖ the maintainer 2026-12-26 (65a1d37d): the panel clicked in says it; a dialog has said it already.
+        refusalText: (r) => {
+            if (!r || r.ok || r.dialog || r.code === 'unknown-node') return null;
+            return r.code === PERFORM_REFUSALS.start ? 'Loops start here: this card has no action.' : r.text ?? null;
+        },
     };
 }
 
