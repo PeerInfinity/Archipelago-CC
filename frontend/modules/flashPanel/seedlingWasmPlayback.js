@@ -662,8 +662,8 @@ export function createWasmPlayback({
         let action = goalAction({ goal: g, liveLevel: live.level, playing: phase === 'playing', heldLevel });
         // ⛓ W7 — an exit plan's crossing is in flight: the goal waits for the HELD arrival, never a teleport back.
         if (action === 'force-re-arrival' && glueQuery && arriving) action = 'await-arrival';
-        // ⛓ RESTART ARRIVAL — nor may a cold start answer a teleport the glue has under way into this very level (a
-        // Restart with no walk stopped, so nothing watches yet): a re-entry queued behind it would put the player back
+        // ⛓ RESTART ARRIVAL — nor may a cold start answer a teleport the glue has under way into this very level while
+        // nothing watches (a Restart with no walk stopped; a goal sent just after a stop): a re-entry queued behind it would put the player back
         // where they stood. Its landing is watched for and held, as a crossing's is.
         const teleportLanding = action === 'force-re-arrival' && holds && !room && teleportUnderWayTo(g.level);
         if (teleportLanding) { action = 'await-arrival'; stats.awaitedTeleports += 1; }
