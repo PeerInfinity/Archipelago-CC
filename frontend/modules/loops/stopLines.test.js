@@ -116,7 +116,7 @@ describe('the mana ran out', () => {
     expect([line(), ls.getProcessingState()]).toEqual([manaOut('Resume'), 'paused']);
   });
 
-  it.each([['manual'], ['record']])('a room played by hand (%s): the button is called Start; with Auto-restart on it goes on', async (mode) => {
+  it.each([['manual'], ['record'], ['playback']])('a room played by hand, or a recording that plays (%s): the button is called Start; with Auto-restart on it goes on', async (mode) => {
     await run(mode);
     expect(ls.livePlayRegion()).toBe('A');
     gs.deductMana(1e9);
@@ -127,6 +127,14 @@ describe('the mana ran out', () => {
     await run(mode);
     gs.deductMana(1e9);
     expect([line() === manaOut('Start'), ls.isProcessing, shown]).toEqual([false, true, []]);
+  });
+  it('a Step into a room played by hand: with Auto-restart on it stops too, and says so', async () => {
+    ls.setAutoRestartQueue(true);
+    ls.setBlockMode('A', 1, 'manual');
+    ls.step();
+    await frames();
+    gs.deductMana(1e9);
+    expect([ls.isProcessing, line(), shown.length]).toEqual([false, manaOut(ls.getProcessingState() === 'paused' ? 'Resume' : 'Start'), 1]);
   });
   it('a room played by hand while the player has paused the queue: the mana did not stop it, no line', async () => {
     await run('manual');

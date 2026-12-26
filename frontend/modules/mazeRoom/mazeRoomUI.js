@@ -1926,12 +1926,13 @@ export class MazeRoomUI {
     /**
      * `reason` (with `completed` false): why the walk could not go on. Trying again can't help then. `ended` (without a
      * reason): the walk did not fail, it was ended (its room loaded again, by the player's "Edit in Maze Lab" or a new
-     * world), so the Loops line does not say that the Bot could not finish it.
+     * world), so the Loops line does not say that the Bot could not finish it. `manaOut`: it took the last mana, and the new
+     * loop begins right after this answer; the Loops line then says that instead.
      */
-    _publishLoopsCompleted(completed, reason = null, { ended = false } = {}) {
+    _publishLoopsCompleted(completed, reason = null, { ended = false, manaOut = false } = {}) {
         const bus = eventBus;
         if (!bus?.publish) return;
-        const why = reason ? { reason, retry: false } : (ended ? { ended: true } : {});
+        const why = reason ? { reason, retry: false } : { ...(ended ? { ended: true } : {}), ...(manaOut ? { manaOut: true } : {}) };
         bus.publish('loops:substrateActionCompleted', { completed, ...why }, 'mazeRoom');
     }
 
@@ -2087,7 +2088,7 @@ export class MazeRoomUI {
         // aren't "discovered routes" per the design).
         if (this._loopsDrivenAction) {
             this._clearLoopsDrivenTracking();
-            this._publishLoopsCompleted(false);
+            this._publishLoopsCompleted(false, null, { manaOut: true });
         }
 
         // Stop the visualizer so any in-flight tile-by-tile walk doesn't
