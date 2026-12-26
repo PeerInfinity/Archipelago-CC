@@ -4346,6 +4346,18 @@
             "_comment": "seedling-js-panel-restart. The JS row's Restart and teleport checks on the WASM runtime (WebGPU). Batch seedling-wasm."
         },
         {
+            "id": "seedling-wasm-runtime-restart-arrival",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "wasm-restart-arrival: seedling_playthrough, 'Skip the menu' off, the player in the start level by another door, no walk under way; Restart leaves them on the menu, the Playback Bot takes GameStart and walks from the start spot (WebGPU). Batch seedling-wasm."
+        },
+        {
+            "id": "seedling-wasm-runtime-restart-two-engines",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "wasm-restart-arrival: the bot crosses a generated door (its engine stays loaded and watching), then walks seedling_playthrough; three Restarts, each in the walk: it walks on from the start spot, no 15 s wait, the generated rooms' engine never takes the landing (WebGPU). Batch seedling-wasm."
+        },
+        {
             "id": "seedling-wasm-runtime-checkpoints-js-only",
             "enabled": true,
             "category": "Seedling wasm runtime",

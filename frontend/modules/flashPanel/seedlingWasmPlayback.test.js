@@ -31,6 +31,8 @@ import { DASH_SHAPE_DEFAULTS, applyDashShape, dashShapeRead } from '../seedlingD
 import { LOAD_FADE_FRAMES } from '../seedlingDemo/gameClock.js';
 import { replayTape } from '../seedlingDemo/jsRuntimeSolver.js';
 import { resolveSeedlingGoal } from './seedlingPlaybackController.js';
+import { SeedlingRegionGlue, expectBotArrivalsOf, stopBotWalksOf } from './seedlingRegionGlue.js';
+import { FLASH_SEEDLING_LOAD_REGION_EVENT } from './flashSeedlingLibrary.js';
 import { P4G_CAPABILITIES } from '../seedlingDemo/modelBuild.js';
 import { adoptAt, cutAtOnce } from '../seedlingDemo/solveAheadRetryRig.js';
 import { createAheadRetry } from '../seedlingDemo/solveAheadRetry.js';
@@ -1782,6 +1784,110 @@ describe('⛓ W8 — the cold start ADOPTED as it stands (no re-arrival) exactly
     it('the GLUE has a redirect in flight → not adopted (as for a held arrival)', () => {
         refusedBy(adoptOver({}, { swap: { marks: [], queued: 1, pushedOn: null, pushes: 0 } }), 'glue');
     });
+    /**
+     * ⛓ RESTART ARRIVAL — a Restart with no walk under way: the start teleport is queued or pushed, not landed, when the
+     * goal comes. The player still stands where they walked to (57.5, not the arrival's spot).
+     */
+    describe('⛓ RESTART ARRIVAL — a teleport under way into the goal\'s level is waited for, never answered with a re-entry behind it', () => {
+        const BE = A.seam.beginEntry;
+        const LIVE = { ...BE, 'save.time': BE['save.time'] - 100 }; // the record of the room the player walked in
+        const WALKED = { x: 57.5 };
+        const SWORD = { inventory_slots: [0], items: { ...A.status.items, hasSword: true } };
+        const under = (swap, patch = WALKED, opts = {}) => {
+            const e = adoptOver({ patch, begin: { 'save.time': LIVE['save.time'] }, ...(opts.room ?? {}) },
+                { swap: { ...CLEAR, toLevel: HOUSE, ...swap }, ...opts });
+            return e;
+        };
+        /** The teleport lands: a new record, the player at the arrival's spot, nothing queued. */
+        const landed = (e) => {
+            e.game.unwatched.patch = {};
+            e.game.unwatched.elapsed = 0;
+            e.game.be = BE;
+            e.swap.state = { ...e.swap.state, queued: 0 };
+        };
+        const servedFromTheLanding = (e) => {
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'await-arrival' });
+            e.timers.run(5);
+            expect(e.teleports).toEqual([]);
+            expect(e.game.tapes).toEqual([]); // nothing held yet: a hold would block the swap
+            landed(e);
+            e.timers.run(1);
+            expect(e.failures).toEqual([]);
+            expect(e.teleports).toEqual([]);
+            expect(e.engine.stats).toMatchObject({ awaitedTeleports: 1, forced: 0, forcedBy: {}, adopted: 0, adoptRefused: [], held: 1 });
+            expect(e.engine.status()).toMatchObject({ arriving: false, room: { level: HOUSE, shipped: 0 } });
+            expect(e.engine.room.spawn).toEqual({ x: A.state.playerPositionX, y: A.state.playerPositionY });
+        };
+        it('QUEUED, the player walked away → waited for, its landing held, no re-entry', () => servedFromTheLanding(under({ queued: 1 })));
+        it('PUSHED on the live record → the same', () => servedFromTheLanding(under({ pushedOn: LIVE, pushes: 1 })));
+        it('…with a usable item held (the `inventory` clause refused the same way)', () => servedFromTheLanding(under({ queued: 1 }, SWORD)));
+        it('the live record CLEARED by our own tape, a push counted since (stamped null) → the same: a bot stopped after a tape, then Restart', () => {
+            const e = under({}, {}, { game: { realSeam: true } });
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'adopt' });
+            e.engine.stop();
+            expect(e.game.be).toBeNull();
+            e.swap.state = { ...e.swap.state, pushedOn: null, pushes: 1 };
+            e.game.unwatched.patch = WALKED;
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'await-arrival' });
+            landed(e);
+            e.timers.run(3);
+            expect(e.teleports).toEqual([]);
+            expect(e.engine.stats).toMatchObject({ awaitedTeleports: 1, forced: 0, adoptRefused: [], held: 2 });
+        });
+        it('…and with NO push since the clearing it is adopted as it stands (nothing is under way)', () => {
+            const e = under({}, {}, { game: { realSeam: true } });
+            e.engine.walkTo(CHEST);
+            e.engine.stop();
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'adopt' });
+            expect(e.engine.stats.awaitedTeleports).toBe(0);
+        });
+        it('a second goal while it waits keeps the wait (the landing is not taken for the baseline)', () => {
+            const e = under({ queued: 1 });
+            e.engine.walkTo(CHEST);
+            landed(e);
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'await-arrival' });
+            e.timers.run(3);
+            expect(e.engine.stats).toMatchObject({ forced: 0, held: 1 });
+        });
+        it('it NEVER lands → bounded by ARRIVAL_WAIT_MS, then the named fallback re-enters where the player stands', () => {
+            let t = 0;
+            const e = under({ queued: 1 }, WALKED, { now: () => (t += 100), land: false });
+            e.engine.walkTo(CHEST);
+            e.timers.run(Math.ceil(ARRIVAL_WAIT_MS / 100) + 5);
+            expect(e.engine.stats.forcedBy).toEqual({ 'no-held-arrival': 1 });
+            expect(e.engine.stats.fallbacks.map((f) => f.kind)).toEqual(['no-held-arrival']);
+            expect(e.teleports).toEqual([{ level: HOUSE, x: A.state.playerPositionX, y: A.state.playerPositionY }]);
+        });
+        it.each([
+            ['PARKED', { queued: 1, marks: ['parked'] }],
+            ['the teleport goes to ANOTHER level', { queued: 1, toLevel: 0 }],
+            ['its level is unknown', { queued: 1, toLevel: null }],
+            ['the last push has landed (stamped on an older record)', { pushedOn: { ...LIVE, 'save.time': 1 }, pushes: 3 }],
+        ])('as before, refused at once: %s', (_, swap) => {
+            const e = under(swap);
+            refusedBy(e, 'position');
+            expect(e.engine.stats.awaitedTeleports).toBe(0);
+        });
+        it('a glue that answers NO swap state → as before', () => {
+            const e = under({});
+            e.swap.state = null;
+            refusedBy(e, 'position');
+        });
+        it('a NEW GAME\'s own room (record −1), walked away, Restart, no item: `adoptLive` waits, the teleport lands meanwhile, adopted at the start spot — no re-entry', () => {
+            const e = under({ queued: 1 }, WALKED, { room: { begin: { 'begin.level': -1 }, startLevel: HOUSE, state: { freezeObjects: false }, tick: (w) => { w.elapsed += 1; } } });
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'await-ceremony' });
+            landed(e);
+            e.timers.run();
+            expect(e.failures).toEqual([]);
+            expect(e.teleports).toEqual([]);
+            expect(e.engine.stats).toMatchObject({ awaitedTeleports: 0, adopted: 1, forced: 0, adoptRefused: [] });
+        });
+        it('the opening SCENE showing under an ordinary record → left to the ceremony wait, never held', () => {
+            const e = under({ queued: 1 }, { ...WALKED, cutscene: [true] });
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'await-ceremony' });
+            expect(e.engine.stats.awaitedTeleports).toBe(0);
+        });
+    });
     it('the held check waits for the adoption\'s freeze to LATCH (a freeze still armed is polled, never checked against)', () => {
         const e = engineOver(A, { swap: CLEAR, game: { unwatched: unwatched(), freezeLatchesAfter: 3 } });
         expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'adopt' });
@@ -2543,5 +2649,105 @@ describe('the running build reaches the engine\'s models (p4h capability plumbin
     it('a reader that throws or answers a non-array is null (the default build), never a crash', () => {
         expect(engineOver(A, { getModelCapabilities: () => { throw new Error('gone'); } }).engine.modelBuild()).toEqual({ capabilities: null, bossDraws: true });
         expect(engineOver(A, { getModelCapabilities: () => 'bossdraws' }).engine.modelBuild()).toEqual({ capabilities: null, bossDraws: true });
+    });
+});
+
+/**
+ * ⛓ RESTART ARRIVAL, TWO ENGINES — generated rooms and real rooms each have a walk engine, both on the ONE game. A landing
+ * comes once: held by the engine that has no goal there, it was never seen by the bot's own (the hold clears the begin record).
+ */
+describe('⛓ TWO ENGINES, ONE LANDING — each caller arms the engine of the target region\'s kind of room', () => {
+    const [REAL, GEN] = ['flash_seedling', 'flash_seedling_gen'];
+    const CLEAR = { marks: [], queued: 0, pushedOn: null, pushes: 0 };
+    /** Today's arming before this fix: every engine. */
+    const armAll = (cs) => cs.filter((c) => c.expectArrival() === true).length;
+    function rig({ order, target, arm = expectBotArrivalsOf, unbuilt = [], loop = true }) {
+        const e = engineOver(A, { swap: CLEAR, game: { realSeam: true } });
+        const teleports = [], failures = [];
+        let t = 0;
+        const twin = createWasmPlayback({ getGame: () => e.game, getSwapState: () => e.swap.state, getWin: () => null,
+            teleport: (p) => { teleports.push(p); e.game.land(); return true; }, getCheckBinding: () => ({ ignoreHostStart: () => true }),
+            records: RECORDS, generated: false, producer: null, solveService: e.service, timers: e.timers, now: () => (t += 1),
+            onNote: () => {}, onFailed: (r) => failures.push(r), onDone: () => {} });
+        const other = target === REAL ? GEN : REAL;
+        const engines = { [target]: e.engine, [other]: twin };
+        const cs = order.map((substrate) => ({ substrate, status: () => ({ wasm: engines[substrate].status() }),
+            busy: () => engines[substrate].status().phase !== 'idle', stop: () => engines[substrate].stop(),
+            expectArrival: () => !unbuilt.includes(substrate) && engines[substrate].expectArrival() === true }));
+        const subs = new Map();
+        const glue = new SeedlingRegionGlue({
+            eventBus: { subscribe: (n, fn) => { subs.set(n, fn); return () => subs.delete(n); }, publish: () => {} },
+            getDispatcher: () => ({ publish: () => {} }),
+            loadRegionEvent: FLASH_SEEDLING_LOAD_REGION_EVENT,
+            getProcgen: () => ({ getResolvedStartRegion: () => 's', getRegionInfo: () => ({ substrate: target }),
+                retakeStartHop: () => ({ taken: true, why: null, region: 's' }) }),
+            getLoop: () => ({ isLoopModeActive: () => loop, getCurrentRegion: () => 'r', getStartRegions: () => ['s'], getActionQueue: () => [] }),
+            stopBotWalks: () => stopBotWalksOf(cs),
+            expectBotArrivals: (substrate) => arm(cs, substrate),
+        });
+        glue.start();
+        glue.adapter = { teleport: () => true, pushNow: () => true };
+        glue.binding.baselineSeen = true;
+        return { e, twin, other, teleports, failures, glue, subs };
+    }
+    const TOOLS = 'the Tools teleport'; // refused in Loop mode; a loop reset comes only there
+    const CALLERS = {
+        'the Menu\'s Restart': ({ subs, glue }) => { subs.get('menuPanel:restarted')({ mode: 'world' }); return glue.lastRestart; },
+        [TOOLS]: ({ glue }) => glue.teleportTool({ region: 's' }),
+        'a loop reset': ({ subs, glue }) => { subs.get('loopState:loopReset')({ mana: { current: 100, max: 100 } }); return glue.lastLoopReset; },
+    };
+    /** The bot's walk is under way, the caller moves the player, the bot's next goal comes, the teleport lands. */
+    function moved(r, call) {
+        const { e } = r;
+        e.engine.walkTo(CHEST);
+        e.timers.run(3);
+        expect(e.engine.status().phase).not.toBe('idle');
+        const other = r.twin.stats.held;
+        const verdict = call(r);
+        e.swap.state = { ...CLEAR, queued: 1, toLevel: HOUSE };
+        e.timers.run(4);
+        const held = e.engine.stats.held;
+        const before = e.teleports.length;
+        const { action } = e.engine.walkTo(CHEST);
+        e.timers.run(4);
+        e.swap.state = CLEAR;
+        e.game.be = { ...A.seam.beginEntry };
+        e.timers.run(4);
+        return { verdict, action, held: e.engine.stats.held - held, teleports: e.teleports.length - before,
+            otherHeld: r.twin.stats.held - other };
+    }
+    const cases = Object.keys(CALLERS).flatMap((c) => [REAL, GEN].flatMap((target) => [[REAL, GEN], [GEN, REAL]].map((order) => [c, target, order])));
+
+    it.each(cases)('%s into a %s region, engines in the order %j: served by that landing, twice in a row; the other stays silent', (c, target, order) => {
+        const r = rig({ order, target, loop: c !== TOOLS });
+        r.twin.walkTo(CHEST); // the other kind of room: its walk is under way, as the player's was
+        for (let n = 1; n <= 2; n += 1) {
+            const m = moved(r, CALLERS[c]);
+            expect(m.verdict).toMatchObject({ taken: true, stoppedWalks: n === 1 ? 2 : 1, watching: 1 });
+            expect(m).toMatchObject({ action: 'await-arrival', held: 1, teleports: 0, otherHeld: 0 });
+            expect(r.twin.status()).toMatchObject({ phase: 'idle', arriving: false });
+        }
+        expect(r.failures).toEqual([]);
+        expect(r.e.failures).toEqual([]);
+        expect(r.e.engine.stats.forcedBy['no-held-arrival'] ?? 0).toBe(0);
+    });
+
+    it.each(Object.keys(CALLERS))('MUTANT: %s arming every engine (main before this fix): with the other engine first, it takes the landing', (c) => {
+        const r = rig({ order: [GEN, REAL], target: REAL, arm: armAll, loop: c !== TOOLS });
+        const m = moved(r, CALLERS[c]);
+        expect(m.verdict).toMatchObject({ watching: 2 });
+        expect(m).toMatchObject({ held: 0, otherHeld: 1 });
+    });
+
+    it.each(Object.keys(CALLERS))('%s, the target\'s engine not built yet: nothing is armed, and the goal finds the teleport under way itself', (c) => {
+        const r = rig({ order: [GEN, REAL], target: REAL, unbuilt: [REAL], loop: c !== TOOLS });
+        const m = moved(r, CALLERS[c]);
+        expect(m.verdict).toMatchObject({ watching: 0 });
+        expect(m).toMatchObject({ action: 'await-arrival', held: 1, teleports: 0, otherHeld: 0 });
+    });
+
+    it('an unknown kind of room arms no engine', () => {
+        const cs = [REAL, GEN].map((substrate) => ({ substrate, expectArrival: () => true }));
+        expect([REAL, GEN, 'maze', null, undefined].map((k) => expectBotArrivalsOf(cs, k))).toEqual([1, 1, 0, 0, 0]);
     });
 });

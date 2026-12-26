@@ -490,7 +490,7 @@ describe('⛓ W7 — swapState(): the glue query the wasm engine asks before it 
     it('quiet: no marks, nothing queued, nothing pushed', () => {
         const a = queueingAdapter();
         h.glue.attachAdapter(a);
-        expect(h.glue.swapState()).toEqual({ marks: [], queued: 0, pushedOn: null, pushes: 0 });
+        expect(h.glue.swapState()).toEqual({ marks: [], queued: 0, pushedOn: null, pushes: 0, toLevel: null });
     });
     it('an arrival teleport: QUEUED (and its cross-level echo MARK) until pushed; then the push STAMP names the begin record it went under', () => {
         const a = queueingAdapter();
@@ -504,13 +504,24 @@ describe('⛓ W7 — swapState(): the glue query the wasm engine asks before it 
         a.onStateReport('level', 86); // the echo lands: the mark clears
         expect(h.glue.swapState().marks).toEqual([]);
     });
+    it('⛓ RESTART ARRIVAL — `toLevel`: the queued teleport\'s level, else the last pushed one\'s; an adapter that cannot tell → null', () => {
+        const a = queueingAdapter();
+        a.queuedSwapLevel = () => a.invokeQueue.at(-1)?.args[0] ?? null;
+        h.glue.attachAdapter(a);
+        a.lastInvocationPush = { seq: 1, begin: null, level: 5 };
+        expect(h.glue.swapState().toLevel).toBe(5);
+        a.teleport({ level: 0, x: 1, y: 1 });
+        expect(h.glue.swapState()).toMatchObject({ queued: 1, toLevel: 0 });
+        a.queuedSwapLevel = undefined;
+        expect(h.glue.swapState().toLevel).toBeNull();
+    });
     it('a PARKED substrate is a mark (its game is not the AP region\'s)', () => {
         h.glue.attachAdapter(queueingAdapter());
         h.emitActive('maze', 'region_2_3');
         expect(h.glue.swapState().marks).toEqual(['parked']);
     });
     it('no adapter: an empty queue, never a throw', () => {
-        expect(h.glue.swapState()).toEqual({ marks: [], queued: 0, pushedOn: null, pushes: 0 });
+        expect(h.glue.swapState()).toEqual({ marks: [], queued: 0, pushedOn: null, pushes: 0, toLevel: null });
     });
     it('⛓ WALK IDENTITY — a Restart\'s start-hop load (startHop + restart) pushes its teleport in the load\'s own turn; any other load does not', () => {
         const pushNow = vi.fn(() => true);

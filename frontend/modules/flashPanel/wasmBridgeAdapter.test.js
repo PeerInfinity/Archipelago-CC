@@ -146,7 +146,7 @@ describe('⛓ W7 — a pushed INVOCATION is stamped with the begin record live w
         a.teleport({ level: 86, x: 48, y: 48 });
         a._pushTick();
         expect(p.pushed).toHaveLength(1);
-        expect(a.lastInvocationPush).toEqual({ seq: 1, begin: B });
+        expect(a.lastInvocationPush).toMatchObject({ seq: 1, begin: B });
         expect(a.invocationPushes).toBe(1);
         a._pushTick(); // nothing queued (the game is not ready: no property writes either)
         expect(a.invocationPushes).toBe(1);
@@ -159,7 +159,7 @@ describe('⛓ W7 — a pushed INVOCATION is stamped with the begin record live w
         a.teleport({ level: 86, x: 48, y: 48 });
         expect(a.pushNow()).toBe(true);
         expect(p.pushed).toHaveLength(1);
-        expect(a.lastInvocationPush).toEqual({ seq: 1, begin: B });
+        expect(a.lastInvocationPush).toMatchObject({ seq: 1, begin: B });
         expect(a.pushNow()).toBe(false);
         expect(adapterFor(() => null).pushNow()).toBe(false); // no frame: nothing to push, never a throw
     });
@@ -179,7 +179,19 @@ describe('⛓ W7 — a pushed INVOCATION is stamped with the begin record live w
         a.teleport({ level: 19, x: 16, y: 144 });
         expect(a.pushNow()).toBe(true);
         expect(a.invocationPushes).toBe(1);
-        expect(a.lastInvocationPush).toEqual({ seq: 1, begin: B });
+        expect(a.lastInvocationPush).toMatchObject({ seq: 1, begin: B });
+    });
+    it('⛓ RESTART ARRIVAL — the stamp names the LEVEL the pushed teleport goes to (the last queued one); queuedSwapLevel() answers while it waits', () => {
+        const p = page({ 'begin.level': 0, 'save.time': 5 });
+        const a = adapterFor(() => p.win);
+        a._getFlash = () => p.win.__swfBridge.game;
+        expect(a.queuedSwapLevel()).toBeNull();
+        a.teleport({ level: 2, x: 48, y: 32 });
+        a.teleport({ level: 0, x: 80, y: 128 });
+        expect(a.queuedSwapLevel()).toBe(0);
+        a._pushTick();
+        expect(a.lastInvocationPush.level).toBe(0);
+        expect(a.queuedSwapLevel()).toBeNull();
     });
     it('a game without botSeam stamps null (no answer — never a guess)', () => {
         const p = page(null);
@@ -188,6 +200,6 @@ describe('⛓ W7 — a pushed INVOCATION is stamped with the begin record live w
         a._getFlash = () => p.win.__swfBridge.game;
         a.teleport({ level: 1, x: 2, y: 3 });
         a._pushTick();
-        expect(a.lastInvocationPush).toEqual({ seq: 1, begin: null });
+        expect(a.lastInvocationPush).toMatchObject({ seq: 1, begin: null });
     });
 });
