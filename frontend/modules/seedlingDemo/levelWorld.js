@@ -3120,13 +3120,24 @@ export const YETI_PERSISTENCE_RESPONSE = Object.freeze({
 });
 
 /**
+ * ⛓ fidelity BURNLEAVE (`CONTACT_FIDELITY.treeLeftMidBurn`): `NPCs/NPC.as` `check()` again, for the statue of L87, whose
+ * slot `{87,0}` L44's tree writes when the player leaves on its last update. Active only with the key ON: OFF the response
+ * is undeclared and a build handed `{87,0}` throws by name, as before.
+ */
+export const TREE_LEFT_PERSISTENCE_RESPONSE = Object.freeze({
+    adnanchar: 'despawn',
+});
+
+/**
  * `PERSISTENCE_RESPONSE`, plus `AP_BOSS_PERSISTENCE_RESPONSE` under `CONTACT_FIDELITY.apReportBosses`, plus
- * `YETI_PERSISTENCE_RESPONSE` under `CONTACT_FIDELITY.yetiTalk`.
+ * `YETI_PERSISTENCE_RESPONSE` under `CONTACT_FIDELITY.yetiTalk`, plus `TREE_LEFT_PERSISTENCE_RESPONSE` under
+ * `CONTACT_FIDELITY.treeLeftMidBurn`.
  */
 export function persistenceResponseOf(type) {
     return PERSISTENCE_RESPONSE[type]
         ?? (CONTACT_FIDELITY.apReportBosses === true ? AP_BOSS_PERSISTENCE_RESPONSE[type] : undefined)
-        ?? (CONTACT_FIDELITY.yetiTalk === true ? YETI_PERSISTENCE_RESPONSE[type] : undefined);
+        ?? (CONTACT_FIDELITY.yetiTalk === true ? YETI_PERSISTENCE_RESPONSE[type] : undefined)
+        ?? (CONTACT_FIDELITY.treeLeftMidBurn === true ? TREE_LEFT_PERSISTENCE_RESPONSE[type] : undefined);
 }
 
 /**

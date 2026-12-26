@@ -368,7 +368,8 @@ describe('⛓ the links the render emits', () => {
         //  510 → 511: queue-skip1 (2026-12-24): noiz2sa.md § Loop mode, off the queue → loop-recording.md
         //  511 → 512: nes-recordings (2026-12-25): maze.md § Recordings under the NES view → loop-recording.md § The Record flow
         //  512 → 514: queue-select1 (2026-12-25): loop-recording.md § Recordings and the saved-queue store → § Binding a recording to a block, and from there → § A region left by another exit (2 same-doc)
-        expect(checked).toBe(514);
+        //  514 → 515: fidelity BURNLEAVE (2026-12-25): seedling-bot.md → seedling-original-game-bugs.md
+        expect(checked).toBe(515);
     });
 
     it('tags each link with the kind that produced it', () => {

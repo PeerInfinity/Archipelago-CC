@@ -3044,7 +3044,7 @@ export const CONTACT_FIDELITY = {
      * OFF the run books the flag at the hit and keeps a tagged rock gone whenever the player leaves.
      * ON (`levelRun.settleBreaksLeft`, at every swap: a door, a death; a fall from the source only): a cut break leaves `rockStates`,
      * `rocksBroken` and `earnedClears`; the write on E is banked for the slot the game's indexing gives.
-     * NOT this key's: a `BurnableTree` left while it burns (`removed()` writes, the run books the press).
+     * NOT this key's: a `BurnableTree` left while it burns (`treeLeftMidBurn`).
      * On the delivered set two of those slots are a CHECK's (`l73-same-update`: L74's `74:0`; `l3-same-update`: L11's
      * `11:0`): the game counts it from the door and builds the room without the item.
      * ON by default, the write on E included: ⚖ the maintainer 2026-12-23, "On like the game for now, but document this
@@ -3123,6 +3123,31 @@ export const CONTACT_FIDELITY = {
      * OFF: byte-identical. `SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES=0|1`. OFF by default (no flip licence).
      */
     blockStopsOnOtherEnemies: false,
+    /**
+     * fidelity BURNLEAVE — A TREE LEFT WHILE IT BURNS IS WHOLE AGAIN. ⚖ the maintainer 2026-12-25 (a recording first; lands
+     * OFF). The game: Fire only plays "burn"; `burnEnd` -> `die()` queues the removal, and `BurnableTree.removed()` writes
+     * `Game.setPersistence(tag, false)` from that frame's `World.updateLists` (`Scenery/BurnableTree.as`). Leaving a room runs
+     * no `removed()` (`Engine.checkWorld` swaps the world), and `check()` drops a tree at build time only when its tag is
+     * 0 or more and its flag is off.
+     * MEASURED on p4h, two fresh pages per shape (`fixtures/burnleave-witness/`, `probe-seedling-rock-leave.mjs
+     * --topic=burn`: L24's stairs, L44's door to L87, a drowning in L44; L24 again with its tree untagged). With E the
+     * burn's last update (`goneAt`), and the crossing's update:
+     *   before E  nothing is written; the tree stands on return. A death is the same.
+     *   on E      a door: the tree stands on return, and the flag lands in the ENTERED room's row (`23:0`, `87:0`;
+     *             untagged `22:29`). The write comes after every entity's update, so no update order saves it. A death
+     *             stays in the room: own flag, tree gone.
+     *   after E   own flag, tree gone, as OFF has it.
+     * A fall into another room on E is from source only: the door's case.
+     * ON (`levelRun.settleBurnsLeft`, at every swap): a cut burn leaves `burnStates`, `treeBurns` and `earnedClears`; the
+     * write on E is banked for the slot the game's indexing gives. `87:0` is a talking statue's: MEASURED (`statue-gone`,
+     * `statue-whole`), it is gone on that first arrival and on the next. Its response is declared with this key
+     * (`levelWorld.TREE_LEFT_PERSISTENCE_RESPONSE`), active only while it is ON: OFF a
+     * build of L87 handed `{87,0}` is still refused by name.
+     * NOT this key's: an UNTAGGED tree whose burn FINISHED. The game rebuilds it (`untagged-late`); the run keeps it gone,
+     * ON and OFF. No shipped tree is untagged.
+     * OFF: byte-identical. `SEEDLING_TREE_LEFT_MID_BURN=0|1`. OFF by default (no flip licence).
+     */
+    treeLeftMidBurn: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3638,6 +3663,9 @@ if (globalThis.process?.env?.SEEDLING_POD_HOLDS_PLAYER === '0') CONTACT_FIDELITY
 // ⛓ fidelity BLOCKENEMIES D1: `SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES === '1') CONTACT_FIDELITY.blockStopsOnOtherEnemies = true;
 if (globalThis.process?.env?.SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES === '0') CONTACT_FIDELITY.blockStopsOnOtherEnemies = false;
+// ⛓ fidelity BURNLEAVE: `SEEDLING_TREE_LEFT_MID_BURN=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_TREE_LEFT_MID_BURN === '1') CONTACT_FIDELITY.treeLeftMidBurn = true;
+if (globalThis.process?.env?.SEEDLING_TREE_LEFT_MID_BURN === '0') CONTACT_FIDELITY.treeLeftMidBurn = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

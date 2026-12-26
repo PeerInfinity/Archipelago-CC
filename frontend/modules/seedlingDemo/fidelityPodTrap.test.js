@@ -35,7 +35,7 @@ const KEYS = { blockStopsOnSandTrap: 'SEEDLING_BLOCK_STOPS_ON_SAND_TRAP', podHol
 
 describe('PODTRAP — the keys and the recordings', () => {
     it('the keys are in their place, ON, and their env names are in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('blockStopsOnSandTrap'))).toEqual([...Object.keys(KEYS), 'blockStopsOnOtherEnemies']);
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('blockStopsOnSandTrap'))).toEqual([...Object.keys(KEYS), 'blockStopsOnOtherEnemies', 'treeLeftMidBurn']);
         for (const [key, env] of Object.entries(KEYS)) {
             expect([key, CONTACT_FIDELITY_DEFAULTS[key]]).toEqual([key, true]);
             expect(SOLVER_ENV_NAMES).toContain(env);
