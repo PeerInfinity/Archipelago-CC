@@ -548,6 +548,12 @@ export class LoopState {
     this.eventBus.subscribe('substrate:playClock', (data) => {
       this.notePlayClock(data?.region, data?.running, data?.stats);
     });
+    // A location can be checked without a `user:locationCheck` (an event the game reports to the state manager itself).
+    // After every listener of the snapshot: whoever drives the queue may end it on the same news (the Playback Bot does),
+    // and an entry is finished once.
+    this.eventBus.subscribe('stateManager:snapshotUpdated', () => {
+      if (this._botExecutedAction?.type === 'locationCheck') queueMicrotask(() => this._handleBotWake_snapshot());
+    });
     this.eventBus.subscribe('gameState:regionChanged', (data) => {
       if (this._playClock && this._playClock.region !== data?.newRegion) this._playClock = null;
       if (this._gameClockCharged && this._gameClockCharged.region !== data?.newRegion) this._gameClockCharged = null;
@@ -3617,10 +3623,22 @@ export class LoopState {
       return;
     }
     const action = this.currentAction;
+    // Checked before its turn: passed over, as `_completeCurrentAction` does with every entry but a queue's first. A Bot
+    // that acts at once has no walk to save: its entry is finished as ever, but not left waiting for a second report.
+    const checked = action.type === 'locationCheck' && this._isLocationChecked(action.locationName);
+    if (checked && this._entryFor(action.sourceRegion)?.loopSupport?.botActsAtOnce !== true) {
+      this._completeCurrentAction({ passedOver: true });
+      this._resumeFrameLoopIfProcessing();
+      return;
+    }
     this._botExecutedAction = action;
     this._lastFrameTime = null;
     this._animationFrameId = null;
     this._tellBotBegins();
+    if (checked) {
+      this._completeBotExecutedAction({ alreadyTold: true });
+      return;
+    }
 
     const substrate = this._lookupSubstrateId(action.sourceRegion);
     const controller = substrate
@@ -3792,6 +3810,19 @@ export class LoopState {
     if (!action || action.type !== 'locationCheck') return;
     if (!locationName || locationName !== action.locationName) return;
     this._completeBotExecutedAction();
+  }
+
+  /**
+   * The same wake for a check no `user:locationCheck` tells of: the snapshot holds the parked entry's location. Only the
+   * entry whose turn it is; one that is checked before its turn is passed over when the queue comes to it.
+   */
+  _handleBotWake_snapshot() {
+    const action = this._botExecutedAction;
+    if (action?.type === 'locationCheck' && this._isLocationChecked(action.locationName)) this._completeBotExecutedAction({ alreadyTold: true });
+  }
+
+  _isLocationChecked(name) {
+    return this.stateManager?.getLatestStateSnapshot?.()?.checkedLocations?.includes(name) === true;
   }
 
   /**
@@ -3992,7 +4023,7 @@ export class LoopState {
    * _maybeResetForOOM — the completion flow below is safe to run either
    * way, because the depletion wake ignores a non-manual park.
    */
-  _completeBotExecutedAction({ viaRegionMove = false } = {}) {
+  _completeBotExecutedAction({ viaRegionMove = false, alreadyTold = false } = {}) {
     this._dropBotWalkFailedListener();
     this._settleBotPlayClockTail();
     const action = this._botExecutedAction;
@@ -4009,7 +4040,7 @@ export class LoopState {
     }
     this._completedViaDelegation = viaRegionMove;
     try {
-      this._completeCurrentAction();
+      this._completeCurrentAction({ alreadyTold });
     } finally {
       this._completedViaDelegation = false;
     }
@@ -4342,11 +4373,13 @@ export class LoopState {
   }
 
   /**
-   * Complete the current action
+   * Complete the current action.
+   * `alreadyTold`: the state manager has the check, so it is not sent again (it would be rejected as already checked, and
+   * that announced). `passedOver`: nothing was done either, so nothing is announced, and a Step goes on.
    */
-  _completeCurrentAction() {
+  _completeCurrentAction({ passedOver = false, alreadyTold = passedOver } = {}) {
     // Apply action effects
-    this._applyActionEffects(this.currentAction);
+    if (!alreadyTold) this._applyActionEffects(this.currentAction);
 
     // Mark as completed in our tracking
     this.actionQueueManager.markCompleted(this.currentAction.pathIndex);
@@ -4355,7 +4388,7 @@ export class LoopState {
     this.currentAction.progress = 100; // Ensure it shows 100% complete
 
     // Notify completion
-    this.eventBus.publish('loopState:actionCompleted', {
+    if (!passedOver) this.eventBus.publish('loopState:actionCompleted', {
       action: this.currentAction,
     });
 
@@ -4508,7 +4541,7 @@ export class LoopState {
     // Step mode: stop after this single action. Done at the very end
     // so currentActionIndex has already advanced — a follow-up Step
     // (or Resume) picks up from the next action.
-    if (this._stepMode) {
+    if (this._stepMode && !passedOver) {
       this._pauseAfterStep();
     }
   }
