@@ -554,7 +554,7 @@ for (const [rt, label] of [['js', 'JS'], ['wasm', 'wasm']]) {
       + 'and plays v1 (room 10\'s tree count is v1\'s, not v2\'s); deleting v1 is refused while it plays; stopped and '
       + 'deleted, the same rules are G\'s named refusal. The game is stopped and the Flash panel closed at the end.',
     testFunction: playsSavedVersion(rt),
-    category: rt === 'js' ? 'Seedling JS lab' : 'Seedling wasm runtime',
+    category: rt === 'js' ? 'Seedling JS lab' : 'Seedling wasm restart and lab',
     enabled: false, // off by default — runs only in the test-substrates mode
   });
   registerTest({
@@ -564,7 +564,7 @@ for (const [rt, label] of [['js', 'JS'], ['wasm', 'wasm']]) {
       + 'runs changes nothing in the game; five other puts leave v1 served; a re-load and Edit ▸ still answer held; the '
       + 'holder heartbeats its library hold. The game is stopped and the Flash panel closed at the end.',
     testFunction: runningVersionHeld(rt),
-    category: rt === 'js' ? 'Seedling JS lab' : 'Seedling wasm runtime',
+    category: rt === 'js' ? 'Seedling JS lab' : 'Seedling wasm restart and lab',
     enabled: false, // off by default — runs only in the test-substrates mode
   });
 }
@@ -576,7 +576,7 @@ registerTest({
     + 'delivered through beforeDeliver by door A\'s carried body and by a library fill on an empty front: both restore '
     + 'the room\'s stored save, and their step logs (timings dropped) are byte-identical. Flash panel closed at the end.',
   testFunction: isolatesJsSaves(savePathByteIdentical),
-  category: 'Seedling wasm runtime',
+  category: 'Seedling wasm restart and lab',
   enabled: false, // off by default — runs only in the test-substrates mode
 });
 
