@@ -140,6 +140,14 @@ describe('what the bot goes to', () => {
         expect(R.gs.getPath().slice(-2).map((q) => [q.type, q.exitUsed ?? q.locationName])).toEqual([['regionMove', exitOf(IN, regionOf(CHEST))], ['locationCheck', CHEST]]);
         expect([asked.mock.calls.length, R.bot.sendByClick({ kind: 'location', name: CHEST }).ok, R.sent]).toEqual([0, false, []]);
     }, 60000);
+    it.each([['closed to the rules', false], ['open', true]])('a way of plain exits, the location itself %s', async (_what, open) => {
+        const world = structuredClone(rules);
+        world.regions['1'][regionOf(CHEST)].locations.find((l) => l.name === CHEST).access_rule = { rule: 'Has', args: { item_name: open ? 'Fire' : 'No such item' } };
+        const R = await atLevel67('js', { world });
+        void R.bot.play(20);
+        await R.run(100);
+        expect([R.asked.n, R.sent]).toEqual(open ? [1, [`location ${CHEST}`]] : [0, [FIRST_LEG]]);
+    });
     it.each(['Play', 'a click'])('the room finds no walk, by %s: the exit', async (how) => {
         const R = await atLevel67('js'), asked = vi.spyOn(R.controller, 'wayTo').mockReturnValue(false);
         if (how === 'Play') void R.bot.play(20);

@@ -62,7 +62,8 @@ export async function botInMaze({ view = 'js', start, held = {}, goals, slot = t
         getSphereData: () => goals.map((name, i) => ({ sphereIndex: 0, fractionalIndex: i + 1, locations: [name] })),
         getStaticData: () => staticData, getRulesJson: () => world, pathFinder, getActiveController: () => played, discovery,
         isLoopModeActive: () => loop && R.gs.isLoopModeActive, getCurrentRegion: () => R.gs.getCurrentRegion(), restart: restart ? () => restart(R, go) : null,
-        stateManagerProxy: { pingWorker: () => new Promise((r) => { setTimeout(r, 20); }), getLatestStateSnapshot: () => R.snap },
+        stateManagerProxy: { pingWorker: () => new Promise((r) => { setTimeout(r, 20); }), getLatestStateSnapshot: () => ({ ...R.snap,
+            locationReachability: Object.fromEntries(goals.map((n) => [n, R.snap.checkedLocations.includes(n) ? 'checked' : refused(n) ? 'unreachable' : 'reachable'])) }) },
         publish: (event, d) => { if (event === 'user:regionMove') go(d); },
     });
     const { dispatcher } = R.p.constructor.moduleApis, { publish } = dispatcher;
