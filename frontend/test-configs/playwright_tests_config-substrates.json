@@ -1083,7 +1083,25 @@
             "id": "bot-from-the-start-maze",
             "enabled": true,
             "category": "Seedling JS solver",
-            "_comment": "bot-loop-events: Loop mode off, from the start of the world with nothing given; the bot strikes a rock from the exit cell it arrived on (level_3)."
+            "_comment": "bot-loop-events: Loop mode off, from the start of the world with nothing given; the bot strikes a rock from the exit cell it arrived on (level_3), and goes on to the next location after its first Restart."
+        },
+        {
+            "id": "bot-restarts-maze",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-maze-restart: the Seedling maze, Loop mode off. The Menu panel's Restart by hand and the bot's own, 'Skip the menu' on and off. JS view."
+        },
+        {
+            "id": "bot-restarts-maze-nes",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-maze-restart: the same in the NES view."
+        },
+        {
+            "id": "bot-restarts-seedling",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "bot-maze-restart: Restart by hand and by the bot in the Seedling game (its JS runtime), 'Skip the menu' on and off."
         },
         {
             "id": "maze-bot-moved-by-panel",
