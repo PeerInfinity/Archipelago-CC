@@ -860,6 +860,9 @@ const ACT_ONLY = Object.freeze({
     region: { 'path.route': false, 'path.checkAll': false, 'regions.open': false, [ACT_CLICK_ID]: true },
     location: { 'path.check': 'now' },
 });
+/** The Region Graph's status box, bottom left (`regionGraphUI.statusBar`). */
+const graphStatus = () => [...(document.querySelector('.region-graph-panel-container')?.querySelectorAll('div') ?? [])]
+    .find((d) => d.style.position === 'absolute' && d.style.bottom === '5px' && d.style.left === '5px')?.textContent ?? '';
 const graphStrip = () => document.querySelector('.region-graph-panel-container .click-actions-strip-summary')?.textContent ?? '';
 const pathNow = () => gs().getPath?.() ?? [];
 const actsIn = (path, nodeId) => path.filter((e) => e.type === 'customAction' && e.actionName === 'act' && e.params?.nodeId === nodeId).length;
@@ -932,6 +935,11 @@ async function clickPerformsOnce(tc) {
         tc.assertEqual(`${blocked.name}: refused by name with the unmet requirement`, true,
             r3?.ok === false && r3.code === 'blocked' && r3.text.includes(blocked.name) && r3.text.includes(need.name));
         tc.assertEqual(`${blocked.name}: the queue unchanged`, before, JSON.stringify(pathNow()));
+        // ⚖ the maintainer 2026-12-26 (65a1d37d): the Region Graph's status box says why, as text; on the start's card, its own sentence.
+        tc.assertEqual(`${blocked.name}: the Region Graph's status box gives the reason`, r3?.text ?? '(no result)', graphStatus());
+        const rs = clickCard(block.start);
+        tc.assertEqual('the start\'s card: refused, nothing queued', true, rs?.ok === false && rs.code === 'start' && before === JSON.stringify(pathNow()));
+        tc.assertEqual('the start\'s card: the status box says so', 'Loops start here: this card has no action.', graphStatus());
         // Done (at the queue's end): refused by name.
         const r4 = clickCard(ready.node_id);
         tc.assertEqual(`${ready.name} at its limit at the queue's end: refused, done`, true, r4?.ok === false && r4.code === 'done');
@@ -1662,7 +1670,7 @@ const ROWS = [
     ['an-node-card', 'ActionNodes: the node card on the Region Graph',
         'The card of an undiscovered node (placeholder only), of a check node played to its check (name, used/limit, mana, needs, the check mark, the reserved slot, no button) and of the goal (the goal mark, its unmet line); then another world loads with its original node sizes and arrows and no card left.', nodeCardRow],
     ['an-click-performs-once', 'ActionNodes: a click performs ONCE (actionNodes.act), on the Region Graph and the Region Map',
-        'With only actionNodes.act on in the strip: a click on a ready node\'s card queues ONE act and no step between nodes (Loop mode); again, one more act; a blocked node and a done one are refused by name; the queue runs. The Region Map has one cell for the region. With Loop mode off the click performs at once.', clickPerformsOnce],
+        'With only actionNodes.act on in the strip: a click on a ready node\'s card queues ONE act and no step between nodes (Loop mode); again, one more act; a blocked node and a done one are refused by name, and the Region Graph\'s status box gives the blocked one\'s reason; the start\'s card says it has no action; the queue runs. The Region Map has one cell for the region. With Loop mode off the click performs at once.', clickPerformsOnce],
     ['an-click-new-player', 'ActionNodes: a new player\'s click performs once; a refused one queues nothing; another region asks',
         'With the click settings of a player who never touched them: a click on a node\'s card queues its one act instead of a route, two nodes of a region are one block of the queue, a refused click leaves the queue empty, and the player\'s own "off" gives the route back. In The Last Tide a click on a node of another region asks first; Cancel queues nothing.', clickAsNewPlayer],
     ['an-perform-all-button', 'ActionNodes: the "perform all remaining" button',

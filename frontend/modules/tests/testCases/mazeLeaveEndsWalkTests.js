@@ -31,7 +31,7 @@ import { buildContext } from '../../tutorials/tutorialContext.js';
 import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
 
-const PRESET_PATH = './presets/procgen_maze/AP_3/AP_3_rules.json';
+export const PRESET_PATH = './presets/procgen_maze/AP_3/AP_3_rules.json';
 export const ROOM = 'region_2_2';
 /** Longer than the walk needed to take the player out of Menu before (about 1.5 s at 4 steps a second). */
 const STAY_MS = 4000;

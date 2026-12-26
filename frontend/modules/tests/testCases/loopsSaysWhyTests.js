@@ -1,0 +1,142 @@
+/**
+ * In-app: the Loops panel says why the queue stopped or waits, and the two repairs behind it (⚖ the maintainer 2026-12-26,
+ * 65a1d37d). A committed generated maze world in Loop mode; Start is a real click on the Loops panel's button, the panel is
+ * closed by a real click on its tab's ×.
+ *
+ *   loops-bot-stop-says-why — two Bot blocks, the second room's exit still locked. While the Bot walks, the status line names the
+ *     entry; at the lock the line says the queue stopped, and Start goes on in that room: the walk is tried again at once, with no
+ *     new loop and no mana filled up.
+ *   loops-opens-block-panel — the Maze Room panel closed by the player: a block played by hand waits, and the line says to open
+ *     it in Quick Launch; the panel stays closed. A player who never closed it: Loops opens it when a Bot block's turn comes,
+ *     and the Bot walks on.
+ *   loops-load-game-nothing-saved — Load Game with nothing saved: the 5-second line says so.
+ *
+ * `inLoopWorld` loads the world and puts everything back; each row puts back what it changed itself.
+ */
+import { registerTest } from '../testRegistry.js';
+import { inLoopWorld } from './mazeRecordLeftByPanelTests.js';
+import { loopWorld, PRESET_PATH, ROOM, WANTED, QUEUE_END } from './mazeLeaveEndsWalkTests.js';
+import { centralRegistry } from '../../../app/core/centralRegistry.js';
+
+const CATEGORY = 'Loops says why';
+const MAZE_PANEL = 'mazeRoomPanel';
+const banner = () => { const el = document.querySelector('#loop-state-banner'); return el && el.style.display !== 'none' ? el.textContent : ''; };
+const said = () => { const el = document.querySelector('#loop-feedback-banner'); return el && el.style.display !== 'none' ? el.textContent : ''; };
+const statusLine = () => document.querySelector('#current-action-container')?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+const startButton = () => document.querySelector('#loop-ui-toggle-pause');
+/** The Golden Layout item of a panel, or null when it has no tab. */
+const tabItem = (type) => (window.goldenLayoutInstance?.getAllContentItems?.() ?? []).find((it) => it.isComponent && it.componentType === type) ?? null;
+const panelTitle = (type) => centralRegistry.panelComponents.get(type)?.moduleInfo?.title ?? type; // as Quick Launch names it
+
+/** The world of `loopWorld`, with the second room's exit to the queue's end locked again, as the committed world has it. */
+async function lockedWorld() {
+    const rules = await loopWorld();
+    const raw = await (await fetch(PRESET_PATH)).json();
+    rules.preset_sidecars['1'][WANTED.to].playable_payload.obstacles = raw.preset_sidecars['1'][WANTED.to].playable_payload.obstacles;
+    const exit = (r) => r.regions['1'][WANTED.to].exits.find((e) => e.name === QUEUE_END.name);
+    exit(rules).access_rule = exit(raw).access_rule;
+    return rules;
+}
+
+async function botStopSaysWhy(tc) {
+    return inLoopWorld(tc, 'loops-bot-stop-says-why', async ({ gs, loops }) => {
+        const L = loops();
+        L.clearQueue();
+        tc.reportCondition('the player is at the start', !!await tc.pollForCondition(() => gs.getCurrentRegion() === ROOM, 'the player is at the start', 15000, 25));
+        gs.updatePath(WANTED.to, WANTED.name, ROOM);
+        gs.updatePath(QUEUE_END.to, QUEUE_END.name, WANTED.to);
+        for (const region of [ROOM, WANTED.to]) L.setBlockMode(region, 1, 'bot');
+        tc.assertEqual('the button says Start', 'Start', startButton()?.textContent);
+        startButton()?.click();
+        const named = await tc.pollForCondition(() => L.isBotPlaying() && statusLine().startsWith(`Action 1 of 2: Move to ${WANTED.to}`),
+            'while the Bot walks, the status line names the entry', 8000, 20);
+        tc.reportCondition(`while the Bot walks, the status line names the entry ("${statusLine()}")`, !!named);
+        tc.assertEqual('the status line shows no mana cost for the Bot', false, !!document.querySelector('#current-action-container .mana-cost'));
+
+        const words = `The queue stopped: the Bot could not finish "Move to ${QUEUE_END.to}" in ${WANTED.to}. Perhaps something there is still closed. Press Start to try again.`;
+        const stopped = await tc.pollForCondition(() => L.getProcessingState() === 'idle' && L.currentActionIndex === 1 && banner() === words,
+            'the walk stops at the lock, and the line says why', 20000, 25);
+        tc.reportCondition('the walk stops at the lock, and the line says why', !!stopped);
+        tc.assertEqual('the line', words, banner());
+        if (!stopped) return;
+
+        const [mana, loopsBegun] = [gs.currentMana, gs.loopResetCount];
+        tc.reportCondition('the walk spent mana (so a refill would show)', mana < gs.maxMana);
+        let ran = 0;
+        const off = tc.eventBus.subscribe('loopState:pauseStateChanged', (d) => { if (d?.processingState === 'running') ran += 1; }, 'tests');
+        try {
+            startButton()?.click();
+            const again = await tc.pollForCondition(() => ran > 0 && L.getProcessingState() === 'idle' && banner() === words,
+                'Start: the walk is tried again in that room, and stops at the lock again', 20000, 25);
+            tc.reportCondition('Start: the walk is tried again in that room, and stops at the lock again', !!again);
+        } finally { off?.(); }
+        tc.assertEqual('no new loop began, the player is still there, at the same entry', `0, ${WANTED.to}, 1`,
+            `${gs.loopResetCount - loopsBegun}, ${gs.getCurrentRegion()}, ${L.currentActionIndex}`);
+        tc.assertEqual('the mana was not filled up', true, gs.currentMana <= mana);
+    }, { world: lockedWorld });
+}
+
+async function opensBlockPanel(tc) {
+    return inLoopWorld(tc, 'loops-opens-block-panel', async ({ gs, loops }) => {
+        const L = loops();
+        const home = () => tc.pollForCondition(() => gs.getCurrentRegion() === ROOM, 'the player is at the start', 15000, 25);
+        try {
+            // The player closes it: a block played by hand waits, and says how to open it.
+            const item = await tc.pollForValue(() => tabItem(MAZE_PANEL), 'the Maze Room panel has a tab', 8000, 50);
+            item?.tab?.element?.querySelector('.lm_close_tab')?.click();
+            tc.reportCondition('the × closes the Maze Room panel', !!await tc.pollForCondition(() => tabItem(MAZE_PANEL) === null, 'the Maze Room panel is closed', 5000, 25));
+            L.clearQueue();
+            tc.reportCondition('the player is at the start', !!await home());
+            gs.updatePath(WANTED.to, WANTED.name, ROOM);
+            L.setBlockMode(ROOM, 1, 'manual');
+            startButton()?.click();
+            const waits = await tc.pollForCondition(() => L.livePlayRegion() === ROOM && banner().includes('by hand'), 'the block waits for the player', 8000, 25);
+            tc.reportCondition('the block waits for the player', !!waits);
+            const tail = ` Open the ${panelTitle(MAZE_PANEL)} panel in Quick Launch to play it.`;
+            tc.assertEqual('the line ends: open the panel in Quick Launch', true, banner().endsWith(tail));
+            await new Promise((r) => setTimeout(r, 500));
+            tc.assertEqual('the panel the player closed stays closed', null, tabItem(MAZE_PANEL));
+
+            // A player who never closed it (this row's own state): Loops opens it when the Bot block's turn comes.
+            L.clearQueue();
+            L._closedPanels.clear();
+            tc.reportCondition('the player is at the start again', !!await home());
+            gs.updatePath(WANTED.to, WANTED.name, ROOM);
+            L.setBlockMode(ROOM, 1, 'bot');
+            startButton()?.click();
+            tc.reportCondition('Loops opens the Maze Room panel', !!await tc.pollForCondition(() => tabItem(MAZE_PANEL) !== null, 'the Maze Room panel opens', 10000, 25));
+            const walked = await tc.pollForCondition(() => gs.getCurrentRegion() === WANTED.to, `the Bot walks on to ${WANTED.to}`, 20000, 25);
+            tc.reportCondition(`the Bot walks on to ${WANTED.to}`, !!walked);
+            tc.assertEqual('no line about a closed panel', false, banner().includes('Quick Launch'));
+        } finally {
+            if (tabItem(MAZE_PANEL) === null) tc.eventBus.publish('ui:activatePanel', { panelId: MAZE_PANEL }, 'tests');
+        }
+    });
+}
+
+/** The key Load Game reads (`loopState.loadFromStorage`); nothing exports it. */
+const SAVED_GAME_KEY = 'archipelago_loop_state';
+
+async function loadGameNothingSaved(tc) {
+    const kept = localStorage.getItem(SAVED_GAME_KEY);
+    try {
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' }, 'tests');
+        const button = await tc.pollForValue(() => document.querySelector('#loop-ui-load-state'), 'the Load Game button is there', 8000, 50);
+        tc.reportCondition('the Load Game button is there', !!button);
+        localStorage.removeItem(SAVED_GAME_KEY);
+        button?.click();
+        tc.assertEqual('the 5-second line', 'No saved game found.', said());
+    } finally {
+        if (kept !== null) localStorage.setItem(SAVED_GAME_KEY, kept);
+    }
+    return tc.getOverallResult();
+}
+
+for (const [id, name, description, testFunction] of [
+    ['loops-bot-stop-says-why', 'Loops: a Bot walk stopped at a lock says why, and Start goes on there',
+        'A generated maze world in Loop mode, two Bot blocks, the second room\'s exit locked. The status line names the entry while the Bot walks; at the lock the line says the queue stopped; Start tries the walk again in that room, with no new loop and no mana filled up.', botStopSaysWhy],
+    ['loops-opens-block-panel', 'Loops: the game panel of a block is opened, unless the player closed it',
+        'A generated maze world in Loop mode. The Maze Room panel closed by the player: a hand-played block waits and the line says to open it in Quick Launch. Never closed: Loops opens it when a Bot block\'s turn comes, and the Bot walks on.', opensBlockPanel],
+    ['loops-load-game-nothing-saved', 'Loops: Load Game with nothing saved says so',
+        'Load Game in the Loops panel with no saved game: the 5-second line says "No saved game found."', loadGameNothingSaved],
+]) registerTest({ id, name, description, category: CATEGORY, enabled: false, testFunction });
