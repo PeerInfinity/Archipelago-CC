@@ -1748,8 +1748,14 @@ export class LoopState {
     this._animationFrameId = null;
   }
 
-  /** The Bot takes the current entry: a game that is not there to play it is told of. */
+  /** Is the Bot playing the current entry? Its progress is the game's own, so none is shown for it. */
+  isBotPlaying() {
+    return !!(this._delegatedAction || this._botExecutedAction);
+  }
+
+  /** The Bot takes the current entry: the status line names it, and a game that is not there to play it is told of. */
   _tellBotBegins() {
+    this.eventBus?.publish?.('loopState:newActionStarted', { action: this.currentAction });
     this._tellPanelMissing(this.currentAction?.sourceRegion);
   }
 
