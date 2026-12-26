@@ -3148,6 +3148,26 @@ export const CONTACT_FIDELITY = {
      * OFF: byte-identical. `SEEDLING_TREE_LEFT_MID_BURN=0|1`. OFF by default (no flip licence).
      */
     treeLeftMidBurn: false,
+    /**
+     * fidelity WANDLOCKS — AN OPENED LOCK'S FLAG IS IN THE RUN'S EARNED LIST. ⚖ the maintainer 2026-12-25 ("Record them,
+     * switch OFF"). The game: `Lock.turnOff()` writes `Game.setPersistence(tag, false)` when the fade ends and
+     * `returnToNormal()` writes it back true (`Puzzlements/Lock.as`); the flag table outlives the room.
+     * MEASURED on p4h, two runs that agree (`fixtures/rockleave-witness/l40-death.json`): L40's `buttonroom@272,208` {40:7}
+     * is pressed at 994, its three wandlocks' {40:4} {40:5} {40:6} are written at 1095, and all four stay through the
+     * player's walk off the button, the death that rebuilds the room, and the way into L42.
+     * The model already opens the locks (`lockWrites`, `bankedClears`), but `earnedClears` never read those writes, and the
+     * bank empties when the room is built again: from then on no list of the run's clears named the flag.
+     * ON (`levelRun.earnedClearsNow`): one row per flag whose LAST lock write is false, stamped at that write, for every
+     * `Lock`, `WandLock` and `GrassLock` a group opens (`tset` 0 or more, the only locks that reach `lockWrites`). A flag
+     * already listed, or already off before the run's first write of it, gets none; nor does an untagged lock (its write
+     * lands in another room's slot; none is shipped). A kill lock (`tset` -1) never writes `lockWrites`: a group activates
+     * a responder only for `tset` 0 or more (`stepActivators`). Its write is `scratchClears`'. No position, lock or built room reads the row; the solver's `clear-tag`, the
+     * survey and the JS page's clear lists do.
+     * NOT this key's: as shipped the model writes these flags one update before the game (1093 here, where the button's
+     * offset is one: 993). `responderStepAfterReaders`, OFF, closes that; on the backlog by the maintainer's ruling.
+     * OFF: byte-identical. `SEEDLING_LOCK_FLAGS_EARNED=0|1`. OFF by default (no flip licence).
+     */
+    lockFlagsEarned: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3666,6 +3686,9 @@ if (globalThis.process?.env?.SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES === '0') CONT
 // ⛓ fidelity BURNLEAVE: `SEEDLING_TREE_LEFT_MID_BURN=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_TREE_LEFT_MID_BURN === '1') CONTACT_FIDELITY.treeLeftMidBurn = true;
 if (globalThis.process?.env?.SEEDLING_TREE_LEFT_MID_BURN === '0') CONTACT_FIDELITY.treeLeftMidBurn = false;
+// ⛓ fidelity WANDLOCKS: `SEEDLING_LOCK_FLAGS_EARNED=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_LOCK_FLAGS_EARNED === '1') CONTACT_FIDELITY.lockFlagsEarned = true;
+if (globalThis.process?.env?.SEEDLING_LOCK_FLAGS_EARNED === '0') CONTACT_FIDELITY.lockFlagsEarned = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {
