@@ -137,7 +137,8 @@ default) that first hop is taken automatically at load, exactly as
 | Control | Function |
 |---------|----------|
 | **Start** | Take the player to the start region and process the action queue from its first action. When the queue stopped at a later entry (or Step took it there) and the player is in that entry's room, Start goes on with that entry instead: no new loop, no mana filled up, nothing already done played or paid again |
-| **Pause** | Stop processing mid-queue (resume from same point) |
+| **Pause** | Stop processing mid-queue (resume from same point). In a maze the player stops at the next step, whether the Bot walks or a recording plays; keys and Reset Player do nothing until Resume |
+| **Step** | Run the next queued action, then pause. In a room played by a recording or by hand: until the room is left |
 | **Resume** | Continue from where you paused, as Start does |
 | **Restart** | Start a new loop (refill mana, back to the start region) and run the queue from the beginning |
 | **Speed slider** | Adjust game speed (0.5x to 1000x, default 100x; the number box beside it takes 0.1x to 1000x) |
@@ -190,6 +191,7 @@ The queue cycles through these states:
 |-------|---------|--------|
 | **idle** | Queue not started or empty | Start |
 | **running** | Actively processing actions | Pause |
+| **pausing** | Paused, and the player in the maze has not ended their step yet | Pausing… (grey) |
 | **paused** | User paused mid-queue | Resume |
 | **completed** | Queue ran to the end | Restart |
 | **waiting** | Queue completed, auto-resume on, waiting for new actions | — |

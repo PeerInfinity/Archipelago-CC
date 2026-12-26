@@ -56,9 +56,9 @@ mana bar then says that the queue waits for it, and how to open it. The same lin
 
 | Control | What it does |
 |---|---|
-| **Start** / **Pause** / **Resume** | Run the queue, or pause it. |
+| **Start** / **Pause** / **Resume** | Run the queue, or pause it. In a maze, **Pause** stops the player at the next step, also while a recording plays; the button says **Pausing…** until they stand still. **Resume** goes on from there. Until then the movement keys and **Reset Player** do nothing. |
 | **Restart** | Start a new loop: a walk under way stops, you go back to the start region, the mana is refilled, and the queue runs from its first action. |
-| **Step** | Run the next action, then pause. At the end of the queue it becomes **Reset**: back to the start, mana refilled, paused. |
+| **Step** | Run the next action, then pause. A recording is played to the end of its room, and a room you play by hand waits until you leave it. At the end of the queue it becomes **Reset**: back to the start, mana refilled, paused. |
 | **Clear Queue** | Remove every action and start a new loop: a walk under way stops, you go back to the start region and the mana is refilled. |
 | **Expand All** / **Collapse All** | Open or fold every block. |
 | **Compact View** | Show the queue as one table. |
