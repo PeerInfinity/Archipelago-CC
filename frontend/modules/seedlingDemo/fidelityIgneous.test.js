@@ -9,6 +9,7 @@
  *  - D3: `dangerMap.igneousDanger` (a box at a tick: a breaking tile's lava tick, a dwell that would break one) and
  *    `dangerMap.igneousWalkDanger` (the clocks replayed along a previewed walk, read by `solverBot`'s `probeSamples`).
  *    Survey step 195's OFF plan dies on it; its ON plan (`igneous-l76-survey195-on`) is witnessed on the game.
+ *  - The Dark Suit: lava does nothing to a player who wears it (`Player.as:1460`), so neither D3 question finds danger.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -23,7 +24,7 @@ import { createRunForStaging, createTapeStepper, stagingFromTape } from './tapeR
 import {
     IGNEOUS, IGNEOUS_FRESH, igneousInRange, igneousRendersToLava, stepIgneousRender,
 } from './igneousLava.js';
-import { dangerAt, igneousWalkDanger } from './dangerMap.js';
+import { dangerAt, igneousDanger, igneousWalkDanger } from './dangerMap.js';
 import { playerBoxAt } from './playerPhysicsV2.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -227,5 +228,69 @@ describe('IGNEOUS — the solver\'s pricing (D3)', () => {
         expect(on.run.igneousEvents.filter((e) => e.event === 'lava').length).toBeGreaterThan(5);
         const off = withContactFidelity({ igneousLava: false }, () => compare('igneous-l76-survey195-on'));
         expect(off.worst).toBe(0);
+    });
+});
+
+describe('IGNEOUS — the Dark Suit (`Player.checkDrowning`: `eff == 17 && !hasDarkSuit`)', () => {
+    /** The L76 stand with the suit held or not: the walk onto tile (2,5) is leg 649's, `ticks` of it already run. */
+    const standing = (hasDarkSuit, ticks = 0) => {
+        const raw = tapeJson('igneous-l76-leg649');
+        raw.seam.items.hasDarkSuit = hasDarkSuit;
+        const t = parseTape(JSON.stringify(raw));
+        const run = createRunForStaging(stagingFromTape(t), atlasLevelSource());
+        for (let i = 0; i < ticks; i += 1) run.advance(new Set(heldKeysAt(t, i)));
+        return run;
+    };
+    const igneousIds = (run, tick, mode) => dangerAt(run, tick, playerBoxAt(40, 88), { mode }).sources
+        .filter((x) => x.kind === 'igneous').map((x) => x.id);
+
+    it.each(['wait', 'transit'])('a breaking tile, %s: danger without the suit, none with it', (mode) => {
+        for (const tick of [38, 60]) {
+            expect(igneousIds(standing(false, 20), tick, mode)).toEqual(['igneous@2,5']);
+            expect(igneousIds(standing(true, 20), tick, mode)).toEqual([]);
+        }
+    });
+
+    it('a wait that breaks a whole tile: danger without the suit, none with it', () => {
+        expect(igneousIds(standing(false), 9, 'wait')).toEqual(['igneous@2,5']);
+        expect(igneousIds(standing(true), 9, 'wait')).toEqual([]);
+    });
+
+    it('a walk under which the tile turns: danger without the suit, none with it', () => {
+        const samples = samplesOf('igneous-l76-leg649', 40);
+        expect(igneousWalkDanger(standing(false), samples)).toMatchObject({ tick: 39, danger: true });
+        expect(igneousWalkDanger(standing(true), samples)).toBeNull();
+    });
+
+    it('the bag is read at each ask, so a suit picked up in the room counts from then on', () => {
+        const run = standing(false, 20);
+        const bag = run.progress('inventory');
+        const live = Object.create(run, { progress: { value: (f) => (f === 'inventory' ? bag : run.progress(f)) } });
+        expect(igneousIds(live, 38, 'transit')).toEqual(['igneous@2,5']);
+        bag.hasDarkSuit = true;
+        expect(igneousIds(live, 38, 'transit')).toEqual([]);
+        expect(igneousWalkDanger(live, samplesOf('igneous-l76-leg649', 40))).toBeNull();
+    });
+
+    it('a room without such a tile does not ask for the bag', () => {
+        let asked = 0;
+        const bare = { entities: (f) => (f === 'igneousTiles' ? [] : null), progress: () => { asked += 1; return {}; } };
+        expect(igneousDanger(bare, playerBoxAt(40, 88), 9, 'wait')).toEqual([]);
+        expect(igneousWalkDanger(bare, [{ tick: 1, x: 40, y: 88 }])).toBeNull();
+        expect(asked).toBe(0);
+    });
+
+    it('the model agrees: standing on the tile past its turn kills without the suit; with it no hit and no drowning', () => {
+        const stand = (suit) => {
+            const run = standing(suit, 20);
+            for (let i = 20; i < 120; i += 1) run.advance(new Set());
+            return run;
+        };
+        expect(stand(false).playerDeaths.map((d) => d.source)).toEqual(['lava']);
+        const suited = stand(true);
+        expect(suited.playerDeaths).toEqual([]);
+        expect(suited.playerHits).toEqual([]);
+        expect(suited.state.hazard.inLava).toBe(true);
+        expect(suited.state.drown ?? { timer: 0, drowning: false }).toEqual({ timer: 0, drowning: false });
     });
 });
