@@ -17,6 +17,10 @@
  *   of the world with Loop mode off, a walk sent by a click, and a Bot block of the Loops queue.
  *   bot-whole-walk-maze — a location in another part of the level the bot comes into (⚖ the maintainer 2026-12-26, 5d29f88c): one walk all the
  *   way there, over the lines between the parts. Level 67 on Play, Level 80 by a click with Instant.
+ *   bot-route-limit-press — a click in Level 40 with 18 items held and no obstacle opened (⚖ the maintainer 2026-12-26, 0c3a66a1): planning the
+ *   way took minutes, in which the page stood still.
+ *   bot-hole-exit-maze — Level 84, a hole of 3 by 3 exits; the player lands on its middle. The exit the route names is out of reach there, and the
+ *   bot goes down by the one beside it (same ruling).
  *
  * Each row loads its own world, sets the view, the discovery mode, the mana and the bot (its Instant box too) itself, and puts back what it changed.
  */
@@ -255,7 +259,69 @@ async function walksWhole(tc, { bot, gs, until, isChecked }) {
     }
 }
 
-/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', or null: the way to an obstacle. */
+/** The player comes into `into` by the first door from another level, with the checks of `given` made. */
+async function comesInto(tc, { gs, until, isChecked }, into, given) {
+    const regions = tc.stateManager.getStaticData().regions, level = (region) => region.split('__')[0];
+    for (const name of given) if (!isChecked(name)) await tc.stateManager.checkLocation(name, true, true);
+    await tc.stateManager.pingWorker('given', 5000);
+    const [before, door] = [...regions.entries()].filter(([r]) => r !== 'Menu' && level(r) !== level(into))
+        .flatMap(([r, d]) => d.exits.filter((e) => e.connected_region === into).map((e) => [r, e]))[0];
+    loopStateSingleton.dispatcher.publish('user:regionMove', { sourceRegion: before, targetRegion: into, exitName: door.name, fromReset: true, updatePath: false }, { initialTarget: 'bottom' });
+    return until(`the player is in ${into}`, () => gs.getCurrentRegion() === into && getPanelInstance().currentRegionId === into, 20000);
+}
+
+/**
+ * Level 40: a click to a location behind an obstacle, with what the log has checked before the level. The row ends in the location's part:
+ * the player was put into the level, and from the start of the world there is no way there yet, so the state manager refuses the check itself.
+ */
+async function pressIsPlanned(tc, app) {
+    const { bot, until } = app, into = 'level_40__r35c20', name = 'Level 040 - Boss Key 2';
+    const home = bot._queue.find((q) => q.locationName === name).regionName;
+    const names = bot._queue.map((q) => q.locationName), inLevel = bot._queue.findIndex((q) => q.regionName.startsWith('level_40__'));
+    const held = names.slice(0, inLevel);
+    tc.log(`${held.length} locations checked before the level`);
+    if (!await comesInto(tc, app, into, held)) return;
+    const places = gameStatePlaceNames(app.rules.regions['1']), opened = () => tc.stateManager.getLatestStateSnapshot().checkedLocations.filter((n) => places.has(n));
+    tc.assertEqual('⛓ premise: no obstacle is open', '', opened().join(', '));
+    const told = [];
+    const onMove = (d) => { if (d?.newRegion && d.resync !== true) told.push(d.newRegion); };
+    tc.eventBus.subscribe('gameState:regionChanged', onMove, 'tests');
+    try {
+        bot.setInstant(true);
+        tc.assertEqual('the click is taken', true, bot.sendByClick({ kind: 'location', name, regionName: home }).ok);
+        await until(`the bot gets to ${home}, where the location is`, () => told.at(-1) === home, 60000);
+        tc.log(`${told.join(' > ')} | ${bot.getStatus()}`);
+        tc.reportCondition('it walked: no Restart, and an obstacle is open now', !told.includes('Menu') && bot.getRouteStats().restarts === 0 && opened().length > 0);
+    } finally {
+        tc.eventBus.unsubscribe('gameState:regionChanged', onMove, 'tests');
+    }
+}
+
+/** Level 84: sent to the exit the route names, the bot goes down by another one of the hole. */
+async function throughTheHole(tc, app) {
+    const { bot, until, isChecked } = app, hole = 'level_84__r2c4', below = 'level_85', name = 'Level 071 - Chest';
+    if (!await comesInto(tc, app, hole, bot._queue.map((q) => q.locationName).filter((n) => n !== name))) return;
+    tc.reportCondition('⛓ premise: the location is not checked yet', !isChecked(name));
+    const ways = new Set(tc.stateManager.getStaticData().regions.get(hole).exits.filter((e) => e.connected_region === below).map((e) => e.name));
+    const { x, y } = getPanelInstance().state.player_pos, on = [...getPanelInstance().world.exits.values()].find((e) => e.x === x && e.y === y);
+    tc.reportCondition('⛓ premise: the player stands on an exit of the hole', ways.has(on?.exitName));
+    const taken = [], logged = bot.getLog().length;
+    const onMove = (d) => { if (d?.oldRegion === hole && d.newRegion !== hole) taken.push(d.newRegion); };
+    tc.eventBus.subscribe('gameState:regionChanged', onMove, 'tests');
+    try {
+        await bot.play();
+        const there = await until('the bot gets to the location below', () => isChecked(name) || /^(error|blocked)/.test(bot.getStatus()), 60000);
+        const said = bot.getLog().slice(logged);
+        tc.log(`${taken.join(' > ')} | ${said.join(' | ')}`);
+        tc.reportCondition('it was sent to an exit of the hole', said.some((l) => [...ways].some((n) => l.includes(`"${n}"`))));
+        tc.assertEqual('it went down once', below, taken.join(' > '));
+        tc.reportCondition('the location is checked, without an error', there && isChecked(name));
+    } finally {
+        tc.eventBus.unsubscribe('gameState:regionChanged', onMove, 'tests');
+    }
+}
+
+/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'press', 'hole', or null: the way to an obstacle. */
 async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     const V = VIEWS[viewName];
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
@@ -325,6 +391,10 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         }
         if (play === 'wholeWalk') {
             await walksWhole(tc, { bot, gs, until, isChecked });
+            return tc.getOverallResult();
+        }
+        if (play === 'press' || play === 'hole') {
+            await (play === 'press' ? pressIsPlanned : throughTheHole)(tc, { bot, gs, rules, until, isChecked });
             return tc.getOverallResult();
         }
         if (play === 'fromTheStart') {
@@ -490,5 +560,23 @@ registerTest({
     description: 'The committed Seedling playthrough maze, Loop mode off. The bot comes into Level 67 and walks to its chest in one walk, at 20 steps a second: '
         + 'part by part it would lose the block it needs. Then a click sends it, with Instant, to the chest of Level 80, over the lines between its parts.',
     testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'wholeWalk'),
+    enabled: false,
+});
+registerTest({
+    id: 'bot-route-limit-press',
+    name: 'Playback Bot: a click far into the world is planned without a stop of the page (maze, Level 40)',
+    category: 'Playback Bot',
+    description: 'The committed Seedling playthrough maze, Loop mode off, with every item found before Level 40 and no obstacle opened. A click sends the bot to a '
+        + 'location behind an obstacle of the level: it plans the way, opens the obstacle and walks to the part of the level where the location is. Planning it used to take minutes.',
+    testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'press'),
+    enabled: false,
+});
+registerTest({
+    id: 'bot-hole-exit-maze',
+    name: 'Playback Bot: an exit out of reach gives way to the one beside it (maze, Level 84)',
+    category: 'Playback Bot',
+    description: 'The committed Seedling playthrough maze, Loop mode off. The player lands on the middle of a hole of 3 by 3 exits. The exit the bot plans to take lies '
+        + 'behind the others; it goes down by one beside it and on to a location below.',
+    testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'hole'),
     enabled: false,
 });
