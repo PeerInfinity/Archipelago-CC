@@ -5878,8 +5878,10 @@ export class MazeRoomUI {
                 // discoveries fired here. Cheap when fog is off —
                 // _expandFogVisibility no-ops if seen-set hasn't been
                 // initialised, and we don't compute visibility unless
-                // fog is enabled.
-                if (this.fogEnabled) {
+                // fog is enabled. Not after a step out of the room: the
+                // next one is loaded by now (a new state), and this cell
+                // is none of its own (⚖ the maintainer 2026-12-25, c5da3003).
+                if (this.fogEnabled && this.state === stepped) {
                     this._expandFogVisibility(this._computeVisibleAt(next.player_pos));
                 }
                 if (isExit(this.world, this.state.player_pos.x, this.state.player_pos.y)) {
