@@ -12,6 +12,7 @@ import {
     isExit,
     armedTraps,
     sharedWorldCrossing,
+    getExitAt,
     sharedWorldOwnerAt,
     INPUT_WAIT,
     posKey,
@@ -3311,8 +3312,27 @@ export class MazeRoomUI {
         this._botWalkTarget = { ...target };
         this._botLeg = { target: { ...target }, world, region: this.currentRegionId };
         this._goalsFrom = 'bot';
-        this._visualizer.walkToTile({ x: tile.x, y: tile.y, name: target.name ?? null, by: 'bot', again: tile.again });
+        const again = tile.again ?? this._exitInReach(target, tile);
+        this._visualizer.walkToTile({ x: tile.x, y: tile.y, ...(tile.again ? null : again?.()), name: target.name ?? null, by: 'bot', again });
         return true;
+    }
+
+    /**
+     * For the bot's walk to an exit: which exit it can go to now (`exitInReach`), asked whenever the walk is planned. The others are the
+     * exits of the same part to the same region, as far as their own rules hold now. Null for any other goal.
+     */
+    _exitInReach(target, tile) {
+        const named = target.kind === 'exit' ? getExitAt(this.world, tile.x, tile.y) : null;
+        if (!named?.targetRegion) return null;
+        const part = (e) => sharedWorldOwnerAt(this.world, e.x, e.y);
+        const others = () => {
+            const known = stateManagerProxySingleton.getStaticData?.()?.regions?.get?.(this.currentRegionId)?.exits ?? [];
+            const holds = this._currentRuleEvaluator();
+            const isOpen = (e) => known.some((k) => k?.name === e.exitName && (!k.access_rule || holds?.(k.access_rule) === true));
+            return [...this.world.exits.values()].filter((e) => e !== named && e.targetRegion === named.targetRegion
+                && part(e) === part(named) && isOpen(e));
+        };
+        return () => this._visualizer.exitInReach(named, others());
     }
 
     /** What Archipelago holds now, from the latest snapshot; false without one. */

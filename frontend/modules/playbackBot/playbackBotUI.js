@@ -1092,6 +1092,13 @@ export class PlaybackBotUI {
             // ⛓ DISCOVERY — a landed move through a named exit: the bot has now TAKEN it, and knows where it leads.
             if (this._usesDiscovery() && typeof data?.exitName === 'string' && data.exitName && data?.sourceRegion) {
                 this._takenExits.set(`${data.sourceRegion}\0${data.exitName}`, target);
+                // Sent to one exit, the room's walker can take another one to the same place, where that one is out of reach
+                // (⚖ the maintainer 2026-12-26, 0c3a66a1). Then the one it was sent to counts as taken too, or it is chosen for ever.
+                const sent = this._isActive && this._lastPublishedTarget !== null ? this._shownTarget : null;
+                if (sent?.target.kind === 'exit' && sent.region === data.sourceRegion
+                    && this._exitTargetRegion(sent.region, sent.target.name) === target) {
+                    this._takenExits.set(`${sent.region}\0${sent.target.name}`, target);
+                }
             }
             const fromRegion = this._currentRegion;
             this._currentRegion = target;
