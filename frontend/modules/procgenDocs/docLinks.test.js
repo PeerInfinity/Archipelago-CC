@@ -424,15 +424,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   510 → 511  queue-skip1 (2026-12-24): noiz2sa.md § Loop mode, off the queue → loop-recording.md (doc 380 → 381)
          *   511 → 512  nes-recordings (2026-12-25): maze.md § Recordings under the NES view → loop-recording.md § The Record flow (doc 381 → 382)
          *   512 → 514  queue-select1 (2026-12-25): loop-recording.md § Recordings and the saved-queue store → § Binding a recording to a block, and from there → § A region left by another exit (same-doc 58 → 60)
+         *   514 → 515  fidelity BURNLEAVE (2026-12-25): seedling-bot.md's paragraph → seedling-original-game-bugs.md (doc 382 → 383)
          */
         expect(by).toEqual({
             'same-doc': 60,
-            doc: 382,
+            doc: 383,
             external: 24,
             repo: 48,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(514);
+        expect(CORPUS.length).toBe(515);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -475,7 +476,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   379 → 380: mystery-clear1 (2026-12-24): action-nodes.md's text on clearing what was saved → mystery.md#at-play
         //   380 → 381: queue-skip1 (2026-12-24): noiz2sa.md § Loop mode, off the queue → loop-recording.md
         //   381 → 382: nes-recordings (2026-12-25): maze.md § Recordings under the NES view → loop-recording.md § The Record flow
-        expect(docs).toHaveLength(382);
+        //   382 → 383: fidelity BURNLEAVE (2026-12-25): seedling-bot.md → seedling-original-game-bugs.md
+        expect(docs).toHaveLength(383);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);

@@ -1311,6 +1311,9 @@ export function createLevelRun({
     /** The flag `endAnim` writes for a rock of `tag` while `Main.level` is `n` (a tag of -1: out of band). */
     const rockFlagOf = (n, tag) => (tag < 0
         ? outOfBandFlagForWriter({ as3: 'BreakableRock', level: n, tag }) : outOfBandFlagFor(n, tag));
+    /** The flag `BurnableTree.removed()` writes for a tree of `tag` while `Main.level` is `n`. */
+    const treeFlagOf = (n, tag) => (tag < 0
+        ? outOfBandFlagForWriter({ as3: 'BurnableTree', level: n, tag }) : outOfBandFlagFor(n, tag));
     let crossRoomWriterIndex = null;
     const crossRoomWritersOnto = (n, tag) => {
         if (crossRoomWriterIndex === null) {
@@ -1331,6 +1334,21 @@ export function createLevelRun({
                         // (`Number.isInteger`: a custom door may name no level; L0's `-1` slot is before the array)
                         for (const to of new Set(doors.filter((d) => Number.isInteger(d) && (d > 0 || tag >= 0)))) {
                             const key = ledgerKey(rockFlagOf(to, tag));
+                            if (!crossRoomWriterIndex.has(key)) crossRoomWriterIndex.set(key, []);
+                            crossRoomWriterIndex.get(key).push(`L${m} ${e.type}@${e.x},${e.y} (left into L${to})`);
+                        }
+                    }
+                }
+                // ⛓ fidelity BURNLEAVE: and a tree whose burn ended on the swap's own update (`settleBurnsLeft`): each tree
+                // against each room its own leads to, by a door or by its pits.
+                if (CONTACT_FIDELITY.treeLeftMidBurn) {
+                    const exits = (rec?.entities ?? []).map((e) => (e.type === 'teleporter' || STAIRS_TAGS.includes(e.type)
+                        ? e.attrs?.to : e.type === 'control' ? e.attrs?.fallthrough : undefined)).map(Number);
+                    for (const e of rec?.entities ?? []) {
+                        if (e.type !== 'burnabletree') continue;
+                        const tag = tagOf(e.type, e.attrs);
+                        for (const to of new Set(exits.filter((d) => Number.isInteger(d) && d !== m && (d > 0 || (d === 0 && tag >= 0))))) {
+                            const key = ledgerKey(treeFlagOf(to, tag));
                             if (!crossRoomWriterIndex.has(key)) crossRoomWriterIndex.set(key, []);
                             crossRoomWriterIndex.get(key).push(`L${m} ${e.type}@${e.x},${e.y} (left into L${to})`);
                         }
@@ -1701,6 +1719,7 @@ export function createLevelRun({
     const rebuiltRocks = [];
     /**
      * ⛓⛓ R5 slice 12: the BURNING trees, per VISIT — the eighth family.
+     * ⛓ fidelity BURNLEAVE (`treeLeftMidBurn`): ON, a burn the swap cuts leaves this map (`settleBurnsLeft`).
      *
      * ⚠ PER VISIT even though L40's tree is `tag 0` and persists, because
      * the two lifetimes answer different questions: this map is "is the
@@ -6074,6 +6093,45 @@ export function createLevelRun({
             if (!rockFlags.has(ledgerKey(flag))) rockFlags.set(ledgerKey(flag), { ...flag, id: r.id, level: from, t: r.hitTick });
         }
     };
+    /**
+     * ⛓ fidelity BURNLEAVE (`CONTACT_FIDELITY.treeLeftMidBurn`, the measured rule stands there) — THE BURNS THIS SWAP CUTS,
+     * asked as `settleBreaksLeft` is. `removed()` writes after every entity's update, so a burn that ends ON the swap's own
+     * update reads the DESTINATION as `Main.level` whatever swapped it; a death's destination is the room itself.
+     */
+    const settleBurnsLeft = (from, to) => {
+        const st = burnStates.get(from);
+        if (!st) return;
+        const last = ticksCompleted - 1;
+        for (const [id, b] of [...st]) {
+            const astray = b.goneAt === last && to !== from;
+            if (b.goneAt <= last && !astray) continue;
+            st.delete(id);
+            // the ledgers are what the game did: the row of a burn that wrote nothing here goes (the solver's `burn` waits
+            // on a tree's first row)
+            const at = treeBurns.findIndex((r) => r.level === from && r.id === id && r.goneAt === b.goneAt);
+            if (at >= 0) treeBurns.splice(at, 1);
+            const key = ledgerKey(treeFlagOf(from, b.tag ?? -1));
+            const row = rockFlags.get(key);
+            if (row && row.id === id && row.level === from && row.by === 'burnabletree') rockFlags.delete(key);
+            if (!astray) continue;
+            const flag = treeFlagOf(to, b.tag ?? -1);
+            if ((clearedByLevel.get(flag.level) ?? []).includes(flag.tag) || rockFlags.has(ledgerKey(flag))) continue;
+            rockFlags.set(ledgerKey(flag), { ...flag, id, level: from, by: 'burnabletree', t: last, astray: to });
+            if (!levelCarriesTag(flag.level, flag.tag)) {
+                if (!unreadRoomWrites.some((u) => u.level === flag.level && u.tag === flag.tag)) {
+                    unreadRoomWrites.push({ level: flag.level, tag: flag.tag, by: id, from, t: last, staged: false });
+                }
+                continue;
+            }
+            if (!pendingEarnedClears.has(flag.level)) pendingEarnedClears.set(flag.level, new Set());
+            pendingEarnedClears.get(flag.level).add(flag.tag);
+        }
+        // two trees can share one flag: a finished burn keeps the row a cut one had taken over
+        for (const b of treeBurns) {
+            if (b.level !== from || rockFlags.has(ledgerKey(b.flag))) continue;
+            rockFlags.set(ledgerKey(b.flag), { ...b.flag, id: b.id, level: from, by: 'burnabletree', t: b.t });
+        }
+    };
     const freshVisitState = (n) => {
         // ⛓ fidelity ROCKREBUILD: a new `Game` builds an untagged BreakableRock whole (`check()` removes only a tagged one).
         for (const [id, r] of rockStates.get(n) ?? []) {
@@ -6948,6 +7006,8 @@ export function createLevelRun({
     const enterWorld = ({ toLevel, fromLevel, carriedSwim, arrivalFor, ctor, reboot = false, byTeleporter = false }) => {
         // ⛓ fidelity ROCKLEAVE: before the build below, which reads the flags the old room left.
         if (CONTACT_FIDELITY.rockLeftMidBreak && !noclip) settleBreaksLeft(fromLevel, toLevel, byTeleporter);
+        // ⛓ fidelity BURNLEAVE: and the burns.
+        if (CONTACT_FIDELITY.treeLeftMidBurn && !noclip) settleBurnsLeft(fromLevel, toLevel);
         level = toLevel;
         worldEntries += 1;
         roomsBuilt.add(toLevel);
