@@ -13,14 +13,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { StateManager } from '../stateManager/stateManager.js';
-import { gameStateEventsOf, gameStatePlaceNames } from '../procgenCore/eventRoute.js';
+import { gameStateEventsOf, gameStatePlaceNames, planEventRoute } from '../procgenCore/eventRoute.js';
 import { openWaysFor } from '../procgenCore/openWays.js';
 import { restartTargetFor } from '../procgenCore/restartRoute.js';
 import { generateSphereLog } from '../shared/procgen/forwardSimulator.js';
 import { generateLoopCosts } from '../shared/procgen/loopCostGenerator.js';
 import { applyRegionXpCostEffect, levelFromXP } from '../shared/procgen/xpFormulas.js';
 import { MANA_STRATEGIES, findRoute, planNextLoop } from './loopDriver.js';
-import { loopEventGoals, opensWith } from './loopEventGoal.js';
+import { loopEventGoals } from './loopEventGoal.js';
 import { LoopModeRunner } from './loopModeRunner.js';
 import { PlaybackBotUI } from './playbackBotUI.js';
 import { nearestReachable } from './reachableTargets.js';
@@ -171,7 +171,7 @@ describe.each(WORLDS)('$name', (world) => {
         // how many locations were still open when the goal's was taken (read off with GOAL_REPORT=1)
         const goalLoop = w.loops.find(({ plan }) => plan.kind === 'check' && w.bot._goalTest()(plan.location));
         if (process.env.GOAL_REPORT) process.stderr.write(`GOAL ${world.name} ${source}: ${goalLoop ? w.places.length
-            - w.places.filter((n) => goalLoop.done.includes(n)).length - 1 : 'no goal row'} others open; ${broken.length} event loops of ${w.loops.length}\n`);
+            - w.places.filter((n) => goalLoop.done.includes(n)).length - 1 : 'no goal row'} others open; ${broken.length} event loops of ${w.loops.length}: ${broken.join('; ')}\n`);
         const own = new Set(gameStateEventsOf(rules, '1').map((e) => e.name));
         expect(broken.filter((n) => !own.has(n))).toEqual([]);
     }, 120000);
@@ -183,6 +183,42 @@ describe.each(WORLDS)('$name', (world) => {
             .filter((l) => !places.has(l.name) && items.some((i) => JSON.stringify(l.access_rule ?? null).includes(i)));
         expect(naming.map((l) => l.name)).toEqual([]);
     });
+});
+
+describe.each(WORLDS)('$name, every item held and no event broken', (world) => {
+    it('to every region: the first event can be broken now, and without any one of them the way is closed', () => {
+        const w = makeWorld(world);
+        for (const n of w.places) w.sm.checkLocation(n, true, true);
+        w.sm.computeReachableRegions();
+        w.snapshot = structuredClone(w.sm.getSnapshot());
+        const goals = w.bot._loopEventGoals();
+        const holds = w.bot._ruleHoldsWith();
+        const events = gameStateEventsOf(world.rules, '1');
+        const regions = world.rules.regions['1'];
+        /** What loops from the start reach with only `items` ever broken, asked rule by rule. */
+        const opens = (items, to) => {
+            const broken = new Set();
+            for (;;) {
+                const seen = new Set([w.start]);
+                for (const r of seen) for (const x of regions[r].exits ?? []) if (regions[x.connected_region] && (!x.access_rule || holds(x.access_rule, broken))) seen.add(x.connected_region);
+                if (seen.has(to)) return true;
+                const more = events.filter((e) => items.has(e.item) && !broken.has(e.item) && seen.has(e.region) && (!e.rule || holds(e.rule, broken)));
+                if (more.length === 0) return false;
+                for (const e of more) broken.add(e.item);
+            }
+        };
+        let several = 0;
+        for (const to of Object.keys(regions)) {
+            const needed = goals.eventsBefore(w.start, to);
+            const items = new Set(needed.map((e) => e.item));
+            if (needed.length === 0) { expect(opens(items, to) || !opens(new Set(events.map((e) => e.item)), to), to).toBe(true); continue; }
+            several += needed.length > 1 ? 1 : 0;
+            expect(opens(items, to), to).toBe(true);
+            for (const e of needed) expect(opens(new Set([...items].filter((n) => n !== e.item)), to), `${to} without ${e.name}`).toBe(false);
+            expect(findRoute(w.start, needed[0].region, w.exitsOf), to).not.toBeNull();
+        }
+        expect(several).toBeGreaterThan(0);
+    }, 120000);
 });
 
 describe('with the costs Generate Costs makes', () => {
@@ -238,15 +274,34 @@ describe('the planner', () => {
     it('a world without such events has no goals', () => {
         expect(loopEventGoals({ rules: { regions: { 1: { A: { locations: [{ name: 'x' }] } } } }, playerId: '1', held: [], ruleHolds: () => true })).toBeNull();
     });
-    it('opensWith answers without searching every set of events', () => {
-        const many = Array.from({ length: 60 }, (_, i) => ({ item: `E${i}`, region: 'A', rule: null }));
-        const args = { from: 'A', to: 'Z', regions: { A: { exits: [{ connected_region: 'Z', access_rule: has('Never') }] }, Z: {} }, events: many, held: [] };
-        expect(opensWith({ ...args, ruleHolds: (r, extra) => extra.has(r.args.item_name) })).toBe(false);
+    it('sixty events that open nothing are answered for in a few rule evaluations, and the same state gives the same event', () => {
+        const regions = { A: { exits: [{ name: 'x', connected_region: 'Z', access_rule: has('Never') }],
+            locations: Array.from({ length: 60 }, (_, i) => event(`E${i}`, { side: 'A' })) }, Z: {} };
+        let asked = 0;
+        const g = loopEventGoals({ rules: { regions: { 1: regions } }, playerId: '1', held: [], ruleHolds: (r, extra) => { asked += 1; return extra.has(r.args.item_name); } });
+        expect([g.eventBefore('A', 'Z'), asked]).toEqual([null, 1]);
+        const either = { Hub: { exits: [{ name: 'x', connected_region: 'Z', access_rule: { rule: 'Or', children: [has('B'), has('A')] } }] }, Z: {} };
+        const pick = (names) => loopEventGoals({ rules: { regions: { 1: { ...either, Hub: { ...either.Hub, locations: names.map((n) => event(n, { side: 'Hub' })) } } } },
+            playerId: '1', held: [], ruleHolds: (r, extra) => r.children.some((c) => extra.has(c.args.item_name)) }).eventBefore('Hub', 'Z').name;
+        expect([pick(['A', 'B']), pick(['B', 'A'])]).toEqual(['A', 'A']);
+    });
+    it('past a one-way drop: separate loops get there, where one walk cannot come back for the second event', () => {
+        // Top drops to Pit (no way back) and to Ledge (no way back); each holds one of the two events the door asks for
+        const regions = {
+            Top: { exits: [{ name: 'a', connected_region: 'Pit' }, { name: 'b', connected_region: 'Ledge' },
+                { name: 'door', connected_region: 'End', access_rule: { rule: 'And', children: [has('P'), has('L')] } }], locations: [] },
+            Pit: { exits: [], locations: [event('P', { side: 'Pit' })] }, Ledge: { exits: [], locations: [event('L', { side: 'Ledge' })] },
+            End: { exits: [], locations: [] },
+        };
+        const rules = { regions: { 1: regions } };
+        const ruleHolds = (r, extra) => r.children.every((c) => extra.has(c.args.item_name));
+        expect(planEventRoute({ from: 'Top', to: 'End', regions, events: gameStateEventsOf(rules, '1'), ruleHolds, credit: false })).toBeNull();
+        expect(loopEventGoals({ rules, playerId: '1', held: [], ruleHolds }).eventsBefore('Top', 'End').map((e) => e.name)).toEqual(['L', 'P']);
     });
 
     const view = (rest = {}) => ({ startRegion: 'Hub', target: { locationName: 'Chest', regionName: 'Far' }, exitsOf: () => [],
         isExitDiscovered: () => true, isLocationDiscovered: () => true, costOf: () => 10, maxMana: 100, ...rest });
-    const R1 = { name: 'R1', side: 'Hub', eventId: 'flag:R1', obstacle: { class: 'rope', x: 1, y: 2 } };
+    const R1 = { name: 'R1', region: 'Hub', eventId: 'flag:R1', obstacle: { class: 'rope', x: 1, y: 2 } };
     it('asked only with no route; without an answer today\'s wait and today\'s end stay', () => {
         const eventBefore = vi.fn(() => R1);
         const open = planNextLoop(view({ exitsOf: () => [{ name: 'x', to: 'Far' }], eventBefore }));
@@ -275,7 +330,7 @@ describe('the end of an event loop', () => {
     function parked({ checked = [] } = {}) {
         const handlers = new Map();
         const g = { checked, loops: 0, stops: 0 };
-        const event = { name: 'R1', side: 'Hub', eventId: 'flag:R1', obstacle: null };
+        const event = { name: 'R1', region: 'Hub', eventId: 'flag:R1', obstacle: null };
         const runner = new LoopModeRunner({
             getLoopState: () => ({ costDataManager: { isLoaded: () => true }, _calculateActionCost: () => 1,
                 stopProcessing: () => { g.stops += 1; }, restartFromStart: () => { g.loops += 1; g.onRestart?.(); } }),

@@ -1,72 +1,95 @@
 /**
- * LOOP EVENT GOAL — which game-state event (`procgenCore/eventRoute.js`) a Loop-mode loop goes and breaks when the way
- * is blocked (⚖ the maintainer 2026-12-25, f933efc2). Pure.
+ * LOOP EVENT GOAL — which game-state event (`event_kind: 'game_state'`, `procgenCore/eventRoute.js` `gameStateEventsOf`) a
+ * Loop-mode loop goes and breaks when the way is blocked (⚖ the maintainer 2026-12-25, f933efc2). Pure.
  *
- * A loop is planned over the exits open when it starts, so an event met by CROSSING its obstacle does not help it: the
- * exit behind is still closed. The shared planner is therefore asked with its crossing credit off, and every event the
- * way needs comes back as a BREAK at its own place, the fewest first. The first of them is reachable now with its rule
- * held: nothing before it was broken.
+ * Every loop starts at the start region, over the exits open then. So what counts is the SET of events broken so far, not
+ * the walk that breaks them, and an event met by crossing its obstacle helps no loop: it is broken at its own place.
+ * Direct play's planner (`planEventRoute`) walks on from each break and searches over sets of events: it finds no way
+ * that a one-way drop cuts, and took over a minute on a committed world with every item held (2026-12-25). Not used here.
  *
- * The shared planner searches over sets of broken events, so a target no set opens costs it every set. `opensWith`
- * answers that question first, by growth: break all that can be broken, look again, until nothing changes.
+ *   GROW    break all that can be broken from the start, round by round, until the way is open (never: no event helps).
+ *   REDUCE  leave out each of those events, the latest round's first, that the way opens without.
+ *
+ * Every event that is left is needed: without any one of them the way is closed. They are not proven to be the fewest.
+ * The first of them can be broken now. Only events are ever added: a way that an item closes stays closed.
  */
-import { gameStateEventsOf, planEventRoute } from '../procgenCore/eventRoute.js';
+import { gameStateEventsOf } from '../procgenCore/eventRoute.js';
 
 /** The one made-up region of `eventOpeningAny`: every wanted location is an exit to it. */
 const ANY = '\u0000any wanted location';
 
-/** Does breaking events, as many as it takes, open a way from `from` to `to`? Rules only gain by an event. */
-export function opensWith({ from, to, regions, events, ruleHolds, held = [] }) {
-    const have = new Set(held);
-    const broken = new Set();
-    const reached = new Set([from]);
-    for (let grew = true; grew;) {
-        grew = false;
-        for (const region of reached) {
-            for (const exit of regions[region]?.exits ?? []) {
-                const next = exit.connected_region;
-                if (!regions[next] || reached.has(next)) continue;
-                if (exit.access_rule && !ruleHolds(exit.access_rule, broken)) continue;
-                reached.add(next);
-                grew = true;
-            }
-        }
-        if (reached.has(to)) return true;
-        for (const e of events) {
-            if (have.has(e.item) || broken.has(e.item) || !reached.has(e.region)) continue;
-            if (e.rule && !ruleHolds(e.rule, broken)) continue;
-            broken.add(e.item);
-            grew = true;
-        }
-    }
-    return false;
-}
-
-/** The first event to break on the way `from` → `to`, or null: none is needed, or none helps. */
-function firstBreak(args) {
-    if (args.events.length === 0 || !args.regions?.[args.from] || !args.regions[args.to] || !opensWith(args)) return null;
-    return planEventRoute({ ...args, credit: false })?.breaks[0] ?? null;
-}
+const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
 /**
  * @param {object} args
  * @param {object} args.rules            the rules document
  * @param {string} args.playerId
- * @param {(rule: object, extra: Set<string>) => boolean} args.ruleHolds  with the event items `extra` added
+ * @param {(rule: object, extra: Set<string>) => boolean} args.ruleHolds  with the event items `extra` added; rules only
+ *   gain by one
  * @param {string[]} args.held           the items held now
  * @param {string[]} [args.checked]      the locations checked now: an event checked already is never broken again
- * @returns {{eventBefore: Function, eventOpeningAny: Function}|null}  null: no game-state event left in the slot
+ * @returns {{eventsBefore: Function, eventBefore: Function, eventOpeningAny: Function}|null}  null: no game-state event
+ *   left in the slot
  */
 export function loopEventGoals({ rules, playerId, ruleHolds, held, checked = [] }) {
-    const done = new Set(checked);
-    const events = gameStateEventsOf(rules, playerId).filter((e) => !done.has(e.name));
+    const done = new Set([...checked, ...held]);
+    const events = gameStateEventsOf(rules, playerId).filter((e) => !done.has(e.name) && !done.has(e.item));
     const regions = rules?.regions?.[String(playerId)];
     if (events.length === 0) return null;
-    const base = { regions, events, ruleHolds, held };
+
+    // A verdict depends on the broken events a rule names, so each is asked for once.
+    const quoted = events.map((e) => [e.item, JSON.stringify(e.item)]);
+    const verdicts = new Map();
+    const holds = (rule, broken) => {
+        if (!rule) return true;
+        let of = verdicts.get(rule);
+        if (!of) {
+            const text = JSON.stringify(rule);
+            verdicts.set(rule, (of = { names: quoted.filter(([, q]) => text.includes(q)).map(([item]) => item), by: new Map() }));
+        }
+        const names = of.names.filter((n) => broken.has(n));
+        const key = names.join('\u0000');
+        if (!of.by.has(key)) of.by.set(key, ruleHolds(rule, new Set(names)) === true);
+        return of.by.get(key);
+    };
+
+    /** The events of `pool` broken until a way `from` → `to` is open, in order; null when it never is. */
+    const grow = (within, from, to, pool) => {
+        const broken = new Set();
+        const order = [];
+        const reached = new Set([from]);
+        for (;;) {
+            for (let size = -1; size !== reached.size;) {
+                size = reached.size;
+                for (const region of reached) {
+                    for (const exit of within[region]?.exits ?? []) {
+                        const next = exit.connected_region;
+                        if (within[next] && !reached.has(next) && holds(exit.access_rule, broken)) reached.add(next);
+                    }
+                }
+            }
+            if (reached.has(to)) return order;
+            const round = pool.filter((e) => !broken.has(e.item) && reached.has(e.region) && holds(e.rule, broken)).sort(byName);
+            if (round.length === 0) return null;
+            for (const e of round) { broken.add(e.item); order.push(e); }
+        }
+    };
+    const needed = (within, from, to) => {
+        if (!within?.[from] || !within[to]) return [];
+        let pool = grow(within, from, to, events) ?? [];
+        for (const e of [...pool].reverse()) {
+            const less = pool.filter((x) => x !== e);
+            if (grow(within, from, to, less)) pool = less;
+        }
+        return grow(within, from, to, pool) ?? [];
+    };
+
     return {
-        /** The event to break first on the way to `region`. */
-        eventBefore: (from, region) => firstBreak({ ...base, from, to: region }),
-        /** The event to break first to make any of `locations` (names) checkable. */
+        /** The events to break on the way to `region`, in order; none: the way is open, or no event helps. */
+        eventsBefore: (from, region) => needed(regions, from, region),
+        /** The event to break first on the way to `region`, or null. */
+        eventBefore: (from, region) => needed(regions, from, region)[0] ?? null,
+        /** The event to break first to make any of `locations` (names) checkable, or null. */
         eventOpeningAny: (from, locations) => {
             const wanted = new Set(locations);
             const withAny = { [ANY]: {} };
@@ -75,7 +98,7 @@ export function loopEventGoals({ rules, playerId, ruleHolds, held, checked = [] 
                     .map((l) => ({ name: l.name, connected_region: ANY, access_rule: l.access_rule ?? null }));
                 withAny[name] = ways.length ? { ...region, exits: [...(region.exits ?? []), ...ways] } : region;
             }
-            return firstBreak({ ...base, regions: withAny, from, to: ANY });
+            return needed(withAny, from, ANY)[0] ?? null;
         },
     };
 }

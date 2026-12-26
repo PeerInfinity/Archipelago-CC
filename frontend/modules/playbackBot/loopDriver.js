@@ -44,7 +44,7 @@ export const MANA_STRATEGY_LABELS = Object.freeze({
 /**
  * @typedef {{name: string, to: string}} LoopExit    an exit the player can use NOW (its access rule holds)
  * @typedef {{from: string, to: string, exit: string}} LoopHop
- * @typedef {{name: string, side: string, eventId: string|null, obstacle: Object|null}} LoopEvent  (`eventRoute.js`)
+ * @typedef {{name: string, region: string, eventId: string|null, obstacle: Object|null}} LoopEvent  (`eventRoute.js`)
  * @typedef {Object} LoopView
  * @property {string} startRegion                  where every loop starts
  * @property {{locationName: string, regionName: string}|null} target
@@ -213,7 +213,7 @@ export function planNextLoop(view) {
 /** A loop for `event`'s own place, or null when there is no event or the queue cannot check there. */
 function planEventLoop(view, event, why, strategy) {
     if (!event) return null;
-    const task = nextTask({ ...view, target: { locationName: event.name, regionName: event.side } });
+    const task = nextTask({ ...view, target: { locationName: event.name, regionName: event.region } });
     if (task.kind !== 'check' && task.kind !== 'explore') return null;
     const plan = planTaskLoop(view, { ...task, event, why }, strategy);
     return plan.kind === 'check' ? { ...plan, event: event.name } : plan;

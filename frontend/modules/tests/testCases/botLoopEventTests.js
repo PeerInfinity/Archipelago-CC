@@ -30,7 +30,7 @@ const VIEWS = {
         up: (region) => getPanelInstance()?.currentRegionId === region && !!getPanelInstance().state,
     },
     seedling: {
-        preset: './presets/seedling_playthrough/AP_1/AP_1_rules.json', panelId: 'flashPanel', setting: [RUNTIME_KEY, 'js'],
+        preset: './presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', panelId: 'flashPanel', setting: [RUNTIME_KEY, 'js'],
         before: () => getActivePanelInstance()?.adapter ?? null,
         up: (region, stale) => {
             const p = getActivePanelInstance();
@@ -87,7 +87,6 @@ async function breaksTheObstacle(tc, viewName) {
         bot.setTargetSource('sphere');
         const runner = bot.getLoopRunner();
         if (!await until('the bot has its queue', () => { bot._ensureQueueBuilt(); return bot._queue.length > 0; }, 10000)) return tc.getOverallResult();
-        gs.maxMana = gs.currentMana = POOL;
 
         // Every location the bot has a way to is given, until it has none to the next.
         const plan = () => planNextLoop({ ...runner._view(), eventBefore: undefined, openingEvent: undefined });
@@ -102,6 +101,8 @@ async function breaksTheObstacle(tc, viewName) {
         tc.assertEqual('⛓ premise: the next location has no way to it', 'unreachable', closed.kind);
         const places = gameStatePlaceNames(rules.regions['1']);
 
+        gs.setSubstrateMaxManaBonus('tests', POOL); // a plain `maxMana` is made anew with every item, the event's too
+        gs.currentMana = POOL;
         await bot.play();
         const broken = [];
         let last = null;
@@ -123,6 +124,7 @@ async function breaksTheObstacle(tc, viewName) {
         bot?.stop();
         if (was) { bot.setTargetSource(was.source); bot.setManaStrategy(was.strategy); }
         loops('getLoopState')?.clearQueue();
+        gs.setSubstrateMaxManaBonus('tests', 0);
         await loopMode(false);
         await ctx.restoreSettings();
         ctx.dispose();
