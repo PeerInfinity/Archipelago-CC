@@ -554,7 +554,7 @@ export class MazeRoomVisualizer {
         const { resume, instant } = this._waiting;
         this._waiting = null;
         resume?.();
-        if (instant) this.instant({ by: this._startedBy });
+        if (instant && !this.isHeld()) this.instant({ by: this._startedBy });
         else this._notifyChange();
     }
 

@@ -3314,7 +3314,7 @@ export class MazeRoomUI {
     _handleWalkToCommand(target) {
         if (!this._visualizer) return;
         if (!target || typeof target !== 'object') return;
-        if (this._heldByLoops()) return false;
+        if (this._heldByLoops()) return this._refuseWalkLate(target, 'the queue is paused');
         if (this._inputBlockedByRulesPending()) {
             // sdc-maze-cover-input: refused LATE (the controller contract's `playback:walkFailed`), not by `false`:
             // a `false` from a plain region sends the bot to play the region itself (`_directAct`). Published after

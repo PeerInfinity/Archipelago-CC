@@ -15,8 +15,8 @@ const VIEWS = ['js', 'nes'], KINDS = ['bot', 'playback'];
 const EACH = VIEWS.flatMap((view) => KINDS.map((kind) => [view, kind]));
 
 /** The queue A > B > D, every block on `kind`, begun anew in `view`. */
-async function playing(view, kind, path = TWO, mana = 1e6) {
-    const r = await makeRig(plain, { view: kind === 'bot' ? view : 'js' });
+async function playing(view, kind, path = TWO, mana = 1e6, rules = plain) {
+    const r = await makeRig(rules, { view: kind === 'bot' ? view : 'js' });
     r.ls._cachedRulesData = r.p._cachedRulesData = { regions: { 1: {} }, seed: 'pause' };
     await r.enter('A');
     if (kind === 'bot') r.queue(path, 'bot', { mana });
@@ -174,6 +174,54 @@ describe.each(EACH)('%s view, %s, held:', (view, kind) => {
 });
 
 describe('the Bot\'s walk', () => {
+    it('js: a room with mana to pick up and two exits to one region: the same way out for the same mana as without a pause', async () => {
+        const rules = structuredClone(plain), SECOND = 'A -> B, south'; // the NES view has no mana tiles
+        const room = rules.preset_sidecars['1'].A.playable_payload;
+        room.exits.push({ exit_id: SECOND, exitName: SECOND, targetRegion: 'B', x: 6, y: 4 });
+        room.tiles[4 * 9 + 6] = 0;
+        room.manaTiles = [{ x: 3, y: 2, amount: 5 }];
+        rules.regions['1'].A.exits.push({ name: SECOND, connected_region: 'B' });
+        const seen = [];
+        for (const pausedAt of [null, 1, 2, 3, 4]) {
+            const r = await playing('js', 'bot', [['A', 'B', SECOND], ['B', 'D']], 1000, rules);
+            const took = [], cross = r.p._visualizer._onExitCross;
+            r.p._visualizer._onExitCross = function (...args) { took.push(r.where()); return cross.apply(this, args); };
+            if (pausedAt !== null) { await r.steps(pausedAt); await r.pause(); await r.still(); r.resume(); }
+            await r.run(20000);
+            seen.push([took, r.outcome()]);
+            r.close();
+        }
+        expect([seen[0][0].length, seen[0][1].end[0], seen[0][1].errors]).toEqual([2, 'D', []]);
+        for (const one of seen.slice(1)) expect(one).toEqual(seen[0]);
+    });
+    it.each(VIEWS)('%s: it waits for the server on Instant, then Pause: the answer moves nobody, and Resume walks on', async (view) => {
+        const r = await playing(view, 'bot');
+        await r.steps(2);
+        r.p._visualizer.waitForAp();
+        r.p.getPlaybackController().instant();
+        expect(r.p._visualizer._waiting.instant).toBe(true);
+        await r.pause();
+        r.p._visualizer.onApSnapshot();
+        await r.still();
+        expect(r.state()).toBe('paused');
+        r.resume();
+        await r.run(20000);
+        expect(r.gs.getCurrentRegion()).toBe('D');
+    });
+    it.each(EACH)('%s, %s: held, a target of the Playback Bot is refused by its true cause', async (view, kind) => {
+        const r = await playing(view, kind), failed = [];
+        const hear = (d) => failed.push(d.reason);
+        eventBus.subscribe('playback:walkFailed', hear, 'test');
+        await r.steps(2);
+        await r.pause();
+        const taken = r.p.getPlaybackController().walkTo({ kind: 'exit', name: 'A -> C' });
+        await r.still();
+        eventBus.unsubscribe('playback:walkFailed', hear, 'test');
+        expect([taken, failed]).toEqual([true, ['the queue is paused']]);
+        r.resume();
+        await r.run(20000);
+        expect(r.gs.getCurrentRegion()).toBe('D');
+    });
     it.each(VIEWS)('%s: held, an exit is refused as in any pause', async (view) => {
         const r = await playing(view, 'bot');
         const ask = () => r.ls.evaluateActionGate({ kind: 'move', regionName: 'A', data: { sourceRegion: 'A', targetRegion: 'C', exitName: 'A -> C' } });
