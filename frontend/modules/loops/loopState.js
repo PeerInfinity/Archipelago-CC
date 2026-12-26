@@ -289,8 +289,8 @@ export class LoopState {
     // N3b: the last PLAY-CLOCK report ({region, running}) from a substrate
     // that declares `loopSupport.playClock` — its page says whether its own
     // clock is advancing (a game waiting for a key, or paused, is not). A
-    // stopped clock suspends the drain for that region; no report, or a
-    // report for another region, leaves the drain as it always was. Set by
+    // stopped clock suspends the drain for that region, and so does no report
+    // yet for it: its game is not running (`_playClockAwaited`). Set by
     // the `substrate:playClock` event, dropped when the region changes.
     this._playClock = null;
     // N4: a GAME-TIME play clock (a report that carries `stats.gameSeconds`)
@@ -544,7 +544,7 @@ export class LoopState {
     // N3b: a play-clock substrate's page reports whether its clock runs
     // (flashSubstrate/bridge.js relays `__swfBridge.setPlayClock`). A region
     // change drops a report for any other region, so a revisit starts from
-    // "no report" (charged) until the page speaks again.
+    // "no report" (free) until the page speaks again.
     this.eventBus.subscribe('substrate:playClock', (data) => {
       this.notePlayClock(data?.region, data?.running, data?.stats);
     });
@@ -663,7 +663,8 @@ export class LoopState {
    * GAME-TIME clock (its last report carried `gameSeconds`): the whole game
    * seconds played since the last charge, whether it runs or not — a page
    * playing at 2× is charged 2 a wall second, and the same total for the
-   * same play. Otherwise (N3b): 1, or 0 while the clock is reported stopped.
+   * same play. Otherwise (N3b): 1, or 0 while the clock is reported stopped
+   * or has not reported for this region yet (`_playClockAwaited`).
    */
   _takeDueDrainSeconds(region) {
     const clock = this._playClock;
@@ -675,6 +676,7 @@ export class LoopState {
       this._gameClockCharged = { region, seconds: (charged?.seconds ?? 0) + due };
       return due;
     }
+    if (clock?.region !== region && this._playClockAwaited(region)) return 0;
     return this._playClockStopped(region) ? 0 : 1;
   }
 
@@ -738,9 +740,22 @@ export class LoopState {
   }
 
   /**
+   * Whether the region's game says when it runs and has only not spoken yet: it is not running, so its time is free. Its
+   * substrate declares `loopSupport.playClock`; `playClockReports()` on its entry answers false while the version of the
+   * game that is mounted never reports (its time is charged by the wall clock).
+   */
+  _playClockAwaited(region) {
+    if (!this._regionReportsPlayClock(region)) return false;
+    try {
+      return substrateRegistry.get(this._lookupSubstrateId(region)).playClockReports?.() !== false;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
    * True only when the region's play clock was REPORTED stopped (N3b). No
-   * report, a report for another region, or a running clock → false, so the
-   * drain fails safe to charging.
+   * report, a report for another region, or a running clock → false.
    */
   _playClockStopped(region) {
     const clock = this._playClock;
@@ -4967,12 +4982,15 @@ export class LoopState {
    *   - a walk Loops waits for (a Bot block's): the frame loop, dormant under it, starts again. The move alone does not
    *     wake it when the player already stands at the start (no `gameState:regionChanged`).
    * Unconditional, whatever `autoRestartQueue` says: that flag governs the resets Loops OWNS (ruled 2026-07-25,
-   * loop-recording.md); this reset has happened, and the queue must not fall behind the running game. A queue that was
-   * stopped or paused stays so.
+   * loop-recording.md); this reset has happened, and the queue must not fall behind the running game.
+   *   - a walk that paid its own steps and spent the last mana has stopped the queue (`_stoppedByManaOut`): with
+   *     `autoRestartQueue` on it runs again from the first action (⚖ the maintainer 2026-12-26, 6139b624).
+   * A queue that was stopped otherwise, or paused, stays so.
    */
   _resetQueueForForeignLoop() {
     this._goOnAfterForeignLoop = this._manualActionEntered ? () => this.resumeProcessing()
-      : (this._botExecutedAction || this._delegatedAction) ? () => this._resumeFrameLoopIfProcessing() : null;
+      : (this._botExecutedAction || this._delegatedAction) ? () => this._resumeFrameLoopIfProcessing()
+        : (this._stoppedByManaOut && this.autoRestartQueue) ? () => this.resumeProcessing() : null; // paused (a Step, the player): it stays
     this._stopBotExecutedAction();
     this._resetQueueState();
   }

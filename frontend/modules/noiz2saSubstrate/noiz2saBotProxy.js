@@ -24,6 +24,8 @@ export class Noiz2saBotProxy extends PlaybackProxy {
     }
     stop() { this._target = null; super.stop(); }
     reset() { this._target = null; super.reset(); }
+    /** the visit is over, and its walk with it: nothing is left to send again (the page would take the exit once more) */
+    visitEnded() { this._target = null; }
     /** re-send the current walk with fresh settings, only while the bot is driving */
     refresh() {
         if (this._target && this._isDriving()) this._send('walkTo', [this._target, this._botOptions()]);

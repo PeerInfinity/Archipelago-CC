@@ -427,16 +427,22 @@ describe('an Explore block stays in its room (⚖ the maintainer 2026-12-22)', (
         run(60000);
         expect([log.filter((l) => !l.startsWith('reset')), queueState(), p.state.player_pos]).toEqual([['handed over A', 'answered false'], ['A', 'idle', 0, false], { x: 1, y: 2 }]);
     });
-    it.each([[true], [false]])('out of mana, Auto-restart on or off (%j): Loops is told once, after the new loop, and not that the Bot could not finish', (auto) => {
+    it.each([
+        [false, ['answered false', 'reset A>A', 'loopState:loopReset', 'loops:manaRanOut'], 'idle'],
+        [true, ['answered false', 'reset A>A', 'loopState:loopReset'], 'running'],
+    ])('out of mana, Auto-restart %j: Loops is told once, after the new loop, not that the Bot could not finish; with it on the queue goes on', (auto, told, state) => {
         publicFunction('loops', 'announceForeignNewLoop', (d) => ls.announceForeignNewLoop(d));
         worlds.A.manaEnabled = true;
         ls.setAutoRestartQueue(auto);
         for (const event of ['loopState:loopReset', 'loops:manaRanOut', 'loops:botStopped']) bus.subscribe(event, () => log.push(event));
         underWay();
         gs.currentMana = 1.5 * stepPrice({ world: p.world, region: p.currentRegionId });
-        run(60000);
+        for (let i = 0; i < 4000 && !log.includes('loopState:loopReset'); i++) run(15);
+        expect([log, queueState()]).toEqual([told, ['A', state, 0, false]]);
+        gs.currentMana = 1e6;
+        run(9000);
         centralRegistry.publicFunctions.get('loops')?.delete('announceForeignNewLoop');
-        expect([log, queueState()]).toEqual([['answered false', 'reset A>A', 'loopState:loopReset', 'loops:manaRanOut'], ['A', 'idle', 0, false]]);
+        expect(log.slice(told.length, told.length + 3)).toEqual(auto ? ['handed over A', 'walk A>B', 'answered true'] : []);
     });
     it('a hazard that moves up and down in front of the exit: it waits for it, is not hit, and stays', () => {
         worlds.A.hazards = [{ id: 'h', shape: 'linear', tiles: [0, 1, 2, 3, 4].map((y) => ({ x: 6, y })), cycleLength: 8, phase: 0 }];

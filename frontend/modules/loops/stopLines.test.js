@@ -143,11 +143,41 @@ describe('the mana ran out', () => {
     expect(shown).toEqual([]);
   });
 
-  it.each([[true], [false]])('a walk of the maze for a Bot block stops the queue, Auto-restart on or off (%j): the line, never the Bot\'s', async (auto) => {
-    ls.setAutoRestartQueue(auto);
+  it('a walk of the maze for a Bot block stops the queue: the line, never the Bot\'s', async () => {
     await run('bot');
     spentByWalk();
     expect([line(), ls.getProcessingState(), shown]).toEqual([manaOut('Start'), 'idle', [manaOut('Start')]]);
+  });
+  it('a walk of the maze for a Bot block, with Auto-restart on: the queue goes on from its first action, no line', async () => {
+    ls.setAutoRestartQueue(true);
+    await run('bot');
+    spentByWalk();
+    expect([line(), ls.getProcessingState(), ls.currentActionIndex, shown]).toEqual([null, 'running', 0, []]);
+  });
+  it('the same in a Step: it stops, with the line', async () => {
+    ls.setAutoRestartQueue(true);
+    ls.setBlockMode('A', 1, 'bot');
+    ls.step();
+    await frames();
+    spentByWalk();
+    expect([line(), ls.getProcessingState()]).toEqual([manaOut('Resume'), 'paused']);
+    await frames();
+    expect(ls.isProcessing).toBe(false);
+  });
+  it('whoever stops the queue at that new loop (the Playback Bot\'s runner) keeps it stopped', async () => {
+    ls.setAutoRestartQueue(true);
+    await run('bot');
+    const off = ls.eventBus.subscribe('loopState:loopReset', () => ls.stopProcessing());
+    spentByWalk();
+    off();
+    expect(ls.getProcessingState()).toBe('idle');
+  });
+  it('Auto-restart on, and a walk that stopped the queue for another reason: a new loop does not start it', async () => {
+    ls.setAutoRestartQueue(true);
+    await run('bot');
+    spentByWalk({});
+    await frames();
+    expect(ls.getProcessingState()).toBe('idle');
   });
   it('a walk that ended otherwise, and a later new loop of a game: no line about mana', async () => {
     await run('bot');

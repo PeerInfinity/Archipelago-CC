@@ -255,4 +255,12 @@ describe('Noiz2saBotProxy', () => {
         p.refresh();
         expect(eventBus.sent.map(([, d]) => d.method)).toEqual(['walkTo', 'stop']);
     });
+    it('a finished visit takes its walk with it: new tracks send no walk to the exit already taken', () => {
+        const eventBus = bus();
+        const p = new Noiz2saBotProxy({ eventBus, controlEvent: 'c', botOptions: () => ({}) });
+        p.walkTo({ kind: 'exit', name: 'e1' });
+        p.visitEnded();
+        p.refresh();
+        expect(eventBus.sent).toHaveLength(1);
+    });
 });

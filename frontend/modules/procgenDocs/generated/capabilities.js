@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 143,
+        "fields": 144,
         "fieldsRead": 42,
-        "fieldsUnread": 98,
+        "fieldsUnread": 99,
         "statements": 32,
         "substrates": 11
     },
@@ -6354,6 +6354,7 @@ export const CAPABILITIES = frz({
         "pipelineConfigKeys",
         "placeFromItems",
         "placeFromRules",
+        "playClockReports",
         "prepareSphereGrowth",
         "priceRegions",
         "procgenParamsFromPayload",

@@ -411,6 +411,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     eventBus.subscribe(NOIZ2SA_LOAD_REGION_EVENT, (payload) => {
         if (payload?.region_id) {
             // a region load starts a new visit: the previous one ended (its points apply now)
+            if (payload.region_id !== _lastRegion) _botProxy.visitEnded(); // the same region again (its page opened late): the walk goes on
             service.endVisit();
             _regions.add(payload.region_id);
             _lastRegion = payload.region_id;
@@ -441,7 +442,9 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     }, 'noiz2saSubstrate');
     // ⚖ follow-up: a visit's points apply when it ENDS — the player left the region, or the loop reset
     eventBus.subscribe('gameState:regionChanged', (data) => {
-        if (data?.oldRegion && _regions.has(data.oldRegion)) service.endVisit();
+        if (!data?.oldRegion || !_regions.has(data.oldRegion)) return;
+        if (!_regions.has(data.newRegion)) _botProxy.visitEnded(); // into a region of this game: its load, before the move, did it
+        service.endVisit();
     }, 'noiz2saSubstrate');
     // (`loopState:loopReset` follows every new loop; alone it comes only for new rules, `paused`)
     eventBus.subscribe('gameState:loopReset', () => service.endVisit(), 'noiz2saSubstrate');

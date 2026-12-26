@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
     PLAY_CLOCK_EVENT, PLAY_CLOCK_POLL_MS, PLAY_CLOCK_SAMPLE_EVENTS, PLAY_CLOCK_TRANSPORTS, PlayClockReporter, SEEDLING_FRAMES_PER_GAME_SECOND,
-    SeedlingPlayClock, gameFramesOf, settleSeedlingPlayClock,
+    SeedlingPlayClock, gameFramesOf, seedlingPlayClockReports, settleSeedlingPlayClock,
 } from './seedlingPlayClock.js';
 import { TICKS_PER_SECOND } from '../seedlingDemo/jsRuntimePage.js';
 import { PROFILE } from '../seedlingDemo/seedlingProfile.js';
@@ -230,5 +230,17 @@ describe('⛓ PLAY CLOCK — the wiring', () => {
         clock.stop();
         frames = 90;
         expect(settleSeedlingPlayClock('A')).toBeNull();
+    });
+
+    it.each([['./flashSeedlingLibrary.js'], ['./flashSeedlingGenLibrary.js']])('%s declares it', async (file) => {
+        expect((await import(file)).substrateRegistryEntry.playClockReports).toBe(seedlingPlayClockReports);
+    });
+
+    it('the Flash version, or one this clock does not read, never reports; no game yet, JS and wasm will', () => {
+        make();
+        const said = ['js', 'wasm', null, 'flash', 'other'].map((t) => { transport = t; return seedlingPlayClockReports(); });
+        expect(said).toEqual([true, true, true, false, false]);
+        clock.stop();
+        expect(seedlingPlayClockReports()).toBe(true);
     });
 });
