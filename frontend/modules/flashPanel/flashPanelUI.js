@@ -3587,14 +3587,21 @@ export class FlashPanelUI {
   _applySubRegions() {
     const raw = rulesOfRawPayload(getLastRawJsonData?.());
     const player = playerOfRawPayload(getLastRawJsonData?.());
-    const { map, why } = raw?.region_atlas?.[player]
-      ? buildSubRegionMap({ rules: raw, partition: SUB_REGION_PARTITION, player }) : { map: null, why: null };
-    getSeedlingRegionGlue()?.setSubRegions?.(map);
-    if (why) this._panelLog(`[region atlas] ${why}`, 'error');
-    if (!map) return;
-    const links = [...map.links.values()].reduce((n, l) => n + l.length, 0);
-    this._panelLog(`[region atlas] sub-regions: ${[...map.levels.values()].flat().length} level(s) partitioned, `
-      + `${links} logical link(s) (${map.atlasId})`);
+    const glue = getSeedlingRegionGlue();
+    glue?.setSubRegions?.(null);
+    if (!raw?.region_atlas?.[player]) return;
+    try {
+      const { map, why } = buildSubRegionMap({ rules: raw, partition: SUB_REGION_PARTITION, player });
+      if (why) this._panelLog(`[region atlas] ${why}`, 'error');
+      if (!map) return;
+      glue?.setSubRegions?.(map);
+      const links = [...map.links.values()].reduce((n, l) => n + l.length, 0);
+      this._panelLog(`[region atlas] sub-regions: ${[...map.levels.values()].flat().length} level(s) partitioned, `
+        + `${links} logical link(s) (${map.atlasId})`);
+    } catch (err) {
+      // rules of an odd shape (a dropped file): the rest of the rules' data is still applied
+      this._panelLog(`[region atlas] no sub-region map from these rules — a seam crossed on foot is not recognised: ${err.message}`, 'error');
+    }
   }
 
   /**

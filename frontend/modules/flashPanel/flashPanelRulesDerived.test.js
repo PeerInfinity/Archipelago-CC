@@ -155,6 +155,24 @@ describe('the region data follows the loaded rules', () => {
         expect(linkNames(state.glue.binding.subRegions)).toEqual(expectedLinks(LOCATION));
     });
 
+    it('rules the map cannot be built from (an odd shape): no map, one line in the log, and the slot data still applied', () => {
+        const adapter = { setSlotData: vi.fn() };
+        state.payload = payloadOf(ATLAS, 'atlas');
+        const panel = barePanel(adapter);
+        const lines = [];
+        panel._panelLog = (m) => lines.push(m);
+        panel._attachRegionGlue(adapter);
+        expect(state.glue.binding.subRegions).toBeTruthy();
+        const odd = structuredClone(ATLAS);
+        for (const id of Object.keys(odd.regions['1'])) odd.regions['1'][id].exits = 7;
+        state.payload = payloadOf(odd, 'odd');
+        expect(() => buildSubRegionMap({ rules: odd, partition: PARTITION, player: '1' })).toThrow(); // the premise
+        panel._onRulesLoaded();
+        expect(state.glue.binding.subRegions).toBeNull();
+        expect(lines.filter((l) => /no sub-region map from these rules/.test(l))).toHaveLength(1);
+        expect(adapter.setSlotData).toHaveBeenCalledTimes(2);
+    });
+
     it('a rules load of the SAME payload rebuilds nothing (no fetch)', async () => {
         const adapter = {};
         state.payload = payloadOf(ATLAS, 'atlas');
