@@ -333,6 +333,10 @@ export class MazeRoomUI {
         // whole recording, or several, can be over before the snapshot comes that says a check is taken.
         this._instantTold = new Set();
         this._inInstant = false;
+        // The checks paid for in Loop mode that Archipelago has not answered yet: the next step onto one costs an ordinary step
+        // (`_payStep`; ⚖ the maintainer 2026-12-25, 4cbeface), also when the connection has closed. Only the price goes by it: such a
+        // check is still open, and told again.
+        this._paidChecks = new Set();
         // AP-canonical region name for the currently-loaded region.
         // Set in playback mode; null with no loaded region. Used as
         // sourceRegion / regionName when publishing dispatcher events.
@@ -431,6 +435,9 @@ export class MazeRoomUI {
             onStep: (world, before, after, walked) => {
                 this._noteWalkedStep(walked);
                 this._reportOpenedObstacles(world, before, after);
+                // The step onto an exit counts in the room it leaves (⚖ the maintainer 2026-12-25, c5da3003), and that room is gone when
+                // the step is reported (`_onVisualizerChange`, which uncovers for every other step).
+                if (this.fogEnabled && walked.exit) this._expandFogVisibility(this._computeVisibleAt(after.player_pos), walked.crossing?.targetRegion);
                 const newLoop = this._payWalkedStep(world, before, after, walked);
                 // As by a key: the step out of the room, or into a new loop, is no turn of the hazards. They move before the
                 // step is told, because whoever hears it may plan the next walk.
@@ -636,7 +643,10 @@ export class MazeRoomUI {
         // build the panel before maze/index.js's initialize() has run,
         // so the per-module wrapper isn't set up yet.
         const handler = (data) => {
-            for (const name of checkedLocationsFromSnapshot(data?.snapshot)) this._instantTold.delete(name);
+            for (const name of checkedLocationsFromSnapshot(data?.snapshot)) {
+                this._instantTold.delete(name);
+                this._paidChecks.delete(name);
+            }
             // Only the playback flow cares about the snapshot's inventory;
             // a world set without one keeps using state.inventory directly.
             if (this.externalInventory === null) return;
@@ -649,7 +659,10 @@ export class MazeRoomUI {
         eventBus.subscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
         const onClose = () => this._visualizer?.settleAllChecks?.();
         eventBus.subscribe('connection:close', onClose, 'mazeRoom');
-        const onRejected = (data) => { this._instantTold.delete(data?.locationName); };
+        const onRejected = (data) => {
+            this._instantTold.delete(data?.locationName);
+            this._paidChecks.delete(data?.locationName);
+        };
         eventBus.subscribe('stateManager:locationCheckRejected', onRejected, 'mazeRoom');
         this._unsubSnapshot = () => {
             eventBus.unsubscribe('stateManager:snapshotUpdated', handler, 'mazeRoom');
@@ -733,6 +746,7 @@ export class MazeRoomUI {
             this._lastConsumableResetCount = Number.isFinite(count) ? count : null;
             this._visualizer?.resetCollectedConsumables?.();
             this._instantTold.clear();
+            this._paidChecks.clear();
             this._itemUnderWay.forget();
             this._lastVisualizerTurn = 0;
             this._directExploreActive = false;
@@ -1092,6 +1106,7 @@ export class MazeRoomUI {
             this._botLeg = null;
             this._visualizer?.forgetChecks(); // another world's
             this._instantTold.clear();
+            this._paidChecks.clear();
             this._itemUnderWay.forget();
             this._labText = ''; // changes from the lab went with the old world
             if (this._nesView) this._endWalkUnderWay(); // its console is closed, and only the player or a region load starts another
@@ -1992,12 +2007,17 @@ export class MazeRoomUI {
 
     /**
      * Pay one step or turn of this room (`mazeStepCharge.js`), if the room charges now. Both sides pay here: the panel's own
-     * steps before they are told, the walker's in its `onStep`.
+     * steps before they are told, the walker's in its `onStep`. In Loop mode a check is paid once: until it is answered, the next
+     * step onto it costs an ordinary step.
      * @returns {boolean} whether a new loop began: the rest of the step is not told
      */
     _payStep({ world = this.world, region = this.currentRegionId, check = null } = {}) {
         if (!this._shouldDeductMazeMana()) return false;
-        return chargeStep({ world, region, check, endLoop: () => this._fireLoopReset() }).newLoop;
+        const once = check !== null && this._loopModeOn();
+        const price = once && this._paidChecks.has(check) ? null : check;
+        const { newLoop } = chargeStep({ world, region, check: price, endLoop: () => this._fireLoopReset() });
+        if (once && !newLoop) this._paidChecks.add(check);
+        return newLoop;
     }
 
     /**
@@ -2020,11 +2040,13 @@ export class MazeRoomUI {
 
     /**
      * A step the ROM made (`nesMazeSession`, `payStep`), paid as a key's or, while a walk presses, as a walker's: with Loop mode
-     * off that one is free. The ROM tells the check itself, also when a new loop began.
+     * off that one is free. The ROM tells the check itself, also when a new loop began. Free or not, it uncovers what the player
+     * sees from there, in the room it was made in (⚖ the maintainer 2026-12-25, c5da3003): an exit's move is not told yet.
      * @returns {{ newLoop: boolean, fromLoop: boolean, lost: boolean }} `fromLoop`: the Loops queue walks; `lost`: the check is not
      *   given, where a key's step in the JS view loses it too (`_tellPaidCheck`; ⚖ the maintainer 2026-12-24 92923d60)
      */
     _payRomStep({ region, x, y, moved }) {
+        if (this.fogEnabled) this._expandFogVisibility(this._computeVisibleAt({ x, y }), region);
         const fromLoop = this._loopsDrivenAction != null;
         const walked = this._romWalks();
         if (this.externalInventory === null || (walked && !fromLoop && !this._loopModeOn())) return { newLoop: false, fromLoop, lost: false };
@@ -2145,8 +2167,8 @@ export class MazeRoomUI {
      * null) so fog of war and the Explore button work uniformly
      * across both flows.
      */
-    _seenSetKey() {
-        return this.currentRegionId ?? '__local__';
+    _seenSetKey(region = this.currentRegionId) {
+        return region ?? '__local__';
     }
 
     /**
@@ -2155,8 +2177,8 @@ export class MazeRoomUI {
      * exist yet. Always returns a Set — uses _seenSetKey()'s sentinel
      * when no procgen region is loaded.
      */
-    _seenTilesForCurrentRegion() {
-        const key = this._seenSetKey();
+    _seenTilesForCurrentRegion(region = this.currentRegionId) {
+        const key = this._seenSetKey(region);
         let s = this.seenTilesByRegion.get(key);
         if (!s) {
             s = new Set();
@@ -2206,10 +2228,11 @@ export class MazeRoomUI {
      * Add tiles to the seen-set for the current region, then fire
      * discovery for any item / exit whose tile newly entered the set.
      * Called from _adoptLoadedRegion (with the spawn-visibility set)
-     * and from _onStep (with post-step visibility).
+     * and from _onStep (with post-step visibility). `region`: the part of
+     * this world the step was made in, where the panel is not told of it yet.
      */
-    _expandFogVisibility(visibleTiles) {
-        const seen = this._seenTilesForCurrentRegion();
+    _expandFogVisibility(visibleTiles, region = this.currentRegionId) {
+        const seen = this._seenTilesForCurrentRegion(region);
         if (!seen || !this.world) return;
         if (this.world.sharedWorld) {
             const level = this._seenByLevel.get(this.world) ?? new Set();
@@ -2242,7 +2265,7 @@ export class MazeRoomUI {
             const exit = exitAt.get(k);
             if (exit) {
                 const name = exit.exitName ?? exit.exit_id;
-                if (name) discoveryStateSingleton.discoverExit?.(this.currentRegionId, name);
+                if (name) discoveryStateSingleton.discoverExit?.(region, name);
             }
         }
     }
@@ -3860,8 +3883,9 @@ export class MazeRoomUI {
         }
         // Fog of war: expand the seen-set on each visualizer step
         // the same way keyboard play does, so fog-on playback uncovers
-        // tiles as the bot explores.
-        if (this.fogEnabled && this.state) {
+        // tiles as the bot explores. In the NES view each step has done it
+        // (`_payRomStep`), and `state` is not where the ROM's player is.
+        if (this.fogEnabled && this.state && !this._nesView) {
             this._expandFogVisibility(this._computeVisibleAt(this.state.player_pos));
         }
         // Phase 6c: under loops-queue direction, a "stuck" visualizer
@@ -5845,6 +5869,8 @@ export class MazeRoomUI {
                     };
                     this._ownNewLoop = false; // whether THIS spend makes the panel start it itself (`_fireLoopReset`)
                     // The step took the last mana and a new loop began: the rest of it belongs to the room before.
+                    // Its cells are uncovered there already: the new loop ends the walk, and that draws the old room once more
+                    // (`_onVisualizerChange`).
                     if (this._payStep({ check: this._openCheckAt(next.player_pos) })) {
                         if (!this._ownNewLoop || lastStep.regionId === this.currentRegionId) this._tellPaidCheck(lastStep);
                         return null;
@@ -5859,8 +5885,10 @@ export class MazeRoomUI {
                 // discoveries fired here. Cheap when fog is off —
                 // _expandFogVisibility no-ops if seen-set hasn't been
                 // initialised, and we don't compute visibility unless
-                // fog is enabled.
-                if (this.fogEnabled) {
+                // fog is enabled. Not after a step out of the room: the
+                // next one is loaded by now (a new state), and this cell
+                // is none of its own (⚖ the maintainer 2026-12-25, c5da3003).
+                if (this.fogEnabled && this.state === stepped) {
                     this._expandFogVisibility(this._computeVisibleAt(next.player_pos));
                 }
                 if (isExit(this.world, this.state.player_pos.x, this.state.player_pos.y)) {
