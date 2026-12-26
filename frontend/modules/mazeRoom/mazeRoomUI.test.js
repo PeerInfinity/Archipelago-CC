@@ -515,7 +515,7 @@ describe('MazeRoomUI — playback controller adapter', () => {
         panel._visualizer.stop       = () => calls.push(['stop']);
         panel._visualizer.step       = ({ by } = {}) => calls.push(['step', by]);
         panel._visualizer.instant    = ({ by } = {}) => calls.push(['instant', by]);
-        panel._visualizer.freshStart = () => calls.push(['freshStart']);
+        panel._visualizer.reset      = () => calls.push(['reset']);
         panel._visualizer.setRate    = (rateHz) => calls.push(['setRate', rateHz]);
         panel._visualizer.walkToTile = (arg) => calls.push(['walkToTile', arg]);
         const c = panel.getPlaybackController();
@@ -532,7 +532,7 @@ describe('MazeRoomUI — playback controller adapter', () => {
             ['stop'],
             ['step', 'bot'],
             ['instant', 'bot'],
-            ['freshStart'],
+            ['reset'],
             ['setRate', 12],
             ['walkToTile', { x: 1, y: 1, name: null, by: 'bot' }],
         ]);

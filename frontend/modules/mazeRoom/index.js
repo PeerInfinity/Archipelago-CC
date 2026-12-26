@@ -12,7 +12,9 @@ import { MazeRoomUI } from './mazeRoomUI.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
 import { mazeObstacleMemory } from './mazeObstacleMemory.js';
+import { onMenuRestarted } from './mazeMenuRestart.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { RESTARTED_EVENT } from '../menuPanel/menuPanelEngine.js';
 import { STORAGE_KINDS } from '../../app/core/storageKinds.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 
@@ -39,6 +41,7 @@ let eventBus = null;
 let dispatcher = null;
 let unsubLoadRegion = null;
 let unsubMemory = null;
+let unsubRestart = null;
 
 // OBSTACLE MEMORY: where its list follows the loaded rules. The last two are the moments the obstacle EVENTS are applied
 // again (the names are the client's and the Flash panel's; `flashPanel/seedlingRegionGlue.js` listens to the same).
@@ -138,7 +141,7 @@ export function register(registrationApi) {
         registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'connection:close');
         registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'stateManager:locationCheckRejected');
         registrationApi.registerEventBusSubscriberIntent('mazeRoom', 'gameState:regionChanged');
-        for (const name of [MEMORY_RULES_EVENT, ...MEMORY_RESTORE_EVENTS]) {
+        for (const name of [MEMORY_RULES_EVENT, ...MEMORY_RESTORE_EVENTS, RESTARTED_EVENT]) {
             registrationApi.registerEventBusSubscriberIntent('mazeRoom', name);
         }
     }
@@ -216,6 +219,15 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
             ...MEMORY_RESTORE_EVENTS.map((name) => eventBus.subscribe(name, () => mazeObstacleMemory.restore())),
         ];
         unsubMemory = () => { for (const off of offs) off?.(); };
+        // Here too: a Restart from a room of another kind, before any maze panel was opened.
+        let payload = null;
+        const procgen = Object.fromEntries(['getResolvedStartRegion', 'getRegionInfo', 'getWarehouse', 'retakeStartHop']
+            .map((name) => [name, (...args) => centralRegistry.getPublicFunction?.('procgenPlayer', name)?.(...args)]));
+        const restartOffs = [
+            eventBus.subscribe(MEMORY_RULES_EVENT, (loaded) => { payload = loaded; }),
+            eventBus.subscribe(RESTARTED_EVENT, (data) => { onMenuRestarted(data, { payload, procgen, panel: panelInstance }); }),
+        ];
+        unsubRestart = () => { for (const off of restartOffs) off?.(); };
     }
 
     // Browser-console debug accessor, mirroring window.loops. Lets
@@ -234,6 +246,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     return () => {
         if (unsubLoadRegion) { unsubLoadRegion(); unsubLoadRegion = null; }
         if (unsubMemory) { unsubMemory(); unsubMemory = null; }
+        if (unsubRestart) { unsubRestart(); unsubRestart = null; }
         panelInstance = null;
         eventBus = null;
         dispatcher = null;

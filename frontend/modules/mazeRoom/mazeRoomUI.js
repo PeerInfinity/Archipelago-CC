@@ -3029,17 +3029,34 @@ export class MazeRoomUI {
      * pickups are forgotten), at the place Reset Player goes to, loop mode included (⚖ the maintainer 2026-12-20). An
      * Explore, by hand or as a loop block, goes on from there, as it always did after ↺; any other walk stays stopped.
      */
-    _onPlaybackResetClick() {
+    _onPlaybackResetClick() { this._startOver({ exploreGoesOn: true }); }
+
+    /** The Playback Bot's ↺ Reset does the same (⚖ the maintainer 2026-12-26, 0fb7430f), but stops everything: no Explore goes on. */
+    _startOver({ exploreGoesOn = false } = {}) {
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         if (!this.world) { this._visualizer?.reset(); return; }
+        if (!exploreGoesOn) this._directExploreActive = false;
         this._botWalkTarget = null;
         this._botLeg = null;
         // silent: told now, the panel would take the jump for a step, and a loop block would pay mana for it
         this._visualizer?.reset({ silent: true });
-        this._resetPlayer({ walkerStartsOver: true });
+        this._resetPlayer({ walkerStartsOver: true, exploreGoesOn });
     }
 
-    _resetPlayer({ walkerStartsOver = false, spot = this._resetSpot(), why } = {}) {
+    /**
+     * The Playback Bot asks every world's maze panel to reset, wherever the player is. If they are not in the room shown here (on the
+     * Menu, or in a room of another kind), only the walker starts over: nobody is moved, and the visit's recording stays.
+     */
+    _botReset() {
+        let region = null;
+        try { region = getGameStateSingleton().getCurrentRegion(); } catch { /* no gameState: nobody is here */ }
+        if (region !== null && region === this.currentRegionId) { this._startOver(); return; }
+        this._botLeg = null;
+        this._agreedRoom = null;
+        this._visualizer?.freshStart();
+    }
+
+    _resetPlayer({ walkerStartsOver = false, exploreGoesOn = true, spot = this._resetSpot(), why } = {}) {
         const from = this.currentRegionId;
         const region = spot?.region ?? from;
         this.state = this._freshState(this.world, region);
@@ -3055,7 +3072,9 @@ export class MazeRoomUI {
                 { sourceRegion: from, targetRegion: region, exitName: null }, { initialTarget: 'bottom' });
         }
         this.message = '';
-        goOn?.();
+        // the NES console goes there too: `sameWorld` loads are the console's own steps, and not followed
+        if (this._nesView && this.state.player_pos) this._nesView.follow({ region, x: this.state.player_pos.x, y: this.state.player_pos.y });
+        if (exploreGoesOn) goOn?.();
         this.render();
     }
 
@@ -3147,6 +3166,16 @@ export class MazeRoomUI {
         }
         if (this._loopsDrivenAction) this._dropQueueWalk();
         else if (this._visualizer?.startedBy() !== 'bot') this._endWalkUnderWay();
+    }
+
+    /**
+     * The Menu panel's Restart takes the player to the start (`mazeMenuRestart.js`): the walk here is over, the Playback Bot's
+     * too, and nothing that it still asked (`_reportBotWalk`) is told as an answer to the next one.
+     */
+    endWalkForRestart() {
+        this._botWalkTarget = null;
+        this._botLeg = null;
+        this._endWalkUnderWay();
     }
 
     /** The queue's walk ends and nobody is answered. One that is going through its own exit is not dropped: it answers. */
@@ -3353,11 +3382,7 @@ export class MazeRoomUI {
                 stop:    () => this._stopWalk(),
                 step:    () => this._botWalk('step'),
                 instant: () => this._botWalk('instant'),
-                reset:   () => {
-                    this._botLeg = null;
-                    this._agreedRoom = null; // the walker starts over, and the player with it, wherever either stood
-                    this._visualizer?.freshStart();
-                },
+                reset:   () => this._botReset(),
                 setRate: (rateHz) => this._visualizer?.setRate(rateHz),
                 walkTo:  (target) => this._handleWalkToCommand(target),
                 // optional slot: is a walk under way in `region`? undefined for a region this panel does not show
