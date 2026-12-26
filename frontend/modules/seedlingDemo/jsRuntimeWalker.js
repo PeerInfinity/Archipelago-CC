@@ -70,6 +70,9 @@ import { hasArrived } from './botDriverV1.js';
 import { TILE_SIZE } from './levelWorld.js';
 import { SOLVER_RETRY_AFTER_TICKS, SOLVER_RETRY_MAX } from './jsRuntimeSolver.js';
 
+/** On a FAILED walk whose reason is that no way was found: what the Loops panel says to the player (`procgenCore/playbackEvents.js`). */
+const NO_WAY = Object.freeze({ cause: 'noWay' });
+
 /** ⛓ WAVE-6 CONSUMER — fidelity ARRIVAL's `SolverRefusal.obstacle.kind` for a box arrived inside a solid. */
 export const ARRIVAL_INSIDE_SOLID = 'arrival-inside-solid';
 /**
@@ -476,7 +479,7 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
                 settle(WALK_STATES.FAILED, `not reached within ${giveUpTicks} ticks — stalled at `
                     + `(${run.state.x}, ${run.state.y})${planError ? `; the planner said: ${planError}` : ''}`
                     + `${r.latched && stepOff ? `; still latched on the goal teleporter — stepping off to (${stepOff.point.x}, ${stepOff.point.y}) never got there` : ''}`
-                    + `${declined ? `; the solver declined: ${declined}` : ''}${solverShare()}`);
+                    + `${declined ? `; the solver declined: ${declined}` : ''}${solverShare()}`, NO_WAY);
                 return null;
             }
             if (solver && declined !== null && retries < retryMax && solver.enabled
@@ -516,18 +519,18 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
                     if (s?.held) emit('solver', null);
                 }
                 if (s?.held) { driven += 1; solverDriving = true; return s.held; }
-                if (s?.failed) { settle(WALK_STATES.FAILED, s.failed); return null; }
+                if (s?.failed) { settle(WALK_STATES.FAILED, s.failed, s.cause ? { cause: s.cause } : null); return null; }
                 if (s?.declined && s.obstacle?.kind === ARRIVAL_INSIDE_SOLID) {
                     // ⛓ WAVE-6 CONSUMER — the box arrived INSIDE a solid a saved flag still holds: no cardinal hold
                     // moves it, so "walking instead" (and every retry) is a stall to the give-up clock. The goal
                     // FAILS now, by name, with the refusal's obstacle (its `wayOut`) for the host to act on.
-                    settle(WALK_STATES.FAILED, `the solver declined — ${s.declined}`, { obstacle: s.obstacle });
+                    settle(WALK_STATES.FAILED, `the solver declined — ${s.declined}`, { ...NO_WAY, obstacle: s.obstacle });
                     return null;
                 }
                 if (s?.declined && s.obstacle?.kind === PRICED_DANGER) {
                     // ⛓ FALLBACK HONESTY (R1) — the refusal names a danger the solver priced: the plain walk has no
                     // model of it and would tank it (measured: L22's wallflyers, 2–35 hits per walk). FAIL, never walk.
-                    settle(WALK_STATES.FAILED, `the solver declined — ${s.declined}`, { obstacle: s.obstacle });
+                    settle(WALK_STATES.FAILED, `the solver declined — ${s.declined}`, { ...NO_WAY, obstacle: s.obstacle });
                     return null;
                 }
                 // ⛓ ENCOUNTER LEGS — the same for an encounter: only the solver's executor fights it, so a walk clears nothing.
@@ -536,7 +539,7 @@ export function createRuntimeWalker({ apItemOf, locationPointOf = null, isCollec
                     // ⛓ EVENT GOALS — only the solver's `clear-tag` can set the game's flag: "walking instead" walks to
                     // the obstacle's cell and clears nothing (measured: L16's rope, no weapon — the walk left by the
                     // arrival door). The goal FAILS now, by the solver's own reason.
-                    settle(WALK_STATES.FAILED, `the solver declined — ${s.declined}`, s.obstacle ? { obstacle: s.obstacle } : null);
+                    settle(WALK_STATES.FAILED, `the solver declined — ${s.declined}`, s.obstacle ? { ...NO_WAY, obstacle: s.obstacle } : NO_WAY);
                     return null;
                 }
                 if (s?.declined) {

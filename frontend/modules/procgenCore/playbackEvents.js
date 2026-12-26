@@ -11,6 +11,10 @@
  * runtime with no feet; the live walk gave up). The Playback Bot turns it into
  * the same terminal, named `error:` status a synchronous `false` gets, so an
  * asynchronous refusal is never a silent wait.
+ * `cause` (optional) is for the player: a key the Loops panel has a sentence for, never a text. `'notRunning'`: the game
+ * was not there to take the walk (not started, its panel closed). `'noWay'`: its solver looked for a way and found none
+ * within its limits (work budget and time included; not for a player who arrived inside something solid: only a Restart helps there).
+ * Without it, or with another, Loops says its general sentence; the Bot's own line reads `reason` alone.
  */
 export const PLAYBACK_WALK_FAILED_EVENT = 'playback:walkFailed';
 

@@ -2156,7 +2156,7 @@ export function createRuntimeSolver({
                 stats.lastWaitMs = now - p.askedAt;
                 if (p.reask) return reaskBroke(p.reask, 'the re-ask exceeded the backstop');
                 return { failed: `the solve exceeded the backstop on this machine (${seconds(backstopMs)}) on `
-                    + `${p.solverGoal.kind} in level ${p.goal.level} (terminated; ${ownBudgetClause(budget)})` };
+                    + `${p.solverGoal.kind} in level ${p.goal.level} (terminated; ${ownBudgetClause(budget)})`, cause: 'noWay' };
             }
             if (startedAt === null && now - p.askedAt > loadBudgetMs) {
                 cancel();
@@ -2205,7 +2205,7 @@ export function createRuntimeSolver({
                 return refused(p, refusal, () => {
                     if (p.continuation && fallback(p, why, 'continuation-budget')) return { solving: true };
                     // ⛓ ask again: the goal fails here. An answer that only ran out of work is asked again first
-                    return outOfWork(refusal) && declineIdleReaskOn() ? openReask(p, () => ({ failed: why })) : { failed: why };
+                    return outOfWork(refusal) && declineIdleReaskOn() ? openReask(p, () => ({ failed: why, cause: 'noWay' })) : { failed: why, cause: 'noWay' };
                 });
             }
         }
@@ -2337,7 +2337,7 @@ export function createRuntimeSolver({
         /**
          * This tick's keys: `{held}`; `{solving}` (⛓ S2 — hold the room, a
          * solve is in flight); `{declined: why}` (walk instead); `{failed:
-         * why}` (the goal fails); or null (not the solver's goal — the walker
+         * why, cause?}` (the goal fails; `cause` 'noWay' when it looked and ran out of work or time); or null (not the solver's goal — the walker
          * walks, nothing said).
          */
         keysFor(run, goal, resolved) {

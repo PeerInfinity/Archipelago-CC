@@ -301,6 +301,40 @@ describe('jsRuntimeWalker — a decline that names a priced danger', () => {
     });
 });
 
+/** What the Loops panel says of a failed walk hangs on `cause` (`procgenCore/playbackEvents.js`): 'noWay' where a way was looked for and none found. */
+describe('jsRuntimeWalker — the cause on a FAILED walk', () => {
+    const rect = { x: 64, y: 16, right: 72, bottom: 24 };
+    /** The FAILED events of a walk to `goal` whose solver answers `answer` (null: no solver). */
+    const failedOf = (answer, goal = AP_GOAL, { apItem = { rect }, ticks = 1, options = {} } = {}) => {
+        const events = [];
+        const w = createRuntimeWalker({ apItemOf: () => apItem, isCollected: () => false, onEvent: (e) => events.push(e),
+            ...(answer ? { solver: { enabled: true, budgetWork: 0, keysFor: () => answer, cancel() {}, clear() {} } } : {}) }, options);
+        const { rt } = started();
+        w.setGoal(goal);
+        w.play();
+        for (let i = 0; i < ticks; i += 1) w.heldFor(rt.run);
+        return events.filter((e) => e.state === WALK_STATES.FAILED);
+    };
+    const causes = (failed) => failed.map((e) => [e.cause ?? null, e.obstacle?.kind ?? null]);
+
+    it('the walk that was stuck until its clock ran out', () => {
+        expect(causes(failedOf(null, AP_GOAL, { ticks: 3, options: { giveUpTicks: 2 } }))).toEqual([['noWay', null]]);
+    });
+    it('the solver declined, and walking cannot replace it: a danger, an arrival in a solid, an event (with and without an obstacle)', () => {
+        const event = { ...AP_GOAL, event: { at: { x: 64, y: 16 } } };
+        expect([
+            failedOf({ declined: 'x', obstacle: { kind: 'danger' } }),
+            failedOf({ declined: 'x', obstacle: { kind: 'arrival-inside-solid' } }), // the controller takes the cause off again
+            failedOf({ declined: 'x', obstacle: { kind: 'clear-tag' } }, event),
+            failedOf({ declined: 'x' }, event),
+        ].map(causes)).toEqual([[['noWay', 'danger']], [['noWay', 'arrival-inside-solid']], [['noWay', 'clear-tag']], [['noWay', null]]]);
+    });
+    it('the solver failed: its own cause, or none (Stop, a worker that never loaded); a goal the level does not have: none', () => {
+        expect([failedOf({ failed: 'out of work', cause: 'noWay' }), failedOf({ failed: 'stopped' }), failedOf(null, AP_GOAL, { apItem: null })].map(causes))
+            .toEqual([[['noWay', null]], [[null, null]], [[null, null]]]);
+    });
+});
+
 /**
  * ⛓ TRAILING EQUIP — a goal already done whose solver plan still owes its trailing equip tick (`solveFromTape`'s idle
  * tick for a selection after the last one) plays that tick before settling DONE: the page ends on the planned slot.

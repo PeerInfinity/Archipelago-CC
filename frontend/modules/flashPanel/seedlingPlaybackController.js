@@ -101,7 +101,7 @@
 import { RANDOMIZER_ARMS } from './seedlingRandomizerEligibility.js';
 import { ATLAS_CHECK_PLAYER, atlasRoomRegions, roomPlayerOf } from '../seedlingDemo/seedlingAtlasCheckTable.js';
 // ⛓ WAVE-6 CONSUMER — import-free too (an arrival-inside-solid's way out, translated to AP exits).
-import { arrivalEscape } from './seedlingArrivalEscape.js';
+import { arrivalEscape, isArrivalInsideSolid } from './seedlingArrivalEscape.js';
 // ⛓ SOLVE AHEAD — model-free: the route → goals helper (the chain itself lives beside each runtime's solve service).
 import { aheadGoalsOf } from '../seedlingDemo/solveAheadCore.js';
 // ⛓ OBSTACLE EVENTS — import-free (the rules' game-state events, read off the raw rules).
@@ -884,7 +884,7 @@ export class SeedlingPlaybackController {
             getDelivery: () => this._getSurface?.()?.wasm?.delivery ?? null,
             log: this._log,
             onNote: (n) => this._relayNote(n),
-            onFailed: (reason, extra) => this._fail(this._lastTarget, `the wasm playback failed: ${reason}`, extra?.obstacle ?? null),
+            onFailed: (reason, extra) => this._fail(this._lastTarget, `the wasm playback failed: ${reason}`, extra?.obstacle ?? null, extra?.cause ?? null),
         };
         Promise.resolve().then(() => this._loadWasmEngine(deps)).then((engine) => {
             if (this._wasmLoading !== loading) { try { engine?.dispose?.(); } catch { /* gone */ } return; }
@@ -989,6 +989,11 @@ export class SeedlingPlaybackController {
         return false;
     }
 
+    /** Has the game been started (▶ Start pressed, or the page has its run)? A running game can still lack its map or its engine. */
+    _gameRuns(s) {
+        return s?.transport === 'wasm' ? Boolean(s.wasm?.getGame?.()) : Boolean(s?.jsRuntime?.run);
+    }
+
     /** true / false (refused) / 'pending' (not resolvable YET). */
     _apply(target, s) {
         if (s?.transport === 'wasm' && this.wasm) return this._applyWasm(target, s);
@@ -1071,7 +1076,7 @@ export class SeedlingPlaybackController {
                 return;
             }
             if (e?.state !== 'failed') return;
-            this._fail(this._lastTarget, `the JS runtime's walk failed: ${e.message ?? page.reason ?? 'no reason given'}`, e.obstacle ?? null);
+            this._fail(this._lastTarget, `the JS runtime's walk failed: ${e.message ?? page.reason ?? 'no reason given'}`, e.obstacle ?? null, e.cause ?? null);
         }) : null;
     }
 
@@ -1079,8 +1084,10 @@ export class SeedlingPlaybackController {
      * ⛓ WAVE-6 CONSUMER — a failure that carries the solver's `obstacle` also carries, for an
      * `arrival-inside-solid`, its way out in the AP's terms (`seedlingArrivalEscape.arrivalEscape`: the Restart
      * offer and the other arrivals as AP exits, read off this instance's map `regions`). The bot decides.
+     * `cause`: what the Loops panel says in the player's words (`procgenCore/playbackEvents.js`); none where it has none.
+     * Never for an `arrival-inside-solid`: only a Restart helps there, so "found no way, you may need an item" would mislead.
      */
-    _fail(target, reason, obstacle = null) {
+    _fail(target, reason, obstacle = null, cause = null) {
         this.lastRefusal = reason;
         this.lastObstacle = obstacle ?? null;
         this._log(`[playback] ${reason}`, 'warn');
@@ -1090,7 +1097,7 @@ export class SeedlingPlaybackController {
         }
         try {
             this._onWalkFailed({ substrate: this.substrate, target, reason,
-                ...(obstacle ? { obstacle } : {}), ...(escape ? { escape } : {}) });
+                ...(obstacle ? { obstacle } : {}), ...(escape ? { escape } : {}), ...(cause && !isArrivalInsideSolid(obstacle) ? { cause } : {}) });
         } catch { /* a listener's bug */ }
     }
 
@@ -1121,7 +1128,7 @@ export class SeedlingPlaybackController {
             this._fail(target, `the walkTo was never handed to the JS runtime — no `
                 + `${!s ? 'flash panel' : !this._mapOf(s) ? `name → cell map for the ${ROOMS_OF[this.substrate] ?? this.substrate} (the AP placement load)`
                     : s.transport === 'wasm' ? 'started wasm game / playback engine' : 'JS runtime page'} `
-                + `within ${PENDING_GIVE_UP_MS / 1000} s`);
+                + `within ${PENDING_GIVE_UP_MS / 1000} s`, null, this._gameRuns(s) ? null : 'notRunning');
         }
     }
 

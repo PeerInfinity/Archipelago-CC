@@ -130,7 +130,7 @@ describe('SeedlingPlaybackController — the contract', () => {
         ft.fire(PENDING_GIVE_UP_MS + 1);
         expect(ft.armed).toBe(false);
         expect(failed).toEqual([{ substrate: 'flash_seedling_gen', target,
-            reason: 'the walkTo was never handed to the JS runtime — no flash panel within 60 s' }]);
+            reason: 'the walkTo was never handed to the JS runtime — no flash panel within 60 s', cause: 'notRunning' }]);
 
         c.walkTo(target);
         surface = { transport: 'wasm', setting: 'wasm', report, jsRuntime: null };
@@ -143,6 +143,22 @@ describe('SeedlingPlaybackController — the contract', () => {
         surface = { transport: 'js', report, jsRuntime: rt };
         ft.fire();
         expect(failed[2].reason).toMatch(/"Nowhere" is not an AP location/);
+    });
+
+    it('a give-up names `notRunning` only while the game is not started: a running one can lack its map or its engine too', () => {
+        const target = { kind: 'location', name: 'region_0_0__key_blue_pickup' };
+        const causeOf = (surface) => {
+            const failed = [];
+            const ft = fakeTimers();
+            const c = new SeedlingPlaybackController({ getSurface: () => surface, timers: ft.timers, now: ft.now, onWalkFailed: (e) => failed.push(e), wasm: {} });
+            c.walkTo(target);
+            ft.fire(PENDING_GIVE_UP_MS + 1);
+            return [failed.length, failed[0]?.cause ?? null];
+        };
+        const wasm = (game) => ({ transport: 'wasm', setting: 'wasm', report: null, jsRuntime: null, wasm: { getGame: () => game } });
+        const js = (jsRuntime) => ({ transport: 'js', setting: 'js', report: null, jsRuntime });
+        expect([wasm(null), wasm({}), js(null), js({ run: null }), js({ run: {} })].map(causeOf))
+            .toEqual([[1, 'notRunning'], [1, null], [1, 'notRunning'], [1, 'notRunning'], [1, null]]);
     });
 
     it('a live walk the PAGE gives up on is relayed through onWalkFailed', () => {
@@ -664,6 +680,12 @@ describe('⛓ WAVE-6 CONSUMER — an arrival inside a solid reaches the bot with
         deps.onFailed('z', { obstacle: { kind: 'hazard-floor', id: 'f' } });
         expect(failed.at(-1).obstacle).toEqual({ kind: 'hazard-floor', id: 'f' });
         expect(failed.at(-1)).not.toHaveProperty('escape');
+        // `cause`, for the player's line: handed on, but not where only a Restart helps
+        deps.onFailed('z', { obstacle: { kind: 'hazard-floor', id: 'f' }, cause: 'noWay' });
+        expect(failed.at(-1).cause).toBe('noWay');
+        deps.onFailed('a', { obstacle: OBSTACLE, cause: 'noWay' });
+        expect(failed.at(-1)).toMatchObject({ obstacle: OBSTACLE });
+        expect(failed.at(-1)).not.toHaveProperty('cause');
     });
 
     it('JS: the page walker\'s FAILED event carries the obstacle → the same payload', () => {
@@ -679,6 +701,11 @@ describe('⛓ WAVE-6 CONSUMER — an arrival inside a solid reaches the bot with
         expect(failed).toHaveLength(1);
         expect(failed[0]).toMatchObject({ reason: 'the JS runtime\'s walk failed: the solver declined — arrival-inside-solid …',
             obstacle: OBSTACLE, escape: ESCAPE, target: { kind: 'location', name: 'Starting House - Chest' } });
+        // `cause`, for the player's line: handed on, but not where only a Restart helps
+        for (const [event, cause] of [[{ cause: 'noWay' }, 'noWay'], [{}, undefined], [{ cause: 'noWay', obstacle: OBSTACLE }, undefined]]) {
+            listener({ type: 'failed', state: 'failed', message: 'm', ...event });
+            expect(failed.at(-1).cause).toBe(cause);
+        }
     });
 });
 

@@ -427,6 +427,17 @@ describe('an Explore block stays in its room (⚖ the maintainer 2026-12-22)', (
         run(60000);
         expect([log.filter((l) => !l.startsWith('reset')), queueState(), p.state.player_pos]).toEqual([['handed over A', 'answered false'], ['A', 'idle', 0, false], { x: 1, y: 2 }]);
     });
+    it.each([[true], [false]])('out of mana, Auto-restart on or off (%j): Loops is told once, after the new loop, and not that the Bot could not finish', (auto) => {
+        publicFunction('loops', 'announceForeignNewLoop', (d) => ls.announceForeignNewLoop(d));
+        worlds.A.manaEnabled = true;
+        ls.setAutoRestartQueue(auto);
+        for (const event of ['loopState:loopReset', 'loops:manaRanOut', 'loops:botStopped']) bus.subscribe(event, () => log.push(event));
+        underWay();
+        gs.currentMana = 1.5 * stepPrice({ world: p.world, region: p.currentRegionId });
+        run(60000);
+        centralRegistry.publicFunctions.get('loops')?.delete('announceForeignNewLoop');
+        expect([log, queueState()]).toEqual([['answered false', 'reset A>A', 'loopState:loopReset', 'loops:manaRanOut'], ['A', 'idle', 0, false]]);
+    });
     it('a hazard that moves up and down in front of the exit: it waits for it, is not hit, and stays', () => {
         worlds.A.hazards = [{ id: 'h', shape: 'linear', tiles: [0, 1, 2, 3, 4].map((y) => ({ x: 6, y })), cycleLength: 8, phase: 0 }];
         for (const y of [0, 1, 3, 4]) worlds.A.tiles[y * 9 + 5] = TILE_WALL; // the way east is the row 2
