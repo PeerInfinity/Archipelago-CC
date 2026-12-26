@@ -229,8 +229,10 @@ function searchStates(world, state, { inventory, clearanceOpts, excludeOtherExit
             parent.set(k, { from: key, input });
             const p = next.player_pos;
             if (isGoal?.(p.x, p.y)) return { parent, goal: k, capped: false };
-            // A different exit tile ends the walk there (the crossing IS the arrival).
-            if (excludeOtherExits && getExitAt(world, p.x, p.y) !== null) continue;
+            // A step onto a different exit tile ends the walk there (the crossing IS the arrival). A player who stands on
+            // one from the start, as after every arrival, may turn, strike and wait there: that crosses nothing.
+            const stepped = p.x !== s.player_pos.x || p.y !== s.player_pos.y;
+            if (excludeOtherExits && stepped && getExitAt(world, p.x, p.y) !== null) continue;
             queue.push([k, next]);
         }
         if (parent.size > cap) return { parent, goal: null, capped: true };

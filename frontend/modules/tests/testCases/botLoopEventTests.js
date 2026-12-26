@@ -44,7 +44,10 @@ const VIEWS = {
     },
 };
 
-async function breaksTheObstacle(tc, viewName, inLoops = true) {
+/** How far ordinary play gets from the start; the way from the fourth location to the fifth needs a restart, which this world does not offer. */
+const FROM_THE_START = 4;
+
+async function breaksTheObstacle(tc, viewName, inLoops = true, fromTheStart = false) {
     const V = VIEWS[viewName];
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
     const loops = (fn) => centralRegistry.getPublicFunction('loops', fn)?.();
@@ -92,6 +95,21 @@ async function breaksTheObstacle(tc, viewName, inLoops = true) {
         bot.setTargetSource('sphere');
         const runner = bot.getLoopRunner();
         if (!await until('the bot has its queue', () => { bot._ensureQueueBuilt(); return bot._queue.length > 0; }, 10000)) return tc.getOverallResult();
+
+        if (fromTheStart) {
+            const names = bot._queue.slice(0, FROM_THE_START).map((q) => q.locationName), through = [];
+            tc.reportCondition('nothing is given', !names.some(isChecked));
+            await bot.play();
+            const there = await tc.pollForCondition(() => {
+                if (bot.getStatus() !== was.said) tc.log(was.said = bot.getStatus());
+                if (through.at(-1) !== gs.getCurrentRegion()) through.push(gs.getCurrentRegion());
+                return names.every(isChecked) || was.said.startsWith('error');
+            }, 'the bot walks to the first locations', 90000, 20);
+            const back = through.indexOf('level_3__r8c6'); // it arrives there on an exit cell, a rock before it
+            tc.reportCondition('from the exit cell it struck its way into the next part of the level', back >= 0 && through[back + 1] === 'level_3__r0c4');
+            tc.reportCondition(`${names.join(', ')}: checked`, !!there && names.every(isChecked));
+            return tc.getOverallResult();
+        }
 
         // Every location the bot has a way to is given, until it has none to the next.
         const plan = () => planNextLoop({ ...runner._view(), eventBefore: undefined, openingEvent: undefined });
@@ -183,6 +201,14 @@ registerTest({
     name: 'Playback Bot: walks into the next part of a level and breaks the obstacle in its way (maze, NES view)',
     category: 'Playback Bot',
     ...row('mazeNes', false),
+});
+registerTest({
+    id: 'bot-from-the-start-maze',
+    name: 'Playback Bot: from the start of the world, nothing given, to the first locations (maze)',
+    category: 'Playback Bot',
+    description: 'The committed Seedling playthrough with Loop mode off: the bot walks to the first locations, and on its way strikes a rock from the exit cell it arrived on.',
+    testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, true),
+    enabled: false,
 });
 registerTest({
     id: 'bot-loop-breaks-obstacle-seedling',

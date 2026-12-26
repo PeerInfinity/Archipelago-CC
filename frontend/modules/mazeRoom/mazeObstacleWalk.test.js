@@ -113,6 +113,15 @@ describe.each(['js', 'nes'])('in the %s view', (view) => {
         await R.run(15000);
         expect([R.log.filter((l) => l.startsWith('MOVE')), R.failed, !!R.p._loopsDrivenAction]).toEqual([[`MOVE ${from}>${to}`], [], false]);
     }, 60000);
+    it('it stands on an exit cell with a rock before it: it strikes from there, and leaves by the asked exit only', async () => {
+        const from = 'level_3__r8c6', to = 'level_3__r0c4', R = await rigAt(view, { region: from, item: { name: null } });
+        expect(R.p.state.player_pos).toEqual({ x: 6, y: 8 });
+        const c = R.p.getPlaybackController();
+        expect(c.walkTo({ kind: 'exit', name: `${from} -> ${to}` })).not.toBe(false);
+        c.play();
+        await R.run(20000);
+        expect([R.log.filter((l) => l.startsWith('MOVE')), R.failed, R.errors, R.p.state.broken]).toEqual([[`MOVE ${from}>${to}`], [], [], ['6,7']]);
+    }, 60000);
     it('the Bot goes over a line of the level, and there the walk is over', async () => {
         const R = await rigAt(view, { region: 'level_15__r1c5', item: { name: null } });
         const c = R.p.getPlaybackController();
