@@ -76,6 +76,7 @@ const PRESS = { '▶': () => bar('play', 4), Step: () => { for (let i = 0; i < 4
 const stop = () => bar('stop');
 /** Explore can be pressed, ▶ can be pressed, and the text. */
 const shown = () => { const v = p._visualizer.getState(); return [!p._directExploreActive, !v.running && !v.waiting, p._buildPlaybackStatus(v)]; };
+const STUCK = 'Stuck. Press ↺, then ▶, to try again from here, or Reset Player to start the room again.';
 const IDLE = [true, true, 'Idle. Press Step or Play to walk the region.'];
 /** The exit is seen already, so Explore has no reason to go there; `more` cells are seen too. */
 const explore = (more = []) => {
@@ -127,7 +128,7 @@ describe('an Explore is over', () => {
         wallsAround(1);
         until(() => p._visualizer.isStuck());
         wallsAround(0);
-        expect(shown()).toEqual([true, true, 'Stuck — reset to retry.']);
+        expect(shown()).toEqual([true, true, STUCK]);
         PRESS['▶']();
         until(() => told.length > 0);
         expect(told[0]).toBe('B');
@@ -143,19 +144,22 @@ describe('an Explore is over', () => {
         expect([p._seenTilesForCurrentRegion().size > seen, told, shown()]).toEqual([true, [], IDLE]);
     });
 
-    it('↺ after Stop only resets', () => {
+    it('↺ after Stop: the log is empty, the player stays', () => {
         explore();
         onTheWay();
         stop();
+        const here = at();
         bar('reset');
         run(5000);
-        expect([at(), p._directExploreActive]).toEqual(['1,2', false]);
+        expect([at(), p._directExploreActive, p._visualizer.getState().log]).toEqual([here, false, []]);
     });
 
-    it('↺ under an Explore: it goes on, as before', () => {
+    it('↺ under an Explore does nothing: it goes on', () => {
         explore();
         onTheWay();
+        const [here, n] = [at(), p._visualizer.getState().log.length];
         bar('reset');
+        expect([at(), p._visualizer.getState().log.length]).toEqual([here, n]);
         run(1000);
         expect([p._directExploreActive, p._visualizer.isWalking()]).toEqual([true, true]);
     });
@@ -368,7 +372,7 @@ describe('what goes on as before', () => {
         const here = at();
         PRESS['▶']();
         run(5000);
-        expect([at(), shown()[2]]).toEqual([here, 'Stuck — reset to retry.']);
+        expect([at(), shown()[2]]).toEqual([here, STUCK]);
     });
 
     it('the same when an Explore came before it', () => {
@@ -383,7 +387,7 @@ describe('what goes on as before', () => {
         const here = at();
         PRESS['▶']();
         run(5000);
-        expect([at(), shown()[2]]).toEqual([here, 'Stuck — reset to retry.']);
+        expect([at(), shown()[2]]).toEqual([here, STUCK]);
     });
 
     it('the same for the walk of a Bot without a goal, after its reset', () => {
@@ -397,7 +401,7 @@ describe('what goes on as before', () => {
         const here = at();
         PRESS['▶']();
         run(5000);
-        expect([at(), shown()[2]]).toEqual([here, 'Stuck — reset to retry.']);
+        expect([at(), shown()[2]]).toEqual([here, STUCK]);
     });
 
     it('"Done." stays "Done." when ▶ is pressed again', () => {
@@ -435,6 +439,88 @@ describe('what goes on as before', () => {
     });
 });
 
+describe('↺ forgets what ▶ has done here, and nothing else (⚖ the maintainer 2026-12-26)', () => {
+    /** ▶ took the item and went out; the player has come back. */
+    const laterVisit = () => {
+        PRESS['▶']();
+        until(() => told.length > 0);
+        stop();
+        move({ targetRegion: 'A' });
+        [told.length, checks.length] = [0, 0];
+    };
+    const now = () => [at(), p.currentRegionId, structuredClone(p.state), p._visualizer.getRoomState(), [...p._visualizer._checkedLocations], [...p._visualizer._inventory]];
+
+    it('a later visit: ▶ alone is "Done."; ↺, then ▶ goes out, and the item is not fetched again', () => {
+        laterVisit();
+        PRESS['▶']();
+        run(20000);
+        expect([shown()[2], told]).toEqual(['Done.', []]);
+        const was = now();
+        bar('reset');
+        expect([now(), shown(), p._visualizer.getState().log, told]).toEqual([was, IDLE, [], []]);
+        PRESS['▶']();
+        until(() => told.length > 0);
+        expect([told[0], checks]).toEqual(['B', []]);
+    });
+
+    it('▶ plays from where the player stands, wherever that is, in the room as it is', () => {
+        laterVisit();
+        p.state.player_pos = { x: 4, y: 4 };
+        const { state } = p;
+        bar('reset');
+        expect([p.state === state, at()]).toEqual([true, '4,4']);
+        const trail = [];
+        PRESS['▶']();
+        until(() => { trail.push(at()); return told.length > 0; });
+        expect(Math.abs(Number(trail.find((c) => c !== '4,4').split(',')[0]) - 4)).toBeLessThanOrEqual(1);
+        expect(told[0]).toBe('B');
+    });
+
+    it('stuck: the line says what to press; ↺ and ▶ go on from there', () => {
+        PRESS['▶']();
+        run(300);
+        wallsAround(1);
+        until(() => p._visualizer.isStuck());
+        wallsAround(0);
+        const here = at();
+        expect(shown()[2]).toBe(STUCK);
+        bar('reset');
+        expect([at(), shown()]).toEqual([here, IDLE]);
+        PRESS['▶']();
+        until(() => told.length > 0);
+        expect(told[0]).toBe('B');
+    });
+
+    it('a mana tile that is taken stays taken', () => {
+        expect(p._visualizer.claimConsumable('A', 3, 3)).toBe(true);
+        bar('reset');
+        expect(p._visualizer.claimConsumable('A', 3, 3)).toBe(false);
+    });
+
+    const WALKS = { '▶': () => PRESS['▶'](), Explore: () => explore(), 'the Playback Bot': () => botTo('to B') };
+    it.each(Object.entries(WALKS))('pressed again and again during %s: the same walk, log and end', (_n, start) => {
+        const play = (press) => {
+            move({ targetRegion: 'A' });
+            p._visualizer.reset();
+            [told.length, checks.length] = [0, 0];
+            start();
+            const trail = [];
+            for (let i = 0; i < 400 && !told.length && (p._directExploreActive || p._visualizer.isWalking()); i++) { if (press) bar('reset'); trail.push(at()); run(50); }
+            const { log } = p._visualizer.getState();
+            stop();
+            return [trail.filter((c, i) => c !== trail[i - 1]), log, [...told], [...checks], failed.length];
+        };
+        const quiet = play(false);
+        expect(quiet[0].length).toBeGreaterThan(5);
+        expect(play(true)).toEqual(quiet);
+    });
+
+    it('nothing is loaded: nothing happens', () => {
+        p.world = null;
+        expect(() => bar('reset')).not.toThrow();
+    });
+});
+
 describe('the Playback Bot', () => {
     it.each(Object.entries(PRESS))('stopped on its leg, then %s in the panel: the item, then out', (_name, press) => {
         botTo('to B');
@@ -466,7 +552,8 @@ describe('the Playback Bot', () => {
     });
 
     // It asks for a goal once and not again, so the panel keeps it.
-    it.each([['▶', () => { PRESS['▶'](); run(300); stop(); }], ['Explore', () => { explore(); run(600); stop(); }]])(
+    it.each([['▶', () => { PRESS['▶'](); run(300); stop(); }], ['Explore', () => { explore(); run(600); stop(); }],
+        ['▶, Stop, ↺', () => { PRESS['▶'](); run(300); stop(); bar('reset'); }], ['↺', () => bar('reset')]])(
         'with a list: Stop, %s and Stop in the panel, then its Play: its goal and no other', (_n, between) => {
             botTo('to B');
             onTheWay();
@@ -524,7 +611,7 @@ describe('the Playback Bot', () => {
         expect(walkTo.mock.calls).toEqual([]);
     });
 
-    it.each([['the rules are pending', () => p._haltInputDrivers()], ['↺', () => bar('reset')], ['its own reset', () => bot().reset()]])(
+    it.each([['the rules are pending', () => p._haltInputDrivers()], ['its own reset', () => bot().reset()]])(
         'nor after %s', (_n, end) => {
             botTo('to B');
             onTheWay();
@@ -629,10 +716,10 @@ describe('the real Playback Bot with a list, its leg walked', () => {
         bot().play(4);
         PRESS['▶']();
         run(3000);
-        expect([at(), shown()[2]]).toEqual([here, 'Stuck — reset to retry.']);
+        expect([at(), shown()[2]]).toEqual([here, STUCK]);
     });
 
-    it.each([['↺', () => bar('reset')], ['its reset', () => bot().reset()], ['another rules file', () => {
+    it.each([['its reset', () => bot().reset()], ['another rules file', () => {
         eventBus.registerPublisher('stateManager:rawJsonDataLoaded', 'test');
         p._subscribeToRulesData();
         const rawJsonData = { preset_sidecars: { 1: { A: {} } } };
