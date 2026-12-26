@@ -3149,6 +3149,16 @@ export class MazeRoomUI {
         else if (this._visualizer?.startedBy() !== 'bot') this._endWalkUnderWay();
     }
 
+    /**
+     * The Menu panel's Restart takes the player to the start (`mazeMenuRestart.js`): the walk here is over, the Playback Bot's
+     * too, and nothing that it still asked (`_reportBotWalk`) is told as an answer to the next one.
+     */
+    endWalkForRestart() {
+        this._botWalkTarget = null;
+        this._botLeg = null;
+        this._endWalkUnderWay();
+    }
+
     /** The queue's walk ends and nobody is answered. One that is going through its own exit is not dropped: it answers. */
     _dropQueueWalk() {
         if (this._visualizer?.isAwaitingRegionLoad()) return;

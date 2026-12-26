@@ -11,6 +11,9 @@
  * start hop and the binding teleports to `seedlingStartSpawn`. A producer writes the flag only when such a
  * substrate plays its rooms (`buildRulesJson` asks the substrates that realised a region; the atlas compiler is
  * told by its caller, which asks the same declaration). Absent = false: the world keeps real soft-lock detection.
+ * One world has the flag without such a substrate: `seedling_playthrough_maze`, whose producer asks for it. The maze
+ * declares no warp; its module goes on from the menu in a world that starts in a maze and has the flag
+ * (`mazeRoom/mazeMenuRestart.js`).
  *
  * WHO READS IT. Position-aware consumers only — AP's own reachability is from the start and never needs a way
  * back. A walk that would otherwise be stranded may Restart (`returnToMenu(rules, p)`), and a soft-lock census

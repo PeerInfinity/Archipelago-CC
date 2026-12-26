@@ -1506,13 +1506,13 @@ describe('PlaybackBotUI — the RESTART step (return_to_menu)', () => {
         });
         return { bot, controller };
     }
-    /** The stubbed warp: the Menu panel's reset move, then (unless `hop: false`) the start hop. */
-    function stubRestart(botRef, { hop = true, answer = { mode: 'world', target: 'Menu' } } = {}) {
+    /** The stubbed warp: the Menu panel's reset move, then the start hop; `later`: the test sends both itself. When nobody takes
+     *  the hop: `botMenuStep.test.js`. */
+    function stubRestart(botRef, { later = false, answer = { mode: 'world', target: 'Menu' } } = {}) {
         const calls = [];
         const fn = () => {
             calls.push(botRef.bot.getRestartPending());
-            botRef.bot.onRegionMove({ targetRegion: 'Menu' });
-            if (hop) botRef.bot.onRegionMove({ targetRegion: 'Start' });
+            for (const targetRegion of later ? [] : ['Menu', 'Start']) botRef.bot.onRegionMove({ targetRegion });
             return answer;
         };
         return { fn, calls };
@@ -1530,20 +1530,6 @@ describe('PlaybackBotUI — the RESTART step (return_to_menu)', () => {
         expect(ref.bot.getRestartPending()).toBeNull();
         expect(ref.bot.isActive()).toBe(true);
         expect(ref.bot.getLog().some((l) => /restarting \(no walk from Pit\) → region_b/.test(l))).toBe(true);
-    });
-
-    it('the bot WAITS on Menu for the start hop: no walkTo there, then routes on from the arrival', async () => {
-        const ref = {};
-        const r = stubRestart(ref, { hop: false });
-        Object.assign(ref, makeBot({ restart: r.fn }));
-        ref.bot.onRegionMove({ targetRegion: 'Pit' });
-        await ref.bot.play();
-        expect(walkTos(ref.controller)).toEqual([]);
-        expect(ref.bot.getStatus()).toBe('restarted at Menu — waiting for the start hop');
-        expect(ref.bot.getRestartPending()).toEqual({ from: 'Pit', target: 'Menu' });
-        ref.bot.onRegionMove({ targetRegion: 'Start' });   // the substrate's start hop lands
-        expect(walkTos(ref.controller)).toEqual([{ kind: 'exit', name: 'toB' }]);
-        expect(ref.bot.getRestartPending()).toBeNull();
     });
 
     it('⛔ a RESTART step is never an exit crossing: no walkTo names Menu, GameStart or a null exit', async () => {
@@ -1582,12 +1568,13 @@ describe('PlaybackBotUI — the RESTART step (return_to_menu)', () => {
 
     it('a manual target routes through the Restart too (walkToLocation)', async () => {
         const ref = {};
-        const r = stubRestart(ref, { hop: false });
+        const r = stubRestart(ref, { later: true });
         Object.assign(ref, makeBot({ restart: r.fn }));
         ref.bot.onRegionMove({ targetRegion: 'Pit' });
         ref.bot.walkToLocation('Loc B');
         await Promise.resolve();
         expect(r.calls).toEqual([{ from: 'Pit', target: 'Menu' }]);
+        ref.bot.onRegionMove({ targetRegion: 'Menu' });
         expect(walkTos(ref.controller)).toEqual([]);
         ref.bot.onRegionMove({ targetRegion: 'Start' });
         await Promise.resolve();
@@ -1616,7 +1603,7 @@ describe('PlaybackBotUI — the RESTART step (return_to_menu)', () => {
 
     it('stop() and reset() drop a pending Restart', async () => {
         const ref = {};
-        const r = stubRestart(ref, { hop: false });
+        const r = stubRestart(ref, { later: true });
         Object.assign(ref, makeBot({ restart: r.fn }));
         ref.bot.onRegionMove({ targetRegion: 'Pit' });
         await ref.bot.play();

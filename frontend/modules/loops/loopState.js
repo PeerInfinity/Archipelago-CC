@@ -1811,7 +1811,7 @@ export class LoopState {
 
   /**
    * Says that a block waits for a game whose panel is closed. A game that plays on without its tab (the maze) is not waited
-   * for, nor one whose closed phone tab keeps its panel: there Journey to Ascension stops unsaid, a known limit.
+   * for, nor one whose closed phone tab keeps its panel (the games tried there play on: maze, Bounce, Noiz2sa, JtA).
    */
   _tellPanelMissing(region) {
     const panel = this.closedPanelOf(region);
