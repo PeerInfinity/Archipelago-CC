@@ -143,7 +143,7 @@ export const TEST_BATCHES = Object.freeze({
         // ⛓ nes-maze-rom S24 (2026-12-24): 'NES Maze Loop mode', whose rows play a ROM in Loop mode; this batch was at 23 % of its
         // budget, before the Mana strip rows. 'Loops queue skips' (queue-skip1), 'Loops saved queues' (queue-select1) and 'Loops says why' (loops-says-why1) ride here for the same reason, not in fast.
         categories: Object.freeze(['Omsi substrate', 'Mana depletion flag', 'JtA substrate', 'Mana strip', 'Mini lines on the phone', 'NES Maze Loop mode',
-            'Region Graph hidden', 'Loops queue skips', 'Loops saved queues', 'Loops says why', 'Loops tab for a world']),
+            'Region Graph hidden', 'Loops queue skips', 'Loops saved queues', 'Loops says why', 'Loops tab for a world', 'Playback Bot in Loop mode']),
         // No WebGPU: every one of these rows ran green in fast, which launches
         // without it.
     }),

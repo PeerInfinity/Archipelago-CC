@@ -49,6 +49,22 @@ describe('planItemActions', () => {
         expect(plan.inputs).toEqual([turnInput('N'), useInput('sword'), 'N']);
     });
 
+    it('from an exit cell it turns and strikes; an exit cell beside it is still not walked through', () => {
+        const inv = new Set([SWORD]), goal = { kind: 'tile', x: 3, y: 1 }, opts = { inventory: inv, excludeOtherExits: true };
+        const at = (rows, ...exits) => {
+            const w = itemActionPicture(rows);
+            w.exits.clear();
+            for (const x of exits) w.exits.set(`${x},1`, { x, y: 1, exit_id: `exit ${x}` });
+            return w;
+        };
+        const w = at(['######', '#Pr..#', '######'], 1);
+        const plan = planItemActions(w, createState(w), goal, opts);
+        expect(plan?.inputs).toEqual([turnInput('E'), useInput('sword'), 'E', 'E']);
+        expect(replay(w, createState(w), plan.inputs, inv).player_pos).toEqual({ x: 3, y: 1 });
+        const two = at(['######', '#P...#', '######'], 1, 2);
+        expect(planItemActions(two, createState(two), goal, opts)).toBeNull();
+    });
+
     it('with the sword in the room, the plan fetches it first (in-room pickup)', () => {
         const w = itemActionPicture(ROCK_CORRIDOR);
         const plan = planItemActions(w, createState(w), { kind: 'exit', exitId: 'exit' });

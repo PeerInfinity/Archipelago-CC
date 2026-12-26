@@ -209,6 +209,17 @@ describe('which rooms are planned with their blocks', () => {
         expect(walked).toBeGreaterThan(0);
     });
 
+    it('a start on an exit cell: the plan leaves it, and goes over no other exit cell', () => {
+        const opts = { inventory: new Map(), excludeOtherExits: true }, goal = { kind: 'tile', x: 4, y: 0 };
+        const from = (...cells) => {
+            const world = corridor();
+            for (const [x, y] of cells) world.exits.set(`${x},${y}`, { x, y, exit_id: `${x},${y}` });
+            return stateWalkPlanner(world, createState(world), opts)(goal);
+        };
+        expect(from([0, 0])?.length).toBeGreaterThan(0);
+        expect(from([0, 0], [1, 0], [1, 1])).toBeNull();
+    });
+
     it('past its limit of states the plan is the cell plan, as before', () => {
         const world = worlds.find(([name]) => name === 'level_8')[1], state = createState(world);
         const opts = { inventory: new Map(), obstacleLib: world.obstacleLib, excludeOtherExits: true };
