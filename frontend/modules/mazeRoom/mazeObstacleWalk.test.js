@@ -1,0 +1,105 @@
+/**
+ * The maze's walk to an obstacle that has an event (⚖ the maintainer 2026-12-25 f933efc2, 2026-12-26 ea641170): the Playback
+ * Bot's `walkTo` and a Loops block go to the obstacle and open it, and over a line into another part of the level; in the JS
+ * view and in the NES view, on the committed Seedling playthrough maze (`nesMaze/loopModeRig.testkit.js`).
+ *
+ * Mutants, each red here: an obstacle's block that ends as done without its event; the walk's end that asks nothing; an
+ * event of no obstacle here that ends without words; a line of the level that is no way for the Bot; of two exits into one part, only the one that the level names.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
+import { playthroughRules } from '../nesRom/sharedWorld.harness.testkit.js';
+import stateManager from '../stateManager/stateManagerProxySingleton.js';
+import { obstacleWords } from './mazeObstacleEvents.js';
+
+afterEach(closeRigs);
+
+const rules = playthroughRules(), regions = rules.regions['1'];
+const placeOf = new Map(Object.entries(regions).flatMap(([region, r]) => (r.locations ?? [])
+    .filter((l) => l.event_kind === 'game_state' && l.credit_of === undefined).map((l) => [l.name, { ...l, region }])));
+const named = (start) => [...placeOf.values()].find((l) => l.name.startsWith(start));
+/** One of each kind: [kind, its event, the region the walk starts in]. */
+const KINDS = [
+    ['a rope', named('L16 flag 0:')], ['a rock', named('L0 flag 4:')], ['a light pole', named('L63 flag 6:')],
+    ['a lock, from its key side', named('L19 flag 1:')], ['a lock that is stepped onto', named('L18 flag 0:')],
+    ['a button that stays down', named('L40 flag 12:')],
+];
+const all = (without) => Object.fromEntries(Object.keys(rules.items['1']).filter((n) => n !== 'Goal' && n !== without).map((n) => [n, rules.items['1'][n].max_count ?? 9]));
+
+async function rigAt(view, place, { held = all(place.item.name), lost = false } = {}) {
+    const R = await makeRig(rules, { view, start: place.region, held });
+    vi.spyOn(stateManager, 'getStaticData').mockImplementation(() => ({ locations: placeOf, regions: new Map(Object.entries(regions)) }));
+    if (lost) vi.spyOn(stateManager, 'checkLocation').mockImplementation(async (name) => { R.log.push(`LOST ${name}`); });
+    await R.enter(place.region);
+    expect(!!R.session()).toBe(view === 'nes');
+    R.failed = [];
+    R.p.constructor.moduleApis.eventBus.subscribe('playback:walkFailed', (d) => R.failed.push(d.reason));
+    R.p.constructor.moduleApis.eventBus.subscribe('loopState:botWalkFailed', (d) => R.failed.push(d.reason));
+    return R;
+}
+const HOW = {
+    'the Bot walks to it': async (R, name) => { const c = R.p.getPlaybackController(); const taken = c.walkTo({ kind: 'location', name }); c.play(); await R.run(20000); return taken; },
+    'a Loops block asks for it': async (R, name, region) => { R.queue([{ check: name, in: region }], 'bot'); await R.run(20000); return true; },
+};
+const heard = (R, name) => R.log.filter((l) => l === `OPEN ${name}` || l === `LOST ${name}`);
+
+describe.each(['js', 'nes'])('in the %s view', (view) => {
+    describe.each(Object.entries(HOW))('%s', (how, go) => {
+        it.each(KINDS)('%s: it opens, told once', async (_kind, place) => {
+            const R = await rigAt(view, place);
+            expect(await go(R, place.name, place.region)).not.toBe(false);
+            expect([heard(R, place.name), R.failed, R.errors]).toEqual([[`OPEN ${place.name}`], [], []]);
+            expect([R.snap.checkedLocations.includes(place.name), !!R.p._loopsDrivenAction]).toEqual([true, false]);
+        }, 60000);
+        it('opened, and the event is lost: one try, and it says that it did not open', async () => {
+            const place = named('L16 flag 0:'), R = await rigAt(view, place, { lost: true });
+            await go(R, place.name, place.region);
+            await R.run(20000);
+            expect([heard(R, place.name), R.failed, !!R.p._loopsDrivenAction]).toEqual([[`LOST ${place.name}`], ['rope@32,16 did not open'], false]);
+        }, 60000);
+    });
+    it('a Loops block for an obstacle that is open already: it is done, without a word', async () => {
+        const place = named('L16 flag 0:'), R = await rigAt(view, place, { held: { ...all(place.item.name), [place.item.name]: 1 } });
+        await HOW['a Loops block asks for it'](R, place.name, place.region);
+        expect([R.failed, !!R.p._loopsDrivenAction, R.ls.isProcessing, R.log.filter((l) => l.startsWith('BANNER'))]).toEqual([[], false, false, []]);
+    }, 60000);
+    it('a Loops block for an obstacle that is not in this room, or that nothing held opens: the maze has no way to open it', async () => {
+        const rope = named('L16 flag 0:'), R = await rigAt(view, rope, { held: {} });
+        await HOW['a Loops block asks for it'](R, rope.name, rope.region);
+        await HOW['a Loops block asks for it'](R, named('L19 flag 1:').name, rope.region);
+        expect(R.failed).toEqual(['the maze has no way to open rope@32,16', 'the maze has no way to open bosslock@48,32']);
+        expect(heard(R, rope.name)).toEqual([]);
+    }, 60000);
+    it('the Bot goes over a line of the level, and there the walk is over', async () => {
+        const R = await rigAt(view, { region: 'level_15__r1c5', item: { name: null } });
+        const c = R.p.getPlaybackController();
+        expect(c.walkTo({ kind: 'exit', name: 'level_15__r1c5 -> level_15__r1c9' })).not.toBe(false);
+        c.play();
+        await R.run(15000);
+        expect([R.log.filter((l) => l.startsWith('MOVE')), R.failed]).toEqual([['MOVE level_15__r1c5>level_15__r1c9'], []]);
+        expect(R.where()).toMatch(/^level_15__r1c9 /);
+    }, 60000);
+});
+
+describe('in either view', () => {
+    it('every exit between two parts of a level leads the Bot where it leads a Loops block, two exits into one part too', async () => {
+        const R = await rigAt('js', { region: 'level_16__r1c1', item: { name: null } });
+        const side = rules.preset_sidecars['1'];
+        const told = { way: 0, none: 0, second: 0 }; // none: the maze finds no walk there, for either
+        for (const [region, r] of Object.entries(regions)) {
+            for (const exit of r.exits ?? []) {
+                if (!side[exit.connected_region] || !side[region]) continue;
+                if (region !== R.p.currentRegionId) await R.enter(region);
+                if (!R.p._inThisWorld(exit.connected_region)) continue;
+                const cell = R.p._resolveWalkToTile({ kind: 'exit', name: exit.name }, R.p.world);
+                expect(cell, exit.name).toEqual(R.p._resolveLoopsActionTarget({ type: 'regionMove', sourceRegion: region, destinationRegion: exit.connected_region }));
+                told[cell ? 'way' : 'none'] += 1;
+                if (cell && !Object.values(R.p.world.sharedWorld.links).includes(exit.name)) told.second += 1;
+            }
+        }
+        expect([told.way > 10 * told.none, told.second > 0]).toEqual([true, true]);
+    }, 120000);
+    it('the words: class and place; without static data, the name', () => {
+        expect([obstacleWords('x', named('L16 flag 0:')), obstacleWords('x')]).toEqual(['rope@32,16', 'x']);
+    });
+});

@@ -104,7 +104,7 @@ import {
     mapDocumentPath, playerOfRawPayload, regionAtlasOf, rulesOfRawPayload,
 } from '../flashPanel/mapDocumentPath.js';
 import { mazeSpawn, sharedWorldResetCell } from './mazeArrival.js';
-import { createObstacleEventCollector, obstacleEventsOpened } from './mazeObstacleEvents.js';
+import { cellOfObstacleEvent, createObstacleEventCollector, obstacleEventsOpened, obstacleWords, snapshotHoldsEvent } from './mazeObstacleEvents.js';
 import {
     mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
 } from './mazeObstacleMemory.js';
@@ -1510,7 +1510,7 @@ export class MazeRoomUI {
         if (!target) {
             // Unknown action type or unresolvable target — bail out so
             // the queue isn't parked indefinitely.
-            this._publishLoopsCompleted(false);
+            this._publishLoopsCompleted(false, this._noWayToOpen(action));
             return;
         }
         // Phase 6h: explore-with-no-frontier (or fog off). Counts as a
@@ -1711,7 +1711,7 @@ export class MazeRoomUI {
      * regionMove → exit tile whose targetRegion matches. When multiple
      *   exits match, prefer the one with the lowest saved best-path
      *   cost; if no saved data, prefer the closest BFS distance.
-     * locationCheck → location tile via reverse lookup.
+     * locationCheck → location tile via reverse lookup, or the obstacle whose event it is (`cellOfObstacleEvent`).
      * customAction('explore') → closest unseen walkable tile via the
      *   autopather (Phase 6h). Returns { alreadyComplete: true } when
      *   fog is off, the seen-set is empty, or no reachable un-seen
@@ -1722,14 +1722,8 @@ export class MazeRoomUI {
     _resolveLoopsActionTarget(action) {
         if (!this.world) return null;
         if (action.type === 'regionMove' && this._inThisWorld(action.destinationRegion)) {
-            // Over a line: the nearest cell of that part.
             if (this.currentRegionId === action.destinationRegion) return { alreadyComplete: true };
-            const elsewhere = (key) => {
-                const [x, y] = key.split(',').map(Number);
-                return sharedWorldOwnerAt(this.world, x, y) !== action.destinationRegion;
-            };
-            const next = this._nearestTileNotIn({ has: elsewhere });
-            return next.alreadyComplete ? null : next;
+            return this._cellOfPart(action.destinationRegion);
         }
         if (action.type === 'regionMove') {
             const candidates = [];
@@ -1745,14 +1739,8 @@ export class MazeRoomUI {
             return { x: exit.x, y: exit.y, name: exit.exitName ?? null };
         }
         if (action.type === 'locationCheck') {
-            if (!this.world.itemLocationNames) return null;
-            for (const [key, name] of this.world.itemLocationNames) {
-                if (name === action.locationName) {
-                    const [x, y] = key.split(',').map(Number);
-                    return { x, y, name };
-                }
-            }
-            return null;
+            const cell = this._cellOfPlace(action.locationName, this.world);
+            return cell && { ...cell, name: action.locationName };
         }
         if (action.type === 'customAction' && action.actionName === 'explore') {
             return this._resolveButtonExploreTarget();
@@ -3257,6 +3245,12 @@ export class MazeRoomUI {
             console.warn('[mazeRoom] walkTo received before world loaded; ignoring');
             return false;
         }
+        // The way over a line of the level is planned here already, so the inventory comes first.
+        const snap = stateManagerProxySingleton.getLatestStateSnapshot?.();
+        if (snap) {
+            this.externalInventory = inventoryFromSnapshot(snap);
+            this.externalCheckedLocations = checkedLocationsFromSnapshot(snap);
+        }
         const tile = this._resolveWalkToTile(target, world);
         if (!tile) {
             // Report the failure to the CALLER rather than only to the console.
@@ -3286,12 +3280,7 @@ export class MazeRoomUI {
         // set never sees starting_items — push the fresh snapshot
         // into the visualizer too so isObstacleCleared inside
         // _planTilePath sees the same world the renderer does.
-        const snap = stateManagerProxySingleton.getLatestStateSnapshot?.();
-        if (snap) {
-            this.externalInventory = inventoryFromSnapshot(snap);
-            this.externalCheckedLocations = checkedLocationsFromSnapshot(snap);
-            this._visualizer.setInventory?.(this.externalInventory);
-        }
+        if (snap) this._visualizer.setInventory?.(this.externalInventory);
         // ONE evaluator, both paths. The keyboard / queue path has always
         // stepped through _currentRuleEvaluator (the full Rule Builder schema
         // over stateManager's snapshot interface); the walkTo path planned and
@@ -3448,19 +3437,29 @@ export class MazeRoomUI {
         return true;
     }
 
+    /** The cell of the place `name`: its item's; an obstacle's event has none, and the walk to its cell opens it. Or null. */
+    _cellOfPlace(name, world) {
+        for (const [key, at] of world.itemLocationNames ?? []) {
+            if (at !== name) continue;
+            const [x, y] = key.split(',').map(Number);
+            return { x, y };
+        }
+        return cellOfObstacleEvent(world, name);
+    }
+
+    /** The nearest cell of the part `region` of this level that the player can walk to, or null. */
+    _cellOfPart(region) {
+        const elsewhere = (key) => {
+            const [x, y] = key.split(',').map(Number);
+            return sharedWorldOwnerAt(this.world, x, y) !== region;
+        };
+        const next = this._nearestTileNotIn({ has: elsewhere });
+        return next.alreadyComplete ? null : next;
+    }
+
     _resolveWalkToTile(target, world) {
         if (target.kind === 'location') {
-            // world.itemLocationNames is keyed "x,y" → locationName.
-            // Scan once: location lookup is rare (per-leg) so a
-            // dedicated reverse index isn't worth the bookkeeping.
-            const map = world.itemLocationNames;
-            if (!map) return null;
-            for (const [key, name] of map.entries()) {
-                if (name !== target.name) continue;
-                const [xs, ys] = key.split(',');
-                return { x: Number.parseInt(xs, 10), y: Number.parseInt(ys, 10) };
-            }
-            return null;
+            return this._cellOfPlace(target.name, world);
         }
         if (target.kind === 'exit') {
             const exits = world.exits;
@@ -3482,7 +3481,10 @@ export class MazeRoomUI {
                     return { x: e.x, y: e.y };
                 }
             }
-            return null;
+            // Into another part of this level: no door, a line. The step over it is the crossing (`_onVisualizerRegionCross`).
+            // Two exits can lead into one part, and the level's `links` names one of them, so the rules' exits are asked.
+            const exit = stateManagerProxySingleton.getStaticData?.()?.regions?.get?.(this.currentRegionId)?.exits?.find((e) => e?.name === target.name);
+            return this._inThisWorld(exit?.connected_region) ? this._cellOfPart(exit.connected_region) : null;
         }
         if (target.kind === 'tile') {
             // Defensive: the bot only publishes a tile walkTo when its
@@ -3618,9 +3620,46 @@ export class MazeRoomUI {
         if (action?.type !== 'locationCheck' || !vState || vState.target) return;
         const cell = this._resolveWalkToTile({ kind: 'location', name: action.locationName }, this.world);
         if (!cell || cell.x !== vState.player_pos?.x || cell.y !== vState.player_pos?.y) return;
-        this._mazeQueue?.drainPending();
-        this._clearLoopsDrivenTracking();
-        this._publishLoopsCompleted(true);
+        const end = (reason = null) => {
+            if (!reason) this._mazeQueue?.drainPending();
+            this._clearLoopsDrivenTracking();
+            this._publishLoopsCompleted(!reason, reason);
+        };
+        if (!this._isObstacleEvent(action.locationName)) { end(); return; }
+        if (this._askedOfEvent === action) return;
+        this._askedOfEvent = action;
+        this._askIfOpened(action.locationName, () => this._loopsDrivenAction === action, end);
+    }
+
+    /** Is `name` the place of an obstacle's event (the walk opens the obstacle), and not a cell with something to take? */
+    _isObstacleEvent(name) {
+        if ([...(this.world?.itemLocationNames?.values() ?? [])].includes(name)) return false;
+        return this._staticLocation(name)?.event_kind === 'game_state' || cellOfObstacleEvent(this.world, name) !== null;
+    }
+
+    _staticLocation(name) {
+        const locations = stateManagerProxySingleton.getStaticData?.()?.locations;
+        return (locations instanceof Map ? locations.get(name) : locations?.[name]) ?? null;
+    }
+
+    /** Why the check block `action` cannot be played, when it asks for an obstacle's event; else null (⚖ the maintainer 2026-12-26 ea641170). */
+    _noWayToOpen(action) {
+        if (action?.type !== 'locationCheck' || !this._isObstacleEvent(action.locationName)) return null;
+        return `the maze has no way to open ${obstacleWords(action.locationName, this._staticLocation(action.locationName))}`;
+    }
+
+    /**
+     * The walk to an obstacle's event has ended: is the event there? The state manager's worker answers a ping after all that
+     * was sent to it before. The ping goes out after this turn, which may still tell the event (the NES host's pass).
+     * Asked once: the ROM tells an opening once, so going there again could not bring it.
+     * `end(reason)`: null, or "… did not open" (⚖ the maintainer 2026-12-26 ea641170). `still()`: is anyone still waiting?
+     */
+    async _askIfOpened(name, still, end) {
+        await Promise.resolve();
+        try { await stateManagerProxySingleton.pingWorker('mazeRoom:event'); } catch { /* no answer: the snapshot decides */ }
+        if (!still()) return;
+        const held = snapshotHoldsEvent(stateManagerProxySingleton.getLatestStateSnapshot?.() ?? null, name);
+        end(held ? null : `${obstacleWords(name, this._staticLocation(name))} did not open`);
     }
 
     /**
@@ -3869,8 +3908,9 @@ export class MazeRoomUI {
         // target). Fail back to loops so the queue stops cleanly. A console
         // that does not answer or did not start is named.
         if (this._loopsDrivenAction && vState?.stuck) {
+            const reason = this._consoleFailure() ?? this._noWayToOpen(this._loopsDrivenAction);
             this._clearLoopsDrivenTracking();
-            this._publishLoopsCompleted(false, this._consoleFailure());
+            this._publishLoopsCompleted(false, reason);
         }
         this._endCheckBlockOnItsCell(vState);
         // Phase 6h: explore-action chaining. When the queue-driven
@@ -3929,7 +3969,15 @@ export class MazeRoomUI {
         if (this._goalsFrom === 'bot' && vState && (vState.stuck || !vState.target) && this._botLeg) this._botLeg.over = true;
         if (!target || !vState) return;
         if (!vState.stuck) {
-            if (!vState.target) this._botWalkTarget = null;
+            if (vState.target) return;
+            this._botWalkTarget = null;
+            const leg = this._botLeg;
+            if (target.kind !== 'location' || !this._isObstacleEvent(target.name)) return;
+            const cell = this._cellOfPlace(target.name, this.world); // a walk that Stop ended is not there
+            if (cell?.x !== vState.player_pos?.x || cell?.y !== vState.player_pos?.y) return;
+            this._askIfOpened(target.name, () => this._botLeg === leg, (reason) => {
+                if (reason) eventBus.publish(PLAYBACK_WALK_FAILED_EVENT, { substrate: 'maze', target, reason }, 'mazeRoom');
+            });
             return;
         }
         this._botWalkTarget = null;
