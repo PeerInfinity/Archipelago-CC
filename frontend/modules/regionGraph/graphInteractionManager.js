@@ -253,6 +253,8 @@ export class GraphInteractionManager {
       if (status.from === 'player' && status.text.startsWith('No path to')) this.ui.navigationManager._flashNoPath(status.text);
       else this.ui.updateStatus(status.text);
     }
+    const refusal = result.results?.find((r) => r.refusal)?.refusal;
+    if (refusal) this.ui.tellStatus(refusal);
     return result;
   }
 

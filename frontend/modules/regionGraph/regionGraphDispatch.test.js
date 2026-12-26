@@ -155,3 +155,20 @@ describe('CA-S5: no regionGraph:nodeSelected; one generic event per click', () =
         });
     }
 });
+
+// ⚖ the maintainer 2026-12-26 (65a1d37d): a click whose action was not done says why, in the status bar, as text.
+describe('a refused click says why in the status bar', () => {
+    it('the action\'s refusal stands there, written as text; a click that was done leaves the bar as it was', () => {
+        const ui = makeUi(withRegion({ [CA.BUILT_IN_IDS.route]: false, 'cards.act': true }));
+        ui.tellStatus = (t) => ui.statuses.push(['text', t]);
+        let ok = false;
+        CA.registerClickAction({ id: 'cards.act', owner: 'cards', target: 'region', kind: 'toggle', run: () => ({ ok }),
+            refusalText: (r) => (r.ok ? null : '<b>Bread</b>: needs Bread 1 (has 0)') });
+        const im = new GraphInteractionManager(ui);
+        im.handleRegionNodeClick(regionNode('Field'));
+        expect(ui.statuses).toEqual([['text', '<b>Bread</b>: needs Bread 1 (has 0)']]);
+        ok = true;
+        im.handleRegionNodeClick(regionNode('Field'));
+        expect(ui.statuses).toHaveLength(1);
+    });
+});

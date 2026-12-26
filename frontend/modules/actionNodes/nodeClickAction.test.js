@@ -190,6 +190,24 @@ describe('⛓ the click action: shown only while an ActionNodes world is loaded'
         expect(acts()).toHaveLength(1);
     });
 
+    // ⚖ the maintainer 2026-12-26 (65a1d37d): the panel clicked in says why a card's action was not done.
+    it('a refused click carries its reason for the clicked panel; the start\'s card its own sentence; a done one none', () => {
+        syncClickAction(deps);
+        markRoute();
+        const said = (regionName) => runClickActions('regionGraph', 'region', { regionName }, NEW_PLAYER, { dispatcher }).results.map((x) => x.refusal ?? null);
+        const refused = performNode({ ...deps, dispatcher: fakeDispatcher(fakeGameState({ loopMode: true })) }, NEEDY.node_id);
+        expect(said(NEEDY.node_id)).toEqual([refused.text]);
+        expect(refused.text).toContain(NEEDY.name);
+        expect(said(BLOCK.start)).toEqual(['Loops start here: this card has no action.']);
+        expect(said(REPEATABLE.node_id)).toEqual([null]);
+    });
+
+    it('no sentence where a dialog already answered, or for a name that is no node', () => {
+        const { refusalText } = actClickActionDescriptor(deps);
+        expect([refusalText({ ok: false, code: 'blocked', text: 'x', dialog: true }), refusalText({ ok: false, code: 'unknown-node', text: 'x' }), refusalText(undefined)])
+            .toEqual([null, null, null]);
+    });
+
     it('a refused click leaves nothing in the queue, though "extend path" is on', () => {
         syncClickAction(deps);
         markRoute();
