@@ -293,4 +293,13 @@ describe('IGNEOUS — the Dark Suit (`Player.checkDrowning`: `eff == 17 && !hasD
         expect(suited.state.hazard.inLava).toBe(true);
         expect(suited.state.drown ?? { timer: 0, drowning: false }).toEqual({ timer: 0, drowning: false });
     });
+
+    // recorded in the game: he swims (and can dash) on the lava he wears the suit for, and nothing hurts him
+    it.each([['igneous-l76-suit-swim', 76], ['igneous-l99-suit', 100]])('%s: the model is the game at 0 px, in lava, unhurt', (name, end) => {
+        const { compared, worst, run } = compare(name);
+        expect(compared).toBe(gameRows(name).length);
+        expect(worst).toBe(0);
+        expect(run.igneousEvents.some((e) => e.event === 'lava')).toBe(true);
+        expect([run.playerDeaths, run.playerHits, run.level]).toEqual([[], [], end]);
+    });
 });
