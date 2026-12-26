@@ -159,16 +159,23 @@ describe('Explore, then out, as the Loops queue asks for it', () => {
 });
 
 describe('Reset lays the blocks where the level has them', () => {
-    it('Level 8 with Swim, shut in between two blocks: no way out, and after Reset the walk goes to Level 9', () => {
+    it('Level 8 with Swim, shut in between two blocks: no way out, with ↺ and ▶ neither; after Reset Player ▶ goes to Level 9', () => {
         enter('level_7', 'level_8', ['Progressive Swim']);
         const shutIn = { ...panel._visualizer.getRoomState(), player_pos: { x: 5, y: 3 }, blocks: ['4,2', '4,3'] };
         panel.state = { ...panel.state, ...structuredClone(shutIn) };
         panel._visualizer.adoptRoomState(panel.world, 'level_8', shutIn);
         const cell = [...panel.world.exits.values()].map((e) => ({ x: e.x, y: e.y, to: e.targetRegion }));
         for (const c of cell) { panel._visualizer.walkToTile(c); bar('instant'); expect([c.to, moves]).toEqual([c.to, []]); }
+        expect(panel._visualizer.isStuck()).toBe(true);
+        panel._goalsFrom = 'bot'; // as `_handleWalkToCommand` says it
         bar('reset');
+        expect([panel._visualizer.getRoomState().blocks, panel._visualizer.isStuck()]).toEqual([shutIn.blocks, false]);
+        bar('instant');
+        expect([moves, panel._visualizer.isCompleted()]).toEqual([[], true]);
+        panel.rootElement = { focus() {} };
+        panel._onResetPlayerClick();
         expect(panel._visualizer.getRoomState().blocks).toEqual([...panel.world.blocks.keys()].sort());
-        panel._visualizer.walkToTile(cell.find((c) => c.to === 'level_9'));
+        beenBack('level_9');
         for (let i = 0; i < 60 && !moves.length; i++) bar('step');
         expect(moves).toEqual(['level_8>level_9']);
     });

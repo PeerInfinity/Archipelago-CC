@@ -146,13 +146,15 @@ async function playAfterExplore(tc) {
         p().expandedSections.add('play');
         tc.eventBus.subscribe('gameState:regionChanged', onMove);
 
-        /** Into `room` as if for the first time: nothing seen there, and a walker that has done nothing. */
+        /** Into `room` as if for the first time: nothing seen there, and a ▶ that has played nothing. ↺ moves nobody. */
         const enter = async (room) => {
             p().seenTilesByRegion.delete(room);
             moveToRegion(room, gs.getCurrentRegion());
             const there = await tc.pollForCondition(() => p().currentRegionId === room && gs.getCurrentRegion() === room, `the player is in ${room}`, 15000, 50);
             tc.reportCondition(`the player is in ${room}`, !!there);
+            const arrived = at();
             await click('↺', () => bar('reset'));
+            tc.assertEqual(`↺ in ${room}: the player stays, and the step log is empty`, `${arrived} 0`, `${at()} ${p()._visualizer.getState().log.length}`);
         };
         const stepWalked = async (who, from) => tc.reportCondition(`${who}: a step is walked`,
             !!await tc.pollForCondition(() => at() !== from && p()._visualizer.isWalking(), `${who}: a step is walked`, 8000, 5));
