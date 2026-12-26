@@ -787,10 +787,12 @@ describe('createTapeStepper — the resume run', () => {
             { t: w1Ticks, from_level: 19, to_level: 20 },
             { t: w1Ticks + w2Ticks, from_level: 20, to_level: 13 },
         ]);
-        // 20:1 = lock@32,80, opened by buttonroom@192,16; recorded since `lockFlagsEarned` ships ON (⚖ the maintainer 2026-12-26);
-        // r9-solve-21 stages L20 flag 1 as cleared
-        expect(live.earnedClears.map((c) => `${c.level}:${c.tag}`).sort())
-            .toEqual(['19:0', '19:1', '20:0', '20:1', '20:2', '20:4']);
+        // The list is the hand-off's: what the next campaign tape, r9-solve-21, stages as cleared for these two rooms. It holds
+        // 20:1 = lock@32,80, opened by buttonroom@192,16; recorded since `lockFlagsEarned` ships ON (⚖ the maintainer 2026-12-26).
+        const flags = (rows) => rows.map((c) => `${c.level}:${c.tag}`).sort();
+        const handedOn = flags(loadTape('r9-solve-21').persistence.filter((c) => c.level === 19 || c.level === 20));
+        expect(handedOn).toContain('20:1');
+        expect(flags(live.earnedClears)).toEqual(handedOn);
         expect(live.ticksCompleted).toBe(w1Ticks + w2Ticks);
     });
 
