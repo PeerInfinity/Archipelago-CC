@@ -202,8 +202,7 @@ export class MazeRoomVisualizer {
      * (inventory, checkedLocations, log, running clock) so a
      * cross-region playthrough triggered by an exit-cross can
      * continue seamlessly. Pass `freshStart: true` (or call
-     * `freshStart()`) when starting from scratch — e.g., the panel's
-     * Generate button.
+     * `freshStart()`) when starting from scratch.
      *
      * `spawnAt` overrides the default entrance-tile spawn. The panel
      * uses this on cross-region transitions: arrivedFrom resolves to
@@ -311,9 +310,9 @@ export class MazeRoomVisualizer {
 
     /**
      * Full reset entry point — clears everything including inventory.
-     * Used by the Playback Bot's controller and by panel-Generate
-     * (where we want a clean session); the playback bar's ↺ Reset calls
-     * `reset` and then `restartAt` (the panel's `_onPlaybackResetClick`).
+     * Used by the Playback Bot's ↺ Reset while the player is not in the room
+     * shown (the panel's `_botReset`); in it, and by the playback bar's ↺ Reset,
+     * `reset` is called and then `restartAt` (the panel's `_startOver`).
      */
     freshStart() {
         this.reset({ silent: false });

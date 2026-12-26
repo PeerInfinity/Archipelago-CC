@@ -3038,6 +3038,19 @@ export class MazeRoomUI {
         this._resetPlayer({ walkerStartsOver: true, exploreGoesOn });
     }
 
+    /**
+     * The Playback Bot asks every world's maze panel to reset, wherever the player is. If they are not in the room shown here (on the
+     * Menu, or in a room of another kind), only the walker starts over: nobody is moved, and the visit's recording stays.
+     */
+    _botReset() {
+        let region = null;
+        try { region = getGameStateSingleton().getCurrentRegion(); } catch { /* no gameState: nobody is here */ }
+        if (region !== null && region === this.currentRegionId) { this._startOver(); return; }
+        this._botLeg = null;
+        this._agreedRoom = null;
+        this._visualizer?.freshStart();
+    }
+
     _resetPlayer({ walkerStartsOver = false, exploreGoesOn = true, spot = this._resetSpot(), why } = {}) {
         const from = this.currentRegionId;
         const region = spot?.region ?? from;
@@ -3364,7 +3377,7 @@ export class MazeRoomUI {
                 stop:    () => this._stopWalk(),
                 step:    () => this._botWalk('step'),
                 instant: () => this._botWalk('instant'),
-                reset:   () => this._startOver(),
+                reset:   () => this._botReset(),
                 setRate: (rateHz) => this._visualizer?.setRate(rateHz),
                 walkTo:  (target) => this._handleWalkToCommand(target),
                 // optional slot: is a walk under way in `region`? undefined for a region this panel does not show

@@ -14,10 +14,10 @@ import { PlaybackBotUI } from './playbackBotUI.js';
 
 const EXITS = {
     Menu: [['Other start', 'Elsewhere'], ['GameStart', 'Start']],
-    Start: [['down', 'Pit'], ['east', 'Hall']], Pit: [], Hall: [], Elsewhere: [],
+    Start: [['down', 'Pit'], ['east', 'Hall']], Pit: [], Hall: [], Elsewhere: [], Lost: [],
 };
 const ROOMS = ['Start', 'Pit', 'Hall', 'Elsewhere'];
-const PLACES = { 'Pit chest': 'Pit', 'Hall chest': 'Hall' };
+const PLACES = { 'Pit chest': 'Pit', 'Hall chest': 'Hall', 'Lost chest': 'Lost' };
 const regions = new Map(Object.entries(EXITS).map(([name, exits]) => [name, {
     exits: exits.map(([exit, to]) => ({ name: exit, connected_region: to })),
     locations: Object.entries(PLACES).filter(([, r]) => r === name).map(([l]) => ({ name: l })),
@@ -32,8 +32,8 @@ const findPathWithExits = (from, to) => {
     return null;
 };
 
-/** `hop`: the exit the world's own Restart takes on from the menu, or null: the player stays there. */
-function makeApp({ hop = null, refused = false, start = 'Pit', plain = [], sphere = ['Hall chest'] } = {}) {
+/** `shut`: from the Restart on, no way leads anywhere. `hop`: the exit the world's own Restart takes on from the menu, or null: the player stays there. */
+function makeApp({ hop = null, refused = false, start = 'Pit', plain = [], sphere = ['Hall chest'], shut = false } = {}) {
     const app = { here: start, moves: [], checked: [], walks: [] };
     const move = (by, to, exitName = null) => {
         const sourceRegion = app.here;
@@ -53,7 +53,7 @@ function makeApp({ hop = null, refused = false, start = 'Pit', plain = [], spher
             preset_sidecars: { 1: Object.fromEntries(ROOMS.filter((r) => !plain.includes(r)).map((r) => [r, { substrate: 'maze' }])) },
         }),
         getActiveController: () => (app.here === 'Menu' || plain.includes(app.here) ? null : controller),
-        pathFinder: { findPathWithExits },
+        pathFinder: { findPathWithExits: (from, to) => (shut && app.moves.length ? null : findPathWithExits(from, to)) },
         stateManagerProxy: { pingWorker: () => Promise.resolve(), getLatestStateSnapshot: () => ({ checkedLocations: app.checked.slice() }) },
         getCurrentRegion: () => app.here,
         isLoopModeActive: () => false,
@@ -95,6 +95,12 @@ describe('the bot after its own Restart', () => {
         await app.bot.play();
         await run(20000);
         expect([app.moves, app.walks, app.bot.getStatus()]).toEqual([[], [], 'blocked: the move to Menu did not land (still in Pit)']);
+    });
+    it.each([['found so on the menu, after a Restart', 'Pit', ['restart: Pit > Menu']], ['from the menu itself', 'Menu', []]])('no way on, %s: it says so and does not restart again', async (_name, start, moves) => {
+        const app = makeApp({ start, shut: true, ...(start === 'Menu' ? { sphere: ['Lost chest'] } : {}) });
+        await app.bot.play();
+        await run(60000);
+        expect([app.moves, app.walks, app.bot.getStatus()]).toEqual([moves, [], expect.stringMatching(/no path|no route|blocked|not found/)]);
     });
     it('a target that was asked for by a click goes on from the menu too', async () => {
         const app = makeApp();
