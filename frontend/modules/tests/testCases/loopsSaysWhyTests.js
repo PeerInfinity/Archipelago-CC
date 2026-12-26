@@ -9,14 +9,17 @@
  *   loops-opens-block-panel — the Maze Room panel closed by the player: a block played by hand waits, and the line says to open
  *     it in Quick Launch; the panel stays closed. A player who never closed it: Loops opens it when a Bot block's turn comes,
  *     and the Bot walks on.
+ *   loops-mana-out-says-why — the last mana goes in the middle of the first room, on real steps: a room played by hand, then a Bot
+ *     block. The line says that a new loop started; Start takes it away and the queue runs.
  *   loops-load-game-nothing-saved — Load Game with nothing saved: the 5-second line says so.
  *
  * `inLoopWorld` loads the world and puts everything back; each row puts back what it changed itself.
  */
 import { registerTest } from '../testRegistry.js';
-import { inLoopWorld } from './mazeRecordLeftByPanelTests.js';
+import { inLoopWorld, WAY } from './mazeRecordLeftByPanelTests.js';
 import { loopWorld, PRESET_PATH, ROOM, WANTED, QUEUE_END } from './mazeLeaveEndsWalkTests.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
+import { stepPrice } from '../../mazeRoom/mazeStepCharge.js';
 
 const CATEGORY = 'Loops says why';
 const MAZE_PANEL = 'mazeRoomPanel';
@@ -114,6 +117,35 @@ async function opensBlockPanel(tc) {
     });
 }
 
+async function manaOutSaysWhy(tc) {
+    return inLoopWorld(tc, 'loops-mana-out-says-why', async ({ gs, p, loops, press, start }) => {
+        const L = loops();
+        const words = 'The mana ran out, so a new loop started. Press Start to go on.';
+        /** One step's price and a half is left, `spend` takes it on the second step: the new loop has begun, the player is at the start, the queue stands. */
+        const runsOut = async (what, spend) => {
+            const loopsBegun = gs.loopResetCount;
+            gs.currentMana = 1.5 * stepPrice({ world: p().world, region: ROOM });
+            spend();
+            const told = await tc.pollForCondition(() => gs.loopResetCount > loopsBegun && banner() === words, `${what}: the line`, 10000, 25);
+            tc.reportCondition(`${what}: the line comes`, !!told);
+            tc.assertEqual(`${what}: the line, the button, the room, the mana, the queue`, `${words} | Start | ${ROOM} | ${gs.maxMana} | idle`,
+                `${banner()} | ${startButton()?.textContent} | ${gs.getCurrentRegion()} | ${gs.currentMana} | ${L.getProcessingState()}`);
+            startButton()?.click();
+            const gone = await tc.pollForCondition(() => banner() !== words, `${what}: Start takes the line away`, 5000, 25);
+            tc.reportCondition(`${what}: Start takes the line away`, !!gone);
+        };
+        if (!await start('by hand', ['manual', 'manual'], ROOM)) return;
+        await runsOut('by hand', () => press(WAY[ROOM].slice(0, 3)));
+
+        L.clearQueue();
+        gs.updatePath(WANTED.to, WANTED.name, ROOM);
+        L.setBlockMode(ROOM, 1, 'bot');
+        await runsOut('a Bot block', () => startButton()?.click());
+        const walked = await tc.pollForCondition(() => gs.getCurrentRegion() === WANTED.to, `with its mana back the Bot walks on to ${WANTED.to}`, 20000, 25);
+        tc.reportCondition(`with its mana back the Bot walks on to ${WANTED.to}`, !!walked);
+    });
+}
+
 /** The key Load Game reads (`loopState.loadFromStorage`); nothing exports it. */
 const SAVED_GAME_KEY = 'archipelago_loop_state';
 
@@ -137,6 +169,8 @@ for (const [id, name, description, testFunction] of [
         'A generated maze world in Loop mode, two Bot blocks, the second room\'s exit locked. The status line names the entry while the Bot walks; at the lock the line says the queue stopped; Start tries the walk again in that room, with no new loop and no mana filled up.', botStopSaysWhy],
     ['loops-opens-block-panel', 'Loops: the game panel of a block is opened, unless the player closed it',
         'A generated maze world in Loop mode. The Maze Room panel closed by the player: a hand-played block waits and the line says to open it in Quick Launch. Never closed: Loops opens it when a Bot block\'s turn comes, and the Bot walks on.', opensBlockPanel],
+    ['loops-mana-out-says-why', 'Loops: the mana ran out, and the line says so',
+        'A generated maze world in Loop mode, Auto-restart off. The mana runs out on real steps, in a room played by hand and in a Bot block: a new loop starts, the queue stands at the start, the line says why, and Start takes it away.', manaOutSaysWhy],
     ['loops-load-game-nothing-saved', 'Loops: Load Game with nothing saved says so',
         'Load Game in the Loops panel with no saved game: the 5-second line says "No saved game found."', loadGameNothingSaved],
 ]) registerTest({ id, name, description, category: CATEGORY, enabled: false, testFunction });

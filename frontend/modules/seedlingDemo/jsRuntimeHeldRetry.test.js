@@ -119,11 +119,14 @@ describe('⛓ (a) THE HELD RETRY — a cut refusal is asked once more, held, at 
         const service = scripted([cutRefusal, cutRefusal]);
         const rt = house(service);
         rt.playback.walkTo(DOOR);
+        const causes = [];
+        rt.playback.onWalk((e) => { if (e.state === WALK_STATES.FAILED) causes.push(e.cause ?? null); });
         rt.playback.play();
         ticks(rt, 10);
         expect(service.asked).toHaveLength(2);
         expect(rt.playback.state).toBe(WALK_STATES.FAILED);
         expect(rt.playback.reason).toBe(expiryFailure({ goal: { ...DOOR }, budgets: [640, 2560], refusal: cutRefusal() }));
+        expect(causes).toEqual(['noWay']); // for the Loops panel's line
         expect(rt.playback.reason).toMatch(/^the solver ran out of 640, then 2560 work units on its held retry on exit in level 86: /);
         expect(rt.playback.solverStats).toMatchObject({ retries: 1, expiries: 2, fallbacks: [] });
     }));

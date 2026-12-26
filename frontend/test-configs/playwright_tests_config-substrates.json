@@ -1068,6 +1068,12 @@
             "_comment": "bot-loop-events: the same in the NES view."
         },
         {
+            "id": "bot-button-lock-maze",
+            "enabled": true,
+            "category": "Playback Bot in Loop mode",
+            "_comment": "maze-button-locks: the committed Seedling playthrough maze: the bot walks from the start through Level 20's lock, which a button opens (Loop mode off, Instant); a click sends it through and back; in Loop mode a Bot block of the queue walks through. Loads its own rules, sets its own settings. JS view."
+        },
+        {
             "id": "bot-breaks-obstacle-maze",
             "enabled": true,
             "category": "Playback Bot",
@@ -1083,7 +1089,25 @@
             "id": "bot-from-the-start-maze",
             "enabled": true,
             "category": "Seedling JS solver",
-            "_comment": "bot-loop-events: Loop mode off, from the start of the world with nothing given; the bot strikes a rock from the exit cell it arrived on (level_3)."
+            "_comment": "bot-loop-events: Loop mode off, from the start of the world with nothing given; the bot strikes a rock from the exit cell it arrived on (level_3), and goes on to the next location after its first Restart."
+        },
+        {
+            "id": "bot-restarts-maze",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-maze-restart: the Seedling maze, Loop mode off. The Menu panel's Restart by hand and the bot's own, 'Skip the menu' on and off. JS view."
+        },
+        {
+            "id": "bot-restarts-maze-nes",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-maze-restart: the same in the NES view."
+        },
+        {
+            "id": "bot-restarts-seedling",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "bot-maze-restart: Restart by hand and by the bot in the Seedling game (its JS runtime), 'Skip the menu' on and off."
         },
         {
             "id": "maze-bot-moved-by-panel",
@@ -1354,6 +1378,12 @@
             "enabled": true,
             "category": "Loops says why",
             "_comment": "loops-says-why1: a Bot walk stopped at a lock says why in the Loops line; Start goes on in that room, no new loop, no mana filled up; the status line names the Bot's entry. Real clicks. Rides `incremental`."
+        },
+        {
+            "id": "loops-mana-out-says-why",
+            "enabled": true,
+            "category": "Loops says why",
+            "_comment": "game-reasons1: the last mana goes on real steps, in a room played by hand and in a Bot block, Auto-restart off: a new loop, the queue stands at the start, the Loops line says that the mana ran out, and Start takes it away. Rides `incremental`."
         },
         {
             "id": "loops-opens-block-panel",
@@ -1720,6 +1750,12 @@
             "enabled": true,
             "category": "Seedling wasm runtime",
             "_comment": "Seedling loop mode, the WASM runtime (WebGPU): the JS row's stairs, descent and logical-link credit under Bot blocks."
+        },
+        {
+            "id": "seedling-wasm-runtime-loop-bot-finds-no-way",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "game-reasons1: seedling_playthrough on the wasm game (WebGPU), no weapon held, a Bot block sent to the breakable rock of the start room: the solver declines, and the Loops line says in plain words that the Bot found no way and that Manual is there. Real click on Start."
         },
         {
             "id": "seedling-js-runtime-same-wiring-switch-loads-new-rooms",

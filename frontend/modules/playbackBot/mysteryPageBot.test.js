@@ -215,7 +215,7 @@ describe('the finishing read', () => {
         expect(w.bot.isActive()).toBe(false);
     });
 
-    it('Reset ends it and forgets it', async () => {
+    it('a new world (`reset()`) ends it and forgets it', async () => {
         const w = makeWorld({ solveMs: 20 });
         await w.bot.play();
         await w.until(/^finishing/);

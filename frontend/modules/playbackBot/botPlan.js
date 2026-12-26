@@ -105,7 +105,7 @@ export function shrinkPlan(plan, { sourceRegion = null, targetRegion = null, exi
     return { ...plan, currentRegion: targetRegion ?? plan.currentRegion, path: plan.path.slice(1) };
 }
 
-/** The event payload for "no plan" (stop, reset, a new world, a source change). */
+/** The event payload for "no plan" (stop, a new world, a source change). */
 export function emptyPlanPayload(source = null, currentRegion = null) {
     return { source, currentRegion, reason: '', goal: null, path: [] };
 }

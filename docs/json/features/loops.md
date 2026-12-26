@@ -142,7 +142,7 @@ default) that first hop is taken automatically at load, exactly as
 | **Restart** | Start a new loop (refill mana, back to the start region) and run the queue from the beginning |
 | **Speed slider** | Adjust game speed (0.5x to 1000x, default 100x; the number box beside it takes 0.1x to 1000x) |
 | **Instant mode** | Global: timer actions complete in one frame (disables speed slider). Same outcome as normal speed, only faster: an action the pool cannot pay for drains what is left into region XP, does not complete, and the loop resets. Distinct from the per-block **Instant** checkbox described under [Block Modes](#playing-a-substrate-region-block-modes) |
-| **Auto-restart** | Keep the queue running: at its end a new loop starts and it runs again, and a loop reset does not stop it. Applies to resets **loops itself causes** — running the pool dry. A reset the underlying game causes (Journey to Ascension, Idle Loops) always continues, because the game has already restarted and stopping would only strand the queue behind it |
+| **Auto-restart** | Keep the queue running: at its end a new loop starts and it runs again, and a loop reset does not stop it. Applies to resets **loops itself causes** — running the pool dry; a Bot block in a maze, which pays its own steps, stops the queue then all the same. A reset the underlying game causes (Journey to Ascension, Idle Loops) always continues, because the game has already restarted and stopping would only strand the queue behind it |
 | **Auto-resume** | Automatically resume processing when new actions are added after queue completion |
 | **Auto-remove** | Remove completed location checks and fully-explored explore actions from the queue |
 | **Clear queue** | Remove all queued actions and start a new loop (refill mana, back to the start region) |
@@ -216,10 +216,13 @@ game then comes in front of Loops as for a panel that was already open (not with
 you closed yourself stays closed: the line under the mana bar then says that the queue waits for it ("The queue waits for
 the … panel, which is closed. Open it in Quick Launch, then press Restart (under Controls).", or, for a room you play by
 hand, "Open the … panel in Quick Launch to play it."). A game that plays on without its tab (a maze) is not waited for. On the
-phone a closed tab keeps its panel, so nothing is said there either: the maze, Bounce and Noiz2sa play on, but Journey to
-Ascension stops, and the Bot waits without a line. Open its tab again and press **Restart** (under Controls). A Bot entry that ends without its goal says so in the same line
+phone a closed tab keeps its panel, so nothing is said there either: the games tried there (the maze, Bounce, Noiz2sa and
+Journey to Ascension) play on with their tab closed. A Bot entry that ends without its goal says so in the same line
 ("The queue stopped: the Bot could not finish … Perhaps something there is still closed. Press Start to try again.");
-the games' own reasons are written for developers, so the line does not give them. While the Bot plays, the status line
+the games' own reasons are written for developers, so the line does not give them. In a Seedling room the middle sentence
+is another when the game is not running yet, or when the Bot found no way ("It found no way. You may need an item first. …").
+When the mana runs out and the queue stops, the line says that instead: "The mana ran out, so a new loop started. Press
+Start to go on." (or Resume, as the button is called then). While the Bot plays, the status line
 names the entry without a mana cost or bar: the game spends its own.
 
 **Record is the default**, which gives loop mode its intended rhythm: the first time you reach a region you play it by hand, and every loop after that replays it while you push on to the next one.

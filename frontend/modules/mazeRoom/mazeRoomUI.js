@@ -554,7 +554,7 @@ export class MazeRoomUI {
         this._botWalkTarget = null;
         // Who gave the walker its last goal: 'explore' (the button), 'bot', 'queue', or null once ▶ took over (`_playByHand`).
         this._goalsFrom = null;
-        // The Playback Bot's last leg `{target, world, region, over}`, until its reset or ↺: ▶ and Explore may take the walker
+        // The Playback Bot's last leg `{target, world, region, over}`, until its `reset()` or this panel's ↺: ▶ and Explore may take the walker
         // meanwhile, and the Bot, which asks for a goal only once, goes on with it unless it is `over` (`_botWalk`).
         this._botLeg = null;
 
@@ -1775,7 +1775,7 @@ export class MazeRoomUI {
      * becomes seen on arrival via _onVisualizerChange's per-step fog
      * expansion — that primes the next chain leg.
      */
-    /** ⛓ ITEM ACTIONS, PULLS: plan over engine states (strikes and reels included) on this world? */
+    /** ⛓ ITEM ACTIONS, PULLS, BLOCKS, BUTTONS: plan over engine states on this world (`plansByStates`)? */
     _plansByStates() {
         return plansByStates(this.world) && !!this.state;
     }
@@ -1926,12 +1926,13 @@ export class MazeRoomUI {
     /**
      * `reason` (with `completed` false): why the walk could not go on. Trying again can't help then. `ended` (without a
      * reason): the walk did not fail, it was ended (its room loaded again, by the player's "Edit in Maze Lab" or a new
-     * world), so the Loops line does not say that the Bot could not finish it.
+     * world), so the Loops line does not say that the Bot could not finish it. `manaOut`: it took the last mana, and the new
+     * loop begins right after this answer; the Loops line then says that instead.
      */
-    _publishLoopsCompleted(completed, reason = null, { ended = false } = {}) {
+    _publishLoopsCompleted(completed, reason = null, { ended = false, manaOut = false } = {}) {
         const bus = eventBus;
         if (!bus?.publish) return;
-        const why = reason ? { reason, retry: false } : (ended ? { ended: true } : {});
+        const why = reason ? { reason, retry: false } : { ...(ended ? { ended: true } : {}), ...(manaOut ? { manaOut: true } : {}) };
         bus.publish('loops:substrateActionCompleted', { completed, ...why }, 'mazeRoom');
     }
 
@@ -2087,7 +2088,7 @@ export class MazeRoomUI {
         // aren't "discovered routes" per the design).
         if (this._loopsDrivenAction) {
             this._clearLoopsDrivenTracking();
-            this._publishLoopsCompleted(false);
+            this._publishLoopsCompleted(false, null, { manaOut: true });
         }
 
         // Stop the visualizer so any in-flight tile-by-tile walk doesn't
@@ -3147,6 +3148,16 @@ export class MazeRoomUI {
         }
         if (this._loopsDrivenAction) this._dropQueueWalk();
         else if (this._visualizer?.startedBy() !== 'bot') this._endWalkUnderWay();
+    }
+
+    /**
+     * The Menu panel's Restart takes the player to the start (`mazeMenuRestart.js`): the walk here is over, the Playback Bot's
+     * too, and nothing that it still asked (`_reportBotWalk`) is told as an answer to the next one.
+     */
+    endWalkForRestart() {
+        this._botWalkTarget = null;
+        this._botLeg = null;
+        this._endWalkUnderWay();
     }
 
     /** The queue's walk ends and nobody is answered. One that is going through its own exit is not dropped: it answers. */

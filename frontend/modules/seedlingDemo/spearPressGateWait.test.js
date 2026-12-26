@@ -137,7 +137,10 @@ describe('SPEAR_PRESS_GATE_WAIT — the one reader', () => {
 describe('the witness: a spear thrust pressed inside a WandShot window (r8-solve-11 staging, L63)', () => {
     const levelSource = atlasLevelSource();
     // ⛓ `wandShotChaserHit` OFF: these rows' recorded end is its refusal. It ships ON (the wand-shot group); the last row runs it.
-    const WAND_KEYS = { wandShotTrapBodies: true, wandShotEnemyBodies: true, wandShotChaserHit: false };
+    // ⛓ `blockStopsOnOtherEnemies` pinned OFF (⚖ the maintainer 2026-12-26): this staging keeps a live dark trap in the block's
+    // way; the game stops the block there (fixtures/blockenemies-witness/trap-stops.json), and the rules never use this push
+    // (lightpole@64,88 must be lit).
+    const WAND_KEYS = { wandShotTrapBodies: true, wandShotEnemyBodies: true, wandShotChaserHit: false, blockStopsOnOtherEnemies: false };
     const fixture = () => {
         const tape = parseTape(JSON.parse(readFileSync(join(HERE, 'fixtures', 'tapes', 'r8-solve-11.json'), 'utf8')));
         const staging = solveStaging(stagingFromTape(tape));

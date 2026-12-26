@@ -3113,7 +3113,7 @@ async function seedlingLoopBotCleanup() {
  * with the game running and gameState at `startRegion`. Returns `{panel, win, rt?}` (rt = the JS page's core), or null.
  * ⛔ The wasm game needs a WebGPU adapter: the `seedling-js` batch launches Chromium with one (`testBatches.js`).
  */
-async function atlasPresetOn(tc, runtime, presetPath, startRegion, { editRules = null } = {}) {
+async function atlasPresetOn(tc, runtime, presetPath, startRegion, { editRules = null, rulesLoadMs = 8000 } = {}) {
     if (runtime === 'js') {
         const staleAdapter = getActivePanelInstance()?.adapter ?? null;
         await settingsManager.updateSetting(RUNTIME_KEY, 'js', { persist: false });
@@ -3138,7 +3138,7 @@ async function atlasPresetOn(tc, runtime, presetPath, startRegion, { editRules =
     // ⛓ seedling-p4h-capability-plumbing — a row may rewrite the rules before the load (the p4h row names another build);
     // absent = the preset as committed (every other caller).
     if (editRules) editRules(rulesJson);
-    const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);
+    const loaded = tc.waitForEvent('stateManager:rulesLoaded', rulesLoadMs);
     tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: presetPath });
     await loaded;
     await tc.stateManager.pingWorker('after-rules-load', 5000);
@@ -3697,6 +3697,57 @@ registerTest({
         + 'runtime, and loops publishes loopState:botWalkFailed carrying that lastRefusal; the park is dropped.',
     testFunction: restoresSavedQueues(seedlingFlashRuntimeLoopBotBlockNamesItsStop),
     category: 'Seedling wasm runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/** The rock beside the start of the playthrough world: no weapon is held, so the solver finds no way to it. */
+const ROCK = Object.freeze({ region: 'level_0__r7c6', check: 'L0 flag 4: breakablerock@80,112 cleared' });
+
+/** The Loops panel says what the solver's refusal means to the player (⚖ the maintainer 2026-12-26, be6a84b2), never its reason. */
+const seedlingWasmLoopBotFindsNoWay = (tc) => withRuntimeRestored(tc, async () => {
+    const up = await atlasPresetOn(tc, 'wasm', PLAYTHROUGH_PATH, ROCK.region, { rulesLoadMs: 60000 });
+    if (!up) return;
+    const gs = getGameStateSingleton();
+    tc.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' });
+    // The world names no costs: the panel shows no queue until the player takes the defaults, which turns Loop mode on. Asked
+    // for by `loops:setLoopMode` first, Loops would wait for a sphere log this world lacks, and price the NEXT row's world.
+    const start = await tc.pollForValue(() => {
+        document.querySelector('#loop-ui-accept-defaults')?.click();
+        const el = document.querySelector('#loop-ui-toggle-pause');
+        return el && el.offsetParent !== null && !el.disabled && !document.querySelector('#loop-ui-accept-defaults') ? el : null;
+    }, 'the Loops panel is there, and Start can be pressed', 10000, 100);
+    tc.reportCondition('the Loops panel is there, and Start can be pressed', !!start);
+    if (!start) return;
+    loopStateSingleton.clearQueue();
+    gs.addLocationCheck(ROCK.check, ROCK.region);
+    const block = loopBlockFor(ROCK.region);
+    tc.assertEqual('the start room has a queue block', true, !!block);
+    if (!block) return;
+    loopStateSingleton.setBlockMode(ROCK.region, block.instance, 'bot');
+    let failed = null;
+    const off = tc.eventBus.subscribe('loopState:botWalkFailed', (e) => { failed = e; }, 'tests');
+    try {
+        start.click();
+        const banner = () => document.querySelector('#loop-state-banner');
+        const ended = await tc.pollForCondition(() => failed !== null && banner()?.style.display !== 'none', 'the Bot gives up, and Loops says so', 60000, 100);
+        tc.reportCondition('the Bot gives up, and Loops says so', !!ended);
+        tc.log(`the solver's reason: ${failed?.reason ?? '(none)'}`);
+        tc.assertEqual('the line', `The queue stopped: the Bot could not finish "Check ${ROCK.check}" in ${ROCK.region}. It found no way. You may need an item first. You can also try it yourself: choose Manual in its block. Press Resume to try again.`,
+            banner()?.textContent);
+        tc.assertEqual('the block offers Manual', true, [...document.querySelectorAll('input[type=radio][value=manual]')].some((el) => el.offsetParent !== null));
+    } finally { off?.(); }
+    await tc.stateManager.pingWorker('after-stop', 5000);
+    tc.assertEqual('the rock still stands', false, snapshotFacts(tc).checked.has(ROCK.check));
+    assertNoDeathNoHalt(tc, 'wasm', up.rt);
+});
+
+registerTest({
+    id: 'seedling-wasm-runtime-loop-bot-finds-no-way',
+    name: 'Seedling (wasm runtime): a Loops Bot block whose solver finds no way says so in plain words',
+    description: 'seedling_playthrough on the wasm game, no weapon held: a Bot block is sent to the breakable rock of the start room. '
+        + 'The solver declines, and the Loops panel says that the Bot found no way and that Manual is there, without the solver\'s reason.',
+    testFunction: restoresSavedQueues(seedlingWasmLoopBotFindsNoWay),
+    category: seedlingRuntimeCategory('seedling-wasm-runtime-loop-bot-finds-no-way'),
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 

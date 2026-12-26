@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { FakeElement } from '../procgenCore/fakeEditorDom.testkit.js';
-import { PlaybackBotUI } from './playbackBotUI.js';
+import { PlaybackBotUI, QUEUE_ACTIVE } from './playbackBotUI.js';
 
 class El extends FakeElement {
     classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
@@ -175,7 +175,7 @@ describe('what it refuses, and says', () => {
 
 describe('when the bot may not be sent (⚖ the maintainer 2026-12-20)', () => {
     const LOOP = 'a click does not send the bot in Loop mode';
-    const RUN = 'sphere queue is active — stop or reset first';
+    const RUN = QUEUE_ACTIVE;
     const LOG = [{ sphereIndex: 0, fractionalIndex: 0, locations: ['Loc Here', 'Loc Two'], accessibleLocations: [], accessibleRegions: [] }];
 
     it.each([
@@ -241,10 +241,26 @@ describe('when the bot may not be sent (⚖ the maintainer 2026-12-20)', () => {
 
 });
 
+it('the refusal in a run says to press Stop, and Stop is enough: a run, the reachable checker, the Loops runner', async () => {
+    expect(QUEUE_ACTIVE).toBe('sphere queue is active — press Stop first');
+    const { w, bot, run } = world();
+    let looping = true, checking = true;
+    bot._isActive = true;
+    bot._loopRunner = { isActive: () => looping, stop: () => { looping = false; } };
+    vi.spyOn(bot._checker, 'isRunning').mockImplementation(() => checking);
+    vi.spyOn(bot._checker, 'stop').mockImplementation(() => { checking = false; });
+    expect(bot.sendByClick(loc('Loc Here', 'Start'))).toEqual({ ok: false, reason: QUEUE_ACTIVE });
+    bot.stop();
+    expect([bot._isActive, looping, checking]).toEqual([false, false, false]);
+    expect(bot.sendByClick(loc('Loc Here', 'Start')).ok).toBe(true);
+    await run();
+    expect(w.sent).toEqual([['user:locationCheck', 'Loc Here']]);
+});
+
 describe('what ends the permission', () => {
     const ends = {
         Stop: ({ bot }) => bot.stop(),
-        Reset: ({ bot }) => bot.reset(),
+        'A new world': ({ bot }) => bot.reset(),
         'Loop mode going on': ({ w, bot }) => { w.loopMode = true; bot.onLoopModeChanged(true); },
     };
     for (const [what, end] of Object.entries(ends)) {

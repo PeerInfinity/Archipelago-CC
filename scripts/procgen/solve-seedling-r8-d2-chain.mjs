@@ -746,20 +746,14 @@ for (const [lvl, tag, by] of [[20, 2, 'shield'], [20, 0, 'shieldlocknorm'],
         clears.some((c) => c.level === lvl && c.tag === tag), JSON.stringify(clears));
 }
 /**
- * ⛔ AND `{20,1}` — THE LOCK'S OWN CLEAR — IS **NOT** EARNED, WHICH IS THE
- * MECHANISM AND NOT A GAP.
+ * ⛓ AND `{20,1}` — THE LOCK'S OWN CLEAR — IS EARNED IN THIS SEGMENT.
  *
- * `Lock.turnOff()`'s third line is `Game.setPersistence(tag, false)`, and
- * `levelRun` BANKS that write in `pendingEarnedClears` — the set the NEXT
- * BUILD of that level is handed — rather than applying it to this visit
- * (§15.3.2's law from the other side: a clear is a PERMISSION about the run).
- * The walk leaves L20 the moment the alcove opens, so the write never becomes
- * an `earnedClears` row in THIS segment. Asserted as an ABSENCE with its
- * reason, because "the lock cleared and nobody recorded it" and "the lock's
- * clear is banked for the next build" print the same thing otherwise.
+ * `Lock.turnOff()` ends with `Game.setPersistence(tag, false)`. ⚖ the maintainer 2026-12-26 (`lockFlagsEarned` ON):
+ * the run books that write when the lock opens, so the flag is on the ledger although the walk leaves L20 the moment
+ * the alcove opens. Before, the write only reached the next build of the level and this row was asserted ABSENT.
  */
-check('⛓ {20,1} is BANKED, not earned — `Lock.turnOff()`\'s write is the NEXT build\'s',
-    !clears.some((c) => c.level === 20 && c.tag === 1)
+check('⛓ {20,1} is EARNED by the lock itself — `Lock.turnOff()`\'s write',
+    clears.some((c) => c.level === 20 && c.tag === 1 && c.by === 'lock@32,80')
         && l20.run.openActivators.size === 0,
     `earnedClears ${JSON.stringify(clears)}; the run left L20 at the alcove`);
 

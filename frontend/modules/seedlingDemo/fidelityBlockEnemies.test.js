@@ -1,6 +1,7 @@
 /**
  * ⛓ SEEDLING FIDELITY BLOCKENEMIES — `CONTACT_FIDELITY.blockStopsOnOtherEnemies`: a pushed block stops at a wallflyer, a
- * dark trap, a turret and a placed grenade, as in the game. The key ships OFF.
+ * dark trap, a turret and a placed grenade, as in the game. The key ships ON; each row
+ * names its arm.
  *
  * GAME ROWS: `fixtures/blockenemies-witness/<shape>.json` (p4g, two fresh pages per shape,
  * `probe-seedling-podtrap.mjs --table=blockenemies --record`); the shapes are `fidelityBlockEnemies.js`.
@@ -48,9 +49,9 @@ const matched = played.filter((n) => n !== HELD).map((n) => [n]);
 const FALLS = 'grenade-falls';
 
 describe('BLOCKENEMIES — the key and the recordings', () => {
-    it('the key stands before `treeLeftMidBurn`, OFF, and its env name is in the solver\'s table', () => {
+    it('the key stands before `treeLeftMidBurn`, ON, and its env name is in the solver\'s table', () => {
         expect(CONTACT_FIDELITY_KEYS.at(-3)).toBe(KEY);
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(globalThis.process?.env?.[ENV] === '1');
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(globalThis.process?.env?.[ENV] !== '0');
         expect(SOLVER_ENV_NAMES).toContain(ENV);
     });
     it.each(BLOCKENEMIES_SHAPES.map((s) => [s.name]))('%s: this shape\'s tape on this level set, a sample for every tick, and its runs agree', (name) => {
