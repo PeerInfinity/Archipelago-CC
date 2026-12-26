@@ -255,8 +255,8 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     });
 
     // When procgen dispatches omsi:loadRegion, bring the panel forward
-    // in its Golden Layout stack — unless loops is focus-locking
-    // another panel (the "Keep this panel focused" toggle); the bridge
+    // in its Golden Layout stack — unless loops.isFocusLocked()
+    // says so ("Auto-open games" off, or an instant block); the bridge
     // still receives the loadRegion through its own subscription, only
     // the tab-switch is suppressed. Mirrors the jta/tasw handlers.
     eventBus.subscribe('omsi:loadRegion', () => {

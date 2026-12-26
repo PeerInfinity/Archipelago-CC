@@ -249,11 +249,11 @@ describe('ensurePanel', () => {
         expect(activeType()).toBe('frontPanel');
     });
 
-    it('Loops focus lock: created without focusing', async () => {
+    it('"Auto-open games" off (Loops\' isFocusLocked) is no lock on a panel that is asked for: it comes to the front', async () => {
         centralRegistry.registerPublicFunction('loops', 'isFocusLocked', () => true);
         await pm.ensurePanel(typeOf('s1Alpha'));
         expect(gl.count(typeOf('s1Alpha'))).toBe(1);
-        expect(activeType()).toBe('frontPanel');
+        expect(activeType()).toBe(typeOf('s1Alpha'));
     });
 
     it('a module switched off in Modules rejects with MODULE_DISABLED', async () => {

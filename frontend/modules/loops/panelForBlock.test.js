@@ -177,6 +177,52 @@ describe('the panel of the block whose turn comes', () => {
   });
 });
 
+// ⚖ the maintainer 2026-12-26 (6a3f81b5): one setting; off = "Your panel stays", also for a block played by hand.
+describe('whose panel is in front', () => {
+  let front, instant;
+  beforeEach(() => {
+    [front, instant] = [[], false];
+    ls.eventBus.subscribe('ui:activatePanel', (d) => front.push(d));
+    centralRegistry.publicFunctions.get('loops')?.delete('isFocusLocked');
+    centralRegistry.registerPublicFunction('loops', 'isFocusLocked', () => instant || !ls.autoOpenGames);
+  });
+  afterEach(() => centralRegistry.publicFunctions.get('loops')?.delete('isFocusLocked'));
+  const GAME = { panelId: 'gamePanel', ensure: false };
+
+  it('Bot, a panel never opened before: once it is there it comes to the front, before the walk', async () => {
+    controller.walkTo = (t) => { controller.walks.push(`${t.name}, ${front.length} asked`); };
+    await start('bot');
+    expect([opened, front, controller.walks]).toEqual([['gamePanel'], [GAME], ['to B, 1 asked']]);
+  });
+
+  it.each(['bot', 'manual', 'record', 'playback'])('auto-open off, %s: the panel is made behind the others, and the block goes on', async (mode) => {
+    ls.autoOpenGames = false;
+    await start(mode);
+    expect([opened, front]).toEqual([['gamePanel'], []]);
+    expect([controller.walks.length, ls.livePlayRegion(), controller.replayActions.mock.calls.length])
+      .toEqual({ bot: [1, null, 0], manual: [0, 'A', 0], record: [0, 'A', 0], playback: [0, null, 1] }[mode]);
+  });
+
+  it('an Instant block stays behind; one the player plays by hand does not, whatever mark it still has', async () => {
+    instant = true;
+    await start('bot');
+    expect(front).toEqual([]);
+    ls.restartFromStart({ autoStart: false });
+    await start('manual');
+    expect(front).toEqual([GAME]);
+  });
+
+  it('a pause while the panel opens: it does not come up over what the player looks at', async () => {
+    let ready;
+    setPanelOpener({ hasPanel: (t) => open.has(t), ensurePanel: () => new Promise((f) => { ready = () => { open.add('gamePanel'); f(); }; }) });
+    await start('bot');
+    ls.setPaused(true);
+    ready();
+    await frames();
+    expect(front).toEqual([]);
+  });
+});
+
 describe('a Bot entry that ended without its goal', () => {
   beforeEach(() => open.add('gamePanel'));
   const words = (why, button) => `The queue stopped: the Bot could not finish "Move to B" in A. ${why} Press ${button} to try again.`;
