@@ -1236,6 +1236,12 @@
             "_comment": "maze-instant (⚖ the maintainer 2026-12-25, 589ab95d): a room of procgen_maze AP_3 is recorded by key presses, over a key and out through its door, then played on Instant without the key, in the JS view and in the NES view: the recording waits for the key and goes out, every step paid once. Loads its own rules three times, removes what it saved. Rides `incremental`."
         },
         {
+            "id": "maze-fog-every-step",
+            "enabled": true,
+            "category": "NES Maze Loop mode",
+            "_comment": "check-paid-once (⚖ the maintainer 2026-12-25, c5da3003): the fog on a small world made in memory, in both views, by key presses and in a Bot block: the step out uncovers the cells beside the exit in the room that is left, and the next room shows only the cells around the place of arrival."
+        },
+        {
             "id": "maze-saved-queues",
             "enabled": true,
             "category": "Loops saved queues",

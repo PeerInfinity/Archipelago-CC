@@ -13,6 +13,9 @@
  *   maze-playback-waits-for-its-key — a room of a committed maze world whose way out goes over a key to the door it opens. It is
  *     recorded by key presses, and played on Instant by a player without the key, in both views: the recording waits for the key and
  *     goes out (⚖ the maintainer 2026-12-25, 589ab95d).
+ *   maze-fog-every-step — the same small world with the fog on, in both views, by key presses and in a Bot block: the step out of
+ *     the level uncovers the cells beside the exit, in the part it is made in; that part gets nothing from the other one, and the next
+ *     room only shows the cells around the place where the player arrives (⚖ the maintainer 2026-12-25, c5da3003).
  *
  * Each row loads its own world, sets the view, the discovery mode, the queue and the mana itself, and puts back what it changed.
  */
@@ -315,6 +318,59 @@ async function waitsForItsKey(tc) {
     return tc.getOverallResult();
 }
 
+/** The cells the fog uncovers from `cell`, in the panel's room. */
+const around = (cell) => { const [x, y] = cell.split(',').map(Number); return [...getPanelInstance()._computeVisibleAt({ x, y })].sort(); };
+
+async function fogEveryStep(tc) {
+    const EXIT = '5,4';
+    for (const view of ['js', 'nes']) {
+        const world = manaWorld();
+        // `Out` as large as the level: a cell of the level that is wrongly uncovered there is inside it
+        const { width, height, tiles } = crossGatePayload();
+        Object.assign(world.preset_sidecars['1'].Out.playable_payload, { width, height, tiles });
+        let fog = null;
+        try {
+            await inLoopMode(tc, view, world, `maze-fog-every-step-${view}`, async (W) => {
+                const panel = getPanelInstance();
+                fog = panel.fogEnabled;
+                const seen = (room) => [...(panel.seenTilesByRegion.get(room) ?? [])].sort();
+                const covered = () => { // nothing is uncovered yet; the queue's own move into the first room shows its start
+                    panel.fogEnabled = true;
+                    panel.seenTilesByRegion.clear();
+                    panel._seenByLevel.delete(panel.world);
+                };
+                const check = (how) => {
+                    const at = placeIn(panel), exit = [EXIT, '5,3', '5,5', '4,4', '6,4'];
+                    tc.assertEqual(`${view}, ${how}: every cell beside the exit is uncovered in B`, '', exit.filter((c) => !seen('B').includes(c)).join(' '));
+                    tc.assertEqual(`${view}, ${how}: B has no cell that is seen from A only`, '', seen('B').filter((c) => Number(c.split(',')[0]) < 4).join(' '));
+                    tc.assertEqual(`${view}, ${how}: in Out only the cells around ${at}`, around(at).join(' '), seen('Out').join(' '));
+                };
+                covered();
+                if (!await W.start(['A', 'B', 'Out'], [['A', 'manual']]) || !await W.parked('A')) return;
+                if (!await walkKeys(tc, view, 'by hand: over the line, and to the cell beside the exit',
+                    [[DOWN, '1,2'], [DOWN, '1,3'], [RIGHT, '2,3'], [RIGHT, '3,3'], [RIGHT, '4,3'], [RIGHT, '5,3'], [RIGHT, '6,3'], [DOWN, '6,4']])) return;
+                panel.rootElement.dispatchEvent(new KeyboardEvent('keydown', { key: LEFT, bubbles: true }));
+                const out = await W.inRoom('Out');
+                panel.rootElement.dispatchEvent(new KeyboardEvent('keyup', { key: LEFT, bubbles: true }));
+                await padReleased(tc, panel);
+                if (!out) return;
+                check('by hand');
+
+                W.loops().stopProcessing?.();
+                W.loops().clearQueue(); // back at the start, before everything is covered again
+                if (!await W.inRoom(W.home)) return;
+                covered();
+                if (!await W.start(['A', 'B', 'Out'], [['A', 'bot']]) || !await W.inRoom('Out', 40000)) return;
+                check('a Bot block');
+            });
+        } finally {
+            const panel = getPanelInstance();
+            if (panel && fog !== null) panel.fogEnabled = fog;
+        }
+    }
+    return tc.getOverallResult();
+}
+
 for (const [id, name, testFunction, description] of [
     ['nes-maze-loop-mode-mana', 'Maze NES view, Loop mode: a step costs what it costs in the JS view', manaInBothViews,
         'On a small world made in memory, in both views: key presses in a Manual block, the last mana, and a Bot block. The same mana is paid in the same rooms, and '
@@ -328,4 +384,7 @@ for (const [id, name, testFunction, description] of [
     ['maze-playback-waits-for-its-key', 'Maze on Playback, Instant: the recording waits for the key it has just taken', waitsForItsKey,
         'A room of a committed maze world, in Loop mode: over a key and out through the door it opens. Recorded by key presses, then played on Instant by a player '
         + 'without the key, in the JS view and in the NES view: it goes out, and every step is paid once.'],
+    ['maze-fog-every-step', 'Maze with the fog on: every step uncovers, in both views, in the room it is made in', fogEveryStep,
+        'On a small world made in memory, in both views, by key presses and in a Bot block: the step out uncovers the cells beside the exit in the room that is left, '
+        + 'and the next room shows only the cells around the place of arrival.'],
 ]) registerTest({ id, name, description, testFunction, category: 'NES Maze Loop mode', enabled: false });
