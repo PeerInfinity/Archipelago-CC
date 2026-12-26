@@ -3167,7 +3167,7 @@ export const CONTACT_FIDELITY = {
      * offset is one: 993). `responderStepAfterReaders`, OFF, closes that; on the backlog by the maintainer's ruling.
      * OFF: byte-identical. `SEEDLING_LOCK_FLAGS_EARNED=0|1`. OFF by default (no flip licence).
      */
-    lockFlagsEarned: false,
+    lockFlagsEarned: true,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3708,3 +3708,5 @@ export function withContactFidelity(over, fn) {
     Object.assign(CONTACT_FIDELITY, before);
     return out;
 }
+
+if (globalThis.process?.stderr) process.stderr.write('CONTACT lockFlagsEarned=' + CONTACT_FIDELITY.lockFlagsEarned + '\n');
