@@ -1,6 +1,7 @@
 /**
  * A block's turn comes and its game's panel is not open (⚖ the maintainer 2026-12-26, 65a1d37d): Loops opens it, unless the
- * player closed it. And the Loops panel's lines: a Bot entry that ended without its goal, and a closed panel. A real GameState, LoopState and LoopUI over a bus that delivers; the panels are a stand-in.
+ * player closed it. And the Loops panel's lines: a Bot entry that ended without its goal, a closed panel, and the 5-second
+ * lines of Load Game and Import. A real GameState, LoopState and LoopUI over a bus that delivers; the panels are a stand-in.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameState } from '../gameState/state.js';
@@ -223,5 +224,27 @@ describe('a Bot entry that ended without its goal', () => {
     expect(line()).toBe('Loop queue stopped — Move to B in A was refused: the rope did not open. Fix the queue (or reset the loop) and press Start.');
     ls.setPaused(false);
     expect(line()).toBe(null);
+  });
+});
+
+describe('Load Game and Import', () => {
+  it('nothing saved: the 5-second line', () => {
+    vi.spyOn(ls, 'loadFromStorage').mockReturnValue(false);
+    ui._handleLoadStateClick();
+    expect(line('#loop-feedback-banner')).toBe('No saved game found.');
+    vi.advanceTimersByTime(5001);
+    expect(line('#loop-feedback-banner')).toBe(null);
+  });
+
+  it('a saved game: no line', () => {
+    vi.spyOn(ls, 'loadFromStorage').mockReturnValue(true);
+    ui._handleLoadStateClick();
+    expect(line('#loop-feedback-banner')).toBe(null);
+  });
+
+  it.each([['no JSON', (r) => r.onload({ target: { result: 'x{' } })], ['cannot be read', (r) => r.onerror()]])('a file that %s', (_how, ends) => {
+    vi.stubGlobal('FileReader', class { readAsText() { ends(this); } });
+    ui._importState({});
+    expect(line('#loop-feedback-banner')).toBe('The file could not be imported.');
   });
 });

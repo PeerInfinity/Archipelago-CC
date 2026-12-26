@@ -582,7 +582,7 @@ export class LoopUI {
     if (!this._clickIgnoredUnsubscribe) {
       const bannerEl = querySelector('#loop-feedback-banner');
       let skipLine = null, recordingLine = null, beforeSkip = '';
-      const showFeedback = (message) => {
+      const showFeedback = this._showFeedback = (message) => {
         if (!bannerEl) return;
         bannerEl.textContent = message;
         bannerEl.style.display = 'block';
@@ -890,7 +890,7 @@ export class LoopUI {
       console.info('Game loaded!');
       this.renderLoopPanel();
     } else {
-      console.info('No saved game found.');
+      this._showFeedback?.('No saved game found.');
     }
   }
 
@@ -2584,10 +2584,10 @@ export class LoopUI {
         console.info('Game state imported!');
       } catch (error) {
         log('error', 'Failed to import state:', error);
-        // Use console.error instead of window.consoleManager
-        log('error', `Import failed: ${error.message}`);
+        this._showFeedback?.('The file could not be imported.');
       }
     };
+    reader.onerror = () => this._showFeedback?.('The file could not be imported.');
 
     reader.readAsText(file);
   }
