@@ -269,6 +269,14 @@ describe('ensurePanel', () => {
         expect(activeType()).toBe(typeOf('s1Alpha'));
     });
 
+    it('isPanelBehind: a tab with another in front of it; not one in front, and not a closed one', () => {
+        expect(pm.isPanelBehind(typeOf('s1Beta'))).toBe(false);
+        gl.add(0, typeOf('s1Beta'));
+        expect([pm.isPanelBehind(typeOf('s1Beta')), pm.isPanelBehind('frontPanel')]).toEqual([activeType() !== typeOf('s1Beta'), activeType() !== 'frontPanel']);
+        gl.stacks[0].setActiveComponentItem(gl.stacks[0].contentItems[0]);
+        expect([pm.isPanelBehind(typeOf('s1Beta')), pm.isPanelBehind('frontPanel')]).toEqual([true, false]);
+    });
+
     it('a module switched off in Modules rejects with MODULE_DISABLED', async () => {
         mm.switchOff('s1Gamma');
         await expect(pm.ensurePanel(typeOf('s1Gamma'))).rejects.toMatchObject({

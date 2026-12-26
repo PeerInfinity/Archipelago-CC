@@ -16,7 +16,7 @@ const { LoopState } = await import('./loopState.js');
 const { default: LoopUI } = await import('./loopUI.js');
 const { LoopRenderer } = await import('./loopRenderer.js');
 
-let gs, ls, ui, els, told, open, opened, answer, controller, shape;
+let gs, ls, ui, els, told, open, opened, answer, controller, shape, behind, bus, hasClock;
 const el = () => ({ style: { display: 'none' }, textContent: '', addEventListener() {}, querySelector: () => null });
 const line = (id = '#loop-state-banner') => (els[id].style.display === 'block' ? els[id].textContent : null);
 const frames = async (n = 6) => { for (let i = 0; i < n; i += 1) { vi.advanceTimersByTime(20); await Promise.resolve(); await Promise.resolve(); } };
@@ -26,9 +26,9 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (f) => setTimeout(() => f(Date.now()), 16));
   vi.stubGlobal('cancelAnimationFrame', clearTimeout);
   for (const m of ['log', 'info', 'warn', 'error']) vi.spyOn(console, m).mockImplementation(() => {});
-  [told, open, opened, answer, shape] = [[], new Set(), [], 'opens', 'fine'];
+  [told, open, opened, answer, shape, behind, hasClock] = [[], new Set(), [], 'opens', 'fine', false, false];
   const subs = new Map();
-  const bus = {
+  bus = {
     subscribe: (n, cb) => { subs.set(n, [...(subs.get(n) ?? []), cb]); return () => {}; },
     publish: (n, d) => { told.push(n); for (const cb of subs.get(n) ?? []) cb(d); },
   };
@@ -37,12 +37,13 @@ beforeEach(() => {
   substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'gamePanel', loadRegionEvent: 'x:load', getPlaybackController: () => controller,
     // The capture shape is read off the entry (`captureShapeOf`): a recorder makes it fine, a summary recording summary.
     get takeLastRecording() { return shape === 'fine' ? () => null : undefined; },
-    loopSupport: { queueActions: ['regionMove', 'locationCheck'], executeVia: 'solver', manual: true, record: true, playback: true, get summaryRecording() { return shape === 'summary'; } } });
+    loopSupport: { queueActions: ['regionMove', 'locationCheck'], executeVia: 'solver', manual: true, record: true, playback: true, get playClock() { return hasClock; }, get summaryRecording() { return shape === 'summary'; } } });
   centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', () => ({ substrate: 'game', manaEnabled: true }));
   centralRegistry.panelComponents.set('gamePanel', { moduleId: 'game', moduleInfo: { title: 'Game Room' } });
   setPanelOpener({
     hasPanel: (type) => open.has(type),
+    isPanelBehind: (type) => open.has(type) && behind,
     ensurePanel: (type, { focus = true } = {}) => { opened.push(focus ? `${type} (focused)` : type); if (answer === 'refuses') return Promise.reject(new Error('switched off')); if (answer === 'waits') return new Promise(() => {}); open.add(type); return Promise.resolve(); },
   });
   gs = new GameState(bus);
@@ -220,6 +221,111 @@ describe('whose panel is in front', () => {
     ready();
     await frames();
     expect(front).toEqual([]);
+  });
+});
+
+// ⚖ the maintainer 2026-12-26 (d515a1c6): 15 seconds, the sentence, and "not after leaving the tab in the middle of a room".
+describe('a game that has not begun, its tab behind another', () => {
+  const WAITS = 'The queue waits for the Game Room panel. Open its tab.';
+  const seconds = (n) => frames(n * 50 + 2);
+  const clock = (running, gameSeconds) => bus.publish('substrate:playClock', { region: 'A', running, stats: gameSeconds === undefined ? null : { gameSeconds } });
+  beforeEach(() => { [hasClock, behind] = [true, true]; open.add('gamePanel'); });
+
+  it.each(['bot', 'playback'])('%s: the line comes 15 seconds after the block\'s turn began, once', async (mode) => {
+    await start(mode);
+    await seconds(13);
+    expect(line()).toBe(null);
+    await seconds(3);
+    expect(line()).toBe(WAITS);
+    await seconds(3);
+    expect(told.filter((e) => e === 'loops:gameWaits').length).toBe(1);
+  });
+
+  it('it goes when the game plays: its clock has counted time; "running" alone is said without a frame too', async () => {
+    await start('bot');
+    clock(true, 0);
+    await seconds(16);
+    expect(line()).toBe(WAITS);
+    clock(true, 0.5);
+    expect(line()).toBe(null);
+    await seconds(20); // the tab left in the middle of the room: known, no line
+    expect(line()).toBe(null);
+  });
+
+  it('a clock that counts no seconds: "running" is all it can say', async () => {
+    await start('bot');
+    clock(true);
+    await seconds(17);
+    expect(line()).toBe(null);
+  });
+
+  it('it goes when the tab comes to the front, and comes again when it goes behind', async () => {
+    await start('bot');
+    await seconds(16);
+    behind = false;
+    await seconds(1);
+    expect(line()).toBe(null);
+    behind = true;
+    await seconds(1);
+    expect(line()).toBe(WAITS);
+  });
+
+  it('a pause takes it away at once, and does not count', async () => {
+    await start('bot');
+    await seconds(10);
+    ls.setPaused(true);
+    await seconds(30);
+    ls.resumeProcessing();
+    ls.isPaused = false;
+    await seconds(1);
+    expect(line()).toBe(null);
+    await start('bot');
+    await seconds(16);
+    expect(line()).toBe(WAITS);
+    ls.setPaused(true);
+    expect(line()).toBe(null);
+  });
+
+  it('a new loop counts from nothing; Loop mode off takes the line away', async () => {
+    await start('bot');
+    await seconds(16);
+    gs.loopResetCount += 1;
+    await seconds(1);
+    expect(line()).toBe(null);
+    await seconds(15);
+    expect(line()).toBe(WAITS);
+    gs.setLoopModeActive(false);
+    expect(line()).toBe(null);
+  });
+
+  it('no line for a game without a clock, for a block played by hand, or for a closed panel, which has its own', async () => {
+    hasClock = false;
+    await start('bot');
+    await seconds(17);
+    expect(line()).toBe(null);
+    ls.stopProcessing();
+    hasClock = true;
+    await start('manual');
+    await seconds(17);
+    expect(line()).toMatch(/by hand/);
+    expect(told).not.toContain('loops:gameWaits');
+  });
+
+  it('a closed panel keeps its own line', async () => {
+    open.clear();
+    ls.notePanelClosed('gamePanel');
+    await start('bot');
+    await seconds(17);
+    expect(line()).toBe(CLOSED);
+  });
+
+  it('a Loops panel opened later says it too', async () => {
+    await start('bot');
+    await seconds(16);
+    els['#loop-state-banner'].style.display = 'none';
+    ui._stateBannerUnsubscribes = null;
+    ui.attachInternalListeners();
+    expect(line()).toBe(WAITS);
   });
 });
 

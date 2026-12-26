@@ -1335,6 +1335,12 @@ class PanelManager {
     return false;
   }
 
+  /** True while `componentType` has a tab, and another one is in front of it (on the phone: another panel shows). */
+  isPanelBehind(componentType) {
+    if (this.goldenLayout) return this.hasPanel(componentType) && !this.isPanelActive(componentType);
+    return this.mobileLayout?.isPanelOpen?.(componentType) === true && this.mobileLayout.activePanel !== componentType;
+  }
+
   removeMappingByPanelId(panelId) {
     if (!panelId) {
       log(

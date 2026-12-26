@@ -63,6 +63,8 @@ import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
  * Record park IS the visit's recorded duration.
  */
 const TIME_DRAIN_INTERVAL_MS = 1000;
+/** So long a game may take to begin before Loops says that it waits behind another tab (⚖ the maintainer 2026-12-26, d515a1c6). */
+const GAME_WAIT_SECONDS = 15;
 // Percent-of-progress slack for "the pool pays exactly this action" (LOOPS-I1).
 const PROGRESS_EPSILON = 1e-9;
 
@@ -195,6 +197,11 @@ export class LoopState {
     // The setting "Auto-open games" (box in the Loops panel, button in row 2 of the Mana line): off, no room's game comes
     // to the front by itself. Kept up to date by loops/index.js; the games ask it through `loops.isFocusLocked`.
     this.autoOpenGames = true;
+    // The game that waits behind another tab, {region, panel}, or null (`_watchGameStart`); the block whose turn is counted,
+    // and its seconds.
+    this.waitingGame = null;
+    this.gameWaitSeconds = GAME_WAIT_SECONDS;
+    this._turn = { key: null, seconds: 0 };
     // Phase 6g: signal flag set across _handleSubstrateActionCompleted →
     // _completeCurrentAction → _applyActionEffects. Read by the
     // regionMove case to suppress its user:regionMove dispatch when
@@ -542,7 +549,9 @@ export class LoopState {
     // "no report" (free) until the page speaks again.
     this.eventBus.subscribe('substrate:playClock', (data) => {
       this.notePlayClock(data?.region, data?.running, data?.stats);
+      this._watchGameStart(0);
     });
+    this.eventBus.subscribe('loopState:pauseStateChanged', () => this._watchGameStart(0));
     // A location can be checked without a `user:locationCheck` (an event the game reports to the state manager itself).
     // After every listener of the snapshot: whoever drives the queue may end it on the same news (the Playback Bot does),
     // and an entry is finished once.
@@ -566,7 +575,10 @@ export class LoopState {
   startTimeDrain() {
     if (this._drainIntervalId !== null) return;
     if (typeof setInterval !== 'function') return;
-    this._drainIntervalId = setInterval(() => this._timeDrainTick(), TIME_DRAIN_INTERVAL_MS);
+    this._drainIntervalId = setInterval(() => {
+      this._timeDrainTick();
+      this._watchGameStart(TIME_DRAIN_INTERVAL_MS / 1000);
+    }, TIME_DRAIN_INTERVAL_MS);
   }
 
   /** Stop the live-play time drain (M5). Idempotent. */
@@ -574,6 +586,7 @@ export class LoopState {
     if (this._drainIntervalId === null) return;
     clearInterval(this._drainIntervalId);
     this._drainIntervalId = null;
+    this._setWaitingGame(null);
   }
 
   /**
@@ -1881,6 +1894,33 @@ export class LoopState {
     const controller = substrateRegistry?.get?.(this._lookupSubstrateId(region))?.getPlaybackController?.() ?? null;
     if (controller && !controller.needsPanel?.()) return;
     this.eventBus?.publish?.('loops:panelMissing', { region, panel });
+  }
+
+  /**
+   * Says that the game a Bot or Playback block plays in has not begun, 15 seconds into the block's turn, while its tab is
+   * behind another (⚖ the maintainer 2026-12-26, d515a1c6): a browser may give such a page no frames, and Seedling waits there
+   * for its Start button. Only a game that reports a play clock can be asked. It has begun once that clock has counted
+   * time: "running" alone is also said by a page that gets no frame.
+   * @param {number} seconds since the last look; a pause is not counted
+   */
+  _watchGameStart(seconds) {
+    const region = this.isPaused ? null : this.botSolverRegion() ?? (this._runningReplay ? this._manualRegionName : null);
+    const block = region && this._playClockAwaited(region) ? this._blockForCurrentAction() : null;
+    if (!block) { this._setWaitingGame(null); return; }
+    const key = JSON.stringify([block.region, block.instance, this._gs()?.loopResetCount ?? 0]);
+    if (this._turn.key !== key) this._turn = { key, seconds: 0 };
+    this._turn.seconds += seconds;
+    const clock = this._playClock?.region === region ? this._playClock : null;
+    const begun = clock?.gameSeconds === undefined ? clock?.running === true : clock.gameSeconds > 0;
+    const panel = this._lookupSubstrateComponentType(region);
+    const waits = !begun && this._turn.seconds >= this.gameWaitSeconds && getPanelOpener()?.isPanelBehind?.(panel) === true;
+    this._setWaitingGame(waits ? { region, panel } : null);
+  }
+
+  _setWaitingGame(game) {
+    if (this.waitingGame?.panel === game?.panel) return;
+    this.waitingGame = game;
+    this.eventBus?.publish?.('loops:gameWaits', { region: game?.region ?? null, panel: game?.panel ?? null });
   }
 
   /**

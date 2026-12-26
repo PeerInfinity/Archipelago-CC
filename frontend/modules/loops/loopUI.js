@@ -424,9 +424,10 @@ export class LoopUI {
       const stateBannerEl = querySelector('#loop-state-banner');
       let handPlayLine = null; // what the line about hand play was made from, while it is the one that stands
       let stopLine = false; // does a line stand that ends when the queue goes on?
+      let waitLine = false; // does the line stand about a game that waits behind another tab?
       const showStateBanner = (text, kind) => {
         handPlayLine = null;
-        stopLine = false;
+        stopLine = waitLine = false;
         if (!stateBannerEl) return;
         stateBannerEl.textContent = text;
         stateBannerEl.style.background = kind === 'warn' ? '#3a2a2a' : '#2a3a2a';
@@ -436,7 +437,7 @@ export class LoopUI {
       };
       const hideStateBanner = () => {
         handPlayLine = null;
-        stopLine = false;
+        stopLine = waitLine = false;
         if (!stateBannerEl) return;
         stateBannerEl.style.display = 'none';
       };
@@ -511,11 +512,18 @@ export class LoopUI {
         showStateBanner(`The queue waits for the ${panelName(panel)} panel, which is closed. Open it in Quick Launch, then press Restart (under Controls).`, 'warn');
         stopLine = true;
       };
+      const onGameWaits = ({ panel }) => {
+        if (!panel) { if (waitLine) hideStateBanner(); return; }
+        const name = panelName(panel);
+        showStateBanner(`The queue waits for the ${/panel$/i.test(name) ? name : `${name} panel`}. Open its tab.`, 'warn');
+        waitLine = true;
+      };
+      if (loopState.waitingGame) onGameWaits(loopState.waitingGame); // this panel was opened later
       // The queue goes on (Start, Resume, Step), or the entry it waited for is done: a line about its stop is over.
       const onQueueGoesOn = (data) => {
         if (stopLine && (data?.processingState === undefined || data.processingState === 'running')) hideStateBanner();
       };
-      for (const [event, handler] of [['loops:botStopped', onBotStopped], ['loops:panelMissing', onPanelMissing], ['loops:manaRanOut', onManaRanOut],
+      for (const [event, handler] of [['loops:botStopped', onBotStopped], ['loops:panelMissing', onPanelMissing], ['loops:gameWaits', onGameWaits], ['loops:manaRanOut', onManaRanOut],
         ['loopState:pauseStateChanged', onQueueGoesOn], ['loopState:actionCompleted', onQueueGoesOn]]) {
         this.eventBus.subscribe(event, handler);
         this._stateBannerUnsubscribes.push(() => this.eventBus.unsubscribe?.(event, handler));
