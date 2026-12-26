@@ -1422,8 +1422,8 @@ export class LoopState {
     }
     // Defensive: if startup didn't actually start processing (e.g.,
     // queue was filtered out by upstream guards), drop the flag so it
-    // can't fire on a later action.
-    if (!this.isProcessing) this._stepMode = false;
+    // can't fire on a later action. A block that waits or plays keeps it: the Step ends with that block.
+    if (!this.isProcessing && !this._manualActionEntered) this._stepMode = false;
   }
 
   /**
@@ -1460,8 +1460,10 @@ export class LoopState {
       this._holdPlayer();
       this.stopProcessing();
     } else if (this._hold) {
+      this._stepMode = false;
       this._goOnFromHold();
     } else {
+      this._stepMode = false; // Start and Resume run on
       const queue = this.getActionQueue();
       if (queue.length > 0) {
         // Check if we need to reset the loop before resuming
@@ -4123,6 +4125,12 @@ export class LoopState {
     this.currentActionIndex = next;
     this.currentAction = this.getActionQueue()[next] ?? null;
     this.eventBus?.publish?.('loopState:manualResumed', { targetRegion: region });
+    // A Step was for the block that has ended (⚖ the maintainer 2026-12-26, 09108ef6), in every game.
+    if (this._stepMode && this.currentAction) {
+      this._pauseAfterStep();
+      return;
+    }
+    this._stepMode = false;
     // Resume from the current index (do NOT use startProcessing: it begins at 0 and would re-enter the block forever).
     this.resumeProcessing({ goesOn: true });
   }

@@ -113,7 +113,11 @@ describe.each(EACH)('%s view, %s', (view, kind) => {
         await r.pause();
         r.ls.step();
         await r.run(9000);
-        expect(r.gs.getCurrentRegion()).toBe(kind === 'bot' ? 'B' : 'D'); // after a recording Step does not pause yet
+        expect([r.gs.getCurrentRegion(), r.state()]).toEqual(['B', 'paused']);
+        await r.still();
+        r.ls.step();
+        await r.run(9000);
+        expect([r.gs.getCurrentRegion(), r.state()]).toEqual(['D', kind === 'bot' ? 'completed' : 'idle']); // at the end as ever
     });
 });
 
