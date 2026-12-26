@@ -843,12 +843,21 @@ async function noiz2saBotArrivalQuiet(testController) {
         on('substrate:playClock', (d) => (log.includes(`clock ${d.region}`) ? null : `clock ${d.region}`));
         on('loops:manaSpent', (d) => (log.includes(`spent ${d.region}`) ? null : `spent ${d.region}`));
         try {
+            const configuresBefore = debugState()?.configures ?? 0;
             const r = await loadStartRegion(testController, label);
             if (!r) return;
             service.reset('even');
             service.applySettings({ botSpeed: 4, botRetryCap: 0 });
             mod.pinBotSeed(1);
             if (!queueBlock(testController, r, 'bot', label)) return;
+            // The page first: until its patterns are loaded it has no room, and it drops a walk that comes then, for good (alone on
+            // the bundled boot this row outran it, 8 of 8 in CI). That fault is older than this row and not what it pins.
+            testController.eventBus.publish('ui:activatePanel', { panelId: 'noiz2saSubstratePanel' });
+            const configured = await testController.pollForCondition(
+                () => { const d = debugState(); return d?.configures > configuresBefore && d.regionId === r.region && d.state === 'ready'; },
+                `[${label}] the game page is configured with ${r.region}`, 30000, 100);
+            testController.reportCondition(`[${label}] the game page is configured with ${r.region}`, !!configured);
+            if (!configured) return;
             gs.refillMana();
             const before = JSON.stringify(service.trainer.tracks);
             log.length = 0;
