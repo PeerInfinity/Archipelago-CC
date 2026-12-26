@@ -30,6 +30,7 @@ import { planNextLoop } from '../../playbackBot/loopDriver.js';
 import { gameStatePlaceNames } from '../../procgenCore/eventRoute.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 
+const RATE = 20; // steps a second in ordinary play, whatever an earlier row left
 const POOL = 1e6; // no loop here runs out of it
 const RUNTIME_KEY = 'moduleSettings.flashPanel.runtime';
 const maze = (view) => ({
@@ -56,7 +57,8 @@ const mazePlaces = () => {
     const p = getPanelInstance(), w = p._visualizer;
     return [{ region: p.currentRegionId, ...p.state.player_pos }, { region: w.regionId, ...w._state.player_pos }, ...(p._nesView ? [p._nesView.session.place()] : [])].map(place);
 };
-const flashSpot = () => { try { const s = JSON.parse(getActivePanelInstance().adapter._getFlash().botStatus()); return `${s.level} ${Math.round(s.x)},${Math.round(s.y)}`; } catch { return ''; } };
+/** Where the Seedling game has the player; '' before its first room (level -1). */
+const flashSpot = () => { try { const s = JSON.parse(getActivePanelInstance().adapter._getFlash().botStatus()); return s.level < 0 ? '' : `${s.level} ${Math.round(s.x)},${Math.round(s.y)}`; } catch { return ''; } };
 
 /**
  * The bot and the way back to the start (⚖ the maintainer 2026-12-26, 0fb7430f and 7ee268d2): the Menu panel's Restart by hand and
@@ -72,17 +74,31 @@ async function restarts(tc, { bot, gs, rules, until, isChecked, viewName }) {
     const home = inMaze ? place({ region: start, ...getPanelInstance().world.sharedWorld.entrances[start] }) : flashSpot();
     if (!await until(`the player stands at the start: ${home}`, () => everyoneAt(home), 20000)) return;
     const skipped = menu('isSkipMenuEnabled');
+    // Where the player comes into the start room, taken in the turn that puts them there, so no slow page can miss it: the maze panel's
+    // place, or the arrival the Seedling panel sends to its game.
+    const arrivals = [], through = [];
+    const onRegion = (d) => {
+        if (d?.newRegion && through.at(-1) !== d.newRegion) through.push(d.newRegion);
+        if (inMaze && d?.newRegion === start) queueMicrotask(() => arrivals.push(mazePlaces()[0]));
+    };
+    const adapter = inMaze ? null : getActivePanelInstance().adapter, { teleport } = adapter ?? {};
+    if (adapter) adapter.teleport = function sent(at) { arrivals.push(JSON.stringify(at)); return teleport.call(this, at); };
+    tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
     try {
         await setSkipMenuEnabled(true);
         if (inMaze) {
             await bot.play();
-            const first = bot.getCurrentHead().locationName, p = getPanelInstance();
+            const p = getPanelInstance();
             if (!await until('the bot crossed a line inside a level', () => p.levelEntrance && p.levelEntrance.region !== p.currentRegionId, 60000)) return;
-            const entrance = place(p.levelEntrance);
+            const entrance = place(p.levelEntrance), crossed = p.currentRegionId, from = p.levelEntrance.region;
             bot.getElement().querySelector('.playback-control-bar-button-reset').click();
             await until(`the bot's Reset: everyone at the level's entrance, ${entrance}`, () => everyoneAt(entrance), 10000);
+            const leftFrom = gs.getCurrentRegion();
+            through.length = 0;
             await bot.play();
-            await until(`and Play walks on from there: ${first}`, () => isChecked(first), 60000);
+            // the entrance's part is another one than the line leads to: without the Reset nobody comes back over it
+            await until('and Play walks on from there, over the same line again', () => through.length > 0, 60000);
+            tc.assertEqual('it left the part the Reset put it in, for the one it had crossed into', `${from} > ${crossed}`, `${leftFrom} > ${through[0]}`);
             bot.stop();
         }
         // an obstacle the game remembers, and what is checked, stay through every Restart below
@@ -92,39 +108,57 @@ async function restarts(tc, { bot, gs, rules, until, isChecked, viewName }) {
         const kept = [...tc.stateManager.getLatestStateSnapshot().checkedLocations];
         // the first room without a way to the bot's next location, but with one from the start
         bot._syncCurrentRegion(); bot._ensureQueueBuilt(); bot._seedCheckedFromSnapshot();
-        const goal = bot._queue.find((q) => !isChecked(q.locationName) && bot._planRoute(start, q.regionName).route && !bot._planRoute(start, q.regionName).route.steps[1]?.restart);
-        const stuck = Object.keys(sidecars).find((r) => goal && r !== start && bot._planRoute(r, goal.regionName).route?.steps[1]?.restart === true);
-        tc.log(`next ${goal?.locationName}; no way to it from ${stuck}`);
+        const wayFromStart = (q) => { const { route } = bot._planRoute(start, q.regionName); return route && !route.steps[1]?.restart ? route.steps.map((s) => s.region) : null; };
+        const nextGoal = () => bot._queue.find((q) => !isChecked(q.locationName) && wayFromStart(q));
+        const noWayFrom = (goal) => Object.keys(sidecars).find((r) => goal && r !== start && bot._planRoute(r, goal.regionName).route?.steps[1]?.restart === true);
+        const stuck = noWayFrom(nextGoal());
+        tc.log(`next ${nextGoal()?.locationName}; no way to it from ${stuck}`);
         if (!stuck) return tc.reportCondition('⛓ premise: a room the bot can only leave by a Restart', false);
         const into = async () => { move(stuck); return until(`in ${stuck}`, () => gs.getCurrentRegion() === stuck && (inMaze ? getPanelInstance().currentRegionId === stuck : flashSpot() !== home), 20000); };
 
-        for (const skip of [true, false]) {
-            await setSkipMenuEnabled(skip);
-            const named = `"Skip the menu" ${skip ? 'on' : 'off'}`;
-            if (!await into()) return;
-            menu('restart');
-            if (skip) await until(`${named}, Restart by hand: at the start`, () => gs.getCurrentRegion() === start && everyoneAt(home), 20000);
-            else tc.assertEqual(`${named}, Restart by hand: on the menu`, 'Menu', gs.getCurrentRegion());
-            if (!await into()) return;
-            const through = [], spots = [];
-            const watch = (d) => { if (d?.newRegion && through.at(-1) !== d.newRegion) through.push(d.newRegion); };
-            tc.eventBus.subscribe('gameState:regionChanged', watch, 'tests');
-            const timer = setInterval(() => { const at = gs.getCurrentRegion() === start ? (inMaze ? mazePlaces()[0] : flashSpot()) : null; if (at && spots.at(-1) !== at) spots.push(at); }, 5);
-            try {
+        // Stop while the bot waits for the state: the answer comes late, and the bot stays stopped
+        let answer = null;
+        bot._flushSnapshot = () => new Promise((done) => { answer = done; });
+        try { void bot.play(); } finally { delete bot._flushSnapshot; }
+        bot.stop();
+        if (!await into()) return;
+        through.length = 0;
+        answer();
+        await new Promise((done) => { setTimeout(done, 700); });
+        tc.assertEqual('Stop while the bot waits for the state: it takes no Restart after it', `${stuck}; `, `${gs.getCurrentRegion()}; ${through.join(' > ')}`);
+
+        let byHand = null;
+        for (const instant of { maze: [false, true], mazeNes: [true], seedling: [false] }[viewName]) {
+            for (const skip of [true, false]) {
+                bot.setInstant(instant);
+                await setSkipMenuEnabled(skip);
+                const named = `"Skip the menu" ${skip ? 'on' : 'off'}${instant ? ', Instant' : ''}`;
+                if (!await into()) return;
+                arrivals.length = 0;
+                menu('restart');
+                if (skip) {
+                    await until(`${named}, Restart by hand: at the start`, () => gs.getCurrentRegion() === start && everyoneAt(home), 20000);
+                    byHand = arrivals.at(-1); // the player was seen to stand at the start after this one
+                } else tc.assertEqual(`${named}, Restart by hand: on the menu`, 'Menu', gs.getCurrentRegion());
+                if (!await into()) return;
                 bot.reset();
+                bot._syncCurrentRegion(); bot._ensureQueueBuilt(); bot._seedCheckedFromSnapshot();
+                const goal = nextGoal(), way = wayFromStart(goal ?? {}) ?? [];
+                through.length = arrivals.length = 0;
+                if (!await until(`${named}: a next location, ${goal?.locationName}`, () => !!goal && bot._planRoute(stuck, goal.regionName).route?.steps[1]?.restart === true, 1000)) return;
                 await bot.play();
-                await until(`${named}, the bot's own Restart: it walks on out of the start room`, () => through.indexOf(start) >= 0 && through.length > through.indexOf(start) + 1, 60000);
-            } finally {
-                clearInterval(timer);
-                tc.eventBus.unsubscribe('gameState:regionChanged', watch, 'tests');
+                await until(`${named}, the bot's own Restart: it walks to the location's room`, () => through.includes(goal.regionName), 60000);
+                bot.stop();
+                tc.log(`${named}: ${through.join(' > ')}; came in at ${arrivals[0]}; ${bot.getStatus()}`);
+                const want = ['Menu', ...way];
+                tc.assertEqual(`${named}: by the menu into the start room once, and then the bot's way only`, want.join(' > '), through.slice(0, want.length).join(' > '));
+                tc.assertEqual(`${named}: the walk began at the start`, inMaze ? home : byHand, arrivals[0]);
             }
-            bot.stop();
-            tc.log(`${named}: ${through.slice(0, 5).join(' > ')}; ${spots.slice(0, 4).join(' ')}; ${bot.getStatus()}`);
-            tc.assertEqual(`${named}: by the menu, into the start room once`, `Menu > ${start}`, through.slice(0, 2).join(' > '));
-            tc.reportCondition(`${named}: the walk began at the start`, spots.includes(home));
         }
         tc.reportCondition('what was opened and checked before is so still', kept.length > 0 && kept.every(isChecked));
     } finally {
+        tc.eventBus.unsubscribe('gameState:regionChanged', onRegion, 'tests');
+        if (adapter) delete adapter.teleport;
         await setSkipMenuEnabled(skipped);
     }
 }
@@ -173,8 +207,9 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
         bot = await tc.pollForValue(() => getActivePanel()?.getBot?.() ?? null, 'the Playback Bot', 5000, 50);
         if (!bot) { tc.reportCondition('the Playback Bot is there', false); return tc.getOverallResult(); }
-        was = { source: bot.getTargetSource(), strategy: bot.getManaStrategy(), instant: bot.isInstant() };
-        bot.setInstant(!inLoops && !play); // the rows from the start and with a Restart play at normal speed: answers also come between two steps there, and the start is seen. No effect in Loop mode
+        was = { source: bot.getTargetSource(), strategy: bot.getManaStrategy(), instant: bot.isInstant(), rate: bot._rate };
+        bot.setInstant(!inLoops && !play && viewName === 'maze'); // the others walk step by step (`restarts` has a part of each): answers also come between two steps there. No effect in Loop mode
+        if (!inLoops) bot.setRate(RATE);
         if (inLoops) bot.reset(); // a run that an earlier row left; the new loop puts the player at the start
         bot.setTargetSource('sphere');
         const runner = bot.getLoopRunner();
@@ -250,7 +285,7 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         tc.reportCondition(`error-free: ${error.message}`, false);
     } finally {
         bot?.stop();
-        if (was) { bot.setTargetSource(was.source); bot.setManaStrategy(was.strategy); bot.setInstant(was.instant); }
+        if (was) { bot.setTargetSource(was.source); bot.setManaStrategy(was.strategy); bot.setInstant(was.instant); bot.setRate(was.rate); }
         loops('getLoopState')?.clearQueue();
         gs.setSubstrateMaxManaBonus('tests', 0);
         await loopMode(false);

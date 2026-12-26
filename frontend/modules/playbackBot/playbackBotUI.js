@@ -247,6 +247,7 @@ export class PlaybackBotUI {
         this._finishing = null;
         this._caseFinished = false;
         this._stops = 0;
+        this._targetStands = false; // whether the target `_lastPublishedTarget` names was taken
         // ⛓ BOT PLAN (botPlan.js) — the plan the bot holds for its current goal (null = none), and the sink that
         // publishes it (`playbackBot:planUpdated`; the panel wires the eventBus). Display only: never read by a choice.
         this._plan = null;
@@ -466,9 +467,18 @@ export class PlaybackBotUI {
             return;
         }
         this._isActive = true;
-        await this._publishNextWalkTo();
-        if (!this._isActive) return;    // queue drained or errored — don't start the clock
-        this._dispatchClock();
+        await this._clockAfter(this._publishNextWalkTo(), () => { if (this._isActive) this._dispatchClock(); });
+    }
+
+    /**
+     * The clock, once `plan` is through: only when its target stands with the controller, sent now or before a Stop, and nobody
+     * pressed Stop or Reset meanwhile. A plan that sent none (a Restart, a direct move, a walk refused) leaves the clock alone:
+     * a walker with a clock and no target plays by itself. The plan that follows starts it with its target (`_publishWalkTo`).
+     */
+    async _clockAfter(plan, start) {
+        const stops = this._stops;
+        await plan;
+        if (stops === this._stops && this._lastPublishedTarget !== null && this._targetStands) start();
     }
 
     /** The clock command under the ☑ Instant box: 'instant' while it is ticked, else 'play' at the rate. */
@@ -528,8 +538,7 @@ export class PlaybackBotUI {
             this._directOnce = true;
             this._lastPublishedTarget = null;
         }
-        await this._publishNextWalkTo();
-        this._dispatch('step');
+        await this._clockAfter(this._publishNextWalkTo(), () => this._dispatch('step'));
     }
 
     /**
@@ -1077,7 +1086,8 @@ export class PlaybackBotUI {
             this._currentRegion = target;
             // The same region again, its room loaded anew: a controller that answers `hasGoal` says whether the walk asked
             // for there is over. Then it is asked for again (`_publishWalkTo` drops a repeated target).
-            if (target === fromRegion && this._resolveController()?.hasGoal?.(target) === false) this._lastPublishedTarget = null;
+            // Another region: the target asked for in the last one is over, also when the player comes back before the next plan.
+            if (target !== fromRegion || this._resolveController()?.hasGoal?.(target) === false) this._lastPublishedTarget = null;
             // ⛓ BOT PLAN — a landed hop leaves the plan (the replan that follows replaces it).
             if (this._plan) {
                 this._setPlan(shrinkPlan(this._plan, {
@@ -1489,21 +1499,19 @@ export class PlaybackBotUI {
                 this._directOnce = true;
                 this._lastPublishedTarget = null;
             }
-            await this._publishNextDiscoveryGoal();
-            this._dispatch('step');
+            await this._clockAfter(this._publishNextDiscoveryGoal(), () => this._dispatch('step'));
             return;
         }
         this._isActive = true;
-        await this._publishNextDiscoveryGoal();
-        if (!this._isActive) return;
-        this._dispatchClock();
+        await this._clockAfter(this._publishNextDiscoveryGoal(), () => { if (this._isActive) this._dispatchClock(); });
     }
 
     /** Choose the next goal from what the bot has found, and publish its first step. */
     async _publishNextDiscoveryGoal() {
+        const stops = this._stops;
         const flush = this._flushSnapshot();
         if (flush) await flush;
-        if (!this._usesDiscovery()) return;
+        if (stops !== this._stops || !this._usesDiscovery()) return;
         if (!this._discoveryActive()) {
             this._setStatus('stopped: discovery mode was turned off');
             this._isActive = false;
@@ -1954,14 +1962,12 @@ export class PlaybackBotUI {
         const flush = this._flushSnapshot();
         if (flush) {
             await flush;
-            if (!this._queue) return;
+            // a Stop or a Reset (a new world resets too) during the round trip stands: a Play after it has a plan of its own
+            if (stops !== this._stops || !this._queue) return;
         }
-        if (this._asksPageHere()) {
-            // ⛓ THE MYSTERY PAGE — a Stop during the round trip stands: the page is not asked after it. And a question
-            // counts as checked whoever checked it (a server's release, another client), so it is never asked for.
-            if (stops !== this._stops) return;
-            this._seedCheckedFromSnapshot();
-        }
+        // ⛓ THE MYSTERY PAGE — a question counts as checked whoever checked it (a server's release, another client), so it
+        // is never asked for.
+        if (this._asksPageHere()) this._seedCheckedFromSnapshot();
         const byCost = this._ordersByCost();
         let head;
         if (byCost) {
@@ -2444,12 +2450,13 @@ export class PlaybackBotUI {
         const sig = `${this._currentRegion}:${target.kind}:${tail}`;
         if (sig === this._lastPublishedTarget) return;
         this._lastPublishedTarget = sig;
+        this._targetStands = false;
         this._shownTarget = { region: this._currentRegion, target }; // what `sig` is made of, for the Target line
         // ⛓ S2 — a new target: the last walk's note is stale.
         this._walkNote = null;
         this._walkHold = null;
         this._pageAsked = null;
-        if (this._askPageFor(target)) return;
+        if (this._askPageFor(target)) { this._targetStands = true; return; }
         if (this._isPlainRegion() && !this._resolveController()) {
             this._directAct(target, this._toldTarget(target));
             return;
@@ -2509,6 +2516,7 @@ export class PlaybackBotUI {
         // stopped clock. Under Instant the kick is 'instant', as in the
         // discovery path: every leg stays instant, not only the first
         // ('play' would also clear a Seedling controller's `_instant`).
+        this._targetStands = true;
         this._dispatchClock();
     }
 
