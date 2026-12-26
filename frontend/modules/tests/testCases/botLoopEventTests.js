@@ -15,6 +15,8 @@
  *   bot-restarts-maze, -maze-nes, bot-restarts-seedling — the Menu panel's Restart by hand and the bot's own, "Skip the menu" on and off.
  *   bot-button-lock-maze — Level 20, whose way on is a lock that a button opens (⚖ the maintainer 2026-12-26, cdfe0790): the bot from the start
  *   of the world with Loop mode off, a walk sent by a click, and a Bot block of the Loops queue.
+ *   bot-whole-walk-maze — a location in another part of the level the bot comes into (⚖ the maintainer 2026-12-26, 5d29f88c): one walk all the
+ *   way there, over the lines between the parts. Level 67 on Play, Level 80 by a click with Instant.
  *
  * Each row loads its own world, sets the view, the discovery mode, the mana and the bot (its Instant box too) itself, and puts back what it changed.
  */
@@ -210,7 +212,50 @@ async function throughTheButtonLock(tc, { bot, gs, runner, until, loopMode, loop
     }
 }
 
-/** `play`: 'fromTheStart', 'restarts', 'buttonLock', or null: the way to an obstacle. */
+/** [the location, the room before its level, by a click]. Level 67's chest is lost to a bot that walks part by part. */
+const WHOLE_WALKS = [['Level 067 - Boss Key 4', 'level_59', false], ['Level 080 - Chest', 'level_79__r0c4', true]];
+
+/** In through the door, then one walk to the location in another part: no exit inside the level is a target of its own. */
+async function walksWhole(tc, { bot, gs, until, isChecked }) {
+    const regions = tc.stateManager.getStaticData().regions, level = (region) => region.split('__')[0];
+    const names = bot._queue.map((q) => q.locationName), told = [];
+    const onRegion = (d) => { if (d?.newRegion && d.resync !== true) told.push(d.newRegion); };
+    const onCheck = (d) => { if (d?.locationName) told.push(d.locationName); };
+    tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
+    tc.eventBus.subscribe('user:locationCheck', onCheck, 'tests');
+    try {
+        for (const [name, before, click] of WHOLE_WALKS) {
+            const home = bot._queue.find((q) => q.locationName === name).regionName;
+            // what the log has checked by then; for a click everything else
+            for (const other of click ? names : names.slice(0, names.indexOf(name))) if (other !== name && !isChecked(other)) await tc.stateManager.checkLocation(other, true, true);
+            await tc.stateManager.pingWorker('given', 5000);
+            tc.reportCondition(`${name} is not checked yet`, !isChecked(name));
+            loopStateSingleton.dispatcher.publish('user:regionMove', { sourceRegion: gs.getCurrentRegion(), targetRegion: before, exitName: null, fromReset: true, updatePath: false }, { initialTarget: 'bottom' });
+            if (!await until(`the player is in ${before}`, () => gs.getCurrentRegion() === before && getPanelInstance().currentRegionId === before, 20000)) return;
+            told.length = 0;
+            bot.setInstant(click);
+            const logged = bot.getLog().length;
+            if (click) tc.assertEqual(`a click sends the bot to ${name}`, true, bot.sendByClick({ kind: 'location', name, regionName: home }).ok);
+            else await bot.play();
+            const there = await until(`${name} is checked${click ? ', by a click with Instant' : `, at ${RATE} steps a second`}`, () => isChecked(name) || /^error/.test(bot.getStatus()), 60000);
+            bot.stop();
+            const said = bot.getLog().slice(logged);
+            const lines = said.slice(0, said.findLastIndex((l) => l.includes(`walking to "${name}"`)) + 1); // after it the bot goes on to its next location
+            tc.log(`${told.join(' > ')} | ${lines.join(' | ')}`);
+            tc.reportCondition('it is, without an error', there && isChecked(name));
+            const inside = told.filter((r) => regions.has(r) && level(r) === level(home));
+            tc.reportCondition('it came into another part of the level and crossed into the location\'s', inside.length > 1 && inside[0] !== home && inside.at(-1) === home);
+            const exits = inside.flatMap((r) => regions.get(r).exits).filter((e) => level(e.connected_region) === level(home)).map((e) => e.name);
+            tc.assertEqual('it was sent to no exit inside the level', '', lines.filter((l) => exits.some((e) => l.includes(`"${e}"`))).join(' | '));
+            tc.reportCondition('it said that it walks to the location', lines.some((l) => l.includes(`walking to "${name}"`)));
+        }
+    } finally {
+        tc.eventBus.unsubscribe('gameState:regionChanged', onRegion, 'tests');
+        tc.eventBus.unsubscribe('user:locationCheck', onCheck, 'tests');
+    }
+}
+
+/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', or null: the way to an obstacle. */
 async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     const V = VIEWS[viewName];
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
@@ -276,6 +321,10 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         }
         if (play === 'buttonLock') {
             await throughTheButtonLock(tc, { bot, gs, runner, until, loopMode, loops, discoveryOff: () => ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false) });
+            return tc.getOverallResult();
+        }
+        if (play === 'wholeWalk') {
+            await walksWhole(tc, { bot, gs, until, isChecked });
             return tc.getOverallResult();
         }
         if (play === 'fromTheStart') {
@@ -432,5 +481,14 @@ registerTest({
     description: 'The committed Seedling playthrough maze. Loop mode off: the bot walks from the start into Level 20, presses the button and goes on through the lock; '
         + 'then a click sends it through the lock and back. Loop mode on: a Bot block of the queue walks through it.',
     testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'buttonLock'),
+    enabled: false,
+});
+registerTest({
+    id: 'bot-whole-walk-maze',
+    name: 'Playback Bot: one walk to a location in another part of the level (maze, Levels 67 and 80)',
+    category: 'Playback Bot in Loop mode',
+    description: 'The committed Seedling playthrough maze, Loop mode off. The bot comes into Level 67 and walks to its chest in one walk, at 20 steps a second: '
+        + 'part by part it would lose the block it needs. Then a click sends it, with Instant, to the chest of Level 80, over the lines between its parts.',
+    testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'wholeWalk'),
     enabled: false,
 });

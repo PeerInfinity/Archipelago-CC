@@ -226,7 +226,7 @@ describe('Reset Player in a split level: back to the entrance the player came in
     });
 });
 
-describe('the playback bar\'s ↺ Reset goes where Reset Player goes', () => {
+describe('the playback bar\'s ↺ leaves the player and the room alone (⚖ the maintainer 2026-12-26)', () => {
     /** The bar's own button callback (the tree has no jsdom: a bar of nothing but its wrapper). */
     const barReset = () => {
         vi.stubGlobal('document', { createElement: () => ({ appendChild: () => {}, style: {}, dataset: {}, classList: { add: () => {}, remove: () => {}, toggle: () => {} }, addEventListener: () => {}, setAttribute: () => {} }) });
@@ -241,92 +241,76 @@ describe('the playback bar\'s ↺ Reset goes where Reset Player goes', () => {
         moves.length = 0;
     };
 
-    it('in a split level: the same place, region, level and move', () => {
-        const seen = [reset, barReset].map((press) => {
+    /** Everything of the player and the room, before and after the press. */
+    const nothingMoves = () => {
+        const [before, { state }, room] = [where(), panel, structuredClone(panel._visualizer.getRoomState())];
+        moves.length = 0;
+        barReset();
+        expect(where()).toEqual(before);
+        expect([panel.state === state, panel._visualizer.getRoomState(), moves]).toEqual([true, room, []]);
+    };
+
+    it('in a split level, Loop mode off and on: the same cell, part and level, and no region move', () => {
+        for (const loop of [false, true]) {
             setUp(toy());
             walkedIntoA();
-            press();
-            return { where: where(), state: panel.state, moves, path: pathTail(9) };
-        });
-        expect(seen[1]).toEqual(seen[0]);
-        expect(seen[1].where).toEqual(stands(DOOR.x, DOOR.y, 'B'));
+            gs.setLoopModeActive(loop);
+            nothingMoves();
+        }
     });
 
-    it('it still clears the walker\'s log and list and stops it; Reset Player keeps them', () => {
+    it('in a room that isn\'t split', () => {
+        move({ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' });
+        panel._visualizer.walkToTile({ x: 2, y: 1 });
+        panel._visualizer.step();
+        panel.world.entrance = { x: 1, y: 1 }; // away from where the walker went
+        nothingMoves();
+        expect(panel.state.player_pos).toEqual({ x: 2, y: 1 });
+    });
+
+    it('after steps by hand, which the walker has not heard of yet', () => {
+        walkedIntoA();
+        key('Left');
+        const { x, y } = panel.state.player_pos;
+        barReset();
+        expect(panel.state.player_pos).toEqual({ x, y });
+        panel._visualizer.step();
+        expect(Math.abs(panel.state.player_pos.x - x) + Math.abs(panel.state.player_pos.y - y)).toBeLessThanOrEqual(1);
+    });
+
+    it('it clears the walker\'s log and keeps the checks made; Reset Player keeps both', () => {
         for (const [press, kept] of [[reset, true], [barReset, false]]) {
             setUp(toy());
             walkedIntoA();
             const walker = panel._visualizer;
             walker._checkedLocations.add('a check');
-            walker.play(1);
             expect(walker.getState().log.length).toBeGreaterThan(0);
             press();
-            expect([walker.getState().log.length > 0, walker._checkedLocations.has('a check'), walker.isRunning()]).toEqual([kept, kept, kept]);
-            walker.stop();
+            expect([walker.getState().log.length > 0, walker._checkedLocations.has('a check')]).toEqual([kept, true]);
         }
     });
 
-    it('a running Explore goes on from there, also when the player already stands there; a walk with ▶ stays stopped', () => {
-        for (const way of [['Left'], []]) {
-            setUp(toy());
-            panel.fogEnabled = true;
-            comeInByTheDoor();
-            key(...way);
-            panel._onExploreButtonClick();
-            barReset();
-            expect(where()).toEqual(stands(DOOR.x, DOOR.y, 'B'));
-            expect([panel._directExploreActive, panel._visualizer.isRunning()]).toEqual([true, true]);
-            panel._visualizer.step();
-            const { x, y } = panel.state.player_pos;
-            expect(Math.abs(x - DOOR.x) + Math.abs(y - DOOR.y)).toBe(1);
-            panel._visualizer.stop();
-        }
-        setUp(toy());
-        walkedIntoA();
-        panel._visualizer.play(1);
-        barReset();
-        expect([panel._directExploreActive, panel._visualizer.isRunning()]).toEqual([false, false]);
-    });
-
-    it('pressed while the walker waits for Archipelago: the wait ends, and an Explore with it', () => {
+    it('pressed while the walker waits for Archipelago: it waits on, and an Explore with it', () => {
         panel.fogEnabled = true;
         comeInByTheDoor();
         key('Left');
         panel._onExploreButtonClick();
         panel._visualizer.waitForAp({ ended: () => { panel._directExploreActive = false; } });
-        barReset();
-        expect(where()).toEqual(stands(DOOR.x, DOOR.y, 'B'));
-        expect([panel._visualizer.isWaiting(), panel._visualizer.isRunning(), panel._directExploreActive]).toEqual([false, false, false]);
+        nothingMoves();
+        expect([panel._visualizer.isWaiting(), panel._visualizer.isRunning(), panel._directExploreActive]).toEqual([true, true, true]);
+        panel._visualizer.stop();
     });
 
-    it('in loop mode: as Reset Player there, the part stays, and the walker stands there too', () => {
-        walkedIntoA();
-        gs.setLoopModeActive(true);
-        barReset();
-        const own = panel.world.sharedWorld.entrances.A;
-        expect(where()).toEqual(stands(own.x, own.y, 'A'));
-        expect(moves).toEqual([]);
-    });
-
-    it('in a room that isn\'t split: the room\'s entrance', () => {
-        move({ sourceRegion: 'B', targetRegion: 'Out', exitName: 'B -> Out' });
-        panel._visualizer.walkToTile({ x: 2, y: 1 });
-        panel._visualizer.step();
-        panel.world.entrance = { x: 1, y: 1 }; // away from where the walker went
-        moves.length = 0;
-        barReset();
-        const { x, y } = panel.world.entrance;
-        expect(where()).toEqual(stands(x, y, 'Out'));
-        expect(moves).toEqual([]);
-    });
-
-    it('refused while the rules are pending, like the bar\'s walk buttons', () => {
+    it('refused with the usual sentence while the rules are pending, like the bar\'s walk buttons', () => {
         walkedIntoA();
         panel._inputBlockedByRulesPending = () => true;
-        const before = where();
+        const [before, { length }] = [where(), panel._visualizer.getState().log];
+        panel.message = '';
         barReset();
-        expect(where()).toEqual(before);
-        expect(moves).toEqual([]);
+        expect([where(), moves, panel._visualizer.getState().log.length]).toEqual([before, [], length]);
+        expect(length).toBeGreaterThan(0);
+        expect(panel.message).toBe(panel._queueRefusal);
+        expect(panel.message).not.toBe('');
     });
 });
 

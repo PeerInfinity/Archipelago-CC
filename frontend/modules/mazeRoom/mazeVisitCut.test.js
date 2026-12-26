@@ -85,13 +85,20 @@ describe('Reset Player where the visit began: recorded from there', () => {
         await r.press(`N S ${LONG}`);
         expect([r.saved('A'), r.mode('A'), r.missed, await r.again()]).toEqual(['N S E7', 'playback', [], 'B']);
     });
-    it.each([
-        ['the button', (r) => r.reset()],
-        ['the reset of the Playback bar', async (r) => { r.p._onPlaybackResetClick(); await r.run(300); }],
-    ])('%s: only what comes after it, and it replays', async (_how, reset) => {
+    it('the ↺ of the Playback bar is no Reset: the recording goes on, and the whole visit replays', async () => {
         const r = await begin(plain, ROOM);
         await r.press('N E E');
-        await reset(r);
+        const [at, line] = [r.where(), r.line()];
+        r.p._onPlaybackResetClick();
+        await r.run(300);
+        expect([r.where(), r.line()]).toEqual([at, line]);
+        await r.press('S E E E E E');
+        expect([r.saved('A'), r.mode('A'), r.missed, await r.again()]).toEqual(['N E2 S E5', 'playback', [], 'B']);
+    });
+    it('the button: only what comes after it, and it replays', async () => {
+        const r = await begin(plain, ROOM);
+        await r.press('N E E');
+        await r.reset();
         expect([r.where(), r.line()]).toEqual(['A 1,2', RECORDING('A')]);
         const mana = r.gs.getCurrentMana();
         await r.press(LONG);

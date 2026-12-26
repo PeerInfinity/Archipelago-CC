@@ -32,7 +32,7 @@ import {
     whyBlocked,
 } from './mazeRoomEngine.js';
 import { PlaybackClock } from '../shared/playbackClock.js';
-import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner } from './mazeAutopather.js';
+import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner, WHOLE_WALK_STATES } from './mazeAutopather.js';
 import { RomWalk } from './mazeRomWalk.js';
 import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
 
@@ -236,7 +236,7 @@ export class MazeRoomVisualizer {
     }
 
     /**
-     * Reset Player and the bar's ↺ Reset: this visit starts over at `at`, in `regionId`, on a fresh level. The walk's
+     * Reset Player: this visit starts over at `at`, in `regionId`, on a fresh level. The walk's
      * plan is dropped (the caller sets a new one going); the log, the inventory, the checks, the clock and a wait for
      * Archipelago stay.
      */
@@ -312,8 +312,8 @@ export class MazeRoomVisualizer {
     /**
      * Full reset entry point — clears everything including inventory.
      * Used by the Playback Bot's controller and by panel-Generate
-     * (where we want a clean session); the playback bar's ↺ Reset calls
-     * `reset` and then `restartAt` (the panel's `_onPlaybackResetClick`).
+     * (where we want a clean session). The playback bar's ↺ is
+     * `forgetPlayed`, which leaves the room and the player alone.
      */
     freshStart() {
         this.reset({ silent: false });
@@ -346,6 +346,25 @@ export class MazeRoomVisualizer {
         this._externallyControlled = false;
         this._publishSnapshot();
         if (!silent) this._notifyChange();
+    }
+
+    /**
+     * The playback bar's ↺ (⚖ the maintainer 2026-12-26): forget which exits were used, whether the walk was done or stuck, and
+     * the log, so ▶ plays the room from where the player stands. The room, the player, the checks made, the inventory and the
+     * mana tiles taken stay. So does a goal somebody else gave, unless the walk was stuck on it: a paused walk still goes on.
+     */
+    forgetPlayed() {
+        if (this._stuck || !this._externallyControlled) {
+            this._target = null;
+            this._plan = [];
+            this._planIdx = 0;
+        }
+        this._visitedItemPositions = new Set();
+        this._visitedExits = new Set();
+        this._log = [];
+        this._completed = false;
+        this._stuck = false;
+        this._notifyChange();
     }
 
     /** Other rules are loaded: the checks made were another world's. */
@@ -672,6 +691,23 @@ export class MazeRoomVisualizer {
         }
         this._takePlan({ x, y, name, by }, this._planTilePath({ x, y, kind: 'walkTo', name }),
             `walkToTile: no path from (${this._state.player_pos.x},${this._state.player_pos.y}) to (${x},${y}) under current inventory.`);
+    }
+
+    /**
+     * Is there a walk from here to (x, y) now, by the search `walkToTile` makes, but over `WHOLE_WALK_STATES` states at
+     * most? Nothing is begun. A guess (`capped`) is none. A yes is always the walk `walkToTile` makes from here: both search in the same
+     * order and take the first way found, and `walkToTile`'s limit is the higher one. The plan is kept for a `walkToTile` in the same
+     * turn, so that asking first doesn't search a large level twice.
+     */
+    hasWayTo({ x, y }) {
+        if (!this._world || !this._state) return false;
+        this._catchUp();
+        const way = this._findWay({ x, y }, this._stateWalkPlanner(WHOLE_WALK_STATES));
+        if (!way || way.capped) return false;
+        const found = { state: this._state, x, y, inputs: way.inputs };
+        this._foundWay = found;
+        Promise.resolve().then(() => { if (this._foundWay === found) this._foundWay = null; });
+        return true;
     }
 
     /** Walk by `plan`; with none, wait for Archipelago's open answers, or be stuck, and say `why`. */
@@ -1189,22 +1225,32 @@ export class MazeRoomVisualizer {
         return [...items, ...exits];
     }
 
-    /** The planner of a world planned over the engine's states, from where the walker stands; null on any other world. */
-    _stateWalkPlanner() {
+    /** The planner of a world planned over the engine's states, from where the walker stands, looking at `cap` states at most
+     *  (without it: the planner's own limit); null on any other world. */
+    _stateWalkPlanner(cap = undefined) {
         return plansByStates(this._world) ? stateWalkPlanner(this._world, this._state, {
             inventory: this._inventory,
             obstacleLib: this._world.obstacleLib,
             clearanceOpts: this._clearanceOpts ?? undefined,
             excludeOtherExits: true,
+            cap,
         }) : null;
     }
 
-    _planTilePath(target, planner = this._stateWalkPlanner()) {
+    _planTilePath(target, planner = undefined) {
+        const found = this._foundWay;
+        this._foundWay = null;
+        if (found && found.state === this._state && found.x === target.x && found.y === target.y) return found.inputs;
+        return this._findWay(target, planner)?.inputs ?? null;
+    }
+
+    /** `{ inputs, capped? }` from where the walker stands, or null. */
+    _findWay(target, planner = this._stateWalkPlanner()) {
         // ⛓ ITEM ACTIONS (⚖ "Plan strikes"), PULLS: on such a world without
         // hazards the plan is made over the ENGINE's own states, so it may
         // turn and strike a rock on the way, or be reeled by a trap; every
         // other world keeps the tile planner below, unchanged.
-        if (planner) return planner({ kind: 'tile', x: target.x, y: target.y })?.inputs ?? null;
+        if (planner) return planner({ kind: 'tile', x: target.x, y: target.y });
         // Delegates to the shared autopather. Inventory + obstacleLib
         // give it the same locked-door-aware behavior as the previous
         // inline BFS. excludeOtherExits matches the prior heuristic of
@@ -1235,8 +1281,7 @@ export class MazeRoomVisualizer {
                 allowWait: true,
             },
         );
-        if (!result) return null;
-        return stepsToInputs(result.steps);
+        return result ? { inputs: stepsToInputs(result.steps) } : null;
     }
 
     // --- snapshot publishing ---

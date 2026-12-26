@@ -1086,6 +1086,12 @@
             "_comment": "maze-button-locks: the committed Seedling playthrough maze: the bot walks from the start through Level 20's lock, which a button opens (Loop mode off, Instant); a click sends it through and back; in Loop mode a Bot block of the queue walks through. Loads its own rules, sets its own settings. JS view."
         },
         {
+            "id": "bot-whole-walk-maze",
+            "enabled": true,
+            "category": "Playback Bot in Loop mode",
+            "_comment": "bot-whole-walk: the committed Seedling playthrough maze, Loop mode off: one walk to a location in another part of the level, Level 67's chest on Play at 20 steps a second, Level 80's by a click with Instant. Loads its own rules, sets its own settings. JS view."
+        },
+        {
             "id": "bot-breaks-obstacle-maze",
             "enabled": true,
             "category": "Playback Bot",
@@ -1688,49 +1694,49 @@
         {
             "id": "seedling-wasm-runtime-held-custom-set-plays-its-rooms",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "S4 seedling-custom-set-arm. The REAL wasm game (WebGPU, the seedling-wasm batch's launch), no rebuild: the watch page's bundle of the vanilla 116 + one tree in room 10, held by the host; the wasm AP load delivers ITS rooms through botLoadLevels — the delivered room 10 has the tree and botLevelSet.active is the delivered set."
         },
         {
             "id": "seedling-wasm-runtime-lab-apworld-door-set-starts-no-game",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "lab-apworld-door-map, updated by lab-apworld-door-play. The wasm twin of seedling-js-runtime-lab-apworld-door-set-starts-no-game: door A with its atlas and (i) NO level set, (ii) a level set tampered after its stamp (the host refuses it, holds nothing), applied, EMPTY levelSetCache → G's refusal, no game, both legs."
         },
         {
             "id": "seedling-wasm-runtime-lab-apworld-door-set-plays-held-rooms",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "lab-apworld-door-play (⚖ the maintainer 2026-11-21, 'Play via APWorld door'). The wasm twin of seedling-js-runtime-lab-apworld-door-set-plays-held-rooms (WebGPU): door A WITH the tree set's level set, EMPTY levelSetCache → the lab panel holds it under the rules' hash → Apply → ▶ Start → the wasm game is delivered the held set (room 10 has the tree, botLevelSet.active = its id, mount key names it). Stops the game and closes the Flash panel at the end (J4)."
         },
         {
             "id": "seedling-wasm-runtime-lab-library-plays-saved-version",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "document library B5 (⚖ the maintainer 2026-11-23, 'B5: app plays from library'). The wasm twin of seedling-js-runtime-lab-library-plays-saved-version (WebGPU; ▶ Start): an EMPTY front, v1 filled from the library and played, never v2; refused delete while held; deleted → G. Flash panel closed (J4)."
         },
         {
             "id": "seedling-wasm-runtime-lab-library-running-version-held",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "document library B5 (⚖ the maintainer 2026-11-23, 'B5: app plays from library'). The wasm twin of seedling-js-runtime-lab-library-running-version-held (WebGPU): no swap on a new save, never pushed out by five puts, re-load/Edit ▸ held, heartbeat. Flash panel closed (J4)."
         },
         {
             "id": "seedling-wasm-runtime-lab-library-save-path-byte-identical",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "document library B5, js-23 M2 (after P1 sdc-wasm-save-host). With the wasm save ON (row-local, saves isolated): one saved version delivered through save-host's beforeDeliver by door A's CARRIED body (leg A) and by a LIBRARY FILL on an empty front (leg B), after leg 0 stored the room's save: both RESTORE it and their step logs (timings dropped) are byte-identical. Own database; Flash panel closed (J4)."
         },
         {
             "id": "seedling-wasm-runtime-lab-sets-list-loads-version",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "document library B6 (⚖ the maintainer 2026-11-29, 'Hang fix, then B6, then replan'). The wasm twin of seedling-js-runtime-lab-sets-list-loads-version (WebGPU; ▶ Start). Own database (asserted absent = an EMPTY library); Region Map closed if opened; Flash panel closed (J4)."
         },
         {
             "id": "seedling-wasm-runtime-lab-rules-alone-plays",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "SC, the self-contained lab set (⚖ the maintainer 2026-11-29, 'Self-contained lab Seedling, then B4/B7' + 'Play first, map next'). The wasm twin of seedling-js-runtime-lab-rules-alone-plays (WebGPU; ▶ Start): EMPTY caches + library (own database, asserted absent); ONE lab rules.json through the Presets file door plays the lab set from the rules' own set and atlas; the library is never made and the atlas cache stays empty; the Region Map draws every room unsized (its reader is SC2's); control: the same world as a bundle delivers the same set and room 10, every cell sized. Region Map closed if opened; Flash panel closed (J4)."
         },
         {
@@ -2174,7 +2180,7 @@
         {
             "id": "seedling-wasm-runtime-same-wiring-switch-loads-new-rooms",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "The JS row's same-wiring switch on the WASM runtime (WebGPU): the house preset's game started (▶ Start), the atlas preset loaded with the same wiring and runtime, the game re-mounted (▶ Start again — the visible restart the maintainer accepted), the stairs walked by the controller."
         },
         {
@@ -4082,6 +4088,12 @@
             "_comment": "jta-loop-mode (2026-10-12): a three-zone JtA-only world starting in a JtA zone (the procgen-loop-mode-jta tutorial's shape)."
         },
         {
+            "id": "playback-bot-manual-walk-ends",
+            "enabled": true,
+            "category": "Playback Bot",
+            "_comment": "bot-manual-walk: procgen_maze AP_3, Loop mode off: the panel's own Go, Stop and Play. Loads its own rules, sets its own settings."
+        },
+        {
             "id": "mini-panels-checks-then-bot-then-expand",
             "enabled": true,
             "category": "Mini Panels",
@@ -4354,13 +4366,13 @@
         {
             "id": "seedling-wasm-runtime-restart-arrival",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "wasm-restart-arrival: seedling_playthrough, 'Skip the menu' off, the player in the start level by another door, no walk under way; Restart leaves them on the menu, the Playback Bot takes GameStart and walks from the start spot (WebGPU). Batch seedling-wasm."
         },
         {
             "id": "seedling-wasm-runtime-restart-two-engines",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "wasm-restart-arrival: the bot crosses a generated door (its engine stays loaded and watching), then walks seedling_playthrough; three Restarts, each in the walk: it walks on from the start spot, no 15 s wait, the generated rooms' engine never takes the landing (WebGPU). Batch seedling-wasm."
         },
         {
@@ -4372,7 +4384,7 @@
         {
             "id": "seedling-wasm-runtime-p4h-candidate-smoke",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "seedling-p4h-beside (P1, ⚖ the maintainer 2026-11-22). The row on seedling_bot_ap_p4h (pinned beside p4g as a candidate; the DEFAULT since P2, p4g a control): its standalone page boots, botStatus reads, botActivators() answers, and r9-l6-sword-dash-hit (L6, outside L57/L112) drains byte-identically on p4h and on p4g. Batch seedling-wasm (WebGPU)."
         },
         {
@@ -4384,7 +4396,7 @@
         {
             "id": "seedling-wasm-runtime-restart-no-walk-hand-walk",
             "enabled": true,
-            "category": "Seedling wasm runtime",
+            "category": "Seedling wasm restart and lab",
             "_comment": "seedling-js-restart-arm-fix. seedling_atlas on wasm: a controller walk up the owl's nest stairs (the earlier engine use), stopped; the Menu's Restart with no walk in flight arms no arrival watch (stoppedWalks 0, watching 0); the same stairs by keys then cross and nothing is held. Red on main (the unconditional arm). Batch seedling-wasm."
         },
         {

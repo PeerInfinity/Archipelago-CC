@@ -354,8 +354,8 @@ describe('NES showing, JS pending: the console finishes its step before the swit
     });
 });
 
-describe('Q4 (938ba0b8 "Switch if a region loads"): Reset Player and ↺ Reset with the NES view showing and JS pending', () => {
-    const RESETS = [['Reset Player', () => panel._onResetPlayerClick()], ['↺ Reset', () => panel._onPlaybackResetClick()]];
+describe('Q4 (938ba0b8 "Switch if a region loads"): Reset Player and ↺ with the NES view showing and JS pending', () => {
+    const RESETS = [['Reset Player', () => panel._onResetPlayerClick()]];
     /** Came in by B's door; the console walks to (4, 2) in A by B and back (no exit on the way); then JS pending. */
     const inA = async () => {
         const w = await nesPanel({ rom: EXIT_ROM, walk: [S, E, E, E, E, W], from: { x: 4, y: 2 }, cameInByTheDoor: true });
@@ -365,6 +365,17 @@ describe('Q4 (938ba0b8 "Switch if a region loads"): Reset Player and ↺ Reset w
         expect(panel._viewPendingNotice()).toBe('NES view ends at the next region');
         return w;
     };
+
+    it('↺ in A loads nothing and touches neither the ROM nor the room: the switch stays pending', async () => {
+        const w = await inA();
+        const reader = w.s.reader(), now = () => structuredClone([reader.readRoom(), panel.state, panel.currentRegionId, w.frames]);
+        const was = now();
+        panel._onPlaybackResetClick();
+        expect(now()).toEqual(was);
+        await settle(w);
+        expect([moves, now().slice(0, 3), panel._nesView === w.view]).toEqual([[], was.slice(0, 3), true]);
+        expect(panel._viewPendingNotice()).toBe('NES view ends at the next region');
+    });
 
     for (const [name, press] of RESETS) {
         it(`${name} in A: back on B's door, B loaded, and the switch happens at that load, the drain first`, async () => {
