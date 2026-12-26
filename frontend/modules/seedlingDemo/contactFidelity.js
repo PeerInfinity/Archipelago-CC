@@ -3666,6 +3666,7 @@ if (globalThis.process?.env?.SEEDLING_BLOCK_STOPS_ON_OTHER_ENEMIES === '0') CONT
 // ⛓ fidelity BURNLEAVE: `SEEDLING_TREE_LEFT_MID_BURN=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_TREE_LEFT_MID_BURN === '1') CONTACT_FIDELITY.treeLeftMidBurn = true;
 if (globalThis.process?.env?.SEEDLING_TREE_LEFT_MID_BURN === '0') CONTACT_FIDELITY.treeLeftMidBurn = false;
+if (globalThis.process?.versions?.node) console.error('CONTACT blockStopsOnOtherEnemies=' + CONTACT_FIDELITY.blockStopsOnOtherEnemies + ' treeLeftMidBurn=' + CONTACT_FIDELITY.treeLeftMidBurn);
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {
