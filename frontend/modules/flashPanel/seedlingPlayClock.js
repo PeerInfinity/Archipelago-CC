@@ -72,7 +72,8 @@ export function settleSeedlingPlayClock(region) {
 
 /** The substrates' `playClockReports`: false while the panel runs the Flash (Ruffle) version, which never reports. */
 export function seedlingPlayClockReports() {
-    return activeClock?.getSurface()?.transport !== 'flash';
+    const transport = activeClock?.getSurface()?.transport ?? null; // null: no game is mounted yet
+    return transport === null || PLAY_CLOCK_TRANSPORTS.includes(transport);
 }
 
 /** The event (`flashSubstrate/bridge.js` `_onSetPlayClock`; `loopState` subscribes). */

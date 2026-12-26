@@ -236,10 +236,10 @@ describe('⛓ PLAY CLOCK — the wiring', () => {
         expect((await import(file)).substrateRegistryEntry.playClockReports).toBe(seedlingPlayClockReports);
     });
 
-    it('only the Flash version never reports; no game yet, JS and wasm will', () => {
+    it('the Flash version, or one this clock does not read, never reports; no game yet, JS and wasm will', () => {
         make();
-        const said = ['js', 'wasm', null, 'flash'].map((t) => { transport = t; return seedlingPlayClockReports(); });
-        expect(said).toEqual([true, true, true, false]);
+        const said = ['js', 'wasm', null, 'flash', 'other'].map((t) => { transport = t; return seedlingPlayClockReports(); });
+        expect(said).toEqual([true, true, true, false, false]);
         clock.stop();
         expect(seedlingPlayClockReports()).toBe(true);
     });
