@@ -59,6 +59,17 @@ it('the walk of the new region is kept: training reaches it', () => {
     expect(walks()).toEqual(['A to B', 'B to C', 'B to C']);
 });
 
+it('a walk of the new region sent between its load and the region change is kept, also in a room visited before', () => {
+    load('B');
+    load('A');
+    walk('A', 'A to B');
+    load('B');
+    walk('B', 'B to C');
+    bus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B' });
+    trainNow();
+    expect(walks()).toEqual(['A to B', 'B to C', 'B to C']);
+});
+
 it('the same region loads again under a walk (its page opened late): the walk is kept', () => {
     load('A');
     walk('A', 'A to B');

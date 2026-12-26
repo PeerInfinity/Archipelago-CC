@@ -443,7 +443,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     // ⚖ follow-up: a visit's points apply when it ENDS — the player left the region, or the loop reset
     eventBus.subscribe('gameState:regionChanged', (data) => {
         if (!data?.oldRegion || !_regions.has(data.oldRegion)) return;
-        if (data.newRegion !== data.oldRegion) _botProxy.visitEnded();
+        if (!_regions.has(data.newRegion)) _botProxy.visitEnded(); // into a region of this game: its load, before the move, did it
         service.endVisit();
     }, 'noiz2saSubstrate');
     // (`loopState:loopReset` follows every new loop; alone it comes only for new rules, `paused`)
