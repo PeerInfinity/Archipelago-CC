@@ -11,7 +11,7 @@
  *   bot-breaks-obstacle-maze, -maze-nes — the same maze with Loop mode off (⚖ the maintainer 2026-12-26, ea641170): the bot walks
  *   from room to room, over a line of a level too, breaks the obstacle on its way and checks the location.
  *
- * Each row loads its own world, sets the view, the discovery mode, the mana and the bot itself, and puts back what it changed.
+ * Each row loads its own world, sets the view, the discovery mode, the mana and the bot (its Instant box too) itself, and puts back what it changed.
  */
 import { registerTest } from '../testRegistry.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
@@ -90,7 +90,8 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, fromTheStart = fa
         tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
         bot = await tc.pollForValue(() => getActivePanel()?.getBot?.() ?? null, 'the Playback Bot', 5000, 50);
         if (!bot) { tc.reportCondition('the Playback Bot is there', false); return tc.getOverallResult(); }
-        was = { source: bot.getTargetSource(), strategy: bot.getManaStrategy() };
+        was = { source: bot.getTargetSource(), strategy: bot.getManaStrategy(), instant: bot.isInstant() };
+        bot.setInstant(!inLoops && !fromTheStart && viewName === 'maze'); // at normal speed answers also come between two steps; no effect in Loop mode
         if (inLoops) bot.reset(); // its Reset puts a maze walker on the level's first entrance; Loop mode's new loop sets that right
         bot.setTargetSource('sphere');
         const runner = bot.getLoopRunner();
@@ -159,7 +160,7 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, fromTheStart = fa
         tc.reportCondition(`error-free: ${error.message}`, false);
     } finally {
         bot?.stop();
-        if (was) { bot.setTargetSource(was.source); bot.setManaStrategy(was.strategy); }
+        if (was) { bot.setTargetSource(was.source); bot.setManaStrategy(was.strategy); bot.setInstant(was.instant); }
         loops('getLoopState')?.clearQueue();
         gs.setSubstrateMaxManaBonus('tests', 0);
         await loopMode(false);
