@@ -132,7 +132,11 @@ function makeWorld({ rules, entries }, { source = 'sphere', costs = null, strate
 async function playOut(w, maxLoops) {
     await w.bot.play();
     const runner = w.bot.getLoopRunner();
-    while (runner.isActive() && w.loops.length < maxLoops && !w.bot.getStatus().startsWith('waiting')) await vi.advanceTimersByTimeAsync(5);
+    // `still`: a loop that never ends is a red row, not a hang
+    for (let seen = -1, still = 0; runner.isActive() && w.loops.length < maxLoops && !w.bot.getStatus().startsWith('waiting') && still < 5000; still += 1) {
+        if (w.loops.length !== seen) [seen, still] = [w.loops.length, 0];
+        await vi.advanceTimersByTimeAsync(5);
+    }
     const status = w.bot.getStatus();
     w.bot.stop();
     return status;
@@ -284,6 +288,13 @@ describe('the planner', () => {
         const pick = (names) => loopEventGoals({ rules: { regions: { 1: { ...either, Hub: { ...either.Hub, locations: names.map((n) => event(n, { side: 'Hub' })) } } } },
             playerId: '1', held: [], ruleHolds: (r, extra) => r.children.some((c) => extra.has(c.args.item_name)) }).eventBefore('Hub', 'Z').name;
         expect([pick(['A', 'B']), pick(['B', 'A'])]).toEqual(['A', 'A']);
+    });
+    it('an event is broken at its own place, also where a credit for it is as near', () => {
+        const regions = { Hub: { exits: [{ name: 'x', connected_region: 'Z', access_rule: has('E') }, { name: 's', connected_region: 'Side' }],
+            locations: [event('a credit', { item: { name: 'E' }, credit_of: 'E', side: 'Hub' })] },
+            Side: { exits: [], locations: [event('E', { side: 'Side' })] }, Z: {} };
+        const g = loopEventGoals({ rules: { regions: { 1: regions } }, playerId: '1', held: [], ruleHolds: (r, extra) => extra.has(r.args.item_name) });
+        expect(g.eventsBefore('Hub', 'Z').map((e) => [e.name, e.region])).toEqual([['E', 'Side']]);
     });
     it('past a one-way drop: separate loops get there, where one walk cannot come back for the second event', () => {
         // Top drops to Pit (no way back) and to Ledge (no way back); each holds one of the two events the door asks for

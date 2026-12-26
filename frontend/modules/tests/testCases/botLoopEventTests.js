@@ -1,12 +1,15 @@
 /**
  * In-app: the Playback Bot in Loop mode goes and breaks what blocks its way (⚖ the maintainer 2026-12-25, f933efc2).
  *
- *   bot-loop-breaks-obstacle-maze — the committed Seedling playthrough maze, in the Maze panel's JS view.
+ *   bot-loop-breaks-obstacle-maze, -maze-nes — the committed Seedling playthrough maze, in the Maze panel's JS and NES view.
  *   bot-loop-breaks-obstacle-seedling — the committed Seedling playthrough, the game itself (its JS runtime).
  *
  * Each row gives the player every location the bot could go to until the way to the next one is closed by an obstacle (no
  * name typed here), then lets the bot play: one loop breaks the obstacle and ends on the game's own word for it, the next
  * loop, a new run of the game, goes for the location, and the obstacle is still broken there: the location is checked.
+ *
+ *   bot-breaks-obstacle-maze, -maze-nes — the same maze with Loop mode off (⚖ the maintainer 2026-12-26, ea641170): the bot walks
+ *   from room to room, over a line of a level too, breaks the obstacle on its way and checks the location.
  *
  * Each row loads its own world, sets the view, the discovery mode, the mana and the bot itself, and puts back what it changed.
  */
@@ -23,12 +26,14 @@ import { buildContext } from '../../tutorials/tutorialContext.js';
 
 const POOL = 1e6; // no loop here runs out of it
 const RUNTIME_KEY = 'moduleSettings.flashPanel.runtime';
+const maze = (view) => ({
+    preset: './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', panelId: 'mazeRoomPanel', setting: [MAZE_VIEW_SETTING, view],
+    before: () => null,
+    up: (region) => getPanelInstance()?.currentRegionId === region && !!getPanelInstance().state && !!getPanelInstance()._nesView === (view === 'nes'),
+});
 const VIEWS = {
-    maze: {
-        preset: './presets/seedling_playthrough_maze/AP_1/AP_1_rules.json', panelId: 'mazeRoomPanel', setting: [MAZE_VIEW_SETTING, 'js'],
-        before: () => null,
-        up: (region) => getPanelInstance()?.currentRegionId === region && !!getPanelInstance().state,
-    },
+    maze: maze('js'),
+    mazeNes: maze('nes'),
     seedling: {
         preset: './presets/seedling_playthrough/AP_14089154938208861744/AP_14089154938208861744_rules.json', panelId: 'flashPanel', setting: [RUNTIME_KEY, 'js'],
         before: () => getActivePanelInstance()?.adapter ?? null,
@@ -39,7 +44,7 @@ const VIEWS = {
     },
 };
 
-async function breaksTheObstacle(tc, viewName) {
+async function breaksTheObstacle(tc, viewName, inLoops = true) {
     const V = VIEWS[viewName];
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
     const loops = (fn) => centralRegistry.getPublicFunction('loops', fn)?.();
@@ -76,14 +81,14 @@ async function breaksTheObstacle(tc, viewName) {
         await tc.stateManager.pingWorker('after-rules-load', 5000);
         tc.eventBus.publish('ui:activatePanel', { panelId: V.panelId });
         if (!await until('the view is up', () => V.up(gs.getCurrentRegion(), stale), 60000)) return tc.getOverallResult();
-        if (!await loopMode(true) || !await until('the costs are there', () => loops('getCostDataManager')?.isLoaded?.() === true, 30000)) return tc.getOverallResult();
+        if (inLoops && (!await loopMode(true) || !await until('the costs are there', () => loops('getCostDataManager')?.isLoaded?.() === true, 30000))) return tc.getOverallResult();
         await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false); // Loop mode turns it on
 
         tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
         bot = await tc.pollForValue(() => getActivePanel()?.getBot?.() ?? null, 'the Playback Bot', 5000, 50);
         if (!bot) { tc.reportCondition('the Playback Bot is there', false); return tc.getOverallResult(); }
         was = { source: bot.getTargetSource(), strategy: bot.getManaStrategy() };
-        bot.reset();
+        if (inLoops) bot.reset(); // its Reset puts a maze walker on the level's first entrance; Loop mode's new loop sets that right
         bot.setTargetSource('sphere');
         const runner = bot.getLoopRunner();
         if (!await until('the bot has its queue', () => { bot._ensureQueueBuilt(); return bot._queue.length > 0; }, 10000)) return tc.getOverallResult();
@@ -100,6 +105,20 @@ async function breaksTheObstacle(tc, viewName) {
         tc.log(`${given} locations given; next ${blocked?.locationName}: ${closed.reason}`);
         tc.assertEqual('⛓ premise: the next location has no way to it', 'unreachable', closed.kind);
         const places = gameStatePlaceNames(rules.regions['1']);
+        if (!inLoops) {
+            const before = new Set(snapshot().checkedLocations), through = new Set();
+            await bot.play();
+            const there = await tc.pollForCondition(() => {
+                if (bot.getStatus() !== was.said) tc.log(was.said = bot.getStatus());
+                through.add(gs.getCurrentRegion());
+                return isChecked(blocked.locationName) || was.said.startsWith('error');
+            }, 'the bot walks and breaks its way to the location', 180000, 20);
+            const level = (region) => region.split('__')[0];
+            tc.reportCondition('it broke an obstacle on its way', snapshot().checkedLocations.some((n) => places.has(n) && !before.has(n)));
+            tc.reportCondition('it went from one part of a level into another', [...through].some((a) => [...through].some((b) => a !== b && level(a) === level(b))));
+            tc.reportCondition(`${blocked.locationName} is checked`, !!there && isChecked(blocked.locationName));
+            return tc.getOverallResult();
+        }
 
         gs.setSubstrateMaxManaBonus('tests', POOL); // a plain `maxMana` is made anew with every item, the event's too
         gs.currentMana = POOL;
@@ -132,15 +151,19 @@ async function breaksTheObstacle(tc, viewName) {
     return tc.getOverallResult();
 }
 
-for (const [id, name, view, category] of [
+for (const [id, name, view, category, inLoops = true] of [
     ['bot-loop-breaks-obstacle-maze', 'Playback Bot, Loop mode: breaks the obstacle in its way (maze)', 'maze', 'Playback Bot'],
+    ['bot-loop-breaks-obstacle-maze-nes', 'Playback Bot, Loop mode: breaks the obstacle in its way (maze, NES view)', 'mazeNes', 'Playback Bot'],
+    ['bot-breaks-obstacle-maze', 'Playback Bot: walks into the next part of a level and breaks the obstacle in its way (maze)', 'maze', 'Playback Bot', false],
+    ['bot-breaks-obstacle-maze-nes', 'Playback Bot: walks into the next part of a level and breaks the obstacle in its way (maze, NES view)', 'mazeNes', 'Playback Bot', false],
     ['bot-loop-breaks-obstacle-seedling', 'Playback Bot, Loop mode: breaks the obstacle in its way (Seedling)', 'seedling', 'Seedling JS solver'],
 ]) {
     registerTest({
         id, name, category,
-        description: 'The committed Seedling playthrough in Loop mode, given every location up to the first that an obstacle closes the way to: '
-            + 'one loop of the bot breaks the obstacle, and the next, a new run of the game, reaches the location through it.',
-        testFunction: (tc) => breaksTheObstacle(tc, view),
+        description: 'The committed Seedling playthrough, given every location up to the first that an obstacle closes the way to: '
+            + (inLoops ? 'one loop of the bot breaks the obstacle, and the next, a new run of the game, reaches the location through it.'
+                : 'with Loop mode off the bot walks there, breaks the obstacle on its way and checks the location.'),
+        testFunction: (tc) => breaksTheObstacle(tc, view, inLoops),
         enabled: false,
     });
 }
