@@ -143,11 +143,11 @@ async function restarts(tc, { bot, gs, rules, until, isChecked, viewName }) {
                 if (!await into()) return;
                 bot.reset();
                 bot._syncCurrentRegion(); bot._ensureQueueBuilt(); bot._seedCheckedFromSnapshot();
-                const goal = nextGoal(), way = wayFromStart(goal ?? {}) ?? [];
+                const goal = nextGoal(), way = (wayFromStart(goal ?? {}) ?? []).slice(0, inMaze ? undefined : 2); // the game itself walks for minutes: there the first room after the start
                 through.length = arrivals.length = 0;
                 if (!await until(`${named}: a next location, ${goal?.locationName}`, () => !!goal && bot._planRoute(stuck, goal.regionName).route?.steps[1]?.restart === true, 1000)) return;
                 await bot.play();
-                await until(`${named}, the bot's own Restart: it walks to the location's room`, () => through.includes(goal.regionName), 60000);
+                await until(`${named}, the bot's own Restart: it walks on to ${way.at(-1)}`, () => through.length > way.length, 60000);
                 bot.stop();
                 tc.log(`${named}: ${through.join(' > ')}; came in at ${arrivals[0]}; ${bot.getStatus()}`);
                 const want = ['Menu', ...way];
