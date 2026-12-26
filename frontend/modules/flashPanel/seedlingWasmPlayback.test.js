@@ -1760,6 +1760,110 @@ describe('⛓ W8 — the cold start ADOPTED as it stands (no re-arrival) exactly
     it('the GLUE has a redirect in flight → not adopted (as for a held arrival)', () => {
         refusedBy(adoptOver({}, { swap: { marks: [], queued: 1, pushedOn: null, pushes: 0 } }), 'glue');
     });
+    /**
+     * ⛓ RESTART ARRIVAL — a Restart with no walk under way: the start teleport is queued or pushed, not landed, when the
+     * goal comes. The player still stands where they walked to (57.5, not the arrival's spot).
+     */
+    describe('⛓ RESTART ARRIVAL — a teleport under way into the goal\'s level is waited for, never answered with a re-entry behind it', () => {
+        const BE = A.seam.beginEntry;
+        const LIVE = { ...BE, 'save.time': BE['save.time'] - 100 }; // the record of the room the player walked in
+        const WALKED = { x: 57.5 };
+        const SWORD = { inventory_slots: [0], items: { ...A.status.items, hasSword: true } };
+        const under = (swap, patch = WALKED, opts = {}) => {
+            const e = adoptOver({ patch, begin: { 'save.time': LIVE['save.time'] }, ...(opts.room ?? {}) },
+                { swap: { ...CLEAR, toLevel: HOUSE, ...swap }, ...opts });
+            return e;
+        };
+        /** The teleport lands: a new record, the player at the arrival's spot, nothing queued. */
+        const landed = (e) => {
+            e.game.unwatched.patch = {};
+            e.game.unwatched.elapsed = 0;
+            e.game.be = BE;
+            e.swap.state = { ...e.swap.state, queued: 0 };
+        };
+        const servedFromTheLanding = (e) => {
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'await-arrival' });
+            e.timers.run(5);
+            expect(e.teleports).toEqual([]);
+            expect(e.game.tapes).toEqual([]); // nothing held yet: a hold would block the swap
+            landed(e);
+            e.timers.run(1);
+            expect(e.failures).toEqual([]);
+            expect(e.teleports).toEqual([]);
+            expect(e.engine.stats).toMatchObject({ awaitedTeleports: 1, forced: 0, forcedBy: {}, adopted: 0, adoptRefused: [], held: 1 });
+            expect(e.engine.status()).toMatchObject({ arriving: false, room: { level: HOUSE, shipped: 0 } });
+            expect(e.engine.room.spawn).toEqual({ x: A.state.playerPositionX, y: A.state.playerPositionY });
+        };
+        it('QUEUED, the player walked away → waited for, its landing held, no re-entry', () => servedFromTheLanding(under({ queued: 1 })));
+        it('PUSHED on the live record → the same', () => servedFromTheLanding(under({ pushedOn: LIVE, pushes: 1 })));
+        it('…with a usable item held (the `inventory` clause refused the same way)', () => servedFromTheLanding(under({ queued: 1 }, SWORD)));
+        it('the live record CLEARED by our own tape, a push counted since (stamped null) → the same: a bot stopped after a tape, then Restart', () => {
+            const e = under({}, {}, { game: { realSeam: true } });
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'adopt' });
+            e.engine.stop();
+            expect(e.game.be).toBeNull();
+            e.swap.state = { ...e.swap.state, pushedOn: null, pushes: 1 };
+            e.game.unwatched.patch = WALKED;
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'await-arrival' });
+            landed(e);
+            e.timers.run(3);
+            expect(e.teleports).toEqual([]);
+            expect(e.engine.stats).toMatchObject({ awaitedTeleports: 1, forced: 0, adoptRefused: [], held: 2 });
+        });
+        it('…and with NO push since the clearing it is adopted as it stands (nothing is under way)', () => {
+            const e = under({}, {}, { game: { realSeam: true } });
+            e.engine.walkTo(CHEST);
+            e.engine.stop();
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'adopt' });
+            expect(e.engine.stats.awaitedTeleports).toBe(0);
+        });
+        it('a second goal while it waits keeps the wait (the landing is not taken for the baseline)', () => {
+            const e = under({ queued: 1 });
+            e.engine.walkTo(CHEST);
+            landed(e);
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'await-arrival' });
+            e.timers.run(3);
+            expect(e.engine.stats).toMatchObject({ forced: 0, held: 1 });
+        });
+        it('it NEVER lands → bounded by ARRIVAL_WAIT_MS, then the named fallback re-enters where the player stands', () => {
+            let t = 0;
+            const e = under({ queued: 1 }, WALKED, { now: () => (t += 100), land: false });
+            e.engine.walkTo(CHEST);
+            e.timers.run(Math.ceil(ARRIVAL_WAIT_MS / 100) + 5);
+            expect(e.engine.stats.forcedBy).toEqual({ 'no-held-arrival': 1 });
+            expect(e.engine.stats.fallbacks.map((f) => f.kind)).toEqual(['no-held-arrival']);
+            expect(e.teleports).toEqual([{ level: HOUSE, x: A.state.playerPositionX, y: A.state.playerPositionY }]);
+        });
+        it.each([
+            ['PARKED', { queued: 1, marks: ['parked'] }],
+            ['the teleport goes to ANOTHER level', { queued: 1, toLevel: 0 }],
+            ['its level is unknown', { queued: 1, toLevel: null }],
+            ['the last push has landed (stamped on an older record)', { pushedOn: { ...LIVE, 'save.time': 1 }, pushes: 3 }],
+        ])('as before, refused at once: %s', (_, swap) => {
+            const e = under(swap);
+            refusedBy(e, 'position');
+            expect(e.engine.stats.awaitedTeleports).toBe(0);
+        });
+        it('a glue that answers NO swap state → as before', () => {
+            const e = under({});
+            e.swap.state = null;
+            refusedBy(e, 'position');
+        });
+        it('a NEW GAME\'s own room (record −1), walked away, Restart, no item: `adoptLive` waits, the teleport lands meanwhile, adopted at the start spot — no re-entry', () => {
+            const e = under({ queued: 1 }, WALKED, { room: { begin: { 'begin.level': -1 }, startLevel: HOUSE, state: { freezeObjects: false }, tick: (w) => { w.elapsed += 1; } } });
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'await-ceremony' });
+            landed(e);
+            e.timers.run();
+            expect(e.failures).toEqual([]);
+            expect(e.teleports).toEqual([]);
+            expect(e.engine.stats).toMatchObject({ awaitedTeleports: 0, adopted: 1, forced: 0, adoptRefused: [] });
+        });
+        it('the opening SCENE showing under an ordinary record → left to the ceremony wait, never held', () => {
+            const e = under({ queued: 1 }, { ...WALKED, cutscene: [true] });
+            expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'await-ceremony' });
+            expect(e.engine.stats.awaitedTeleports).toBe(0);
+        });
+    });
     it('the held check waits for the adoption\'s freeze to LATCH (a freeze still armed is polled, never checked against)', () => {
         const e = engineOver(A, { swap: CLEAR, game: { unwatched: unwatched(), freezeLatchesAfter: 3 } });
         expect(e.engine.walkTo(CHEST)).toEqual({ ok: true, action: 'adopt' });

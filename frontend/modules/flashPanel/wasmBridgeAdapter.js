@@ -192,10 +192,11 @@ export class WasmBridgeAdapter extends FlashBridgeAdapter {
     // (⛓ KEY DELIVERY: `Main.hasKeySet`) also carries `invocation`, but it swaps nothing: stamping it made a
     // held room's guard (`releaseForSwap`) release the room for a swap that never came.
     const swaps = this.invokeQueue.some((i) => i?.invocation);
+    const swapLevel = this.queuedSwapLevel();
     const items = this._buildQueue();
     if (items.length > 0) {
       bridge.queueItems(items);
-      if (swaps) { this._stampInvocationPush(); return true; }
+      if (swaps) { this._stampInvocationPush(swapLevel); return true; }
     }
     return false;
   }
@@ -227,13 +228,22 @@ export class WasmBridgeAdapter extends FlashBridgeAdapter {
    * that carried an invocation is stamped with the begin record live when it
    * went (`botSeam().beginEntry`, ~0.1 ms; only on such pushes). An arrival
    * whose begin record IS the stamp has a swap in flight behind it. A game
-   * without `botSeam` stamps null (no answer — never a guess).
+   * without `botSeam` stamps null (no answer — never a guess). `level` = where
+   * the pushed teleport goes (`queuedSwapLevel`, read before the queue drained).
    */
-  _stampInvocationPush() {
+  _stampInvocationPush(level = null) {
     let begin = null;
     try { begin = JSON.parse(this._getFlash?.()?.botSeam?.() ?? 'null')?.beginEntry ?? null; } catch { begin = null; }
     this.invocationPushes = (this.invocationPushes ?? 0) + 1;
-    this.lastInvocationPush = { seq: this.invocationPushes, begin };
+    this.lastInvocationPush = { seq: this.invocationPushes, begin, level };
+  }
+
+  /** The level the LAST queued teleport goes to (the one that ends up on screen), read off the config's own argument order; null = none, or unknown. */
+  queuedSwapLevel() {
+    const last = this.invokeQueue.filter((i) => i?.invocation).at(-1);
+    const at = (this.config?.teleport?.argTemplate ?? []).indexOf('$level');
+    const level = at >= 0 ? last?.args?.[at] : null;
+    return Number.isInteger(level) ? level : null;
   }
 
   detach() {

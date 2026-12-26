@@ -916,7 +916,8 @@ export class SeedlingRegionGlue {
      * the adapter's invoke queue, `pushedOn` = the begin record a pushed
      * teleport was stamped with (`WasmBridgeAdapter.lastInvocationPush`), `pushes` =
      * how many teleports were pushed so far (a held room's guard: a push after
-     * the hold is a swap the hold would block).
+     * the hold is a swap the hold would block), `toLevel` = the level the newest of those teleports goes to
+     * (queued first, else the last pushed; null = none or unknown).
      * Read-only; a glue with no adapter answers an empty queue.
      */
     swapState() {
@@ -928,7 +929,8 @@ export class SeedlingRegionGlue {
         if (b.pendingDeparture) marks.push(`external door to level ${b.pendingDeparture.level}`);
         const queued = (this.adapter?.invokeQueue ?? []).filter((i) => i?.invocation).length;
         return { marks, queued, pushedOn: this.adapter?.lastInvocationPush?.begin ?? null,
-            pushes: this.adapter?.invocationPushes ?? 0 };
+            pushes: this.adapter?.invocationPushes ?? 0,
+            toLevel: (queued > 0 ? this.adapter?.queuedSwapLevel?.() : this.adapter?.lastInvocationPush?.level) ?? null };
     }
 
     /** ⛓ ARRIVAL JITTER — push the adapter's queued teleport(s) now (`WasmBridgeAdapter.pushNow`); false = none went. */
