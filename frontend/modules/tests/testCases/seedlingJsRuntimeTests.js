@@ -33,6 +33,7 @@ const registerTest = (def) => registerRow({ ...def, testFunction: isolatesJsSave
 const atTestSpeed = (fn) => atSeedlingJsTestSpeed(fn);
 import settingsManager from '../../../app/core/settingsManager.js';
 import { stateLevel } from '../../flashPanel/seedlingSolveHandover.js';
+import { BUILD_SPAWN } from '../../seedlingDemo/seedlingBootSpawn.js';
 import { getActivePanelInstance, getSeedlingPlayClock, getSeedlingRegionGlue, getSeedlingSolveServices, getSeedlingWasmAheadChains } from '../../flashPanel/index.js';
 // ⛓ seedling-checkpoint-resume — light: the resume module imports nothing statically.
 import { apStateAtArrival, makeCheckpointRecord, resumeSeedlingCheckpoint, solveRequestIdentity } from '../../flashPanel/seedlingCheckpointResume.js';
@@ -5901,9 +5902,10 @@ export const seedlingWasmRuntimeRestartArrival = async (tc) => withRuntimeRestor
         const up = await atlasPresetOn(tc, 'wasm', DEEP_PRESET_PATH, MENU_START);
         if (!up) return;
         const born = await toolsSettledIn(tc, `the new game stands in ${MENU_START}`, MENU_START, 0, 60000);
-        const begun = !!born && born.x > 0 && born.y > 0; // (0,0) = read before the first room had begun
-        tc.reportCondition(`the new game stands in ${MENU_START}`, begun);
-        if (!begun) return;
+        // red here = not this row's fault: a new game begun before the region partition is in (⚖ the maintainer 5240e52f, to be fixed)
+        const start = `${BUILD_SPAWN.level}:${BUILD_SPAWN.x + 8},${BUILD_SPAWN.y + 8}`; // the game reports the middle of the player's tile
+        tc.assertEqual('the new game stands at the real start', start, born && `${born.level}:${born.x},${born.y}`);
+        if (!born || `${born.level}:${born.x},${born.y}` !== start) return;
         tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
         bot = (await tc.pollForValue(() => getBotPanel(), 'the Playback Bot', 5000, 100))?.getBot?.() ?? null;
         tc.reportCondition('the Playback Bot is there', !!bot);
