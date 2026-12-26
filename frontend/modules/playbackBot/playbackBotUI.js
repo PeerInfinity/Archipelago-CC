@@ -496,6 +496,7 @@ export class PlaybackBotUI {
         this._stops += 1;
         this._restartPending = null;
         this._dropRestartDeferral();
+        if (this._directTimer) this._lastPublishedTarget = null; // it was never sent: Play asks for it again
         this._cancelDirectTimer();
         this._directOnce = false;
         this._loopRunner?.stop();
@@ -1092,7 +1093,8 @@ export class PlaybackBotUI {
         }
         // ⛓ RETURN TO MENU — the Restart the bot asked for: its reset move lands on the restart target (`Menu`) and
         // the start hop carries the player on (procgenPlayer.retakeStartHop; the Seedling glue warps the game to
-        // seedlingStartSpawn). Plan nothing ON the restart target — route on from the arrival past it.
+        // seedlingStartSpawn). Plan nothing ON the restart target — route on from the arrival past it; when no hop comes,
+        // `_goOnFromTheMenu` does once the Restart is over.
         if (this._restartPending && target) {
             if (target === this._restartPending.target) {
                 this._setStatus(`restarted at ${target} — waiting for the start hop`);
@@ -2381,7 +2383,23 @@ export class PlaybackBotUI {
             return false;
         }
         this._routeStats.restarts += 1;
+        this._goOnFromTheMenu(statusText);
         return true;
+    }
+
+    /**
+     * Nobody took the start hop ("Skip the menu" off, several exits, a world whose Restart ends on the menu): the player still
+     * stands on the restart target when the Restart is over, so the bot takes the route's own exit from there (⚖ the
+     * maintainer 2026-12-26, 7ee268d2). A hop that was taken has moved the player by now: a Restart's moves all land in its
+     * own turn. A stepped Restart was the step; the next one takes the exit.
+     */
+    _goOnFromTheMenu(statusText) {
+        const pending = this._restartPending;
+        if (!pending || (this._getCurrentRegion?.() ?? this._currentRegion) !== pending.target) return;
+        this._restartPending = null;
+        this._setStatus(statusText);
+        if (this._walking()) this._publishNextWalkTo();
+        if (this._pendingManualTarget) this._dispatchPendingManualTarget();
     }
 
     /** ⛓ RETURN TO MENU — the Restart the bot is waiting on (`{from, target}`), or null. */
@@ -2644,6 +2662,8 @@ export class PlaybackBotUI {
             this._directTimer = null;
             if (!this._isActive && !this._directOnce && !this._clickWalk) return;
             this._directOnce = false;
+            // The player has left meanwhile (a Restart, a click): the action was this region's.
+            if (this._currentRegion !== here) return;
             this._publish(eventName, payload);
         }, delayMs);
     }
