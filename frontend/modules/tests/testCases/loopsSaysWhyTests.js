@@ -320,11 +320,11 @@ const secondVisitPaidOnce = (tc) => withRuntimeRestored(tc, async () => {
             const played = moves[0].at - startedAt;
             tc.assertEqual(`the player waited three seconds before Start (${(startedAt - begun).toFixed(2)})`, true, startedAt - begun >= 3);
             tc.assertEqual(`the first visit paid ${first}: the move (${move}) and its ${played.toFixed(2)} s after Start, nothing of the wait`, true,
-                first >= move && first <= move + Math.floor(played) * second + 1e-6);
+                first >= move && first <= move + Math.floor(played + 1e-9) * second + 1e-6);
             tc.assertEqual(`the second visit lasted two seconds of the game (${own.toFixed(2)})`, true, own >= 2);
             // Every whole second, or one less: the part of a second unread when the player leaves for the maze.
             tc.assertEqual(`the second visit paid ${visit}: the move (${move}) and its own ${own.toFixed(2)} s, nothing of the time before it`, true,
-                visit >= move + (Math.floor(own) - 1) * second - 1e-6 && visit <= move + Math.floor(own) * second + 1e-6);
+                visit >= move + (Math.floor(own + 1e-9) - 1) * second - 1e-6 && visit <= move + Math.floor(own + 1e-9) * second + 1e-6);
         } finally { offMove?.(); clearTimeout(later); delete bot.walkTo; }
     } catch (error) {
         tc.reportCondition(`error-free: ${error.message}`, false);
