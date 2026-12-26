@@ -108,6 +108,19 @@ describe.each(EACH)('%s view, %s', (view, kind) => {
         expect([r.ls._hold, r.p._heldByLoops(), r.p._loopsDrivenAction, r.p._replayDriver, r.state() === 'pausing', r.errors]).toEqual([null, false, null, null, false, []]);
         await r.still();
     });
+    it.each([
+        ['into the room the queue wants', (r) => r.move({ sourceRegion: 'A', targetRegion: 'B', exitName: null })],
+        ['into another room', (r) => r.move({ sourceRegion: 'A', targetRegion: 'C', exitName: null })],
+        ['nowhere, but its way out is taken off the queue', (r) => r.gs.removeMoveAt(r.ls.getActionQueue()[0].pathIndex)],
+    ])('something else takes the player %s: nothing is held, and the queue stays paused', async (_what, leave) => {
+        const r = await playing(view, kind);
+        await r.steps(2);
+        await r.pause();
+        leave(r);
+        await r.run(3000);
+        expect([r.ls._hold, r.p._heldByLoops(), r.p._loopsDrivenAction, r.p._replayDriver, r.state()]).toEqual([null, false, null, null, 'paused']);
+        await r.still();
+    });
     it('Step goes on from there', async () => {
         const r = await playing(view, kind);
         await r.steps(2);
@@ -208,6 +221,17 @@ describe('the Bot\'s walk', () => {
         await r.run(20000);
         expect([r.gs.getCurrentRegion(), r.log.filter((l) => l.startsWith('CHECK'))]).toEqual(['D', []]);
     });
+    it.each(VIEWS)('%s: something else takes the player to a room of a later entry: the queue stands there, and Resume goes on', async (view) => {
+        const r = await playing(view, 'bot', [['A', 'C'], ['C', 'A'], ...TWO]);
+        await r.steps(2);
+        await r.pause();
+        r.move({ sourceRegion: 'A', targetRegion: 'B', exitName: null });
+        await r.run(3000);
+        expect([r.ls._hold, r.ls.currentActionIndex, r.state()]).toEqual([null, 3, 'paused']);
+        r.resume();
+        await r.run(20000);
+        expect([r.gs.getCurrentRegion(), r.state()]).toEqual(['D', 'completed']);
+    });
     it.each(VIEWS)('%s: Stop of the maze first, then Pause: it stands at once, and Resume walks on', async (view) => {
         const r = await playing(view, 'bot');
         await r.steps(2);
@@ -233,13 +257,13 @@ describe('the NES view', () => {
         for (let t = 0; t < 3000 && r.state() !== 'paused'; t += 4) await r.run(4);
         expect([r.button(), !!flight()]).toEqual(['Resume, Step', false]);
         await r.still();
+        expect(!!(kind === 'bot' ? r.p._visualizer._romWalk : r.p._romReplay).drive).toBe(true); // the pad stays the walk's
     });
     it.each(KINDS)('%s: the console is on Pause in the middle of the step: it runs until the step has ended', async (kind) => {
         const r = await playing('nes', kind);
         await r.steps(2);
         for (let t = 0; t < 3000 && !(r.p._romReplay?.flight || r.p._visualizer._romWalk.flight); t += 4) await r.run(4);
         r.p._nesView.stop();
-        await r.run(200);
         await r.pause();
         await r.still();
     });

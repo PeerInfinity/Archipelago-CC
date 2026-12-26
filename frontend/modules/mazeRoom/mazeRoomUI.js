@@ -978,7 +978,6 @@ export class MazeRoomUI {
      * gives goals never has the walker pick one: between two legs it waits. One that gave none plays the room as ▶ does.
      */
     _botWalk(cmd, ...args) {
-        if (this._heldByLoops()) return undefined;
         if (!this._inputBlockedByRulesPending() && !this._loopsDrivenAction && this._goalsFrom !== 'bot') {
             const leg = this._botLeg;
             // a leg belongs to its room: the same exit or cell elsewhere is another one

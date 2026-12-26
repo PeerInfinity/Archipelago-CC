@@ -1063,7 +1063,6 @@ export class LoopState {
     if (this.isProcessing) {
       this.stopProcessing();
     }
-    this._dropHold();
     this._queueCompleted = false;
 
     // Clear tracking in ActionQueueManager (progress, completion)
