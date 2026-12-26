@@ -1810,7 +1810,10 @@ export class LoopState {
     return shape === 'fine' || (shape === 'summary' && !this._lookupBoundSummary(region, instance));
   }
 
-  /** Says that a block waits for a game whose panel is closed. A game that plays on without its tab (a phone tab keeps its panel) is not waited for. */
+  /**
+   * Says that a block waits for a game whose panel is closed. A game that plays on without its tab (the maze) is not waited
+   * for, nor one whose closed phone tab keeps its panel: there Journey to Ascension stops unsaid, a known limit.
+   */
   _tellPanelMissing(region) {
     const panel = this.closedPanelOf(region);
     if (!panel || getPanelOpener()?.hasPanelInstance?.(panel)) return;

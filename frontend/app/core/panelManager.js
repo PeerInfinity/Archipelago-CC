@@ -1083,7 +1083,8 @@ class PanelManager {
 
   /**
    * True while `panelId`'s panel lives, with or without a tab: on the desktop a closed tab is gone, on the phone it
-   * keeps its instance (and a game in it plays on). Loops asks it before it says a block waits for a closed panel.
+   * keeps its instance (the maze, Bounce and Noiz2sa play on there; Journey to Ascension does not, a known limit). Loops
+   * asks it before it says a block waits for a closed panel.
    */
   hasPanelInstance(panelId) {
     if (this.mobileLayout && !this.goldenLayout) return !!this.mobileLayout.panels?.get?.(panelId)?.instance;

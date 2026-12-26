@@ -106,10 +106,10 @@ export class PlaybackProxy {
     instant(on = true)  { this._send('instant', [on]); }
     reset()         { this._send('reset', []); }
     setRate(rateHz) { this._send('setRate', [rateHz]); }
-    // options (optional): passed to the game page's botWalkTo untouched (the flash bridge's walkTo second argument);
-    // without it the message is the one-argument walkTo it always was.
     /** The game is a page in its panel: with the panel closed, nothing plays (Loops asks). */
     needsPanel()    { return true; }
+    // options (optional): passed to the game page's botWalkTo untouched (the flash bridge's walkTo second argument);
+    // without it the message is the one-argument walkTo it always was.
     walkTo(target, options) { this._send('walkTo', options === undefined ? [target] : [target, options]); }
 
     // M3b: no replayActions. The text adventure is a coarse-only

@@ -215,8 +215,9 @@ When a block's turn comes and its game's panel is not open, Loops opens it and t
 game then comes in front of Loops as for a panel that was already open (not with **Keep this panel focused** on). A panel
 you closed yourself stays closed: the line under the mana bar then says that the queue waits for it ("The queue waits for
 the … panel, which is closed. Open it in Quick Launch, then press Restart (under Controls).", or, for a room you play by
-hand, "Open the … panel in Quick Launch to play it."). A game that plays on without its tab (a maze; any game on the phone,
-where a closed tab keeps its panel) is not waited for. A Bot entry that ends without its goal says so in the same line
+hand, "Open the … panel in Quick Launch to play it."). A game that plays on without its tab (a maze) is not waited for. On the
+phone a closed tab keeps its panel, so nothing is said there either: the maze, Bounce and Noiz2sa play on, but Journey to
+Ascension stops, and the Bot waits without a line. Open its tab again and press **Restart** (under Controls). A Bot entry that ends without its goal says so in the same line
 ("The queue stopped: the Bot could not finish … Perhaps something there is still closed. Press Start to try again.");
 the games' own reasons are written for developers, so the line does not give them. While the Bot plays, the status line
 names the entry without a mana cost or bar: the game spends its own.
