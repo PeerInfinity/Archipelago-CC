@@ -47,8 +47,8 @@ const walk = (name, ticks = Infinity, each = () => {}) => {
 const keysOf = (rows) => rows.map((c) => `${c.level}:${c.tag}`).sort();
 
 describe('fidelity BURNLEAVE — the key', () => {
-    it('stands before `lockFlagsEarned`, OFF, and its env name is in the solver\'s table (sorted, unique)', () => {
-        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(globalThis.process?.env?.[ENV] === '1');
+    it('stands before `lockFlagsEarned`, ON, and its env name is in the solver\'s table (sorted, unique)', () => {
+        expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(globalThis.process?.env?.[ENV] !== '0');
         expect(CONTACT_FIDELITY_KEYS.at(-2)).toBe(KEY);
         expect(SOLVER_ENV_NAMES).toContain(ENV);
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
