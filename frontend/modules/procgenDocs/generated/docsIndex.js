@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 34,
         "headings": 1420,
         "indexHeadings": 2,
-        "lines": 38624,
+        "lines": 38625,
         "pages": 4,
-        "words": 649841
+        "words": 649884
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -523,7 +523,7 @@ export const DOCS_INDEX = frz({
             "file": "omsi.md",
             "h1": "Omsi Substrate (Idle Loops)",
             "headings": 28,
-            "lines": 273,
+            "lines": 274,
             "links": [
                 "architecture.md",
                 "gotchas.md",
@@ -532,7 +532,7 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/omsi.md",
-            "words": 5117
+            "words": 5160
         },
         {
             "description": "The Noiz2sa substrate (`frontend/modules/noiz2saSubstrate/`, id `noiz2sa`) plays Kenta Cho's BulletML shoot-'em-up from the `frontend/modules/bulletml-dodge/` submodule (`PeerInfinity/bulletml-dodge`, `branch = substrate`) in a same-origin iframe, as a summary loop-mode substrate.",

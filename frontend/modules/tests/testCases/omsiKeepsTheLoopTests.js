@@ -164,7 +164,8 @@ const listPerEntry = (tc) => inTheTwoRooms(tc, async ({ L, gs, must, check, unti
     await fillThePool();
     await waitsIn(A, 1);
     const loops = gs.getLoopResetCount();
-    write([POTS, 2], [door(), 1]);
+    const exitStep = door();
+    write([POTS, 2], [exitStep, 1]);
     omsi.pressPlay();
 
     await waitsIn(B, 1);
@@ -194,7 +195,7 @@ const listPerEntry = (tc) => inTheTwoRooms(tc, async ({ L, gs, must, check, unti
         takeTheExit();
         await waitsIn(A, 2);
         found.push(list());
-        tc.assertEqual(`${when}: each entry has its own list`, JSON.stringify([`${POTS} x2`, `${POTS} x1, ${LOCKS} x1`, `${POTS} x3`]), JSON.stringify(found));
+        tc.assertEqual(`${when}: each entry has its own list`, JSON.stringify([`${POTS} x2, ${exitStep} x1`, `${POTS} x1, ${LOCKS} x1`, `${POTS} x3`]), JSON.stringify(found));
     };
     await newLoop();
     intoA();
@@ -203,6 +204,9 @@ const listPerEntry = (tc) => inTheTwoRooms(tc, async ({ L, gs, must, check, unti
     intoA();
     await waitsIn(A, 1);
     tc.assertEqual('a new loop: all pots are there again', 5, pots());
+    omsi.pressPlay();
+    await waitsIn(B, 1); // the list leaves the room by itself
+    omsi.pressPause();
 
     // The Bot goes through the first room; its exit is open, for the room is explored.
     L.setBlockMode(A, 1, 'bot');
@@ -226,7 +230,7 @@ const listPerEntry = (tc) => inTheTwoRooms(tc, async ({ L, gs, must, check, unti
     await newLoop();
     intoA();
     await waitsIn(A, 1);
-    write([POTS, 2]);
+    write([POTS, 2], [exitStep, 1]);
     L.setBlockMode(A, 1, 'playback');
     L.setBlockInstant(A, 1, true);
     await newLoop();
@@ -244,6 +248,22 @@ const listPerEntry = (tc) => inTheTwoRooms(tc, async ({ L, gs, must, check, unti
     L.clearQueue();
     await park(queue, 'manual');
     await lists('after the queue was cleared and built again');
+
+    // The queue now wants another exit: the list leaves by its own, and the queue stays as it is.
+    const other = { from: A, to: MAZE };
+    await newLoop();
+    intoA();
+    await waitsIn(A, 1);
+    other.exit = omsi.bridgeState().syntheticExits.find((e) => e.targetRegion === MAZE)?.exitName;
+    must('the room has an exit back to the maze', other.exit);
+    L.clearQueue();
+    await park([other], 'manual');
+    await waitsIn(A, 1);
+    const plan = JSON.stringify(L.getActionQueue().map((e) => e.pathEntry ?? e));
+    omsi.pressPlay();
+    check('the list leaves by its own exit', await until(() => gs.getCurrentRegion() === B, 'the player is in the second room'));
+    check('nothing in the queue fits there: the player plays on by hand', await until(() => L._offQueue?.region === B, 'off the queue'));
+    tc.assertEqual('the queue is as it was', plan, JSON.stringify(L.getActionQueue().map((e) => e.pathEntry ?? e)));
 });
 
 const row = (id, name, description, work) => registerTest({

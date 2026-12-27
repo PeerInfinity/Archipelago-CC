@@ -714,7 +714,7 @@ function _watchTheLoop() {
 /** The list on the page goes back to whom it belongs to. */
 function _putTheListAway() {
     if (_listRoom === null) return;
-    const list = _waitingList ?? _dumpRegionQueue();
+    const list = _waitingList ?? _dumpRegionQueue({ withExits: _entry !== null });
     _waitingList = null;
     if (_entry) _lists.set(_entry, list);
     else _regionQueueStore.set(_listKey, list);
@@ -751,14 +751,14 @@ function _useTheRoomsList() {
     _hostsEntry = { entry: null, region: null };
     if (!_entry) return;
     const own = _regionQueueStore.get(_listKey);
-    _lists.set(_entry, _waitingList ?? _dumpRegionQueue());
+    _lists.set(_entry, _waitingList ?? _dumpRegionQueue({ withExits: true }));
     _entry = _waitingList = null;
     if (own) _showList(own);
 }
 
 /** A recording or the Bot writes on the page from now on; the entry's own list waits. */
 function _setTheListAside() {
-    _waitingList ??= _dumpRegionQueue();
+    _waitingList ??= _dumpRegionQueue({ withExits: true });
 }
 
 /** The player plays here by hand: the list is their own, and an empty one stops the game, so that nothing runs while they write it. */
@@ -1656,11 +1656,11 @@ function _missedAStep() {
  * rather than skipping the entry.
  *
  * Synthetic exit actions are injected AFTER initializeActions() and so are
- * never in `totalActionList` — which makes this the same filter twice over
- * (see _dumpRegionQueue), deliberately.
+ * never in `totalActionList`; those of the room the player is in are known too.
  */
 function _isKnownActionName(name) {
     if (typeof name !== 'string' || !name) return false;
+    if (_activeSyntheticExits.some((e) => e.name === name)) return true;
     // eslint-disable-next-line no-undef
     if (typeof totalActionList === 'undefined' || !Array.isArray(totalActionList)) return false;
     // eslint-disable-next-line no-undef
@@ -1672,7 +1672,8 @@ function _isKnownActionName(name) {
  * (arc D1 slice 3). Non-enumerable `actionId` is deliberately not copied —
  * the restore mints a fresh one.
  *
- * SYNTHETIC EXIT ENTRIES ARE STRIPPED HERE. Those actions are region-scoped:
+ * SYNTHETIC EXIT ENTRIES ARE STRIPPED HERE, except for a queue entry's own list, which keeps its exit step (⚖ the maintainer
+ * 2026-12-27, ee637048) and goes on the page only once the room's exits are there. Those actions are region-scoped:
  * `setActiveRegion` deletes the outgoing region's from the Action table and
  * `_installRegionExits` injects the incoming region's, so a stored exit name is
  * a name that no longer resolves on the next visit. Stripping at DUMP time
@@ -1680,10 +1681,10 @@ function _isKnownActionName(name) {
  * entirely, and it is symmetric with the slice-4 Record capture, which
  * snapshots this same plan minus these same entries.
  */
-function _dumpRegionQueue() {
+function _dumpRegionQueue({ withExits = false } = {}) {
     const next = _engineActions()?.next;
     if (!Array.isArray(next)) return [];
-    const synthetic = new Set(_activeSyntheticExits.map((e) => e.name));
+    const synthetic = new Set(withExits ? [] : _activeSyntheticExits.map((e) => e.name));
     return next
         .filter((e) => e && typeof e.name === 'string' && !synthetic.has(e.name))
         .map((e) => ({ ...e }));

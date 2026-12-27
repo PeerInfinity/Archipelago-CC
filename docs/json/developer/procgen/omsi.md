@@ -124,8 +124,9 @@ The authored plan (`actions.next`) belongs to the queue entry, `region#visit` (`
 - **Outside Loop mode** a room has that one list. The first entry played there takes it over. A world without `omsiRegion` has one list for all its regions, and a change of region does not begin it again.
 - **A recording and the Bot write on the page while the entry's list waits** (`_waitingList`). It is back as soon as the player plays the entry by hand.
 - **An empty list stops the game** when the player comes by hand (`_playerHasThePage`), so nothing runs while a list is written.
-- **A list changed before its first step is read again** (`_listChangedUnplayed`), so the exit added to a kept list is played. Later changes count from the next reading, as in the game itself.
-- **The dump strips synthetic exits.** They are region-scoped, so a stored exit name would not resolve next visit, and an unresolvable name makes `translateClassNames` throw and take the loop down. The restore filters on `totalActionList` membership as a backstop.
+- **A list changed before its first step is read again** (`_listChangedUnplayed`), so a step added to a kept list is played. Later changes count from the next reading, as in the game itself.
+- **It keeps its exit step** (⚖ the maintainer 2026-12-27, ee637048), whichever exit the queue wants. The list goes on the page only after the room's exits are registered.
+- **A recording and a room's own list are dumped without synthetic exits.** They are region-scoped, so a stored exit name would not resolve next visit, and an unresolvable name makes `translateClassNames` throw and take the loop down. The restore passes only names in `totalActionList` and the exits of the room as a backstop.
 
 ### Record — the recording is a plan, not a log
 

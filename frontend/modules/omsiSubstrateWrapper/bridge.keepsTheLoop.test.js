@@ -190,6 +190,92 @@ describe('each queue entry has its own list', () => {
     });
 });
 
+describe('the list keeps its exit step (⚖ the maintainer 2026-12-27, ee637048)', () => {
+    const go = (...list) => { h.write(...list); h.pressPlay(); };
+
+    it('with Play pressed the next loops play the room and leave it by themselves, each paid once', () => {
+        h.manual('A#1');
+        const cost = [h.cost(() => { go(...ALL, [h.door(), 1]); h.clock(150); })];
+        for (let n = 0; n < 3; n += 1) {
+            h.newLoop();
+            cost.push(h.cost(() => { h.manual('A#1'); h.clock(150); }));
+        }
+        expect(h.moves).toEqual(['A>B', 'A>B', 'A>B', 'A>B']);
+        expect(new Set(cost).size).toBe(1);
+        expect(cost[0]).toBeGreaterThan(0);
+        expect(h.loops).toBe(3); // no other than those three
+    });
+
+    it('stopped: the list waits, with its exit step', () => {
+        h.manual('A#1');
+        h.write([POTS, 2], [h.door(), 1]);
+        const door = h.door();
+        h.newLoop();
+        h.manual('A#1');
+        expect(h.cost(() => h.clock(20))).toBe(0);
+        expect(h.look()).toMatchObject({ list: [`${POTS} x2`, `${door} x1`], stopped: true });
+        expect(h.moves).toEqual([]);
+    });
+
+    it('two entries of one room leave by different exits, each by its own, whatever the queue wants', async () => {
+        h = await realEngineRig({ secondDoor: 'C' });
+        const [toB, toC] = h.doors();
+        h.manual('A#1');
+        h.write([POTS, 1], [toB, 1]);
+        h.enter('B');
+        h.enter('A');
+        h.manual('A#2');
+        h.write([POTS, 1], [toC, 1]);
+        h.pressPlay();
+        h.newLoop();
+        h.manual('A#1');
+        h.clock(20);
+        h.enter('A');
+        h.manual('A#2');
+        h.clock(20);
+        expect(h.moves).toEqual(['A>B', 'A>C']);
+    });
+
+    it('a step behind the exit step is never played and never paid, and stays in the list', () => {
+        h.manual('A#1');
+        const door = h.door();
+        const plain = h.cost(() => { go([POTS, 1], [door, 1]); h.clock(30); });
+        h.newLoop();
+        h.manual('A#1');
+        h.write([POTS, 1], [door, 1], [LOCKS, 1]);
+        h.newLoop();
+        h.manual('A#1');
+        expect(h.look().list).toEqual([`${POTS} x1`, `${door} x1`, `${LOCKS} x1`]);
+        expect(h.cost(() => h.clock(40))).toBe(plain);
+        h.enter('A');
+        expect(h.look()).toMatchObject({ pots: 4, locks: 1 });
+    });
+
+    it('a recording is played: the list keeps its exit, and the recording has none in it', () => {
+        h.manual('A#1');
+        const door = h.door();
+        h.write([POTS, 3], [door, 1]);
+        h.closed();
+        visit('A#1', [[LOCKS, 1]]);
+        const recorded = h.sent.filter(([name]) => name === 'omsi:visitRecording').at(-1)[1];
+        expect(recorded.actions.map((a) => a.name)).toEqual([LOCKS]);
+        h.newLoop();
+        h.manual('A#1');
+        expect(h.look().list).toEqual([`${POTS} x3`, `${door} x1`]);
+    });
+
+    it('taken out, it stays out', () => {
+        h.manual('A#1');
+        h.write([POTS, 1], [h.door(), 1]);
+        h.newLoop();
+        h.manual('A#1');
+        h.ev('actions.removeAction(1); 1');
+        h.newLoop();
+        h.manual('A#1');
+        expect(h.look().list).toEqual([`${POTS} x1`]);
+    });
+});
+
 describe('a world whose rooms are not split (no `omsiRegion`)', () => {
     beforeEach(async () => { h = await realEngineRig({ ownRooms: false }); });
 

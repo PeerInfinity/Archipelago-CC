@@ -21,7 +21,7 @@ export const engineVariables = () => [...new Set(fs.readdirSync(ENGINE).filter((
     .flatMap((f) => [...fs.readFileSync(path.join(ENGINE, f), 'utf8').matchAll(/^let (\w+)/gm)].map((m) => m[1])))];
 
 /** `ownRooms: false` is a world without `omsiRegion`: its regions share the game's one town. */
-export async function realEngineRig({ pool = POOL, ownRooms = true } = {}) {
+export async function realEngineRig({ pool = POOL, ownRooms = true, secondDoor = null } = {}) {
     const { ev, sandbox } = makeContext(7, ['managed.js']);
     const h = { ev, pool, loops: 0, region: null, sent: [], moves: [] };
     const handlers = new Map();
@@ -79,7 +79,8 @@ export async function realEngineRig({ pool = POOL, ownRooms = true } = {}) {
         say('omsi:loadRegion', { region_id: region, world: {
             omsiTown: 0, manaEnabled: true,
             ...(ownRooms ? { omsiRegion: { townIndex: 0, regionId: region, exploreVar: 'Wander', exploreThreshold: 1, exploreMaxLevel: 10 } } : {}),
-            exits: [{ exit_id: 'exit_1', exitName: 'exit_1', side: 'E', targetRegion: OTHER[region] }],
+            exits: [{ exit_id: 'exit_1', exitName: 'exit_1', side: 'E', targetRegion: OTHER[region] },
+                ...(secondDoor ? [{ exit_id: 'exit_2', exitName: 'exit_2', side: 'N', targetRegion: secondDoor }] : [])],
         } });
     };
     h.newWorld = () => say('stateManager:rulesLoaded', {});
@@ -101,6 +102,7 @@ export async function realEngineRig({ pool = POOL, ownRooms = true } = {}) {
     h.play = (entry, list, instant = true) => control('replayActions', steps(list), { departureExitId: 'exit_1', instant, entry });
     h.write = (...list) => ev(`actions.clearActions(); for (const s of ${JSON.stringify(steps(list))}) actions.addActionRecord(s, -1, false); 1`);
     h.add = (name, loops) => ev(`actions.addActionRecord(${JSON.stringify(steps([[name, loops]])[0])}, -1, false); 1`);
+    h.doors = () => JSON.parse(ev('JSON.stringify(__omsiBridge.getDebugState().syntheticExits.map((e) => e.name))'));
     h.door = () => ev('__omsiBridge.getDebugState().syntheticExits[0].name');
     h.pressPlay = () => ev('if (gameIsStopped) pauseGame(); 1');
     h.gameRestart = () => ev('manualRestart(); 1');

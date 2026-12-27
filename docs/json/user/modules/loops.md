@@ -31,9 +31,9 @@ come back to the room. Your gold, your other items and your stat levels go along
 
 Each visit in the queue has its own action list in the game. A new visit begins with an empty list, and an empty list stops the game:
 write the list, then press Play. Playing a recording or the **Bot** does not change the list you wrote; it is there again when you set
-the visit back to **Manual**. The step into the next room is not kept: add it again in the next loop,
-before the list begins. If the game is not paused when the new loop starts, the list begins at once, and a step added later comes too
-late for that loop.
+the visit back to **Manual**. The list keeps the step into the next room too, so with Play
+pressed the next loop plays the room and leaves it by itself. Put new steps before that step: what stands behind it is never played.
+If you change the queue to another exit, change it in the list as well; until then you leave by the old one.
 
 The numbers of a recording are those of its last playback. If one recording is used for two visits of a room in one loop, the second
 costs more, because less is left there. The list then shows the higher number, and may say **May not finish** although a first visit
