@@ -1824,6 +1824,12 @@
             "_comment": "GRAPHICS G3. jsRuntime.html?graphics=seedling&camera=follow mounted STANDALONE in the row's own iframe and driven through its own __swfBridge to level 14 (six Bobs): each Bob is drawn as seedling:enemy/bob from the seedling pack, every sheet decodes, the Bobs' frames advance (the per-tick reducer is live), zero console errors. No panel, preset or AP state touched; the iframe is removed. seedling-js batch."
         },
         {
+            "id": "seedling-js-runtime-halt-says-why",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "halt-message1. jsRuntime.html mounted STANDALONE in the row's own iframe, once per painter (rectangles, the seedling pack), a tape in level 112 with an UNSPLIT random stream (the Owl fight refuses it): the room stays drawn and the status line reads HALTED and the reason's first line, inside the frame; a teleport to level 0 brings the running line back. No panel, preset or AP state touched; the iframes are removed. seedling-js batch."
+        },
+        {
             "id": "seedling-js-runtime-graphics-room-bodies",
             "enabled": true,
             "category": "Seedling JS runtime",
