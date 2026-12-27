@@ -146,6 +146,7 @@ export class LoopState {
     // (pathIndex → mana), read while its progress is above 0. See
     // _startedActionPrice.
     this._startedActionPrices = new Map();
+    this._question = null; // the open one of `askNewLoop`
     this._standsAtGoneEntry = false; // the entry the queue stood at was taken out, and nothing has been played since
     this._movesNotTaken = new WeakSet(); // moves ticked as done though the player left by another exit (`originalOf`)
 
@@ -494,6 +495,8 @@ export class LoopState {
     // is now in region X" signal — it fires after gameState's
     // handler completes, so currentRegion reflects the move.
     this.eventBus.subscribe('gameState:pathUpdated', (data) => this._followQueueEdit(data));
+    for (const change of ['gameState:loopReset', 'gameState:loopModeChanged']) this.eventBus.subscribe(change, () => this._closeQuestion());
+    this.eventBus.subscribe('gameState:regionChanged', () => { if (this._question?.room) this._closeQuestion(); });
     this.eventBus.subscribe('gameState:manaEmpty', () => {
       this._handleManualWake_mana();
     });
@@ -2358,6 +2361,7 @@ export class LoopState {
     const before = this._entriesSeen ?? [];
     const now = this.actionQueueManager?.getEntries() ?? [];
     this._entriesSeen = now;
+    if (this._question && (newWorld || this._indexesOf(this._question.entries).includes(-1))) this._closeQuestion();
     if (this._ownQueueEdit) return;
     const at = new Map(now.map(({ entry }, i) => [originalOf(entry), i]));
     if (!newWorld && this._wayHereRemoved(before, at, now)) {
@@ -2436,16 +2440,34 @@ export class LoopState {
   }
 
   /**
-   * For a click of the player that is about to take out these entries, or to change them (`changes`): true when it may go on.
-   * Asks only when a new loop would start (⚖ the maintainer 2026-12-27, fc4584eb). A program does not ask.
+   * For a click of the player that is about to take out these entries, or to change them (`changes`): `then` runs at once, or, when a
+   * new loop would start, after the player's yes (⚖ the maintainer 2026-12-27, fc4584eb). It gets the entries' indexes as they are
+   * then: the game goes on while the question is open. The question closes, and nothing is done, when the loop changes or one of the
+   * entries is gone. A second question takes the place of the first. A program does not ask.
+   * `text`: another first sentence. `starts`: a new loop starts although no such entry goes, as long as the player is in this room.
    */
-  confirmNewLoop(pathIndexes, { changes = false } = {}) {
-    if (!this.removesWayHere(pathIndexes)) return true;
-    try {
-      return dialogs.confirm(newLoopQuestion({ changes }));
-    } finally {
-      this._lastFrameTime = null; // the time the question was open is not played
-    }
+  askNewLoop(pathIndexes, { changes = false, text = null, starts = false } = {}, then) {
+    this._closeQuestion();
+    if (!starts && !this.removesWayHere(pathIndexes)) { then(pathIndexes); return; }
+    const path = this.gameState.getPath();
+    const question = { entries: pathIndexes.map((i) => originalOf(path[i])), room: starts ? this.gameState.getCurrentRegion() : null };
+    this._question = question;
+    question.window = dialogs.open(newLoopQuestion({ changes, first: text, recording: !!this._recordingBlock }), (yes) => {
+      this._question = null;
+      if (yes) then(this._indexesOf(question.entries));
+    });
+  }
+
+  /** Where these entries are in the path now, -1 for one that is gone. */
+  _indexesOf(entries) {
+    const now = new Map(this.gameState.getPath().map((entry, i) => [originalOf(entry), i]));
+    return entries.map((entry) => now.get(entry) ?? -1);
+  }
+
+  _closeQuestion() {
+    const question = this._question;
+    this._question = null;
+    question?.window?.close();
   }
 
   /** Does a room wait for the player, on the queue's way or off it? Not while paused, nor while a recording or a solver plays. */

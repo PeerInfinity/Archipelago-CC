@@ -7,14 +7,8 @@
 
 import { setPanelInstance, getModuleApis } from './index.js';
 import eventBus from '../../app/core/eventBus.js';
-import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { askClear } from './askClear.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS, RULES_PENDING_NOTICE_CLASS } from '../commonUI/rulesPendingNotice.js';
-
-/** "Clear" takes the whole Loops queue out: Loops asks first when the way here goes with it. */
-function mayClear() {
-    const entries = centralRegistry.getPublicFunction('gameState', 'trimmedBy')?.() ?? [];
-    return centralRegistry.getPublicFunction('loops', 'confirmNewLoop')?.(entries) ?? true;
-}
 
 export class APCalcUI {
     static moduleApis = null;
@@ -202,8 +196,8 @@ export class APCalcUI {
                     if (result && !result.moved && result.success) {
                         this._flashResult(result.value);
                     }
-                } else if (mayClear()) {
-                    gs.reset();
+                } else {
+                    askClear(() => gs.reset());
                 }
                 this.render();
             });
@@ -379,18 +373,19 @@ export class APCalcUI {
     }
 
     _loadPath(gs, path) {
-        if (!mayClear()) return;
-        gs.reset();
-        for (const label of path.sequence) {
-            if (label === '=') {
-                gs.pressEquals();
-            } else if (gs.operations.includes(label)) {
-                gs.pressOperation(label);
-            } else {
-                gs.pressNumber(Number(label));
+        askClear(() => {
+            gs.reset();
+            for (const label of path.sequence) {
+                if (label === '=') {
+                    gs.pressEquals();
+                } else if (gs.operations.includes(label)) {
+                    gs.pressOperation(label);
+                } else {
+                    gs.pressNumber(Number(label));
+                }
             }
-        }
-        this.render();
+            this.render();
+        });
     }
 
     _flashResult(value) {
@@ -471,7 +466,7 @@ export class APCalcUI {
         }
         // Clear: Escape or c
         else if (key === 'Escape' || key === 'c' || key === 'C') {
-            if (mayClear()) gs.reset();
+            askClear(() => gs.reset());
             handled = true;
         }
 

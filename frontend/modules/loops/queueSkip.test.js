@@ -1003,22 +1003,33 @@ describe('the way here is taken out', () => {
   });
 
   describe('the question before it (⚖ the maintainer 2026-12-27, fc4584eb)', () => {
-    const { confirm } = dialogs;
-    let asked;
-    const answer = (yes) => { asked = []; dialogs.confirm = (text) => { asked.push(text); return yes; }; };
-    afterEach(() => { dialogs.confirm = confirm; });
+    const { open } = dialogs;
+    let asked, windows;
+    /** `reply` null: the window stays open, `windows` answers it. */
+    const answer = (reply) => {
+      [asked, windows] = [[], []];
+      dialogs.open = (text, onAnswer) => {
+        const w = { shown: true, close() { w.shown = false; }, say(yes) { if (w.shown) { w.shown = false; onAnswer(yes); } } };
+        asked.push(text);
+        windows.push(w);
+        if (reply !== null) w.say(reply);
+        return w;
+      };
+    };
+    const went = (...args) => { let on = false; ls.askNewLoop(args[0], args[1] ?? {}, () => { on = true; }); return on; };
+    afterEach(() => { dialogs.open = open; });
     const all = () => JSON.stringify([gs.getPath(), at(), ticked(), gs.currentMana, gs.loopResetCount, ls.getProcessingState(), [...ls.blockPicks]]);
 
     it('asks exactly when the click would start a new loop, and changes nothing itself', () => {
       for (const yes of [true, false]) {
         answer(yes);
         const was = (inC(), all());
-        expect(ls.confirmNewLoop([4])).toBe(yes);
-        expect(ls.confirmNewLoop([2], { changes: true })).toBe(yes);
+        expect(went([4])).toBe(yes);
+        expect(went([2], { changes: true })).toBe(yes);
         expect(asked.map((t) => t.split(' that ')[0])).toEqual(['This removes a move', 'This changes a move']);
-        expect([ls.confirmNewLoop([1]), ls.confirmNewLoop([5]), ls.confirmNewLoop([]), asked.length]).toEqual([true, true, true, 2]);
+        expect([went([1]), went([5]), went([]), asked.length]).toEqual([true, true, true, 2]);
         gs.setLoopModeActive(false);
-        expect([ls.confirmNewLoop([4]), asked.length]).toEqual([true, 2]);
+        expect([went([4]), asked.length]).toEqual([true, 2]);
         gs.setLoopModeActive(true);
         expect(all()).toBe(was);
         wire();
@@ -1038,19 +1049,110 @@ describe('the way here is taken out', () => {
       }
     });
 
-    it('the time it is open is not played', () => {
+    /** A queue that runs by itself through Menu, A, B, C, D and A; the player is in A. */
+    const running = () => {
+      wire();
       plain = new Set(['Menu', ...'ABCD']);
-      ls.costDataManager.getRegionCost = () => 100;
-      queue('A', 'B');
+      queue('A', 'B', 'C', 'D', 'A');
       ls.startProcessing();
-      for (let i = 0; i < 4000 && gs.getCurrentRegion() !== 'A'; i += 1) play(1);
-      play(3); // on the way to B
-      const mana = gs.currentMana;
-      answer(false);
-      dialogs.confirm = () => { clock += 60000; return false; };
-      expect(ls.confirmNewLoop([0])).toBe(false);
-      play(1);
-      expect([gs.getCurrentRegion(), gs.currentMana, ls.isProcessing]).toEqual(['A', mana, true]);
+      until('A');
+      answer(null);
+    };
+    const until = (region) => { for (let i = 0; i < 4000 && gs.getCurrentRegion() !== region; i += 1) play(1); expect(gs.getCurrentRegion()).toBe(region); };
+    const cut = (region, n) => ls.askNewLoop(gs.trimmedBy(region, n), {}, () => gs.trimPath(region, n));
+    const cross = (i) => ls.askNewLoop([i], {}, ([index]) => gs.removeMoveAt(index));
+
+    it('a running queue goes on while it is open: Cancel leaves all as without the click, yes starts the new loop', () => {
+      const story = (click, reply) => {
+        running();
+        if (click) cross(0);
+        until('B');
+        until('C');
+        expect(windows.map((w) => w.shown)).toEqual(click ? [true] : []);
+        windows[0]?.say(reply);
+        const now = all();
+        play();
+        return [now, all(), gs.loopResetCount];
+      };
+      const without = story(false);
+      expect(without[2]).toBe(0);
+      expect(story(true, false)).toEqual(without);
+      expect([story(true, true)[2], gs.getPath().length]).toEqual([1, 4]);
+    });
+
+    it('the yes is for the entry that was clicked, wherever it stands by then', () => {
+      running();
+      until('B');
+      const [first, clicked] = gs.getPath();
+      cross(1);
+      const path = gs.getPath();
+      gs.path = [{ type: 'locationCheck', locationName: 'x', sourceRegion: 'Menu' }, ...path]; // one more before it
+      gs.emitPathUpdated();
+      expect(windows[0].shown).toBe(true);
+      windows[0].say(true);
+      expect([gs.getPath().includes(first), gs.getPath().includes(clicked), gs.getPath().length]).toEqual([true, false, 5]);
+    });
+
+    it.each([
+      ['mana ran out', () => { gs.currentMana = 0; gs._emitManaEmpty(); play(); }],
+      ['Restart', () => ls.restartFromStart()],
+      ['Loop mode off', () => gs.setLoopModeActive(false)],
+      ['the entry is gone', () => gs.removeMoveAt(0)],
+      ['Clear Queue', () => ls.clearQueue()],
+      ['another world', () => { gs.path = []; gs.emitPathUpdated({ newWorld: true }); }],
+    ])('it closes and does nothing: %s', (_what, change) => {
+      running();
+      let done = false;
+      ls.askNewLoop([0], {}, () => { done = true; });
+      change();
+      expect([windows[0].shown, ls._question]).toEqual([false, null]);
+      windows[0].say(true);
+      expect(done).toBe(false);
+    });
+
+    it('never two: a second click takes the place of the first, one without a question closes it too', () => {
+      running();
+      const done = [];
+      ls.askNewLoop([0], {}, () => done.push('first'));
+      ls.askNewLoop(gs.trimmedBy(), {}, () => done.push('second'));
+      expect(windows.map((w) => w.shown)).toEqual([false, true]);
+      windows.forEach((w) => w.say(true));
+      expect(done).toEqual(['second']);
+      ls.askNewLoop([0], {}, () => done.push('third'));
+      ls.askNewLoop([4], {}, (indexes) => done.push(indexes));
+      expect([done, windows.at(-1).shown]).toEqual([['second', [4]], false]);
+    });
+
+    it('other words, and a click that starts a new loop without such an entry: as long as the player is in the room', () => {
+      running();
+      let done = 0;
+      const ask = () => ls.askNewLoop([], { starts: true, text: 'Leave?' }, () => { done += 1; });
+      ask();
+      expect(asked).toEqual(['Leave? What you are doing in this room ends. Go on?']);
+      windows[0].say(true);
+      expect(done).toBe(1);
+      ask();
+      until('B');
+      expect([windows[1].shown, done]).toEqual([false, 1]);
+    });
+
+    it('while a recording is under way it says that this is not saved', () => {
+      running();
+      const ask = () => ls.askNewLoop([0], {}, () => {});
+      ask();
+      ls._recordingBlock = { region: 'A', instance: 1 };
+      ask();
+      const rest = (more) => `This removes a move that brought you here, so a new loop starts now. What you are doing in this room ends. ${more}Go on?`;
+      expect(asked).toEqual([rest(''), rest('The recording of this room is not saved. ')]);
+    });
+
+    it('Trim Path while the queue runs: the yes cuts at the same visit', () => {
+      running();
+      until('B');
+      cut('A', 1);
+      until('C');
+      windows[0].say(true);
+      expect([gs.getPath().map((e) => e.destinationRegion), gs.loopResetCount]).toEqual([['A'], 1]);
     });
   });
 

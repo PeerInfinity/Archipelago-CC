@@ -1,7 +1,7 @@
 /**
  * In-app: whatever removes the queue entries that brought the player here starts a new loop at once (⚖ the maintainer 2026-12-27,
- * 78d66532). Real clicks; each row counts the new loops and reads the mana. The question before it is answered by the row: once
- * No, and nothing has changed; then Yes.
+ * 78d66532). Real clicks; each row counts the new loops and reads the mana. The question before it is answered by its real
+ * buttons: Escape and Cancel, and nothing has changed; then "Start a new loop".
  *
  *   removed-way-cross — ✕ on a done check: no new loop. ✕ on a done move: one, and the queue runs from its first entry.
  *   removed-way-trim — "Trim Path" at an earlier room, in the Regions panel.
@@ -13,7 +13,8 @@
 import { registerTest } from '../testRegistry.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
-import { dialogs } from '../../loops/askNewLoop.js';
+import { NEW_LOOP_NO, NEW_LOOP_YES } from '../../loops/askNewLoop.js';
+import { ROOT_CLASS } from '../../commonUI/questionWindow.js';
 import * as jta from '../../jtaSubstrateWrapper/test-helpers.js';
 import { ROOM } from './mazeLeaveEndsWalkTests.js';
 import { EAST, FAR, WAY, rowsOf } from './mazeQueueSkipTests.js';
@@ -21,25 +22,35 @@ import { EAST, FAR, WAY, rowsOf } from './mazeQueueSkipTests.js';
 const CATEGORY = 'Way here removed';
 const row = rowsOf(CATEGORY);
 
-/** A click that would start a new loop: answered No, which changes nothing, then Yes. */
+/** A click that would start a new loop: answered by Escape and by Cancel, which change nothing, then "Start a new loop". */
 async function asked(tc, gs, L, what, click) {
-    const own = dialogs.confirm;
-    const texts = [];
+    const windows = () => [...document.querySelectorAll(`.${ROOT_CLASS}`)];
     const now = () => JSON.stringify([gs.getPath(), gs.getCurrentRegion(), gs.loopResetCount, L.currentActionIndex, L.livePlayRegion(), L.isPaused]);
+    const was = now();
+    const heard = [];
+    const hear = (e) => heard.push(e.key);
+    document.addEventListener('keydown', hear);
     try {
-        const was = now();
-        for (const yes of [false, true]) {
-            dialogs.confirm = (text) => { texts.push(text); return yes; };
+        for (const label of ['Escape', NEW_LOOP_NO, NEW_LOOP_YES]) {
             await click();
-            await tc.pollForCondition(() => texts.length > (yes ? 1 : 0), `${what}: the question`, 4000, 10);
-            if (!yes) {
+            const shown = await tc.pollForValue(() => windows()[0], `${what}: the question`, 4000, 10);
+            if (!shown) return;
+            const box = shown.querySelector('[role="alertdialog"]').getBoundingClientRect();
+            tc.assertEqual(`${what}: one window, over everything, the keys on ${NEW_LOOP_NO}`, `1 true ${NEW_LOOP_NO}`,
+                `${windows().length} ${shown.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))} ${document.activeElement?.textContent}`);
+            tc.reportCondition(`${what}: it says that a new loop starts`, shown.textContent.includes('a new loop starts now'));
+            const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+            press('c');
+            if (label === 'Escape') press(label);
+            else [...shown.querySelectorAll('button')].find((b) => b.textContent === label)?.click();
+            tc.assertEqual(`${what}, ${label}: the window is gone`, 0, windows().length);
+            if (label !== NEW_LOOP_YES) {
                 await new Promise((r) => { setTimeout(r, 150); });
-                tc.assertEqual(`${what}, answered No: nothing has changed`, was, now());
+                tc.assertEqual(`${what}, ${label}: nothing has changed`, was, now());
             }
         }
-        tc.assertEqual(`${what}: asked once each time`, 2, texts.length);
-        tc.reportCondition(`${what}: the question says that a new loop starts`, texts.every((t) => t.includes('a new loop starts now')));
-    } finally { dialogs.confirm = own; }
+        tc.assertEqual(`${what}: no key pressed in the window reaches the page`, '', heard.join());
+    } finally { document.removeEventListener('keydown', hear); L._closeQuestion(); }
 }
 
 /** What is told of new loops, and the mana paid between now and the first of them. */
@@ -121,15 +132,16 @@ row('removed-way-trim', 'Loops: Trim Path at an earlier room starts a new loop',
     });
 
 row('removed-way-paused-step', 'Loops: paused, the first move taken out, then Step',
-    'A generated maze world in Loop mode, rooms played by hand. The queue is paused in the second room and ✕ takes out the first move: the player is back at the start, still paused. Step plays nothing from a room the player is not in.',
-    async (tc, { gs, L, queue, begin, leave, waits, remove }) => {
-        queue([WAY.toEast, WAY.toFar], 'manual');
-        await begin();
-        await waits(ROOM);
-        await leave(WAY.toEast);
-        await waits(EAST);
-        document.querySelector('#loop-ui-toggle-pause')?.click();
-        tc.reportCondition('paused', !!await tc.pollForCondition(() => L.isPaused, 'paused', 4000, 25));
+    'A generated maze world in Loop mode, every room a Bot block. A Step walks into the second room and pauses there, and ✕ takes out the first move: the player is back at the start, still paused. Step plays nothing from a room the player is not in.',
+    async (tc, { gs, p, L, queue, remove }) => {
+        queue([WAY.toEast, WAY.toFar], 'bot');
+        await tc.pollForCondition(() => gs.getCurrentRegion() === ROOM && p()?.currentRegionId === ROOM, 'the player is at the start', 8000, 20);
+        document.querySelector('#loop-ui-step')?.click();
+        await tc.pollForCondition(() => !!p()._visualizer?.isWalking(), 'the Step walks', 8000, 5);
+        p()._visualizer.setRate(20);
+        const stopped = await tc.pollForCondition(() => L.getProcessingState() === 'paused' && gs.getCurrentRegion() === EAST, 'the Step ends paused in the second room', 15000, 25);
+        tc.reportCondition(`the Step ends paused in the second room (${L.getProcessingState()} in ${gs.getCurrentRegion()})`, !!stopped);
+        if (!stopped) return;
         const seen = watch(tc, gs);
         try {
             await asked(tc, gs, L, '✕ while paused', () => remove(1));
@@ -168,7 +180,7 @@ async function ascension(tc) {
         L.clearQueue();
         gs.updatePath(ZONE, way, START);
         gs.updatePath(out.targetRegion, door, ZONE);
-        for (const region of [START, ZONE, out.targetRegion]) L.setBlockMode(region, 1, 'manual');
+        for (const region of [ZONE, out.targetRegion]) L.setBlockMode(region, 1, 'manual');
         L.startProcessing();
         if (!said('the zone waits for the player', await jta.eventually(tc, () => L.livePlayRegion() === ZONE, 'the zone waits for the player', 8000, 50))) return tc.getOverallResult();
         window.eventDispatcher?.publish('test', 'user:regionMove', { sourceRegion: ZONE, targetRegion: out.targetRegion, exitName: door }, { initialTarget: 'bottom' });
