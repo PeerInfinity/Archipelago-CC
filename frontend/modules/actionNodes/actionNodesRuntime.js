@@ -823,9 +823,19 @@ export class ActionNodesRuntime {
         return maskWhy(why, this.hidden(nodeId), waitOf(this.model, this.liveState(), i));
     }
 
-    /** "Add it to the Loops queue" on a location of `regionName`: what a click on the node's card does. `{ok, text?}`. */
+    /** Why the Loops queue takes no check of a location of `regionName`. An answer of the Case has no action at all. */
+    _whyNoCheck(regionName) {
+        return this.nodeIndex(regionName) === undefined
+            ? { code: 'no-action', reason: 'No action earns this check, so the Loops queue cannot take it.' }
+            : { code: 'check-by-action', reason: 'This check is earned by its action. Queue the action instead.' };
+    }
+
+    /** "Add it to the Loops queue" and "Add the check to the path" on a location of `regionName`: what a click on the node's card does. `{ok, text?}`. */
     queueCheck(regionName) {
-        if (this.nodeIndex(regionName) === undefined) return { ok: false, code: 'no-action', text: 'No action earns this check, so the Loops queue cannot take it.' };
+        if (this.nodeIndex(regionName) === undefined) {
+            const { code, reason } = this._whyNoCheck(regionName);
+            return { ok: false, code, text: reason };
+        }
         return this.env.queueAct?.(regionName) ?? { ok: false, code: RUNTIME_REFUSALS.noWorld, text: 'no ActionNodes world is loaded' };
     }
 
@@ -971,6 +981,8 @@ export class ActionNodesRuntime {
                 action.actionName, { substrateLabel: entry?.label ?? 'Action Nodes', region: action.sourceRegion });
             if (refusal) return refusal;
         }
+        // ⚖ the maintainer 2026-12-27 (688475b1): a location is earned by its node's action, never by a check entry.
+        if (action?.type === 'locationCheck') return { ok: false, ...this._whyNoCheck(action.sourceRegion) };
         if (action?.type === 'regionMove') {
             const why = this.whyNotLeave(action.sourceRegion, { exitName: action.exitUsed, destination: action.destinationRegion })
                 ?? this.whyNotWalk(action.destinationRegion);

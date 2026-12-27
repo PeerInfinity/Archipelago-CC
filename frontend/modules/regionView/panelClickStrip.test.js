@@ -583,6 +583,25 @@ describe('Loop mode switches off what goes past the queue', () => {
         expect(sent).toHaveLength(1);
     });
 
+    it('⛓ "Add the check to the path" where the game queues its own action: that, in Loop mode only, and it says why not', () => {
+        const asked = [];
+        const added = [];
+        CA.setLoopRules({ isOn: () => on, queueCheck: (c) => { asked.push(c); return asAction; } });
+        const h = { gameState: { get isLoopModeActive() { return on; }, addLocationCheck: (...a) => { added.push(a); }, getLastRegionInPath: () => 'R' } };
+        const run = (panel, region = {}) => CA.runClickActions(panel, 'location', { regionName: 'R', locationName: 'L' }, { enabled: true, region, location: { 'path.check': 'addToPath' } }, h).results[0];
+        asAction = { ok: false, text: 'not yet' };
+        expect(run('regions').refusal).toBe('not yet');
+        expect(run('regionMap', { 'path.route': { from: 'pathEnd' } }).refusal).toBe('not yet');
+        expect(asked).toEqual([1, 2].map(() => ({ regionName: 'R', locationName: 'L', rebuild: false })));
+        expect(added).toEqual([]);
+        on = false;
+        expect(run('regions').result.ok).toBe(true);
+        expect([asked.length, added]).toEqual([2, [['L', 'R']]]);
+        on = true; asAction = undefined;
+        run('regions');
+        expect(added).toHaveLength(2);
+    });
+
     it('⛓ the maps: Discovery\'s "Disable Location Check UI" stops checks, not "Add it to the Loops queue"', () => {
         const discovery = { active: true, settings: { disableLocationCheckUI: true } };
         games.add('R');

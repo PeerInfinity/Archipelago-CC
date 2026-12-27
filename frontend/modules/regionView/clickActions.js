@@ -535,6 +535,8 @@ export const BUILT_IN_ACTIONS = Object.freeze([
             // "Add the check to the path" goes by the panel's route: "Move the player there" is no way in Loop mode.
             return v === 'addToPath' && ctx?.settings?.region?.[BUILT_IN_IDS.route]?.from === 'player' ? offInLoopMode() : null;
         },
+        // As the "In Loop mode" row (loopClickActions.js): a dialog has said it already.
+        refusalText: (r) => (r?.ok === false && !r.dialog ? r.text ?? null : null),
         // graphInteractionManager.handleLocationNodeClick: the discovery gate first (it blocks the moves too); then
         // either "add to path" (the parent region's route, by the panel's REGION route setting, then the path check),
         // or the bot asked (no check goes out), or one user:locationCheck.
@@ -542,6 +544,9 @@ export const BUILT_IN_ACTIONS = Object.freeze([
             if (checksBlocked(ctx)) return { ok: false, reason: 'checks-disabled' };
             if (ctx.value === 'addToPath') {
                 const route = ctx.settings?.region?.[BUILT_IN_IDS.route];
+                // A game that earns the check by an action of its own queues that, and its own way there.
+                const asAction = loopRules?.isOn() ? loopRules.queueCheck({ regionName: ctx.regionName, locationName: ctx.locationName, rebuild: route?.from === 'start' }) : undefined;
+                if (asAction) return asAction;
                 // "Move the player there" adds nothing to the path, so the check would begin the Loops queue: asked before
                 // the move, a refused click moves nobody. The other routes begin at the start.
                 if (validRoute(route) && route.from === 'player'

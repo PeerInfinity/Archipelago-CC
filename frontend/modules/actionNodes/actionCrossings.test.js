@@ -43,9 +43,10 @@ function world(doc) {
     const gs = new GameState(bus);
     const ls = new LoopState();
     const rt = getActionNodesRuntime();
-    const send = (n, d) => { if (n === 'user:regionMove') gs.setCurrentRegion(d.targetRegion, { sourceRegion: d.sourceRegion, exitName: d.exitName, fromLoop: true }); };
+    const checked = [];
+    const send = (n, d) => { if (n === 'user:locationCheck') checked.push(d.locationName); if (n === 'user:regionMove') gs.setCurrentRegion(d.targetRegion, { sourceRegion: d.sourceRegion, exitName: d.exitName, fromLoop: true }); };
     const api = { getState: () => gs };
-    for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'deductMana', 'clearPath', 'removePathEntry', 'updatePath', 'addCustomAction', 'getRegionXP', 'addRegionXP']) api[f] = (...a) => gs[f](...a);
+    for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'deductMana', 'clearPath', 'removePathEntry', 'updatePath', 'addLocationCheck', 'addCustomAction', 'getRegionXP', 'addRegionXP']) api[f] = (...a) => gs[f](...a);
     ls.setDependencies({ eventBus: bus, gameState: api, dispatcher: { publish: send, publishToNextModule: (_m, n, d) => send(n, d) },
         stateManager: { getLatestStateSnapshot: () => ({ checkedLocations: [], inventory: {} }), getStaticData: () => ({ regions: new Map(Object.entries(regions)) }), getStartRegions: () => ['Menu'] } });
     const costs = new CostDataManager();
@@ -70,7 +71,7 @@ function world(doc) {
     const placeOf = (id) => rt._placeOf(id);
     const exits = Object.entries(regions).flatMap(([from, r]) => r.exits.map((e) => ({ from, name: e.name, to: e.connected_region })))
         .filter(({ from, to }) => placeOf(from) >= 0 && placeOf(to) >= 0);
-    return { gs, ls, rt, run, exits, placeOf, install, start: rt.model.nodes[rt.model.startIndex].id, paid: () => POOL - gs.currentMana, bare: () => gs.setQueueStartRule({ start: () => 'Menu', refused: () => {} }) };
+    return { gs, ls, rt, run, checked, exits, placeOf, install, start: rt.model.nodes[rt.model.startIndex].id, paid: () => POOL - gs.currentMana, bare: () => gs.setQueueStartRule({ start: () => 'Menu', refused: () => {} }) };
 }
 const enter = (w) => w.gs.updatePath(w.start, `Menu -> ${w.start}`, 'Menu');
 const exitsQueued = (w) => w.gs.getPath().filter((e) => e.params?.exit).map((e) => e.params.exit);
@@ -114,6 +115,34 @@ describe.each(WORLDS)('%s', (_id, doc) => {
         w.run();
         expect(w.ls.lastActionRefusal ?? null).toBeNull();
         expect(w.gs.getPath()).toHaveLength(path.length);
+    });
+});
+
+describe.each(WORLDS)('%s: a check is earned by its action (⚖ the maintainer 2026-12-27, 688475b1)', (_id, doc) => {
+    it('a plain check in the queue is refused, pays nothing and checks nothing: a node\'s, reached or not, and an answer of the Case', () => {
+        const rooms = Object.entries(doc.regions['1']).filter(([r, v]) => doc.preset_sidecars['1'][r] && v.locations.length);
+        expect(rooms.length).toBeGreaterThan(0);
+        for (const [r, v] of rooms) {
+            const w = world(doc);
+            enter(w);
+            w.gs.addLocationCheck(v.locations[0].name, r);
+            expect(w.gs.getPath().at(-1)).toMatchObject({ type: 'locationCheck', sourceRegion: r });
+            w.run();
+            const node = w.rt.nodeIndex(r) !== undefined;
+            expect(w.ls.lastActionRefusal, r).toMatchObject({ code: node ? 'check-by-action' : 'no-action' });
+            expect([w.paid(), w.checked], r).toEqual([0, []]);
+        }
+    });
+
+    it('a click for the queue queues the node\'s act; a location no action earns says so', () => {
+        const w = world(doc);
+        const queued = [];
+        w.rt.setEnv({ ...w.rt.env, queueAct: (id) => { queued.push(id); return { ok: true }; } });
+        const click = substrateRegistryEntry.loopSupport.queueCheck;
+        const node = w.rt.model.nodes.find((n) => n.location);
+        expect(click({ regionName: node.id })).toEqual({ ok: true });
+        expect(click({ regionName: 'Case' })).toMatchObject({ ok: false, code: 'no-action', text: expect.stringContaining('No action earns this check') });
+        expect(queued).toEqual([node.id]);
     });
 });
 
