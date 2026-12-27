@@ -142,6 +142,9 @@ let _visitRecordStartIndex = 0;
 
 // What the game does to its items (`_watchTheItems`), and the least energy it had when it did since the last sample.
 let _itemsWatch = null;
+let _connected = false; // the host hears the bridge
+let _itemsKept = null; // () => {name: count}: what the bag will hold when the next loop begins
+let _toldKept = null; // the last of those that Loops was told, as text
 let _lowestEnergy = Infinity;
 
 // Zone-locations (Phase 2). AP location names already reported this
@@ -365,7 +368,23 @@ function _stopPolling() {
 /** Tell Loops what the game did to its items since the last time. */
 function _tellItems() {
     const changes = _itemsWatch?.take();
-    if (changes && _client) _client.publishEventBus('substrate:itemsChanged', { substrateId: 'jta', changes });
+    const kept = _keptNews();
+    if ((changes || kept) && _client) _client.publishEventBus('substrate:itemsChanged', { substrateId: 'jta', ...(changes ? { changes } : {}), ...(kept ? { kept } : {}) });
+}
+
+/** What the bag will hold when the next loop begins, if Loops does not know that yet; else null. */
+function _keptNews() {
+    const kept = _itemsKept?.() ?? null;
+    const text = JSON.stringify(kept);
+    if (!_connected || !kept || text === _toldKept) return null;
+    _toldKept = text;
+    return kept;
+}
+
+/** Tell Loops that alone: while the room is closed, no change belongs to a visit. */
+function _tellKept() {
+    const kept = _keptNews();
+    if (kept) _client.publishEventBus('substrate:itemsChanged', { substrateId: 'jta', kept });
 }
 
 /** The game's items, watched (itemsWatch.js). The page's own module, by the page's own URL, so it is the running game. */
@@ -378,6 +397,12 @@ async function _watchTheItems() {
             nameOf,
             beforeChange: () => { _lowestEnergy = Math.min(_lowestEnergy, _w.getFullState?.().currentEnergy ?? Infinity); },
         });
+        // The game's own rule for a new loop, asked for every item: it can also give some that the player doesn't hold.
+        const { calcItemsKeptOnEnergyReset } = await import('../journey-to-ascension/build/simulation.js');
+        _itemsKept = () => Object.fromEntries((_w.getAllItems?.() ?? [])
+            .map((i) => [i.name, calcItemsKeptOnEnergyReset(i.type, game.GAMESTATE?.items?.get(i.type) ?? 0)])
+            .filter(([, count]) => count > 0));
+        _tellKept();
     } catch (e) {
         log('warn', 'the items cannot be watched: Loops counts none of them', e);
     }
@@ -1150,6 +1175,7 @@ function _handleItemGranted(data) {
         // Loops counts the grant itself, so it isn't told again as a change of the game's.
         const put = () => _w.grantItem(data.itemType, count);
         const res = _itemsWatch ? _itemsWatch.untold(put) : put();
+        _tellKept();
         if (res?.success) {
             log('debug', `granted ${count}x '${data.itemType}' from '${data.from}'`);
         } else {
@@ -1761,6 +1787,7 @@ async function main() {
         log('error', 'IframeClient.connect() returned false');
         return;
     }
+    _connected = true;
 
     // Step 3: subscribe to host events the bridge needs.
     //
@@ -1773,6 +1800,7 @@ async function main() {
             _hostResetCount = data.loopResetCount;
             _lastAppliedResetCount = data.loopResetCount;
         }
+        _tellKept();
         if (data?.playbackAutomation === 'activate' || data?.playbackAutomation === 'respect') {
             _playbackAutomationPolicy = data.playbackAutomation;
         }

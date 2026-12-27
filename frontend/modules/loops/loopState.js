@@ -281,6 +281,8 @@ export class LoopState {
     this._annotationTracker = null;
     // What the visit under way did to the mana and the items, in every mode (`_beginVisit`).
     this._visit = new VisitMeter(0);
+    // What a game's bag holds when a loop begins, by item key, as that game told (`substrate:itemsChanged`, `kept`).
+    this._keptItems = new Map(); // substrateId -> {key: count}
     // M5: the 1 Hz live-play time drain for SUMMARY substrates (runner,
     // bounce), whose visits are priced by how long they take rather than by
     // what they do. The interval runs only while loop mode is active and
@@ -475,10 +477,12 @@ export class LoopState {
     // What a visit did last, told before the move that ends it; the pool pays it after the move, `uncounted`.
     this.eventBus.subscribe('substrate:visitMana', ({ net, lowest } = {}) => this._visit.noteMana(net, lowest));
     // A game tells what it did to its own items: `changes`, {name: {net, lowest}}, in the order it happened. `wiped`: its
-    // bag was emptied first, so nothing that was carried in helps this visit any more.
-    this.eventBus.subscribe('substrate:itemsChanged', ({ substrateId, wiped, changes } = {}) => {
+    // bag was emptied first, so nothing that was carried in helps this visit any more. `kept`, {name: count}: what its bag
+    // will hold when the next loop begins.
+    this.eventBus.subscribe('substrate:itemsChanged', ({ substrateId, wiped, changes, kept } = {}) => {
       if (wiped) this._visit.forgetItems(itemKey(substrateId, '*'));
       for (const [name, { net, lowest }] of Object.entries(changes ?? {})) this._visit.noteItem(itemKey(substrateId, name), net, lowest);
+      if (kept) this._keptItems.set(substrateId, Object.fromEntries(Object.entries(kept).map(([name, n]) => [itemKey(substrateId, name), n])));
     });
 
     // Manual mode wake handlers. Active only while a manual entry is
