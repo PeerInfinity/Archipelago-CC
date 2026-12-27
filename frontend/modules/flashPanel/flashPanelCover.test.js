@@ -126,4 +126,29 @@ describe('what it blocks', () => {
     expect(ui._lastFocus.why).not.toBe(SENTENCE);
     clearTimeout(ui._focusTimer);
   });
+
+  it('a focus still being tried when the cover comes: stopped, and given when it goes', () => {
+    const ui = panel();
+    active = SEEDLING;
+    ui._setGameUp(true);
+    ui.focusGame('the panel was shown');
+    expect(ui._focusTimer).toBeTruthy();
+    active = null;
+    ui._updateCover();
+    expect([ui._focusTimer, ui._lastFocus.why]).toEqual([null, SENTENCE]);
+    active = SEEDLING;
+    ui._updateCover();
+    expect(ui._lastFocus).toMatchObject({ reason: 'the panel was shown', attempt: 0 });
+    clearTimeout(ui._focusTimer);
+  });
+
+  it('a game that goes takes the asked-for focus with it, also with the focus on the cover', () => {
+    const ui = panel();
+    ui.game.focus();
+    ui._setGameUp(true);
+    ui.focusGame('a region was loaded');
+    const focusGame = vi.spyOn(ui, 'focusGame');
+    ui._setGameUp(false);
+    expect([focusGame.mock.calls, ui._focusTimer ?? null]).toEqual([[], null]);
+  });
 });

@@ -599,7 +599,9 @@ export class FlashPanelUI {
     this._cover.update({ state: active ? 'wrong-substrate' : 'no-active-substrate', activeSubstrate: active,
       loopModeActive: centralRegistry.getPublicFunction?.('loops', 'isLoopModeActive')?.() === true });
     this._cover.setVisible(covered);
-    setGameCovered(this._cover.root, document.getElementById(this.flashObjectId), covered, () => this.focusGame('the cover went'));
+    setGameCovered(this._cover.root, document.getElementById(this.flashObjectId), covered, () => { if (this._gameUp) this.focusGame('the cover went'); });
+    // a focus still being tried stops here; `focusGame` keeps its reason for when the cover goes
+    if (covered && this._focusTimer) this.focusGame(this._lastFocus.reason);
     if (!covered && this._focusWhenUncovered) this.focusGame(this._focusWhenUncovered);
     if (covered === was) return;
     this._showTeleportOff();
@@ -609,6 +611,7 @@ export class FlashPanelUI {
   /** The game runs and its rooms are in, or were refused (`up`), or it is gone. */
   _setGameUp(up) {
     this._gameUp = up;
+    if (!up) this._focusWhenUncovered = null; // that game is gone: nothing to give the keys to
     this._updateCover();
   }
 
