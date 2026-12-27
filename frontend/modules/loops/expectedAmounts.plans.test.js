@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { analyzeFittingQueue } from '../loopStats/fittingAnalysis.js';
+import { placeEntries, statsRows } from '../loopStats/statsRows.js';
 import { GameState } from '../gameState/state.js';
 import { LoopState } from './loopState.js';
 import { _testOnly_clearAll, saveQueue, getSavedQueues } from './savedQueueStore.js';
@@ -96,7 +97,7 @@ function judge(W, { mana, mine, said, n, where }) {
 const kept = (W) => { for (const [substrateId, bag] of [['keeps', W.start], ['fresh', {}]]) W.bus.publish('substrate:itemsChanged', { substrateId, kept: bag }); };
 
 it('random plans: the amounts are those of a real run, the reasons are what happens, and the rows go on from the same sum', () => {
-  const n = { plans: 0, blocks: 0, shortOfMana: 0, shortOfItems: 0, ends: 0, afterHand: 0, wrong: [] };
+  const n = { plans: 0, blocks: 0, shortOfMana: 0, shortOfItems: 0, ends: 0, afterHand: 0, savedRows: 0, wrong: [] };
   for (let seed = 1; seed <= 600; seed++) {
     rnd = seeded(seed); _testOnly_clearAll();
     const W = world(), { ls, gs } = W; const hash = ls._rulesHash();
@@ -124,6 +125,11 @@ it('random plans: the amounts are those of a real run, the reasons are what happ
     };
     const { analysis, exp, said } = look();
     if (Math.abs(analysis.startingMana - analysis.totalCost - analysis.finalMana) > 1e-6) n.wrong.push(['total', seed]);
+    const rows = statsRows(placeEntries(analysis, ls.getActionQueue(), ls), null, { exitText: (_r, e) => e.to }); // Loop Stats: they add up, and each goes on from the last
+    let left = analysis.startingMana;
+    for (const { cost, left: after } of rows.map((r) => (r.kind === 'saved' ? r : { cost: r.entry.finalCost, left: r.entry.manaAfterAction }))) if (Math.abs((left -= cost) - after) > 1e-6) n.wrong.push(['rows', seed]);
+    if (Math.abs(left - analysis.finalMana) > 1e-6) n.wrong.push(['rows, end', seed]);
+    n.savedRows += rows.filter((r) => r.kind === 'saved').length;
     W.byHand = new Set(mine.filter(() => rnd() < 0.2).map((v) => v.key));
     for (const v of mine) if (W.byHand.has(v.key)) ls.setBlockMode(v.name, v.instance, 'manual');
     judge(W, { mana, mine, said: look().said, n, where: [seed, path.join(' ')] });
@@ -144,7 +150,7 @@ it('random plans: the amounts are those of a real run, the reasons are what happ
     }
   }
   expect(n.wrong.slice(0, 3)).toEqual([]);
-  for (const [what, least] of Object.entries({ plans: 200, blocks: 500, shortOfMana: 50, shortOfItems: 30, ends: 30, afterHand: 50 })) expect([what, n[what] >= least]).toEqual([what, true]);
+  for (const [what, least] of Object.entries({ plans: 200, blocks: 500, shortOfMana: 50, shortOfItems: 30, ends: 30, afterHand: 50, savedRows: 500 })) expect([what, n[what] >= least]).toEqual([what, true]);
 });
 
 describe('what the list is given', () => {

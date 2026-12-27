@@ -85,9 +85,14 @@
 }
 
 .loop-stats-action {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+/* A saved queue's second line: what it changes beside the mana */
+.loop-stats-items {
+  display: block;
+  color: #999;
+  font-size: 0.9em;
 }
 
 /* Status classes */

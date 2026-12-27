@@ -5,10 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import loopState from '../loops/loopStateSingleton.js';
 import { LoopStatsUI } from './loopStatsUI.js';
 import { queueAnalyzer } from './queueAnalyzer.js';
+import { setNameGate } from '../discovery/nameGate.js';
+import discoveryState from '../discovery/singleton.js';
+import * as discovery from '../discovery/index.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { placeEntries, sameBefore } from './statsRows.js';
 
 const go = (from, to, more = {}) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: `${from}-${to}`, ...more });
 const asQueue = (path) => path.map((e, i) => ({ progress: 0, completed: false, ...e, pathIndex: i, id: `action-${i}` }));
+vi.mock('../discovery/index.js', async (real) => ({ ...await real(), getDiscoverySettings: vi.fn(() => ({ enableDiscoveryMode: false })) }));
+
 const text = (html) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 let queue, parts;
 
@@ -29,7 +35,7 @@ beforeEach(() => {
   queueAnalyzer.clearCache();
   queue = asQueue([go('A', 'B'), go('B', 'C')]);
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); delete loopState.maxMana; queueAnalyzer.clearCache(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); delete loopState.maxMana; queueAnalyzer.clearCache(); setNameGate(null); substrateRegistry.clear(); });
 
 it('opened after the queue was built, it shows the queue and its sums at once', () => {
   open();
@@ -64,7 +70,7 @@ describe('Prev is the number of the same action', () => {
     expect(afterChange([ab, { ...bc, exitUsed: 'ladder' }]).map(([, has]) => has)).toEqual([true, false]);
   });
   it('the same action in the same place, but on another visit of the room', () => {
-    const visit = (instance) => [{ key: `B#${instance}`, actions: [{ index: 1 }] }];
+    const visit = (instance) => [{ key: 'A#1', actions: [{ index: 0 }] }, { key: `B#${instance}`, actions: [{ index: 1 }] }];
     const blocks = vi.spyOn(loopState, 'taggedBlocks').mockImplementation(() => visit(1));
     expect(afterChange([ab, bc]).map(([, has]) => has)).toEqual([true, true]);
     const ui = open();
@@ -79,4 +85,114 @@ describe('Prev is the number of the same action', () => {
     const [before] = placeEntries({ entries: [{ index: 0, description: 'Move: ???' }] }, queue, loopState).entries;
     expect(sameBefore(entry, { entries: [before] })).toBe(before);
   });
+});
+
+/** A line of the list: `kind`, its texts, its two numbers and its classes. */
+const lines = () => [...parts['#loop-stats-list'].innerHTML.matchAll(/<div class="(loop-stats-(?:row|room)[^"]*)"[^]*?<\/div>/g)].map(([html, classes]) => {
+  const cell = (name) => text(html.match(new RegExp(`loop-stats-${name}[^>]*>([^]*?)</span>(?=\\s*(?:<span class="loop-stats-(?:prev|curr)|</div>))`))?.[1] ?? '');
+  return { text: classes.includes('loop-stats-room') ? text(html) : cell('action').replace(/^[▸▾] /, ''), prev: cell('prev'), curr: cell('curr'), is: classes.split(' ').filter((c) => c && !['loop-stats-row'].includes(c)).join(' ') };
+});
+
+describe('a room that plays a measured saved queue', () => {
+  const A = { recordedAt: 7, substrate: 'game', exit: { sourceRegion: 'A', name: 'A-B', to: 'B' }, annotations: { mana: { net: -30.5, min: -40 }, items: { 'game/gold': { net: -10, min: -10 }, 'game/herb': { net: 2, min: -3 } } } };
+  const check = (room, more = {}) => ({ type: 'locationCheck', locationName: 'chest', sourceRegion: room, ...more });
+  let played, ui;
+  /** Rooms in the order of the queue, from `[name, number of entries]`; `played`: name → the saved queue it plays. */
+  const rooms = (...sizes) => {
+    let index = 0;
+    const seen = {};
+    const visits = sizes.map(([name, n]) => { const instance = seen[name] = (seen[name] ?? 0) + 1; return { key: `${name}#${instance}`, name, instance, actions: Array.from({ length: n }, () => ({ index: index++ })) }; });
+    vi.spyOn(loopState, 'taggedBlocks').mockImplementation(() => visits.map((v) => ({ ...v, actions: v.actions.map((a) => ({ ...a, pathEntry: queue[a.index] })) })));
+    vi.spyOn(loopState, 'savedQueuesOf').mockImplementation((name) => ({ played: played[name] ?? null, planned: null }));
+    vi.spyOn(loopState, 'recordedVisits').mockImplementation(() => {
+      const nets = new Map(visits.flatMap((v) => { const mana = played[v.name]?.annotations?.mana; const one = mana && { net: mana.net }; return one ? v.actions.map((a) => [a.index, one]) : []; }));
+      return (action) => nets.get(action?.pathIndex) ?? null;
+    });
+  };
+  beforeEach(() => {
+    substrateRegistry.register({ id: 'game', label: 'A Game', panelComponentType: 'p', loadRegionEvent: 'x', savedQueue: { itemNames: { herb: 'healing herb' } } });
+    vi.spyOn(loopState, 'exitsOfBlock').mockImplementation(() => [{ sourceRegion: 'A', name: 'A-B', to: 'B' }]);
+    vi.spyOn(loopState, 'getBlockMode').mockImplementation(() => 'playback');
+    played = { A };
+    queue = asQueue([check('A'), go('A', 'B'), go('B', 'C')]);
+    rooms(['A', 2], ['B', 1]);
+    ui = open();
+    ui.showManaCost = true;
+    ui._renderPanel();
+  });
+
+  it('is one row with what it really cost and what else it changes, and the rows add up to the total', () => {
+    const [saved, other] = lines();
+    const price = Number(other.curr.split(' / ')[0]);
+    expect(lines().map((l) => l.text)).toEqual(['Saved queue, leaves to B A Game: gold −10, healing herb +2 needs 3', 'Move: C via B-C']);
+    expect(saved.curr).toBe('30.5 / 69.5');
+    expect(summary()[0]).toBe((30.5 + price).toFixed(1));
+  });
+  it('one that ends in the room says so', () => {
+    played.A = { ...A, exit: null };
+    ui._renderPanel();
+    expect(lines()[0].text).toMatch(/^Saved queue, ends in this room/);
+  });
+  it('never measured: its entries, with the usual prices', () => {
+    played.A = { ...A, annotations: null };
+    ui._renderPanel();
+    expect(lines().map((l) => l.text)).toEqual(['Check: chest', 'Move: B via A-B', 'Move: C via B-C']);
+  });
+  it('Prev is what the same saved queue did there in the last loop; another one has none', () => {
+    ui._handleLoopReset();
+    ui._handleLoopReset();
+    expect(lines()[0].prev).toBe('30.5 / 69.5');
+    played.A = { ...A, recordedAt: 8 };
+    ui._renderPanel();
+    expect(lines().map((l) => l.prev === '—')).toEqual([true, false]);
+    played.A = { ...A, annotations: null };
+    ui._renderPanel();
+    expect(lines().map((l) => l.prev === '—')).toEqual([true, true, false]);
+  });
+  it('is faded once all of it is done, and marked while an entry of it runs', () => {
+    queue = queue.map((a, i) => ({ ...a, completed: i === 0 }));
+    ui._renderPanel();
+    expect(lines()[0].is).toBe('loop-stats-saved');
+    vi.spyOn(loopState, 'isProcessing', 'get').mockReturnValue(true);
+    loopState.currentActionIndex = 1;
+    ui._renderPanel();
+    expect(lines()[0].is).toBe('loop-stats-saved in-progress');
+    queue = queue.map((a, i) => ({ ...a, completed: i <= 1 }));
+    loopState.currentActionIndex = 2;
+    ui._renderPanel();
+    expect(lines()[0].is).toBe('loop-stats-saved completed');
+    loopState.currentActionIndex = 0;
+  });
+  it('the numbers follow the two boxes', () => {
+    ui.showManaCost = false;
+    ui._renderPanel();
+    expect(lines()[0].curr).toBe('69.5');
+    ui.showRemainingMana = false;
+    ui._renderPanel();
+    expect(lines()[0].curr).toBe('—');
+  });
+  it('names go through the gates: an undiscovered room, a room and an item the world holds', () => {
+    discovery.getDiscoverySettings.mockReturnValue({ enableDiscoveryMode: true });
+    const known = vi.spyOn(discoveryState, 'isRegionDiscovered').mockImplementation(() => false);
+    ui._renderPanel();
+    expect(lines()[0].text).toMatch(/^Saved queue, leaves to \?\?\? /);
+    known.mockImplementation(() => true);
+    ui._renderPanel();
+    expect(lines()[0].text).toMatch(/leaves to B .*gold/);
+    setNameGate({ isOn: () => true, holdsRegion: (r) => r === 'B', holdsLocation: () => false, holdsExit: () => false, itemText: (i) => (i === 'gold' ? 'a thing' : i), earnedExits: () => [] });
+    ui._renderPanel();
+    expect(lines()[0].text).toMatch(/^Saved queue, leaves to \?\?\? A Game: a thing −10, healing herb/);
+    discovery.getDiscoverySettings.mockReturnValue({ enableDiscoveryMode: false });
+  });
+  it('a name is shown as it is, never as HTML', () => {
+    played.A = { ...A, exit: { ...A.exit, to: '<b>B</b>' } };
+    ui._renderPanel();
+    expect(parts['#loop-stats-list'].innerHTML).not.toContain('<b>');
+  });
+});
+
+it('a long text is not cut', () => {
+  queue = asQueue([go('A', 'a room with a very long name, longer than thirty letters')]);
+  open();
+  expect(lines()[0].text).toBe(`Move: ${queue[0].destinationRegion} via ${queue[0].exitUsed}`);
 });

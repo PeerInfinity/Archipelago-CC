@@ -7,8 +7,12 @@
 
 import { getModuleEventBus } from './index.js';
 import { queueAnalyzer } from './queueAnalyzer.js';
-import { placeEntries, sameBefore } from './statsRows.js';
+import { placeEntries, statsRows } from './statsRows.js';
 import loopStateSingleton from '../loops/loopStateSingleton.js';
+import { SavedQueueView } from '../loops/savedQueueView.js';
+import { ShownNames } from '../loops/shownNames.js';
+import { getDiscoverySettings } from '../discovery/index.js';
+import { HELD_NAME, toldPlaceName } from '../discovery/nameGate.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -24,6 +28,18 @@ function log(level, message, ...data) {
 const numberOf = (entry, n, sign = '') => (entry.unpriced ? '–' : `${sign}${n.toFixed(1)}`);
 /** "<" (HTML) before the mana left where the cost of an Explore is not in it (⚖ the maintainer 2026-12-27, ea6068ff). */
 const atMost = ({ costLeftOut }) => (costLeftOut ? '&lt;&nbsp;' : '');
+
+/** A text as HTML. */
+const esc = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The names of the Loops panel, and none that the world still holds back, whatever the discovery settings say. */
+class StatsNames extends ShownNames {
+  blockName(region, instance) {
+    const { displayName, showAsPlaceholder } = super.blockName(region, instance);
+    const held = toldPlaceName(region) !== region;
+    return { displayName: held ? `${HELD_NAME}${instance > 1 ? ` (${instance})` : ''}` : displayName, showAsPlaceholder: showAsPlaceholder || held };
+  }
+}
 
 /**
  * LoopStatsUI class
@@ -47,6 +63,11 @@ export class LoopStatsUI {
 
     // Reference to loopState singleton
     this.loopState = loopStateSingleton;
+
+    this.savedQueueView = new SavedQueueView(new StatsNames(() => {
+      const settings = getDiscoverySettings();
+      return { active: settings.enableDiscoveryMode, settings };
+    }));
 
     // Event subscriptions
     this.subscriptions = [];
@@ -309,17 +330,33 @@ export class LoopStatsUI {
       return;
     }
 
-    const html = analysis.entries.map(entry => {
-      const prevEntry = sameBefore(entry, previousAnalysis);
-      const isExpanded = this.expandedRows.has(entry.index);
-
-      return this._renderActionRow(entry, prevEntry, isExpanded);
-    }).join('');
+    const html = statsRows(analysis, previousAnalysis, this.savedQueueView).map((row) => (row.kind === 'saved'
+      ? this._renderSavedRow(row)
+      : this._renderActionRow(row.entry, row.before, this.expandedRows.has(row.index)))).join('');
 
     listContainer.innerHTML = html;
 
     // Attach click handlers for expansion
     this._attachRowClickHandlers(listContainer);
+  }
+
+  /** `cost / left`, as the options have it. */
+  _numbers(cost, left) {
+    return [this.showManaCost ? cost : null, this.showRemainingMana ? left : null].filter((x) => x !== null).join(' / ') || '—';
+  }
+
+  /** The row of a room that plays a saved queue: what the queue really cost, and what else it changes. It has no details: nothing is priced. */
+  _renderSavedRow({ text, items, paths, before, ...now }) {
+    const numbers = (n) => this._numbers(n.cost.toFixed(1), `${atMost(n)}${n.left.toFixed(1)}`);
+    const status = now.hasInsufficientMana ? 'insufficient-mana' : now.isCompleted ? 'completed' : '';
+    return `
+      <div class="loop-stats-row loop-stats-saved ${status} ${now.isRunning ? 'in-progress' : ''}" data-paths="${paths.join(' ')}"
+           style="display: grid; grid-template-columns: 1fr 60px 60px; padding: 0.5rem; border-bottom: 1px solid #333;">
+        <span class="loop-stats-action">${esc(text)}${items.map((t) => `<span class="loop-stats-items">${esc(t)}</span>`).join('')}</span>
+        <span class="loop-stats-prev" style="text-align: right;">${before ? numbers(before) : '—'}</span>
+        <span class="loop-stats-curr" style="text-align: right;">${numbers(now)}</span>
+      </div>
+    `;
   }
 
   /**
@@ -363,7 +400,7 @@ export class LoopStatsUI {
            style="display: grid; grid-template-columns: 1fr 60px 60px; padding: 0.5rem; border-bottom: 1px solid #333; cursor: pointer;">
         <span class="loop-stats-action" title="${entry.description}">
           <span class="expand-indicator">${expandIndicator}</span>
-          ${entry.truncatedDescription}
+          ${entry.description}
         </span>
         <span class="loop-stats-prev" style="text-align: right;">${prevValue}</span>
         <span class="loop-stats-curr" style="text-align: right;">${currValue}</span>
@@ -400,7 +437,7 @@ export class LoopStatsUI {
    * @param {HTMLElement} listContainer - List container element
    */
   _attachRowClickHandlers(listContainer) {
-    const rows = listContainer.querySelectorAll('.loop-stats-row');
+    const rows = listContainer.querySelectorAll('.loop-stats-row[data-index]');
     rows.forEach(row => {
       row.addEventListener('click', () => {
         const index = parseInt(row.dataset.index, 10);
@@ -445,6 +482,9 @@ export class LoopStatsUI {
    * @param {Object} action - Action with progress
    */
   _updateActionProgress(action) {
+    for (const saved of this.rootElement.querySelectorAll('.loop-stats-saved')) {
+      saved.classList.toggle('in-progress', !action.completed && saved.dataset.paths.split(' ').includes(String(action.pathIndex)));
+    }
     // Find the row for this action and update its visual progress
     const row = this.rootElement.querySelector(`.loop-stats-row[data-index="${action.pathIndex}"]`);
     if (row) {
