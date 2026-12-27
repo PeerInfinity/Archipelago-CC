@@ -274,10 +274,8 @@ export async function initialize(_moduleId, _priorityIndex, initializationApi) {
     // region transition from a maze region back to a text-adventure
     // one), bring the wrapper's panel forward in its Golden Layout
     // stack. Mirrors textAdventureSubstrate's handleLoadRegion.
-    // Skipped when loops is focus-locking another panel.
     eventBus.subscribe('textAdventure:loadRegion', () => {
-        // Skip activation when loops is focus-locking another panel
-        // (the "Keep this panel focused" toggle in the Loops UI). The
+        // Skip activation when loops.isFocusLocked() says so. The
         // bridge still picks up the loadRegion via its own iframe-
         // protocol subscription; only the tab-switch is suppressed.
         const isFocusLocked = initializationApi.getModuleFunction?.('loops', 'isFocusLocked');

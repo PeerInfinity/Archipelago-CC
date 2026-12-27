@@ -1,18 +1,22 @@
 /**
- * ManaPanelUI — one line: `Mana [bar 63/100] Loop 1`. Reads the pool and the loop number from gameState, and the
- * pool's name from the loaded world (resourceChannels/poolName.js), as the Loops panel does.
+ * ManaPanelUI — one line, `Mana [bar 63/100] Loop 1 ▴`, and under it row 2 (manaRow2.js), which the arrow hides. The line
+ * reads the pool and the loop number from gameState, and the pool's name from the loaded world
+ * (resourceChannels/poolName.js), as the Loops panel does.
  *
- * ⛓ A mana change redraws THIS line only, at most once a frame, by changing its own elements. Mana can change at
- * every step of a walk, and the keys then go to the maze or the NES picture: nothing here is focusable, and nothing
- * here touches another panel.
+ * ⛓ A mana change redraws the LINE only, at most once a frame, by changing its own elements, and touches no other panel.
+ * Mana can change at every step of a walk, and the keys then go to the maze or the NES picture: a press on the line or on
+ * row 2 leaves them there, because the strip refuses it the focus (modules/miniPanels).
  */
 import eventBus from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
+import settingsManager from '../../app/core/settingsManager.js';
 import { poolOfWorld } from '../resourceChannels/poolName.js';
+import { ManaRow2 } from './manaRow2.js';
 
 const MODULE_NAME = 'manaPanel';
 /** How long the loop's number stays yellow after a new loop (⚖ the maintainer 2026-12-24). */
 export const NEW_LOOP_MS = 3000;
+export const ROW2_SETTING = 'moduleSettings.manaPanel.secondRow';
 
 export const MANA_TEXT = Object.freeze({
     loop: (n) => `Loop ${n}`,
@@ -70,7 +74,17 @@ export class ManaPanelUI {
         bar.append(this._fill, this._text);
         this._right = el('mana-line-loop');
         this._line.append(this._name, bar, this._right);
-        this.rootElement.appendChild(this._line);
+        this._arrow = document.createElement('button');
+        this._arrow.type = 'button';
+        this._arrow.className = 'mana-line-arrow';
+        this._arrow.addEventListener('click', () => settingsManager.updateSetting(ROW2_SETTING, this._row2.element.hidden));
+        this._line.append(this._arrow);
+        this._rows = document.createElement('div');
+        this._row2 = new ManaRow2(this._bus);
+        this._rows.append(this._line, this._row2.element);
+        this.rootElement.appendChild(this._rows);
+        this._showRow2(true);
+        settingsManager.getSetting(ROW2_SETTING, true).then((on) => this._showRow2(on !== false));
 
         const ask = () => this._askDraw();
         this._subs = [
@@ -78,6 +92,9 @@ export class ManaPanelUI {
             ['gameState:loopModeChanged', ask],
             ['gameState:loopReset', () => this._newLoop()],
             ['stateManager:rulesLoaded', ask],
+            ['settings:changed', ({ key, settings } = {}) => {
+                if (key === ROW2_SETTING || key === '*') this._showRow2(settings?.moduleSettings?.[MODULE_NAME]?.secondRow !== false);
+            }],
         ].map(([event, handler]) => this._bus.subscribe(event, handler, MODULE_NAME));
         container?.on?.('destroy', () => this.destroy());
         this.draw();
@@ -86,7 +103,14 @@ export class ManaPanelUI {
     getRootElement() { return this.rootElement; }
 
     /** The mini row measures this (its natural height) to size the strip. */
-    getMiniContentElement() { return this._line; }
+    getMiniContentElement() { return this._rows; }
+
+    _showRow2(on) {
+        this._row2.element.hidden = !on;
+        this._rows.classList.toggle('mana-row2-open', on);
+        this._arrow.textContent = on ? '▴' : '▾';
+        this._arrow.title = on ? 'Hide the buttons' : 'Show the buttons';
+    }
 
     isMiniMode() { return true; }
 
@@ -123,6 +147,7 @@ export class ManaPanelUI {
     destroy() {
         this._subs.forEach((off) => off?.());
         this._subs = [];
+        this._row2.destroy();
         cancelAnimationFrame(this._frame);
         clearTimeout(this._newLoopTimer);
     }

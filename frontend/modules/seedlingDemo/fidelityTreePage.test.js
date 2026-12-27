@@ -1,7 +1,7 @@
 /**
  * ⛓ SEEDLING FIDELITY TREEPAGE — THE JS PAGE REPORTS A ROCK'S OR A TREE'S FLAG WHEN THE GAME WRITES IT, at the end of the
- * break or the burn, and never one the model takes back (`jsRuntimeCore.unwrittenClears`). Rocks at the defaults
- * (`rockLeftMidBreak`, ON); trees with `treeLeftMidBurn` ON. That key OFF, its default, the model keeps the tree gone from
+ * break or the burn, and never one the model takes back (`jsRuntimeCore.unwrittenClears`). Rocks and trees at
+ * the defaults (`rockLeftMidBreak`, `treeLeftMidBurn`, both ON). The tree key OFF, the model keeps the tree gone from
  * the hit and the page reports it at the hit, as before.
  *
  * GAME ROWS: `fixtures/burnleave-witness/`, `fixtures/rockleave-witness/` (p4h). The page's model is pinned to p4g (`jsRuntimeCore`'s boot).
@@ -201,7 +201,7 @@ describe('fidelity TREEPAGE — the event goal and the latch', () => {
     }));
 });
 
-describe('fidelity TREEPAGE — OFF, the default', () => {
+describe('fidelity TREEPAGE — OFF', () => {
     it('nothing is held back: the flag is reported, listed and saved at the hit, as the model keeps the tree gone', () => withTree(false, () => {
         const rt = alight();
         expect(unwrittenClears(rt.run).size).toBe(0);

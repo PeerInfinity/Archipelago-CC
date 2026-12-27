@@ -23,6 +23,7 @@ import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { DisplaySettingsManager } from './displaySettingsManager.js';
 import { customActionBaseCost, customActionDefaultCost, customActionLabel, customActionXpDiscounts } from '../shared/procgen/loopCustomActions.js';
+import { pressPause, pressStep, queueButtonsNow } from './queueButtons.js';
 import { poolOfWorld, poolWord, queueProgressText } from '../resourceChannels/poolName.js';
 import { ExpansionStateManager } from './expansionStateManager.js';
 import { LoopRenderer } from './loopRenderer.js';
@@ -158,18 +159,11 @@ export class LoopUI {
       async ({ key, value }) => {
         // Delegate to DisplaySettingsManager. Async so we can await
         // the reload that fires for wildcard ('*') events — needed
-        // because the keepFocused mirror below reads the fresh value
+        // because the mirrors below read the fresh value
         // after the cache is updated.
         const settingsUpdated = await this.displaySettings.handleSettingsChanged({ key, value });
         if (settingsUpdated) {
           log('info', 'LoopUI reacting to settings change:', key);
-          // Mirror keepFocused into loopState so isFocusLocked reflects
-          // changes made via the global settings panel (the inline
-          // checkbox already pushes through its handler).
-          if (key === 'moduleSettings.loops.keepFocused' || key === '*') {
-            const v = this.displaySettings.getSetting('keepFocused');
-            if (v !== undefined) loopState.keepFocused = !!v;
-          }
           // Mirror defaultBlockMode so getBlockMode reflects changes made
           // via the global settings panel (the inline select pushes
           // through its own handler).
@@ -254,7 +248,7 @@ export class LoopUI {
                 <label class="auto-restart-label"><input type="checkbox" id="loop-ui-toggle-auto-restart" /> Auto-restart when queue complete</label>
                 <label class="auto-resume-label"><input type="checkbox" id="loop-ui-toggle-auto-resume" /> Auto-resume on new action</label>
                 <label class="auto-remove-label"><input type="checkbox" id="loop-ui-toggle-auto-remove" /> Auto-remove completed actions</label>
-                <label class="keep-focused-label" title="Suppress substrate panel activation while the queue is running"><input type="checkbox" id="loop-ui-toggle-keep-focused" /> Keep this panel focused</label>
+                <label class="auto-open-label" title="When you enter a room, its game comes to the front"><input type="checkbox" id="loop-ui-toggle-auto-open" /> Auto-open games</label>
               </div>
               <!--
                 Procgen-only group. Every control below drives the per-block
@@ -366,33 +360,8 @@ export class LoopUI {
       this.eventBus.publish('loops:setLoopMode', { action: 'toggle' });
     });
 
-    attachButtonHandler('loop-ui-toggle-pause', function () {
-      const state = loopState.getProcessingState();
-      if (state === 'running') {
-        loopState.setPaused(true);   // Pause → paused
-      } else {
-        loopState.setPaused(false);  // Start or Resume → running
-      }
-      // Button update is handled by the loopState:pauseStateChanged event
-    });
-
-    attachButtonHandler('loop-ui-step', () => {
-      // Dispatch by current state: in completed/waiting with no further
-      // actions, the button is the "Reset" variant — return to the
-      // start of the queue and land paused. Otherwise, run one action.
-      const queueLen = loopState.getActionQueue?.()?.length ?? 0;
-      const idx = loopState.currentActionIndex ?? 0;
-      const state = loopState.getProcessingState();
-      const isResetVariant =
-        (state === 'completed' || state === 'waiting') && queueLen <= idx;
-      if (isResetVariant) {
-        loopState.restartFromStart({ autoStart: false });
-      } else {
-        loopState.step();
-      }
-      // _updatePauseButtonState reflects the resulting state when
-      // loopState fires pauseStateChanged.
-    });
+    attachButtonHandler('loop-ui-toggle-pause', () => pressPause(loopState));
+    attachButtonHandler('loop-ui-step', () => pressStep(loopState));
 
     attachButtonHandler('loop-ui-toggle-restart', this._handleRestartClick);
 
@@ -439,14 +408,11 @@ export class LoopUI {
       });
     }
 
-    const keepFocusedCheckbox = querySelector('#loop-ui-toggle-keep-focused');
-    if (keepFocusedCheckbox) {
-      keepFocusedCheckbox.checked = !!loopState.keepFocused;
-      keepFocusedCheckbox.addEventListener('change', async () => {
-        const newState = keepFocusedCheckbox.checked;
-        loopState.keepFocused = newState;
-        await this.displaySettings.setSetting('keepFocused', newState, true);
-      });
+    const autoOpenCheckbox = querySelector('#loop-ui-toggle-auto-open');
+    if (autoOpenCheckbox) {
+      autoOpenCheckbox.checked = loopState.autoOpenGames;
+      // loopState hears of it from the setting (loops/index.js), as it does when row 2 of the Mana line changes it.
+      autoOpenCheckbox.addEventListener('change', () => this.displaySettings.setSetting('autoOpenGames', autoOpenCheckbox.checked, true));
     }
 
     // Persistent state banner for manual mode, on the queue and off it.
@@ -458,9 +424,10 @@ export class LoopUI {
       const stateBannerEl = querySelector('#loop-state-banner');
       let handPlayLine = null; // what the line about hand play was made from, while it is the one that stands
       let stopLine = false; // does a line stand that ends when the queue goes on?
+      let waitLine = false; // does the line stand about a game that waits behind another tab?
       const showStateBanner = (text, kind) => {
         handPlayLine = null;
-        stopLine = false;
+        stopLine = waitLine = false;
         if (!stateBannerEl) return;
         stateBannerEl.textContent = text;
         stateBannerEl.style.background = kind === 'warn' ? '#3a2a2a' : '#2a3a2a';
@@ -470,7 +437,7 @@ export class LoopUI {
       };
       const hideStateBanner = () => {
         handPlayLine = null;
-        stopLine = false;
+        stopLine = waitLine = false;
         if (!stateBannerEl) return;
         stateBannerEl.style.display = 'none';
       };
@@ -545,11 +512,18 @@ export class LoopUI {
         showStateBanner(`The queue waits for the ${panelName(panel)} panel, which is closed. Open it in Quick Launch, then press Restart (under Controls).`, 'warn');
         stopLine = true;
       };
+      const onGameWaits = ({ panel }) => {
+        if (!panel) { if (waitLine) hideStateBanner(); return; }
+        const name = panelName(panel);
+        showStateBanner(`The queue waits for the ${/panel$/i.test(name) ? name : `${name} panel`}. Open its tab.`, 'warn');
+        waitLine = true;
+      };
+      if (loopState.waitingGame) onGameWaits(loopState.waitingGame); // this panel was opened later
       // The queue goes on (Start, Resume, Step), or the entry it waited for is done: a line about its stop is over.
       const onQueueGoesOn = (data) => {
         if (stopLine && (data?.processingState === undefined || data.processingState === 'running')) hideStateBanner();
       };
-      for (const [event, handler] of [['loops:botStopped', onBotStopped], ['loops:panelMissing', onPanelMissing], ['loops:manaRanOut', onManaRanOut],
+      for (const [event, handler] of [['loops:botStopped', onBotStopped], ['loops:panelMissing', onPanelMissing], ['loops:gameWaits', onGameWaits], ['loops:manaRanOut', onManaRanOut],
         ['loopState:pauseStateChanged', onQueueGoesOn], ['loopState:actionCompleted', onQueueGoesOn]]) {
         this.eventBus.subscribe(event, handler);
         this._stateBannerUnsubscribes.push(() => this.eventBus.unsubscribe?.(event, handler));
@@ -1196,10 +1170,6 @@ export class LoopUI {
     if (autoRemoveCompleted !== undefined) {
       loopState.autoRemoveCompleted = autoRemoveCompleted; // Don't call setter here to avoid premature removal
     }
-    const keepFocused = this.displaySettings.getSetting('keepFocused');
-    if (keepFocused !== undefined) {
-      loopState.keepFocused = !!keepFocused;
-    }
     const defaultBlockMode = this.displaySettings.getSetting('defaultBlockMode');
     if (defaultBlockMode !== undefined) {
       loopState.defaultBlockMode = defaultBlockMode;
@@ -1712,50 +1682,10 @@ export class LoopUI {
       processingState = loopState.getProcessingState();
     }
 
-    const pauseBtn = this.rootElement?.querySelector('#loop-ui-toggle-pause');
-    if (pauseBtn) {
-      const labels = { idle: 'Start', running: 'Pause', paused: 'Resume', completed: 'Restart', waiting: 'Waiting' };
-      const titles = {
-        idle: 'Start running the queue',
-        running: 'Pause the queue',
-        paused: 'Resume running the queue',
-        completed: 'Restart the queue from the beginning, refill mana, and run',
-        waiting: 'Auto-resume is on; the queue will resume when an action is added',
-      };
-      pauseBtn.textContent = labels[processingState] || 'Start';
-      pauseBtn.title = titles[processingState] || titles.idle;
-      pauseBtn.disabled = !this.isLoopModeActive || processingState === 'waiting';
-    }
-
-    // Step button has two variants:
-    //   'Step'  — run one queued action, then pause. Active in idle
-    //             and paused (any non-empty queue) and in completed/
-    //             waiting when new actions sit past currentActionIndex.
-    //   'Reset' — return queue to index 0, refill mana, land paused.
-    //             Active in completed/waiting when there are no
-    //             actions past currentActionIndex (queue ran to end).
-    // Disabled while running, with an empty queue, or when loop mode
-    // is inactive.
-    const stepBtn = this.rootElement?.querySelector('#loop-ui-step');
-    if (stepBtn) {
-      const queueLen = loopState.getActionQueue?.()?.length ?? 0;
-      const idx = loopState.currentActionIndex ?? 0;
-      let mode = 'disabled'; // 'step' | 'reset' | 'disabled'
-      if (this.isLoopModeActive && queueLen > 0) {
-        if (processingState === 'idle' || processingState === 'paused') {
-          mode = 'step';
-        } else if (processingState === 'completed' || processingState === 'waiting') {
-          mode = queueLen > idx ? 'step' : 'reset';
-        }
-      }
-      stepBtn.disabled = mode === 'disabled';
-      if (mode === 'reset') {
-        stepBtn.textContent = 'Reset';
-        stepBtn.title = `Return to the start of the queue, refill ${poolWord()}, and stay paused`;
-      } else {
-        stepBtn.textContent = 'Step';
-        stepBtn.title = 'Run the next queued action, then pause';
-      }
+    const buttons = queueButtonsNow(loopState, this.isLoopModeActive, poolWord());
+    for (const [id, view] of [['loop-ui-toggle-pause', buttons.pause], ['loop-ui-step', buttons.step]]) {
+      const button = this.rootElement?.querySelector(`#${id}`);
+      if (button) { button.textContent = view.text; button.title = view.title; button.disabled = view.disabled; }
     }
 
     // Update the status line in the action container. Skip in inactive

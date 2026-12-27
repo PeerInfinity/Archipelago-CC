@@ -249,11 +249,32 @@ describe('ensurePanel', () => {
         expect(activeType()).toBe('frontPanel');
     });
 
-    it('Loops focus lock: created without focusing', async () => {
+    it('"Auto-open games" off (Loops\' isFocusLocked) is no lock on a panel that is asked for: it comes to the front', async () => {
         centralRegistry.registerPublicFunction('loops', 'isFocusLocked', () => true);
         await pm.ensurePanel(typeOf('s1Alpha'));
         expect(gl.count(typeOf('s1Alpha'))).toBe(1);
-        expect(activeType()).toBe('frontPanel');
+        expect(activeType()).toBe(typeOf('s1Alpha'));
+    });
+
+    it('…nor is it one on a panel that is open behind another, or still being opened', async () => {
+        centralRegistry.registerPublicFunction('loops', 'isFocusLocked', () => true);
+        const behind = () => gl.stacks[0].setActiveComponentItem(gl.stacks[0].contentItems[0]);
+        gl.add(0, typeOf('s1Beta'));
+        behind();
+        await pm.ensurePanel(typeOf('s1Beta'));
+        expect(activeType()).toBe(typeOf('s1Beta'));
+        behind();
+        const quietly = pm.ensurePanel(typeOf('s1Alpha'), { focus: false });
+        await Promise.all([quietly, pm.ensurePanel(typeOf('s1Alpha'))]);
+        expect(activeType()).toBe(typeOf('s1Alpha'));
+    });
+
+    it('isPanelBehind: a tab with another in front of it; not one in front, and not a closed one', () => {
+        expect(pm.isPanelBehind(typeOf('s1Beta'))).toBe(false);
+        gl.add(0, typeOf('s1Beta'));
+        expect([pm.isPanelBehind(typeOf('s1Beta')), pm.isPanelBehind('frontPanel')]).toEqual([activeType() !== typeOf('s1Beta'), activeType() !== 'frontPanel']);
+        gl.stacks[0].setActiveComponentItem(gl.stacks[0].contentItems[0]);
+        expect([pm.isPanelBehind(typeOf('s1Beta')), pm.isPanelBehind('frontPanel')]).toEqual([true, false]);
     });
 
     it('a module switched off in Modules rejects with MODULE_DISABLED', async () => {
@@ -436,7 +457,7 @@ const CENSUS = {
     'modules/flashPanel/index.js': { focusOnly: 1, ensure: 0 },
     'modules/flashSubstrate/index.js': { focusOnly: 1, ensure: 0 },
     'modules/jtaSubstrateWrapper/index.js': { focusOnly: 1, ensure: 0 },
-    'modules/loops/loopState.js': { focusOnly: 4, ensure: 0 },
+    'modules/loops/loopState.js': { focusOnly: 1, ensure: 0 },
     'modules/mazeRoom/index.js': { focusOnly: 1, ensure: 0 },
     'modules/menuPanel/index.js': { focusOnly: 1, ensure: 0 },
     'modules/noiz2saSubstrate/index.js': { focusOnly: 1, ensure: 0 },
