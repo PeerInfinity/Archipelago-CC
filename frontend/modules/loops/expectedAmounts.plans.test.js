@@ -125,10 +125,12 @@ it('random plans: the amounts are those of a real run, the reasons are what happ
     };
     const { analysis, exp, said } = look();
     if (Math.abs(analysis.startingMana - analysis.totalCost - analysis.finalMana) > 1e-6) n.wrong.push(['total', seed]);
-    const rows = statsRows(placeEntries(analysis, ls.getActionQueue(), ls), null, { exitText: (_r, e) => e.to }); // Loop Stats: they add up, and each goes on from the last
+    const rows = statsRows(placeEntries(analysis, ls.getActionQueue(), ls), null, ls, { exitText: (_r, e) => e.to }); // Loop Stats: they add up, and each goes on from the last
     let left = analysis.startingMana;
     for (const { cost, left: after } of rows.map((r) => (r.kind === 'saved' ? r : { cost: r.entry.finalCost, left: r.entry.manaAfterAction }))) if (Math.abs((left -= cost) - after) > 1e-6) n.wrong.push(['rows', seed]);
     if (Math.abs(left - analysis.finalMana) > 1e-6) n.wrong.push(['rows, end', seed]);
+    const red = rows.filter((r) => r.kind === 'saved').map((r) => r.needs !== null), want = said.map((why) => why.some((x) => x.key === null)); // red where the list of saved queues says it
+    if (red.join() !== want.join()) n.wrong.push(['red', seed, red, want]);
     n.savedRows += rows.filter((r) => r.kind === 'saved').length;
     W.byHand = new Set(mine.filter(() => rnd() < 0.2).map((v) => v.key));
     for (const v of mine) if (W.byHand.has(v.key)) ls.setBlockMode(v.name, v.instance, 'manual');

@@ -128,6 +128,21 @@ describe('a room that plays a measured saved queue', () => {
     expect(saved.curr).toBe('30.5 / 69.5');
     expect(summary()[0]).toBe((30.5 + price).toFixed(1));
   });
+  it('is red and says what it needs, when the mana expected at its start is less', () => {
+    expect([lines()[0].is, lines()[0].text]).toEqual(['loop-stats-saved', expect.not.stringContaining('leaves to B needs')]);
+    loopState.maxMana = 40; // it needs 40 to begin with, and 9.5 would be left
+    ui._renderPanel();
+    expect([lines()[0].is, lines()[0].curr]).toEqual(['loop-stats-saved insufficient-mana', '30.5 / 9.5']);
+    expect(lines()[0].text).toMatch(/^Saved queue, leaves to B needs 40 A Game/);
+    loopState.maxMana = 40.5;
+    ui._renderPanel();
+    expect(lines()[0].is).toBe('loop-stats-saved');
+  });
+  it('an item that is missing does not make it red', () => {
+    vi.spyOn(loopState, 'expectedAtBlock').mockImplementation(() => ({ mana: 100, itemCount: () => 0 }));
+    ui._renderPanel();
+    expect([lines()[0].is, lines()[0].text]).toEqual(['loop-stats-saved', expect.not.stringContaining('leaves to B needs')]);
+  });
   it('one that ends in the room says so', () => {
     played.A = { ...A, exit: null };
     ui._renderPanel();

@@ -3,7 +3,8 @@
  */
 
 import { toldItemText } from '../discovery/nameGate.js';
-import { gameLabel, queueChanges, signed } from '../loops/savedQueueView.js';
+import { shortOf } from '../loops/expectedAmounts.js';
+import { gameLabel, queueChanges, round, signed } from '../loops/savedQueueView.js';
 
 /**
  * Says of each entry of `analysis` which action in which room it is (`key`), so that the next loop is compared with the same one
@@ -40,9 +41,10 @@ const itemTexts = (queue) => queueChanges(queue, { labelOf: gameLabel }).filter(
   `${owner}: ${values.map((v) => `${toldItemText(v.name)} ${signed(v.net)}${v.needs === null ? '' : ` needs ${v.needs}`}`).join(', ')}`));
 
 /** The one row of a room that plays a measured saved queue; `entries`: those of its entries that fit. */
-function savedRow({ visit, played }, entries, previous, view) {
+function savedRow({ visit, played }, entries, { analysis, previous, loopState, view }) {
   const now = asOne(entries);
   const then = (previous?.entries ?? []).filter((e) => e.plays === entries[0].plays);
+  const short = shortOf(played, loopState.expectedAtBlock(visit, analysis)).find((s) => s.key === null); // too little mana, not items
   return {
     kind: 'saved', ...now,
     before: then[0]?.index === now.index ? asOne(then) : null,
@@ -51,7 +53,8 @@ function savedRow({ visit, played }, entries, previous, view) {
     paths: entries.map((e) => e.pathIndex),
     isCompleted: entries.every((e) => e.isCompleted),
     isRunning: entries.some((e) => e.status === 'active'),
-    hasInsufficientMana: now.left < 0,
+    needs: short ? `needs ${round(short.needs)}` : null,
+    hasInsufficientMana: !!short || now.left < 0,
   };
 }
 
@@ -60,11 +63,11 @@ function savedRow({ visit, played }, entries, previous, view) {
  * @param {object} analysis - of `placeEntries`; `previous`: the one of the last loop, or null
  * @param {{exitText: function(string, object): string}} view - names as the player may read them
  */
-export function statsRows(analysis, previous, view) {
+export function statsRows(analysis, previous, loopState, view) {
   const entryAt = new Map(analysis.entries.map((e) => [e.index, e]));
   return analysis.visits.flatMap((room) => {
     const entries = room.visit.actions.map((a) => entryAt.get(a.index)).filter(Boolean);
-    if (room.played && entries.length > 0) return [savedRow(room, entries, previous, view)];
+    if (room.played && entries.length > 0) return [savedRow(room, entries, { analysis, previous, loopState, view })];
     return entries.map((entry) => ({ kind: 'entry', index: entry.index, entry, before: sameBefore(entry, previous) }));
   }).sort((a, b) => a.index - b.index);
 }

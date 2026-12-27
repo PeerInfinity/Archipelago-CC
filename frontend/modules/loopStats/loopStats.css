@@ -88,11 +88,15 @@
   overflow-wrap: anywhere;
 }
 
-/* A saved queue's second line: what it changes beside the mana */
-.loop-stats-items {
+/* The lines under a saved queue: what it needs, what it changes beside the mana */
+.loop-stats-more {
   display: block;
   color: #999;
   font-size: 0.9em;
+}
+
+.loop-stats-needs {
+  color: #ff6666;
 }
 
 /* Status classes */
