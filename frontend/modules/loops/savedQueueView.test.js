@@ -15,6 +15,9 @@ class El {
   appendChild(kid) { this.kids.push(kid); return kid; }
   get ownerDocument() { return document; }
   addEventListener(name, fn) { this.on[name] = fn; }
+  get children() { return this.kids.filter((k) => k instanceof El); }
+  contains(el) { return el === this || this.children.some((k) => k.contains(el)); }
+  remove() { this.removed = true; }
   get textContent() { return this.own + this.kids.map((k) => k?.textContent ?? k).join(''); }
   set textContent(text) { this.kids = []; this.own = text; }
   all(test) { return this.kids.filter((k) => k instanceof El).flatMap((k) => [...(test(k) ? [k] : []), ...k.all(test)]); }
@@ -116,6 +119,53 @@ describe('a block that plays a queue', () => {
     expect(builder.removeActionAtIndex).toHaveBeenCalledWith(7);
     expect(view.buttons('A', 1, saved([queue(1, 'b')], { planned: null }), true).button('✕ Remove')).toBeUndefined();
     expect(view.buttons('A', 1, saved([queue(1, 'b')]), false).button('✕ Remove')).toBeUndefined();
+  });
+});
+
+describe('a tap on a box', () => {
+  const own = (id) => queue(id, 'b', { substrate: mazeEntry.id, actions: [moveEntry('N', 3), waitEntry(2)] });
+  const told = (el) => el.byClass('saved-queue-told').filter((k) => !k.removed).map((k) => k.textContent);
+  const tap = (el, at) => { const row = el.byClass('saved-queue-actions')[0]; row.on.click({ target: at === null ? row : row.byClass('loop-queue-action')[at] }); };
+  const block = (s, instance = 1) => view.blockLines('A', instance, s, 'pending', true);
+  beforeEach(() => { substrateRegistry.clear(); substrateRegistry.register(mazeEntry); });
+
+  it('writes its hint under the row, in place of the one before; the same box again, or beside a box: it stays', () => {
+    const el = block(saved([own(1)]));
+    expect(told(el)).toEqual([]);
+    tap(el, 0);
+    expect(told(el)).toEqual(['move N ×3']);
+    tap(el, 0);
+    tap(el, null);
+    expect(told(el)).toEqual(['move N ×3']);
+    tap(el, 1);
+    expect(told(el)).toEqual(['wait ×2']);
+  });
+  it('a redraw keeps it; only in the block that was tapped, one in the whole panel', () => {
+    const s = saved([own(1)]);
+    tap(block(s), 1);
+    const [first, second] = [block(s), block(s, 2)];
+    expect([told(first), told(second)]).toEqual([['wait ×2'], []]);
+    tap(second, 0);
+    expect([told(first), told(second)]).toEqual([[], ['move N ×3']]);
+  });
+  it('it goes with its recording, and does not come back with it', () => {
+    tap(block(saved([own(1)])), 0);
+    expect(told(block(saved([own(2), own(1)])))).toEqual([]);
+    expect(told(block(saved([own(1)])))).toEqual([]);
+  });
+  it('in the list too, in the row that was tapped', () => {
+    const s = saved([own(1), own(2)]);
+    rows(list(s))[1].button('▸').on.click();
+    tap(rows(list(s))[1], 1);
+    expect(rows(list(s)).map(told)).toEqual([[], ['wait ×2']]);
+    tap(rows(list(s))[0], 0);
+    expect(rows(list(s)).map(told)).toEqual([['move N ×3'], []]);
+  });
+  it('a box without a hint does nothing', () => {
+    substrateRegistry.clear();
+    const el = block(saved([queue(1, 'b')]));
+    tap(el, 0);
+    expect(told(el)).toEqual([]);
   });
 });
 

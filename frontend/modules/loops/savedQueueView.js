@@ -4,6 +4,7 @@
  *
  * Which queue plays, and what a pick does to the plan, is loopState's (`savedQueuesOf`, `useSavedQueue`). A substrate draws
  * its own actions (`savedQueue.draw` in its registry entry); without that they are the words of its `describeAction`.
+ * A finger can't point, so a tap on a box writes the box's own hint (its title) under the row.
  */
 import loopState from './loopStateSingleton.js';
 import { itemOfKey } from './blockAnnotations.js';
@@ -69,6 +70,8 @@ export class SavedQueueView {
   constructor(builder) {
     this.builder = builder;
     this.open = null; // the block whose list is open: `{key, exit, flipped, asking, neverAsk, short}`. A redraw loses nothing of it.
+    this.told = null; // the box whose hint stands under its row: `{key, id, at}` (block, recording, place). A redraw keeps it.
+    this.toldEl = null;
   }
 
   isOpen(region, instance) { return this.open?.key === blockKeyOf(region, instance); }
@@ -127,7 +130,7 @@ export class SavedQueueView {
     return line;
   }
 
-  _actions(queue) {
+  _actions(key, queue) {
     const el = h('div', 'saved-queue-actions');
     const entry = substrateRegistry.get(queue.substrate);
     if (entry?.savedQueue?.draw) entry.savedQueue.draw(el, { recording: queue });
@@ -136,15 +139,32 @@ export class SavedQueueView {
         el.append(h('span', 'loop-queue-action', (entry?.describeAction?.(a) ?? a.actionId ?? '?') + (a.loops > 1 ? ` ×${a.loops}` : '')));
       }
     }
+    const boxes = [...el.children], id = queue.recordedAt;
+    el.addEventListener('click', (e) => {
+      const at = boxes.findIndex((box) => box.contains(e.target));
+      if (!boxes[at]?.title) return;
+      this.told = { key, id, at };
+      this._tell(el, boxes[at].title);
+    });
+    if (this.told?.key === key && this.told.id === id) this._tell(el, boxes[this.told.at]?.title);
     return el;
+  }
+
+  /** One hint at a time in the panel, also where two blocks play the same recording. */
+  _tell(el, hint) {
+    this.toldEl?.remove();
+    this.toldEl = hint ? h('div', 'saved-queue-told', hint) : null;
+    if (this.toldEl) el.append(this.toldEl);
   }
 
   /** What stands in a Playback block in place of its rows. With the list open, only the first line. */
   blockLines(region, instance, saved, state, isExpanded) {
     const el = h('div', `saved-queue-block${state === 'skipped' || state === "doesn't fit" ? ' state-unfit' : ''}`, this._wayLine(region, saved, state));
     if (isExpanded && this.isOpen(region, instance)) return el;
+    const key = blockKeyOf(region, instance);
+    if (this.told?.key === key && this.told.id !== saved.played.recordedAt) this.told = null; // the block plays another one now
     el.append(this._changesLine(saved.played));
-    if (isExpanded) el.append(this._actions(saved.played));
+    if (isExpanded) el.append(this._actions(key, saved.played));
     return el;
   }
 
@@ -228,7 +248,7 @@ export class SavedQueueView {
       h('div', 'saved-queue-line',
         h('span', 'saved-queue-way', ...(queue.exit ? ['to ', ...this._exitPlace(region, queue.exit)] : ['ends in this room'])),
         plays ? h('span', 'saved-queue-tag', 'in the plan') : null),
-      this._changesLine(queue), ...this._reasons(short), shown ? this._actions(queue) : null);
+      this._changesLine(queue), ...this._reasons(short), shown ? this._actions(blockKeyOf(region, instance), queue) : null);
     const row = h('div', `saved-queue-row${plays ? ' in-plan' : ''}`, left);
     row.dataset.queueId = String(id);
     if (this.open.asking === id) {
