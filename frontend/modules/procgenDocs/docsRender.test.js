@@ -372,8 +372,9 @@ describe('⛓ the links the render emits', () => {
         //  515 → 516: loops-says-why1 (2026-12-26): loop-recording.md § The Bot flow → substrate-registry.md
         //  516 → 517: pause-stops1 (2026-12-26): substrate-registry.md § the PlaybackController → loop-recording.md
         //  517 → 519: queue-measure1 (2026-12-26): two links to loop-recording.md § Queue annotations
-        //  519 → 521: jta-travel1 (2026-12-27): jta.md ⇄ loop-recording.md, the way out of a zone
-        expect(checked).toBe(521);
+        //  519 → 520: idle-loops-exit1 (2026-12-26): one within omsi.md
+        //  520 → 522: jta-travel1 (2026-12-27): jta.md ⇄ loop-recording.md, the way out of a zone
+        expect(checked).toBe(522);
     });
 
     it('tags each link with the kind that produced it', () => {

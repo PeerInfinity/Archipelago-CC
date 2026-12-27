@@ -221,6 +221,21 @@ describe('a playback', () => {
             expect(win.getFullState().activeTaskId).toBe(13);
             expect(moves()).toEqual([]);
         });
+    it.each([['a new loop', () => say('gameState:loopReset', { resetCount: ++loop, mana: { current: POOL, max: POOL } })], ['another world', () => { load(`R${room}`, 0, exits); say('stateManager:rulesLoaded', {}); }]])(
+        'the clock is stopped on its way out, then %s begins: nothing of that way out is left', (_, begins) => {
+            begin(2);
+            REQUIRED.forEach(step);
+            control('crossExit', 'out', 1);
+            control('stop');
+            host.sent.length = 0;
+            begins();
+            poll();
+            expect([win.getFullState().activeTaskId, told('jta:playbackStopped')]).toEqual([null, []]);
+            [...REQUIRED, TRAVEL].forEach(step);
+            expect([told('jta:zoneFinished').length, moves()]).toEqual([1, []]); // by hand: the player picks the exit
+            step(open()[1]);
+            expect(moves()).toEqual(['out2']);
+        });
     it('a zone that came up finished by another world\'s mark is played, not passed through', () => {
         begin(1);
         play(REQUIRED);

@@ -18,7 +18,7 @@ import { runTape } from './tapeRunner.js';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = join(HERE, 'fixtures');
 const VANILLA = atlasLevelSource();
-/** The OFF arm pins both keys: `itemPressHeldBySlash` ships ON since the wand-shot group. */
+/** The OFF arm pins both keys: both ship ON. */
 const OFF = { itemPressHeldBySlash: false, drillSightLineGame: false };
 const WAND = { wandShotTrapBodies: true, wandShotEnemyBodies: true };
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });

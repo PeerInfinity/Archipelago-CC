@@ -842,6 +842,18 @@
             "_comment": "queue-measure1: a Journey to Ascension recording needs the item it uses, and has the energy of its newest visit. Rides `mystery`."
         },
         {
+            "id": "omsi-exit-queue-goes-on",
+            "enabled": true,
+            "category": "Idle Loops exits",
+            "_comment": "idle-loops-exit1: after an exit out of an Idle Loops room the queue plays the next room, in the same loop, and each visit is paid once. Rides `mystery`."
+        },
+        {
+            "id": "maze-doorway-row",
+            "enabled": true,
+            "category": "Maze doorway",
+            "_comment": "maze-doorway-row: one step enters a part of a level and takes its exit, and the queue on Bot goes on, in both views for the same mana; and in the NES view a key moves the player after a queue that ended in another part of the level. Rides `mystery`."
+        },
+        {
             "id": "jta-travel-playback-twice",
             "enabled": true,
             "category": "JtA travel",

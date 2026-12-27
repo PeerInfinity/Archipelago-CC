@@ -201,8 +201,10 @@ describe('the Bot\'s walk', () => {
         r.p.getPlaybackController().instant();
         expect(r.p._visualizer._waiting.instant).toBe(true);
         await r.pause();
+        const at = [r.where(), r.pays()]; // before the answer: an Instant would jump within it
         r.p._visualizer.onApSnapshot();
-        await r.still();
+        await r.run(3000);
+        expect([r.where(), r.pays()]).toEqual(at);
         expect(r.state()).toBe('paused');
         r.resume();
         await r.run(20000);

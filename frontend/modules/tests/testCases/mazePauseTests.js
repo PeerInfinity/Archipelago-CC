@@ -61,14 +61,21 @@ const tools = (tc, W) => {
     };
     return {
         until, press, steps: () => steps,
-        /** Pause once `n` steps are paid (and `when` holds): the player stands, `idle` is tried on them, and nothing moves. */
-        pauseAfter: async (n, { when = () => true, idle = () => {} } = {}) => {
+        /**
+         * Pause once `n` steps are paid (and `when` holds): the player stands, `idle` is tried on them, and nothing moves.
+         * `keepStep`: the step under way does not end before the button has said so. Returns what lets it end.
+         */
+        pauseAfter: async (n, { when = () => true, idle = () => {}, keepStep = null } = {}) => {
             await until(`${n} steps are played`, () => steps >= n && when(), 40000);
             tc.assertEqual('it plays: the buttons', 'Pause, Step (grey)', words());
             const seen = [], watch = new MutationObserver(() => seen.push(words()));
             watch.observe(button('pause').parentElement, { subtree: true, childList: true, characterData: true, attributes: true });
-            press('pause');
-            seen.push(words());
+            const letEnd = keepStep?.();
+            try {
+                press('pause');
+                seen.push(words());
+                if (letEnd) await until('the button says Pausing…, grey, while the step is under way', () => words() === 'Pausing… (grey), Step (grey)', 5000);
+            } finally { letEnd?.(); }
             const stands = await until('the button says Resume', () => words() === 'Resume, Step', 5000);
             watch.disconnect();
             const at = `${where()}, ${steps} steps`;
@@ -122,10 +129,16 @@ const thenClear = heldRecording('maze-pause-then-clear', 'js', async (tc, W, _R,
     tc.assertEqual('the maze is not held', false, getPanelInstance()._heldByLoops());
 });
 
+/** A step of the ROM lasts one frame, and the button is drawn a timer after the press: which comes first is chance. So no frame until it is drawn. */
+const keepRomStep = () => {
+    const { session } = getPanelInstance()._nesView, { frame } = session;
+    session.frame = () => {};
+    return () => { session.frame = frame; };
+};
 const nes = heldRecording('nes-maze-pause', 'nes', async (tc, W, R, t, seen) => {
     tc.reportCondition(`"Pausing…", grey, until the step has ended (${seen.join(' | ')})`, seen.includes('Pausing… (grey), Step (grey)'));
     await goesOn(tc, W, R, t);
-}, { when: () => !!getPanelInstance()._romReplay?.flight });
+}, { when: () => !!getPanelInstance()._romReplay?.flight, keepStep: keepRomStep });
 
 const oneStep = (tc) => withRow2(tc, () => withRecording(tc, 'loops-step-one-recording', async (W) => {
     const t = tools(tc, W), L = W.loops();
