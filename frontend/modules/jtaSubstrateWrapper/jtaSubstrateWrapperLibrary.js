@@ -44,6 +44,34 @@ import { makeLocationName } from '../procgenCore/apLocationNaming.js';
 let _playbackProxy = null;
 export function setPlaybackProxy(proxy) { _playbackProxy = proxy; }
 
+// --- The way out of a zone (⚖ the maintainer 2026-12-27) ---
+//
+// The first way out of a zone in a loop needs its Travel task, by a panel's exit too. The bridge tells when that is done;
+// it holds for the loop it was told in.
+let _zone = { region: null, travel: null };
+let _finished = { resetCount: null, regions: new Set() };
+
+/** The player came into a zone (the payload of `jta:loadRegion`). */
+export function noteZoneLoaded({ region_id: region = null, world = null } = {}) {
+    const zone = (world?.jta_dataset ?? JTA_VANILLA_DATASET).zones[world?.jtaZone];
+    _zone = { region, travel: zone?.tasks.find((t) => t.type === 'Travel')?.name ?? null };
+}
+
+export function noteZoneFinished({ region, resetCount }) {
+    if (_finished.resetCount !== resetCount) _finished = { resetCount, regions: new Set() };
+    _finished.regions.add(region);
+}
+
+/** Another world counts its loops from 0 again: nothing told of the old one holds. */
+export function forgetFinishedZones() { _finished = { resetCount: null, regions: new Set() }; }
+
+/** What the player has to do before a panel may take them out of `region`, as the end of a line; null when nothing. */
+export function wayOutNeeds(region, resetCount) {
+    if (!_zone.travel || _zone.region !== region) return null;
+    if (_finished.resetCount === resetCount && _finished.regions.has(region)) return null;
+    return `do its Travel task ("${_zone.travel}") first`;
+}
+
 // --- Per-visit fine recording (M4 loops sole-persister protocol) ---
 //
 // jta is a FINE-GRAINED loop-mode substrate: the fork's performed-actions
@@ -929,6 +957,9 @@ export const substrateRegistryEntry = Object.freeze({
     // discriminator is `takeLastRecording` on the registry entry); loops
     // persists it to savedQueueStore only on a successful Record-mode exit.
     takeLastRecording: () => takeLastVisitRecording(),
+
+    // Runtime — a click on an exit in a panel asks whether the player may leave (loops' action gate).
+    wayOutNeeds,
 
     // Runtime — the action LABELLER (plan §23.1 A8). Recordings carry no
     // `label`; this is how jta names one entry for a panel, a tooltip, the

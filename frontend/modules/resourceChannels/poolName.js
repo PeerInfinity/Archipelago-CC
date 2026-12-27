@@ -103,8 +103,11 @@ export const PROGRESS_STEPS_PER_UNIT = 10;
  *
  * A pool with `progressZero` (⚖ the maintainer 2026-12-09, "'0 min' on all clock worlds": every clocked ActionNodes world)
  * prints it for nothing done — "Progress: 0 min of 1 h", not "0 h of 1 h" — and only then.
+ *
+ * `cost` null: the price isn't known beforehand (`loopState.hasNoPrice`).
  */
 export function queueProgressText(soFar, cost, pool = poolOfWorld()) {
+    if (cost === null) return 'Progress: –';
     const steps = pool.progressSteps ?? PROGRESS_STEPS_PER_UNIT;
     const total = parseFloat(cost.toFixed(1));
     const ended = soFar + DONE_EPSILON >= cost;

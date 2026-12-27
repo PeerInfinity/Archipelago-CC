@@ -860,5 +860,7 @@
 .saved-queue-row.in-plan { background: #26384a; }
 .saved-queue-row-text { flex: 1; min-width: 0; }
 .saved-queue-row-text .saved-queue-line { padding: 2px 10px; }
+.saved-queue-reason { color: #da5; }
+.saved-queue-short { border-top: 1px solid #555; color: #ccc; font-weight: bold; }
 .saved-queue-row-buttons { display: flex; flex-shrink: 0; gap: 6px; padding-right: 8px; }
 .saved-queue-tag { padding: 1px 6px; border-radius: 3px; background: #24452a; color: #9d9; font-size: 11px; }

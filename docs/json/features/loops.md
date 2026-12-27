@@ -279,6 +279,7 @@ Some substrates — Journey to Ascension and Idle Loops today — are *already* 
 
 - Loop mode **cannot be turned off** while such a world is loaded. It is not an optional layer there; it is the game's own structure.
 - A recording, or a Bot walk, **routinely spans several loops**. One pool of mana is often not enough for one region visit, so the reset teleports you back and the queue re-drives from the start and returns. That is the intended behaviour, not a failure.
+- **An Idle Loops room stays as you left it until the next loop**, and what you carry goes along from room to room. Each visit in the queue has its own action list. See [Idle Loops rooms](../user/modules/loops.md#idle-loops-rooms).
 
 For the full mechanics, see the developer page [Loop Recording and Block Modes](../developer/procgen/loop-recording.md).
 

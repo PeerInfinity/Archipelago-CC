@@ -667,3 +667,68 @@ describe('LoopModeRunner — the mid-loop replan (AN-3b)', () => {
         expect(out.slice(0, 2)).toEqual(PATH);
     });
 });
+
+describe('⚖ the maintainer 2026-12-27, 0b3baa54: walks paid by the step are priced before the bot decides', () => {
+    /** `prices`: what the whole path costs, null as long as its walks aren't planned. */
+    function waiting(cost = 20) {
+        const { game, runner } = makeGame();
+        const asked = [];
+        let ready = null, planned = false;
+        game.exits.add('Menu:GameStart');
+        game.locations.add('Gate');
+        game.loopState.costOfPath = (path) => { asked.push(kinds(path)); return planned ? cost : null; };
+        game.loopState.whenPathPlanned = vi.fn(() => new Promise((r) => { ready = r; }));
+        return { game, runner, asked, plan: async () => { planned = true; ready(); await vi.advanceTimersByTimeAsync(0); } };
+    }
+
+    it('it waits, says nothing about it, and then plays by the new price', async () => {
+        const { game, runner, plan } = waiting();
+        runner.start();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect([game.statuses, game.paths, runner.isActive(), game.loopState.whenPathPlanned.mock.calls.map(([p]) => kinds(p))])
+            .toEqual([[], [], true, [['move:Overworld', 'check:Gate']]]);
+        await plan();
+        expect(game.paths.map(kinds)).toEqual([['move:Overworld', 'check:Gate']]);
+        expect(runner.getLastPlan()).toMatchObject({ cost: 20, affordable: true });
+    });
+    it('`nextPlan`, for who asks without a run: a promise until the prices are there, then the plan; any other error comes through', async () => {
+        const { game, runner, plan } = waiting();
+        const first = runner.nextPlan();
+        expect([Object.keys(first), typeof first.wait.then, runner.isActive()]).toEqual([['wait'], 'function', false]);
+        await plan();
+        await first.wait;
+        expect(runner.nextPlan().plan).toMatchObject({ kind: 'check', cost: 20 });
+        expect(runner.nextPlan({ target: null }).plan.kind).toBe('done');
+        expect([game.paths, game.statuses]).toEqual([[], []]);
+        expect(() => runner.nextPlan({ costOfPath: () => { throw new Error('no'); } })).toThrow('no');
+        game.loopState.costOfPath = () => null;
+        expect(() => runner._view().costOfPath([])).toThrow(/no price yet/); // a stray one names itself
+    });
+    it('the price decides whether the loop fits', async () => {
+        const { game, runner, plan } = waiting(150); // over the pool of 100; `_calculateActionCost` says 20
+        runner.start();
+        await plan();
+        expect([runner.getLastPlan().affordable, game.statuses.at(-1)]).toEqual([false, expect.stringContaining('costs 150')]);
+    });
+    it('stopped while it waits: it stays stopped, and a new start waits for itself', async () => {
+        const { game, runner, plan } = waiting();
+        runner.start();
+        runner.stop();
+        await plan();
+        expect(game.paths).toEqual([]);
+        runner.start();
+        expect(game.paths.length).toBe(1);
+    });
+    it('a random task is drawn once, though it is planned twice', async () => {
+        const { game, runner, asked, plan } = waiting();
+        const drawn = vi.fn().mockReturnValueOnce(0.9).mockReturnValue(0);
+        runner._d.getStrategy = () => 'random';
+        runner._d.random = drawn;
+        runner._d.isLocationCheckable = () => true;
+        runner._d.locationsOf = (r) => (r === 'Overworld' ? ['Gate', 'Gate2'] : []);
+        game.locations.add('Gate2');
+        runner.start();
+        await plan();
+        expect([drawn.mock.calls.length, asked, kinds(game.paths[0]).at(-1)]).toEqual([1, [asked[0], asked[0]], 'check:Gate2']);
+    });
+});

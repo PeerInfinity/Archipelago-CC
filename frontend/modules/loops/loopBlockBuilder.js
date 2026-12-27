@@ -243,7 +243,7 @@ export class LoopBlockBuilder {
     currentActionIndex,
     analysisEntries = null,
     instanceNumber = 1,
-    { visit = null, unfitEntries = loopState.unfitEntries() } = {}
+    { visit = null, unfitEntries = loopState.unfitEntries(), analysis = null } = {}
   ) {
     const contentEl = document.createElement('div');
     contentEl.className = 'loop-region-content';
@@ -268,7 +268,7 @@ export class LoopBlockBuilder {
     }
     if (isExpanded && saved?.queues.length > 0) {
       if (this.savedQueueView.isOpen(regionName, instanceNumber)) {
-        contentEl.appendChild(this.savedQueueView.selector(regionName, instanceNumber, saved));
+        contentEl.appendChild(this.savedQueueView.selector(regionName, instanceNumber, saved, visit && analysis && (() => loopState.expectedAtBlock(visit, analysis))));
         return contentEl;
       }
       contentEl.appendChild(this.savedQueueView.buttons(regionName, instanceNumber, saved, plays));
@@ -424,7 +424,8 @@ export class LoopBlockBuilder {
       exploreXpData.level,
       exploreCostDataManager?.getRegionXpEffect?.(regionName),
     );
-    exploreCostSpan.textContent = exploreFinalCost.toFixed(1);
+    const explore = { type: 'customAction', actionName: 'explore', sourceRegion: regionName };
+    exploreCostSpan.textContent = loopState.hasNoPrice(explore) ? '–' : exploreFinalCost.toFixed(1);
     exploreContainer.appendChild(exploreCostSpan);
 
     // Spacer to match the status column width in compact-item rows
@@ -1080,7 +1081,7 @@ export class LoopBlockBuilder {
         fullName = `${told.type}`;
       }
       actionName = fullName;
-      manaCost = loopState._calculateActionCost(pathEntry);
+      manaCost = loopState.shownActionCost(pathEntry);
       manaRemaining = null; // Can't calculate without full analysis
       timeStr = '';
     }
@@ -1095,16 +1096,21 @@ export class LoopBlockBuilder {
     if (isManualExpected) actionDiv.classList.add('manual-expected');
     const statusLabel = unfit ?? (status === 'pending' && isManualExpected ? 'expected' : status);
 
+    // Passed over, or an Explore whose cost nobody knows beforehand: no numbers
+    const noNumbers = unfit || loopState.hasNoPrice(pathEntry);
+    if (noNumbers && !unfit) timeStr = '–';
+
     // Format cost
-    const costStr = unfit ? '–' : `${loopState.isInnerMove(pathEntry) ? '' : '-'}${manaCost.toFixed(1)}`;
+    const costStr = noNumbers ? '–' : `${manaCost === 0 && loopState.isInnerMove(pathEntry) ? '' : '-'}${manaCost.toFixed(1)}`;
 
     // Format remaining
     let remainingStr = '';
     let remainingClass = '';
-    if (unfit) {
+    if (noNumbers) {
       remainingStr = '–';
     } else if (manaRemaining !== null) {
-      remainingStr = manaRemaining.toFixed(1);
+      // "<": an Explore before it was left out (⚖ the maintainer 2026-12-27, ea6068ff)
+      remainingStr = `${analysisEntry.costLeftOut ? '&lt;&nbsp;' : ''}${manaRemaining.toFixed(1)}`;
       remainingClass = manaColorClass(manaRemaining, maxMana);
     }
 

@@ -4,7 +4,9 @@
  *
  *   seedling-maze-steps-cost-in-loop-mode — the committed preset, which stores no prices. Loop mode off: key presses are free. Loop
  *     mode on: two Bot blocks walk through the first two levels, and key presses in the third, a Manual block: each step costs
- *     the level's price shared over the room's `longestShortestPath`. Loop mode off again: free again.
+ *     the level's price shared over the room's `longestShortestPath`. Loop mode off again: free again. Before the queue starts, the
+ *     Loops list shows for the two walks what they then pay, and "–" for an Explore at the end (⚖ the maintainer 2026-12-26, "Price
+ *     every walk by its steps"; 2026-12-27, 0b3baa54, ea6068ff).
  *
  * The row loads its own world, sets the view, the discovery mode, the queue and the mana itself, and puts back what it changed.
  */
@@ -107,10 +109,25 @@ async function stepsCostInLoopMode(tc) {
         gs.updatePath(NEXT, exitTo(home, NEXT), home);
         gs.updatePath(HAND, exitTo(NEXT, HAND), NEXT);
         gs.updatePath(LAST, exitTo(HAND, LAST), HAND);
+        gs.addCustomAction('explore');
         for (const [room, mode] of [[home, 'bot'], [NEXT, 'bot'], [HAND, 'manual']]) L.setBlockMode(L.blockNameOf(room), 1, mode);
         gs.regionXP.clear();
         gs.maxMana = gs.currentMana = 5000; // no walk here runs out
         taken();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' });
+        const row = (i, part) => document.querySelector(`[data-action-index="${i}"] .loop-action-${part}`)?.textContent.trim() ?? null;
+        for (const block of document.querySelectorAll('.loop-region-block')) if (!block.querySelector('.loop-action-cost')) block.querySelector('.loop-region-header')?.click();
+        const at = (room) => L.getActionQueue().findIndex((a) => a.sourceRegion === room && a.type === 'regionMove');
+        const last = L.getActionQueue().length - 1;
+        // The list is drawn again a turn after the last walk is planned: until then a row has the level's plain price.
+        const drawn = () => { const priceOf = L.walkPrices(); return [home, NEXT].every((room) => { const price = priceOf(L.getActionQueue()[at(room)]); return price && row(at(room), 'cost') === `-${price.cost.toFixed(1)}`; }); };
+        const priced = await tc.pollForCondition(drawn, 'the Loops list shows the prices of the walks', 15000, 25);
+        tc.reportCondition('the Loops list shows the prices of the walks', !!priced);
+        const shown = Object.fromEntries([home, NEXT].map((room) => [room, row(at(room), 'cost')]));
+        tc.log(`shown before the start: ${JSON.stringify(shown)}`);
+        tc.assertEqual('nothing was paid for the prices', 0, taken().length);
+        tc.assertEqual('the Explore at the end shows no cost', '–', row(last, 'cost'));
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'mazeRoomPanel' });
         L.startProcessing();
         if (!await inRoom(HAND, 40000)) return tc.getOverallResult();
         const walk = taken();
@@ -121,6 +138,8 @@ async function stepsCostInLoopMode(tc) {
         tc.assertEqual('the Bot blocks walked through both levels and paid there', `${home}, ${NEXT}`, [...new Set(walk.map((x) => x.room))].join(', '));
         tc.reportCondition(`more than one step in ${NEXT}`, walk.filter((x) => x.room === NEXT).length > 1);
         tc.assertEqual('each step: the level\'s price, shared over the steps of the room\'s longest way', '', wrong(walk));
+        const cost = (room) => walk.filter((x) => x.room === room).reduce((sum, x) => sum + x.amount, 0);
+        for (const room of [home, NEXT]) tc.assertEqual(`${room}: paid what the Loops list showed before`, shown[room], `-${cost(room).toFixed(1)}`);
         const waits = await tc.pollForCondition(() => L.livePlayRegion() === HAND, 'the Manual block waits for the player', 10000, 25);
         tc.reportCondition('the Manual block waits for the player', !!waits);
 
