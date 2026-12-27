@@ -11976,12 +11976,11 @@ export const REGISTRY = frz({
                 {
                     "id": "omsi",
                     "present": true,
-                    "short": "{canOwe, itemNames, startsEmpty}",
+                    "short": "{canOwe, itemNames}",
                     "type": "object",
                     "value": [
                         "canOwe",
-                        "itemNames",
-                        "startsEmpty"
+                        "itemNames"
                     ]
                 },
                 {

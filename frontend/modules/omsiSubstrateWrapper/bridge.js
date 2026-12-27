@@ -2649,6 +2649,7 @@ async function main() {
     // omsiSubstrateWrapper:initialState, and procgenPlayer re-publishes
     // the active region's loadRegion event if the player is already
     // standing in an omsi region.
+    _client.publishEventBus('substrate:itemsChanged', { substrateId: 'omsi', kept: {} }); // every loop begins with an empty bag
     _client.notifyAppReady();
     log('info', 'connected to host; appReady sent');
 

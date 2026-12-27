@@ -5218,7 +5218,7 @@ export class LoopState {
     return {
       mana: first ? first.manaBeforeAction : analysis.finalMana,
       less: first ? first.costLeftOut : analysis.costLeftOut,
-      itemCount: itemsAt(blocks, this._lookupSubstrateId(visit.name) ?? null, this._keptItems),
+      itemCount: itemsAt(blocks, this._keptItems),
       manaEnds: !this._gs()?.noManaDepletionReset,
     };
   }

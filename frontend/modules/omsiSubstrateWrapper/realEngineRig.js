@@ -117,6 +117,7 @@ export async function realEngineRig({ pool = POOL, ownRooms = true, secondDoor =
     h.cost = (work) => { const had = h.pool; work(); return Math.round(had - h.pool); };
 
     h.enter('A'); h.explore(); h.enter('B'); h.explore(); h.enter('A');
+    h.kept = h.sent.filter(([name, data]) => name === 'substrate:itemsChanged' && data.kept).map(([, data]) => data);
     h.sent.length = 0;
     return h;
 }

@@ -3,6 +3,7 @@
  * 2026-12-27, 2642d1fe). The real bridge on the real engine: what the engine resets when it reads a list is the point here.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
+import { itemsAt, shortOf } from '../loops/expectedAmounts.js';
 import { realEngineRig, engineVariables, POOL } from './realEngineRig.js';
 
 const POTS = 'Smash Pots', LOCKS = 'Pick Locks';
@@ -26,6 +27,22 @@ describe('rooms keep their state until the next loop', () => {
         expect(Math.min(...again)).toBeGreaterThan(3 * first); // nothing left in either
         expect(h.look().gold).toBe(2 * gold);
         expect([h.loops, h.moves]).toEqual([0, ['A>B', 'B>A', 'A>B', 'B>A']]);
+    });
+
+    it('gold from one room buys in the next, and Loops counts it: the bag is empty at a new loop, and a playback empties nothing', () => {
+        expect(h.kept).toEqual([{ substrateId: 'omsi', kept: {} }]);
+        visit('A#1');
+        const { gold } = h.look();
+        visit('B#1', [['Buy Glasses', 1]]);
+        expect(h.look().gold).toBe(gold - 10);
+        const items = h.sent.filter(([name]) => name === 'substrate:itemsChanged').map(([, data]) => data);
+        expect(items.filter((d) => d.wiped)).toEqual([]);
+        const bag = new Map([['omsi', {}]]);
+        const played = (gold_) => ({ game: 'omsi', played: { annotations: { mana: { net: 0, min: 0 }, items: { 'omsi/gold': { net: gold_, min: Math.min(0, gold_) } } } } });
+        const buys = played(-10).played;
+        const why = (...before) => shortOf(buys, { mana: 1, itemCount: itemsAt(before, bag) }).map((s) => [s.key, s.needs, s.expected]);
+        expect(why()).toEqual([['omsi/gold', 10, 0]]);
+        expect(why(played(gold))).toEqual([]);
     });
 
     it('the next loop: full rooms, an empty bag, first levels, and the same cost as before', () => {

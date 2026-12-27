@@ -14,6 +14,7 @@ import { registerTest } from '../testRegistry.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { getSavedQueues } from '../../loops/savedQueueStore.js';
+import { analyzeFittingQueue } from '../../loopStats/fittingAnalysis.js';
 import * as omsi from '../../omsiSubstrateWrapper/test-helpers.js';
 
 const A = omsi.OMSI_REGION_SPLIT_R0;
@@ -154,6 +155,10 @@ const roomsKeepTheirState = (tc) => inTheTwoRooms(tc, async ({ L, gs, must, unti
     tc.reportCondition(`with nothing left in the rooms the second visits cost much more: ${first.cost[2]} and ${first.cost[3]}`,
         Math.min(first.cost[2], first.cost[3]) > 3 * first.cost[0]);
     tc.assertEqual('the gold goes along and is found once in each room', JSON.stringify([1, 2, 2, 2].map((n) => n * first.gold[0])), JSON.stringify(first.gold));
+    // "May not finish" goes by this: nothing at the first room, in the second what the recording of the first brings.
+    const amounts = analyzeFittingQueue(L.getActionQueue(), L, gs);
+    const goldAt = (room) => L.expectedAtBlock(L.taggedBlocks().find((v) => v.name === room && v.instance === 1), amounts).itemCount('omsi/gold');
+    tc.assertEqual('Loops expects the gold of the first room in the second', JSON.stringify([0, first.gold[0]]), JSON.stringify([goldAt(A), goldAt(B)]));
     const second = await oneLoop();
     tc.assertEqual('the next loop is the same again', JSON.stringify(first), JSON.stringify(second));
 });
