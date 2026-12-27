@@ -1080,7 +1080,7 @@ export class LoopBlockBuilder {
         fullName = `${told.type}`;
       }
       actionName = fullName;
-      manaCost = loopState._calculateActionCost(pathEntry);
+      manaCost = loopState.shownActionCost(pathEntry);
       manaRemaining = null; // Can't calculate without full analysis
       timeStr = '';
     }
@@ -1096,7 +1096,7 @@ export class LoopBlockBuilder {
     const statusLabel = unfit ?? (status === 'pending' && isManualExpected ? 'expected' : status);
 
     // Format cost
-    const costStr = unfit ? '–' : `${loopState.isInnerMove(pathEntry) ? '' : '-'}${manaCost.toFixed(1)}`;
+    const costStr = unfit ? '–' : `${manaCost === 0 && loopState.isInnerMove(pathEntry) ? '' : '-'}${manaCost.toFixed(1)}`;
 
     // Format remaining
     let remainingStr = '';
