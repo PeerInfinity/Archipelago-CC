@@ -109,8 +109,19 @@ async function ascension(tc) {
         tc.reportCondition('Loop mode is on', !!looped);
         if (!looped) return tc.getOverallResult();
         const food = win.getAllItems().find((i) => !i.isArtifact), held = () => win.getGamestate.items.get(food.type) ?? 0;
+        const newLoop = async () => {
+            L.restartFromStart({ autoStart: false, newLoop: true });
+            if (jta.readCurrentRegion() !== Z) jta.moveToRegion(Z, jta.readCurrentRegion());
+            win = await jta.waitForJtaActive(tc);
+        };
+        // Loop mode begins with a new loop, and the game hears of it later: an item put in as a mark is gone once it has.
+        win.grantItem(food.type, 1);
+        await newLoop();
+        const emptied = await jta.eventually(tc, () => held() === 0, 'the game has begun the new loop', 5000, 25);
+        tc.reportCondition('the game has begun the new loop', !!emptied);
+        if (!emptied) return tc.getOverallResult();
         win.grantPerk('Understanding of the Reset'); // half of each item is kept, rounded up
-        win.grantItem(food.type, 5 - held());
+        win.grantItem(food.type, 5);
 
         // The plan: out of the zone. Two queues for it, of which one needs an item more than is kept.
         const exit = jta.readRegionExits(Z)[0], door = exit.exitName ?? exit.exit_id;
@@ -128,9 +139,7 @@ async function ascension(tc) {
         };
         await says('5 held: 3 are expected in the next loop', `three | [May not finish (1)] | four: needs 4 ${food.name}, 3 expected`);
 
-        L.restartFromStart({ autoStart: false, newLoop: true });
-        if (jta.readCurrentRegion() !== Z) jta.moveToRegion(Z, jta.readCurrentRegion());
-        win = await jta.waitForJtaActive(tc);
+        await newLoop();
         await jta.eventually(tc, () => held() === 3, 'the bag of the next loop', 5000, 50);
         tc.assertEqual('and that is what the game holds then', 3, held());
         await says('the loop after that one begins with 2', `[May not finish (2)] | four: needs 4 ${food.name}, 2 expected | three: needs 3 ${food.name}, 2 expected`);
