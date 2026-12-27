@@ -176,11 +176,11 @@ export function xpPriceLevel(baseCost, regionId) {
  *
  * @returns {{ charged: boolean, depleted: boolean }}
  */
-export function chargeMana({ substrateId, amount, lowest, regionId = null }) {
+export function chargeMana({ substrateId, amount, lowest, uncounted, regionId = null }) {
     if (!isManaDeclarer(substrateId)) _warnUndeclaredMana(substrateId, 'chargeMana');
     const gs = _gs();
     if (!gs) return { charged: false, depleted: false };
-    gs.deductMana(amount, lowest);
+    gs.deductMana(amount, lowest, uncounted);
     // design §8: the region's `xpGainScale` (default 1, so every other
     // substrate's award is unchanged) scales the XP.
     if (regionId) {
@@ -195,11 +195,11 @@ export function chargeMana({ substrateId, amount, lowest, regionId = null }) {
  * Mirror a substrate-side resource GAIN into the shared pool.
  * Unclamped — maxMana is the loop's STARTING mana, not a ceiling.
  */
-export function gainMana({ substrateId, amount, lowest }) {
+export function gainMana({ substrateId, amount, lowest, uncounted }) {
     if (!isManaDeclarer(substrateId)) _warnUndeclaredMana(substrateId, 'gainMana');
     const gs = _gs();
     if (!gs) return { gained: false };
-    gs.gainMana(amount, lowest);
+    gs.gainMana(amount, lowest, uncounted);
     return { gained: true };
 }
 

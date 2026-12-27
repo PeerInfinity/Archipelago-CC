@@ -471,7 +471,9 @@ export class LoopState {
       if (!this._startingNewLoop) this._resetQueueForForeignLoop();
       this._beginVisit();
     });
-    this.eventBus.subscribe('gameState:manaChanged', (data) => this._visit.notePool(this._loopMana(), data?.lowest));
+    this.eventBus.subscribe('gameState:manaChanged', (data) => this._visit.notePool(this._loopMana(), data?.lowest, data?.uncounted));
+    // What a visit did last, told before the move that ends it; the pool pays it after the move, `uncounted`.
+    this.eventBus.subscribe('substrate:visitMana', ({ net, lowest } = {}) => this._visit.noteMana(net, lowest));
     // A game tells what it did to its own items: `changes`, {name: {net, lowest}}, in the order it happened. `wiped`: its
     // bag was emptied first, so nothing that was carried in helps this visit any more.
     this.eventBus.subscribe('substrate:itemsChanged', ({ substrateId, wiped, changes } = {}) => {

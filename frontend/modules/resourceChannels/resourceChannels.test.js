@@ -436,11 +436,13 @@ describe('channel event router (index.js)', () => {
         expect(gs.getLoopResetCount()).toBe(1);
     });
 
-    it('passes on how low the game went meanwhile, both ways (Loops counts a visit by it)', () => {
+    it('passes on how low the game went meanwhile, and what no visit counts, both ways (Loops counts a visit by it)', () => {
         const told = vi.spyOn(gs, 'emitManaChanged');
         bus.publish(RESOURCE_DELTA_EVENT, { substrateId: 'jta', resource: 'mana', amount: -5, lowest: -8 });
         bus.publish(RESOURCE_DELTA_EVENT, { substrateId: 'jta', resource: 'mana', amount: 5, lowest: -3 });
-        expect(told.mock.calls).toEqual([[-8], [-3]]);
+        bus.publish(RESOURCE_DELTA_EVENT, { substrateId: 'jta', resource: 'mana', amount: -5, uncounted: true });
+        bus.publish(RESOURCE_DELTA_EVENT, { substrateId: 'jta', resource: 'mana', amount: 5, uncounted: true });
+        expect(told.mock.calls).toEqual([[-8, undefined], [-3, undefined], [undefined, true], [undefined, true]]);
     });
 
     it('routes a positive delta to an unclamped gain', () => {

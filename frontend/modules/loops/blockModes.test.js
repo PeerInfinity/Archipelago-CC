@@ -1319,6 +1319,18 @@ describe('M4 — Record annotations (fine-grained)', () => {
     expect(savedEntry().annotations.items).toEqual({ 'other_sub/Gem': { net: 2, min: 0 }, 'rec_sub/Gem': { net: 1, min: 0 } });
   });
 
+  it('mana counted before the move and paid after it: whole in the visit it belongs to, nothing in the next', () => {
+    enter();
+    park();
+    gs.deductMana(5);
+    bus.publish('substrate:visitMana', { substrateId: 'rec_sub', net: -3, lowest: -4 });
+    leave();
+    bus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'B' });
+    gs.deductMana(3, undefined, true);
+    expect(savedEntry().annotations.mana).toEqual({ net: -8, min: -9 });
+    expect(loopState._visit.numbers().mana).toEqual({ net: 0, min: 0 });
+  });
+
   it('the lowest point as it happened: a gain before the uses helps, one after them does not', () => {
     park();
     grant('rec_sub', 'Food', 4);
