@@ -33,6 +33,13 @@ export class VisitMeter {
     this.#items.set(key, item);
   }
 
+  /** The bag of one owner was emptied: what it held before counts for nothing. `key`: any item id of that owner. */
+  forgetItems(key) {
+    const owner = key?.slice(0, key.indexOf('/') + 1);
+    if (!owner) return;
+    for (const k of [...this.#items.keys()]) if (k.startsWith(owner)) this.#items.delete(k);
+  }
+
   /** @returns {{mana: {net: number, min: number}, items: Object<string, {net: number, min: number}>}} */
   numbers() {
     const items = {};

@@ -178,6 +178,11 @@ export class GameState {
         return this.currentMana;
     }
 
+    /** The loop's own part of the pool: an item that arrives or goes away does not move it (a visit counts by it). */
+    getLoopMana() {
+        return this._loopMana;
+    }
+
     getMaxMana() {
         return this.maxMana;
     }
@@ -225,9 +230,11 @@ export class GameState {
      * Deduct mana. Honors `noManaDepletionReset` (test mode allows negative mana
      * with debt tracking). Always emits `gameState:manaChanged`.
      * @param {number} amount - Amount of mana to deduct (may be fractional)
+     * @param {number} [lowest] - Several changes told as one: how far down the pool went meanwhile (0 or less, from before
+     *   them). Only passed on.
      * @returns {number} new currentMana value
      */
-    deductMana(amount) {
+    deductMana(amount, lowest) {
         const newMana = this.currentMana - amount;
         if (this.noManaDepletionReset) {
             // Debt mode is untouched by the sliver snap below (LOOPS-I2):
@@ -250,7 +257,7 @@ export class GameState {
         } else {
             this.currentMana = newMana;
         }
-        this.emitManaChanged();
+        this.emitManaChanged(lowest);
         return this.currentMana;
     }
 
@@ -285,13 +292,14 @@ export class GameState {
      * value a loop reset refills to), not a ceiling — current mana may
      * exceed it (user ruling 2026-07-05). Emits `gameState:manaChanged`.
      * @param {number} amount - Amount of mana to gain (may be fractional)
+     * @param {number} [lowest] - as for `deductMana`
      * @returns {number} new currentMana value
      */
-    gainMana(amount) {
+    gainMana(amount, lowest) {
         const gain = Number(amount) || 0;
         if (gain <= 0) return this.currentMana;
         this.currentMana += gain;
-        this.emitManaChanged();
+        this.emitManaChanged(lowest);
         return this.currentMana;
     }
 
@@ -303,11 +311,12 @@ export class GameState {
         this.emitManaChanged();
     }
 
-    emitManaChanged() {
+    emitManaChanged(lowest) {
         if (this.eventBus) {
             this.eventBus.publish('gameState:manaChanged', {
                 current: this.currentMana,
                 max: this.maxMana,
+                ...(Number.isFinite(lowest) ? { lowest } : {}),
             });
             this._emitManaEmpty();
         }
