@@ -69,8 +69,7 @@
  *
  * ## The PARK — another substrate owns the region (EDITOR INTEGRATION W6, H2)
  *
- * ⛔ flashPanel is NOT procgen-only, so it has deliberately never had a
- * `SubstrateInactiveOverlay` (`flash.md`) — the game keeps running while a maze
+ * ⛔ The game keeps running, under the panel's cover (`flash.md`, "The park"), while a maze
  * region is the active one. MEASURED at W5: `flashPanel/` contained ZERO
  * occurrences of `procgen:activeSubstrateChanged`, and the consequence is
  * concrete: `this.region` is only rewritten by `flashSeedling:loadRegion`, which
@@ -81,7 +80,7 @@
  * The bounce bridge has had exactly this guard since it shipped
  * (`flashSubstrate/bridge.js:204-207`). This is its twin, and it lives HERE
  * rather than in the panel because parking is a fact about the BINDING's
- * subject — the panel is still visible, still running, still the flash panel;
+ * subject — the game under the cover is still running;
  * what stops is our reading of its reports as AP movement.
  *
  * While parked: every property report is dropped (no crossing, no warn, no echo
@@ -859,6 +858,7 @@ export class SeedlingRegionBinding {
             this.physicalSub = null;
             this.pendingLanding = null;
             this.pendingLogical = [];
+            if (!this.region) return []; // another world was loaded (`letGo`): there is no region to name
             return [{
                 type: 'info',
                 message: `[region atlas] another substrate now owns the region — "${this.region}" `

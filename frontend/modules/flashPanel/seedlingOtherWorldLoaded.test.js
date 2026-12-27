@@ -139,7 +139,7 @@ describe('"Skip the menu" off, another world loaded with the player away from th
         expect([a.here, a.moves, a.teleports]).toEqual(['Menu', [], []]);
     });
 
-    it('the old page still up after the load: its doors move nobody, one line a door', async () => {
+    it('the old page still up after the load: its doors move nobody, and nothing is said', async () => {
         const a = await app();
         a.inLevel2();
         a.load(WORLDS.generated);
@@ -147,7 +147,7 @@ describe('"Skip the menu" off, another world loaded with the player away from th
         for (const level of [0, 0, 0]) a.report(level);
         a.glue.adapter.onStateReport('pendingExit', '1|0|teleporter|0|128|2');
         expect([a.here, a.moves]).toEqual(['Menu', []]);
-        expect(a.lines.length).toBe(1);
+        expect(a.lines).toEqual([]);
     });
 
     it('a maze world between two Seedling worlds: the reset of the second still has a place to start from', async () => {
@@ -193,7 +193,7 @@ describe('controls: what stays as it was', () => {
         ['the same world loaded again', (a) => a.load(WORLDS.real)],
         ['rules reloaded in place', (a) => { a.load(WORLDS.real); a.bus.publish(RULES_RELOADED_IN_PLACE_EVENT, { pinned: false }); }],
         ['a Connect: the same rooms from a server', (a) => { a.load(WORLDS.real, 'server:1:P1'); a.bus.publish(CONNECTED_STATE_APPLIED_EVENT, {}); }],
-    ])('%s: the player\'s place in the game is kept, and the next door is read from it', async (_name, again) => {
+    ])('%s: the player is on the menu: the game\'s place is kept, its doors move nobody, and leaving the menu starts it again', async (_name, again) => {
         const a = await app();
         a.inLevel2();
         const { world } = a.glue.binding;
@@ -201,8 +201,11 @@ describe('controls: what stays as it was', () => {
         expect(a.glue.binding).toMatchObject({ region: AWAY, startRegion: START });
         expect(a.glue.binding.world).toBe(world);
         expect(a.order).toEqual([]);
+        expect(a.glue.binding.active).toBe(false);
         a.report(0);
-        expect(a.moves).toEqual([`${AWAY} > ${START}`]);
+        expect([a.here, a.moves, a.teleports]).toEqual(['Menu', [], []]);
+        a.move('Menu', START, 'GameStart');
+        expect([a.here, a.glue.binding.active, a.teleports.map(([level]) => level)]).toEqual([START, true, [0]]);
     });
 
     it('"Skip the menu" on, the same world loaded again: the start hop goes as before, nothing is let go', async () => {
