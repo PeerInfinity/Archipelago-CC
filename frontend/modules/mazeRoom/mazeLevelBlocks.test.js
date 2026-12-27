@@ -525,7 +525,7 @@ describe('a queue that ends with the step over the line, on Record', () => {
             const [recording] = getSavedQueues('level-blocks', 'L', 'maze');
             ls.stopProcessing();
             for (const [given, end, stops] of [[recording, 'A2', 1], [undefined, 'B', 0], [{ ...recording, departureExitId: undefined }, 'B', 0]]) {
-                gs.setPath([]);
+                ls.clearQueue({ newLoop: false }); // `gs.setPath([])` with a move made would start a new loop
                 gs.setCurrentRegion('A');
                 p.applyLoadedRegion({ region_id: 'A', world: worlds.A, arrivedFrom: null });
                 const onStopped = vi.fn();
