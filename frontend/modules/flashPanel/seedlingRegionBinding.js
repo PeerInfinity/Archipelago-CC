@@ -807,8 +807,8 @@ export class SeedlingRegionBinding {
      * off no start hop follows a load: kept, the old region's arrival was queued into the new world's game, and the way
      * back to the new rooms was read as the old region's door. What the GAME PAGE reported stays (`lastLevel`,
      * `baselineSeen`, `lastSpawn`: a fresh page resets it), and so does `active`, which procgenPlayer owns.
-     * ⛔ `startRegion` / `startWorld` stay too: after a maze world the binding is parked and hears no position from the game, and the
-     * next world's reset has only this start to go by. Without one the JS page never starts its game (measured).
+     * ⛔ `startRegion` / `startWorld` stay too: after a maze world the binding is parked, and the next world's reset asks this start
+     * first. Without any position the JS page never starts its game (measured); a page's boot heard while parked is the second source.
      */
     letGo() {
         for (const field of ['region', 'world', 'arrivedFrom', 'physicalSub', 'pendingSpawn', 'pendingArrival', 'pendingDeparture',
@@ -878,6 +878,23 @@ export class SeedlingRegionBinding {
         return effects.concat(this._beginArrival(spawn));
     }
 
+    /**
+     * A page that boots while parked (a fresh app, "Skip the menu" off: nobody is in a Seedling region yet). Remembers that it
+     * booted, its level and where it stands; moves nobody and arms nothing. Unheard, the first door was taken for the boot, and the
+     * reset of the delivered rooms had no position. After the boot a parked binding hears nothing more.
+     * ⛔ 0 is the page's "no game yet" (no constructor ran), never a place to start from.
+     */
+    _bootWhileParked(property, value) {
+        if (this.baselineSeen) return;
+        const n = Number(value);
+        if (property === 'playerPositionX') this.lastSpawn.x = n || null;
+        else if (property === 'playerPositionY') this.lastSpawn.y = n || null;
+        else if (property === 'level' && Number.isInteger(n) && n >= 0) {
+            this.baselineSeen = true;
+            this.lastLevel = n;
+        }
+    }
+
     /** One BridgeGeneric property report, straight off the adapter. */
     onStateReport(property, value) {
         /**
@@ -885,8 +902,9 @@ export class SeedlingRegionBinding {
          * owns the region now; nothing it reports is AP movement. Dropped
          * WHOLE — position included — so no stale coordinate survives the
          * excursion to tie-break the first crossing after the return.
+         * The one thing heard is the page's BOOT (`_bootWhileParked`).
          */
-        if (!this.active) return [];
+        if (!this.active) { this._bootWhileParked(property, value); return []; }
         if (property === 'playerPositionX') { this.lastSpawn.x = Number(value); return []; }
         if (property === 'playerPositionY') { this.lastSpawn.y = Number(value); return []; }
         /**
