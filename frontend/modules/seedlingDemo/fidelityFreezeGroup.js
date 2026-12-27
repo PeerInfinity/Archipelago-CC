@@ -166,7 +166,7 @@ export function replayFreeze(s, levelSource, over) {
     return withContactFidelity(over, () => {
         const run = createRunForStaging(stagingFromTape(tape), levelSource, { capabilities: P4G_CAPABILITIES });
         const rows = [];
-        const snap = () => rows.push({ level: run.level, x: run.state.x, y: run.state.y, hits: run.damage.hits, time: run.gameTime, bodies: bodiesOf(run) });
+        const snap = () => rows.push({ level: run.level, x: run.state.x, y: run.state.y, hits: run.damage.hits, timer: run.damage.hitsTimer, time: run.gameTime, bodies: bodiesOf(run) });
         let error = null;
         snap();
         try {
