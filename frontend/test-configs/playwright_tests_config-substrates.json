@@ -70,6 +70,12 @@
             "_comment": "A node is a subregion (the maintainer 2026-12-23): with the click settings of a new player a card click performs once instead of routing, two nodes of a region are one block of the queue, a refused click queues nothing, the player's own off gives the route back; in The Last Tide a node of another region asks first."
         },
         {
+            "id": "an-panel-clicks-cost",
+            "enabled": true,
+            "category": "ActionNodes",
+            "_comment": "click-options1: The Last Tide in Loop mode, real clicks in the Exits and Locations panels: free inside a region, nothing at once into another, the queue pays the crossing, a check is queued as its action."
+        },
+        {
             "id": "an-panel-tree-and-buttons",
             "enabled": true,
             "category": "ActionNodes",
@@ -908,6 +914,18 @@
             "_comment": "map-click1: with Loop mode off the click takes the player there. Rides `mystery`."
         },
         {
+            "id": "click-options-regions-exit",
+            "enabled": true,
+            "category": "Click options in Loop mode",
+            "_comment": "click-options1: an exit click in the Regions panel does nothing in Loop mode and says so, goes into the queue when that is chosen, goes through out of Loop mode. Rides `mystery`."
+        },
+        {
+            "id": "click-options-map",
+            "enabled": true,
+            "category": "Click options in Loop mode",
+            "_comment": "click-options1: the Region Map in Loop mode: 'Move the player there' moves nobody and says so, 'Add it' queues a location. Rides `mystery`."
+        },
+        {
             "id": "omsi-rooms-keep-their-state",
             "enabled": true,
             "category": "Idle Loops exits",
@@ -941,7 +959,7 @@
             "id": "jta-travel-panel-exit",
             "enabled": true,
             "category": "JtA travel",
-            "_comment": "jta-travel1: a click on an exit in a panel needs the zone's Travel task. Rides `mystery`."
+            "_comment": "jta-travel1, click-options1: a click on an exit in a panel does nothing in Loop mode, before the zone's Travel task and after it. Rides `mystery`."
         },
         {
             "id": "bounce-play-clock",
@@ -1185,13 +1203,13 @@
             "id": "maze-queue-walk-exit-click",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "maze-walk-click1: the same world with mana and loop costs, Loop mode on: while the Loops queue walks the first room, an exit is clicked on its line in the Regions panel and on its card in the Exits panel. The exit the queue wants: it goes on to its end; another, which no later entry fits: the player stays, off the queue. Loads its own rules, sets its own settings. JS view only. Rides `fast`."
+            "_comment": "maze-walk-click1, click-options1: the same world with mana and loop costs, Loop mode on: while the Loops queue walks the first room, an exit is clicked in the Regions panel and in the Exits panel: nothing happens, the panel says so, the queue walks to its end. When the maze itself sends the exit: the wanted one, and the queue goes on; another, and the player stays, off the queue. Control with Loop mode off. JS view only. Rides `fast`."
         },
         {
             "id": "maze-record-left-by-panel",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "maze-record-exit1: the same world, Loop mode on, the first room on Record with an earlier visit unsaved: an exit clicked in the Exits panel or the Regions panel saves nothing, the room stays on Record and the Loops panel says so; by its door the visit is saved. Loads its own rules, sets its own settings, removes what it saved. JS view only. Rides `fast`."
+            "_comment": "maze-record-exit1, click-options1: the same world, Loop mode on, the first room on Record with an earlier visit unsaved: an exit clicked in the Exits and the Regions panel does nothing and both say so; by its door the visit is saved whole. Control with Loop mode off. Removes what it saved. JS view only. Rides `fast`."
         },
         {
             "id": "maze-record-after-bot-block",
@@ -1335,7 +1353,7 @@
             "id": "maze-bot-moved-by-panel",
             "enabled": true,
             "category": "Maze crossing gate",
-            "_comment": "bot-planned-room1: the same world, Loop mode on, one location the Playback Bot can check: while the bot walks the second maze of its plan, the exit back to the first is clicked in the Regions panel. The bot says the player left its plan, begins one new loop and checks its location. Loads its own rules, sets its own settings, puts the bot's source back. JS view only. Rides `fast`."
+            "_comment": "bot-planned-room1, click-options1: the same world, Loop mode on: while the Playback Bot walks the second maze of its plan, the exit back to the first is clicked in the Regions panel: nothing happens, the panel says so, and the bot checks its location in the same loop. Control with Loop mode off. JS view only. Rides `fast`."
         },
         {
             "id": "maze-seedling-art-static-room",
@@ -1569,7 +1587,7 @@
             "id": "maze-queue-skip-while-walking",
             "enabled": true,
             "category": "Loops queue skips",
-            "_comment": "queue-skip1: an exit clicked during a Bot block's walk: the queue goes on in the room behind it and plays to its end. Real clicks. Rides `incremental`."
+            "_comment": "queue-skip1, click-options1: during a Bot block's walk the maze itself sends another exit (no panel can in Loop mode): the queue goes on in the room behind it and plays to its end. Rides `incremental`."
         },
         {
             "id": "maze-queue-skip-after-edit",
@@ -4518,6 +4536,24 @@
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "CLICK ACTIONS CA-S4 (user 2026-11-20T16:29:00Z, 'Per-map option'): seedling_atlas on js. PANEL-CLICKS-2: the Graph's and the Map's flash.teleport start OFF, turned on a click teleports; the Regions panel's own box teleports to the clicked location; nobody else's check teleports. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-teleport-loop-mode",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "click-options1: in Loop mode the Flash panel's Go buttons are grey and a map's flash.teleport does nothing; out of Loop mode it teleports. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-loop-panel-clicks",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "click-options1: in Loop mode a click on an exit's and a location's card does nothing and both panels say so; the game's own check, its stairs walked by keys and the Menu's Restart work. Control with Loop mode off."
+        },
+        {
+            "id": "seedling-wasm-runtime-loop-panel-clicks",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "click-options1: in Loop mode a click on an exit's and a location's card does nothing and both panels say so; the game's own check, its stairs walked by keys and the Menu's Restart work. Control with Loop mode off."
         },
         {
             "id": "seedling-js-runtime-shuffled-staircases",

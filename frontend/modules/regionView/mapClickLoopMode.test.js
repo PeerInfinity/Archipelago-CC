@@ -13,7 +13,7 @@ import { BY_HAND_QUESTION } from './regionActions.js';
 import { installRafShim, uninstallRafShim, makeStubStateManager } from '../loops/testHarness.js';
 import { getSavedQueues } from '../loops/savedQueueStore.js';
 import { hashRulesData } from '../shared/rulesHash.js';
-import { ORDER, clickStatusOf, registerClickAction, resetClickActionsForTests, runClickActions } from './clickActions.js';
+import { ORDER, clickStatusOf, registerClickAction, resetClickActionsForTests, runClickActions, setLoopRules } from './clickActions.js';
 
 const LINE = ['Menu', 'A', 'B', 'C', 'D'];
 const RULES = { regions: { 1: LINE } };
@@ -89,6 +89,13 @@ const STATES = {
     'by hand in A': () => { games.add('A'); STATES['running in A'](); play(); },
     'off the plan in X': () => { STATES['by hand in A'](); games.add('X'); leaveBy('X'); },
 };
+
+it.each([['pathEnd', 'A D'], ['start', 'D']])('a way the target\'s game shortens goes into the queue shortened: %s', (from, want) => {
+    add('A');
+    gs.setQueueStartRule({ ...gs.queueStartRule, shortWay: (steps) => steps.slice(-1) });
+    click(from);
+    expect(queue()).toBe(want);
+});
 
 describe('"Extend the path from its end"', () => {
     const byHand = (name) => /by hand|off the plan/.test(name);
@@ -382,4 +389,19 @@ describe('Loop mode off', () => {
         click('pathEnd');
         expect([asked, gs.getCurrentRegion()]).toEqual([0, 'D']);
     });
+});
+
+it('a check that goes into the queue as an action of its game: the map asks nothing, Loops asks once the game has answered', () => {
+    add('A', 'B');
+    ls.startProcessing();
+    play(() => gs.getCurrentRegion() === 'B');
+    answer = false; // the queue stays as it is: the next click would be asked again
+    clickSpot('start', 'C');
+    expect(asked).toBe(1);
+    const asActions = [];
+    setLoopRules({ isOn: () => true, checksAreActions: () => true, queueCheck: (c) => { asActions.push(c.how); return { ok: false, text: 'no' }; } });
+    clickSpot('start', 'C');
+    clickSpot('pathEnd', 'C');
+    expect([asked, asActions]).toEqual([1, ['start', 'append']]);
+    setLoopRules(null);
 });

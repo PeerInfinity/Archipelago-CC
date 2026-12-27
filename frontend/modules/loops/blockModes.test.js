@@ -76,7 +76,7 @@ function wire({ startRegion = 'Menu' } = {}) {
 
 // Register a manual-capable substrate for `manualRegion` and leave
 // everything else AP-native (getRegionInfo → null).
-function registerManualSubstrate() {
+function registerManualSubstrate({ manual = true } = {}) {
   try { centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo'); } catch { /* ignore */ }
   try { substrateRegistry.clear?.(); } catch { /* ignore */ }
   substrateRegistry.register?.({
@@ -84,7 +84,7 @@ function registerManualSubstrate() {
     label: 'Test',
     panelComponentType: 'testSubstratePanel',
     loadRegionEvent: 'test:loadRegion',
-    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true },
+    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual },
   });
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (region) => {
     if (region === 'A' || region === 'manualRegion') {

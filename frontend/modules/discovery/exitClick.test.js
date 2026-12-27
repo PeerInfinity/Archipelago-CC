@@ -2,7 +2,7 @@
  * What a click on an exit does (`user:exitClicked`), through the REAL receivers of Loops and Discovery in their order;
  * "moved" = the click reached the next module, Regions, which moves the player if the exit is open.
  * ⚖ the maintainer 2026-12-21 (ff307542): in Loop mode a click on a known exit goes through, the first click on an
- * unknown one only discovers it. Game rooms too, where the Loops gate lets the click pass (cc146b6c).
+ * unknown one only discovers it. ⚖ 2026-12-27 (688475b1): a panel sends such a click in Loop mode only where the move is free.
  */
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 

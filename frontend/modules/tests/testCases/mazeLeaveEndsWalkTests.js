@@ -14,8 +14,10 @@
  *     back: the player steps off the exit they stand on, back on, and is out (⚖ the maintainer 2026-12-22).
  *
  *   maze-queue-walk-exit-click — the same world with mana in every room and loop costs, Loop mode on. The queue walks the first
- *     room, and an exit is clicked: on its line in the Regions panel and on its card in the Exits panel. The exit the queue
- *     wants: the queue goes on to its end. Another one, which no later entry fits: the player stays there, off the queue.
+ *     room, and an exit is clicked: on its line in the Regions panel and on its card in the Exits panel. Nothing happens, the panel
+ *     says so, and the queue walks on to its end (⚖ the maintainer 2026-12-27, 688475b1). No panel can take the player out of a
+ *     room the queue walks any more, so the maze itself sends the exit: the exit the queue wants, and the queue goes on to its end;
+ *     another one, which no later entry fits, and the player stays there, off the queue. Last, Loop mode off: the clicks go through.
  *
  * It sets the discovery mode, the Exits panel's click setting, "Show all regions", the queue and the walk's speed itself, and puts them back.
  */
@@ -295,6 +297,18 @@ export async function loopWorld() {
     return rules;
 }
 
+/** What a panel says of a click that is switched off in Loop mode, and its line that says it. */
+export const NOTHING_HERE = 'In Loop mode this click does nothing here. Choose "Add it to the Loops queue" under "In Loop mode".';
+export const refusalOf = (panel) => {
+    const el = document.querySelector(`[data-panel-id="${panel}"] .click-actions-strip-refusal`);
+    return el && el.style.display !== 'none' ? el.textContent : null;
+};
+
+/** The maze itself sends its exit `name` while the queue walks, as when it walks the player out: no panel's click, and nothing a player can click. */
+export function mazeSendsExit(p, name) {
+    p.apis.dispatcher.publish('user:regionMove', p._exitMoveData(p.world.exits.get(name), { sourceRegion: p.currentRegionId }), { initialTarget: 'bottom' });
+}
+
 async function queueWalkExitClick(tc) {
     const gs = getGameStateSingleton();
     const ctx = buildContext({ eventBus: tc.eventBus });
@@ -314,37 +328,38 @@ async function queueWalkExitClick(tc) {
     const card = (exit) => [...document.querySelectorAll('.exit-card[data-exit]')].find((el) => JSON.parse(decodeURIComponent(el.dataset.exit)).name === exit.name);
     const line = (exit) => [...document.querySelectorAll('.regions-panel-container .exit-wrapper')]
         .find((el) => el.textContent.includes(exit.name) && el.textContent.includes(exit.to));
-    const PANELS = { 'the Regions panel': ['regionsPanel', line], 'the Exits panel': ['exitsPanel', card] };
+    const PANELS = { 'the Regions panel': ['regionsPanel', line, 'regions'], 'the Exits panel': ['exitsPanel', card, 'exits'] };
 
-    /** A new loop, the queue started, its walk some steps on the way in ROOM; then the click. */
-    const clickMidWalk = async (panel, exit) => {
+    /** The exit as `panel` shows it, or null. */
+    const shownIn = async (panel, exit) => {
         const [panelId, find] = PANELS[panel];
+        open(panelId);
+        if (panelId === 'regionsPanel') tc.eventBus.publish('ui:navigateToRegion', { regionName: ROOM }, 'commonUI'); // a registered publisher of it
+        const el = await tc.pollForValue(() => find(exit), `${panel}, ${exit.name} is shown`, 15000, 50);
+        tc.reportCondition(`${panel}, ${exit.name} is shown`, !!el);
+        return el;
+    };
+    const stands = () => `${p().state.player_pos.x},${p().state.player_pos.y}`;
+
+    /** A new loop, the queue started, its walk some steps on the way in ROOM, slowly. */
+    const walkRoom = async (what, panel = null, exit = null) => {
         const L = loops();
-        const what = `${panel}, ${exit.name}`;
         L.clearQueue();
         const home = await tc.pollForCondition(() => p()?.currentRegionId === ROOM && gs.getCurrentRegion() === ROOM && p().externalInventory !== null, `the player is in ${ROOM}`, 15000, 25);
         if (!home) { tc.reportCondition(`${what}: the player is in ${ROOM}`, false); return false; }
         gs.updatePath(WANTED.to, WANTED.name, ROOM);
         gs.updatePath(QUEUE_END.to, QUEUE_END.name, WANTED.to);
         for (const v of resolveQueueBlocks(L.getActionQueue()).visits) L.setBlockMode(v.name, v.instance, 'bot');
-        open(panelId);
-        if (panelId === 'regionsPanel') tc.eventBus.publish('ui:navigateToRegion', { regionName: ROOM }, 'commonUI'); // a registered publisher of it
-        const shown = await tc.pollForValue(() => find(exit), `${what} is shown`, 15000, 50);
-        if (!shown) { tc.reportCondition(`${what} is shown`, false); return false; }
-        const from = `${p().state.player_pos.x},${p().state.player_pos.y}`;
+        if (panel && !await shownIn(panel, exit)) return false;
+        const from = stands();
         answers.length = 0;
         L.startProcessing();
         await tc.pollForCondition(() => !!p()._loopsDrivenAction, `${what}: the walk is handed over`, 15000, 5);
         p()._visualizer.setRate(SLOW);
-        const walking = await tc.pollForCondition(() => !!L._delegatedAction && p()._visualizer.isWalking() && `${p().state.player_pos.x},${p().state.player_pos.y}` !== from,
+        const walking = await tc.pollForCondition(() => !!L._delegatedAction && p()._visualizer.isWalking() && stands() !== from,
             `${what}: the queue walks`, 15000, 10);
         tc.reportCondition(`${what}: the queue walks ${ROOM}`, !!walking && gs.getCurrentRegion() === ROOM);
-        if (!walking) return false;
-        find(exit)?.click();
-        const through = await tc.pollForCondition(() => gs.getCurrentRegion() === exit.to, `${what}: the click takes the player to ${exit.to}`, 5000, 5);
-        tc.reportCondition(`${what}: the click takes the player to ${exit.to}`, !!through);
-        p()._visualizer.setRate(QUICK);
-        return !!through;
+        return !!walking && gs.getCurrentRegion() === ROOM;
     };
     const said = () => { const L = loops(); return `in ${gs.getCurrentRegion()}, ${L.getProcessingState()}, entry ${L.currentActionIndex} of ${L.getActionQueue().length}, off the queue: ${L._offQueue !== null}, answers: ${answers.join(' ')}`; };
 
@@ -374,18 +389,46 @@ async function queueWalkExitClick(tc) {
         loops().setAutoRestartQueue(false);
         gs.maxMana = gs.currentMana = 5000; // no walk here runs out
 
-        for (const panel of Object.keys(PANELS)) {
-            if (await clickMidWalk(panel, WANTED)) {
-                await tc.pollForCondition(() => loops().getProcessingState() === 'completed', `${panel}: the queue ends`, 15000, 25);
-                tc.assertEqual(`${panel}, the wanted exit: the queue goes on to its end, and one walk answers`,
-                    `in ${QUEUE_END.to}, completed, entry 2 of 2, off the queue: false, answers: true`, said());
+        const toTheEnd = async (what, walks) => {
+            p()._visualizer.setRate(QUICK);
+            await tc.pollForCondition(() => loops().getProcessingState() === 'completed', `${what}: the queue ends`, 15000, 25);
+            tc.assertEqual(`${what}: the queue goes on to its end, and ${walks} of its walks answer`,
+                `in ${QUEUE_END.to}, completed, entry 2 of 2, off the queue: false, answers: ${Array(walks).fill(true).join(' ')}`, said());
+        };
+        for (const [panel, [, find, id]] of Object.entries(PANELS)) {
+            for (const exit of [WANTED, OTHER]) {
+                const what = `${panel}, ${exit.name}`;
+                if (!await walkRoom(what, panel, exit)) continue;
+                find(exit)?.click();
+                await new Promise((resolve) => { setTimeout(resolve, 300); });
+                tc.assertEqual(`${what}: the click does nothing, and the panel says so`, `${ROOM}, walking, ${NOTHING_HERE}`,
+                    `${gs.getCurrentRegion()}, ${p()._visualizer.isWalking() ? 'walking' : 'not walking'}, ${refusalOf(id)}`);
+                await toTheEnd(what, 2);
             }
-            if (await clickMidWalk(panel, OTHER)) {
-                await new Promise((resolve) => { setTimeout(resolve, 2000); }); // at this speed the old walk would be out long ago
-                tc.assertEqual(`${panel}, another exit: no later entry fits, the player stays, nobody answers`,
-                    `in ${OTHER.to}, idle, entry 0 of 2, off the queue: true, answers: `, said());
-                tc.reportCondition('no walk is left in the maze', !p()._loopsDrivenAction && !p()._visualizer.isRunning());
-            }
+        }
+
+        if (await walkRoom('the maze sends the wanted exit')) {
+            mazeSendsExit(p(), WANTED.name);
+            await toTheEnd('the maze sends the wanted exit', 1); // the walk it cut off answers nothing
+        }
+        if (await walkRoom('the maze sends another exit')) {
+            mazeSendsExit(p(), OTHER.name);
+            const through = await tc.pollForCondition(() => gs.getCurrentRegion() === OTHER.to, `the player is in ${OTHER.to}`, 5000, 5);
+            tc.reportCondition(`the maze sends another exit: the player is in ${OTHER.to}`, !!through);
+            p()._visualizer.setRate(QUICK);
+            await new Promise((resolve) => { setTimeout(resolve, 2000); }); // at this speed the old walk would be out long ago
+            tc.assertEqual('the maze sends another exit: no later entry fits, the player stays, nobody answers',
+                `in ${OTHER.to}, idle, entry 0 of 2, off the queue: true, answers: `, said());
+            tc.reportCondition('no walk is left in the maze', !p()._loopsDrivenAction && !p()._visualizer.isRunning());
+        }
+
+        // The control: the same clicks with Loop mode off.
+        loops().clearQueue();
+        await loopMode(false);
+        for (const [panel, exit] of [['the Regions panel', OTHER], ['the Exits panel', WANTED]]) {
+            (await shownIn(panel, exit))?.click();
+            const through = await tc.pollForCondition(() => gs.getCurrentRegion() === exit.to, `the click takes the player to ${exit.to}`, 5000, 10);
+            tc.reportCondition(`Loop mode off, ${panel}, ${exit.name}: the click takes the player to ${exit.to}`, !!through);
         }
     } catch (error) {
         tc.reportCondition(`error-free: ${error.message}`, false);
@@ -406,7 +449,8 @@ registerTest({
     id: 'maze-queue-walk-exit-click',
     name: 'Maze: a click on an exit while the Loops queue walks the room',
     description: 'A generated maze world in Loop mode. The queue walks the first room, and an exit is clicked in the Regions panel and in the Exits panel. '
-        + 'The exit the queue wants: it goes on to its end. Another exit, which no later entry fits: the player stays there, off the queue.',
+        + 'Nothing happens, the panel says so, and the queue walks on to its end. When the maze itself sends the exit, the queue goes on from it if it wants it; '
+        + 'by another exit the player is off the queue. With Loop mode off the clicks go through.',
     testFunction: queueWalkExitClick,
     category: 'Maze crossing gate',
     enabled: false,

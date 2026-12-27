@@ -10,7 +10,7 @@ import { poolWord } from '../resourceChannels/poolName.js';
 import { pressPause, pressStep, queueButtonsNow } from './queueButtons.js';
 import { endLoopModeForWorld, openLoopsPanelForLoopMode, startLoopModeForWorld } from './loopModeEntry.js';
 import { makeLoopClickActions } from './loopClickActions.js';
-import { registerClickAction, unregisterClickAction, clickActionsChanged } from '../regionView/clickActions.js';
+import { registerClickAction, unregisterClickAction, clickActionsChanged, setLoopRules } from '../regionView/clickActions.js';
 import { getPanelOpener, whenPanelsCanOpen } from '../../app/core/panelOpener.js';
 import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
@@ -614,6 +614,8 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     allows: (kind, regionName) => loopStateSingleton.actsFromLoopStart(kind, regionName),
     end: () => loopStateSingleton.queueRouteEnd(),
     refused: publishClickIgnored,
+    before: (regionName, path) => loopStateSingleton.movesBefore(regionName, path),
+    shortWay: (steps) => loopStateSingleton.shortWay(steps),
   });
   
   if (!gameStateAPI.getPath) {
@@ -790,7 +792,17 @@ loops.queue          - Current action queue
       registerClickAction(row);
       loopUnsubscribeHandles.push(() => unregisterClickAction(row.id));
     }
+    // Which click options are switched off in Loop mode is asked of this (clickActions.js, LOOP MODE).
+    setLoopRules({
+      isOn: () => _gameStateAPI?.getState?.()?.isLoopModeActive ?? false,
+      exitIsFree: (regionName, exitName) => loopStateSingleton.exitIsFree(regionName, exitName),
+      hasFreeExits: () => loopStateSingleton.hasFreeExits([...stateManager.getStaticData?.()?.regions?.keys() ?? []]),
+      queueCheck: (click) => loopStateSingleton.queueCheckAsAction(click),
+      checksAreActions: (regionName) => loopStateSingleton.checksAreActions(regionName),
+    });
     loopUnsubscribeHandles.push(
+      () => setLoopRules(null),
+      _moduleEventBus.subscribe('stateManager:rulesLoaded', clickActionsChanged),
       _moduleEventBus.subscribe('gameState:loopModeChanged', clickActionsChanged),
       _moduleEventBus.subscribe('ui:panelManuallyClosed', ({ moduleId: closed }) =>
         loopStateSingleton.notePanelClosed(centralRegistry.getComponentTypeForModule?.(closed)))

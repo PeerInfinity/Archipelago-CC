@@ -113,6 +113,62 @@ describe('the run', () => {
     });
 });
 
+describe('switched off in Loop mode', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('the click options do nothing and say why; out of Loop mode they teleport', () => {
+        const p = standIn();
+        p._setupTeleportUI();
+        let on = true;
+        CA.setLoopRules({ isOn: () => on, exitIsFree: () => true, hasFreeExits: () => true, queueCheck: () => undefined });
+        const wanted = { enabled: true, region: { [ID.flashTeleport]: true }, location: { [ID.flashTeleportLocation]: true } };
+        const click = () => ['region', 'location'].map((t) => CA.runClickActions('regionMap', t, { regionName: 'R', locationName: 'L' }, wanted, {}).results[0].refusal);
+        expect(click()).toEqual([CA.ONLY_BY_THE_QUEUE, CA.ONLY_BY_THE_QUEUE]);
+        expect(p.calls).toEqual([]);
+        on = false;
+        expect(click()).toEqual([undefined, undefined]);
+        expect(p.calls).toHaveLength(2);
+    });
+
+    it('the panel\'s own three teleports refuse before the game is asked; its buttons grey, with the reason', async () => {
+        const { centralRegistry } = await import('../../app/core/centralRegistry.js');
+        let on = true;
+        vi.spyOn(centralRegistry, 'getPublicFunction').mockImplementation((m, f) => (m === 'loops' && f === 'isLoopModeActive' ? () => on : null));
+        const log = [];
+        const asked = [];
+        const buttons = [{ style: {} }, { style: {} }, { style: {} }];
+        const line = { style: {} };
+        const p = Object.assign(Object.create(FlashPanelUI.prototype), {
+            adapter: new Proxy({}, { get: (_, k) => { asked.push(k); return () => ({ ok: true }); } }), _panelLog: (t) => log.push(t),
+            rootElement: { querySelectorAll: () => buttons, querySelector: () => line },
+        });
+        p._manualTeleport(); p._teleportToRegion('R'); p._teleportToLocation('L');
+        expect(asked).toEqual([]);
+        expect(log).toEqual(Array(3).fill(`teleport: ${CA.ONLY_BY_THE_QUEUE}`));
+        p._showTeleportOff();
+        expect([buttons.map((b) => b.disabled), line.style.display]).toEqual([[true, true, true], '']);
+        on = false;
+        p._showTeleportOff();
+        expect([buttons.map((b) => b.disabled), line.style.display]).toEqual([[false, false, false], 'none']);
+        expect(p._refuseTeleport()).toBe(false);
+    });
+
+    it('"Resume" on a checkpoint refuses before the bot is stopped or anything is looked up; out of Loop mode it goes on', async () => {
+        const { centralRegistry } = await import('../../app/core/centralRegistry.js');
+        let on = true;
+        vi.spyOn(centralRegistry, 'getPublicFunction').mockImplementation((m, f) => (m === 'loops' && f === 'isLoopModeActive' ? () => on : null));
+        const did = [];
+        const p = Object.assign(Object.create(FlashPanelUI.prototype), { rootElement: { dataset: {} },
+            _renderCheckpoints: (t) => did.push(t), _checkpointsSupport: () => { did.push('looked'); return { supported: false, why: 'x' }; },
+            _playbackBot: () => { did.push('bot'); } });
+        expect(await p.resumeCheckpoint(1)).toEqual({ ok: false, reason: CA.ONLY_BY_THE_QUEUE, step: 'panel' });
+        expect(did).toEqual([`Resume refused: ${CA.ONLY_BY_THE_QUEUE}`]);
+        on = false;
+        expect((await p.resumeCheckpoint(1)).reason).toBe('x');
+        expect(did[1]).toBe('looked');
+    });
+});
+
 describe('no box, and no ear for another panel\'s check', () => {
     it('the panel has no "TP on UI click" and the module receives no location check', () => {
         for (const f of ['./flashPanelUI.js', './index.js']) {

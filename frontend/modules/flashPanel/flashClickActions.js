@@ -9,9 +9,11 @@
  *   - The region teleport runs at `ORDER.select` (before the path); the location teleport runs with the panel actions
  *     (after the checks).
  *
+ *   - Switched off in Loop mode (⚖ the maintainer 2026-12-27, 5f658445), as the panel's own teleports are.
+ *
  * `getPanel()` → the FlashPanelUI that owns them (`_teleportToRegion` / `_teleportToLocation`).
  */
-import { ORDER, PANEL_ACTION_IDS } from '../regionView/clickActions.js';
+import { ORDER, PANEL_ACTION_IDS, offInLoopMode } from '../regionView/clickActions.js';
 
 const off = () => false;
 
@@ -30,6 +32,7 @@ export function makeFlashTeleportActions(getPanel) {
             kind: 'toggle',
             order: ORDER.select,
             initial: off,
+            offNow: () => offInLoopMode(),
             run: (h, ctx) => {
                 const p = ready();
                 if (!p) return { ok: false, reason: 'no-game' };
@@ -46,6 +49,7 @@ export function makeFlashTeleportActions(getPanel) {
             kind: 'toggle',
             order: ORDER.panel,
             initial: off,
+            offNow: () => offInLoopMode(),
             run: (h, ctx) => {
                 const p = ready();
                 if (!p) return { ok: false, reason: 'no-game' };

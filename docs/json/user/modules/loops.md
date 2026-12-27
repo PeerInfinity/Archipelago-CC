@@ -66,13 +66,19 @@ Open a block to add actions:
 
 The [Locations](locations.md), [Exits](exits.md) and [Regions](regions.md) panels and both maps ([Region Graph](regionGraph.md), [Region Map](regionMap.md)) each have an **On click** strip. While Loop mode is on, it has one more row, **In Loop mode**, for a click on a location or an exit:
 
-- **Same as above** (the default) — the click does what the strip says otherwise. Where a game plays the region, it counts only while the queue waits for you there; if not, the Loops panel says why. A click does not send the Playback Bot in Loop mode.
+- **Same as above** (the default) — the click does what the strip says otherwise, if Loop mode allows it (below). A click does not send the Playback Bot in Loop mode.
 - **Add it to the Loops queue** — the click adds the one action to the end of the queue. The queue has to end in that region; if it doesn't, the Loops panel says so.
 - **Rebuild the Loops queue up to it** — each click clears the queue and puts a path to the clicked place there. The panel asks once, when you choose it.
 
-In a Journey to Ascension zone, the first exit in each loop needs the zone's Travel task, also for a click on an exit in a panel. The zone's other tasks are then locked until the next loop. Clicks that add to the queue still add to it.
+In Loop mode nothing goes past the queue, so some choices of the strip are switched off. They stay chosen, say *(not in Loop mode)*, and count again when Loop mode is off:
 
-While the queue waits for you to play the region yourself, a click there acts at once, whatever this row says. Each panel's choice is its own. The Menu panel's exits always go into the queue in Loop mode.
+- **Move the player there** on a map, and both **Teleport … in Flash** options, everywhere. The [Flash panel's](flashPanel.md) own teleports too.
+- **Go through it now**, **Check it now** and a map's **Check all accessible locations there**, everywhere, also in a region you are playing yourself. A click there does nothing, and the panel names the choice to make: **Add it to the Loops queue**. The [Spoiler Checklist](spoilerChecklist.md) checks nothing either.
+- In an Action Nodes world, moving inside one of its regions is free, so **Go through it now** works there. A move to another region costs, and only the queue makes it. A check is earned by its action, so **Add it to the Loops queue** queues that action.
+
+In a region you are playing yourself, leave by the game's own exits; a click set to **Add it to the Loops queue** adds to the queue there too. Each panel's choice is its own. A click on an exit in the Menu panel goes into the queue too, but it also moves the player there at once, without paying.
+
+In a Journey to Ascension zone, the first exit in each loop needs the zone's Travel task. The zone's other tasks are then locked until the next loop.
 
 A route set in a map's strip (*Extend the path from its end*, *Restart the path from the start*) only writes the queue in Loop mode. You go there when the queue runs, and pay as usual:
 

@@ -581,8 +581,8 @@ function handleExitClickedForDiscovery(eventData) {
   }
 
   // An exit the player already knows is a real move in Loop mode, which turns
-  // discovery on by itself (⚖ the maintainer 2026-12-21, ff307542; from game
-  // rooms too, where the Loops gate lets the click pass: cc146b6c), and in a
+  // discovery on by itself (only a move that is free gets here from a panel
+  // then, ⚖ the maintainer 2026-12-27, 688475b1), and in a
   // walk-to-reveal world (its `discovery_mode` block says on). Hand-enabled
   // discovery and the discovery-* settings modes keep the
   // click-only-discovers behaviour below. Read BEFORE the exit is discovered.
