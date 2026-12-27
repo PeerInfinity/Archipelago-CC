@@ -123,7 +123,7 @@ const arrivalAt = (region, exit) => {
  * ⛓ WHERE THE START HOP LANDS — asked of the binding's own seam,
  * `seedlingStartSpawn`, with the inputs the panel hands it: the start region's
  * payload, the return-spawn table above and the sub-region partition document
- * (the panel fetches the same file, `SUB_REGION_PARTITION_PATH`). Until
+ * (the binding's own copy, `SUB_REGION_PARTITION`). Until
  * 2026-10-28 this gate re-derived the pre-ruling rule (the first exit's return
  * spawn, (160,288)) and went red the day the game moved its start in front of
  * the house (ffad7d721c, box-red-bisect); asking the seam keeps the two in step.

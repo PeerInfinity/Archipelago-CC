@@ -6025,7 +6025,6 @@ export const seedlingWasmRuntimeRestartArrival = async (tc) => withRuntimeRestor
         const up = await atlasPresetOn(tc, 'wasm', DEEP_PRESET_PATH, MENU_START);
         if (!up) return;
         const born = await toolsSettledIn(tc, `the new game stands in ${MENU_START}`, MENU_START, 0, 60000);
-        // red here = not this row's fault: a new game begun before the region partition is in (⚖ the maintainer 5240e52f, to be fixed)
         const start = `${BUILD_SPAWN.level}:${BUILD_SPAWN.x + 8},${BUILD_SPAWN.y + 8}`; // the game reports the middle of the player's tile
         tc.assertEqual('the new game stands at the real start', start, born && `${born.level}:${born.x},${born.y}`);
         if (!born || `${born.level}:${born.x},${born.y}` !== start) return;
@@ -6163,6 +6162,61 @@ registerTest({
         + 'the goal meets it under way on every run. The walk begins at the start spot.',
     testFunction: seedlingWasmRuntimeRestartArrival,
     category: 'Seedling wasm restart and lab',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── ⛓ START IN FRONT (⚖ the maintainer 2026-12-26, 5240e52f) ───────────────────────────────────────────────────────
+// A new game's start in front of the house is read from the sub-region partition, which the app has before any game is
+// up. The row leaves every request for that file unanswered: for a new game, and for the same world loaded again.
+export const seedlingStartInFront = async (tc) => withRuntimeRestored(tc, async () => {
+    const glue = getSeedlingRegionGlue();
+    const realFetch = window.fetch;
+    const waiting = [];
+    const sent = []; // the glue's own arrivals
+    const { apply } = glue;
+    const asText = (t) => `${t.level}:${t.x},${t.y}`;
+    const START = asText(BUILD_SPAWN);
+    const atStart = async (label) => {
+        const f = await toolsSettledIn(tc, label, TOOLS_START, BUILD_SPAWN.level);
+        tc.assertEqual(label, `${BUILD_SPAWN.x + 8},${BUILD_SPAWN.y + 8}`, f && `${f.x},${f.y}`); // the middle of the player's tile
+        return !!f;
+    };
+    try {
+        window.fetch = function held(url, ...rest) {
+            if (!String(url?.url ?? url).includes('seedling-subregion-partition.json')) return realFetch.call(window, url, ...rest);
+            return new Promise((resolve) => { waiting.push(() => resolve(realFetch.call(window, url, ...rest))); });
+        };
+        glue.apply = function seen(effects) {
+            for (const e of effects ?? []) if (e.type === 'teleport') sent.push(asText(e));
+            return apply.call(this, effects);
+        };
+        if (!await atlasPresetOn(tc, 'js', ATLAS_PATH, TOOLS_START)) return;
+        if (!await atStart('a new game: the player stands in front of the house')) return;
+
+        toolsMove(TOOLS_START, TOOLS_OWLS, null);
+        const away = await toolsSettledIn(tc, `in ${TOOLS_OWLS}`, TOOLS_OWLS, 2);
+        tc.reportCondition('premise: the player is in another room', !!away);
+        sent.length = 0;
+        const rulesJson = await (await realFetch.call(window, ATLAS_PATH)).json();
+        const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: ATLAS_PATH });
+        await loaded;
+        await atStart('same world loaded again: the player stands in front of the house');
+        tc.assertEqual('same world loaded again: one arrival took them there', START, sent.join(' '));
+    } finally {
+        for (const go of waiting) go();
+        window.fetch = realFetch;
+        delete glue.apply;
+    }
+});
+
+registerTest({
+    id: 'seedling-js-runtime-start-in-front',
+    name: 'Seedling JS runtime: a new game starts in front of the house, also when the same world is loaded again',
+    description: 'seedling_atlas on the JS runtime, no request for the region file answered: a new game starts in front of the house. Then the same world is '
+        + 'loaded again with the player in another room: one arrival puts them back in front of the house.',
+    testFunction: seedlingStartInFront,
+    category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 

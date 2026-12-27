@@ -492,8 +492,8 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             podHoldsPlayer: true,
             // ⛓ fidelity BLOCKENEMIES D1: a pushed block stops at the other "Enemy" bodies — ON (⚖ the maintainer 2026-12-26).
             blockStopsOnOtherEnemies: true,
-            // ⛓ fidelity BURNLEAVE: a tree left while it burns is whole again — OFF (no flip licence).
-            treeLeftMidBurn: false,
+            // ⛓ fidelity BURNLEAVE: a tree left while it burns is whole again — ON (⚖ the maintainer 2026-12-26).
+            treeLeftMidBurn: true,
             // ⛓ fidelity WANDLOCKS: an opened lock's flag is in the earned list — ON (⚖ the maintainer 2026-12-26).
             lockFlagsEarned: true });
     });
