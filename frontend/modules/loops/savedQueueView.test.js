@@ -161,6 +161,14 @@ describe('a tap on a box', () => {
     tap(rows(list(s))[0], 0);
     expect(rows(list(s)).map(told)).toEqual([['move N ×3'], []]);
   });
+  it('the list of one block and another block with the same recording: one hint, where the tap was', () => {
+    const s = saved([own(1)]);
+    const [other, inList] = [block(s, 2), list(s)];
+    tap(other, 0);
+    tap(inList, 1);
+    expect([told(other), told(inList)]).toEqual([[], ['wait ×2']]);
+    expect([told(block(s, 2)), told(list(s))]).toEqual([[], ['wait ×2']]); // drawn again
+  });
   it('a box without a hint does nothing', () => {
     substrateRegistry.clear();
     const el = block(saved([queue(1, 'b')]));
