@@ -57,6 +57,9 @@ export class LoopStatsUI {
     // Subscribe to events
     this._subscribeToEvents();
 
+    // The queue may be there already: no event tells of it again
+    this._renderPanel();
+
     // Set up container destroy handler
     this.container.on('destroy', () => {
       this._onDestroy();
