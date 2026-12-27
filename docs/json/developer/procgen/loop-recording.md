@@ -174,7 +174,7 @@ The **coarse replacement** (`_applyCoarseReplacement`) rewrites the interior thr
 **Fine-grained substrates.** Loops looks up the queue to play (`savedQueuesOf`), parks the queue, and calls the substrate controller's `replayActions(actions, { departureExitId, instant, recording })`. `recording` is the whole entry, so a substrate can refuse a stale recording before the first step (the maze does). The parked block advances on the region change that ends the replay, as in Manual. How the exit is taken is the substrate's:
 
 - **The maze** records every step, the one onto the exit included, and the last recorded step leaves the room. A played step onto an open exit takes the player out as a step by hand does, also in the middle of a recording: the wanted exit lets the queue go on, another one goes by the rule below ([a region left by another exit](#a-region-left-by-another-exit)), and the unplayed rest is dropped. The maze ignores the option `departureExitId`; a `recording` whose own `departureExitId` is `null` takes no exit (see "A queue that ends at a line inside a level").
-- **JtA and omsi** record the departure apart from the actions, replay the actions, then cross `departureExitId` themselves.
+- **JtA and omsi** record the departure apart from the actions, replay the actions, then cross `departureExitId` themselves. JtA does the zone's Travel task before that ([The way out of a zone](./jta.md)).
 
 **A replay that ends before the exit.** The controller calls `onStopped()` once: a step was refused, the player pressed a key or "Stop replay", the recording could not start, or all steps are done and the player is still in the room. For the rest of that visit the block then acts like Manual: `livePlayRegion()` names the region, the unplayed rest of the recording leaves the maze's list, and the wanted exit lets the queue go on. The block's mode stays Playback and is not written, so the next loop plays the recording again. The Loops panel says *The recording of … stopped before the exit. …* with the button **Record next time** (`loopState.stoppedPlayback()`, `loops:playbackStopped`). The button sets the block to Record: this visit is not recorded, the next one is, and the old recording stays until then. A controller whose optional `canRecord()` answers `false` gets the line without the button, and publishes `loops:canRecordChanged` when that changes. (No substrate has one now.)
 
@@ -338,7 +338,7 @@ A substrate may refuse a queue entry before it starts: `loopSupport.actionGate(a
 | `fromLoop` | `data.fromLoop === true` (queue execution) |
 | `fromReset` | `data.fromReset === true` (reset teleports) |
 | `systemEvent` | The event name starts with `system:` |
-| `planningSource` | `data.source` starts with `regionGraph`, `procgenPlayer` or `menuPanel` (`isLoopModePlanningSource`) |
+| `planningSource` | Not in a room the player may not leave yet (below); `data.source` starts with `regionGraph`, `procgenPlayer` or `menuPanel` (`isLoopModePlanningSource`) |
 | `queueExecution` | A solver is driving (`_delegatedAction` or `_botExecutedAction`) |
 | `syntheticMove` | A move with no `exitName` — a reposition by a test harness or debug tool; every real substrate move carries its exit |
 | `noRegion` / `apNative` | No region, or a region with no substrate |
@@ -346,6 +346,8 @@ A substrate may refuse a queue entry before it starts: `loopSupport.actionGate(a
 | `parkedLivePlay` | `livePlayRegion()` is this region |
 
 Otherwise it blocks with `queueCompleted`, `emptyQueue`, `paused`, `wrongRegion`, `playingRoom` (the queue runs this room's entry or replays its recording) or `notStarted`.
+
+Before the planning sources it asks the room the player is in: when its registry entry's `wayOutNeeds(region, resetCount)` returns the end of a line, a panel's move (`isPanelMove`) out of it is blocked with `wayOutNeeds`, and the Loops panel says *You can't leave … yet: …*. Only the move is blocked; what the click adds to the queue is added. JtA is the only one that has it.
 
 Where the gate is consulted:
 
@@ -367,7 +369,7 @@ Some substrates are loop games themselves: their native economy restarts from th
 - **`loopState:queueUpdated` must carry `{ queue }`.** `eventCoordinator` passes it to `loopUI._updateRegionsInQueue`, which iterates it; an empty payload throws.
 - **While the queue runs, the Loops panel's redraw waits for the player's hand.** A redraw builds every block anew, so it waits while something in the list is pressed (at most 5 s) or a menu there is open (`redrawHold.js`), then draws once. A change of the plan's entries is drawn at once: a drawn button names its entry by its place.
 - **A blocked action can leave the substrate's own UI slightly ahead** (the text adventure prints its message first; maze tile moves emit no host events). The host state is authoritative.
-- **A fine-grained replay needs its executor module enabled.** jta replays through `jtaQueueEngine`; if that module is not loaded, `getEngine()` returns null and the replay only crosses the exit, which looks like success from the queue. Enable such a module in every module config the substrate runs in, and test the replay's effects.
+- **A fine-grained replay needs its executor module enabled.** jta replays through `jtaQueueEngine`; if that module is not loaded, `getEngine()` returns null and nothing is replayed; in a zone already finished in the loop the exit is still crossed, which looks like success from the queue. Enable such a module in every module config the substrate runs in, and test the replay's effects.
 - **The mana wake owns depletion only for live-play parks.** Charging publishes `gameState:manaEmpty` synchronously when the pool is empty (after `gameState:manaChanged`, and never in the middle of a `gameState:regionChanged`), and for a park with `_manualActionEntered` set `_handleManualWake_mana` runs a whole new loop before the charging call returns: the player is at the start and the room is new. Code that spends compares `gameState.loopResetCount` before and after, and drops the rest of the step when it changed. Substrate-side "depleted" checks then read the refilled pool and must not fire a second reset. Solver parks are the exception; see [Bot economy](#bot-economy).
 
 ## Related documentation

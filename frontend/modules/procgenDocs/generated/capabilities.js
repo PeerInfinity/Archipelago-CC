@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 145,
+        "fields": 146,
         "fieldsRead": 42,
-        "fieldsUnread": 100,
+        "fieldsUnread": 101,
         "statements": 32,
         "substrates": 11
     },
@@ -6379,6 +6379,7 @@ export const CAPABILITIES = frz({
         "tilePacksOf",
         "validateLibraryEntry",
         "victoryItem",
+        "wayOutNeeds",
         "zoneConfigFromSlot",
         "zoneOfPayload"
     ]
