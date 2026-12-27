@@ -8,6 +8,7 @@ import { GameState } from '../gameState/state.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { LoopState } from '../loops/loopState.js';
+import { dialogs } from '../loops/askNewLoop.js';
 import { installRafShim, uninstallRafShim, makeStubStateManager } from '../loops/testHarness.js';
 import { getSavedQueues } from '../loops/savedQueueStore.js';
 import { hashRulesData } from '../shared/rulesHash.js';
@@ -39,12 +40,8 @@ beforeEach(() => {
     substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x:load', captureShape: 'coarse',
         loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true } });
     centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (games.has(r) ? { substrate: 'game', manaEnabled: true } : null));
-    // Loops asks only when a move already made goes
-    centralRegistry.registerPublicFunction('loops', 'confirmNewLoop', (entries) => {
-        if (!entries.some((i) => gs.getPath()[i].type === 'regionMove' && ls.actionQueueManager.isCompleted(i))) return true;
-        asked += 1;
-        return answer;
-    });
+    centralRegistry.registerPublicFunction('loops', 'confirmNewLoop', (entries, options) => ls.confirmNewLoop(entries, options));
+    vi.spyOn(dialogs, 'confirm').mockImplementation(() => { asked += 1; return answer; });
     gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd() });
     gs.setStartRegions(['Menu']);
     gs.setCurrentRegion('Menu');
@@ -211,8 +208,10 @@ describe('a location click, "Add the check to the path"', () => {
     it.each(['pathEnd', 'start'])('route %s, no way there: the check is not queued either', (from) => {
         STATES['running in A']();
         const before = facts();
-        expect(clickSpot(from, 'Nowhere').results[0].result).toMatchObject({ ok: false, reason: 'no-path' });
-        expect(facts()).toBe(before);
+        const run = clickSpot(from, 'Nowhere');
+        expect(run.results[0].result).toMatchObject({ ok: false, reason: 'no-path' });
+        expect(clickStatusOf(run, { regionName: 'Nowhere' }, settings(from))?.text).toMatch(/Nowhere/);
+        expect([facts(), asked]).toEqual([before, 0]);
     });
     it('"Check it now" asks nothing, whatever the route', () => {
         STATES['running in A']();

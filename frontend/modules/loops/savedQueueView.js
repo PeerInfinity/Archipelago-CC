@@ -213,7 +213,12 @@ export class SavedQueueView {
     row.append(h('div', 'saved-queue-row-buttons',
       plays ? null : button('Use', 'saved-queue-button',
         sameExit ? null : `Use this queue. The plan then leaves to ${this._room(queue.exit.to)}, and later entries that no longer fit turn grey.`,
-        () => { this.open = null; loopState.useSavedQueue(region, instance, id); this._redraw(); }),
+        () => {
+          if (queue.exit && !loopState.confirmNewLoop(loopState.movesChangedBy(region, instance, queue.exit.name), { changes: true })) return;
+          this.open = null;
+          loopState.useSavedQueue(region, instance, id);
+          this._redraw();
+        }),
       button(shown ? '▾' : '▸', 'saved-queue-button plain', shown ? 'Hide its actions' : 'Show its actions', () => {
         if (!flipped.delete(id)) flipped.add(id);
         this._redraw();

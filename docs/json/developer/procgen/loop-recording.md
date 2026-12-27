@@ -263,11 +263,12 @@ A loop-reset teleport is not a wrong exit and must never be treated as one (`fro
 
 `resetForNewRules()` is not a new loop: it publishes `loopState:loopReset` with `paused: true` and no `gameState:loopReset`. A listener that must start over in both cases takes `gameState:loopReset`, and `loopState:loopReset` only when `paused` is true.
 
-**The way here is removed** (⚖ the maintainer 2026-12-27, 78d66532). Any edit of the queue, from any panel, that takes out a move already made in this loop starts a new loop at once. `_followQueueEdit` hears every edit and asks `_wayHereRemoved`: ✕ on a done move, "Trim Path" at an earlier room, a map click whose way begins at the start.
+**The way here is removed** (⚖ the maintainer 2026-12-27, 78d66532). Any edit of the queue, from any panel, that takes out a move already made in this loop starts a new loop at once. `_followQueueEdit` hears every edit and asks `_wayHereRemoved`: ✕ on a done move, "Trim Path" at an earlier room, a map click whose way begins at the start, and "Use" of a saved queue that leaves a room already left by another exit (`setBlockExit`: the move is changed, not taken out).
 
 - The queue then does what it did: one that ran or waited for the player runs from its first entry; a paused one stays paused; an ended one waits at the start. A Step ends with it, and a recording under way is thrown away.
 - No new loop: a done check, a later entry, a move that isn't finished, a move marked done although the player left by another exit (`_movesNotTaken`), Loop mode off, another world (`gameState.reset()` publishes its `gameState:pathUpdated` with `newWorld: true`), Load Game, and the queue's own rebuild.
-- `gameState.trimPath` tells the path first in Loop mode and moves the player only when no new loop did.
+- In Loop mode `gameState.trimPath` cuts the queue and does not move the player. Cut at a room not reached yet, the player stays.
+- **The question first** (⚖ the maintainer 2026-12-27, fc4584eb). A click of the player that would start such a new loop asks before anything changes: ✕ and "Use" in the Loops panel, "Trim Path" in the Regions panel, "Clear" and a path in the calculator. `loopState.confirmNewLoop(indexes, {changes})`, also a public function of `loops`, asks (`loops/askNewLoop.js`; tests replace `dialogs.confirm`) only when `removesWayHere(indexes)` is true. `gameState.trimmedBy` and `loopState.movesChangedBy` name the entries. A program does not ask, and neither do Restart, Clear Queue and "Rebuild the Loops queue up to it".
 - The Playback Bot plans again, as after Restart.
 - A Step on a paused queue whose entry at the cursor was taken out goes on where Resume would (`_standsAtGoneEntry`).
 

@@ -124,6 +124,8 @@ export async function register(registrationApi) {
         return gameState.trimPath(regionName, instanceNumber);
     });
     
+    registrationApi.registerPublicFunction(moduleId, 'trimmedBy', (regionName, instanceNumber) => getGameStateSingleton().trimmedBy(regionName, instanceNumber));
+
     registrationApi.registerPublicFunction(moduleId, 'addLocationCheck', (locationName, regionName) => {
         const gameState = getGameStateSingleton();
         return gameState.addLocationCheck(locationName, regionName);

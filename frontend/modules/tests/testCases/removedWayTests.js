@@ -1,6 +1,7 @@
 /**
  * In-app: whatever removes the queue entries that brought the player here starts a new loop at once (⚖ the maintainer 2026-12-27,
- * 78d66532). Real clicks; each row counts the new loops and reads the mana.
+ * 78d66532). Real clicks; each row counts the new loops and reads the mana. The question before it is answered by the row: once
+ * No, and nothing has changed; then Yes.
  *
  *   removed-way-cross — ✕ on a done check: no new loop. ✕ on a done move: one, and the queue runs from its first entry.
  *   removed-way-trim — "Trim Path" at an earlier room, in the Regions panel.
@@ -12,12 +13,34 @@
 import { registerTest } from '../testRegistry.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
+import { dialogs } from '../../loops/askNewLoop.js';
 import * as jta from '../../jtaSubstrateWrapper/test-helpers.js';
 import { ROOM } from './mazeLeaveEndsWalkTests.js';
 import { EAST, FAR, WAY, rowsOf } from './mazeQueueSkipTests.js';
 
 const CATEGORY = 'Way here removed';
 const row = rowsOf(CATEGORY);
+
+/** A click that would start a new loop: answered No, which changes nothing, then Yes. */
+async function asked(tc, gs, L, what, click) {
+    const own = dialogs.confirm;
+    const texts = [];
+    const now = () => JSON.stringify([gs.getPath(), gs.getCurrentRegion(), gs.loopResetCount, L.currentActionIndex, L.livePlayRegion(), L.isPaused]);
+    try {
+        const was = now();
+        for (const yes of [false, true]) {
+            dialogs.confirm = (text) => { texts.push(text); return yes; };
+            await click();
+            await tc.pollForCondition(() => texts.length > (yes ? 1 : 0), `${what}: the question`, 4000, 10);
+            if (!yes) {
+                await new Promise((r) => { setTimeout(r, 150); });
+                tc.assertEqual(`${what}, answered No: nothing has changed`, was, now());
+            }
+        }
+        tc.assertEqual(`${what}: asked once each time`, 2, texts.length);
+        tc.reportCondition(`${what}: the question says that a new loop starts`, texts.every((t) => t.includes('a new loop starts now')));
+    } finally { dialogs.confirm = own; }
+}
 
 /** What is told of new loops, and the mana paid between now and the first of them. */
 function watch(tc, gs) {
@@ -69,7 +92,7 @@ row('removed-way-cross', 'Loops: ✕ on a move already made starts a new loop',
         await waits(FAR);
         seen = watch(tc, gs);
         try {
-            await remove(2);
+            await asked(tc, gs, L, '✕ on a done move', () => remove(2));
             await waits(ROOM);
             seen.isOne('✕ on a done move');
             tc.assertEqual('the rest of the queue stays', `${EAST} ${EAST}`, entries(gs));
@@ -89,7 +112,7 @@ row('removed-way-trim', 'Loops: Trim Path at an earlier room starts a new loop',
         await waits(FAR);
         const seen = watch(tc, gs);
         try {
-            if (!await trimAt(tc, EAST)) return;
+            await asked(tc, gs, L, 'Trim Path', () => trimAt(tc, EAST));
             await waits(ROOM);
             seen.isOne('Trim Path');
             tc.assertEqual('the queue ends at the room', EAST, entries(gs));
@@ -109,7 +132,7 @@ row('removed-way-paused-step', 'Loops: paused, the first move taken out, then St
         tc.reportCondition('paused', !!await tc.pollForCondition(() => L.isPaused, 'paused', 4000, 25));
         const seen = watch(tc, gs);
         try {
-            await remove(1);
+            await asked(tc, gs, L, '✕ while paused', () => remove(1));
             await tc.pollForCondition(() => gs.getCurrentRegion() === ROOM, 'the player is back at the start', 5000, 25);
             seen.isOne('✕ while paused');
             tc.assertEqual('back at the start, still paused', `${ROOM} paused`, `${gs.getCurrentRegion()} ${L.getProcessingState()}`);
@@ -151,7 +174,7 @@ async function ascension(tc) {
         window.eventDispatcher?.publish('test', 'user:regionMove', { sourceRegion: ZONE, targetRegion: out.targetRegion, exitName: door }, { initialTarget: 'bottom' });
         if (!said('the player is in the next zone', await jta.eventually(tc, () => gs.getCurrentRegion() === out.targetRegion, 'the next zone', 8000, 50))) return tc.getOverallResult();
         seen = watch(tc, gs);
-        if (!await trimAt(tc, ZONE)) return tc.getOverallResult();
+        await asked(tc, gs, L, 'Trim Path', () => trimAt(tc, ZONE));
         said('the queue brings the player to the first zone again', await jta.eventually(tc, () => gs.loopResetCount > seen.loops && L.livePlayRegion() === ZONE || gs.getCurrentRegion() === ZONE, 'the first zone', 8000, 50));
         seen.isOne('Trim Path out of a zone');
         tc.assertEqual('the queue ends at the zone', ZONE, entries(gs));

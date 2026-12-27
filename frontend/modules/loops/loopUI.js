@@ -2228,6 +2228,7 @@ export class LoopUI {
 
     if (entry.type === 'regionMove') {
       // This move alone; what comes after it stays (⚖ the maintainer 2026-12-25, 4773b4b5).
+      if (!loopState.confirmNewLoop([entry.pathIndex])) return;
       this.gameStateAPI?.removeMoveAt?.(entry.pathIndex);
       this.renderLoopPanel();
     } else if ((entry.type === 'locationCheck' || entry.type === 'customAction')

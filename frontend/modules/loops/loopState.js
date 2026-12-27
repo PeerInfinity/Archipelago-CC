@@ -15,6 +15,7 @@ import {
   proposedLinearReduction,
   applyRegionXpCostEffect,
 } from './xpFormulas.js';
+import { dialogs, newLoopQuestion } from './askNewLoop.js';
 import { ActionQueueManager } from './actionQueueManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { toldQueueEntry } from '../discovery/nameGate.js';
@@ -2305,24 +2306,38 @@ export class LoopState {
    * @returns {boolean} whether the plan leaves the block by that exit now
    */
   setBlockExit(region, instance, exitName) {
+    const change = this._exitChange(region, instance, exitName);
+    if (!change?.to) return change !== null;
+    const { old, to, after, from } = change;
+    if (old) return this.gameState.changeMoveAt(old.pathIndex, to);
+    this.gameState.insertMoveAt((this.getActionQueue()[after]?.pathIndex ?? -1) + 1, from, to);
+    return true;
+  }
+
+  /** The moves `setBlockExit` with the same arguments would change, as indexes of the path: one or none. */
+  movesChangedBy(region, instance, exitName) {
+    const change = this._exitChange(region, instance, exitName);
+    return change?.to && change.old ? [change.old.pathIndex] : [];
+  }
+
+  /** What `setBlockExit` has to do: null when it cannot, no `to` when the plan leaves by that exit already. */
+  _exitChange(region, instance, exitName) {
     const blocks = this._queueBlocks();
     const visit = blocks.visits.find((v) => v.name === region && v.instance === instance);
-    if (!visit) return false;
+    if (!visit) return null;
     const move = leavingMoveOf(visit, (e) => this.isInnerMove(e));
     const stands = visit.anchors?.at(-1) ?? { region, instance }; // where in the level the visit ends
     const exit = this._exitOfBlock(region, exitName, move?.pathEntry.sourceRegion ?? stands.region);
-    if (!exit) return false;
+    if (!exit) return null;
     const old = move?.pathEntry;
     if (old && old.sourceRegion === exit.sourceRegion && old.destinationRegion === exit.to
-      && exitKeyOf(old.sourceRegion, old.exitUsed) === exitKeyOf(old.sourceRegion, exit.name)) return true;
+      && exitKeyOf(old.sourceRegion, old.exitUsed) === exitKeyOf(old.sourceRegion, exit.name)) return {};
     const warehouse = this._getWarehouse();
     const after = move?.index ?? visit.actions.at(-1)?.index ?? visit.entrances.at(-1)?.index ?? -1;
     const later = nextMatchingVisit(blocks, { after, region: exit.to, warehouse,
       arrivalKey: arrivalKeyOf({ sourceRegion: exit.sourceRegion, exitUsed: exit.name }, warehouse) });
     const to = { sourceRegion: exit.sourceRegion, destinationRegion: exit.to, exitUsed: exit.name, into: later?.instance ?? null };
-    if (old) return this.gameState.changeMoveAt(old.pathIndex, to);
-    this.gameState.insertMoveAt((this.getActionQueue()[after]?.pathIndex ?? -1) + 1, { sourceRegion: exit.sourceRegion, sourceInstance: stands.instance }, to);
-    return true;
+    return { old, to, after, from: { sourceRegion: exit.sourceRegion, sourceInstance: stands.instance } };
   }
 
   /** Where `queueRoute` ends, `{region, instance}`, for what is added next; null when every entry is on it. */
@@ -2345,7 +2360,7 @@ export class LoopState {
     this._entriesSeen = now;
     if (this._ownQueueEdit) return;
     const at = new Map(now.map(({ entry }, i) => [originalOf(entry), i]));
-    if (!newWorld && this._wayHereRemoved(before, at)) {
+    if (!newWorld && this._wayHereRemoved(before, at, now)) {
       this._newLoopAfterRemoval();
       return;
     }
@@ -2397,12 +2412,40 @@ export class LoopState {
   }
 
   /**
-   * Is a move gone that brought the player where they are: one the queue made in this loop? `at`: the entries left. Outside
-   * Loop mode there is no loop to lose.
+   * Is a move gone, or does one lead elsewhere now, that brought the player where they are? `at`: the entries left, and where
+   * they are in `now`.
    */
-  _wayHereRemoved(before, at) {
-    return this._gs()?.isLoopModeActive === true && before.some(({ entry, pathIndex }) => entry.type === 'regionMove'
-      && this.actionQueueManager.isCompleted(pathIndex) && !this._movesNotTaken.has(originalOf(entry)) && !at.has(originalOf(entry)));
+  _wayHereRemoved(before, at, now) {
+    return before.some(({ entry, pathIndex }) => {
+      if (!this._broughtThePlayer(entry, pathIndex)) return false;
+      const left = now[at.get(originalOf(entry))]?.entry;
+      return !left || ['sourceRegion', 'destinationRegion', 'exitUsed'].some((k) => left[k] !== entry[k]);
+    });
+  }
+
+  /** A move the queue made in this loop. Outside Loop mode there is no loop to lose. */
+  _broughtThePlayer(entry, pathIndex) {
+    return this._gs()?.isLoopModeActive === true && entry?.type === 'regionMove'
+      && this.actionQueueManager.isCompleted(pathIndex) && !this._movesNotTaken.has(originalOf(entry));
+  }
+
+  /** Would taking out, or leading elsewhere, these entries of the path start a new loop? */
+  removesWayHere(pathIndexes) {
+    const path = this.gameState?.getPath?.() ?? [];
+    return pathIndexes.some((i) => this._broughtThePlayer(path[i], i));
+  }
+
+  /**
+   * For a click of the player that is about to take out these entries, or to change them (`changes`): true when it may go on.
+   * Asks only when a new loop would start (⚖ the maintainer 2026-12-27, fc4584eb). A program does not ask.
+   */
+  confirmNewLoop(pathIndexes, { changes = false } = {}) {
+    if (!this.removesWayHere(pathIndexes)) return true;
+    try {
+      return dialogs.confirm(newLoopQuestion({ changes }));
+    } finally {
+      this._lastFrameTime = null; // the time the question was open is not played
+    }
   }
 
   /**
@@ -2411,7 +2454,7 @@ export class LoopState {
    * waits at the start. A Step ends with it, as with every new loop.
    */
   _newLoopAfterRemoval() {
-    const goesOn = !this.isPaused && (this.isProcessing || this._manualActionEntered);
+    const goesOn = this.isProcessing || this._manualActionEntered; // a paused one does not start
     this.stopProcessing();
     this._resetLoop();
     this._standsAtGoneEntry = true; // the first entry left may not be one that a loop begins with
