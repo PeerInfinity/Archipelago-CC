@@ -24,10 +24,14 @@ import { describe, expect, it } from 'vitest';
 import { atlasLevelSource, loadAtlas } from './levelSource.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
+import { freezeKeys } from './fidelityFreezeGroup.js';
 import { createLevelRun } from './levelRun.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 
 const KEY = 'dialogueFrameFreeze';
+/** The freeze group ships ON (⚖ the maintainer 2026-12-27). These rows measure this key's own two arms, so its six
+ * siblings are pinned OFF unless a row names one. */
+const GROUP_OFF = freezeKeys(false);
 const ROLES = ['blocking', 'trigger', 'pickup', 'proximity-hazard', 'combat'];
 const TOWER = (x, y) => ({ type: 'beamtower', x, y, attrs: { direction: '0', rate: '1', speed: '1' } });
 
@@ -42,7 +46,7 @@ function stagedSource(level, inject, remove) {
 /** Boot, release X on the schedule `press(k)`, `ticks` ticks; the whole observable result per tick (or the throw). */
 function stage({ level = 88, x = 56, y = 112, inject = [], remove = ['drill'], ticks = 70,
     press = (k) => k >= 1 && k < 40 && (k - 1) % 8 === 0 }, over = {}) {
-    return withContactFidelity(over, () => {
+    return withContactFidelity({ ...GROUP_OFF, ...over }, () => {
         const run = createLevelRun({
             levelSource: stagedSource(level, inject, level === 88 ? remove : []), boot: { level, x, y },
             pins: ['sound', 'dead_frames'], roles: ROLES,
@@ -78,11 +82,11 @@ const frozenAt = (r) => r.frames.map((f) => f.frozen);
 describe('DIALOGUEFREEZE — the key', () => {
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_DIALOGUE_FRAME_FREEZE)(
         'ships OFF, followed only by wave 53\'s key, with a worker env name', () => {
-            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
-            expect(CONTACT_FIDELITY[KEY]).toBe(false);
+            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
+            expect(CONTACT_FIDELITY[KEY]).toBe(true);
             // ⛓ fidelity FROZENTICK D2 (wave 53): its key is appended after this one.
             const keys = Object.keys(CONTACT_FIDELITY_DEFAULTS);
-            expect(keys.slice(keys.indexOf(KEY) + 1)).toEqual(['frozenTickUngated', 'freezeEdgeFrames', 'freezeReleaseTick', 'freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned']);
+            expect(keys.slice(keys.indexOf(KEY) + 1)).toEqual(['frozenTickUngated', 'freezeEdgeFrames', 'freezeReleaseTick', 'freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned', 'rockFallPlayerHitTimer', 'pickupSpanDrillIceTurret', 'pickupTextClock']);
             expect(SOLVER_ENV_NAMES).toContain('SEEDLING_DIALOGUE_FRAME_FREEZE');
         });
 });

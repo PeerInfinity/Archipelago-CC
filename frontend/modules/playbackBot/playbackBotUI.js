@@ -1169,6 +1169,11 @@ export class PlaybackBotUI {
         this._render();
     }
 
+    /** The player was put into `region` without a move (Trim Path, the calculator's Clear): as after a move, on from there. */
+    onRegionSet(region) {
+        if (region && this._currentRegion && region !== this._currentRegion) this.onRegionMove({ targetRegion: region });
+    }
+
     // --- play loop ---
 
     _ensureQueueBuilt() {
@@ -2791,11 +2796,13 @@ export class PlaybackBotUI {
      * loaded rules.json's preset_sidecars and asking
      * substrateRegistry. Non-procgen presets (no preset_sidecars)
      * fall back to the maze substrate, preserving the bot's
-     * pre-mixed-substrate behaviour.
+     * pre-mixed-substrate behaviour. No order goes to a game that hasn't the
+     * player: outside the games' regions there is none, and the bot acts itself.
      */
     _resolveController() {
-        if (this._getActiveController) return this._getActiveController() ?? null;
         const substrateId = this._resolveSubstrateId(this._currentRegion);
+        if (substrateId === null) return null;
+        if (this._getActiveController) return this._getActiveController() ?? null;
         return substrateRegistry.get(substrateId)?.getPlaybackController?.() ?? null;
     }
 
@@ -2817,15 +2824,16 @@ export class PlaybackBotUI {
      * Map a region name to its substrate id via the loaded rules.json's
      * preset_sidecars, under the LOADED player (a room's server-built rules
      * key them under the room slot, not '1'). Falls back to 'maze' for
-     * non-procgen presets and for unknown region names — preserves the bot's
-     * pre-mixed-substrate default.
+     * non-procgen presets — preserves the bot's pre-mixed-substrate default.
+     * null: in a world made of games' regions, a region outside them (the menu) is no game's.
      */
     _resolveSubstrateId(regionName) {
         const rulesJson = this._getRulesJson?.() ?? null;
         if (!rulesJson || !regionName) return 'maze';
         const playerId = String(this._getPlayerId?.() ?? '1');
-        const sidecar = rulesJson.preset_sidecars?.[playerId]?.[regionName];
-        return sidecar?.substrate ?? 'maze';
+        const rooms = rulesJson.preset_sidecars?.[playerId] ?? {};
+        if (!rooms[regionName] && Object.keys(rooms).length > 0) return null;
+        return rooms[regionName]?.substrate ?? 'maze';
     }
 
     _mount() {

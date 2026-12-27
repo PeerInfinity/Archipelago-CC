@@ -26,6 +26,7 @@ import { describe, expect, it } from 'vitest';
 import { atlasLevelSource, loadAtlas } from './levelSource.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
+import { freezeKeys } from './fidelityFreezeGroup.js';
 import { createLevelRun } from './levelRun.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { parseTape } from './tapeFormat.js';
@@ -33,6 +34,9 @@ import { createTapeStepper } from './tapeRunner.js';
 import { ROCKBUTTON_WITNESS_DIR } from './fidelityRockButton.js';
 
 const KEY = 'freezeReleaseTick';
+/** The freeze group ships ON (⚖ the maintainer 2026-12-27). These rows measure this key's own two arms, so its six
+ * siblings are pinned OFF unless a row names one. */
+const GROUP_OFF = freezeKeys(false);
 const ALL = { freezeEdgeFrames: true, frozenTickUngated: true, pickupTickFreeze: true, dialogueFrameFreeze: true,
     turretSuitRetaliation: true };
 /** The dark-suit keys, pinned OFF unless a row names one (all four are ON by default): the scan arms need the turret's OFF. */
@@ -56,7 +60,7 @@ function stagedSource(level, inject, remove) {
  * ticks. Per tick from the close: the tower's trace rows, the turrets, the drills. Plus the ledgers, or the throw.
  */
 function stage({ level, x, y, inject = [], remove = [], after = 40 }, over = {}) {
-    return withContactFidelity({ ...SUIT_OFF, ...over }, () => {
+    return withContactFidelity({ ...SUIT_OFF, ...GROUP_OFF, ...over }, () => {
         const run = createLevelRun({ levelSource: stagedSource(level, inject, remove), boot: { level, x, y },
             roles: ROLES, pins: ['sound', 'dead_frames'] });
         const rows = [];
@@ -96,10 +100,10 @@ const atClose = (r) => r.rows[0];
 describe('RELEASETICK — the key', () => {
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_FREEZE_RELEASE_TICK)(
         'ships OFF, appended last, with a worker env name', () => {
-            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
-            expect(CONTACT_FIDELITY[KEY]).toBe(false);
+            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
+            expect(CONTACT_FIDELITY[KEY]).toBe(true);
             const keys = Object.keys(CONTACT_FIDELITY_DEFAULTS);
-            expect(keys.slice(keys.indexOf(KEY) + 1)).toEqual(['freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned']);
+            expect(keys.slice(keys.indexOf(KEY) + 1)).toEqual(['freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned', 'rockFallPlayerHitTimer', 'pickupSpanDrillIceTurret', 'pickupTextClock']);
             expect(SOLVER_ENV_NAMES).toContain('SEEDLING_FREEZE_RELEASE_TICK');
         });
 });
@@ -210,7 +214,7 @@ describe('RELEASETICK — where it changes nothing', () => {
         }
     });
     it('no freeze (L29 as shipped, idle): ON = OFF, the whole result', () => {
-        const run = (over) => withContactFidelity({ ...SUIT_OFF, ...over }, () => {
+        const run = (over) => withContactFidelity({ ...SUIT_OFF, ...GROUP_OFF, ...over }, () => {
             const r = createLevelRun({ levelSource: atlasLevelSource(), boot: { level: 29, x: 128, y: 168 },
                 roles: ROLES, pins: ['sound', 'dead_frames'] });
             const out = [];
@@ -230,7 +234,7 @@ describe('RELEASETICK — the rope rock\'s release frame (game-witnessed: no key
     // release frame: the model's pull-tick step. A banked `pendingFreeSteps` there would be a second step.
     const fixture = JSON.parse(readFileSync(join(ROCKBUTTON_WITNESS_DIR, 'rockbutton-l28-livefall.json'), 'utf8'));
     const game = new Map(fixture.samples.map((s) => [s.t, s]));
-    const replay = (over) => withContactFidelity({ ...SUIT_OFF, ...over }, () => {
+    const replay = (over) => withContactFidelity({ ...SUIT_OFF, ...GROUP_OFF, ...over }, () => {
         let run = null;
         const st = createTapeStepper(parseTape(JSON.stringify(fixture.tape)), {
             levelSource: atlasLevelSource(), onTick: (t, s, h, rn) => { run = rn; },

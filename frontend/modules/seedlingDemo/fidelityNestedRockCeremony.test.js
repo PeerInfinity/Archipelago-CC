@@ -27,6 +27,7 @@ import { describe, expect, it } from 'vitest';
 import { atlasLevelSource, loadAtlas } from './levelSource.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
+import { freezeKeys } from './fidelityFreezeGroup.js';
 import { createLevelRun } from './levelRun.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { parseTape } from './tapeFormat.js';
@@ -34,6 +35,9 @@ import { createTapeStepper } from './tapeRunner.js';
 import { ROCKBUTTON_WITNESS_DIR } from './fidelityRockButton.js';
 
 const KEY = 'nestedRockCeremony';
+/** The freeze group ships ON (⚖ the maintainer 2026-12-27). These rows measure this key's own two arms, so its six
+ * siblings are pinned OFF unless a row names one. */
+const GROUP_OFF = freezeKeys(false);
 /** The neighbouring keys of waves 50 to 56 (and the Owl's), for the composition rows. */
 const ALL = { freezeSpanUpdates: true, freezeReleaseTick: true, freezeEdgeFrames: true, frozenTickUngated: true,
     pickupTickFreeze: true, dialogueFrameFreeze: true, turretSuitRetaliation: true, owlContactInStep: true };
@@ -57,7 +61,7 @@ function stagedSource(inject, remove) {
  * talk key is tapped. Per tick: the clock, the player, the turrets and the bombs; plus the ledgers, or the throw.
  */
 function run({ inject = [], remove = [], ticks = 50, talkFrom = 26 }, over = {}) {
-    return withContactFidelity(over, () => {
+    return withContactFidelity({ ...GROUP_OFF, ...over }, () => {
         const r = createLevelRun({ levelSource: stagedSource(inject, remove), boot: { level: 29, x: 112, y: 160 },
             seam: { time: 900 }, roles: ROLES, pins: ['sound', 'dead_frames'] });
         const rows = [];
@@ -93,10 +97,10 @@ const picture = (r) => r.rows.map((row) => JSON.stringify(row));
 describe('NESTEDFREEZE — the key', () => {
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_NESTED_ROCK_CEREMONY)(
         'ships OFF, appended last, with a worker env name', () => {
-            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
-            expect(CONTACT_FIDELITY[KEY]).toBe(false);
+            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
+            expect(CONTACT_FIDELITY[KEY]).toBe(true);
             // ⛓ wave 59 (PLAINSPAN) appended `plainPickupInFreeze` after it; wave 61 (CHESTCOVER) `chestCoverFencepost`.
-            expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(-29)).toEqual([KEY, 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned']);
+            expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(-32)).toEqual([KEY, 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned', 'rockFallPlayerHitTimer', 'pickupSpanDrillIceTurret', 'pickupTextClock']);
             expect(SOLVER_ENV_NAMES).toContain('SEEDLING_NESTED_ROCK_CEREMONY');
         });
 });
@@ -191,7 +195,7 @@ describe('NESTEDFREEZE — where nothing nests', () => {
     });
     it('the rope rock (`rockbutton-l28-livefall`): a pull is `genericHit`, so no pickup nests in it — ON = OFF', () => {
         const fixture = JSON.parse(readFileSync(join(ROCKBUTTON_WITNESS_DIR, 'rockbutton-l28-livefall.json'), 'utf8'));
-        const replay = (over) => withContactFidelity(over, () => {
+        const replay = (over) => withContactFidelity({ ...GROUP_OFF, ...over }, () => {
             let rn = null;
             const st = createTapeStepper(parseTape(JSON.stringify(fixture.tape)), {
                 levelSource: atlasLevelSource(), onTick: (t, s, h, r) => { rn = r; },

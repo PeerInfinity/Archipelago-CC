@@ -39,9 +39,10 @@ const VANILLA = atlasLevelSource();
 /** The base's last eight OFF keys (waves 61 to 68), and the brief's `plainPickupInFreeze`, for the composition rows. */
 const LAST_OFF = { chestCoverFencepost: true, presserRecursionHang: true, publishedButtonRoomSetter: true, [RSAR]: true,
     [DEAD]: true, enemyPressesFallRockButton: true, wandShotTrapBodies: true, wandShotEnemyBodies: true, plainPickupInFreeze: true };
-/** ⛓ the button-and-door-timing flip (⚖ the maintainer 2026-12-19): the flip's other keys are pinned OFF too, so "its key alone" stays alone. */
+/** ⛓ the button-and-door-timing flip (⚖ the maintainer 2026-12-19): the flip's other keys are pinned OFF too, so "its key alone" stays alone.
+ * `frozenTickUngated` (ON since 2026-12-27) likewise: it moves `b-rock`'s block alone, and the glide row below names it. */
 const ALL_OFF = { [SEAL]: false, [PULSE]: false, [BLOCK]: false, [DEAD]: false, [RSAR]: false, enemyPressesFallRockButton: false,
-    publishedButtonRoomSetter: false };
+    publishedButtonRoomSetter: false, frozenTickUngated: false };
 /** What each key ships as. */
 const SHIPS = { [SEAL]: true, [PULSE]: true, [BLOCK]: true };
 const ALL_ON = { [SEAL]: true, [PULSE]: true, [BLOCK]: true };
@@ -70,7 +71,7 @@ describe('DEADFRAME2 — the keys', () => {
     it('the keys ship as flipped, appended last in this order, each with a worker env name', () => {
         for (const k of KEYS) expect([k, CONTACT_FIDELITY_DEFAULTS[k]]).toEqual([k, SHIPS[k]]);
         // WANDCHASERHIT (wave 74) appends `wandShotChaserHit` after these three.
-        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('wandShotEnemyBodies') + 1)).toEqual([...KEYS, 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned']);
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('wandShotEnemyBodies') + 1)).toEqual([...KEYS, 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned', 'rockFallPlayerHitTimer', 'pickupSpanDrillIceTurret', 'pickupTextClock']);
         for (const n of ['SEEDLING_FREEZE_FRAMES_STEP_RESPONDERS', 'SEEDLING_PULSER_DEAD_FRAME_UPDATE',
             'SEEDLING_BLOCK_PRESSES_FALL_ROCK_BUTTON_SAME_FRAME']) expect(SOLVER_ENV_NAMES).toContain(n);
         expect([...SOLVER_ENV_NAMES].sort()).toEqual([...SOLVER_ENV_NAMES]);
