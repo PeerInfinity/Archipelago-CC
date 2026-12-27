@@ -98,6 +98,7 @@ A Playback block that has a queue to play shows that queue in place of its rows 
 - **Items:** what each game's bag holds when a loop begins, plus the changes of the recordings before the block, gifts included. After any game room without measured numbers (by hand, by the bot, an older recording, a game that Loops can't count) no item is known, since every game can give items to another. Items counted without their order (no `annotations.mana`) give no reason.
 - **A bag when a loop begins** is told by its game: `kept` in `substrate:itemsChanged`. A game whose playback begins with an empty bag says so in its registry entry (`savedQueue.startsEmpty`, omsi): 0 there, whatever was brought.
 - **Limit:** the amounts are those of a new loop, the mana a full pool. If a plan is started without one while a game still holds items from before, a queue can stand below although this one run would finish.
+- **Limit:** the same Ascension room twice in one plan counts its full price twice. A second playback in the same loop pays nothing, but its numbers stay those of the first (its steps count as missed). So the rows after it can show too little mana, and queues that would finish can stand below; **Use** works.
 
 ## The capture contract: coarse-only vs. fine-grained vs. summary substrates
 
