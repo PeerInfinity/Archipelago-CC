@@ -824,6 +824,12 @@
             "_comment": "pause-stops1: one Step plays one recording, then the queue is paused. Rides `mystery`."
         },
         {
+            "id": "maze-doorway-row",
+            "enabled": true,
+            "category": "Maze doorway",
+            "_comment": "maze-doorway-row: one step enters a part of a level and takes its exit, and the queue on Bot goes on, in both views for the same mana; and in the NES view a key moves the player after a queue that ended in another part of the level. Rides `mystery`."
+        },
+        {
             "id": "bounce-play-clock",
             "enabled": true,
             "category": "Bounce play clock",
