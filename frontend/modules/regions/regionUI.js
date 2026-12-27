@@ -1067,6 +1067,7 @@ export class RegionUI {
         );
         showAllCheckbox.checked = true;
         this.showAll = true;
+        this.displaySettings.setSetting('showAll', true, true); // as a tick by hand: the next setting changed here keeps it
         forceRender = true; // Indicate that showAll state changed
       }
     }

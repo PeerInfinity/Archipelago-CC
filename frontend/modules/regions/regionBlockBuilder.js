@@ -1270,7 +1270,7 @@ export class RegionBlockBuilder {
     pathsControlDiv.innerHTML = `
       <div class="paths-buttons">
         <button class="analyze-paths-btn">Analyze Paths</button>
-        <button class="trim-path-btn">Trim Path</button>
+        ${this.regionUI.showAll ? '' : '<button class="trim-path-btn">Trim Path</button>'}
         <span class="paths-count" style="display: none;"></span>
       </div>
     `;
@@ -1299,7 +1299,7 @@ export class RegionBlockBuilder {
       );
     }
 
-    // Setup the trim path button
+    // The trim path button: none with "Show All", whose blocks stand for no visit (⚖ the maintainer 2026-12-27, 66f8cdf6)
     const trimPathBtn = pathsControlDiv.querySelector('.trim-path-btn');
     if (trimPathBtn) {
       this.setupTrimPathButton(trimPathBtn, partNames, uid);

@@ -29,6 +29,7 @@ import { describe, expect, it } from 'vitest';
 import { atlasLevelSource, loadAtlas } from './levelSource.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
+import { freezeKeys } from './fidelityFreezeGroup.js';
 import { createLevelRun } from './levelRun.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { parseTape } from './tapeFormat.js';
@@ -36,6 +37,9 @@ import { createTapeStepper } from './tapeRunner.js';
 import { ROCKBUTTON_WITNESS_DIR } from './fidelityRockButton.js';
 
 const KEY = 'freezeSpanUpdates';
+/** The freeze group ships ON (⚖ the maintainer 2026-12-27). These rows measure this key's own two arms, so its six
+ * siblings are pinned OFF unless a row names one. */
+const GROUP_OFF = freezeKeys(false);
 /** The three keys that step every other frame of a texted ceremony exactly once for the tower. */
 const EXACT = { pickupTickFreeze: true, freezeEdgeFrames: true, freezeReleaseTick: true };
 const ALL = { ...EXACT, frozenTickUngated: true, dialogueFrameFreeze: true, turretSuitRetaliation: true,
@@ -58,7 +62,7 @@ function stagedSource(level, inject, remove = []) {
  * towers' stepped state (`machinesNow`); plus the ledgers, or the throw.
  */
 function run({ level, x, y, inject = [], remove = [], ticks = 60, keys = () => [], clock = true }, over = {}) {
-    return withContactFidelity(over, () => {
+    return withContactFidelity({ ...GROUP_OFF, ...over }, () => {
         const r = createLevelRun({ levelSource: stagedSource(level, inject, remove), boot: { level, x, y },
             seam: clock ? { time: 900 } : null, roles: ROLES, pins: ['sound', 'dead_frames'] });
         const rows = [];
@@ -101,10 +105,10 @@ const JUMPED = /beam can reach at tick (\d+) in level 29, .*\(a `Game.time` that
 describe('RELEASEPICKUP — the key', () => {
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_FREEZE_SPAN_UPDATES)(
         'ships OFF, appended last, with a worker env name', () => {
-            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
-            expect(CONTACT_FIDELITY[KEY]).toBe(false);
+            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
+            expect(CONTACT_FIDELITY[KEY]).toBe(true);
             // ⛓ wave 57 (NESTEDFREEZE) appended `nestedRockCeremony` after it, wave 59 (PLAINSPAN) `plainPickupInFreeze`. Wave 61 (CHESTCOVER) `chestCoverFencepost`.
-            expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(-30)).toEqual([KEY, 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned']);
+            expect(Object.keys(CONTACT_FIDELITY_DEFAULTS).slice(-33)).toEqual([KEY, 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned', 'rockFallPlayerHitTimer', 'pickupSpanDrillIceTurret', 'pickupTextClock']);
             expect(SOLVER_ENV_NAMES).toContain('SEEDLING_FREEZE_SPAN_UPDATES');
         });
 });
@@ -197,7 +201,7 @@ describe('RELEASEPICKUP — a pickup inside a rock\'s span (staged on L29\'s but
 describe('RELEASEPICKUP — where it changes nothing', () => {
     it('the rope rock (`rockbutton-l28-livefall`): the span holds the pull tick\'s own position — ON = OFF', () => {
         const fixture = JSON.parse(readFileSync(join(ROCKBUTTON_WITNESS_DIR, 'rockbutton-l28-livefall.json'), 'utf8'));
-        const replay = (over) => withContactFidelity(over, () => {
+        const replay = (over) => withContactFidelity({ ...GROUP_OFF, ...over }, () => {
             let rn = null;
             const st = createTapeStepper(parseTape(JSON.stringify(fixture.tape)), {
                 levelSource: atlasLevelSource(), onTick: (t, s, h, r) => { rn = r; },

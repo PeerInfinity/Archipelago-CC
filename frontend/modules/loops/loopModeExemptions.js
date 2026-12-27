@@ -31,12 +31,11 @@
  *     in Loop mode they QUEUE the free hops to the node, then its acts.
  *   - 'procgenPlayer-*'      — procgenPlayer's synthesized transitions
  *     (the initial Menu → first-region placement).
- *   - 'menuPanel-*'          — the menu panel's exit buttons, its
- *     skip-the-menu hop and its Restart teleport. Pressing an exit out
- *     of the start region is AUTHORING the path, exactly like a
- *     region-graph click: without this the strict gate would swallow
- *     the press whenever loop mode is on, and the path append would be
- *     dropped, so the queue would have nothing to run.
+ *   - 'menuPanel-*'          — the menu panel's skip-the-menu hop and its
+ *     Restart teleport. Without this the strict gate would swallow the hop
+ *     whenever loop mode is on, and its path append would be dropped. (Its
+ *     exit buttons send a move with Loop mode off only: in Loop mode they
+ *     write the queue, as a map's click does.)
  */
 export function isLoopModePlanningSource(source) {
     if (typeof source !== 'string') return false;

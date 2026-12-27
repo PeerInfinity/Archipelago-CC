@@ -1,6 +1,7 @@
 // frontend/modules/tests/testCases/coreTests.js
 
 import { registerTest } from '../testRegistry.js';
+import { showAllOff } from '../showAllBox.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -267,6 +268,7 @@ export async function rulesReloadTest(testController) {
       50
     );
     testController.reportCondition('Regions panel activated', regionsReady);
+    const showAllBack = showAllOff(); // ticked, a click on an exit shows the region behind it, and every region has a block
 
     // Step 8: Click on the exit block for "Links House S&Q → Links House"
     testController.log('Step 8: Looking for Links House S&Q exit...');
@@ -328,6 +330,7 @@ export async function rulesReloadTest(testController) {
       50
     );
     testController.reportCondition('Links House region block confirmed added', linksHouseAdded);
+    showAllBack();
 
     // Step 10: Run loadALTTPRules
     testController.log('Step 10: Calling loadALTTPRules()...');

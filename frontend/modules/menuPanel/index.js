@@ -33,6 +33,9 @@ import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import eventBus from '../../app/core/eventBus.js';
 import { DEFAULT_PLAYER_ID } from '../procgenCore/rulesGraph.js';
+import { BUILT_IN_IDS, clickStatusOf, runClickActions } from '../regionView/clickActions.js';
+import { PathFinder } from '../shared/pathfinder.js';
+import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import {
     MENU_PANEL_MODULE_ID,
     MENU_PANEL_COMPONENT_TYPE,
@@ -128,7 +131,7 @@ function resolvedStartRegion() {
     }
 }
 
-function loopModeActive() {
+export function loopModeActive() {
     try {
         return centralRegistry?.getPublicFunction?.('loops', 'isLoopModeActive')?.() === true;
     } catch {
@@ -176,15 +179,39 @@ function publishMove(payload) {
     return true;
 }
 
+/** What a press does in Loop mode: a map's click with "Extend the path from its end" chosen. */
+const INTO_THE_QUEUE = Object.freeze({ enabled: true, region: Object.freeze({ [BUILT_IN_IDS.route]: Object.freeze({ from: 'pathEnd' }) }) });
+
+/** The press as a map click on the exit's region: the way there goes into the Loops queue, and nobody moves. */
+function queueExit({ targetRegion }, tell) {
+    const ctx = { regionName: targetRegion };
+    const told = (run) => {
+        const status = clickStatusOf(run, ctx, INTO_THE_QUEUE);
+        if (status) tell(status.text);
+    };
+    const run = runClickActions(MENU_PANEL_MODULE_ID, 'region', ctx, INTO_THE_QUEUE, {
+        dispatcher: moduleDispatcher,
+        eventBus: moduleEventBus,
+        gameState: gs('getState')?.(),
+        stateManager,
+        pathFinder: new PathFinder(stateManager),
+        onAnswered: told, // a question came first
+    });
+    told(run);
+    return run.ran;
+}
+
 /**
  * Take one exit of the start region the player is standing in. This is the
- * button press: a REAL `user:regionMove` with a planning `source`, identical in
- * every other respect to a region-graph click.
+ * button press: a REAL `user:regionMove`. In Loop mode it only writes the Loops
+ * queue, as a click on a map does (⚖ the maintainer 2026-12-27, b37e1c0e).
  *
  * @param {{name: string|null, targetRegion: string}} exit
+ * @param {function(string): void} [tell] - hears the maps' line on what the press did to the queue
  */
-export function takeExit(exit) {
+export function takeExit(exit, tell = () => {}) {
     if (!exit?.targetRegion) return false;
+    if (loopModeActive()) return queueExit(exit, tell);
     return publishMove({
         sourceRegion: currentRegion(),
         targetRegion: exit.targetRegion,

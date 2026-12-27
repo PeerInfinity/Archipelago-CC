@@ -739,6 +739,11 @@ function _injectExitTasks(exits) {
 // the plan §3.2 "differs from the loaded one" guard, not a correctness gate.
 let _loadedDatasetId = null;
 
+// Since the last entry: the items other games gave while the room was closed, those of this loop only, and the resets that ran at
+// a gift (_handleItemGranted). An entry that loads another dataset loads another state, which has had neither.
+let _giftsOutside = [];
+let _resetsAtGifts = 0;
+
 /**
  * Apply the region world's synthetic dataset (resolved host-side by the
  * procgenPlayer warehouse: `jta_dataset` = the full document). Returns
@@ -793,7 +798,12 @@ function _handleLoadRegion(payload) {
     // costs + grant suppression apply to the DATASET's tasks) — must operate
     // on the post-swap state. Refusing the region on failure beats silently
     // playing vanilla tables against dataset locations.
+    const loadedBefore = _loadedDatasetId;
     if (!_applyWorldDataset(world)) return;
+    const giftsAgain = _loadedDatasetId === loadedBefore ? [] : _giftsOutside;
+    if (_loadedDatasetId !== loadedBefore) _lastAppliedResetCount -= _resetsAtGifts;
+    _giftsOutside = [];
+    _resetsAtGifts = 0;
 
     // Clear any synthetic tasks left over from a previous region. An
     // in-flight playback walk is cleared only when this is a DIFFERENT
@@ -836,6 +846,7 @@ function _handleLoadRegion(payload) {
             + 'bumps _hostResetCount must clear _completedThisLoop with it.');
     }
     _applyCatchUpResets();
+    giftsAgain.forEach(_putGift);
     _syncEnergyFromPool();
 
     const completed = _completedThisLoop.has(regionId);
@@ -1175,11 +1186,26 @@ function _handlePrestige() {
  */
 function _handleItemGranted(data) {
     if (data?.to !== 'jta') return;
-    const count = data.count ?? 1;
     if (typeof _w.grantItem !== 'function') {
-        log('warn', `item grant '${data.itemType}' x${count} dropped: fork build has no grantItem hook`);
+        log('warn', `item grant '${data.itemType}' x${data.count ?? 1} dropped: fork build has no grantItem hook`);
         return;
     }
+    // A new loop's reset waits for the next entry while the room is closed. It empties the bag, so it goes first (⚖ the
+    // maintainer 2026-12-27, b37e1c0e). Only an owed one: between the game's own reset and the host's loop reset the
+    // count applied is AHEAD, and _applyCatchUpResets would set it back, to reset the game twice.
+    if (_hostResetCount > _lastAppliedResetCount) {
+        _resetsAtGifts += _hostResetCount - _lastAppliedResetCount;
+        _applyCatchUpResets();
+        // The game's reset starts its clock (modifyMaxEnergy sets the tick rate): in a closed room it stands.
+        if (!_isActive && typeof _w.pauseGameLoop === 'function') _w.pauseGameLoop();
+    }
+    if (!_isActive) _giftsOutside.push(data);
+    _putGift(data);
+}
+
+/** Put an item another game gave into the game's bag. */
+function _putGift(data) {
+    const count = data.count ?? 1;
     try {
         // Loops counts the grant itself, so it isn't told again as a change of the game's.
         const put = () => _w.grantItem(data.itemType, count);
@@ -1868,6 +1894,7 @@ async function main() {
         if (typeof data?.loopResetCount === 'number') {
             _hostResetCount = data.loopResetCount;
             _lastAppliedResetCount = data.loopResetCount;
+            _resetsAtGifts = 0;
         }
         _tellKept();
         if (data?.playbackAutomation === 'activate' || data?.playbackAutomation === 'respect') {
@@ -1912,6 +1939,7 @@ async function main() {
         if (typeof data?.mana?.current === 'number') _hostCurrentMana = data.mana.current;
         if (typeof data?.mana?.max === 'number') _hostMaxMana = data.mana.max;
         _completedThisLoop.clear();
+        _giftsOutside = [];
         _leaving = null;
         if (_isActive) {
             // Loop reset while standing in a jta region: propagate
@@ -1986,6 +2014,8 @@ async function main() {
         log('debug', 'stateManager:rulesLoaded — re-requesting static data; re-baselining world state');
         _hostResetCount = 0;
         _lastAppliedResetCount = 0;
+        _giftsOutside = [];
+        _resetsAtGifts = 0;
         _completedThisLoop.clear();
         // New world: drop per-world zone-locations bookkeeping so location
         // checks and perk grants re-derive from the new world's sphere log /
