@@ -10,6 +10,7 @@
  * in ActionNodes (D6); and discovery follows the world's `actionNodes` bundle (19:59:48Z).
  */
 
+import { showAllOff } from '../showAllBox.js';
 import { registerTest } from '../testRegistry.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
@@ -1109,6 +1110,7 @@ async function panelClicksCost(tc) {
     const here = () => gs().getCurrentRegion();
     const mana = () => gs().currentMana;
     const set = (panel, kind, value) => ctx.setSetting(`moduleSettings.${panel}.clickActions`, { enabled: true, [kind]: value });
+    const showAllBack = showAllOff(); // ticked, a click on an exit shows the region behind it
     try {
         tc.log(`free: ${free?.name}; into another region: ${across?.name}`);
         tc.reportCondition('the start has an exit inside its region and one into another', !!free && !!across);
@@ -1180,6 +1182,7 @@ async function panelClicksCost(tc) {
         await settle();
         tc.assertEqual(`"${answer}": "Rebuild" says why not and leaves the queue as it was`, `${kept}, No action earns this check, so the Loops queue cannot take it.`, `${state()}, ${refusalOf('locations')}`);
     } finally {
+        showAllBack();
         lastRouteDialog()?.choose(ROUTE_CANCEL);
         await ctx.restoreSettings();
         ctx.dispose();

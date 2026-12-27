@@ -25,6 +25,7 @@
 import { registerTest as registerRow } from '../testRegistry.js';
 // ⛓ RE2 — every row here starts with no Seedling JS save and leaves the saves as it found them (`jsSaveIsolation.js`).
 import { isolatesJsSaves } from '../jsSaveIsolation.js';
+import { showAllOff } from '../showAllBox.js';
 // ⚖ Q1 (the maintainer 2026-12-03) as ruled by js-31 after W0: two solver rows play at 4× (`seedlingJsTestSpeed.js`); `atTestSpeed` marks them.
 import { atSeedlingJsTestSpeed } from '../seedlingJsTestSpeed.js';
 
@@ -6600,6 +6601,7 @@ const seedlingLoopPanelClicks = (runtime) => async (tc) => withRuntimeRestored(t
         tc.reportCondition(`[${runtime}] the ${kind}s panel shows "${name}"`, !!el);
         return el;
     };
+    const showAllBack = showAllOff(); // ticked, a click on an exit shows the region behind it
     try {
         await settingsManager.updateSetting(KEYS[0], { enabled: true, exit: { 'path.takeExit': 'now' } }, { persist: false });
         await settingsManager.updateSetting(KEYS[1], { enabled: true, location: { 'path.check': 'now' } }, { persist: false });
@@ -6649,6 +6651,7 @@ const seedlingLoopPanelClicks = (runtime) => async (tc) => withRuntimeRestored(t
         tc.reportCondition(`[${runtime}] Loop mode on: the Menu's Restart lands in ${TOOLS_START}`, !!await toolsSettledIn(tc, `[${runtime}] the Restart landed`, TOOLS_START, 0));
         assertNoDeathNoHalt(tc, runtime, up.rt);
     } finally {
+        showAllBack();
         loopStateSingleton.clearQueue();
         gs.setLoopModeActive(was);
         for (const k of KEYS) await settingsManager.clearOverride(k);
