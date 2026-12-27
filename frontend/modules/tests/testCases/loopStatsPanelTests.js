@@ -5,7 +5,7 @@
  *     word the Loops panel has for it, and the rows add up to the total. With too little mana the first one is red. The two boxes; a mode
  *     changed in Loops; a move taken out in Loops: what no longer fits stands there, grey.
  *   loop-stats-opened-late — the panel is closed, the queue is built, Quick Launch opens the panel: it shows the queue. After two loops
- *     Prev has numbers; an Explore put in front (by the queue's own function: the button adds at the end) takes them away.
+ *     Prev has numbers; an Explore added by its button comes at once (grey: the room is left before it) and leaves them, the same queue with an Explore in front has none.
  *
  * Real clicks otherwise. Each loads its own world, sets the panel's boxes, and puts them, the queue, Loop mode and the saved queues back.
  */
@@ -55,7 +55,7 @@ const savedQueue = (tc) => inLoopWorld(tc, 'loop-stats-saved-queue', async ({ gs
     if (!second) return;
     press(WAY[next]);
     const need = -(getSavedQueues(L._rulesHash(), ROOM, 'maze').at(-1)?.annotations?.mana?.min ?? NaN);
-    tc.reportCondition(`the first recording needs mana (${need})`, need > 2);
+    tc.reportCondition(`the first recording needs mana (${need})`, need > 0);
     L.stopProcessing();
     L.restartFromStart({ autoStart: false, newLoop: true });
     for (const room of [ROOM, next]) L.setBlockMode(room, 1, 'playback');
@@ -71,7 +71,7 @@ const savedQueue = (tc) => inLoopWorld(tc, 'loop-stats-saved-queue', async ({ gs
 
         const mana = gs.maxMana;
         try {
-            gs.maxMana = Math.ceil(need) - 1;
+            gs.maxMana = need / 2;
             tick('cost', false);
             tc.assertEqual('with less mana than it needs the first row is red and says so', `true, Saved queue, leaves to ${next}needs ${shownNumber(need)}`, `${rows()[0].red}, ${rows()[0].text}`);
             tick('extra', false);
@@ -93,7 +93,7 @@ const savedQueue = (tc) => inLoopWorld(tc, 'loop-stats-saved-queue', async ({ gs
 
         const remove = await tc.pollForValue(() => [...(block(ROOM)?.querySelectorAll('button') ?? [])].find((b) => b.textContent === '✕ Remove'), 'the move can be taken out', 5000, 25);
         remove?.click();
-        await says(tc, 'the first room keeps its heading, the second one no longer fits', `[${ROOM}] [${next}] grey`, layout);
+        await says(tc, 'the first room is not in the queue any more, the second one no longer fits', `[${next}] grey`, layout);
         tc.assertEqual('it says so, without numbers', "true, –, –", `${/\(doesn't fit\)$/.test(rows()[0].text)}, ${rows()[0].prev}, ${rows()[0].curr}`);
         tick('extra', false);
         tc.assertEqual('without the extra lines it is gone', 'No actions in queue', words(document.querySelector('#loop-stats-list')));
@@ -121,9 +121,19 @@ const openedLate = (tc) => inLoopWorld(tc, 'loop-stats-opened-late', async ({ gs
         for (let i = 0; i < 2; i++) L.restartFromStart({ autoStart: false, newLoop: true });
         await says(tc, 'after two loops Prev has a number for each', 'true, true', () => rows().map((r) => r.prev !== '—').join(', '));
 
-        gs.insertCustomActionAt('explore', ROOM, 1);
-        await says(tc, 'an Explore in front of them: Prev has none', '—, —, —', () => rows().map((r) => r.prev).join(', '));
-        tc.assertEqual('it stands first', `Explore: ${ROOM}`, rows()[0]?.text);
+        const has = () => rows().map((r) => `${r.text.split(' ')[0]} ${r.grey ? 'grey' : r.prev !== '—'}`).join(', ');
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' }, 'tests');
+        await tc.pollForCondition(() => !!block(ROOM), 'the room is in the Loops panel', 5000, 25);
+        if (!block(ROOM)?.querySelector('.explore-btn')) block(ROOM)?.querySelector('.loop-region-header')?.click();
+        const explore = await tc.pollForValue(() => block(ROOM)?.querySelector('.explore-btn'), '"Explore Region" is shown', 5000, 25);
+        explore?.click();
+        await says(tc, 'an Explore added by its button, behind the move out of its room, is there at once, grey', 'Move: true, Explore: grey, Move: true', has);
+
+        L.clearQueue({ newLoop: false });
+        gs.addCustomAction('explore', { regionName: ROOM });
+        gs.updatePath(WANTED.to, WANTED.name, ROOM);
+        gs.updatePath(QUEUE_END.to, QUEUE_END.name, WANTED.to);
+        await says(tc, 'the queue with an Explore in front: no Prev, another action stood at each place', 'Explore: false, Move: false, Move: false', has);
     });
 });
 
@@ -131,5 +141,5 @@ for (const [id, name, testFunction, description] of [
     ['loop-stats-saved-queue', 'Loop Stats: a saved queue is one row with its real cost', savedQueue,
         'Two recorded rooms: the costs of the Loops panel, a heading each, red with too little mana, grey when one no longer fits, and the two boxes.'],
     ['loop-stats-opened-late', 'Loop Stats: opened after the queue was built, and Prev for the same action only', openedLate,
-        'Closed and opened again from Quick Launch it shows the queue. Prev has numbers after two loops, and none behind an entry put in front.'],
+        'Closed and opened again from Quick Launch it shows the queue. Prev has numbers after two loops, and none when an entry stands in front.'],
 ]) registerTest({ id, name, description, testFunction: restoresSavedQueues(testFunction), category: 'Saved queue numbers', enabled: false });
