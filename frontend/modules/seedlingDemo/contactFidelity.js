@@ -3231,6 +3231,26 @@ export const CONTACT_FIDELITY = {
      * ⛔ OFF by default (no flip licence).
      */
     pickupTextClock: false,
+    /**
+     * fidelity LAVATONGUE — A LAVA TRAP'S TONGUE HOLDS AND CARRIES THE PLAYER. ⚖ the maintainer 2026-12-27 ("Record now,
+     * build after freeze"). The game (`Enemies/LavaTrap.as:48-117`): a trap waits until the player has been farther than 32
+     * px (the distance cut to an int), then launches at one within 32 with no "Solid" on the line. A hit attaches: on every
+     * update the player's `x`/`y` are written on the tongue as it draws in (32, 29, 22, 15, 10, 7 px) and `onGround` is
+     * false, so no pit, water, lava or ice takes them (`Player.as:718-738`). At 7 px the Dark Suit is let go and the trap
+     * waits again; without it the player dies. `hitPlayer` is empty (`:159`): the body does no damage.
+     * OFF, the model holds the trap as a disc to keep out of, and its body as one that hurts.
+     * ON (`lavaTrapTongue.js`, `levelRun.stepLavaTrapTonguesNow`): below the towers, ice turrets and turrets, above the
+     * player (`Game.as:2293`); `previewStepper` carries the traps along; the contact scan and the danger maps bill no body;
+     * `run.entities('lavaTraps')` says which wait, hold, and end their hold on the next tick. The planner's disc stays.
+     * RECORDED on p4g (`fixtures/lavatongue-witness/`): L108 five times (a ride, a beam during a pull with the order
+     * against the towers, no suit, all three pits, keys held), and a ride and a death each in L77, L78, L80.
+     * From the source only: a wall between trap and player (`:88`); the order against turrets, ice turrets, the crusher and another trap;
+     * a player already falling when the tongue takes them (the fall goes on and kills them).
+     * ⛔ Refused by name: a trap killed while it holds the player (nothing sets `onGround` true again), and a freeze while a
+     * trap holds or grabs (this class has no freeze test). The inventory menu does not open then, nor in a trap's reach.
+     * OFF: byte-identical. `SEEDLING_LAVA_TRAP_TONGUE=0|1`. ⛔ OFF by default (no flip licence).
+     */
+    lavaTrapTongue: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3761,6 +3781,9 @@ if (globalThis.process?.env?.SEEDLING_PICKUP_SPAN_DRILL_ICE_TURRET === '0') CONT
 // ⛓ fidelity FREEZEGAPS: `SEEDLING_PICKUP_TEXT_CLOCK=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_PICKUP_TEXT_CLOCK === '1') CONTACT_FIDELITY.pickupTextClock = true;
 if (globalThis.process?.env?.SEEDLING_PICKUP_TEXT_CLOCK === '0') CONTACT_FIDELITY.pickupTextClock = false;
+// ⛓ fidelity LAVATONGUE: `SEEDLING_LAVA_TRAP_TONGUE=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_LAVA_TRAP_TONGUE === '1') CONTACT_FIDELITY.lavaTrapTongue = true;
+if (globalThis.process?.env?.SEEDLING_LAVA_TRAP_TONGUE === '0') CONTACT_FIDELITY.lavaTrapTongue = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

@@ -28,8 +28,8 @@ const differs = (w, over) => {
 };
 
 describe('FREEZEGAPS — the keys', () => {
-    it('stand last, OFF, and their env names are in the solver\'s table', () => {
-        expect(CONTACT_FIDELITY_KEYS.slice(-FREEZEGAPS_KEYS.length)).toEqual([...FREEZEGAPS_KEYS]);
+    it('stand together, OFF, and their env names are in the solver\'s table', () => {
+        expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf(FREEZEGAPS_KEYS[0]))).toEqual([...FREEZEGAPS_KEYS, 'lavaTrapTongue']);
         for (const k of FREEZEGAPS_KEYS) {
             expect(CONTACT_FIDELITY_DEFAULTS[k], k).toBe(false);
             expect(SOLVER_ENV_NAMES).toContain(`SEEDLING_${k.replace(/([A-Z])/g, '_$1').toUpperCase()}`);

@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY LAVATONGUE — a lava trap's tongue ride in Levels 108, 77, 78 and 80, recorded in the game (⚖ the maintainer
- * 2026-12-27). RECORDINGS ONLY: the model holds a lava trap as a hazard disc and steps no tongue.
+ * 2026-12-27), and the model's replay of each (`CONTACT_FIDELITY.lavaTrapTongue`, OFF).
  *
  * One table of shapes in `fidelityPodTrap.js`'s format, played by `scripts/procgen/probe-seedling-podtrap.mjs
  * --table=lavatongue` on the delivered vanilla set with real damage. Level 108 has beam towers, so each tape declares the
@@ -15,7 +15,13 @@
  *   l*-ride      one trap of Levels 77, 78 and 80 with the suit; the key is let go before the release
  *   l*-no-suit   the same tape without it
  */
+import { withContactFidelity } from './contactFidelity.js';
 import { PODTRAP_PAGE, tapeShape } from './fidelityPodTrap.js';
+import { P4G_CAPABILITIES } from './modelBuild.js';
+import { heldKeysAt } from './tapeFormat.js';
+import { createRunForStaging, stagingFromTape } from './tapeRunner.js';
+
+export const LAVATONGUE_KEY = 'lavaTrapTongue';
 
 export const LAVATONGUE_PAGE = PODTRAP_PAGE;
 export const LAVATONGUE_WITNESS_DIR = 'lavatongue-witness';
@@ -44,3 +50,50 @@ export const LAVATONGUE_SHAPES = Object.freeze([
 ]);
 export const lavaTongueShape = (name) => LAVATONGUE_SHAPES.find((s) => s.name === name)
     ?? (() => { throw new Error(`no LAVATONGUE shape ${name}`); })();
+
+/** A run of a shape's tape under the key's value, at tick 0. ⚠ Advance it under the same value (`withContactFidelity`). */
+export const lavaTongueRun = (s, levelSource, over = {}) => createRunForStaging({ ...stagingFromTape(s.tape()), ...over },
+    levelSource, { capabilities: P4G_CAPABILITIES });
+
+/** The model's replay with the key `on` or off: `rows[t]` after `t` advances, and `error` with the tick it was thrown on. */
+export function replayLavaTongue(s, levelSource, on) {
+    const tape = s.tape();
+    return withContactFidelity({ [LAVATONGUE_KEY]: on }, () => {
+        const run = lavaTongueRun(s, levelSource);
+        const rows = [];
+        const snap = () => rows.push({ level: run.level, x: run.state.x, y: run.state.y, hits: run.damage.hits,
+            timer: run.damage.hitsTimer, traps: run.entities('lavaTraps') });
+        let error = null;
+        snap();
+        try {
+            for (let t = 0; t < tape.tick_count; t += 1) { run.advance(heldKeysAt(tape, t)); snap(); }
+        } catch (e) {
+            error = { t: rows.length, message: String(e?.message ?? e) };
+        }
+        return { rows, error, events: run.tongueEvents };
+    });
+}
+
+/**
+ * The game against the model's rows, every tick from the first advance: the ticks where the player's room, exact place,
+ * damage or hit timer differs; and as `held` those where a trap holds the player with its mouth open in the game, or keeps
+ * it shut into the next tick with no hold in the model (a launch that misses shuts it for one). A tick the model has no row for differs in all of them.
+ */
+export function compareLavaTongue(rec, rows) {
+    const out = { compared: 0, player: [], hits: [], timer: [], held: [] };
+    const stream = new Map(rec.stream.map(([t, level, x, y]) => [t, { level, x, y }]));
+    const shut = (g) => new Set((g?.bodies ?? []).filter((b) => b.cls === 'LavaTrap' && b.anim === 'chomp').map((b) => `${b.x},${b.y}`));
+    rec.samples.forEach((g, i) => {
+        const p = stream.get(g.t);
+        const r = rows[g.t] ?? null;
+        out.compared += 1;
+        if (!r || !p || p.level !== r.level || p.x !== r.x || p.y !== r.y) out.player.push(g.t);
+        if (!r || r.hits !== g.hits) out.hits.push(g.t);
+        if (!r || r.timer !== g.timer) out.timer.push(g.t);
+        const next = shut(rec.samples[i + 1]);
+        const now = shut(g);
+        const model = new Set((r?.traps ?? []).filter((t) => t.holds).map((t) => `${t.x},${t.y}`));
+        if ([...model].some((k) => !now.has(k)) || [...now].some((k) => next.has(k) && !model.has(k))) out.held.push(g.t);
+    });
+    return out;
+}

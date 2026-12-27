@@ -783,6 +783,12 @@ export function pitDeathRefusal(level) {
  */
 export function deathRefusal(level, state, death) {
     if (death.source === 'pit') return pitDeathRefusal(level);
+    // ⛓ fidelity LAVATONGUE (ON only)
+    if (death.source === 'lavatrap') {
+        return new PhysicsV2Error(`the player was KILLED in level ${level.level} by the tongue of ${death.id} at `
+            + `(${state.x}, ${state.y}): without the Dark Suit its hold ends in \`die()\` (Enemies/LavaTrap.as:63-74). `
+            + 'Stay out of its reach.');
+    }
     return new PhysicsV2Error(
         `the player DROWNED in level ${level.level} at (${state.x}, ${state.y}) — `
         + `terrain state ${death.source === 'lava' ? LAVA_STATE : WATER_STATE}. `
@@ -1297,10 +1303,13 @@ export function step(state, held, opts = {}) {
     //     edit move one without the other, and the whole difficulty of
     //     these flags is that they are STATE rather than a lookup.
     const prevFlags = state.hazard ?? INITIAL_HAZARD_FLAGS;
-    const flags = terrain !== prevTerrain ? hazardFlagsFor(effective) : prevFlags;
+    // ⛓ fidelity LAVATONGUE (ON only: nothing else writes `state.onGround`): held by a tongue, a change of state arms no
+    // fall and clears all four flags (`Player.as:718-738`); the raw state is stored all the same (`:741`).
+    const offGround = state.onGround === false;
+    const flags = terrain === prevTerrain ? prevFlags : (offGround ? INITIAL_HAZARD_FLAGS : hazardFlagsFor(effective));
 
     let nextFall = fall;
-    if (!fall && terrain !== prevTerrain && effective === PIT_STATE) {
+    if (!fall && !offGround && terrain !== prevTerrain && effective === PIT_STATE) {
         // `fallInPitPos = new Point(tile_test.x, tile_test.y)` where
         // `tile_test` is `nearestToPoint("Tile", x, y + checkOffsetY)` —
         // byte-identical probe args to `getState`'s own, so it is always the
