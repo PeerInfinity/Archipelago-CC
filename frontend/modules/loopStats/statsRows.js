@@ -47,11 +47,11 @@ const itemTexts = (queue) => queueChanges(queue, { labelOf: gameLabel }).filter(
 const savedText = ({ visit, played }, view) => `Saved queue, ${played.exit ? `leaves to ${view.exitText(visit.name, played.exit)}` : 'ends in this room'}`;
 
 /** The one row of a room that plays a measured saved queue; `entries`: those of its entries that fit. */
-function savedRow(room, entries, { analysis, previous, loopState, view }) {
+function savedRow(room, entries, { analysis, previous, loopState, view, playedRooms }) {
   const { visit, played } = room;
   const now = asOne(entries);
   const then = (previous?.entries ?? []).filter((e) => e.plays === entries[0].plays);
-  const short = shortOf(played, loopState.expectedAtBlock(visit, analysis)).find((s) => s.key === null); // too little mana, not items
+  const short = shortOf(played, loopState.expectedAtBlock(visit, analysis, playedRooms)).find((s) => s.key === null); // too little mana, not items
   return {
     kind: 'saved', ...now,
     before: then[0]?.index === now.index ? asOne(then) : null,
@@ -88,7 +88,8 @@ function rowsOf(room, given) {
  * @param {{headings?: boolean, passed?: boolean}} [show] - without `headings` the rows stand in the order of the queue
  */
 export function statsRows(analysis, previous, loopState, view, { headings = true, passed = true } = {}) {
-  const given = { analysis, previous, loopState, view, queue: loopState.getActionQueue(), unfit: loopState.unfitEntries() };
+  const given = { analysis, previous, loopState, view, queue: loopState.getActionQueue(), unfit: loopState.unfitEntries(),
+    playedRooms: analysis.visits.some(({ played }) => played) ? loopState.playedRooms() : null };
   const rows = analysis.visits.flatMap((room) => [{ kind: 'heading', text: view.blockName(room.visit.name, room.visit.instance) }, ...rowsOf(room, given)])
     .filter((row) => passed || row.kind !== 'passed');
   if (!headings) return rows.filter((row) => row.kind !== 'heading').sort((a, b) => a.index - b.index);

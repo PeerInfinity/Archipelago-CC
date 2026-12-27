@@ -54,6 +54,25 @@ it('made before Loops has its game state, as in the page\'s first layout, it wai
   expect(drawn).not.toHaveBeenCalled();
 });
 
+it('opened in the middle of a loop, it does not keep those numbers as the start of the loop', () => {
+  queue[0].completed = true;
+  const ui = open();
+  expect(list()).toContain('Move: C via B-C');
+  queue[0].completed = false;
+  ui._handleLoopReset();
+  expect(queueAnalyzer.previousAnalysis).toBeNull();
+  ui._handleLoopReset();
+  expect(queueAnalyzer.previousAnalysis.entries).toHaveLength(2);
+});
+
+it('a name with signs of HTML in it stays text', () => {
+  queue = asQueue([go('A', 'B "<b>x</b>'), go('B', 'C')]);
+  open();
+  const html = parts['#loop-stats-list'].innerHTML;
+  expect(html).not.toContain('<b>');
+  expect(html).toContain('title="Move: B &#34;&#60;b&#62;x&#60;/b&#62; via');
+});
+
 describe('Prev is the number of the same action', () => {
   /** The panel, two loops into `queue`; then the queue is changed to `path`. Each row's text without its numbers, and its Prev. */
   const afterChange = (path) => {
@@ -305,11 +324,13 @@ it('a long text is not cut', () => {
 it('it draws again, once a frame, when an entry comes, goes or turns grey, or a name may be told', async () => {
   const { default: eventBus } = await import('../../app/core/eventBus.js');
   const handlers = {}, frames = [];
+  const cancelled = [];
   vi.stubGlobal('requestAnimationFrame', (f) => frames.push(f));
+  vi.stubGlobal('cancelAnimationFrame', (id) => cancelled.push(id));
   vi.spyOn(eventBus, 'subscribe').mockImplementation((name, f) => { handlers[name] = f; return () => {}; });
   const ui = open();
   const drawn = vi.spyOn(ui, '_renderPanel');
-  for (const name of ['gameState:pathUpdated', 'loopState:queueLeftPlan', 'discovery:changed', 'discovery:modeChanged', 'discovery:settingsChanged']) {
+  for (const name of ['gameState:pathUpdated', 'loopState:blockModeChanged', 'loopState:queueLeftPlan', 'discovery:changed', 'discovery:modeChanged', 'discovery:settingsChanged']) {
     handlers[name]({});
     handlers[name]({});
     expect([name, frames.length, drawn.mock.calls.length]).toEqual([name, 1, 0]);
@@ -319,6 +340,7 @@ it('it draws again, once a frame, when an entry comes, goes or turns grey, or a 
   }
   handlers['discovery:changed']({});
   ui._onDestroy();
-  frames.pop()();
+  expect(cancelled).toEqual([1]);
+  frames.pop()(); // and one that comes all the same draws nothing
   expect(drawn).not.toHaveBeenCalled();
 });

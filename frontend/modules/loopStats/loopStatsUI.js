@@ -234,7 +234,7 @@ export class LoopStatsUI {
     subscribe('loopState:progressUpdated', this._handleProgressUpdated);
 
     // An entry is added or taken out; entries turn grey, or normal again; a name may be told, or no more
-    for (const event of ['gameState:pathUpdated', 'loopState:queueLeftPlan', 'discovery:changed', 'discovery:modeChanged', 'discovery:settingsChanged']) subscribe(event, this._scheduleRender);
+    for (const event of ['gameState:pathUpdated', 'loopState:blockModeChanged', 'loopState:queueLeftPlan', 'discovery:changed', 'discovery:modeChanged', 'discovery:settingsChanged']) subscribe(event, this._scheduleRender);
 
     log('info', 'LoopStatsUI: Subscribed to events');
   }
@@ -323,8 +323,8 @@ export class LoopStatsUI {
     const analysis = placeEntries(queueAnalyzer.analyze(actionQueue, this.loopState, gs), actionQueue, this.loopState);
     const previousAnalysis = queueAnalyzer.getPreviousAnalysis();
 
-    // Capture start-of-loop analysis on first render with actions
-    if (!this._loopStartAnalysis && analysis.entries.length > 0) {
+    // Capture start-of-loop analysis on first render with actions; opened in the middle of a loop, the numbers are no longer the start's
+    if (!this._loopStartAnalysis && analysis.entries.length > 0 && !analysis.entries.some((e) => e.isCompleted)) {
       this._loopStartAnalysis = analysis;
     }
 
@@ -435,9 +435,9 @@ export class LoopStatsUI {
       <div class="loop-stats-row ${statusClass} ${progressClass}"
            data-index="${entry.index}"
            style="display: grid; grid-template-columns: 1fr 60px 60px; padding: 0.5rem; border-bottom: 1px solid #333; cursor: pointer;">
-        <span class="loop-stats-action" title="${entry.description}">
+        <span class="loop-stats-action" title="${esc(entry.description)}">
           <span class="expand-indicator">${expandIndicator}</span>
-          ${entry.description}
+          ${esc(entry.description)}
         </span>
         <span class="loop-stats-prev" style="text-align: right;">${prevValue}</span>
         <span class="loop-stats-curr" style="text-align: right;">${currValue}</span>
@@ -562,6 +562,8 @@ export class LoopStatsUI {
       }
     });
     this.subscriptions = [];
+    if (this._renderFrame != null) cancelAnimationFrame(this._renderFrame);
+    this._renderFrame = null;
 
     // Clear state
     this.expandedRows.clear();
