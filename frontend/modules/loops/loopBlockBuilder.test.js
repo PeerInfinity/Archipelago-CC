@@ -512,23 +512,3 @@ describe('LoopBlockBuilder.buildHeader: the level', () => {
         expect(none).not.toMatch(/Level|XP/);
     });
 });
-
-describe('LoopBlockBuilder.addModeRadios: a click', () => {
-    const hadBus = loopState.eventBus;
-    afterEach(() => { loopState.eventBus = hadBus; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-
-    it('draws the panel again and tells of the queue, after the mode is set: Loop Stats counts by it', () => {
-        const made = [];
-        vi.stubGlobal('document', { createTextNode: (t) => t, createElement: (tag) => { const el = { tag, style: {}, dataset: {}, appendChild() {}, addEventListener(name, f) { el[name] = f; } }; made.push(el); return el; } });
-        const seen = [];
-        loopState.eventBus = { publish: (name) => seen.push([name, loopState.getBlockMode('R', 1)]) };
-        const builder = new LoopBlockBuilder({ renderLoopPanel: () => seen.push(['drawn', loopState.getBlockMode('R', 1)]) });
-        builder.addModeRadios({ appendChild() {} }, 'R', 1, { offersManual: true, offersRecord: true, offersPlayback: true }, { hasContent: true }, false);
-        const radio = made.find((el) => el.type === 'radio' && el.value === 'manual');
-        loopState.setBlockMode('R', 1, 'record');
-        radio.checked = true;
-        radio.change();
-        expect(seen).toEqual([['drawn', 'manual'], ['loopState:queueUpdated', 'manual']]);
-        loopState.blockModeStates.delete('R#1');
-    });
-});

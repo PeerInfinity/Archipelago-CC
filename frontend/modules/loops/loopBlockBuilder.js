@@ -592,8 +592,6 @@ export class LoopBlockBuilder {
         // Re-render so this block's action entries flip between
         // 'pending' and 'expected' display immediately.
         this.loopUI.renderLoopPanel?.();
-        // A saved queue plays now, or no more: Loop Stats counts anew.
-        loopState.eventBus?.publish?.('loopState:queueUpdated', { queue: loopState.getActionQueue() });
       });
 
       label.appendChild(radio);
