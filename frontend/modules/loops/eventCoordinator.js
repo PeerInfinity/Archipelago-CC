@@ -35,6 +35,7 @@ export class EventCoordinator {
     this._renderFrameId = null;
     this._hold = null; // RedrawHold, while subscribed
     this._heldRetryId = null;
+    this._keptTold = new Map(); // substrateId -> the last `kept` it told, as text
 
     logger.debug('EventCoordinator constructed');
   }
@@ -159,6 +160,7 @@ export class EventCoordinator {
     subscribeIfActive('gameState:pathUpdated', this._handlePathUpdated);
     // Entries turn grey, or normal again.
     subscribeIfActive('loopState:queueLeftPlan', this._scheduleRender);
+    subscribeIfActive('substrate:itemsChanged', this._handleItemsKept);
 
     // Ungated handlers: do work regardless of loop-mode state.
     //   queueCompleted: runs auto-remove housekeeping
@@ -198,6 +200,18 @@ export class EventCoordinator {
   }
 
   // ==================== Event Handlers ====================
+
+  /**
+   * A game told what its bag will hold when the next loop begins. The open list of saved queues says it, so it is drawn again;
+   * while a loop runs it stays as it is.
+   * @private
+   */
+  _handleItemsKept({ substrateId, kept } = {}) {
+    const text = JSON.stringify(kept);
+    if (!kept || this._keptTold.get(substrateId) === text) return;
+    this._keptTold.set(substrateId, text);
+    if (this.loopUI.loopBlockBuilder?.savedQueueView.open && !this.loopUI.getLoopState().isLoopRunning()) this._scheduleRender();
+  }
 
   /**
    * Handle mana changed event
