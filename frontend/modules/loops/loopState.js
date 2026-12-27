@@ -30,9 +30,10 @@ import { originalOf } from '../gameState/pathEntry.js';
 import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextMatchingEntry, nextMatchingVisit, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
-  deleteSavedQueue, getSavedQueueByTag, getSavedQueuesFrom, saveQueue, hasPlayableRecording, hasSummaryRecording,
+  deleteSavedQueue, getSavedQueueByTag, getSavedQueuesFrom, saveQueue, updateNumbers, hasPlayableRecording, hasSummaryRecording,
 } from './savedQueueStore.js';
 import { BlockAnnotationTracker, itemKey } from './blockAnnotations.js';
+import { VisitMeter } from './visitMeter.js';
 import { hashRulesData } from '../shared/rulesHash.js';
 import { isLoopModePlanningSource, isPanelMove } from './loopModeExemptions.js';
 import {
@@ -278,6 +279,8 @@ export class LoopState {
     // on a successful exit; discarded with the recording otherwise.
     // See blockAnnotations.js.
     this._annotationTracker = null;
+    // What the visit under way did to the mana and the items, in every mode (`_beginVisit`).
+    this._visit = new VisitMeter(0);
     // M5: the 1 Hz live-play time drain for SUMMARY substrates (runner,
     // bounce), whose visits are priced by how long they take rather than by
     // what they do. The interval runs only while loop mode is active and
@@ -466,6 +469,16 @@ export class LoopState {
     // to the start, so nothing parked reads that move as play. It goes on in `announceForeignNewLoop`, after it.
     this.eventBus.subscribe('gameState:loopReset', () => {
       if (!this._startingNewLoop) this._resetQueueForForeignLoop();
+      this._beginVisit();
+    });
+    this.eventBus.subscribe('gameState:manaChanged', (data) => this._visit.notePool(this._loopMana(), data?.lowest, data?.uncounted));
+    // What a visit did last, told before the move that ends it; the pool pays it after the move, `uncounted`.
+    this.eventBus.subscribe('substrate:visitMana', ({ net, lowest } = {}) => this._visit.noteMana(net, lowest));
+    // A game tells what it did to its own items: `changes`, {name: {net, lowest}}, in the order it happened. `wiped`: its
+    // bag was emptied first, so nothing that was carried in helps this visit any more.
+    this.eventBus.subscribe('substrate:itemsChanged', ({ substrateId, wiped, changes } = {}) => {
+      if (wiped) this._visit.forgetItems(itemKey(substrateId, '*'));
+      for (const [name, { net, lowest }] of Object.entries(changes ?? {})) this._visit.noteItem(itemKey(substrateId, name), net, lowest);
     });
 
     // Manual mode wake handlers. Active only while a manual entry is
@@ -495,23 +508,10 @@ export class LoopState {
       if (live && live !== data?.newRegion && this._regionDrainsTime(live)) {
         this._settlePlayClockTail(live, { live: true });
       }
-      if (this._handleTimerWake_regionChanged(data)) return;
-      this._handleManualWake_regionMove({
-        targetRegion: data?.newRegion,
-        oldRegion: data?.oldRegion,
-        sourceRegion: data?.sourceRegion,
-        fromReset: data?.fromReset,
-        // M5: the exit the player actually crossed. gameState merges it in
-        // from the originating user:regionMove (gameState/index.js), so the
-        // summary recording can store the departure without loops needing
-        // its own dispatcher receiver.
-        exitName: data?.exitName,
-        // Who sent the move, for `isPanelMove`.
-        source: data?.source,
-        fromLoop: data?.fromLoop,
-      });
-      this._handleBotWake_regionChanged(data?.newRegion, data ?? {});
-      this._handleDelegatedWake_regionChanged(data);
+      const visit = this._visit;
+      this._wakeOnRegionChange(data);
+      // The next visit begins once the old room is paid. The manual wake has begun it by then; no other wake has.
+      if (this._visit === visit && !this._sameRoom(data?.oldRegion, data?.newRegion)) this._beginVisit();
     });
 
     // Cache raw rules data for the saved-queue
@@ -523,20 +523,17 @@ export class LoopState {
       this._setLevels(levelBlocksOf({ rules: this._cachedRulesData, playerId: this._cachedPlayerId, registry: substrateRegistry }));
     });
 
-    // M4 slice 4: cross-substrate consumable arrivals are the one item
-    // movement loops can observe LIVE (the notification bus; the owning
-    // substrate keeps the inventory, the host keeps no store). Folded into
-    // the parked Record block's annotations as a positive delta. Items
-    // CONSUMED during the block come out of the finalized recording
-    // instead — see blockAnnotations.js on why the minimum is conservative.
+    // An item one game gives another. The game that gets it leaves it out of its own `substrate:itemsChanged`.
     this.eventBus.subscribe('crossSubstrate:itemGranted', (data) => {
-      if (!this._annotationTracker) return;
       const count = (typeof data?.count === 'number' && data.count > 0) ? data.count : 1;
-      this._annotationTracker.noteItemDelta(itemKey(data?.to, data?.itemType), count);
+      this._visit.noteItem(itemKey(data?.to, data?.itemType), count);
+      this._annotationTracker?.noteItemDelta(itemKey(data?.to, data?.itemType), count);
     });
     // The substrate records the visit from its start again (a Reset in the maze): so does what the block says of it.
     this.eventBus.subscribe('loops:canRecordChanged', ({ region, startedOver } = {}) => {
-      if (startedOver && this._annotationTracker && this._recordingBlock?.region === this.blockNameOf(region)) this._annotationTracker = new BlockAnnotationTracker();
+      if (!startedOver) return;
+      if (this.blockNameOf(region) === this.blockNameOf(this._gs()?.getCurrentRegion?.())) this._beginVisit();
+      if (this._annotationTracker && this._recordingBlock?.region === this.blockNameOf(region)) this._annotationTracker = new BlockAnnotationTracker();
     });
 
     // M5: the summary substrates' live-play time drain runs for exactly as
@@ -571,6 +568,66 @@ export class LoopState {
     // Loop mode may already be on when dependencies land (a preset with
     // loop_costs auto-enables it before loops finishes wiring).
     if (this._gs()?.isLoopModeActive) this.startTimeDrain();
+  }
+
+  _wakeOnRegionChange(data) {
+    if (this._handleTimerWake_regionChanged(data)) return;
+    this._handleManualWake_regionMove({
+      targetRegion: data?.newRegion,
+      oldRegion: data?.oldRegion,
+      sourceRegion: data?.sourceRegion,
+      fromReset: data?.fromReset,
+      // M5: the exit the player actually crossed. gameState merges it in
+      // from the originating user:regionMove (gameState/index.js), so the
+      // summary recording can store the departure without loops needing
+      // its own dispatcher receiver.
+      exitName: data?.exitName,
+      // Who sent the move, for `isPanelMove`.
+      source: data?.source,
+      fromLoop: data?.fromLoop,
+    });
+    this._handleBotWake_regionChanged(data?.newRegion, data ?? {});
+    this._handleDelegatedWake_regionChanged(data);
+  }
+
+  // -------------------- What a visit did (visitMeter.js) --------------------
+
+  /**
+   * A visit begins here: at a room change once the old room is paid, at a new loop, where the substrate starts the visit
+   * over, and where a recording begins to play. It runs in every mode, so a block switched to Record in the middle has
+   * the whole visit, as the substrate's own recording has.
+   */
+  _beginVisit() { this._visit = new VisitMeter(this._loopMana()); }
+
+  /** The loop's own part of the pool: an item that arrives with mana of its own is no gain of the visit. */
+  _loopMana() {
+    const gs = this._gs();
+    return gs?.getLoopMana?.() ?? gs?.getCurrentMana?.() ?? 0;
+  }
+
+  /** Two parts of one level: a step between them ends no visit. */
+  _sameRoom(one, other) { return one !== other && !!one && !!other && this.blockNameOf(one) === this.blockNameOf(other); }
+
+  /**
+   * A recording was played to its end: the visit's numbers are the queue's now (⚖ the maintainer 2026-12-26, eb0b63e9).
+   * Whole or not at all: another visit began since (a new loop, started over), or `replay.untrue`, a step could not be made for
+   * lack of something.
+   * A visit to a room already played in this loop costs less (what is paid once is paid), so its `min` can be too low for a
+   * first visit: never take it for a safe need.
+   */
+  _takeNumbersOf({ saved, visit, untrue }) {
+    if (untrue || this._visit !== visit) return;
+    updateNumbers(this._rulesHash(), saved.regionName, saved.substrate, saved.recordedAt, visit.numbers());
+  }
+
+  /**
+   * Is the move `data` out of `region` the recording's own exit, by the name the move has for it (`exitName`)? A recording
+   * without an exit, closed at a line inside the level, is over with its last step (`onComplete`).
+   */
+  _leavesAsRecorded(saved, region, data, exitName) {
+    const from = data?.sourceRegion ?? region;
+    const same = (name) => !!name && !!exitName && exitKeyOf(from, name) === exitKeyOf(from, exitName);
+    return !isPanelMove(data) && (same(saved.leftBy) || same(saved.departureExitId));
   }
 
   /**
@@ -2516,8 +2573,7 @@ export class LoopState {
    * Save the substrate's stashed recording of a Record block that was left, beside the others from its entrance. The
    * `arrivalExitId` is the loops-owned arrivalKey, so that a later lookup keys on the identical value; `leftBy` the exit's
    * name in the move, which is the plan's (the substrate's own `departureExitId` may be another id). The entry also
-   * carries the block's `annotations`: the item deltas + minima and the XP, as deltas from block start; the recording's
-   * own `useItem` entries are the consumption half (blockAnnotations.js).
+   * carries the block's `annotations`: the visit's mana and items as they happened (visitMeter.js), and its XP.
    * @returns {?object} the stored entry
    */
   _persistRecordingForBlock(region, instance, exitName, sourceRegion = region) {
@@ -2526,7 +2582,6 @@ export class LoopState {
     const rulesHash = this._rulesHash();
     if (!tag || !rulesHash) return null;
     const substrate = this._lookupSubstrateId(region);
-    this._annotationTracker?.foldRecordedItemUses(rec.actions, substrate);
     return this._saveQueue(rulesHash, instance, {
       ...rec,
       regionName: region,
@@ -2534,7 +2589,7 @@ export class LoopState {
       arrivalExitId: tag.arrivalKey,
       ordinal: tag.ordinal,
       leftBy: exitKeyOf(sourceRegion, exitName), // one spelling, whichever view of the room names it
-      annotations: this._annotationTracker?.build() ?? null,
+      annotations: { xp: { net: 0 }, ...this._annotationTracker?.build(), ...this._visit.numbers() },
     });
   }
 
@@ -2804,7 +2859,8 @@ export class LoopState {
 
     this._bringGameForward(region);
     const index = this.currentActionIndex;
-    const replay = {};
+    this._beginVisit();
+    const replay = { saved, visit: this._visit };
     this._runningReplay = replay; // before the stop below, which tells the state
     this.stopProcessing();
 
@@ -2813,7 +2869,13 @@ export class LoopState {
     if (typeof controller?.replayActions === 'function') {
       try {
         controller.replayActions(saved.actions, {
-          onComplete: () => { /* reserved for future UI */ },
+          // All steps are made. A recording with an exit is over when the player has left by it (`_handleManualWake_regionMove`).
+          onComplete: () => {
+            if ((saved.leftBy ?? saved.departureExitId ?? null) !== null) return;
+            this._takeNumbersOf(replay);
+            this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() });
+          },
+          onStepMissed: () => { replay.untrue = true; },
           onRefused: refusal.onRefused,
           onStopped: () => this._onReplayStopped(replay),
           // A substrate whose recorded actions exclude the departing move
@@ -4286,6 +4348,7 @@ export class LoopState {
     }
     const move = { ...data, newRegion: data?.targetRegion };
     if (off) {
+      this._beginVisit();
       this._leaveByAnotherWay(move, { reason: 'manualWrongRegion', after: off.after });
       return;
     }
@@ -4294,7 +4357,9 @@ export class LoopState {
     // legacy manual entries scan from the next entry.
     const wanted = this._leavingMove(manualRegion ? this.currentActionIndex : this.currentActionIndex + 1)?.pathEntry;
     const toWanted = !!data?.targetRegion && (!!inside || data.targetRegion === wanted?.destinationRegion);
-    const replayed = this._runningReplay !== null;
+    const replay = this._runningReplay;
+    const replayed = replay !== null;
+    const stood = this._hold?.still === true; // moved out from under a recording that Pause holds: it has not played on
     this._dropHold();
     this._runningReplay = null;
     this._manualActionEntered = false;
@@ -4302,7 +4367,10 @@ export class LoopState {
     this._boundReplayCheckedIndex = -1;
     // Whichever the exit, a Record capture is saved (⚖ the maintainer 2026-12-25, 26868368). The queue ends at a line inside
     // the level: no exit closes the visit, so the substrate is asked to (2026-12-23, 105c8f91).
-    const recorded = this._endRecording(data, { closeHere: inside === 'finished', exitName: data?.exitName ?? (toWanted ? this._queuedDepartureExit() : null) });
+    const exitName = data?.exitName ?? (toWanted ? this._queuedDepartureExit() : null);
+    const recorded = this._endRecording(data, { closeHere: inside === 'finished', exitName });
+    if (replay?.saved && !stood && this._leavesAsRecorded(replay.saved, manualRegion, data, exitName)) this._takeNumbersOf(replay);
+    if (!inside) this._beginVisit();
     // The block is done when it led to the wanted region, by whichever door, or did what its recording does.
     if (manualRegion && (toWanted || recorded || replayed)) this._completeManualRegionSegment();
     // Another entrance than the next entries begin at: they do not fit.
