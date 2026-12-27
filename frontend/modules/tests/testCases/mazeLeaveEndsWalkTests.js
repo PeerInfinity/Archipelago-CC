@@ -389,11 +389,11 @@ async function queueWalkExitClick(tc) {
         loops().setAutoRestartQueue(false);
         gs.maxMana = gs.currentMana = 5000; // no walk here runs out
 
-        const toTheEnd = async (what) => {
+        const toTheEnd = async (what, walks) => {
             p()._visualizer.setRate(QUICK);
             await tc.pollForCondition(() => loops().getProcessingState() === 'completed', `${what}: the queue ends`, 15000, 25);
-            tc.assertEqual(`${what}: the queue goes on to its end, and one walk answers`,
-                `in ${QUEUE_END.to}, completed, entry 2 of 2, off the queue: false, answers: true`, said());
+            tc.assertEqual(`${what}: the queue goes on to its end, and ${walks} of its walks answer`,
+                `in ${QUEUE_END.to}, completed, entry 2 of 2, off the queue: false, answers: ${Array(walks).fill(true).join(' ')}`, said());
         };
         for (const [panel, [, find, id]] of Object.entries(PANELS)) {
             for (const exit of [WANTED, OTHER]) {
@@ -403,13 +403,13 @@ async function queueWalkExitClick(tc) {
                 await new Promise((resolve) => { setTimeout(resolve, 300); });
                 tc.assertEqual(`${what}: the click does nothing, and the panel says so`, `${ROOM}, walking, ${NOTHING_HERE}`,
                     `${gs.getCurrentRegion()}, ${p()._visualizer.isWalking() ? 'walking' : 'not walking'}, ${refusalOf(id)}`);
-                await toTheEnd(what);
+                await toTheEnd(what, 2);
             }
         }
 
         if (await walkRoom('the maze sends the wanted exit')) {
             mazeSendsExit(p(), WANTED.name);
-            await toTheEnd('the maze sends the wanted exit');
+            await toTheEnd('the maze sends the wanted exit', 1); // the walk it cut off answers nothing
         }
         if (await walkRoom('the maze sends another exit')) {
             mazeSendsExit(p(), OTHER.name);

@@ -6464,7 +6464,7 @@ export async function seedlingJsRuntimeTeleportLoopMode(tc) {
         const buttons = () => ['.flash-panel-tp-go', '.flash-panel-tp-region-go', '.flash-panel-tp-location-go'].map((c) => root.querySelector(c));
         const off = () => buttons().every((b) => b?.disabled) && root.querySelector('.flash-panel-tp-off').style.display !== 'none';
         const gs = getGameStateSingleton();
-        const click = () => CA.runClickActions('regionGraph', 'region', { regionName: TOOLS_DUNGEON }, { enabled: true, region: { 'flash.teleport': true } }, {}).results;
+        const click = () => CA.runClickActions('regionGraph', 'region', { regionName: TOOLS_DUNGEON }, { enabled: true, region: { 'flash.teleport': true } }, {}).results.find((r) => r.id === 'flash.teleport');
         const was = gs.isLoopModeActive === true;
         try {
             gs.setLoopModeActive(false);
@@ -6475,8 +6475,8 @@ export async function seedlingJsRuntimeTeleportLoopMode(tc) {
             up.panel._teleportToRegion(TOOLS_DUNGEON);
             await new Promise((r) => setTimeout(r, 2500));
             const f = toolsFacts();
-            tc.reportCondition(`[js] Loop mode on: neither the map option nor the panel teleports (gameState in ${f.region}, the game on level ${f.level}; "${refused[0]?.refusal}")`,
-                f.region === TOOLS_START && f.level === 0 && refused[0]?.refusal === CA.ONLY_BY_THE_QUEUE);
+            tc.reportCondition(`[js] Loop mode on: neither the map option nor the panel teleports (gameState in ${f.region}, the game on level ${f.level}; "${refused?.refusal}")`,
+                f.region === TOOLS_START && f.level === 0 && refused?.refusal === CA.ONLY_BY_THE_QUEUE);
             gs.setLoopModeActive(false);
             click();
             tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });

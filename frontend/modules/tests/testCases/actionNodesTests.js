@@ -1168,7 +1168,7 @@ async function panelClicksCost(tc) {
         await tc.pollForCondition(() => refusalOf('locations') === null, 'the panel holds the choice', 3000, 20);
         (await card('location', location))?.click();
         await tc.pollForCondition(() => actsIn(pathNow(), node.node_id) === 1, 'the action in the queue', 3000, 20);
-        tc.assertEqual('"Add it" queues its action, and no check', '1, 0', `${actsIn(pathNow(), node.node_id)}, ${gs().getPath().filter((e) => e.type === 'locationCheck').length}`);
+        tc.assertEqual('"Add it" queues its action, and no check', '1, 0, null', `${actsIn(pathNow(), node.node_id)}, ${gs().getPath().filter((e) => e.type === 'locationCheck').length}, ${refusalOf('locations')}`);
     } finally {
         lastRouteDialog()?.choose(ROUTE_CANCEL);
         await ctx.restoreSettings();
