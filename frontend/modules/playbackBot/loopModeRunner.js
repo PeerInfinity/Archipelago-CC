@@ -94,8 +94,10 @@ const PROGRESS_MS = 2000;
 /** Published by the bot's panel when a loop run ENDS as failed (AN-MYST-3): `{reason, substrate, loops, pageFailure?}`. */
 export const LOOP_RUN_FAILED_EVENT = 'playbackBot:loopRunFailed';
 
-/** Thrown out of a plan: the walks of `path` have no price yet (`loopState.costOfPath`). */
-class WalksNotPriced { constructor(path) { this.path = path; } }
+/** Thrown out of a plan: the walks of `path` have no price yet (`loopState.costOfPath`). `nextPlan` catches it. */
+class WalksNotPriced extends Error {
+    constructor(path) { super('the walks of the planned path have no price yet (LoopModeRunner.nextPlan waits for them)'); this.path = path; }
+}
 
 /** What `path` costs, each walk by its steps where a room is paid by the step. */
 function costOfPath(loopState, path) {
@@ -405,6 +407,21 @@ export class LoopModeRunner {
         return next;
     }
 
+    /**
+     * The next loop as `planNextLoop` plans it: `{plan}`; or `{wait}`, a promise, while walks that it needs have no price: ask again after it
+     * (⚖ the maintainer 2026-12-27, 0b3baa54: the bot waits for the prices, then decides by them). `more` goes over the view.
+     */
+    nextPlan(more = {}) {
+        try {
+            const plan = planNextLoop({ ...this._view(), ...more });
+            this._draws = [];
+            return { plan };
+        } catch (e) {
+            if (!(e instanceof WalksNotPriced)) throw e;
+            return { wait: this._d.getLoopState().whenPathPlanned(e.path) };
+        }
+    }
+
     _runLoop() {
         if (!this._active) return;
         const d = this._d;
@@ -425,15 +442,12 @@ export class LoopModeRunner {
                 return this._retry(`waiting: the ${substrate.substrateId} loop plan failed — ${e?.message ?? e}`);
             }
         } else {
-            try {
-                plan = planNextLoop(this._view());
-            } catch (e) {
-                if (!(e instanceof WalksNotPriced)) throw e;
-                // ⚖ the maintainer 2026-12-27, 0b3baa54: the bot waits for the prices, then decides by them.
-                loopState.whenPathPlanned(e.path).then(this._inThisRun(() => this._runLoop()));
+            const next = this.nextPlan();
+            if (next.wait) {
+                next.wait.then(this._inThisRun(() => this._runLoop()));
                 return undefined;
             }
-            this._draws = [];
+            plan = next.plan;
         }
         this._lastPlan = plan;
         if (plan.kind === 'done') {

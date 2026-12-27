@@ -691,6 +691,19 @@ describe('⚖ the maintainer 2026-12-27, 0b3baa54: walks paid by the step are pr
         expect(game.paths.map(kinds)).toEqual([['move:Overworld', 'check:Gate']]);
         expect(runner.getLastPlan()).toMatchObject({ cost: 20, affordable: true });
     });
+    it('`nextPlan`, for who asks without a run: a promise until the prices are there, then the plan; any other error comes through', async () => {
+        const { game, runner, plan } = waiting();
+        const first = runner.nextPlan();
+        expect([Object.keys(first), typeof first.wait.then, runner.isActive()]).toEqual([['wait'], 'function', false]);
+        await plan();
+        await first.wait;
+        expect(runner.nextPlan().plan).toMatchObject({ kind: 'check', cost: 20 });
+        expect(runner.nextPlan({ target: null }).plan.kind).toBe('done');
+        expect([game.paths, game.statuses]).toEqual([[], []]);
+        expect(() => runner.nextPlan({ costOfPath: () => { throw new Error('no'); } })).toThrow('no');
+        game.loopState.costOfPath = () => null;
+        expect(() => runner._view().costOfPath([])).toThrow(/no price yet/); // a stray one names itself
+    });
     it('the price decides whether the loop fits', async () => {
         const { game, runner, plan } = waiting(150); // over the pool of 100; `_calculateActionCost` says 20
         runner.start();
