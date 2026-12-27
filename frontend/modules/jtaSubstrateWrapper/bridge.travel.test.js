@@ -209,7 +209,7 @@ describe('a playback', () => {
         expect(steps).not.toHaveBeenCalled();
         steps.mockRestore();
     });
-    it.each([['stopped', () => control('stop')], ['the player is somewhere else', () => say('gameState:regionChanged', { newRegion: 'Menu' })]])(
+    it.each([['a walk of the Bot begins', () => control('walkTo', { kind: 'exit', name: 'out' })], ['the player is somewhere else', () => say('gameState:regionChanged', { newRegion: 'Menu' })]])(
         'on its way out and %s: no exit is taken later', (_, end) => {
             begin(1);
             REQUIRED.forEach(step);

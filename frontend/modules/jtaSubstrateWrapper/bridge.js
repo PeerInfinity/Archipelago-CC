@@ -1340,6 +1340,7 @@ function _refreshStaleCompletedZone() {
 }
 
 function _handleWalkTo(target) {
+    _leaving = null; // the walk has the game now; a `stop` only stops the clock, and the playback goes on after it
     if (!_isActive || !_currentRegionId) {
         log('warn', 'walkTo ignored — no active jta region');
         return;
@@ -1539,7 +1540,6 @@ function _handlePlaybackControl(payload) {
             return;
         case 'stop':
             _clearPendingWalk('playbackControl:stop');
-            _leaving = null;
             if (typeof _w.pauseGameLoop === 'function') _w.pauseGameLoop();
             return;
         case 'step':
