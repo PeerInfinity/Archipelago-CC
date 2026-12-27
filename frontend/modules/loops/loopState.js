@@ -15,7 +15,7 @@ import {
   proposedLinearReduction,
   applyRegionXpCostEffect,
 } from './xpFormulas.js';
-import { dialogs, newLoopQuestion } from './askNewLoop.js';
+import { BY_HAND_QUESTION, dialogs, newLoopQuestion } from './askNewLoop.js';
 import { ActionQueueManager } from './actionQueueManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { toldQueueEntry } from '../discovery/nameGate.js';
@@ -2438,14 +2438,38 @@ export class LoopState {
   /**
    * For a click of the player that is about to take out these entries, or to change them (`changes`): true when it may go on.
    * Asks only when a new loop would start (⚖ the maintainer 2026-12-27, fc4584eb). A program does not ask.
+   * `fromMap`: a click on a map, which starts one in a room played by hand too (`editFromMap`).
    */
-  confirmNewLoop(pathIndexes, { changes = false } = {}) {
-    if (!this.removesWayHere(pathIndexes)) return true;
+  confirmNewLoop(pathIndexes, { changes = false, fromMap = false } = {}) {
+    const byHand = fromMap && this.isPlayedByHand();
+    if (!byHand && !this.removesWayHere(pathIndexes)) return true;
     try {
-      return dialogs.confirm(newLoopQuestion({ changes }));
+      return dialogs.confirm(byHand ? BY_HAND_QUESTION : newLoopQuestion({ changes }));
     } finally {
       this._lastFrameTime = null; // the time the question was open is not played
     }
+  }
+
+  /** Does a room wait for the player, on the queue's way or off it? Not while paused, nor while a recording or a solver plays. */
+  isPlayedByHand() {
+    if (!this._manualActionEntered || this.isPaused || this._delegatedAction || this._botExecutedAction) return false;
+    return this._offQueue !== null || this.livePlayRegion() !== null;
+  }
+
+  /**
+   * A click on a map writes the queue with `edit`. While a room is played by hand that starts a new loop, which runs from the
+   * first entry (⚖ the maintainer 2026-12-27, 5f658445); a click that wrote nothing starts none.
+   */
+  editFromMap(edit) {
+    if (this._ownQueueEdit || !this.isPlayedByHand()) return edit();
+    const entries = () => this.actionQueueManager.getEntries().map(({ entry }) => originalOf(entry));
+    const before = entries();
+    let result;
+    this._ownQueueEdit = true; // one new loop, once all of it is written
+    try { result = edit(); } finally { this._ownQueueEdit = false; }
+    const now = entries();
+    if (now.length !== before.length || now.some((e, i) => e !== before[i])) this._newLoopAfterRemoval();
+    return result;
   }
 
   /**

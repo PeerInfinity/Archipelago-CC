@@ -370,8 +370,8 @@ export function routeTo(h, regionName, route, panelId) {
     if (!validRoute(route)) return { ok: false, reason: 'invalid-route' };
     const source = pathSourceFor(panelId);
     const beforeExecute = h.beforePathExecute ?? null;
-    if (route.from === 'pathEnd') return actions.addToPath(h, regionName, { source, beforeExecute });
-    if (route.from === 'start') return actions.overwritePath(h, regionName, { source, beforeExecute });
+    if (route.from === 'pathEnd') return actions.writeQueue(h, () => actions.addToPath(h, regionName, { source, beforeExecute }));
+    if (route.from === 'start') return actions.writeQueue(h, () => actions.overwritePath(h, regionName, { source, beforeExecute }));
     const plan = actions.planDirectMove(h, regionName, { onError: h.onError ?? noop });
     if (plan.ok && plan.kind === 'move') actions.publishRegionMove(h, plan.move, source);
     return plan;
@@ -412,9 +412,10 @@ export function clickStatusOf(run, ctx, settings) {
     return null;
 }
 
-/** `mayRun` of an action that takes route `route`: one that begins at the start takes the Loops queue out. */
-function mayRoute(h, regionName, route) {
-    return !validRoute(route) || route.from !== 'start' || actions.mayOverwritePath(h, regionName);
+/** `mayRun` of an action that takes route `route`. "Move the player there" writes nothing into the queue. */
+function mayRoute(h, regionName, route, { adds = false } = {}) {
+    if (!validRoute(route) || route.from === 'player') return true;
+    return actions.mayWriteQueue(h, regionName, { fromStart: route.from === 'start', adds });
 }
 
 function checksBlocked(ctx) {
@@ -471,7 +472,8 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         choiceLoaded: (v) => v !== 'bot' || botSender !== null,
         summary: (v) => ({ now: 'check', bot: 'send the bot', addToPath: 'add check to path' })[v] ?? null,
         order: ORDER.check,
-        mayRun: (h, ctx) => !h.gameState?.isLoopModeActive || ctx.value !== 'addToPath' || checksBlocked(ctx) || mayRoute(h, ctx.regionName, ctx.settings?.region?.[BUILT_IN_IDS.route]),
+        mayRun: (h, ctx) => !h.gameState?.isLoopModeActive || ctx.value !== 'addToPath' || checksBlocked(ctx)
+            || mayRoute(h, ctx.regionName, ctx.settings?.region?.[BUILT_IN_IDS.route], { adds: true }),
         // graphInteractionManager.handleLocationNodeClick: the discovery gate first (it blocks the moves too); then
         // either "add to path" (the parent region's route, by the panel's REGION route setting, then the path check),
         // or the bot asked (no check goes out), or one user:locationCheck.
@@ -485,11 +487,13 @@ export const BUILT_IN_ACTIONS = Object.freeze([
                     && h.gameState?.refuseQueueStart?.('location', ctx.regionName, { locationName: ctx.locationName })) {
                     return { ok: false, reason: 'queue-start', moved: null };
                 }
-                const moved = validRoute(route) ? routeTo(h, ctx.regionName, route, ctx.panelId) : null;
-                // No way there: in Loop mode the check would stand where the queue never brings the player.
-                if (h.gameState?.isLoopModeActive && moved?.reason === 'no-path') return { ok: false, reason: 'no-path', moved };
-                const added = actions.addLocationCheckToPath(h, ctx.locationName, ctx.regionName);
-                return { ...added, moved };
+                const write = () => {
+                    const moved = validRoute(route) ? routeTo(h, ctx.regionName, route, ctx.panelId) : null;
+                    // No way there: in Loop mode the check would stand where the queue never brings the player.
+                    if (h.gameState?.isLoopModeActive && moved?.reason === 'no-path') return { ok: false, reason: 'no-path', moved };
+                    return { ...actions.addLocationCheckToPath(h, ctx.locationName, ctx.regionName), moved };
+                };
+                return validRoute(route) && route.from !== 'player' ? actions.writeQueue(h, write) : write();
             }
             if (ctx.value === 'bot') return sendBot({ kind: 'location', name: ctx.locationName, regionName: ctx.regionName });
             if (ctx.value === 'now') {

@@ -8,7 +8,7 @@ import { GameState } from '../gameState/state.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { LoopState } from '../loops/loopState.js';
-import { dialogs } from '../loops/askNewLoop.js';
+import { BY_HAND_QUESTION, dialogs } from '../loops/askNewLoop.js';
 import { installRafShim, uninstallRafShim, makeStubStateManager } from '../loops/testHarness.js';
 import { getSavedQueues } from '../loops/savedQueueStore.js';
 import { hashRulesData } from '../shared/rulesHash.js';
@@ -16,13 +16,14 @@ import { ORDER, clickStatusOf, registerClickAction, resetClickActionsForTests, r
 
 const LINE = ['Menu', 'A', 'B', 'C', 'D'];
 const RULES = { regions: { 1: LINE } };
-let gs, ls, h, games, clock, sent, news, asked, answer, ran;
+let question, gs, ls, h, games, clock, sent, news, asked, answer, ran;
 
 beforeEach(() => {
     installRafShim();
     resetClickActionsForTests();
     substrateRegistry.clear();
     centralRegistry.publicFunctions.clear();
+    question = null;
     [games, clock, sent, news, asked, answer, ran] = [new Set(), 1000, [], 0, 0, true, []];
     const subs = new Map();
     const bus = { subscribe: (n, cb) => { subs.set(n, [...(subs.get(n) ?? []), cb]); return () => {}; },
@@ -41,7 +42,8 @@ beforeEach(() => {
         loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true } });
     centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (games.has(r) ? { substrate: 'game', manaEnabled: true } : null));
     centralRegistry.registerPublicFunction('loops', 'confirmNewLoop', (entries, options) => ls.confirmNewLoop(entries, options));
-    vi.spyOn(dialogs, 'confirm').mockImplementation(() => { asked += 1; return answer; });
+    centralRegistry.registerPublicFunction('loops', 'editFromMap', (edit) => ls.editFromMap(edit));
+    vi.spyOn(dialogs, 'confirm').mockImplementation((text) => { asked += 1; question = text; return answer; });
     gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd() });
     gs.setStartRegions(['Menu']);
     gs.setCurrentRegion('Menu');
@@ -82,7 +84,8 @@ const STATES = {
 };
 
 describe('"Extend the path from its end"', () => {
-    it.each(Object.keys(STATES))('%s: the way is queued; the player stays, nothing is paid, no question and no new loop', (name) => {
+    const byHand = (name) => /by hand|off the plan/.test(name);
+    it.each(Object.keys(STATES).filter((n) => !byHand(n)))('%s: the way is queued; the player stays, nothing is paid, no question and no new loop', (name) => {
         STATES[name]();
         const before = now();
         expect(click('pathEnd').results[0].result).toMatchObject({ ok: true, kind: 'path' });
@@ -101,12 +104,43 @@ describe('"Extend the path from its end"', () => {
         play();
         expect(now()).toEqual(['D', 'completed', 3]);
     });
-    it('played by hand: the room is played on, and leaving it by the queued exit goes on to the clicked room', () => {
+    describe.each(Object.keys(STATES).filter(byHand))('%s', (name) => {
+        beforeEach(() => { STATES[name](); news = 0; });
+        it('asked once, in its own words; the way is added, and one new loop runs the queue from its first entry', () => {
+            expect(click('pathEnd').results[0].result).toMatchObject({ ok: true, kind: 'path' });
+            expect([asked, question, news, queue(), sent]).toEqual([1, BY_HAND_QUESTION, 1, 'A B C D', []]);
+            expect([now(), ls.getActionQueue().some((e) => e.completed)]).toEqual([['Menu', 'running', 0], false]);
+            games.clear();
+            play();
+            expect([now(), news]).toEqual([['D', 'completed', 3], 1]);
+        });
+        it('Cancel: nothing of the click happens, the queue is not extended', () => {
+            const before = facts();
+            answer = false;
+            expect(click('pathEnd', 'D', { 'x.before': true, 'x.after': true }).reason).toBe('cancelled');
+            expect([facts(), ran, asked]).toEqual([before, [], 1]);
+        });
+        it('a room without a way, or the queue\'s last room: nothing is asked, no loop begins', () => {
+            const before = facts();
+            click('pathEnd', 'Nowhere');
+            click('pathEnd', gs.getLastRegionInPath());
+            expect([facts(), asked]).toEqual([before, 0]);
+        });
+    });
+    it('the room played by hand is in the queue still: the new loop stops there again', () => {
         STATES['by hand in A']();
         click('pathEnd');
-        expect(ls.livePlayRegion()).toBe('A');
+        play();
+        expect([ls.livePlayRegion(), queue()]).toEqual(['A', 'A B C D']);
         leaveBy('B');
         expect(now()).toEqual(['D', 'completed', 3]);
+    });
+    it('a room played by hand, paused: it stays paused, nothing is asked', () => {
+        STATES['by hand in A']();
+        ls.setPaused(true);
+        const before = now();
+        click('pathEnd');
+        expect([now(), queue(), asked, news]).toEqual([before, 'A B C D', 0, 0]);
     });
     it('an ended queue waits: Step goes on with what was added', () => {
         STATES['ended in B']();
@@ -120,7 +154,7 @@ describe('"Extend the path from its end"', () => {
 });
 
 describe('"Restart the path from the start"', () => {
-    const MADE = { 'running in A': 'running', 'paused in A': 'paused', 'ended in B': 'idle', 'by hand in A': 'running', 'off the plan in X': 'running' };
+    const MADE = { 'running in A': 'running', 'paused in A': 'paused', 'ended in B': 'idle', 'by hand in the start room': 'running', 'by hand in A': 'running', 'off the plan in X': 'running' };
     it.each(Object.entries(MADE))('%s: asked once; one new loop, the player at its start, the queue is the new way (%s)', (name, state) => {
         STATES[name]();
         news = 0;
@@ -134,7 +168,7 @@ describe('"Restart the path from the start"', () => {
         play();
         expect([now(), news]).toEqual([['D', 'completed', 3], 1]);
     });
-    it.each(['empty', 'not begun', 'by hand in the start room'])('%s: no move is made, so nothing is asked and no loop begins', (name) => {
+    it.each(['empty', 'not begun'])('%s: no move is made, so nothing is asked and no loop begins', (name) => {
         STATES[name]();
         const before = now();
         click('start');
@@ -177,19 +211,6 @@ describe('"Restart the path from the start"', () => {
     });
 });
 
-describe('the start room, no move made yet', () => {
-    it('played by hand: it stays the player\'s, and its exit goes on with the new way', () => {
-        games.add('Menu').add('C');
-        add('A');
-        ls.startProcessing();
-        play();
-        click('start');
-        expect(ls.livePlayRegion()).toBe('Menu');
-        leaveBy('A');
-        expect([gs.getCurrentRegion(), ls.livePlayRegion(), ls.getActionQueue().map((e) => (e.completed ? 1 : 0)).join('')]).toEqual(['C', 'C', '1110']);
-    });
-});
-
 describe('a location click, "Add the check to the path"', () => {
     it.each(['pathEnd', 'start'])('route %s: the way and the check are queued, nobody is moved', (from) => {
         STATES['running in A']();
@@ -197,6 +218,12 @@ describe('a location click, "Add the check to the path"', () => {
         expect([queue(), sent, asked, gs.getCurrentRegion()]).toEqual(['A B C D spot', [], from === 'start' ? 1 : 0, from === 'start' ? 'Menu' : 'A']);
         play();
         expect(gs.getCurrentRegion()).toBe('D');
+    });
+    it.each([['D', 'A B C D spot'], ['C', 'A B C spot']])('by hand, a check in %s: asked once, one new loop, the way and the check stand', (to, all) => {
+        STATES['by hand in A']();
+        news = 0;
+        clickSpot('pathEnd', to);
+        expect([queue(), asked, news, gs.getCurrentRegion(), sent]).toEqual([all, 1, 1, 'Menu', []]);
     });
     it('Cancel: neither the way nor the check', () => {
         STATES['running in A']();
@@ -230,21 +257,14 @@ describe('a recording is being made', () => {
         ls.observeParkedLiveAction({ type: 'locationCheck', locationName: 'spot', regionName: 'A' });
         expect(ls._recordingBlock).toMatchObject({ region: 'A' });
     });
-    it('extend: it goes on, and is saved when the room is left', () => {
-        click('pathEnd');
-        expect(ls._recordingBlock).toMatchObject({ region: 'A' });
+    it.each(['pathEnd', 'start'])('route %s: it is discarded, and nothing of it is saved', (from) => {
         const end = vi.spyOn(ls, '_finalizeRecordBlock');
-        leaveBy('B');
-        expect(end.mock.results.map((r) => r.value)).toEqual([true]);
+        click(from);
+        expect([end.mock.calls.length, saved(), ls._recordingBlock]).toEqual([0, had, null]);
     });
-    it('from the start: it is discarded, and nothing of it is saved', () => {
-        const end = vi.spyOn(ls, '_finalizeRecordBlock');
-        click('start');
-        expect([end.mock.calls.length, saved()]).toEqual([0, had]);
-    });
-    it('from the start, Cancel: it goes on', () => {
+    it.each(['pathEnd', 'start'])('route %s, Cancel: it goes on', (from) => {
         answer = false;
-        click('start');
+        click(from);
         expect(ls._recordingBlock).toMatchObject({ region: 'A' });
     });
 });
@@ -259,15 +279,9 @@ describe('a level of several rooms (A and B)', () => {
         play();
         leaveBy('B');
     });
-    it('extend: the level is played on, and left to the clicked room', () => {
-        click('pathEnd');
-        expect([gs.getCurrentRegion(), queue(), sent]).toEqual(['B', 'A B C D', []]);
-        leaveBy('C');
-        expect(gs.getCurrentRegion()).toBe('D');
-    });
-    it('from the start: one new loop, and the level is played again from its first part', () => {
+    it.each(['pathEnd', 'start'])('route %s: one new loop, and the level is played again from its first part', (from) => {
         news = 0;
-        click('start');
+        click(from);
         play();
         expect([news, asked, gs.getCurrentRegion(), ls.livePlayRegion(), queue()]).toEqual([1, 1, 'A', 'A', 'A B C D']);
     });
