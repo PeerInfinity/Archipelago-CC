@@ -195,11 +195,11 @@ describe('a world of several regions', () => {
         for (const e of w.exits.filter((x) => x.from === w.start)) {
             const inside = w.placeOf(e.to) === w.rt.at;
             seen.add(inside);
-            expect(w.ls.playsExitOf(e.from, e.name), e.name).toBe(inside);
+            expect(w.ls.exitIsFree(e.from, e.name), e.name).toBe(inside);
         }
         expect([...seen].sort()).toEqual([false, true]);
         const e = crossing(w);
         w.rt.at = w.placeOf(e.to); // the crossing is paid: the player's marker follows for free
-        expect(w.ls.playsExitOf(e.from, e.name)).toBe(true);
+        expect(w.ls.exitIsFree(e.from, e.name)).toBe(true);
     });
 });

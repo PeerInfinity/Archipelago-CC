@@ -470,14 +470,13 @@ describe('the Regions panel\'s exits', () => {
 });
 
 describe('Loop mode switches off what goes past the queue', () => {
-    let on, games, player, free, asAction;
+    let on, free, asAction;
     const loop = (v) => { on = v; CA.clickActionsChanged(); };
     beforeEach(() => {
-        on = true; games = new Set(); player = 'R';
+        on = true; free = new Set();
         for (const d of makeLoopClickActions(() => on)) CA.registerClickAction(d);
-        free = false; asAction = undefined;
-        CA.setLoopRules({ isOn: () => on, checksByHand: (r) => games.has(r), playsExitOf: (r) => games.has(r) && r === player,
-            clicksCount: () => (free ? 'on' : games.size ? 'some' : 'off'), queueCheck: () => asAction });
+        asAction = undefined;
+        CA.setLoopRules({ isOn: () => on, exitIsFree: (r, x) => free.has(`${r}:${x}`), hasFreeExits: () => free.size > 0, queueCheck: () => asAction });
     });
     const settle = () => new Promise((r) => setTimeout(r, 20));
     const refusal = (host) => { const n = one(host, STRIP.refusal); return n.style.display === 'none' ? null : n.textContent; };
@@ -489,7 +488,7 @@ describe('Loop mode switches off what goes past the queue', () => {
     };
 
     for (const [panel, click] of Object.entries(CLICKS)) {
-        it(`${panel}: no game plays the room: nothing happens and the panel says so; out of Loop mode the click counts`, async () => {
+        it(`${panel}: nothing happens and the panel says so; out of Loop mode the click counts`, async () => {
             const { clicks, host } = await mount(panel);
             click(clicks);
             await settle();
@@ -500,37 +499,34 @@ describe('Loop mode switches off what goes past the queue', () => {
             await settle();
             expect([sent.length, refusal(host)]).toEqual([1, null]);
         });
-
-        it(`${panel}: in a game's room the click goes out, for the Loops gate to judge`, async () => {
-            games.add('R');
-            const { clicks, host } = await mount(panel);
-            click(clicks);
-            await settle();
-            expect([sent.length, refusal(host)]).toEqual([1, null]);
-        });
     }
 
-    it('⛓ an exit of a game\'s room, clicked while the player may not go through it: nothing', async () => {
-        games.add('R'); player = 'Menu';
+    it('⛓ an exit that is free is gone through, no other; a location never', async () => {
+        free.add('R:x');
+        for (const panel of ['exits', 'regions', 'locations']) {
+            CLICKS[panel]((await mount(panel)).clicks);
+            await settle();
+        }
+        expect(sent).toEqual([EXIT_EVENT, 'went']);
+        free = new Set(['R:other']);
         for (const panel of ['exits', 'regions']) CLICKS[panel]((await mount(panel)).clicks);
         await settle();
-        expect(sent).toEqual([]);
-        CLICKS.locations((await mount('locations')).clicks);
-        await settle();
-        expect(sent).toHaveLength(1);
+        expect(sent).toHaveLength(2);
     });
 
-    it('the menu: grey in a world without games, else only said; the choice is kept', async () => {
+    it('the menu: grey, in a world with free moves not; the choice is kept', async () => {
         const { clicks, host, line, settings } = await mount('exits');
         clicks.strip.setExpanded(true);
         expect(options(host).slice(0, 2)).toEqual([['off', false], ['Go through it now (not in Loop mode)', true]]);
         expect(line()).toBe('On click: go through (not in Loop mode)');
-        games.add('elsewhere'); CA.clickActionsChanged();
-        expect(options(host)[1]).toEqual(['Go through it now (in Loop mode only in a room you play)', false]);
-        expect(line()).toBe('On click: go through');
-        free = true; CA.clickActionsChanged();
-        expect(options(host)[1]).toEqual(['Go through it now', false]);
-        free = false; loop(false);
+        const locations = await mount('locations');
+        locations.clicks.strip.setExpanded(true);
+        for (const world of [['elsewhere:y'], []]) {
+            free = new Set(world); CA.clickActionsChanged();
+            expect(options(host)[1]).toEqual(world.length ? ['Go through it now', false] : ['Go through it now (not in Loop mode)', true]);
+            expect(options(locations.host)[1]).toEqual(['Check it now (not in Loop mode)', true]);
+        }
+        loop(false);
         expect(options(host)[1]).toEqual(['Go through it now', false]);
         expect(settings.stored.size).toBe(0);
     });
@@ -543,17 +539,14 @@ describe('Loop mode switches off what goes past the queue', () => {
         expect(refusal(host)).toBeNull();
     });
 
-    it('the maps: "Check all accessible locations there" checks nothing where no game plays, and says so', () => {
+    it('the maps: "Check all accessible locations there" checks nothing, and says so', () => {
         const run = () => CA.runClickActions('regionMap', 'region', { regionName: 'R' }, { enabled: true, region: { 'path.checkAll': true } },
             { stateManager: { getStaticData: () => ({ regions: new Map() }) } }).results[0];
         expect(run()).toEqual({ id: 'path.checkAll', owner: 'path', result: { ok: false, reason: 'off-in-loop-mode' }, refusal: CA.CHECKS_BY_THE_QUEUE });
-        expect(CA.whyNoCheckNow('R')).toBe(CA.CHECKS_BY_THE_QUEUE);
-        games.add('R');
+        expect(CA.whyNoCheckNow()).toBe(CA.CHECKS_BY_THE_QUEUE);
+        on = false;
         expect(run().result).toEqual({ ok: true, checked: 0 });
-        expect(CA.whyNoCheckNow('R')).toBeNull();
-        games.clear(); on = false;
-        expect(run().result).toEqual({ ok: true, checked: 0 });
-        expect(CA.whyNoCheckNow('R')).toBeNull();
+        expect(CA.whyNoCheckNow()).toBeNull();
     });
 
     it('the maps: "Move the player there" does nothing, nor does a check that goes by it; the other routes run', () => {
@@ -565,7 +558,7 @@ describe('Loop mode switches off what goes past the queue', () => {
         expect(run('location', { region: player, location: { 'path.check': 'addToPath' } }).results[0].refusal).toBe(CA.ONLY_BY_THE_QUEUE);
         const offOf = (from) => CA.activeActions('region', 'regionMap', { 'path.route': { from } })[0].off ?? null;
         expect([offOf('pathEnd'), offOf('start')]).toEqual([null, null]);
-        expect(offOf('player')).toEqual({ always: true, text: CA.ONLY_BY_THE_QUEUE });
+        expect(offOf('player')).toBe(CA.ONLY_BY_THE_QUEUE);
     });
 
     it('a game that queues an action for the check: no check is sent, and its refusal is the panel\'s sentence', async () => {
@@ -604,7 +597,6 @@ describe('Loop mode switches off what goes past the queue', () => {
 
     it('⛓ the maps: Discovery\'s "Disable Location Check UI" stops checks, not "Add it to the Loops queue"', () => {
         const discovery = { active: true, settings: { disableLocationCheckUI: true } };
-        games.add('R');
         const run = (location) => CA.runClickActions('regionMap', 'location', { regionName: 'R', locationName: 'L', discovery }, { enabled: true, location }, { dispatcher, originators: { check: 'm' } });
         run({ 'path.check': 'now' });
         expect(sent).toEqual([]);

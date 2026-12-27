@@ -120,7 +120,7 @@ describe('switched off in Loop mode', () => {
         const p = standIn();
         p._setupTeleportUI();
         let on = true;
-        CA.setLoopRules({ isOn: () => on, checksByHand: () => true, playsExitOf: () => true, clicksCount: () => 'some', queueCheck: () => undefined });
+        CA.setLoopRules({ isOn: () => on, exitIsFree: () => true, hasFreeExits: () => true, queueCheck: () => undefined });
         const wanted = { enabled: true, region: { [ID.flashTeleport]: true }, location: { [ID.flashTeleportLocation]: true } };
         const click = () => ['region', 'location'].map((t) => CA.runClickActions('regionMap', t, { regionName: 'R', locationName: 'L' }, wanted, {}).results[0].refusal);
         expect(click()).toEqual([CA.ONLY_BY_THE_QUEUE, CA.ONLY_BY_THE_QUEUE]);

@@ -121,7 +121,7 @@ A click on a location or an exit in the Locations, Exits and Regions panels, and
 - **Click a location** → Pathfinding calculates the route from Menu to the location's region, queues all the intermediate region moves, then queues the location check (or an explore action if the location is undiscovered)
 - **Click an exit** → Queues region moves along the path to the exit's source region, then moves through the exit (or queues an explore if the exit is undiscovered)
 
-With *Rebuild*, each click replaces the current queue with a fresh path to the clicked target. While the queue is parked for live play in a region, a click there acts at once whatever the row says. A game's own checks, the Spoiler Checklist and the proof panels never go into the queue.
+With *Rebuild*, each click replaces the current queue with a fresh path to the clicked target. While the queue is parked for live play in a region, such a click goes into the queue too; nothing in a panel acts at once in loop mode. A game's own checks, the Spoiler Checklist and the proof panels never go into the queue.
 
 **Routes start at Menu** — `findDiscoveredPath` sources every route from
 `startRegions[0]`, the region the [Menu panel](../modules/menuPanel.md) owns.

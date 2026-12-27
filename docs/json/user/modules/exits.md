@@ -44,7 +44,7 @@ While a click sends the bot, a second line shows what the bot says, or why it co
 
 ## Interactions
 
-**Click an exit card** to go through it, or to do what the **On click** strip is set to. In Loop mode a click goes through only from a game's room that you are playing yourself, or that the queue is playing; elsewhere it does nothing and the panel or the Loops panel says why. To plan the move, set **In Loop mode** to *Add it to the Loops queue*. The first click on an unknown exit there only discovers it. In some rooms, such as mazes, leaving this way while a Record block is running doesn't save the recording; leave through the room's own door to save it.
+**Click an exit card** to go through it, or to do what the **On click** strip is set to. In Loop mode it does nothing, and the panel says so; only in an Action Nodes world does it still take the free moves inside a region. To plan the move, set **In Loop mode** to *Add it to the Loops queue*. The first click on an unknown exit there only discovers it.
 
 Region name links within exit cards navigate to that region in the Regions panel.
 

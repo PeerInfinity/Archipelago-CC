@@ -37,4 +37,4 @@ In multiworld games, locations belonging to other players appear with distinct s
 
 ## Interactions
 
-Click a location's checkbox or name to check it. This dispatches a location check through the event system, updating the game state. As you check locations, completed spheres turn dark and the current sphere advances. In Loop mode a click checks nothing in a region that no game plays, and a line above the list says so ([Loops](loops.md#clicks-in-other-panels)).
+Click a location's checkbox or name to check it. This dispatches a location check through the event system, updating the game state. As you check locations, completed spheres turn dark and the current sphere advances. In Loop mode a click checks nothing, and a line above the list says so ([Loops](loops.md#clicks-in-other-panels)).

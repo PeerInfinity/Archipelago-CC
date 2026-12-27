@@ -210,11 +210,11 @@ function appendLocationOrFeedback(locationName, regionName, isLocationDiscovered
  *      unchanged (queue execution / substrate-internal events always
  *      pass).
  *   2. The strict action gate:
- *      - parked live play on a matching Manual/Record block → observe
- *        (charge + capture per the rulings) and propagate; the click
- *        checks for real, whatever the panel's "In Loop mode" row says.
  *      - the click carries `loopQueue` → it goes into the queue (planning
- *        is never blocked, and a bot at work doesn't change it).
+ *        is never blocked: not by a bot at work, and not by a room the
+ *        player plays by hand, ⚖ the maintainer 2026-12-27, 688475b1).
+ *      - parked live play on a matching Manual/Record block → observe
+ *        (charge + capture per the rulings) and propagate.
  *      - exempt (planning source, delegation/solver) or out of scope
  *        (AP-native region, substrate not yet mode-integrated, no region)
  *        → propagate.
@@ -258,17 +258,6 @@ export function handleUserLocationCheckForLoops(eventData, eventName = 'user:loc
     eventName,
     data: eventData,
   });
-  if (verdict.allowed && verdict.reason === 'parkedLivePlay') {
-    // Live play on the parked block: charge + (in Record) capture,
-    // then let the check perform for real.
-    loopStateSingleton.observeParkedLiveAction({
-      type: 'locationCheck',
-      locationName,
-      regionName,
-    });
-    passThrough();
-    return;
-  }
   const loopQueue = loopQueueOf(eventData);
   if (loopQueue && locationName && regionName) {
     if (!discoveryStateSingleton.isRegionDiscovered(regionName)) {
@@ -281,6 +270,18 @@ export function handleUserLocationCheckForLoops(eventData, eventName = 'user:loc
     } else {
       appendLocationOrFeedback(locationName, regionName, isLocationDiscovered);
     }
+    return;
+  }
+
+  if (verdict.allowed && verdict.reason === 'parkedLivePlay') {
+    // Live play on the parked block: charge + (in Record) capture,
+    // then let the check perform for real.
+    loopStateSingleton.observeParkedLiveAction({
+      type: 'locationCheck',
+      locationName,
+      regionName,
+    });
+    passThrough();
     return;
   }
 
@@ -476,7 +477,7 @@ export function handleUserExitClickedForLoops(eventData, propagationOptions) {
     eventName: 'user:exitClicked',
     data: eventData,
   });
-  const loopQueue = verdict.reason === 'parkedLivePlay' ? null : loopQueueOf(eventData);
+  const loopQueue = loopQueueOf(eventData);
   if (loopQueue) {
     log('info', '[LoopEvents] Exit click goes to the Loops queue:', loopQueue);
     if (loopQueue === 'rebuild') {

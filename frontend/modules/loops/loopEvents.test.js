@@ -520,7 +520,7 @@ describe('loopEvents — M3b strict action gate routing', () => {
   const LOC = { locationName: 'My Location', regionName: 'region_0_0' };
   const EXIT = { exitName: 'east', sourceRegion: 'region_0_0', destinationRegion: 'region_1_0', isDiscovered: true };
 
-  for (const reason of ['queueExecution', 'apNative', 'substrateNotGated', 'planningSource']) {
+  for (const reason of ['parkedLivePlay', 'queueExecution', 'apNative', 'substrateNotGated', 'planningSource']) {
     it(`loopQueue + ${reason} → into the queue ONCE, and nothing is checked or moved (a bot at work included)`, () => {
       mockGateVerdict = { allowed: true, reason };
       loopQueue = 'append';
@@ -534,17 +534,6 @@ describe('loopEvents — M3b strict action gate routing', () => {
   }
 
   for (const queue of ['append', 'rebuild']) {
-    it(`parkedLivePlay + loopQueue "${queue}" → the click acts at once and the queue stays as it is`, () => {
-      mockGateVerdict = { allowed: true, reason: 'parkedLivePlay' };
-      loopQueue = queue;
-      setQueueEndRegion('region_0_0');
-      handleUserLocationCheckForLoops(LOC);
-      handleUserExitClickedForLoops(EXIT);
-      expect([propagationsOf('user:locationCheck').length, propagationsOf('user:exitClicked').length]).toEqual([1, 1]);
-      expect(observeCalls).toHaveLength(1);
-      expect([gameStateCalls, loopStateCalls]).toEqual([[], []]);
-    });
-
     it(`loop mode off + loopQueue "${queue}" → the click acts, nothing is queued`, () => {
       mockLoopModeActive = false;
       loopQueue = queue;

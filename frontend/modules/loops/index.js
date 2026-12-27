@@ -786,9 +786,8 @@ loops.queue          - Current action queue
     // Which click options are switched off in Loop mode is asked of this (clickActions.js, LOOP MODE).
     setLoopRules({
       isOn: () => _gameStateAPI?.getState?.()?.isLoopModeActive ?? false,
-      checksByHand: (regionName) => loopStateSingleton.checksByHand(regionName),
-      playsExitOf: (regionName, exitName) => loopStateSingleton.playsExitOf(regionName, exitName),
-      clicksCount: (target) => loopStateSingleton.panelClicksCount(target, [...stateManager.getStaticData?.()?.regions?.keys() ?? []]),
+      exitIsFree: (regionName, exitName) => loopStateSingleton.exitIsFree(regionName, exitName),
+      hasFreeExits: () => loopStateSingleton.hasFreeExits([...stateManager.getStaticData?.()?.regions?.keys() ?? []]),
       queueCheck: (click) => loopStateSingleton.queueCheckAsAction(click),
     });
     loopUnsubscribeHandles.push(

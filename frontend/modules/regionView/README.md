@@ -152,8 +152,8 @@ The descriptor fields it uses, open to any panel's action: `shown()` (`false`: n
 `confirmChoice(value)` (a question asked when the value is chosen; "no" keeps the old choice).
 
 **Switched off in Loop mode** (⚖ the maintainer 2026-12-27, 5f658445, 979c1b56): `offNow(value, ctx)` answers why
-a value does nothing now, `{ always, text }`, or null. The strip shows the value grey (`always`) or with a note; a click by it
-runs nothing and the clicked panel says `text` (`refusal` in the result). The stored choice is kept. The Loops module gives the
+a value does nothing now, or null. The strip shows the value grey; a click by it runs nothing and the clicked panel says the
+answer (`refusal` in the result). The stored choice is kept. The Loops module gives the
 answers (`setLoopRules`); without it nothing is off.
 
 **The generic click events** (`REGION_CLICKED` / `LOCATION_CLICKED`, design §4.3): `regionView:regionClicked`

@@ -11,7 +11,7 @@
  *     value); `choices` as `{ field: [values] }` is one select per field (the setting is `{ field: value }`). Each
  *     select's first option is "off" (the setting `false`). Labels come from the descriptor (`label`,
  *     `choiceLabels`, `summary`).
- * A value that is switched off now (`offNow`) says so behind its name, grey when no click can use it; the setting is kept.
+ * A value that is switched off now (`offNow`) says so behind its name, and is grey; the setting is kept.
  * An enabled id with no registered action (its panel is not loaded) is KEPT in the settings and shown greyed out as
  * "(not loaded)"; the strip never drops a key it does not know.
  *
@@ -56,10 +56,9 @@ const TARGET_TITLES = Object.freeze({ region: 'Region', location: 'Location', ex
 const OFF = '';
 const NOT_LOADED = '(not loaded)';
 const NOT_IN_LOOP_MODE = '(not in Loop mode)';
-const ONLY_IN_A_GAMES_ROOM = '(in Loop mode only in a room you play)';
 
 /** What stands behind an option that is switched off now (`offNow`), with a space before it; '' for any other. */
-const offNote = (off) => (off ? ` ${off.always ? NOT_IN_LOOP_MODE : ONLY_IN_A_GAMES_ROOM}` : '');
+const offNote = (off) => (off ? ` ${NOT_IN_LOOP_MODE}` : '');
 
 const isLoaded = (desc, value) => desc.choiceLoaded?.(value) !== false;
 
@@ -230,7 +229,7 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
             box.dataset.actionId = desc.id;
             box.addEventListener('change', () => save(withActionValue(getSettings(), target, desc.id, !!box.checked)));
             const off = desc.offNow?.(true, null) ?? null;
-            if (off?.always) {
+            if (off) {
                 box.disabled = true;
                 Object.assign(label.style, { cursor: 'default', opacity: '0.5' });
             }
@@ -256,7 +255,7 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
                 const off = desc.offNow?.(field === null ? v : { [field]: v }, null) ?? null;
                 const o = el('option', '', loaded ? `${labelOf(desc, v)}${offNote(off)}` : `${labelOf(desc, v)} ${NOT_LOADED}`);
                 o.value = String(v);
-                if (off?.always) o.disabled = true;
+                if (off) o.disabled = true;
                 sel.appendChild(o);
             }
             const current = !isOn(desc, value) ? OFF : (field === null ? value : value?.[field]);

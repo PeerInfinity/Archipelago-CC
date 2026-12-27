@@ -44,10 +44,9 @@
  *     does not run, and an action it `replaces` runs as if this one were off. The strip does not ask it.
  *   - `mayRun(h, ctx)` (optional): asked before ANY action of the click runs. False (the person said no) = the click does
  *     nothing at all.
- *   - `offNow(value, ctx)` (optional): why the value `value` is switched off now, `{ always, text }`, or null. `always` = for
- *     every click: the strip shows the value grey. Else only in some rooms, and the strip says so. `text` = what the clicked
- *     panel says of a click that did nothing by it. `ctx` is null when no click is asked about (the strip): then the answer is
- *     for the whole panel. The stored value is kept. See LOOP MODE below.
+ *   - `offNow(value, ctx)` (optional): why the value `value` is switched off now, or null: what the clicked panel says of a click
+ *     that did nothing by it. The strip shows the value grey. `ctx` is null when no click is asked about (the strip): then the
+ *     answer is for the whole panel. The stored value is kept. See LOOP MODE below.
  *   - `confirmChoice(value)` (optional): a question the strip asks when the person chooses `value`, or null. "No" keeps the
  *     old choice.
  *   - `refusalText(result)` (optional): what the clicked panel says of a click whose action was not done (plain text), or
@@ -176,13 +175,12 @@ export function sendClickToLoopsQueue(h, ctx) {
 }
 
 /**
- * ⛓ LOOP MODE (⚖ the maintainer 2026-12-27, 5f658445): the options that would go past the Loops queue are switched off in it:
- * "Move the player there" and Flash's teleports everywhere, "Go through it now", "Check it now" and "Check all …" in a room
- * that no game plays (or, for a check, that nobody plays by hand). Elsewhere the Loops gate decides about those. The Loops module puts its answers here; without it (null)
- * nothing is switched off.
- * `rules` = `{ isOn() → boolean, checksByHand(regionName) → boolean, playsExitOf(regionName, exitName) → boolean (may a click check
- * there, or go through an exit of that room, by itself?), clicksCount('exit'|'location') → 'off'|'some'|'on' (may it in any room
- * of the world?), queueCheck({regionName, locationName, rebuild}) → {ok, text?} | undefined }` (`loopState.js` says more).
+ * ⛓ LOOP MODE (⚖ the maintainer 2026-12-27, 5f658445, 688475b1): the options that would go past the Loops queue are switched off
+ * in it, in every room, also one the player plays by hand: "Move the player there", Flash's teleports, "Go through it now",
+ * "Check it now" and "Check all …". Only an exit whose game says that the move is free is gone through (Action Nodes, inside
+ * one region). The Loops module puts its answers here; without it (null) nothing is switched off.
+ * `rules` = `{ isOn() → boolean, exitIsFree(regionName, exitName) → boolean, hasFreeExits() → boolean (has the world any?),
+ * queueCheck({regionName, locationName, rebuild}) → {ok, text?} | undefined }` (`loopState.js` says more).
  */
 let loopRules = null;
 export function setLoopRules(rules) {
@@ -191,28 +189,17 @@ export function setLoopRules(rules) {
 }
 
 export const ONLY_BY_THE_QUEUE = 'In Loop mode the player only moves with the queue.';
-export const CHECKS_BY_THE_QUEUE = 'In Loop mode this click checks nothing here. Add the check to the Loops queue instead.';
+export const CHECKS_BY_THE_QUEUE = 'In Loop mode this click checks nothing. Add the check to the Loops queue instead.';
 export const CHOOSE_THE_QUEUE = 'In Loop mode this click does nothing here. Choose "Add it to the Loops queue" under "In Loop mode".';
 
 /** `offNow` of an option that has no place in Loop mode. */
-export function offInLoopMode() {
-    return loopRules?.isOn() ? { always: true, text: ONLY_BY_THE_QUEUE } : null;
+export function offInLoopMode(text = ONLY_BY_THE_QUEUE) {
+    return loopRules?.isOn() ? text : null;
 }
 
-/** `offNow` of "Go through it now" and of the options that check at once. */
-function offWhereNoGamePlays(target, ctx, text = CHOOSE_THE_QUEUE) {
-    if (!loopRules?.isOn()) return null;
-    if (ctx) {
-        const counts = ctx.exitName ? loopRules.playsExitOf(ctx.regionName, ctx.exitName) : loopRules.checksByHand(ctx.regionName);
-        return counts ? null : { always: false, text };
-    }
-    const where = loopRules.clicksCount(target);
-    return where === 'on' ? null : { always: where === 'off', text };
-}
-
-/** Why a click that checks a location of `regionName` at once checks nothing now, or null: for a list without a strip. */
-export function whyNoCheckNow(regionName) {
-    return offWhereNoGamePlays('location', { regionName }, CHECKS_BY_THE_QUEUE)?.text ?? null;
+/** Why a click that checks a location at once checks nothing now, or null: for a list without a strip. */
+export function whyNoCheckNow() {
+    return offInLoopMode(CHECKS_BY_THE_QUEUE);
 }
 
 /* ── the bot ─────────────────────────────────────────────────────────── */
@@ -363,7 +350,7 @@ export function activeActions(target, panelId, wanted, ctx = null) {
     const instead = new Map(all.filter((a) => a.desc.replaces && isOn(a.desc, a.value)).map((a) => [a.desc.replaces, a]));
     return all.filter((a) => !a.desc.replaces).map((a) => instead.get(a.desc.id) ?? a).filter((a) => isOn(a.desc, a.value)).map((a) => {
         const off = a.desc.offNow?.(a.value, ctx) ?? null;
-        return off && (ctx || off.always) ? { ...a, off } : a;
+        return off ? { ...a, off } : a;
     });
 }
 
@@ -396,7 +383,7 @@ export function runClickActions(panelId, target, ctx, settings, h) {
     if (runs.some((r) => !r.off && r.desc.mayRun?.(h, r.ctx) === false)) return { ran: false, reason: 'cancelled', results, skipped };
     for (const { desc, off, ctx: own } of runs) {
         if (off) {
-            results.push({ id: desc.id, owner: desc.owner, result: { ok: false, reason: 'off-in-loop-mode' }, refusal: off.text });
+            results.push({ id: desc.id, owner: desc.owner, result: { ok: false, reason: 'off-in-loop-mode' }, refusal: off });
             continue;
         }
         const result = desc.run(h, own);
@@ -502,7 +489,7 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         target: 'region',
         kind: 'toggle',
         order: ORDER.check,
-        offNow: (v, ctx) => offWhereNoGamePlays('location', ctx, CHECKS_BY_THE_QUEUE),
+        offNow: () => offInLoopMode(CHECKS_BY_THE_QUEUE),
         // graphInteractionManager.checkAllLocationsInRegion: the discovery gate, then (only when the region has
         // locations) the state read at click time, then the bulk check.
         run: (h, ctx) => {
@@ -531,7 +518,7 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         order: ORDER.check,
         mayRun: (h, ctx) => !h.gameState?.isLoopModeActive || ctx.value !== 'addToPath' || checksBlocked(ctx) || mayRoute(h, ctx.regionName, ctx.settings?.region?.[BUILT_IN_IDS.route]),
         offNow: (v, ctx) => {
-            if (v === 'now') return offWhereNoGamePlays('location', ctx);
+            if (v === 'now') return offInLoopMode(CHOOSE_THE_QUEUE);
             // "Add the check to the path" goes by the panel's route: "Move the player there" is no way in Loop mode.
             return v === 'addToPath' && ctx?.settings?.region?.[BUILT_IN_IDS.route]?.from === 'player' ? offInLoopMode() : null;
         },
@@ -581,7 +568,10 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         // The Regions panel's exits had no setting before: what was stored there names none, and a click went through.
         initial: (panelId) => (panelId === 'regions' ? 'now' : undefined),
         order: ORDER.path,
-        offNow: (v, ctx) => (v === 'now' ? offWhereNoGamePlays('exit', ctx) : null),
+        offNow: (v, ctx) => {
+            const free = ctx ? loopRules?.exitIsFree(ctx.regionName, ctx.exitName) : loopRules?.hasFreeExits();
+            return v === 'now' && !free ? offInLoopMode(CHOOSE_THE_QUEUE) : null;
+        },
         run: (h, ctx) => {
             if (ctx.value === 'bot') return sendBot({ kind: 'exit', name: ctx.exitName, regionName: ctx.regionName });
             if (ctx.value === 'now') return h.takeExitNow?.(ctx) ?? { ok: false, reason: 'no-exit-handle' };

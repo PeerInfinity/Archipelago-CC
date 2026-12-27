@@ -36,7 +36,7 @@ import {
 import { BlockAnnotationTracker, itemKey } from './blockAnnotations.js';
 import { VisitMeter } from './visitMeter.js';
 import { hashRulesData } from '../shared/rulesHash.js';
-import { isLoopModePlanningSource, isPanelClick, isPanelMove } from './loopModeExemptions.js';
+import { isLoopModePlanningSource, isPanelMove } from './loopModeExemptions.js';
 import {
   DEFAULT_TIME_DRAIN_PER_SECOND,
   DEFAULT_REGION_COST,
@@ -3434,49 +3434,24 @@ export class LoopState {
     return botHonorsInstant(this._entryFor(region));
   }
 
-  /** Does a game play the region? One that none plays has no room: a click there acts by itself, and no gate asks about it. */
-  gamePlays(regionName) {
-    return this._lookupSubstrateId(regionName) !== null;
-  }
-
-  /** Does the gate judge a panel's click in the region? Also where the game's own acts pass: the room is played by hand. */
-  _panelClicksGated(region) {
-    return this._substrateGateEnforced(region) || this._regionSupportsManual(region);
-  }
-
-  /** May a panel's click check a location of the region by itself? Only where the player plays by hand, and pays for it. */
-  checksByHand(regionName) {
-    return this.gamePlays(regionName) && this._panelClicksGated(regionName);
-  }
-
   /**
-   * May a panel's click go through an exit of `regionName` by itself? ⛓ Such a click moves the player out of the room they are
-   * in, whichever room the exit is in. So a game must play both; and where the gate judges one of them, both must be one room
-   * (a whole level is one): else the player would leave a room by a far one's exit, for the cost of one move.
-   * Nor may it go where the game itself has a paid way (`loopSupport.whyNotWalk`).
+   * May a panel's click go through the exit `exitName` of `regionName` by itself? Only a game that says which moves are free
+   * (`loopSupport.whyNotWalk`: Action Nodes, inside one region) lets it; the player must be in that game too.
    */
-  playsExitOf(regionName, exitName = null) {
+  exitIsFree(regionName, exitName) {
     const here = this.gameState?.getCurrentRegion?.() ?? regionName;
-    if (!this.gamePlays(regionName) || !this.gamePlays(here)) return false;
     const to = this.stateManager?.getStaticData?.()?.regions?.get?.(regionName)?.exits?.find((e) => e.name === exitName)?.connected_region;
-    if (to && this._loopSupportFor(to)?.whyNotWalk?.(to)) return false;
-    return this.blockNameOf(here) === this.blockNameOf(regionName)
-      || !(this._panelClicksGated(here) || this._panelClicksGated(regionName));
+    return this.hasFreeExits([here]) && this.hasFreeExits([regionName]) && this.hasFreeExits([to]) && !this._loopSupportFor(to).whyNotWalk(to);
+  }
+
+  /** Is one of `regions` in a game with moves of its own that are free? */
+  hasFreeExits(regions) {
+    return regions.some((name) => !!name && !!this._loopSupportFor(name)?.whyNotWalk);
   }
 
   /** A game's own paid moves that belong in front of a planned move to `regionName` at the end of `path` (`loopSupport.movesBefore`). */
   movesBefore(regionName, path) {
     return this._loopSupportFor(regionName)?.movesBefore?.(regionName, path) ?? [];
-  }
-
-  /**
-   * In the rooms `regions`, can a panel's click on a `target` ('exit' | 'location') act by itself? 'off' = in none, 'some' = only
-   * in a room the player plays, 'on' = in every room of a game.
-   */
-  panelClicksCount(target, regions) {
-    const rooms = regions.filter((name) => (target === 'exit' ? this.gamePlays(name) : this.checksByHand(name)));
-    if (!rooms.length) return 'off';
-    return rooms.some((name) => this._panelClicksGated(name)) ? 'some' : 'on';
   }
 
   /**
@@ -3612,7 +3587,7 @@ export class LoopState {
     if (!region) return { allowed: true, reason: 'noRegion' };
     const substrate = this._lookupSubstrateId(region);
     if (!substrate) return { allowed: true, reason: 'apNative' };
-    if (!this._substrateGateEnforced(region) && !(isPanelClick(kind, d) && this._regionSupportsManual(region))) {
+    if (!this._substrateGateEnforced(region)) {
       return { allowed: true, reason: 'substrateNotGated' };
     }
     const liveRegion = this.livePlayRegion();
@@ -3710,7 +3685,7 @@ export class LoopState {
    */
   observeParkedLiveAction({ type, locationName = null, regionName }) {
     const liveRegion = this.livePlayRegion();
-    if (!liveRegion || this.blockNameOf(liveRegion) !== this.blockNameOf(regionName)) return; // a level's other part is played too
+    if (!liveRegion || liveRegion !== regionName) return;
     const substrate = this._lookupSubstrateId(regionName);
     if (!substrate) return;
     // FINE-GRAINED substrates drain natively and capture through their own

@@ -914,7 +914,7 @@ export class SpoilerChecklistUI {
 
   /** Check the location. False when Loop mode switches the click off: the line above the list says why. */
   handleLocationClick(locationName, regionName) {
-    const refusal = whyNoCheckNow(regionName);
+    const refusal = whyNoCheckNow();
     this.tellRefusal(refusal);
     if (refusal) return false;
     if (!this.dispatcher) {

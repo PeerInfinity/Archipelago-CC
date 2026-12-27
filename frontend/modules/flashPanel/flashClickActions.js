@@ -32,7 +32,7 @@ export function makeFlashTeleportActions(getPanel) {
             kind: 'toggle',
             order: ORDER.select,
             initial: off,
-            offNow: offInLoopMode,
+            offNow: () => offInLoopMode(),
             run: (h, ctx) => {
                 const p = ready();
                 if (!p) return { ok: false, reason: 'no-game' };
@@ -49,7 +49,7 @@ export function makeFlashTeleportActions(getPanel) {
             kind: 'toggle',
             order: ORDER.panel,
             initial: off,
-            offNow: offInLoopMode,
+            offNow: () => offInLoopMode(),
             run: (h, ctx) => {
                 const p = ready();
                 if (!p) return { ok: false, reason: 'no-game' };
