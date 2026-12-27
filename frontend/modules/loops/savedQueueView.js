@@ -7,6 +7,7 @@
  */
 import loopState from './loopStateSingleton.js';
 import { itemOfKey } from './blockAnnotations.js';
+import { measuredMana, shortOf } from './expectedAmounts.js';
 import { blockKeyOf, exitKeyOf } from './blockIdentity.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { poolOfWorld } from '../resourceChannels/poolName.js';
@@ -42,9 +43,7 @@ function change(name, net, lowest) {
  * to its end since those are kept has what the maze wrote into it.
  */
 export function queueChanges(queue, { poolName = 'Mana', labelOf = (id) => id } = {}) {
-  const { manaAtEntry: from, manaAtExit: to, manaMin } = queue;
-  const mana = queue.annotations?.mana
-    ?? (Number.isFinite(from) && Number.isFinite(to) ? { net: to - from, min: (manaMin ?? Math.min(from, to)) - from } : null);
+  const mana = measuredMana(queue);
   const groups = [{ owner: null, name: poolName, values: mana ? [change(poolName, mana.net, mana.min)] : null }];
   for (const [key, { net = 0, min = 0 } = {}] of Object.entries(queue.annotations?.items ?? {})) {
     if (!net && !min) continue;
@@ -165,8 +164,19 @@ export class SavedQueueView {
     return h('div', 'saved-queue-line', h('span', 'saved-queue-dim', 'No saved queue from here leaves to ', ...this._exitPlace(region, exit), '.'));
   }
 
-  /** The list: every queue saved from the entrance the plan comes in by. */
-  selector(region, instance, saved) {
+  /** Why a queue may not finish, a line for each reason. */
+  _reasons(short) {
+    return short.map(({ key, needs, expected, less }) => {
+      const name = key === null ? poolOfWorld().name.toLowerCase() : itemOfKey(key).name;
+      return h('div', 'saved-queue-line saved-queue-reason', `needs ${round(needs)} ${name}, ${less ? 'less than ' : ''}${round(expected)} expected`);
+    });
+  }
+
+  /**
+   * The list: every queue saved from the entrance the plan comes in by. Those that may not finish stand below, each with the
+   * reason; the one in the plan keeps its place. `expected`: what the block begins with (`shortOf`), null when not known.
+   */
+  selector(region, instance, saved, expected = null) {
     const { queues, played, entrance } = saved;
     const plays = played && loopState.getBlockMode(region, instance) === 'playback' ? played : null;
     const keyOf = (exit) => (exit ? `${exit.sourceRegion}/${exitKeyOf(exit.sourceRegion, exit.name)}` : 'here');
@@ -188,12 +198,17 @@ export class SavedQueueView {
       h('label', 'saved-queue-dim', 'Leaves to ', select),
       button('Close', 'saved-queue-button plain saved-queue-close', null, () => { this.open = null; this._redraw(); })));
     const listed = queues.filter((q) => !this.open.exit || keyOf(q.exit) === this.open.exit);
-    for (const q of listed) el.append(this._row(region, instance, saved, q, q === plays));
+    const short = new Map(listed.map((q) => [q, expected ? shortOf(q, expected) : []]));
+    const below = listed.filter((q) => q !== plays && short.get(q).length > 0);
+    const add = (q) => el.append(this._row(region, instance, saved, q, q === plays, short.get(q)));
+    listed.filter((q) => !below.includes(q)).forEach(add);
+    if (below.length > 0) el.append(h('div', 'saved-queue-line saved-queue-short', `May not finish (${below.length})`));
+    below.forEach(add);
     if (listed.length === 0 && wanted) el.append(this._noneLine(region, wanted));
     return el;
   }
 
-  _row(region, instance, { planned }, queue, plays) {
+  _row(region, instance, { planned }, queue, plays, short) {
     const id = queue.recordedAt;
     const { flipped } = this.open;
     const shown = plays !== flipped.has(id); // the one in the plan shows its actions, the others don't, until asked
@@ -201,7 +216,7 @@ export class SavedQueueView {
       h('div', 'saved-queue-line',
         h('span', 'saved-queue-way', ...(queue.exit ? ['to ', ...this._exitPlace(region, queue.exit)] : ['ends in this room'])),
         plays ? h('span', 'saved-queue-tag', 'in the plan') : null),
-      this._changesLine(queue), shown ? this._actions(queue) : null);
+      this._changesLine(queue), ...this._reasons(short), shown ? this._actions(queue) : null);
     const row = h('div', `saved-queue-row${plays ? ' in-plan' : ''}`, left);
     row.dataset.queueId = String(id);
     if (this.open.asking === id) {
