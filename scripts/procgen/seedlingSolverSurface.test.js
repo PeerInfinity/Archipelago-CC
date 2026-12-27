@@ -367,20 +367,18 @@ describe('the progress and ledger folds (engine-prep C4), mutants over a tempora
     // beside the fold's own sentence. C3's dangerMap mutants never saw it: dangerMap already asks `entities`.
     // ⛓ SEEDLING SWIM U6 — AND (b) IS ONE LINE AGAIN: dangerMap.js now reads `run.ledger('spinnerPressHits')`
     // (`spinnersTheRunSteps`), so the run:ledger row names it and only the unknown-kind sentence fires.
-    // (c) keeps its two lines — dangerMap still reads no progress field.
+    // AND (c) TOO: dangerMap.js reads `run.progress('inventory')` (the Dark Suit, `tilesThatKillAsLava`), so the
+    // run:progress row names it and only the blind spot fires.
     it('(b) run.ledger(\'chestOpen\') — a typo ⇒ RED "unknown ledger kind", naming LEDGER_KINDS', () => {
         const lines = mutate({ [DANGER]: (s) => `${s}\nexport const mutantB = (run) => run.ledger('chestOpen');\n` });
         expect(lines).toHaveLength(1);
         expect(lines[0]).toMatch(/dangerMap\.js:\d+ run\.ledger\('chestOpen'\) — unknown ledger kind; levelRun\.js's LEDGER_KINDS holds collected, sealCollections, /);
     });
 
-    it('(c) run.progress(f) with a variable ⇒ RED, a named blind spot (and a file the run:progress row does not name)', () => {
+    it('(c) run.progress(f) with a variable ⇒ RED, a named blind spot', () => {
         const lines = mutate({ [DANGER]: (s) => `${s}\nexport const mutantC = (run, f) => run.progress(f);\n` });
-        expect(lines).toHaveLength(2);
-        // ⛓ fidelity LIGHTS: `lightsVerb.js` reads `run.progress('primaryWeapon' | 'slashInfo' | 'inventory')` now;
-        // ⛓ hammer-phase BULB KNOCKBACK REACH: `bulbPlacement.js` reads `run.progress('inventory')` (the shield).
-        expect(lines[0]).toMatch(/dangerMap\.js:\d+ reaches run:progress — the row names only botDriverV2\.js, bulbPlacement\.js, director\.js, lightsVerb\.js, solverBot\.js/);
-        expect(lines[1]).toMatch(/dangerMap\.js:\d+ run\.progress\(f\) — not a string literal — a BLIND SPOT: the census cannot name the field/);
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatch(/dangerMap\.js:\d+ run\.progress\(f\) — not a string literal — a BLIND SPOT: the census cannot name the field/);
     });
 
     it('(d) the inventory entry removed from PROGRESS_FIELDS in levelRun.js ⇒ RED at every site that asks for it, '

@@ -229,11 +229,11 @@ export function watchLocationChecks(match) {
  * dispatcher has no `subscribe`.
  *
  * FOLDING rather than polling the current region is load-bearing for anything
- * that watches an omsi crossing. An omsi loop ends the moment its queue is
- * spent, which is one tick after a departure exit fires — so the fork reports
- * a run end, the host answers with a loop reset, and its teleport moves the
- * player to the loop start. "Current region is the target" is therefore a
- * TRANSIENT that a 100ms poller can sail straight past; the move event is not.
+ * that watches an omsi crossing: the queue may leave the target at once (an
+ * Instant block), and an exit that used up the last mana is followed by a loop
+ * reset, whose teleport moves the player to the loop start. "Current region is
+ * the target" can be a TRANSIENT that a 100ms poller sails straight past; the
+ * move event is not.
  *
  * The payload is captured, so a caller can assert on `exitName` and on the
  * `fromLoop` stamp — the flag that decides whether the strict action gate lets

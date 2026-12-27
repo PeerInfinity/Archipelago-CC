@@ -47,6 +47,14 @@ import { withDashWindowRefill } from './solverBot.js';
 import { strikeCandidates } from './strikePolicy.js';
 import { restoreRequest } from '../../../scripts/procgen/seedlingSolveRequestCodec.js';
 
+/**
+ * The time limits of the solve rows: three times the slowest of three samples, each row run alone (one vitest worker,
+ * `nice -n 10`, 2026-12-26, the maintainer's laptop, 1-minute load 6 to 11), never below the 60 s the rows had before:
+ *   leg 403 37.0 / 38.8 / 43.9 s · the AFTER row 59.7 / 64.5 / 61.0 s · leg 265 2.0 s · the MUTANT 6.6 s · leg 773 1.1 s.
+ * The AFTER row went over 60 s on a loaded box with nothing wrong in it. A limit says nothing about the solver's cost.
+ */
+const LIMIT_MS = { leg403: 132_000, after: 195_000, rest: 60_000 };
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EVIDENCE = join(HERE, '..', '..', '..', 'frontend', 'modules', 'seedlingDemo', 'fixtures', 'lapsecost-evidence');
 
@@ -110,7 +118,7 @@ describe('LAPSECOST D1 — the narrow strike policy', () => {
         expect(on.plan.solution.length).toBe(642);
         expect(on.work).toBeLessThan(req.budgetWork);
         expect(keysOf(on)).toEqual(keysOf(off));
-    }, 60000);
+    }, LIMIT_MS.leg403);
 
     // ⛓ CORRIDORFLIP (⚖ user 2026-11-12): measured before `corridorBodyPricing` shipped ON; this row names that pre-pricing
     // world (the live wallflyer/drill forecast reroutes the walk). The shipped default's answer is in the CORRIDORFLIP report.
@@ -127,7 +135,7 @@ describe('LAPSECOST D1 — the narrow strike policy', () => {
         expect(on.ok).toBe(true);
         expect(on.plan.solution.length).toBe(116);
         expect(keysOf(on)).toEqual(keysOf(base));
-    }), 60000);
+    }), LIMIT_MS.rest);
 
     it('MUTANT (the companion off): ON, the same request is refused at the DETOUR rung\'s budget', () => withL40Flip(false, () => {
         const req = leg403();
@@ -139,7 +147,7 @@ describe('LAPSECOST D1 — the narrow strike policy', () => {
         } finally {
             LAPSE_NARROW_RETRY.enabled = true;
         }
-    }), 60000);
+    }), LIMIT_MS.rest);
 
     // ⛓⛓ seedling-fidelity-afterrows (wave 41): the row above is a BEFORE pin (`withL40Flip(false)`). At the SHIPPED
     // defaults the mutant still refuses at budget 160 and the companion still solves the same request (776 t, as before
@@ -165,7 +173,7 @@ describe('LAPSECOST D1 — the narrow strike policy', () => {
         expect(on.message).toContain('-> bait (bob@208,448): the dwell\'s condition (bob@208,448 has left the world');
         const companion = withContactFidelity({ strikeIframeLapse: true }, () => solve(req, { budgetWork: 160 }));
         expect([companion.ok, companion.plan.solution.length]).toEqual([true, 776]);
-    }, 60000);
+    }, LIMIT_MS.after);
 });
 
 const leg773 = () => {
@@ -297,5 +305,5 @@ describe('LAPSECOST D2 — the Flyer, stepped (`flyerLive`)', () => {
         });
         expect(out.ok).toBe(true);
         expect(out.plan.solution.length).toBe(423);
-    }, 60000);
+    }, LIMIT_MS.rest);
 });

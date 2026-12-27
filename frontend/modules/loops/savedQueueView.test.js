@@ -64,6 +64,19 @@ describe('the changes', () => {
     const groups = queueChanges({ annotations: { items: { 'game/gold': { net: 2, min: 0 }, 'game/herb': { net: -1, min: -3 }, 'game/none': { net: 0, min: 0 } } } }, { labelOf: () => 'Game' });
     expect(groups.slice(1)).toEqual([{ owner: 'Game', values: [{ name: 'gold', net: 2, needs: null }, { name: 'herb', net: -1, needs: 3 }] }]);
   });
+
+  it('the mana of the newest visit goes before what the maze wrote into the recording', () => {
+    const [pool] = queueChanges({ manaAtEntry: 100, manaAtExit: 79, manaMin: 79, annotations: { mana: { net: 5, min: -10 }, items: {} } });
+    expect(pool.values).toEqual([{ name: 'Mana', net: 5, needs: 10 }]);
+    expect(queueChanges({ annotations: { mana: { net: 0, min: 0 }, items: {} } })[0].values).toEqual([{ name: 'Mana', net: 0, needs: null }]);
+  });
+
+  it('the words of the game for its items, and no "needs" for one that may go below zero', () => {
+    substrateRegistry.clear();
+    substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x', savedQueue: { itemNames: { teamMembers: 'team members' }, canOwe: ['standing'] } });
+    const [, group] = queueChanges({ annotations: { items: { 'game/teamMembers': { net: 1, min: -2 }, 'game/standing': { net: 2, min: -1 } } } });
+    expect(group.values).toEqual([{ name: 'team members', net: 1, needs: 2 }, { name: 'standing', net: 2, needs: null }]);
+  });
 });
 
 it('the state word is the way out\'s; active while the queue is anywhere in the block', () => {
@@ -163,5 +176,78 @@ describe('the list', () => {
     expect(settings.askBeforeDeletingQueue).toBe(false);
     asked().button('✕').on.click();
     expect(loopState.deleteSavedQueue.mock.calls.length).toBe(3);
+  });
+});
+
+describe('May not finish', () => {
+  const costs = (id, needs, more) => queue(id, 'b', { annotations: { mana: { net: -needs, min: -needs }, items: {} }, ...more });
+  let expected, running, plan;
+  beforeEach(() => {
+    expected = { mana: 60, less: false, itemCount: () => null };
+    running = false; plan = 'a';
+    vi.spyOn(loopState, 'planText').mockImplementation(() => plan);
+    vi.spyOn(loopState, 'isLoopRunning').mockImplementation(() => running);
+  });
+  const list = (s) => { if (!view.open) view.buttons('A', 1, s, true).button('Change queue…').on.click(); return view.selector('A', 1, s, expected && (() => expected)); };
+  const ids = (el) => rows(el).map((r) => r.dataset.queueId).join(' ');
+  const heading = (el) => el.byClass('saved-queue-short').map((h) => h.textContent);
+  const reasons = (el) => el.byClass('saved-queue-reason').map((r) => r.textContent);
+
+  it('stands below the others, each part newest first, with the reason; "Use" still works', () => {
+    mode = 'manual'; // no queue is in the plan
+    const el = list(saved([costs(4, 95), costs(3, 10), costs(2, 70), costs(1, 20)]));
+    expect([ids(el), heading(el), reasons(el)]).toEqual(['3 1 4 2', ['May not finish (2)'], ['needs 95 mana, 60 expected', 'needs 70 mana, 60 expected']]);
+    rows(el)[2].button('Use').on.click();
+    expect(loopState.useSavedQueue).toHaveBeenCalledWith('A', 1, 4);
+  });
+  it('all are enough: no heading, today\'s order', () => {
+    const el = list(saved([costs(2, 10), costs(1, 20)]));
+    expect([ids(el), heading(el), reasons(el)]).toEqual(['2 1', [], []]);
+  });
+  it('the one in the plan keeps its place, has its reason, and is not in the number', () => {
+    const el = list(saved([costs(3, 95), costs(2, 10), costs(1, 70)]));
+    expect([ids(el), heading(el), reasons(el)]).toEqual(['3 2 1', ['May not finish (1)'], ['needs 95 mana, 60 expected', 'needs 70 mana, 60 expected']]);
+  });
+  it('after an Explore without a price', () => {
+    expected.less = true;
+    expect(reasons(list(saved([costs(2, 95), costs(1, 50)])))).toEqual(['needs 95 mana, less than 60 expected']);
+  });
+  it('two reasons are two lines', () => {
+    expected.itemCount = () => 4;
+    const both = costs(1, 95, { annotations: { mana: { net: -95, min: -95 }, items: { 'game/herbs': { net: -6, min: -6 } } } });
+    expect(reasons(list(saved([both])))).toEqual(['needs 95 mana, 60 expected', 'needs 6 herbs, 4 expected']);
+  });
+  it('the filter: the number counts what is listed', () => {
+    const s = saved([costs(3, 10), costs(2, 95), queue(1, 'c', { annotations: { mana: { net: -80, min: -80 }, items: {} } })]);
+    list(s);
+    view.open.exit = 'A/c';
+    expect(heading(list(s))).toEqual(['May not finish (1)']);
+  });
+  it('while a loop runs nothing moves, also when the numbers of a queue change; until the plan changes or the list is opened again', () => {
+    const at = (needs) => saved([costs(3, 10), costs(2, 20), costs(1, needs)]);
+    list(at(95)); // opened before the loop runs
+    running = true;
+    expected = { ...expected, mana: 15 };
+    expect([ids(list(at(10))), reasons(list(at(10)))]).toEqual(['3 2 1', ['needs 95 mana, 60 expected']]);
+    plan = 'b';
+    expect([ids(list(at(10))), heading(list(at(10)))]).toEqual(['3 1 2', ['May not finish (1)']]);
+    expected.mana = 5;
+    expect(heading(list(at(10)))).toEqual(['May not finish (1)']);
+    view.open = null;
+    expect(heading(list(at(10)))).toEqual(['May not finish (2)']); // 3 is in the plan
+    running = false;
+    expected.mana = 60;
+    expect(heading(list(at(10)))).toEqual([]);
+  });
+  it('one saved while a loop runs has its reasons too, and the others keep theirs', () => {
+    running = true;
+    list(saved([costs(1, 10)]));
+    expected = { ...expected, mana: 5 };
+    expect(reasons(list(saved([costs(1, 10), costs(2, 95)])))).toEqual(['needs 95 mana, 5 expected']); // 1 has none, as before
+  });
+  it('nothing known: as before', () => {
+    expected = null;
+    const el = list(saved([costs(2, 95), costs(1, 10)]));
+    expect([ids(el), heading(el), reasons(el)]).toEqual(['2 1', [], []]);
   });
 });

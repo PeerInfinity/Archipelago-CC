@@ -35,7 +35,7 @@ import { setSkipMenuEnabled } from '../../menuPanel/index.js';
 import { getActivePanelInstance } from '../../flashPanel/index.js';
 import { BUILD_SPAWN } from '../../seedlingDemo/seedlingBootSpawn.js';
 import { getActivePanel } from '../../playbackBot/index.js';
-import { buildLoopPath, findRoute, planNextLoop } from '../../playbackBot/loopDriver.js';
+import { buildLoopPath, findRoute } from '../../playbackBot/loopDriver.js';
 import { gameStatePlaceNames } from '../../procgenCore/eventRoute.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 
@@ -415,14 +415,20 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         }
 
         // Every location the bot has a way to is given, until it has none to the next.
-        const plan = () => planNextLoop({ ...runner._view(), eventBefore: undefined, openingEvent: undefined });
+        const plan = async () => {
+            for (;;) {
+                const next = runner.nextPlan({ eventBefore: undefined, openingEvent: undefined });
+                if (!next.wait) return next.plan;
+                await next.wait;
+            }
+        };
         let given = 0;
-        for (let p = plan(); p.kind === 'check'; p = plan(), given += 1) {
+        for (let p = await plan(); p.kind === 'check'; p = await plan(), given += 1) {
             await tc.stateManager.checkLocation(p.location, true, true);
             await tc.stateManager.pingWorker('given', 5000);
         }
         const blocked = runner._view().target;
-        const closed = plan();
+        const closed = await plan();
         tc.log(`${given} locations given; next ${blocked?.locationName}: ${closed.reason}`);
         tc.assertEqual('⛓ premise: the next location has no way to it', 'unreachable', closed.kind);
         const places = gameStatePlaceNames(rules.regions['1']);

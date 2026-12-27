@@ -432,8 +432,26 @@ describe('M4 annotation display rule', () => {
     });
 
     it('renders nothing for an absent or empty annotation', () => {
-        expect(formatAnnotations(null)).toEqual({ nets: [], needs: [], detail: '' });
+        expect(formatAnnotations(null)).toEqual({ nets: [], needs: [], detail: '', inOrder: false });
         expect(formatAnnotations({ items: {}, xp: { net: 0 } }).nets).toEqual([]);
+    });
+
+    describe('the tooltip says that the worst order was taken', () => {
+        afterEach(() => vi.unstubAllGlobals());
+        const tooltip = (annotations) => {
+            const el = () => ({ style: {}, appendChild(kid) { this.kid = kid; } });
+            vi.stubGlobal('document', { createElement: el });
+            const details = el();
+            LoopBlockBuilder.prototype.addAnnotationBadges.call({}, details, 'A', 1, { played: { annotations } });
+            return details.kid.title;
+        };
+        const items = { 'jta/Food': { net: 1, min: -4 } };
+        it('of a recording from before the mana was counted', () => {
+            expect(tooltip({ items, xp: { net: 0 } })).toMatch(/Minimums assume the worst ordering/);
+        });
+        it('not of one that was counted as it happened, whatever the game', () => {
+            expect(tooltip({ items, xp: { net: 0 }, mana: { net: 0, min: 0 } })).not.toMatch(/Minimums/);
+        });
     });
 });
 

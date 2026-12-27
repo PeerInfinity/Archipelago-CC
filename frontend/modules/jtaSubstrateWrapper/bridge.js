@@ -33,8 +33,10 @@
  *         immediately while a jta region is active (deferred to the
  *         next jta:loadRegion while inactive, as before).
  *   - On Travel-task completion: mark the region completed for this
- *     loop, dispatch user:regionMove for single-exit regions, or
- *     inject synthetic exit-choice tasks for multi-exit regions.
+ *     loop and lock its other tasks (⚖ the maintainer 2026-12-27),
+ *     then dispatch user:regionMove for single-exit regions, or
+ *     inject synthetic exit-choice tasks for multi-exit regions. A
+ *     playback does the Travel task itself, as its last step.
  *   - Perk grants, which are AP-authoritative (the fork's own grants are
  *     suppressed by task_patches). A perk on one of the player's OWN
  *     locations is granted on every full completion of the task holding
@@ -67,6 +69,7 @@
 
 import { IframeClient } from '../iframe-base/iframeClient.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
+import { watchItems } from './itemsWatch.js';
 import {
     activePerkItemNames,
     buildOwnPlacements,
@@ -131,6 +134,9 @@ const _completedThisLoop = new Set();
 // _refreshStaleCompletedZone).
 let _lastLoadCompleted = false;
 
+// A playback on its way out: it does the zone's Travel task first. `{ exitName, playId, travelId }`, else null.
+let _leaving = null;
+
 // Per-visit fine-recording slice window (M4). The fork's performed-actions
 // log (getCurrentRunActions) accumulates across a whole run — every region
 // visit in the run appends to it. To slice ONE visit out we remember the
@@ -138,6 +144,13 @@ let _lastLoadCompleted = false;
 // .. now). Re-marked on every jta:loadRegion (a loop-reset retry snapshots
 // the log to empty, so this resets to 0 with it). See _finalizeVisitRecording.
 let _visitRecordStartIndex = 0;
+
+// What the game does to its items (`_watchTheItems`), and the least energy it had when it did since the last sample.
+let _itemsWatch = null;
+let _connected = false; // the host hears the bridge
+let _itemsKept = null; // () => {name: count}: what the bag will hold when the next loop begins
+let _toldKept = null; // the last of those that Loops was told, as text
+let _lowestEnergy = Infinity;
 
 // Zone-locations (Phase 2). AP location names already reported this
 // session — dedupes loop-reset replays and region revisits (location
@@ -181,6 +194,7 @@ let _lastPrestigeCount = null;
 // old one. A completed Travel task leaves the zone as it always does, location
 // walk or not (⚖ user 2026-10-11: no hold — a held zone whose target the
 // automation never runs spends no energy, so its loop would never end).
+const JTA_TASK_TYPE_TRAVEL = 1;      // zones.ts TaskType.Travel
 const JTA_AUTOMATION_MODE_ALL = 0;   // simulation.ts AutomationMode.All
 let _pendingWalkExit = null;
 let _pendingWalkLocation = null;
@@ -357,6 +371,49 @@ function _stopPolling() {
     }
 }
 
+/** Tell Loops what the game did to its items since the last time. */
+function _tellItems() {
+    const changes = _itemsWatch?.take();
+    const kept = _keptNews();
+    if ((changes || kept) && _client) _client.publishEventBus('substrate:itemsChanged', { substrateId: 'jta', ...(changes ? { changes } : {}), ...(kept ? { kept } : {}) });
+}
+
+/** What the bag will hold when the next loop begins, if Loops does not know that yet; else null. */
+function _keptNews() {
+    const kept = _itemsKept?.() ?? null;
+    const text = JSON.stringify(kept);
+    if (!_connected || !kept || text === _toldKept) return null;
+    _toldKept = text;
+    return kept;
+}
+
+/** Tell Loops that alone: while the room is closed, no change belongs to a visit. */
+function _tellKept() {
+    const kept = _keptNews();
+    if (kept) _client.publishEventBus('substrate:itemsChanged', { substrateId: 'jta', kept });
+}
+
+/** The game's items, watched (itemsWatch.js). The page's own module, by the page's own URL, so it is the running game. */
+async function _watchTheItems() {
+    try {
+        const game = await import('../journey-to-ascension/build/game.js');
+        const nameOf = (type) => _w.getAllItems?.().find((i) => i.type === type)?.name ?? String(type);
+        _itemsWatch = watchItems({
+            items: () => game.GAMESTATE?.items,
+            nameOf,
+            beforeChange: () => { _lowestEnergy = Math.min(_lowestEnergy, _w.getFullState?.().currentEnergy ?? Infinity); },
+        });
+        // The game's own rule for a new loop, asked for every item: it can also give some that the player doesn't hold.
+        const { calcItemsKeptOnEnergyReset } = await import('../journey-to-ascension/build/simulation.js');
+        _itemsKept = () => Object.fromEntries((_w.getAllItems?.() ?? [])
+            .map((i) => [i.name, calcItemsKeptOnEnergyReset(i.type, game.GAMESTATE?.items?.get(i.type) ?? 0)])
+            .filter(([, count]) => count > 0));
+        _tellKept();
+    } catch (e) {
+        log('warn', 'the items cannot be watched: Loops counts none of them', e);
+    }
+}
+
 function _pollTick() {
     if (!_isActive) return;
     if (typeof _w.getFullState !== 'function') return;
@@ -369,6 +426,9 @@ function _pollTick() {
     // Report JtA's native starting-energy bonus up to the shared pool
     // (independent of the per-tick drain mirroring below).
     _reportStartingEnergyBonusIfChanged(fullState);
+    _tellItems();
+
+    _keepTravelling(fullState);
 
     if (!_mirrorEnergyChange(currentEnergy)) return;
 
@@ -410,8 +470,11 @@ function _mirrorEnergyChange(currentEnergy) {
             substrateId: 'jta',
             resource: 'mana',
             amount: -delta,
+            // How low it was before an item gave some back. A sum of 0 isn't sent; this then goes with the next one.
+            lowest: Math.min(0, Math.min(_lowestEnergy, currentEnergy) - _lastSampledEnergy),
         });
     }
+    if (delta !== 0) _lowestEnergy = Infinity;
     _lastSampledEnergy = currentEnergy;
     return true;
 }
@@ -513,6 +576,7 @@ function _syncEnergyFromPool() {
         _w.setEnergy(_hostCurrentMana, _hostMaxMana);
     }
     _lastSampledEnergy = _hostCurrentMana;
+    _lowestEnergy = Infinity;
     _expectedPool = _hostCurrentMana;
 }
 
@@ -617,6 +681,7 @@ function _finalizeVisitRecording(departureExitId) {
 
 function _dispatchRegionMove(targetRegion, exitName) {
     if (!_client) return;
+    _tellItems();
     // Finalize + stash the visit recording BEFORE the regionMove crosses the
     // boundary — the loops Record-exit wake pulls it when the move lands.
     _finalizeVisitRecording(exitName);
@@ -746,6 +811,7 @@ function _handleLoadRegion(payload) {
     // stop it before loading a new region (the replay driver normally stops it
     // on completion, but a mid-replay reset/interrupt could leave it running).
     _stopInstantPump();
+    _leaving = null;
 
     // Apply any loop resets the host fired while we were inactive,
     // then push the host pool's current/max into JtA.
@@ -789,6 +855,8 @@ function _handleLoadRegion(payload) {
     // wrote one into the other), but the pin DECLINES while the fork is
     // latched — and baselining to the pool there would make the very next
     // poll read the gap as a drain and publish mana the game never spent.
+    _lowestEnergy = Infinity;
+    _itemsWatch?.forget(); // what the last room did on the way out is no change of this visit
     _lastSampledEnergy = typeof _w.getFullState === 'function'
         ? _w.getFullState().currentEnergy
         : _hostCurrentMana;
@@ -1113,7 +1181,10 @@ function _handleItemGranted(data) {
         return;
     }
     try {
-        const res = _w.grantItem(data.itemType, count);
+        // Loops counts the grant itself, so it isn't told again as a change of the game's.
+        const put = () => _w.grantItem(data.itemType, count);
+        const res = _itemsWatch ? _itemsWatch.untold(put) : put();
+        _tellKept();
         if (res?.success) {
             log('debug', `granted ${count}x '${data.itemType}' from '${data.from}'`);
         } else {
@@ -1281,7 +1352,7 @@ function _startWalk() {
  * with every task done. rulesLoaded then clears the set, but the zone stays
  * as loaded, and a walk there has nothing to play (measured: a bot row after
  * a world sharing region_1_0 sat idle). Give the zone its tasks back before a
- * walk reads it. Only then: reloading at rulesLoaded itself disturbed the
+ * walk or a playback reads it. Only then: reloading at rulesLoaded itself disturbed the
  * energy mirroring of rows that never walk.
  */
 function _refreshStaleCompletedZone() {
@@ -1295,6 +1366,7 @@ function _refreshStaleCompletedZone() {
 }
 
 function _handleWalkTo(target) {
+    _leaving = null; // the walk has the game now; a `stop` only stops the clock, and the playback goes on after it
     if (!_isActive || !_currentRegionId) {
         log('warn', 'walkTo ignored — no active jta region');
         return;
@@ -1436,8 +1508,10 @@ function _stopInstantPump() {
 // it as performed play or double-append the parked block's queued move). Does
 // NOT finalize a recording (that path is Record-only). The energy goes first:
 // both messages share one channel, so the pool has it when the move lands.
-function _crossExit(exitName) {
+function _takeExit(exitName) {
     if (!_client) return;
+    _stopInstantPump();
+    _tellItems();
     _mirrorEnergyBeforeLeaving();
     const exit = _getRegionExits().find((e) => (e?.exitName ?? e?.exit_id) === exitName);
     _client.publishEventDispatcher('user:regionMove', {
@@ -1446,6 +1520,41 @@ function _crossExit(exitName) {
         exitName: exitName ?? null,
         fromLoop: true,
     }, { initialTarget: 'bottom' });
+}
+
+/**
+ * A playback has made its steps and wants out by `exitName`. The first way out of a zone in a loop needs its Travel task
+ * (⚖ the maintainer 2026-12-27), so the playback does that and pays for it; `_handleTravelTaskCompleted` then takes the
+ * exit. The Instant pump runs until then. A zone already finished in this loop: straight out.
+ * `playId` is the host's number of this playback, told back if it can't leave.
+ */
+function _crossExit(exitName, playId = null) {
+    if (!_client) return;
+    if (exitName == null || !_isActive || _completedThisLoop.has(_currentRegionId)) {
+        _takeExit(exitName);
+        return;
+    }
+    _refreshStaleCompletedZone();
+    const travel = (_w.getAvailableTasks?.() ?? []).find((t) => t.type === JTA_TASK_TYPE_TRAVEL);
+    if (!travel) {
+        _stopPlaybackInZone(playId);
+        return;
+    }
+    _leaving = { exitName, playId, travelId: travel.id };
+    _keepTravelling(_w.getFullState());
+}
+
+/** The Travel task of a playback on its way out runs until it is done, also after a click on another task or a single repetition. */
+function _keepTravelling({ activeTaskId, isInEnergyReset }) {
+    if (!_leaving || isInEnergyReset || activeTaskId === _leaving.travelId) return;
+    if (!_w.performTask(_leaving.travelId)?.success) _stopPlaybackInZone(_leaving.playId);
+}
+
+/** The playback can't leave: a task that Travel needs was not done. The zone is the player's; Loops is told. */
+function _stopPlaybackInZone(playId) {
+    _leaving = null;
+    _stopInstantPump();
+    _client.publishEventBus('jta:playbackStopped', { region: _currentRegionId, playId });
 }
 
 function _handlePlaybackControl(payload) {
@@ -1479,7 +1588,7 @@ function _handlePlaybackControl(payload) {
             _stopInstantPump();
             return;
         case 'crossExit':
-            _crossExit(args[0]);
+            _crossExit(args[0], args[1]);
             return;
         case 'reset':
             // Game-initiated reset semantics: flows through the
@@ -1548,6 +1657,7 @@ function _dispatchQueueAction(method, args) {
     switch (method) {
         case 'performTask':
             if (_walkInFlight()) return _WALK_IN_FLIGHT;
+            _refreshStaleCompletedZone();
             if (typeof _w.performTask !== 'function') throw new Error('performTask hook missing');
             return _w.performTask(args[0]);
         case 'useItem':
@@ -1622,6 +1732,9 @@ function _handleQueueAction(payload) {
  * host has no part in.
  */
 function _handleGameEnergyReset(state) {
+    // The reset has just written what is kept into the bag; the visit it cuts isn't counted any more either.
+    _itemsWatch?.forget();
+    _lowestEnergy = Infinity;
     _checkForPrestige();
     if (_applyingHostReset) return;
 
@@ -1648,6 +1761,17 @@ function _handleGameEnergyReset(state) {
     log('debug', 'game-initiated reset reported to host');
 }
 
+/**
+ * Travel is done: the zone's other tasks are locked until the next loop, as at a second visit. Only when one is unfinished:
+ * a zone loaded as completed earns no "zone fully completed" from the game, so a zone the player did finish is left alone.
+ */
+function _lockFinishedZone(zone) {
+    if (zone !== _world?.jtaZone || !_w.getFullState().tasks.some((t) => !t.completed)) return;
+    _w.loadZone(zone, { completed: true });
+    _lastLoadCompleted = true;
+    _applyTaskPatches();
+}
+
 function _handleTravelTaskCompleted(zone, task) {
     if (!_currentRegionId) {
         log('warn', `travel task ${task?.id} completed but no current region`);
@@ -1663,6 +1787,16 @@ function _handleTravelTaskCompleted(zone, task) {
     // Mark the region completed for this loop. Subsequent re-entries
     // load it in completed state (only exit tasks visible).
     _completedThisLoop.add(_currentRegionId);
+    _client?.publishEventBus('jta:zoneFinished', { region: _currentRegionId, resetCount: _hostResetCount });
+
+    // A playback takes its recording's exit. Travel took the last energy: the run is over, and the new loop comes instead.
+    if (_leaving) {
+        const { exitName } = _leaving;
+        _leaving = null;
+        if (_w.getFullState().currentEnergy > 0) _takeExit(exitName);
+        else _stopInstantPump();
+        return;
+    }
 
     // A playback walkTo is in flight: take ITS exit — no exit-choice
     // tasks, no single-exit fallthrough.
@@ -1678,6 +1812,7 @@ function _handleTravelTaskCompleted(zone, task) {
         log('warn', `Travel task in ${_currentRegionId} completed but region has no exits`);
         return;
     }
+    _lockFinishedZone(zone);
     if (exits.length === 1) {
         // Single exit: dispatch directly. No synthetic task needed.
         const exit = exits[0];
@@ -1712,6 +1847,8 @@ async function main() {
     _checkForPrestige();
     log('info', 'JtA in managed mode (loop paused)');
 
+    _watchTheItems(); // not awaited: the handshake waits for nothing
+
     // Step 2: complete the iframeAdapter handshake.
     _client = new IframeClient();
     const connected = await _client.connect();
@@ -1719,6 +1856,7 @@ async function main() {
         log('error', 'IframeClient.connect() returned false');
         return;
     }
+    _connected = true;
 
     // Step 3: subscribe to host events the bridge needs.
     //
@@ -1731,6 +1869,7 @@ async function main() {
             _hostResetCount = data.loopResetCount;
             _lastAppliedResetCount = data.loopResetCount;
         }
+        _tellKept();
         if (data?.playbackAutomation === 'activate' || data?.playbackAutomation === 'respect') {
             _playbackAutomationPolicy = data.playbackAutomation;
         }
@@ -1773,6 +1912,7 @@ async function main() {
         if (typeof data?.mana?.current === 'number') _hostCurrentMana = data.mana.current;
         if (typeof data?.mana?.max === 'number') _hostMaxMana = data.mana.max;
         _completedThisLoop.clear();
+        _leaving = null;
         if (_isActive) {
             // Loop reset while standing in a jta region: propagate
             // immediately (an energy reset the game already ran itself
@@ -1858,6 +1998,7 @@ async function main() {
         _ownPlacements = null;
         _nonPerkItemNames.clear();
         _clearPendingWalk('rulesLoaded:new-world');
+        _leaving = null;
         _client?.requestStaticData?.();
         _client?.requestStateSnapshot?.();
     });

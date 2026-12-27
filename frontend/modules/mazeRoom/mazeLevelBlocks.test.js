@@ -11,7 +11,7 @@ import * as gameStateModule from '../gameState/index.js';
 import { getGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
 import { CostDataManager } from '../loops/costDataManager.js';
 import { LoopState } from '../loops/loopState.js';
-import { _testOnly_clearAll, getSavedQueues } from '../loops/savedQueueStore.js';
+import { _testOnly_clearAll, getSavedQueues, saveQueue } from '../loops/savedQueueStore.js';
 import { makeStubStateManager } from '../loops/testHarness.js';
 import { MazeRoomUI } from './mazeRoomUI.js';
 import { substrateRegistryEntry as mazeProcgenEntry } from './mazeRoomLibrary.js';
@@ -239,6 +239,48 @@ describe('what a walk over the line costs where the maze charges', () => {
         run(300);
         expect(spent() - before).toBeCloseTo(6 * TILE + 11, 1); // seven steps, one of them the check's
         expect([...gs.regionXP.keys()].filter((r) => gs.regionXP.get(r).xp > 0).sort()).toEqual(['C', 'L']);
+    });
+});
+
+describe('the numbers of a saved queue of a level', () => {
+    const entry = () => getSavedQueues(ls._rulesHash(), 'L', 'maze').at(-1) ?? null;
+    const net = () => entry()?.annotations?.mana?.net;
+    /** The queue plays it once more, from the start. @returns {number} what the pool lost in the level */
+    const again = (...hops) => {
+        saveQueue(ls._rulesHash(), { ...entry(), annotations: null });
+        expect(net()).toBeUndefined();
+        ls.stopProcessing();
+        ls._resetLoop();
+        run(50);
+        gs.setPath([]);
+        gs.setCurrentRegion('C');
+        queue('playback', ...hops);
+        ls.startProcessing();
+        run(300);
+        east(7);
+        const before = gs.currentMana;
+        run(9000);
+        return gs.currentMana - before;
+    };
+    beforeEach(() => { ls._cachedRulesData = { game_name: 'level' }; });
+    afterEach(() => _testOnly_clearAll());
+
+    it.each([
+        ['the whole walk, both parts', FULL, 7],
+        ['a queue that ends with the step over the line', [['A', 'A2']], 4],
+    ])('%s: recorded, and played to its end', (_what, hops, steps) => {
+        queue('record', ...hops);
+        intoTheLevel();
+        const before = gs.currentMana;
+        east(steps);
+        const cost = gs.currentMana - before;
+        run(300);
+        expect(cost).toBeLessThan(-3 * TILE);
+        expect(net()).toBeCloseTo(cost, 6);
+        expect(ls._visit.numbers().mana.net).toBeCloseTo(hops === FULL ? 0 : cost, 6); // the player still stands in the level: one visit
+        const played = again(...hops);
+        expect(played).toBeLessThan(0);
+        expect(net()).toBeCloseTo(played, 6);
     });
 });
 

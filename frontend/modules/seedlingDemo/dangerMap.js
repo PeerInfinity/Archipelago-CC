@@ -101,6 +101,16 @@ import { CRUSHER_BAIT, crusherSightDanger } from './crusherBait.js';
 import { crusherLaneJammedNoSight } from './crusherBait.js';
 
 /**
+ * The room's Igneous-to-Lava tiles whose lava kills this player: none with the Dark Suit. `Player.checkDrowning` acts on
+ * lava only `if (eff == 17 && !hasDarkSuit)` (`Player.as:1460`); a suited player swims there, slower, and is not hit.
+ * The bag is asked last, and live, so a suit picked up in this room counts from its pickup on.
+ */
+function tilesThatKillAsLava(run) {
+    const tiles = run.entities('igneousTiles');
+    return tiles && tiles.length > 0 && !run.progress('inventory')?.hasDarkSuit ? tiles : [];
+}
+
+/**
  * ⛓⛓⛓ fidelity IGNEOUS D3 — THE IGNEOUS-TO-LAVA TILES' CLOCKS, as danger (`run.entities('igneousTiles')`; `null` — so
  * nothing — while `CONTACT_FIDELITY.igneousLava` is off).
  *
@@ -115,10 +125,12 @@ import { crusherLaneJammedNoSight } from './crusherBait.js';
  * ⚠ THE RENDER COUNT IS TAKEN AS THE TICK COUNT: true on screen and while nothing freezes (the run refuses a dead
  * span over a live tile by name), and the probe is the CONSERVATIVE half of `getState` (rect overlap without the
  * nearest-tile test). Each source names the tile and its clock.
+ *
+ * ⚠ NOTHING OF THIS FOR A PLAYER IN THE DARK SUIT (`tilesThatKillAsLava`): both answers above are the lava death's.
  */
 export function igneousDanger(run, box, tick, mode = 'wait') {
-    const tiles = run.entities('igneousTiles');
-    if (!tiles) return [];
+    const tiles = tilesThatKillAsLava(run);
+    if (tiles.length === 0) return [];
     const ox = box.x + HITBOX.originX;
     const oy = box.y + HITBOX.originY;
     const probe = terrainProbeRect(ox, oy);
@@ -151,11 +163,12 @@ export function igneousDanger(run, box, tick, mode = 'wait') {
  * position (a tick gap renders the previous position again), from the run's live clocks: the first sample whose
  * terrain probe touches a tile that turned at an EARLIER render (the update reads the previous frame's `t`) is the
  * lava death, named with the tile and its clock. Every tile is taken as on screen (the conservative direction for a
- * walk beside it). `null` while the family is (`CONTACT_FIDELITY.igneousLava` off) or nothing turns under the walk.
+ * walk beside it). `null` while the family is (`CONTACT_FIDELITY.igneousLava` off), nothing turns under the walk, or the
+ * player holds the Dark Suit (`tilesThatKillAsLava`).
  */
 export function igneousWalkDanger(run, samples) {
-    const tiles = run.entities('igneousTiles');
-    if (!tiles || samples.length === 0) return null;
+    const tiles = tilesThatKillAsLava(run);
+    if (tiles.length === 0 || samples.length === 0) return null;
     const live = tiles.map((t) => ({ t, s: t, breakAt: t.breaking ? run.ticksCompleted : null, lavaAt: null }));
     let prevTick = run.ticksCompleted;
     let prev = null;

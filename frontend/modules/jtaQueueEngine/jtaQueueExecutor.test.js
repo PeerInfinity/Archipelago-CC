@@ -5,6 +5,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { JTAQueueExecutor } from './jtaQueueExecutor.js';
 import { ActionQueue } from '../shared/actionQueue/actionQueue.js';
 import { createQueueEntry } from './jtaActionDefs.js';
+import { JTAQueueEngine } from './jtaQueueEngine.js';
+
+const replay = vi.hoisted(() => ({ transport: null }));
+vi.mock('./jtaQueueTransport.js', () => ({ createQueueTransport: () => replay.transport }));
 
 /** A transport whose commands are recorded and whose events are test-driven. */
 class FakeTransport {
@@ -52,6 +56,31 @@ describe('JTAQueueExecutor via a fake transport', () => {
         transport.emit('itemClicked', { success: true });
         expect(exhausted).toBe(true);
         expect(ex.snapshot.getStatus(queue.getEntries()[0].entryId).loopsCompleted).toBe(1);
+    });
+
+    it.each([
+        ['a refused item', itemEntry(7), 'itemClicked', { success: false }, 1],
+        ['a refused task', taskEntry(7), 'taskClicked', { success: false, error: 'locked' }, 1],
+        ['a task that is done for good', taskEntry(7), 'taskClicked', { success: false, alreadyCompleted: true }, 0],
+        ['an item that is used', itemEntry(7), 'itemClicked', { success: true }, 0],
+    ])('%s: the run goes on, and is told of it when a step is missing', (_what, entry, event, answer, times) => {
+        queue.add(entry);
+        const ex = makeExecutor();
+        const [missed, exhausted] = [vi.fn(), vi.fn()];
+        ex.onStepMissed = missed;
+        ex.onQueueExhausted = exhausted;
+        ex.start();
+        transport.emit(event, answer);
+        expect([missed.mock.calls.length, exhausted.mock.calls.length]).toEqual([times, 1]);
+    });
+
+    it('a recording that is replayed tells its caller of a missed step, before it is complete', () => {
+        replay.transport = transport;
+        const told = [];
+        new JTAQueueEngine({}, 'test').replayRecording([itemEntry(7)], { onStepMissed: () => told.push('missed'), onComplete: () => told.push('complete') });
+        transport.emit('detailedState', { currentEnergy: 100, skills: [] });
+        transport.emit('itemClicked', { success: false });
+        expect(told).toEqual(['missed', 'complete']);
     });
 
     it('completes a 2-loop task via status polling, re-issuing each loop', () => {

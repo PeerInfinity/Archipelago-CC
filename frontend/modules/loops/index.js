@@ -344,9 +344,10 @@ export function register(registrationApi) {
     if (!verdict || verdict.allowed) return true;
     _moduleEventBus?.publish?.('loops:clickIgnored', {
       kind,
-      regionName,
+      regionName: verdict.regionName ?? regionName,
       expectedRegion: verdict.expectedRegion ?? null,
       reason: verdict.reason,
+      needs: verdict.needs ?? null,
       payload: data ?? {},
     });
     return false;
