@@ -1212,6 +1212,12 @@
             "_comment": "bot-whole-walk: the committed Seedling playthrough maze, Loop mode off: one walk to a location in another part of the level, Level 67's chest on Play at 20 steps a second, Level 80's by a click with Instant. Loads its own rules, sets its own settings. JS view."
         },
         {
+            "id": "loops-bot-towards-check-maze",
+            "enabled": true,
+            "category": "Playback Bot in Loop mode",
+            "_comment": "bot-two-levels: the committed Seedling playthrough maze in Loop mode: a queue on Bot from the start to Level 67's chest. Red where the move into the chest's part goes to its nearest cell. Loads its own rules, sets its own settings. JS view."
+        },
+        {
             "id": "bot-route-limit-press",
             "enabled": true,
             "category": "Playback Bot",
