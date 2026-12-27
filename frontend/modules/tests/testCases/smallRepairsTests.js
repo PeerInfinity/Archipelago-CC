@@ -199,7 +199,7 @@ async function phone(tc) {
         const word = 'a_name_without_a_space_that_is_longer_than_a_line_of_the_phone';
         let rule = { rule: 'Has', args: { item_name: word } };
         for (let i = 0; i < 5; i += 1) rule = { rule: 'And', children: [rule, { rule: 'True_' }] };
-        for (const place of [room.exits[0], room.locations[0]]) place.access_rule = rule;
+        for (const place of [room.exits[0], Object.values(rules.regions['1']).flatMap((r) => r.locations ?? [])[0]]) place.access_rule = rule;
         w.eventBus.registerPublisher('files:jsonLoaded', 'tests');
         w.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'phone-cards-and-bar' }, 'tests');
         const loops = (name, ...args) => w.centralRegistry.getPublicFunction('loops', name)?.(...args);
@@ -252,11 +252,14 @@ async function giftInADatasetWorld(tc) {
         menu.push({ ...menu[0], name: 'Second', connected_region: zones.at(-1)[0] });
         for (const name of ['files:jsonLoaded', 'substrate:itemGrant']) w.eventBus.registerPublisher(name, 'tests');
         w.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'gift-in-a-dataset-world' }, 'tests');
-        w.panelManager.ensurePanel('jtaSubstrateWrapperPanel');
         const game = () => w.document.querySelector('iframe.jtasw-iframe')?.contentWindow;
+        // The game hears a gift only once its page has told the app it is there.
+        let hears = false;
+        w.eventBus.subscribe('iframe:appReady', (d) => { hears ||= d?.iframeId === 'jtaSubstrateWrapper'; }, 'tests');
+        w.panelManager.ensurePanel('jtaSubstrateWrapperPanel');
         const at = () => w.centralRegistry.getPublicFunction('gameState', 'getState')().getCurrentRegion();
         if (!await wait('the world is loaded, the player is outside, the game is there', () => w.stateManagerProxy.getStaticData()?.regions?.has(menu[0].connected_region)
-            && at() === 'Menu' && typeof game()?.grantItem === 'function')) return;
+            && at() === 'Menu' && hears && typeof game()?.grantItem === 'function')) return;
         await quiet(500);
         const bag = () => { const type = game().getAllItems().find((i) => i.name === item)?.type; return type === undefined ? null : game().getFullState().items.find((i) => i.type === type)?.count ?? 0; };
         const give = () => w.eventBus.publish('substrate:itemGrant', { to: 'jta', from: 'maze', itemType: item, count: 3 }, 'tests');
