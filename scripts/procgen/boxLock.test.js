@@ -728,6 +728,8 @@ describe('who takes the box', () => {
             'probe-seedling-totem-restart.mjs',
             // fidelity PODTRAP: a sand trap against a pushed block and a closing pod, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-podtrap.mjs',
+            // fidelity FREEZE: what moves while the game is frozen, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-freezegroup.mjs',
             // hammer ROCK-EQUIP: the blade taken to a rock with another item in hand, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-rock-equip.mjs'];
         const isGuarded = (f) => {
