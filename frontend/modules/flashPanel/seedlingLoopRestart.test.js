@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { ARRIVAL_ECHO_TIMEOUT_MS, PLAYER_LANDING_OFFSET, seedlingStartSpawn } from './seedlingRegionBinding.js';
+import { SUB_REGION_PARTITION } from './seedlingSubRegions.js';
 import { SeedlingRegionGlue, LOOP_RESET_EVENT, LOOP_RESET_MOVE_SOURCE } from './seedlingRegionGlue.js';
 import { playedRoomsOf } from '../../../scripts/procgen/seedlingPlayedRooms.js';
 import { substrateRegistryEntry as seedlingEntry, FLASH_SEEDLING_LOAD_REGION_EVENT, FLASH_SEEDLING_SUBSTRATE_ID } from './flashSeedlingLibrary.js';
@@ -168,7 +169,7 @@ describe('the glue — handleLoopReset decides (stubbed procgen + loop)', () => 
 describe('end to end — procgenPlayer + glue + binding on the playthrough\'s rooms', async () => {
     const { returnSpawns } = await playedRoomsOf(PLAYTHROUGH);
     const startWorld = seedlingEntry.deserializeWorld(PLAYTHROUGH.preset_sidecars['1'][START].playable_payload);
-    const SPAWN = seedlingStartSpawn({ world: startWorld, returnSpawns });
+    const SPAWN = seedlingStartSpawn({ world: startWorld, returnSpawns, partition: SUB_REGION_PARTITION });
 
     let ctx;
     beforeEach(() => { ctx = null; });

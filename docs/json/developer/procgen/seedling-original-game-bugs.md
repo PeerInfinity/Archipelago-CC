@@ -57,6 +57,6 @@ A statue whose number is taken removes itself when its room is built (`NPCs/NPC.
 
 **The recordings.** `frontend/modules/seedlingDemo/fixtures/burnleave-witness/`, made by `scripts/procgen/probe-seedling-rock-leave.mjs --topic=burn`: eighteen shapes, two fresh game pages each. The shapes `l24-same-update`, `l44-same-update`, `untagged-same-update` and `statue-gone` are this bug.
 
-**The model copies it** only with `CONTACT_FIDELITY.treeLeftMidBurn`, OFF by default (`SEEDLING_TREE_LEFT_MID_BURN=1` turns it on). The same key holds the ordinary case, where the player leaves, or dies, *before* the burn ends: nothing is written and the tree is whole on return, which is not counted as a bug here.
+**The model copies it** with `CONTACT_FIDELITY.treeLeftMidBurn`, ON by default (`SEEDLING_TREE_LEFT_MID_BURN=0` turns it off). The same key holds the ordinary case, where the player leaves, or dies, *before* the burn ends: nothing is written and the tree is whole on return, which is not counted as a bug here.
 
 **What a fix would be.** The rock's: pass the tree's own level to `Game.setPersistence`, or write nothing once its room has been left.

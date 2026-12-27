@@ -42,7 +42,7 @@ import {
 import { TILE } from '../seedlingDemo/seedlingSkinRenderer.js';
 import { dirOfExit } from '../seedlingDemo/seedlingDoorDirection.js';
 import { seedlingExitLayoutKind, seedlingEdgeTransitionOf as edgeTransitionOf, EDGE_ARRIVAL_TILES } from './seedlingExitKind.js';
-import SUBREGION_PARTITION from './atlases/seedling-subregion-partition.json' with { type: 'json' };
+import { SUB_REGION_PARTITION } from './seedlingSubRegions.js';
 import { ROUTES_UPDATED_EVENT, solveRoutes } from './seedlingSolveRoutes.js';
 
 /** The dim laid over a sub-region cell's tiles that belong to the rest of its level. */
@@ -100,7 +100,7 @@ export function resolveSeedlingLevel(levelSource, mapDoc = null) {
  * row for it (the cell then draws its whole level undimmed). Keyed by the payload's atlas id, atlas region and
  * sub-region — data, not names of presets.
  */
-export function subRegionTiles(levelSource, partition = SUBREGION_PARTITION) {
+export function subRegionTiles(levelSource, partition = SUB_REGION_PARTITION) {
     if (levelSource?.kind !== 'atlas' || !levelSource.subRegion) return null;
     const region = partition?.atlases?.[levelSource.atlasRef]?.regions?.[levelSource.atlasRegion];
     const idx = region?.sub_regions?.indexOf(levelSource.subRegion) ?? -1;
