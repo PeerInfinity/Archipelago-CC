@@ -310,6 +310,12 @@ body.mobile-layout-active #exits-grid {
   overflow-wrap: anywhere; /* only a word that doesn't fit its line breaks */
 }
 
+/* The panels' own number of columns: the grids above don't follow it */
+body.mobile-layout-active :is(#decrease-columns, #column-count, #increase-columns),
+body.mobile-layout-active :is(#exit-decrease-columns, #exit-column-count, #exit-increase-columns) {
+  display: none;
+}
+
 /* Make modals mobile-friendly */
 body.mobile-layout-active .modal {
   width: 90% !important;

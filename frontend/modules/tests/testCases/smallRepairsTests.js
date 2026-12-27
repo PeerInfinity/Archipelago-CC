@@ -1,13 +1,14 @@
 /**
  * In-app: "Show All" and "Trim Path" in the Regions panel, an exit of the Menu panel in Loop mode, cards and XP bar on the phone
- * (⚖ the maintainer 2026-12-27, b37e1c0e, 66f8cdf6, 79e0d346). Real clicks.
+ * (⚖ the maintainer 2026-12-27, b37e1c0e, 66f8cdf6, 79e0d346, fbb00432). Real clicks.
  *
  *   show-all-stays — a click on a region's link ticks the box, the region is marked and in view, and the next setting changed in the
  *     panel leaves the box ticked. No block has "Trim Path" while it is ticked, with Loop mode on and off; unticked, all have it.
  *   show-all-exit-goes-through — a second copy of the app: "Show All" ticked by a link, an exit card still takes the player through, and
  *     the exit in the Regions panel shows the room and moves nobody. After a reload the box is ticked and the card works the same.
  *   menu-exit-into-the-queue — Loop mode: two exits pressed at once are both in the queue, nobody moves; the queue takes the player there.
- *   phone-cards-and-bar — 390 px wide: no card is lower than its text, no XP bar is outside its box.
+ *   phone-cards-and-bar — 390 px wide: no card is lower than its text or wider than the list, also with a word longer than a line
+ *     and a rule of many parts; the columns' "- 2 +" isn't shown; no XP bar is outside its box.
  */
 import { registerTest } from '../testRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
@@ -191,6 +192,11 @@ async function phone(tc) {
         const room = rules.regions['1'][ROOM];
         const long = 'with a name as long as the names of places are in a good many of the games';
         for (const exit of room.exits) exit.name = `${exit.name} ${long}`;
+        // And a word no line can hold, at the bottom of a rule of many parts.
+        const word = 'a_name_without_a_space_that_is_longer_than_a_line_of_the_phone';
+        let rule = { rule: 'Has', args: { item_name: word } };
+        for (let i = 0; i < 5; i += 1) rule = { rule: 'And', children: [rule, { rule: 'True_' }] };
+        for (const place of [room.exits[0], room.locations[0]]) place.access_rule = rule;
         w.eventBus.registerPublisher('files:jsonLoaded', 'tests');
         w.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'phone-cards-and-bar' }, 'tests');
         const loops = (name, ...args) => w.centralRegistry.getPublicFunction('loops', name)?.(...args);
@@ -206,6 +212,15 @@ async function phone(tc) {
                 return Math.round(text.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom);
             });
             tc.reportCondition(`${panel}: ${cards().length} cards, the text of ${under.filter((n) => n > 0).length} goes out of the card (by up to ${Math.max(0, ...under)} px)`, under.every((n) => n <= 0));
+            const list = w.document.querySelector(grid);
+            const edge = list.getBoundingClientRect().left + list.clientLeft + list.clientWidth;
+            const past = [...cards(), ...list.querySelectorAll('.logic-node')].map((el) => Math.round(el.getBoundingClientRect().right - edge));
+            const wide = cards().map((card) => { const text = w.document.createRange(); text.selectNodeContents(card); return Math.round(text.getBoundingClientRect().right - card.getBoundingClientRect().right); });
+            tc.reportCondition(`${panel}: the long word is in a card`, list.textContent.includes(word));
+            tc.reportCondition(`${panel}: every card ends inside the list (${Math.max(...past)} px past its edge)`, past.every((n) => n <= 0));
+            tc.reportCondition(`${panel}: no text goes out of its card at the right (${Math.max(...wide)} px)`, wide.every((n) => n <= 0));
+            const columns = ['decrease-columns', 'column-count', 'increase-columns'].map((id) => w.document.getElementById(panel === 'exitsPanel' ? `exit-${id}` : id));
+            tc.reportCondition(`${panel}: "- 2 +" is not shown`, columns.every((el) => el && el.offsetWidth === 0));
         }
         const gs = w.centralRegistry.getPublicFunction('gameState', 'getState')();
         gs.updatePath(EAST, room.exits.find((e) => e.connected_region === EAST).name, ROOM);
@@ -226,5 +241,5 @@ row('show-all-exit-goes-through', 'Exits panel: "Go through it now" goes through
     'A second copy of the app with a generated maze world, Loop mode off. A link ticks "Show All". The exit in the Regions panel then shows the room and moves nobody; the card in the Exits panel takes the player through, before and after a reload.', exitGoesThrough);
 row('menu-exit-into-the-queue', 'Menu panel in Loop mode: an exit goes into the queue, and nobody moves',
     'A committed world with two exits out of the start. Each press adds the way to the Loops queue and says so; Start takes the player there. With Loop mode off a press takes the player there at once.', menuExit);
-row('phone-cards-and-bar', 'Phone: cards are as high as their text, the XP bar stays in its box',
-    'A second copy of the app, 390 px wide, with a generated maze world whose exits have long names: every card of Exits and Locations holds its text, and the XP bar in the Loops panel ends inside its region.', phone);
+row('phone-cards-and-bar', 'Phone: cards fit the list and their text, the XP bar stays in its box',
+    'A second copy of the app, 390 px wide, with a generated maze world whose exits have long names: every card of Exits and Locations holds its text and fits the list, the columns\' control isn\'t shown, and the XP bar in the Loops panel ends inside its region.', phone);

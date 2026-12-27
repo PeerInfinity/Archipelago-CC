@@ -947,7 +947,7 @@
             "id": "phone-cards-and-bar",
             "enabled": true,
             "category": "Small repairs",
-            "_comment": "small-faults1: 390 px wide: cards hold their text, the XP bar stays in its box. Rides `mystery`."
+            "_comment": "small-faults1, small-faults2: 390 px wide: cards hold their text and fit the list, the columns' control is hidden, the XP bar stays in its box. Rides `mystery`."
         },
         {
             "id": "omsi-rooms-keep-their-state",
