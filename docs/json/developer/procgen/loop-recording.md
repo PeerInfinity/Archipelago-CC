@@ -87,9 +87,23 @@ Recordings survive block deletion: a matching block finds them again.
 
 ### Picking another queue
 
-A Playback block that has a queue to play shows that queue in place of its rows (`savedQueueView.js`): the way in and out (with the plan's own way out behind it when that is another), the state, what it changes, and opened its actions, drawn by the substrate's `savedQueue.draw` or in `describeAction`'s words. The pool's change is shown only where the recording measured it (`manaAtEntry` / `manaAtExit`), else as *not measured*; *needs* appears only when the lowest point lies below what the change already says. Compact View still has the rows.
+A Playback block that has a queue to play shows that queue in place of its rows (`savedQueueView.js`): the way in and out (with the plan's own way out behind it when that is another), the state, what it changes, and opened its actions, drawn by the substrate's `savedQueue.draw` or in `describeAction`'s words. The pool's change is shown only where it was measured ([`annotations.mana`](#queue-annotations--what-a-recorded-visit-cost), or for an older maze recording `manaAtEntry` / `manaAtExit`), else as *not measured*; *needs* appears only when the lowest point lies below what the change already says. Compact View still has the rows.
 
 *Change queue…* lists every queue saved from the entrance the plan comes in by, with a filter by exit. **Use** (`useSavedQueue`) picks one, sets the block to Playback and lets the plan leave as that queue does: `setBlockExit` changes the leaving move alone (`gameState.changeMoveAt`), so later entries that no longer fit stay in the queue and fit again when the old exit comes back. If a later visit starts at the new door, the plan goes on from there. ✕ deletes a queue, after a question unless `askBeforeDeletingQueue` is off.
+
+**May not finish** (⚖ the maintainer 2026-12-26, eb0b63e9, 8ce0e1c5; `expectedAmounts.js`). A queue that needs more than the block is expected to begin with stands in a part of its own below the others, with a line for each reason: `needs 95 mana, 60 expected`. The one in the plan keeps its place and has its line there. It is an estimate: **Use** works everywhere, and neither the remembered pick nor the choice of the queue that plays asks for it.
+
+- **Only what is known not to be enough counts.** An unknown amount gives no reason, so a queue above is not promised to finish.
+- **One sum:** the mana comes from the queue's analysis (`manaBeforeAction`), so the rows and the list always agree. `analyzeQueue` (shared) asks `loopState.recordedVisits()`: a visit whose recording was measured keeps its listed prices in its own rows, and behind its last row the mana left, the total and the `<` go on from what the recording did (⚖ the maintainer 2026-12-27, 8ce0e1c5). Only the display uses this sum; the Playback Bot decides by listed prices.
+- **While a loop runs** the open list keeps its reasons, so nothing moves in it. They are made again when the loop has ended, the plan changes or the list is opened again.
+- **Mana:** short when *needs* is the expected amount or more, since at 0 the loop is over; never while `noManaDepletionReset` is on. After an Explore without a price the amount is a limit: `less than 60 expected`, and short only when even that is too little.
+- **Items:** what each game's bag holds when a loop begins, plus the changes of the recordings before the block, gifts included. After any game room without measured numbers (by hand, by the bot, an older recording, a game that Loops can't count) no item is known, since every game can give items to another. Items counted without their order (no `annotations.mana`) give no reason.
+- **A bag when a loop begins** is told by its game: `kept` in `substrate:itemsChanged`. A game whose playback begins with an empty bag says so in its registry entry (`savedQueue.startsEmpty`, omsi): 0 there, whatever was brought.
+- **Limit:** the amounts are those of a new loop, the mana a full pool. If a plan is started without one while a game still holds items from before, a queue can stand below although this one run would finish.
+- **Limit:** the same Ascension room twice in one plan counts its full price twice. A second playback in the same loop pays nothing, but its numbers stay those of the first (its steps count as missed). So the rows after it can show too little mana, and queues that would finish can stand below; **Use** works.
+- **Limit:** the rows behind a recording don't know which checks it takes. So a location can count twice: in the recording's measured change and in the price of a later walk.
+- **Limit:** in the first loop after another world was loaded, a game's bag is still expected as it was told in the old one. That is an error only where the game really changed it.
+- **Limit:** if some entries of a room were done one by one, the room was then left by a wrong exit, and it is set to Playback in the same loop, its last done entry counts the recording's whole change until the next loop.
 
 ## The capture contract: coarse-only vs. fine-grained vs. summary substrates
 
@@ -174,7 +188,7 @@ The **coarse replacement** (`_applyCoarseReplacement`) rewrites the interior thr
 **Fine-grained substrates.** Loops looks up the queue to play (`savedQueuesOf`), parks the queue, and calls the substrate controller's `replayActions(actions, { departureExitId, instant, recording })`. `recording` is the whole entry, so a substrate can refuse a stale recording before the first step (the maze does). The parked block advances on the region change that ends the replay, as in Manual. How the exit is taken is the substrate's:
 
 - **The maze** records every step, the one onto the exit included, and the last recorded step leaves the room. A played step onto an open exit takes the player out as a step by hand does, also in the middle of a recording: the wanted exit lets the queue go on, another one goes by the rule below ([a region left by another exit](#a-region-left-by-another-exit)), and the unplayed rest is dropped. The maze ignores the option `departureExitId`; a `recording` whose own `departureExitId` is `null` takes no exit (see "A queue that ends at a line inside a level").
-- **JtA and omsi** record the departure apart from the actions, replay the actions, then cross `departureExitId` themselves.
+- **JtA and omsi** record the departure apart from the actions, replay the actions, then cross `departureExitId` themselves. JtA does the zone's Travel task before that ([The way out of a zone](./jta.md)).
 
 **A replay that ends before the exit.** The controller calls `onStopped()` once: a step was refused, the player pressed a key or "Stop replay", the recording could not start, or all steps are done and the player is still in the room. For the rest of that visit the block then acts like Manual: `livePlayRegion()` names the region, the unplayed rest of the recording leaves the maze's list, and the wanted exit lets the queue go on. The block's mode stays Playback and is not written, so the next loop plays the recording again. The Loops panel says *The recording of … stopped before the exit. …* with the button **Record next time** (`loopState.stoppedPlayback()`, `loops:playbackStopped`). The button sets the block to Record: this visit is not recorded, the next one is, and the old recording stays until then. A controller whose optional `canRecord()` answers `false` gets the line without the button, and publishes `loops:canRecordChanged` when that changes. (No substrate has one now.)
 
@@ -294,21 +308,29 @@ This does not wait for a region change, because `gameState.setCurrentRegion` pub
 
 ## Queue annotations — what a recorded visit cost
 
-Loops is the only economy observer, so it records what each visit cost and yielded, for every queue-supporting substrate. A parked Record block runs a `BlockAnnotationTracker` for the visit; on a successful exit it builds:
+Loops is the only economy observer, so it records what each visit cost and yielded, as the entry's `annotations`:
 
 ```js
-{ items: { 'jta/Food': { net: -2, min: -6 } }, xp: { net: 137.4 } }
+{ mana: { net: 5, min: -10 }, items: { 'jta/Food': { net: -2, min: -6 } }, xp: { net: 137.4 } }
 ```
 
-This is stored as the entry's `annotations`.
+- **Values are changes from the visit's start**, so they stay meaningful when the block is replayed from a different inventory. `min` is the lowest point on the way, 0 or less: what the visit needs to begin with.
+- **Item keys are namespaced** as `${owningSubstrate}/${itemType}`, so a grant into a substrate and that substrate's own use of the item share a key.
+- XP appears only in the tooltip.
 
-- **Values are deltas from block start**, so an annotation stays meaningful when the block is replayed from a different inventory.
-- **Tracked**: consumable items (including cross-substrate pool items) and XP. XP appears only in the tooltip. Mana is not tracked.
-- **Item keys are namespaced** as `${owningSubstrate}/${itemType}`, so a grant into a substrate and that substrate's own use of the item share a key. Badges strip the namespace; the tooltip keeps it.
-- **Gains are observed live** from `crossSubstrate:itemGranted`. **Consumption comes from the recording's `useItem` entries.**
-- **The minimum is conservative.** The two sources share no clock, so the tracker assumes every spend came before any gain: `min = min(0, total consumed)`, shown as "needs ≥X at start". It can overstate but never understate.
+**A substrate with recordings of its own actions (maze, JtA, omsi) is counted in order**, by one `VisitMeter` (`loops/visitMeter.js`) that runs in every mode:
 
-`formatAnnotations` (kept apart from the DOM for testing) shows net deltas when nonzero and a minimum only when it went below zero; the tooltip carries XP and the full numbers. A discarded recording takes its annotations with it.
+- **What it hears.** The mana is the loop's own part of the pool (`gameState.getLoopMana()`, from `gameState:manaChanged`), so mana that an item brings along is no gain. The items come from `crossSubstrate:itemGranted` and from `substrate:itemsChanged` `{substrateId, changes?: {name: {net, lowest}}, wiped?, kept?}`, which a game's bridge sends for what the game did to its own bag. A grant is not in it, since Loops has counted that already. `wiped`: the bag was emptied first, so what was carried in does not count for this visit. `kept`, `{name: count}`: what the bag will hold when the next loop begins; no change of the visit. A message that sums up several changes carries `lowest`, how far down it went meanwhile (`substrate:resourceDelta` has it too, for the mana). What the pool pays only after the move is counted by `substrate:visitMana` before it; its payment is `uncounted`.
+- **When a visit begins.** At the room change, once the old room is paid; at a new loop; where the substrate starts the visit over; and where a recording begins to play. A step between two parts of one level begins none.
+- **A playback that reaches its end replaces the numbers** of its entry (`updateNumbers`), whole or not at all (⚖ the maintainer 2026-12-26, eb0b63e9). The entry keeps its id, name and place in the list. Reaching the end means leaving by the recording's own exit, or for a recording without an exit making its last step. Nothing is updated when the playback was stopped, left by another exit or a panel, moved out while Pause held it, cut by a new loop, started over, or when a step could not be made for lack of something (`onStepMissed` of `replayActions`).
+- **Entries from before this** have no `mana`. They keep their numbers until they are played to the end.
+- **A visit to a room already played in the same loop costs less** (what is paid once is paid), so its `min` can be too low for a first visit.
+
+**The other substrates** (coarse and summary) have no order to count by. A parked Record block runs a `BlockAnnotationTracker`: grants are its gains, and the minimum takes every spend before any gain, `min = min(0, total consumed)`. It can overstate but never understate, and the badges' tooltip says so whenever `annotations.mana` is absent.
+
+`formatAnnotations` (kept apart from the DOM for testing) shows net changes when nonzero and a minimum only when it went below zero, as "needs ≥X at start". A substrate names its items and lists those that may go below zero (no "needs") in its registry entry: `savedQueue.itemNames`, `savedQueue.canOwe`. A discarded recording takes its annotations with it.
+
+The maze also keeps `manaAtEntry` / `manaAtExit` / `manaMin` in its recordings. Its own choice of a way and its costs read those; the Loops panel shows them only for an entry without `annotations.mana`.
 
 ## The start gate
 
@@ -330,7 +352,7 @@ A substrate may refuse a queue entry before it starts: `loopSupport.actionGate(a
 | `fromLoop` | `data.fromLoop === true` (queue execution) |
 | `fromReset` | `data.fromReset === true` (reset teleports) |
 | `systemEvent` | The event name starts with `system:` |
-| `planningSource` | `data.source` starts with `regionGraph`, `procgenPlayer` or `menuPanel` (`isLoopModePlanningSource`) |
+| `planningSource` | Not in a room the player may not leave yet (below); `data.source` starts with `regionGraph`, `procgenPlayer` or `menuPanel` (`isLoopModePlanningSource`) |
 | `queueExecution` | A solver is driving (`_delegatedAction` or `_botExecutedAction`) |
 | `syntheticMove` | A move with no `exitName` — a reposition by a test harness or debug tool; every real substrate move carries its exit |
 | `noRegion` / `apNative` | No region, or a region with no substrate |
@@ -338,6 +360,8 @@ A substrate may refuse a queue entry before it starts: `loopSupport.actionGate(a
 | `parkedLivePlay` | `livePlayRegion()` is this region |
 
 Otherwise it blocks with `queueCompleted`, `emptyQueue`, `paused`, `wrongRegion`, `playingRoom` (the queue runs this room's entry or replays its recording) or `notStarted`.
+
+Before the planning sources it asks the room the player is in: when its registry entry's `wayOutNeeds(region, resetCount)` returns the end of a line, a panel's move (`isPanelMove`) out of it is blocked with `wayOutNeeds`, and the Loops panel says *You can't leave … yet: …*. Only the move is blocked; what the click adds to the queue is added. JtA is the only one that has it.
 
 Where the gate is consulted:
 
@@ -359,7 +383,7 @@ Some substrates are loop games themselves: their native economy restarts from th
 - **`loopState:queueUpdated` must carry `{ queue }`.** `eventCoordinator` passes it to `loopUI._updateRegionsInQueue`, which iterates it; an empty payload throws.
 - **While the queue runs, the Loops panel's redraw waits for the player's hand.** A redraw builds every block anew, so it waits while something in the list is pressed (at most 5 s) or a menu there is open (`redrawHold.js`), then draws once. A change of the plan's entries is drawn at once: a drawn button names its entry by its place.
 - **A blocked action can leave the substrate's own UI slightly ahead** (the text adventure prints its message first; maze tile moves emit no host events). The host state is authoritative.
-- **A fine-grained replay needs its executor module enabled.** jta replays through `jtaQueueEngine`; if that module is not loaded, `getEngine()` returns null and the replay only crosses the exit, which looks like success from the queue. Enable such a module in every module config the substrate runs in, and test the replay's effects.
+- **A fine-grained replay needs its executor module enabled.** jta replays through `jtaQueueEngine`; if that module is not loaded, `getEngine()` returns null and nothing is replayed; in a zone already finished in the loop the exit is still crossed, which looks like success from the queue. Enable such a module in every module config the substrate runs in, and test the replay's effects.
 - **The mana wake owns depletion only for live-play parks.** Charging publishes `gameState:manaEmpty` synchronously when the pool is empty (after `gameState:manaChanged`, and never in the middle of a `gameState:regionChanged`), and for a park with `_manualActionEntered` set `_handleManualWake_mana` runs a whole new loop before the charging call returns: the player is at the start and the room is new. Code that spends compares `gameState.loopResetCount` before and after, and drops the rest of the step when it changed. Substrate-side "depleted" checks then read the refilled pool and must not fire a second reset. Solver parks are the exception; see [Bot economy](#bot-economy).
 
 ## Related documentation

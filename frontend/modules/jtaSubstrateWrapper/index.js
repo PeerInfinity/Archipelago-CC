@@ -21,7 +21,7 @@
 
 import { JtaSubstrateWrapperPanel } from './jtaSubstrateWrapperPanel.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { substrateRegistryEntry, setPlaybackProxy, ingestVisitRecording } from './jtaSubstrateWrapperLibrary.js';
+import { substrateRegistryEntry, setPlaybackProxy, ingestVisitRecording, noteZoneLoaded, noteZoneFinished, forgetFinishedZones } from './jtaSubstrateWrapperLibrary.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { PlaybackProxy } from '../textAdventureSubstrateWrapper/playbackProxy.js';
 import { getEngine } from '../jtaQueueEngine/index.js';
@@ -83,26 +83,31 @@ const ENERGY_BONUS_SYNC_SETTING = 'moduleSettings.jtaSubstrateWrapper.energyBonu
 const ENERGY_BONUS_SYNC_DEFAULT = true;
 let _energyBonusSync = ENERGY_BONUS_SYNC_DEFAULT;
 
+// The playback that was begun last, `{ id, onStopped }`: the bridge names the one that could not leave by its id.
+let _lastReplay = { id: 0, onStopped: null };
+
 /**
  * Drive a loops fine-grained Playback replay (M4). Runs the recorded
  * clickTask/useItem script through the jtaQueueEngine executor; on completion
  * (or immediately, if the engine is somehow unavailable) crosses the recorded
- * departure exit so the parked loops block advances. Instant blocks start the
- * bridge's stepTick pump for the duration of the replay.
+ * departure exit so the parked loops block advances. The bridge does the zone's
+ * Travel task first, or says `jta:playbackStopped` when it can't (`onStopped`).
+ * Instant blocks start the bridge's stepTick pump; the bridge stops it at the exit.
  * @param {object} eventBus
  * @param {object[]} recordedActions - actionQueue entries (clickTask / useItem)
- * @param {{ onComplete?: Function, departureExitId?: string|null, instant?: boolean }} [opts]
+ * @param {{ onComplete?: Function, onStopped?: Function, departureExitId?: string|null, instant?: boolean }} [opts]
  */
 function _driveReplay(eventBus, recordedActions, opts = {}) {
-    const { onComplete, departureExitId = null, instant = false } = opts;
+    const { onComplete, onStepMissed, onStopped, departureExitId = null, instant = false } = opts;
     const sendControl = (method, args = []) =>
         eventBus.publish(PLAYBACK_CONTROL_EVENT, { method, args });
 
+    const { id } = _lastReplay = { id: _lastReplay.id + 1, onStopped };
+
     const finish = () => {
-        if (instant) sendControl('stopInstantPump');
         // Cross the recorded departure (stable exitName) — the substrate issues
         // the closing user:regionMove; the parked block advances on the wake.
-        sendControl('crossExit', [departureExitId]);
+        sendControl('crossExit', [departureExitId, id]);
         try { onComplete?.(); } catch { /* isolate a bad completion cb */ }
     };
 
@@ -117,6 +122,7 @@ function _driveReplay(eventBus, recordedActions, opts = {}) {
         console.warn('[jtaSubstrateWrapper] Playback replay skipped: the '
             + 'jtaQueueEngine module is not loaded; crossing the recorded exit '
             + 'without replaying the recording.');
+        onStepMissed?.();
         finish();
         return;
     }
@@ -124,7 +130,7 @@ function _driveReplay(eventBus, recordedActions, opts = {}) {
     // instant: the game loop is already running (loadRegion resumed it) and the
     // executor drives at the normal tick rate.
     if (instant) sendControl('startInstantPump');
-    engine.replayRecording(recordedActions, { onComplete: finish });
+    engine.replayRecording(recordedActions, { onComplete: finish, onStepMissed });
 }
 
 async function _loadEnergyBonusSyncSetting() {
@@ -177,6 +183,12 @@ export function register(registrationApi) {
     registrationApi.registerEventBusSubscriberIntent('jta:loadRegion');
     registrationApi.registerEventBusSubscriberIntent('settings:changed');
     registrationApi.registerEventBusSubscriberIntent('jta:visitRecording');
+    // The bridge's too: a playback that can't leave its zone, and whether the zone is finished in this loop.
+    for (const name of ['jta:playbackStopped', 'jta:zoneFinished']) {
+        registrationApi.registerEventBusPublisher(name);
+        registrationApi.registerEventBusSubscriberIntent(name);
+    }
+    registrationApi.registerEventBusSubscriberIntent('stateManager:rulesLoaded');
 
     // Guarded register so re-registration of the same id is harmless
     // (mirrors the textAdventureSubstrateWrapper pattern).
@@ -299,6 +311,13 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     eventBus.subscribe('jta:visitRecording', (payload) => {
         ingestVisitRecording(payload);
     });
+
+    eventBus.subscribe('jta:playbackStopped', ({ playId } = {}) => {
+        if (playId === _lastReplay.id) _lastReplay.onStopped?.();
+    });
+    eventBus.subscribe('jta:loadRegion', noteZoneLoaded);
+    eventBus.subscribe('jta:zoneFinished', noteZoneFinished);
+    eventBus.subscribe('stateManager:rulesLoaded', forgetFinishedZones);
 
     // The bridge's energy↔mana mirroring (drains, gains, bonus
     // reports, game-initiated resets) arrives as generic

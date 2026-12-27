@@ -1,6 +1,6 @@
 /**
- * ⛓ SEEDLING FIDELITY FREEZEGROUP — the freeze group's seven keys against the game (⚖ the maintainer 2026-12-27; the
- * keys stay OFF).
+ * ⛓ SEEDLING FIDELITY FREEZEGROUP — the freeze group's seven keys against the game (⚖ the maintainer 2026-12-27: all
+ * seven ON by default).
  *
  * GAME ROWS: `fixtures/freeze-witness/` (p4g, two fresh pages per shape, `probe-seedling-freezegroup.mjs`). Both arms are
  * pinned: the group ON is the game at every tick (but for the shape's named `gap`), and with the shape's own key OFF

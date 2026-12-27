@@ -22,10 +22,14 @@ import { describe, expect, it } from 'vitest';
 import { atlasLevelSource, loadAtlas } from './levelSource.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
+import { freezeKeys } from './fidelityFreezeGroup.js';
 import { createLevelRun } from './levelRun.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 
 const KEY = 'pickupTickFreeze';
+/** The freeze group ships ON (⚖ the maintainer 2026-12-27). These rows measure this key's own two arms, so its six
+ * siblings are pinned OFF unless a row names one. */
+const GROUP_OFF = freezeKeys(false);
 const ROLES = ['blocking', 'trigger', 'pickup', 'proximity-hazard', 'combat'];
 const BODY = 'turret@128,192';
 const TEXTLESS = (x, y) => ({ type: 'bosskey', x, y, attrs: { keyType: '1' } });
@@ -42,7 +46,7 @@ function stagedSource(level, inject, remove = []) {
 /** Boot, idle `idle` ticks, then hold `keys`; the whole observable result (or the throw). */
 function stage({ level = 29, x = 128, y = 168, inject = [], remove = [], idle = 0, keys = [], ticks = 80, health = 0 },
     over = {}) {
-    return withContactFidelity(over, () => {
+    return withContactFidelity({ ...GROUP_OFF, ...over }, () => {
         const run = createLevelRun({
             levelSource: stagedSource(level, inject, remove), boot: { level, x, y }, pins: ['sound', 'dead_frames'],
             roles: ROLES, ...(health > 0 ? { grants: [{ level, items: Array(health).fill('health') }] } : {}),
@@ -78,8 +82,8 @@ const mine = (r) => r.spawns.filter(([, id]) => id.startsWith(`${BODY}#`)).map((
 describe('PICKUPFREEZE — the key', () => {
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_PICKUP_TICK_FREEZE)(
         'ships OFF, appended after turretSuitRetaliation, with a worker env name', () => {
-            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
-            expect(CONTACT_FIDELITY[KEY]).toBe(false);
+            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
+            expect(CONTACT_FIDELITY[KEY]).toBe(true);
             // ⛓ wave 52: DIALOGUEFREEZE `dialogueFrameFreeze` was appended after this key.
             const keys = Object.keys(CONTACT_FIDELITY_DEFAULTS);
             expect(keys.slice(keys.indexOf(KEY) + 1)).toEqual(['dialogueFrameFreeze', 'frozenTickUngated', 'freezeEdgeFrames', 'freezeReleaseTick', 'freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned', 'rockFallPlayerHitTimer', 'pickupSpanDrillIceTurret', 'pickupTextClock']);
@@ -187,7 +191,7 @@ describe('PICKUPFREEZE — a dialogue\'s first frame is not a freeze', () => {
     it('L88 (`introchar@56,104` beside `drill@128,160`): the dialogue starts, ON = OFF, the whole result', () => {
         const s = { level: 88, x: 56, y: 112, idle: 1, keys: ['primary'], ticks: 12 };
         const off = stage({ ...s, keys: [] }, { [KEY]: false });
-        const talk = (on) => withContactFidelity({ [KEY]: on }, () => {
+        const talk = (on) => withContactFidelity({ ...GROUP_OFF, [KEY]: on }, () => {
             const run = createLevelRun({ levelSource: atlasLevelSource(), boot: { level: 88, x: s.x, y: s.y }, roles: ROLES });
             return Array.from({ length: s.ticks }, (_, k) => {
                 const a = run.advance(new Set(k === 1 ? ['primary'] : []));

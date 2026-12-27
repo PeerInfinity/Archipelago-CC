@@ -39,9 +39,10 @@ const VANILLA = atlasLevelSource();
 /** The base's last eight OFF keys (waves 61 to 68), and the brief's `plainPickupInFreeze`, for the composition rows. */
 const LAST_OFF = { chestCoverFencepost: true, presserRecursionHang: true, publishedButtonRoomSetter: true, [RSAR]: true,
     [DEAD]: true, enemyPressesFallRockButton: true, wandShotTrapBodies: true, wandShotEnemyBodies: true, plainPickupInFreeze: true };
-/** ⛓ the button-and-door-timing flip (⚖ the maintainer 2026-12-19): the flip's other keys are pinned OFF too, so "its key alone" stays alone. */
+/** ⛓ the button-and-door-timing flip (⚖ the maintainer 2026-12-19): the flip's other keys are pinned OFF too, so "its key alone" stays alone.
+ * `frozenTickUngated` (ON since 2026-12-27) likewise: it moves `b-rock`'s block alone, and the glide row below names it. */
 const ALL_OFF = { [SEAL]: false, [PULSE]: false, [BLOCK]: false, [DEAD]: false, [RSAR]: false, enemyPressesFallRockButton: false,
-    publishedButtonRoomSetter: false };
+    publishedButtonRoomSetter: false, frozenTickUngated: false };
 /** What each key ships as. */
 const SHIPS = { [SEAL]: true, [PULSE]: true, [BLOCK]: true };
 const ALL_ON = { [SEAL]: true, [PULSE]: true, [BLOCK]: true };

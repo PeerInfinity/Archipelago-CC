@@ -4,8 +4,8 @@
  *
  * A step is a move, a crossing, an exit, a wait, a turn or a use. All cost a tile of the room; an open check costs its own
  * price instead. The caller says which room and which check, so a step already made can be paid too: nothing here reads the
- * current room, the view or who pressed. Whether a room charges now is the caller's question
- * (`mazeRoomUI._shouldDeductMazeMana`).
+ * current room, the view or who pressed. Whether a room charges for steps at all is `roomCostsMana`'s answer; whether for the
+ * step being made is the caller's question (`mazeRoomUI._shouldDeductMazeMana`).
  */
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
@@ -24,18 +24,28 @@ function costData() {
 const gameState = () => { try { return getGameStateSingleton() ?? null; } catch { return null; } };
 
 /**
+ * Do the steps in `world` cost mana now, in some kind of play? With `loopModeMana` (the Seedling playthrough maze; ⚖ the
+ * maintainer 2026-12-23, bf71e608-f61e-48cc-999f-2f3be28f16e5) only while the game state says that Loop mode is on.
+ */
+export function roomCostsMana(world) {
+    return !!world?.manaEnabled || (!!world?.loopModeMana && gameState()?.isLoopModeActive === true);
+}
+
+/** The price of one step (as `stepPrice` takes it) before any XP. */
+export function stepBase({ world, region, check = null }) {
+    return check
+        ? costData()?.getLocationCost?.(check) ?? DEFAULT_CHECK_COST
+        : (costData()?.getRegionCost?.(region) ?? DEFAULT_REGION_COST) / Math.max(1, world?.longestShortestPath ?? 1);
+}
+
+/**
  * The price of one step, after the XP of `region`.
  * @param {object} step
  * @param {object} step.world - the room's world: a tile is the region's cost shared over `longestShortestPath`
  * @param {string|null} step.region - the AP region the step was made in (a crossing: the one it arrives in)
  * @param {string|null} [step.check] - the NAME of the open location the step arrives on
  */
-export function stepPrice({ world, region, check = null }) {
-    const base = check
-        ? costData()?.getLocationCost?.(check) ?? DEFAULT_CHECK_COST
-        : (costData()?.getRegionCost?.(region) ?? DEFAULT_REGION_COST) / Math.max(1, world?.longestShortestPath ?? 1);
-    return xpAdjustedCost(base, region);
-}
+export const stepPrice = (step) => xpAdjustedCost(stepBase(step), step.region);
 
 /**
  * Pay one step: the mana, and the XP to `region`.
