@@ -6498,6 +6498,103 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── CLICK-OPTIONS-1: A PANEL'S CLICKS IN A SEEDLING ROOM IN LOOP MODE, AND THE GAME'S OWN (both runtimes) ─────────────
+//
+// ⚖ the maintainer 2026-12-27 (688475b1): in Loop mode no panel's click acts at once. The game's own check, its own exits and the
+// Restart are no panel's click: they work as before. Real clicks on the cards; the exit is walked by keys.
+const seedlingLoopPanelClicks = (runtime) => async (tc) => withRuntimeRestored(tc, async () => {
+    const { NOTHING_HERE, refusalOf } = await import('./mazeLeaveEndsWalkTests.js');
+    const up = await atlasPresetOn(tc, runtime, ATLAS_PATH, TOOLS_START);
+    if (!up) return;
+    const { panel } = up;
+    const born = await toolsSettledIn(tc, `[${runtime}] the new game stands in ${TOOLS_START}`, TOOLS_START, 0, 60000);
+    tc.reportCondition(`[${runtime}] the new game stands in ${TOOLS_START}`, !!born);
+    if (!born) return;
+    const botPanel = getBotPanel();
+    (botPanel?.getBot?.() ?? botPanel)?.stop?.();
+    const gs = getGameStateSingleton();
+    const was = gs.isLoopModeActive === true;
+    const DISCOVERY = 'moduleSettings.discovery.enableDiscoveryMode';
+    const KEYS = ['moduleSettings.exits.clickActions', 'moduleSettings.locations.clickActions', DISCOVERY];
+    const checked = (name) => (tc.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []).includes(name);
+    const show = (panelId) => tc.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
+    const card = async (kind, name) => {
+        show(`${kind}sPanel`);
+        const el = await tc.pollForValue(() => [...document.querySelectorAll(`.${kind}-card[data-${kind}]`)]
+            .find((c) => JSON.parse(decodeURIComponent(c.dataset[kind])).name === name), `[${runtime}] the card of "${name}"`, 10000, 50);
+        tc.reportCondition(`[${runtime}] the ${kind}s panel shows "${name}"`, !!el);
+        return el;
+    };
+    try {
+        await settingsManager.updateSetting(KEYS[0], { enabled: true, exit: { 'path.takeExit': 'now' } }, { persist: false });
+        await settingsManager.updateSetting(KEYS[1], { enabled: true, location: { 'path.check': 'now' } }, { persist: false });
+        gs.setLoopModeActive(true);
+        await settingsManager.updateSetting(DISCOVERY, false, { persist: false });
+        const snapshot = tc.stateManager.getLatestStateSnapshot();
+        const open = [...tc.stateManager.getStaticData().locations.values()].map((l) => l.name)
+            .filter((name) => snapshot.locationReachability?.[name] === 'reachable' && !checked(name));
+        const stairs = `${TOOLS_START} -> ${TOOLS_OWLS}`;
+        const exit = tc.stateManager.getStaticData().regions.get(TOOLS_START).exits.find((e) => e.connected_region === TOOLS_OWLS)?.name;
+        tc.reportCondition(`[${runtime}] a location in reach (${open[0]}) and the exit to ${TOOLS_OWLS} (${exit})`, !!open[0] && !!exit);
+        if (!open[0] || !exit) return;
+
+        (await card('exit', exit))?.click();
+        (await card('location', open[0]))?.click();
+        await new Promise((r) => { setTimeout(r, 1000); });
+        tc.assertEqual(`[${runtime}] a panel's click goes through no exit and checks nothing`, `${TOOLS_START}, 0, false`,
+            `${toolsFacts().region}, ${toolsFacts().level}, ${checked(open[0])}`);
+        tc.assertEqual(`[${runtime}] both panels say so`, `${NOTHING_HERE} / ${NOTHING_HERE}`, `${refusalOf('exits')} / ${refusalOf('locations')}`);
+
+        // The game's own check, as the glue reports it.
+        const mana = gs.getCurrentMana?.() ?? gs.currentMana;
+        getSeedlingRegionGlue()._locationCheck({ location: open[0], ledgerId: 'tests' });
+        tc.reportCondition(`[${runtime}] the game's own check of "${open[0]}" counts`, !!await tc.pollForCondition(() => checked(open[0]), `[${runtime}] the check`, 10000, 50));
+        tc.assertEqual(`[${runtime}] and Loops takes nothing for it`, mana, gs.getCurrentMana?.() ?? gs.currentMana);
+
+        // The game's own exit, walked by keys.
+        show('flashPanel');
+        toolsMove(TOOLS_START, TOOLS_OWLS, stairs);
+        const nest = await toolsSettledIn(tc, `[${runtime}] in the owl's nest`, TOOLS_OWLS, 2);
+        tc.reportCondition(`[${runtime}] in the owl's nest`, !!nest);
+        if (!nest) return;
+        const out = await toolsWalkInto(tc, panel, 3, 1, runtime === 'wasm' ? 20000 : 10000);
+        tc.reportCondition(`[${runtime}] the stairs walked by keys lead back to ${TOOLS_START}`,
+            out && !!await toolsSettledIn(tc, `[${runtime}] the stairs landed in the start`, TOOLS_START, 0));
+
+        // The control: Loop mode off, the same click goes through.
+        gs.setLoopModeActive(false);
+        await settingsManager.updateSetting(DISCOVERY, false, { persist: false });
+        (await card('exit', exit))?.click();
+        show('flashPanel');
+        tc.reportCondition(`[${runtime}] Loop mode off: the click goes through to ${TOOLS_OWLS}`, !!await toolsSettledIn(tc, `[${runtime}] the click landed`, TOOLS_OWLS, 2));
+
+        // Restart in Loop mode, last (it holds a wasm landing).
+        gs.setLoopModeActive(true);
+        window.centralRegistry.getPublicFunction('menuPanel', 'restart')();
+        tc.reportCondition(`[${runtime}] Loop mode on: the Menu's Restart lands in ${TOOLS_START}`, !!await toolsSettledIn(tc, `[${runtime}] the Restart landed`, TOOLS_START, 0));
+        assertNoDeathNoHalt(tc, runtime, up.rt);
+    } finally {
+        loopStateSingleton.clearQueue();
+        gs.setLoopModeActive(was);
+        for (const k of KEYS) await settingsManager.clearOverride(k);
+        show('flashPanel');
+    }
+});
+
+for (const runtime of ['js', 'wasm']) {
+    const id = `seedling-${runtime}-runtime-loop-panel-clicks`;
+    registerTest({
+        id,
+        name: `Seedling ${runtime === 'js' ? 'JS' : 'wasm'} runtime: in Loop mode a panel's click does nothing, the game's own check, exit and Restart work`,
+        description: `On seedling_atlas with flashPanel.runtime = ${runtime}, Loop mode on: a click on an exit's and on a location's card does nothing and `
+            + 'both panels say so; the check the game reports counts and costs nothing; the stairs walked by keys lead out; the Menu\'s Restart lands. '
+            + 'With Loop mode off the exit\'s card goes through.',
+        testFunction: seedlingLoopPanelClicks(runtime),
+        category: seedlingRuntimeCategory(id),
+        enabled: false, // off by default — runs only in the test-substrates mode
+    });
+}
+
 // ── rules-er-layout-to-client: a room's shuffled staircases, laid out over the committed Seedling Playthrough ─────
 
 const SHUFFLED_PATH = './presets/seedling_playthrough/AP_1/AP_1_rules.json';

@@ -1,11 +1,11 @@
 /**
  * In-app: the Loops queue goes on at the next entry that fits (⚖ the maintainer 2026-12-25, 4773b4b5, ae1ba0d8). A committed
- * generated maze world in Loop mode; every way out is a real click on an exit's line in the Regions panel, or on its
- * card in the Exits panel (the Regions panel lists only the regions the queue visits).
+ * generated maze world in Loop mode; every way out is walked by real key presses.
  *
  *   maze-queue-skip-by-hand — rooms played by hand. An exit no later entry fits: the player plays on by hand, also in the next
  *     room, until one is entered that a later entry fits. The Loops panel says so, and greys what is passed over.
- *   maze-queue-skip-while-walking — Bot blocks. An exit clicked during the first walk leads to a later entry: its block walks on.
+ *   maze-queue-skip-while-walking — Bot blocks. During the first walk the maze itself sends an exit that leads to a later entry:
+ *     its block walks on. No player can do that: in Loop mode no panel takes them out (⚖ the maintainer 2026-12-27, 688475b1).
  *   maze-queue-skip-after-edit — ✕ on a move in the middle while the first room is played: only that move goes, and it counts when
  *     the room ends.
  *   maze-queue-way-back-taken-out — ✕ on the move back to the first room: the room before it stays the player's.
@@ -16,8 +16,8 @@
  * `inLoopWorld` loads the world and puts everything back.
  */
 import { registerTest } from '../testRegistry.js';
-import { inLoopWorld } from './mazeRecordLeftByPanelTests.js';
-import { ROOM } from './mazeLeaveEndsWalkTests.js';
+import { inLoopWorld, keysOut } from './mazeRecordLeftByPanelTests.js';
+import { mazeSendsExit, ROOM } from './mazeLeaveEndsWalkTests.js';
 import { clearForRegion } from '../../loops/savedQueueStore.js';
 
 export const [EAST, SOUTH, WEST, FAR] = ['region_3_2', 'region_2_3', 'region_1_2', 'region_3_3'];
@@ -28,35 +28,29 @@ export const WAY = {
 };
 const NO_ENTRY = 'No later queue entry fits here.';
 
-/** Registers a row of `category`; its `play(tc, tools)` has the world loaded, the queue's table shown and the clicks as `tools`. */
+/** The rooms used here without items and doors: only steps. */
+const stepsOnly = (rules) => {
+    for (const room of [ROOM, EAST, SOUTH, WEST, FAR]) Object.assign(rules.preset_sidecars['1'][room].playable_payload, { items: [], obstacles: [] });
+};
+
+/** Registers a row of `category`; its `play(tc, tools)` has the world loaded, the queue's table shown and the ways out as `tools`. */
 export const rowsOf = (category) => (id, name, description, play) => registerTest({
     id, name, description, category, enabled: false,
     testFunction: (tc) => inLoopWorld(tc, id, async (rig) => {
-        const { gs, p, loops, open, said } = rig;
+        const { gs, p, loops, press, said } = rig;
         const L = loops();
         const at = (region, what) => tc.pollForCondition(() => gs.getCurrentRegion() === region && p()?.currentRegionId === region, what, 8000, 20);
         const ui = document.querySelector('#loop-ui-compact-view');
         const shown = (el) => (el && el.style.display !== 'none' ? el.textContent : '');
-        const card = (from, exit) => [...document.querySelectorAll('.exit-card[data-exit]')].find((el) => {
-            const e = JSON.parse(decodeURIComponent(el.dataset.exit));
-            return e.name === exit && (e.region || e.parentRegion) === from;
-        });
-        /** The way clicked on its line in the Regions panel, or on its card in the Exits panel. */
-        const click = async (way, inExits = false) => {
-            const [from, , exit] = way;
-            open(inExits ? 'exitsPanel' : 'regionsPanel');
-            if (!inExits) tc.eventBus.publish('ui:navigateToRegion', { regionName: from }, 'commonUI'); // a registered publisher of it
-            const line = await tc.pollForValue(() => (inExits ? card(from, exit) : [...document.querySelectorAll('.regions-panel-container .region-block')].filter((b) => b.dataset.region === from)
-                .flatMap((b) => [...b.querySelectorAll('.exit-wrapper')]).find((el) => el.textContent.includes(`${exit} `))), `${exit} of ${from} is shown`, 10000, 50);
-            tc.reportCondition(`${exit} of ${from} is shown`, !!line);
-            line?.click();
-        };
-        const leave = async (way, inExits) => {
-            await click(way, inExits);
-            tc.reportCondition(`the click on ${way[2]} takes the player to ${way[1]}`, !!await at(way[1], `the player is in ${way[1]}`));
+        /** Out of the room by its exit, by real key presses. */
+        const leave = async (way) => {
+            tc.assertEqual(`the player is in ${way[0]}`, way[0], p().currentRegionId);
+            const keys = keysOut(p(), way[2]);
+            press(keys);
+            tc.reportCondition(`the keys ${keys} through ${way[2]} take the player to ${way[1]}`, !!await at(way[1], `the player is in ${way[1]}`));
         };
         const tools = {
-            ...rig, L, ui, click, leave,
+            ...rig, L, ui, at, leave,
             queue: (ways, mode) => {
                 L.clearQueue();
                 for (const [from, to, exit] of ways) gs.updatePath(to, exit, from);
@@ -85,7 +79,7 @@ export const rowsOf = (category) => (id, name, description, play) => registerTes
         const was = compact();
         if (!was) ui.click();
         try { await play(tc, tools); } finally { if (compact() !== was) ui.click(); }
-    }),
+    }, { prepare: stepsOnly }),
 });
 
 const row = rowsOf('Loops queue skips');
@@ -101,7 +95,7 @@ row('maze-queue-skip-by-hand', 'Loops: another exit by hand skips to the entry t
         await waits(SOUTH);
         tc.assertEqual('the line says that nothing fits, and what to do', `${NO_ENTRY} Play ${SOUTH} by hand; the queue continues when you reach a room that fits a later entry. Restart begins a new loop.`, banner());
         await rowsAre("skipped, doesn't fit, doesn't fit, doesn't fit");
-        await leave(WAY.fromSouth, true);
+        await leave(WAY.fromSouth);
         await waits(ROOM);
         tc.assertEqual('back in the first room, by a door no entry comes in by: still by hand', true, banner().startsWith(NO_ENTRY));
         await leave(WAY.toWest);
@@ -111,15 +105,16 @@ row('maze-queue-skip-by-hand', 'Loops: another exit by hand skips to the entry t
         await rowsAre('skipped, skipped, skipped, expected');
     });
 
-row('maze-queue-skip-while-walking', 'Loops: another exit during a Bot block\'s walk skips to the entry that fits',
-    'A generated maze world in Loop mode, every room a Bot block. An exit is clicked while the queue walks the first room: the queue goes on in the room behind it and plays to its end.',
-    async (tc, { gs, p, L, queue, begin, leave, rowsAre, told }) => {
+row('maze-queue-skip-while-walking', 'Loops: the maze sends another exit during a Bot block\'s walk: the queue skips to the entry that fits',
+    'A generated maze world in Loop mode, every room a Bot block. While the queue walks the first room, the maze itself sends an exit (no panel can in Loop mode): the queue goes on in the room behind it and plays to its end.',
+    async (tc, { gs, p, L, queue, begin, at, rowsAre, told }) => {
         queue([WAY.toEast, WAY.fromEast, WAY.toWest, WAY.fromWest], 'bot');
         await begin();
         const walks = await tc.pollForCondition(() => !!L._delegatedAction && p()._visualizer.isWalking(), 'the queue walks', 8000, 5);
         p()._visualizer.setRate(1);
         tc.reportCondition('the queue walks the first room', !!walks && gs.getCurrentRegion() === ROOM);
-        await leave(WAY.toWest);
+        mazeSendsExit(p(), WAY.toWest[2]);
+        tc.reportCondition(`the player is in ${WEST}`, !!await at(WEST, `the player is in ${WEST}`));
         p()._visualizer.setRate(20);
         tc.assertEqual('told', `The queue skipped to ${WEST}: the bot left by another exit.`, told());
         await tc.pollForCondition(() => L.getProcessingState() === 'completed', 'the queue ends', 15000, 25);

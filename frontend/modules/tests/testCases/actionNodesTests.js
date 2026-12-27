@@ -37,6 +37,7 @@ import { lastRouteDialog } from '../../actionNodes/routeDialog.js';
 import { ROUTE_CANCEL } from '../../actionNodes/regionWords.js';
 import { BUILT_IN_IDS, defaultClickActions } from '../../regionView/clickActions.js';
 import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
+import { NOTHING_HERE, refusalOf } from './mazeLeaveEndsWalkTests.js';
 import { PERFORM_ALL_LABEL, completedBeforeText, loopRecordView, NOT_RECORDED_TEXT, RECORD_BOX_MAX_PX } from '../../actionNodes/nodeCard.js';
 import { compileActionGraph } from '../../actionNodes/actionGraphCompiler.js';
 import { knowledgeItemNameOf } from '../../actionNodes/actionGraph.js';
@@ -1079,6 +1080,104 @@ async function clickAsNewPlayer(tc) {
     return tc.getOverallResult();
 }
 
+// ─── 12c. A panel's clicks in Loop mode: free inside a region, paid between regions (CLICK-OPTIONS-1) ─
+
+/**
+ * ⚖ the maintainer 2026-12-27 (cbc203cd, 688475b1). The Last Tide, real clicks on the cards of the Exits and Locations panels.
+ * Every number is read from the preset.
+ */
+async function panelClicksCost(tc) {
+    const ctx = buildContext({ eventBus: tc.eventBus });
+    const { block, payloads, rules } = await readPreset(LAST_TIDE_RULES);
+    if (!await loadExample(tc, LAST_TIDE_RULES)) return tc.getOverallResult();
+    const restore = freshQueue();
+    const { start } = block;
+    const home = block.travel.start;
+    const exits = rules.regions[P][start].exits.filter((e) => payloads[e.connected_region]?.kind === 'check' || payloads[e.connected_region]?.region);
+    const regionOf = (id) => payloads[id]?.region;
+    const free = exits.find((e) => regionOf(e.connected_region) === home);
+    const across = exits.find((e) => regionOf(e.connected_region) && regionOf(e.connected_region) !== home
+        && block.travel.exits.some((x) => x.from === home && x.to === regionOf(e.connected_region)));
+    const card = async (kind, name) => {
+        tc.eventBus.publish('ui:activatePanel', { panelId: `${kind}sPanel` }, 'tests');
+        const el = await tc.pollForValue(() => [...document.querySelectorAll(`.${kind}-card[data-${kind}]`)]
+            .find((c) => JSON.parse(decodeURIComponent(c.dataset[kind])).name === name), `the card of "${name}"`, 8000, 50);
+        tc.reportCondition(`the ${kind}s panel shows "${name}"`, !!el);
+        return el;
+    };
+    const settle = () => new Promise((r) => { setTimeout(r, 300); });
+    const here = () => gs().getCurrentRegion();
+    const mana = () => gs().currentMana;
+    const set = (panel, kind, value) => ctx.setSetting(`moduleSettings.${panel}.clickActions`, { enabled: true, [kind]: value });
+    try {
+        tc.log(`free: ${free?.name}; into another region: ${across?.name}`);
+        tc.reportCondition('the start has an exit inside its region and one into another', !!free && !!across);
+        if (!free || !across) return tc.getOverallResult();
+        await ctx.setSetting('moduleSettings.discovery.enableDiscoveryMode', false);
+        for (const [name, r] of tc.stateManager.getStaticData().regions) {
+            discoveryStateSingleton.discoverRegion(name);
+            for (const e of r.exits ?? []) discoveryStateSingleton.discoverExit(name, e.name);
+            for (const l of r.locations ?? []) discoveryStateSingleton.discoverLocation(l.name);
+        }
+        await set('exits', 'exit', { 'path.takeExit': 'now' });
+        await set('locations', 'location', { 'path.check': 'now' });
+        author(payloads, [start]);
+        tc.assertEqual('the player comes into the world', true, await runQueue(tc, 'the way in') && here() === start);
+
+        // Inside the region: free, at once.
+        const before = mana();
+        (await card('exit', free.name))?.click();
+        tc.reportCondition(`${free.name}: "Go through it now" goes through`, !!await tc.pollForCondition(() => here() === free.connected_region, 'the move', 3000, 20));
+        tc.assertEqual('and costs nothing', before, mana());
+
+        // Into another region: nothing at once.
+        const [at, length] = [here(), pathNow().length];
+        (await card('exit', across.name))?.click();
+        await settle();
+        tc.assertEqual(`${across.name}: "Go through it now" does nothing, and the panel says so`, `${at}, ${length}, ${NOTHING_HERE}`,
+            `${here()}, ${pathNow().length}, ${refusalOf('exits')}`);
+
+        // The queue pays the crossing.
+        await set('exits', 'exit', { 'path.takeExit': 'now', 'loops.queueExit': 'append' });
+        const model = runtime().model;
+        const to = model.regions.findIndex((r) => r.id === regionOf(across.connected_region));
+        const { moves, cost } = model.paths[model.travelStart][to];
+        await tc.pollForCondition(() => refusalOf('exits') === null, 'the panel holds the choice', 3000, 20);
+        (await card('exit', across.name))?.click();
+        const queued = await tc.pollForCondition(() => pathNow().length === length + moves.length + 1, 'the crossing in the queue', 3000, 20);
+        tc.reportCondition(`"Add it" queues the paid crossing and the move ([${pathNow().map((e) => e.params?.exit ?? e.destinationRegion).join(' | ')}])`,
+            !!queued && here() === at && JSON.stringify(gs().getPath().slice(length, -1).map((e) => e.params?.exit)) === JSON.stringify(moves.map((m) => model.exits[m].id)));
+        loopStateSingleton._resetLoop();
+        const full = mana();
+        tc.assertEqual('the queue runs', true, await runQueue(tc, 'the queue with the crossing'));
+        tc.assertEqual('nothing was refused', null, loopStateSingleton.lastActionRefusal);
+        tc.assertEqual(`the player is there, the game stands in that region, and ${cost} is paid`, `${across.connected_region}, ${to}, ${cost}`,
+            `${here()}, ${runtime().at}, ${Math.round((full - mana()) * 1000) / 1000}`);
+
+        // A location: nothing at once; the queue takes the action that earns it.
+        const node = Object.values(payloads).find((p) => p.region === home && p.kind === 'check' && p.after.some((s) => s.length === 1 && s[0] === start)
+            && !Object.keys(p.requires.stats).length && !Object.keys(p.requires.resources).length);
+        const location = rules.regions[P][node.node_id].locations[0].name;
+        const isChecked = () => (tc.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []).includes(location);
+        const had = isChecked();
+        (await card('location', location))?.click();
+        await settle();
+        tc.assertEqual(`"${location}": "Check it now" does nothing, and the panel says so`, `${had}, ${NOTHING_HERE}`, `${isChecked()}, ${refusalOf('locations')}`);
+        loopStateSingleton.clearQueue();
+        await set('locations', 'location', { 'path.check': 'now', 'loops.queueLocation': 'append' });
+        await tc.pollForCondition(() => refusalOf('locations') === null, 'the panel holds the choice', 3000, 20);
+        (await card('location', location))?.click();
+        await tc.pollForCondition(() => actsIn(pathNow(), node.node_id) === 1, 'the action in the queue', 3000, 20);
+        tc.assertEqual('"Add it" queues its action, and no check', '1, 0', `${actsIn(pathNow(), node.node_id)}, ${gs().getPath().filter((e) => e.type === 'locationCheck').length}`);
+    } finally {
+        lastRouteDialog()?.choose(ROUTE_CANCEL);
+        await ctx.restoreSettings();
+        ctx.dispose();
+        restore();
+    }
+    return tc.getOverallResult();
+}
+
 // ─── 13. The "perform all remaining" button (AN-3b) ────────────────────────
 
 async function performAllButton(tc) {
@@ -1673,6 +1772,8 @@ const ROWS = [
         'With only actionNodes.act on in the strip: a click on a ready node\'s card queues ONE act and no step between nodes (Loop mode); again, one more act; a blocked node and a done one are refused by name, and the Region Graph\'s status box gives the blocked one\'s reason; the start\'s card says it has no action; the queue runs. The Region Map has one cell for the region. With Loop mode off the click performs at once.', clickPerformsOnce],
     ['an-click-new-player', 'ActionNodes: a new player\'s click performs once; a refused one queues nothing; another region asks',
         'With the click settings of a player who never touched them: a click on a node\'s card queues its one act instead of a route, two nodes of a region are one block of the queue, a refused click leaves the queue empty, and the player\'s own "off" gives the route back. In The Last Tide a click on a node of another region asks first; Cancel queues nothing.', clickAsNewPlayer],
+    ['an-panel-clicks-cost', 'ActionNodes: in Loop mode a panel\'s click is free inside a region and never crosses to another',
+        'The Last Tide in Loop mode, real clicks on cards. In the Exits panel an exit inside the region is gone through for nothing; one into another region does nothing and the panel says so; "Add it to the Loops queue" queues the paid crossing in front of the move, and the queue pays it. In the Locations panel "Check it now" does nothing; "Add it" queues the action that earns the check.', panelClicksCost],
     ['an-perform-all-button', 'ActionNodes: the "perform all remaining" button',
         'The button exists only on nodes whose limit is greater than 1; it queues every remaining performance, says so on the card, is refused by name when nothing remains, and is capped by mana.', performAllButton],
     ['an-omsi-town-load-and-act', 'ActionNodes: the omsi town loads, its cards show the preset\'s numbers, one performance works',
