@@ -4658,6 +4658,24 @@
             "_comment": "stale-region1 (the maintainer 2026-12-27, 'Loading another world'). seedling_atlas on js, the player in another level; then seedling_generated_room is loaded with 'Skip the menu' off (put back after). The app has the player on the new world's menu, the new game gets no arrival of the old world, and Play walks to the new world's item. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-fresh-page-first-door",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "fresh-page1 (the maintainer 2026-12-27, 'First door'). seedling_atlas, then a maze world, which parks the Seedling binding as on a freshly opened page; then seedling_playthrough is loaded on js with 'Skip the menu' off (put back after). The game starts, nobody is moved on the menu, and Play goes through the first door without being put back. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-cover",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "game-cover1 (the maintainer 2026-12-27, 'The cover'). seedling_generated_room on js with the Start button a person gets and 'Skip the menu' off (both put back after): no cover before Start, covered once the rooms are in, open after leaving the menu, covered again when the world is loaded again. Batch seedling-js."
+        },
+        {
+            "id": "game-cover-on-the-menu",
+            "enabled": true,
+            "category": "Game cover",
+            "_comment": "game-cover1 (the maintainer 2026-12-27, 'The cover'). concept_trial loaded again from inside its text adventure, 'Skip the menu' off: both games covered, no key reaches the page, open again after leaving the menu. Rides `mystery`."
+        },
+        {
             "id": "seedling-js-runtime-app-move-lands-on-door",
             "enabled": true,
             "category": "Seedling JS runtime",

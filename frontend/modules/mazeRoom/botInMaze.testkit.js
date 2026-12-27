@@ -7,12 +7,14 @@ import { vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
 import { makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import { gameStatePlaceNames } from '../procgenCore/eventRoute.js';
+import { initialize, register, setActivePanel } from '../playbackBot/index.js';
 import { PlaybackBotUI } from '../playbackBot/playbackBotUI.js';
 import { PathFinder } from '../shared/pathfinder.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
-import { regions, rules } from './playthroughMaze.testkit.js';
+import { substrateRegistryEntry as mazeEntry } from './mazeRoomLibrary.js';
+import { PARTS, regions, rules } from './playthroughMaze.testkit.js';
 
 export const EVENTS = gameStatePlaceNames(regions);
 export const itemOf = (name) => Object.values(regions).flatMap((r) => r.locations).find((l) => l.name === name)?.item?.name;
@@ -29,8 +31,9 @@ export function staticDataOf(world) {
 }
 export const regionOf = (name) => Object.keys(regions).find((r) => regions[r].locations.some((l) => l.name === name));
 
-/** @param slot whether the controller has `wayTo`: without it the bot goes part by part, as before it was there */
-export async function botInMaze({ view = 'js', start, held = {}, goals, slot = true, world = rules, discovery = null, restart = null, loop = false }) {
+/** @param cover the maze's cover follows the player (procgenPlayer's news before gameState's), and the bot hears of the regions by its own module
+ *  @param slot whether the controller has `wayTo`: without it the bot goes part by part, as before it was there */
+export async function botInMaze({ view = 'js', start, held = {}, goals, slot = true, world = rules, discovery = null, restart = null, loop = false, cover = false }) {
     const staticData = staticDataOf(world), graph = world.regions['1'];
     const R = await makeRig(world, { view, start, held });
     vi.spyOn(stateManager, 'getStaticData').mockImplementation(() => staticData);
@@ -57,7 +60,8 @@ export async function botInMaze({ view = 'js', start, held = {}, goals, slot = t
         return !holds(locations.find((l) => l.name === name).access_rule) || !reachable('Menu').has(region);
     };
     const pathFinder = new PathFinder({ getStaticData: () => staticData, getLatestStateSnapshot: snapshot, getEffectiveBidirectionalSetting: () => ({ assumeBidirectional: false }) });
-    const go = (d) => { R.move(d); bot.onRegionMove(d); };
+    const receive = {};
+    const go = (d) => { if (cover) receive['user:regionMove'](d); else { R.move(d); bot.onRegionMove(d); } };
     const bot = new PlaybackBotUI({
         getSphereData: () => goals.map((name, i) => ({ sphereIndex: 0, fractionalIndex: i + 1, locations: [name] })),
         getStaticData: () => staticData, getRulesJson: () => world, pathFinder, getActiveController: () => played, discovery,
@@ -69,11 +73,26 @@ export async function botInMaze({ view = 'js', start, held = {}, goals, slot = t
     const { dispatcher } = R.p.constructor.moduleApis, { publish } = dispatcher;
     dispatcher.publish = (event, d) => {
         const before = R.gs.getCurrentRegion();
+        if (cover && event === 'user:regionMove') { go(d); return; }
         if (event.endsWith(':locationCheck') && refused(d.locationName)) R.log.push(`REFUSED ${d.locationName}`);
         else publish(event, d);
         if (event === 'user:regionMove') { if (R.gs.getCurrentRegion() !== before) bot.onRegionMove(d); } else if (event.endsWith(':locationCheck')) bot.onLocationCheck(d);
     };
-    const on = { 'stateManager:snapshotUpdated': () => bot.onSnapshotUpdated(), 'playback:walkFailed': (d) => bot.onWalkFailed(d) };
+    let offModule = null;
+    if (cover) {
+        R.p._inactiveOverlay = { setVisible() {}, update() {} };
+        R.p.rootElement.style = {};
+        const set = R.gs.setCurrentRegion.bind(R.gs);
+        R.gs.setCurrentRegion = (region, more) => {
+            R.p._activeSubstrate = PARTS.includes(region) ? { componentType: mazeEntry.panelComponentType } : null;
+            R.p._updateInactiveOverlay();
+            return set(region, more);
+        };
+        register({ registerPanelComponent() {}, registerEventBusPublisher() {}, registerDispatcherReceiver: (_m, event, fn) => { receive[event] = fn; } });
+        setActivePanel({ getBot: () => bot });
+        offModule = await initialize('playbackBot', 0, { getEventBus: () => eventBus, getDispatcher: () => ({ publishToNextModule: (_m, event, d) => { if (event === 'user:regionMove') R.move(d); } }) });
+    }
+    const on = cover ? {} : { 'stateManager:snapshotUpdated': () => bot.onSnapshotUpdated(), 'playback:walkFailed': (d) => bot.onWalkFailed(d) };
     for (const [e, f] of Object.entries(on)) eventBus.subscribe(e, f, 'test');
     const { close } = R;
     return Object.assign(R, {
@@ -84,6 +103,6 @@ export async function botInMaze({ view = 'js', start, held = {}, goals, slot = t
         async come(door) { await R.enter(door.sourceRegion); R.move(door); await R.run(1500); R.log.length = 0; },
         has: (name) => R.snap.checkedLocations.includes(name),
         way: () => R.log.filter((l) => /^(MOVE|CHECK|OPEN|REFUSED)/.test(l)),
-        close: () => { bot.stop(); for (const [e, f] of Object.entries(on)) eventBus.unsubscribe(e, f, 'test'); close(); },
+        close: () => { bot.stop(); offModule?.(); if (cover) setActivePanel(null); for (const [e, f] of Object.entries(on)) eventBus.unsubscribe(e, f, 'test'); close(); },
     });
 }
