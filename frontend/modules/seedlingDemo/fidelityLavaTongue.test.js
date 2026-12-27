@@ -51,9 +51,19 @@ describe('LAVATONGUE — the recordings', () => {
         expect(hitsAt(rec, second.at(-1))).toBe(0);
         expect([hitsAt(rec, third[0]), hitsAt(rec, third.at(-1))]).toEqual([0, 1]);
     });
-    it('no-suit: the pull ends in a death, back at the room\'s start', () => {
-        const rec = recording('no-suit');
-        const [held] = pulls(rec, lavaTongueShape('no-suit').trap);
+    it.each(LAVATONGUE_SHAPES.filter((s) => /^l.*-ride$/.test(s.name)).map((s) => [s.name]))('%s: one pull, let go on the trap, alive in the same room', (name) => {
+        const rec = recording(name);
+        const { trap, boot } = lavaTongueShape(name);
+        const held = pulls(rec, trap);
+        expect(held.length).toBe(1);
+        const end = place(rec, held[0].at(-1));
+        expect(end.level).toBe(boot.level);
+        expect(Math.hypot(end.x - trap.x, end.y - trap.y)).toBeLessThan(12);
+        expect(place(rec, rec.tape.tick_count)).not.toEqual(place(rec, 0));
+    });
+    it.each(LAVATONGUE_SHAPES.filter((s) => /no-suit$/.test(s.name)).map((s) => [s.name]))('%s: the pull ends in a death, back at the room\'s start', (name) => {
+        const rec = recording(name);
+        const [held] = pulls(rec, lavaTongueShape(name).trap);
         expect(place(rec, held.at(-1) + 1)).toEqual(place(rec, 0));
     });
     it('crossing: each of the three traps pulls once, unhurt, and the player leaves by the far door', () => {
