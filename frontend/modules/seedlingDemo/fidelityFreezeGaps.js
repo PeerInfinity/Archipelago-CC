@@ -1,6 +1,6 @@
 /**
  * ⛓ SEEDLING FIDELITY FREEZEGAPS — three things the freeze group's recordings showed that none of its keys covers
- * (⚖ the maintainer 2026-12-27: model them, switches OFF).
+ * (⚖ the maintainer 2026-12-27: model them; then "Turn all 3 ON", so they ship ON).
  *
  * More shapes in `fidelityFreezeGroup.js`'s form, recorded by the same probe (`--group=gaps`) into their own fixture
  * directory. Here the player's own hit timer is asked too: the first gap is that timer.
@@ -9,6 +9,8 @@ import { FREEZEGROUP_WITNESS_DIR, compareFreeze, freezeKeys, freezeShape, freeze
 
 export const FREEZEGAPS_WITNESS_DIR = 'freezegaps-witness';
 export const FREEZEGAPS_KEYS = Object.freeze(['rockFallPlayerHitTimer', 'pickupSpanDrillIceTurret', 'pickupTextClock']);
+/** The three keys, all set to `on`. */
+export const gapKeys = (on) => Object.fromEntries(FREEZEGAPS_KEYS.map((k) => [k, on]));
 /** The seven freeze keys ON, and this slice's three set to `on` (`except`: one key the other way). */
 export const freezeGapKeys = (on, except = null) => ({ ...freezeKeys(true),
     ...Object.fromEntries(FREEZEGAPS_KEYS.map((k) => [k, k === except ? !on : on])) });
@@ -44,7 +46,7 @@ export function compareFreezeGap(s, rec, rows) {
 
 /**
  * Every recording a key answers: `off` = the lists of `compareFreezeGap` that differ with that key alone OFF. The older
- * six are the freeze group's shapes with a `gap`. `release-iceblast` keeps one timer reading in both arms, and it is no gap:
+ * six are the freeze group's shapes that had a gap. `release-iceblast` keeps one timer reading in both arms, and it is no gap:
  * a hit one tick before a texted pickup. The pickup's dead frames fall inside one observed tick, whose first poll in the
  * game reads 18 and last 0 (both kept in `chaser-witness/ceremonyshove-l30-player-iframe`); the freeze recordings keep the
  * last poll and the model's row is the first.

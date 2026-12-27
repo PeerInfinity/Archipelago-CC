@@ -140,8 +140,9 @@ describe('⛓ the model plays r5-bobboss-fire (the BobBoss simulation family, sw
             { flag: { level: 31, tag: 29, value: false }, outOfBand: true });
         expect(hasFireAt).not.toBeNull();
         // The game's own dead-frame record for this tape is 345 = 21 boot
-        // + 174 rock + 150 Fire phase A (`dead-frame-observations.json`).
+        // + 174 rock + 150 Fire phase A (`dead-frame-observations.json`). The last
+        // of the 150 falls after the text closes (`pickupTextClock`).
         expect(run.deadFrameSpans.map((s) => [s.kind, s.frames]))
-            .toEqual([['load', 20], ['freeze', 174], ['ceremony', 150]]);
+            .toEqual([['load', 20], ['freeze', 174], ['ceremony', 149], ['ceremony', 1]]);
     });
 });

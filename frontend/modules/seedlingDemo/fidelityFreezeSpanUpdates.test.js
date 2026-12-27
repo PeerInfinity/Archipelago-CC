@@ -29,6 +29,7 @@ import { describe, expect, it } from 'vitest';
 import { atlasLevelSource, loadAtlas } from './levelSource.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
+import { gapKeys } from './fidelityFreezeGaps.js';
 import { freezeKeys } from './fidelityFreezeGroup.js';
 import { createLevelRun } from './levelRun.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
@@ -38,8 +39,8 @@ import { ROCKBUTTON_WITNESS_DIR } from './fidelityRockButton.js';
 
 const KEY = 'freezeSpanUpdates';
 /** The freeze group ships ON (⚖ the maintainer 2026-12-27). These rows measure this key's own two arms, so its six
- * siblings are pinned OFF unless a row names one. */
-const GROUP_OFF = freezeKeys(false);
+ * siblings, and the three FREEZEGAPS keys that ship ON too, are pinned OFF unless a row names one. */
+const GROUP_OFF = { ...freezeKeys(false), ...gapKeys(false) };
 /** The three keys that step every other frame of a texted ceremony exactly once for the tower. */
 const EXACT = { pickupTickFreeze: true, freezeEdgeFrames: true, freezeReleaseTick: true };
 const ALL = { ...EXACT, frozenTickUngated: true, dialogueFrameFreeze: true, turretSuitRetaliation: true,

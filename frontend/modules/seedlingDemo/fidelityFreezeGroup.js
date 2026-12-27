@@ -61,19 +61,13 @@ const bare29 = (...add) => ({ level: 29, drop: ['turret'], add });
 /** L88's introchar: X from tick 1, then paged every eighth tick until it closes. */
 const TALK88 = [wait(1), ...taps(5, 8)];
 
-const STUN = ['player', 'Turret', 'TurretSpit'];
-const CLOCK = ['time'];
 /** The drills here stand in the open: `drillSightLineGame` changes no tick of these shapes in the model, group OFF or ON. */
 const DRILL_NOTE = 'drillSightLineGame moves no tick of this shape in the model';
 
 /**
- * `key`: the one key a shape is about; `note`: goes into the recording; `gap`: what still differs from the game with the
- * group ON, in lists of `compareFreeze`, and no key of this group claims it. Three gaps, all there with the group OFF too:
- *   · STUN: the player's own hit timer runs down through a falling rock's frames; the model holds it, so its player
- *     ignores the arrows for longer after the fall, and the turrets then aim at another place;
- *   · a drill's and an ice turret's animation plays on through a pickup's dead frames (`pickupTickFreeze`: "no lump in
- *     this model");
- *   · CLOCK: inside a texted pickup the model's clock is one frame ahead (its spend counts the release frame).
+ * `key`: the one key a shape is about; `note`: goes into the recording. Six of these shapes showed three more things that no
+ * key of this group claims (the player's own hit timer through a rock's fall, a drill's and an ice turret's animation
+ * through a pickup's dead frames, the clock while a pickup's text is up): `fidelityFreezeGaps.js` has their keys.
  */
 export const FREEZEGROUP_SHAPES = Object.freeze([
     // a pickup met on the tick a turret in range is due to fire
@@ -99,10 +93,10 @@ export const FREEZEGROUP_SHAPES = Object.freeze([
     shape('dialogue-bob', 'frozenTickUngated', { boot: L88, items: ['darksuit'], stage: at88(enemy('bob', 60, 112)),
         runs: [...TALK88, [['right'], 45]] }),
     shape('dialogue-puncher', 'frozenTickUngated', { boot: L88, stage: at88(enemy('puncher', 88, 112)), runs: [...TALK88, wait(20)] }),
-    shape('rock-bob', 'frozenTickUngated', { gap: STUN, boot: L29(112, 144), items: ['darksuit'], stage: at29(...ROCK, enemy('bob', 112, 150)),
+    shape('rock-bob', 'frozenTickUngated', { boot: L29(112, 144), items: ['darksuit'], stage: at29(...ROCK, enemy('bob', 112, 150)),
         runs: [[['up'], 20], wait(40)] }),
     // the same with the player's own stun over before the rock falls (`rock-bob`'s is not: the game drains it through the
-    // rock's frames, the model does not, and no key of this group claims it)
+    // rock's frames, and no key of this group claims it)
     shape('rock-bob-late', 'frozenTickUngated', { boot: L29(112, 150), items: ['darksuit'], stage: at29(...ROCK, enemy('bob', 112, 154)),
         runs: [[['up'], 44], wait(20)] }),
     shape('pickup-block', 'frozenTickUngated', { boot: { level: 88, x: 48, y: 112 },
@@ -121,17 +115,17 @@ export const FREEZEGROUP_SHAPES = Object.freeze([
     shape('release-iceturret', 'freezeReleaseTick', { boot: L29(128, 160), stage: bare29(enemy('iceturret', 64, 160), TEXTED(128, 178)),
         runs: [wait(28), [['down'], 12], wait(9), ...taps(12), wait(50)] }),
     // the same with an ice blast in flight when the text closes
-    shape('release-iceblast', 'freezeReleaseTick', { gap: ['IceTurret'], boot: L29(128, 160), stage: bare29(enemy('iceturret', 64, 160), TEXTED(128, 178)),
+    shape('release-iceblast', 'freezeReleaseTick', { boot: L29(128, 160), stage: bare29(enemy('iceturret', 64, 160), TEXTED(128, 178)),
         runs: [wait(47), [['down'], 12], wait(6), ...taps(12), wait(50)] }),
-    shape('release-drill', 'freezeReleaseTick', { gap: ['Drill'], note: DRILL_NOTE, boot: L29(128, 160), stage: bare29(enemy('drill', 112, 208), TEXTED(128, 178)),
+    shape('release-drill', 'freezeReleaseTick', { note: DRILL_NOTE, boot: L29(128, 160), stage: bare29(enemy('drill', 112, 208), TEXTED(128, 178)),
         runs: [wait(20), [['down'], 12], wait(6), ...taps(12), wait(40)] }),
     // the beam tower's animation through the same: its next beam finds the player long after, and (`-release`) at once
-    shape('span-tower', 'freezeSpanUpdates', { gap: CLOCK, boot: L29(144, 36), time: 900, stage: at29(TOWER(112, 40), TEXTED(144, 28)),
+    shape('span-tower', 'freezeSpanUpdates', { boot: L29(144, 36), time: 900, stage: at29(TOWER(112, 40), TEXTED(144, 28)),
         runs: [[['up'], 2], wait(12), ...taps(12), wait(60)] }),
-    shape('span-tower-release', 'freezeSpanUpdates', { gap: CLOCK, boot: L29(144, 36), time: 900, stage: at29(TOWER(112, 40), TEXTED(144, 28)),
+    shape('span-tower-release', 'freezeSpanUpdates', { boot: L29(144, 36), time: 900, stage: at29(TOWER(112, 40), TEXTED(144, 28)),
         runs: [[['up'], 2], wait(9), ...taps(12), wait(60)] }),
     // a pickup on the button: its ceremony and the rock's fall together
-    shape('nested-texted', 'nestedRockCeremony', { gap: CLOCK, boot: L29(112, 160), time: 900, stage: at29(...ROCK, TEXTED(112, 127)),
+    shape('nested-texted', 'nestedRockCeremony', { boot: L29(112, 160), time: 900, stage: at29(...ROCK, TEXTED(112, 127)),
         runs: [[['up'], 26], ...taps(12), wait(60)] }),
     shape('nested-textless', 'nestedRockCeremony', { boot: L29(112, 160), time: 900, stage: at29(...ROCK, TEXTLESS(112, 127)),
         runs: [[['up'], 30], wait(70)] }),
