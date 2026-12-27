@@ -113,6 +113,7 @@ A new Idle Loops loop begins only when Loops begins one (⚖ the maintainer 2026
 - **A list that did nothing ends no loop.** `_watchTheLoop` wraps the engine's `loopEnd` and `restart`: when a list ends within `NO_PROGRESS_LOOP_S` of being read, it is read again and costs nothing, whatever was done in the rooms before. So a list in which nothing can be done only waits, and the game's Restart before the first step of a room begins no loop.
 - **A room remembers the loop it was left in** (`loopNo` in its `_regionStore` snapshot). Opened in a later one, it is filled again by the engine's `town.restart()`.
 - **The game's statistics** count one loop for each loop of Loops. One that Loops ends is booked with the engine's `loopEnd` before the restart.
+- **Other rules loaded:** the first room begins a new loop of the game, untold to Loops, so no gold or levels come from the world before.
 - **"Pause before restart"**, the game's own option, acts at a new loop, not at an exit.
 
 ### One list per queue entry
@@ -120,7 +121,7 @@ A new Idle Loops loop begins only when Loops begins one (⚖ the maintainer 2026
 The authored plan (`actions.next`) belongs to the queue entry, `region#visit` (`blockIdentity.js`), and is kept in `_lists` until other rules are loaded. A new entry begins with an empty one. Loops names the entry through its public function `entryInPlay`; the host sends it with the step gate and with `replayActions`.
 
 - **The name comes a moment after the room.** Until then the page shows the room's own list (`_regionQueueStore`), which is empty in Loop mode, and the gate is closed. The Bot's `walkTo` can come before the name too.
-- **Outside Loop mode** a room has that one list. The first entry played there takes it over.
+- **Outside Loop mode** a room has that one list. The first entry played there takes it over. A world without `omsiRegion` has one list for all its regions, and a change of region does not begin it again.
 - **A recording and the Bot write on the page while the entry's list waits** (`_waitingList`). It is back as soon as the player plays the entry by hand.
 - **An empty list stops the game** when the player comes by hand (`_playerHasThePage`), so nothing runs while a list is written.
 - **A list changed before its first step is read again** (`_listChangedUnplayed`), so the exit added to a kept list is played. Later changes count from the next reading, as in the game itself.

@@ -224,7 +224,7 @@ let _bagWatch = null;              // bagWatch.js, once the engine is up
 let _lastSampledManaLeft = null;   // manaLeft at the last sample
 let _visitTold = false;            // the visit's count went out with its move; nothing counts until the next visit
 let _exitWaitMs = null;            // an exit was taken: how long the host's answer is awaited (null = none is)
-let _oneTickNext = false;
+let _oneTickNext = false;          // no room came: the next clock step is one tick, which ends the finished plan
 let _lastReportedBudget = null;    // last starting-budget bonus pushed up
 let _ticksAtLastRestart = 0;       // totals.effectiveTime at the last restart (s)
 // AP location names already reported this session (v0: the single
@@ -267,6 +267,8 @@ const _regionQueueStore = new Map();     // regionId -> plain NextActionEntry-sh
 // number. `_regionQueueStore` above is the list of a room no entry has claimed: outside Loop mode there is only that one.
 const _lists = new Map();                // entry -> its list
 let _listRoom = null;                    // the room whose list is on the page
+const WHOLE_WORLD = '';
+let _listKey = null;                     // its key in `_regionQueueStore`: the room, or WHOLE_WORLD
 let _entry = null;                       // the entry whose list it is; null = the room's own
 let _hostsEntry = { entry: null, region: null }; // what the host said last; it may come before the room or after it
 let _waitingList = null;                 // the entry's own list while a recording or the Bot has the page
@@ -715,7 +717,7 @@ function _putTheListAway() {
     const list = _waitingList ?? _dumpRegionQueue();
     _waitingList = null;
     if (_entry) _lists.set(_entry, list);
-    else _regionQueueStore.set(_listRoom, list);
+    else _regionQueueStore.set(_listKey, list);
 }
 
 function _showList(list) {
@@ -730,7 +732,7 @@ function _useTheListOf(entry, region) {
     _liveListLooked = false;
     // The first entry played in a room takes over the list that was written there before.
     const takesOver = _entry === null && !_lists.has(entry);
-    if (takesOver) _regionQueueStore.delete(region);
+    if (takesOver) _regionQueueStore.delete(_listKey);
     if (_replayInFlight || _botInFlight) {
         // Its name came after the work began. The page stays; only the list that waits is another one.
         if (!takesOver) {
@@ -748,7 +750,7 @@ function _useTheListOf(entry, region) {
 function _useTheRoomsList() {
     _hostsEntry = { entry: null, region: null };
     if (!_entry) return;
-    const own = _regionQueueStore.get(_listRoom);
+    const own = _regionQueueStore.get(_listKey);
     _lists.set(_entry, _waitingList ?? _dumpRegionQueue());
     _entry = _waitingList = null;
     if (own) _showList(own);
@@ -1754,14 +1756,23 @@ function _fillTheRoom(town) {
     if (town === towns[0]) town.suppliesCost = SUPPLIES_COST;
 }
 
-/** The list of the room before goes away with its room; this room shows its own until Loops names the entry. */
+/**
+ * The list of the room before goes away with its room; this room shows its own until Loops names the entry. A world without
+ * rooms of its own (no `omsiRegion`) has one list for all its regions. Returns whether the engine has to read it again.
+ */
 function _swapTheList(world, room) {
-    _putTheListAway();
-    // A world without rooms of its own starts with the list the game was loaded with.
-    if (world.omsiRegion || _listRoom !== null) _restoreRegionQueue(_regionQueueStore.get(room) ?? []);
+    const key = world.omsiRegion ? room : WHOLE_WORLD;
+    // The world's one list stays as it is, also while it runs; the first one is what the game was loaded with.
+    const changes = !!world.omsiRegion || (_listRoom !== null && (key !== _listKey || _entry !== null || _waitingList !== null));
+    if (changes) {
+        _putTheListAway();
+        _restoreRegionQueue(_regionQueueStore.get(key) ?? []);
+    }
     _listRoom = room;
+    _listKey = key;
     _entry = null;
     _liveListLooked = false;
+    return changes;
 }
 
 /**
@@ -1875,15 +1886,14 @@ function _handleLoadRegion(payload) {
         log('warn', 'fork build has no setAwardSchedule hook — award schedule ignored');
     }
 
-    // A room left by an exit: end its plan before its state is put away, and compile this room's plan after, or the first
-    // loop here would play the steps of the room before.
+    // The exit that led here has its answer.
     _exitWaitMs = null;
     _oneTickNext = false;
 
     // Region overlay swap (arc C): dump the outgoing region, load the
     // incoming one. BEFORE the unlock-overlay push below so applyManagedTotals
     // re-pins for the incoming levels; no-op on a vanilla world.
-    _swapTheList(world, payload.region_id);
+    const readAgain = _swapTheList(world, payload.region_id);
     _applyRegionSwap(world);
 
     // Apply any loop resets the host fired while we were inactive,
@@ -1938,7 +1948,7 @@ function _handleLoadRegion(payload) {
     // explore state.
     _installRegionExits(world);
     // The list of this room, or the steps of the room before would go on here.
-    if (!isBoundaryHeld(_loopClock())) _forceLoopRecompile();
+    if (readAgain && !isBoundaryHeld(_loopClock())) _forceLoopRecompile();
     _useTheListOf(_hostsEntry.entry, _hostsEntry.region);
     if (_stepGateArm() === 'live') _playerHasThePage();
 
@@ -2479,7 +2489,7 @@ async function main() {
     _client.subscribeEventBus('stateManager:rulesLoaded', () => {
         log('debug', 'stateManager:rulesLoaded — re-baselining world state');
         _hostResetCount = 0;
-        _lastAppliedResetCount = 0;
+        _lastAppliedResetCount = -1; // its first room begins a loop of the game: nothing goes along from the world before
         _expectedPool = null;
         _lastReportedBudget = null;
         _reportedLocationNames.clear();
@@ -2504,7 +2514,7 @@ async function main() {
         _regionStore.clear();
         _regionQueueStore.clear();
         _lists.clear();
-        _listRoom = _entry = _waitingList = null;
+        _listRoom = _listKey = _entry = _waitingList = null;
         _hostsEntry = { entry: null, region: null };
         _activeRegionMeta = null;
         _activeSyntheticExits = [];

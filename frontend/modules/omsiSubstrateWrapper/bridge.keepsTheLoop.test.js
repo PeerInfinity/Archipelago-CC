@@ -190,6 +190,65 @@ describe('each queue entry has its own list', () => {
     });
 });
 
+describe('a world whose rooms are not split (no `omsiRegion`)', () => {
+    beforeEach(async () => { h = await realEngineRig({ ownRooms: false }); });
+
+    it('Loop mode off: one list for the whole world, and it runs on over a change of region', () => {
+        h.off();
+        h.write([POTS, 5]);
+        h.pressPlay();
+        h.clock(15);
+        const { pots } = h.look();
+        expect(pots).toBeLessThan(5);
+        const steps = h.ev('actions.current[0].loopsLeft');
+        h.enter('B');
+        h.off();
+        expect(h.look()).toMatchObject({ list: [`${POTS} x5`], running: [POTS], stopped: false, pots });
+        expect(h.ev('actions.current[0].loopsLeft')).toBe(steps); // not begun again
+        h.enter('A');
+        expect(h.look().list).toEqual([`${POTS} x5`]);
+    });
+
+    it('Loop mode on: each entry its own list, the first takes the world\'s over', () => {
+        h.off();
+        h.write([POTS, 2]);
+        h.manual('A#1');
+        expect(h.look().list).toEqual([`${POTS} x2`]);
+        h.enter('B');
+        h.manual('B#1');
+        expect(h.look().list).toEqual([]);
+        h.write([LOCKS, 1]);
+        h.enter('A');
+        h.manual('A#1');
+        expect(h.look().list).toEqual([`${POTS} x2`]);
+    });
+});
+
+describe('other rules are loaded', () => {
+    it('nothing goes along: empty lists, an empty bag, first levels, full rooms, and the lists work as before', () => {
+        h.manual('A#1');
+        h.write([POTS, 3]);
+        h.closed();
+        visit('A#1');
+        visit('B#1');
+        expect(h.look().gold).toBeGreaterThan(0);
+        h.newWorld();
+        h.enter('A');
+        expect(h.look()).toMatchObject({ gold: 0, dex: 0, supplies: 300, list: [] });
+        h.explore();
+        h.manual('A#1');
+        expect(h.look().list).toEqual([]);
+        h.write([POTS, 1]);
+        h.enter('B');
+        h.manual('B#1');
+        expect(h.look().list).toEqual([]);
+        h.enter('A');
+        h.manual('A#1');
+        expect(h.look()).toMatchObject({ list: [`${POTS} x1`], pots: 5 });
+        expect(h.loops).toBe(0); // and Loops is not told of a loop
+    });
+});
+
 describe('what stays as it was', () => {
     it('an empty list stops the game: steps added one by one do not run before Play', () => {
         h.manual('A#1');

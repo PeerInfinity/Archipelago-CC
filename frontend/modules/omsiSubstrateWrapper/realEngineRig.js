@@ -20,7 +20,8 @@ export const POOL = 20000;
 export const engineVariables = () => [...new Set(fs.readdirSync(ENGINE).filter((f) => f.endsWith('.js'))
     .flatMap((f) => [...fs.readFileSync(path.join(ENGINE, f), 'utf8').matchAll(/^let (\w+)/gm)].map((m) => m[1])))];
 
-export async function realEngineRig({ pool = POOL } = {}) {
+/** `ownRooms: false` is a world without `omsiRegion`: its regions share the game's one town. */
+export async function realEngineRig({ pool = POOL, ownRooms = true } = {}) {
     const { ev, sandbox } = makeContext(7, ['managed.js']);
     const h = { ev, pool, loops: 0, region: null, sent: [], moves: [] };
     const handlers = new Map();
@@ -77,10 +78,11 @@ export async function realEngineRig({ pool = POOL } = {}) {
         if (!OTHER[region]) return;
         say('omsi:loadRegion', { region_id: region, world: {
             omsiTown: 0, manaEnabled: true,
-            omsiRegion: { townIndex: 0, regionId: region, exploreVar: 'Wander', exploreThreshold: 1, exploreMaxLevel: 10 },
+            ...(ownRooms ? { omsiRegion: { townIndex: 0, regionId: region, exploreVar: 'Wander', exploreThreshold: 1, exploreMaxLevel: 10 } } : {}),
             exits: [{ exit_id: 'exit_1', exitName: 'exit_1', side: 'E', targetRegion: OTHER[region] }],
         } });
     };
+    h.newWorld = () => say('stateManager:rulesLoaded', {});
     /** Loops begins a loop: the queue starts again in A. */
     h.newLoop = () => {
         h.loops += 1;
