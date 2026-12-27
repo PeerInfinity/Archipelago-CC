@@ -63,7 +63,7 @@ An optional `perform(target)` acts on the target at once, where `walkTo` may onl
 | Field | Type | Meaning |
 |-------|------|---------|
 | `describeAction` | `(entry) → string` (optional) | How this substrate names one shared `actionQueue` entry (`'move E'`, `'check Chest'`). Recordings store no label, so every surface that shows an entry calls this. If absent, callers use the entry's `label`, then its `actionId`. The caller adds any `×n` suffix. The maze's is `describeMazeAction` in `mazeRoom/mazeKeys.js`. |
-| `savedQueue` | `{draw(el, {recording}), itemNames, canOwe, startsEmpty}` (each optional) | How a saved queue of this substrate is drawn in the Loops panel: `draw` puts one `.loop-queue-action` element per entry into `el`, with the entry's words as its title. If absent, Loops writes `describeAction`'s words. The maze's is `drawMazeLoopQueue` in `mazeRoom/mazeLoopQueue.js`. `itemNames` (`{type: words}`) names items whose id is not a word, and `canOwe` (`[type]`) lists items that may go below zero, which get no "needs" (omsi's reputation). `startsEmpty`: a playback begins with an empty bag, so nothing carried in helps it (omsi). |
+| `savedQueue` | `{draw(el, {recording}), itemNames, canOwe}` (each optional) | How a saved queue of this substrate is drawn in the Loops panel: `draw` puts one `.loop-queue-action` element per entry into `el`, with the entry's words as its title. If absent, Loops writes `describeAction`'s words. The maze's is `drawMazeLoopQueue` in `mazeRoom/mazeLoopQueue.js`. `itemNames` (`{type: words}`) names items whose id is not a word, and `canOwe` (`[type]`) lists items that may go below zero, which get no "needs" (omsi's reputation). |
 
 ### Composite map
 
@@ -388,7 +388,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `describeAction` | — | — | — | — | — | fn | fn | — | — | fn | — |
-| `savedQueue` | — | — | — | — | — | — | {draw} | — | — | {canOwe, itemNames, startsEmpty} | — |
+| `savedQueue` | — | — | — | — | — | — | {draw} | — | — | {canOwe, itemNames} | — |
 
 **Composite map**
 

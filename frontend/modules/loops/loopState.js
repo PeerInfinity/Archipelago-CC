@@ -2448,6 +2448,11 @@ export class LoopState {
     return indexToBlock.get(this.currentActionIndex) ?? null;
   }
 
+  /** The name of the entry being played, `region#visit`; null when there is none or the player is off the queue. */
+  entryInPlay() {
+    return this._blockForCurrentAction()?.key ?? null;
+  }
+
   /** The mode of the current action's block, or null when there is none. */
   _currentBlockMode() {
     const block = this._blockForCurrentAction();
@@ -5213,7 +5218,7 @@ export class LoopState {
     return {
       mana: first ? first.manaBeforeAction : analysis.finalMana,
       less: first ? first.costLeftOut : analysis.costLeftOut,
-      itemCount: itemsAt(blocks, this._lookupSubstrateId(visit.name) ?? null, this._keptItems),
+      itemCount: itemsAt(blocks, this._keptItems),
       manaEnds: !this._gs()?.noManaDepletionReset,
     };
   }

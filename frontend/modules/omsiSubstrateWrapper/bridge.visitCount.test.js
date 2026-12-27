@@ -36,7 +36,6 @@ const known = {
 };
 let onRestart;
 let played;       // booked at a loop's end, as the engine does
-let inThisLoop;
 let loopsEnded;
 let exitOpen = true;
 let holdsAtTheEnd = false; // the game's own "pause before restart"
@@ -44,22 +43,25 @@ let rooms = 0;
 const doors = new Set();
 
 function restart() {
-    Object.assign(g, { timer: 0, timeNeeded: BUDGET, shouldRestart: false });
-    inThisLoop = 0;
+    Object.assign(g, { timer: 0, timeNeeded: BUDGET, shouldRestart: false, effectiveTime: 0, timeCounter: 0 });
     g.resetResources();
-    g.actions.current = g.actions.next.map((e) => ({ ...known[e.name], name: e.name, loopsLeft: e.loops, ticks: 0 }));
-    g.actions.currentPos = 0;
+    g.actions.restart();
     onRestart?.();
 }
+/** The engine reads its list. */
+function readList() {
+    this.current = this.next.map((e) => ({ ...known[e.name], name: e.name, loops: e.loops, loopsLeft: e.loops, ticks: 0 }));
+    this.currentPos = 0;
+}
 function loopEnd() {
-    if (!inThisLoop) return;
-    played += inThisLoop;
+    if (!g.effectiveTime) return;
+    played += g.effectiveTime;
     loopsEnded += 1;
 }
-function prepareRestart() { if (!holdsAtTheEnd) restart(); }
+function prepareRestart() { if (!holdsAtTheEnd) g.restart(); }
 function tick() {
     g.timer += 1;
-    inThisLoop += 0.02;
+    g.effectiveTime += 0.02;
     const a = g.actions;
     while (a.current[a.currentPos]?.canStart?.() === false) a.currentPos += 1;
     const now = a.current[a.currentPos];
@@ -70,7 +72,7 @@ function tick() {
         now.finish?.();
         if (now.loopsLeft === 0) a.currentPos += 1;
     }
-    if (g.shouldRestart || g.timer >= g.timeNeeded) { loopEnd(); prepareRestart(); }
+    if (g.shouldRestart || g.timer >= g.timeNeeded) { g.loopEnd(); prepareRestart(); }
 }
 
 const say = (name, data) => host.handlers.get(name)(data);
@@ -79,9 +81,11 @@ const of = (name) => host.sent.filter((m) => m.name === name).map((m) => m.data)
 const manaAndMove = () => names().filter((n) => n !== ITEMS);
 const paid = () => of(PAY).reduce((sum, d) => sum + d.amount, 0);
 const clock = (times = 1) => vi.advanceTimersByTimeAsync(CLOCK_MS * times);
+const LOOP_VALUES = ['guild', 'hearts', 'escapeStarted', 'portalUsed', 'stoneLoc', 'totalMerchantMana', 'curAdvGuildSegment', 'curCraftGuildSegment',
+    'curWizCollegeSegment', 'curFightFrostGiantsSegment', 'curFightJungleMonstersSegment', 'curThievesGuildSegment', 'curGodsSegment'];
 const stubbed = ['document', 'resources', 'actions', 'timer', 'timeNeeded', 'timeNeededInitial', 'shouldRestart',
     'addResource', 'resetResource', 'resetResources', 'addMana', 'IdleLoopsManaged', 'totalActionList', 'towns', 'Worker', 'window',
-    'loopEnd', 'prepareRestart'];
+    'loopEnd', 'restart', 'pauseGame', 'effectiveTime', 'timeCounter', 'gameIsStopped', 'markActionsComplete', 'actionStory', ...LOOP_VALUES];
 const before = new Map(stubbed.map((n) => [n, Object.getOwnPropertyDescriptor(g, n)]));
 
 beforeAll(async () => {
@@ -94,7 +98,8 @@ beforeAll(async () => {
         window: {},
         Worker: undefined, // the clock falls back to a timer
         document: { documentElement: { classList: { contains: () => true } } },
-        loopEnd, prepareRestart,
+        loopEnd, restart, pauseGame: () => { g.gameIsStopped = !g.gameIsStopped; }, gameIsStopped: false, effectiveTime: 0, timeCounter: 0,
+        markActionsComplete: () => {}, actionStory: () => {}, ...Object.fromEntries(LOOP_VALUES.map((n) => [n, 0])),
         resources: { gold: 0 }, timer: 0, timeNeeded: BUDGET, timeNeededInitial: BUDGET, shouldRestart: false,
         totalActionList: Object.keys(known).map((name) => ({ name })),
         towns: [],
@@ -102,13 +107,13 @@ beforeAll(async () => {
         resetResource: (name) => { g.resources[name] = 0; },
         resetResources: () => { g.resources = { gold: 0 }; },
         addMana: (n) => { g.timeNeeded += n; },
-        actions: { next: [], current: [], currentPos: 0, clearActions() { this.next = []; }, addActionRecord(e) { this.next.push({ ...e }); } },
+        actions: { next: [], current: [], currentPos: 0, clearActions() { this.next = []; }, addActionRecord(e) { this.next.push({ ...e }); }, restart: readList },
         IdleLoopsManaged: {
             active: true,
             getFullState: () => ({ timer: g.timer, timeNeeded: g.timeNeeded, totalTicks: played, townsUnlocked: [] }),
             step: (n) => { for (let i = 0; i < n; i++) tick(); },
             addMana: (n) => g.addMana(n),
-            restartLoop: restart,
+            restartLoop: () => g.restart(),
             onRestart: (fn) => { onRestart = fn; },
             loadRegionState() {},
             dumpRegionState: () => ({}),
@@ -117,7 +122,7 @@ beforeAll(async () => {
             injectSyntheticAction({ name }, finish) { known[name] = { cost: 1, finish, canStart: () => exitOpen }; doors.add(name); return { ok: true }; },
         },
     });
-    played = inThisLoop = loopsEnded = 0;
+    played = loopsEnded = 0;
     await import('./bridge.js');
     await vi.advanceTimersByTimeAsync(0);
 });
@@ -250,7 +255,8 @@ describe('an exit ends the visit, not the loop', () => {
     it('by hand, also with steps behind the exit in the plan', async () => {
         gate({ livePlayRegion: `room ${rooms}` });
         write('rest', EXIT, 'earn');
-        restart();
+        g.pauseGame(); // Play: the empty list had stopped it
+        g.restart();
         await clock(4);
         await wentThrough(8);
     });
@@ -263,21 +269,21 @@ describe('an exit ends the visit, not the loop', () => {
         await wentThrough(1);
     });
 
-    it('into another Idle Loops room: its own plan plays, from an empty bag and the pool as it is', async () => {
+    it('into another Idle Loops room: its own plan plays, with the bag and the pool as they are', async () => {
         const [first, second] = [`room ${rooms}`, `second ${rooms}`];
         arrive(second);
         write('bow');
         arrive(first);
         host.sent.length = 0;
-        const [ended, before] = [loopsEnded, played];
+        const ended = loopsEnded;
         write('earn', 'rest', EXIT);
-        restart();
+        g.restart();
         await clock(4);
         expect(of(COUNT)).toEqual([expect.objectContaining({ net: -1 })]);
         say('gameState:manaChanged', { current: 989, max: 1000 });
         arrive(second);
-        expect([loopsEnded - ended, Math.round((played - before) * 50)]).toEqual([1, 11]); // booked as one loop of 11 ticks
-        expect(g.resources).toEqual({ gold: 0 });
+        expect(loopsEnded).toBe(ended); // the game's loop goes on, as Loops' does
+        expect(g.resources).toEqual({ gold: 5 });
         expect(g.timeNeeded - g.timer).toBe(989);
         expect(g.actions.current.map((a) => a.name)).toEqual(['bow']);
         host.sent.length = 0;
@@ -296,9 +302,9 @@ describe('an exit ends the visit, not the loop', () => {
         await clock(4);
         const ended = loopsEnded;
         say('gameState:regionChanged', { newRegion: 'elsewhere' });
-        expect(loopsEnded).toBe(ended + 1); // at once, not at the next Idle Loops room
         await clock(4);
         load(room);
+        expect(loopsEnded).toBe(ended);
         play(['rest'], false);
         await clock(4);
         expect(of(NEW_LOOP)).toEqual([]);
@@ -336,18 +342,18 @@ describe('an exit ends the visit, not the loop', () => {
         expect(of(NEW_LOOP)).toHaveLength(1);
     });
 
-    it('the game\'s own "pause before restart" holds the next room until the player goes on', async () => {
+    it('the game\'s own "pause before restart" waits for the end of the loop, not for an exit', async () => {
         holdsAtTheEnd = true;
         play(['rest'], false);
         await clock(4);
         arrive(`after ${rooms}`);
         write('bow');
         const ended = loopsEnded;
-        await clock(4);
-        expect(loopsEnded).toBe(ended);
-        restart(); // the game's Play button
+        await clock(1);
+        expect([loopsEnded - ended, of(NEW_LOOP).length]).toEqual([1, 0]); // played to its end, booked once, and held
+        g.restart(); // the game's Play button
         holdsAtTheEnd = false;
-        expect(of(NEW_LOOP)).toEqual([]);
+        expect(of(NEW_LOOP)).toHaveLength(1);
         expect(g.actions.current.map((a) => a.name)).toEqual(['bow']);
     });
 });
@@ -386,10 +392,10 @@ describe('an exit that leads nowhere does not stop the game', () => {
         play([], true); // the exit alone: its plan would be through again at once
         await clock();
         await clock(9);
-        const ticks = g.timer;
+        expect(g.actions.currentPos).toBe(1); // at its end, and waiting
         expect(names().filter((n) => n !== ITEMS)).toEqual([COUNT, MOVE, PAY]);
         await clock();
-        expect(g.timer).not.toBe(ticks);
+        expect(g.actions.currentPos).toBe(0); // read again
         expect([of(MOVE).length, of(COUNT).length, paid()]).toEqual([1, 1, -1]);
     });
 
@@ -410,14 +416,14 @@ describe('leaving, coming back and playing on', () => {
         arrive(room, mana);
         host.sent.length = 0;
         write('rest', EXIT);
-        restart();
+        g.restart();
         await clock(4);
         expect(of(MOVE)).toHaveLength(1);
         say('gameState:regionChanged', { newRegion: 'elsewhere' });
         await clock(4);
         arrive(room, mana);
         write('earn', EXIT);
-        restart();
+        g.restart();
         await clock(4);
         expect(of(MOVE)).toHaveLength(2);
         expect(of(NEW_LOOP)).toEqual([]);

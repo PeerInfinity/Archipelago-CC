@@ -98,7 +98,7 @@ A Playback block that has a queue to play shows that queue in place of its rows 
 - **While a loop runs** the open list keeps its reasons, so nothing moves in it. They are made again when the loop has ended, the plan changes or the list is opened again.
 - **Mana:** short when *needs* is the expected amount or more, since at 0 the loop is over; never while `noManaDepletionReset` is on. After an Explore without a price the amount is a limit: `less than 60 expected`, and short only when even that is too little.
 - **Items:** what each game's bag holds when a loop begins, plus the changes of the recordings before the block, gifts included. After any game room without measured numbers (by hand, by the bot, an older recording, a game that Loops can't count) no item is known, since every game can give items to another. Items counted without their order (no `annotations.mana`) give no reason.
-- **A bag when a loop begins** is told by its game: `kept` in `substrate:itemsChanged`. A game whose playback begins with an empty bag says so in its registry entry (`savedQueue.startsEmpty`, omsi): 0 there, whatever was brought.
+- **A bag when a loop begins** is told by its game: `kept` in `substrate:itemsChanged`. Idle Loops tells an empty one, once.
 - **Limit:** the amounts are those of a new loop, the mana a full pool. If a plan is started without one while a game still holds items from before, a queue can stand below although this one run would finish.
 - **Limit:** the same Ascension room twice in one plan counts its full price twice. A second playback in the same loop pays nothing, but its numbers stay those of the first (its steps count as missed). So the rows after it can show too little mana, and queues that would finish can stand below; **Use** works.
 - **Limit:** the rows behind a recording don't know which checks it takes. So a location can count twice: in the recording's measured change and in the price of a later walk.
@@ -122,7 +122,7 @@ From that, each substrate has one of three capture shapes. `captureShapeOf(entry
 
 For fine-grained substrates the block interior is a *projection*: loops filters the capture down to queue-grade entries. All three record in the shared `actionQueue` vocabulary (`{ actionType, actionId, substrate, loops }`, runs of identical entries compressed through `loops`).
 
-A fine-grained recording need not be an action log. omsi's recording is the region's authored plan at the moment of a successful Record exit, and Playback installs that plan and lets the game's own queue run it. See [omsi.md](./omsi.md).
+A fine-grained recording need not be an action log. omsi's recording is the queue entry's authored plan at the moment of a successful Record exit, and Playback installs that plan and lets the game's own queue run it. See [omsi.md](./omsi.md).
 
 Two rules follow, both preventing ordering bugs:
 
@@ -216,7 +216,7 @@ That puts three requirements on every fine-grained substrate:
 2. **The recorded departure is the termination condition.** A replay that cannot resolve its departure must be refused, not started, or it drains the pool forever. (The maze's departure is its last step; a recording that ends in the room calls `onStopped`.) (A departure whose gate is not open yet may park, like Manual.) A timeout teleport is not a substitute: it "completes" a replay that replayed nothing.
 3. **The queue needs a route back from the reset target.** The restart re-drives from index 0, so the Playback block must be reachable from where the teleport lands. That routing is the queue's job.
 
-On omsi a loop also ends when its own queue is exhausted, so every omsi departure is followed at once by a loop end and a teleport. See [omsi.md](./omsi.md).
+On omsi a loop also ends when its own queue is exhausted; a departure ends only the visit. See [omsi.md](./omsi.md).
 
 ## The Bot flow
 

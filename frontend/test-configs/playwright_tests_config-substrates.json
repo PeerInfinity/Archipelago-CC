@@ -860,6 +860,18 @@
             "_comment": "idle-loops-exit1: after an exit out of an Idle Loops room the queue plays the next room, in the same loop, and each visit is paid once. Rides `mystery`."
         },
         {
+            "id": "omsi-rooms-keep-their-state",
+            "enabled": true,
+            "category": "Idle Loops exits",
+            "_comment": "idle-loops-state2: A, B, A, B in one loop: a room stays as it was left until the next loop. Rides `mystery`."
+        },
+        {
+            "id": "omsi-list-per-entry",
+            "enabled": true,
+            "category": "Idle Loops exits",
+            "_comment": "idle-loops-state2: each queue entry of an Idle Loops room has its own action list. Rides `mystery`."
+        },
+        {
             "id": "maze-doorway-row",
             "enabled": true,
             "category": "Maze doorway",

@@ -4,13 +4,12 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { substrateRegistryEntry as omsiEntry } from '../omsiSubstrateWrapper/omsiSubstrateWrapperLibrary.js';
 import { itemsAt, shortOf } from './expectedAmounts.js';
 
-/** `keeps`: its bag lasts through the loop. `empties`: a recording of it begins with an empty bag. No room N: no game. */
+/** Two games whose bags last through the loop. */
 beforeEach(() => {
   substrateRegistry.clear();
-  for (const [id, more] of [['keeps', {}], ['empties', { startsEmpty: true, canOwe: ['fame'] }]]) {
+  for (const [id, more] of [['keeps', {}], ['other', { canOwe: ['fame'] }]]) {
     substrateRegistry.register({ id, label: id, panelComponentType: 'p', loadRegionEvent: `${id}:load`, savedQueue: more });
   }
 });
@@ -19,27 +18,26 @@ afterEach(() => substrateRegistry.clear());
 const numbers = (net, min = Math.min(0, net), items = {}) => ({ annotations: { mana: { net, min }, items } });
 const item = (net, min = Math.min(0, net)) => ({ net, min });
 describe('items at the start of a block', () => {
-  const bags = { keeps: { 'keeps/Food': 2 }, empties: { 'empties/gold': 9 } };
+  const bags = { keeps: { 'keeps/Food': 2 }, other: { 'other/gold': 9 } };
   const maze = (items) => ({ game: 'maze', played: numbers(-5, -5, items) });
   it.each([
-    ['what the loop starts with', [], 'keeps/Food', 'keeps', 2],
-    ['and what recordings before it changed', [{ game: 'keeps', played: numbers(0, 0, { 'keeps/Food': item(-1) }) }], 'keeps/Food', 'keeps', 1],
-    ['a gift from another game\'s recording', [maze({ 'keeps/Food': item(3) })], 'keeps/Food', 'keeps', 5],
-    ['an item nobody has', [], 'keeps/Rope', 'keeps', 0],
-    ['a game that begins with an empty bag: 0, whatever was brought', [maze({ 'empties/gold': item(4) })], 'empties/gold', 'empties', 0],
-    ['after a game room without numbers: not known', [{ game: 'maze', played: null }], 'keeps/Food', 'keeps', null],
-    ['so after a recording that has none yet', [{ game: 'keeps', played: { annotations: { items: { 'keeps/Food': item(-1, -4) } } } }], 'keeps/Food', 'keeps', null],
-    ['but the emptied bag is known again', [{ game: 'maze', played: null }], 'empties/gold', 'empties', 0],
-    ['a room without a game brings nothing', [{ game: null, played: null }], 'keeps/Food', 'keeps', 2],
-  ])('%s', (_what, blocks, key, game, want) => expect(itemsAt(blocks, game, new Map(Object.entries(bags)))(key)).toBe(want));
+    ['what the loop starts with', [], 'keeps/Food', 2],
+    ['and what recordings before it changed', [{ game: 'keeps', played: numbers(0, 0, { 'keeps/Food': item(-1) }) }], 'keeps/Food', 1],
+    ['a gift from another game\'s recording', [maze({ 'keeps/Food': item(3) })], 'keeps/Food', 5],
+    ['an item nobody has', [], 'keeps/Rope', 0],
+    ['gold from a room of the same game before it', [{ game: 'other', played: numbers(0, 0, { 'other/gold': item(4) }) }], 'other/gold', 13],
+    ['after a game room without numbers: not known', [{ game: 'maze', played: null }], 'keeps/Food', null],
+    ['so after a recording that has none yet', [{ game: 'keeps', played: { annotations: { items: { 'keeps/Food': item(-1, -4) } } } }], 'keeps/Food', null],
+    ['a room without a game brings nothing', [{ game: null, played: null }], 'keeps/Food', 2],
+  ])('%s', (_what, blocks, key, want) => expect(itemsAt(blocks, new Map(Object.entries(bags)))(key)).toBe(want));
 
   it('the bags given stay as they are', () => {
     const held = new Map(Object.entries(bags));
-    itemsAt([maze({ 'keeps/Food': item(3) })], 'empties', held);
-    expect(held).toEqual(new Map(Object.entries({ keeps: { 'keeps/Food': 2 }, empties: { 'empties/gold': 9 } })));
+    itemsAt([maze({ 'keeps/Food': item(3) })], held);
+    expect(held).toEqual(new Map(Object.entries({ keeps: { 'keeps/Food': 2 }, other: { 'other/gold': 9 } })));
   });
 
-  it('a bag its game has not told yet is not known', () => expect(itemsAt([], 'keeps', new Map())('keeps/Food')).toBe(null));
+  it('a bag its game has not told yet is not known', () => expect(itemsAt([], new Map())('keeps/Food')).toBe(null));
 });
 
 describe('why a queue may not finish: only what is known not to be enough', () => {
@@ -57,7 +55,7 @@ describe('why a queue may not finish: only what is known not to be enough', () =
     ['an item: all of it is enough', numbers(0, 0, { 'keeps/Food': item(-2) }), e(9, { items: { 'keeps/Food': 2 } }), []],
     ['an item too few', numbers(0, 0, { 'keeps/Food': item(-2) }), e(9, { items: { 'keeps/Food': 1 } }), [{ key: 'keeps/Food', needs: 2, expected: 1 }]],
     ['an item not known', numbers(0, 0, { 'keeps/Food': item(-2) }), e(9), []],
-    ['one that may go below zero', numbers(0, 0, { 'empties/fame': item(-2) }), e(9, { items: { 'empties/fame': 0 } }), []],
+    ['one that may go below zero', numbers(0, 0, { 'other/fame': item(-2) }), e(9, { items: { 'other/fame': 0 } }), []],
     ['old item numbers say too much: none', { manaAtEntry: 9, manaAtExit: 9, annotations: { items: { 'keeps/Food': item(0, -6) } } }, e(9, { items: { 'keeps/Food': 0 } }), []],
     ['two reasons, the mana first', numbers(-95, -95, { 'keeps/Food': item(-2) }), e(60, { items: { 'keeps/Food': 0 } }), [{ key: null, needs: 95, expected: 60 }, { key: 'keeps/Food', needs: 2, expected: 0 }]],
   ])('%s', (_what, queue, expected, want) => {
@@ -67,9 +65,4 @@ describe('why a queue may not finish: only what is known not to be enough', () =
   });
 
   it('with "no reset at zero mana" the mana is no reason', () => expect(shortOf(numbers(-95), { ...e(60), manaEnds: false })).toEqual([]));
-});
-
-it('Idle Loops begins a playback with an empty bag', () => {
-  substrateRegistry.register(omsiEntry);
-  expect(itemsAt([{ game: 'maze', played: null }], omsiEntry.id, new Map())(`${omsiEntry.id}/gold`)).toBe(0);
 });

@@ -13,12 +13,13 @@ import { _testOnly_clearAll, saveQueue, getSavedQueues } from './savedQueueStore
 import { installRafShim, makeStubStateManager, makeTicker, uninstallRafShim } from './testHarness.js';
 import { shortOf } from './expectedAmounts.js';
 
-const SUB = { A: 'keeps', B: 'keeps', C: 'empties', D: 'empties' }; // N, Menu: no game of their own
+/** `keeps` begins a loop with some items, `fresh` with none (as Idle Loops does). */
+const SUB = { A: 'keeps', B: 'keeps', C: 'fresh', D: 'fresh' }; // N, Menu: no game of their own
 const REGIONS = ['A', 'B', 'C', 'D', 'N'];
 function world() {
   const subs = {}, bus = { publish: (e, d) => { for (const h of [...(subs[e] ?? [])]) h(d); }, subscribe: (e, h) => { (subs[e] ??= []).push(h); return () => {}; } };
   const gs = new GameState(bus), ls = new LoopState();
-  const bags = { keeps: {}, empties: {} };
+  const bags = { keeps: {}, fresh: {} };
   const W = { gs, ls, bus, bags, seen: [], ended: [], loops: 0, start: {} };
   const move = (d) => { const old = gs.getCurrentRegion(); gs.currentRegion = d.targetRegion; bus.publish('gameState:regionChanged', { ...d, oldRegion: old, newRegion: d.targetRegion }); };
   W.move = move;
@@ -30,12 +31,11 @@ function world() {
   ls._cachedRulesData = { seed: 'try', regions: { 1: {} } };
   vi.spyOn(ls, 'getRegionXP').mockReturnValue({ level: 0, xp: 0 });
   ls.instantMode = true; ls.autoRestartQueue = false;
-  bus.subscribe('gameState:loopReset', () => { W.loops++; bags.keeps = { ...W.start }; bags.empties = {}; });
+  bus.subscribe('gameState:loopReset', () => { W.loops++; bags.keeps = { ...W.start }; bags.fresh = {}; });
   substrateRegistry.clear();
-  for (const id of ['keeps', 'empties']) substrateRegistry.register({ id, label: id, savedQueue: { startsEmpty: id === 'empties' }, panelComponentType: `${id}P`, loadRegionEvent: `${id}:load`,
+  for (const id of ['keeps', 'fresh']) substrateRegistry.register({ id, label: id, panelComponentType: `${id}P`, loadRegionEvent: `${id}:load`,
     loopSupport: { queueActions: ['regionMove'], manual: true, record: true, playback: true }, takeLastRecording: () => null,
     getPlaybackController: () => ({ replayActions: (actions, { departureExitId, onStepMissed }) => {
-      if (id === 'empties') { bags.empties = {}; bus.publish('substrate:itemsChanged', { substrateId: id, wiped: true, changes: {} }); }
       W.seen.push({ mana: gs.currentMana, bags: structuredClone(bags), region: gs.getCurrentRegion() });
       const loops = W.loops; let missed = false;
       for (const { params: s } of actions) {
@@ -59,7 +59,7 @@ function world() {
 let rnd; const seeded = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; };
 const int = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = (l) => l[int(0, l.length - 1)];
 const steps = (own) => Array.from({ length: int(1, 5) }, () => { const r = rnd();
-  return { actionType: 'x', actionId: 's', loops: 1, params: r < 0.55 ? { mana: r < 0.45 ? -int(1, 40) : int(1, 30) } : r < 0.9 ? { item: pick(['p', 'q']), n: pick([-2, -1, 1, 1, 2]) } : { item: 'p', n: 1, to: own === 'keeps' ? 'empties' : 'keeps' } }; });
+  return { actionType: 'x', actionId: 's', loops: 1, params: r < 0.55 ? { mana: r < 0.45 ? -int(1, 40) : int(1, 30) } : r < 0.9 ? { item: pick(['p', 'q']), n: pick([-2, -1, 1, 1, 2]) } : { item: 'p', n: 1, to: own === 'keeps' ? 'fresh' : 'keeps' } }; });
 beforeEach(() => { installRafShim(); _testOnly_clearAll(); for (const m of ['log', 'info', 'warn']) vi.spyOn(console, m).mockImplementation(() => {}); });
 afterEach(() => { uninstallRafShim(); vi.restoreAllMocks(); substrateRegistry.clear(); });
 
@@ -72,7 +72,7 @@ function judge(W, { mana, mine, said, n, where }) {
     const v = ls._manualActionEntered ? mine.find((m) => m.actions.some((a) => a.index === ls.currentActionIndex)) : null;
     if (v && W.byHand.has(v.key) && ls.currentActionIndex !== at) { // by hand: some items for both games, and out as planned
       at = ls.currentActionIndex; W.ended.push('hand');
-      for (const to of ['keeps', 'empties']) for (const k of ['p', 'q']) {
+      for (const to of ['keeps', 'fresh']) for (const k of ['p', 'q']) {
         const c = int(0, 3);
         if (!c) continue;
         W.bags[to][k] = (W.bags[to][k] ?? 0) + c;
@@ -93,7 +93,7 @@ function judge(W, { mana, mine, said, n, where }) {
   });
 }
 
-const kept = (W) => W.bus.publish('substrate:itemsChanged', { substrateId: 'keeps', kept: W.start });
+const kept = (W) => { for (const [substrateId, bag] of [['keeps', W.start], ['fresh', {}]]) W.bus.publish('substrate:itemsChanged', { substrateId, kept: bag }); };
 
 it('random plans: the amounts are those of a real run, the reasons are what happens, and the rows go on from the same sum', () => {
   const n = { plans: 0, blocks: 0, shortOfMana: 0, shortOfItems: 0, ends: 0, afterHand: 0, wrong: [] };
