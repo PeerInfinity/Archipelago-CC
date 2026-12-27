@@ -1348,6 +1348,14 @@ describe('M4 — Record annotations (fine-grained)', () => {
     expect(savedEntry().annotations.mana).toEqual({ net: -6, min: -30 });
   });
 
+  it('a new loop with the player already at the start: the visit begins again, with no change of region to tell it', () => {
+    enter();
+    gs.deductMana(10);
+    grant('rec_sub', 'Food', 3);
+    gs.triggerLoopReset();
+    expect(loopState._visit.numbers()).toEqual({ mana: { net: 0, min: 0 }, items: {} });
+  });
+
   it('a visit that moved nothing says so: measured, and 0', () => {
     enter();
     park();

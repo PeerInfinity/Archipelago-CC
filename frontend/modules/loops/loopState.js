@@ -531,7 +531,6 @@ export class LoopState {
     this.eventBus.subscribe('loops:canRecordChanged', ({ region, startedOver } = {}) => {
       if (!startedOver) return;
       this._beginVisit();
-      if (this._runningReplay) this._runningReplay.untrue = true;
       if (this._annotationTracker && this._recordingBlock?.region === this.blockNameOf(region)) this._annotationTracker = new BlockAnnotationTracker();
     });
 
@@ -609,7 +608,8 @@ export class LoopState {
 
   /**
    * A recording was played to its end: the visit's numbers are the queue's now (⚖ the maintainer 2026-12-26, eb0b63e9).
-   * Whole or not at all: `replay.untrue` = the visit was started over, or a step could not be made for lack of something.
+   * Whole or not at all: another visit began since (a new loop, started over), or `replay.untrue`, a step could not be made for
+   * lack of something.
    * A visit to a room already played in this loop costs less (what is paid once is paid), so its `min` can be too low for a
    * first visit: never take it for a safe need.
    */

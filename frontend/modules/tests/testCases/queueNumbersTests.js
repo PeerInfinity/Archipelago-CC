@@ -5,7 +5,7 @@
  *     are taken away again, as in a recording from before they were kept; the queue plays it, and they are there: what the pool lost.
  *   queue-numbers-omsi — Idle Loops. A recording with a wrong number is played: pots for mana, locks for gold.
  *   queue-numbers-jta — Journey to Ascension. A recording that eats something and then does a task is played: one item
- *     less, "needs 1", and the energy it won and spent.
+ *     less, which it needed, and the energy it won and spent.
  *
  * Each compares with its own reading of the pool and of the game's bag, and with the words in the Loops panel. Each loads its
  * own world, and puts the queue, Loop mode, the speed and the saved queues back.
@@ -215,7 +215,8 @@ async function ascension(tc) {
         win.grantItem(food.type, 1);
         visit = watchVisit(tc, 'jta', Z, async () => {
             tc.reportCondition('the new loop has emptied the bag', !!await jta.eventually(tc, () => held() === 0, 'the bag is empty', 5000, 25));
-            win.grantItem(food.type, 1);
+            // The visit has begun by now, so an item given here would count as won in it. This one was there before: past the watch.
+            Map.prototype.set.call(win.getGamestate.items, food.type, 1);
         });
         L.startProcessing();
         const through = await jta.eventually(tc, () => visit.to !== null, 'played to its end', 25000, 50);
@@ -224,7 +225,7 @@ async function ascension(tc) {
         const { mana, items } = entryOf(L, Z, 'jta').annotations ?? {};
         tc.assertEqual('one item less, and it was needed', JSON.stringify({ net: -1, min: -1 }), JSON.stringify(items?.[`jta/${food.name}`] ?? null));
         tc.assertEqual('the energy of this visit', round(visit.to - visit.from), round(mana?.net ?? NaN));
-        await showsNumbers(tc, Z, [`${food.name} `, 'needs 1']);
+        await showsNumbers(tc, Z, [`${food.name} −1`]); // no "needs 1" beside it: the change says so
     } finally {
         visit?.off();
         tc.eventBus.publish('jta:playbackControl', { method: 'stopInstantPump' }, 'tests');

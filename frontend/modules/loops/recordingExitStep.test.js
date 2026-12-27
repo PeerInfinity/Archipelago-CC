@@ -1063,7 +1063,7 @@ describe('the numbers of a saved queue: of its newest visit, whole or not at all
   const LEFT = { net: -27, min: -27 }; // nine steps at 3
   const CHEAPER = { net: -18, min: -18 };
   /** Recorded at 3 a step; from now on a step costs 2; the queue plays it. */
-  const playAgain = () => { record(); expect(mana()).toEqual(LEFT); flatStepPrices({ tile: 2 }); newLoop(); };
+  const playAgain = () => { record(); expect(mana()).toEqual(LEFT); vi.spyOn(p.getPlaybackController(), 'replayActions'); flatStepPrices({ tile: 2 }); newLoop(); };
 
   it('recorded, then played to its end: the new numbers, and the queue keeps its place and its steps', () => {
     record();
@@ -1090,7 +1090,7 @@ describe('the numbers of a saved queue: of its newest visit, whole or not at all
     ['a new loop in the middle', () => { run(700); ls.restartFromStart(); run(300); }, 'A'],
     ['the step onto the exit spends the last mana', () => { gs.currentMana = 18; run(3000); }, 'A'],
     ['the visit started over', () => { run(700); bus.publish('loops:canRecordChanged', { region: 'B', startedOver: true }); run(6000); }, 'D'],
-    ['a step that was missed', () => { run(700); ls._runningReplay.untrue = true; run(6000); }, 'D'],
+    ['a step that was missed', () => { run(700); p.getPlaybackController().replayActions.mock.lastCall[1].onStepMissed(); run(6000); }, 'D'],
     ['moved out by something else while it is held', () => {
       run(700);
       ls.setPaused(true);
@@ -1100,6 +1100,19 @@ describe('the numbers of a saved queue: of its newest visit, whole or not at all
     }, 'D'],
   ])('%s: the old numbers stay', (_what, end, where) => {
     playAgain();
+    end();
+    run(300);
+    expect([gs.getCurrentRegion(), mana()]).toEqual([where, LEFT]);
+  });
+
+  it.each([
+    ['the recording itself leads out by another exit', () => run(6000), 'C'],
+    ['a panel moves the player through its exit', () => { run(100); receive['user:regionMove']({ sourceRegion: 'B', targetRegion: 'D', exitName: 'to D', source: 'regionBlockBuilder' }); }, 'D'],
+  ])('%s: the old numbers stay', (_what, end, where) => {
+    record();
+    replays([moveEntry('S', 2)]);
+    flatStepPrices({ tile: 2 });
+    newLoop();
     end();
     run(300);
     expect([gs.getCurrentRegion(), mana()]).toEqual([where, LEFT]);
