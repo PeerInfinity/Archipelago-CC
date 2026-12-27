@@ -232,9 +232,10 @@ export class GameState {
      * @param {number} amount - Amount of mana to deduct (may be fractional)
      * @param {number} [lowest] - Several changes told as one: how far down the pool went meanwhile (0 or less, from before
      *   them). Only passed on.
+     * @param {boolean} [uncounted] - No visit counts this one (Loops). Only passed on.
      * @returns {number} new currentMana value
      */
-    deductMana(amount, lowest) {
+    deductMana(amount, lowest, uncounted) {
         const newMana = this.currentMana - amount;
         if (this.noManaDepletionReset) {
             // Debt mode is untouched by the sliver snap below (LOOPS-I2):
@@ -257,7 +258,7 @@ export class GameState {
         } else {
             this.currentMana = newMana;
         }
-        this.emitManaChanged(lowest);
+        this.emitManaChanged(lowest, uncounted);
         return this.currentMana;
     }
 
@@ -293,13 +294,14 @@ export class GameState {
      * exceed it (user ruling 2026-07-05). Emits `gameState:manaChanged`.
      * @param {number} amount - Amount of mana to gain (may be fractional)
      * @param {number} [lowest] - as for `deductMana`
+     * @param {boolean} [uncounted] - as for `deductMana`
      * @returns {number} new currentMana value
      */
-    gainMana(amount, lowest) {
+    gainMana(amount, lowest, uncounted) {
         const gain = Number(amount) || 0;
         if (gain <= 0) return this.currentMana;
         this.currentMana += gain;
-        this.emitManaChanged(lowest);
+        this.emitManaChanged(lowest, uncounted);
         return this.currentMana;
     }
 
@@ -311,12 +313,13 @@ export class GameState {
         this.emitManaChanged();
     }
 
-    emitManaChanged(lowest) {
+    emitManaChanged(lowest, uncounted) {
         if (this.eventBus) {
             this.eventBus.publish('gameState:manaChanged', {
                 current: this.currentMana,
                 max: this.maxMana,
                 ...(Number.isFinite(lowest) ? { lowest } : {}),
+                ...(uncounted ? { uncounted } : {}),
             });
             this._emitManaEmpty();
         }

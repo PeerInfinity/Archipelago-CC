@@ -129,7 +129,7 @@ import { OMSI_FILLER_ITEM_NAME, qBatchesForCount } from './unlockPool.js';
 import { planClockStep, planPumpBatch } from './clockGate.js';
 import { dedupeViewRequests } from './viewRequests.js';
 import { syntheticExitActions } from './exitActions.js';
-import { emptiesPool, missedSteps, watchBag } from './bagWatch.js';
+import { missedSteps, watchBag } from './bagWatch.js';
 
 function log(level, ...args) {
     const fn = console[level] || console.log;
@@ -216,6 +216,7 @@ let _lastClockTime = null;         // wall-clock ms of the last callback
 let _lastViewUpdateTime = 0;
 let _bagWatch = null;              // bagWatch.js, once the engine is up
 let _lastSampledManaLeft = null;   // manaLeft at the last sample
+let _visitTold = false;            // the visit's count went out with its move; nothing counts until the next visit
 let _lastReportedBudget = null;    // last starting-budget bonus pushed up
 let _ticksAtLastRestart = 0;       // totals.effectiveTime at the last restart (s)
 // AP location names already reported this session (v0: the single
@@ -1150,7 +1151,7 @@ function _samplePoolMirror() {
         _bagWatch?.forgetMana();
         return 0;
     }
-    const lowest = Math.min(0, (_bagWatch?.lowestMana() ?? left) - _lastSampledManaLeft);
+    const lowest = _lowestSinceSample(left);
     const delta = left - _lastSampledManaLeft;   // negative = drain, positive = gain
     _lastSampledManaLeft = left;
     // A sum of 0 isn't sent; how low it went meanwhile then goes with the next one.
@@ -1168,15 +1169,43 @@ function _samplePoolMirror() {
         substrateId: 'omsi',
         resource: 'mana',
         amount: delta,
-        lowest,
+        ...(_visitTold ? { uncounted: true } : { lowest }),
     });
     return delta;
+}
+
+/** How far the budget went down since the last sample (0 or less). */
+function _lowestSinceSample(left) {
+    return Math.min(0, (_bagWatch?.lowestMana() ?? left) - _lastSampledManaLeft);
+}
+
+/**
+ * Before the move that ends a visit: tell Loops what the visit did. The mana is only counted here; the pool pays it at the end
+ * of the clock step, as for any other step. Once per visit: the rest of the step (a whole batch on Instant) starts the plan
+ * over and may take the exit again.
+ */
+function _tellTheVisit() {
+    if (_visitTold) return;
+    const left = _manaLeft();
+    if (_client && _world?.manaEnabled && left !== null && _lastSampledManaLeft !== null) {
+        _client.publishEventBus('substrate:visitMana', {
+            substrateId: 'omsi', net: left - _lastSampledManaLeft, lowest: _lowestSinceSample(left),
+        });
+    }
+    _tellItems();
+    _visitTold = true;
+}
+
+/** A room was loaded, a new loop began, or the queue lets the game run anew: count again, without what was left over from the visit before. */
+function _countAgain() {
+    if (_visitTold) _bagWatch?.take();
+    _visitTold = false;
 }
 
 /** Tell Loops what the game did to its items since the last time. */
 function _tellItems() {
     const told = _bagWatch?.take();
-    if (told && _client) _client.publishEventBus('substrate:itemsChanged', { substrateId: 'omsi', ...told });
+    if (told && _client && !_visitTold) _client.publishEventBus('substrate:itemsChanged', { substrateId: 'omsi', ...told });
 }
 
 /**
@@ -1394,10 +1423,7 @@ function _getRegionExits(world) {
 function _dispatchRegionMove(targetRegion, exitName) {
     if (!_client) return;
     const fromLoop = _replayInFlight;
-    // What the visit did is told before the move that ends it. Not the mana that runs out in this very step: it would start
-    // a new loop before the player has left.
-    if (!emptiesPool({ pool: _expectedPool ?? _hostCurrentMana, last: _lastSampledManaLeft, left: _manaLeft(), epsilon: POOL_EPSILON })) _samplePoolMirror();
-    _tellItems();
+    _tellTheVisit();
     if (fromLoop && _missedAStep()) _client.publishEventBus('omsi:replayStepMissed', { region: _currentRegionId });
     if (fromLoop) _endReplay('departure crossed');
     if (_botInFlight) _endBotWalk('departure crossed');
@@ -1630,6 +1656,7 @@ function _handleLoadRegion(payload) {
     // then report the native budget bonus and pin the game's remaining
     // budget to the pool (same ordering as the jta bridge).
     _applyCatchUpResets();
+    _countAgain();
 
     _currentRegionId = payload.region_id;
     _world = world;
@@ -2028,6 +2055,8 @@ function _setStepGate(state) {
     _stepGateEnforced = enforced;
     _stepGateLiveRegion = region;
     _stepGateBotRegion = botRegion;
+    // The host refuses an exit when the queue was paused or went on just before; then no room is loaded, and the visit goes on.
+    _countAgain();
     log('debug', `step gate: ${_mayStepClock() ? 'OPEN' : 'CLOSED'} `
         + `(arm=${_stepGateArm() ?? 'none'}, enforced=${enforced}, `
         + `livePlay=${region ?? 'none'}, bot=${botRegion ?? 'none'}, `
@@ -2191,6 +2220,7 @@ async function main() {
             // pre-counted in _handleGameRestart, so the catch-up delta
             // is 0 in that case).
             _applyCatchUpResets();
+            _countAgain();
             if (_world?.manaEnabled) _syncBudgetFromPool();
         }
         // While inactive: deferred to the next omsi:loadRegion.

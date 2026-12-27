@@ -32,6 +32,16 @@ describe('VisitMeter', () => {
     expect(m.numbers()).toEqual({ mana: { net: 5, min: -30 }, items: { 'a/x': { net: 2, min: -3 } } });
   });
 
+  it('mana told before it is paid counts once, in its own visit', () => {
+    const left = new VisitMeter(100);
+    left.notePool(90);
+    left.noteMana(-20, -25);
+    const next = new VisitMeter(90);
+    next.notePool(70, undefined, true); // the last visit's 20
+    next.notePool(65);
+    expect([left.numbers().mana, next.numbers().mana]).toEqual([{ net: -30, min: -35 }, { net: -5, min: -5 }]);
+  });
+
   it('the same pool told again (a changed maximum) is no change, and an item that never moved is not listed', () => {
     const m = new VisitMeter(100);
     m.notePool(100);

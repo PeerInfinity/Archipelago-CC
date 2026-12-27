@@ -19,11 +19,14 @@ export class VisitMeter {
     this.#pool = pool;
   }
 
-  /** The pool holds `pool` now. */
-  notePool(pool, lowest) {
-    add(this.#mana, pool - this.#pool, lowest);
+  /** The pool holds `pool` now. `uncounted`: that change is no part of this visit. */
+  notePool(pool, lowest, uncounted) {
+    if (!uncounted) add(this.#mana, pool - this.#pool, lowest);
     this.#pool = pool;
   }
+
+  /** The visit spent or got mana that the pool will only show later, `uncounted`. */
+  noteMana(net, lowest) { add(this.#mana, net, lowest); }
 
   /** @param {string|null} key the namespaced item id (`itemKey` in blockAnnotations.js) */
   noteItem(key, net, lowest) {
