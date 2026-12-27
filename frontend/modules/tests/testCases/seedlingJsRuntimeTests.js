@@ -2917,6 +2917,87 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+/**
+ * ⛓ hammer ROCK-EQUIP — THE WAND IN HAND AT A ROCK (`rockBreakEquip.js`): level 0's `breakablerock@80,112` closes the cell
+ * of the door to level 1, and the room has no strike body (the walk itself would take the blade there). The row sets its
+ * own state: the Wand granted first, so it is the selected slot, then the Sword; the page teleported beside the rock.
+ * The walk to the door breaks the rock with the Sword and holds the Wand again when it lands.
+ */
+const ROCK_ROOM = Object.freeze({ level: 0, spawn: Object.freeze({ x: 48, y: 192 }), door: Object.freeze([5, 6]), to: 1 });
+const ROCK_ROOM_ITEMS = Object.freeze([['Wand', 'hasWand', 'wand'], ['Progressive Sword', 'hasSword', 'sword']]);
+
+export async function seedlingJsRuntimeSolverTakesSwordToRock(tc) {
+    let previousRuntime = 'auto';
+    let previousSolver = true;
+    try { previousRuntime = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
+    try { previousSolver = await settingsManager.getSetting(SOLVER_WALK_KEY, true); } catch { /* keep the default (on) */ }
+    let rt = null;
+    const granted = [];
+    try {
+        await settingsManager.updateSetting(SOLVER_WALK_KEY, true, { persist: false });
+        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+        const ready = await botOnSeedlingPreset(tc, 'js', { presetPath: ATLAS_PATH, sphereLog: false });
+        if (!ready) return tc.getOverallResult();
+        const up = await atlasPanelOnJs(tc, staleAdapter);
+        if (!up) return tc.getOverallResult();
+        rt = up.rt;
+        const pushed = await tc.pollForCondition(() => rt.playback.solverWalk === true,
+            'the setting reached the JS page (playback.solverWalk)', 5000, 100);
+        tc.reportCondition('the page is in solver mode', !!pushed);
+        for (const [item, flag] of ROCK_ROOM_ITEMS) {
+            await tc.stateManager.addItemToInventory(item, 1);
+            granted.push(item);
+            await tc.stateManager.pingWorker('after-item-grant', 5000);
+            const held = await tc.pollForCondition(() => rt.flags?.[flag] === true && rt.run?.inventorySlots?.length === granted.length,
+                `the host delivered ${item} to the page (Main.${flag}, slot ${granted.length - 1})`, 10000, 100);
+            tc.reportCondition(`the page holds ${item} in a slot`, !!held);
+            if (!held) return tc.getOverallResult();
+        }
+        const { level, spawn } = ROCK_ROOM;
+        rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [level, spawn.x, spawn.y] }]);
+        const there = await tc.pollForCondition(() => rt.run?.level === level && Math.hypot(rt.run.state.x - spawn.x,
+            rt.run.state.y - spawn.y) < 16 && rt.run.inventorySlots?.length === ROCK_ROOM_ITEMS.length,
+        `the page is in level ${level} beside the rock, both items in their slots`, 10000, 100);
+        tc.reportCondition(`teleported into level ${level}`, !!there);
+        if (!there) return tc.getOverallResult();
+        const wand = rt.run.primary;
+        tc.assertEqual('at the start the Wand is in hand', 'wand', rt.run.primaryWeapon);
+
+        const answer = rt.playback.walkTo({ kind: 'exit', level, tiles: [[...ROCK_ROOM.door]] });
+        tc.assertEqual('the page accepted the door behind the rock', true, !!answer?.ok);
+        rt.playback.play();
+        const s = await settledSolverWalk(tc, rt);
+        tc.assertEqual('0 HALT', null, rt.halted ? rt.halted.message : null);
+        tc.assertEqual('the walk is DONE', 'done', rt.playback.state);
+        tc.assertEqual('the SOLVER drove it: solved once, no decline, no refutation', '1/0/0',
+            `${s.solves}/${s.declines}/${s.refutations}`);
+        tc.assertEqual('the plan BROKE the rock', true, (s.lastSolve?.verbs ?? []).includes('break'));
+        const landed = await tc.pollForCondition(() => rt.run?.level === ROCK_ROOM.to, `landed in level ${ROCK_ROOM.to}`, 10000, 100);
+        tc.reportCondition(`landed in level ${ROCK_ROOM.to}`, !!landed);
+        tc.assertEqual('afterwards the Wand is in hand again, in the same slot', `wand/${wand}`,
+            `${rt.run.primaryWeapon}/${rt.run.primary}`);
+        tc.assertEqual('no error: status at any point', '[]', JSON.stringify(errorStatuses(ready.bot)));
+    } finally {
+        for (const item of granted) { try { await tc.stateManager.removeItemFromInventory(item, 1); } catch { /* best effort */ } }
+        try { rt?.playback.reset(); } catch { /* best effort */ }
+        try { await settingsManager.updateSetting(SOLVER_WALK_KEY, previousSolver, { persist: false }); } catch { /* best effort */ }
+        try { await settingsManager.updateSetting(RUNTIME_KEY, previousRuntime, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-solver-takes-sword-to-rock',
+    name: 'Seedling JS runtime: the solver mode takes the Sword to a rock with the Wand in hand (L0 → L1)',
+    description: 'With flashPanel.runtime = js and the solver mode ON, on seedling_atlas: the Wand, then the Sword are '
+        + 'granted through the AP item path (removed after), the page handle teleports the real page into level 0 beside '
+        + 'the rock before the door to level 1, and the bot walks to that door with the Wand in hand. The solver takes '
+        + 'the Sword for the rock, breaks it and walks through; afterwards the Wand is in hand again. 0 HALT, no refutation.',
+    testFunction: seedlingJsRuntimeSolverTakesSwordToRock,
+    category: 'Seedling JS solver',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── ⛓ SEEDLING LOOP MODE: Loops BOT blocks play real atlas rooms ──────────
 //
 // Loop mode on, a queue of Seedling actions, every Seedling block set to BOT: loops hands each action to the
