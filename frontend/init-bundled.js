@@ -238,6 +238,7 @@ import './modules/tests/testCases/manaStripTests.js';
 import './modules/tests/testCases/manaRow2Tests.js';
 import './modules/tests/testCases/mazePauseTests.js';
 import './modules/tests/testCases/queueNumbersTests.js';
+import './modules/tests/testCases/jtaTravelTests.js';
 import './modules/tests/testCases/bouncePlayClockTests.js';
 import './modules/tests/testCases/tutorialModeTests.js';
 import './modules/tests/testCases/phoneMiniTests.js';

@@ -842,6 +842,24 @@
             "_comment": "queue-measure1: a Journey to Ascension recording needs the item it uses, and has the energy of its newest visit. Rides `mystery`."
         },
         {
+            "id": "jta-travel-playback-twice",
+            "enabled": true,
+            "category": "JtA travel",
+            "_comment": "jta-travel1: a Journey to Ascension playback does the Travel task before it leaves, once per loop. Rides `mystery`."
+        },
+        {
+            "id": "jta-travel-playback-stopped",
+            "enabled": true,
+            "category": "JtA travel",
+            "_comment": "jta-travel1: a playback that missed a required task stops in the zone, and Loops says so. Rides `mystery`."
+        },
+        {
+            "id": "jta-travel-panel-exit",
+            "enabled": true,
+            "category": "JtA travel",
+            "_comment": "jta-travel1: a click on an exit in a panel needs the zone's Travel task. Rides `mystery`."
+        },
+        {
             "id": "bounce-play-clock",
             "enabled": true,
             "category": "Bounce play clock",
