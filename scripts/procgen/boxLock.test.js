@@ -727,7 +727,9 @@ describe('who takes the box', () => {
             // fidelity TOTEMRESTART: where a death in the Totem Boss's room restarts the player, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-totem-restart.mjs',
             // fidelity PODTRAP: a sand trap against a pushed block and a closing pod, on the game (import door: `isEntryPoint` → main())
-            'probe-seedling-podtrap.mjs'];
+            'probe-seedling-podtrap.mjs',
+            // hammer ROCK-EQUIP: the blade taken to a rock with another item in hand, on the game (import door: `isEntryPoint` → main())
+            'probe-seedling-rock-equip.mjs'];
         const isGuarded = (f) => {
             const text = readFileSync(join(HERE, f), 'utf8');
             return text.includes('takeBoxLockOrExit(')
