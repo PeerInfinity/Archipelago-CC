@@ -7,7 +7,8 @@
  *   queue-numbers-jta — Journey to Ascension. A recording that eats something and then does a task is played: one item
  *     less, which it needed, and the energy it won and spent.
  *
- * Each compares with its own reading of the pool and of the game's bag, and with the words in the Loops panel. Each loads its
+ * Each compares with its own reading of the pool or, for Idle Loops, of the game's budget (the pool pays the last amount only
+ * after the move, and on Instant that is the whole visit), and of the game's bag, and with the words in the Loops panel. Each loads its
  * own world, and puts the queue, Loop mode, the speed and the saved queues back.
  */
 import { registerTest } from '../testRegistry.js';
@@ -121,7 +122,15 @@ async function idleLoops(tc) {
         omsi.omsiEval(`window.__gold = { sums: [], now: 0, add: addResource, wipe: resetResources };
             addResource = (k, n) => { if (k === 'gold') __gold.now += n; return __gold.add(k, n); };
             resetResources = () => { __gold.sums.push(__gold.now); __gold.now = 0; return __gold.wipe(); }; 1`);
-        visit = watchVisit(tc, 'omsi', R0, () => omsi.omsiEval('__gold.sums = []; __gold.now = 0; Object.assign(towns[0], { expWander: 5500, totalPots: 5000, checkedPots: 5000, '
+        // And of the mana: the game's budget before its first step (a step takes its tick before it acts) and at the exit.
+        omsi.omsiEval(`window.__budget = { from: null, to: null, step: actions.tick };
+            actions.tick = function (...a) {
+                __budget.from ??= timeNeeded - timer + 1;
+                const spent = __budget.step.apply(this, a);
+                if (this.current.some((e) => e.name === ${JSON.stringify(door)} && e.loopsLeft === 0)) __budget.to ??= timeNeeded - timer;
+                return spent;
+            }; 1`);
+        visit = watchVisit(tc, 'omsi', R0, () => omsi.omsiEval('__budget.from = __budget.to = null; __gold.sums = []; __gold.now = 0; Object.assign(towns[0], { expWander: 5500, totalPots: 5000, checkedPots: 5000, '
             + 'goodPots: 500, goodTempPots: 500, totalLocks: 5000, checkedLocks: 5000, goodLocks: 400, goodTempLocks: 400 }); adjustAll(); 1'));
         gs.gainMana(5000);
         park = await omsi.parkManualBlocks(tc, hop(true), 'playback') ?? park;
@@ -130,14 +139,17 @@ async function idleLoops(tc) {
         if (!through) return tc.getOverallResult();
         const { mana, items } = entryOf(L, R0, 'omsi').annotations ?? {};
         const gold = JSON.parse(omsi.omsiEval('JSON.stringify([...__gold.sums, __gold.now])')).reduce((a, b) => Math.max(a, b), 0);
-        tc.assertEqual('the mana of this visit', round(visit.to - visit.from), round(mana?.net ?? NaN));
+        const budget = JSON.parse(omsi.omsiEval('JSON.stringify({ from: __budget.from, to: __budget.to })'));
+        tc.reportCondition(`the game's budget was read at both ends (${budget.from}, ${budget.to})`, budget.from !== null && budget.to !== null);
+        tc.assertEqual('the mana of this visit', round(budget.to - budget.from), round(mana?.net ?? NaN));
+        tc.assertEqual('counted, not paid early: the pool is as it was when the player leaves', round(visit.from), round(visit.to));
         tc.reportCondition(`it went below where it began before the first pot (${mana?.min})`, mana?.min < 0 && mana.min <= mana.net);
         tc.assertEqual('the items of this visit, and the wrong number is gone', JSON.stringify({ 'omsi/gold': { net: gold, min: 0 } }), JSON.stringify(items));
         tc.reportCondition('there was gold', gold > 0);
         await showsNumbers(tc, R0, [`gold +${gold}`]);
     } finally {
         visit?.off();
-        omsi.omsiEval('if (window.__gold) { addResource = __gold.add; resetResources = __gold.wipe; delete window.__gold; } 1');
+        omsi.omsiEval('if (window.__budget) { actions.tick = __budget.step; delete window.__budget; } if (window.__gold) { addResource = __gold.add; resetResources = __gold.wipe; delete window.__gold; } 1');
         gs.noManaDepletionReset = noReset;
         if (park) for (const [room, instance] of park.instances) L.setBlockInstant(room, instance, false);
         L.clearQueue();
