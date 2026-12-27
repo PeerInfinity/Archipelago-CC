@@ -69,7 +69,14 @@ is also the multi-start UI, with no special case.
 Away from a start region the panel shows no exit buttons — only the position,
 the declared start, and Restart.
 
-## An exit press is a real move
+## An exit press
+
+**In Loop mode** a press only writes the Loops queue (⚖ the maintainer 2026-12-27, b37e1c0e). It is a map's click with "Extend the
+path from its end" chosen: `takeExit` runs `runClickActions` (`regionView/clickActions.js`), so the way starts at the end of the
+queue, the question before a new loop is the same, and nobody moves until the queue runs. The panel says what a press does, and
+for 2 seconds what it did ("Added 1 region(s) to path", "No path from A to B").
+
+**With Loop mode off** it is a real move:
 
 ```js
 dispatcher.publish('user:regionMove', {
@@ -78,10 +85,8 @@ dispatcher.publish('user:regionMove', {
 ```
 
 Same shape as `procgenPlayer`'s hop. `menuPanel-*` is a **planning source**
-(`loops/loopModeExemptions.js`): pressing an exit is *authoring* the path, like a
-region-graph click. Without that classification the M3b strict gate would swallow
-the press whenever loop mode is on, and the loop-mode path-append retirement
-would drop the entry — so the queue would have nothing to run.
+(`loops/loopModeExemptions.js`), for the panel's skip hop and Restart: without that
+classification the M3b strict gate would swallow the hop whenever loop mode is on.
 
 ## Skip the menu — one setting, two publishers
 
@@ -192,10 +197,12 @@ self-append** (the factory appends it).
 | Where | What |
 |-------|------|
 | `menuPanelEngine.test.js` | the derivation, on `alttp` and `adventure` read off disk plus edge documents; `skipsStart` over 0/1/2 exits × skip on/off; `restartTargetOf` = the first declared start |
-| `index.test.js` | the load handshake in either order, the one-publisher hand-off, skip OFF, a many-exit / no-exit start not skipped, the exit press, Restart in both modes (to the declared start even with a resolved start registered), and `menuPanel:restarted` after the reset move |
+| `index.test.js` | the load handshake in either order, the one-publisher hand-off, skip OFF, a many-exit / no-exit start not skipped, the exit press with loop mode off, Restart in both modes (to the declared start even with a resolved start registered), and `menuPanel:restarted` after the reset move |
+| `queueExit.test.js` | the exit press in loop mode over a real GameState, LoopState and PathFinder: queue only, from its end, no way, the question, the line and the words |
 | `procgenPlayer/index.test.js` | the other publisher's side of the setting, and of `skipsStart` (the hop fires iff the rule answers true) |
 | `tests/testCases/apworldEditorTests.js` | (M2, category `apworldEditor` — the panel has no in-app category of its own) `apworld-menu-hub-restart-returns-to-the-declared-start`: `mm3` initialised + Apply → no hop, the panel lists 13 exits, a press moves, Restart → the declared start; `adventure` initialised → the hop fires |
 | `loops/loopState.test.js` (S3) | the loop start follows `skipsStart`: a one-exit start with skip ON → the resolved start; many exits, or skip OFF → the declared start; the loaded slot, not player 1 |
-| `tests/testCases/apworldEditorTests.js` (S3, category `loops`, `--mode=test-loops-only`) | `loops-reset-lands-on-the-declared-start-of-a-multi-exit-world`: `mm3` initialised WITH loop mode + Apply → loop mode on, a menu press moves, the loops panel's Clear Queue → the declared start |
+| `tests/testCases/apworldEditorTests.js` (S3, category `loops`, `--mode=test-loops-only`) | `loops-reset-lands-on-the-declared-start-of-a-multi-exit-world`: `mm3` initialised WITH loop mode + Apply → loop mode on, a menu press and Start move the player, the loops panel's Clear Queue → the declared start |
 | `loops/loopModeExemptions.test.js` | `menuPanel-*` classified as authoring |
+| `tests/testCases/smallRepairsTests.js` | `menu-exit-into-the-queue`: two presses at once in loop mode, then Start; then a press with loop mode off |
 | `tests/testCases/loopsPanelTests.js` | `loops-real-actions-processed` drives Restart → exit press (in loop mode) → queue → processed; `loops-mana-consumption` drives the Start/Pause labels and asserts mana moves |

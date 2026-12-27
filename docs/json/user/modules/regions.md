@@ -23,7 +23,9 @@ Shows the regions you've visited as a path chain. Only the most recent region is
 
 ### Show All Regions
 
-Check **Show All Regions** to display every region in the game at once, sorted and filtered by the controls below. Useful for reviewing the full map or jumping to a specific region.
+Check **Show All Regions** to display every region in the game at once, sorted and filtered by the controls below. Useful for reviewing the full map or jumping to a specific region. The **Trim Path** buttons are hidden while it is checked.
+
+A click on the name of a region that is not in your path checks the box for you. It stays checked, also after a reload, until you uncheck it.
 
 ### Show Paths
 
