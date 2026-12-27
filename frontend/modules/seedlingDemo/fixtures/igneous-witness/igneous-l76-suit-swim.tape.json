@@ -1,0 +1,131 @@
+{
+ "tape_version": 8,
+ "game": "seedling",
+ "boot": {
+  "level": 76,
+  "x": 16,
+  "y": 80
+ },
+ "noclip": false,
+ "noDamage": false,
+ "noHazards": [],
+ "grants": [],
+ "persistence": [],
+ "despawn": [],
+ "equips": [],
+ "pins": [
+  "sound",
+  "dead_frames"
+ ],
+ "save": {
+  "totem_parts": [],
+  "keys": [],
+  "seal_parts": []
+ },
+ "rng": {
+  "seed": 418414780,
+  "split": false,
+  "cosmetic": 0,
+  "fp": 1763053598
+ },
+ "seam": {
+  "items": {
+   "hasSword": true,
+   "hasGhostSword": false,
+   "hasShield": true,
+   "hasFire": true,
+   "hasWand": true,
+   "hasFireWand": false,
+   "canSwim": true,
+   "hasSpear": true,
+   "hasDarkShield": true,
+   "hasDarkSuit": true,
+   "hasDarkSword": true,
+   "hasFeather": true,
+   "hasTorch": true
+  },
+  "beam": false,
+  "rock_set": false,
+  "hits_max": 4,
+  "first_use": false,
+  "extended": false,
+  "time": 5790,
+  "primary": 0,
+  "secondary": 0,
+  "grass_cut": 0,
+  "cutscene": [
+   false,
+   false,
+   false,
+   false
+  ],
+  "menu_state": 0,
+  "music": {
+   "set": "Room",
+   "index": 1
+  }
+ },
+ "tick0": null,
+ "hold": false,
+ "tick_count": 302,
+ "inputs": [
+  {
+   "key": "right",
+   "from": 40,
+   "to": 52
+  },
+  {
+   "key": "primary",
+   "from": 92,
+   "to": 93
+  },
+  {
+   "key": "right",
+   "from": 92,
+   "to": 115
+  },
+  {
+   "key": "primary",
+   "from": 94,
+   "to": 95
+  },
+  {
+   "key": "left",
+   "from": 175,
+   "to": 191
+  },
+  {
+   "key": "left",
+   "from": 201,
+   "to": 212
+  },
+  {
+   "key": "primary",
+   "from": 201,
+   "to": 202
+  },
+  {
+   "key": "primary",
+   "from": 203,
+   "to": 204
+  },
+  {
+   "key": "right",
+   "from": 212,
+   "to": 262
+  },
+  {
+   "key": "up",
+   "from": 262,
+   "to": 282
+  },
+  {
+   "key": "down",
+   "from": 282,
+   "to": 302
+  }
+ ],
+ "name": "igneous-l76-suit-swim",
+ "description": "the Dark Suit on L76's snake (made-up staging): stand on (2,5) until it is lava, swim right with a sword dash, stand, swim left with a dash, right, up and down; 222 ticks in lava, no hit, no drowning. Recorded on p4g headless, two runs on fresh pages, identical.",
+ "note": ""
+}
