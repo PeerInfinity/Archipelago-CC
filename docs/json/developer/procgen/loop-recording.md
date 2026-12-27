@@ -98,7 +98,7 @@ A Playback block that has a queue to play shows that queue in place of its rows 
 - **While a loop runs** the open list keeps its reasons, so nothing moves in it. They are made again when the loop has ended, the plan changes or the list is opened again.
 - **Mana:** short when *needs* is the expected amount or more, since at 0 the loop is over; never while `noManaDepletionReset` is on. After an Explore without a price the amount is a limit: `less than 60 expected`, and short only when even that is too little.
 - **Items:** what each game's bag holds when a loop begins, plus the changes of the recordings before the block, gifts included. After any game room without measured numbers (by hand, by the bot, an older recording, a game that Loops can't count) no item is known, since every game can give items to another. Items counted without their order (no `annotations.mana`) give no reason.
-- **A bag when a loop begins** is told by its game: `kept` in `substrate:itemsChanged`. A game whose playback begins with an empty bag says so in its registry entry (`savedQueue.startsEmpty`, omsi): 0 there, whatever was brought.
+- **A bag when a loop begins** is told by its game: `kept` in `substrate:itemsChanged`. Idle Loops tells an empty one, once.
 - **Limit:** the amounts are those of a new loop, the mana a full pool. If a plan is started without one while a game still holds items from before, a queue can stand below although this one run would finish.
 - **Limit:** the same Ascension room twice in one plan counts its full price twice. A second playback in the same loop pays nothing, but its numbers stay those of the first (its steps count as missed). So the rows after it can show too little mana, and queues that would finish can stand below; **Use** works.
 - **Limit:** the rows behind a recording don't know which checks it takes. So a location can count twice: in the recording's measured change and in the price of a later walk.
@@ -122,7 +122,7 @@ From that, each substrate has one of three capture shapes. `captureShapeOf(entry
 
 For fine-grained substrates the block interior is a *projection*: loops filters the capture down to queue-grade entries. All three record in the shared `actionQueue` vocabulary (`{ actionType, actionId, substrate, loops }`, runs of identical entries compressed through `loops`).
 
-A fine-grained recording need not be an action log. omsi's recording is the region's authored plan at the moment of a successful Record exit, and Playback installs that plan and lets the game's own queue run it. See [omsi.md](./omsi.md).
+A fine-grained recording need not be an action log. omsi's recording is the queue entry's authored plan at the moment of a successful Record exit, and Playback installs that plan and lets the game's own queue run it. See [omsi.md](./omsi.md).
 
 Two rules follow, both preventing ordering bugs:
 
@@ -216,7 +216,7 @@ That puts three requirements on every fine-grained substrate:
 2. **The recorded departure is the termination condition.** A replay that cannot resolve its departure must be refused, not started, or it drains the pool forever. (The maze's departure is its last step; a recording that ends in the room calls `onStopped`.) (A departure whose gate is not open yet may park, like Manual.) A timeout teleport is not a substitute: it "completes" a replay that replayed nothing.
 3. **The queue needs a route back from the reset target.** The restart re-drives from index 0, so the Playback block must be reachable from where the teleport lands. That routing is the queue's job.
 
-On omsi a loop also ends when its own queue is exhausted, so every omsi departure is followed at once by a loop end and a teleport. See [omsi.md](./omsi.md).
+On omsi a loop also ends when its own queue is exhausted; a departure ends only the visit. See [omsi.md](./omsi.md).
 
 ## The Bot flow
 
@@ -272,9 +272,21 @@ A loop-reset teleport is not a wrong exit and must never be treated as one (`fro
 | Way in | Runs it through |
 |---|---|
 | Restart, the Reset at the queue's end, Clear Queue, "Rebuild", Hard Reset, Resume or Step on a finished queue, Auto-restart at the queue's end, Loops' own mana-out | `loopState._resetLoop()` |
+| An edit that removes the way here (below) | `loopState._newLoopAfterRemoval()`, then `_resetLoop()` |
 | A game's own mana-out or native reset | `resourceChannels.fireLoopResetTeleport()`, then `loops.announceForeignNewLoop` for step 3 |
 
 `resetForNewRules()` is not a new loop: it publishes `loopState:loopReset` with `paused: true` and no `gameState:loopReset`. A listener that must start over in both cases takes `gameState:loopReset`, and `loopState:loopReset` only when `paused` is true.
+
+**A map click while the player plays by hand** (⚖ the maintainer 2026-12-27, 5f658445). In Loop mode a map's route click only writes the queue. While a room waits for the player (`isPlayedByHand`: Manual, Record, a Bot or Playback block that fell back to the player, or any room off the plan; not paused), `loopState.editFromMap` writes all of the click and then starts one new loop, which runs from the first entry; a recording in progress is discarded. A click that writes nothing starts none. With the Playback Bot running, the bot plans its next loop then; without a new loop the queue goes the added way and pays for it: the start room entered again is the bot's own start block (its key is that of the loop's first room, because the start is not counted as a visit), a room the bot did not plan ends its loop as soon as the player enters it, and only another room of its plan, entered again, waits for the player.
+
+**The way here is removed** (⚖ the maintainer 2026-12-27, 78d66532). Any edit of the queue, from any panel, that takes out a move already made in this loop starts a new loop at once. `_followQueueEdit` hears every edit and asks `_wayHereRemoved`: ✕ on a done move, "Trim Path" at an earlier room, a map click whose way begins at the start, and "Use" of a saved queue that leaves a room already left by another exit (`setBlockExit`: the move is changed, not taken out).
+
+- The queue then does what it did: one that ran or waited for the player runs from its first entry; a paused one stays paused; an ended one waits at the start. A Step ends with it, and a recording under way is thrown away.
+- No new loop: a done check, a later entry, a move that isn't finished, a move marked done although the player left by another exit (`_movesNotTaken`), Loop mode off, another world (`gameState.reset()` publishes its `gameState:pathUpdated` with `newWorld: true`), Load Game, and the queue's own rebuild.
+- In Loop mode `gameState.trimPath` cuts the queue and does not move the player. Cut at a room not reached yet, the player stays. The calculator's Clear is the exception: the calculator is back at its start, so `handleTrimPath` puts the player there.
+- **The question first** (⚖ the maintainer 2026-12-27, fc4584eb). A click of the player that would start such a new loop asks before anything changes: ✕ and "Use" in the Loops panel, "Trim Path" in the Regions panel, "Clear", its keys, a listed path and the Region Graph's node C for the calculator. `loopState.askNewLoop(indexes, options, then)`, also a public function of `loops`, asks only when `removesWayHere(indexes)` is true, else it calls `then` at once. The window is the app's own (`loops/askNewLoop.js`, `commonUI/questionWindow.js`; tests replace `dialogs.open`), so the game goes on behind it: `then` gets the entries' indexes as they are at the yes. It closes and nothing is done when the loop changes or one of the entries is gone. While a recording is under way it says that the recording is not saved. `gameState.trimmedBy` and `loopState.movesChangedBy` name the entries. A program does not ask, and neither do Restart, Clear Queue and "Rebuild the Loops queue up to it".
+- The Playback Bot plans again, as after Restart.
+- A Step on a paused queue whose entry at the cursor was taken out goes on where Resume would (`_standsAtGoneEntry`).
 
 A free pass (a queue that cost nothing) still parks instead of restarting, so Auto-restart starts no new loop there. Starting a queue from its first action is no new loop either: it moves a player who is elsewhere to the start and resets nothing.
 
@@ -367,9 +379,11 @@ Where the gate is consulted:
 
 - `user:locationCheck`, `user:exitClicked` and `loop:exploreCompleted` are gated in the loops dispatcher receivers (`loopEvents.js`). Loops sits below discovery and gameState in the dispatcher chain, so blocking there blocks the whole effect.
 - `user:regionMove` is gated in procgenPlayer's receiver through the loops public function `gateSubstrateAction`. procgenPlayer receives the move first, so only a check there stops the region switch.
-- A click whose event carries `loopQueue` (`append` or `rebuild`, from the clicked panel's "In Loop mode" row, `loops/loopClickActions.js`) goes into the queue, unless the block is parked for live play. Every other click follows the gate: allowed or blocked with feedback. A `loopQueue` click is planning, so a bot or solver at work does not change it.
+- A click whose event carries `loopQueue` (`append` or `rebuild`, from the clicked panel's "In Loop mode" row, `loops/loopClickActions.js`) goes into the queue, also while the block is parked for live play. Every other click follows the gate: allowed or blocked with feedback. A `loopQueue` click is planning, so a bot or solver at work does not change it.
 
-**Which substrates are gated:** those that declare both `record` and `playback` — maze, text adventure, jta, omsi, bounce, noiz2sa and cloudberry. The flash-family entries (`flash`, `flash_seedling`, `flash_seedling_gen`) use the flash factory's manual-only `loopSupport` and are not gated.
+**Which substrates are gated:** those that declare both `record` and `playback` — maze, text adventure, jta, omsi, bounce, noiz2sa and cloudberry. The flash-family entries (`flash`, `flash_seedling`, `flash_seedling_gen`) use the flash factory's manual-only `loopSupport`: the game's own acts are not gated.
+
+**A click in a panel** (⚖ the maintainer 2026-12-27, 5f658445, 979c1b56, 688475b1) never acts by itself in Loop mode, also not in a room played by hand: the "On click" strip sends nothing for "Go through it now" or "Check it now" and says so (`regionView/clickActions.js`, LOOP MODE). "Add it to the Loops queue" works everywhere. The one exception is an exit whose game says that the move is free (`loopSupport.whyNotWalk`, asked by `loopState.exitIsFree`): Action Nodes, inside one region. ⛔ A game's own event (its door, its check, its restart) does not pass the strip; the gate above judges it. A substrate whose checks are earned by an action declares `loopSupport.queueCheck`; "Add it to the Loops queue" then queues that action. With "Rebuild the Loops queue up to it" or a map's "Restart the path from the start" the game answers first, planned as at the start of a loop, and the queue is cleared only when the action is written (`loopState.queueCheckAsAction`): a click that queues nothing changes nothing.
 
 ## `requiresLoopMode` — loop-game substrates
 

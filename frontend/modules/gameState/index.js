@@ -124,6 +124,8 @@ export async function register(registrationApi) {
         return gameState.trimPath(regionName, instanceNumber);
     });
     
+    registrationApi.registerPublicFunction(moduleId, 'trimmedBy', (regionName, instanceNumber) => getGameStateSingleton().trimmedBy(regionName, instanceNumber));
+
     registrationApi.registerPublicFunction(moduleId, 'addLocationCheck', (locationName, regionName) => {
         const gameState = getGameStateSingleton();
         return gameState.addLocationCheck(locationName, regionName);
@@ -456,7 +458,10 @@ function handleTrimPath(data, propagationOptions) {
     const regionName = data?.regionName || null;
     const instanceNumber = data?.instanceNumber || 1;
 
+    const loop = gameState.loopResetCount;
     gameState.trimPath(regionName, instanceNumber);
+    // In Loop mode the trim only cuts. The calculator's Clear, which sends this, is back at its start: so is the player, by the new loop or here.
+    if (!regionName && gameState.isLoopModeActive && gameState.loopResetCount === loop) gameState.setCurrentRegion(gameState.startRegions[0]);
     
     // Propagate event to the next module (up direction)
     if (moduleDispatcher) {

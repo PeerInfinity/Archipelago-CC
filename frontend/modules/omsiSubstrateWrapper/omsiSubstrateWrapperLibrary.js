@@ -561,11 +561,9 @@ export const substrateRegistryEntry = Object.freeze({
     }),
 
     // How a saved queue's numbers read. The reputation may go below zero, so a visit that lowers it needs none to begin with.
-    // A playback begins with an empty bag.
     savedQueue: Object.freeze({
         itemNames: Object.freeze({ teamMembers: 'team members', completedMap: 'completed map' }),
         canOwe: Object.freeze(['reputation']),
-        startsEmpty: true,
     }),
 
     // --- Zone-based substrate metadata ---

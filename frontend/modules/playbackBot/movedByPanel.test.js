@@ -14,6 +14,7 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import * as gameStateModule from '../gameState/index.js';
 import { getGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
 import { LoopState } from '../loops/loopState.js';
+import { dialogs } from '../loops/askNewLoop.js';
 import { blockKeyOf, resolveQueueBlocks } from '../loops/blockIdentity.js';
 import { makeStubStateManager } from '../loops/testHarness.js';
 import { MazeRoomUI } from '../mazeRoom/mazeRoomUI.js';
@@ -25,7 +26,7 @@ import { substrateRegistryEntry as jtaEntry } from '../jtaSubstrateWrapper/jtaSu
 import { substrateRegistryEntry as textAdventureEntry } from '../textAdventureSubstrateWrapper/textAdventureSubstrateWrapperLibrary.js';
 import { substrateRegistryEntry as seedlingEntry } from '../flashPanel/flashSeedlingLibrary.js';
 import { MOVE_SOURCE_EXIT } from '../menuPanel/menuPanelEngine.js';
-import { pathSourceFor } from '../regionView/clickActions.js';
+import { pathSourceFor, runClickActions } from '../regionView/clickActions.js';
 import { planSourceFor } from '../actionNodes/nodeClickAction.js';
 import { LoopModeRunner } from './loopModeRunner.js';
 
@@ -64,12 +65,15 @@ beforeEach(() => {
     vi.stubGlobal('requestAnimationFrame', (f) => setTimeout(() => f(Date.now()), 16));
     vi.stubGlobal('cancelAnimationFrame', clearTimeout);
 });
-afterEach(() => {
+function endWorld() {
     runner.stop();
     ls.stopProcessing();
     ls.stopTimeDrain();
     p.destroy();
     for (const [event, handler] of offs) eventBus.unsubscribe(event, handler, 'test');
+}
+afterEach(() => {
+    endWorld();
     MazeRoomUI.moduleApis = undefined;
     substrateRegistry.clear();
     vi.useRealTimers();
@@ -77,8 +81,8 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-/** A world whose rooms are all `game` (`plain`: no game), the player at Menu, a runner that is not started. */
-async function world(game) {
+/** A world whose rooms are all `game` (`plain`: no game), the player at `start`, a runner that is not started. */
+async function world(game, start = 'Menu') {
     _testOnly_resetModuleState();
     _testOnly_resetGameStateSingleton();
     [offs, receive, statuses, refusals, pauses, newLoops, substratePlan] = [[], {}, [], [], [], 0, null];
@@ -94,7 +98,7 @@ async function world(game) {
     gs = getGameStateSingleton();
     worlds = game === 'maze' ? Object.fromEntries(['A', 'B', 'C', 'D'].map((r) => [r, room(r)])) : {};
     publicFunction('procgenPlayer', 'getRegionInfo', (r) => (r === 'Menu' || game === 'plain' ? null : { substrate: game, manaEnabled: true }));
-    publicFunction('procgenPlayer', 'getResolvedStartRegion', () => 'Menu');
+    publicFunction('procgenPlayer', 'getResolvedStartRegion', () => start);
     ls = new LoopState();
     const dispatcher = { publish: (event, data) => { if (event === 'user:regionMove') move(data); }, publishToNextModule: noop };
     MazeRoomUI.moduleApis = { dispatcher };
@@ -105,14 +109,15 @@ async function world(game) {
     eventBus.registerPublisher('loops:substrateActionCompleted', 'mazeRoom');
     bus.subscribe('loopState:loopReset', () => { newLoops += 1; });
     bus.subscribe('loopState:queueLeftPlan', (d) => pauses.push(`${d.reason} ${d.actualRegion}`));
-    gs.setStartRegions(['Menu']);
-    gs.setCurrentRegion('Menu');
+    gs.setStartRegions([start]);
+    gs.setCurrentRegion(start);
     gs.isLoopModeActive = true;
     gs.maxMana = gs.currentMana = 1e6;
     p = new MazeRoomUI(null, {});
     p.render = noop;
+    if (worlds[start]) p.applyLoadedRegion({ region_id: start, world: worlds[start], arrivedFrom: null });
     runner = new LoopModeRunner({
-        getLoopState: () => ls, getGameState: () => gs, getStartRegion: () => 'Menu', nextTarget: () => ({ locationName: 'X', regionName: 'D' }),
+        getLoopState: () => ls, getGameState: () => gs, getStartRegion: () => start, nextTarget: () => ({ locationName: 'X', regionName: 'D' }),
         exitsOf: (r) => EXITS[r].map((to) => ({ name: `to ${to}`, to })), locationsOf: (r) => (r === 'D' ? ['X'] : []), isLocationCheckable: () => true,
         discovery: {}, isDiscoveryActive: () => false, isSubstrateRegion: (r) => r !== 'Menu' && game !== 'plain',
         subscribe: bus.subscribe, onStatus: (t) => statuses.push(t), onFinished: () => statuses.push('FINISHED'),
@@ -267,6 +272,95 @@ describe('the bot in a maze', () => {
         tell.pause();
         await run(500);
         expect(newLoops).toBe(0);
+    });
+});
+
+describe('a map\'s route click while the Playback Bot plays (⚖ the maintainer 2026-12-27, fc4584eb, 5f658445)', () => {
+    const WAYS = { 'D>C': ['B', 'C'], 'Menu>C': ['A', 'C'], 'B>C': ['C'], 'B>D': ['A', 'C', 'D'] };
+    let asked;
+    const route = (from, to) => {
+        const stateManager = { getStartRegions: () => ['Menu'], getStaticData: () => ({ regions: new Map() }), getLatestStateSnapshot: () => ({}) };
+        return runClickActions('regionMap', 'region', { regionName: to }, { enabled: true, region: { 'path.route': { from } } }, {
+            gameState: gs, stateManager, dispatcher: { publish: (_n, d) => move(d) },
+            pathFinder: { stateManager, buildAccessibilityMap: () => ({}), findExitBetweenRegions: (_a, b) => `to ${b}`,
+                findPath: (a, b) => (WAYS[`${a}>${b}`] ? { steps: [a, ...WAYS[`${a}>${b}`]], length: WAYS[`${a}>${b}`].length } : null) },
+        });
+    };
+    beforeEach(async () => {
+        await world('maze');
+        asked = 0;
+        publicFunction('loops', 'editFromMap', (edit) => ls.editFromMap(edit));
+        publicFunction('loops', 'isPlayedByHand', () => ls.isPlayedByHand());
+        publicFunction('loops', 'askNewLoop', (...args) => ls.askNewLoop(...args));
+        vi.spyOn(dialogs, 'open').mockImplementation((_text, onAnswer) => { asked += 1; onAnswer(true); return { close() {} }; });
+    });
+    const planned = () => gs.getPath().filter((e) => e.type === 'regionMove').map((e) => e.destinationRegion).join(' ');
+
+    it('"Extend the path from its end": nobody is moved, and the bot goes on in the same loop, up to a room of its plan entered again, which waits for the player', async () => {
+        substratePlan = { substrateId: 'maze', planLoop: () => ({ kind: 'check', reason: 'play', path: PLAN }) };
+        await playingB('maze');
+        route('pathEnd', 'C');
+        expect([gs.getCurrentRegion(), planned(), asked]).toEqual(['B', 'A B D B C', 0]);
+        await until('the queue has gone the added way', () => ls.livePlayRegion() === 'B');
+        expect([newLoops, pauses, runner.getLoopCount(), ls.getActionQueue().map((e) => !!e.completed)]).toEqual([0, [], 1, [true, true, true, true, false]]);
+    });
+
+    it.each([['plays the added rooms', () => door('C')], ['presses Restart', () => ls.restartFromStart({ autoStart: true })]])('the added room waits; the player %s: the bot begins its next loop', async (_what, act) => {
+        substratePlan = { substrateId: 'maze', planLoop: () => ({ kind: 'check', reason: 'play', path: PLAN }) };
+        await playingB('maze');
+        route('pathEnd', 'C');
+        await until('the added room waits', () => ls.livePlayRegion() === 'B');
+        act();
+        await until('the bot walks again', () => runner.getLoopCount() === 2 && gs.getCurrentRegion() === 'A');
+        expect([newLoops, planned()]).toEqual([1, 'A B D']);
+    });
+
+    /**
+     * Each room the player leaves: `room, mana paid there`; `waits`: the rooms that waited for the player. The maze charges its
+     * steps itself, in a room with `manaEnabled`, which a room's data sets in the app and `createWorld` does not.
+     */
+    const watchRooms = () => {
+        for (const w of Object.values(worlds)) w.manaEnabled = true;
+        publicFunction('loops', 'getCostDataManager', () => ls.costDataManager);
+        const seen = { left: [], waits: [] };
+        let mana = gs.currentMana;
+        bus.subscribe('gameState:regionChanged', (d) => { if (!d.fromReset) seen.left.push([d.oldRegion, mana - gs.currentMana]); mana = gs.currentMana; });
+        bus.subscribe('loopState:manualEntered', (d) => seen.waits.push(d.regionName));
+        return seen;
+    };
+
+    it('the added way leads into a room the bot has not planned: the way there is walked and paid, nothing waits, and the bot begins its next loop there', async () => {
+        substratePlan = { substrateId: 'maze', planLoop: () => ({ kind: 'check', reason: 'play', path: PLAN.slice(0, 2) }) };
+        runner.start({ once: false });
+        await until('the bot walks in A', () => ls._delegatedAction?.sourceRegion === 'A');
+        const seen = watchRooms();
+        route('pathEnd', 'C');
+        expect([gs.getCurrentRegion(), planned()]).toEqual(['A', 'A B C']);
+        await until('the bot walks again', () => runner.getLoopCount() === 2 && ls._delegatedAction?.sourceRegion === 'A');
+        expect([left(), seen.waits, planned(), asked]).toEqual([['left the plan for C'], [], 'A B', 0]);
+        expect(seen.left.find(([r]) => r === 'B')[1]).toBeGreaterThan(0);
+    });
+
+    it('the added way leads through the start room again: it is the bot\'s own start block, so it is walked and paid as one', async () => {
+        endWorld();
+        await world('maze', 'A');
+        substratePlan = { substrateId: 'maze', planLoop: () => ({ kind: 'check', reason: 'play', path: PLAN.slice(1, 2) }) };
+        runner.start({ once: false });
+        await until('the bot walks in A', () => ls._delegatedAction?.sourceRegion === 'A');
+        const seen = watchRooms();
+        route('pathEnd', 'D');
+        expect([gs.getCurrentRegion(), planned()]).toEqual(['A', 'B A C D']);
+        await until('the bot begins its next loop', () => runner.getLoopCount() === 2);
+        expect([left(), seen.waits, seen.left.slice(0, 3).map(([r]) => r), asked]).toEqual([['left the plan for C'], [], ['A', 'B', 'A'], 0]);
+        expect(seen.left[2][1]).toBeGreaterThan(0);
+    });
+
+    it.each([['"Restart the path from the start"', 'start', null], ['a block set to Manual, "Extend the path from its end"', 'pathEnd', 'manual']])('%s: asked once, one new loop, and the bot plans anew', async (_what, from, b) => {
+        await playingB('maze', 'bot', { b });
+        route(from, 'C');
+        expect([asked, newLoops, gs.getCurrentRegion()]).toEqual([1, 1, 'Menu']);
+        await until('the bot walks again', () => gs.getCurrentRegion() === 'A');
+        expect([newLoops, runner.getLoopCount(), planned()]).toEqual([1, 2, 'A B D']);
     });
 });
 

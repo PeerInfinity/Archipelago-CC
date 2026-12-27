@@ -7,6 +7,7 @@ import { createSnapshotInterface } from '../shared/snapshotInterface.js';
 import commonUI, { debounce } from '../commonUI/index.js';
 import { getModuleEventBus, getCrossPlayerItemSync } from './index.js';
 import { compareSphereIndex } from './crossPlayerItemSync.js';
+import { whyNoCheckNow } from '../regionView/clickActions.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import {
   getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS,
@@ -278,6 +279,12 @@ export class SpoilerChecklistUI {
       this.rootElement.appendChild(this.syncStatusLine);
 
       // Create checklist container
+      // Why the last click checked nothing (Loop mode); until the next click
+      this.refusalLine = document.createElement('div');
+      this.refusalLine.className = 'spoiler-checklist-refusal';
+      this.refusalLine.style.cssText = 'display: none; padding: 4px 8px; overflow-wrap: anywhere;';
+      this.rootElement.appendChild(this.refusalLine);
+
       this.checklistContainer = document.createElement('div');
       this.checklistContainer.className = 'spoiler-checklist-container';
       this.rootElement.appendChild(this.checklistContainer);
@@ -748,8 +755,8 @@ export class SpoilerChecklistUI {
     checkbox.disabled = isChecked;
     checkbox.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (!isChecked) {
-        this.handleLocationClick(locationName, locationData.region || locationData.parent_region);
+      if (!isChecked && this.handleLocationClick(locationName, locationData.region || locationData.parent_region) === false) {
+        e.preventDefault(); // nothing was checked: the box stays empty
       }
     });
     row.appendChild(checkbox);
@@ -905,7 +912,11 @@ export class SpoilerChecklistUI {
     return 'fully_unreachable';
   }
 
+  /** Check the location. False when Loop mode switches the click off: the line above the list says why. */
   handleLocationClick(locationName, regionName) {
+    const refusal = whyNoCheckNow();
+    this.tellRefusal(refusal);
+    if (refusal) return false;
     if (!this.dispatcher) {
       log('error', 'Dispatcher not available, cannot handle location click');
       return;
@@ -922,6 +933,13 @@ export class SpoilerChecklistUI {
     this.dispatcher.publish('user:locationCheck', payload, {
       initialTarget: 'bottom'
     });
+  }
+
+  /** Show why the last click checked nothing; null takes the line away. */
+  tellRefusal(text) {
+    if (!this.refusalLine) return;
+    this.refusalLine.textContent = text ?? '';
+    this.refusalLine.style.display = text ? 'block' : 'none';
   }
 }
 

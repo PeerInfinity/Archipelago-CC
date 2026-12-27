@@ -29,6 +29,8 @@ export function makeLoopClickActions(isLoopModeActive) {
     shown: () => isLoopModeActive() === true,
     replaces,
     run: sendClickToLoopsQueue,
+    // A game that queues its own action for a check says why it could not (a dialog has said it already).
+    refusalText: (r) => (r?.ok === false && !r.dialog ? r.text ?? null : null),
   });
   return Object.freeze([
     row(PANEL_ACTION_IDS.queueLocation, 'location', BUILT_IN_IDS.check),

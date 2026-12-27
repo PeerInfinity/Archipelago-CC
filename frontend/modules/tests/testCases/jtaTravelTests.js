@@ -6,8 +6,8 @@
  *     Travel, pays, and leaves; the second pays and wins nothing.
  *   jta-travel-playback-stopped — a recording that misses a required task. The playback stops in the zone and Loops says so; the task
  *     and Travel by hand, and the queue goes on.
- *   jta-travel-panel-exit — a click on the exit in the Exits panel: refused with its line before Travel, while the same click set to the
- *     Loops queue adds to it; after Travel it goes through.
+ *   jta-travel-panel-exit — a click on the exit in the Exits panel does nothing in Loop mode and the panel says so, before Travel and in
+ *     the finished zone; set to the Loops queue it is added; with Loop mode off it goes through (⚖ the maintainer 2026-12-27, 688475b1).
  *
  * All on the committed two-zone world, with a way back put in, and a fresh game. They set Loop mode, discovery, the queue, the speed and
  * the click settings themselves and put them back.
@@ -21,6 +21,7 @@ import { buildContext } from '../../tutorials/tutorialContext.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
 import { saveQueue, getSavedQueues } from '../../loops/savedQueueStore.js';
 import { PANEL_ACTION_IDS } from '../../regionView/clickActions.js';
+import { NOTHING_HERE, refusalOf } from './mazeLeaveEndsWalkTests.js';
 import * as jta from '../../jtaSubstrateWrapper/test-helpers.js';
 
 const ZONE = jta.JTA_TEST_REGION;
@@ -51,7 +52,7 @@ async function inZone(tc, name, play) {
     let allShown = false;
     const line = (id) => { const el = document.querySelector(id); return el && el.style.display !== 'none' ? el.textContent : ''; };
     const rig = {
-        gs, L, ctx, until,
+        gs, L, ctx, until, loopMode,
         win: () => jta.getJtaIframe().contentWindow,
         open: () => rig.win().getAvailableTasks().map((t) => t.id),
         waits: (room, what) => until(`${what}: the queue waits for the player in ${room}`, () => L.livePlayRegion() === room && gs.getCurrentRegion() === room),
@@ -179,7 +180,7 @@ const stopped = (tc) => inZone(tc, 'jta-travel-playback-stopped', async ({ gs, L
     await until('left by hand, and the line is gone', () => gs.getCurrentRegion() === NEXT && line() === '');
 });
 
-const panelExit = (tc) => inZone(tc, 'jta-travel-panel-exit', async ({ gs, L, ctx, until, waits, queue, said, task }) => {
+const panelExit = (tc) => inZone(tc, 'jta-travel-panel-exit', async ({ gs, L, ctx, until, loopMode, waits, queue, task }) => {
     const card = () => [...document.querySelectorAll('.exit-card[data-exit]')].find((el) => JSON.parse(decodeURIComponent(el.dataset.exit)).name === DOOR);
     const click = async (what) => {
         tc.eventBus.publish('ui:activatePanel', { panelId: 'exitsPanel' }, 'tests');
@@ -193,11 +194,14 @@ const panelExit = (tc) => inZone(tc, 'jta-travel-panel-exit', async ({ gs, L, ct
     queue(['manual']);
     start(L);
     if (!await waits(ZONE, 'the visit')) return;
-    const LINE = `You can't leave ${ZONE} yet: do its Travel task ("Join the Watch") first.`;
+    const nothing = async (what) => {
+        await new Promise((r) => { setTimeout(r, 300); });
+        tc.assertEqual(`${what}: the click does nothing, and the panel says so`, `${ZONE} ${path0} ${NOTHING_HERE}`, `${gs.getCurrentRegion()} ${path()} ${refusalOf('exits')}`);
+    };
+    let path0 = path();
 
     if (!await click('before Travel')) return;
-    if (!await until('before Travel: the click is told why', () => said() === LINE, 5000)) tc.log(`it says: ${said()}`);
-    tc.assertEqual('before Travel: the player is still there', ZONE, gs.getCurrentRegion());
+    await nothing('before Travel');
 
     // The same click, set to the Loops queue, while the queue does not wait for the player here.
     queue(['manual']);
@@ -217,8 +221,15 @@ const panelExit = (tc) => inZone(tc, 'jta-travel-panel-exit', async ({ gs, L, ct
     if (!await waits(NEXT, 'after Travel')) return;
     window.eventDispatcher.publish('test', 'user:regionMove', { sourceRegion: NEXT, targetRegion: ZONE, exitName: BACK }, { initialTarget: 'bottom' });
     if (!await waits(ZONE, 'back in the finished zone')) return;
+    path0 = path();
     if (!await click('after Travel')) return;
-    await until('after Travel: the click goes through', () => gs.getCurrentRegion() === NEXT, 5000);
+    await nothing('after Travel');
+
+    // The control: Loop mode off.
+    if (!await loopMode(false)) return;
+    tc.assertEqual('Loop mode off: the player is still in the zone', ZONE, gs.getCurrentRegion());
+    if (!await click('Loop mode off')) return;
+    await until('Loop mode off: the click goes through', () => gs.getCurrentRegion() === NEXT, 5000);
 });
 
 for (const [id, name, testFunction, description] of [
@@ -226,6 +237,6 @@ for (const [id, name, testFunction, description] of [
         'Loops plays a recording without Travel twice in one loop: the first visit does Travel and pays, the second pays and wins nothing.'],
     ['jta-travel-playback-stopped', 'JtA: a playback that missed a required task stops in the zone', stopped,
         'Loops says that the recording stopped before the exit; the rest by hand, and the queue goes on.'],
-    ['jta-travel-panel-exit', 'JtA: a click on an exit in a panel needs the zone\'s Travel task', panelExit,
-        'Refused with its line before Travel; set to the Loops queue it is added; after Travel it goes through.'],
+    ['jta-travel-panel-exit', 'JtA: a click on an exit in a panel does nothing in Loop mode', panelExit,
+        'The panel says so, before Travel and after it; set to the Loops queue it is added; with Loop mode off it goes through.'],
 ]) registerTest({ id, name, description, testFunction: restoresSavedQueues(testFunction), category: 'JtA travel', enabled: false });

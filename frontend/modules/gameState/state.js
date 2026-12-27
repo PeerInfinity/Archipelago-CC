@@ -624,8 +624,11 @@ export class GameState {
 
     /**
      * The loops module's part of the rule above: `{ start(): string|null, refused({kind, regionName, expectedRegion,
-     * payload}), allows?(kind, regionName): boolean }`. `start` answers the loop start (the resolved one of a procgen world);
-     * `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player.
+     * payload}), allows?(kind, regionName): boolean, before?(regionName, path): {actionName, params}[],
+     * shortWay?(steps): steps }`. `start` answers the loop start (the resolved one of a procgen world);
+     * `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player; `before`
+     * the actions that belong in front of a planned move to a region (a game's own paid way there); `shortWay` a planned way
+     * as that game shortens it.
      */
     setQueueStartRule(rule) {
         this.queueStartRule = rule ?? null;
@@ -835,6 +838,7 @@ export class GameState {
         }
         
         // Moving forward - add to path
+        for (const { actionName, params } of this._actionsBefore(targetRegion, this.path)) this.addCustomAction(actionName, params);
         const end = this._routeEnd();
         const instanceCount = (this.regionInstanceCounts.get(targetRegion) || 0) + 1;
         this.regionInstanceCounts.set(targetRegion, instanceCount);
@@ -1256,6 +1260,10 @@ export class GameState {
             if (this.startRegions.includes(targetRegion)) {
                 this.path = [];
                 this.regionInstanceCounts.clear();
+                if (this.isLoopModeActive) {
+                    this.emitPathUpdated();
+                    return;
+                }
                 this.currentRegion = targetRegion;
                 if (this.eventBus) {
                     this.eventBus.publish('gameState:regionChanged', {
@@ -1292,6 +1300,12 @@ export class GameState {
             this.regionInstanceCounts.set(entry.destinationRegion, Math.max(count, entry.instanceNumber || 0));
         }
         
+        // In Loop mode the queue is cut, no more: Loops starts a new loop if the way here went with it, and else the player stays.
+        if (this.isLoopModeActive) {
+            this.emitPathUpdated();
+            return;
+        }
+
         // Update current region to the last region in the path
         if (this.path.length > 0) {
             const lastEntry = this.path[this.path.length - 1];
@@ -1314,15 +1328,24 @@ export class GameState {
         this.emitPathUpdated();
     }
     
+    /** The indexes of the entries that `trimPath` with the same arguments would take out. */
+    trimmedBy(regionName = null, instanceNumber = 1) {
+        const region = regionName || this.startRegions[0];
+        const at = this._moveInto(region, instanceNumber);
+        return at === -1 && !this.startRegions.includes(region) ? [] : [...this.path.keys()].slice(at + 1);
+    }
+
     /**
      * Emit path updated event
+     * @param {{newWorld?: boolean}} [extra] - `newWorld`: the path went with its world, nobody edited it
      */
-    emitPathUpdated() {
+    emitPathUpdated(extra = {}) {
         if (this.eventBus) {
             this.eventBus.publish('gameState:pathUpdated', {
                 path: [...this.path], // Send a copy
                 currentRegion: this.currentRegion,
-                regionCounts: new Map(this.regionInstanceCounts)
+                regionCounts: new Map(this.regionInstanceCounts),
+                ...extra,
             });
         }
     }
@@ -1412,7 +1435,7 @@ export class GameState {
                 newRegion: firstStartRegion
             });
         }
-        this.emitPathUpdated();
+        this.emitPathUpdated({ newWorld: true });
         this.emitManaChanged();
     }
 
@@ -1440,6 +1463,32 @@ export class GameState {
         }
 
         this.emitPathUpdated();
+    }
+
+    /**
+     * The path is `moves` from now on (`{sourceRegion, targetRegion, exitName}`), told as one change. Nobody is moved.
+     */
+    replacePath(moves) {
+        const visits = new Map();
+        const path = [];
+        for (const { sourceRegion, targetRegion, exitName } of moves) {
+            for (const { actionName, params } of this._actionsBefore(targetRegion, path)) {
+                path.push({ type: 'customAction', actionName, params, sourceRegion: params.regionName, instanceNumber: 1 });
+            }
+            visits.set(targetRegion, (visits.get(targetRegion) ?? 0) + 1);
+            path.push({ type: 'regionMove', sourceRegion, destinationRegion: targetRegion, exitUsed: exitName, instanceNumber: visits.get(targetRegion) });
+        }
+        this.setPath(path);
+    }
+
+    /** A planned way as it goes into the Loops queue (`queueStartRule.shortWay`); outside Loop mode as it is. */
+    shortWay(steps) {
+        return (this.isLoopModeActive && this.queueStartRule?.shortWay?.(steps)) || steps;
+    }
+
+    /** What the loops module puts in front of a move to `regionName` at the end of `path` (`queueStartRule.before`). */
+    _actionsBefore(regionName, path) {
+        return (this.isLoopModeActive && this.queueStartRule?.before?.(regionName, path)) || [];
     }
 
     /**

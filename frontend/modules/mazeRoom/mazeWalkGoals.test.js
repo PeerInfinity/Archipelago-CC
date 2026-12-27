@@ -2,9 +2,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
-import { sharedWorldOwnerAt } from './mazeRoomEngine.js';
+import { createState, sharedWorldOwnerAt, step } from './mazeRoomEngine.js';
 import { check, HELD, move, run, visit, worldOf } from './mazeWalkForecast.testkit.js';
-import { cellOfPlace, cellsOutside, cheapestSavedExit, exitsTo, nearestExit } from './mazeWalkGoals.js';
+import { cellOfPlace, cellsOutside, checkBehindMove, cheapestSavedExit, exitsTo, nearestExit, wayTowardsCheck } from './mazeWalkGoals.js';
 import { staticDataOf } from './botInMaze.testkit.js';
 import { PARTS, doorInto, regions, rules } from './playthroughMaze.testkit.js';
 
@@ -31,6 +31,28 @@ describe('which exit', () => {
     });
 });
 
+describe('towards the check behind a move', () => {
+    const CHECK = { type: 'locationCheck', sourceRegion: 'P', locationName: 'c' };
+    it('only a location of that part, not checked yet, as the very next entry', () => {
+        expect(checkBehindMove(CHECK, 'P', new Set())).toBe('c');
+        for (const [next, region, checked] of [[CHECK, 'Q', []], [CHECK, 'P', ['c']], [{ ...CHECK, type: 'customAction' }, 'P', []], [null, 'P', []], [undefined, 'P', []]]) {
+            expect(checkBehindMove(next, region, new Set(checked))).toBeNull();
+        }
+    });
+    it('no way there, a guess, a place the level does not have, a step the engine refuses: null; and the way ends with its first step into the part', () => {
+        const chest = 'Level 067 - Boss Key 4', part = PARTS.find((r) => regions[r].locations.some((l) => l.name === chest)), world = worldOf(part), state = createState(world);
+        const by = (plan, name = chest) => wayTowardsCheck(world, state, part, name, plan);
+        expect([by(() => null), by(() => ({ inputs: ['N'], capped: true })), by(() => { throw new Error('asked'); }, 'nowhere')]).toEqual([null, null, null]);
+        const blocked = ['N', 'E', 'S', 'W'].find((d) => !step(world, state, d));
+        if (blocked) expect(by(() => ({ inputs: [blocked] }))).toBeNull();
+        const { x, y } = state.player_pos, free = ['N', 'E', 'S', 'W'].find((d) => step(world, state, d)), to = step(world, state, free).player_pos;
+        const own = sharedWorldOwnerAt(world, to.x, to.y);
+        // a wait on a cell of the part is no step into it
+        expect(wayTowardsCheck(world, state, own, chest, () => ({ inputs: ['WAIT', free, free] }))).toEqual({ ...to, inputs: ['WAIT', free] });
+        expect([x, y]).not.toEqual([to.x, to.y]);
+    });
+});
+
 it('a place is its item\'s cell, or the obstacle whose event it is; a part\'s cells are its own', () => {
     for (const region of PARTS) {
         const world = worldOf(region);
@@ -45,9 +67,8 @@ it('a place is its item\'s cell, or the obstacle whose event it is; a part\'s ce
 it('the panel goes where the forecast goes, for every exit, part and check of the maze', async () => {
     const R = await makeRig(rules, { start: PARTS[0], held: HELD }), STATIC = staticDataOf(rules);
     vi.spyOn(stateManager, 'getStaticData').mockImplementation(() => STATIC);
-    const LONG = 'level_16'; // the panel looks for its exits without the forecast's limit: up to 18 s for one
-    let compared = 0;
-    for (const region of PARTS.filter((r) => !r.startsWith(LONG))) {
+    let compared = 0, led = 0;
+    for (const region of PARTS) {
         const door = doorInto(region);
         if (!door) continue;
         await R.enter(door.sourceRegion);
@@ -65,6 +86,15 @@ it('the panel goes where the forecast goes, for every exit, part and check of th
             // on the goal already: an exit is left and entered again, and a neighbour can be the exit that is taken
             if (to.x !== from.x || to.y !== from.y) expect([region, name, end]).toEqual([region, name, { x: to.x, y: to.y }]);
         }
+        // into another part, towards each check there
+        for (const { destinationRegion: part } of entries) {
+            for (const { name } of worldOf(region).sharedWorld?.regions.includes(part) ? regions[part].locations : []) {
+                const rows = [move(region, part), check(name)], to = R.p._resolveLoopsActionTarget(...rows);
+                const [towards, alone] = [rows, rows.slice(0, 1)].map((e) => run(visit(door, region, e)).rows[0]?.length);
+                expect([region, name, towards]).toEqual([region, name, to?.inputs?.length ?? alone]);
+                if (to?.inputs) led += 1;
+            }
+        }
     }
-    expect(compared).toBeGreaterThan(100);
+    expect([compared > 100, led > 5]).toEqual([true, true]);
 }, 60000);

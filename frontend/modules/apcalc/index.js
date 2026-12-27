@@ -8,6 +8,7 @@
 
 import { APCalcUI } from './apcalcUI.js';
 import { APCalcState } from './apcalcState.js';
+import { askClear } from './askClear.js';
 import { stateManagerProxySingleton as stateManager } from '../stateManager/index.js';
 import { REGION_CLICKED, isClickFromPanel } from '../regionView/clickActions.js';
 
@@ -74,8 +75,10 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
         const nodeId = data?.regionName;
         if (!nodeId) return;
         if (nodeId === 'C' && gameState) {
-            gameState.reset();
-            if (panelInstance) panelInstance.render();
+            askClear(() => {
+                gameState.reset();
+                if (panelInstance) panelInstance.render();
+            });
         } else if (panelInstance) {
             panelInstance.setPathFilter(nodeId);
         }

@@ -115,7 +115,7 @@ beforeEach(() => {
     discoverySettings: { undiscoveredDisplay: 'hidden', clickDiscoversLocation: true, showUndiscoveredDetails: false },
     displaySettings: { getSetting: (k) => settings[k], getRegionDisplayElements: (r) => [{ type: 'name', text: r.name ?? r }] },
     expansionState: new ExpansionStateManager(), navigationManager: new NavigationManager(null), pathAnalyzer: null,
-    clicks: { run: vi.fn(), putsChecksInQueue: () => false },
+    clicks: { run: vi.fn((ctx, h, target) => { if (target === 'exit') h.takeExitNow({}); }), putsChecksInQueue: () => false },
   });
   Object.defineProperty(ui, 'eventBus', { value: null });
   ui.regionBlockBuilder = new RegionBlockBuilder(ui);
@@ -211,6 +211,7 @@ describe('clicks go to the exact part', () => {
   it('an exit of another part: its own name and target', async () => {
     load(SPLIT()); walk('level_0', 'level_1__a');
     click(exitRow(block('level_1'), 'level_1__b -> level_2'));
+    expect(ui.clicks.run).toHaveBeenCalledWith({ regionName: 'level_1__b', exitName: 'level_1__b -> level_2' }, expect.anything(), 'exit');
     await vi.waitFor(() => expect(w.moves).toHaveLength(1));
     expect(w.moves[0]).toEqual(['user:regionMove', expect.objectContaining({ sourceRegion: 'level_1__a', exitName: 'level_1__b -> level_2', targetRegion: 'level_2' })]);
   });

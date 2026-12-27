@@ -14,7 +14,7 @@
  *     exit (⚖ the maintainer 2026-12-23): the visit is saved whole, the green line says what is going on, and it plays and leaves.
  *
  *   maze-hazards-start-on-arrival — every room gets a moving hazard, and the player comes into the next one by the Play button, by
- *     keys, by a click on the exit's card, by the Playback Bot, by the Bot block and by the recording, at normal speed and on
+ *     keys, by the Playback Bot, by the Bot block, by the recording and, Loop mode off, by a click on the exit's card, at normal speed and on
  *     Instant: the hazard stands at its start each time (⚖ the maintainer 2026-12-23).
  *
  *   maze-walks-wait-for-a-hazard — a hazard goes in and out of the only way through the first room, every other turn. The Play
@@ -148,7 +148,7 @@ function hazardsInTheWalls(rules) {
 }
 
 const hazardsStartOnArrival = (tc) => inLoopWorld(tc, 'maze-hazards-start-on-arrival', async (rig) => {
-    const { gs, p, loops, press, start, open } = rig;
+    const { gs, p, loops, loopMode, press, start, open } = rig;
     const arrived = async (how) => {
         const out = await tc.pollForCondition(() => p().currentRegionId !== ROOM && gs.getCurrentRegion() === p().currentRegionId, `${how}: in another room`, 25000, 5);
         p()._visualizer.stop();
@@ -167,13 +167,6 @@ const hazardsStartOnArrival = (tc) => inLoopWorld(tc, 'maze-hazards-start-on-arr
         if (!wasOpen) p().expandedSections.delete('play');
         p().render();
     }
-    if (await byHand('the exit card')) {
-        open('exitsPanel');
-        const card = await tc.pollForValue(() => [...document.querySelectorAll('.exit-card[data-exit]')]
-            .find((el) => JSON.parse(decodeURIComponent(el.dataset.exit)).name === WANTED.name), 'the exit card is shown', 10000, 50);
-        card?.click();
-        await arrived('the exit card');
-    }
     if (await byHand('the Playback Bot')) {
         const bot = p().getPlaybackController();
         bot.walkTo({ kind: 'exit', name: WANTED.name, region: ROOM });
@@ -191,6 +184,15 @@ const hazardsStartOnArrival = (tc) => inLoopWorld(tc, 'maze-hazards-start-on-arr
         if (await start(how, ['playback', 'manual'], NEXT)) await arrived(how);
     }
     loops().setBlockInstant(ROOM, 1, false);
+    // In Loop mode no panel's click takes the player out of a room.
+    if (!await byHand('the exit card')) return;
+    await loopMode(false);
+    open('exitsPanel');
+    const card = await tc.pollForValue(() => [...document.querySelectorAll('.exit-card[data-exit]')]
+        .find((el) => JSON.parse(decodeURIComponent(el.dataset.exit)).name === WANTED.name), 'the exit card is shown', 10000, 50);
+    tc.reportCondition(`the player is in ${ROOM}`, gs.getCurrentRegion() === ROOM && p().currentRegionId === ROOM);
+    card?.click();
+    await arrived('the exit card, Loop mode off');
 }, { prepare: hazardsInTheWalls });
 
 /** On the way out and beside it: one step, one wait, four steps, and nobody gets past it to the exit in the east. */

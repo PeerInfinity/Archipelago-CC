@@ -21,9 +21,36 @@ The Loops panel runs **Loop mode**, which turns a world into an incremental game
 A new loop starts when the mana reaches 0, and when you press **Restart** or **Clear Queue**. You go back to the start region,
 collected mana tiles in a maze are there again, and games such as Journey to Ascension and Idle Loops start their own run again:
 what you did in the current run is lost, as when the mana runs out. Journey to Ascension keeps its perks and maximum energy; Idle
-Loops keeps what you explored and its skills. Experience, discovered places and checked locations stay.
+Loops keeps what you explored, its skills and the action lists you wrote. Experience, discovered places and checked locations stay.
+
+A new loop also starts at once when you remove the queue entries that brought you to where you are: with **✕** on a move already
+made, with **Trim Path** at an earlier region, with a map click that begins the path at the start, or when you
+**Use** a saved queue that leaves an earlier room by another exit. If the queue was running, it
+runs again from its first action; if it was paused, it stays paused. Removing a check, or an action that hasn't been played yet,
+starts no new loop.
+
+A new loop starts as well with a route click on a map while you are playing yourself and not the queue: the way is written into the queue, and the
+queue runs from its first action (see [Clicks in other panels](#clicks-in-other-panels)). A recording you are making then is not saved.
+
+You are asked before such a click starts a new loop; if you cancel, nothing changes. **Trim Path** at a region you
+haven't reached yet only shortens the queue.
 
 A walk you started yourself in a maze ends when a new loop starts, also in the start region.
+
+## Idle Loops rooms
+
+Within one loop an Idle Loops room stays as you left it: smashed pots and picked locks are used up until the next loop, also when you
+come back to the room. Your gold, your other items and your stat levels go along from room to room.
+
+Each visit in the queue has its own action list in the game. A new visit begins with an empty list, and an empty list stops the game:
+write the list, then press Play. Playing a recording or the **Bot** does not change the list you wrote; it is there again when you set
+the visit back to **Manual**. The list keeps the step into the next room too, so with Play
+pressed the next loop plays the room and leaves it by itself. Put new steps before that step: what stands behind it is never played.
+If you change the queue to another exit, change it in the list as well; until then you leave by the old one.
+
+The numbers of a recording are those of its last playback. If one recording is used for two visits of a room in one loop, the second
+costs more, because less is left there. The list then shows the higher number, and may say **May not finish** although a first visit
+would cost less. You can use the recording all the same.
 
 ## The queue
 
@@ -39,13 +66,29 @@ Open a block to add actions:
 
 The [Locations](locations.md), [Exits](exits.md) and [Regions](regions.md) panels and both maps ([Region Graph](regionGraph.md), [Region Map](regionMap.md)) each have an **On click** strip. While Loop mode is on, it has one more row, **In Loop mode**, for a click on a location or an exit:
 
-- **Same as above** (the default) — the click does what the strip says otherwise. Where a game plays the region, it counts only while the queue waits for you there; if not, the Loops panel says why. A click does not send the Playback Bot in Loop mode.
+- **Same as above** (the default) — the click does what the strip says otherwise, if Loop mode allows it (below). A click does not send the Playback Bot in Loop mode.
 - **Add it to the Loops queue** — the click adds the one action to the end of the queue. The queue has to end in that region; if it doesn't, the Loops panel says so.
 - **Rebuild the Loops queue up to it** — each click clears the queue and puts a path to the clicked place there. The panel asks once, when you choose it.
 
-In a Journey to Ascension zone, the first exit in each loop needs the zone's Travel task, also for a click on an exit in a panel. The zone's other tasks are then locked until the next loop. Clicks that add to the queue still add to it.
+In Loop mode nothing goes past the queue, so some choices of the strip are switched off. They stay chosen, say *(not in Loop mode)*, and count again when Loop mode is off:
 
-While the queue waits for you to play the region yourself, a click there acts at once, whatever this row says. Each panel's choice is its own. A route set in a map's strip and the Menu panel's exits always go into the queue in Loop mode. A check a game makes itself (a question solved in the mystery game, a treasure picked up in a maze) is never put into the queue by these settings.
+- **Move the player there** on a map, and both **Teleport … in Flash** options, everywhere. The [Flash panel's](flashPanel.md) own teleports too.
+- **Go through it now**, **Check it now** and a map's **Check all accessible locations there**, everywhere, also in a region you are playing yourself. A click there does nothing, and the panel names the choice to make: **Add it to the Loops queue**. The [Spoiler Checklist](spoilerChecklist.md) checks nothing either.
+- In an Action Nodes world, moving inside one of its regions is free, so **Go through it now** works there. A move to another region costs, and only the queue makes it. A check is earned by its action, so **Add it to the Loops queue** queues that action.
+
+In a region you are playing yourself, leave by the game's own exits; a click set to **Add it to the Loops queue** adds to the queue there too. Each panel's choice is its own. A click on an exit in the Menu panel goes into the queue too, but it also moves the player there at once, without paying.
+
+In a Journey to Ascension zone, the first exit in each loop needs the zone's Travel task. The zone's other tasks are then locked until the next loop.
+
+A route set in a map's strip (*Extend the path from its end*, *Restart the path from the start*) only writes the queue in Loop mode. You go there when the queue runs, and pay as usual:
+
+- A queue that hasn't started waits for **Start**. A running one goes on by itself to what was added, a paused one stays paused, and one that has ended waits, unless **Auto-resume** is ticked.
+- While you are playing yourself and not the queue, the click starts a new loop, and the queue runs from its first action. It stops again at a room you play by hand. You are asked first; if you cancel, nothing of the click happens.
+- *Restart the path from the start* puts the new way in place of the whole queue. Once a move has been made that starts a new loop too, and you are asked first.
+- *Add the check to the path* does the same with the check behind the way. If there is no way to the region, nothing is added.
+- Rooms on the way are discovered when the queue gets there.
+
+A check a game makes itself (a question solved in the mystery game, a treasure picked up in a maze) is never put into the queue by these settings.
 
 ## Running it
 

@@ -83,9 +83,9 @@ it('a map click that adds to the path: the queue is built and the player stays',
     expect([queue(), gs.getCurrentRegion()]).toEqual([['A', 'B', 'C'], 'A']);
     expect(moved.mock.calls.map(([name]) => name)).not.toContain('gameState:regionChanged');
 });
-it('the same click with nothing due: the queue is the same and the player goes', () => {
+it('the same click with nothing due: the queue is the same and the player stays too (⚖ the maintainer 2026-12-27, fc4584eb)', () => {
     needs = {};
     gs.updatePath('A', 'Menu-A', 'Menu');
     addToPath(map(), 'C', { source: 'regionView-path-regionMap' });
-    expect([queue(), gs.getCurrentRegion()]).toEqual([['A', 'B', 'C'], 'C']);
+    expect([queue(), gs.getCurrentRegion()]).toEqual([['A', 'B', 'C'], 'A']);
 });

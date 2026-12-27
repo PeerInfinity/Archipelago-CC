@@ -124,6 +124,21 @@ describe('the Checkpoints section: each run is its own collapsible section', () 
     });
 });
 
+it('no resume now: every Resume is grey and does nothing, the status line says why; the runs can still be exported', () => {
+    const asked = [];
+    const s = buildCheckpointsSection(fakeDocument(), { onResume: (...a) => asked.push(a) }, { storage: fakeStorage() });
+    const buttons = () => s.el.tbody.all('flash-panel-ckpt-resume');
+    const show = (resumeWhy, state = { runs, loaded: true }) => { s.render({ supported: true, state, resumeWhy }); buttons()[0]?.click(); };
+    show('not now');
+    expect([buttons().map((b) => b.disabled), asked, s.el.export.disabled]).toEqual([[true, true, true], [], false]);
+    expect(s.el.status.textContent).toContain('not now');
+    show(null);
+    expect([buttons().map((b) => b.disabled), asked.length]).toEqual([[false, false, false], 1]);
+    expect(s.el.status.textContent).not.toContain('not now');
+    show('not now', { runs: [], loaded: true });
+    expect(s.el.status.textContent).not.toContain('not now');
+});
+
 /**
  * ⛓ seedling-checkpoints-leftovers (⚖ the maintainer 2026-12-13) — the open runs are STORED: a new section (a reload,
  * a remounted panel) over the same storage shows the same runs open; no key = all collapsed; a render before the room's

@@ -34,6 +34,7 @@ import {
 import { PlaybackClock } from '../shared/playbackClock.js';
 import { findPath, stepsToInputs, planOffAndOn, plansByStates, stateWalkPlanner, planToExit, EXIT_WALK_STATES, WHOLE_WALK_STATES } from './mazeAutopather.js';
 import { RomWalk } from './mazeRomWalk.js';
+import { wayTowardsCheck } from './mazeWalkGoals.js';
 import { isOtherPlayersItemId, placedItemName } from '../procgenCore/placedMazeItems.js';
 
 const STEP_DELTAS = {
@@ -755,6 +756,22 @@ export class MazeRoomVisualizer {
         if (!way || way.capped) return false;
         this._keepWay({ x, y }, way.inputs);
         return true;
+    }
+
+    /**
+     * Where the walk to the check `name` steps into the part `region` of this level (`wayTowardsCheck`), or null; over
+     * `WHOLE_WALK_STATES` states at most, and only where walks are planned over states. Nothing is begun; its steps are kept for a
+     * `walkToTile` in this turn, because other steps to the same cell can leave the check out of reach.
+     */
+    wayTowards(region, name) {
+        if (!this._world || !this._state) return null;
+        this._catchUp();
+        const plan = this._stateWalkPlanner(WHOLE_WALK_STATES);
+        const way = plan && wayTowardsCheck(this._world, this._state, region, name, plan, {
+            inventory: this._inventory, clearanceOpts: this._clearanceOpts ?? undefined,
+        });
+        if (way) this._keepWay(way, way.inputs);
+        return way;
     }
 
     /** The answer for (x, y), a plan or null, for a `walkToTile` in the same turn: asking first doesn't search a large level twice. */

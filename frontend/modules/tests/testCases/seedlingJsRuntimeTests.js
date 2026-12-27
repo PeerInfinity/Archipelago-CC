@@ -2918,6 +2918,87 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+/**
+ * ⛓ hammer ROCK-EQUIP — THE WAND IN HAND AT A ROCK (`rockBreakEquip.js`): level 0's `breakablerock@80,112` closes the cell
+ * of the door to level 1, and the room has no strike body (the walk itself would take the blade there). The row sets its
+ * own state: the Wand granted first, so it is the selected slot, then the Sword; the page teleported beside the rock.
+ * The walk to the door breaks the rock with the Sword and holds the Wand again when it lands.
+ */
+const ROCK_ROOM = Object.freeze({ level: 0, spawn: Object.freeze({ x: 48, y: 192 }), door: Object.freeze([5, 6]), to: 1 });
+const ROCK_ROOM_ITEMS = Object.freeze([['Wand', 'hasWand', 'wand'], ['Progressive Sword', 'hasSword', 'sword']]);
+
+export async function seedlingJsRuntimeSolverTakesSwordToRock(tc) {
+    let previousRuntime = 'auto';
+    let previousSolver = true;
+    try { previousRuntime = await settingsManager.getSetting(RUNTIME_KEY, 'auto'); } catch { /* keep auto */ }
+    try { previousSolver = await settingsManager.getSetting(SOLVER_WALK_KEY, true); } catch { /* keep the default (on) */ }
+    let rt = null;
+    const granted = [];
+    try {
+        await settingsManager.updateSetting(SOLVER_WALK_KEY, true, { persist: false });
+        const staleAdapter = getActivePanelInstance()?.adapter ?? null;
+        const ready = await botOnSeedlingPreset(tc, 'js', { presetPath: ATLAS_PATH, sphereLog: false });
+        if (!ready) return tc.getOverallResult();
+        const up = await atlasPanelOnJs(tc, staleAdapter);
+        if (!up) return tc.getOverallResult();
+        rt = up.rt;
+        const pushed = await tc.pollForCondition(() => rt.playback.solverWalk === true,
+            'the setting reached the JS page (playback.solverWalk)', 5000, 100);
+        tc.reportCondition('the page is in solver mode', !!pushed);
+        for (const [item, flag] of ROCK_ROOM_ITEMS) {
+            await tc.stateManager.addItemToInventory(item, 1);
+            granted.push(item);
+            await tc.stateManager.pingWorker('after-item-grant', 5000);
+            const held = await tc.pollForCondition(() => rt.flags?.[flag] === true && rt.run?.inventorySlots?.length === granted.length,
+                `the host delivered ${item} to the page (Main.${flag}, slot ${granted.length - 1})`, 10000, 100);
+            tc.reportCondition(`the page holds ${item} in a slot`, !!held);
+            if (!held) return tc.getOverallResult();
+        }
+        const { level, spawn } = ROCK_ROOM;
+        rt.queueItems([{ invocation: 'new_instance', className: 'Game', args: [level, spawn.x, spawn.y] }]);
+        const there = await tc.pollForCondition(() => rt.run?.level === level && Math.hypot(rt.run.state.x - spawn.x,
+            rt.run.state.y - spawn.y) < 16 && rt.run.inventorySlots?.length === ROCK_ROOM_ITEMS.length,
+        `the page is in level ${level} beside the rock, both items in their slots`, 10000, 100);
+        tc.reportCondition(`teleported into level ${level}`, !!there);
+        if (!there) return tc.getOverallResult();
+        const wand = rt.run.primary;
+        tc.assertEqual('at the start the Wand is in hand', 'wand', rt.run.primaryWeapon);
+
+        const answer = rt.playback.walkTo({ kind: 'exit', level, tiles: [[...ROCK_ROOM.door]] });
+        tc.assertEqual('the page accepted the door behind the rock', true, !!answer?.ok);
+        rt.playback.play();
+        const s = await settledSolverWalk(tc, rt);
+        tc.assertEqual('0 HALT', null, rt.halted ? rt.halted.message : null);
+        tc.assertEqual('the walk is DONE', 'done', rt.playback.state);
+        tc.assertEqual('the SOLVER drove it: solved once, no decline, no refutation', '1/0/0',
+            `${s.solves}/${s.declines}/${s.refutations}`);
+        tc.assertEqual('the plan BROKE the rock', true, (s.lastSolve?.verbs ?? []).includes('break'));
+        const landed = await tc.pollForCondition(() => rt.run?.level === ROCK_ROOM.to, `landed in level ${ROCK_ROOM.to}`, 10000, 100);
+        tc.reportCondition(`landed in level ${ROCK_ROOM.to}`, !!landed);
+        tc.assertEqual('afterwards the Wand is in hand again, in the same slot', `wand/${wand}`,
+            `${rt.run.primaryWeapon}/${rt.run.primary}`);
+        tc.assertEqual('no error: status at any point', '[]', JSON.stringify(errorStatuses(ready.bot)));
+    } finally {
+        for (const item of granted) { try { await tc.stateManager.removeItemFromInventory(item, 1); } catch { /* best effort */ } }
+        try { rt?.playback.reset(); } catch { /* best effort */ }
+        try { await settingsManager.updateSetting(SOLVER_WALK_KEY, previousSolver, { persist: false }); } catch { /* best effort */ }
+        try { await settingsManager.updateSetting(RUNTIME_KEY, previousRuntime, { persist: false }); } catch { /* best effort */ }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-solver-takes-sword-to-rock',
+    name: 'Seedling JS runtime: the solver mode takes the Sword to a rock with the Wand in hand (L0 → L1)',
+    description: 'With flashPanel.runtime = js and the solver mode ON, on seedling_atlas: the Wand, then the Sword are '
+        + 'granted through the AP item path (removed after), the page handle teleports the real page into level 0 beside '
+        + 'the rock before the door to level 1, and the bot walks to that door with the Wand in hand. The solver takes '
+        + 'the Sword for the rock, breaks it and walks through; afterwards the Wand is in hand again. 0 HALT, no refutation.',
+    testFunction: seedlingJsRuntimeSolverTakesSwordToRock,
+    category: 'Seedling JS solver',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── ⛓ SEEDLING LOOP MODE: Loops BOT blocks play real atlas rooms ──────────
 //
 // Loop mode on, a queue of Seedling actions, every Seedling block set to BOT: loops hands each action to the
@@ -6220,6 +6301,81 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── ANOTHER WORLD LOADED (⚖ the maintainer 2026-12-27, 9d38c0b5) ────────────────────────────────────────────────────
+// With "Skip the menu" off no start hop follows a load. The app kept the old world's region, sent the new game its arrival, and
+// read the way back to the new rooms as the old region's door: the player was then said to be in the old world.
+export const seedlingOtherWorldLoaded = async (tc) => withRuntimeRestored(tc, async () => {
+    const { isSkipMenuEnabled, setSkipMenuEnabled } = await import('../../menuPanel/index.js');
+    const skipped = await isSkipMenuEnabled();
+    const glue = getSeedlingRegionGlue();
+    const { apply } = glue;
+    const sent = [], through = []; // the glue's own arrivals; the regions the app has the player in
+    const onRegion = (d) => { if (d?.newRegion && through.at(-1) !== d.newRegion) through.push(d.newRegion); };
+    let bot = null, source = null;
+    try {
+        await setSkipMenuEnabled(true);
+        if (!await atlasPresetOn(tc, 'js', ATLAS_PATH, TOOLS_START)) return;
+        toolsMove(TOOLS_START, TOOLS_OWLS, null);
+        const away = await toolsSettledIn(tc, `in ${TOOLS_OWLS}`, TOOLS_OWLS, 2);
+        tc.reportCondition('premise: the player is away from the start level', !!away);
+        if (!away) return;
+
+        await setSkipMenuEnabled(false);
+        glue.apply = function seen(effects) {
+            for (const e of effects ?? []) if (e.type === 'teleport') sent.push(`${e.region} ${e.level}:${e.x},${e.y}`);
+            return apply.call(this, effects);
+        };
+        tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
+        const stale = getActivePanelInstance()?.adapter ?? null;
+        const rulesJson = await (await fetch(PRESET_PATH)).json();
+        const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: PRESET_PATH });
+        await loaded;
+        // the end of the new game's own load: its rooms are in and the game has been put to their start
+        const up = await tc.pollForCondition(() => {
+            const p = getActivePanelInstance();
+            return !!p?.adapter && p.adapter !== stale && p._apLoadResult?.reset?.landed === true && !!p.seedlingPlaybackSurface()?.report;
+        }, 'the new world\'s game is up, at its start', 30000, 50);
+        tc.reportCondition('the new world\'s game is up, at its start', !!up);
+        if (!up) return;
+        tc.assertEqual('the new game got no arrival of the old world', '', sent.join(' '));
+        tc.assertEqual('the app has the player on the menu of the new world', 'Menu', readCurrentRegion());
+        tc.assertEqual('and had them nowhere else since the load', '', through.filter((r) => r !== 'Menu').join(' > '));
+
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+        bot = (await tc.pollForValue(() => getBotPanel(), 'the Playback Bot', 5000, 100))?.getBot?.() ?? null;
+        tc.reportCondition('the Playback Bot is there', !!bot);
+        if (!bot) return;
+        source = bot.getTargetSource();
+        bot.setTargetSource('sphere');
+        await tc.pollForCondition(() => (getSphereStateSingleton().getSphereData()?.length ?? 0) > 0, 'the sphere log', 10000, 100);
+        bot.reset();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+        await bot.play();
+        const walked = await tc.pollForCondition(() => snapshotFacts(tc).checked.has(GEN_APITEM) || bot.getStatus().startsWith('error'),
+            'Play walks to the new world\'s item', 30000, 50);
+        tc.log(`through ${through.join(' > ')}; sent ${sent.join(' ')}; status "${bot.getStatus()}"`);
+        tc.reportCondition('Play walks to the new world\'s item', !!walked && snapshotFacts(tc).checked.has(GEN_APITEM));
+        tc.assertEqual('by the menu into the new world\'s first room', GEN_START, through.filter((r) => r !== 'Menu').join(' > '));
+    } finally {
+        bot?.stop();
+        if (source) bot.setTargetSource(source);
+        tc.eventBus.unsubscribe('gameState:regionChanged', onRegion, 'tests');
+        delete glue.apply;
+        await setSkipMenuEnabled(skipped);
+    }
+});
+
+registerTest({
+    id: 'seedling-js-runtime-other-world-loaded',
+    name: 'Seedling JS runtime: another world is loaded, "Skip the menu" off, with the player away from the start',
+    description: 'seedling_atlas on the JS runtime, the player in another level; then seedling_generated_room is loaded with "Skip the menu" off. '
+        + 'The app has the player on the new world\'s menu, the new game gets no arrival of the old world, and Play walks to the new world\'s item.',
+    testFunction: seedlingOtherWorldLoaded,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── ⛓ RESTART ARRIVAL, TWO ENGINES (⚖ the maintainer 2026-12-26, ecc3208b) ───────────────────────────────────────
 // Generated rooms and real rooms each have their own walk engine, on the one game. The row leaves the generated rooms'
 // engine loaded and watching (it walks a generated door), then the bot walks the real world and Restart comes in that walk,
@@ -6451,6 +6607,149 @@ registerTest({
     category: seedlingRuntimeCategory('seedling-js-runtime-click-teleport'),
     enabled: false, // off by default — runs only in the test-substrates mode
 });
+
+// ── CLICK-OPTIONS-1: IN LOOP MODE NOBODY TELEPORTS BY HAND (js) ─────────────────────
+//
+// ⚖ the maintainer 2026-12-27 (5f658445): "Disable these options in Loop mode. Also the Flash panel's own teleport."
+export async function seedlingJsRuntimeTeleportLoopMode(tc) {
+    return withRuntimeRestored(tc, async () => {
+        const CA = await import('../../regionView/clickActions.js');
+        const up = await atlasPresetOn(tc, 'js', ATLAS_PATH, TOOLS_START);
+        if (!up) return;
+        const root = up.panel.rootElement;
+        const buttons = () => ['.flash-panel-tp-go', '.flash-panel-tp-region-go', '.flash-panel-tp-location-go'].map((c) => root.querySelector(c));
+        const off = () => buttons().every((b) => b?.disabled) && root.querySelector('.flash-panel-tp-off').style.display !== 'none';
+        const gs = getGameStateSingleton();
+        const click = () => CA.runClickActions('regionGraph', 'region', { regionName: TOOLS_DUNGEON }, { enabled: true, region: { 'flash.teleport': true } }, {}).results.find((r) => r.id === 'flash.teleport');
+        const was = gs.isLoopModeActive === true;
+        try {
+            gs.setLoopModeActive(false);
+            tc.reportCondition('[js] Loop mode off: the three Go buttons can be pressed', !off() && buttons().every((b) => b && !b.disabled));
+            gs.setLoopModeActive(true);
+            tc.reportCondition('[js] Loop mode on: they are grey, with the reason under them', await tc.pollForCondition(off, '[js] the buttons grey', 5000, 50));
+            const refused = click();
+            up.panel._teleportToRegion(TOOLS_DUNGEON);
+            await new Promise((r) => setTimeout(r, 2500));
+            const f = toolsFacts();
+            tc.reportCondition(`[js] Loop mode on: neither the map option nor the panel teleports (gameState in ${f.region}, the game on level ${f.level}; "${refused?.refusal}")`,
+                f.region === TOOLS_START && f.level === 0 && refused?.refusal === CA.ONLY_BY_THE_QUEUE);
+            gs.setLoopModeActive(false);
+            click();
+            tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+            tc.reportCondition('[js] Loop mode off again: the option teleports',
+                !!await toolsSettledIn(tc, '[js] the option teleported', TOOLS_DUNGEON, 3) && !off());
+        } finally {
+            gs.setLoopModeActive(was);
+        }
+    });
+}
+
+registerTest({
+    id: 'seedling-js-runtime-teleport-loop-mode',
+    name: 'Seedling JS runtime: no teleport by hand in Loop mode',
+    description: 'On seedling_atlas with flashPanel.runtime = js. In Loop mode the Flash panel\'s three Go buttons are grey and say why, and a map\'s '
+        + '"Teleport there in Flash" does nothing; with Loop mode off it teleports into the dungeon.',
+    testFunction: seedlingJsRuntimeTeleportLoopMode,
+    category: seedlingRuntimeCategory('seedling-js-runtime-teleport-loop-mode'),
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── CLICK-OPTIONS-1: A PANEL'S CLICKS IN A SEEDLING ROOM IN LOOP MODE, AND THE GAME'S OWN (both runtimes) ─────────────
+//
+// ⚖ the maintainer 2026-12-27 (688475b1): in Loop mode no panel's click acts at once. The game's own check, its own exits and the
+// Restart are no panel's click: they work as before. Real clicks on the cards; the exit is walked by keys.
+const seedlingLoopPanelClicks = (runtime) => async (tc) => withRuntimeRestored(tc, async () => {
+    const { NOTHING_HERE, refusalOf } = await import('./mazeLeaveEndsWalkTests.js');
+    const up = await atlasPresetOn(tc, runtime, ATLAS_PATH, TOOLS_START);
+    if (!up) return;
+    const { panel } = up;
+    const born = await toolsSettledIn(tc, `[${runtime}] the new game stands in ${TOOLS_START}`, TOOLS_START, 0, 60000);
+    tc.reportCondition(`[${runtime}] the new game stands in ${TOOLS_START}`, !!born);
+    if (!born) return;
+    const botPanel = getBotPanel();
+    (botPanel?.getBot?.() ?? botPanel)?.stop?.();
+    const gs = getGameStateSingleton();
+    const was = gs.isLoopModeActive === true;
+    const DISCOVERY = 'moduleSettings.discovery.enableDiscoveryMode';
+    const KEYS = ['moduleSettings.exits.clickActions', 'moduleSettings.locations.clickActions', DISCOVERY];
+    const checked = (name) => (tc.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []).includes(name);
+    const show = (panelId) => tc.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
+    const card = async (kind, name) => {
+        show(`${kind}sPanel`);
+        const el = await tc.pollForValue(() => [...document.querySelectorAll(`.${kind}-card[data-${kind}]`)]
+            .find((c) => JSON.parse(decodeURIComponent(c.dataset[kind])).name === name), `[${runtime}] the card of "${name}"`, 10000, 50);
+        tc.reportCondition(`[${runtime}] the ${kind}s panel shows "${name}"`, !!el);
+        return el;
+    };
+    try {
+        await settingsManager.updateSetting(KEYS[0], { enabled: true, exit: { 'path.takeExit': 'now' } }, { persist: false });
+        await settingsManager.updateSetting(KEYS[1], { enabled: true, location: { 'path.check': 'now' } }, { persist: false });
+        gs.setLoopModeActive(true);
+        await settingsManager.updateSetting(DISCOVERY, false, { persist: false });
+        const snapshot = tc.stateManager.getLatestStateSnapshot();
+        const open = [...tc.stateManager.getStaticData().locations.values()].map((l) => l.name)
+            .filter((name) => snapshot.locationReachability?.[name] === 'reachable' && !checked(name));
+        const stairs = `${TOOLS_START} -> ${TOOLS_OWLS}`;
+        const exit = tc.stateManager.getStaticData().regions.get(TOOLS_START).exits.find((e) => e.connected_region === TOOLS_OWLS)?.name;
+        tc.reportCondition(`[${runtime}] a location in reach (${open[0]}) and the exit to ${TOOLS_OWLS} (${exit})`, !!open[0] && !!exit);
+        if (!open[0] || !exit) return;
+
+        (await card('exit', exit))?.click();
+        (await card('location', open[0]))?.click();
+        await new Promise((r) => { setTimeout(r, 1000); });
+        tc.assertEqual(`[${runtime}] a panel's click goes through no exit and checks nothing`, `${TOOLS_START}, 0, false`,
+            `${toolsFacts().region}, ${toolsFacts().level}, ${checked(open[0])}`);
+        tc.assertEqual(`[${runtime}] both panels say so`, `${NOTHING_HERE} / ${NOTHING_HERE}`, `${refusalOf('exits')} / ${refusalOf('locations')}`);
+
+        // The game's own check, as the glue reports it.
+        const mana = gs.getCurrentMana?.() ?? gs.currentMana;
+        getSeedlingRegionGlue()._locationCheck({ location: open[0], ledgerId: 'tests' });
+        tc.reportCondition(`[${runtime}] the game's own check of "${open[0]}" counts`, !!await tc.pollForCondition(() => checked(open[0]), `[${runtime}] the check`, 10000, 50));
+        tc.assertEqual(`[${runtime}] and Loops takes nothing for it`, mana, gs.getCurrentMana?.() ?? gs.currentMana);
+
+        // The game's own exit, walked by keys.
+        show('flashPanel');
+        toolsMove(TOOLS_START, TOOLS_OWLS, stairs);
+        const nest = await toolsSettledIn(tc, `[${runtime}] in the owl's nest`, TOOLS_OWLS, 2);
+        tc.reportCondition(`[${runtime}] in the owl's nest`, !!nest);
+        if (!nest) return;
+        const out = await toolsWalkInto(tc, panel, 3, 1, runtime === 'wasm' ? 20000 : 10000);
+        tc.reportCondition(`[${runtime}] the stairs walked by keys lead back to ${TOOLS_START}`,
+            out && !!await toolsSettledIn(tc, `[${runtime}] the stairs landed in the start`, TOOLS_START, 0));
+
+        // The control: Loop mode off, the same click goes through.
+        gs.setLoopModeActive(false);
+        await settingsManager.updateSetting(DISCOVERY, false, { persist: false });
+        (await card('exit', exit))?.click();
+        show('flashPanel');
+        tc.reportCondition(`[${runtime}] Loop mode off: the click goes through to ${TOOLS_OWLS}`, !!await toolsSettledIn(tc, `[${runtime}] the click landed`, TOOLS_OWLS, 2));
+
+        // Restart in Loop mode, last (it holds a wasm landing).
+        gs.setLoopModeActive(true);
+        window.centralRegistry.getPublicFunction('menuPanel', 'restart')();
+        tc.reportCondition(`[${runtime}] Loop mode on: the Menu's Restart lands in ${TOOLS_START}`, !!await toolsSettledIn(tc, `[${runtime}] the Restart landed`, TOOLS_START, 0));
+        assertNoDeathNoHalt(tc, runtime, up.rt);
+    } finally {
+        loopStateSingleton.clearQueue();
+        gs.setLoopModeActive(was);
+        for (const k of KEYS) await settingsManager.clearOverride(k);
+        show('flashPanel');
+    }
+});
+
+for (const runtime of ['js', 'wasm']) {
+    const id = `seedling-${runtime}-runtime-loop-panel-clicks`;
+    registerTest({
+        id,
+        name: `Seedling ${runtime === 'js' ? 'JS' : 'wasm'} runtime: in Loop mode a panel's click does nothing, the game's own check, exit and Restart work`,
+        description: `On seedling_atlas with flashPanel.runtime = ${runtime}, Loop mode on: a click on an exit's and on a location's card does nothing and `
+            + 'both panels say so; the check the game reports counts and costs nothing; the stairs walked by keys lead out; the Menu\'s Restart lands. '
+            + 'With Loop mode off the exit\'s card goes through.',
+        testFunction: seedlingLoopPanelClicks(runtime),
+        category: seedlingRuntimeCategory(id),
+        enabled: false, // off by default — runs only in the test-substrates mode
+    });
+}
 
 // ── rules-er-layout-to-client: a room's shuffled staircases, laid out over the committed Seedling Playthrough ─────
 
@@ -8139,6 +8438,25 @@ export async function seedlingJsRuntimeCheckpointsRecordResume(tc) {
             `1/${recorder2.entries.length}/${recorder2.entries.length}`,
             `${res.panel._ckptSection.element.dataset.runs}/${res.panel._ckptSection.element.dataset.count}/${res.panel._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-resume').length}`);
 
+        // ── LOOP MODE: Resume does nothing (no check, no move) and says why; with it off again, A below resumes ──
+        const loops = getGameStateSingleton();
+        const wasLoop = loops.isLoopModeActive === true;
+        const resumeButtons = () => [...res.panel._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-resume')];
+        const standing = () => `${readCurrentRegion()}/${res.rt.run?.level}/${JSON.stringify([...snapshotFacts(tc).checked].sort())}`;
+        try {
+            loops.setLoopModeActive(true);
+            const grey = await tc.pollForCondition(() => resumeButtons().length > 0 && resumeButtons().every((b) => b.disabled), '[loop mode] the Resume buttons grey', 5000, 50);
+            tc.reportCondition('[loop mode] every Resume is grey', !!grey);
+            const before = standing();
+            const refused = await res.panel.resumeCheckpoint(1, { play: true });
+            await new Promise((r) => { setTimeout(r, 1500); });
+            tc.assertEqual('[loop mode] Resume is refused at once: the same room, the same checks', `In Loop mode the player only moves with the queue./panel/${before}`,
+                `${refused.reason}/${refused.step}/${standing()}`);
+        } finally {
+            loops.setLoopModeActive(wasLoop);
+        }
+        tc.reportCondition('[loop mode] off again: Resume can be pressed', !!await tc.pollForCondition(() => resumeButtons().every((b) => !b.disabled), '[loop mode off] the buttons', 5000, 50));
+
         // ── RESUME #1 (A): a walk in flight when Resume is pressed — the panel stops AND resets it first (⛓ mutant (c)) ──
         const w = res.bot.walkToTile(TOOLS_START, 3, 3);
         tc.assertEqual('[resume A] the bot took a walk', true, !!w?.ok);
@@ -8210,7 +8528,7 @@ registerTest({
     name: 'Seedling checkpoints: the recorder records ≥ 2 arrivals of a walk, Resume #1 matches the recording and Play goes on',
     description: 'On seedling_atlas (JS, solver on, Record on): one Playback Bot walk (start → owl\'s nest → dungeon) and the panel\'s '
         + 'recorder stores each arrival after the glue\'s arrival boot (the ctor = the region\'s level), with its first solve '
-        + 'request and first bot target. A fresh game shows the stored set and applies nothing. Resume #1 with a walk in flight '
+        + 'request and first bot target. A fresh game shows the stored set and applies nothing. In Loop mode Resume does nothing and says why. Resume #1 with a walk in flight '
         + 'stops and resets it first; the same walk again: the readout (staging, first request, first target) matches and a new '
         + '#2 replaces the old. Resume #1 with "then press Play": Play is pressed once after ok and the walk goes on past #1.',
     testFunction: seedlingJsRuntimeCheckpointsRecordResume,
@@ -8550,10 +8868,13 @@ async function sha256Hex(text) {
 export async function seedlingJsRuntimeCheckpointDeepResume(tc) {
     return withRuntimeRestored(tc, async () => {
         const fixture = await (await fetch(new URL(DEEP_RECORD_PATH, document.baseURI).href)).json();
+        // ⛓ the panel keeps the PREVIOUS row's load result until its own load ends: only a new one counts
+        const staleLoad = getActivePanelInstance()?._apLoadResult ?? null;
         const ready = await botOnLargeSeedlingPreset(tc, DEEP_PRESET_PATH);
         if (!ready) return;
         const { panel } = ready;
-        const loaded = await tc.pollForCondition(() => panel._apLoadResult?.ok === true, 'the panel finished its AP load', 90000, 250);
+        const loaded = await tc.pollForCondition(() => panel._apLoadResult !== staleLoad && panel._apLoadResult?.ok === true,
+            'the panel finished its AP load', 90000, 250);
         tc.reportCondition('the panel\'s AP load finished', !!loaded);
         if (!loaded) return;
         const rt = await tc.pollForValue(() => { const r = frameOf(panel)?.__seedlingJsRuntime; return r?.run ? r : null; },

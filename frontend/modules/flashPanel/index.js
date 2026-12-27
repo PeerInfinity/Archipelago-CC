@@ -40,11 +40,12 @@ import {
   SeedlingPlaybackController,
 } from './seedlingPlaybackController.js';
 import { playerOfRawPayload, rulesOfRawPayload } from './mapDocumentPath.js';
+import { seedlingMountKey } from './seedlingMountKey.js';
 import { PLAYBACK_WALK_FAILED_EVENT, PLAYBACK_WALK_NOTE_EVENT } from '../procgenCore/playbackEvents.js';
 // ⛓ SOLVE AHEAD (slice seedling-solve-ahead) — the bot's route (read only) and the chain's own event.
 import { PLAN_UPDATED_EVENT } from '../playbackBot/botPlan.js';
 import { SOLVE_AHEAD_EVENT } from '../seedlingDemo/solveAheadCore.js';
-import { AP_ITEM_FOUND_EVENT, CONNECTED_STATE_APPLIED_EVENT, DOOR_LOCKED_EVENT, LOOP_RESET_EVENT, RULES_RELOADED_IN_PLACE_EVENT,
+import { AP_ITEM_FOUND_EVENT, CONNECTED_STATE_APPLIED_EVENT, DOOR_LOCKED_EVENT, LOOP_RESET_EVENT, RAW_RULES_LOADED_EVENT, RULES_RELOADED_IN_PLACE_EVENT,
   SeedlingRegionGlue, expectBotArrivalsOf, stopBotWalksOf } from './seedlingRegionGlue.js';
 import { createDoorGate, createSnapshotInterfaceLoader } from './seedlingDoorGate.js';
 import { PLAY_CLOCK_EVENT, PLAY_CLOCK_SAMPLE_EVENTS, SeedlingPlayClock } from './seedlingPlayClock.js';
@@ -325,6 +326,7 @@ export function register(registrationApi) {
   });
 
   registrationApi.registerEventBusSubscriberIntent('stateManager:rulesLoaded');
+  registrationApi.registerEventBusSubscriberIntent(RAW_RULES_LOADED_EVENT);
   // ⛓ Seedling JS J1: the panel re-initializes when `runtime` changes.
   registrationApi.registerEventBusSubscriberIntent('settings:changed');
   registrationApi.registerEventBusSubscriberIntent('stateManager:inventoryChanged');
@@ -517,6 +519,13 @@ function rulesIdentityOfLoaded() {
   return `${payload.source ?? ''}|${playerOfRawPayload(payload) ?? ''}`;
 }
 
+/** The rooms a raw rules load plays: the panel's own mount key (`seedlingMountKey`), before the worker has answered. */
+export function roomsKeyOfLoad(payload) {
+  const rules = rulesOfRawPayload(payload), playerId = playerOfRawPayload(payload);
+  const locations = Object.values(rules?.regions?.[playerId ?? '1'] ?? {}).flatMap((r) => r?.locations ?? []);
+  return seedlingMountKey({ rules, playerId, locations: new Map(locations.map((l) => [l.name, l])) });
+}
+
 export function initialize(moduleId, priorityIndex, initializationApi) {
   log('info', `[FlashPanel Module] Initializing with priority ${priorityIndex}...`);
   // ⛓ seedling-checkpoints-idb (⚖ the maintainer 2026-12-08: "Just delete them") — the S3 checkpoint sets lived in
@@ -566,6 +575,8 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
     collectEvent: (location) => stateManagerProxySingleton.checkLocation(location, true, true),
     // ⛓ RE1 — the loaded rules' identity: the collector's records survive a reset of the SAME rules only.
     getRulesIdentity: rulesIdentityOfLoaded,
+    // Another world lets go of the old one's region; the same rooms, however loaded, keep it.
+    roomsKeyOf: roomsKeyOfLoad,
     // ⛓ LOOP-MODE RESTART — the loops' reset warps the game only where the declared start is a Seedling room.
     getLoop: () => ({
       isLoopModeActive: () => initializationApi.getModuleFunction?.('loops', 'isLoopModeActive')?.() === true,

@@ -409,7 +409,7 @@ async function botPlaysWithPanelOnSendBot(tc, id) {
             const strip = await tc.pollForValue(() => w.document.querySelector('[data-panel-id="locations"]'),
                 `[${id}] the Locations panel's "On click" strip`, SETTLE_TIMEOUT_MS, POLL_MS);
             const line = () => strip?.querySelector('.click-actions-strip-summary')?.textContent ?? '(no strip)';
-            tc.reportCondition(`[${id}] the panel starts at "Check it now" ("${line()}")`, line() === 'On click: check');
+            tc.reportCondition(`[${id}] the panel starts at "Check it now", which Loop mode switches off ("${line()}")`, line() === 'On click: check (not in Loop mode)');
             strip?.querySelector('.click-actions-strip-toggle')?.click();
             const menu = strip?.querySelector('select[data-action-id="path.check"]');
             if (menu) {

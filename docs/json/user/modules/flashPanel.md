@@ -65,7 +65,7 @@ The **Settings** section holds the settings you are most likely to change. Each 
 - **Touch controls** (a game with on-screen controls, such as Seedling): *auto* (the default) shows them on a touch screen, *on* and *off* show or hide them anywhere. It takes effect at once.
 - **Bot uses the solver** (Seedling) lets the Playback Bot plan each room with the solver, and **Progress refresh** sets how often the solver's progress is shown.
 
-To teleport with a click in another panel, tick **Teleport there in Flash** or **Teleport to it in Flash** in that panel's **On click** strip ([Region Graph](regionGraph.md), [Region Map](regionMap.md), [Locations](locations.md), [Regions](regions.md)). It is there while the game can teleport, and off at first.
+To teleport with a click in another panel, tick **Teleport there in Flash** or **Teleport to it in Flash** in that panel's **On click** strip ([Region Graph](regionGraph.md), [Region Map](regionMap.md), [Locations](locations.md), [Regions](regions.md)). It is there while the game can teleport, and off at first. In Loop mode the player only moves with the queue: these options do nothing, and the panel's own **Go** buttons are grey, and so is **Resume** on a checkpoint.
 
 The other settings in the Settings panel tune the bot's planning, for developers.
 

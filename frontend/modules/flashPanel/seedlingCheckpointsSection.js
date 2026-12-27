@@ -143,11 +143,12 @@ export function buildCheckpointsSection(doc, handlers, { storage = pageStorage()
     });
 
     /**
-     * @param {{supported: boolean, why?: string, state?: object|null, busy?: boolean, message?: string}} v
+     * @param {{supported: boolean, why?: string, state?: object|null, busy?: boolean, message?: string, resumeWhy?: string|null}} v
+     *   `resumeWhy`: why no checkpoint can be resumed now; the buttons are grey, and the status line says it
      */
     function render(v = {}) {
         last = v;
-        const { supported, why = '', state = null, busy = false, message } = v;
+        const { supported, why = '', state = null, busy = false, message, resumeWhy = null } = v;
         const runs = state?.runs ?? [];
         // a deleted run forgets its state — judged only once the room's stored runs are read (a pre-load render keeps it)
         if (state && state.loaded !== false && Array.isArray(state.runs)) {
@@ -162,7 +163,7 @@ export function buildCheckpointsSection(doc, handlers, { storage = pageStorage()
         root.dataset.runs = String(runs.length);
         el.status.textContent = !supported ? (why || 'JS runtime only')
             : `${total} checkpoint(s) in ${runs.length} run(s) for this room · recording ${state?.recording ? 'on' : 'off'}`
-              + (state && state.loaded === false ? ' · reading the stored runs…' : '');
+              + (state && state.loaded === false ? ' · reading the stored runs…' : '') + (resumeWhy && total ? ` · ${resumeWhy}` : '');
         const doc = el.tbody.ownerDocument;
         el.tbody.textContent = '';
         for (const run of runs) {
@@ -207,7 +208,8 @@ export function buildCheckpointsSection(doc, handlers, { storage = pageStorage()
                 b.textContent = 'Resume';
                 b.dataset.run = String(run.id);
                 b.dataset.k = String(n);
-                b.disabled = off;
+                b.disabled = off || !!resumeWhy;
+                if (resumeWhy) b.style.opacity = '0.5';
                 td.append(b);
                 tr.append(td);
                 el.tbody.append(tr);

@@ -608,6 +608,26 @@ export class RegionUI {
     });
   }
 
+  /**
+   * A click on an exit of a region block, or on an entrance (`exit` is then the way back): this panel's own click settings
+   * decide what runs. `goThrough()` is "Go through it now".
+   * @param {{name: string, region: string, connected_region: string, access_rule?: object}} exit
+   */
+  handleExitClick(exit, goThrough) {
+    return this.clicks.run({ regionName: exit.region, exitName: exit.name }, {
+      eventBus: this.eventBus,
+      takeExitNow: ({ loopQueue }) => {
+        if (loopQueue) {
+          moduleDispatcher.publish('user:exitClicked', {
+            exitName: exit.name, sourceRegion: exit.region, destinationRegion: exit.connected_region, accessRule: exit.access_rule,
+            isDiscovered: discoveryStateSingleton.isExitDiscovered(exit.region, exit.name), loopQueue,
+          });
+        } else goThrough();
+        return { ok: true };
+      },
+    }, 'exit');
+  }
+
   update() {
     // Renamed from renderAllRegions to update, to be consistent with other panels
     log('info', '[RegionUI] update() called, calling renderAllRegions().');

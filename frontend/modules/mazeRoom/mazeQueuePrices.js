@@ -11,7 +11,7 @@ import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { withLockPlaces } from './mazeLockPlace.js';
 import { mazeObstacleMemory, rememberedCells, rememberedNames } from './mazeObstacleMemory.js';
 import { roomCostsMana, stepBase, stepPrice } from './mazeStepCharge.js';
-import { cheapestSavedExit, exitsTo } from './mazeWalkGoals.js';
+import { checkBehindMove, cheapestSavedExit, exitsTo } from './mazeWalkGoals.js';
 import { forecastVisit } from './mazeWalkForecast.js';
 
 /** The rules over `snapshot`, as the panel asks them (`mazeRoomUI._currentRuleEvaluator`); its chests' names are the forecast's. */
@@ -33,7 +33,8 @@ function arrivalOf(warehouse, door) {
  *
  * `key` and `entryKeys` (one per entry): where they are equal, so are the walks, and what an entry's walk is depends only on `key` and
  * on the entries before it. They name all that a walk is planned with: the way in, what is held, the events, the places of this level
- * that are open or checked, the entries, and the exits that saved queues prefer.
+ * that are open or checked, the entries, the exits that saved queues prefer, and for a move into another part of the level the check that
+ * follows there, which its walk leads towards.
  * `plan()`: `forecastVisit`'s generator.
  *
  * @param {object} visit
@@ -56,12 +57,14 @@ export function visitPlan({ warehouse, region, door, entries, checked, savedQueu
         const exits = e.type === 'regionMove' ? exitsTo(world, e.destinationRegion) : [];
         return exits.length > 1 ? preferredExit(exits)?.exit_id ?? null : null;
     };
+    const towards = (e, next) => (e.type === 'regionMove' && world.sharedWorld?.regions.includes(e.destinationRegion)
+        ? checkBehindMove(next, e.destinationRegion, checked) : null);
     const { has } = mazeObstacleMemory;
     return {
         world,
         key: JSON.stringify([region, arrivedFrom, done, rememberedCells(world, region, has), [...rememberedNames(world, region, has)],
             [...inventory], snapshot.events ?? null, snapshot.flags ?? null]),
-        entryKeys: entries.map((e) => JSON.stringify([e.type, e.locationName ?? e.destinationRegion ?? null, preferred(e)])),
+        entryKeys: entries.map((e, i) => JSON.stringify([e.type, e.locationName ?? e.destinationRegion ?? null, preferred(e), towards(e, entries[i + 1])])),
         plan: () => forecastVisit({ world, region, arrivedFrom, entries, inventory, evaluateRule: rulesOver(snapshot, world), checked: done,
             remembers: has, preferredExit }),
     };
