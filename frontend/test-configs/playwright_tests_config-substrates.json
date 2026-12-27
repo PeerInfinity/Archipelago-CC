@@ -4520,6 +4520,12 @@
             "_comment": "seedling-start-place (the maintainer 2026-12-26). seedling_atlas on js, no request for the region partition answered: a new game, and the same world loaded again from another room, both start in front of the house. Batch seedling-js."
         },
         {
+            "id": "seedling-js-runtime-other-world-loaded",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "stale-region1 (the maintainer 2026-12-27, 'Loading another world'). seedling_atlas on js, the player in another level; then seedling_generated_room is loaded with 'Skip the menu' off (put back after). The app has the player on the new world's menu, the new game gets no arrival of the old world, and Play walks to the new world's item. Batch seedling-js."
+        },
+        {
             "id": "seedling-js-runtime-app-move-lands-on-door",
             "enabled": true,
             "category": "Seedling JS runtime",
