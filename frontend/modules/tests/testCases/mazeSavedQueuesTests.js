@@ -4,7 +4,8 @@
  *
  *   maze-saved-queues — three recordings of the first room: two by the planned exit, one by another. All are kept, and
  *     the block plays the last one, whose way out it names beside the planned one. In the list: the filter by exit, "Use" of the one by the other exit (the plan
- *     and the player leave by it), and ✕, which asks.
+ *     and the player leave by it), and ✕, which asks. A click on a step in the list writes its words under
+ *     the row and does nothing else; they stay when the list is drawn again, and go when another recording is used.
  *   loops-press-holds-redraw — new loops play the first room again and again, and each redraws the Loops panel. A pointer down on a block
  *     keeps that block where it is until the release, and the click counts; then the panel is drawn again. An entry taken out of the plan
  *     meanwhile is drawn at once, so the ✕ that was pressed is gone and takes no other entry out.
@@ -65,12 +66,21 @@ const savedQueues = (tc) => inLoopWorld(tc, 'maze-saved-queues', async ({ gs, p,
         if (!await start('the list', ['manual', 'manual'], ROOM) || !await opened()) return;
         await tc.pollForCondition(() => rows().length === 3, 'the list has the three', 5000, 25);
         tc.assertEqual('the list has the three, the newest first', `to ${OTHER.to}, to ${WANTED.to}, to ${WANTED.to}`, texts('.saved-queue-row .saved-queue-way').join(', '));
+        const hint = () => texts('.saved-queue-told').join(' + ');
+        if (!await click('▸', () => button('▸', rows()[1]))) return;
+        const step = rows()[1].querySelector('.loop-queue-action');
+        const words = step?.title;
+        step?.click();
+        tc.assertEqual('a click on a step writes its words, and the list stays as it is', `true, ${words}, 3 rows, manual`, `${!!words}, ${hint()}, ${rows().length} rows, ${L.getBlockMode(ROOM, 1)}`);
+        if (!await click('▸', () => button('▸', rows()[0]))) return;
+        tc.assertEqual('drawn again, the words still stand', `false, ${words}`, `${step.isConnected}, ${hint()}`);
         const exit = block().querySelector('.saved-queue-exit');
         exit.value = [...exit.options].find((o) => o.textContent === OTHER.to)?.value ?? '';
         exit.dispatchEvent(new Event('change', { bubbles: true }));
         tc.assertEqual('the filter by exit leaves one', `to ${OTHER.to}`, texts('.saved-queue-row .saved-queue-way').join(', '));
         if (!await click('"Use"', () => button('Use', rows()[0]))) return;
         tc.assertEqual('the plan leaves by its exit, the block is on Playback', `${OTHER.to}, playback`, `${L.savedQueuesOf(ROOM, 1).planned?.pathEntry.destinationRegion}, ${L.getBlockMode(ROOM, 1)}`);
+        tc.assertEqual('the words went with the other recording', '', hint());
         tc.assertEqual('the block says so', true, texts('.saved-queue-way').some((t) => t.endsWith(`→ to ${OTHER.to}`)));
         L.restartFromStart({ autoStart: true, newLoop: true });
         tc.reportCondition(`played on its own, it leads to ${OTHER.to}`,

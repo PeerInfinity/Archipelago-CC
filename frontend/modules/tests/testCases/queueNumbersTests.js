@@ -3,7 +3,8 @@
  *
  *   queue-numbers-maze — a committed generated maze world in Loop mode. A room is recorded by real key presses. The numbers
  *     are taken away again, as in a recording from before they were kept; the queue plays it, and they are there: what the pool lost.
- *   queue-numbers-omsi — Idle Loops. A recording with a wrong number is played: pots for mana, locks for gold.
+ *   queue-numbers-omsi — Idle Loops. A recording with a wrong number is played: pots for mana, locks for gold. Then its block is
+ *     opened: the game's pictures have loaded, the switched-off step is pale, and a click on a picture writes its name under the row.
  *   queue-numbers-jta — Journey to Ascension. A recording that eats something and then does the zone's required tasks is played: one item
  *     less, which it needed, and the energy it won and spent.
  *
@@ -78,6 +79,28 @@ const maze = (tc) => inLoopWorld(tc, 'queue-numbers-maze', async ({ gs, loops: l
     tc.assertEqual('the block has numbers', false, shown(ROOM).includes('not measured'));
 });
 
+/** The recording of `room` in its opened block: pictures, and a click on one. Clicks only; the block is folded again. */
+async function showsPictures(tc, room) {
+    const block = () => document.querySelector(`.loop-region-block[data-region="${room}"]`);
+    const boxes = () => [...(block()?.querySelectorAll('.saved-queue-actions .loop-queue-action') ?? [])];
+    const pictures = () => boxes().map((b) => b.querySelector('img')).filter(Boolean);
+    const folded = !boxes().length;
+    if (folded) block()?.querySelector('.loop-region-header')?.click();
+    try {
+        await tc.pollForCondition(() => pictures().length === 3 && pictures().every((i) => i.complete && i.naturalWidth > 0), 'the pictures have loaded', 5000, 50);
+        tc.assertEqual('a picture for each step, all loaded, and the exit', 'Smash Pots ×4, Pick Locks ×3, Wander ×2 (switched off) | 3 loaded | leaves this room',
+            `${boxes().slice(0, 3).map((b) => b.title).join(', ')} | ${pictures().filter((i) => i.naturalWidth > 0).length} loaded | ${boxes().slice(3).map((b) => b.title).join(', ')}`);
+        tc.assertEqual('only the switched-off step is pale', 'false, false, true', pictures().map((i) => Number(getComputedStyle(i.parentElement).opacity) < 1).join(', '));
+        for (const [at, name] of [[1, 'Pick Locks ×3'], [0, 'Smash Pots ×4'], [0, 'Smash Pots ×4']]) {
+            pictures()[at]?.click();
+            tc.assertEqual(`a click on "${name}" writes it under the row; the block stays open`, `${name} | 4`,
+                `${[...(block()?.querySelectorAll('.saved-queue-told') ?? [])].map((el) => el.textContent).join(' + ')} | ${boxes().length}`);
+        }
+    } finally {
+        if (folded && boxes().length) block()?.querySelector('.loop-region-header')?.click();
+    }
+}
+
 async function idleLoops(tc) {
     const L = await loops();
     const gs = getGameStateSingleton();
@@ -109,6 +132,7 @@ async function idleLoops(tc) {
         omsi.omsiClearQueue();
         omsi.omsiAppendAction('Smash Pots', 4);
         omsi.omsiAppendAction('Pick Locks', 3);
+        omsi.omsiAppendAction('Wander', 2, true);
         const door = omsi.bridgeState().syntheticExits.find((e) => e.targetRegion === R1)?.name;
         omsi.omsiEval(`towns[0].expWander = 5500; adjustAll(); getActionPrototype(${JSON.stringify(door)}).finish()`);
         const kept = await omsi.eventually(tc, () => entryOf(L, R0, 'omsi'), 'the recording is kept');
@@ -147,6 +171,7 @@ async function idleLoops(tc) {
         tc.assertEqual('the items of this visit, and the wrong number is gone', JSON.stringify({ 'omsi/gold': { net: gold, min: 0 } }), JSON.stringify(items));
         tc.reportCondition('there was gold', gold > 0);
         await showsNumbers(tc, R0, [`gold +${gold}`]);
+        await showsPictures(tc, R0);
     } finally {
         visit?.off();
         omsi.omsiEval('if (window.__budget) { actions.tick = __budget.step; delete window.__budget; } if (window.__gold) { addResource = __gold.add; resetResources = __gold.wipe; delete window.__gold; } 1');
@@ -256,7 +281,7 @@ for (const [id, name, testFunction, description] of [
     ['queue-numbers-maze', 'Saved queue: a maze recording has the numbers of its newest visit', maze,
         'A room is recorded and played; the mana it says is what the pool lost, and an older recording gets it when it is played to its end.'],
     ['queue-numbers-omsi', 'Saved queue: an Idle Loops recording has the numbers of its newest visit', idleLoops,
-        'A recording is played: its mana and its gold are those of this visit, counted in order, and its old numbers are gone.'],
+        'A recording is played: its mana and its gold are those of this visit, counted in order, and its old numbers are gone. Its block shows the game\'s pictures; a click writes the name.'],
     ['queue-numbers-jta', 'Saved queue: a Journey to Ascension recording has the numbers of its newest visit', ascension,
         'A recording that uses an item and does the required tasks is played: the item is needed, and the energy is what the visit won and spent.'],
 ]) registerTest({ id, name, description, testFunction: restoresSavedQueues(testFunction), category: 'Saved queue numbers', enabled: false });
