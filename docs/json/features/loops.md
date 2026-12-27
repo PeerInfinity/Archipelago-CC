@@ -114,7 +114,7 @@ Or select "Loops" from the mode selector in the frontend.
 
 ### Building a Queue
 
-In the Loops panel itself, **Explore Region** and a click on an available exit or location row of a region's block append that action to the queue. The [Region Graph](../user/modules/regionGraph.md) and the Menu panel's exit buttons always append in loop mode. A map's route click writes the queue and moves nobody (`regionView/regionActions.js`); while the player plays by hand it starts a new loop (`loopState.editFromMap`).
+In the Loops panel itself, **Explore Region** and a click on an available exit or location row of a region's block append that action to the queue. The [Region Graph](../user/modules/regionGraph.md) always appends in loop mode. A map's route click, and an exit button of the [Menu panel](../modules/menuPanel.md), write the queue and move nobody (`regionView/regionActions.js`); while the player plays by hand it starts a new loop (`loopState.editFromMap`).
 
 A click on a location or an exit in the Locations, Exits and Regions panels, and on a location in the two maps, follows the clicked panel's own "On click" strip (`moduleSettings.<panel>.clickActions`). While loop mode is on, the strip has the row **In Loop mode** (`loops.queueLocation` / `loops.queueExit`): **Same as above** (the default) — the click does what it does outside loop mode, under the strict rule; **Add it to the Loops queue** (`append`) — it adds the one action to the end of the queue, if the queue ends in that region; **Rebuild the Loops queue up to it** (`rebuild`) — it replaces the queue with a path to the target:
 
@@ -125,10 +125,8 @@ With *Rebuild*, each click replaces the current queue with a fresh path to the c
 
 **Routes start at Menu** — `findDiscoveredPath` sources every route from
 `startRegions[0]`, the region the [Menu panel](../modules/menuPanel.md) owns.
-That panel is also where the player leaves it by hand: pressing one of its exit
-buttons publishes a real `user:regionMove` tagged `menuPanel-exit`, a **planning
-source**, so the move is authored into the path rather than blocked by loop
-mode's strict action gate. With the panel's *Skip the menu* setting on (the
+Pressing one of its exit buttons adds the way there to the end of the queue, as a
+map's route click does; the player goes when the queue runs. With the panel's *Skip the menu* setting on (the
 default) that first hop is taken automatically at load, exactly as
 `procgenPlayer` has always done for a procgen world.
 
@@ -594,7 +592,7 @@ The loops module uses a dispatcher-based event system:
 The test suite (`frontend/modules/tests/testCases/loopsPanelTests.js`) covers:
 
 1. **Initial Menu not processed** — Starting region isn't treated as an action
-2. **Real actions processed** — the [Menu panel](../modules/menuPanel.md)'s Restart, then one of its exit buttons pressed *in loop mode*, puts a real `regionMove` in the path; a location check queued behind it, and the queue processes both
+2. **Real actions processed** — the [Menu panel](../modules/menuPanel.md)'s Restart, then one of its exit buttons pressed *in loop mode*, puts a `regionMove` in the path and moves nobody; a location check queued behind it, and the queue processes both
 3. **Mana consumption** — the Start/Pause labels driven over one seeded action, asserting mana actually moves (`gameState:manaChanged.current` below the starting value)
 4. **XP awarding** — XP gained matches mana spent
 5. **Level up mechanics** — XP thresholds and cost reduction verified

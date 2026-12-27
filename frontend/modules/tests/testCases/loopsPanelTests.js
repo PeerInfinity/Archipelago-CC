@@ -146,12 +146,8 @@ export async function testRealActionsProcessed(testController) {
     testController.reportCondition('Restart put the player at a start region with an empty path', backAtStart);
     if (!backAtStart) { overallResult = false; await restore(); return overallResult; }
 
-    // --- 2. press an exit button IN LOOP MODE — a REAL user:regionMove -----
-    // ⛓ The press happens with loop mode ON on purpose. That is the state where
-    // the M3b strict gate and the loop-mode path-append retirement both apply,
-    // and both let a `menuPanel-` move through only because
-    // `isLoopModePlanningSource` classifies it as AUTHORING. Drop `menuPanel`
-    // from that classifier and this leg is the one that reds.
+    // --- 2. press an exit button IN LOOP MODE: it writes the queue ---------
+    // The player goes there when the queue runs (⚖ the maintainer 2026-12-27, b37e1c0e).
     const enteredForPress = await setLoopMode(testController, loopsPanelElement, isLoopModeActive, true);
     testController.reportCondition('Loop mode on for the exit press', enteredForPress);
     if (!enteredForPress) { overallResult = false; await restore(); return overallResult; }
@@ -172,8 +168,9 @@ export async function testRealActionsProcessed(testController) {
     testController.reportCondition('The exit press put a regionMove in the path', movedInPath);
     if (!movedInPath) { overallResult = false; await restore(); return overallResult; }
 
-    const arrivedRegion = getCurrentRegion();
-    testController.log(`[${testRunId}] Arrived in ${arrivedRegion}`);
+    testController.reportCondition('The exit press moved nobody', isStartRegion(getCurrentRegion()) === true);
+    const arrivedRegion = getPath().filter((entry) => entry.type === 'regionMove').at(-1).destinationRegion;
+    testController.log(`[${testRunId}] The queue goes to ${arrivedRegion}`);
 
     // --- 3. queue a real location check behind it and run the queue ---------
     const locationName = firstUncheckedLocationOf(testController, arrivedRegion);
@@ -420,7 +417,8 @@ export async function testManaConsumption(testController) {
     resetLoopsToIdle(loopState, setPath, pathBefore);
 
     // --- seed exactly one real action --------------------------------------
-    const region = getCurrentRegion();
+    // Where the queue ends: the row before may leave the player at the start, which has no location.
+    const region = getPath().filter((entry) => entry.type === 'regionMove').at(-1)?.destinationRegion ?? getCurrentRegion();
     const locationName = firstUncheckedLocationOf(testController, region);
     if (!locationName) { fail(`The document names a location in ${region}`); restore(); return overallResult; }
     testController.reportCondition(`The document names a location in ${region}`, true);

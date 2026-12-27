@@ -7,6 +7,8 @@
 // the loaded rules and an independent `resolveRegionLayout` call, so a later rules move cannot stop a train here.
 //
 // The rows read the panel's state through `getDebugState()` (what it holds and last painted), never pixels.
+import { showAllOff } from '../showAllBox.js';
+import { holdsClickActions } from '../clickActionsHeld.js';
 import { registerTest } from '../testRegistry.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import panelManager from '../../../app/core/panelManager.js';
@@ -34,7 +36,7 @@ import { completeModuleInfo } from '../../../app/initialization/completeModuleIn
 import { lookupModuleInfo } from '../../quickLaunch/quickLaunchCatalog.js';
 import { ZOOM_BUTTON_FACTOR, ZOOM_BUTTON_PX } from '../../regionMap/regionMapUI.js';
 import { REGION_MAP_CLICK_ACTIONS_KEY, regionOfCell } from '../../regionMap/regionMapClickActions.js';
-import { defaultClickActions, withInitialValues } from '../../regionView/clickActions.js';
+import { defaultClickActions } from '../../regionView/clickActions.js';
 import { resetLoopsToIdle } from './loopsPanelTests.js';
 import { writeBundle } from '../../presets/documentBundle.js';
 import { atlasCache } from '../../procgenCore/atlasCache.js';
@@ -77,10 +79,11 @@ async function setUp(testController, game, { rulesPath = null } = {}) {
     return d?.hasModel && d.viewport.w > 0 && d.lastPaint?.cells > 0 && rawRules()?.rules && d.displayRegions.length > 0;
   }, `the Region Map panel opened on ${game} and painted`, WAIT, 100);
   testController.reportCondition(`the panel opens on ${game} and paints`, ready);
-  return { ctx, before, opened, ready };
+  return { ctx, before, opened, ready, showAllBack: showAllOff() }; // a click opens the Regions panel at the region
 }
 
-async function tearDown(testController, { ctx, before, opened }, { restoreWorld = true } = {}) {
+async function tearDown(testController, { ctx, before, opened, showAllBack }, { restoreWorld = true } = {}) {
+  showAllBack();
   try { await ctx.restoreSettings(); } catch (e) { testController.log(`restoreSettings: ${e.message}`); }
   if (opened) {
     try { await panelManager.destroyPanelByComponentType(COMPONENT); } catch (e) { testController.log(`close panel: ${e.message}`); }
@@ -389,8 +392,7 @@ export async function setClickOptions(testController, ctx, clickActions = defaul
   await ctx.setSetting(REGION_MAP_CLICK_ACTIONS_KEY, clickActions);
   // ⛓ CA-S4: once loaded, the Map's strip seeds the panel-owned actions this config does not name (all OFF on the Map,
   // written session-only over this override), so the panel holds the row's config plus those values.
-  const want = JSON.stringify(withInitialValues('regionMap', clickActions).settings);
-  const held = await testController.pollForCondition(() => JSON.stringify(dbg()?.clickActions) === want,
+  const held = await testController.pollForCondition(() => holdsClickActions(dbg()?.clickActions, 'regionMap', clickActions),
     'the panel holds the row\'s click actions', 3000, 25);
   if (!held) testController.reportCondition(`the panel holds the row's click actions (${JSON.stringify(dbg()?.clickActions)})`, false);
   await ctx.setSetting('moduleSettings.regionMap.followPlayer', false);

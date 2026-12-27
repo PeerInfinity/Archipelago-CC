@@ -121,6 +121,7 @@ export const TEST_CASE_FILES = [
   './testCases/bouncePlayClockTests.js',
   './testCases/removedWayTests.js',
   './testCases/mapClickLoopTests.js',
+  './testCases/smallRepairsTests.js',
   './testCases/tutorialModeTests.js',
   './testCases/phoneMiniTests.js',
   './testCases/regionGraphHiddenTests.js',

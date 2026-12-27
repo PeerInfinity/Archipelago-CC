@@ -1,3 +1,4 @@
+import { showAllOff } from '../showAllBox.js';
 import { registerTest } from '../testRegistry.js';
 import { stateManagerProxySingleton } from '../../stateManager/index.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
@@ -1368,6 +1369,7 @@ export async function testRegionGraphClickDefault(testController) {
   const ctx = buildContext({ eventBus: testController.eventBus });
   const before = ctx.rulesSource();
   let rec = null;
+  const showAllBack = showAllOff();
   try {
     const { defaultClickActions } = await import('../../regionView/clickActions.js');
     const cy = await clickActionsSetUp(testController, ctx, defaultClickActions(), await defaultGraphSummary(), { alttp: true });
@@ -1392,6 +1394,7 @@ export async function testRegionGraphClickDefault(testController) {
     testController.reportCondition(`default click test error-free: ${error.message}`, false);
   } finally {
     rec?.stop();
+    showAllBack();
     // The world first, then the settings: the node look's restore then draws the restored (small) world's map look,
     // not ALTTP's.
     await restoreWorld(testController, ctx, before, { always: true });

@@ -4,7 +4,7 @@ The Regions panel is the primary tool for exploring the game world. It shows reg
 
 ## The "On click" strip
 
-The row at the top of the panel sets what a click on a location, an exit or an entrance in a region block does. The setting is this panel's own: no other panel's setting changes it. With **Show All Regions** ticked, a click on an exit shows its region instead.
+The row at the top of the panel sets what a click on a location, an exit or an entrance in a region block does. The setting is this panel's own: no other panel's setting changes it. With **Show All Regions** ticked, a click on an exit or an entrance here shows its region instead; the [Exits panel](exits.md) still goes through.
 
 - **Folded**, it says what a click does, for example *On click: check — exit: go through*. **⏸** beside it turns the clicks off; **▶** turns them back on.
 - **Unfolded** (press **▸**), it lists the choices:
@@ -23,7 +23,9 @@ Shows the regions you've visited as a path chain. Only the most recent region is
 
 ### Show All Regions
 
-Check **Show All Regions** to display every region in the game at once, sorted and filtered by the controls below. Useful for reviewing the full map or jumping to a specific region.
+Check **Show All Regions** to display every region in the game at once, sorted and filtered by the controls below. Useful for reviewing the full map or jumping to a specific region. The **Trim Path** buttons are hidden while it is checked.
+
+A click on the name of a region that is not in your path checks the box for you. It stays checked, also after a reload, until you uncheck it.
 
 ### Show Paths
 

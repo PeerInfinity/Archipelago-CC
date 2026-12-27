@@ -13988,8 +13988,8 @@ export async function apworldInitialiseLoopModeWritesLoopCosts(testController) {
  * ⛓⛓ **(S3-ii) THE LOOPS' RESET LANDS WHERE THE LOAD PUT THE PLAYER** (plan
  * §27.6 #1) — `mm3` (its start has many exits, so the load does not hop)
  * initialised WITH loop mode and applied: the `loop_costs` it carries turns
- * loop mode on; the player stands at the DECLARED start; a menu press takes
- * the last exit; the loops panel's **Clear Queue** returns the player to the
+ * loop mode on; the player stands at the DECLARED start; a menu press queues
+ * the last open exit and Start takes it; the loops panel's **Clear Queue** returns the player to the
  * DECLARED start — until S3, procgenPlayer's resolved start (the first placed
  * region).
  */
@@ -14020,9 +14020,18 @@ export async function loopsResetLandsOnTheDeclaredStartOfAMultiExitWorld(testCon
             return b.length === exits.length ? b : null;
         }, 'the menu panel\'s exit buttons', 8000, 50);
         if (!buttons) return testController.getOverallResult();
-        const target = buttons[buttons.length - 1].dataset.targetRegion;
-        buttons[buttons.length - 1].click();
-        testController.reportCondition(`a press takes the exit → ${target}`,
+        // An open exit: in loop mode a press of a locked one finds no way and queues nothing.
+        const reach = testController.stateManager.getLatestStateSnapshot()?.regionReachability ?? {};
+        const pick = buttons.filter((b) => reach[b.dataset.targetRegion] === 'reachable').at(-1);
+        testController.reportCondition('the start has an open exit', !!pick);
+        if (!pick) return testController.getOverallResult();
+        const target = pick.dataset.targetRegion;
+        pick.click();
+        testController.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' });
+        const go = await testController.pollForValue(() => document.querySelector('#loop-ui-toggle-pause:not(:disabled)'),
+            'the loops panel\'s Start', 8000, 50);
+        go?.click();
+        testController.reportCondition(`a press and Start take the exit → ${target}`,
             await testController.pollForCondition(() => current?.() === target, 'the press arrived', 8000, 50));
 
         testController.eventBus.publish('ui:activatePanel', { panelId: 'loopsPanel' });

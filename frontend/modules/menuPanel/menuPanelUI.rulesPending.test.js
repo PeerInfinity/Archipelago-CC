@@ -37,6 +37,7 @@ vi.mock('./index.js', () => ({
   }),
   getModuleEventBus: () => bus,
   isSkipMenuEnabled: () => false,
+  loopModeActive: () => false,
   setSkipMenuEnabled: () => {},
   takeExit: () => {},
   restart: () => {},

@@ -8,7 +8,6 @@ import eventBus from '../../app/core/eventBus.js';
 import { registerClickAction, unregisterClickAction } from '../regionView/clickActions.js';
 import { listClickActionsSchemaEntry } from '../regionView/panelClickStrip.js';
 import { REGIONS_OPEN_ACTION, REGIONS_SCROLL_TO_ACTION } from './regionsClickActions.js';
-import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -185,7 +184,7 @@ function handleRegionMove(data, propagationOptions) {
 }
 
 // Handler for user:exitClicked events (default handler)
-// This performs the same action as clicking an exit in the Regions panel
+// This performs the same action as clicking an exit in the Regions panel with "Show All" off
 function handleExitClicked(data, propagationOptions) {
   log('info', `[${moduleId} Module] Received user:exitClicked event`, data);
 
@@ -230,47 +229,30 @@ function handleExitClicked(data, propagationOptions) {
     return;
   }
 
-  // Check if "Show All Regions" mode is enabled
-  const showAllCheckbox = document.querySelector('#show-all-regions');
-  const showAllEnabled = showAllCheckbox && showAllCheckbox.checked;
+  // The move, whatever "Show All" in the Regions panel says (⚖ the maintainer 2026-12-27, 79e0d346)
+  log('info', `[${moduleId} Module] Processing exit click: moving to ${destinationRegion} via ${exitName}`);
 
-  if (showAllEnabled) {
-    // In "Show All" mode, navigate to the region instead of moving
-    log('info', `[${moduleId} Module] Navigating to region: ${destinationRegion} (Show All mode)`);
+  // Get the actual current region from gameState
+  import('../gameState/singleton.js').then(({ getGameStateSingleton }) => {
+    const gameState = getGameStateSingleton();
+    const currentRegion = gameState.getCurrentRegion();
 
-    // First activate the regions panel if not already active
-    _moduleEventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' });
-
-    // Then navigate to the target region (⛓ S1: once the panel exists)
-    afterPanelOpen('regionsPanel', () => _moduleEventBus.publish('ui:navigateToRegion', {
-      regionName: destinationRegion
-    }));
-  } else {
-    // Normal mode - execute region move via dispatcher
-    log('info', `[${moduleId} Module] Processing exit click: moving to ${destinationRegion} via ${exitName}`);
-
-    // Get the actual current region from gameState
-    import('../gameState/singleton.js').then(({ getGameStateSingleton }) => {
-      const gameState = getGameStateSingleton();
-      const currentRegion = gameState.getCurrentRegion();
-
-      if (moduleDispatcher) {
-        moduleDispatcher.publish('user:regionMove', {
-          sourceRegion: currentRegion,
-          sourceUID: null, // Exit panel doesn't have UID context
-          targetRegion: destinationRegion,
-          exitName: exitName,
-          updatePath: true,
-          source: 'regionsModule:exitClicked'
-        });
-        log('info', `[${moduleId} Module] Published user:regionMove from ${currentRegion} to ${destinationRegion} via ${exitName}`);
-      } else {
-        log('error', `[${moduleId} Module] Dispatcher not available for publishing user:regionMove`);
-      }
-    }).catch(error => {
-      log('error', `[${moduleId} Module] Error importing gameState:`, error);
-    });
-  }
+    if (moduleDispatcher) {
+      moduleDispatcher.publish('user:regionMove', {
+        sourceRegion: currentRegion,
+        sourceUID: null, // Exit panel doesn't have UID context
+        targetRegion: destinationRegion,
+        exitName: exitName,
+        updatePath: true,
+        source: 'regionsModule:exitClicked'
+      });
+      log('info', `[${moduleId} Module] Published user:regionMove from ${currentRegion} to ${destinationRegion} via ${exitName}`);
+    } else {
+      log('error', `[${moduleId} Module] Dispatcher not available for publishing user:regionMove`);
+    }
+  }).catch(error => {
+    log('error', `[${moduleId} Module] Error importing gameState:`, error);
+  });
 
   // Note: We don't propagate user:exitClicked further - this is the terminal handler
 }
