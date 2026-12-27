@@ -6220,6 +6220,81 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── ANOTHER WORLD LOADED (⚖ the maintainer 2026-12-27, 9d38c0b5) ────────────────────────────────────────────────────
+// With "Skip the menu" off no start hop follows a load. The app kept the old world's region, sent the new game its arrival, and
+// read the way back to the new rooms as the old region's door: the player was then said to be in the old world.
+export const seedlingOtherWorldLoaded = async (tc) => withRuntimeRestored(tc, async () => {
+    const { isSkipMenuEnabled, setSkipMenuEnabled } = await import('../../menuPanel/index.js');
+    const skipped = await isSkipMenuEnabled();
+    const glue = getSeedlingRegionGlue();
+    const { apply } = glue;
+    const sent = [], through = []; // the glue's own arrivals; the regions the app has the player in
+    const onRegion = (d) => { if (d?.newRegion && through.at(-1) !== d.newRegion) through.push(d.newRegion); };
+    let bot = null, source = null;
+    try {
+        await setSkipMenuEnabled(true);
+        if (!await atlasPresetOn(tc, 'js', ATLAS_PATH, TOOLS_START)) return;
+        toolsMove(TOOLS_START, TOOLS_OWLS, null);
+        const away = await toolsSettledIn(tc, `in ${TOOLS_OWLS}`, TOOLS_OWLS, 2);
+        tc.reportCondition('premise: the player is away from the start level', !!away);
+        if (!away) return;
+
+        await setSkipMenuEnabled(false);
+        glue.apply = function seen(effects) {
+            for (const e of effects ?? []) if (e.type === 'teleport') sent.push(`${e.region} ${e.level}:${e.x},${e.y}`);
+            return apply.call(this, effects);
+        };
+        tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
+        const stale = getActivePanelInstance()?.adapter ?? null;
+        const rulesJson = await (await fetch(PRESET_PATH)).json();
+        const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: PRESET_PATH });
+        await loaded;
+        // the end of the new game's own load: its rooms are in and the game has been put to their start
+        const up = await tc.pollForCondition(() => {
+            const p = getActivePanelInstance();
+            return !!p?.adapter && p.adapter !== stale && p._apLoadResult?.reset?.landed === true && !!p.seedlingPlaybackSurface()?.report;
+        }, 'the new world\'s game is up, at its start', 30000, 50);
+        tc.reportCondition('the new world\'s game is up, at its start', !!up);
+        if (!up) return;
+        tc.assertEqual('the new game got no arrival of the old world', '', sent.join(' '));
+        tc.assertEqual('the app has the player on the menu of the new world', 'Menu', readCurrentRegion());
+        tc.assertEqual('and had them nowhere else since the load', '', through.filter((r) => r !== 'Menu').join(' > '));
+
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+        bot = (await tc.pollForValue(() => getBotPanel(), 'the Playback Bot', 5000, 100))?.getBot?.() ?? null;
+        tc.reportCondition('the Playback Bot is there', !!bot);
+        if (!bot) return;
+        source = bot.getTargetSource();
+        bot.setTargetSource('sphere');
+        await tc.pollForCondition(() => (getSphereStateSingleton().getSphereData()?.length ?? 0) > 0, 'the sphere log', 10000, 100);
+        bot.reset();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+        await bot.play();
+        const walked = await tc.pollForCondition(() => snapshotFacts(tc).checked.has(GEN_APITEM) || bot.getStatus().startsWith('error'),
+            'Play walks to the new world\'s item', 30000, 50);
+        tc.log(`through ${through.join(' > ')}; sent ${sent.join(' ')}; status "${bot.getStatus()}"`);
+        tc.reportCondition('Play walks to the new world\'s item', !!walked && snapshotFacts(tc).checked.has(GEN_APITEM));
+        tc.assertEqual('by the menu into the new world\'s first room', GEN_START, through.filter((r) => r !== 'Menu').join(' > '));
+    } finally {
+        bot?.stop();
+        if (source) bot.setTargetSource(source);
+        tc.eventBus.unsubscribe('gameState:regionChanged', onRegion, 'tests');
+        delete glue.apply;
+        await setSkipMenuEnabled(skipped);
+    }
+});
+
+registerTest({
+    id: 'seedling-js-runtime-other-world-loaded',
+    name: 'Seedling JS runtime: another world is loaded, "Skip the menu" off, with the player away from the start',
+    description: 'seedling_atlas on the JS runtime, the player in another level; then seedling_generated_room is loaded with "Skip the menu" off. '
+        + 'The app has the player on the new world\'s menu, the new game gets no arrival of the old world, and Play walks to the new world\'s item.',
+    testFunction: seedlingOtherWorldLoaded,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── ⛓ RESTART ARRIVAL, TWO ENGINES (⚖ the maintainer 2026-12-26, ecc3208b) ───────────────────────────────────────
 // Generated rooms and real rooms each have their own walk engine, on the one game. The row leaves the generated rooms'
 // engine loaded and watching (it walks a generated door), then the bot walks the real world and Restart comes in that walk,
