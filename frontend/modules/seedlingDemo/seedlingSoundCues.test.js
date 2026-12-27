@@ -192,6 +192,8 @@ const CUE_TAPES = Object.freeze([
     { name: 'darktrap-witness/darktrap2-l63-step145-light', want: ['Enemies/DarkTrap.as:35'] },
     { name: 'stand:45:64,70:120', want: ['Enemies/IceTrap.as:44', 'Game.as:1206'] },
     { name: 'stand:45:64,70:30:down', want: ['Game.as:1206', 'Game.as:1207'] },
+    // L29 as built (the delivered set has no rock or button there). `freezeEdgeFrames` (ON, ⚖ the maintainer 2026-12-27)
+    // brings a turret's third shot from tick 62 to 57, the game's own (`freeze-witness/rock-turrets.json`); this list counts from 0.
     { name: 'stand:29:112,144:60:up', want: ['Scenery/FallRock.as:82'] },
     { name: 'u7-puncher-punch', want: ['Enemies/Puncher.as:115'] },
     { name: 'bobsoldier-kill', want: ['Enemies/BobSoldier.as:105'] },
