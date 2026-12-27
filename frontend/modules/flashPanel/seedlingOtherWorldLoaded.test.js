@@ -149,12 +149,18 @@ describe('"Skip the menu" off, another world loaded with the player away from th
         expect(a.lines.length).toBe(1);
     });
 
-    it('the new world\'s start place is not asked of the old world', async () => {
+    it('a maze world between two Seedling worlds: the reset of the second still has a place to start from', async () => {
         const a = await app();
         a.inLevel2();
-        expect(a.glue.binding.startSpawn({ set: null })).not.toBe(null);
-        a.load(WORLDS.generated);
-        expect(a.glue.binding.startSpawn({ set: null })).toBe(null);
+        const start = a.glue.binding.startSpawn({ set: null });
+        a.load(WORLDS.maze);
+        a.bus.publish('procgen:activeSubstrateChanged', { substrate: 'maze' });
+        a.load(WORLDS.realOtherSeed);
+        a.freshPage();
+        a.report(0);
+        expect(a.glue.binding).toMatchObject({ active: false, lastLevel: null }); // parked: the page's own place is not heard
+        expect(start).toMatchObject({ level: 0 });
+        expect(a.glue.binding.startSpawn({ set: null })).toEqual(start);
     });
 
     it('a maze world and back: the region stays the menu each time', async () => {
@@ -237,7 +243,7 @@ describe('letGo, field by field', () => {
     let fresh;
     beforeAll(() => { fresh = new SeedlingRegionBinding(); });
     // what the game page reported, what others own, what the next load clears itself, and counters
-    const KEPT = ['_now', 'canPass', 'partition', 'active', 'baselineSeen', 'lastLevel', 'lastSpawn', 'returnSpawns', 'subRegions', 'startSet',
+    const KEPT = ['_now', 'canPass', 'partition', 'active', 'baselineSeen', 'lastLevel', 'lastSpawn', 'returnSpawns', 'subRegions', 'startSet', 'startRegion', 'startWorld',
         'warnedLevels', 'warnedLinks', 'staleLandingReads', 'logicalMoves', 'restarts', 'skippedStartHops'];
 
     it('every field of the binding is either kept by name or as in a new binding', () => {

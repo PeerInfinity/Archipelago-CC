@@ -807,10 +807,12 @@ export class SeedlingRegionBinding {
      * off no start hop follows a load: kept, the old region's arrival was queued into the new world's game, and the way
      * back to the new rooms was read as the old region's door. What the GAME PAGE reported stays (`lastLevel`,
      * `baselineSeen`, `lastSpawn`: a fresh page resets it), and so does `active`, which procgenPlayer owns.
+     * ⛔ `startRegion` / `startWorld` stay too: after a maze world the binding is parked and hears no position from the game, and the
+     * next world's reset has only this start to go by. Without one the JS page never starts its game (measured).
      */
     letGo() {
         for (const field of ['region', 'world', 'arrivedFrom', 'physicalSub', 'pendingSpawn', 'pendingArrival', 'pendingDeparture',
-            'pendingBounce', 'pendingLanding', 'startHopSent', 'arrivalOverride', 'startRegion', 'startWorld']) this[field] = null;
+            'pendingBounce', 'pendingLanding', 'startHopSent', 'arrivalOverride']) this[field] = null;
         this.pendingLogical = [];
         this.arrivedByStartHop = false;
         this.restartHop = false;
