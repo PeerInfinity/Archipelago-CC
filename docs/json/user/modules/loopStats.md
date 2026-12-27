@@ -13,7 +13,7 @@ A row is drawn red when the mana will run out before or during that action, has 
 
 At the bottom, **Total Cost** adds up the queue and **Final Mana** is what will be left when it ends — red when the queue costs more than one loop has.
 
-A room that plays a saved queue is one row, *Saved queue, leaves to …*, with the mana its last full playback really cost. A line under it says what else it changes, like *Idle Loops: gold −10*. It is red, with *needs …*, when you would have less mana than that at its start, so that the mana would run out on the way. It has no details to open. A saved queue that was never measured is listed action by action, with the usual prices.
+A room that plays a saved queue is one row, *Saved queue, leaves to …*, with the mana its last full playback really cost. A line under it says what else it changes, like *Idle Loops: gold −10*. It is red, with *needs …*, when you would have less mana than that at its start, so that the mana would run out on the way. **Final Mana** can still be green then: a saved queue may also bring mana, and at its end there would be enough. It has no details to open. A saved queue that was never measured is listed action by action, with the usual prices.
 
 An entry that the queue passes over stays in the list, grey, with *skipped* or *doesn't fit*. It has no numbers and does not count in the sums.
 
@@ -23,7 +23,6 @@ Where a maze's steps cost mana, an **Explore** shows **–** instead of numbers,
 
 - **Show mana cost** — show each action's cost in the columns.
 - **Show remaining mana** (on by default) — show the mana left after each action.
-
 - **Show headings** (on by default) — the headings of the rooms. Without them the rows stand in queue order.
 - **Show extra lines** (on by default) — the lines under a saved queue, and the grey entries. A red row stays red without them.
 
