@@ -260,6 +260,9 @@ const SERVER_ANSWER_WAIT_MS = 10000;
 /** The message line while the Explore button walks. */
 const EXPLORING = 'Exploring…';
 
+/** Loops' `processingState` while its queue has a row to go on with: between two rows, and while it is paused. */
+const QUEUE_GOES_ON = new Set(['running', 'pausing', 'paused']);
+
 export class MazeRoomUI {
     static moduleApis = null;
     static setModuleApis(apis) { MazeRoomUI.moduleApis = apis; }
@@ -1497,11 +1500,12 @@ export class MazeRoomUI {
             if (this._loopsDrivenAction) this._endWalkOfTheOldLoop();
         };
         eventBus.subscribe('loopState:loopReset', handler, 'mazeRoom');
-        const ended = () => this._visualizer?.noneFollows?.();
-        eventBus.subscribe('loopState:queueCompleted', ended, 'mazeRoom');
+        // However the queue ends (its last row is done, or the next one can't be): the walk that ended waits for no row any more.
+        const onState = (d) => { if (d?.processingState && !QUEUE_GOES_ON.has(d.processingState)) this._visualizer?.noneFollows?.(); };
+        eventBus.subscribe('loopState:pauseStateChanged', onState, 'mazeRoom');
         this._unsubLoopsNewLoop = () => {
             eventBus.unsubscribe?.('loopState:loopReset', handler, 'mazeRoom');
-            eventBus.unsubscribe?.('loopState:queueCompleted', ended, 'mazeRoom');
+            eventBus.unsubscribe?.('loopState:pauseStateChanged', onState, 'mazeRoom');
         };
     }
 

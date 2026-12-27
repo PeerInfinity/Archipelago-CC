@@ -266,6 +266,37 @@ describe('nes: the pad after a walk of the queue (⚖ the maintainer 2026-12-27,
             r.close();
         }
     });
+    const second = (r, mode) => {
+        r.queue([IN, ON, ['Out', 'B'], BACK], 'bot');
+        r.gs.getPath().slice(2).forEach((e) => { e.instanceNumber = 2; });
+        r.ls.setBlockMode(r.ls.blockNameOf('B'), 2, mode);
+    };
+    it.each([
+        ['the next row can\'t be done', (r) => r.queue([IN, { check: 'nowhere', in: 'B' }], 'bot'), 'idle'],
+        ['the next row doesn\'t fit where the player stands', (r) => { r.queue([IN, ['Out', 'B']], 'bot'); r.gs.getPath()[1].sourceInstance = 1; }, 'idle'],
+        ['the next row is an Explore with nothing to explore', (r) => r.queue([IN, { explore: 'B' }], 'bot'), 'completed'],
+        ['the mana goes on the way', (r) => r.queue([IN, ON], 'bot', { mana: 28 }), 'idle'],
+        ['the level\'s second visit is on Manual', (r) => second(r, 'manual'), 'idle'],
+        ['the level\'s second visit is on Record', (r) => second(r, 'record'), 'idle'],
+    ])('after a move over a line %s: the keys work, Loop mode still on', async (_what, queue, state) => {
+        const r = await makeRig(cross, { view: 'nes' });
+        await r.enter('A');
+        queue(r);
+        await r.run(9000);
+        const seen = new Set([r.where()]);
+        for (const k of 'EENSW') { await r.key(k); seen.add(r.where()); }
+        expect([r.ls.getProcessingState(), held(r), seen.size > 1, r.errors]).toEqual([state, false, true, []]);
+    });
+    it('a Step that ends between two rows: it stays the walk\'s', async () => {
+        const r = await rig('nes', { rules: cross, path: [IN, BACK, IN] });
+        r.ls.setPaused(true);
+        await r.run(500);
+        r.ls.step();
+        await r.until(() => r.answers.length === 1);
+        r.ls.setPaused(true);
+        await r.run(500);
+        expect([r.state(), held(r)]).toEqual(['paused', true]);
+    });
     it('an ordinary crossing: it stays the walk\'s between two rows, and while the queue is paused there', async () => {
         const r = await rig('nes', { rules: cross });
         await r.until(() => r.answers.length === 1);
