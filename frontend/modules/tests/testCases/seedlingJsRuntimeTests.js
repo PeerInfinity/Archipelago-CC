@@ -6376,6 +6376,87 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── A FRESHLY OPENED PAGE (⚖ the maintainer 2026-12-27, "First door") ───────────────────────────────────────────────
+// With "Skip the menu" off nobody is in a Seedling region while the first Seedling game boots: the binding is parked. It dropped the
+// page's boot report, and the first door was then taken for the boot: the player was put back to the start. A maze world parks the
+// binding the same way, so the row plays Seedling, a maze world, Seedling. (That the JS game starts without ANY Seedling world before
+// is not in reach here: `seedlingOtherWorldLoaded.test.js` holds it.)
+export const seedlingFreshPageFirstDoor = async (tc) => withRuntimeRestored(tc, async () => {
+    const { isSkipMenuEnabled, setSkipMenuEnabled } = await import('../../menuPanel/index.js');
+    const skipped = await isSkipMenuEnabled();
+    const glue = getSeedlingRegionGlue();
+    const { apply } = glue;
+    const sent = [], through = []; // the glue's own arrivals; the regions the app has the player in
+    const onRegion = (d) => { if (d?.newRegion && through.at(-1) !== d.newRegion) through.push(d.newRegion); };
+    const load = async (path) => {
+        const rulesJson = await (await fetch(path)).json();
+        const loaded = tc.waitForEvent('stateManager:rulesLoaded', 15000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: path });
+        await loaded;
+    };
+    let bot = null, source = null;
+    try {
+        await setSkipMenuEnabled(true);
+        if (!await atlasPresetOn(tc, 'js', ATLAS_PATH, TOOLS_START)) return;
+        await load('./presets/seedling_playthrough_maze/AP_1/AP_1_rules.json');
+        const parked = await tc.pollForCondition(() => !glue.binding.active, 'the player is in a maze region', 15000, 50);
+        tc.reportCondition('premise: no Seedling region is active', !!parked);
+        if (!parked) return;
+
+        await setSkipMenuEnabled(false);
+        const stale = getActivePanelInstance()?.adapter ?? null, staleLoad = getActivePanelInstance()?._apLoadResult ?? null;
+        glue.apply = function seen(effects) {
+            for (const e of effects ?? []) if (e.type === 'teleport') sent.push(e.region);
+            return apply.call(this, effects);
+        };
+        tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
+        await load(PLAYTHROUGH_PATH);
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+        const ended = await tc.pollForCondition(() => {
+            const p = getActivePanelInstance();
+            return !!p?.adapter && p.adapter !== stale && p._apLoadResult !== staleLoad && !!p._apLoadResult;
+        }, 'the game\'s own load ended', 60000, 50);
+        const reset = ended ? getActivePanelInstance()._apLoadResult.reset : null;
+        tc.reportCondition('the game starts: its load put the player to the start', reset?.landed === true);
+        tc.assertEqual('on the menu nobody was moved', 'Menu, sent: ', `${readCurrentRegion()}, sent: ${sent.join(' ')}`);
+        if (reset?.landed !== true) return;
+
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+        bot = (await tc.pollForValue(() => getBotPanel(), 'the Playback Bot', 5000, 100))?.getBot?.() ?? null;
+        tc.reportCondition('the Playback Bot is there', !!bot);
+        if (!bot) return;
+        source = bot.getTargetSource();
+        bot.setTargetSource('sphere');
+        await tc.pollForCondition(() => (getSphereStateSingleton().getSphereData()?.length ?? 0) > 0, 'the sphere log', 10000, 100);
+        bot.reset();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+        await bot.play();
+        const rooms = () => through.filter((r) => r !== 'Menu');
+        await tc.pollForCondition(() => rooms().length >= 2 || bot.getStatus().startsWith('error'), 'Play goes through the first door', 30000, 50);
+        bot.stop();
+        tc.log(`through ${through.join(' > ')}; sent ${sent.join(' ')}; status "${bot.getStatus()}"`);
+        const [start, next] = rooms();
+        tc.reportCondition('the first door leads on: the app has the player in the next region', !!next && next !== start);
+        tc.assertEqual('the start\'s arrival was sent once, on leaving the menu', 1, sent.filter((r) => r === start).length);
+    } finally {
+        bot?.stop();
+        if (source) bot.setTargetSource(source);
+        tc.eventBus.unsubscribe('gameState:regionChanged', onRegion, 'tests');
+        delete glue.apply;
+        await setSkipMenuEnabled(skipped);
+    }
+});
+
+registerTest({
+    id: 'seedling-js-runtime-fresh-page-first-door',
+    name: 'Seedling JS runtime: a game that boots while no Seedling region is active, "Skip the menu" off: its first door leads on',
+    description: 'seedling_atlas on the JS runtime, then a maze world, so that no Seedling region is active (as on a freshly opened page); then seedling_playthrough '
+        + 'is loaded with "Skip the menu" off. The game starts, nobody is moved on the menu, and Play goes through the first door without being put back.',
+    testFunction: seedlingFreshPageFirstDoor,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── ⛓ RESTART ARRIVAL, TWO ENGINES (⚖ the maintainer 2026-12-26, ecc3208b) ───────────────────────────────────────
 // Generated rooms and real rooms each have their own walk engine, on the one game. The row leaves the generated rooms'
 // engine loaded and watching (it walks a generated door), then the bot walks the real world and Restart comes in that walk,

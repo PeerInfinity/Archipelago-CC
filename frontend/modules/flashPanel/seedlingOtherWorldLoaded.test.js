@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { SeedlingRegionBinding } from './seedlingRegionBinding.js';
 import { RULES_RELOADED_IN_PLACE_EVENT, CONNECTED_STATE_APPLIED_EVENT, RAW_RULES_LOADED_EVENT, SeedlingRegionGlue } from './seedlingRegionGlue.js';
+import { runSeedlingRandomizerLoad } from './seedlingRandomizerWiring.js';
 import { register as registerFlashPanel, roomsKeyOfLoad } from './index.js';
 import { substrateRegistryEntry as atlasEntry, FLASH_SEEDLING_LOAD_REGION_EVENT } from './flashSeedlingLibrary.js';
 import { substrateRegistryEntry as genEntry } from './flashSeedlingGenLibrary.js';
@@ -158,7 +159,7 @@ describe('"Skip the menu" off, another world loaded with the player away from th
         a.load(WORLDS.realOtherSeed);
         a.freshPage();
         a.report(0);
-        expect(a.glue.binding).toMatchObject({ active: false, lastLevel: null }); // parked: the page's own place is not heard
+        expect(a.glue.binding).toMatchObject({ active: false, lastLevel: 0, pendingArrival: null }); // parked: the page's boot is heard, and moves nobody
         expect(start).toMatchObject({ level: 0 });
         expect(a.glue.binding.startSpawn({ set: null })).toEqual(start);
     });
@@ -265,6 +266,109 @@ describe('letGo, field by field', () => {
         a.pageComesUp();
         a.move('Menu', 'region_0_0', 'GameStart');
         expect(a.teleports.length).toBe(1);
+    });
+});
+
+/**
+ * A FRESHLY OPENED PAGE (⚖ the maintainer 2026-12-27, "First door"): "Skip the menu" off, no Seedling region ever entered, so the binding
+ * is parked while the game page boots. The reports below are the two pages' own, in the order they were logged from page open.
+ */
+describe('a fresh page, "Skip the menu" off: the page boots while the player is on the menu', () => {
+    const BOOT = [80, 128, 0], NO_GAME = [0, 0, -1];
+    const PAGES = {
+        'original engine': [BOOT, NO_GAME, BOOT],
+        'JS version': [NO_GAME, BOOT, [80, 128, -1], BOOT],
+        'JS version, map there at once': [BOOT, [80, 128, -1], BOOT],
+    };
+    const hear = (a, [x, y, level]) => {
+        for (const [name, value] of [['playerPositionX', x], ['playerPositionY', y], ['level', level]]) a.glue.adapter.onStateReport(name, value);
+    };
+    const opened = async (reports, world = WORLDS.real) => {
+        const a = await app();
+        a.bus.publish('procgen:activeSubstrateChanged', null); // the page's own first world is not a Seedling one
+        a.load(world);
+        a.freshPage();
+        a.lines.length = 0;
+        for (const r of reports) hear(a, r);
+        return a;
+    };
+    const FIRST_DOOR = 'level_94__r2c16';
+    const firstDoor = (a) => hear(a, [288, 160, levelOf(WORLDS.real, FIRST_DOOR)]);
+
+    it.each(Object.entries(PAGES))('%s: on the menu nobody is moved; then the start, and the first door leads on', async (_name, reports) => {
+        const a = await opened(reports);
+        expect([a.here, a.moves, a.teleports, a.lines]).toEqual(['Menu', [], [], []]);
+        expect(a.glue.binding).toMatchObject({ active: false, baselineSeen: true, lastLevel: 0, lastSpawn: { x: 80, y: 128 }, pendingArrival: null });
+        a.move('Menu', START, 'GameStart');
+        expect(a.teleports).toEqual([[0, 80, 128]]);
+        a.teleports.length = 0;
+        firstDoor(a);
+        expect(a.moves).toEqual([`Menu > ${START}`, `${START} > ${FIRST_DOOR}`]);
+        expect(a.here).toBe(FIRST_DOOR);
+        expect(a.teleports.map(([level]) => level)).not.toContain(0);
+    });
+
+    it('a door walked through on the menu moves nobody; leaving the menu puts the player to the start, and the next door leads on', async () => {
+        const a = await opened(PAGES['original engine']);
+        firstDoor(a);
+        a.glue.adapter.onStateReport('pendingExit', '0|94|door|0|128|2');
+        expect([a.here, a.moves, a.teleports, a.lines]).toEqual(['Menu', [], [], []]);
+        expect(a.glue.binding).toMatchObject({ lastLevel: 0, lastSpawn: { x: 80, y: 128 }, pendingArrival: null });
+        // the game stands in level 94, the binding holds level 0: the arrival's own report is no move, and swallows no later one
+        a.move('Menu', START, 'GameStart');
+        expect(a.teleports).toEqual([[0, 80, 128]]);
+        hear(a, BOOT);
+        expect([a.here, a.moves]).toEqual([START, [`Menu > ${START}`]]);
+        firstDoor(a);
+        expect([a.here, a.moves.at(-1)]).toEqual([FIRST_DOOR, `${START} > ${FIRST_DOOR}`]);
+    });
+
+    it.each([['no game yet', [NO_GAME]], ['nothing', []]])('a page that said only "%s" has not booted and gives no place to start from', async (_name, reports) => {
+        const a = await opened(reports);
+        expect(a.glue.binding).toMatchObject({ baselineSeen: false, lastLevel: null, lastSpawn: { x: null, y: null } });
+        a.move('Menu', START, 'GameStart');
+        expect(a.teleports).toEqual([]);
+        hear(a, BOOT); // the page boots only now: its arrival is sent once
+        expect(a.teleports).toEqual([[0, 80, 128]]);
+    });
+
+    /** The delivered rooms are in and the game is off, as on the JS page: what does the reset send? */
+    const resetOf = async (a, start = { level: 0 }) => {
+        const sent = [], lines = [];
+        const delivery = { attachBot() { return this; }, deliver: () => ({ ok: true, chunks: 1, why: null }) };
+        await runSeedlingRandomizerLoad({
+            loaded: { tileSize: 16, set: { rooms: [{}], start }, delivery, checkBinding: {}, replaced: 0 },
+            glue: { binding: a.glue.binding, setDelivery() {}, setCheckBinding() {} },
+            overlay: { show() {}, hide() {}, setText() {} },
+            teleport: (t) => sent.push([t.level, t.x, t.y]), log: (l) => lines.push(l),
+            bot: (n) => (n === 'botStatus' ? JSON.stringify({ level: sent.length ? 0 : -1 })
+                : JSON.stringify({ mobiles: sent.length ? [{ cls: 'Player', x: 88, y: 136 }] : [] })),
+            waitFrame: async () => {}, sleep: async () => {},
+        });
+        return { sent, refused: lines.some((l) => /no position to reset to/.test(l)) };
+    };
+
+    it('JS version: the reset after the load has the page\'s boot position, and starts the game', async () => {
+        const a = await opened(PAGES['JS version'].slice(0, 3));
+        expect(a.glue.binding.startSpawn({ set: null })).toBeNull(); // no start region seen on this page
+        expect(await resetOf(a)).toEqual({ sent: [[0, 80, 128]], refused: false });
+    });
+
+    it('JS version: with only "no game yet" heard the reset is refused, never sent to (0, 0)', async () => {
+        const a = await opened([NO_GAME]);
+        expect(await resetOf(a)).toEqual({ sent: [], refused: true });
+    });
+
+    it('a set that starts in another level and names no place there is refused, not given the boot level\'s place', async () => {
+        const a = await opened(PAGES['JS version'].slice(0, 3));
+        expect(await resetOf(a, { level: 47 })).toEqual({ sent: [], refused: true });
+        expect(await resetOf(a, { level: 47, x: 48, y: 64 })).toMatchObject({ sent: [[47, 48, 64]] });
+    });
+
+    it('generated rooms on a fresh page: leaving the menu sends their first room\'s arrival at once', async () => {
+        const a = await opened(PAGES['original engine'], WORLDS.generated);
+        a.move('Menu', 'region_0_0', 'GameStart');
+        expect([a.here, a.moves, a.teleports.length]).toEqual(['region_0_0', ['Menu > region_0_0'], 1]);
     });
 });
 
