@@ -11,6 +11,7 @@
  *     value); `choices` as `{ field: [values] }` is one select per field (the setting is `{ field: value }`). Each
  *     select's first option is "off" (the setting `false`). Labels come from the descriptor (`label`,
  *     `choiceLabels`, `summary`).
+ * A value that is switched off now (`offNow`) says so behind its name, grey when no click can use it; the setting is kept.
  * An enabled id with no registered action (its panel is not loaded) is KEPT in the settings and shown greyed out as
  * "(not loaded)"; the strip never drops a key it does not know.
  *
@@ -22,7 +23,7 @@
  *   - `ask(text)` → true to go on: how the strip puts an action's question (`confirmChoice`). Default: the page's `confirm`.
  * ⛓ THE BOT'S LINE (PANEL-CLICKS-1): while a setting here sends the bot, a second line says what the bot's own panel says
  * (`Bot: …`), and follows it. Hidden while the bot has nothing to say.
- * → `{ element, render(), seed(), setExpanded(bool), isExpanded(), destroy() }`. It re-renders on its own when an
+ * → `{ element, render(), tell(text | null), seed(), setExpanded(bool), isExpanded(), destroy() }`. It re-renders on its own when an
  * action is registered or unregistered; the host calls `render()` when the settings change from outside.
  *
  * PER PANEL (CA-S4): the strip lists only the actions offered to `panelId` (`offeredTo`), and shows an action its
@@ -48,11 +49,17 @@ export const STRIP = Object.freeze({
     row: 'click-actions-strip-row',
     unloaded: 'click-actions-strip-unloaded',
     bot: 'click-actions-strip-bot',
+    refusal: 'click-actions-strip-refusal',
 });
 
 const TARGET_TITLES = Object.freeze({ region: 'Region', location: 'Location', exit: 'Exit' });
 const OFF = '';
 const NOT_LOADED = '(not loaded)';
+const NOT_IN_LOOP_MODE = '(not in Loop mode)';
+const ONLY_IN_A_GAMES_ROOM = '(in Loop mode only in a room you play)';
+
+/** What stands behind an option that is switched off now (`offNow`), with a space before it; '' for any other. */
+const offNote = (off) => (off ? ` ${off.always ? NOT_IN_LOOP_MODE : ONLY_IN_A_GAMES_ROOM}` : '');
 
 const isLoaded = (desc, value) => desc.choiceLoaded?.(value) !== false;
 
@@ -66,7 +73,7 @@ function summaryOf(desc, value) {
 
 /**
  * The collapsed one-line summary of `settings` over what is registered now. Pure (exported for the tests and for a
- * host's tooltip). Region parts, then the location parts after "location:". An id that is on but not registered
+ * host's tooltip). The first list's parts, then each other list's after its name ("location:"). An id that is on but not registered
  * shows as `<id> (not loaded)`. With `panelId`: only the actions offered to that panel, each by its effective value.
  * `targets`: the panel's lists; one list is named without a prefix.
  */
@@ -77,9 +84,9 @@ export function summarizeClickActions(settings, panelId = null, { targets = MAP_
     for (const target of targets) {
         const wanted = settings[target] ?? {};
         const out = [];
-        for (const { desc, value } of activeActions(target, panelId, wanted)) {
+        for (const { desc, value, off } of activeActions(target, panelId, wanted)) {
             const s = summaryOf(desc, value);
-            if (s) out.push(s);
+            if (s) out.push(`${s}${offNote(off)}`);
         }
         for (const [id, v] of Object.entries(wanted)) {
             if (getClickAction(id) || v === false || v === null || v === undefined) continue;
@@ -88,8 +95,9 @@ export function summarizeClickActions(settings, panelId = null, { targets = MAP_
         parts[target] = out;
     }
     if (targets.length === 1) return `On click: ${parts[targets[0]].join(' · ') || 'nothing'}`;
-    const region = parts.region.length ? parts.region.join(' · ') : 'nothing';
-    return parts.location.length ? `On click: ${region} — location: ${parts.location.join(' · ')}` : `On click: ${region}`;
+    const [first, ...rest] = targets;
+    const more = rest.filter((t) => parts[t].length).map((t) => ` — ${t}: ${parts[t].join(' · ')}`).join('');
+    return `On click: ${parts[first].join(' · ') || 'nothing'}${more}`;
 }
 
 /** `settings` with `settings[target][id] = value`, as a new object (nothing else is touched or dropped). */
@@ -157,6 +165,10 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
 
     root.appendChild(header);
     root.appendChild(botLine);
+    // What a click in this panel did not do, and why; until the next click or a change here.
+    const refusalLine = el('div', STRIP.refusal);
+    Object.assign(refusalLine.style, { display: 'none', marginTop: '2px', overflowWrap: 'anywhere' });
+    root.appendChild(refusalLine);
     root.appendChild(body);
 
     let botHeard = null;   // the sender this strip listens to
@@ -175,9 +187,16 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
         botLine.style.display = says ? 'block' : 'none';
     }
 
+    /** Say why the last click did nothing; null takes the line away. */
+    function tell(text) {
+        refusalLine.textContent = text ?? '';
+        refusalLine.style.display = text ? 'block' : 'none';
+    }
+
     const save = (next) => {
         if (destroyed) return;
         saveSettings(next);
+        tell(null);
         render();
     };
 
@@ -210,8 +229,13 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
             box.checked = value === true;
             box.dataset.actionId = desc.id;
             box.addEventListener('change', () => save(withActionValue(getSettings(), target, desc.id, !!box.checked)));
+            const off = desc.offNow?.(true, null) ?? null;
+            if (off?.always) {
+                box.disabled = true;
+                Object.assign(label.style, { cursor: 'default', opacity: '0.5' });
+            }
             label.appendChild(box);
-            label.appendChild(el('span', '', ` ${desc.label}`));
+            label.appendChild(el('span', '', ` ${desc.label}${offNote(off)}`));
             row.appendChild(label);
             return row;
         }
@@ -229,8 +253,10 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
                 if (desc.choiceOffered?.(v, panelId) === false) continue;
                 const loaded = isLoaded(desc, v);
                 if (!loaded && v !== value) continue;
-                const o = el('option', '', loaded ? labelOf(desc, v) : `${labelOf(desc, v)} ${NOT_LOADED}`);
+                const off = desc.offNow?.(field === null ? v : { [field]: v }, null) ?? null;
+                const o = el('option', '', loaded ? `${labelOf(desc, v)}${offNote(off)}` : `${labelOf(desc, v)} ${NOT_LOADED}`);
                 o.value = String(v);
+                if (off?.always) o.disabled = true;
                 sel.appendChild(o);
             }
             const current = !isOn(desc, value) ? OFF : (field === null ? value : value?.[field]);
@@ -311,6 +337,7 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
 
     const unsubscribe = onClickActionsChanged(() => {
         if (seeding) seed();
+        tell(null);
         render();
     });
     container?.appendChild?.(root);
@@ -319,6 +346,7 @@ export function mountClickActionsStrip({ panelId, container, getSettings, saveSe
     return {
         element: root,
         render,
+        tell,
         seed,
         setExpanded,
         isExpanded: () => expanded,

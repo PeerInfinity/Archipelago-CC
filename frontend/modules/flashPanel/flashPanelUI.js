@@ -86,7 +86,7 @@ import {
 } from './seedlingSoundSettings.js';
 import { solverEnvPageParam } from './seedlingSolverEnvCarry.js';
 import { RUFFLE_CDN } from './ruffleCdn.js';
-import { registerClickAction, unregisterClickAction, getClickAction } from '../regionView/clickActions.js';
+import { registerClickAction, unregisterClickAction, getClickAction, ONLY_BY_THE_QUEUE } from '../regionView/clickActions.js';
 import { makeFlashTeleportActions } from './flashClickActions.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 
@@ -522,6 +522,8 @@ export class FlashPanelUI {
       this._renderCheckpoints('The Storage panel cleared the checkpoint database');
     };
     this.eventBus.subscribe(DATABASE_CLEARED_EVENT, this._dbClearedHandler);
+    this._loopModeHandler = () => this._showTeleportOff();
+    this.eventBus.subscribe('gameState:loopModeChanged', this._loopModeHandler);
 
     // ⛓ sdc-waiting-screen-3 — while this slot's rules are pending the game is covered (`_applyRulesPending`).
     this._subscribeToRulesPending();
@@ -1286,6 +1288,7 @@ export class FlashPanelUI {
             <select class="flash-panel-tp-location" style="${CONTROL_CSS}flex: 1 1 120px; min-width: 0;"></select>
             <button class="flash-panel-tp-location-go" style="${BUTTON_CSS}">Go</button>
           </div>
+          <div class="flash-panel-tp-off" style="display: none; color: #aaa; margin-top: 4px;">${ONLY_BY_THE_QUEUE}</div>
         </div>
         <div class="flash-panel-ap-found" style="margin-top: 6px; font-size: 11px; background:#111; border:1px solid #333; border-radius:4px; padding:6px; display:none;"><div class="flash-panel-ap-found-headline" style="color:#e94560;"></div><div class="flash-panel-ap-found-rows" style="color:#aaa; white-space:pre-wrap;"></div></div>
         <div class="flash-panel-log" style="margin-top: 6px; background: #111; border: 1px solid #333; border-radius: 4px; padding: 6px; font-size: 11px; overflow-y: auto; min-height: 60px; max-height: 320px; white-space: pre-wrap; overflow-wrap: anywhere;"></div>
@@ -1938,6 +1941,7 @@ export class FlashPanelUI {
       return;
     }
     this.teleportRow.style.display = '';
+    this._showTeleportOff();
 
     // Populate region dropdown (hidden by default but wired in
     // case we ever want to re-enable it without editing HTML).
@@ -2028,8 +2032,35 @@ export class FlashPanelUI {
     return fallback();
   }
 
+  /**
+   * The person's own teleports are switched off in Loop mode, where the player goes by the queue (⚖ the maintainer
+   * 2026-12-27, 5f658445). ⛔ Not in `adapter.teleport`: the queue's arrivals, the bot and the resets use that.
+   */
+  _teleportsAreOff() {
+    return centralRegistry.getPublicFunction?.('loops', 'isLoopModeActive')?.() === true;
+  }
+
+  /** The Go buttons grey, with the reason under them, while the teleports are off. */
+  _showTeleportOff() {
+    const off = this._teleportsAreOff();
+    for (const button of this.rootElement?.querySelectorAll?.('.flash-panel-teleport button') ?? []) {
+      button.disabled = off;
+      button.style.opacity = off ? '0.5' : '';
+      button.style.cursor = off ? 'default' : 'pointer';
+    }
+    const line = this.rootElement?.querySelector?.('.flash-panel-tp-off');
+    if (line) line.style.display = off ? '' : 'none';
+  }
+
+  /** True when a teleport was refused; the log says why. */
+  _refuseTeleport() {
+    if (!this._teleportsAreOff()) return false;
+    this._panelLog(`teleport: ${ONLY_BY_THE_QUEUE}`);
+    return true;
+  }
+
   _manualTeleport() {
-    if (!this.adapter) return;
+    if (!this.adapter || this._refuseTeleport()) return;
     const level = parseInt(this.teleportLevelInput.value, 10);
     const x = parseInt(this.teleportXInput.value, 10);
     const y = parseInt(this.teleportYInput.value, 10);
@@ -2050,7 +2081,7 @@ export class FlashPanelUI {
   }
 
   _teleportToRegion(regionName) {
-    if (!this.adapter) return;
+    if (!this.adapter || this._refuseTeleport()) return;
     // A region of the loaded preset (a region-graph node) goes through the glue; `region_coords` (the vanilla
     // display names) is the fallback.
     const coords = this.gameConfig?.region_coords?.[regionName] ?? null;
@@ -2069,7 +2100,7 @@ export class FlashPanelUI {
   }
 
   _teleportToLocation(locationName) {
-    if (!this.adapter) return;
+    if (!this.adapter || this._refuseTeleport()) return;
     const coords = this.gameConfig?.location_coords?.[locationName] ?? null;
     const ok = coords
       ? this._toolTeleport({ ...coords }, () => this.adapter.teleportToLocation(locationName))
@@ -3838,6 +3869,10 @@ export class FlashPanelUI {
     if (this._dbClearedHandler) {
       this.eventBus.unsubscribe(DATABASE_CLEARED_EVENT, this._dbClearedHandler);
       this._dbClearedHandler = null;
+    }
+    if (this._loopModeHandler) {
+      this.eventBus.unsubscribe('gameState:loopModeChanged', this._loopModeHandler);
+      this._loopModeHandler = null;
     }
     if (this._rulesPendingHandler) {
       for (const ev of RULES_PENDING_EVENTS) this.eventBus.unsubscribe(ev, this._rulesPendingHandler);

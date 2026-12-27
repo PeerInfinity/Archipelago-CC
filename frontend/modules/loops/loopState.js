@@ -3434,6 +3434,11 @@ export class LoopState {
     return botHonorsInstant(this._entryFor(region));
   }
 
+  /** Does a game play the region? One that none plays has no room: a click there acts by itself, and no gate asks about it. */
+  gamePlays(regionName) {
+    return this._lookupSubstrateId(regionName) !== null;
+  }
+
   /**
    * Whether the strict action gate is ENFORCED for a region's substrate.
    * The gate model is substrate-universal, but enforcement rolls out with

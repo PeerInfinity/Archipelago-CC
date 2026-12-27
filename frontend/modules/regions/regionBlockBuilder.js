@@ -681,21 +681,23 @@ export class RegionBlockBuilder {
               // We need to get the UID for this region block
               const regionBlock = entranceWrapper.closest('.region-block');
               const uid = regionBlock ? regionBlock.dataset.uid : undefined;
+              const back = { name: entrance.returnExit ? entrance.returnExit.name : entrance.exitName, region: regionName,
+                connected_region: entrance.sourceRegion, access_rule: entrance.returnExit?.access_rule };
               
-              import('./index.js').then(({ moduleDispatcher }) => {
+              this.regionUI.handleExitClick(back, () => import('./index.js').then(({ moduleDispatcher }) => {
                 if (moduleDispatcher) {
                   moduleDispatcher.publish('user:regionMove', {
                     sourceRegion: regionName,
                     sourceUID: uid,
                     targetRegion: entrance.sourceRegion,
-                    exitName: entrance.returnExit ? entrance.returnExit.name : entrance.exitName,
+                    exitName: back.name,
                     source: 'regionBlockBuilder'
                   }, 'bottom');
                   log('info', `[Entrance Block] Moving from ${regionName} to ${entrance.sourceRegion}`);
                 } else {
                   log('warn', 'moduleDispatcher not available for publishing user:regionMove');
                 }
-              });
+              }));
             }
           });
         }
@@ -945,7 +947,8 @@ export class RegionBlockBuilder {
               } else {
                 // Normal mode - execute region move
                 // Import gameState to get current region instead of assuming regionName is current
-                Promise.all([
+                const way = { name: exitDef.name, region: regionName, connected_region: connectedRegionName, access_rule: exitDef.access_rule };
+                this.regionUI.handleExitClick(way, () => Promise.all([
                   import('./index.js'),
                   import('../gameState/singleton.js')
                 ]).then(([{ moduleDispatcher }, { getGameStateSingleton }]) => {
@@ -968,7 +971,7 @@ export class RegionBlockBuilder {
                   }
                 }).catch(error => {
                   log('error', 'Error importing modules for region move:', error);
-                });
+                }));
               }
             }
           });
