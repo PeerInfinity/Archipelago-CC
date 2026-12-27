@@ -13,6 +13,8 @@ A row is drawn red when the mana will run out before or during that action, has 
 
 At the bottom, **Total Cost** adds up the queue and **Final Mana** is what will be left when it ends — red when the queue costs more than one loop has.
 
+A block that plays a recording is counted as a whole, by the mana its last full playback really cost. Its own rows still show the listed prices, so the mana left jumps at its last row. A recording that was never measured counts with the listed prices.
+
 Where a maze's steps cost mana, an **Explore** shows **–** instead of numbers, because its cost isn't known beforehand. It is left out of the sums: **>** before the total cost means that the queue costs more than shown, and **<** before the mana left that less will be left.
 
 ## Options

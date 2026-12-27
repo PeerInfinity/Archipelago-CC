@@ -63,6 +63,9 @@ export class WalkPrices {
     return (entry) => this._priceOf(walks.get(originalOf(entry)));
   }
 
+  /** Are walks of the queue still to be planned? `onPlanned` tells when none is. */
+  get isPlanningQueue() { return this._waiting.has('queue'); }
+
   /** The same for another path, or null as long as one of its walks isn't planned (`whenPlanned`). */
   ofPath(path) {
     const { walks, next } = this._look(() => path.map((entry) => ({ entry })));
