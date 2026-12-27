@@ -243,7 +243,7 @@ export class LoopBlockBuilder {
     currentActionIndex,
     analysisEntries = null,
     instanceNumber = 1,
-    { visit = null, unfitEntries = loopState.unfitEntries() } = {}
+    { visit = null, unfitEntries = loopState.unfitEntries(), analysis = null } = {}
   ) {
     const contentEl = document.createElement('div');
     contentEl.className = 'loop-region-content';
@@ -268,7 +268,7 @@ export class LoopBlockBuilder {
     }
     if (isExpanded && saved?.queues.length > 0) {
       if (this.savedQueueView.isOpen(regionName, instanceNumber)) {
-        contentEl.appendChild(this.savedQueueView.selector(regionName, instanceNumber, saved));
+        contentEl.appendChild(this.savedQueueView.selector(regionName, instanceNumber, saved, visit && analysis && (() => loopState.expectedAtBlock(visit, analysis))));
         return contentEl;
       }
       contentEl.appendChild(this.savedQueueView.buttons(regionName, instanceNumber, saved, plays));

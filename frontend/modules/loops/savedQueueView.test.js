@@ -181,11 +181,14 @@ describe('the list', () => {
 
 describe('May not finish', () => {
   const costs = (id, needs, more) => queue(id, 'b', { annotations: { mana: { net: -needs, min: -needs }, items: {} }, ...more });
-  let expected;
+  let expected, running, plan;
   beforeEach(() => {
     expected = { mana: 60, less: false, itemCount: () => null };
+    running = false; plan = 'a';
+    vi.spyOn(loopState, 'planText').mockImplementation(() => plan);
+    vi.spyOn(loopState, 'isLoopRunning').mockImplementation(() => running);
   });
-  const list = (s) => { if (!view.open) view.buttons('A', 1, s, true).button('Change queue…').on.click(); return view.selector('A', 1, s, expected); };
+  const list = (s) => { if (!view.open) view.buttons('A', 1, s, true).button('Change queue…').on.click(); return view.selector('A', 1, s, expected && (() => expected)); };
   const ids = (el) => rows(el).map((r) => r.dataset.queueId).join(' ');
   const heading = (el) => el.byClass('saved-queue-short').map((h) => h.textContent);
   const reasons = (el) => el.byClass('saved-queue-reason').map((r) => r.textContent);
@@ -219,6 +222,27 @@ describe('May not finish', () => {
     list(s);
     view.open.exit = 'A/c';
     expect(heading(list(s))).toEqual(['May not finish (1)']);
+  });
+  it('while a loop runs nothing moves, also when the numbers of a queue change; until the plan changes or the list is opened again', () => {
+    const at = (needs) => saved([costs(3, 10), costs(2, 20), costs(1, needs)]);
+    list(at(95)); // opened before the loop runs
+    running = true;
+    expected = { ...expected, mana: 15 };
+    expect([ids(list(at(10))), reasons(list(at(10)))]).toEqual(['3 2 1', ['needs 95 mana, 60 expected']]);
+    plan = 'b';
+    expect([ids(list(at(10))), heading(list(at(10)))]).toEqual(['3 1 2', ['May not finish (1)']]);
+    expected.mana = 5;
+    expect(heading(list(at(10)))).toEqual(['May not finish (1)']);
+    view.open = null;
+    expect(heading(list(at(10)))).toEqual(['May not finish (2)']); // 3 is in the plan
+    running = false;
+    expected.mana = 60;
+    expect(heading(list(at(10)))).toEqual([]);
+  });
+  it('one saved while a loop runs has its reasons too', () => {
+    running = true;
+    list(saved([costs(1, 10)]));
+    expect(heading(list(saved([costs(1, 10), costs(2, 95)])))).toEqual(['May not finish (1)']);
   });
   it('nothing known: as before', () => {
     expected = null;

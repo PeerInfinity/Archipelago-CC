@@ -68,7 +68,7 @@ export class SavedQueueView {
   /** `builder`: the LoopBlockBuilder, for names as the player may read them. */
   constructor(builder) {
     this.builder = builder;
-    this.open = null; // the block whose list is open: `{key, exit, flipped, asking, neverAsk}`. A redraw loses nothing of it.
+    this.open = null; // the block whose list is open: `{key, exit, flipped, asking, neverAsk, short}`. A redraw loses nothing of it.
   }
 
   isOpen(region, instance) { return this.open?.key === blockKeyOf(region, instance); }
@@ -172,11 +172,23 @@ export class SavedQueueView {
     });
   }
 
+  /** The reasons by queue. While a loop runs they stay as they were, so that nothing moves in the open list, until the plan changes. */
+  _shortNow(queues, expectedNow) {
+    if (!expectedNow) return new Map(queues.map((q) => [q.recordedAt, []]));
+    const plan = loopState.planText(), kept = this.open.short;
+    const stays = kept?.plan === plan && loopState.isLoopRunning() ? kept.of : null;
+    if (stays && queues.every((q) => stays.has(q.recordedAt))) return stays;
+    const expected = expectedNow();
+    const of = new Map(queues.map((q) => [q.recordedAt, stays?.get(q.recordedAt) ?? shortOf(q, expected)]));
+    this.open.short = { plan, of };
+    return of;
+  }
+
   /**
    * The list: every queue saved from the entrance the plan comes in by. Those that may not finish stand below, each with the
-   * reason; the one in the plan keeps its place. `expected`: what the block begins with (`shortOf`), null when not known.
+   * reason; the one in the plan keeps its place. `expectedNow()`: what the block begins with (`shortOf`), null when not known.
    */
-  selector(region, instance, saved, expected = null) {
+  selector(region, instance, saved, expectedNow = null) {
     const { queues, played, entrance } = saved;
     const plays = played && loopState.getBlockMode(region, instance) === 'playback' ? played : null;
     const keyOf = (exit) => (exit ? `${exit.sourceRegion}/${exitKeyOf(exit.sourceRegion, exit.name)}` : 'here');
@@ -198,9 +210,9 @@ export class SavedQueueView {
       h('label', 'saved-queue-dim', 'Leaves to ', select),
       button('Close', 'saved-queue-button plain saved-queue-close', null, () => { this.open = null; this._redraw(); })));
     const listed = queues.filter((q) => !this.open.exit || keyOf(q.exit) === this.open.exit);
-    const short = new Map(listed.map((q) => [q, expected ? shortOf(q, expected) : []]));
-    const below = listed.filter((q) => q !== plays && short.get(q).length > 0);
-    const add = (q) => el.append(this._row(region, instance, saved, q, q === plays, short.get(q)));
+    const short = this._shortNow(queues, expectedNow);
+    const below = listed.filter((q) => q !== plays && short.get(q.recordedAt).length > 0);
+    const add = (q) => el.append(this._row(region, instance, saved, q, q === plays, short.get(q.recordedAt)));
     listed.filter((q) => !below.includes(q)).forEach(add);
     if (below.length > 0) el.append(h('div', 'saved-queue-line saved-queue-short', `May not finish (${below.length})`));
     below.forEach(add);
