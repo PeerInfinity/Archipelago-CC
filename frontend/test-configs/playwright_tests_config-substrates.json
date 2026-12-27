@@ -824,6 +824,18 @@
             "_comment": "pause-stops1: one Step plays one recording, then the queue is paused. Rides `mystery`."
         },
         {
+            "id": "queue-may-not-finish-maze",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "queue-measure2: the list and the rows expect what the pool really holds behind a played recording; a queue that needs more stands below and can be used. Rides `mystery`."
+        },
+        {
+            "id": "queue-may-not-finish-jta",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "queue-measure2: the list expects of an item what the bag of Journey to Ascension really holds in the next loop. Rides `mystery`."
+        },
+        {
             "id": "queue-numbers-maze",
             "enabled": true,
             "category": "Saved queue numbers",
@@ -846,6 +858,18 @@
             "enabled": true,
             "category": "Idle Loops exits",
             "_comment": "idle-loops-exit1: after an exit out of an Idle Loops room the queue plays the next room, in the same loop, and each visit is paid once. Rides `mystery`."
+        },
+        {
+            "id": "omsi-rooms-keep-their-state",
+            "enabled": true,
+            "category": "Idle Loops exits",
+            "_comment": "idle-loops-state2: A, B, A, B in one loop: a room stays as it was left until the next loop. Rides `mystery`."
+        },
+        {
+            "id": "omsi-list-per-entry",
+            "enabled": true,
+            "category": "Idle Loops exits",
+            "_comment": "idle-loops-state2: each queue entry of an Idle Loops room has its own action list. Rides `mystery`."
         },
         {
             "id": "maze-doorway-row",

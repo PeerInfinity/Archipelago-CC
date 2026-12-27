@@ -115,13 +115,13 @@ const STEP_GATE_POLL_MS = 200;
  * channel's `instant` method because it is scoped to one replay — the method
  * form is a persistent MODE and belongs to the Bot path.
  */
-function _driveReplay(eventBus, recordedActions, opts = {}) {
+function _driveReplay(eventBus, recordedActions, entry, opts = {}) {
     const departureExitId = opts?.departureExitId ?? null;
     const instant = opts?.instant === true;
     _onStepMissed = opts?.onStepMissed ?? null;
     eventBus.publish(PLAYBACK_CONTROL_EVENT, {
         method: 'replayActions',
-        args: [convertQueueToPlan(recordedActions), { departureExitId, instant }],
+        args: [convertQueueToPlan(recordedActions), { departureExitId, instant, entry }],
     });
 }
 
@@ -158,6 +158,7 @@ export function register(registrationApi) {
     registrationApi.registerEventBusSubscriberIntent('iframe:appReady');
     registrationApi.registerEventBusSubscriberIntent('omsi:loadRegion');
     registrationApi.registerEventBusSubscriberIntent(VISIT_RECORDING_EVENT);
+    registrationApi.registerEventBusSubscriberIntent('loopState:manualEntered');
     registrationApi.registerEventBusSubscriberIntent(STEP_MISSED_EVENT);
 
     // Guarded register so re-registration of the same id is harmless
@@ -171,6 +172,9 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     const eventBus = initializationApi.getEventBus();
     if (!eventBus) return;
 
+    // The queue entry Loops is in, as `region#visit`: each has an Idle Loops list of its own.
+    const entryInPlay = () => initializationApi.getModuleFunction?.('loops', 'entryInPlay')?.() ?? null;
+
     // Host-side PlaybackController proxy (the shared class the tasw/jta
     // wrappers use, on omsi's own control channel — arc D1). Injected into
     // the library so the registry entry's getPlaybackController returns it.
@@ -183,7 +187,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     // only) — the jta precedent. Its presence is what routes loopState's
     // fine-grained replay path to omsi.
     playbackProxy.replayActions = (recordedActions, opts) =>
-        _driveReplay(eventBus, recordedActions, opts);
+        _driveReplay(eventBus, recordedActions, entryInPlay(), opts);
     setPlaybackProxy(playbackProxy);
 
     // ── Step gate (arc D1 slice 2, ruling 3) ────────────────────────────
@@ -221,17 +225,20 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
             const botFn = initializationApi.getModuleFunction?.('loops', 'botSolverRegion');
             botSolverRegion = botFn?.() ?? null;
         }
-        const key = `${enforced}|${livePlayRegion ?? ''}|${botSolverRegion ?? ''}`;
+        const entry = livePlayRegion ?? botSolverRegion ? entryInPlay() : null;
+        const key = `${enforced}|${livePlayRegion ?? ''}|${botSolverRegion ?? ''}|${entry ?? ''}`;
         if (!force && key === lastGateKey) return;
         lastGateKey = key;
         eventBus.publish(PLAYBACK_CONTROL_EVENT, {
             method: 'setStepGate',
-            args: [{ enforced, livePlayRegion, botSolverRegion }],
+            args: [{ enforced, livePlayRegion, botSolverRegion, entry }],
         });
     };
     if (typeof setInterval === 'function') {
         setInterval(() => pushStepGate(), STEP_GATE_POLL_MS);
     }
+    // At once when the queue stops in a room, so that its list does not wait for the poll.
+    eventBus.subscribe('loopState:manualEntered', () => pushStepGate());
 
     // Stash each per-visit recording the bridge publishes, for the loops
     // sole-persister pull (takeLastRecording). Delivered BEFORE the visit's

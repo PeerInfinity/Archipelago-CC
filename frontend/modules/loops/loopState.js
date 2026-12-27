@@ -33,6 +33,7 @@ import {
   deleteSavedQueue, getSavedQueueByTag, getSavedQueues, getSavedQueuesFrom, saveQueue, updateNumbers, hasPlayableRecording, hasSummaryRecording,
 } from './savedQueueStore.js';
 import { BlockAnnotationTracker, itemKey } from './blockAnnotations.js';
+import { itemsAt, measuredMana } from './expectedAmounts.js';
 import { VisitMeter } from './visitMeter.js';
 import { WalkPrices } from './walkPrices.js';
 import { hashRulesData } from '../shared/rulesHash.js';
@@ -295,6 +296,8 @@ export class LoopState {
     this._annotationTracker = null;
     // What the visit under way did to the mana and the items, in every mode (`_beginVisit`).
     this._visit = new VisitMeter(0);
+    // What a game's bag holds when a loop begins, by item key, as that game told (`substrate:itemsChanged`, `kept`).
+    this._keptItems = new Map(); // substrateId -> {key: count}
     // M5: the 1 Hz live-play time drain for SUMMARY substrates (runner,
     // bounce), whose visits are priced by how long they take rather than by
     // what they do. The interval runs only while loop mode is active and
@@ -489,10 +492,12 @@ export class LoopState {
     // What a visit did last, told before the move that ends it; the pool pays it after the move, `uncounted`.
     this.eventBus.subscribe('substrate:visitMana', ({ net, lowest } = {}) => this._visit.noteMana(net, lowest));
     // A game tells what it did to its own items: `changes`, {name: {net, lowest}}, in the order it happened. `wiped`: its
-    // bag was emptied first, so nothing that was carried in helps this visit any more.
-    this.eventBus.subscribe('substrate:itemsChanged', ({ substrateId, wiped, changes } = {}) => {
+    // bag was emptied first, so nothing that was carried in helps this visit any more. `kept`, {name: count}: what its bag
+    // will hold when the next loop begins.
+    this.eventBus.subscribe('substrate:itemsChanged', ({ substrateId, wiped, changes, kept } = {}) => {
       if (wiped) this._visit.forgetItems(itemKey(substrateId, '*'));
       for (const [name, { net, lowest }] of Object.entries(changes ?? {})) this._visit.noteItem(itemKey(substrateId, name), net, lowest);
+      if (kept) this._keptItems.set(substrateId, Object.fromEntries(Object.entries(kept).map(([name, n]) => [itemKey(substrateId, name), n])));
     });
 
     // Manual mode wake handlers. Active only while a manual entry is
@@ -2443,6 +2448,11 @@ export class LoopState {
     const queue = this.getActionQueue();
     const { indexToBlock } = resolveQueueBlocks(queue, this.levels());
     return indexToBlock.get(this.currentActionIndex) ?? null;
+  }
+
+  /** The name of the entry being played, `region#visit`; null when there is none or the player is off the queue. */
+  entryInPlay() {
+    return this._blockForCurrentAction()?.key ?? null;
   }
 
   /** The mode of the current action's block, or null when there is none. */
@@ -5176,6 +5186,53 @@ export class LoopState {
     const priceOf = this._walkPrices.ofPath(path);
     return priceOf && path.reduce((sum, entry) => sum + (Number(priceOf(entry)?.cost ?? this._calculateActionCost(entry)) || 0), 0);
   }
+
+  /** The saved queue that a visit's Playback plays (`savedQueuesOf`), or null. */
+  _playedIn(visit) {
+    return this.getBlockMode(visit.name, visit.instance) === 'playback' && this.isFineGrainedRegion(visit.name)
+      ? this.savedQueuesOf(visit.name, visit.instance, visit).played : null;
+  }
+
+  /**
+   * What the recordings in the queue did to the mana, for the sums that are shown (⚖ the maintainer 2026-12-27, 8ce0e1c5):
+   * `(action) => {net} | null`, the same object for every action of one visit. Null: no recording plays there, or it was not measured.
+   */
+  recordedVisits() {
+    const byAction = new Map(), queue = this.getActionQueue();
+    for (const visit of this.taggedBlocks()) {
+      const mana = measuredMana(this._playedIn(visit));
+      if (!mana) continue;
+      const recorded = { net: mana.net };
+      for (const { index } of visit.actions) byAction.set(queue[index].pathIndex, recorded);
+    }
+    return (action) => byAction.get(action?.pathIndex) ?? null;
+  }
+
+  /**
+   * What the player is expected to have where a block begins, as `shortOf` takes it. `analysis`: of the queue's entries that fit.
+   * `visit`: one of `taggedBlocks`.
+   */
+  expectedAtBlock(visit, analysis) {
+    const from = visit.actions[0]?.index ?? Infinity, first = analysis.entries.find((e) => e.index >= from);
+    const entered = new Set(analysis.entries.filter((e) => e.index < from).map((e) => e.index));
+    const blocks = this.taggedBlocks().filter((v) => v.actions.some((a) => entered.has(a.index)))
+      .map((v) => ({ game: this._lookupSubstrateId(v.name) ?? null, played: this._playedIn(v) }));
+    return {
+      mana: first ? first.manaBeforeAction : analysis.finalMana,
+      less: first ? first.costLeftOut : analysis.costLeftOut,
+      itemCount: itemsAt(blocks, this._keptItems),
+      manaEnds: !this._gs()?.noManaDepletionReset,
+    };
+  }
+
+  /** The plan as the player made it, as a text: the entries, and each block's mode and picked queue. */
+  planText() {
+    return JSON.stringify(this.taggedBlocks().map((v) => [v.key, this.getBlockMode(v.name, v.instance), this.blockPicks.get(v.key) ?? null,
+      v.actions.map(({ pathEntry: e }) => [e.type, e.actionName, e.locationName, e.sourceRegion, e.exitUsed, e.destinationRegion])]));
+  }
+
+  /** Is a loop under way? Not while its numbers still come in (`walkPrices`). */
+  isLoopRunning() { return (this.isProcessing || this._manualActionEntered) && !this._walkPrices.isPlanningQueue; }
 
   whenPathPlanned(path) { return this._walkPrices.whenPlanned(path); }
 
