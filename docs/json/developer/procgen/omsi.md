@@ -55,7 +55,9 @@ Stepping is withheld for four reasons, decided by `planClockStep` in `clockGate.
 | `stopped` | `skippedStopped` | live play, and the game's own Start/Pause says stopped |
 | `heldBoundary` | `skippedHeldBoundary` | the loop is at a [held boundary](#the-held-boundary-clock-gate) |
 
-**Mana mirroring.** After each batch the bridge reads the remaining loop budget (`timeNeeded − timer`) and publishes the change as `substrate:resourceDelta { substrateId: 'omsi', resource: 'mana', amount }`: negative for drains, positive for in-loop gains such as Buy Mana. External pool changes are told apart from the bridge's own echoes by predicting the pool, and pushed into the game with `addMana` (signed, `timeNeeded += amount`). Sampling happens outside the step gate, so a direct `addMana` still reaches the pool.
+**Mana mirroring.** After each batch the bridge reads the remaining loop budget (`timeNeeded − timer`) and publishes the change as `substrate:resourceDelta { substrateId: 'omsi', resource: 'mana', amount }`: negative for drains, positive for in-loop gains such as Buy Mana. External pool changes are told apart from the bridge's own echoes by predicting the pool, and pushed into the game with `addMana` (signed, `timeNeeded += amount`). Sampling happens outside the step gate, so a direct `addMana` still reaches the pool. The last amount of a visit goes out before the move that ends it, unless the budget is spent in that very step.
+
+**Items.** `bagWatch.js` wraps the engine's `addResource`, `resetResource`, `resetResources` and `addMana` in the page and tells Loops, in order, what the game did to its bag (`substrate:itemsChanged`). A few actions write a resource directly; comparing the bag finds those. At a replay's exit the bridge also looks for steps that were passed over for lack of something, and says so with `omsi:replayStepMissed`.
 
 **Starting budget.** The fork's native per-loop budget (`timeNeededInitial` in `saving.js`) is reported as `substrate:resourceBonus`, so it raises the shared starting pool. On entry and after each reset the budget is pinned to the pool.
 

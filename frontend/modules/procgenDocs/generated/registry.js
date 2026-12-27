@@ -78,7 +78,7 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/noiz2saSubstrate/noiz2saSubstrateLibrary.js"
         },
         {
-            "fields": 25,
+            "fields": 26,
             "id": "omsi",
             "label": "Idle Loops",
             "registeredBy": "frontend/modules/omsiSubstrateWrapper/omsiSubstrateWrapperLibrary.js"
@@ -11810,7 +11810,8 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
-                "maze"
+                "maze",
+                "omsi"
             ],
             "cells": [
                 {
@@ -11880,10 +11881,13 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
+                    "present": true,
+                    "short": "{canOwe, itemNames}",
+                    "type": "object",
+                    "value": [
+                        "canOwe",
+                        "itemNames"
+                    ]
                 },
                 {
                     "id": "text_adventure",

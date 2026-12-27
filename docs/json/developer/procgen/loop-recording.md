@@ -87,7 +87,7 @@ Recordings survive block deletion: a matching block finds them again.
 
 ### Picking another queue
 
-A Playback block that has a queue to play shows that queue in place of its rows (`savedQueueView.js`): the way in and out (with the plan's own way out behind it when that is another), the state, what it changes, and opened its actions, drawn by the substrate's `savedQueue.draw` or in `describeAction`'s words. The pool's change is shown only where the recording measured it (`manaAtEntry` / `manaAtExit`), else as *not measured*; *needs* appears only when the lowest point lies below what the change already says. Compact View still has the rows.
+A Playback block that has a queue to play shows that queue in place of its rows (`savedQueueView.js`): the way in and out (with the plan's own way out behind it when that is another), the state, what it changes, and opened its actions, drawn by the substrate's `savedQueue.draw` or in `describeAction`'s words. The pool's change is shown only where it was measured ([`annotations.mana`](#queue-annotations--what-a-recorded-visit-cost), or for an older maze recording `manaAtEntry` / `manaAtExit`), else as *not measured*; *needs* appears only when the lowest point lies below what the change already says. Compact View still has the rows.
 
 *Change queue…* lists every queue saved from the entrance the plan comes in by, with a filter by exit. **Use** (`useSavedQueue`) picks one, sets the block to Playback and lets the plan leave as that queue does: `setBlockExit` changes the leaving move alone (`gameState.changeMoveAt`), so later entries that no longer fit stay in the queue and fit again when the old exit comes back. If a later visit starts at the new door, the plan goes on from there. ✕ deletes a queue, after a question unless `askBeforeDeletingQueue` is off.
 
@@ -294,21 +294,29 @@ This does not wait for a region change, because `gameState.setCurrentRegion` pub
 
 ## Queue annotations — what a recorded visit cost
 
-Loops is the only economy observer, so it records what each visit cost and yielded, for every queue-supporting substrate. A parked Record block runs a `BlockAnnotationTracker` for the visit; on a successful exit it builds:
+Loops is the only economy observer, so it records what each visit cost and yielded, as the entry's `annotations`:
 
 ```js
-{ items: { 'jta/Food': { net: -2, min: -6 } }, xp: { net: 137.4 } }
+{ mana: { net: 5, min: -10 }, items: { 'jta/Food': { net: -2, min: -6 } }, xp: { net: 137.4 } }
 ```
 
-This is stored as the entry's `annotations`.
+- **Values are changes from the visit's start**, so they stay meaningful when the block is replayed from a different inventory. `min` is the lowest point on the way, 0 or less: what the visit needs to begin with.
+- **Item keys are namespaced** as `${owningSubstrate}/${itemType}`, so a grant into a substrate and that substrate's own use of the item share a key.
+- XP appears only in the tooltip.
 
-- **Values are deltas from block start**, so an annotation stays meaningful when the block is replayed from a different inventory.
-- **Tracked**: consumable items (including cross-substrate pool items) and XP. XP appears only in the tooltip. Mana is not tracked.
-- **Item keys are namespaced** as `${owningSubstrate}/${itemType}`, so a grant into a substrate and that substrate's own use of the item share a key. Badges strip the namespace; the tooltip keeps it.
-- **Gains are observed live** from `crossSubstrate:itemGranted`. **Consumption comes from the recording's `useItem` entries.**
-- **The minimum is conservative.** The two sources share no clock, so the tracker assumes every spend came before any gain: `min = min(0, total consumed)`, shown as "needs ≥X at start". It can overstate but never understate.
+**A substrate with recordings of its own actions (maze, JtA, omsi) is counted in order**, by one `VisitMeter` (`loops/visitMeter.js`) that runs in every mode:
 
-`formatAnnotations` (kept apart from the DOM for testing) shows net deltas when nonzero and a minimum only when it went below zero; the tooltip carries XP and the full numbers. A discarded recording takes its annotations with it.
+- **What it hears.** The mana is the loop's own part of the pool (`gameState.getLoopMana()`, from `gameState:manaChanged`), so mana that an item brings along is no gain. The items come from `crossSubstrate:itemGranted` and from `substrate:itemsChanged` `{substrateId, changes: {name: {net, lowest}}, wiped?}`, which a game's bridge sends for what the game did to its own bag. A grant is not in it, since Loops has counted that already. `wiped`: the bag was emptied first, so what was carried in does not count for this visit. A message that sums up several changes carries `lowest`, how far down it went meanwhile (`substrate:resourceDelta` has it too, for the mana).
+- **When a visit begins.** At the room change, once the old room is paid; at a new loop; where the substrate starts the visit over; and where a recording begins to play. A step between two parts of one level begins none.
+- **A playback that reaches its end replaces the numbers** of its entry (`updateNumbers`), whole or not at all (⚖ the maintainer 2026-12-26, eb0b63e9). The entry keeps its id, name and place in the list. Reaching the end means leaving by the recording's own exit, or for a recording without an exit making its last step. Nothing is updated when the playback was stopped, left by another exit or a panel, moved out while Pause held it, cut by a new loop, started over, or when a step could not be made for lack of something (`onStepMissed` of `replayActions`).
+- **Entries from before this** have no `mana`. They keep their numbers until they are played to the end.
+- **A visit to a room already played in the same loop costs less** (what is paid once is paid), so its `min` can be too low for a first visit.
+
+**The other substrates** (coarse and summary) have no order to count by. A parked Record block runs a `BlockAnnotationTracker`: grants are its gains, and the minimum takes every spend before any gain, `min = min(0, total consumed)`. It can overstate but never understate, and the badges' tooltip says so whenever `annotations.mana` is absent.
+
+`formatAnnotations` (kept apart from the DOM for testing) shows net changes when nonzero and a minimum only when it went below zero, as "needs ≥X at start". A substrate names its items and lists those that may go below zero (no "needs") in its registry entry: `savedQueue.itemNames`, `savedQueue.canOwe`. A discarded recording takes its annotations with it.
+
+The maze also keeps `manaAtEntry` / `manaAtExit` / `manaMin` in its recordings. Its own choice of a way and its costs read those; the Loops panel shows them only for an entry without `annotations.mana`.
 
 ## The start gate
 
