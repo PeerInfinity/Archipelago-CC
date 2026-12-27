@@ -29,7 +29,7 @@ const POOL = 100;
 const POLL_MS = 50;
 const ITEM = 'Food';
 
-let win, loops;
+let win, game, loops;
 let ticks = 0; // of the game's own clock, which draws: there is no page here
 const say = (name, data) => host.handlers.get(name)(data);
 const state = () => win.getFullState();
@@ -46,7 +46,7 @@ beforeAll(async () => {
     // The pump's interval is 0 ms. A browser never repeats faster than every 4 ms; the fake clock would never end.
     const every = globalThis.setInterval;
     globalThis.setInterval = (fn, ms, ...rest) => every(fn.name === 'gameLoop' ? () => { ticks += 1; } : fn, Math.max(4, ms), ...rest);
-    ({ win } = await loadJtaEnv(buildUrl));
+    ({ win, game } = await loadJtaEnv(buildUrl));
     await import('./bridge.js');
     await vi.dynamicImportSettled();
     await vi.advanceTimersByTimeAsync(0);
@@ -127,6 +127,7 @@ describe('an item given while the zone is closed', () => {
             win.initializeHeadless();
             say('jtaSubstrateWrapper:initialState', { currentMana: POOL, maxMana: POOL, loopResetCount: loops, energyBonusSync: true });
             win.grantPerk('Energetic Memory');
+            game.GAMESTATE.highest_zone_completed_this_run = 2; // what the perk pays for at the reset
             newLoop();
             if (gift) give();
             enter();
@@ -134,7 +135,9 @@ describe('an item given while the zone is closed', () => {
             leave();
             return [jtaStartingEnergyBonus, energyResetCount];
         };
-        expect(grown(true)).toEqual(grown(false));
+        const without = grown(false);
+        expect(without[0]).toBeGreaterThan(0);
+        expect(grown(true)).toEqual(without);
     });
     it('a new world whose count begins again: no reset, the next loop resets once', () => {
         const before = resets();
