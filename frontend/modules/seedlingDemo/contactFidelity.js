@@ -2294,7 +2294,10 @@ export const CONTACT_FIDELITY = {
      * does under `drillTimedPass`), the chasers unfrozen (their move, chase and `hitPlayer`), and the boss totem with
      * the flag down. The turrets' anim runs through the span's frozen frames (and a button-dropped rock's frame A), so
      * those are stepped frozen ahead of it (`stepShootersThroughFreeze`, the shape a text-less pickup's F+150 uses).
-     * A rock room holding an ice turret or a beam tower is REFUSED by name at the release frame (no shipped one does).
+     * A rock room holding an ice turret or a beam tower is REFUSED by name at the release frame: a NAMED INTERIM
+     * (⚖ the maintainer 2026-12-27, "Land ON; refusals as interim"), on the backlog to be recorded and copied. No
+     * committed room has the pair (census of 1,158 room records, 2026-12-27); a room edited on the lab page or a level
+     * set loaded from elsewhere can, and there the run stops with that error.
      * Composes with `frozenTickUngated` (its frozen chaser frames are the span's others), `pickupTickFreeze`,
      * `dialogueFrameFreeze` (their predicates are asked by the main slot only) and `turretSuitRetaliation`. OFF:
      * byte-identical. `SEEDLING_FREEZE_EDGE_FRAMES=0|1`. ⛓ ON by default (⚖ the
@@ -2362,7 +2365,8 @@ export const CONTACT_FIDELITY = {
      * STOP). The model's own detection already asked every span position but two: a button's frame A (the player's
      * post-move position, which the next detection meets only after the release step) and the wand's landing snap. ON
      * either one with a pickup under the player is REFUSED by name (`assertNoPickupInRockSpanNow`): avoidance as a
-     * named INTERIM. No shipped rock room puts a pickup there. Composes with `freezeReleaseTick`, `freezeEdgeFrames`,
+     * named INTERIM (⚖ the maintainer 2026-12-27, "Land ON; refusals as interim"; on the backlog). No delivered rock
+     * room puts a pickup there; an edited one can, and there the run stops with that error. Composes with `freezeReleaseTick`, `freezeEdgeFrames`,
      * `frozenTickUngated`, `pickupTickFreeze`, `dialogueFrameFreeze` and `turretSuitRetaliation` (no predicate is
      * asked). OFF: byte-identical. `SEEDLING_FREEZE_SPAN_UPDATES=0|1`. ⛓ ON by default (⚖ the
      * maintainer 2026-12-27, all seven freeze keys together); `0` is the old OFF arm.
@@ -2397,7 +2401,8 @@ export const CONTACT_FIDELITY = {
      * 56's residue), now on dialogue or live frames; the rope (its pull is `genericHit`, which returns under the flag a
      * pickup collected on P raised: `Player.as:1073-1078`, so the two never nest) and the wand's landing snap (mid-span,
      * beside L43's boss totem: wave 56's refusal stands); the plain pickups (an `APItem`'s contact is not modelled, it is
-     * TOLD, `takeApItem`; coins are not modelled at all). Needs no other key to be exact in its own claim (T, the end
+     * TOLD, `takeApItem`; coins are not modelled at all). What it refuses by name is an INTERIM too (⚖ the maintainer
+     * 2026-12-27, as at `freezeSpanUpdates`). Needs no other key to be exact in its own claim (T, the end
      * frame, the dead frames, the rock); each family is as exact as the ceremony's keys make it. Composes with
      * `freezeSpanUpdates` (whose frame-A refusal it replaces when it models), `freezeReleaseTick`, `freezeEdgeFrames`,
      * `frozenTickUngated`, `pickupTickFreeze`, `dialogueFrameFreeze` and `turretSuitRetaliation`. OFF: byte-identical.
