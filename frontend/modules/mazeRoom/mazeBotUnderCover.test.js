@@ -58,13 +58,15 @@ describe('the region set without a move, as news', () => {
         const R = await inTheRoom('js'), told = vi.spyOn(R.bot, 'onRegionMove');
         R.toMenu();
         expect(told.mock.calls.map(([d]) => d.targetRegion)).toEqual(['Menu']);
-        R.gs.setCurrentRegion(DOOR.sourceRegion);
-        expect(told.mock.calls.slice(1)).toEqual([[{ targetRegion: DOOR.sourceRegion }]]);
-        R.gs.setCurrentRegion('Menu', { resync: true });
-        expect(told).toHaveBeenCalledTimes(2);
+        R.p.constructor.moduleApis.dispatcher.publish('user:regionMove', { sourceRegion: 'Menu', targetRegion: OUT.connected_region, exitName: OUT.name });
+        expect(told.mock.calls.slice(1).map(([d]) => d.exitName)).toEqual([OUT.name]);
+        R.gs.setCurrentRegion('Menu');
+        expect(told.mock.calls.slice(2)).toEqual([[{ targetRegion: 'Menu' }]]);
+        R.gs.setCurrentRegion(DOOR.sourceRegion, { resync: true });
+        expect(told).toHaveBeenCalledTimes(3);
         R.bot.reset();
-        R.gs.setCurrentRegion(DOOR.sourceRegion);
-        expect([told.mock.calls.length, R.bot.getCurrentRegion()]).toEqual([2, null]);
+        R.gs.setCurrentRegion('Menu');
+        expect([told.mock.calls.length, R.bot.getCurrentRegion()]).toEqual([3, null]);
     }, 60000);
 
     it('Overwrite path (the start is set, then the moves, in one turn): no order given at the start is left over', async () => {
