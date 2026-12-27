@@ -635,12 +635,13 @@ describe('procgenPlayer: tells which game has the player, also without a move', 
     const WITH_START_INSIDE = { ...SAMPLE_RULES, start_regions: { 1: ['region_0_0'] } };
     const PLAIN = { start_regions: { 1: ['Menu'] }, regions: SAMPLE_RULES.regions };
 
-    async function app(skip) {
+    async function app(skip, firstListener = null) {
         _testOnly_resetModuleState();
         substrateRegistry.clear();
         substrateRegistry.register(FAKE_MAZE_ENTRY);
         const bus = makeMockEventBus();
         const gs = new GameState(bus);
+        if (firstListener) bus.subscribe('gameState:regionChanged', firstListener); // before procgenPlayer's
         const told = [];
         bus.subscribe('procgen:activeSubstrateChanged', (d) => told.push(d ? `in ${d.regionId}` : 'none'));
         bus.subscribe('maze:loadRegion', (d) => told.push(`load ${d.region_id}`));
@@ -691,6 +692,18 @@ describe('procgenPlayer: tells which game has the player, also without a move', 
         expect(a.news()).toEqual(['load region_0_0', 'in region_0_0']);
         a.gs.trimPath();
         expect([a.news(), a.active(), a.gs.getCurrentRegion()]).toEqual([['none'], null, 'Menu']);
+    });
+
+    it('a listener that moves the player on while a direct set is told: the last thing told is where the player is', async () => {
+        let onward = false;
+        const a = await app(true, (d) => { if (onward && d.newRegion === 'region_0_0') a.move('region_0_0', 'region_0_1'); });
+        a.load(SAMPLE_RULES);
+        a.gs.setCurrentRegion('Menu');
+        a.news();
+        onward = true;
+        a.gs.setCurrentRegion('region_0_0');
+        expect([a.news(), a.active(), a.gs.getCurrentRegion()])
+            .toEqual([['load region_0_1', 'in region_0_1'], 'region_0_1', 'region_0_1']);
     });
 
     it('controls: a move is told once and before gameState\'s own event; skip on hops as before; a resync says nothing', async () => {

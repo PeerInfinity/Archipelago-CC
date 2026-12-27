@@ -121,9 +121,11 @@ function tellRegion(regionId) {
     if (!publishLoadRegion(regionId, null)) publishActiveSubstrateChanged(regionId);
 }
 
-/** `gameState:regionChanged`: news only when no move told it first. A `resync` moves nobody, and a load tells for itself. */
+/** `gameState:regionChanged`: news only when no move told it first. A `resync` moves nobody, and a load tells for itself.
+ *  A listener before this one can have moved the player on (the bus is synchronous): then `newRegion` is old news. */
 function handleRegionChanged(data) {
     if (!warehouse || loading || data?.resync || !data?.newRegion || data.newRegion === toldRegion) return;
+    if (data.newRegion !== playerRegion()) return;
     tellRegion(data.newRegion);
 }
 
