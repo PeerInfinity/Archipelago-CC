@@ -1196,7 +1196,7 @@ function _tellTheVisit() {
     _visitTold = true;
 }
 
-/** A room was loaded or a new loop began: count again, without what was left over from the visit before. */
+/** A room was loaded, a new loop began, or the queue lets the game run anew: count again, without what was left over from the visit before. */
 function _countAgain() {
     if (_visitTold) _bagWatch?.take();
     _visitTold = false;
@@ -2055,6 +2055,8 @@ function _setStepGate(state) {
     _stepGateEnforced = enforced;
     _stepGateLiveRegion = region;
     _stepGateBotRegion = botRegion;
+    // The host refuses an exit when the queue was paused or went on just before; then no room is loaded, and the visit goes on.
+    _countAgain();
     log('debug', `step gate: ${_mayStepClock() ? 'OPEN' : 'CLOSED'} `
         + `(arm=${_stepGateArm() ?? 'none'}, enforced=${enforced}, `
         + `livePlay=${region ?? 'none'}, bot=${botRegion ?? 'none'}, `

@@ -175,6 +175,26 @@ describe('the visit is counted before its move, and the pool pays as before', ()
         expect(of(PAY)[0]).not.toHaveProperty('uncounted');
     });
 
+    it('counts on when the host refused the move: the queue was paused, and goes on in the same room', async () => {
+        const gate = (livePlayRegion) => say('omsi:playbackControl', { method: 'setStepGate', args: [{ enforced: true, livePlayRegion, botSolverRegion: null }] });
+        const room = `room ${rooms}`;
+        gate(room);
+        play(['earn'], true);
+        await clock();
+        expect(of(MOVE).length).toBeGreaterThan(0);
+        gate(null);
+        g.actions.next = []; // nothing plays on
+        gate(room);
+        host.sent.length = 0;
+        g.addResource('gold', 3);
+        g.addMana(-4);
+        await clock();
+        say('omsi:playbackControl', { method: 'setStepGate', args: [{ enforced: false }] });
+        expect(of(ITEMS).map((d) => d.changes)).toEqual([{ gold: { net: 3, lowest: 0 } }]);
+        expect(of(PAY)).toEqual([expect.objectContaining({ amount: -4, lowest: -4 })]);
+        expect(of(PAY)[0]).not.toHaveProperty('uncounted');
+    });
+
     it('a pool just used up: the player leaves before it is paid', async () => {
         await enter(8);
         play(['rest'], false);
