@@ -175,3 +175,24 @@ describe("Text Adventure wrapper: no keys under the cover (sdc-frame-cover-input
     expect(shown).toBe(1);
   });
 });
+
+describe("Text Adventure wrapper: no keys while the player is not in one of the game's regions", () => {
+  it('covered: the game\'s window swallows keys and the focus is on the cover; back: both as before; a destroyed mount keeps no guard', () => {
+    withFocusAndFrameWindows();
+    const panel = mount();
+    panel._procgenMode = true; // a world of rooms
+    const { iframe } = panel, win = iframe.contentWindow;
+    const tell = (payload) => bus.publish('procgen:activeSubstrateChanged', payload);
+    globalThis.document.activeElement = iframe;
+    let shown = 0;
+    bus.subscribe('textAdventureSubstrateWrapper:panelShown', () => { shown++; }); // the page puts the focus into its text field then
+    tell(null);
+    expect([keySwallowed(win), keySwallowed(win, 'keyup'), globalThis.document.activeElement]).toEqual([true, false, panel._inactiveOverlay.root]);
+    tell({ componentType: 'textAdventureSubstrateWrapperPanel' });
+    expect([keySwallowed(win), shown]).toEqual([false, 1]);
+    tell({ componentType: 'other', label: 'Other' });
+    expect(keySwallowed(win)).toBe(true);
+    panel.destroy();
+    expect(win.ls).toEqual([]);
+  });
+});
