@@ -283,8 +283,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     // from a maze or text-adventure region into a jta one), bring the
     // jta panel forward in its Golden Layout stack. Mirrors the same
     // handler in textAdventureSubstrateWrapper/index.js. Skipped when
-    // loops is focus-locking another panel (the "Keep this panel
-    // focused" toggle); the bridge still picks up the loadRegion via
+    // loops.isFocusLocked() says so; the bridge still picks up the loadRegion via
     // its own iframe-protocol subscription, only the tab-switch is
     // suppressed.
     eventBus.subscribe('jta:loadRegion', () => {

@@ -310,7 +310,7 @@ describe('Start, Resume, Step and a new entry leave a waiting block alone', () =
       act();
       run(100);
       expect([ls.currentActionIndex, ls.isProcessing, ls._manualActionEntered, ls._stepMode === true, ls.isPaused, ls._passManaSpent, gs.getCurrentRegion()])
-        .toEqual([1, false, true, false, false, 17, 'B']);
+        .toEqual([1, false, true, /Step$/.test(what), false, 17, 'B']); // a Step ends with the block (⚖ the maintainer 2026-12-26)
       if (block !== 'Playback, playing') press(at() === 'B 3,1' ? 'DRRRRR' : 'RRRRRRR');
       run(6000);
       expect([gs.getCurrentRegion(), ls._offQueue !== null]).toEqual(['D', false]);

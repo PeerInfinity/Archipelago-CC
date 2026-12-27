@@ -370,7 +370,8 @@ describe('⛓ the links the render emits', () => {
         //  512 → 514: queue-select1 (2026-12-25): loop-recording.md § Recordings and the saved-queue store → § Binding a recording to a block, and from there → § A region left by another exit (2 same-doc)
         //  514 → 515: fidelity BURNLEAVE (2026-12-25): seedling-bot.md → seedling-original-game-bugs.md
         //  515 → 516: loops-says-why1 (2026-12-26): loop-recording.md § The Bot flow → substrate-registry.md
-        expect(checked).toBe(516);
+        //  516 → 517: pause-stops1 (2026-12-26): substrate-registry.md § the PlaybackController → loop-recording.md
+        expect(checked).toBe(517);
     });
 
     it('tags each link with the kind that produced it', () => {

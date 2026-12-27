@@ -51,7 +51,7 @@ describe('DisplaySettingsManager — defaults and getters', () => {
     expect(mgr.getSetting('autoRestart')).toBe(false);
     expect(mgr.getSetting('instantMode')).toBe(false);
     expect(mgr.getSetting('loopModeEnabled')).toBe(false);
-    expect(mgr.getSetting('keepFocused')).toBe(false);
+    expect(mgr.getSetting('autoOpenGames')).toBe(true);
   });
 
   it('getColorblindMode mirrors the cached value', () => {
@@ -63,7 +63,7 @@ describe('DisplaySettingsManager — defaults and getters', () => {
     const mgr = new DisplaySettingsManager(makeSettingsManager(), null);
     expect(mgr.getSettingsKey('colorblindMode')).toBe('colorblindMode.loops');
     expect(mgr.getSettingsKey('autoRestart')).toBe('moduleSettings.loops.autoRestart');
-    expect(mgr.getSettingsKey('keepFocused')).toBe('moduleSettings.loops.keepFocused');
+    expect(mgr.getSettingsKey('autoOpenGames')).toBe('moduleSettings.loops.autoOpenGames');
   });
 });
 
@@ -185,11 +185,11 @@ describe('DisplaySettingsManager — handleSettingsChanged', () => {
     await mgr.handleSettingsChanged({ key: 'moduleSettings.loops.defaultSpeed', value: 250 });
     await mgr.handleSettingsChanged({ key: 'moduleSettings.loops.autoRestart', value: true });
     await mgr.handleSettingsChanged({ key: 'moduleSettings.loops.loopModeEnabled', value: true });
-    await mgr.handleSettingsChanged({ key: 'moduleSettings.loops.keepFocused', value: true });
+    await mgr.handleSettingsChanged({ key: 'moduleSettings.loops.autoOpenGames', value: false });
     expect(mgr.getSetting('defaultSpeed')).toBe(250);
     expect(mgr.getSetting('autoRestart')).toBe(true);
     expect(mgr.getSetting('loopModeEnabled')).toBe(true);
-    expect(mgr.getSetting('keepFocused')).toBe(true);
+    expect(mgr.getSetting('autoOpenGames')).toBe(false);
   });
 
   it('returns true and reloads everything for wildcard ("*") changes', async () => {

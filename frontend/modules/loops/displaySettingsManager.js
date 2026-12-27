@@ -22,11 +22,9 @@ const DEFAULTS = {
   loopModeEnabled: false,
   autoRemoveCompleted: false,
 
-  // When true, suppress substrate self-activation during queue
-  // processing so the loops panel stays focused. Substrate panels
-  // (maze, textAdventure) check loops.isFocusLocked() before
-  // publishing ui:activatePanel on loadRegion.
-  keepFocused: false,
+  // Entering a room brings its game to the front. The same setting as the button in row 2 of the Mana line; read by
+  // loops/index.js (isFocusLocked).
+  autoOpenGames: true,
 
   // Mode applied to a region block that has no stored per-block mode.
   // 'playback' (default) preserves today's behavior — the system runs
@@ -112,9 +110,9 @@ export class DisplaySettingsManager extends DisplaySettingsBase {
       if (speedInput) speedInput.disabled = this.settings.instantMode;
     }
 
-    // Keep-focused checkbox
-    const keepFocusedCheckbox = this.rootElement.querySelector('#loop-ui-toggle-keep-focused');
-    if (keepFocusedCheckbox) keepFocusedCheckbox.checked = !!this.settings.keepFocused;
+    // Auto-open checkbox
+    const autoOpenCheckbox = this.rootElement.querySelector('#loop-ui-toggle-auto-open');
+    if (autoOpenCheckbox) autoOpenCheckbox.checked = !!this.settings.autoOpenGames;
 
     // Default-block-mode select
     const defaultBlockModeSelect = this.rootElement.querySelector('#loop-ui-default-block-mode');

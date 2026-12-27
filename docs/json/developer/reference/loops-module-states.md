@@ -97,7 +97,7 @@ no mana filled up, the pass's spend tally kept. It begins at the first entry, as
 queue stands at its first entry, when it has run to its end, when it is off the queue, or when the player is elsewhere.
 
 **A block's game panel** (⚖ the maintainer 2026-12-26): when a block's turn comes and its game's panel is not open,
-`_processFrame` opens it (`_opensPanelFor`, `ensurePanel` without focus) and goes on once it is there. A panel the
+`_processFrame` opens it (`_opensPanelFor`, `ensurePanel` without focus), brings it to the front unless `isFocusLocked`, and goes on once it is there. A panel the
 player closed (`ui:panelManuallyClosed`), or one whose opening was refused, stays closed until it is open again. A
 Playback block that Loops plays by itself (coarse capture, or a bound summary) opens nothing. A stop while the panel
 opens drops the wait.

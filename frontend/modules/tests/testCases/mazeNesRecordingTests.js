@@ -23,18 +23,18 @@ import { padReleased, placeIn, walkKeys } from './nesMazePanelTests.js';
 const [RIGHT, DOWN] = ['ArrowRight', 'ArrowDown'];
 const ROOMS = ['A', 'B', 'Out'];
 
-/** Loop mode in the NES view, with the level A and B recorded by keys: `body(W, R)`; `R.hand`: what the visit cost. */
-async function withRecording(tc, source, body) {
+/** Loop mode in `view`, with the level A and B recorded by keys: `body(W, R)`; `R.hand`: what the visit cost. */
+export async function withRecording(tc, source, body, view = 'nes') {
     const stored = _testOnly_snapshotRaw();
     try {
-        await inLoopMode(tc, 'nes', manaWorld(), source, async (W) => {
+        await inLoopMode(tc, view, manaWorld(), source, async (W) => {
             const loops = W.loops(), auto = loops.autoSwitchToPlaybackAfterRecord;
             const recording = () => loops._lookupBoundRecording(loops.blockNameOf('A'), 1);
             loops.autoSwitchToPlaybackAfterRecord = true;
             try {
                 if (!await W.start(ROOMS, [['A', 'record']]) || !await W.parked('A')) return;
                 tc.assertEqual('the visit is being recorded', 'record', loops.handPlay());
-                if (!await walkKeys(tc, 'nes', 'by hand: over the line, onto the check',
+                if (!await walkKeys(tc, view, 'by hand: over the line, onto the check',
                     [[DOWN, '1,2'], [DOWN, '1,3'], [RIGHT, '2,3'], [RIGHT, '3,3'], [RIGHT, '4,3'], [RIGHT, '5,3']])) return;
                 await key(tc, DOWN, () => W.inRoom('Out'));
                 const saved = await tc.pollForCondition(() => !!recording(), 'the visit is saved', 5000, 20);

@@ -178,6 +178,7 @@ export class RomWalk {
                 this.flight = this.drive = null;
                 this.asked = false;
                 this.forgetPresses();
+                this._tellStill();
             },
         };
     }
@@ -208,7 +209,7 @@ export class RomWalk {
         this.lost += 1;
         this.late = f;
         if (this.lost >= LOST_LIMIT) this.fail(ROM_NO_ANSWER);
-        else if (this.stopped) this.rest();
+        else if (this.stopped || this.w.isHeld()) this.rest();
         else this.tick(this.rom);
     }
 
@@ -321,8 +322,21 @@ export class RomWalk {
         this.rest();
     }
 
-    /** The pad is the player's again once nothing walks. */
+    /** The walk is held (`MazeRoomVisualizer.hold`): a press under way ends first, in a console the player has paused too. */
+    hold() {
+        this.wanted = null;
+        if (this.asked) { this.asked = false; this.drive?.forget(); }
+        if (this.flight) this.rom.start(); else this._tellStill();
+    }
+
+    _tellStill() { this.w._held?.onStill?.(); }
+
+    /** The pad is the player's again once nothing walks. A held walk keeps it: the player's keys move nobody. */
     rest() {
+        if (this.w.isHeld()) {
+            if (!this.flight && !this.asked) this._tellStill();
+            return;
+        }
         if (!this.drive || this.flight || this.asked || this.instantly || this.w._clock.isRunning()) return;
         this.drive = null;
         this.rom.endWalk(this.walk);

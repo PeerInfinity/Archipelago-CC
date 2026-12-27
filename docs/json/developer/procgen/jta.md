@@ -23,7 +23,7 @@ Other entry fields worth knowing:
 
 ## Host-side mana brokering
 
-On `iframe:appReady` the host module pushes the pool and reset count to the in-iframe bridge. After that, energy and mana are mirrored through the generic resource-channel events handled by the `resourceChannels` router. The bridge publishes `substrate:resourceDelta` (`{ substrateId: 'jta', resource: 'mana', amount }`, negative for drains) and pushes external pool changes back into the game's energy. It tells its own echoed deltas apart from external changes by predicting the pool value.
+On `iframe:appReady` the host module pushes the pool and reset count to the in-iframe bridge. After that, energy and mana are mirrored through the generic resource-channel events handled by the `resourceChannels` router. The bridge publishes `substrate:resourceDelta` (`{ substrateId: 'jta', resource: 'mana', amount }`, negative for drains) and pushes external pool changes back into the game's energy. It tells its own echoed deltas apart from external changes by predicting the pool value. It reads the energy every 50 ms, and once more in `_crossExit`, before a playback's `user:regionMove`, so that what an item used as a recording's last step gives reaches the pool before the move (⚖ the maintainer 2026-12-26). That last reading only mirrors the change, and leaves out a drain that would empty the pool. Leaving by hand has no such reading.
 
 `maxMana` is the loop's starting mana, not a cap; gains can push the pool above it. With the `energyBonusSync` host setting on (default off), the game keeps its own `max_energy` and reports its starting bonus as `substrate:resourceBonus`.
 

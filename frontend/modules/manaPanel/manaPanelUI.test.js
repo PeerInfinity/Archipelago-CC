@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakePage } from '../miniPanels/fakePage.js';
-import { ManaPanelUI, NEW_LOOP_MS, manaView } from './manaPanelUI.js';
+import { ManaPanelUI, NEW_LOOP_MS, ROW2_SETTING, manaView } from './manaPanelUI.js';
 
 const now = (over) => ({ current: 63, max: 100, loopMode: true, resetCount: 0, ...over });
 
@@ -24,9 +24,10 @@ describe('manaView', () => {
 
 describe('ManaPanelUI', () => {
     let subs; let gs; let ui; let pool; let frames;
-    const send = (event) => (subs[event] ?? []).forEach((h) => h({}));
+    const send = (event, data = {}) => (subs[event] ?? []).forEach((h) => h(data));
     const runFrames = () => { const run = frames; frames = []; run.forEach((f) => f()); };
-    const line = () => ui.getMiniContentElement();
+    const line = () => ui.getRootElement().querySelector('.mana-line');
+    const row2 = () => ui.getRootElement().querySelector('.mana-row2');
     const part = (name) => line().querySelector(`.mana-line-${name}`);
     let restore;
     beforeEach(() => {
@@ -70,11 +71,30 @@ describe('ManaPanelUI', () => {
         runFrames();
         expect(part('name').textContent).toBe('Time');
     });
-    it('has nothing that can take the keyboard focus', () => {
+    // That a press on a button leaves the keys where they are is the strip's (miniPanels, both layouts): in-app rows.
+    it('only its buttons could take the keyboard focus: the arrow, and those of row 2', () => {
         const all = [ui.getRootElement(), ...ui.getRootElement().all()];
-        expect(all.length).toBeGreaterThan(4);
-        expect(all.map((e) => e.tagName).filter((t) => !['DIV', 'SPAN'].includes(t))).toEqual([]);
+        const buttons = all.filter((e) => !['DIV', 'SPAN'].includes(e.tagName));
+        expect(buttons.map((e) => e.tagName)).toEqual(Array(6).fill('BUTTON'));
+        expect(buttons.filter((e) => !row2().contains(e)).map((e) => e.className)).toEqual(['mana-line-arrow']);
         expect(all.some((e) => 'tabIndex' in e || 'tabindex' in e)).toBe(false);
+    });
+    it('row 2 is open before the setting has answered: the strip does not grow under the player', () => {
+        const fresh = new ManaPanelUI(null, null, null, { bus: { subscribe: () => () => {} }, gameState: () => gs, poolName: () => pool });
+        expect(fresh.getMiniContentElement().querySelector('.mana-row2').hidden).toBe(false);
+        fresh.destroy();
+    });
+    it('row 2 is there from the start; the setting hides and shows it, and the strip is measured with it', () => {
+        const setTo = (secondRow, key = ROW2_SETTING) => send('settings:changed', { key, settings: { moduleSettings: { manaPanel: { secondRow } } } });
+        const seen = () => [row2().hidden, part('arrow').title];
+        expect(ui.getMiniContentElement().contains(line()) && ui.getMiniContentElement().contains(row2())).toBe(true);
+        expect(seen()).toEqual([false, 'Hide the buttons']);
+        setTo(false);
+        expect(seen()).toEqual([true, 'Show the buttons']);
+        setTo(true, 'moduleSettings.other');
+        expect(seen()[0]).toBe(true);
+        setTo(true, '*'); // all settings reset, or written as JSON
+        expect(seen()).toEqual([false, 'Hide the buttons']);
     });
     it('destroyed, it listens to nothing', () => {
         ui.destroy();

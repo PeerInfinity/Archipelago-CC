@@ -56,9 +56,9 @@ mana bar then says that the queue waits for it, and how to open it. The same lin
 
 | Control | What it does |
 |---|---|
-| **Start** / **Pause** / **Resume** | Run the queue, or pause it. |
+| **Start** / **Pause** / **Resume** | Run the queue, or pause it. In a maze, **Pause** stops the player at the next step, also while a recording plays; the button says **Pausing…** until they stand still. **Resume** goes on from there. Until then the movement keys and **Reset Player** do nothing. |
 | **Restart** | Start a new loop: a walk under way stops, you go back to the start region, the mana is refilled, and the queue runs from its first action. |
-| **Step** | Run the next action, then pause. At the end of the queue it becomes **Reset**: back to the start, mana refilled, paused. |
+| **Step** | Run the next action, then pause. A recording is played to the end of its room, and a room you play by hand waits until you leave it. At the end of the queue it becomes **Reset**: back to the start, mana refilled, paused. |
 | **Clear Queue** | Remove every action and start a new loop: a walk under way stops, you go back to the start region and the mana is refilled. |
 | **Expand All** / **Collapse All** | Open or fold every block. |
 | **Compact View** | Show the queue as one table. |
@@ -73,7 +73,7 @@ Click **▼ Controls** to unfold the rest:
 - **Auto-restart when queue complete** — keep looping on its own after each reset. A new loop also starts each time the queue ends.
 - **Auto-resume on new action** — a finished queue carries on as soon as you add an action.
 - **Auto-remove completed actions** — drop actions from the list once they have run.
-- **Keep this panel focused** — stop the game panels coming to the front while the queue runs.
+- **Auto-open games** — entering a room brings its game to the front. Without the tick, the panel you are looking at stays, also when a room waits for you to play it by hand. It is the same switch as **Auto-open** in the row under the [Mana line](quickLaunch.md#mini-panels). Some games do not begin while their tab is behind another: Seedling waits for its **▶ Start**, and in Firefox some games stand still. If such a game has not begun 15 seconds after its block's turn came, Loops says so: *The queue waits for the Flash Panel. Open its tab.* The line can also show for a moment while a game loads slowly or the Bot works out a long way.
 - **Save Game** / **Load Game** keep the loop's progress — mana, experience, block settings — in your browser; **Export** / **Import** save it to or load it from a file; with nothing saved, or a file that can't be read, the panel says so. **Hard Reset** clears the queue, all experience and what has been discovered, and refills the mana (it asks first).
 - **Clear Explore Actions** removes every queued explore.
 
