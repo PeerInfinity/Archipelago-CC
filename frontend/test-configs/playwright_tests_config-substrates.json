@@ -932,6 +932,12 @@
             "_comment": "small-faults1: a region's link ticks Show All, which stays when another setting changes; no Trim Path button while it is ticked. Rides `mystery`."
         },
         {
+            "id": "show-all-exit-goes-through",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults1: with Show All ticked by a link the Exits panel's card goes through, also after a reload; the Regions panel's exit shows the room. Rides `mystery`."
+        },
+        {
             "id": "menu-exit-into-the-queue",
             "enabled": true,
             "category": "Small repairs",

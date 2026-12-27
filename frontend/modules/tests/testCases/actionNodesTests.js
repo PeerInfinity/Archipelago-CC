@@ -10,7 +10,7 @@
  * in ActionNodes (D6); and discovery follows the world's `actionNodes` bundle (19:59:48Z).
  */
 
-import { showAllOff } from '../showAllBox.js';
+import { showAll, showAllOff } from '../showAllBox.js';
 import { registerTest } from '../testRegistry.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
@@ -1110,7 +1110,7 @@ async function panelClicksCost(tc) {
     const here = () => gs().getCurrentRegion();
     const mana = () => gs().currentMana;
     const set = (panel, kind, value) => ctx.setSetting(`moduleSettings.${panel}.clickActions`, { enabled: true, [kind]: value });
-    const showAllBack = showAllOff(); // ticked, a click on an exit shows the region behind it
+    const showAllBack = showAllOff();
     try {
         tc.log(`free: ${free?.name}; into another region: ${across?.name}`);
         tc.reportCondition('the start has an exit inside its region and one into another', !!free && !!across);
@@ -1126,11 +1126,16 @@ async function panelClicksCost(tc) {
         author(payloads, [start]);
         tc.assertEqual('the player comes into the world', true, await runQueue(tc, 'the way in') && here() === start);
 
-        // Inside the region: free, at once.
+        // Inside the region: free, at once, also with "Show All" ticked in the Regions panel.
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' }, 'tests');
+        await tc.pollForCondition(() => !!document.querySelector('#show-all-regions'), 'the box', 8000, 50);
+        showAll(true);
         const before = mana();
         (await card('exit', free.name))?.click();
         tc.reportCondition(`${free.name}: "Go through it now" goes through`, !!await tc.pollForCondition(() => here() === free.connected_region, 'the move', 3000, 20));
         tc.assertEqual('and costs nothing', before, mana());
+        tc.assertEqual('"Show All" was ticked', true, document.querySelector('#show-all-regions')?.checked);
+        showAll(false);
 
         // Into another region: nothing at once.
         const [at, length] = [here(), pathNow().length];

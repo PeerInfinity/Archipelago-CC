@@ -105,7 +105,7 @@ async function inZone(tc, name, play) {
         for (const panelId of ['regionsPanel', 'jtaSubstrateWrapperPanel', 'exitsPanel', 'loopsPanel']) tc.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
         if (!await until('the panels are there', () => !!document.querySelector('#show-all-regions') && !!document.querySelector('#loop-feedback-banner'))) return tc.getOverallResult();
         allShown = document.querySelector('#show-all-regions').checked;
-        showAll(false); // ticked, a click on an exit shows the region behind it
+        showAll(false);
         if (gs.getCurrentRegion() !== ZONE) jta.moveToRegion(ZONE, gs.getCurrentRegion());
         if (!await jta.waitForJtaActive(tc) || !await jta.resetJtaSaveAndReload(tc)) {
             tc.reportCondition('in the zone, with a fresh game', false);

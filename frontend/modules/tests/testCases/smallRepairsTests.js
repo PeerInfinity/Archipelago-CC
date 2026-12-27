@@ -1,9 +1,11 @@
 /**
  * In-app: "Show All" and "Trim Path" in the Regions panel, an exit of the Menu panel in Loop mode, cards and XP bar on the phone
- * (⚖ the maintainer 2026-12-27, b37e1c0e, 66f8cdf6). Real clicks.
+ * (⚖ the maintainer 2026-12-27, b37e1c0e, 66f8cdf6, 79e0d346). Real clicks.
  *
  *   show-all-stays — a click on a region's link ticks the box, the region is marked and in view, and the next setting changed in the
  *     panel leaves the box ticked. No block has "Trim Path" while it is ticked, with Loop mode on and off; unticked, all have it.
+ *   show-all-exit-goes-through — a second copy of the app: "Show All" ticked by a link, an exit card still takes the player through, and
+ *     the exit in the Regions panel shows the room and moves nobody. After a reload the box is ticked and the card works the same.
  *   menu-exit-into-the-queue — Loop mode: two exits pressed at once are both in the queue, nobody moves; the queue takes the player there.
  *   phone-cards-and-bar — 390 px wide: no card is lower than its text, no XP bar is outside its box.
  */
@@ -119,6 +121,67 @@ async function menuExit(tc) {
     return tc.getOverallResult();
 }
 
+async function exitGoesThrough(tc) {
+    // The app's own first world is loaded too: a load before it would be replaced by it.
+    const ready = (w) => Boolean(w.goldenLayoutInstance && w.moduleManagerApi && w.settingsManager && w.eventBus?.getStickyRecord?.('stateManager:rulesLoaded') && w.stateManagerProxy?.getStaticData?.());
+    const QUERY = 'mode=default&layoutPreset=full';
+    await withChildApp(tc, `${QUERY}&reset=true`, ready, async (w) => {
+        const wait = async (what, cond) => { const ok = !!await tc.pollForCondition(cond, what, 20000, 50); tc.reportCondition(what, ok); return ok; };
+        const $ = (sel) => [...w.document.querySelectorAll(sel)];
+        const box = () => $('#show-all-regions')[0];
+        const here = () => w.centralRegistry.getPublicFunction('gameState', 'getState')().getCurrentRegion();
+        const rules = await loopWorld();
+        const [, , TO_EAST] = WAY.toEast;
+        const card = () => $('.exit-card[data-exit]').find((el) => { const e = JSON.parse(decodeURIComponent(el.dataset.exit)); return e.name === TO_EAST && e.parentRegion === ROOM; });
+        const inRoom = async () => {
+            for (const event of ['files:jsonLoaded', 'ui:activatePanel', 'loops:setLoopMode']) w.eventBus.registerPublisher(event, 'tests');
+            const loopMode = () => w.centralRegistry.getPublicFunction('loops', 'isLoopModeActive')?.();
+            // Off first, so that Loop mode on says the load is through; the app's own world turns it on by itself.
+            await tc.pollForCondition(() => loopMode() === true, 'the first world has turned Loop mode on', 5000, 50);
+            w.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+            await wait('Loop mode is off before the load', () => loopMode() === false);
+            w.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'show-all-exit-goes-through' }, 'tests');
+            await wait('the world is loaded, Loop mode is on', () => w.stateManagerProxy.getStaticData()?.regions?.has(ROOM) && loopMode() === true);
+            w.eventBus.publish('loops:setLoopMode', { action: 'disable', activatePanel: false }, 'tests');
+            await wait('Loop mode is off', () => loopMode() === false);
+            await w.settingsManager.updateSetting('moduleSettings.discovery.enableDiscoveryMode', false, { persist: false });
+            for (const panelId of ['regionsPanel', 'exitsPanel']) w.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
+            return wait(`the player is in ${ROOM}, the panels are there`, () => here() === ROOM && !!box() && !!card());
+        };
+        const through = async (when) => {
+            tc.assertEqual(`${when}: "Show All" is ticked, the player is in ${ROOM}`, `true ${ROOM}`, `${box()?.checked} ${here()}`);
+            card()?.click();
+            await wait(`${when}: a click on the exit card takes the player to ${EAST}`, () => here() === EAST);
+        };
+        if (!await inRoom()) return;
+        tc.assertEqual('"Show All" is off at first', false, box().checked);
+        const block = (region) => $('.regions-panel-container .region-block').find((b) => b.dataset.region === region);
+        const unfold = () => { if (block(ROOM) && !block(ROOM).classList.contains('expanded')) block(ROOM).querySelector('.region-header')?.click(); };
+        const link = await tc.pollForValue(() => $('.regions-panel-container .region-link').find((l) => !block(l.dataset.region)), 'a link to a region that is not in the path', 5000, 50);
+        tc.reportCondition(`a link to a region that is not in the path is shown (${link?.dataset.region})`, !!link);
+        if (!link) return;
+        link.click();
+        await wait('a click on the link ticks "Show All"', () => box().checked);
+        const line = () => [...(block(ROOM)?.querySelectorAll('.exit-wrapper') ?? [])].find((el) => el.textContent.includes(TO_EAST));
+        await wait(`the exit to ${EAST} is shown in the Regions panel`, () => {
+            unfold();
+            return !!line();
+        });
+        line()?.click();
+        await wait(`the Regions panel's exit shows ${EAST}`, () => block(EAST)?.classList.contains('highlight-region'));
+        await quiet(500);
+        await through('after the link');
+
+        await wait('the tick is saved', () => { for (let i = 0; i < w.localStorage.length; i += 1) { if (/"showAll":\s*true/.test(w.localStorage.getItem(w.localStorage.key(i)))) return true; } return false; });
+        const bundled = new URLSearchParams(window.location.search).get('bundled');
+        const old = w.document;
+        w.location.replace(`./index.html?${QUERY}${bundled ? `&bundled=${encodeURIComponent(bundled)}` : ''}`);
+        if (!await wait('the app is loaded again', () => w.document !== old && ready(w))) return;
+        if (await inRoom()) await through('after a reload');
+    });
+    return tc.getOverallResult();
+}
+
 async function phone(tc) {
     const ready = (w) => Boolean(w.panelManager?.mobileLayout?.activePanel && w.moduleManagerApi && w.stateManagerProxy?.getStaticData?.());
     await withChildApp(tc, 'layout=mobile&mode=default&reset=true&layoutPreset=default', ready, async (w) => {
@@ -159,6 +222,8 @@ async function phone(tc) {
 }
 
 const row = (id, name, description, testFunction) => registerTest({ id, name, description, testFunction, category: CATEGORY, enabled: false });
+row('show-all-exit-goes-through', 'Exits panel: "Go through it now" goes through with "Show All" ticked, also after a reload',
+    'A second copy of the app with a generated maze world, Loop mode off. A link ticks "Show All". The exit in the Regions panel then shows the room and moves nobody; the card in the Exits panel takes the player through, before and after a reload.', exitGoesThrough);
 row('menu-exit-into-the-queue', 'Menu panel in Loop mode: an exit goes into the queue, and nobody moves',
     'A committed world with two exits out of the start. Each press adds the way to the Loops queue and says so; Start takes the player there. With Loop mode off a press takes the player there at once.', menuExit);
 row('phone-cards-and-bar', 'Phone: cards are as high as their text, the XP bar stays in its box',

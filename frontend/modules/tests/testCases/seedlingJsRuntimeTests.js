@@ -6682,7 +6682,7 @@ const seedlingLoopPanelClicks = (runtime) => async (tc) => withRuntimeRestored(t
         tc.reportCondition(`[${runtime}] the ${kind}s panel shows "${name}"`, !!el);
         return el;
     };
-    const showAllBack = showAllOff(); // ticked, a click on an exit shows the region behind it
+    const showAllBack = showAllOff();
     try {
         await settingsManager.updateSetting(KEYS[0], { enabled: true, exit: { 'path.takeExit': 'now' } }, { persist: false });
         await settingsManager.updateSetting(KEYS[1], { enabled: true, location: { 'path.check': 'now' } }, { persist: false });
