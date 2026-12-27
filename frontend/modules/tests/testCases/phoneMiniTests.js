@@ -85,8 +85,8 @@ const atDefault = phone(async (tc, w, { wait, lines, load, openPanel }) => {
     await lines(['mana'], 'a world with mana costs, nothing ever set');
     const line = height(w);
     tc.log(`the Mana line is ${line} px high`);
-    tc.reportCondition('one line, at the top; the panels are lower by its height and end where they did',
-        line > 0 && line < 40 && strip(w).getBoundingClientRect().top === 0
+    tc.reportCondition('one line with its row of buttons, at the top; the panels are lower by its height and end where they did',
+        line > 0 && line < 60 && strip(w).getBoundingClientRect().top === 0
         && panelBox(w).height === full.height - line && panelBox(w).bottom === full.bottom);
     for (let i = 0; i < m.columnCount; i += 1) {
         for (const type of m.openPanelsOf(i).slice(0, 2)) {

@@ -23,7 +23,7 @@ const { getGameStateSingleton, _testOnly_resetGameStateSingleton } = await impor
 const { LoopState } = await import('./loopState.js');
 const { LoopUI } = await import('./loopUI.js');
 const { LoopBlockBuilder } = await import('./loopBlockBuilder.js');
-const { _testOnly_clearAll } = await import('./savedQueueStore.js');
+const { _testOnly_clearAll, saveQueue } = await import('./savedQueueStore.js');
 const { makeStubStateManager } = await import('./testHarness.js');
 const { MazeRoomUI, REPLAY_ENDED_IN_ROOM } = await import('../mazeRoom/mazeRoomUI.js');
 const { substrateRegistryEntry: mazeEntry } = await import('../mazeRoom/mazeRoomLibrary.js');
@@ -310,7 +310,7 @@ describe('Start, Resume, Step and a new entry leave a waiting block alone', () =
       act();
       run(100);
       expect([ls.currentActionIndex, ls.isProcessing, ls._manualActionEntered, ls._stepMode === true, ls.isPaused, ls._passManaSpent, gs.getCurrentRegion()])
-        .toEqual([1, false, true, false, false, 17, 'B']);
+        .toEqual([1, false, true, /Step$/.test(what), false, 17, 'B']); // a Step ends with the block (⚖ the maintainer 2026-12-26)
       if (block !== 'Playback, playing') press(at() === 'B 3,1' ? 'DRRRRR' : 'RRRRRRR');
       run(6000);
       expect([gs.getCurrentRegion(), ls._offQueue !== null]).toEqual(['D', false]);
@@ -1054,5 +1054,119 @@ describe('CLOSE in the maze lab brings a changed room in under a replay (S5 maze
       p.adoptRoomFromLab(p.world, next);
     });
     expect([p.message, at(), log, ls.livePlayRegion(), line()]).toEqual([REPLAY_ENDED_IN_ROOM, 'B 8,2', ['player A>B'], 'B', `${LINE} [button]`]);
+  });
+});
+
+describe('the numbers of a saved queue: of its newest visit, whole or not at all', () => {
+  const saved = () => ls._lookupBoundRecording('B', 1);
+  const mana = () => saved().annotations?.mana ?? null;
+  const LEFT = { net: -27, min: -27 }; // nine steps at 3
+  const CHEAPER = { net: -18, min: -18 };
+  /** Recorded at 3 a step; from now on a step costs 2; the queue plays it. */
+  const playAgain = () => { record(); expect(mana()).toEqual(LEFT); vi.spyOn(p.getPlaybackController(), 'replayActions'); flatStepPrices({ tile: 2 }); newLoop(); };
+
+  it('recorded, then played to its end: the new numbers, and the queue keeps its place and its steps', () => {
+    record();
+    const { recordedAt, actions } = saved();
+    flatStepPrices({ tile: 2 });
+    newLoop();
+    run(6000);
+    expect([gs.getCurrentRegion(), mana(), saved().recordedAt, saved().actions]).toEqual(['D', CHEAPER, recordedAt, actions]);
+  });
+
+  it('an old recording without them gets them the same way, and its old numbers are gone', () => {
+    record();
+    const old = { items: { 'maze/herb': { net: -1, min: -6 } }, xp: { net: 4 } };
+    saveQueue(ls._rulesHash(), { ...saved(), annotations: old });
+    newLoop();
+    expect(saved().annotations).toEqual(old);
+    run(6000);
+    expect(saved().annotations).toEqual({ mana: LEFT, items: {}, xp: { net: 4 } });
+  });
+
+  it.each([
+    ['ended by a key', () => { run(700); press('L'); press('DRRRRRRRR'); }, 'D'],
+    ['left by another exit', () => { run(700); press('L'); while (p.state.player_pos.x > 1) press('L'); press('DDD'); }, 'C'],
+    ['a new loop in the middle', () => { run(700); ls.restartFromStart(); run(300); }, 'A'],
+    ['the step onto the exit spends the last mana', () => { gs.currentMana = 18; run(3000); }, 'A'],
+    ['the visit started over', () => { run(700); bus.publish('loops:canRecordChanged', { region: 'B', startedOver: true }); run(6000); }, 'D'],
+    ['a step that was missed', () => { run(700); p.getPlaybackController().replayActions.mock.lastCall[1].onStepMissed(); run(6000); }, 'D'],
+    ['moved out by something else while it is held', () => {
+      run(700);
+      ls.setPaused(true);
+      run(1000);
+      expect(ls._hold.still).toBe(true);
+      receive['user:regionMove']({ sourceRegion: 'B', targetRegion: 'D', exitName: 'to D' });
+    }, 'D'],
+  ])('%s: the old numbers stay', (_what, end, where) => {
+    playAgain();
+    end();
+    run(300);
+    expect([gs.getCurrentRegion(), mana()]).toEqual([where, LEFT]);
+  });
+
+  it.each([
+    ['the recording itself leads out by another exit', () => run(6000), 'C'],
+    ['a panel moves the player through its exit', () => { run(100); receive['user:regionMove']({ sourceRegion: 'B', targetRegion: 'D', exitName: 'to D', source: 'regionBlockBuilder' }); }, 'D'],
+  ])('%s: the old numbers stay', (_what, end, where) => {
+    record();
+    replays([moveEntry('S', 2)]);
+    flatStepPrices({ tile: 2 });
+    newLoop();
+    end();
+    run(300);
+    expect([gs.getCurrentRegion(), mana()]).toEqual([where, LEFT]);
+  });
+
+  it.each([
+    ['a recording without an exit: its last step is its end', null, { net: -8, min: -8 }],
+    ['one with an exit that ends in the room is not played to its end', undefined, LEFT],
+  ])('%s', (_what, exit, numbers) => {
+    record();
+    const real = ls._lookupBoundRecording.bind(ls);
+    vi.spyOn(ls, '_lookupBoundRecording').mockImplementation((r, i) => (r !== 'B' ? null : { ...real(r, i), actions: [moveEntry('N'), moveEntry('E', 3)],
+      worldDigest: undefined, requires: undefined, ...(exit === null ? { leftBy: null, departureExitId: null } : {}) }));
+    flatStepPrices({ tile: 2 });
+    newLoop();
+    run(6000);
+    expect([at(), mana()]).toEqual(['B 4,1', numbers]);
+  });
+
+  it('Pause pressed during the step that leaves (the NES view ends its step first): it is played to its end', () => {
+    playAgain();
+    for (let i = 0; i < 400 && at() !== 'B 8,1'; i++) run(10);
+    vi.spyOn(p.getPlaybackController(), 'hold').mockReturnValue(true); // the step is under way: nothing stands still yet
+    ls.setPaused(true);
+    expect([at(), ls._hold.still]).toEqual(['B 8,1', false]);
+    run(3000);
+    expect([gs.getCurrentRegion(), ls.isPaused, mana()]).toEqual(['D', true, CHEAPER]);
+  });
+
+  describe('a visit begins when the room before is paid', () => {
+    it('charged by its clock at the way out (Seedling, Bounce)', () => {
+      vi.spyOn(ls, '_regionDrainsTime').mockImplementation((r) => r === 'A');
+      const settle = vi.spyOn(ls, '_settlePlayClockTail').mockImplementation((r) => { if (r === 'A') gs.deductMana(50); });
+      record();
+      expect(settle).toHaveBeenCalled();
+      expect(mana()).toEqual(LEFT);
+    });
+    const chargesForTheMove = (mana) => {
+      const shape = ls._captureShapeForRegion.bind(ls);
+      vi.spyOn(ls, '_captureShapeForRegion').mockImplementation((r) => (r === 'A' ? 'coarse' : shape(r)));
+      return vi.spyOn(ls, '_chargeLiveAction').mockImplementation((move) => { if (move.sourceRegion === 'A') gs.deductMana(mana); });
+    };
+    it('charged for the move itself (Text Adventure)', () => {
+      const charge = chargesForTheMove(50);
+      record();
+      expect(charge).toHaveBeenCalled();
+      expect(mana()).toEqual(LEFT);
+    });
+    it('that charge is the last mana: the new loop\'s visit begins with the full pool', () => {
+      record();
+      const charge = chargesForTheMove(gs.maxMana);
+      newLoop();
+      expect([charge.mock.calls.length, gs.getCurrentRegion(), gs.getCurrentMana()]).toEqual([1, 'A', gs.maxMana]);
+      expect(ls._visit.numbers()).toEqual({ mana: { net: 0, min: 0 }, items: {} });
+    });
   });
 });

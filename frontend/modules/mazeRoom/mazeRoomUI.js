@@ -491,6 +491,8 @@ export class MazeRoomUI {
         this._replayDriver = null;
         /** The replay Loops started, `{ onStopped }`, while it runs and the player is in its room. */
         this._loopsReplay = null;
+        /** Null, or `{onStill}`: Loops is paused, and the replay stands (`_holdForLoops`). */
+        this._replayHeld = null;
         /** The replay's half that plays the ROM, while the NES view has the room (`mazeRomReplay.js`). */
         this._romReplay = null;
         this._replayTickMs = 200;
@@ -957,6 +959,7 @@ export class MazeRoomUI {
      */
     _visualizerWalk(cmd, ...args) {
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return undefined; }
+        if (this._heldByLoops()) return undefined;
         return this._visualizer?.[cmd]?.(...args);
     }
 
@@ -965,7 +968,7 @@ export class MazeRoomUI {
      * its next goal; the press makes it pick its own again. A walk under way goes on as it is.
      */
     _playByHand(cmd, ...args) {
-        if (this._nesTakesTheRoom()) return undefined; // ⚖ the maintainer 2026-12-21 f177db48: only the Bot and the queue play the ROM
+        if (this._nesTakesTheRoom() || this._heldByLoops()) return undefined; // ⚖ the maintainer 2026-12-21 f177db48: only the Bot and the queue play the ROM
         if (!this._inputBlockedByRulesPending()) this._takeOwnGoals();
         return this._visualizerWalk(cmd, ...args);
     }
@@ -995,6 +998,7 @@ export class MazeRoomUI {
 
     /** Stop, the panel's or the Playback Bot's: an Explore is over; any other walk only pauses. */
     _stopWalk() {
+        if (this._heldByLoops()) return;
         if (this.message === EXPLORING) this.message = '';
         if (this._directExploreActive) this._endDirectExplore();
         else this._visualizer?.stop();
@@ -1709,7 +1713,7 @@ export class MazeRoomUI {
      */
     _ensureVisualizerPlaying() {
         const v = this._visualizer;
-        if (!v) return;
+        if (!v || v.isHeld?.()) return;
         if (typeof v.isRunning === 'function' && v.isRunning()) return;
         v.play?.();
     }
@@ -1721,6 +1725,7 @@ export class MazeRoomUI {
         this._loopsDrivenArrivedFrom = null;
         this._loopsDrivenItems = null;
         this._loopsDrivenLocations = null;
+        this._visualizer?.unhold?.();
         this._greyPlaybackReset(); // not every caller draws the panel
     }
 
@@ -2978,7 +2983,7 @@ export class MazeRoomUI {
         exploreBtn.className = 'maze-room-explore-btn';
         exploreBtn.type = 'button';
         exploreBtn.textContent = 'Explore';
-        exploreBtn.disabled = !this.world || !!this._directExploreActive || !!this._loopsDrivenAction;
+        exploreBtn.disabled = !this.world || !!this._directExploreActive || !!this._loopsDrivenAction || this._heldByLoops();
         exploreBtn.addEventListener('click', () => this._onExploreButtonClick());
         row.appendChild(exploreBtn);
 
@@ -3020,7 +3025,7 @@ export class MazeRoomUI {
      * `sameWorld`, so the state made here is kept.
      */
     _onResetPlayerClick() {
-        if (this._loopsDrivenAction) return; // the Loops queue walks the player: ignored, like the keys (⚖ the maintainer 2026-12-21)
+        if (this._loopsDrivenAction || this._heldByLoops()) return; // the Loops queue walks the player: ignored, like the keys (⚖ the maintainer 2026-12-21)
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
         this._resetPlayer();
         this.rootElement.focus();
@@ -3109,8 +3114,48 @@ export class MazeRoomUI {
 
     /** An automatic walk is under way (the Loops queue's, ▶, Explore, the Playback Bot's): keys and item buttons do nothing (⚖ the maintainer 2026-12-21). */
     _walkUnderWay() {
-        return !!this._loopsDrivenAction || !!this._visualizer?.isWalking?.();
+        return !!this._loopsDrivenAction || !!this._visualizer?.isWalking?.() || this._heldByLoops();
     }
+
+    /** Loops is paused in a walk or a recording it plays here: the player stands until Resume, and no key or button moves them. */
+    _heldByLoops() {
+        return !!this._replayHeld || this._visualizer?.isHeld?.() === true;
+    }
+
+    /** `hold` of the playback controller (`substrateRegistry.js`). Only what Loops plays here: another walk is not its to pause. */
+    _holdForLoops(onStill) {
+        if (this._loopsReplay) {
+            this._replayHeld = { onStill };
+            if (!this._romReplay || this._romReplay.hold()) this._tellReplayStill();
+        } else if (this._loopsDrivenAction && this._visualizer) {
+            this._visualizer.hold(onStill);
+        } else {
+            return false;
+        }
+        this.render();
+        return true;
+    }
+
+    /** `release`: Resume, or with `over` the end of what is held. False: nothing is held here any more. */
+    _releaseForLoops({ over = false } = {}) {
+        if (!this._heldByLoops()) return false;
+        if (this._replayHeld) {
+            this._replayHeld = null;
+            if (over) {
+                this._stopReplay();
+                this._clearPendingEntries();
+            }
+        } else if (over) {
+            this._dropQueueWalk();
+            this._visualizer.unhold();
+        } else {
+            this._visualizer.goOn();
+        }
+        this.render();
+        return true;
+    }
+
+    _tellReplayStill() { this._replayHeld?.onStill?.(); }
 
     /**
      * The walker is about to plan or move: hand the room over if the player changed it by hand. True when it did. A turn by
@@ -3269,6 +3314,7 @@ export class MazeRoomUI {
     _handleWalkToCommand(target) {
         if (!this._visualizer) return;
         if (!target || typeof target !== 'object') return;
+        if (this._heldByLoops()) return this._refuseWalkLate(target, 'the queue is paused');
         if (this._inputBlockedByRulesPending()) {
             // sdc-maze-cover-input: refused LATE (the controller contract's `playback:walkFailed`), not by `false`:
             // a `false` from a plain region sends the bot to play the region itself (`_directAct`). Published after
@@ -3427,6 +3473,9 @@ export class MazeRoomUI {
                 // optional slot: is a walk under way in `region`? undefined for a region this panel does not show
                 hasGoal: (region) => (region === this.currentRegionId ? !!this._visualizer?.getState().target : undefined),
                 replayActions: (actions, opts) => this._replaySavedActions(actions, opts),
+                // optional slots: Loops' Pause and Resume
+                hold:    (onStill) => this._holdForLoops(onStill),
+                release: (opts) => this._releaseForLoops(opts),
                 // optional slots: why the visit under way will not be kept, and why the one that has ended was not
                 visitCutWhy: () => this._visitRecording?.cut ?? null,
                 notSavedWhy: () => this._whyNotSaved(),
@@ -4169,7 +4218,6 @@ export class MazeRoomUI {
         // status line stay in sync after each tick.
         const vState = this._visualizer?.getState();
         if (this._playbackBar) {
-            this._playbackBar.setRunning(!!vState?.running || !!vState?.waiting);
             const status = this._buildPlaybackStatus(vState);
             this._playbackBar.setStatus(status);
             this._greyPlaybackReset();
@@ -4186,9 +4234,17 @@ export class MazeRoomUI {
         return this._playbackBar?.getElement?.()?.querySelector?.('.playback-control-bar-button-reset') ?? null;
     }
 
+    /** The bar's buttons, from what moves the player now. Also called where nothing is drawn. */
     _greyPlaybackReset() {
+        const state = this._visualizer?.getState();
+        this._playbackBar?.setRunning(!!state?.running || !!state?.waiting); // greys ▶ or Stop
         const reset = this._playbackResetButton();
         if (reset) reset.disabled = this._playerIsMoved();
+        const held = this._heldByLoops();
+        for (const name of ['instant', 'step', 'play', 'stop']) {
+            const button = this._playbackBar?.getElement?.()?.querySelector?.(`.playback-control-bar-button-${name}`);
+            if (button) button.disabled = held || (button.disabled && (name === 'play' || name === 'stop'));
+        }
     }
 
     /**
@@ -5336,7 +5392,7 @@ export class MazeRoomUI {
             this._nesView.handleKey(e, true);
             // Start and Select stop nothing (⚖ the maintainer 2026-12-25, d9a18e04): the pause menu, and which action is marked
             const pressed = [...this._nesView.held].filter((b) => !had.has(b) && b !== 'START' && b !== 'SELECT');
-            if (this._replayDriver && pressed.length) this._playerStopsReplay(pressed);
+            if (this._replayDriver && pressed.length && !this._heldByLoops()) this._playerStopsReplay(pressed);
             return;
         }
         if (!this.world || !this.state) return;
@@ -5455,6 +5511,7 @@ export class MazeRoomUI {
      */
     _replayBestPath(recordedAtKey) {
         if (this._inputBlockedByRulesPending()) { this._refuseForRulesPending(); return; }
+        if (this._heldByLoops()) return;
         const queue = this._lookupSavedQueueByRecordedAt(recordedAtKey);
         if (!queue || !Array.isArray(queue.actions) || queue.actions.length === 0) return;
         // ⛓ R-b: the picker offers a stale recording LABELLED rather than hidden
@@ -5521,7 +5578,7 @@ export class MazeRoomUI {
         if (this._replayDriver) return;
         this._replayCompletionCallback = typeof onComplete === 'function' ? onComplete : null;
         const tick = () => {
-            if (this._viewIsSettling()) return;
+            if (this._viewIsSettling() || this._replayHeld) return;
             if (this._nesView) {
                 this._romReplay ??= new RomReplay(this);
                 if (atOnce) this._romReplay.drain(); else this._romReplay.tick();
@@ -5613,6 +5670,8 @@ export class MazeRoomUI {
     _stopReplay({ fireCompletion = false } = {}) {
         // Exhausted, the driver stops itself first and then asks `onReplayComplete` where the player is.
         if (!fireCompletion) this._loopsReplay = null;
+        this._tellReplayStill();
+        this._replayHeld = null;
         const { _romReplay: onRom } = this;
         this._romReplay = null;
         onRom?.drop();

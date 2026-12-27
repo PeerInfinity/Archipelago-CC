@@ -14,6 +14,7 @@
  *
  *   --table=<t>     `podtrap` (default), or `blockenemies`: a pushed block against other enemies
  *                   (`fidelityBlockEnemies.js`, `fixtures/blockenemies-witness/`, some shapes on a staged room)
+ *                   `drillsight`: a drill on a room's first update (`fidelityDrillSight.js`, `fixtures/drillsight-witness/`)
  *   --host=<url>    the dev server (default http://localhost:8000)
  *   --only=<name>[,…]   the shapes to play (default: all)
  *   --out=<dir>     write each recording there (default: print only)
@@ -50,13 +51,16 @@ async function main() {
     const TABLE = arg('table', 'podtrap');
     const { PODTRAP_PAGE, PODTRAP_SHAPES, podTrapShape } = await M('fidelityPodTrap.js');
     const E = await M('fidelityBlockEnemies.js');
+    const D = await M('fidelityDrillSight.js');
     const table = {
         podtrap: { shapes: PODTRAP_SHAPES, shapeOf: podTrapShape, dir: 'podtrap-witness', setOf: (vanilla) => vanilla,
             classes: ['PushableBlock', 'SandTrap', 'FinalBoss'], collidable: false },
         blockenemies: { shapes: E.BLOCKENEMIES_SHAPES, shapeOf: E.blockEnemiesShape, dir: E.BLOCKENEMIES_WITNESS_DIR,
             setOf: E.blockEnemiesSet, classes: [...E.BLOCKENEMIES_CLASSES], collidable: true },
+        drillsight: { shapes: D.DRILLSIGHT_SHAPES, shapeOf: D.drillSightShape, dir: D.DRILLSIGHT_WITNESS_DIR,
+            setOf: (vanilla) => vanilla, classes: [...D.DRILLSIGHT_CLASSES], collidable: false },
     }[TABLE];
-    if (!table) throw new Error(`--table=${TABLE}: podtrap or blockenemies`);
+    if (!table) throw new Error(`--table=${TABLE}: podtrap, blockenemies or drillsight`);
     const OUT = flag('record') ? join(MODULE, 'fixtures', table.dir) : arg('out', '');
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', PODTRAP_PAGE, 'game.html'))) {
         console.log(`SKIP: no wasm artifact ${PODTRAP_PAGE}`);

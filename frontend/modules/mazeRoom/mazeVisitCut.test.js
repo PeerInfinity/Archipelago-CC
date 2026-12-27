@@ -347,7 +347,7 @@ describe('the items the block shows for its recording start over with it', () =>
         await r.press('N E');
         await r.reset();
         await r.press(LONG);
-        expect([r.saved('A'), said(r)]).toEqual(['E7', null]);
+        expect([r.saved('A'), said(r).items]).toEqual(['E7', {}]);
     });
     it('without a Reset the tile counts', async () => {
         const r = await withTile('2,1');
@@ -366,7 +366,7 @@ describe('the items the block shows for its recording start over with it', () =>
         await r.press('E');
         await r.reset();
         await r.press(LONG);
-        expect([r.saved('A'), said(r)]).toEqual(['E7', null]);
+        expect([r.saved('A'), said(r).items]).toEqual(['E7', {}]);
     });
 });
 

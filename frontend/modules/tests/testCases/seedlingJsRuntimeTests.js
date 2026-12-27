@@ -57,6 +57,7 @@ import { returnKey, returnSpawnTable } from '../../flashPanel/seedlingReturnSpaw
 import { GOAL_ITEM } from '../../procgenCore/goalItem.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
 import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
+import { AUTO_OPEN_SETTING } from '../../manaPanel/manaRow2.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
 import { CAMERA_SETTING_KEY, GRAPHICS_SETTING_KEY } from '../../flashPanel/seedlingGraphicsSettings.js';
@@ -5086,6 +5087,68 @@ registerTest({
         + 'seedlingJsStart = click the panel asks for ▶ Start and the page waits until it is pressed, then boots to a live run. '
         + 'All settings are restored.',
     testFunction: seedlingJsRuntimeSoundPanel,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
+ * ⛓ The Loops panel's line about a game that waits behind another tab (`loopState._watchGameStart`; ⚖ the maintainer
+ * 2026-12-26, d515a1c6): the JS page waits for ▶ Start, "Auto-open games" is off and the player looks at Loops. The 15
+ * seconds are set to 1. The line goes while the game's tab is in front and comes back behind it; ▶ Start ends it.
+ */
+async function seedlingJsLineWhileGameWaits(tc) {
+    const { START_SETTING_KEY } = await import('../../flashPanel/seedlingSoundSettings.js');
+    const saved = [];
+    for (const [key, fallback] of [[START_SETTING_KEY, 'tests-auto'], [AUTO_OPEN_SETTING, true]]) saved.push([key, await settingsManager.getSetting(key, fallback)]);
+    const seconds = loopStateSingleton.gameWaitSeconds;
+    const line = () => { const el = document.querySelector('#loop-state-banner'); return el && el.style.display !== 'none' ? el.textContent : null; };
+    const until = async (what, cond, ms) => { const ok = await tc.pollForCondition(cond, what, ms, 50); tc.reportCondition(what, !!ok); return !!ok; };
+    const says = () => line() === 'The queue waits for the Flash Panel. Open its tab.';
+    try {
+        return await withRuntimeRestored(tc, async () => {
+            await settingsManager.updateSetting(START_SETTING_KEY, 'click', { persist: false });
+            await settingsManager.updateSetting(AUTO_OPEN_SETTING, false, { persist: false });
+            await settingsManager.updateSetting(RUNTIME_KEY, 'js', { persist: false });
+            await panelManager.ensurePanel('flashPanel');
+            const rulesJson = await (await fetch(PRESET_PATH)).json();
+            const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);
+            tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: PRESET_PATH });
+            await loaded;
+            await tc.stateManager.pingWorker('after-rules-load', 5000);
+            const start = () => { try { return frameOf(getActivePanelInstance())?.document.querySelector('#btn-start') ?? null; } catch { return null; } };
+            if (!await until('the game asks for ▶ Start, the player in its room', () => readCurrentRegion() === GEN_START
+                && getActivePanelInstance()?.statusElement?.textContent === 'click ▶ Start in the game' && start(), 30000)) return;
+            await panelManager.ensurePanel('loopsPanel');
+            const gs = getGameStateSingleton();
+            gs.setLoopModeActive(true);
+            gs.updatePath(GEN_NEXT, GEN_EXIT, GEN_START);
+            loopStateSingleton.setBlockMode(GEN_START, 1, 'bot');
+            gs.refillMana();
+            loopStateSingleton.gameWaitSeconds = 1;
+            loopStateSingleton.setPaused(false);
+            if (!await until('Loops says that the queue waits for the Flash Panel', says, 6000)) { tc.log(`the line: ${line()}`); return; }
+            await panelManager.ensurePanel('flashPanel');
+            await until('its tab in front: the line is gone', () => line() === null, 3000);
+            await panelManager.ensurePanel('loopsPanel');
+            if (!await until('behind Loops again: the line is back', says, 3000)) return;
+            start().click();
+            await until('▶ Start pressed: the game plays, and the line is gone', () => line() === null
+                && loopStateSingleton._playClock?.gameSeconds > 0, 20000);
+            tc.assertEqual('Loops stayed in front', true, panelManager.isPanelActive('loopsPanel'));
+        });
+    } finally {
+        loopStateSingleton.gameWaitSeconds = seconds;
+        for (const [key, value] of saved) await settingsManager.updateSetting(key, value, { persist: false });
+    }
+}
+
+registerTest({
+    id: 'seedling-js-line-while-game-waits',
+    name: 'Seedling JS runtime: Loops says that the queue waits for a game behind another tab',
+    description: 'seedling_generated_room in Loop mode with a Bot block, "Auto-open games" off, Loops in front, and the JS page '
+        + 'waiting for ▶ Start. Loops says "The queue waits for the Flash Panel. Open its tab." (after 1 second here, 15 for a '
+        + 'player). The line goes while the tab is in front, comes back behind Loops, and ends when ▶ Start is pressed.',
+    testFunction: seedlingJsLineWhileGameWaits,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

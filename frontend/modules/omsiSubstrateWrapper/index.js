@@ -65,6 +65,9 @@ const PLAYBACK_CONTROL_EVENT = 'omsi:playbackControl';
 // Per-visit recording, in-iframe bridge → host stash (published by the
 // bridge's synthetic-exit callback since arc D slice 4).
 const VISIT_RECORDING_EVENT = 'omsi:visitRecording';
+// The replay that is about to leave passed over a step for lack of something (told before its move).
+const STEP_MISSED_EVENT = 'omsi:replayStepMissed';
+let _onStepMissed = null;
 
 // How often the step gate (arc D1 slice 2) is re-derived. A POLL rather
 // than a set of event subscriptions, deliberately: the answer depends on
@@ -115,6 +118,7 @@ const STEP_GATE_POLL_MS = 200;
 function _driveReplay(eventBus, recordedActions, opts = {}) {
     const departureExitId = opts?.departureExitId ?? null;
     const instant = opts?.instant === true;
+    _onStepMissed = opts?.onStepMissed ?? null;
     eventBus.publish(PLAYBACK_CONTROL_EVENT, {
         method: 'replayActions',
         args: [convertQueueToPlan(recordedActions), { departureExitId, instant }],
@@ -149,10 +153,12 @@ export function register(registrationApi) {
     // host-side by the iframeAdapter — registered as a publisher so the
     // relay isn't warned about an unregistered event (the jta precedent).
     registrationApi.registerEventBusPublisher(VISIT_RECORDING_EVENT);
+    registrationApi.registerEventBusPublisher(STEP_MISSED_EVENT);
 
     registrationApi.registerEventBusSubscriberIntent('iframe:appReady');
     registrationApi.registerEventBusSubscriberIntent('omsi:loadRegion');
     registrationApi.registerEventBusSubscriberIntent(VISIT_RECORDING_EVENT);
+    registrationApi.registerEventBusSubscriberIntent(STEP_MISSED_EVENT);
 
     // Guarded register so re-registration of the same id is harmless
     // (the library also registers on import — same pattern as jta).
@@ -231,6 +237,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     // sole-persister pull (takeLastRecording). Delivered BEFORE the visit's
     // departing user:regionMove over the same postMessage channel, so the
     // recording is in the slot when the loops Record-exit wake pulls it.
+    eventBus.subscribe(STEP_MISSED_EVENT, () => _onStepMissed?.());
     eventBus.subscribe(VISIT_RECORDING_EVENT, (payload) => {
         ingestVisitRecording(payload);
     });
@@ -255,8 +262,8 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     });
 
     // When procgen dispatches omsi:loadRegion, bring the panel forward
-    // in its Golden Layout stack — unless loops is focus-locking
-    // another panel (the "Keep this panel focused" toggle); the bridge
+    // in its Golden Layout stack — unless loops.isFocusLocked()
+    // says so; the bridge
     // still receives the loadRegion through its own subscription, only
     // the tab-switch is suppressed. Mirrors the jta/tasw handlers.
     eventBus.subscribe('omsi:loadRegion', () => {

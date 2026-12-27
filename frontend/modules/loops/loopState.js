@@ -30,9 +30,10 @@ import { originalOf } from '../gameState/pathEntry.js';
 import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextMatchingEntry, nextMatchingVisit, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
-  deleteSavedQueue, getSavedQueueByTag, getSavedQueuesFrom, saveQueue, hasPlayableRecording, hasSummaryRecording,
+  deleteSavedQueue, getSavedQueueByTag, getSavedQueuesFrom, saveQueue, updateNumbers, hasPlayableRecording, hasSummaryRecording,
 } from './savedQueueStore.js';
 import { BlockAnnotationTracker, itemKey } from './blockAnnotations.js';
+import { VisitMeter } from './visitMeter.js';
 import { hashRulesData } from '../shared/rulesHash.js';
 import { isLoopModePlanningSource, isPanelMove } from './loopModeExemptions.js';
 import {
@@ -63,6 +64,8 @@ import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
  * Record park IS the visit's recorded duration.
  */
 const TIME_DRAIN_INTERVAL_MS = 1000;
+/** So long a game may take to begin before Loops says that it waits behind another tab (⚖ the maintainer 2026-12-26, d515a1c6). */
+const GAME_WAIT_SECONDS = 15;
 // Percent-of-progress slack for "the pool pays exactly this action" (LOOPS-I1).
 const PROGRESS_EPSILON = 1e-9;
 
@@ -192,15 +195,14 @@ export class LoopState {
     // walks (whole logical action) and out-of-mana resets (reset is
     // the step). Set by step(); cleared on completion or reset.
     this._stepMode = false;
-    // "Keep this panel focused" toggle. When true AND the loops panel
-    // is the active tab in its Golden Layout stack, substrate index
-    // modules (maze, textAdventure) skip their ui:activatePanel
-    // publish on loadRegion so the loops tab stays in front. The
-    // active-tab check (loops/index.js's isFocusLocked) makes the
-    // gate timing-independent — no need to track when the queue is
-    // running, stepping, or resetting. Pushed in by displaySettings
-    // on load and on UI changes. Default off.
-    this.keepFocused = false;
+    // The setting "Auto-open games" (box in the Loops panel, button in row 2 of the Mana line): off, no room's game comes
+    // to the front by itself. Kept up to date by loops/index.js; the games ask it through `loops.isFocusLocked`.
+    this.autoOpenGames = true;
+    // The game that waits behind another tab, {region, panel}, or null (`_watchGameStart`); the block whose turn is counted,
+    // and its seconds.
+    this.waitingGame = null;
+    this.gameWaitSeconds = GAME_WAIT_SECONDS;
+    this._turn = { key: null, seconds: 0 };
     // Phase 6g: signal flag set across _handleSubstrateActionCompleted →
     // _completeCurrentAction → _applyActionEffects. Read by the
     // regionMove case to suppress its user:regionMove dispatch when
@@ -250,7 +252,7 @@ export class LoopState {
     this.blockPicks = new Map(); // 'region#instance' -> recordedAt
     // Default mode applied to a block that has no stored mode. Mirrors
     // the schema-backed `defaultBlockMode` setting (loopUI pushes it in,
-    // like keepFocused / instantMode). M4 flips this to 'record': a fresh
+    // like instantMode). M4 flips this to 'record': a fresh
     // run live-plays each block once and (with auto-switch, default ON)
     // replays it thereafter. Capability-clamped in getBlockMode — a
     // substrate without Record falls back to Manual, then to Playback.
@@ -277,6 +279,8 @@ export class LoopState {
     // on a successful exit; discarded with the recording otherwise.
     // See blockAnnotations.js.
     this._annotationTracker = null;
+    // What the visit under way did to the mana and the items, in every mode (`_beginVisit`).
+    this._visit = new VisitMeter(0);
     // M5: the 1 Hz live-play time drain for SUMMARY substrates (runner,
     // bounce), whose visits are priced by how long they take rather than by
     // what they do. The interval runs only while loop mode is active and
@@ -322,6 +326,9 @@ export class LoopState {
     // One object per replay Loops started, while it runs in the parked block; null: nothing plays there.
     this._runningReplay = null;
     this._replayStopped = false;
+    // PAUSE HOLDS THE PLAYER (⚖ the maintainer 2026-12-26, 6a3f81b5): `{controller, still}` while a game holds the walk or the
+    // recording Loops started there; `still`: the step under way has ended. A Bot's `_delegatedAction` stays meanwhile.
+    this._hold = null;
     // Bot-backed queue execution (substrates whose loopSupport
     // declares executeVia: 'solver', e.g. bounce). The queue
     // parks on the action while the playback bot walks to the target
@@ -462,6 +469,16 @@ export class LoopState {
     // to the start, so nothing parked reads that move as play. It goes on in `announceForeignNewLoop`, after it.
     this.eventBus.subscribe('gameState:loopReset', () => {
       if (!this._startingNewLoop) this._resetQueueForForeignLoop();
+      this._beginVisit();
+    });
+    this.eventBus.subscribe('gameState:manaChanged', (data) => this._visit.notePool(this._loopMana(), data?.lowest, data?.uncounted));
+    // What a visit did last, told before the move that ends it; the pool pays it after the move, `uncounted`.
+    this.eventBus.subscribe('substrate:visitMana', ({ net, lowest } = {}) => this._visit.noteMana(net, lowest));
+    // A game tells what it did to its own items: `changes`, {name: {net, lowest}}, in the order it happened. `wiped`: its
+    // bag was emptied first, so nothing that was carried in helps this visit any more.
+    this.eventBus.subscribe('substrate:itemsChanged', ({ substrateId, wiped, changes } = {}) => {
+      if (wiped) this._visit.forgetItems(itemKey(substrateId, '*'));
+      for (const [name, { net, lowest }] of Object.entries(changes ?? {})) this._visit.noteItem(itemKey(substrateId, name), net, lowest);
     });
 
     // Manual mode wake handlers. Active only while a manual entry is
@@ -491,23 +508,10 @@ export class LoopState {
       if (live && live !== data?.newRegion && this._regionDrainsTime(live)) {
         this._settlePlayClockTail(live, { live: true });
       }
-      if (this._handleTimerWake_regionChanged(data)) return;
-      this._handleManualWake_regionMove({
-        targetRegion: data?.newRegion,
-        oldRegion: data?.oldRegion,
-        sourceRegion: data?.sourceRegion,
-        fromReset: data?.fromReset,
-        // M5: the exit the player actually crossed. gameState merges it in
-        // from the originating user:regionMove (gameState/index.js), so the
-        // summary recording can store the departure without loops needing
-        // its own dispatcher receiver.
-        exitName: data?.exitName,
-        // Who sent the move, for `isPanelMove`.
-        source: data?.source,
-        fromLoop: data?.fromLoop,
-      });
-      this._handleBotWake_regionChanged(data?.newRegion, data ?? {});
-      this._handleDelegatedWake_regionChanged(data);
+      const visit = this._visit;
+      this._wakeOnRegionChange(data);
+      // The next visit begins once the old room is paid. The manual wake has begun it by then; no other wake has.
+      if (this._visit === visit && !this._sameRoom(data?.oldRegion, data?.newRegion)) this._beginVisit();
     });
 
     // Cache raw rules data for the saved-queue
@@ -519,20 +523,17 @@ export class LoopState {
       this._setLevels(levelBlocksOf({ rules: this._cachedRulesData, playerId: this._cachedPlayerId, registry: substrateRegistry }));
     });
 
-    // M4 slice 4: cross-substrate consumable arrivals are the one item
-    // movement loops can observe LIVE (the notification bus; the owning
-    // substrate keeps the inventory, the host keeps no store). Folded into
-    // the parked Record block's annotations as a positive delta. Items
-    // CONSUMED during the block come out of the finalized recording
-    // instead — see blockAnnotations.js on why the minimum is conservative.
+    // An item one game gives another. The game that gets it leaves it out of its own `substrate:itemsChanged`.
     this.eventBus.subscribe('crossSubstrate:itemGranted', (data) => {
-      if (!this._annotationTracker) return;
       const count = (typeof data?.count === 'number' && data.count > 0) ? data.count : 1;
-      this._annotationTracker.noteItemDelta(itemKey(data?.to, data?.itemType), count);
+      this._visit.noteItem(itemKey(data?.to, data?.itemType), count);
+      this._annotationTracker?.noteItemDelta(itemKey(data?.to, data?.itemType), count);
     });
     // The substrate records the visit from its start again (a Reset in the maze): so does what the block says of it.
     this.eventBus.subscribe('loops:canRecordChanged', ({ region, startedOver } = {}) => {
-      if (startedOver && this._annotationTracker && this._recordingBlock?.region === this.blockNameOf(region)) this._annotationTracker = new BlockAnnotationTracker();
+      if (!startedOver) return;
+      if (this.blockNameOf(region) === this.blockNameOf(this._gs()?.getCurrentRegion?.())) this._beginVisit();
+      if (this._annotationTracker && this._recordingBlock?.region === this.blockNameOf(region)) this._annotationTracker = new BlockAnnotationTracker();
     });
 
     // M5: the summary substrates' live-play time drain runs for exactly as
@@ -540,7 +541,10 @@ export class LoopState {
     // publishes only on an actual change, so this is the one edge to track.
     this.eventBus.subscribe('gameState:loopModeChanged', (data) => {
       if (data?.active) this.startTimeDrain();
-      else this.stopTimeDrain();
+      else {
+        this.stopTimeDrain();
+        this._endHeld();
+      }
     });
     // N3b: a play-clock substrate's page reports whether its clock runs
     // (flashSubstrate/bridge.js relays `__swfBridge.setPlayClock`). A region
@@ -548,7 +552,9 @@ export class LoopState {
     // "no report" (free) until the page speaks again.
     this.eventBus.subscribe('substrate:playClock', (data) => {
       this.notePlayClock(data?.region, data?.running, data?.stats);
+      this._watchGameStart(0);
     });
+    this.eventBus.subscribe('loopState:pauseStateChanged', () => this._watchGameStart(0));
     // A location can be checked without a `user:locationCheck` (an event the game reports to the state manager itself).
     // After every listener of the snapshot: whoever drives the queue may end it on the same news (the Playback Bot does),
     // and an entry is finished once.
@@ -564,6 +570,66 @@ export class LoopState {
     if (this._gs()?.isLoopModeActive) this.startTimeDrain();
   }
 
+  _wakeOnRegionChange(data) {
+    if (this._handleTimerWake_regionChanged(data)) return;
+    this._handleManualWake_regionMove({
+      targetRegion: data?.newRegion,
+      oldRegion: data?.oldRegion,
+      sourceRegion: data?.sourceRegion,
+      fromReset: data?.fromReset,
+      // M5: the exit the player actually crossed. gameState merges it in
+      // from the originating user:regionMove (gameState/index.js), so the
+      // summary recording can store the departure without loops needing
+      // its own dispatcher receiver.
+      exitName: data?.exitName,
+      // Who sent the move, for `isPanelMove`.
+      source: data?.source,
+      fromLoop: data?.fromLoop,
+    });
+    this._handleBotWake_regionChanged(data?.newRegion, data ?? {});
+    this._handleDelegatedWake_regionChanged(data);
+  }
+
+  // -------------------- What a visit did (visitMeter.js) --------------------
+
+  /**
+   * A visit begins here: at a room change once the old room is paid, at a new loop, where the substrate starts the visit
+   * over, and where a recording begins to play. It runs in every mode, so a block switched to Record in the middle has
+   * the whole visit, as the substrate's own recording has.
+   */
+  _beginVisit() { this._visit = new VisitMeter(this._loopMana()); }
+
+  /** The loop's own part of the pool: an item that arrives with mana of its own is no gain of the visit. */
+  _loopMana() {
+    const gs = this._gs();
+    return gs?.getLoopMana?.() ?? gs?.getCurrentMana?.() ?? 0;
+  }
+
+  /** Two parts of one level: a step between them ends no visit. */
+  _sameRoom(one, other) { return one !== other && !!one && !!other && this.blockNameOf(one) === this.blockNameOf(other); }
+
+  /**
+   * A recording was played to its end: the visit's numbers are the queue's now (⚖ the maintainer 2026-12-26, eb0b63e9).
+   * Whole or not at all: another visit began since (a new loop, started over), or `replay.untrue`, a step could not be made for
+   * lack of something.
+   * A visit to a room already played in this loop costs less (what is paid once is paid), so its `min` can be too low for a
+   * first visit: never take it for a safe need.
+   */
+  _takeNumbersOf({ saved, visit, untrue }) {
+    if (untrue || this._visit !== visit) return;
+    updateNumbers(this._rulesHash(), saved.regionName, saved.substrate, saved.recordedAt, visit.numbers());
+  }
+
+  /**
+   * Is the move `data` out of `region` the recording's own exit, by the name the move has for it (`exitName`)? A recording
+   * without an exit, closed at a line inside the level, is over with its last step (`onComplete`).
+   */
+  _leavesAsRecorded(saved, region, data, exitName) {
+    const from = data?.sourceRegion ?? region;
+    const same = (name) => !!name && !!exitName && exitKeyOf(from, name) === exitKeyOf(from, exitName);
+    return !isPanelMove(data) && (same(saved.leftBy) || same(saved.departureExitId));
+  }
+
   /**
    * Start the 1 Hz live-play time drain (M5). Idempotent — a second call
    * while it runs is a no-op, which matters because _setupEventListeners
@@ -572,7 +638,10 @@ export class LoopState {
   startTimeDrain() {
     if (this._drainIntervalId !== null) return;
     if (typeof setInterval !== 'function') return;
-    this._drainIntervalId = setInterval(() => this._timeDrainTick(), TIME_DRAIN_INTERVAL_MS);
+    this._drainIntervalId = setInterval(() => {
+      this._timeDrainTick();
+      this._watchGameStart(TIME_DRAIN_INTERVAL_MS / 1000);
+    }, TIME_DRAIN_INTERVAL_MS);
   }
 
   /** Stop the live-play time drain (M5). Idempotent. */
@@ -580,6 +649,7 @@ export class LoopState {
     if (this._drainIntervalId === null) return;
     clearInterval(this._drainIntervalId);
     this._drainIntervalId = null;
+    this._setWaitingGame(null);
   }
 
   /**
@@ -674,8 +744,8 @@ export class LoopState {
    * or has not reported for this region yet (`_playClockAwaited`).
    */
   _takeDueDrainSeconds(region) {
-    const clock = this._playClock;
-    if (clock?.region === region && typeof clock.gameSeconds === 'number') {
+    const clock = this._playClockOf(region);
+    if (typeof clock?.gameSeconds === 'number') {
       const charged = this._gameClockCharged?.region === region ? this._gameClockCharged : null;
       const due = Math.floor(clock.gameSeconds - (charged?.from ?? 0) + 1e-9) - (charged?.seconds ?? 0); // 4.1 - 1.1 is 2.999…
       if (due <= 0) return 0;
@@ -683,7 +753,7 @@ export class LoopState {
       this._gameClockCharged = { ...charged, region, seconds: (charged?.seconds ?? 0) + due };
       return due;
     }
-    if (clock?.region !== region && this._playClockAwaited(region)) return 0;
+    if (!clock && this._playClockAwaited(region)) return 0;
     return this._playClockStopped(region) ? 0 : 1;
   }
 
@@ -707,14 +777,13 @@ export class LoopState {
    */
   _settlePlayClockTail(region, { live = false, pausing = false } = {}) {
     if (this._settlingPlayClock || this._drainIntervalId === null) return;
-    const clock = this._playClock;
-    if (!region || clock?.region !== region || typeof clock.gameSeconds !== 'number') return;
+    if (!region || typeof this._playClockOf(region)?.gameSeconds !== 'number') return;
     const settle = this._playClockSettler(region);
     if (!settle && !pausing) return;
     this._settlingPlayClock = true;
     try {
       try { settle?.(region); } catch { /* the last report stands */ }
-      if (this._playClock?.region !== region || typeof this._playClock.gameSeconds !== 'number') return;
+      if (typeof this._playClockOf(region)?.gameSeconds !== 'number') return;
       const seconds = this._takeDueDrainSeconds(region);
       if (seconds <= 0) return;
       if (live) this._summaryDrainSeconds += seconds;
@@ -735,8 +804,8 @@ export class LoopState {
     const region = this.gameState?.getCurrentRegion?.() ?? null;
     if (!region || !this._regionReportsPlayClock(region)) return;
     try { this._playClockSettler(region)?.(region); } catch { /* the last report stands */ }
-    const clock = this._playClock;
-    if (clock?.region === region && typeof clock.gameSeconds === 'number') this._gameClockCharged = { region, from: clock.gameSeconds, seconds: 0 };
+    const clock = this._playClockOf(region);
+    if (typeof clock?.gameSeconds === 'number') this._gameClockCharged = { region, from: clock.gameSeconds, seconds: 0 };
   }
 
   /** The other end: what was played up to a pause is charged before the queue stands still. */
@@ -784,12 +853,19 @@ export class LoopState {
   }
 
   /**
+   * The region's last report, or null when there is none that counts: a player who changes the version of the game inside a
+   * room leaves the old version's report behind, and the new one may never report (`playClockReports`).
+   */
+  _playClockOf(region) {
+    return this._playClock?.region === region && this._playClockAwaited(region) ? this._playClock : null;
+  }
+
+  /**
    * True only when the region's play clock was REPORTED stopped (N3b). No
    * report, a report for another region, or a running clock → false.
    */
   _playClockStopped(region) {
-    const clock = this._playClock;
-    return !!clock && clock.region === region && clock.running === false;
+    return this._playClockOf(region)?.running === false;
   }
 
   /**
@@ -1336,8 +1412,8 @@ export class LoopState {
 
     // Drop any in-flight substrate delegation. The substrate's own
     // walk-completion / reset path is responsible for cleanup on its
-    // side; we just stop waiting.
-    this._delegatedAction = null;
+    // side; we just stop waiting. One that is only held is waited for.
+    if (!this._hold) this._delegatedAction = null;
     // Stop an in-flight bot walk (bot-backed queue execution). The
     // parked action stays at the cursor, so resuming re-dispatches
     // walkTo from wherever the player ended up.
@@ -1393,7 +1469,9 @@ export class LoopState {
     }
 
     this._stepMode = true;
-    if (this.isPaused) {
+    if (this._hold) {
+      this._goOnFromHold();
+    } else if (this.isPaused) {
       // Use resumeProcessing (not setPaused(false), which calls
       // startProcessing and resets currentActionIndex to 0). Stepping
       // from paused must advance from where the queue left off.
@@ -1406,8 +1484,8 @@ export class LoopState {
     }
     // Defensive: if startup didn't actually start processing (e.g.,
     // queue was filtered out by upstream guards), drop the flag so it
-    // can't fire on a later action.
-    if (!this.isProcessing) this._stepMode = false;
+    // can't fire on a later action. A block that waits or plays keeps it: the Step ends with that block.
+    if (!this.isProcessing && !this._manualActionEntered) this._stepMode = false;
   }
 
   /**
@@ -1441,8 +1519,13 @@ export class LoopState {
     this.isPaused = isPaused;
 
     if (isPaused) {
+      this._holdPlayer();
       this.stopProcessing();
+    } else if (this._hold) {
+      this._stepMode = false;
+      this._goOnFromHold();
     } else {
+      this._stepMode = false; // Start and Resume run on
       const queue = this.getActionQueue();
       if (queue.length > 0) {
         // Check if we need to reset the loop before resuming
@@ -1466,18 +1549,96 @@ export class LoopState {
     });
   }
 
+  // -------------------- Pause holds the player --------------------
+
+  /**
+   * Pause: a game that can (`hold` of its playback controller) stops the walk or the recording it plays for Loops at the
+   * next step, and keeps it. Other games stop as ever.
+   */
+  _holdPlayer() {
+    if (this._hold) return;
+    const region = this._delegatedAction ? this._delegatedAction.sourceRegion : this._heldReplayRegion();
+    const controller = region ? this._controllerOf(region) : null;
+    if (typeof controller?.hold !== 'function') return;
+    const hold = this._hold = { controller, still: false };
+    let asking = true;
+    const holds = controller.hold(() => {
+      if (hold.still) return;
+      hold.still = true;
+      if (!asking && this._hold === hold) this._publishPauseState();
+    });
+    asking = false;
+    if (holds !== true && this._hold === hold) this._hold = null;
+  }
+
+  /** The region of the recording that plays, where the game can hold it; else null. */
+  _heldReplayRegion() {
+    if (!this._manualActionEntered || !this._runningReplay || !this._manualRegionName) return null;
+    return typeof this._controllerOf(this._manualRegionName)?.hold === 'function' ? this._manualRegionName : null;
+  }
+
+  /**
+   * Resume or Step: what is held goes on where it stands. A walk whose block is no Bot's any more is over, and its entry begins
+   * anew; so does one the game has lost meanwhile (its room was loaded again), and a lost recording has stopped.
+   */
+  _goOnFromHold() {
+    const { controller } = this._hold;
+    this.isPaused = false;
+    if (this._delegatedAction) {
+      const block = this._blockForCurrentAction();
+      if (!block || this.getBlockMode(block.region, block.instance) !== 'bot') this._dropHold();
+      this._hold = null;
+      this.resumeProcessing({ goesOn: true });
+      if (!this._delegatedAction) return;
+    }
+    this._hold = null;
+    if (controller.release() === false) {
+      if (this._delegatedAction) {
+        this.stopProcessing();
+        this.resumeProcessing({ goesOn: true });
+      } else if (this._runningReplay) this._onReplayStopped(this._runningReplay);
+      return;
+    }
+    this._publishPauseState(); // a recording: nothing else told it
+  }
+
+  /** What is held is over, whoever ended it: nothing of it is taken up again. */
+  _dropHold() {
+    const hold = this._hold;
+    if (!hold) return;
+    this._hold = null;
+    this._delegatedAction = null;
+    hold.controller.release({ over: true });
+    if (!hold.still) this._publishPauseState();
+  }
+
+  /** `_dropHold` where the room stays the player's: a held recording has stopped in it. */
+  _endHeld() {
+    if (this._hold && this._runningReplay) {
+      this._runningReplay = null;
+      this._replayStopped = true;
+    }
+    this._dropHold();
+  }
+
+  _publishPauseState() {
+    this.eventBus?.publish?.('loopState:pauseStateChanged', { isPaused: this.isPaused, processingState: this.getProcessingState() });
+  }
+
   /**
    * Get the current processing state:
    *   'idle'      — queue not started or empty; button: "Start"
-   *   'running'   — actively processing actions; button: "Pause"
+   *   'running'   — actively processing actions, or a recording plays that a pause can hold; button: "Pause"
+   *   'pausing'   — paused, and the player's step under way has not ended; button: "Pausing…", grey
    *   'paused'    — user paused mid-queue; button: "Resume"
    *   'completed' — queue ran to the end; button: "Restart"
    *   'waiting'   — queue completed, auto-resume enabled, waiting for new actions
-   * @returns {'idle'|'running'|'paused'|'completed'|'waiting'}
+   * @returns {'idle'|'running'|'pausing'|'paused'|'completed'|'waiting'}
    */
   getProcessingState() {
     if (this.isProcessing) return 'running';
-    if (this.isPaused) return 'paused';
+    if (this.isPaused) return this._hold && !this._hold.still ? 'pausing' : 'paused';
+    if (this._heldReplayRegion()) return 'running';
     if (this._queueCompleted) {
       return this.autoResumeOnNewAction ? 'waiting' : 'completed';
     }
@@ -1847,13 +2008,28 @@ export class LoopState {
       this._lastFrameTime = null;
       this._animationFrameId = requestAnimationFrame(this._processFrame.bind(this));
     };
-    // Not focused here: Loops brings the game in front as it does for an open panel, unless "Keep this panel focused" is on.
-    getPanelOpener().ensurePanel(type, { focus: false }).then(goOn, (error) => {
+    // Not focused by the opener: the game asked for the front at the region load, when it had no panel yet, and for a Bot
+    // block nothing asks again. So it is asked for here, once it is there and unless something holds it back.
+    getPanelOpener().ensurePanel(type, { focus: false }).then(() => {
+      if (this._openingPanel === waiting) this._bringGameForward(block.region);
+      goOn();
+    }, (error) => {
       log('warn', `[LoopState] The panel '${type}' was not opened:`, error);
       this._closedPanels.add(type);
       goOn();
     });
     return true;
+  }
+
+  /**
+   * The game of `region` comes to the front; a closed panel is not opened. Not with "Auto-open games" off, also for a
+   * block the player plays by hand (⚖ the maintainer 2026-12-26, "Your panel stays"). `byHand`: such a block asks the
+   * setting alone, because an Instant mark left from its time as Playback holds back only what plays by itself.
+   */
+  _bringGameForward(region, { byHand = false } = {}) {
+    const panelId = this._lookupSubstrateComponentType(region);
+    const stays = byHand ? !this.autoOpenGames : centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() === true;
+    if (panelId && !stays) this.eventBus?.publish?.('ui:activatePanel', { panelId, ensure: false });
   }
 
   /** A recording is played in its game, or the player plays the room; a summary, and a block's own entries, need no game. */
@@ -1872,6 +2048,33 @@ export class LoopState {
     const controller = substrateRegistry?.get?.(this._lookupSubstrateId(region))?.getPlaybackController?.() ?? null;
     if (controller && !controller.needsPanel?.()) return;
     this.eventBus?.publish?.('loops:panelMissing', { region, panel });
+  }
+
+  /**
+   * Says that the game a Bot or Playback block plays in has not begun, 15 seconds into the block's turn, while its tab is
+   * behind another (⚖ the maintainer 2026-12-26, d515a1c6): a browser may give such a page no frames, and Seedling waits there
+   * for its Start button. Only a game that reports a play clock can be asked. It has begun once that clock has counted
+   * time: "running" alone is also said by a page that gets no frame.
+   * @param {number} seconds since the last look; a pause is not counted
+   */
+  _watchGameStart(seconds) {
+    const region = this.isPaused ? null : this.botSolverRegion() ?? (this._runningReplay ? this._manualRegionName : null);
+    const block = region && this._playClockAwaited(region) ? this._blockForCurrentAction() : null;
+    if (!block) { this._setWaitingGame(null); return; }
+    const key = JSON.stringify([block.region, block.instance, this._gs()?.loopResetCount ?? 0]);
+    if (this._turn.key !== key) this._turn = { key, seconds: 0 };
+    this._turn.seconds += seconds;
+    const clock = this._playClock?.region === region ? this._playClock : null;
+    const begun = clock?.gameSeconds === undefined ? clock?.running === true : clock.gameSeconds > 0;
+    const panel = this._lookupSubstrateComponentType(region);
+    const waits = !begun && this._turn.seconds >= this.gameWaitSeconds && getPanelOpener()?.isPanelBehind?.(panel) === true;
+    this._setWaitingGame(waits ? { region, panel } : null);
+  }
+
+  _setWaitingGame(game) {
+    if (this.waitingGame?.panel === game?.panel) return;
+    this.waitingGame = game;
+    this.eventBus?.publish?.('loops:gameWaits', { region: game?.region ?? null, panel: game?.panel ?? null });
   }
 
   /**
@@ -1963,10 +2166,7 @@ export class LoopState {
     if (this._manualActionEntered) return;
     this._manualActionEntered = true;
 
-    const componentType = this._lookupSubstrateComponentType(action.sourceRegion);
-    if (componentType && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
-    }
+    this._bringGameForward(action.sourceRegion, { byHand: true });
 
     this.stopProcessing();
 
@@ -2145,7 +2345,10 @@ export class LoopState {
     const at = new Map(now.map(({ entry }, i) => [originalOf(entry), i]));
     const place = before.map(({ entry }) => at.get(originalOf(entry)) ?? null);
     if (now.length === 0 && this._offQueue) this._offQueue.after = -1; // what is added next is a new queue
-    if (!place.some((i) => i !== null)) return; // another queue
+    if (!place.some((i) => i !== null)) { // another queue
+      if (before.length > 0) this._endHeld();
+      return;
+    }
     if (place.some((i, was) => i !== was)) {
       this.actionQueueManager.followEdit(before);
       const passed = (i) => place.slice(0, i + 1).findLast((x) => x !== null) ?? -1;
@@ -2153,7 +2356,10 @@ export class LoopState {
       if (this._offQueue) this._offQueue.after = passed(this._offQueue.after);
       if (was >= before.length) this.currentActionIndex = now.length;
       else if (place[was] !== null) this.currentActionIndex = place[was];
-      else if (this._offQueue || !(this.isProcessing || this._manualActionEntered)) this.currentActionIndex = Math.max(passed(was), 0);
+      else if (this._offQueue || !(this.isProcessing || this._manualActionEntered)) {
+        this._dropHold(); // a held walk to an entry that is gone
+        this.currentActionIndex = Math.max(passed(was), 0);
+      }
       else this._entryUnderWayGone(before, place, was, passed(was));
       if (this.currentAction) this.currentAction = this.getActionQueue()[this.currentActionIndex] ?? this.currentAction;
     }
@@ -2367,8 +2573,7 @@ export class LoopState {
    * Save the substrate's stashed recording of a Record block that was left, beside the others from its entrance. The
    * `arrivalExitId` is the loops-owned arrivalKey, so that a later lookup keys on the identical value; `leftBy` the exit's
    * name in the move, which is the plan's (the substrate's own `departureExitId` may be another id). The entry also
-   * carries the block's `annotations`: the item deltas + minima and the XP, as deltas from block start; the recording's
-   * own `useItem` entries are the consumption half (blockAnnotations.js).
+   * carries the block's `annotations`: the visit's mana and items as they happened (visitMeter.js), and its XP.
    * @returns {?object} the stored entry
    */
   _persistRecordingForBlock(region, instance, exitName, sourceRegion = region) {
@@ -2377,7 +2582,6 @@ export class LoopState {
     const rulesHash = this._rulesHash();
     if (!tag || !rulesHash) return null;
     const substrate = this._lookupSubstrateId(region);
-    this._annotationTracker?.foldRecordedItemUses(rec.actions, substrate);
     return this._saveQueue(rulesHash, instance, {
       ...rec,
       regionName: region,
@@ -2385,7 +2589,7 @@ export class LoopState {
       arrivalExitId: tag.arrivalKey,
       ordinal: tag.ordinal,
       leftBy: exitKeyOf(sourceRegion, exitName), // one spelling, whichever view of the room names it
-      annotations: this._annotationTracker?.build() ?? null,
+      annotations: { xp: { net: 0 }, ...this._annotationTracker?.build(), ...this._visit.numbers() },
     });
   }
 
@@ -2653,22 +2857,25 @@ export class LoopState {
     this._manualActionEntered = true;
     this._manualRegionName = region;
 
-    const componentType = this._lookupSubstrateComponentType(region);
-    const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
-    if (componentType && !focusLocked && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
-    }
+    this._bringGameForward(region);
+    const index = this.currentActionIndex;
+    this._beginVisit();
+    const replay = { saved, visit: this._visit };
+    this._runningReplay = replay; // before the stop below, which tells the state
     this.stopProcessing();
 
-    const index = this.currentActionIndex;
-    const replay = {};
-    this._runningReplay = replay;
     const controller = substrateRegistry?.get?.(this._lookupSubstrateId(region))?.getPlaybackController?.();
     const refusal = this._replayRefusal();
     if (typeof controller?.replayActions === 'function') {
       try {
         controller.replayActions(saved.actions, {
-          onComplete: () => { /* reserved for future UI */ },
+          // All steps are made. A recording with an exit is over when the player has left by it (`_handleManualWake_regionMove`).
+          onComplete: () => {
+            if ((saved.leftBy ?? saved.departureExitId ?? null) !== null) return;
+            this._takeNumbersOf(replay);
+            this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() });
+          },
+          onStepMissed: () => { replay.untrue = true; },
           onRefused: refusal.onRefused,
           onStopped: () => this._onReplayStopped(replay),
           // A substrate whose recorded actions exclude the departing move
@@ -2745,11 +2952,7 @@ export class LoopState {
     this._manualRegionName = region;
     this._runningReplay = {}; // Loops plays it, in this call
 
-    const componentType = this._lookupSubstrateComponentType(region);
-    const focusLocked = centralRegistry?.getPublicFunction?.('loops', 'isFocusLocked')?.() ?? false;
-    if (componentType && !focusLocked && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
-    }
+    this._bringGameForward(region);
     this.stopProcessing();
 
     // Published BEFORE the apply, unlike the fine-grained replay path: the
@@ -3243,7 +3446,8 @@ export class LoopState {
     }
     // The queue's own execution must always pass: substrate delegation
     // (maze walks) and solver/bot-backed actions dispatch real events.
-    if (this._delegatedAction || this._botExecutedAction) {
+    // A held walk makes no step: what comes then is the player's.
+    if ((this._delegatedAction && !this._hold?.still) || this._botExecutedAction) {
       return { allowed: true, reason: 'queueExecution' };
     }
     // A regionMove WITHOUT an exit is a synthetic reposition (test
@@ -3299,6 +3503,8 @@ export class LoopState {
     if (!this._manualActionEntered || this._runningReplay !== replay) return;
     this._runningReplay = null;
     this._replayStopped = true;
+    this._hold = null;
+    this._publishPauseState();
     this.eventBus?.publish?.('loops:playbackStopped', {
       region: this._manualRegionName, expectedNextRegion: this._getExpectedNextRegion(this.currentActionIndex),
     });
@@ -3484,10 +3690,7 @@ export class LoopState {
     this._summaryDrainSeconds = 0;
     this._summaryCostedActions = [];
 
-    const componentType = this._lookupSubstrateComponentType(regionName);
-    if (componentType && this.eventBus?.publish) {
-      this.eventBus.publish('ui:activatePanel', { panelId: componentType, ensure: false });
-    }
+    this._bringGameForward(regionName, { byHand: true });
 
     this.stopProcessing();
 
@@ -3956,6 +4159,7 @@ export class LoopState {
   /** No later entry fits in `region`: the queue parks, and the player plays on by hand. */
   _goOffQueue(region, { after, expectedRegion = null, reason }) {
     this.stopProcessing();
+    this._dropHold();
     this._offQueue = { region, after, atRouteEnd: reason === 'noEntryLeft' };
     this._manualActionEntered = true;
     this._manualRegionName = region;
@@ -3996,6 +4200,12 @@ export class LoopState {
     this.currentActionIndex = next;
     this.currentAction = this.getActionQueue()[next] ?? null;
     this.eventBus?.publish?.('loopState:manualResumed', { targetRegion: region });
+    // A Step was for the block that has ended (⚖ the maintainer 2026-12-26, 09108ef6), in every game.
+    if (this._stepMode && this.currentAction) {
+      this._pauseAfterStep();
+      return;
+    }
+    this._stepMode = false;
     // Resume from the current index (do NOT use startProcessing: it begins at 0 and would re-enter the block forever).
     this.resumeProcessing({ goesOn: true });
   }
@@ -4138,6 +4348,7 @@ export class LoopState {
     }
     const move = { ...data, newRegion: data?.targetRegion };
     if (off) {
+      this._beginVisit();
       this._leaveByAnotherWay(move, { reason: 'manualWrongRegion', after: off.after });
       return;
     }
@@ -4146,14 +4357,20 @@ export class LoopState {
     // legacy manual entries scan from the next entry.
     const wanted = this._leavingMove(manualRegion ? this.currentActionIndex : this.currentActionIndex + 1)?.pathEntry;
     const toWanted = !!data?.targetRegion && (!!inside || data.targetRegion === wanted?.destinationRegion);
-    const replayed = this._runningReplay !== null;
+    const replay = this._runningReplay;
+    const replayed = replay !== null;
+    const stood = this._hold?.still === true; // moved out from under a recording that Pause holds: it has not played on
+    this._dropHold();
     this._runningReplay = null;
     this._manualActionEntered = false;
     this._manualRegionName = null;
     this._boundReplayCheckedIndex = -1;
     // Whichever the exit, a Record capture is saved (⚖ the maintainer 2026-12-25, 26868368). The queue ends at a line inside
     // the level: no exit closes the visit, so the substrate is asked to (2026-12-23, 105c8f91).
-    const recorded = this._endRecording(data, { closeHere: inside === 'finished', exitName: data?.exitName ?? (toWanted ? this._queuedDepartureExit() : null) });
+    const exitName = data?.exitName ?? (toWanted ? this._queuedDepartureExit() : null);
+    const recorded = this._endRecording(data, { closeHere: inside === 'finished', exitName });
+    if (replay?.saved && !stood && this._leavesAsRecorded(replay.saved, manualRegion, data, exitName)) this._takeNumbersOf(replay);
+    if (!inside) this._beginVisit();
     // The block is done when it led to the wanted region, by whichever door, or did what its recording does.
     if (manualRegion && (toWanted || recorded || replayed)) this._completeManualRegionSegment();
     // Another entrance than the next entries begin at: they do not fit.
@@ -4618,6 +4835,10 @@ export class LoopState {
     const completed = data?.completed === true;
     const action = this._delegatedAction;
     this._delegatedAction = null;
+    if (this._hold) { // the step under way when Pause was pressed was its last, or the walk has ended while it was held
+      this._hold = null;
+      this._publishPauseState();
+    }
 
     if (!completed && typeof data?.reason === 'string' && data.reason) {
       this._refuseAtSubstrate(data.reason);
@@ -5097,6 +5318,7 @@ export class LoopState {
     this.blockModeStates.clear();
     this.blockInstantStates.clear();
     this.blockPicks.clear();
+    this._dropHold();
     this._manualRegionName = null;
     this._manualActionEntered = false;
     this._delegatedAction = null;
@@ -5158,6 +5380,7 @@ export class LoopState {
   _resetQueueState() {
     this._resetActionsProgress();
     this.currentAction = this.getActionQueue()[0] ?? null;
+    this._dropHold();
     this._delegatedAction = null;
     // The per-region manual CHECKBOX states (manualRegionStates) deliberately survive: the queue resumes from the top
     // with the checkboxes intact.

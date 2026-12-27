@@ -329,6 +329,7 @@ describe('a late add (ensurePanel on a panel outside the start set)', () => {
         await panelManager.ensurePanel('eventsPanel', { focus: false });
         expect(m.isPanelOpen('eventsPanel')).toBe(true);
         expect(m.activePanel).toBe(before);
+        expect([panelManager.isPanelBehind('eventsPanel'), panelManager.isPanelBehind(before)]).toEqual([true, false]);
     });
 
     it('ui:activatePanel with ensure: false (focus only) never opens a panel that has no tab', () => {

@@ -291,9 +291,9 @@ export class JTAQueueEngine {
      * the recorded departure exit on that signal. Auto-drain and auto-reset
      * are disabled: a replay is exactly the recorded interior, no more.
      * @param {object[]} actions - actionQueue entries (clickTask / useItem)
-     * @param {{ onComplete?: Function }} [opts]
+     * @param {{ onComplete?: Function, onStepMissed?: Function }} [opts]
      */
-    replayRecording(actions, { onComplete } = {}) {
+    replayRecording(actions, { onComplete, onStepMissed = null } = {}) {
         if (this.#executor) this.#executor.stop();
 
         const replayQueue = new ActionQueue();
@@ -301,6 +301,7 @@ export class JTAQueueEngine {
 
         const replaySettings = { ...this.#settings, drainEnabled: false, autoReset: false };
         const replayExecutor = new JTAQueueExecutor(replayQueue, this.#transport, replaySettings);
+        replayExecutor.onStepMissed = onStepMissed;
         replayExecutor.onStatusChange = () => this.#notifyStatusChange();
         replayExecutor.onQueueExhausted = () => {
             replayExecutor.stop();

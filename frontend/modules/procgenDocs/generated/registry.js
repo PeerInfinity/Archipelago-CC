@@ -30,7 +30,7 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/actionNodes/actionNodesLibrary.js"
         },
         {
-            "fields": 45,
+            "fields": 46,
             "id": "bounce",
             "label": "Bounce Demo",
             "registeredBy": "frontend/modules/bounceDemo/bounceDemoLibrary.js"
@@ -78,7 +78,7 @@ export const REGISTRY = frz({
             "registeredBy": "frontend/modules/noiz2saSubstrate/noiz2saSubstrateLibrary.js"
         },
         {
-            "fields": 25,
+            "fields": 26,
             "id": "omsi",
             "label": "Idle Loops",
             "registeredBy": "frontend/modules/omsiSubstrateWrapper/omsiSubstrateWrapperLibrary.js"
@@ -7176,12 +7176,13 @@ export const REGISTRY = frz({
                 {
                     "id": "bounce",
                     "present": true,
-                    "short": "7 keys",
+                    "short": "8 keys",
                     "type": "object",
                     "value": [
                         "executeVia",
                         "instant",
                         "manual",
+                        "playClock",
                         "playback",
                         "queueActions",
                         "record",
@@ -8311,6 +8312,7 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "bounce",
                 "cloudberry",
                 "flash_seedling",
                 "flash_seedling_gen",
@@ -8326,10 +8328,10 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "bounce",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
+                    "present": true,
+                    "short": "yes",
+                    "type": "boolean",
+                    "value": true
                 },
                 {
                     "id": "cloudberry",
@@ -10074,6 +10076,7 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
+                "bounce",
                 "flash_seedling",
                 "flash_seedling_gen"
             ],
@@ -10087,9 +10090,9 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "bounce",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
+                    "present": true,
+                    "short": "fn",
+                    "type": "function",
                     "value": null
                 },
                 {
@@ -11807,7 +11810,8 @@ export const REGISTRY = frz({
         },
         {
             "carriedBy": [
-                "maze"
+                "maze",
+                "omsi"
             ],
             "cells": [
                 {
@@ -11877,10 +11881,13 @@ export const REGISTRY = frz({
                 },
                 {
                     "id": "omsi",
-                    "present": false,
-                    "short": "—",
-                    "type": "absent",
-                    "value": null
+                    "present": true,
+                    "short": "{canOwe, itemNames}",
+                    "type": "object",
+                    "value": [
+                        "canOwe",
+                        "itemNames"
+                    ]
                 },
                 {
                     "id": "text_adventure",

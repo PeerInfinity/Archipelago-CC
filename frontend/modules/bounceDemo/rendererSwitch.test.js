@@ -48,6 +48,15 @@ describe('bounce renderer switch', () => {
         }
     });
 
+    it('only the JS page reports a play clock; Loops charges the Doodle Jump look by the wall clock', () => {
+        expect(substrateRegistryEntry.loopSupport.playClock).toBe(true);
+        const said = ['js', 'dj', 'ruffle', 'swfrecomp', 'flash'].map((renderer) => {
+            setBounceRenderer(renderer);
+            return substrateRegistryEntry.playClockReports();
+        });
+        expect(said).toEqual([true, false, false, false, false]);
+    });
+
     it('treats unknown values as js (defensive default)', () => {
         setBounceRenderer('dj');
         setBounceRenderer('something-else');

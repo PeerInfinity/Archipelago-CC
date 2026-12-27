@@ -610,12 +610,12 @@
         "bulbPlacement.js": 1,
         "bulbShove.js": 1,
         "crusherBait.js": 11,
-        "dangerMap.js": 29,
+        "dangerMap.js": 28,
         "lightsVerb.js": 1,
         "solverBot.js": 269,
         "wandChaserWindow.js": 1
       },
-      "sites": 419,
+      "sites": 418,
       "seen": "both",
       "via": [
         "direct",
@@ -702,7 +702,7 @@
           "solverBot.js": 3
         },
         "igneousTiles": {
-          "dangerMap.js": 2,
+          "dangerMap.js": 1,
           "solverBot.js": 1
         },
         "latchedGroups": {
@@ -1263,12 +1263,13 @@
       "files": {
         "botDriverV2.js": 27,
         "bulbPlacement.js": 1,
+        "dangerMap.js": 1,
         "director.js": 1,
         "lightsVerb.js": 5,
         "solverBot.js": 211,
         "strikePolicy.js": 2
       },
-      "sites": 247,
+      "sites": 248,
       "seen": "both",
       "via": [
         "direct",
@@ -1302,6 +1303,7 @@
         "inventory": {
           "botDriverV2.js": 7,
           "bulbPlacement.js": 1,
+          "dangerMap.js": 1,
           "lightsVerb.js": 3,
           "solverBot.js": 68
         },

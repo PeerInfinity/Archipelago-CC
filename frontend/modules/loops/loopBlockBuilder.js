@@ -709,7 +709,7 @@ export class LoopBlockBuilder {
    */
   addAnnotationBadges(detailsEl, regionName, instanceNumber, saved = null) {
     const annotations = saved ? saved.played?.annotations : loopState.getBlockAnnotations?.(regionName, instanceNumber);
-    const { nets, needs, detail } = formatAnnotations(annotations);
+    const { nets, needs, detail, inOrder } = formatAnnotations(annotations);
     if (nets.length === 0 && needs.length === 0) return;
 
     const container = document.createElement('div');
@@ -722,8 +722,8 @@ export class LoopBlockBuilder {
       'What the recorded run of this block did to the shared economy, as '
       + 'changes from the block\'s start.\n'
       + detail
-      + '\n\nMinimums assume the worst ordering (every use before every gain), '
-      + 'so they can overstate but never understate what you need.';
+      + (inOrder ? '' : '\n\nMinimums assume the worst ordering (every use before every gain), '
+      + 'so they can overstate but never understate what you need.');
 
     for (const text of nets) {
       const badge = document.createElement('span');

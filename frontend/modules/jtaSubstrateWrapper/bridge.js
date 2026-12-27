@@ -67,6 +67,7 @@
 
 import { IframeClient } from '../iframe-base/iframeClient.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
+import { watchItems } from './itemsWatch.js';
 import {
     activePerkItemNames,
     buildOwnPlacements,
@@ -138,6 +139,10 @@ let _lastLoadCompleted = false;
 // .. now). Re-marked on every jta:loadRegion (a loop-reset retry snapshots
 // the log to empty, so this resets to 0 with it). See _finalizeVisitRecording.
 let _visitRecordStartIndex = 0;
+
+// What the game does to its items (`_watchTheItems`), and the least energy it had when it did since the last sample.
+let _itemsWatch = null;
+let _lowestEnergy = Infinity;
 
 // Zone-locations (Phase 2). AP location names already reported this
 // session — dedupes loop-reset replays and region revisits (location
@@ -357,6 +362,27 @@ function _stopPolling() {
     }
 }
 
+/** Tell Loops what the game did to its items since the last time. */
+function _tellItems() {
+    const changes = _itemsWatch?.take();
+    if (changes && _client) _client.publishEventBus('substrate:itemsChanged', { substrateId: 'jta', changes });
+}
+
+/** The game's items, watched (itemsWatch.js). The page's own module, by the page's own URL, so it is the running game. */
+async function _watchTheItems() {
+    try {
+        const game = await import('../journey-to-ascension/build/game.js');
+        const nameOf = (type) => _w.getAllItems?.().find((i) => i.type === type)?.name ?? String(type);
+        _itemsWatch = watchItems({
+            items: () => game.GAMESTATE?.items,
+            nameOf,
+            beforeChange: () => { _lowestEnergy = Math.min(_lowestEnergy, _w.getFullState?.().currentEnergy ?? Infinity); },
+        });
+    } catch (e) {
+        log('warn', 'the items cannot be watched: Loops counts none of them', e);
+    }
+}
+
 function _pollTick() {
     if (!_isActive) return;
     if (typeof _w.getFullState !== 'function') return;
@@ -369,10 +395,24 @@ function _pollTick() {
     // Report JtA's native starting-energy bonus up to the shared pool
     // (independent of the per-tick drain mirroring below).
     _reportStartingEnergyBonusIfChanged(fullState);
+    _tellItems();
 
+    if (!_mirrorEnergyChange(currentEnergy)) return;
+
+    // AFTER the drain mirroring above, deliberately: the run's last drain
+    // has to reach the host first, so a pool that empties in the same beat
+    // fires the reset on its own and this report is dropped as covered
+    // (instead of firing a second reset against an already-refilled pool).
+    _reportRunEndIfLatched(fullState);
+}
+
+// Mirror the energy change since the last reading into the shared pool and
+// make this reading the new baseline, so no change is counted twice. False
+// when there was no baseline yet.
+function _mirrorEnergyChange(currentEnergy) {
     if (_lastSampledEnergy === null) {
         _lastSampledEnergy = currentEnergy;
-        return;
+        return false;
     }
     const delta = _lastSampledEnergy - currentEnergy;
     // Mirror energy changes into the shared pool only when this region
@@ -397,15 +437,29 @@ function _pollTick() {
             substrateId: 'jta',
             resource: 'mana',
             amount: -delta,
+            // How low it was before an item gave some back. A sum of 0 isn't sent; this then goes with the next one.
+            lowest: Math.min(0, Math.min(_lowestEnergy, currentEnergy) - _lastSampledEnergy),
         });
     }
+    if (delta !== 0) _lowestEnergy = Infinity;
     _lastSampledEnergy = currentEnergy;
+    return true;
+}
 
-    // AFTER the drain mirroring above, deliberately: the run's last drain
-    // has to reach the host first, so a pool that empties in the same beat
-    // fires the reset on its own and this report is dropped as covered
-    // (instead of firing a second reset against an already-refilled pool).
-    _reportRunEndIfLatched(fullState);
+// One last reading before a playback leaves the room (⚖ the maintainer
+// 2026-12-26): leaving stops the poll, so what an item used as the last step
+// gave would never reach the pool. The mirroring alone, nothing else of a
+// poll. A drain that would empty the pool is left out, as it was before: it
+// would start a new loop, and the move sent right after it would then take
+// the player out of the start region.
+function _mirrorEnergyBeforeLeaving() {
+    if (!_isActive || _lastSampledEnergy === null) return;
+    if (typeof _w.getFullState !== 'function') return;
+    const { currentEnergy } = _w.getFullState();
+    const pool = _expectedPool ?? _hostCurrentMana;
+    if (currentEnergy < _lastSampledEnergy
+        && pool - (_lastSampledEnergy - currentEnergy) <= POOL_EPSILON) return;
+    _mirrorEnergyChange(currentEnergy);
 }
 
 // ────────────────────────────────────────────────────────────────
@@ -489,6 +543,7 @@ function _syncEnergyFromPool() {
         _w.setEnergy(_hostCurrentMana, _hostMaxMana);
     }
     _lastSampledEnergy = _hostCurrentMana;
+    _lowestEnergy = Infinity;
     _expectedPool = _hostCurrentMana;
 }
 
@@ -593,6 +648,7 @@ function _finalizeVisitRecording(departureExitId) {
 
 function _dispatchRegionMove(targetRegion, exitName) {
     if (!_client) return;
+    _tellItems();
     // Finalize + stash the visit recording BEFORE the regionMove crosses the
     // boundary — the loops Record-exit wake pulls it when the move lands.
     _finalizeVisitRecording(exitName);
@@ -765,6 +821,8 @@ function _handleLoadRegion(payload) {
     // wrote one into the other), but the pin DECLINES while the fork is
     // latched — and baselining to the pool there would make the very next
     // poll read the gap as a drain and publish mana the game never spent.
+    _lowestEnergy = Infinity;
+    _itemsWatch?.forget(); // what the last room did on the way out is no change of this visit
     _lastSampledEnergy = typeof _w.getFullState === 'function'
         ? _w.getFullState().currentEnergy
         : _hostCurrentMana;
@@ -1089,7 +1147,9 @@ function _handleItemGranted(data) {
         return;
     }
     try {
-        const res = _w.grantItem(data.itemType, count);
+        // Loops counts the grant itself, so it isn't told again as a change of the game's.
+        const put = () => _w.grantItem(data.itemType, count);
+        const res = _itemsWatch ? _itemsWatch.untold(put) : put();
         if (res?.success) {
             log('debug', `granted ${count}x '${data.itemType}' from '${data.from}'`);
         } else {
@@ -1410,9 +1470,12 @@ function _stopInstantPump() {
 // the target from the live world and publishes user:regionMove with
 // fromLoop:true (queue execution — gate-exempt, and gameState must not treat
 // it as performed play or double-append the parked block's queued move). Does
-// NOT finalize a recording (that path is Record-only).
+// NOT finalize a recording (that path is Record-only). The energy goes first:
+// both messages share one channel, so the pool has it when the move lands.
 function _crossExit(exitName) {
     if (!_client) return;
+    _tellItems();
+    _mirrorEnergyBeforeLeaving();
     const exit = _getRegionExits().find((e) => (e?.exitName ?? e?.exit_id) === exitName);
     _client.publishEventDispatcher('user:regionMove', {
         sourceRegion: _currentRegionId,
@@ -1596,6 +1659,9 @@ function _handleQueueAction(payload) {
  * host has no part in.
  */
 function _handleGameEnergyReset(state) {
+    // The reset has just written what is kept into the bag; the visit it cuts isn't counted any more either.
+    _itemsWatch?.forget();
+    _lowestEnergy = Infinity;
     _checkForPrestige();
     if (_applyingHostReset) return;
 
@@ -1685,6 +1751,8 @@ async function main() {
     // an already-prestiged game doesn't read its first reset as a fresh wipe.
     _checkForPrestige();
     log('info', 'JtA in managed mode (loop paused)');
+
+    _watchTheItems(); // not awaited: the handshake waits for nothing
 
     // Step 2: complete the iframeAdapter handshake.
     _client = new IframeClient();

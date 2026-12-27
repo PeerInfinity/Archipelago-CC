@@ -253,8 +253,11 @@ describe('the start room loaded again under the player', () => {
     const saved = loopStateSingleton._startReload;
     for (const reload of [false, true]) { loopStateSingleton._startReload = reload; answers.push(fns.isFocusLocked()); }
     loopStateSingleton._startReload = saved;
+    // "Auto-open games" off holds everywhere, whatever panel is in front (⚖ the maintainer 2026-12-26).
+    for (const on of [true, false]) { loopStateSingleton.autoOpenGames = on; answers.push(fns.isFocusLocked()); }
+    loopStateSingleton.autoOpenGames = true;
     delete globalThis.document;
-    expect(answers).toEqual([false, true]);
+    expect(answers).toEqual([false, true, false, true]);
   });
   it('a start from the first action is no new loop: the player at the start is not sent there', () => {
     loops.setPaused(false);

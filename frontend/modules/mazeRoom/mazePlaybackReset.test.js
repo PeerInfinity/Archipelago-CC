@@ -59,6 +59,44 @@ const EXIT = [['A', 'B']], CHECK = [{ check: 'Spot in A', in: 'A' }], EXPLORE = 
 const move = (actionId, loops = 1) => ({ actionType: 'move', actionId, loops });
 const recorded = (r, actions, opts = {}) => r.p._replaySavedActions(actions, opts);
 
+describe('held by a pause of Loops (⚖ the maintainer 2026-12-26)', () => {
+    it.each(['js', 'nes'])('%s: ▶, Step, Stop and Instant are grey until Resume; ↺ is free, nothing moves', async (view) => {
+        const r = await begin(plain, { view }), keys = () => ['play', 'step', 'stop', 'instant', 'reset'].map((n) => r.button(n).disabled);
+        r.queue(EXIT, 'bot');
+        await r.until(() => r.log.some((l) => l.startsWith('PAY')));
+        expect(keys()).toEqual([true, false, false, false, true]);
+        r.ls.setPaused(true);
+        await r.run(1000);
+        expect([r.ls.getProcessingState(), ...keys()]).toEqual(['paused', true, true, true, true, false]);
+        r.ls.setPaused(false);
+        await r.run(200);
+        expect(keys()).toEqual([true, false, false, false, true]);
+        await r.until(() => r.gs.getCurrentRegion() === 'B');
+    });
+
+    const ENDS = {
+        'Clear Queue': (r) => { r.ls.isPaused = false; r.ls.clearQueue(); },
+        'other rules': (r) => r.ls.resetForNewRules(),
+        'Reset of the ROM, then Resume': (r) => { r.p._nesView?.reset(); r.ls.setPaused(false); r.ls.setPaused(true); r.ls.clearQueue(); },
+        'the last mana': (r) => r.gs.deductMana(r.gs.currentMana),
+    };
+    const ROWS = ['js', 'nes'].flatMap((view) => ['bot', 'playback'].flatMap((mode) => Object.keys(ENDS).map((end) => [view, mode, end])));
+    it.each(ROWS)('%s, %s, ended by %s: ▶ and Stop are the bar\'s own at once, though nothing is drawn', async (view, mode, end) => {
+        const r = await begin(plain, { view });
+        vi.spyOn(r.ls, '_lookupBoundRecording').mockReturnValue({ actions: Array.from({ length: 7 }, () => move('E')), departureExitId: 'A -> B' });
+        r.queue(EXIT, mode);
+        await r.until(() => r.log.some((l) => l.startsWith('PAY')));
+        r.ls.setPaused(true);
+        await r.run(1000);
+        expect([r.p._heldByLoops(), r.button('play').disabled, r.button('stop').disabled]).toEqual([true, true, true]);
+        r.p.render = () => {};
+        ENDS[end](r);
+        const held = r.p._heldByLoops(), { running, waiting } = r.p._visualizer.getState(), on = !!running || !!waiting;
+        if (end !== 'the last mana') expect(held).toBe(false);
+        expect([r.button('play').disabled, r.button('stop').disabled, r.button('step').disabled]).toEqual([held || on, held || !on, held]);
+    });
+});
+
 const VIEWS = ['js', 'nes'];
 /** How each walk starts; those of the bar and of Explore do nothing in the NES view. */
 const WALKS = {

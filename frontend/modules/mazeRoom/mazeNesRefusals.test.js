@@ -703,14 +703,17 @@ describe('Build ROM is off while somebody walks for the player (⚖ the maintain
         expect([off(), gs.getCurrentRegion()]).toEqual([false, 'B']);
     });
 
-    it('the queue is paused during a walk: the maze ends the action it is in, then Build ROM is on again', async () => {
+    it('the queue is paused during a walk: the walk is held and Build ROM stays off, until it goes on and ends', async () => {
         await enter('S');
         startQueue();
         await settle(700);
         expect(off()).toBe(true);
         loops.setPaused(true);
         await settle(20000);
-        expect([off(), loops.isPaused, gs.getCurrentRegion()]).toEqual([false, true, 'A']);
+        expect([off(), loops.getProcessingState(), gs.getCurrentRegion()]).toEqual([true, 'paused', 'S']);
+        loops.setPaused(false);
+        await settle(20000);
+        expect([off(), gs.getCurrentRegion()]).toEqual([false, 'B']);
     });
 
     it('a recording runs: off', async () => {

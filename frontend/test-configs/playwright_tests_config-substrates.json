@@ -758,6 +758,102 @@
             "category": "Mana depletion flag"
         },
         {
+            "id": "mana-row2-buttons-as-loops",
+            "enabled": true,
+            "category": "Mana row 2",
+            "_comment": "mana-row2: the two queue buttons in row 2 equal the Loops panel's in every state, and a press does the same. Rides `mystery`."
+        },
+        {
+            "id": "mana-row2-pause-first-press",
+            "enabled": true,
+            "category": "Mana row 2",
+            "_comment": "mana-row2: Pause in row 2 takes the first press while the Bot's game comes in front of Loops. Rides `mystery`."
+        },
+        {
+            "id": "mana-row2-auto-open-off",
+            "enabled": true,
+            "category": "Mana row 2",
+            "_comment": "mana-row2: off: Loops stays in front through a new room and a block played by hand; on: the game comes, also one that had no panel, in its first room. Rides `mystery`."
+        },
+        {
+            "id": "mana-row2-without-loops-panel",
+            "enabled": true,
+            "category": "Mana row 2",
+            "_comment": "mana-row2: with the Loops panel closed Start and Pause work, and the two panel buttons open closed panels with auto-open off. Rides `mystery`."
+        },
+        {
+            "id": "mana-row2-arrow",
+            "enabled": true,
+            "category": "Mana row 2",
+            "_comment": "mana-row2: the arrow hides and shows the row, is remembered, and reloads no page beside it. Rides `mystery`."
+        },
+        {
+            "id": "mana-row2-phone-360",
+            "enabled": true,
+            "category": "Mana row 2",
+            "_comment": "mana-row2: a phone 360 px wide: one line, at most 58 px with the Mana line, 36 px of touch height; off holds. Rides `mystery`."
+        },
+        {
+            "id": "maze-pause-bot-walk",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "pause-stops1: Pause in row 2 stops the Bot's walk in the maze at the next step; Resume walks on for the price of a walk without a pause. Rides `mystery`."
+        },
+        {
+            "id": "maze-pause-recording",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "pause-stops1: the same for a recording; a key does nothing while it is held. Rides `mystery`."
+        },
+        {
+            "id": "maze-pause-then-clear",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "pause-stops1: Clear Queue while a recording is held ends it: nothing walks, and the keys are the player's. Rides `mystery`."
+        },
+        {
+            "id": "nes-maze-pause",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "pause-stops1: in the NES view the button says Pausing… until the ROM's step has ended. Rides `mystery`."
+        },
+        {
+            "id": "loops-step-one-recording",
+            "enabled": true,
+            "category": "Maze pause",
+            "_comment": "pause-stops1: one Step plays one recording, then the queue is paused. Rides `mystery`."
+        },
+        {
+            "id": "queue-numbers-maze",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "queue-measure1: a maze recording has the numbers of its newest visit, an older one once it is played. Rides `mystery`."
+        },
+        {
+            "id": "queue-numbers-omsi",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "queue-measure1: the mana and gold of an Idle Loops recording are those of its newest visit. Rides `mystery`."
+        },
+        {
+            "id": "queue-numbers-jta",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "queue-measure1: a Journey to Ascension recording needs the item it uses, and has the energy of its newest visit. Rides `mystery`."
+        },
+        {
+            "id": "omsi-exit-queue-goes-on",
+            "enabled": true,
+            "category": "Idle Loops exits",
+            "_comment": "idle-loops-exit1: after an exit out of an Idle Loops room the queue plays the next room, in the same loop, and each visit is paid once. Rides `mystery`."
+        },
+        {
+            "id": "bounce-play-clock",
+            "enabled": true,
+            "category": "Bounce play clock",
+            "_comment": "bounce-clock1: without frames a Bounce room costs nothing and Loops says that it waits; with them it costs the whole seconds played. Rides `mystery`."
+        },
+        {
             "id": "mana-strip-shows-and-hides",
             "enabled": true,
             "category": "Mana strip",
@@ -4272,6 +4368,12 @@
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "SOUND EFFECTS. runtime = js + seedling_generated_room (session overrides): the test-mode bypass boots with no Start; Sound/Volume rows applied live; seedlingJsStart = click makes the panel ask for Start and the page wait until pressed. Settings restored. seedling-js batch."
+        },
+        {
+            "id": "seedling-js-line-while-game-waits",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "The Loops panel's line about a game that waits behind another tab: the JS page waits for Start, Loops is in front, a Bot block's turn. seedling-js batch."
         },
         {
             "id": "seedling-js-runtime-touch-controls",

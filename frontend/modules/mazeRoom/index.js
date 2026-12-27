@@ -60,8 +60,7 @@ function handleLoadRegion(payload) {
     // `ensure: false` (S1): a region load never reopens a tab the user
     // closed — this is a background raise, not a request for the panel.
     //
-    // Skip activation when the loops panel has "Keep this panel focused"
-    // on AND the queue is currently driving (loops.isFocusLocked()).
+    // Skip activation when loops.isFocusLocked() says so.
     // The substrate still picks up the loadRegion payload for rendering;
     // only the tab-switch is suppressed.
     const focusLocked = centralRegistry.getPublicFunction?.('loops', 'isFocusLocked')?.();

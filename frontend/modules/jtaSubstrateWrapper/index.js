@@ -94,7 +94,7 @@ let _energyBonusSync = ENERGY_BONUS_SYNC_DEFAULT;
  * @param {{ onComplete?: Function, departureExitId?: string|null, instant?: boolean }} [opts]
  */
 function _driveReplay(eventBus, recordedActions, opts = {}) {
-    const { onComplete, departureExitId = null, instant = false } = opts;
+    const { onComplete, onStepMissed, departureExitId = null, instant = false } = opts;
     const sendControl = (method, args = []) =>
         eventBus.publish(PLAYBACK_CONTROL_EVENT, { method, args });
 
@@ -117,6 +117,7 @@ function _driveReplay(eventBus, recordedActions, opts = {}) {
         console.warn('[jtaSubstrateWrapper] Playback replay skipped: the '
             + 'jtaQueueEngine module is not loaded; crossing the recorded exit '
             + 'without replaying the recording.');
+        onStepMissed?.();
         finish();
         return;
     }
@@ -124,7 +125,7 @@ function _driveReplay(eventBus, recordedActions, opts = {}) {
     // instant: the game loop is already running (loadRegion resumed it) and the
     // executor drives at the normal tick rate.
     if (instant) sendControl('startInstantPump');
-    engine.replayRecording(recordedActions, { onComplete: finish });
+    engine.replayRecording(recordedActions, { onComplete: finish, onStepMissed });
 }
 
 async function _loadEnergyBonusSyncSetting() {
@@ -283,8 +284,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     // from a maze or text-adventure region into a jta one), bring the
     // jta panel forward in its Golden Layout stack. Mirrors the same
     // handler in textAdventureSubstrateWrapper/index.js. Skipped when
-    // loops is focus-locking another panel (the "Keep this panel
-    // focused" toggle); the bridge still picks up the loadRegion via
+    // loops.isFocusLocked() says so; the bridge still picks up the loadRegion via
     // its own iframe-protocol subscription, only the tab-switch is
     // suppressed.
     eventBus.subscribe('jta:loadRegion', () => {

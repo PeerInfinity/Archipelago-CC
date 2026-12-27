@@ -48,7 +48,7 @@ Every group after Identity is optional; consumers check for the fields they need
 | `getPlaybackController` | `() → PlaybackController \| null` | Used by the playback bot and by a Playback block of the loops module. `null` means no panel is mounted and the caller does nothing; an entry without the field has no bot. |
 | `playbackScope` | string (optional) | The condition the controller walks under, for an entry whose controller works only in some configurations. The capability chart's "The Playback Bot can walk it" cell is then ◐ with this text instead of ✓. `flash_seedling_gen`: `with the Flash Panel's JS runtime`. |
 
-A **PlaybackController** has `play(rateHz?)`, `stop()`, `step()`, `instant()`, `reset()`, `setRate(rateHz)`, `walkTo(target)` with target `{ kind: 'location'|'exit'|'tile', name?, region?, x?, y? }`, and optional `replayActions(actions, { onComplete, onRefused, onStopped, departureExitId, instant, recording })`, which replays a recorded visit and leaves the region at its end: by its last action (the maze), or by crossing `departureExitId` after a recording that holds no departure (JtA, omsi). A controller that cannot play the recording may call `onRefused(reason)`, at once or later: the queue stops with the reason instead of waiting for the player. Optional `hasGoal(region)` (the maze has it): is a walk under way there; `undefined` for a region the controller doesn't show. A controller whose replay ends with the player still in the region calls `onStopped()`, during the call or later, and not beside `onRefused`: the block is then the player's for that visit, and the Loops gate no longer says that the queue is playing the room ([loop-recording.md](./loop-recording.md#the-playback-flow)). Optional `canRecord()` (none has it now; absent means yes): can a visit be recorded now? Optional `visitCutWhy()` (the maze): why the visit under way will not be kept, in the words of the Loops panel's line *Not recording …: why*; `null` while it will. When either answer changes, the controller's module publishes `loops:canRecordChanged`. Optional `notSavedWhy()`: the same for the visit that has just ended without a recording; Loops then says *Recording of … not saved: why.* Methods return `void` or `Promise<void>`; progress comes back as `user:locationCheck` / `user:regionMove` events. Iframe substrates implement it as a host-side proxy to a bridge in the iframe.
+A **PlaybackController** has `play(rateHz?)`, `stop()`, `step()`, `instant()`, `reset()`, `setRate(rateHz)`, `walkTo(target)` with target `{ kind: 'location'|'exit'|'tile', name?, region?, x?, y? }`, and optional `replayActions(actions, { onComplete, onRefused, onStopped, departureExitId, instant, recording })`, which replays a recorded visit and leaves the region at its end: by its last action (the maze), or by crossing `departureExitId` after a recording that holds no departure (JtA, omsi). A controller that cannot play the recording may call `onRefused(reason)`, at once or later: the queue stops with the reason instead of waiting for the player. Optional `hold(onStill)` with `release({ over })` (the maze has them): Loops was paused, and what the game plays for it stands from the next step until Resume; `hold` answers `true` when something is held ([loop-recording.md](./loop-recording.md#the-playback-flow)). Optional `hasGoal(region)` (the maze has it): is a walk under way there; `undefined` for a region the controller doesn't show. A controller whose replay ends with the player still in the region calls `onStopped()`, during the call or later, and not beside `onRefused`: the block is then the player's for that visit, and the Loops gate no longer says that the queue is playing the room ([loop-recording.md](./loop-recording.md#the-playback-flow)). Optional `canRecord()` (none has it now; absent means yes): can a visit be recorded now? Optional `visitCutWhy()` (the maze): why the visit under way will not be kept, in the words of the Loops panel's line *Not recording …: why*; `null` while it will. When either answer changes, the controller's module publishes `loops:canRecordChanged`. Optional `notSavedWhy()`: the same for the visit that has just ended without a recording; Loops then says *Recording of … not saved: why.* Methods return `void` or `Promise<void>`; progress comes back as `user:locationCheck` / `user:regionMove` events. Iframe substrates implement it as a host-side proxy to a bridge in the iframe.
 
 An optional `setInstant(on)` is called by the Playback Bot before each `walkTo`, with `true` when the bot is in Instant mode. It is for a controller whose walk is a request to its game, which must know the pace when the request goes out: the mystery controller asks the page's careful reader for one question, in one burst when `on`. The clock commands (`instant()`, `step()`) only follow the walk. No other controller has it.
 
@@ -62,8 +62,8 @@ An optional `perform(target)` acts on the target at once, where `walkTo` may onl
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `describeAction` | `(entry) → string` (optional) | How this substrate names one shared `actionQueue` entry (`'move E'`, `'check Chest'`). Recordings store no label, so every surface that shows an entry calls this, including `blockAnnotations.foldRecordedItemUses`. If absent, callers use the entry's `label`, then its `actionId`. The caller adds any `×n` suffix. The maze's is `describeMazeAction` in `mazeRoom/mazeKeys.js`. |
-| `savedQueue` | `{draw(el, {recording})}` (optional) | How a saved queue of this substrate is drawn in the Loops panel: `draw` puts one `.loop-queue-action` element per entry into `el`, with the entry's words as its title. If absent, Loops writes `describeAction`'s words. The maze's is `drawMazeLoopQueue` in `mazeRoom/mazeLoopQueue.js`. |
+| `describeAction` | `(entry) → string` (optional) | How this substrate names one shared `actionQueue` entry (`'move E'`, `'check Chest'`). Recordings store no label, so every surface that shows an entry calls this. If absent, callers use the entry's `label`, then its `actionId`. The caller adds any `×n` suffix. The maze's is `describeMazeAction` in `mazeRoom/mazeKeys.js`. |
+| `savedQueue` | `{draw(el, {recording}), itemNames, canOwe}` (each optional) | How a saved queue of this substrate is drawn in the Loops panel: `draw` puts one `.loop-queue-action` element per entry into `el`, with the entry's words as its title. If absent, Loops writes `describeAction`'s words. The maze's is `drawMazeLoopQueue` in `mazeRoom/mazeLoopQueue.js`. `itemNames` (`{type: words}`) names items whose id is not a word, and `canOwe` (`[type]`) lists items that may go below zero, which get no "needs" (omsi's reputation). |
 
 ### Composite map
 
@@ -105,7 +105,7 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.recordingNotSavedWhy` | string | For a substrate with `takeLastRecording`: how the Loops panel's line *Recording of … not saved: …* ends when a Record block was left by a click in a panel. See "The Record flow" in `loop-recording.md`. |
 | `loopSupport.playClock` | boolean | The substrate's page reports whether its own clock runs (`substrate:playClock` {region, running[, stats]}, through `flashSubstrate/bridge.js` `setPlayClock`); a summary region whose last report says stopped is not drained and its seconds are not recorded. A report whose `stats` carry `gameSeconds` is charged per game second played instead, and a summary keeps the last `stats` as `playStats`. Without it, reports are ignored. See [loop-recording.md](./loop-recording.md#the-play-clock). |
 | `settlePlayClock` | `(region) → report \| null` (optional; top-level entry field) | For a play clock the host POLLS: report the clock of the visit to `region` now, so Loops can charge the play since the last poll when the park ends (`loopState._settlePlayClockTail`; the Seedling entries' `settleSeedlingPlayClock`). A page that reports on every game second and every stop needs none. See [loop-recording.md](./loop-recording.md#the-play-clock). |
-| `playClockReports` | `() → boolean` (optional; top-level entry field) | For an entry with `loopSupport.playClock`: false while the version of the game that is mounted never reports its clock, so Loops charges it by the wall clock. Absent or anything else: Loops charges nothing before the region's first report. Seedling's entries declare it for the Flash runtime (`seedlingPlayClockReports`). |
+| `playClockReports` | `() → boolean` (optional; top-level entry field) | For an entry with `loopSupport.playClock`: false while the version of the game that is mounted never reports its clock, so Loops charges it by the wall clock. Absent or anything else: Loops charges nothing before the region's first report. A report left by another version is ignored while it says false. Seedling's entries declare it for the Flash runtime (`seedlingPlayClockReports`), Bounce's for its Doodle Jump look. |
 | `loopSupport.oneBlockPerSharedWorld` | boolean (optional) | The regions of one `shared_world` are one block of the Loops queue, with one cost and one XP pool. See [Level blocks](./loop-recording.md#level-blocks). |
 | `loopSupport.oneBlockPerDisplayRegion` | boolean (optional) | The regions of one display region (`compositeMap.displayRegionOf`) are one block of the Loops queue, each keeping its own cost and its own XP pool. See [Subregions](./loop-recording.md#subregions). |
 | `loopSupport.endsBlock` | `(entry) => boolean` (optional) | With `oneBlockPerDisplayRegion`: whether this queue entry leaves its region, so that the next entry there begins another block. |
@@ -128,7 +128,7 @@ Loops sorts substrates into three capture categories in one place, `loopState._c
 
 ### Cross-substrate sharing
 
-The optional `sharing` field declares which resource-channel categories a substrate takes part in; `register()` throws on an unknown category or bad shape. The host side is `frontend/modules/resourceChannels/`: helpers for in-process substrates, a router for iframe channel events (`substrate:resourceDelta`, `substrate:resourceBonus`, `substrate:resourceReset`) that rejects undeclared substrates, and the `crossSubstrate:itemGranted` notification.
+The optional `sharing` field declares which resource-channel categories a substrate takes part in; `register()` throws on an unknown category or bad shape. The host side is `frontend/modules/resourceChannels/`: helpers for in-process substrates, a router for iframe channel events (`substrate:resourceDelta`, `substrate:resourceBonus`, `substrate:resourceReset`) that rejects undeclared substrates, and the `crossSubstrate:itemGranted` notification. What a game does to its own items it tells Loops with `substrate:itemsChanged` ([loop-recording.md](./loop-recording.md#queue-annotations--what-a-recorded-visit-cost)).
 
 | Field | Type | Meaning |
 |-------|------|---------|
@@ -386,7 +386,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `describeAction` | — | — | — | — | — | fn | fn | — | — | fn | — |
-| `savedQueue` | — | — | — | — | — | — | {draw} | — | — | — | — |
+| `savedQueue` | — | — | — | — | — | — | {draw} | — | — | {canOwe, itemNames} | — |
 
 **Composite map**
 
@@ -410,7 +410,7 @@ Groups are this document's own § headings, matched to a field by the section th
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `closeVisitHere` | — | — | — | — | — | — | fn | — | — | — | — |
 | `loopBot` | {onStop, owesAnswer, planLoop} | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport` | 11 keys | 7 keys | 8 keys | {executeVia, manual, playClock, queueActions} | {executeVia, manual, playClock, queueActions} | 8 keys | 7 keys | 7 keys | 8 keys | 8 keys | 7 keys |
+| `loopSupport` | 11 keys | 8 keys | 8 keys | {executeVia, manual, playClock, queueActions} | {executeVia, manual, playClock, queueActions} | 8 keys | 7 keys | 7 keys | 8 keys | 8 keys | 7 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.botActsAtOnce` | — | — | — | — | — | — | — | yes | — | — | yes |
@@ -422,7 +422,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `loopSupport.oneBlockPerDisplayRegion` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.oneBlockPerSharedWorld` | — | — | — | — | — | — | yes | — | — | — | — |
 | `loopSupport.placeLine` | fn | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport.playClock` | — | — | yes | yes | yes | — | — | — | yes | — | — |
+| `loopSupport.playClock` | — | yes | yes | yes | yes | — | — | — | yes | — | — |
 | `loopSupport.playback` | — | yes | yes | — | — | yes | yes | yes | yes | yes | yes |
 | `loopSupport.pool` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.queueActions` | regionMove, act, wait | regionMove, locationCheck | regionMove, locationCheck | regionMove, locationCheck | regionMove, locationCheck | regionMove | regionMove, locationCheck, explore | regionMove, locationCheck | regionMove, locationCheck | regionMove | regionMove, locationCheck, explore |
@@ -432,7 +432,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `loopSupport.samePlace` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.strictQueueActions` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.summaryRecording` | — | yes | yes | — | — | — | — | — | yes | — | — |
-| `playClockReports` | — | — | — | fn | fn | — | — | — | — | — | — |
+| `playClockReports` | — | fn | — | fn | fn | — | — | — | — | — | — |
 | `priceRegions` | — | — | — | — | — | — | — | — | fn | — | — |
 | `settlePlayClock` | — | — | — | fn | fn | — | — | — | — | — | — |
 | `takeLastRecording` | — | — | — | — | — | fn | fn | — | — | fn | — |

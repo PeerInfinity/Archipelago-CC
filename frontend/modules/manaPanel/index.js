@@ -7,6 +7,7 @@
  * right column in the page, and that reloads a game page (an iframe) in it.
  */
 import { ManaPanelUI } from './manaPanelUI.js';
+import { ROW2_EVENTS } from './manaRow2.js';
 
 export const moduleInfo = {
     name: 'manaPanel',
@@ -31,7 +32,11 @@ export function register(registrationApi) {
     registrationApi.registerEventBusSubscriberIntent('gameState:manaChanged');
     registrationApi.registerEventBusSubscriberIntent('gameState:loopModeChanged');
     registrationApi.registerEventBusSubscriberIntent('gameState:loopReset');
-    registrationApi.registerEventBusSubscriberIntent('stateManager:rulesLoaded');
+    for (const event of ROW2_EVENTS) registrationApi.registerEventBusSubscriberIntent(event);
+    registrationApi.registerSettingsSchema({
+        type: 'object',
+        properties: { secondRow: { type: 'boolean', default: true, label: 'Mana: show the second row' } },
+    });
 }
 
 export async function initialize() {}

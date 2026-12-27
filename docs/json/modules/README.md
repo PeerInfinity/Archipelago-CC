@@ -32,7 +32,7 @@ Modules marked *(disabled)* are present in the codebase but not enabled in the d
 
 ## Loop Mode Modules
 
-- **Mana** (`manaPanel`) — the mana bar as one line above the right column; no panel to open (`miniOnly`: no tab on the phone, not in Quick Launch's *All panels*). Its switch is in the [Quick Launch](../user/modules/quickLaunch.md) panel's Mini panels section. Code: `frontend/modules/manaPanel/`.
+- **Mana** (`manaPanel`) — the mana bar as one line above the right column, and under it a row of buttons (`manaRow2.js`): the Loops queue's Start/Pause and Step (`loops/queueButtons.js`), the Loops panel, the current room's game, and Auto-open; no panel to open (`miniOnly`: no tab on the phone, not in Quick Launch's *All panels*). Its switch is in the [Quick Launch](../user/modules/quickLaunch.md) panel's Mini panels section. Code: `frontend/modules/manaPanel/`.
 - **Loops** (`loops`) — loop mode logic and UI panel. See the [Loops feature guide](../features/loops.md) and [Loops Module States](../developer/reference/loops-module-states.md).
 - **Loop Stats** (`loopStats`) — detailed action-queue analysis with mana cost predictions.
 - [Loops Cost Debugger](./loopsCostDebugger.md) (`loopsCostDebugger`) — step-through debugger for the loop-cost generation algorithm. See also the [loop-cost engine disambiguation](../developer/procgen/gotchas.md#one-loop-cost-engine-one-store--and-the-debugger-is-its-inspector).
