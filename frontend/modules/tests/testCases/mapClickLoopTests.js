@@ -78,12 +78,11 @@ row('map-click-running', 'Loops: a map click while the queue runs adds the way, 
 row('map-click-by-hand', 'Loops: a map click while a room is played by hand starts a new loop',
     'A generated maze world in Loop mode, rooms played by hand. A click on another room in the Region Map while the second room is played: asked first; then one new loop, and the queue with the added way stops at the first room again.',
     async (tc, { gs, L, queue, begin, leave, waits, open }) => {
-        queue([WAY.toEast], 'manual');
+        queue([WAY.toEast, WAY.fromEast], 'manual');
         await begin();
         await waits(ROOM);
         await leave(WAY.toEast);
-        await tc.pollForCondition(() => gs.getCurrentRegion() === EAST && L.isPlayedByHand(), 'the player plays the second room', 8000, 20);
-        tc.reportCondition('the player plays the second room by hand', L.isPlayedByHand());
+        await waits(EAST);
         await onMap(tc, open, 'pathEnd', async (clickOn) => {
             const seen = watch(tc, gs);
             try {

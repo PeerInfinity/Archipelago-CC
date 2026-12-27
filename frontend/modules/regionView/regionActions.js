@@ -51,6 +51,12 @@ export function primaryStartRegion(h) {
     return null;
 }
 
+/** Where a path "from the start" begins: in Loop mode the loop start, which need not be the world's start region. */
+function pathStart(h) {
+    const loopStart = h.gameState?.isLoopModeActive ? centralRegistry.getPublicFunction('loops', 'getLoopStartRegion')?.() : null;
+    return loopStart ?? primaryStartRegion(h);
+}
+
 /** Is `regionName` a start region? Reads `h.stateManager`. */
 export function isStartRegion(h, regionName) {
     const startRegions = h.stateManager.getStartRegions?.() || [];
@@ -172,7 +178,7 @@ export function addToPath(h, target, { source, beforeExecute = null } = {}) {
  * Reads `h.gameState`, `h.dispatcher`, `h.pathFinder`, `h.stateManager`.
  */
 export function overwritePath(h, target, { source, beforeExecute = null } = {}) {
-    const from = primaryStartRegion(h);
+    const from = pathStart(h);
     if (h.gameState.isLoopModeActive) {
         const way = from === target ? { regions: [], steps: [] } : planWay(h, from, target);
         if (!way) return { ok: false, reason: 'no-path', from };
@@ -200,7 +206,7 @@ export function questionOfWriting(h, target, { fromStart = false, adds = false }
     const gs = h.gameState;
     if (!gs?.isLoopModeActive) return null;
     const path = gs.getPath() ?? [];
-    const from = fromStart ? primaryStartRegion(h) : (gs.getLastRegionInPath() || gs.getCurrentRegion());
+    const from = fromStart ? pathStart(h) : (gs.getLastRegionInPath() || gs.getCurrentRegion());
     if (from === target ? !adds && !(fromStart && path.length > 0) : !planWay(h, from, target)) return null;
     const byHand = centralRegistry.getPublicFunction('loops', 'isPlayedByHand')?.() === true;
     return { indexes: fromStart ? path.map((_, i) => i) : [], options: byHand ? { starts: true, text: BY_HAND_QUESTION } : {} };

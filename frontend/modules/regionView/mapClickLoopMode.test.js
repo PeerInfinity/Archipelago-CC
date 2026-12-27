@@ -198,6 +198,19 @@ describe('"Restart the path from the start"', () => {
         expect(click('start', 'Nowhere').results[0].result).toEqual({ ok: false, reason: 'no-path', from: 'Menu' });
         expect([facts(), asked]).toEqual([before, 0]);
     });
+    it('the loop begins behind the world\'s start region: the way begins there too, and plays', () => {
+        ls._resolveLoopStartRegion = () => 'A';
+        gs.setQueueStartRule({ start: () => 'A', end: () => ls.queueRouteEnd() });
+        centralRegistry.registerPublicFunction('loops', 'getLoopStartRegion', () => ls._resolveLoopStartRegion());
+        gs.setCurrentRegion('A');
+        add('B', 'C');
+        ls.startProcessing();
+        play(() => gs.getCurrentRegion() === 'B');
+        click('start');
+        expect([asked, queue(), gs.getCurrentRegion()]).toEqual([1, 'B C D', 'A']);
+        play();
+        expect(now()).toEqual(['D', 'completed', 3]);
+    });
     it('the start room itself: the queue is empty, after the question', () => {
         STATES['paused in A']();
         click('start', 'Menu');
