@@ -496,7 +496,9 @@ export class LoopState {
     // handler completes, so currentRegion reflects the move.
     this.eventBus.subscribe('gameState:pathUpdated', (data) => this._followQueueEdit(data));
     for (const change of ['gameState:loopReset', 'gameState:loopModeChanged']) this.eventBus.subscribe(change, () => this._closeQuestion());
-    this.eventBus.subscribe('gameState:regionChanged', () => { if (this._question?.room) this._closeQuestion(); });
+    this.eventBus.subscribe('gameState:regionChanged', () => { // also told without a move, to a page that connects late (`resync`)
+      if (this._question?.room && this._question.room !== this.gameState?.getCurrentRegion?.()) this._closeQuestion();
+    });
     this.eventBus.subscribe('gameState:manaEmpty', () => {
       this._handleManualWake_mana();
     });

@@ -262,6 +262,13 @@ describe('the window is open', () => {
         act();
         expect([yes, queue(), ran]).toEqual([null, 'A B C', []]);
     });
+    it('by hand, a late window is told where the player is (a resync, no move): the question stays', () => {
+        STATES['by hand in A']();
+        open('pathEnd');
+        ls.eventBus.publish('gameState:regionChanged', { oldRegion: 'A', newRegion: 'A', resync: true });
+        yes?.();
+        expect(queue()).toBe('A B C D');
+    });
     it('without Loops there is nobody to ask', () => {
         STATES['not begun']();
         centralRegistry.publicFunctions.clear();

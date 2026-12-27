@@ -16,6 +16,8 @@ import { getPanelInstances } from '../../regionMap/index.js';
 import { regionOfCell } from '../../regionMap/regionMapClickActions.js';
 import { defaultClickActions } from '../../regionView/clickActions.js';
 import { BY_HAND_QUESTION } from '../../regionView/regionActions.js';
+import { ROOT_CLASS } from '../../commonUI/questionWindow.js';
+import { NEW_LOOP_NO } from '../../loops/askNewLoop.js';
 import { ROOM } from './mazeLeaveEndsWalkTests.js';
 import { EAST, SOUTH, WAY, rowsOf } from './mazeQueueSkipTests.js';
 import { cellPointOffSquares, clickCanvas, focusCell, setClickOptions } from './regionMapTests.js';
@@ -86,6 +88,13 @@ row('map-click-by-hand', 'Loops: a map click while a room is played by hand star
         await onMap(tc, open, 'pathEnd', async (clickOn) => {
             const seen = watch(tc, gs);
             try {
+                // A game page that connects late is told where the player is. That is no move, so the question stays.
+                const shown = () => document.querySelector(`.${ROOT_CLASS}`);
+                await clickOn(SOUTH);
+                await tc.pollForCondition(() => !!shown(), 'the question', 4000, 10);
+                tc.eventBus.publish('gameState:regionChanged', { oldRegion: null, newRegion: EAST, resync: true }, 'gameState');
+                tc.reportCondition('told where the player is: the question stays', !!shown());
+                [...shown()?.querySelectorAll('button') ?? []].find((b) => b.textContent === NEW_LOOP_NO)?.click();
                 await asked(tc, gs, L, 'the click', () => clickOn(SOUTH), BY_HAND_QUESTION);
                 await waits(ROOM);
                 seen.isOne('the click');
