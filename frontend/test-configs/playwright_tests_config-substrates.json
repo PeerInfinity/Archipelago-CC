@@ -842,6 +842,12 @@
             "_comment": "queue-measure1: a Journey to Ascension recording needs the item it uses, and has the energy of its newest visit. Rides `mystery`."
         },
         {
+            "id": "omsi-exit-queue-goes-on",
+            "enabled": true,
+            "category": "Idle Loops exits",
+            "_comment": "idle-loops-exit1: after an exit out of an Idle Loops room the queue plays the next room, in the same loop, and each visit is paid once. Rides `mystery`."
+        },
+        {
             "id": "bounce-play-clock",
             "enabled": true,
             "category": "Bounce play clock",
