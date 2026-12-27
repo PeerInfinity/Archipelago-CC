@@ -1257,7 +1257,7 @@ export class GameState {
                 this.path = [];
                 this.regionInstanceCounts.clear();
                 if (this.isLoopModeActive) {
-                    this._tellTrimmed(targetRegion);
+                    this.emitPathUpdated();
                     return;
                 }
                 this.currentRegion = targetRegion;
@@ -1296,9 +1296,9 @@ export class GameState {
             this.regionInstanceCounts.set(entry.destinationRegion, Math.max(count, entry.instanceNumber || 0));
         }
         
+        // In Loop mode the queue is cut, no more: Loops starts a new loop if the way here went with it, and else the player stays.
         if (this.isLoopModeActive) {
-            const last = this.path[this.path.length - 1];
-            this._tellTrimmed(last.type === 'regionMove' ? last.destinationRegion : last.sourceRegion);
+            this.emitPathUpdated();
             return;
         }
 
@@ -1324,14 +1324,11 @@ export class GameState {
         this.emitPathUpdated();
     }
     
-    /**
-     * In Loop mode the queue hears of the cut before the player is moved to where it ends now: when the cut took the way
-     * here out, a new loop has begun and the player is at its start (`_followQueueEdit` in loops/loopState.js).
-     */
-    _tellTrimmed(regionName) {
-        const loop = this.loopResetCount;
-        this.emitPathUpdated();
-        if (this.loopResetCount === loop) this.setCurrentRegion(regionName);
+    /** The indexes of the entries that `trimPath` with the same arguments would take out. */
+    trimmedBy(regionName = null, instanceNumber = 1) {
+        const region = regionName || this.startRegions[0];
+        const at = this._moveInto(region, instanceNumber);
+        return at === -1 && !this.startRegions.includes(region) ? [] : [...this.path.keys()].slice(at + 1);
     }
 
     /**
