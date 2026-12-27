@@ -236,6 +236,7 @@ import './modules/tests/testCases/mysteryModeTests.js';
 import './modules/tests/testCases/miniPanelsTests.js';
 import './modules/tests/testCases/manaStripTests.js';
 import './modules/tests/testCases/manaRow2Tests.js';
+import './modules/tests/testCases/gameCoverTests.js';
 import './modules/tests/testCases/mazePauseTests.js';
 import './modules/tests/testCases/queueNumbersTests.js';
 import './modules/tests/testCases/queueMayNotFinishTests.js';

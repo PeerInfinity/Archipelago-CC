@@ -6457,6 +6457,63 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── THE COVER (⚖ the maintainer 2026-12-27): no play while the player isn't in one of the game's regions ──────────────
+// With the Start button a person gets (an automated browser gets none by itself): the cover must not hide it.
+export const seedlingJsCover = async (tc) => withRuntimeRestored(tc, async () => {
+    const { isSkipMenuEnabled, setSkipMenuEnabled } = await import('../../menuPanel/index.js');
+    const { START_SETTING_KEY } = await import('../../flashPanel/seedlingSoundSettings.js');
+    const { COVER_TEXT, coverIn, moveTo, pageHearsKeys } = await import('./gameCoverTests.js');
+    const [skipped, startBefore] = [await isSkipMenuEnabled(), await settingsManager.getSetting(START_SETTING_KEY, 'tests-auto')];
+    try {
+        await setSkipMenuEnabled(false);
+        await settingsManager.updateSetting(START_SETTING_KEY, 'click', { persist: false });
+        await settingsManager.updateSetting(RUNTIME_KEY, 'js', { persist: false });
+        const stale = getActivePanelInstance()?.adapter ?? null;
+        const load = async () => {
+            const rulesJson = await (await fetch(PRESET_PATH)).json();
+            const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);
+            tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: PRESET_PATH });
+            await loaded;
+        };
+        await load();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+        const frame = () => document.getElementById(getActivePanelInstance()?.flashObjectId);
+        const button = await tc.pollForValue(() => {
+            const p = getActivePanelInstance();
+            const b = p?.adapter && p.adapter !== stale ? frame()?.contentDocument?.querySelector('#btn-start') : null;
+            return b && !b.disabled && b.offsetParent ? b : null;
+        }, 'the game asks for its Start button', 60000, 50);
+        tc.reportCondition('the game asks for its Start button', !!button);
+        if (!button) return;
+        const panel = getActivePanelInstance();
+        const cover = () => coverIn(panel.swfContainer);
+        tc.assertEqual('on the menu, before Start, there is no cover', 'Menu null', `${readCurrentRegion()} ${cover()}`);
+        button.click();
+        const covered = await tc.pollForCondition(() => cover() !== null, 'the cover comes', 60000, 50);
+        tc.reportCondition('after Start the cover comes', !!covered);
+        tc.reportCondition('and not before the rooms were in', panel._apLoadResult?.reset?.landed === true);
+        const closed = () => `${cover()} keys ${pageHearsKeys(frame())} go ${!panel.rootElement.querySelector('.flash-panel-tp-go').disabled}`;
+        tc.assertEqual('covered: the sentence, no keys, no teleport', `${COVER_TEXT} keys false go false`, closed());
+        moveTo(GEN_START, 'GameStart');
+        tc.assertEqual('after leaving the menu the game is open', 'null keys true go true', closed());
+        await load();
+        tc.assertEqual('the same world loaded again: covered again', `Menu ${COVER_TEXT} keys false go false`, `${readCurrentRegion()} ${closed()}`);
+    } finally {
+        await settingsManager.updateSetting(START_SETTING_KEY, startBefore, { persist: false });
+        await setSkipMenuEnabled(skipped);
+    }
+});
+
+registerTest({
+    id: 'seedling-js-runtime-cover',
+    name: 'Seedling JS runtime: covered on the menu, after its Start button, and open in its region',
+    description: 'seedling_generated_room on the JS runtime with its Start button and "Skip the menu" off: no cover before Start, the cover once the rooms are in '
+        + '(no keys, no teleport), gone after leaving the menu, and back when the same world is loaded again.',
+    testFunction: seedlingJsCover,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── ⛓ RESTART ARRIVAL, TWO ENGINES (⚖ the maintainer 2026-12-26, ecc3208b) ───────────────────────────────────────
 // Generated rooms and real rooms each have their own walk engine, on the one game. The row leaves the generated rooms'
 // engine loaded and watching (it walks a generated door), then the bot walks the real world and Restart comes in that walk,
