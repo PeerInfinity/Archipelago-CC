@@ -24,6 +24,7 @@ import { describe, expect, it } from 'vitest';
 import { atlasLevelSource, loadAtlas } from './levelSource.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
 import { CONTACT_FIDELITY, CONTACT_FIDELITY_DEFAULTS, withContactFidelity } from './contactFidelity.js';
+import { freezeKeys } from './fidelityFreezeGroup.js';
 import { createLevelRun } from './levelRun.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { parseTape } from './tapeFormat.js';
@@ -31,6 +32,9 @@ import { createTapeStepper } from './tapeRunner.js';
 import { ROCKBUTTON_WITNESS_DIR } from './fidelityRockButton.js';
 
 const KEY = 'freezeEdgeFrames';
+/** The freeze group ships ON (⚖ the maintainer 2026-12-27). These rows measure this key's own two arms, so its six
+ * siblings are pinned OFF unless a row names one. */
+const GROUP_OFF = freezeKeys(false);
 const ALL = { [KEY]: true, frozenTickUngated: true, pickupTickFreeze: true, dialogueFrameFreeze: true,
     turretSuitRetaliation: true };
 const ROLES = ['blocking', 'trigger', 'pickup', 'proximity-hazard', 'combat'];
@@ -62,7 +66,7 @@ const ledgers = (run) => ({
 
 /** Boot, hold `keys(k)` on tick index `k`, `ticks` ticks; the whole observable result per tick (or the throw). */
 function stage({ level, x, y, inject = [], ticks, keys, grants = [] }, over = {}) {
-    return withContactFidelity(over, () => {
+    return withContactFidelity({ ...GROUP_OFF, ...over }, () => {
         const run = createLevelRun({
             levelSource: stagedSource(level, inject), boot: { level, x, y },
             pins: ['sound', 'dead_frames'], roles: ROLES, ...(grants.length > 0 ? { grants } : {}),
@@ -83,7 +87,7 @@ function stage({ level, x, y, inject = [], ticks, keys, grants = [] }, over = {}
 
 /** Replay a committed tape with `.oel` rows appended to one level; the same observables per tape tick. */
 function replay(tapeJson, { level, inject }, over = {}) {
-    return withContactFidelity(over, () => {
+    return withContactFidelity({ ...GROUP_OFF, ...over }, () => {
         let run = null;
         let thrown = null;
         const frames = [];
@@ -111,8 +115,8 @@ const turretOf = (r, id) => r.frames.map((f) => f.turrets.find((t) => t[0] === i
 describe('CEREMONYTOWER — the key', () => {
     it.skipIf(!!process.env.SEEDLING_CONTACT_FIDELITY || !!process.env.SEEDLING_FREEZE_EDGE_FRAMES)(
         'ships OFF, appended after frozenTickUngated, with a worker env name', () => {
-            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(false);
-            expect(CONTACT_FIDELITY[KEY]).toBe(false);
+            expect(CONTACT_FIDELITY_DEFAULTS[KEY]).toBe(true);
+            expect(CONTACT_FIDELITY[KEY]).toBe(true);
             // ⛓ wave 55: RELEASETICK `freezeReleaseTick` was appended after this key.
             const keys = Object.keys(CONTACT_FIDELITY_DEFAULTS);
             expect(keys.slice(keys.indexOf(KEY) + 1)).toEqual(['freezeReleaseTick', 'freezeSpanUpdates', 'nestedRockCeremony', 'plainPickupInFreeze', 'chestCoverFencepost', 'presserRecursionHang', 'publishedButtonRoomSetter', 'responderStepAfterReaders', 'deadFrameResponderStep', 'enemyPressesFallRockButton', 'wandShotTrapBodies', 'wandShotEnemyBodies', 'freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', 'itemPressHeldBySlash', 'drillSightLineGame', 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned']);

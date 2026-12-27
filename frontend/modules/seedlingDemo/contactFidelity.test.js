@@ -437,20 +437,20 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             owlContactInStep: true,
             // ⛓ fidelity TURRETSUIT D2 (wave 50): a Turret's body contact is billed at its AS3 slot, with its "Suit" retaliation — ON since the dark-suit flip (⚖ the maintainer 2026-12-24).
             turretSuitRetaliation: true,
-            // ⛓ fidelity PICKUPFREEZE D2 (wave 51): a pickup's first frame freezes the families that update after it — OFF.
-            pickupTickFreeze: false,
-            // ⛓ fidelity DIALOGUEFREEZE D2 (wave 52): a dialogue's later frames freeze the families that update after the NPC — OFF.
-            dialogueFrameFreeze: false,
-            // ⛓ fidelity FROZENTICK D2 (wave 53): the chasers' and the blocks' ungated update runs on the frozen frames too — OFF.
-            frozenTickUngated: false,
-            // ⛓ fidelity CEREMONYTOWER D2 (wave 54): a texted ceremony's later frames step the beam tower once, and a rock's release frame steps the families after it — OFF.
-            freezeEdgeFrames: false,
-            // ⛓ fidelity RELEASETICK D2 (wave 55): a texted ceremony's finishing tick steps the four families once more, unfrozen (the release frame) — OFF.
-            freezeReleaseTick: false,
-            // ⛓ fidelity RELEASEPICKUP D2 (wave 56): the beam tower's graphic through a texted pickup's phase A, and a pickup inside a rock's span refused — OFF.
-            freezeSpanUpdates: false,
-            // ⛓ fidelity NESTEDFREEZE D2 (wave 57): a pickup ceremony that starts on a button's frame A runs as the union with the rock's span — OFF.
-            nestedRockCeremony: false,
+            // ⛓ fidelity PICKUPFREEZE D2 (wave 51): a pickup's first frame freezes the families that update after it — ON since the freeze-group flip (⚖ the maintainer 2026-12-27).
+            pickupTickFreeze: true,
+            // ⛓ fidelity DIALOGUEFREEZE D2 (wave 52): a dialogue's later frames freeze the families that update after the NPC — ON since the freeze-group flip (⚖ the maintainer 2026-12-27).
+            dialogueFrameFreeze: true,
+            // ⛓ fidelity FROZENTICK D2 (wave 53): the chasers' and the blocks' ungated update runs on the frozen frames too — ON since the freeze-group flip (⚖ the maintainer 2026-12-27).
+            frozenTickUngated: true,
+            // ⛓ fidelity CEREMONYTOWER D2 (wave 54): a texted ceremony's later frames step the beam tower once, and a rock's release frame steps the families after it — ON since the freeze-group flip (⚖ the maintainer 2026-12-27).
+            freezeEdgeFrames: true,
+            // ⛓ fidelity RELEASETICK D2 (wave 55): a texted ceremony's finishing tick steps the four families once more, unfrozen (the release frame) — ON since the freeze-group flip (⚖ the maintainer 2026-12-27).
+            freezeReleaseTick: true,
+            // ⛓ fidelity RELEASEPICKUP D2 (wave 56): the beam tower's graphic through a texted pickup's phase A, and a pickup inside a rock's span refused — ON since the freeze-group flip (⚖ the maintainer 2026-12-27).
+            freezeSpanUpdates: true,
+            // ⛓ fidelity NESTEDFREEZE D2 (wave 57): a pickup ceremony that starts on a button's frame A runs as the union with the rock's span — ON since the freeze-group flip (⚖ the maintainer 2026-12-27).
+            nestedRockCeremony: true,
             // ⛓ fidelity PLAINSPAN D2 (wave 59): every plain pickup (APItem) under the box a freeze's frame tests is taken on that frame — ON (flipped 2026-11-27).
             plainPickupInFreeze: true,
             // ⛓ fidelity CHESTCOVER D2 (wave 61): the vanilla chest reads a responder over it one step older (the game's update order) — ON (flipped 2026-11-27).

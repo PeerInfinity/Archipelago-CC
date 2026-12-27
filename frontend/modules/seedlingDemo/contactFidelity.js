@@ -2180,7 +2180,7 @@ export const CONTACT_FIDELITY = {
      * With or without the suit, a touch on a tick that a pickup or a dialogue froze HALTED the JS page (`runFrozenTick`
      * refused it). A pickup (`Game.as:2330-2351`) and a texted NPC (`:2389-2406`) update before the turret (`:2295`), so
      * `Player.hit`'s `!Game.freezeObjects` refuses that touch. Now the slot asks the predictions `pickupTickFreeze` and
-     * `dialogueFrameFreeze` are built on, for the touch alone (both keys stay OFF: aim, `shootTimer` and shots are as
+     * `dialogueFrameFreeze` are built on, for the touch alone (they are keys of their own: aim, `shootTimer` and shots are as
      * they were), and bills nothing on a texted pickup's first tick and a dialogue's frozen ticks. The dialogue's closing
      * tick bills in the slot; a texted pickup's finishing tick bills at the static scan (its release frame). A TEXT-LESS
      * pickup's tick bills once, in the slot: the game refuses the touch on F as well and lands it on F+150, which is the
@@ -2211,12 +2211,13 @@ export const CONTACT_FIDELITY = {
      * release frame for a text-less one. With `turretSuitRetaliation` ON the T slot bills nothing (the game's
      * `Player.hit` is refused by `!Game.freezeObjects`), so wave 50's pickup-freeze refusal is never reached.
      * A dialogue's FIRST frame does not freeze (`NPC.talk` raises the flag only once `talking`, `NPCs/NPC.as:193-195`)
-     * and is not touched. OFF: byte-identical. `SEEDLING_PICKUP_TICK_FREEZE=0|1`. ⛔ OFF by default (no flip licence).
+     * and is not touched. OFF: byte-identical. `SEEDLING_PICKUP_TICK_FREEZE=0|1`. ⛓ ON by default (⚖ the
+     * maintainer 2026-12-27, all seven freeze keys together); `0` is the old OFF arm.
      * ⛓ fidelity FROZENTICK D2 (wave 53): on a TEXTED pickup's T the beam tower's main slot does NOT step at all (it
      * stepped frozen, and then `runFrozenTick`'s frozen step ran again: two updates for one frame, wave 51's row
      * `[true, true]`); `runFrozenTick`'s step is the frame's one frozen update, the skip `dialogueFrameFreeze` takes.
      */
-    pickupTickFreeze: false,
+    pickupTickFreeze: true,
     /**
      * fidelity DIALOGUEFREEZE D2 (wave 52) — A DIALOGUE'S LATER FRAMES FREEZE THE FAMILIES THAT UPDATE AFTER THE NPC.
      * `Game.loadlevel` adds `drill` (`Game.as:2290`), `turret` (`:2295`), `iceturret` (`:2296`) and `beamtower`
@@ -2239,9 +2240,10 @@ export const CONTACT_FIDELITY = {
      * untouched (unfrozen, as the game). Composes with `pickupTickFreeze` (a slot is frozen if either says so; a
      * dialogue and a ceremony up together stay refused by name) and with `turretSuitRetaliation` (the frozen slot bills
      * nothing, so wave 50's refusal is never reached for a dialogue). OFF: byte-identical.
-     * `SEEDLING_DIALOGUE_FRAME_FREEZE=0|1`. ⛔ OFF by default (no flip licence).
+     * `SEEDLING_DIALOGUE_FRAME_FREEZE=0|1`. ⛓ ON by default (⚖ the
+     * maintainer 2026-12-27, all seven freeze keys together); `0` is the old OFF arm.
      */
-    dialogueFrameFreeze: false,
+    dialogueFrameFreeze: true,
     /**
      * fidelity FROZENTICK D2 (wave 53) — WHAT RUNS UNDER `Game.freezeObjects` RUNS ON THE MODEL'S FROZEN FRAMES TOO.
      * `Mobile.mobileUpdate` gates only friction, `input()` and the two sweeps (`Mobile.as:33-44`); `Enemy.update`'s
@@ -2265,9 +2267,10 @@ export const CONTACT_FIDELITY = {
      * fade. The Lights intro, the Owl intro, the final door, the moonrock and the two arenas are untouched (their raisers
      * sit between the chaser classes in the add order, or are runtime adds, and no placed chaser shares their rooms:
      * named), and the tree cutscene is not a freeze. OFF: byte-identical.
-     * `SEEDLING_FROZEN_TICK_UNGATED=0|1`. ⛔ OFF by default (no flip licence).
+     * `SEEDLING_FROZEN_TICK_UNGATED=0|1`. ⛓ ON by default (⚖ the
+     * maintainer 2026-12-27, all seven freeze keys together); `0` is the old OFF arm.
      */
-    frozenTickUngated: false,
+    frozenTickUngated: true,
     /**
      * fidelity CEREMONYTOWER D2 (wave 54) — THE ONE UPDATE A FAMILY TAKES ON A FREEZE'S EDGE FRAMES: a texted pickup's
      * later frames, and a falling rock's release frame.
@@ -2294,9 +2297,10 @@ export const CONTACT_FIDELITY = {
      * A rock room holding an ice turret or a beam tower is REFUSED by name at the release frame (no shipped one does).
      * Composes with `frozenTickUngated` (its frozen chaser frames are the span's others), `pickupTickFreeze`,
      * `dialogueFrameFreeze` (their predicates are asked by the main slot only) and `turretSuitRetaliation`. OFF:
-     * byte-identical. `SEEDLING_FREEZE_EDGE_FRAMES=0|1`. ⛔ OFF by default (no flip licence).
+     * byte-identical. `SEEDLING_FREEZE_EDGE_FRAMES=0|1`. ⛓ ON by default (⚖ the
+     * maintainer 2026-12-27, all seven freeze keys together); `0` is the old OFF arm.
      */
-    freezeEdgeFrames: false,
+    freezeEdgeFrames: true,
     /**
      * fidelity RELEASETICK D2 (wave 55) — A TEXTED CEREMONY'S FINISHING TICK: THE RELEASE FRAME'S ONE UNFROZEN UPDATE.
      * The finishing tick stands for two game frames. The close C: `NPC.talk()`'s last page lowers `Game.freezeObjects`
@@ -2326,10 +2330,10 @@ export const CONTACT_FIDELITY = {
      * (game-witnessed, `rockbutton-l28-livefall`, Δ 0). Composes with `freezeEdgeFrames` (its tower skip is on the hold
      * ticks, this is the finishing tick), `frozenTickUngated`, `pickupTickFreeze`, `dialogueFrameFreeze` (their
      * predicates are asked by the main slots only) and `turretSuitRetaliation`. No shipped room holds a texted ceremony
-     * beside one of the four. OFF: byte-identical. `SEEDLING_FREEZE_RELEASE_TICK=0|1`. ⛔ OFF by default (no flip
-     * licence).
+     * beside one of the four. OFF: byte-identical. `SEEDLING_FREEZE_RELEASE_TICK=0|1`. ⛓ ON by default (⚖ the
+     * maintainer 2026-12-27, all seven freeze keys together); `0` is the old OFF arm.
      */
-    freezeReleaseTick: false,
+    freezeReleaseTick: true,
     /**
      * fidelity RELEASEPICKUP D2 (wave 56) — THE UPDATES INSIDE A FREEZE'S DEAD SPAN THAT THE MODEL DID NOT TAKE: THE
      * BEAM TOWER'S GRAPHIC THROUGH A TEXTED PICKUP'S PHASE A, AND (AN INTERIM REFUSAL) A PICKUP THE GAME COLLECTS
@@ -2360,9 +2364,10 @@ export const CONTACT_FIDELITY = {
      * either one with a pickup under the player is REFUSED by name (`assertNoPickupInRockSpanNow`): avoidance as a
      * named INTERIM. No shipped rock room puts a pickup there. Composes with `freezeReleaseTick`, `freezeEdgeFrames`,
      * `frozenTickUngated`, `pickupTickFreeze`, `dialogueFrameFreeze` and `turretSuitRetaliation` (no predicate is
-     * asked). OFF: byte-identical. `SEEDLING_FREEZE_SPAN_UPDATES=0|1`. ⛔ OFF by default (no flip licence).
+     * asked). OFF: byte-identical. `SEEDLING_FREEZE_SPAN_UPDATES=0|1`. ⛓ ON by default (⚖ the
+     * maintainer 2026-12-27, all seven freeze keys together); `0` is the old OFF arm.
      */
-    freezeSpanUpdates: false,
+    freezeSpanUpdates: true,
     /**
      * fidelity NESTEDFREEZE D2 (wave 57) — A PICKUP CEREMONY THAT STARTS INSIDE A BUTTON-DROPPED ROCK'S SPAN, ON ITS
      * FRAME A: the union of the two freezes, modelled (wave 56's STOP; its interim refusal at frame A is REPLACED under
@@ -2396,9 +2401,10 @@ export const CONTACT_FIDELITY = {
      * frame, the dead frames, the rock); each family is as exact as the ceremony's keys make it. Composes with
      * `freezeSpanUpdates` (whose frame-A refusal it replaces when it models), `freezeReleaseTick`, `freezeEdgeFrames`,
      * `frozenTickUngated`, `pickupTickFreeze`, `dialogueFrameFreeze` and `turretSuitRetaliation`. OFF: byte-identical.
-     * `SEEDLING_NESTED_ROCK_CEREMONY=0|1`. ⛔ OFF by default (no flip licence).
+     * `SEEDLING_NESTED_ROCK_CEREMONY=0|1`. ⛓ ON by default (⚖ the
+     * maintainer 2026-12-27, all seven freeze keys together); `0` is the old OFF arm.
      */
-    nestedRockCeremony: false,
+    nestedRockCeremony: true,
     /**
      * ⛓⛓ fidelity PLAINSPAN D2 (wave 59) — A PLAIN PICKUP (`Pickups/APItem`) TAKEN ON A FRAME THE SOLVER'S CONTACT CALL
      * DOES NOT SEE. `Pickup.update`'s `collide("Player", x, y)` (`Pickups/Pickup.as:63-84`) has no freeze gate, and an
