@@ -276,7 +276,7 @@ let _liveListLooked = false;             // the list of this visit was looked at
 let _loopNo = 0;                         // the engine's own new loops; a room put away in an earlier one is full again
 let _nothingDone = false;                // the list came to its end and had done nothing: read it again, no loop ends
 let _loopBooked = false;                 // the engine has booked its loop and has not started the next (a held boundary)
-let _listReadAt = 0;                      // the engine's `effectiveTime` when it read its list
+let _listReadAt = 0;                     // the engine's `effectiveTime` when it read its list
 
 // Playback replay in flight (arc D1). Set by the host-side PlaybackProxy
 // over `omsi:playbackControl` for the duration of a Playback block's
@@ -1722,10 +1722,7 @@ function _publishVisitRecording(exitName) {
  *
  * KNOWN BOUNDARY: this rewrites `actions.next` (the PLAN), not
  * `actions.current` (the loop already in flight, compiled at the last restart).
- * So a loop running when the swap happens finishes on the OUTGOING region's
- * compiled list — at most one loop of lag, and omsi restarts constantly. The
- * REPLAY install is the case that cannot tolerate the lag and forces the
- * recompile itself (_forceLoopRecompile).
+ * Whoever writes the plan has the engine read it (`_forceLoopRecompile`).
  */
 function _restoreRegionQueue(entries) {
     const a = _engineActions();
@@ -2010,9 +2007,7 @@ function _forceLoopRecompile() {
  * (`_endReplay('left the region')`) and stopping the clock. That is the
  * `requiresLoopMode` contract, not a bug: the fork's run IS the host's run, so
  * a replay that outlives one run outlives the run that was paying for it.
- * Only two loop boundaries are invisible to the host — our own suppressed
- * restarts (`_applyingHostReset`, including this install's recompile) and the
- * no-progress guard's zero-effective-time restarts.
+ * Only our own suppressed restarts (`_applyingHostReset`) are invisible to it.
  *
  * So a multi-loop replay continues NOT by this window surviving, but by loops'
  * generic queue-restart retry (loop-recording.md, M6): the reset restarts the
@@ -2088,8 +2083,7 @@ function _startReplay(entries, opts = {}) {
  * Frozen substrate, no reset of its own to unfreeze it.
  *
  * So the cold start needs ONE recompile, and `_clockTick` fires it the moment
- * a runnable plan exists. It must be `_forceLoopRecompile` — restarting under
- * `_applyingHostReset` — and never a bare `restartLoop()`/`pauseGame()`: those
+ * a runnable plan exists. It must be `_forceLoopRecompile` and never a bare `restartLoop()`/`pauseGame()`: those
  * report a run end to the host, inventing a reset and its teleport out of a
  * loop the game never actually finished.
  */
@@ -2144,9 +2138,8 @@ function _restoreAutomationOptions() {
  * That restart is NOT suppressed, so it reports a run end, and the host
  * answers with a reset and a teleport out of the region we are mid-crossing.
  *
- * Installing first avoids it: `_forceLoopRecompile` restarts under
- * `_applyingHostReset` (suppressed) and leaves `timer` at 0 with
- * `shouldRestart` false, so the disengage that follows finds nothing to
+ * Installing first avoids it: `_forceLoopRecompile` leaves `shouldRestart`
+ * false and the timer short of its end, so the disengage that follows finds nothing to
  * restart. And trap 3's misfire cannot bite, because the disengage happens in
  * this same synchronous step — `isEnabled()` is already false before the next
  * boundary, so `interceptPrepareRestart` returns at its own gate without ever

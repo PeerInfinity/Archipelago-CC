@@ -108,7 +108,7 @@ From that, each substrate has one of three capture shapes. `captureShapeOf(entry
 
 For fine-grained substrates the block interior is a *projection*: loops filters the capture down to queue-grade entries. All three record in the shared `actionQueue` vocabulary (`{ actionType, actionId, substrate, loops }`, runs of identical entries compressed through `loops`).
 
-A fine-grained recording need not be an action log. omsi's recording is the region's authored plan at the moment of a successful Record exit, and Playback installs that plan and lets the game's own queue run it. See [omsi.md](./omsi.md).
+A fine-grained recording need not be an action log. omsi's recording is the queue entry's authored plan at the moment of a successful Record exit, and Playback installs that plan and lets the game's own queue run it. See [omsi.md](./omsi.md).
 
 Two rules follow, both preventing ordering bugs:
 
@@ -202,7 +202,7 @@ That puts three requirements on every fine-grained substrate:
 2. **The recorded departure is the termination condition.** A replay that cannot resolve its departure must be refused, not started, or it drains the pool forever. (The maze's departure is its last step; a recording that ends in the room calls `onStopped`.) (A departure whose gate is not open yet may park, like Manual.) A timeout teleport is not a substitute: it "completes" a replay that replayed nothing.
 3. **The queue needs a route back from the reset target.** The restart re-drives from index 0, so the Playback block must be reachable from where the teleport lands. That routing is the queue's job.
 
-On omsi a loop also ends when its own queue is exhausted, so every omsi departure is followed at once by a loop end and a teleport. See [omsi.md](./omsi.md).
+On omsi a loop also ends when its own queue is exhausted; a departure ends only the visit. See [omsi.md](./omsi.md).
 
 ## The Bot flow
 

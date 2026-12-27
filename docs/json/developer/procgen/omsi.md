@@ -105,17 +105,29 @@ omsi declares `manual`, `record`, `playback`, `instant`, `requiresLoopMode`, `qu
 
 **Warning:** `takeLastRecording` must be present whenever `record` and `playback` are declared. Its presence is what makes `loopState._captureShapeFor()` classify omsi as fine-grained. Without it omsi would be treated as coarse, and loops would charge `loop_costs` on top of the bridge's native mana mirror.
 
-### Per-region authored queues
+### Rooms keep their state until the next loop
 
-The fork's authored plan (`actions.next`) is swapped per region too, in its own `_regionQueueStore` Map, separate from `_regionStore` (whose snapshots are applied as town properties). It is saved on exit, restored on entry, empty on a first visit, and cleared with the other per-world state on `rulesLoaded`.
+A new Idle Loops loop begins only when Loops begins one (⚖ the maintainer 2026-12-27, 2642d1fe). In one loop of Loops the pots, locks, fights and the price of supplies of a room stay as they were left, and the bag and the stat levels go along from room to room.
 
-- **The dump strips synthetic exits.** They are region-scoped, so a stored exit name would not resolve next visit, and an unresolvable name makes `translateClassNames` throw and take the loop down.
-- **The restore filters on `totalActionList` membership** as a backstop.
-- The restore happens before `_applyCatchUpResets`, so a catch-up restart compiles the incoming region's plan.
+- **Between rooms only the list is read again** (`_readTheList`), by the engine's own `actions.restart()`. That function also resets thirteen of the engine's variables and values of the towns; the bridge puts them back. `bridge.keepsTheLoop.test.js` compares every top-level variable of the engine before and after, so an engine update that adds one turns it red.
+- **A list that did nothing ends no loop.** `_watchTheLoop` wraps the engine's `loopEnd` and `restart`: when a list ends within `NO_PROGRESS_LOOP_S` of being read, it is read again and costs nothing, whatever was done in the rooms before. So a list in which nothing can be done only waits, and the game's Restart before the first step of a room begins no loop.
+- **A room remembers the loop it was left in** (`loopNo` in its `_regionStore` snapshot). Opened in a later one, it is filled again by the engine's `town.restart()`.
+- **The game's statistics** count one loop for each loop of Loops. One that Loops ends is booked with the engine's `loopEnd` before the restart.
+- **"Pause before restart"**, the game's own option, acts at a new loop, not at an exit.
+
+### One list per queue entry
+
+The authored plan (`actions.next`) belongs to the queue entry, `region#visit` (`blockIdentity.js`), and is kept in `_lists` until other rules are loaded. A new entry begins with an empty one. Loops names the entry through its public function `entryInPlay`; the host sends it with the step gate and with `replayActions`.
+
+- **The name comes a moment after the room.** Until then the page shows the room's own list (`_regionQueueStore`), which is empty in Loop mode, and the gate is closed. The Bot's `walkTo` can come before the name too.
+- **Outside Loop mode** a room has that one list. The first entry played there takes it over.
+- **A recording and the Bot write on the page while the entry's list waits** (`_waitingList`). It is back as soon as the player plays the entry by hand.
+- **An empty list stops the game** when the player comes by hand (`_playerHasThePage`), so nothing runs while a list is written.
+- **The dump strips synthetic exits.** They are region-scoped, so a stored exit name would not resolve next visit, and an unresolvable name makes `translateClassNames` throw and take the loop down. The restore filters on `totalActionList` membership as a backstop.
 
 ### Record — the recording is a plan, not a log
 
-An omsi visit recording is the region's authored queue (`actions.next` minus synthetic exits) at a successful Record exit. A performed-action log would be the same queue repeated once per loop. The capture and the per-region dump are the same function, `_dumpRegionQueue()`.
+An omsi visit recording is the entry's authored queue (`actions.next` minus synthetic exits) at a successful Record exit. A performed-action log would be the same queue repeated once per loop. The capture and the dump of a list are the same function, `_dumpRegionQueue()`.
 
 The synthetic exit's `finish()` publishes the plan as `omsi:visitRecording` before the departing move, per the [stash-before-regionMove rule](./loop-recording.md#gotchas). It publishes on every departure: the host slot is pull-once and only a Record block pulls, so other departures just overwrite it.
 
@@ -126,7 +138,7 @@ The synthetic exit's `finish()` publishes the plan as `omsi:visitRecording` befo
 The fork's own queue is the executor. `_startReplay` clears the queue, adds each recorded entry (filtered by `totalActionList`), appends the recorded departure exit last (bypassing that filter), forces a recompile, and keeps the replay window open until the departure fires.
 
 - **A replay whose departure cannot be resolved is refused.** The departure is the only termination condition; without it the grind would drain the pool forever. A departure whose gate has not opened yet just parks.
-- **The install forces the recompile** (`_forceLoopRecompile`: empty `actions.current`, then `restartLoop()` under `_applyingHostReset`). Otherwise the previous loop in flight would run first, and since a loop ends by exhausting its queue, that could be the whole replay.
+- **The install has the engine read its list** (`_forceLoopRecompile`). The loop goes on; only an engine without any budget gets a `restartLoop()`, under `_applyingHostReset`. Otherwise the previous loop in flight would run first, and since a loop ends by exhausting its queue, that could be the whole replay.
 - **Every publish inside the replay window carries `fromLoop: true`**, location checks included. A replay can cross a new unlock threshold and fire a first-time check, which the strict gate would otherwise swallow.
 
 ### Multi-run replays are the normal case
@@ -137,7 +149,7 @@ A real run has roughly the default starting mana plus omsi's native budget, and 
 
 The engine ends its loop when its plan has nothing left, and a departure exit is usually the plan's last entry. One more tick after the exit would therefore end the loop, and the host would answer with a loop reset. So the bridge steps tick by tick and stops with the tick that took the exit (`_stepUpToAnExit`), live, replayed or under a Bot, paced or on Instant. Nothing is stepped until the host answers:
 
-- **The player left** (`omsi:loadRegion` or `gameState:regionChanged`): `_endTheLeftPlan` runs the engine's own `loopEnd()` and `prepareRestart()` without reporting a run end, so totals, stories and the game's own options work as at any loop end. If the next room is an Idle Loops room too, its plan is compiled after the region swap; otherwise its first tick would report the old visit as a new loop, or play the steps of the room before.
+- **The player left** (`omsi:loadRegion` or `gameState:regionChanged`): the loop goes on. If the next room is an Idle Loops room too, its list is read after the region swap, and the steps done in the old one are booked at that moment.
 - **Loops refused the move** (`loops:clickIgnored`, for example while the queue is paused): the visit goes on. The plan has run out, so the next tick ends the loop.
 - **No answer for `EXIT_ANSWER_MS`** of running clock: the same, so that a lost move can't freeze the game.
 
