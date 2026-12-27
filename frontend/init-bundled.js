@@ -241,6 +241,7 @@ import './modules/tests/testCases/queueNumbersTests.js';
 import './modules/tests/testCases/omsiExitQueueTests.js';
 import './modules/tests/testCases/bouncePlayClockTests.js';
 import './modules/tests/testCases/removedWayTests.js';
+import './modules/tests/testCases/mapClickLoopTests.js';
 import './modules/tests/testCases/tutorialModeTests.js';
 import './modules/tests/testCases/phoneMiniTests.js';
 import './modules/tests/testCases/regionGraphHiddenTests.js';

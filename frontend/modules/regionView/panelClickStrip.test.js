@@ -580,7 +580,7 @@ describe('Loop mode switches off what goes past the queue', () => {
         const asked = [];
         const added = [];
         CA.setLoopRules({ isOn: () => on, queueCheck: (c) => { asked.push(c); return asAction; } });
-        const h = { gameState: { get isLoopModeActive() { return on; }, addLocationCheck: (...a) => { added.push(a); }, getLastRegionInPath: () => 'R' } };
+        const h = { gameState: { get isLoopModeActive() { return on; }, addLocationCheck: (...a) => { added.push(a); }, getPath: () => [], getLastRegionInPath: () => 'R' } };
         const run = (panel, region = {}) => CA.runClickActions(panel, 'location', { regionName: 'R', locationName: 'L' }, { enabled: true, region, location: { 'path.check': 'addToPath' } }, h).results[0];
         asAction = { ok: false, text: 'not yet' };
         expect(run('regions').refusal).toBe('not yet');

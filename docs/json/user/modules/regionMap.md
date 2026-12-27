@@ -40,7 +40,7 @@ Hover over a cell to see its name and its counts (checked, accessible and inacce
 
 ## Clicking
 
-- **Click a cell** to select it (a yellow outline) and run the **On click** strip's *Region* actions on its region. By default that extends your path to the region, which moves you there, and opens it in the Regions panel.
+- **Click a cell** to select it (a yellow outline) and run the **On click** strip's *Region* actions on its region. By default that extends your path to the region, which moves you there (in Loop mode it only [writes the queue](loops.md#clicks-in-other-panels)), and opens it in the Regions panel.
 - **Click a location square** to run the strip's *Location* actions on it. By default that checks the location. A location you cannot reach yet is refused, exactly as it is in the Region Graph.
 
 **Go to** (in the toolbar, folded) does the same without the mouse: unfold it, then choose a level under *Region* or a location under *Location*. Choosing one does exactly what clicking it on the map does, and then centres the view on it. It lists only the levels the map draws, and their locations.

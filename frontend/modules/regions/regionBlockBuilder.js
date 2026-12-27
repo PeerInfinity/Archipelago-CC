@@ -1377,15 +1377,18 @@ export class RegionBlockBuilder {
 
         log('info', `Trimming path at ${regionName}, instance ${instanceNumber}`);
         
+        const taken = () => gameState.trimmedBy(regionName, instanceNumber);
+        const trim = ([asked]) => {
+          if (taken()[0] !== asked) return; // the queue was edited: this is another visit's block now
+          // Set player to this region without updating path, then trim. In Loop mode the queue is cut, no more.
+          if (!gameState.isLoopModeActive) gameState.setCurrentRegion(regionName);
+          gameState.trimPath(regionName, instanceNumber);
+          log('info', `Path trimmed successfully to ${regionName}`);
+        };
         // Loops asks first when the way here goes with it.
-        const confirmNewLoop = centralRegistry.getPublicFunction('loops', 'confirmNewLoop');
-        if (confirmNewLoop && !confirmNewLoop(gameState.trimmedBy(regionName, instanceNumber))) return;
-
-        // Set player to this region without updating path, then trim. In Loop mode the queue is cut, no more.
-        if (!gameState.isLoopModeActive) gameState.setCurrentRegion(regionName);
-        gameState.trimPath(regionName, instanceNumber);
-        
-        log('info', `Path trimmed successfully to ${regionName}`);
+        const askNewLoop = centralRegistry.getPublicFunction('loops', 'askNewLoop');
+        if (askNewLoop) askNewLoop(taken(), {}, trim);
+        else trim(taken());
       }).catch(error => {
         log('error', 'Error setting up trim path functionality:', error);
       });

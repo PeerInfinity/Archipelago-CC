@@ -51,6 +51,12 @@ export function primaryStartRegion(h) {
     return null;
 }
 
+/** Where a path "from the start" begins: in Loop mode the loop start, which need not be the world's start region. */
+function pathStart(h) {
+    const loopStart = h.gameState?.isLoopModeActive ? centralRegistry.getPublicFunction('loops', 'getLoopStartRegion')?.() : null;
+    return loopStart ?? primaryStartRegion(h);
+}
+
 /** Is `regionName` a start region? Reads `h.stateManager`. */
 export function isStartRegion(h, regionName) {
     const startRegions = h.stateManager.getStartRegions?.() || [];
@@ -168,11 +174,11 @@ export function addToPath(h, target, { source, beforeExecute = null } = {}) {
  * → { ok: false, reason: 'already-there' | 'no-path', from } | { ok: true, kind: 'path', from, dispatched, regions }
  * `beforeExecute()` runs right after the reset (before the walk is planned) — the Region Graph's ordering.
  * In Loop mode the way is looked up first (without one nothing changes), and the old path gives way to the new one in ONE
- * change: a queue that runs goes on with the new way. The caller has asked `mayOverwritePath`.
+ * change: a queue that runs goes on with the new way. The caller has asked `questionOfWriting`.
  * Reads `h.gameState`, `h.dispatcher`, `h.pathFinder`, `h.stateManager`.
  */
 export function overwritePath(h, target, { source, beforeExecute = null } = {}) {
-    const from = primaryStartRegion(h);
+    const from = pathStart(h);
     if (h.gameState.isLoopModeActive) {
         const way = from === target ? { regions: [], steps: [] } : planWay(h, from, target);
         if (!way) return { ok: false, reason: 'no-path', from };
@@ -188,15 +194,28 @@ export function overwritePath(h, target, { source, beforeExecute = null } = {}) 
     return walkAndDispatch(h, from, target, { source });
 }
 
+/** The question's first sentence for a click on a map while a room is played by hand (⚖ the maintainer 2026-12-27, 5f658445). */
+export const BY_HAND_QUESTION = 'A click on the map starts a new loop now, because you are playing here yourself, not the queue.';
+
 /**
- * May `overwritePath` go on? In Loop mode it takes the whole queue out: Loops asks the player when a new loop would start
- * by it (`loops.confirmNewLoop`). A click without a way changes nothing, so nothing is asked.
+ * What Loops must ask before a map click writes the way to `target` into the queue, from its end or (`fromStart`) in place of
+ * it: the arguments of `loops.askNewLoop`, which asks only when a new loop would start. null: nothing to ask, because the
+ * click writes nothing (there is no way, or the way is there already). `adds`: the click writes a check too.
  */
-export function mayOverwritePath(h, target) {
-    if (!h.gameState?.isLoopModeActive) return true;
-    const from = primaryStartRegion(h);
-    if (from !== target && !planWay(h, from, target)) return true;
-    return centralRegistry.getPublicFunction('loops', 'confirmNewLoop')?.(h.gameState.getPath().map((_, i) => i)) ?? true;
+export function questionOfWriting(h, target, { fromStart = false, adds = false } = {}) {
+    const gs = h.gameState;
+    if (!gs?.isLoopModeActive) return null;
+    const path = gs.getPath() ?? [];
+    const from = fromStart ? pathStart(h) : (gs.getLastRegionInPath() || gs.getCurrentRegion());
+    if (from === target ? !adds && !(fromStart && path.length > 0) : !planWay(h, from, target)) return null;
+    const byHand = centralRegistry.getPublicFunction('loops', 'isPlayedByHand')?.() === true;
+    return { indexes: fromStart ? path.map((_, i) => i) : [], options: byHand ? { starts: true, text: BY_HAND_QUESTION } : {} };
+}
+
+/** Run `edit`, all that a map click writes into the Loops queue: a room played by hand ends with it, in a new loop. */
+export function writeQueue(h, edit) {
+    const viaLoops = h.gameState?.isLoopModeActive ? centralRegistry.getPublicFunction('loops', 'editFromMap') : null;
+    return viaLoops ? viaLoops(edit) : edit();
 }
 
 /** The way from `from` to `target`, `{regions, steps}`, or null. */

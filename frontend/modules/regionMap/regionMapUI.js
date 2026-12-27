@@ -763,16 +763,17 @@ export class RegionMapUI {
         const discovery = await readDiscoverySettings(settingsManager);
         const settings = this.clickActions;
         const h = this._handles();
+        const late = (text) => this._flashStatus(text);
         let record;
         let status;
         if (square) {
             const regionName = view?.locations?.get(square.location)?.region ?? regionOfCell(frame.key, members);
-            const r = runRegionMapClick(h, 'location', { regionName, locationName: square.location }, settings, discovery);
+            const r = runRegionMapClick(h, 'location', { regionName, locationName: square.location }, settings, discovery, late);
             status = r.status;
             record = { target: 'location', location: square.location, region: regionName, result: r.run };
         } else {
             const region = regionOfCell(frame.key, members);
-            const r = runRegionMapClick(h, 'region', { regionName: region }, settings, discovery);
+            const r = runRegionMapClick(h, 'region', { regionName: region }, settings, discovery, late);
             status = r.status;
             record = { target: 'region', region, cell: frame.key, result: r.run };
         }

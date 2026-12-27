@@ -114,7 +114,7 @@ Or select "Loops" from the mode selector in the frontend.
 
 ### Building a Queue
 
-In the Loops panel itself, **Explore Region** and a click on an available exit or location row of a region's block append that action to the queue. The [Region Graph](../user/modules/regionGraph.md) and the Menu panel's exit buttons always append in loop mode.
+In the Loops panel itself, **Explore Region** and a click on an available exit or location row of a region's block append that action to the queue. The [Region Graph](../user/modules/regionGraph.md) and the Menu panel's exit buttons always append in loop mode. A map's route click writes the queue and moves nobody (`regionView/regionActions.js`); while the player plays by hand it starts a new loop (`loopState.editFromMap`).
 
 A click on a location or an exit in the Locations, Exits and Regions panels, and on a location in the two maps, follows the clicked panel's own "On click" strip (`moduleSettings.<panel>.clickActions`). While loop mode is on, the strip has the row **In Loop mode** (`loops.queueLocation` / `loops.queueExit`): **Same as above** (the default) — the click does what it does outside loop mode, under the strict rule; **Add it to the Loops queue** (`append`) — it adds the one action to the end of the queue, if the queue ends in that region; **Rebuild the Loops queue up to it** (`rebuild`) — it replaces the queue with a path to the target:
 
@@ -153,7 +153,7 @@ default) that first hop is taken automatically at load, exactly as
 
 In Loop mode an empty queue ends at the **loop start** (below), wherever the player stands: one rule, `gameState.getLastRegionInPath()`. Every
 add that would begin the queue in another region is refused in one place (`gameState.refuseQueueStart`), and the Loops panel's banner names the
-click (`loops:clickIgnored`). A map's "Extend the path from its end" walks the whole way from the start, Action Nodes plans from it, and Start
+click (`loops:clickIgnored`). A map's "Extend the path from its end" writes the whole way from the start, Action Nodes plans from it, and Start
 (or Step on a queue that hasn't run) takes the player there first; Resume moves nobody. Outside Loop mode none of this applies.
 
 ### What a new loop does
