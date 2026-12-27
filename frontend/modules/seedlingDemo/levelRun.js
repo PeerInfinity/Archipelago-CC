@@ -14785,7 +14785,7 @@ export function createLevelRun({
                 // ⛓ fidelity DRILL D2: `collideLine("Solid", …)` meets the pixelmasks too (OFF: the boxes alone).
                 // ⛓ fidelity MASKS D2: and every drill's, a lone one's too, with `pixelMaskSightLines` ON.
                 /**
-                 * ⛓ fidelity WANDSWINGDRILL D2 (`drillSightLineGame`, OFF): on a world's FIRST tick the line reads the
+                 * ⛓ fidelity WANDSWINGDRILL D2 (`drillSightLineGame`): on a world's FIRST tick the line reads the
                  * object solids alone. A Tile is typed "Tile" by its ctor and writes `type = types[t]` in its first
                  * `update()` (`Scenery/Tile.as:110`, `:117-121`); `loadlevel` adds the tiles before the drills and
                  * `World.addUpdate` prepends, so the drill's first `collideLine("Solid", …)` (`Drill.as:84`) runs

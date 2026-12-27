@@ -2840,9 +2840,12 @@ export const CONTACT_FIDELITY = {
      * tick (the sword's line of sight, the wallflyer's trigger ray, the shield boss's line, the hammer's spinner lines)
      * and the corridor forecast's drill line (a forecast, not the run's step).
      * Needs `drillLive`; composes with every key. `SEEDLING_DRILL_SIGHT_LINE_GAME=0|1`.
-     * ⛔ OFF by default (no flip licence).
+     * No door, death or restart puts the player where it shows: the nearest arrival is out of a drill's range
+     * (`fidelityDrillSight.test.js`). An ordering bug of the game's, recorded in
+     * `docs/json/developer/procgen/seedling-original-game-bugs.md` and copied like the others.
+     * ⛓ ON by default (⚖ the maintainer 2026-12-27); `0` is the old OFF arm.
      */
-    drillSightLineGame: false,
+    drillSightLineGame: true,
     /**
      * ⛓ fidelity WANDKILL (wave 71) — THE PLAIN WAND'S KILL: the SIXTH landed hit (`damage` 0.5 against `hitsMax` 3, each
      * after the last one's 30 i-frames) on a Turret, SandTrap, LavaTrap, WallFlyer or Drill dies the class's own death,
