@@ -111,6 +111,8 @@ export const TEST_CASE_FILES = [
   './testCases/manaStripTests.js',
   './testCases/manaRow2Tests.js',
   './testCases/mazePauseTests.js',
+  './testCases/queueNumbersTests.js',
+  './testCases/omsiExitQueueTests.js',
   './testCases/mazeDoorwayRowTests.js',
   './testCases/bouncePlayClockTests.js',
   './testCases/tutorialModeTests.js',

@@ -6,6 +6,7 @@
  * its own actions (`savedQueue.draw` in its registry entry); without that they are the words of its `describeAction`.
  */
 import loopState from './loopStateSingleton.js';
+import { itemOfKey } from './blockAnnotations.js';
 import { blockKeyOf, exitKeyOf } from './blockIdentity.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { poolOfWorld } from '../resourceChannels/poolName.js';
@@ -37,19 +38,21 @@ function change(name, net, lowest) {
 
 /**
  * What a saved queue changes: `[{owner, values: [{name, net, needs}]}]`, the shared pool first (`values` null = the
- * substrate does not measure it), then the items of each substrate.
+ * substrate does not measure it), then the items of each substrate. The mana is the newest visit's; a recording not played
+ * to its end since those are kept has what the maze wrote into it.
  */
 export function queueChanges(queue, { poolName = 'Mana', labelOf = (id) => id } = {}) {
   const { manaAtEntry: from, manaAtExit: to, manaMin } = queue;
-  const measured = Number.isFinite(from) && Number.isFinite(to);
-  const groups = [{ owner: null, name: poolName, values: measured ? [change(poolName, to - from, (manaMin ?? Math.min(from, to)) - from)] : null }];
+  const mana = queue.annotations?.mana
+    ?? (Number.isFinite(from) && Number.isFinite(to) ? { net: to - from, min: (manaMin ?? Math.min(from, to)) - from } : null);
+  const groups = [{ owner: null, name: poolName, values: mana ? [change(poolName, mana.net, mana.min)] : null }];
   for (const [key, { net = 0, min = 0 } = {}] of Object.entries(queue.annotations?.items ?? {})) {
     if (!net && !min) continue;
-    const cut = key.indexOf('/');
-    const owner = labelOf(key.slice(0, Math.max(0, cut))) || null;
+    const item = itemOfKey(key);
+    const owner = labelOf(item.owner ?? '') || null;
     let group = groups.find((g) => g.owner === owner && g.owner !== null);
     if (!group) groups.push(group = { owner, values: [] });
-    group.values.push(change(key.slice(cut + 1), net, min));
+    group.values.push(change(item.name, net, item.canOwe ? 0 : min));
   }
   return groups;
 }

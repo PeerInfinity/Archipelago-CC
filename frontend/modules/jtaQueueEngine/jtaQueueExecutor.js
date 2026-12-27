@@ -85,6 +85,9 @@ export class JTAQueueExecutor {
     /** @type {boolean} Events should be unsubscribed after pending skill data is processed */
     #deferredUnsubscribe = false;
 
+    /** @type {Function|null} Told when a step could not be made. One that is done for good already is not such a step. */
+    onStepMissed = null;
+
     /** @type {boolean} Stop after the current entry completes (for step-one mode) */
     #stopAfterEntry = false;
 
@@ -419,6 +422,9 @@ export class JTAQueueExecutor {
             return;
         }
 
+        // Refused (none held): the queue goes on as ever, and whoever counts the run is told.
+        if (data.success === false) this.onStepMissed?.();
+
         // Items are immediate — mark loop completed and check loops
         this.#completeLoop(entry);
     }
@@ -533,6 +539,7 @@ export class JTAQueueExecutor {
 
     /** Mark entry as failed and advance */
     #markFailedAndAdvance(entry, error) {
+        this.onStepMissed?.();
         const status = this.#snapshot.getStatus(entry.entryId);
         const now = Date.now();
         this.#snapshot.updateStatus(entry.entryId, {

@@ -33,12 +33,17 @@
  *                         //   coarse substrate's annotations-only entry
  *                         //   and for a SUMMARY entry (M5)
  *     annotations,        // M4: {items: {key: {net, min}}, xp: {net}} —
- *                         //   deltas from block start, or null/absent
+ *                         //   deltas from block start, or null/absent.
+ *                         //   With `mana: {net, min}` beside the items both
+ *                         //   were counted in order (visitMeter.js); the
+ *                         //   newest visit's, whole (`updateNumbers`)
  *     summary,            // M5: {durationSeconds, checks: string[],
  *                         //   costedActions: [...]} — the NET RESULT of a
  *                         //   summary substrate's visit (runner, bounce).
  *                         //   Absent for coarse / fine-grained entries.
- *     manaAtEntry,        // number — currentMana when the visit began
+ *     manaAtEntry,        // number — currentMana when the visit began. The three
+ *                         //   of the RECORDING, by the maze alone, for its choice
+ *                         //   of an exit; the list reads `annotations.mana` first
  *     manaAtExit,         // number — currentMana when the visit ended
  *     manaMin,            // number — lowest currentMana reached during visit
  *     locationsChecked,   // string[] of AP location names checked
@@ -273,6 +278,22 @@ export function saveQueue(rulesHash, queue) {
     };
     cache.set(key, [...rest, entry]);
     return { result: known ? 'updated' : 'saved', entry: { ...entry }, stored: persistCache() };
+}
+
+/**
+ * The numbers of a queue that was played to its end: they replace the older ones. Its place in the list, its id and its name
+ * stay, so what a block plays by itself (the newest) does not change by playing.
+ * @param {{mana: {net: number, min: number}, items: object}} numbers
+ * @returns {boolean} whether the queue is still there
+ */
+export function updateNumbers(rulesHash, regionName, substrate, id, numbers) {
+    const cache = loadCache();
+    const key = bucketKey(rulesHash, regionName, substrate);
+    const bucket = cache.get(key) ?? [];
+    if (!bucket.some((e) => e.recordedAt === id)) return false;
+    cache.set(key, bucket.map((e) => (e.recordedAt === id ? { ...e, annotations: { ...e.annotations, ...numbers } } : e)));
+    persistCache();
+    return true;
 }
 
 /** Delete one entry by its id (`recordedAt`). @returns {boolean} whether it was there */

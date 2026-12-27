@@ -23,11 +23,11 @@ const frz = (v) => {
 export const DOCS_INDEX = frz({
     "counts": {
         "docs": 34,
-        "headings": 1419,
+        "headings": 1420,
         "indexHeadings": 2,
-        "lines": 38618,
+        "lines": 38638,
         "pages": 4,
-        "words": 649299
+        "words": 650139
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -76,7 +76,7 @@ export const DOCS_INDEX = frz({
                 "stepped-pipeline.md"
             ],
             "path": "docs/json/developer/procgen/substrate-registry.md",
-            "words": 11402
+            "words": 11444
         },
         {
             "description": "A catalogue of every demonstrable feature of the two procgen lab pages: the link that shows it, the command that reproduces it in node, which control to press, and what you are looking at. The catalogue itself is data in `demos.js`; this page says where it lives and how to add to it.",
@@ -203,7 +203,7 @@ export const DOCS_INDEX = frz({
             "file": "loop-recording.md",
             "h1": "Loop Recording and Block Modes",
             "headings": 30,
-            "lines": 374,
+            "lines": 382,
             "links": [
                 "action-nodes.md",
                 "bounce.md",
@@ -217,7 +217,7 @@ export const DOCS_INDEX = frz({
                 "text-adventure.md"
             ],
             "path": "docs/json/developer/procgen/loop-recording.md",
-            "words": 9070
+            "words": 9450
         },
         {
             "description": "The maze substrate (`frontend/modules/mazeRoom/`, substrate id `maze`) renders each region as a grid-of-tiles room: the player walks tile by tile, picks up items by stepping onto location tiles, and leaves through exit tiles. It is the only substrate with saved custom queues, and it doubles as the second binding of the procgen level generator.",
@@ -507,7 +507,7 @@ export const DOCS_INDEX = frz({
             "file": "jta.md",
             "h1": "JtA Substrate",
             "headings": 14,
-            "lines": 163,
+            "lines": 165,
             "links": [
                 "architecture.md",
                 "gotchas.md",
@@ -516,14 +516,14 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/jta.md",
-            "words": 3888
+            "words": 3958
         },
         {
             "description": "The omsi substrate (`frontend/modules/omsiSubstrateWrapper/`, id `omsi`) runs the `PeerInfinity/omsi-loops` fork of Idle Loops, from the `frontend/modules/omsi-loops/` submodule, in a same-origin iframe as a loop-mode substrate. The host owns the game clock, and the game's per-loop mana budget is the shared mana pool.",
             "file": "omsi.md",
             "h1": "Omsi Substrate (Idle Loops)",
-            "headings": 26,
-            "lines": 249,
+            "headings": 27,
+            "lines": 259,
             "links": [
                 "architecture.md",
                 "gotchas.md",
@@ -532,7 +532,7 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/omsi.md",
-            "words": 4359
+            "words": 4707
         },
         {
             "description": "The Noiz2sa substrate (`frontend/modules/noiz2saSubstrate/`, id `noiz2sa`) plays Kenta Cho's BulletML shoot-'em-up from the `frontend/modules/bulletml-dodge/` submodule (`PeerInfinity/bulletml-dodge`, `branch = substrate`) in a same-origin iframe, as a summary loop-mode substrate.",

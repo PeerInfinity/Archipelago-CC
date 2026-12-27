@@ -90,6 +90,8 @@ In a generated world, each region's block has a **Mode**:
 
 New blocks start in **Record**, and switch to **Playback** after a recording (**Auto-switch to Playback after recording**). Under **Controls**, **Default block mode**, **Set all blocks** and **Set all Instant** change every block at once; a block's own **Instant** box replays it at once. In an opened block, **Change queue…** lists the saved queues that start where you come in; **Use** picks one, and the plan then leaves by its exit.
 
+Beside a saved queue you see what it changed: the mana and the items it gained or lost, and what it **needs** at the start. When a queue has been played to its end, these are the numbers of that last run. A room you have already played in the same loop can cost less, because some things there are paid only once.
+
 To let the bot do all of it — choose what to queue, loop after loop, until the world is finished — use the [Playback Bot](playbackBot.md#in-loop-mode).
 
 ## Learn more

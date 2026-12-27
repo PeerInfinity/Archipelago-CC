@@ -64,6 +64,19 @@ describe('the changes', () => {
     const groups = queueChanges({ annotations: { items: { 'game/gold': { net: 2, min: 0 }, 'game/herb': { net: -1, min: -3 }, 'game/none': { net: 0, min: 0 } } } }, { labelOf: () => 'Game' });
     expect(groups.slice(1)).toEqual([{ owner: 'Game', values: [{ name: 'gold', net: 2, needs: null }, { name: 'herb', net: -1, needs: 3 }] }]);
   });
+
+  it('the mana of the newest visit goes before what the maze wrote into the recording', () => {
+    const [pool] = queueChanges({ manaAtEntry: 100, manaAtExit: 79, manaMin: 79, annotations: { mana: { net: 5, min: -10 }, items: {} } });
+    expect(pool.values).toEqual([{ name: 'Mana', net: 5, needs: 10 }]);
+    expect(queueChanges({ annotations: { mana: { net: 0, min: 0 }, items: {} } })[0].values).toEqual([{ name: 'Mana', net: 0, needs: null }]);
+  });
+
+  it('the words of the game for its items, and no "needs" for one that may go below zero', () => {
+    substrateRegistry.clear();
+    substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x', savedQueue: { itemNames: { teamMembers: 'team members' }, canOwe: ['standing'] } });
+    const [, group] = queueChanges({ annotations: { items: { 'game/teamMembers': { net: 1, min: -2 }, 'game/standing': { net: 2, min: -1 } } } });
+    expect(group.values).toEqual([{ name: 'team members', net: 1, needs: 2 }, { name: 'standing', net: 2, needs: null }]);
+  });
 });
 
 it('the state word is the way out\'s; active while the queue is anywhere in the block', () => {

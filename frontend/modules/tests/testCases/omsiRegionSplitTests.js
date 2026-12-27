@@ -918,13 +918,9 @@ function pumpStats() {
  *   1. A recording binds by `(region, arrivalKey, ordinal)`, and arrivalKey is
  *      the exit the block was entered by. Record and Playback must therefore
  *      run the SAME path, or the replay finds nothing bound to it.
- *   2. The fork's loop ends one tick after a departure fires (its queue is
- *      spent), which reports a run end; the host answers with a loop reset
- *      whose teleport lands on the queue's index-0 region. With no approach
- *      hop the player ends up in the maze with no queued route home, and the
- *      NEXT replay can never park. Harmless in the single-run leg, where that
- *      teleport happens after the last assertion — but this leg runs two
- *      replays back to back, so it lands squarely between them.
+ *   2. A loop reset (a run that ends before its exit) teleports to the
+ *      queue's index-0 region. With no approach hop the player ends up in the
+ *      maze with no queued route home, and the NEXT replay can never park.
  *
  * So the queue is `region_0_0 -exit_0-> r0 -exit_to_region_1_0-> r1`, the maze
  * block is Manual, and the leg walks it — the player walking back.
@@ -985,10 +981,9 @@ async function omsiPlaybackInstant(testController) {
  * Put the player back in r0 from wherever they are, and stay until it sticks.
  *
  * Both callers need this and neither can assume a source region: after a
- * replay crosses, the fork's loop ends (its queue is spent), the host answers
- * with a loop reset, and the teleport lands on the maze — possibly AFTER a
- * one-shot move would already have run. Re-issuing the move every poll until
- * the bridge reports r0 active is what makes that race unlosable.
+ * replay crosses, the player is in r1, or in the maze if a loop reset came —
+ * possibly AFTER a one-shot move would already have run. Re-issuing the move
+ * every poll until the bridge reports r0 active makes that race unlosable.
  */
 async function settleInR0(testController, label) {
     return eventually(testController, () => {
