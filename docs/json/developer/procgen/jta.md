@@ -24,7 +24,7 @@ Other entry fields worth knowing:
 **The way out of a zone** (⚖ the maintainer 2026-12-27). The first exit from a zone in a loop needs its Travel task. That opens the exits for the rest of the loop and locks the zone's other tasks until the loop restarts.
 
 - **The lock** is the game's own `loadZone(zone, { completed: true })`, which a second visit uses too, so skipped tasks look finished. It runs only when a task is unfinished: a zone loaded that way earns no "zone fully completed" (Unified Theory of Magic), and one the player did finish must keep it.
-- **A panel's exit** is refused until then (in Loop mode only the Menu panel still sends one: in the others the click does nothing, [loop-recording.md](./loop-recording.md#the-action-gate)): the entry's `wayOutNeeds(region, resetCount)` tells [the action gate](./loop-recording.md#the-action-gate) what is missing. The bridge publishes `jta:zoneFinished` with the loop's number; a new loop or world makes it void.
+- **A panel's exit** is refused until then (in Loop mode only the Menu panel still sends one: in the others the click does nothing): the entry's `wayOutNeeds(region, resetCount)` tells [the action gate](./loop-recording.md#the-action-gate) what is missing. The bridge publishes `jta:zoneFinished` with the loop's number; a new loop or world makes it void.
 - **Not refused:** the queue's moves, resets and the Playback Bot, which walks inside the game.
 
 ## Host-side mana brokering
