@@ -277,6 +277,7 @@ let _loopNo = 0;                         // the engine's own new loops; a room p
 let _nothingDone = false;                // the list came to its end and had done nothing: read it again, no loop ends
 let _loopBooked = false;                 // the engine has booked its loop and has not started the next (a held boundary)
 let _listReadAt = 0;                     // the engine's `effectiveTime` when it read its list
+let _listRead = '[]';                    // the list as it was then
 
 // Playback replay in flight (arc D1). Set by the host-side PlaybackProxy
 // over `omsi:playbackControl` for the duration of a Playback block's
@@ -655,7 +656,13 @@ function _readTheList() {
 
 function _listWasRead() {
     _listReadAt = effectiveTime;
+    _listRead = JSON.stringify(_engineActions().next);
     _nothingDone = _loopBooked = false;
+}
+
+/** Not for a recording and the Bot, which have the engine read what they write. */
+function _listChangedUnplayed() {
+    return !_replayInFlight && !_botInFlight && effectiveTime === _listReadAt && JSON.stringify(_engineActions().next) !== _listRead;
 }
 
 /** When the engine reads an empty list it presses its own Play/Pause. */
@@ -902,8 +909,8 @@ function _clockTick() {
     _clockStats.callbacks += 1;
     if (elapsedMs > _clockStats.maxElapsedMs) _clockStats.maxElapsedMs = elapsedMs;
     _awaitTheExitsAnswer(elapsedMs);
-    // An empty list was read, and now there is something in it.
-    if (_hasRunnableQueue() && _engineActions().current?.length === 0 && _mayStepClock() && !_liveArmStopped()
+    // The player changed the list after it was read and before its first step: what they see is what is played.
+    if (_hasRunnableQueue() && _listChangedUnplayed() && _mayStepClock() && !_liveArmStopped()
         && !isBoundaryHeld(_loopClock())) _forceLoopRecompile();
     // The mana mirror and the victory watch below stay UNGATED: they only
     // observe (a direct addMana — Buy Mana, a test, a future hook — must

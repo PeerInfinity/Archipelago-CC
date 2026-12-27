@@ -210,6 +210,19 @@ describe('what stays as it was', () => {
         expect(h.look().running).toEqual([POTS, LOCKS]);
     });
 
+    it.each([['in the next loop, to the list that was kept', () => { h.newLoop(); h.manual('A#1'); }], ['in the same visit', () => {}]])(
+        'a step added before the list has begun is played too: the exit %s', (_when, begin) => {
+            h.manual('A#1');
+            h.write([POTS, 1]);
+            begin();
+            expect(h.look().list).toEqual([`${POTS} x1`]);
+            const { loops } = h;
+            h.add(h.door(), 1);
+            h.pressPlay();
+            h.clock(30);
+            expect([h.moves, h.loops]).toEqual([['A>B'], loops]);
+        });
+
     it('it does not start a stopped game, and a game with a list goes on', () => {
         for (const [room, entry] of [['A', 'A#1'], ['B', 'B#1']]) {
             h.enter(room);

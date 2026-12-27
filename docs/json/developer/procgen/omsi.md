@@ -123,6 +123,7 @@ The authored plan (`actions.next`) belongs to the queue entry, `region#visit` (`
 - **Outside Loop mode** a room has that one list. The first entry played there takes it over.
 - **A recording and the Bot write on the page while the entry's list waits** (`_waitingList`). It is back as soon as the player plays the entry by hand.
 - **An empty list stops the game** when the player comes by hand (`_playerHasThePage`), so nothing runs while a list is written.
+- **A list changed before its first step is read again** (`_listChangedUnplayed`), so the exit added to a kept list is played. Later changes count from the next reading, as in the game itself.
 - **The dump strips synthetic exits.** They are region-scoped, so a stored exit name would not resolve next visit, and an unresolvable name makes `translateClassNames` throw and take the loop down. The restore filters on `totalActionList` membership as a backstop.
 
 ### Record — the recording is a plan, not a log
