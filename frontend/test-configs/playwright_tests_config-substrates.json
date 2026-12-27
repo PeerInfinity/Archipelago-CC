@@ -1920,6 +1920,12 @@
             "_comment": "Seedling solver-walk S4. Runtime js + the solver mode ON on seedling_atlas: the page handle teleports to seedling_playthrough's level 17 arrival and the bot opens the chest (tag 0) through collect-placement (the chest verb); the clear reported once as pendingCheck <seq>|17|0|0, 0 HALT, no refutation."
         },
         {
+            "id": "seedling-js-runtime-solver-takes-sword-to-rock",
+            "enabled": true,
+            "category": "Seedling JS solver",
+            "_comment": "hammer ROCK-EQUIP. Runtime js + the solver mode ON on seedling_atlas: the Wand, then the Sword through the AP item path (removed after), the page teleported into level 0 beside breakablerock@80,112, a room without strike bodies. The bot walks to the level 1 door with the Wand in hand: the plan breaks the rock with the Sword, and afterwards the Wand is in hand again, 0 HALT, no refutation."
+        },
+        {
             "id": "seedling-js-runtime-loop-bot-blocks-cross-atlas-rooms",
             "enabled": true,
             "category": "Seedling JS runtime",
