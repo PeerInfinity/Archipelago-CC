@@ -87,3 +87,37 @@ describe('an Explore where a room is paid by the step: "–" for its numbers', (
     expect([e.unpriced, e.finalCost, listRows()[1][0], LoopUI.prototype._estimateActionCost.call(null, QUEUE[1])]).toEqual([false, plain(EXPLORE), `-${plain(EXPLORE).toFixed(1)}`, plain(EXPLORE)]);
   });
 });
+
+describe('⚖ the maintainer 2026-12-27, ea6068ff: signs where an Explore was left out', () => {
+  const summary = (a) => {
+    const total = {}, mana = {};
+    LoopStatsUI.prototype._updateSummary.call({ rootElement: { querySelector: (q) => (q.includes('total') ? total : mana) } }, a);
+    return [total.textContent, mana.innerHTML.replace(/<[^>]*>/g, '')];
+  };
+  const last = 100 - 30 - 7;
+
+  it('every later row\'s mana left "<", none before it, and not on the costs', () => {
+    expect(listRows().map(([cost, left]) => [cost, left])).toEqual([['-30.0', '70.0'], ['–', '–'], ['-7.0', '&lt; 63.0'], [`-${plain(QUEUE[3]).toFixed(1)}`, `&lt; ${(last - plain(QUEUE[3])).toFixed(1)}`]]);
+  });
+  it('Loop Stats: the rows now and before, the opened one, the total ">" and the final mana "<"', () => {
+    const a = analysis(), e = a.entries[2];
+    expect(statsRow(e, e, true)).toBe('▾ Move: Maze via B>Maze 7.0 / &lt; 63.0 7.0 / &lt; 63.0 Base cost: 7.0 Level 3 discount: -0.0 Final cost: 7.0 Remaining: &lt; 63.0');
+    expect(statsRow(a.entries[0])).not.toContain('&lt;');
+    expect(summary(a)).toEqual([`> ${a.totalCost.toFixed(1)}`, `&lt; ${a.finalMana.toFixed(1)} / 100.0`]);
+  });
+  it('the marks are in the analysis: for a row, what comes before it', () => {
+    const a = analysis();
+    expect([a.entries.map((e) => e.costLeftOut), a.costLeftOut]).toEqual([[false, false, true, true], true]);
+  });
+  it('the colour goes by the number shown', () => {
+    const html = (i) => new LoopBlockBuilder({ gameStateAPI: { getState: () => ({ maxMana: 100 }) } }).createActionEntry(QUEUE[i], i, analysis().entries[i], false, unfit).innerHTML;
+    expect(html(2)).toMatch(/loop-action-remaining loop-mana-good/);
+  });
+  it('no sign where Loops itself charges the Explore, nor when the Explore does not fit', () => {
+    byStep = false;
+    expect([listRows().flat().join(''), ...summary(analysis())].join()).not.toMatch(/[<>]|&lt;/);
+    byStep = true;
+    unfit.set(1, 'skipped');
+    expect([listRows().flat().join(''), ...summary(analysis())].join()).not.toMatch(/[<>]|&lt;/);
+  });
+});

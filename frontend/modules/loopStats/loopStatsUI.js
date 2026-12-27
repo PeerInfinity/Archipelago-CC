@@ -21,6 +21,8 @@ function log(level, message, ...data) {
 
 /** A number of a row, or "–" for an Explore whose cost isn't known beforehand (`loopState.hasNoPrice`). */
 const numberOf = (entry, n, sign = '') => (entry.unpriced ? '–' : `${sign}${n.toFixed(1)}`);
+/** "<" (HTML) before the mana left where the cost of an Explore is not in it (⚖ the maintainer 2026-12-27, ea6068ff). */
+const atMost = ({ costLeftOut }) => (costLeftOut ? '&lt; ' : '');
 
 /**
  * LoopStatsUI class
@@ -325,7 +327,7 @@ export class LoopStatsUI {
     // Format data columns based on display options
     let prevValue = '—';
     let currValue = '—';
-    const cost = (e) => numberOf(e, e.finalCost), left = (e) => numberOf(e, e.manaAfterAction);
+    const cost = (e) => numberOf(e, e.finalCost), left = (e) => numberOf(e, e.manaAfterAction, atMost(e));
 
     if (this.showManaCost && this.showRemainingMana) {
       prevValue = prevEntry ? `${cost(prevEntry)} / ${left(prevEntry)}` : '—';
@@ -423,12 +425,12 @@ export class LoopStatsUI {
     const finalManaEl = this.rootElement.querySelector('#loop-stats-final-mana');
 
     if (totalCostEl) {
-      totalCostEl.textContent = `${analysis.totalCost.toFixed(1)}`;
+      totalCostEl.textContent = `${analysis.costLeftOut ? '> ' : ''}${analysis.totalCost.toFixed(1)}`;
     }
 
     if (finalManaEl) {
       const manaColor = analysis.finalMana < 0 ? '#ff6666' : '#66ff66';
-      finalManaEl.innerHTML = `<span style="color: ${manaColor}">${analysis.finalMana.toFixed(1)}</span> / ${analysis.maxMana.toFixed(1)}`;
+      finalManaEl.innerHTML = `<span style="color: ${manaColor}">${atMost(analysis)}${analysis.finalMana.toFixed(1)}</span> / ${analysis.maxMana.toFixed(1)}`;
     }
   }
 
