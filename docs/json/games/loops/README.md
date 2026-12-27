@@ -45,7 +45,7 @@ By level 10 in a region, costs are halved. By level 20, costs are a third. Each 
 
 ## Loop Stats Panel
 
-Shows a side-by-side comparison of previous loop vs current loop costs. Expandable rows reveal cost breakdowns showing base cost, level discount, and predicted mana after each action. Color-coded mana indicators show green (>50%), yellow (10-50%), and red (<10%).
+Shows a side-by-side comparison of previous loop vs current loop costs, under a heading for each room. A room that plays a saved queue is one row with its measured cost. Expandable rows reveal cost breakdowns showing base cost, level discount, and predicted mana after each action. Color-coded mana indicators show green (>50%), yellow (10-50%), and red (<10%).
 
 ## Cost Data System
 

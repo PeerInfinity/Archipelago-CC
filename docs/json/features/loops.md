@@ -392,7 +392,7 @@ parity row asserts the display equals the charge for all three action types.
 
 ## Loop Stats Panel
 
-The Loop Stats panel appears in the left column and displays a detailed cost analysis for every action in the queue.
+The Loop Stats panel appears in the left column and displays a detailed cost analysis for every action in the queue. A room that plays a measured saved queue is one row with what the queue really cost (⚖ the maintainer 2026-12-27).
 
 ### Layout
 
@@ -430,7 +430,7 @@ In Loop Stats, a row is drawn red when the mana runs out before or during it, ha
 
 ### Previous vs. Current
 
-When a loop resets, the current analysis is archived as the "previous" loop. This lets you compare how XP gains from the previous loop reduced costs in the current one.
+When a loop resets, the analysis from its start is archived as the "previous" loop. Prev is shown only for the same action, in the same room, at the same place in the queue. This lets you compare how XP gains from the previous loop reduced costs in the current one.
 
 ## Cost Debugger
 
@@ -529,6 +529,7 @@ The loops system is split across three frontend modules:
 | File | Purpose |
 |------|---------|
 | `loopStatsUI.js` | Statistics panel UI with two-column prev/current layout |
+| `statsRows.js` | Which rows the panel has: headings, entries, saved queues, entries passed over |
 | `queueAnalyzer.js` | Queue analysis with prev/current comparison and caching |
 | `loopStats.css` | Statistics panel styling |
 
@@ -605,6 +606,7 @@ The test suite (`frontend/modules/tests/testCases/loopsPanelTests.js`) covers:
 
 - `xpFormulas.test.js` — Tests for XP calculation formulas
 - `queueAnalyzer.test.js` — Tests for queue analysis and cost calculations
+- `loopStatsUI.test.js` — Tests for the rows of the Loop Stats panel
 
 ## Current Status
 
