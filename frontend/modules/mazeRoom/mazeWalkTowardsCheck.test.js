@@ -205,13 +205,12 @@ describe('Level 16: several exits to Level 17, one of them out of reach', () => 
     const FROM = 'level_16__r1c9', TO = 'level_17';
     it('the choice stays within its limit, and is the nearest exit there is', async () => {
         const R = await at({ sourceRegion: FROM });
-        const exits = exitsTo(R.p.world, TO), asked = vi.spyOn(R.p, '_statePlanner');
+        const exits = exitsTo(R.p.world, TO);
         count.steps = 0;
         const { x, y } = R.p._resolveLoopsActionTarget(move(FROM, TO));
         const steps = count.steps;
-        // a search tries every input in each state; four moves, four turns, a wait and the item buttons are fewer than 16
-        expect([exits.length > 1, steps > 0, steps < 16 * EXIT_WALK_STATES * exits.length, asked.mock.calls.length]).toEqual([true, true, true, 1]);
-        asked.mockRestore();
+        // one search for all of them. It tries every input in each state; four moves, four turns, a wait and the item buttons are fewer than 16
+        expect([exits.length > 1, steps > 0, steps < 16 * EXIT_WALK_STATES]).toEqual([true, true, true]);
         // a search goes by length: what four times as many states find too is no nearer
         const far = R.p._statePlanner({ cap: 4 * EXIT_WALK_STATES }), lengths = exits.map((e) => [far({ kind: 'tile', x: e.x, y: e.y })?.length ?? Infinity, e]);
         const [best] = lengths.reduce((a, b) => (b[0] < a[0] ? b : a));

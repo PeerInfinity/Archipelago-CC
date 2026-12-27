@@ -46,7 +46,7 @@ import {
     fireLoopResetTeleport,
 } from '../resourceChannels/resourceChannelsLibrary.js';
 import { chargeStep, roomCostsMana } from './mazeStepCharge.js';
-import { EXIT_WALK_STATES, findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
+import { EXIT_WALK_STATES, findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries, waysToExits } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
@@ -1802,13 +1802,17 @@ export class MazeRoomUI {
 
     /** That planner, from where the panel's player stands. */
     _statePlanner(opts = {}) {
-        return stateWalkPlanner(this.world, this.state, {
-            ...opts,
+        return stateWalkPlanner(this.world, this.state, { ...opts, ...this._stateOpts() });
+    }
+
+    /** What a plan over states is made with. */
+    _stateOpts() {
+        return {
             inventory: this.externalInventory ?? undefined,
             obstacleLib: this.world.obstacleLib,
             clearanceOpts: this._planningClearanceOpts(),
             excludeOtherExits: true,
-        });
+        };
     }
 
     _resolveExploreTarget(seenTiles = this.seenTilesByRegion.get(this._seenSetKey())) {
@@ -1901,10 +1905,9 @@ export class MazeRoomUI {
         // 2. Closest by BFS distance from current player position.
         const fromPos = this.state?.player_pos;
         if (fromPos) {
-            const planner = this._plansByStates() ? this._statePlanner({ cap: EXIT_WALK_STATES }) : null;
-            const nearest = nearestExit(candidates.map((exit) => ({ exit, way: planner
-                ? planner({ kind: 'tile', x: exit.x, y: exit.y })
-                : findPath(
+            const nearest = nearestExit(this._plansByStates()
+                ? waysToExits(this.world, this.state, candidates, { ...this._stateOpts(), cap: EXIT_WALK_STATES })
+                : candidates.map((exit) => ({ exit, way: findPath(
                     this.world, fromPos,
                     { kind: 'tile', x: exit.x, y: exit.y },
                     {

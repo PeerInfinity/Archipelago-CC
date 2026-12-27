@@ -11,7 +11,7 @@
  * with moving hazards, which stand elsewhere at every turn (no committed world has one that charges by the step).
  */
 import {
-    WHOLE_WALK_STATES, findPath, planOffAndOn, plansByStates, stateWalkPlanner, stepsToInputs,
+    WHOLE_WALK_STATES, findPath, planOffAndOn, plansByStates, stateWalkPlanner, stepsToInputs, waysToExits,
 } from './mazeAutopather.js';
 import { mazeSpawn } from './mazeArrival.js';
 import { createState, getExitAt, sharedWorldCrossing, step } from './mazeRoomEngine.js';
@@ -57,11 +57,12 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
     const clearanceOpts = { evaluateRule: withRememberedNames(evaluateRule, chests) };
     const byStates = plansByStates(world);
 
+    const planOpts = (more = {}) => ({ ...more, inventory, obstacleLib: world.obstacleLib, clearanceOpts, excludeOtherExits: true, ...(byStates ? { cap: WHOLE_WALK_STATES } : {}) });
     /** The planner from here: `(target) => {inputs, length, end} | null`. One for several goals: some rooms are then searched once. */
     const planner = (more = {}) => {
-        const opts = { ...more, inventory, obstacleLib: world.obstacleLib, clearanceOpts, excludeOtherExits: true };
+        const opts = planOpts(more);
         if (byStates) {
-            const plan = stateWalkPlanner(world, state, { ...opts, cap: WHOLE_WALK_STATES });
+            const plan = stateWalkPlanner(world, state, opts);
             return (target) => { const way = plan(target); return way?.capped ? null : way; };
         }
         return (target) => {
@@ -84,11 +85,16 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
         const exits = exitsTo(world, destination);
         const known = exits.length > 1 ? preferredExit(exits) : exits[0];
         if (known || exits.length === 0) return known ? yield* wayTo(known, true) : null;
-        const plan = planner();
         const ways = [];
-        for (const exit of exits) {
-            ways.push({ exit, way: plan({ kind: 'tile', x: exit.x, y: exit.y }) });
+        if (byStates) {
+            ways.push(...waysToExits(world, state, exits, planOpts()).map(({ exit, way }) => ({ exit, way: way?.capped ? null : way })));
             yield;
+        } else {
+            const plan = planner();
+            for (const exit of exits) {
+                ways.push({ exit, way: plan({ kind: 'tile', x: exit.x, y: exit.y }) });
+                yield;
+            }
         }
         const best = nearestExit(ways);
         if (!best) return null;

@@ -214,13 +214,15 @@ function planTo(parent, key) {
  * BFS over the engine's own states from `state`: `parent` links every state found (in the order found) to the one before
  * it, `goal` is the key of the first one on an `isGoal` cell (the search stops there; no `isGoal`, the whole space), and
  * `capped` says that more than `cap` states were found and the search gave up.
+ * With `goals`, a list, it goes on to the end of that length and puts the keys of all of them there, in the order found.
  */
-function searchStates(world, state, { inventory, clearanceOpts, excludeOtherExits, cap, inputs = worldInputs(world) }, isGoal = null) {
+function searchStates(world, state, { inventory, clearanceOpts, excludeOtherExits, cap, inputs = worldInputs(world), goals = null }, isGoal = null) {
     const startKey = mazeVisitedKey(state);
     const parent = new Map([[startKey, null]]);
-    const queue = [[startKey, state]];
-    for (let head = 0; head < queue.length; head++) {
-        const [key, s] = queue[head];
+    const queue = [[startKey, state, 0]];
+    let last = Infinity; // the length of the first goal
+    for (let head = 0; head < queue.length && queue[head][2] < last; head++) {
+        const [key, s, length] = queue[head];
         for (const input of inputs) {
             const next = step(world, s, input, inventory, clearanceOpts);
             if (next === null) continue;
@@ -228,12 +230,16 @@ function searchStates(world, state, { inventory, clearanceOpts, excludeOtherExit
             if (parent.has(k)) continue;
             parent.set(k, { from: key, input });
             const p = next.player_pos;
-            if (isGoal?.(p.x, p.y)) return { parent, goal: k, capped: false };
+            if (isGoal?.(p.x, p.y)) {
+                if (!goals) return { parent, goal: k, capped: false };
+                goals.push(k);
+                last = length + 1;
+            }
             // A step onto a different exit tile ends the walk there (the crossing IS the arrival). A player who stands on
             // one from the start, as after every arrival, may turn, strike and wait there: that crosses nothing.
             const stepped = p.x !== s.player_pos.x || p.y !== s.player_pos.y;
             if (excludeOtherExits && stepped && getExitAt(world, p.x, p.y) !== null) continue;
-            queue.push([k, next]);
+            queue.push([k, next, length + 1]);
         }
         if (parent.size > cap) return { parent, goal: null, capped: true };
     }
@@ -311,6 +317,26 @@ export function stateWalkPlanner(world, state, opts = {}) {
         const path = findPath(world, state.player_pos, target, opts);
         return path ? { inputs: stepsToInputs(path.steps), length: path.length, end: path.steps.at(-1), capped: true } : null;
     };
+}
+
+/**
+ * The ways to several `exits` from `state`, `[{exit, way}]` in their order, for `mazeWalkGoals.nearestExit`; `way` as `stateWalkPlanner`
+ * gives it, or null. An item-action world is searched once for all of them, up to the length of the nearest: a farther exit has null.
+ */
+export function waysToExits(world, state, exits, opts = {}) {
+    if (!hasItemActions(world)) {
+        const plan = stateWalkPlanner(world, state, opts);
+        return exits.map((exit) => ({ exit, way: plan({ kind: 'tile', x: exit.x, y: exit.y }) }));
+    }
+    const cells = new Set(exits.map((e) => posKey(e.x, e.y))), goals = [];
+    const { x, y } = state.player_pos, ways = new Map();
+    if (cells.has(posKey(x, y))) ways.set(posKey(x, y), { inputs: [], length: 0, end: { x, y } });
+    const { parent } = ways.size > 0 ? {} : searchStates(world, state, { ...opts, cap: opts.cap ?? EXIT_WALK_STATES, goals }, (cx, cy) => cells.has(posKey(cx, cy)));
+    for (const way of goals.map((key) => planTo(parent, key))) {
+        const cell = posKey(way.end.x, way.end.y);
+        if (!ways.has(cell)) ways.set(cell, way);
+    }
+    return exits.map((exit) => ({ exit, way: ways.get(posKey(exit.x, exit.y)) ?? null }));
 }
 
 /**
