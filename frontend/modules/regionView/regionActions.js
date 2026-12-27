@@ -28,6 +28,7 @@ import { executeRegionMovePath, buildStepsFromRegionList } from '../shared/pathE
 import { planRoute, isRestartStep } from '../procgenCore/restartRoute.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 
 /* ── where the player is ─────────────────────────────────────────────── */
 
@@ -130,6 +131,8 @@ export function planDirectMove(h, target, { onError = null } = {}) {
 }
 
 /* ── path edits ──────────────────────────────────────────────────────── */
+/* ⛓ In Loop mode they write the Loops queue and move nobody: the player goes when the queue runs, and pays
+   (⚖ the maintainer 2026-12-27, fc4584eb). */
 
 /**
  * Extend the game-state path to `target`. With no path yet (outside Loop mode), publish one `user:regionMove` and let
@@ -164,10 +167,20 @@ export function addToPath(h, target, { source, beforeExecute = null } = {}) {
  * Reset the player to the primary start region, trim the path back to it, then walk to `target`.
  * → { ok: false, reason: 'already-there' | 'no-path', from } | { ok: true, kind: 'path', from, dispatched, regions }
  * `beforeExecute()` runs right after the reset (before the walk is planned) — the Region Graph's ordering.
+ * In Loop mode the way is looked up first (without one nothing changes), and the old path gives way to the new one in ONE
+ * change: a queue that runs goes on with the new way. The caller has asked `mayOverwritePath`.
  * Reads `h.gameState`, `h.dispatcher`, `h.pathFinder`, `h.stateManager`.
  */
 export function overwritePath(h, target, { source, beforeExecute = null } = {}) {
     const from = primaryStartRegion(h);
+    if (h.gameState.isLoopModeActive) {
+        const way = from === target ? { regions: [], steps: [] } : planWay(h, from, target);
+        if (!way) return { ok: false, reason: 'no-path', from };
+        beforeExecute?.();
+        h.gameState.replacePath(way.steps);
+        if (from === target) return { ok: false, reason: 'already-there', from };
+        return { ok: true, kind: 'path', from, dispatched: way.steps.length, regions: way.regions };
+    }
     h.gameState.setCurrentRegion(from);
     h.gameState.trimPath(from, 1);
     beforeExecute?.();
@@ -175,10 +188,21 @@ export function overwritePath(h, target, { source, beforeExecute = null } = {}) 
     return walkAndDispatch(h, from, target, { source });
 }
 
-function walkAndDispatch(h, from, target, { source, beforeExecute = null }) {
+/**
+ * May `overwritePath` go on? In Loop mode it takes the whole queue out: Loops asks the player when a new loop would start
+ * by it (`loops.confirmNewLoop`). A click without a way changes nothing, so nothing is asked.
+ */
+export function mayOverwritePath(h, target) {
+    if (!h.gameState?.isLoopModeActive) return true;
+    const from = primaryStartRegion(h);
+    if (from !== target && !planWay(h, from, target)) return true;
+    return centralRegistry.getPublicFunction('loops', 'confirmNewLoop')?.(h.gameState.getPath().map((_, i) => i)) ?? true;
+}
+
+/** The way from `from` to `target`, `{regions, steps}`, or null. */
+function planWay(h, from, target) {
     const path = h.pathFinder.findPath(from, target);
-    if (!path || path.length === 0) return { ok: false, reason: 'no-path', from };
-    beforeExecute?.();
+    if (!path || path.length === 0) return null;
     // path.steps[0] is the start; the rest are the regions moved through.
     const regions = path.steps.slice(1);
     const adjacencyMap = buildAdjacencyMap(h);
@@ -187,6 +211,18 @@ function walkAndDispatch(h, from, target, { source, beforeExecute = null }) {
         regions,
         findExit: (s, t) => h.pathFinder.findExitBetweenRegions(s, t, adjacencyMap),
     });
+    return { regions, steps };
+}
+
+function walkAndDispatch(h, from, target, { source, beforeExecute = null }) {
+    const way = planWay(h, from, target);
+    if (!way) return { ok: false, reason: 'no-path', from };
+    beforeExecute?.();
+    const { regions, steps } = way;
+    if (h.gameState.isLoopModeActive) {
+        for (const s of steps) h.gameState.updatePath(s.targetRegion, s.exitName, s.sourceRegion);
+        return { ok: true, kind: 'path', from, dispatched: steps.length, regions };
+    }
     const dispatched = executeRegionMovePath({
         steps,
         dispatcher: h.dispatcher,

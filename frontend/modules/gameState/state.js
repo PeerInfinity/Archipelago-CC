@@ -1465,6 +1465,17 @@ export class GameState {
     }
 
     /**
+     * The path is `moves` from now on (`{sourceRegion, targetRegion, exitName}`), told as one change. Nobody is moved.
+     */
+    replacePath(moves) {
+        const visits = new Map();
+        this.setPath(moves.map(({ sourceRegion, targetRegion, exitName }) => {
+            visits.set(targetRegion, (visits.get(targetRegion) ?? 0) + 1);
+            return { type: 'regionMove', sourceRegion, destinationRegion: targetRegion, exitUsed: exitName, instanceNumber: visits.get(targetRegion) };
+        }));
+    }
+
+    /**
      * Serialize state for potential future persistence
      * @returns {Object} Serialized state
      */

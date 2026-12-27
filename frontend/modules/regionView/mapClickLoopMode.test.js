@@ -1,0 +1,290 @@
+/**
+ * In Loop mode a map's route click writes the Loops queue and moves nobody: the player goes when the queue runs, and pays
+ * (⚖ the maintainer 2026-12-27, fc4584eb). A real GameState and LoopState over a bus that delivers; the clicks go through
+ * `runClickActions`, as both maps' do. The way is Menu > A > B > C > D; leaving a room costs 1, leaving Menu nothing.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GameState } from '../gameState/state.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { LoopState } from '../loops/loopState.js';
+import { installRafShim, uninstallRafShim, makeStubStateManager } from '../loops/testHarness.js';
+import { getSavedQueues } from '../loops/savedQueueStore.js';
+import { hashRulesData } from '../shared/rulesHash.js';
+import { ORDER, clickStatusOf, registerClickAction, resetClickActionsForTests, runClickActions } from './clickActions.js';
+
+const LINE = ['Menu', 'A', 'B', 'C', 'D'];
+const RULES = { regions: { 1: LINE } };
+let gs, ls, h, games, clock, sent, news, asked, answer, ran;
+
+beforeEach(() => {
+    installRafShim();
+    resetClickActionsForTests();
+    substrateRegistry.clear();
+    centralRegistry.publicFunctions.clear();
+    [games, clock, sent, news, asked, answer, ran] = [new Set(), 1000, [], 0, 0, true, []];
+    const subs = new Map();
+    const bus = { subscribe: (n, cb) => { subs.set(n, [...(subs.get(n) ?? []), cb]); return () => {}; },
+        publish: (n, d) => { if (n === 'gameState:loopReset') news += 1; for (const cb of subs.get(n) ?? []) cb(d); } };
+    gs = new GameState(bus);
+    ls = new LoopState();
+    const move = ({ targetRegion, updatePath: _, ...d }) => gs.setCurrentRegion(targetRegion, Object.fromEntries(Object.entries(d).filter(([, v]) => v)));
+    const api = { getState: () => gs, getQueueEndRegion: () => gs.getLastRegionInPath() };
+    for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'clearPath', 'removePathEntry', 'addLocationCheck']) api[f] = (...a) => gs[f](...a);
+    ls.setDependencies({ eventBus: bus, stateManager: makeStubStateManager(), gameState: api,
+        dispatcher: { publish: (n, d) => { if (n === 'user:regionMove') move(d); }, publishToNextModule: () => {} } });
+    ls.costDataManager = { isLoaded: () => true, getRegionCost: () => 1, getLocationCost: () => 1, getRegionXpEffect: () => null, getRegionXpGainScale: () => 1 };
+    ls._resolveLoopStartRegion = () => 'Menu';
+    ls._cachedRulesData = RULES;
+    substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x:load', captureShape: 'coarse',
+        loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true } });
+    centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (games.has(r) ? { substrate: 'game', manaEnabled: true } : null));
+    // Loops asks only when a move already made goes
+    centralRegistry.registerPublicFunction('loops', 'confirmNewLoop', (entries) => {
+        if (!entries.some((i) => gs.getPath()[i].type === 'regionMove' && ls.actionQueueManager.isCompleted(i))) return true;
+        asked += 1;
+        return answer;
+    });
+    gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd() });
+    gs.setStartRegions(['Menu']);
+    gs.setCurrentRegion('Menu');
+    gs.setLoopModeActive(true);
+    gs.maxMana = gs.currentMana = 1000;
+    ls.defaultBlockMode = 'manual';
+    const stateManager = { getStartRegions: () => ['Menu'], getStaticData: () => ({ regions: new Map() }), getLatestStateSnapshot: () => ({}) };
+    h = { gameState: gs, stateManager, dispatcher: { publish: (n, d) => { sent.push(d.targetRegion); move(d); } }, beforePathExecute: () => ran.push('show all off'),
+        pathFinder: { stateManager, buildAccessibilityMap: () => ({}), findExitBetweenRegions: (a, b) => `${a}>${b}`,
+            findPath: (a, b) => { const [i, j] = [LINE.indexOf(a), LINE.indexOf(b)]; return i < 0 || j < i ? null : { steps: LINE.slice(i, j + 1), length: j - i }; } } };
+    for (const [id, order] of [['x.before', ORDER.select], ['x.after', ORDER.panel]]) {
+        registerClickAction({ id, owner: 'x', label: id, target: 'region', kind: 'toggle', order, run: () => { ran.push(id); return { ok: true }; } });
+    }
+});
+afterEach(() => { ls.stopProcessing(); substrateRegistry.clear(); centralRegistry.publicFunctions.clear(); resetClickActionsForTests(); uninstallRafShim(); vi.restoreAllMocks(); });
+
+const add = (...to) => to.forEach((t) => { const from = LINE[LINE.indexOf(t) - 1]; gs.updatePath(t, `${from}>${t}`, from); });
+const play = (until = () => false) => { for (let i = 0; i < 2000 && ls.isProcessing && !until(); i += 1) { clock += 100; ls._processFrame(clock); } };
+const leaveBy = (to) => { gs.setCurrentRegion(to, { exitName: `${gs.getCurrentRegion()}>${to}` }); play(); };
+const settings = (from, on = {}) => ({ enabled: true, region: { 'path.route': { from }, ...on }, location: { 'path.check': 'addToPath' } });
+const click = (from, to = 'D', on = {}) => runClickActions('regionMap', 'region', { regionName: to }, settings(from, on), h);
+const clickSpot = (from, regionName = 'D') => runClickActions('regionMap', 'location', { regionName, locationName: 'spot' }, settings(from), h);
+const queue = () => gs.getPath().map((e) => e.destinationRegion ?? e.locationName).join(' ');
+const paid = () => Math.round((1000 - gs.currentMana) * 1000) / 1000;
+const now = () => [gs.getCurrentRegion(), ls.getProcessingState(), paid()];
+const facts = () => JSON.stringify([now(), gs.getPath(), ls.currentActionIndex, ls.getActionQueue().map((e) => [e.completed, e.progress]), gs.loopResetCount, ls._manualActionEntered]);
+
+/** The queue's states; each leaves the player where its name says. */
+const STATES = {
+    empty: () => {},
+    'not begun': () => add('A', 'B'),
+    'running in A': () => { add('A', 'B', 'C'); ls.startProcessing(); play(() => gs.getCurrentRegion() === 'A'); },
+    'paused in A': () => { STATES['running in A'](); ls.setPaused(true); },
+    'ended in B': () => { add('A', 'B'); ls.startProcessing(); play(); },
+    'by hand in the start room': () => { games.add('Menu'); STATES['running in A'](); play(); },
+    'by hand in A': () => { games.add('A'); STATES['running in A'](); play(); },
+    'off the plan in X': () => { STATES['by hand in A'](); games.add('X'); leaveBy('X'); },
+};
+
+describe('"Extend the path from its end"', () => {
+    it.each(Object.keys(STATES))('%s: the way is queued; the player stays, nothing is paid, no question and no new loop', (name) => {
+        STATES[name]();
+        const before = now();
+        expect(click('pathEnd').results[0].result).toMatchObject({ ok: true, kind: 'path' });
+        expect([now(), queue(), sent, news, asked]).toEqual([before, 'A B C D', [], 0, 0]);
+    });
+    it('a queue that runs goes on to what was added, and every room left is paid', () => {
+        STATES['running in A']();
+        click('pathEnd');
+        play();
+        expect(now()).toEqual(['D', 'completed', 3]);
+    });
+    it('paused: Resume goes on where it stood; not begun: Start runs it all', () => {
+        STATES['paused in A']();
+        click('pathEnd');
+        ls.setPaused(false);
+        play();
+        expect(now()).toEqual(['D', 'completed', 3]);
+    });
+    it('played by hand: the room is played on, and leaving it by the queued exit goes on to the clicked room', () => {
+        STATES['by hand in A']();
+        click('pathEnd');
+        expect(ls.livePlayRegion()).toBe('A');
+        leaveBy('B');
+        expect(now()).toEqual(['D', 'completed', 3]);
+    });
+    it('an ended queue waits: Step goes on with what was added', () => {
+        STATES['ended in B']();
+        click('pathEnd');
+        play();
+        expect(now()).toEqual(['B', 'completed', 1]);
+        ls.step();
+        play();
+        expect(now()).toEqual(['C', 'paused', 2]);
+    });
+});
+
+describe('"Restart the path from the start"', () => {
+    const MADE = { 'running in A': 'running', 'paused in A': 'paused', 'ended in B': 'idle', 'by hand in A': 'running', 'off the plan in X': 'running' };
+    it.each(Object.entries(MADE))('%s: asked once; one new loop, the player at its start, the queue is the new way (%s)', (name, state) => {
+        STATES[name]();
+        news = 0;
+        expect(click('start').results[0].result).toMatchObject({ ok: true, dispatched: 4 });
+        expect([asked, news, now(), queue(), sent]).toEqual([1, 1, ['Menu', state, 0], 'A B C D', []]);
+        expect(ls.getActionQueue().some((e) => e.completed)).toBe(false);
+    });
+    it('a queue that ran runs the new way from its first entry', () => {
+        STATES['running in A']();
+        click('start');
+        play();
+        expect([now(), news]).toEqual([['D', 'completed', 3], 1]);
+    });
+    it.each(['empty', 'not begun', 'by hand in the start room'])('%s: no move is made, so nothing is asked and no loop begins', (name) => {
+        STATES[name]();
+        const before = now();
+        click('start');
+        expect([now(), queue(), asked, news, sent]).toEqual([before, 'A B C D', 0, 0, []]);
+    });
+    it.each(Object.keys(MADE))('%s, Cancel: nothing of the click happens, before or after the route', (name) => {
+        STATES[name]();
+        const before = facts();
+        answer = false;
+        const run = click('start', 'D', { 'x.before': true, 'x.after': true });
+        expect(run).toMatchObject({ ran: false, reason: 'cancelled', results: [] });
+        expect([facts(), ran, asked, clickStatusOf(run, { regionName: 'D' }, settings('start'))]).toEqual([before, [], 1, null]);
+        answer = true;
+        click('start', 'D', { 'x.before': true, 'x.after': true });
+        expect(ran).toEqual(['x.before', 'show all off', 'x.after']);
+    });
+    it('a room without a way: nothing is asked and the queue stays', () => {
+        STATES['running in A']();
+        const before = facts();
+        expect(click('start', 'Nowhere').results[0].result).toEqual({ ok: false, reason: 'no-path', from: 'Menu' });
+        expect([facts(), asked]).toEqual([before, 0]);
+    });
+    it('the start room itself: the queue is empty, after the question', () => {
+        STATES['paused in A']();
+        click('start', 'Menu');
+        expect([asked, news, queue(), gs.getCurrentRegion()]).toEqual([1, 1, '', 'Menu']);
+    });
+    it('checks done in the start room, none of the moves: the new way begins undone, in the start room', () => {
+        gs.addLocationCheck('one', 'Menu');
+        gs.addLocationCheck('two', 'Menu');
+        add('A');
+        ls.startProcessing();
+        play(() => ls.currentActionIndex === 1);
+        click('start');
+        expect(ls.getActionQueue().map((e) => !!e.completed)).toEqual([false, false, false, false]);
+        const seen = [];
+        ls.eventBus.subscribe('gameState:regionChanged', ({ newRegion }) => seen.push(newRegion));
+        play();
+        expect([seen, asked, news]).toEqual([['A', 'B', 'C', 'D'], 0, 0]);
+    });
+});
+
+describe('the start room, no move made yet', () => {
+    it('played by hand: it stays the player\'s, and its exit goes on with the new way', () => {
+        games.add('Menu').add('C');
+        add('A');
+        ls.startProcessing();
+        play();
+        click('start');
+        expect(ls.livePlayRegion()).toBe('Menu');
+        leaveBy('A');
+        expect([gs.getCurrentRegion(), ls.livePlayRegion(), ls.getActionQueue().map((e) => (e.completed ? 1 : 0)).join('')]).toEqual(['C', 'C', '1110']);
+    });
+});
+
+describe('a location click, "Add the check to the path"', () => {
+    it.each(['pathEnd', 'start'])('route %s: the way and the check are queued, nobody is moved', (from) => {
+        STATES['running in A']();
+        clickSpot(from);
+        expect([queue(), sent, asked, gs.getCurrentRegion()]).toEqual(['A B C D spot', [], from === 'start' ? 1 : 0, from === 'start' ? 'Menu' : 'A']);
+        play();
+        expect(gs.getCurrentRegion()).toBe('D');
+    });
+    it('Cancel: neither the way nor the check', () => {
+        STATES['running in A']();
+        const before = facts();
+        answer = false;
+        expect(clickSpot('start').reason).toBe('cancelled');
+        expect(facts()).toBe(before);
+    });
+    it.each(['pathEnd', 'start'])('route %s, no way there: the check is not queued either', (from) => {
+        STATES['running in A']();
+        const before = facts();
+        expect(clickSpot(from, 'Nowhere').results[0].result).toMatchObject({ ok: false, reason: 'no-path' });
+        expect(facts()).toBe(before);
+    });
+    it('"Check it now" asks nothing, whatever the route', () => {
+        STATES['running in A']();
+        runClickActions('regionMap', 'location', { regionName: 'D', locationName: 'spot' }, { ...settings('start'), location: { 'path.check': 'now' } }, h);
+        expect(asked).toBe(0);
+    });
+});
+
+describe('a recording is being made', () => {
+    const saved = () => getSavedQueues(hashRulesData(RULES), 'A', 'game').length;
+    let had;
+    beforeEach(() => {
+        ls.defaultBlockMode = 'record';
+        STATES['by hand in A']();
+        had = saved();
+        ls.observeParkedLiveAction({ type: 'locationCheck', locationName: 'spot', regionName: 'A' });
+        expect(ls._recordingBlock).toMatchObject({ region: 'A' });
+    });
+    it('extend: it goes on, and is saved when the room is left', () => {
+        click('pathEnd');
+        expect(ls._recordingBlock).toMatchObject({ region: 'A' });
+        const end = vi.spyOn(ls, '_finalizeRecordBlock');
+        leaveBy('B');
+        expect(end.mock.results.map((r) => r.value)).toEqual([true]);
+    });
+    it('from the start: it is discarded, and nothing of it is saved', () => {
+        const end = vi.spyOn(ls, '_finalizeRecordBlock');
+        click('start');
+        expect([end.mock.calls.length, saved()]).toEqual([0, had]);
+    });
+    it('from the start, Cancel: it goes on', () => {
+        answer = false;
+        click('start');
+        expect(ls._recordingBlock).toMatchObject({ region: 'A' });
+    });
+});
+
+describe('a level of several rooms (A and B)', () => {
+    beforeEach(() => {
+        const keyOf = (r) => (r === 'A' || r === 'B' ? 'L' : r);
+        ls._setLevels({ groups: new Map([['L', ['A', 'B']]]), keyOf, poolKeyOf: keyOf, partsOf: (k) => (k === 'L' ? ['A', 'B'] : [k]), endsBlock: () => false });
+        games.add('A').add('B');
+        add('A', 'B', 'C');
+        ls.startProcessing();
+        play();
+        leaveBy('B');
+    });
+    it('extend: the level is played on, and left to the clicked room', () => {
+        click('pathEnd');
+        expect([gs.getCurrentRegion(), queue(), sent]).toEqual(['B', 'A B C D', []]);
+        leaveBy('C');
+        expect(gs.getCurrentRegion()).toBe('D');
+    });
+    it('from the start: one new loop, and the level is played again from its first part', () => {
+        news = 0;
+        click('start');
+        play();
+        expect([news, asked, gs.getCurrentRegion(), ls.livePlayRegion(), queue()]).toEqual([1, 1, 'A', 'A', 'A B C D']);
+    });
+});
+
+describe('Loop mode off', () => {
+    beforeEach(() => gs.setLoopModeActive(false));
+    it('"from the start": nothing is asked, and the player is carried along, as ever', () => {
+        add('A', 'B');
+        gs.setCurrentRegion('B');
+        click('start');
+        expect([sent, gs.getCurrentRegion(), queue(), asked, news]).toEqual([['A', 'B', 'C', 'D'], 'D', 'A B C D', 0, 0]);
+    });
+    it('"from its end": the player is carried along, as ever', () => {
+        add('A');
+        click('pathEnd');
+        expect([sent, gs.getCurrentRegion(), queue()]).toEqual([['B', 'C', 'D'], 'D', 'A B C D']);
+    });
+});

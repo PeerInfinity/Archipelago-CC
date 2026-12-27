@@ -2354,6 +2354,7 @@ export class LoopState {
     if (now.length === 0 && this._offQueue) this._offQueue.after = -1; // what is added next is a new queue
     if (!place.some((i) => i !== null)) { // another queue
       if (before.length > 0) this._endHeld();
+      if (before.length > 0 && now.length > 0) this._beginAnotherQueue(before);
       return;
     }
     if (place.some((i, was) => i !== was)) {
@@ -2379,6 +2380,20 @@ export class LoopState {
       this._manualRegionName = null;
       this._goOnAfter(after, region);
     }
+  }
+
+  /**
+   * Another queue stands where `before` stood, and no move of that one was made: nothing of the new one is done. A queue that
+   * ran goes on with its first entry; a room that waits for the player stays the player's.
+   */
+  _beginAnotherQueue(before) {
+    this.actionQueueManager.followEdit(before);
+    this.currentActionIndex = 0;
+    if (this._offQueue) this._offQueue.after = -1;
+    if (this.isProcessing) {
+      this.stopProcessing();
+      this.startProcessing({ goesOn: true });
+    } else if (this.currentAction) this.currentAction = this.getActionQueue()[0];
   }
 
   /**

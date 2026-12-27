@@ -20,7 +20,7 @@
  * Regions panel's location clicks too (PANEL-CLICKS-2).
  *
  * AN ACTION is `{ id, owner, label, target: 'region'|'location'|'exit', kind: 'toggle'|'choice', choices?, order?, run,
- *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo?, offLabel?, shown?, replaces?, appliesTo?, confirmChoice?, refusalText? }`.
+ *   summary?, choiceLabels?, choiceOffered?, choiceLoaded?, initial?, offeredTo?, offLabel?, shown?, replaces?, appliesTo?, mayRun?, confirmChoice?, refusalText? }`.
  *   - `id` is namespaced by its owner: `path.route`, `path.checkAll`, `path.check`, `regions.open`, `flash.teleport`.
  *   - `kind: 'toggle'` is on when the panel's setting for it is `true`. `kind: 'choice'` is on when the setting is a
  *     value (`choices` lists the allowed values), off when it is `false`, `null` or absent.
@@ -42,6 +42,8 @@
  *   - `replaces` (optional): the id of the action this one takes the place of while it is on (`activeActions`).
  *   - `appliesTo(ctx)` (optional): false = this click is none of the action's (the clicked region is not of its kind): it
  *     does not run, and an action it `replaces` runs as if this one were off. The strip does not ask it.
+ *   - `mayRun(h, ctx)` (optional): asked before ANY action of the click runs. False (the person said no) = the click does
+ *     nothing at all.
  *   - `confirmChoice(value)` (optional): a question the strip asks when the person chooses `value`, or null. "No" keeps the
  *     old choice.
  *   - `refusalText(result)` (optional): what the clicked panel says of a click whose action was not done (plain text), or
@@ -199,7 +201,7 @@ export function sendsBot(settings, targets = TARGETS, panelId = null) {
 export function registerClickAction(desc) {
     if (!desc || typeof desc !== 'object') throw new Error('registerClickAction: a descriptor object is required');
     const { id, owner, label, target, kind, choices, order, run, summary, choiceLabels, choiceOffered, choiceLoaded, initial,
-        offeredTo, offLabel, shown, replaces, appliesTo, confirmChoice, refusalText } = desc;
+        offeredTo, offLabel, shown, replaces, appliesTo, mayRun, confirmChoice, refusalText } = desc;
     if (typeof id !== 'string' || !id) throw new Error('registerClickAction: `id` must be a non-empty string');
     if (typeof owner !== 'string' || !owner) throw new Error(`registerClickAction(${id}): \`owner\` must be a non-empty string`);
     if (!id.startsWith(`${owner}.`)) {
@@ -219,7 +221,7 @@ export function registerClickAction(desc) {
         throw new Error(`registerClickAction(${id}): \`choiceLabels\` must be an object`);
     }
     if (initial !== undefined && typeof initial !== 'function') throw new Error(`registerClickAction(${id}): \`initial\` must be a function`);
-    for (const [name, fn] of Object.entries({ choiceOffered, choiceLoaded, shown, appliesTo, confirmChoice, refusalText })) {
+    for (const [name, fn] of Object.entries({ choiceOffered, choiceLoaded, shown, appliesTo, mayRun, confirmChoice, refusalText })) {
         if (fn !== undefined && typeof fn !== 'function') throw new Error(`registerClickAction(${id}): \`${name}\` must be a function`);
     }
     if (offeredTo !== undefined && typeof offeredTo !== 'function') {
@@ -231,7 +233,7 @@ export function registerClickAction(desc) {
     }
     const frozen = Object.freeze({ id, owner, label: label ?? id, target, kind, choices, order: order ?? ORDER.panel, run,
         summary, choiceLabels: choiceLabels ? Object.freeze({ ...choiceLabels }) : undefined, choiceOffered, choiceLoaded, initial, offeredTo,
-        offLabel, shown, replaces, appliesTo, confirmChoice, refusalText });
+        offLabel, shown, replaces, appliesTo, mayRun, confirmChoice, refusalText });
     registry.set(id, { desc: frozen, seq: seq++ });
     notifyChanged();
     return frozen;
@@ -322,7 +324,7 @@ export function activeActions(target, panelId, wanted, ctx = null) {
  * @param {object} ctx - { regionName, locationName?, exitName?, discovery? } (discovery = { active, settings })
  * @param {object} settings - the panel's `clickActions` object (never written)
  * @param {object} h - the panel's handles (see the file header)
- * → { ran: false, reason: 'disabled' | 'no-settings' }
+ * → { ran: false, reason: 'disabled' | 'no-settings' | 'cancelled' }
  *   | { ran: true, results: [{ id, owner, result }], skipped: [{ id, reason: 'unregistered' }] }
  * An enabled id with no registered action is skipped and reported; `settings` keeps it. An action the panel's settings
  * do not name runs by its `initial(panelId)` (`effectiveValue`); one not offered to the panel never runs.
@@ -339,8 +341,10 @@ export function runClickActions(panelId, target, ctx, settings, h) {
         if (value === false || value === null || value === undefined) continue;
         skipped.push({ id, reason: 'unregistered' });
     }
-    for (const { desc, value } of activeActions(target, panelId, wanted, ctx)) {
-        const result = desc.run(h, { ...ctx, panelId, target, settings, value });
+    const runs = activeActions(target, panelId, wanted, ctx).map(({ desc, value }) => ({ desc, ctx: { ...ctx, panelId, target, settings, value } }));
+    if (runs.some((r) => r.desc.mayRun?.(h, r.ctx) === false)) return { ran: false, reason: 'cancelled', results, skipped };
+    for (const { desc, ctx: own } of runs) {
+        const result = desc.run(h, own);
         const refusal = desc.refusalText?.(result) ?? null; // what the clicked panel says of an action that was not done
         results.push({ id: desc.id, owner: desc.owner, result, ...(refusal ? { refusal } : {}) });
     }
@@ -408,6 +412,11 @@ export function clickStatusOf(run, ctx, settings) {
     return null;
 }
 
+/** `mayRun` of an action that takes route `route`: one that begins at the start takes the Loops queue out. */
+function mayRoute(h, regionName, route) {
+    return !validRoute(route) || route.from !== 'start' || actions.mayOverwritePath(h, regionName);
+}
+
 function checksBlocked(ctx) {
     return !actions.locationChecksAllowed(ctx.discovery ?? {});
 }
@@ -425,6 +434,7 @@ export const BUILT_IN_ACTIONS = Object.freeze([
             player: 'Move the player there' },
         summary: (v) => ({ pathEnd: 'extend path', start: 'restart path', player: 'move player' })[v?.from] ?? null,
         order: ORDER.path,
+        mayRun: (h, ctx) => mayRoute(h, ctx.regionName, ctx.value),
         run: (h, ctx) => routeTo(h, ctx.regionName, ctx.value, ctx.panelId),
     },
     {
@@ -461,6 +471,7 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         choiceLoaded: (v) => v !== 'bot' || botSender !== null,
         summary: (v) => ({ now: 'check', bot: 'send the bot', addToPath: 'add check to path' })[v] ?? null,
         order: ORDER.check,
+        mayRun: (h, ctx) => !h.gameState?.isLoopModeActive || ctx.value !== 'addToPath' || checksBlocked(ctx) || mayRoute(h, ctx.regionName, ctx.settings?.region?.[BUILT_IN_IDS.route]),
         // graphInteractionManager.handleLocationNodeClick: the discovery gate first (it blocks the moves too); then
         // either "add to path" (the parent region's route, by the panel's REGION route setting, then the path check),
         // or the bot asked (no check goes out), or one user:locationCheck.
@@ -475,6 +486,8 @@ export const BUILT_IN_ACTIONS = Object.freeze([
                     return { ok: false, reason: 'queue-start', moved: null };
                 }
                 const moved = validRoute(route) ? routeTo(h, ctx.regionName, route, ctx.panelId) : null;
+                // No way there: in Loop mode the check would stand where the queue never brings the player.
+                if (h.gameState?.isLoopModeActive && moved?.reason === 'no-path') return { ok: false, reason: 'no-path', moved };
                 const added = actions.addLocationCheckToPath(h, ctx.locationName, ctx.regionName);
                 return { ...added, moved };
             }
