@@ -141,8 +141,8 @@ describe('"Extend the path from its end"', () => {
         leaveBy('B');
         expect(now()).toEqual(['D', 'completed', 3]);
     });
-    it('a room played by hand, paused: it stays paused, nothing is asked', () => {
-        STATES['by hand in A']();
+    it.each(['by hand in A', 'off the plan in X'])('%s, paused: it stays paused, nothing is asked', (name) => {
+        STATES[name]();
         ls.setPaused(true);
         const before = now();
         click('pathEnd');
@@ -326,6 +326,14 @@ describe('a level of several rooms (A and B)', () => {
     });
 });
 
+it('the path put in place at once is the one that is built move by move, with a room visited twice', () => {
+    const moves = [['Menu', 'A'], ['A', 'B'], ['B', 'A']].map(([a, b]) => ({ sourceRegion: a, targetRegion: b, exitName: `${a}>${b}` }));
+    for (const m of moves) gs.updatePath(m.targetRegion, m.exitName, m.sourceRegion);
+    const built = structuredClone(gs.getPath());
+    gs.replacePath(moves);
+    expect(gs.getPath()).toEqual(built);
+});
+
 describe('Loop mode off', () => {
     beforeEach(() => gs.setLoopModeActive(false));
     it('"from the start": nothing is asked, and the player is carried along, as ever', () => {
@@ -338,5 +346,12 @@ describe('Loop mode off', () => {
         add('A');
         click('pathEnd');
         expect([sent, gs.getCurrentRegion(), queue()]).toEqual([['B', 'C', 'D'], 'D', 'A B C D']);
+    });
+    it('switched off while a room is played by hand: nothing is asked', () => {
+        gs.setLoopModeActive(true);
+        STATES['by hand in A']();
+        gs.setLoopModeActive(false);
+        click('pathEnd');
+        expect([asked, gs.getCurrentRegion()]).toEqual([0, 'D']);
     });
 });
