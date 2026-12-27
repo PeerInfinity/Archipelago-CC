@@ -69,6 +69,10 @@ let startHop = null;
 // panels can query getActiveSubstrate() at mount time — the eventBus
 // has no replay semantics for late subscribers.
 let activeSubstrate = null;
+// The region the substrates were last told of, and whether a load is under way (its world is in, `gameState` not reset yet).
+let toldRegion = null;
+let loading = false;
+let unsubRegionChanged = null;
 
 function buildActiveSubstratePayload(regionId) {
     if (!warehouse || !regionId) return null;
@@ -108,6 +112,22 @@ function publishLoadRegion(regionId, arrivedFrom, marks = null) {
 }
 
 /**
+ * ⛓ WHICH GAME HAS THE PLAYER, for a player put somewhere without a `user:regionMove`: a load whose start hop is not taken,
+ * Trim Path, the calculator's Clear. A game's region is loaded and named; anywhere else no game has the player, and every
+ * game covers itself.
+ */
+function tellRegion(regionId) {
+    toldRegion = regionId ?? null;
+    if (!publishLoadRegion(regionId, null)) publishActiveSubstrateChanged(regionId);
+}
+
+/** `gameState:regionChanged`: news only when no move told it first. A `resync` moves nobody, and a load tells for itself. */
+function handleRegionChanged(data) {
+    if (!warehouse || loading || data?.resync || !data?.newRegion || data.newRegion === toldRegion) return;
+    tellRegion(data.newRegion);
+}
+
+/**
  * The "skip the menu" setting, owned by `menuPanel`. Defaults to the schema
  * default when that module is not loaded — which is this module's pre-M1
  * behaviour (always hop), so a module set without menuPanel is unchanged.
@@ -142,6 +162,8 @@ function handleRawJsonLoaded(data) {
         return;
     }
     warehouse = built;
+    loading = true;
+    toldRegion = null;
 
     // Stash the initial transition. We can't publish user:regionMove
     // yet because stateManager is still processing the rules.json
@@ -161,7 +183,12 @@ function handleRawJsonLoaded(data) {
 }
 
 function handleRulesLoaded() {
-    if (!pendingStartTransition || !dispatcher?.publish) return;
+    if (!warehouse || !loading) return;
+    loading = false;
+    if (!pendingStartTransition || !dispatcher?.publish) {
+        tellRegion(playerRegion());
+        return;
+    }
     // "Skip the menu" — ONE setting, TWO publishers. This module owns the hop
     // for a warehoused world; `menuPanel` owns it for every other world and
     // owns the SETTING. Absent menuPanel (a module set without it, a test
@@ -183,6 +210,7 @@ function handleRulesLoaded() {
         // teleport to it whether or not the initial hop was taken.
         pendingStartTransition = null;
         logger?.info?.('[procgenPlayer] the start hop is not taken (skip off, or the start has more than one exit); leaving the player at the declared start');
+        tellRegion(playerRegion());
         return;
     }
     // Synthesize a user:regionMove for the "Menu -> first real
@@ -198,6 +226,10 @@ function handleRulesLoaded() {
     // behaves identically whether or not loop mode auto-enabled first.
     publishStartHop(pendingStartTransition);
     pendingStartTransition = null;
+}
+
+function playerRegion() {
+    return centralRegistry?.getPublicFunction?.('gameState', 'getCurrentRegion')?.() ?? null;
 }
 
 /** The synthesized start hop's `source` (loop-mode exempt — see above). */
@@ -238,7 +270,7 @@ export function retakeStartHop() {
     if (!warehouse || !startHop) return refuse('no procgen start hop is loaded');
     if (!startHop.sourceRegion) return refuse('the start region is itself warehoused — there is no hop to re-take');
     if (!dispatcher?.publish) return refuse('no dispatcher');
-    const here = centralRegistry?.getPublicFunction?.('gameState', 'getCurrentRegion')?.() ?? null;
+    const here = playerRegion();
     if (here !== startHop.sourceRegion) {
         return refuse(`the player is at "${here}", not the declared start "${startHop.sourceRegion}"`);
     }
@@ -265,6 +297,7 @@ function handleRegionMove(data) {
         return;
     }
     const target = data?.targetRegion;
+    if (target) toldRegion = target;
     if (target && warehouse?.has(target)) {
         // arrivedFrom carries the exit_id IN THE TARGET region that
         // the player arrived at. The dispatcher event's `exitName` is
@@ -434,6 +467,7 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
     if (eventBus?.subscribe) {
         unsubRawJsonLoaded = eventBus.subscribe('stateManager:rawJsonDataLoaded', handleRawJsonLoaded);
         unsubRulesLoaded = eventBus.subscribe('stateManager:rulesLoaded', handleRulesLoaded);
+        unsubRegionChanged = eventBus.subscribe('gameState:regionChanged', handleRegionChanged);
         // Iframe-hosted substrates can miss the active region's
         // loadRegion: their bridge subscribes only after the iframe
         // page loads + handshakes, which can land AFTER the initial
@@ -454,12 +488,15 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
     return () => {
         if (unsubRawJsonLoaded) { unsubRawJsonLoaded(); unsubRawJsonLoaded = null; }
         if (unsubRulesLoaded) { unsubRulesLoaded(); unsubRulesLoaded = null; }
+        if (unsubRegionChanged) { unsubRegionChanged(); unsubRegionChanged = null; }
         if (unsubIframeAppReady) { unsubIframeAppReady(); unsubIframeAppReady = null; }
         warehouse = null;
         pendingStartTransition = null;
         resolvedStartRegion = null;
         startHop = null;
         activeSubstrate = null;
+        toldRegion = null;
+        loading = false;
         eventBus = null;
         dispatcher = null;
         logger = null;
@@ -472,12 +509,15 @@ export function initialize(moduleId, priorityIndex, initializationApi) {
 export function _testOnly_resetModuleState() {
     if (unsubRawJsonLoaded) { unsubRawJsonLoaded(); unsubRawJsonLoaded = null; }
     if (unsubRulesLoaded) { unsubRulesLoaded(); unsubRulesLoaded = null; }
+    if (unsubRegionChanged) { unsubRegionChanged(); unsubRegionChanged = null; }
     if (unsubIframeAppReady) { unsubIframeAppReady(); unsubIframeAppReady = null; }
     warehouse = null;
     pendingStartTransition = null;
     resolvedStartRegion = null;
     startHop = null;
     activeSubstrate = null;
+    toldRegion = null;
+    loading = false;
     eventBus = null;
     dispatcher = null;
     logger = null;

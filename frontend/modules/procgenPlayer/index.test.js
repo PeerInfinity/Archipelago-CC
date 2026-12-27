@@ -412,7 +412,7 @@ describe('procgenPlayer — the skip-the-menu setting gates the start hop', () =
         expect(ctx.dispatcher.published.map((p) => p.data.source)).toEqual(['procgenPlayer-start']);
     });
 
-    it('skip OFF: publishes NOTHING, and the warehouse is still built', async () => {
+    it('skip OFF: moves nobody, and the warehouse is still built', async () => {
         const ctx = setup(false);
         await load(ctx);
         expect(ctx.dispatcher.published).toHaveLength(0);
@@ -623,5 +623,96 @@ describe('procgenPlayer — same-world crossing (tile-primitives Stage 2)', () =
         handler({ sourceRegion: 'L__a', targetRegion: 'L__b', exitName: null, fromReset: true });
         handler({ sourceRegion: 'L__a', targetRegion: 'L__b', exitName: null, restart: true });
         expect(loads(at).map((l) => l.sameWorld ?? false)).toEqual([false, false, false]);
+    });
+});
+
+/**
+ * WHICH GAME HAS THE PLAYER (⚖ the maintainer 2026-12-27: no play while the player isn't in one of the game's regions). The panels cover
+ * their game by `procgen:activeSubstrateChanged`; these rows read what is told, in order, against the real `gameState` class.
+ */
+describe('procgenPlayer: tells which game has the player, also without a move', async () => {
+    const { GameState } = await import('../gameState/state.js');
+    const WITH_START_INSIDE = { ...SAMPLE_RULES, start_regions: { 1: ['region_0_0'] } };
+    const PLAIN = { start_regions: { 1: ['Menu'] }, regions: SAMPLE_RULES.regions };
+
+    async function app(skip) {
+        _testOnly_resetModuleState();
+        substrateRegistry.clear();
+        substrateRegistry.register(FAKE_MAZE_ENTRY);
+        const bus = makeMockEventBus();
+        const gs = new GameState(bus);
+        const told = [];
+        bus.subscribe('procgen:activeSubstrateChanged', (d) => told.push(d ? `in ${d.regionId}` : 'none'));
+        bus.subscribe('maze:loadRegion', (d) => told.push(`load ${d.region_id}`));
+        let receive = null;
+        const dispatcher = {
+            publish: (name, d) => receive(d),
+            publishToNextModule: (_m, _e, d) => { gs.updatePath(d.targetRegion, d.exitName ?? null, d.sourceRegion); gs.setCurrentRegion(d.targetRegion); },
+        };
+        const reg = makeMockRegistrationApi();
+        register({ ...reg, registerDispatcherReceiver: (_m, _e, fn) => { receive = fn; } });
+        centralRegistry.registerPublicFunction('gameState', 'getCurrentRegion', () => gs.getCurrentRegion());
+        bus.subscribe('stateManager:rulesLoaded', () => { gs.setStartRegions(gs.next); gs.reset(); }); // before procgenPlayer's, as in the app
+        await initialize('procgenPlayer', 0, makeMockInitApi(bus, dispatcher, { 'menuPanel.isSkipMenuEnabled': () => skip }));
+        const load = (rules) => {
+            gs.next = rules.start_regions[1];
+            bus.publish('stateManager:rawJsonDataLoaded', { rawJsonData: rules, selectedPlayerInfo: { playerId: '1' } });
+            bus.publish('stateManager:rulesLoaded', {});
+        };
+        const move = (from, to) => receive({ sourceRegion: from, targetRegion: to, exitName: 'x' });
+        const active = () => reg._calls.publicFunctions.get('procgenPlayer.getActiveSubstrate')()?.regionId ?? null;
+        const news = () => told.splice(0);
+        return { gs, bus, load, move, active, news };
+    }
+
+    it('skip off, the world loaded again from inside a game: no game has the player, told once', async () => {
+        const a = await app(false);
+        a.load(SAMPLE_RULES);
+        expect([a.news(), a.active()]).toEqual([['none'], null]);
+        a.move('Menu', 'region_0_1');
+        expect([a.news(), a.active()]).toEqual([['load region_0_1', 'in region_0_1'], 'region_0_1']);
+        a.load(SAMPLE_RULES);
+        expect([a.news(), a.active(), a.gs.getCurrentRegion()]).toEqual([['none'], null, 'Menu']);
+    });
+
+    it('a start that belongs to a game is named and loaded, not "none"', async () => {
+        const a = await app(false);
+        a.load(WITH_START_INSIDE);
+        expect([a.news(), a.active()]).toEqual([['load region_0_0', 'in region_0_0'], 'region_0_0']);
+    });
+
+    it('the region set directly: another room is loaded and named, the menu is "none"; each once', async () => {
+        const a = await app(true);
+        a.load(SAMPLE_RULES);
+        a.move('region_0_0', 'region_0_1');
+        a.news();
+        a.gs.setCurrentRegion('region_0_0'); // Trim Path: first the region, then the path
+        a.gs.trimPath('region_0_0', 1);
+        expect(a.news()).toEqual(['load region_0_0', 'in region_0_0']);
+        a.gs.trimPath();
+        expect([a.news(), a.active(), a.gs.getCurrentRegion()]).toEqual([['none'], null, 'Menu']);
+    });
+
+    it('controls: a move is told once and before gameState\'s own event; skip on hops as before; a resync says nothing', async () => {
+        const a = await app(true);
+        const order = [];
+        a.bus.subscribe('procgen:activeSubstrateChanged', (d) => order.push(`told ${d?.regionId ?? null}`));
+        a.load(SAMPLE_RULES);
+        expect(a.news()).toEqual(['load region_0_0', 'in region_0_0']);
+        a.bus.subscribe('gameState:regionChanged', (d) => order.push(`region ${d.newRegion}`));
+        order.length = 0;
+        a.move('region_0_0', 'region_0_1');
+        expect([a.news(), order]).toEqual([['load region_0_1', 'in region_0_1'], ['told region_0_1', 'region region_0_1']]);
+        a.bus.publish('gameState:regionChanged', { oldRegion: null, newRegion: 'Menu', resync: true });
+        expect(a.news()).toEqual([]);
+    });
+
+    it('control: a world without regions of games says "none" at its load and nothing after', async () => {
+        const a = await app(false);
+        a.load(PLAIN);
+        a.news();
+        a.gs.setCurrentRegion('region_0_0');
+        expect(a.news()).toEqual([]);
+        expect(_testOnly_getWarehouse()).toBeNull();
     });
 });
