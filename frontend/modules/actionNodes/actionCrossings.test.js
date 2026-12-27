@@ -257,6 +257,20 @@ describe('a world of several regions', () => {
             }
         });
 
+        it('start: a paused queue stays paused after the yes; Resume runs the new one from its start', async () => {
+            const w = clicking();
+            enter(w);
+            const [quay, town] = [named(w, 'quay')[0], named(w, 'town')[0]];
+            await w.click(town);
+            w.ls.startProcessing();
+            for (let k = 0, clock = 1000; k < 20000 && w.gs.getCurrentRegion() !== w.start; k++) { clock += 100; w.ls._processFrame(clock); }
+            w.ls.setPaused(true);
+            await w.click(quay, 'start');
+            expect([w.seen.asked.at(-1), w.seen.loops, w.acts(), w.ls.isPaused, w.ls.isProcessing]).toEqual(['new loop', 1, [w.start, quay], true, false]);
+            w.ls.setPaused(false);
+            expect([w.ls.isProcessing, w.ls.currentActionIndex]).toEqual([true, 0]);
+        });
+
         it('start: no move made yet: not asked, no new loop, the new queue stands', async () => {
             const w = clicking();
             enter(w);

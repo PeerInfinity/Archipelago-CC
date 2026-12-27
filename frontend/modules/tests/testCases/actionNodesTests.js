@@ -1169,6 +1169,16 @@ async function panelClicksCost(tc) {
         (await card('location', location))?.click();
         await tc.pollForCondition(() => actsIn(pathNow(), node.node_id) === 1, 'the action in the queue', 3000, 20);
         tc.assertEqual('"Add it" queues its action, and no check', '1, 0, null', `${actsIn(pathNow(), node.node_id)}, ${gs().getPath().filter((e) => e.type === 'locationCheck').length}, ${refusalOf('locations')}`);
+
+        // An answer of the Case, "Rebuild": nothing can be queued, so the queue and the loop stay.
+        const answer = rules.regions[P].Case.locations[0].name;
+        await set('locations', 'location', { 'path.check': 'now', 'loops.queueLocation': 'rebuild' });
+        await tc.pollForCondition(() => document.querySelector('[data-panel-id="locations"] .click-actions-strip-summary')?.textContent.includes('rebuild the Loops queue'), 'the panel holds the choice', 3000, 20);
+        const state = () => `${pathNow().map((e) => e.params?.nodeId ?? e.destinationRegion).join(' ')}, loop ${gs().loopResetCount}, in ${here()}`;
+        const kept = state();
+        (await card('location', answer))?.click();
+        await settle();
+        tc.assertEqual(`"${answer}": "Rebuild" says why not and leaves the queue as it was`, `${kept}, No action earns this check, so the Loops queue cannot take it.`, `${state()}, ${refusalOf('locations')}`);
     } finally {
         lastRouteDialog()?.choose(ROUTE_CANCEL);
         await ctx.restoreSettings();
@@ -1773,7 +1783,7 @@ const ROWS = [
     ['an-click-new-player', 'ActionNodes: a new player\'s click performs once; a refused one queues nothing; another region asks',
         'With the click settings of a player who never touched them: a click on a node\'s card queues its one act instead of a route, two nodes of a region are one block of the queue, a refused click leaves the queue empty, and the player\'s own "off" gives the route back. In The Last Tide a click on a node of another region asks first; Cancel queues nothing.', clickAsNewPlayer],
     ['an-panel-clicks-cost', 'ActionNodes: in Loop mode a panel\'s click is free inside a region and never crosses to another',
-        'The Last Tide in Loop mode, real clicks on cards. In the Exits panel an exit inside the region is gone through for nothing; one into another region does nothing and the panel says so; "Add it to the Loops queue" queues the paid crossing in front of the move, and the queue pays it. In the Locations panel "Check it now" does nothing; "Add it" queues the action that earns the check.', panelClicksCost],
+        'The Last Tide in Loop mode, real clicks on cards. In the Exits panel an exit inside the region is gone through for nothing; one into another region does nothing and the panel says so; "Add it to the Loops queue" queues the paid crossing in front of the move, and the queue pays it. In the Locations panel "Check it now" does nothing; "Add it" queues the action that earns the check; "Rebuild" on an answer of the Case says why not and leaves the queue as it was.', panelClicksCost],
     ['an-perform-all-button', 'ActionNodes: the "perform all remaining" button',
         'The button exists only on nodes whose limit is greater than 1; it queues every remaining performance, says so on the card, is refused by name when nothing remains, and is capped by mana.', performAllButton],
     ['an-omsi-town-load-and-act', 'ActionNodes: the omsi town loads, its cards show the preset\'s numbers, one performance works',

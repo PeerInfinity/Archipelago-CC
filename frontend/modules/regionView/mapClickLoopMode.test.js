@@ -395,6 +395,7 @@ it('a check that goes into the queue as an action of its game: the map asks noth
     add('A', 'B');
     ls.startProcessing();
     play(() => gs.getCurrentRegion() === 'B');
+    answer = false; // the queue stays as it is: the next click would be asked again
     clickSpot('start', 'C');
     expect(asked).toBe(1);
     const asActions = [];
