@@ -765,6 +765,82 @@ registerTest({
 });
 
 /**
+ * ⚖ the maintainer 2026-12-27 ("Land now, message after") — a run that stops in the middle of a room SAYS so. The JS page is
+ * mounted STANDALONE in this row's own iframe and driven through its own `__swfBridge`, once per painter (no stack =
+ * the rectangles; `?graphics=seedling` = the pack). The stop is one the model keeps: level 112 on a TAPE that declares
+ * an UNSPLIT random stream, which the Owl fight refuses on its first tick (`jsRuntimeAtlas.test.js`'s witness). The
+ * room stays drawn, and the status line, which is on the screen inside the frame, reads `HALTED — <the reason's first
+ * line>`; a teleport to a room the model runs brings the running line back. No panel, preset or AP state is touched;
+ * the iframes are removed however the row ends.
+ */
+export async function seedlingJsRuntimeHaltSaysWhy(tc) {
+    const game = await (await fetch('./modules/flashPanel/games/seedling.json')).json();
+    const raw = await (await fetch('./modules/seedlingDemo/fixtures/tapes/collide-up-rock.json')).json();
+    const map = await (await fetch('./modules/flashPanel/atlases/seedling-map.json')).json();
+    const door = map.levels.flatMap((l) => l.entities).find((e) => Number(e.attrs?.to) === 112);
+    const tape = { ...raw, boot: { level: 112, x: Number(door.attrs.playerx), y: Number(door.attrs.playery) },
+        rng: { seed: 0, split: false, cosmetic: 0, fp: 0 } };
+    for (const [painter, query, graphicsStatus] of [['rectangles', '', 'off'], ['pack', '?graphics=seedling', 'ready']]) {
+        const frame = document.createElement('iframe');
+        // Visible (a display:none frame gets no animation frames, and the page paints only in rAF), but out of the way.
+        Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '480px', height: '480px',
+            opacity: '0.01', pointerEvents: 'none', border: '0' });
+        try {
+            frame.src = `./modules/seedlingDemo/jsRuntime.html${query}`;
+            document.body.appendChild(frame);
+            // eslint-disable-next-line no-await-in-loop
+            const win = await tc.pollForValue(() => {
+                const w = frame.contentWindow;
+                return w?.__runtimeReady && w.__seedlingJsRuntime?.vanilla && w.__seedlingJsGraphics?.status === graphicsStatus ? w : null;
+            }, `[${painter}] the standalone JS page loaded the vanilla map`, 20000, 200);
+            tc.reportCondition(`[${painter}] the standalone page is up`, !!win);
+            if (!win) continue;
+            const rt = win.__seedlingJsRuntime;
+            const line = win.document.getElementById('status');
+            const bridge = win.__swfBridge;
+            bridge.game.configure(JSON.stringify({ classes: game.classes, state_properties: game.state_properties }));
+            tc.assertEqual(`[${painter}] the unsplit tape loads`, 'ok', bridge.game.botLoadTape(JSON.stringify(tape)));
+            bridge.game.botStart();
+            // eslint-disable-next-line no-await-in-loop
+            await tc.pollForCondition(() => line.textContent.startsWith('HALTED'), `[${painter}] the status line says that the run stopped`, 10000, 50);
+            tc.assertEqual(`[${painter}] the run halted in level 112, with the room still there to draw`, '112/true',
+                `${rt.view()?.level}/${!!rt.halted}`);
+            tc.assertEqual(`[${painter}] the line is the reason's first line`, `HALTED — ${rt.halted?.message.split('\n')[0]}`, line.textContent);
+            tc.reportCondition(`[${painter}] and it names the Owl fight ("${line.textContent}")`, /the Owl fight in level 112/.test(line.textContent));
+            const box = line.getBoundingClientRect();
+            tc.reportCondition(`[${painter}] the whole line is on the screen inside the frame (${JSON.stringify(box)})`,
+                box.width > 0 && box.height > 0 && box.left >= 0 && box.top >= 0 && box.right <= win.innerWidth && box.bottom <= win.innerHeight);
+            const canvas = win.document.getElementById('game');
+            const px = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+            const colours = new Set();
+            for (let i = 0; i < px.length; i += 4 * 97) colours.add(`${px[i]},${px[i + 1]},${px[i + 2]}`);
+            tc.reportCondition(`[${painter}] the room is still drawn under it (${colours.size} colours sampled)`, colours.size > 1);
+            // ── a room the model runs: the running line is back ──
+            bridge.queueItems([{ class: 'game', property: 'menu', value: false }, { invocation: 'new_instance', className: 'Game', args: [0, 80, 128] }]);
+            // eslint-disable-next-line no-await-in-loop
+            await tc.pollForCondition(() => line.textContent.startsWith('level 0 · tick '), `[${painter}] a teleport to level 0 brings the running line back`, 10000, 50);
+            tc.assertEqual(`[${painter}] the run is in level 0 and not halted`, '0/null', `${rt.run?.level}/${rt.halted}`);
+            tc.reportCondition(`[${painter}] the line says so ("${line.textContent}")`, line.textContent.startsWith('level 0 · tick '));
+        } finally {
+            frame.remove();
+        }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-halt-says-why',
+    name: 'Seedling JS runtime: a run that stops says that it stopped, and why',
+    description: 'Mounts jsRuntime.html standalone in its own iframe, once with the rectangles and once with the seedling pack, '
+        + 'and starts a tape in level 112 with an unsplit random stream, which the model refuses: the room stays drawn and the '
+        + 'status line reads "HALTED — <the reason\'s first line>", on the screen inside the frame; a teleport to level 0 brings '
+        + 'the running line back. Touches no panel, preset or AP state; the iframes are removed however it ends.',
+    testFunction: seedlingJsRuntimeHaltSaysWhy,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
  * ⛓ GRAPHICS G3b — the room bodies' sibling row, G3's shape one family over: the JS page mounted STANDALONE in this
  * row's own iframe and driven through its own `__swfBridge` to `Game(22, 80, 112)` — `r2-wallflyer-contact`'s boot,
  * the player on the row two of L22's four wallflyers look down. No panel, preset or AP state is touched; the iframe
