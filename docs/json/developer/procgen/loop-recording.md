@@ -95,12 +95,13 @@ A Playback block that has a queue to play shows that queue in place of its rows 
 
 - **Only what is known not to be enough counts.** An unknown amount gives no reason, so a queue above is not promised to finish.
 - **One sum:** the mana comes from the queue's analysis (`manaBeforeAction`), so the rows and the list always agree. `analyzeQueue` (shared) asks `loopState.recordedVisits()`: a visit whose recording was measured keeps its listed prices in its own rows, and behind its last row the mana left, the total and the `<` go on from what the recording did (⚖ the maintainer 2026-12-27, 8ce0e1c5). Only the display uses this sum; the Playback Bot decides by listed prices.
-- **While a loop runs** the open list keeps its reasons, so nothing moves in it. They are made again when the plan changes or the list is opened again.
+- **While a loop runs** the open list keeps its reasons, so nothing moves in it. They are made again when the loop has ended, the plan changes or the list is opened again.
 - **Mana:** short when *needs* is the expected amount or more, since at 0 the loop is over; never while `noManaDepletionReset` is on. After an Explore without a price the amount is a limit: `less than 60 expected`, and short only when even that is too little.
 - **Items:** what each game's bag holds when a loop begins, plus the changes of the recordings before the block, gifts included. After any game room without measured numbers (by hand, by the bot, an older recording, a game that Loops can't count) no item is known, since every game can give items to another. Items counted without their order (no `annotations.mana`) give no reason.
 - **A bag when a loop begins** is told by its game: `kept` in `substrate:itemsChanged`. A game whose playback begins with an empty bag says so in its registry entry (`savedQueue.startsEmpty`, omsi): 0 there, whatever was brought.
 - **Limit:** the amounts are those of a new loop, the mana a full pool. If a plan is started without one while a game still holds items from before, a queue can stand below although this one run would finish.
 - **Limit:** the same Ascension room twice in one plan counts its full price twice. A second playback in the same loop pays nothing, but its numbers stay those of the first (its steps count as missed). So the rows after it can show too little mana, and queues that would finish can stand below; **Use** works.
+- **Limit:** the rows behind a recording don't know which checks it takes. So a location can count twice: in the recording's measured change and in the price of a later walk.
 
 ## The capture contract: coarse-only vs. fine-grained vs. summary substrates
 
