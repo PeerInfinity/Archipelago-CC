@@ -68,15 +68,32 @@ export function watch(tc, gs) {
     return seen;
 }
 
-/** The button "Trim Path" of the first block of `region` in the Regions panel. */
-async function trimAt(tc, region) {
+/**
+ * Show All off in the Regions panel, so that each visit has its own block. By the box's change event whatever the box says: the
+ * panel can show every region while its box is not ticked. Returns what puts the box back.
+ */
+function showVisits() {
+    const box = document.querySelector('#show-all-regions');
+    const set = (on) => { if (box) { box.checked = on; box.dispatchEvent(new Event('change')); } };
+    const was = !!box?.checked;
+    set(false);
+    return () => set(was);
+}
+
+/** The button "Trim Path" of the block of the FIRST visit to `region` in the Regions panel: of its blocks the one with the lowest number. */
+async function trimAt(tc, gs, region) {
     tc.eventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' }, 'tests');
     tc.eventBus.publish('ui:navigateToRegion', { regionName: region }, 'commonUI');
-    const button = await tc.pollForValue(() => [...document.querySelectorAll('.regions-panel-container .region-block')].filter((b) => b.dataset.region === region)
-        .map((b) => b.querySelector('.trim-path-btn')).find(Boolean), `${region} has its Trim Path button`, 10000, 50);
-    tc.reportCondition(`${region} has its Trim Path button`, !!button);
+    const visits = gs.getPath().filter((e) => e.type === 'regionMove' && e.destinationRegion === region).length;
+    const blocks = () => [...document.querySelectorAll('.regions-panel-container .region-block')].filter((b) => b.dataset.region === region);
+    const eachItsOwn = () => blocks().length === visits && blocks().every((b) => Number(b.dataset.uid) > 0); // `all_<name>` with Show All
+    await tc.pollForCondition(eachItsOwn, `${region} has a block for each visit`, 10000, 50);
+    tc.reportCondition(`${region} has a block for each of its ${visits} visits`, eachItsOwn());
+    if (!eachItsOwn()) return;
+    const first = () => blocks().sort((a, b) => a.dataset.uid - b.dataset.uid)[0]?.querySelector('.trim-path-btn');
+    const button = await tc.pollForValue(first, `the first visit to ${region} has its Trim Path button`, 10000, 50);
+    tc.reportCondition(`the first visit to ${region} has its Trim Path button`, !!button);
     button?.click();
-    return !!button;
 }
 export const entries = (gs) => gs.getPath().map((e) => e.destinationRegion ?? e.locationName).join(' ');
 
@@ -122,13 +139,14 @@ row('removed-way-trim', 'Loops: Trim Path at an earlier room starts a new loop',
         await leave(WAY.toFar);
         await waits(FAR);
         const seen = watch(tc, gs);
+        const putBack = showVisits();
         try {
-            await asked(tc, gs, L, 'Trim Path', () => trimAt(tc, EAST));
+            await asked(tc, gs, L, 'Trim Path', () => trimAt(tc, gs, EAST));
             await waits(ROOM);
             seen.isOne('Trim Path');
             tc.assertEqual('the queue ends at the room', EAST, entries(gs));
             tc.assertEqual('nothing is done yet', 0, L.getActionQueue().filter((e) => e.completed).length);
-        } finally { seen.off(); }
+        } finally { seen.off(); putBack(); }
     });
 
 row('removed-way-paused-step', 'Loops: paused, the first move taken out, then Step',
@@ -170,6 +188,7 @@ async function ascension(tc) {
     if (!said('in the zone, with a fresh game', win)) return tc.getOverallResult();
     const [noReset, speed] = [gs.noManaDepletionReset, L.gameSpeed];
     let seen = null;
+    let putBack = null;
     try {
         if (!said('Loop mode is on', await jta.eventually(tc, () => gs.isLoopModeActive === true, 'Loop mode is on', 5000, 50))) return tc.getOverallResult();
         gs.noManaDepletionReset = true;
@@ -186,12 +205,14 @@ async function ascension(tc) {
         window.eventDispatcher?.publish('test', 'user:regionMove', { sourceRegion: ZONE, targetRegion: out.targetRegion, exitName: door }, { initialTarget: 'bottom' });
         if (!said('the player is in the next zone', await jta.eventually(tc, () => gs.getCurrentRegion() === out.targetRegion, 'the next zone', 8000, 50))) return tc.getOverallResult();
         seen = watch(tc, gs);
-        await asked(tc, gs, L, 'Trim Path', () => trimAt(tc, ZONE));
+        putBack = showVisits();
+        await asked(tc, gs, L, 'Trim Path', () => trimAt(tc, gs, ZONE));
         said('the queue brings the player to the first zone again', await jta.eventually(tc, () => gs.loopResetCount > seen.loops && L.livePlayRegion() === ZONE || gs.getCurrentRegion() === ZONE, 'the first zone', 8000, 50));
         seen.isOne('Trim Path out of a zone');
         tc.assertEqual('the queue ends at the zone', ZONE, entries(gs));
     } finally {
         seen?.off();
+        putBack?.();
         L.clearQueue();
         L.setGameSpeed(speed);
         gs.noManaDepletionReset = noReset;

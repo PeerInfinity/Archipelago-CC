@@ -28,8 +28,10 @@
  * The second leg drives the same round trip to witness the PLAN swap, which
  * only a real managed round trip can see either:
  *   r0 entered fresh -> EMPTY plan -> author one (plus its synthetic exit)
- *   cross to r1 -> r1's plan is EMPTY, r0's is stashed WITHOUT the exit entry
+ *   cross to r1 -> r1's plan is EMPTY, r0's is stashed
  *   author a different r1 plan -> return -> r0's plan is back intact
+ * with Loop mode off (one plan per room, stored WITHOUT the exit entry) and on
+ * (one per queue entry, back in the next loop WITH its exit step).
  *
  * Since arc D1 the round trip runs from PARKED MANUAL BLOCKS. omsi declares
  * record + playback, which arms the M3b strict action gate, and a synthetic
@@ -230,6 +232,41 @@ function crossTo(testController, region, label) {
 }
 
 async function perRegionQueues(testController) {
+    const gs = getGameStateSingleton();
+    try {
+        // Loop mode off: a room has ONE plan, whichever visit it is.
+        if (!await enterR0Fresh(testController)) return testController.getOverallResult();
+        gs.setLoopModeActive(false);
+        const off = await eventually(testController, () => bridgeState()?.stepGate?.enforced === false, 'the bridge knows Loop mode is off');
+        testController.assertEqual('Loop mode is off', true, !!off);
+        if (!off) return testController.getOverallResult();
+        await perRegionQueueLegs(testController);
+
+        // Loop mode on: each queue entry has its own (⚖ the maintainer 2026-12-27, 2642d1fe). The rules loaded again: no plan is kept.
+        gs.setLoopModeActive(true);
+        if (!await enterR0Fresh(testController)) return testController.getOverallResult();
+        // A synthetic exit crossing carries a real exit name, so both hops run from parked Manual blocks (the strict gate).
+        const park = await parkManualBlocks(testController, [
+            { from: OMSI_REGION_SPLIT_R0, to: OMSI_REGION_SPLIT_R1, exit: OMSI_REGION_SPLIT_R0_TO_R1 },
+            { from: OMSI_REGION_SPLIT_R1, to: OMSI_REGION_SPLIT_R0, exit: OMSI_REGION_SPLIT_R1_TO_R0 },
+        ]);
+        testController.assertEqual('parked Manual blocks for the round trip', true, !!park);
+        if (!park) return testController.getOverallResult();
+        try {
+            await perEntryQueueLegs(testController);
+        } finally {
+            unparkManualBlocks(park);
+        }
+    } finally {
+        gs.setLoopModeActive(true);
+        omsiClearQueue();
+        resetOmsiEngineProgress(['Wander']);
+    }
+    return testController.getOverallResult();
+}
+
+/** The world loaded, Loop mode on by itself, the player in r0 for the first time: an EMPTY plan. */
+async function enterR0Fresh(testController) {
     testController.log(`Loading ${OMSI_REGION_SPLIT_PRESET_PATH}…`);
     await testController.loadRulesFromFile(OMSI_REGION_SPLIT_PRESET_PATH);
     await testController.stateManager.pingWorker('after-rules-load', 3000);
@@ -237,39 +274,67 @@ async function perRegionQueues(testController) {
     testController.eventBus.publish('ui:activatePanel', { panelId: 'omsiSubstrateWrapperPanel' });
     const booted = await waitForOmsiBridge(testController);
     testController.reportCondition('omsi bridge booted', !!booted);
-    if (!booted) return testController.getOverallResult();
+    if (!booted) return false;
+    // It comes on by itself a moment after the load; switched off before that, it would come on again.
+    const looped = await eventually(testController, () => getGameStateSingleton().isLoopModeActive === true, 'Loop mode is on');
+    testController.assertEqual('Loop mode is on after the load', true, !!looped);
+    if (!looped) return false;
     resetOmsiEngineProgress(['Wander']);
 
-    // ── r0, entered for the first time: an EMPTY plan ────────────────────────
     // Not merely "we didn't author one yet": the managed game outlives tests, so
     // an earlier leg's plan can still be live in `actions.next` right up to this
-    // entry. Emptiness here is the fresh-region restore firing — with the restore
-    // neutered, this leg's OTHER six conditions go red (verified by control run).
+    // entry. Emptiness here is the fresh-region restore firing.
     const win = await enterRegionKeepingPlan(testController, OMSI_REGION_SPLIT_R0);
     testController.reportCondition('entered r0', !!win);
-    if (!win) return testController.getOverallResult();
+    if (!win) return false;
     testController.assertEqual('bridge active in r0', OMSI_REGION_SPLIT_R0, bridgeState()?.activeRegionId);
     testController.assertEqual('r0 entered for the first time starts with an EMPTY plan',
         '[]', JSON.stringify(omsiReadQueue()));
-
-    // Same strict-gate story as the round trip: a synthetic exit crossing
-    // carries a real exit name, so both hops run from parked Manual blocks.
-    const park = await parkManualBlocks(testController, [
-        { from: OMSI_REGION_SPLIT_R0, to: OMSI_REGION_SPLIT_R1, exit: OMSI_REGION_SPLIT_R0_TO_R1 },
-        { from: OMSI_REGION_SPLIT_R1, to: OMSI_REGION_SPLIT_R0, exit: OMSI_REGION_SPLIT_R1_TO_R0 },
-    ]);
-    testController.assertEqual('parked Manual blocks for the round trip', true, !!park);
-    if (!park) return testController.getOverallResult();
-    try {
-        return await perRegionQueueLegs(testController);
-    } finally {
-        unparkManualBlocks(park);
-        omsiClearQueue();
-        resetOmsiEngineProgress(['Wander']);
-    }
+    return true;
 }
 
-/** The plan round trip itself, run with both region blocks parked Manual. */
+/** Loop mode on: r0#1 and r1#1 each write a plan, and in the next loop each entry has its own again, exit step included. */
+async function perEntryQueueLegs(testController) {
+    const loopState = (await import('../../loops/loopStateSingleton.js')).default;
+    const plays = (region) => eventually(testController,
+        () => bridgeState()?.activeRegionId === region && bridgeState()?.entry === `${region}#1`, `the bridge plays ${region}#1`);
+    const written = {};
+    /** Writes `plan` and the (disabled) exit step into the entry being played, then leaves by that exit. */
+    const writeAndLeave = async (region, to, plan) => {
+        const here = await plays(region);
+        testController.assertEqual(`the bridge plays ${region}#1`, true, !!here);
+        testController.assertEqual(`${region}#1 starts with an EMPTY plan`, '[]', JSON.stringify(omsiReadQueue()));
+        const exit = exitToward(to);
+        if (!here || !exit) return false;
+        for (const e of plan) omsiAppendAction(e.name, e.loops, e.disabled);
+        omsiAppendAction(exit, 1, true);
+        written[region] = JSON.stringify([...plan, { name: exit, loops: 1, disabled: true }]);
+        testController.assertEqual(`${region}#1's plan is written`, written[region], JSON.stringify(omsiReadQueue()));
+        return crossTo(testController, to, to);
+    };
+    /** The entry has the plan it had, order, loops, disabled flags and exit step. */
+    const hasItsOwn = async (region) => {
+        testController.assertEqual(`the next loop plays ${region}#1`, true, !!await plays(region));
+        testController.assertEqual(`${region}#1 has its own plan back, exit step included`, written[region], JSON.stringify(omsiReadQueue()));
+    };
+    if (!await writeAndLeave(OMSI_REGION_SPLIT_R0, OMSI_REGION_SPLIT_R1, R0_PLAN)) return;
+    if (!await writeAndLeave(OMSI_REGION_SPLIT_R1, OMSI_REGION_SPLIT_R0, R1_PLAN)) return;
+    const back = await eventually(testController, () => bridgeState()?.activeRegionId === OMSI_REGION_SPLIT_R0, 'host swapped back into r0');
+    testController.assertEqual('taking the exit swapped back into r0', true, !!back);
+    if (!back) return;
+
+    loopState.restartFromStart();
+    const maze = await eventually(testController, () => loopState._manualRegionName === OMSI_REGION_SPLIT_MAZE
+        && readCurrentRegion() === OMSI_REGION_SPLIT_MAZE, 'the next loop waits in the maze');
+    testController.assertEqual('the next loop waits in the maze', true, !!maze);
+    if (!maze) return;
+    moveToRegion(OMSI_REGION_SPLIT_R0, OMSI_REGION_SPLIT_MAZE, OMSI_REGION_SPLIT_MAZE_TO_R0);
+    await hasItsOwn(OMSI_REGION_SPLIT_R0);
+    if (!crossTo(testController, OMSI_REGION_SPLIT_R1, 'r1')) return;
+    await hasItsOwn(OMSI_REGION_SPLIT_R1);
+}
+
+/** The plan round trip itself, with Loop mode off. */
 async function perRegionQueueLegs(testController) {
     // ── Author r0's plan, plus its synthetic exit (which must NOT be stored) ──
     for (const e of R0_PLAN) omsiAppendAction(e.name, e.loops, e.disabled);
@@ -1152,8 +1217,7 @@ async function omsiPlaybackInstantLegs(testController, { loopState, gs, watcher,
         instant.pumpTicks > 0);
     testController.assertEqual('the pump ran in bounded batches, not one giant step', true,
         instant.pumpBatches > 1);
-    testController.assertEqual('the pump collapsed the view request queue between batches', true,
-        instant.collapsed > 0);
+    // That it collapses repeated view requests is pinned in bridge.keepsTheLoop.test.js: one Wander repeats none.
 
     // ── The duration bound: what a silent paced fallback fails ───────────────
     const speedup = paced.elapsedMs / Math.max(instant.elapsedMs, 1);
@@ -1227,11 +1291,12 @@ registerTest({
 
 registerTest({
     id: 'omsi-region-split-per-region-queues',
-    name: 'Omsi region split: each region keeps its own authored plan',
+    name: 'Omsi region split: each region, and in Loop mode each queue entry, keeps its own authored plan',
     description: 'The fork\'s authored queue joins the region swap (arc D slice 3): a region entered '
                + 'for the first time starts with an empty plan, the plan authored in r0 is stashed on '
                + 'exit — minus its synthetic-exit entry, whose action no longer exists on return — and '
-               + 'comes back intact (order, loops, disabled flags) while r1 keeps its own.',
+               + 'comes back intact (order, loops, disabled flags) while r1 keeps its own. In Loop mode the '
+               + 'plan belongs to the queue entry, and the next loop finds it again with its exit step.',
     testFunction: perRegionQueues,
     category: 'Omsi substrate',
     enabled: false, // off by default — runs only in the test-substrates mode (full module config)
@@ -1819,9 +1884,8 @@ registerTest({
     description: 'Instant-policy pass slice 1: the same recorded plan replayed twice, paced then '
                + 'Instant, one flag apart. Asserts the Instant replay drained at least 3x faster '
                + '(the bound a silent fallback to paced stepping fails, scoring ~1x), that the '
-               + 'bridge really pumped — non-zero pump ticks in more than one bounded batch, with '
-               + 'the view request queue collapsed between them, against a paced control pinned at '
-               + 'exactly zero pump ticks — and that both replays produced the SAME effects: same '
+               + 'bridge really pumped — non-zero pump ticks in more than one bounded batch, '
+               + 'against a paced control pinned at exactly zero pump ticks — and that both replays produced the SAME effects: same '
                + 'fork actions completed, same Explore level, same exit crossed. The in-app echo of '
                + 'the byte-identity contract clockGate.test.js pins headlessly.',
     testFunction: restoresSavedQueues(omsiPlaybackInstant),
