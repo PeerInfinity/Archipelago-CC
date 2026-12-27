@@ -14,11 +14,9 @@ import {
     WHOLE_WALK_STATES, findPath, planOffAndOn, plansByStates, stateWalkPlanner, stepsToInputs,
 } from './mazeAutopather.js';
 import { mazeSpawn } from './mazeArrival.js';
-import { createState, getExitAt, sharedWorldCrossing, sharedWorldOwnerAt, step } from './mazeRoomEngine.js';
-import { cellOfObstacleEvent } from './mazeObstacleEvents.js';
+import { createState, getExitAt, sharedWorldCrossing, step } from './mazeRoomEngine.js';
 import { openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames } from './mazeObstacleMemory.js';
-
-const cellOf = (key) => { const [x, y] = key.split(',').map(Number); return { x, y }; };
+import { cellOfPlace, cellsOutside, exitsTo, nearestExit } from './mazeWalkGoals.js';
 
 /**
  * @typedef {{region: string, location: string|null}} ForecastStep  `region`: where the step is paid, for a crossing the one it arrives
@@ -38,15 +36,16 @@ const cellOf = (key) => { const [x, y] = key.split(',').map(Number); return { x,
 /**
  * `rows`: the steps of each entry, in order; `null` for one that can't be planned. `exit`: the exit the last step took, or null. The next
  * level begins behind that one, and it need not be the one the entry names: of several to one region the walker takes the nearest.
+ * `end`: the cell the last step ends on.
  * A generator that stops after every search, so that the caller can let the page run in between; its return value is the answer.
  *
  * @param {ForecastVisit} visit
- * @returns {Generator<void, {rows: Array<ForecastStep[]|null>, exit: object|null}, void>}
+ * @returns {Generator<void, {rows: Array<ForecastStep[]|null>, exit: object|null, end: {x: number, y: number}|null}, void>}
  */
 export function* forecastVisit({ world, region, arrivedFrom, entries, inventory, evaluateRule, checked = [], remembers = () => false,
     preferredExit = () => null }) {
     const out = entries.map(() => null);
-    if (!world || world.hazards?.length > 0) return { rows: out, exit: null };
+    if (!world || world.hazards?.length > 0) return { rows: out, exit: null, end: null };
 
     let here = region;
     let state = openCells(createState(world), rememberedCells(world, region, remembers));
@@ -82,24 +81,23 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
 
     /** The inputs out to `destination`, by the exit the walker takes: the only one, the preferred one, or the nearest (`mazeRoomUI._pickBestExit`). */
     function* wayOut(destination) {
-        const exits = [...world.exits.values()].filter((e) => e.targetRegion === destination);
+        const exits = exitsTo(world, destination);
         const known = exits.length > 1 ? preferredExit(exits) : exits[0];
         if (known || exits.length === 0) return known ? yield* wayTo(known, true) : null;
         const plan = planner();
-        let best = null;
+        const ways = [];
         for (const exit of exits) {
-            const way = plan({ kind: 'tile', x: exit.x, y: exit.y });
+            ways.push({ exit, way: plan({ kind: 'tile', x: exit.x, y: exit.y }) });
             yield;
-            if (way && (!best || way.length < best.way.length)) best = { exit, way };
         }
+        const best = nearestExit(ways);
         if (!best) return null;
         return isHere(best.exit) ? yield* wayTo(best.exit, true) : best.way.inputs;
     }
 
     function* inputsOf(entry) {
         if (entry.type === 'locationCheck') {
-            const at = [...(world.itemLocationNames ?? [])].find(([, name]) => name === entry.locationName)?.[0];
-            const goal = at ? cellOf(at) : cellOfObstacleEvent(world, entry.locationName);
+            const goal = cellOfPlace(entry.locationName, world);
             return goal && (yield* wayTo(goal, false));
         }
         if (entry.type !== 'regionMove') return null;
@@ -108,8 +106,7 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
         if (!world.sharedWorld?.regions.includes(to)) return yield* wayOut(to);
         if (here === to) return [];
         // into another part of the level: its nearest cell
-        const elsewhere = { has: (key) => { const { x, y } = cellOf(key); return sharedWorldOwnerAt(world, x, y) !== to; } };
-        const way = planner({ seenTiles: elsewhere })({ kind: 'closestUnexplored' });
+        const way = planner({ seenTiles: cellsOutside(world, to) })({ kind: 'closestUnexplored' });
         yield;
         return way?.inputs ?? null;
     }
@@ -139,7 +136,7 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
     for (const [i, entry] of entries.entries()) {
         const inputs = yield* inputsOf(entry);
         out[i] = inputs && walk(inputs);
-        if (!out[i]) return { rows: out, exit: null };
+        if (!out[i]) return { rows: out, exit: null, end: null };
     }
-    return { rows: out, exit: left };
+    return { rows: out, exit: left, end: { ...state.player_pos } };
 }
