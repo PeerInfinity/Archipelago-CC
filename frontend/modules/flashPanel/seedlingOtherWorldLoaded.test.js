@@ -308,12 +308,19 @@ describe('a fresh page, "Skip the menu" off: the page boots while the player is 
         expect(a.teleports.map(([level]) => level)).not.toContain(0);
     });
 
-    it('a door walked through on the menu moves nobody, and the position taken stays the boot\'s', async () => {
+    it('a door walked through on the menu moves nobody; leaving the menu puts the player to the start, and the next door leads on', async () => {
         const a = await opened(PAGES['original engine']);
         firstDoor(a);
         a.glue.adapter.onStateReport('pendingExit', '0|94|door|0|128|2');
         expect([a.here, a.moves, a.teleports, a.lines]).toEqual(['Menu', [], [], []]);
         expect(a.glue.binding).toMatchObject({ lastLevel: 0, lastSpawn: { x: 80, y: 128 }, pendingArrival: null });
+        // the game stands in level 94, the binding holds level 0: the arrival's own report is no move, and swallows no later one
+        a.move('Menu', START, 'GameStart');
+        expect(a.teleports).toEqual([[0, 80, 128]]);
+        hear(a, BOOT);
+        expect([a.here, a.moves]).toEqual([START, [`Menu > ${START}`]]);
+        firstDoor(a);
+        expect([a.here, a.moves.at(-1)]).toEqual([FIRST_DOOR, `${START} > ${FIRST_DOOR}`]);
     });
 
     it.each([['no game yet', [NO_GAME]], ['nothing', []]])('a page that said only "%s" has not booted and gives no place to start from', async (_name, reports) => {
