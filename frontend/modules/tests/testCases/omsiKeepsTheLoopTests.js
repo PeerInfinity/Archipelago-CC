@@ -13,7 +13,7 @@
 import { registerTest } from '../testRegistry.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
-import { getSavedQueues } from '../../loops/savedQueueStore.js';
+import { getSavedQueues, saveQueue } from '../../loops/savedQueueStore.js';
 import { analyzeFittingQueue } from '../../loopStats/fittingAnalysis.js';
 import * as omsi from '../../omsiSubstrateWrapper/test-helpers.js';
 
@@ -155,10 +155,17 @@ const roomsKeepTheirState = (tc) => inTheTwoRooms(tc, async ({ L, gs, must, unti
     tc.reportCondition(`with nothing left in the rooms the second visits cost much more: ${first.cost[2]} and ${first.cost[3]}`,
         Math.min(first.cost[2], first.cost[3]) > 3 * first.cost[0]);
     tc.assertEqual('the gold goes along and is found once in each room', JSON.stringify([1, 2, 2, 2].map((n) => n * first.gold[0])), JSON.stringify(first.gold));
-    // "May not finish" goes by this: nothing at the first room, in the second what the recording of the first brings.
-    const amounts = analyzeFittingQueue(L.getActionQueue(), L, gs);
-    const goldAt = (room) => L.expectedAtBlock(L.taggedBlocks().find((v) => v.name === room && v.instance === 1), amounts).itemCount('omsi/gold');
+    // "May not finish" goes by this: nothing at the first room, in the second what the recording of the first brings. No item is
+    // known behind a room played by hand, so the maze before them gets a measured recording for the moment.
+    const block = (room) => L.taggedBlocks().find((v) => v.name === room && v.instance === 1);
+    const goldAt = (room) => L.expectedAtBlock(block(room), analyzeFittingQueue(L.getActionQueue(), L, gs)).itemCount('omsi/gold');
+    tc.assertEqual('behind the maze by hand Loops knows no items', JSON.stringify([null, null]), JSON.stringify([goldAt(A), goldAt(B)]));
+    const door = omsi.OMSI_REGION_SPLIT_MAZE_TO_R0;
+    saveQueue(L._rulesHash(), { regionName: MAZE, substrate: 'maze', arrivalExitId: block(MAZE).arrivalKey, ordinal: block(MAZE).ordinal, leftBy: door, departureExitId: door,
+        actions: [{ substrate: 'maze', actionType: 'move', actionId: 'E', loops: 1 }], annotations: { mana: { net: -1, min: -1 }, items: {} } });
+    L.setBlockMode(MAZE, 1, 'playback');
     tc.assertEqual('Loops expects the gold of the first room in the second', JSON.stringify([0, first.gold[0]]), JSON.stringify([goldAt(A), goldAt(B)]));
+    L.setBlockMode(MAZE, 1, 'manual');
     const second = await oneLoop();
     tc.assertEqual('the next loop is the same again', JSON.stringify(first), JSON.stringify(second));
 });
