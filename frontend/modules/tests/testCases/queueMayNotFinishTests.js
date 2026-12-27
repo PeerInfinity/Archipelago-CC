@@ -104,11 +104,19 @@ async function ascension(tc) {
     if (win) win = await jta.resetJtaSaveAndReload(tc);
     tc.reportCondition('in the zone, with a fresh game', !!win);
     if (!win) return tc.getOverallResult();
+    // Every change of the item's count goes into the log, and every new loop with what began it.
+    let watch = null, seen = null;
+    const loopBegins = ({ resetCount } = {}) => tc.log(`new loop ${resetCount}, begun by ${(new Error().stack ?? '').split('\n').slice(1)
+        .map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:.*\/([^/]+)\)?$/, '$1')).filter((l) => !/eventBus/i.test(l)).slice(1, 6).join(' < ')}`);
+    tc.eventBus.subscribe('gameState:loopReset', loopBegins, 'tests');
     try {
         const looped = await jta.eventually(tc, () => gs.isLoopModeActive === true, 'Loop mode is on', 5000, 50);
         tc.reportCondition('Loop mode is on', !!looped);
         if (!looped) return tc.getOverallResult();
         const food = win.getAllItems().find((i) => !i.isArtifact), held = () => win.getGamestate.items.get(food.type) ?? 0;
+        const look = () => { const n = held(); if (n !== seen) tc.log(`${food.name}: ${seen} -> ${n}, in loop ${gs.getLoopResetCount()}`); seen = n; };
+        look();
+        watch = setInterval(look, 10);
         const newLoop = async () => {
             L.restartFromStart({ autoStart: false, newLoop: true });
             if (jta.readCurrentRegion() !== Z) jta.moveToRegion(Z, jta.readCurrentRegion());
@@ -144,6 +152,8 @@ async function ascension(tc) {
         tc.assertEqual('and that is what the game holds then', 3, held());
         await says('the loop after that one begins with 2', `[May not finish (2)] | four: needs 4 ${food.name}, 2 expected | three: needs 3 ${food.name}, 2 expected`);
     } finally {
+        clearInterval(watch);
+        tc.eventBus.unsubscribe('gameState:loopReset', loopBegins, 'tests');
         list.close();
         L.clearQueue();
         gs.setLoopModeActive(false);
