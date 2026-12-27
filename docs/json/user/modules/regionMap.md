@@ -56,6 +56,8 @@ What a click does is set in the **On click** strip, the row at the very top of t
 
 The Region Map keeps its own settings (`moduleSettings.regionMap.clickActions`), separate from the Region Graph's: changing one strip never changes the other. The first time the Region Map opens, it starts from a copy of the Region Graph's current setup, except for the actions other panels add (discover, teleport in Flash, centre, scroll the Regions panel, perform an Action Nodes action): those start **off** on the Region Map. So a Region Map click teleports in Flash only once you tick **Teleport there in Flash** in its strip.
 
+In Loop mode the choices that would go past the Loops queue are switched off, and a click by one of them shows why at the bottom of the map: see [what a click does in Loop mode](loops.md#clicks-in-other-panels).
+
 ## Discovery mode
 
 With discovery mode on, regions you have not discovered are not drawn. A region you can already enter from a discovered one is drawn as a grey **fog** cell with a question mark, with no picture and no squares. Untick **Show undiscovered** to hide the fog cells too.

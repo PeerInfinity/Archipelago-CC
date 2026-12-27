@@ -344,7 +344,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 144 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 145 fields · 18 groups · 1 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -410,7 +410,7 @@ Groups are this document's own § headings, matched to a field by the section th
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `closeVisitHere` | — | — | — | — | — | — | fn | — | — | — | — |
 | `loopBot` | {onStop, owesAnswer, planLoop} | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport` | 11 keys | 8 keys | 8 keys | {executeVia, manual, playClock, queueActions} | {executeVia, manual, playClock, queueActions} | 8 keys | 7 keys | 7 keys | 8 keys | 8 keys | 7 keys |
+| `loopSupport` | 12 keys | 8 keys | 8 keys | {executeVia, manual, playClock, queueActions} | {executeVia, manual, playClock, queueActions} | 8 keys | 7 keys | 7 keys | 8 keys | 8 keys | 7 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.botActsAtOnce` | — | — | — | — | — | — | — | yes | — | — | yes |
@@ -581,6 +581,12 @@ Groups are this document's own § headings, matched to a field by the section th
 | `roomSettingsIn` | — | regionParams | regionParams | — | — | — | — | — | procgenParams | — | — |
 | `startingInventory` | — | {needs} | — | — | — | — | — | — | — | — | — |
 
+**Not documented in the registry reference**
+
+| Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `loopSupport.queueCheck` | fn | — | — | — | — | — | — | — | — | — | — |
+
 **Which library registered which entry** — entries self-register on library import, and this is the order the generator imports them in.
 
 | Library | Registers | Loads headless |
@@ -596,6 +602,12 @@ Groups are this document's own § headings, matched to a field by the section th
 | `frontend/modules/noiz2saSubstrate/noiz2saSubstrateLibrary.js` | `noiz2sa` | yes |
 | `frontend/modules/actionNodes/actionNodesLibrary.js` | `action_nodes` | yes |
 | `frontend/modules/mysteryArchipelago/mysterySubstrateLibrary.js` | `mystery` | yes |
+
+**1 findings — where an ENTRY and this document disagree.** ⛔ Printed, never fixed: the generator does not edit the code or the prose it reads.
+
+| Field | What |
+|---|---|
+| `loopSupport.queueCheck` | `loopSupport.queueCheck` is carried by [action_nodes] and `docs/json/developer/procgen/substrate-registry.md` § *Entry contract* does not name it. It IS named in [action-nodes.md, architecture.md, bounce.md, cloudberry.md, flash.md, gotchas.md, jta.md, loop-recording.md, mystery.md, noiz2sa.md, omsi.md, playback-and-debugging.md, text-adventure.md] — so the field is documented, one door down from the reference a reader of an ENTRY would open. ⛔ Reported, not fixed: the generator never edits the code or the prose it reads. |
 
 <!-- GENERATED:substrate-capability-matrix END -->
 
