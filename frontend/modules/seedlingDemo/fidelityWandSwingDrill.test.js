@@ -51,9 +51,9 @@ const firstShot = (samples) => samples.find((s) => s.shots.length > 0)?.t ?? nul
 const drillAt = (w, t) => w.samples.find((s) => s.t === t)?.bodies.find((b) => b.cls === 'Drill') ?? null;
 
 describe('fidelity WANDSWINGDRILL — the keys', () => {
-    it('`itemPressHeldBySlash` ships ON (the wand-shot group), `drillSightLineGame` OFF; appended last in this order, each with a worker env name', () => {
+    it('`itemPressHeldBySlash` and `drillSightLineGame` ship ON; appended last in this order, each with a worker env name', () => {
         expect(CONTACT_FIDELITY_DEFAULTS[ITEM]).toBe(true);
-        expect(CONTACT_FIDELITY_DEFAULTS[DRILL]).toBe(false);
+        expect(CONTACT_FIDELITY_DEFAULTS[DRILL]).toBe(true);
         // ⛓ wave 69 (DEADFRAME2) landed its three keys first, then wave 74 (WANDCHASERHIT) its one.
         expect(CONTACT_FIDELITY_KEYS.slice(CONTACT_FIDELITY_KEYS.indexOf('wandShotEnemyBodies') + 1)).toEqual(['freezeFramesStepResponders', 'pulserDeadFrameUpdate', 'blockPressesFallRockButtonSameFrame', 'wandShotChaserHit', ITEM, DRILL, 'wandShotKill', 'wandKillBlastBodies', 'wandShotChaserKill', 'crusherJamAware', 'placedGrenadeLeavesCount', 'fallHoldsHitTimer', 'rockLeftMidBreak', 'totemWakeRestart', 'blockStopsOnSandTrap', 'podHoldsPlayer', 'blockStopsOnOtherEnemies', 'treeLeftMidBurn', 'lockFlagsEarned']);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_ITEM_PRESS_HELD_BY_SLASH');
@@ -174,7 +174,7 @@ describe('fidelity WANDSWINGDRILL — gap 2: the game\'s numbers and the rule', 
         // the game's `p.hits` changes on each contact (the third, at `hitsMax`, resets it)
         expect(w.hitsByTick.map(([t]) => t)).toEqual([17, 37, 57]);
         expect(hitTicks({ [DRILL]: true })).toEqual([[17, 'drill'], [37, 'drill'], [57, 'drill']]);
-        expect(hitTicks({})).toEqual([]);
+        expect(hitTicks({ [DRILL]: false })).toEqual([]);
     });
 
     it('L88 E: from the second frame the Cliff is a wall again — the hopped drill never moves, and sits', () => {
