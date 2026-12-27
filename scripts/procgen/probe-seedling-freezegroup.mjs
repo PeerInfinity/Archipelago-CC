@@ -13,6 +13,7 @@
  *   node scripts/procgen/probe-seedling-freezegroup.mjs --host=http://localhost:8190 --wait-for-box=3600 --only=rock-turrets --record
  *
  *   --host=<url>    the dev server (default http://localhost:8000)
+ *   --group=gaps    the shapes of `fidelityFreezeGaps.js` instead, into `fixtures/freezegaps-witness/`
  *   --only=<name>[,…]   the shapes to play (default: all)
  *   --out=<dir>     write each recording there (default: print only)
  *   --record        write `fixtures/freeze-witness/<name>.json`, only when the two runs are identical and whole
@@ -49,12 +50,17 @@ async function main() {
     const { planLevelSetChunks } = await M('levelSetValidator.js');
     const { l25Sets } = await M('fidelityL25ApItem.js');
     const { FREEZEGROUP_CLASSES, FREEZEGROUP_PAGE, FREEZEGROUP_SHAPES, FREEZEGROUP_WITNESS_DIR, freezeSet, freezeShape } = await M('fidelityFreezeGroup.js');
-    const OUT = flag('record') ? join(MODULE, 'fixtures', FREEZEGROUP_WITNESS_DIR) : arg('out', '');
+    const { FREEZEGAPS_SHAPES, FREEZEGAPS_WITNESS_DIR, freezeGapShape } = await M('fidelityFreezeGaps.js');
+    const group = arg('group', 'group');
+    if (!['group', 'gaps'].includes(group)) throw new Error(`--group=${group}: "group" or "gaps"`);
+    const gaps = group === 'gaps';
+    const OUT = flag('record') ? join(MODULE, 'fixtures', gaps ? FREEZEGAPS_WITNESS_DIR : FREEZEGROUP_WITNESS_DIR) : arg('out', '');
     if (!existsSync(join(REPO, 'frontend/modules/flashPanel/wasm', FREEZEGROUP_PAGE, 'game.html'))) {
         console.log(`SKIP: no wasm artifact ${FREEZEGROUP_PAGE}`);
         process.exit(0);
     }
-    const shapes = arg('only', '') ? arg('only', '').split(',').map(freezeShape) : FREEZEGROUP_SHAPES;
+    const shapes = arg('only', '') ? arg('only', '').split(',').map(gaps ? freezeGapShape : freezeShape)
+        : gaps ? FREEZEGAPS_SHAPES : FREEZEGROUP_SHAPES;
     const { vanilla } = l25Sets(REPO);
     for (const dir of [OUT, PLAYS]) if (dir) mkdirSync(dir, { recursive: true });
 
