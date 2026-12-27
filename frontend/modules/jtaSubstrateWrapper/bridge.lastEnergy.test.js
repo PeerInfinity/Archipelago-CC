@@ -76,6 +76,7 @@ describe('the last reading of the energy when a playback leaves', () => {
             region_id: 'Room',
             world: { jtaZone: 0, manaEnabled, exits: [{ exitName: 'out', targetRegion: 'Next' }] },
         });
+        travelDone(0, { id: 999, name: 'Travel' }); // finished in this loop: a playback goes straight out
         win.grantItem(food, 1);
         vi.advanceTimersByTime(3 * POLL_MS);
         expect(energy()).toBe(pool);
@@ -162,5 +163,41 @@ describe('the last reading of the energy when a playback leaves', () => {
         travelDone(0, { id: 999, name: 'Travel' }); // the game's own call when the Travel task is done
         expect(names()).toContain(MOVE);
         expect(names()).not.toContain(DELTA);
+    });
+
+    describe('what the bag will hold when the next loop begins', () => {
+        const PERK = 'Understanding of the Reset'; // half is kept, rounded up
+        const foodName = () => win.getAllItems().find((i) => i.type === food).name;
+        const kept = () => host.sent.filter((m) => m.name === 'substrate:itemsChanged' && m.data.kept).map((m) => m.data);
+        const give = (count) => say('crossSubstrate:itemGranted', { to: 'jta', from: 'maze', itemType: foodName(), count });
+
+        it('is told when it changes, and not again; without the perk nothing stays', () => {
+            give(4);
+            vi.advanceTimersByTime(3 * POLL_MS);
+            expect(kept()).toEqual([]); // still nothing, as Loops knows
+            win.grantPerk(PERK);
+            vi.advanceTimersByTime(3 * POLL_MS);
+            expect(kept()).toEqual([{ substrateId: 'jta', kept: { [foodName()]: 3 } }]); // 5 held
+            win.doEnergyReset();
+            vi.advanceTimersByTime(POLL_MS);
+            expect(kept().at(-1).kept).toEqual({ [foodName()]: 2 }); // 3 held
+        });
+        it('is told while the room is closed, alone: no change goes to another room\'s visit', () => {
+            win.grantPerk(PERK);
+            vi.advanceTimersByTime(POLL_MS);
+            useFood();
+            say('gameState:regionChanged', { newRegion: 'Menu' });
+            host.sent.length = 0;
+            give(6);
+            expect(kept()).toEqual([{ substrateId: 'jta', kept: { [foodName()]: 3 } }]);
+        });
+        it('goes with a change in one message', () => {
+            win.grantPerk(PERK);
+            vi.advanceTimersByTime(POLL_MS);
+            host.sent.length = 0;
+            useFood();
+            vi.advanceTimersByTime(POLL_MS);
+            expect(kept()).toEqual([{ substrateId: 'jta', changes: { [foodName()]: { net: -1, lowest: -1 } }, kept: {} }]);
+        });
     });
 });

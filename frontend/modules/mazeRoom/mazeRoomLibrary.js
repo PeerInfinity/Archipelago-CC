@@ -56,6 +56,7 @@ import { tilePacksOfRooms } from './mazeTilePacks.js';
 import { mazeRegionRoundTrip } from './mazeRegionRoundTrip.js';
 import { TILE_GRID_SIDECAR_FIELDS, tileGridApLocationNames, tileGridApExitNames } from './mazeSerializer.js';
 import { hazardsBlock } from './mazeHazardLaw.js';
+import { mazeStepPrices } from './mazeQueuePrices.js';
 import { mazeCapacityAt } from './mazeLocationCapacity.js';
 import { MAZE_CONCEPT_REALISATIONS } from './mazeConcepts.js';
 import { MAZE_FEATURE_REALISATIONS } from './mazeFeatureEditHalf.js';
@@ -302,6 +303,7 @@ export const substrateRegistryEntry = Object.freeze({
         instant: true,
         oneBlockPerSharedWorld: true,
         recordingNotSavedWhy: 'you left without walking through its door',
+        stepPrices: mazeStepPrices,
     }),
 
     // Cross-substrate sharing: participates in the shared-mana channel

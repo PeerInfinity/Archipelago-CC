@@ -830,6 +830,18 @@
             "_comment": "pause-stops1: one Step plays one recording, then the queue is paused. Rides `mystery`."
         },
         {
+            "id": "queue-may-not-finish-maze",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "queue-measure2: the list and the rows expect what the pool really holds behind a played recording; a queue that needs more stands below and can be used. Rides `mystery`."
+        },
+        {
+            "id": "queue-may-not-finish-jta",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "queue-measure2: the list expects of an item what the bag of Journey to Ascension really holds in the next loop. Rides `mystery`."
+        },
+        {
             "id": "queue-numbers-maze",
             "enabled": true,
             "category": "Saved queue numbers",
@@ -912,6 +924,42 @@
             "enabled": true,
             "category": "Click options in Loop mode",
             "_comment": "click-options1: the Region Map in Loop mode: 'Move the player there' moves nobody and says so, 'Add it' queues a location. Rides `mystery`."
+        },
+        {
+            "id": "omsi-rooms-keep-their-state",
+            "enabled": true,
+            "category": "Idle Loops exits",
+            "_comment": "idle-loops-state2: A, B, A, B in one loop: a room stays as it was left until the next loop. Rides `mystery`."
+        },
+        {
+            "id": "omsi-list-per-entry",
+            "enabled": true,
+            "category": "Idle Loops exits",
+            "_comment": "idle-loops-state2: each queue entry of an Idle Loops room has its own action list. Rides `mystery`."
+        },
+        {
+            "id": "maze-doorway-row",
+            "enabled": true,
+            "category": "Maze doorway",
+            "_comment": "maze-doorway-row: one step enters a part of a level and takes its exit, and the queue on Bot goes on, in both views for the same mana; and in the NES view a key moves the player after a queue that ended in another part of the level. Rides `mystery`."
+        },
+        {
+            "id": "jta-travel-playback-twice",
+            "enabled": true,
+            "category": "JtA travel",
+            "_comment": "jta-travel1: a Journey to Ascension playback does the Travel task before it leaves, once per loop. Rides `mystery`."
+        },
+        {
+            "id": "jta-travel-playback-stopped",
+            "enabled": true,
+            "category": "JtA travel",
+            "_comment": "jta-travel1: a playback that missed a required task stops in the zone, and Loops says so. Rides `mystery`."
+        },
+        {
+            "id": "jta-travel-panel-exit",
+            "enabled": true,
+            "category": "JtA travel",
+            "_comment": "jta-travel1, click-options1: a click on an exit in a panel does nothing in Loop mode, before the zone's Travel task and after it. Rides `mystery`."
         },
         {
             "id": "bounce-play-clock",

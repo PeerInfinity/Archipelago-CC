@@ -1311,6 +1311,17 @@ describe('M4 — Record annotations (fine-grained)', () => {
     expect(savedEntry().annotations.items).toEqual({ 'rec_sub/Food': { net: 3, min: 0 } });
   });
 
+  it('keeps what a game says its bag holds when a loop begins, the newest answer; no visit counts that', () => {
+    enter();
+    park();
+    changed(undefined, { kept: { Food: 4, Fish: 1 } });
+    changed(undefined, { kept: { Food: 2 } });
+    changed({ Food: { net: 1, lowest: 0 } });
+    expect(loopState._keptItems.get('rec_sub')).toEqual({ 'rec_sub/Food': 2 });
+    leave();
+    expect(savedEntry().annotations.items).toEqual({ 'rec_sub/Food': { net: 1, min: 0 } });
+  });
+
   it('counts CROSS-SUBSTRATE pool items, keyed by their owning substrate', () => {
     park();
     grant('other_sub', 'Gem', 2);

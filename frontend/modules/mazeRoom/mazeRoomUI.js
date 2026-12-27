@@ -37,7 +37,7 @@ import { ItemUnderWay, anItemCouldOpen } from './mazeReplayWait.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { createTilePacks } from './mazeTilePacks.js';
 import { VIEW_ONLY_ROOM_TEXT, loadedRoomDoneText, pressEditInLab, rulesWithChangedRooms } from './mazeLoadedRoomDoor.js';
-import { MazeRoomVisualizer, roomKeyOf } from './mazeRoomVisualizer.js';
+import { EXIT_LEFT, MazeRoomVisualizer, roomKeyOf } from './mazeRoomVisualizer.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import {
@@ -45,7 +45,7 @@ import {
     grantItem,
     fireLoopResetTeleport,
 } from '../resourceChannels/resourceChannelsLibrary.js';
-import { chargeStep } from './mazeStepCharge.js';
+import { chargeStep, roomCostsMana } from './mazeStepCharge.js';
 import { findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
@@ -108,6 +108,7 @@ import { cellOfObstacleEvent, createObstacleEventCollector, obstacleEventsOpened
 import {
     mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
 } from './mazeObstacleMemory.js';
+import { cellOfPlace, cellsOutside, cheapestSavedExit, exitsTo, nearestExit } from './mazeWalkGoals.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
@@ -260,6 +261,9 @@ const SERVER_ANSWER_WAIT_MS = 10000;
 /** The message line while the Explore button walks. */
 const EXPLORING = 'Exploring…';
 
+/** Loops' `processingState` while its queue has a row to go on with: between two rows, and while it is paused. */
+const QUEUE_GOES_ON = new Set(['running', 'pausing', 'paused']);
+
 export class MazeRoomUI {
     static moduleApis = null;
     static setModuleApis(apis) { MazeRoomUI.moduleApis = apis; }
@@ -391,6 +395,8 @@ export class MazeRoomUI {
         // should carry fromLoop:true so gameState skips a duplicate
         // path entry (the queue already has the original).
         this._loopsDrivenAction = null;
+        // That action, once its last step is made: a move into another part of the level.
+        this._lastStepOf = null;
         this._unsubLoopsBegan = null;
         this._unsubLoopsNewLoop = null;
 
@@ -430,7 +436,8 @@ export class MazeRoomUI {
             onManaGrant: (amount) => this._grantManaTile(amount),
             crossGate: (crossing) => this._crossGate()?.(crossing) ?? true,
             // a walk the loop queue drives is the queue's own: its exit is never refused
-            exitGate: () => (this._loopsDrivenAction ? null : this._exitGate()),
+            // (but for a move that ends in this part: the exit behind its last step is the next row's)
+            exitGate: () => (this._loopsDrivenAction ? this._gateAfterMove() : this._exitGate()),
             onRegionCross: (crossing, beforeStep) => this._onVisualizerRegionCross(crossing, beforeStep),
             onStep: (world, before, after, walked) => {
                 this._noteWalkedStep(walked);
@@ -703,6 +710,7 @@ export class MazeRoomUI {
         try { this._isLoopModeActive = getGameStateSingleton().isLoopModeActive === true; } catch { /* stays off */ }
         const handler = (data) => {
             this._isLoopModeActive = !!data?.active;
+            if (!data?.active) this._visualizer?.noneFollows?.();
             // Loops button visibility on the inactive overlay depends
             // on loop mode being active.
             this._updateInactiveOverlay();
@@ -1493,7 +1501,13 @@ export class MazeRoomUI {
             if (this._loopsDrivenAction) this._endWalkOfTheOldLoop();
         };
         eventBus.subscribe('loopState:loopReset', handler, 'mazeRoom');
-        this._unsubLoopsNewLoop = () => eventBus.unsubscribe?.('loopState:loopReset', handler, 'mazeRoom');
+        // However the queue ends (its last row is done, or the next one can't be): the walk that ended waits for no row any more.
+        const onState = (d) => { if (d?.processingState && !QUEUE_GOES_ON.has(d.processingState)) this._visualizer?.noneFollows?.(); };
+        eventBus.subscribe('loopState:pauseStateChanged', onState, 'mazeRoom');
+        this._unsubLoopsNewLoop = () => {
+            eventBus.unsubscribe?.('loopState:loopReset', handler, 'mazeRoom');
+            eventBus.unsubscribe?.('loopState:pauseStateChanged', onState, 'mazeRoom');
+        };
     }
 
     /** Whatever walked here belongs to the loop before: it ends, and nobody is answered. */
@@ -1577,6 +1591,8 @@ export class MazeRoomUI {
             this.externalCheckedLocations = checkedLocationsFromSnapshot(snap);
             visualizer.setInventory?.(this.externalInventory);
         }
+        // The step of the row before has reached this exit already: it is taken now, with no step more.
+        if (action.type === 'regionMove' && visualizer.takeLeftExit?.(target)) return;
         // Populate the maze queue with the planned action sequence
         // so the user sees the substrate's expansion of this loops
         // action. The queue mirrors the walk: as the visualizer
@@ -1720,6 +1736,7 @@ export class MazeRoomUI {
 
     _clearLoopsDrivenTracking() {
         this._loopsDrivenAction = null;
+        this._lastStepOf = null;
         this._blockStart = null;
         this._loopsDrivenSteps = null;
         this._loopsDrivenArrivedFrom = null;
@@ -1746,15 +1763,10 @@ export class MazeRoomUI {
         if (!this.world) return null;
         if (action.type === 'regionMove' && this._inThisWorld(action.destinationRegion)) {
             if (this.currentRegionId === action.destinationRegion) return { alreadyComplete: true };
-            return this._cellOfPart(action.destinationRegion);
+            return this._cellInto(action.destinationRegion);
         }
         if (action.type === 'regionMove') {
-            const candidates = [];
-            for (const exit of this.world.exits.values()) {
-                if (exit.targetRegion === action.destinationRegion) {
-                    candidates.push(exit);
-                }
-            }
+            const candidates = exitsTo(this.world, action.destinationRegion);
             if (candidates.length === 0) return null;
             const exit = candidates.length === 1
                 ? candidates[0]
@@ -1762,7 +1774,7 @@ export class MazeRoomUI {
             return { x: exit.x, y: exit.y, name: exit.exitName ?? null };
         }
         if (action.type === 'locationCheck') {
-            const cell = this._cellOfPlace(action.locationName, this.world);
+            const cell = cellOfPlace(action.locationName, this.world);
             return cell && { ...cell, name: action.locationName };
         }
         if (action.type === 'customAction' && action.actionName === 'explore') {
@@ -1879,21 +1891,8 @@ export class MazeRoomUI {
         if (this._cachedRulesData && this.currentRegionId) {
             const rulesHash = hashRulesData(this._cachedRulesData);
             if (rulesHash) {
-                const queues = getSavedQueues(rulesHash, this._blockName(), 'maze')
-                    .filter((q) => q.arrivalExitId === arrivedFrom && q.departureExitId);
-                let bestByCost = null;
-                let bestCost = Infinity;
-                for (const exit of candidates) {
-                    for (const q of queues) {
-                        if (q.departureExitId !== exit.exit_id) continue;
-                        const cost = (q.manaAtEntry ?? 0) - (q.manaMin ?? q.manaAtEntry ?? 0);
-                        if (cost < bestCost) {
-                            bestCost = cost;
-                            bestByCost = exit;
-                        }
-                    }
-                }
-                if (bestByCost) return bestByCost;
+                const saved = cheapestSavedExit(candidates, getSavedQueues(rulesHash, this._blockName(), 'maze'), arrivedFrom);
+                if (saved) return saved;
             }
         }
 
@@ -1901,28 +1900,20 @@ export class MazeRoomUI {
         const fromPos = this.state?.player_pos;
         if (fromPos) {
             const planner = this._plansByStates() ? this._statePlanner() : null;
-            let bestByDistance = null;
-            let bestDistance = Infinity;
-            for (const exit of candidates) {
-                const result = planner
-                    ? planner({ kind: 'tile', x: exit.x, y: exit.y })
-                    : findPath(
-                        this.world, fromPos,
-                        { kind: 'tile', x: exit.x, y: exit.y },
-                        {
-                            inventory: this.externalInventory,
-                            obstacleLib: this.world?.obstacleLib,
-                            clearanceOpts: this._planningClearanceOpts(),
-                            excludeOtherExits: true,
-                            hazards: this.world?.hazards,
-                        },
-                    );
-                if (result && result.length < bestDistance) {
-                    bestDistance = result.length;
-                    bestByDistance = exit;
-                }
-            }
-            if (bestByDistance) return bestByDistance;
+            const nearest = nearestExit(candidates.map((exit) => ({ exit, way: planner
+                ? planner({ kind: 'tile', x: exit.x, y: exit.y })
+                : findPath(
+                    this.world, fromPos,
+                    { kind: 'tile', x: exit.x, y: exit.y },
+                    {
+                        inventory: this.externalInventory,
+                        obstacleLib: this.world?.obstacleLib,
+                        clearanceOpts: this._planningClearanceOpts(),
+                        excludeOtherExits: true,
+                        hazards: this.world?.hazards,
+                    },
+                ) })));
+            if (nearest) return nearest.exit;
         }
 
         // 3. Defensive fallback.
@@ -1986,15 +1977,8 @@ export class MazeRoomUI {
         return true;
     }
 
-    /**
-     * Do this room's steps cost mana now, in some kind of play? With `loopModeMana` (the Seedling playthrough maze; ⚖ the
-     * maintainer 2026-12-23, bf71e608-f61e-48cc-999f-2f3be28f16e5) only while the game state says that Loop mode is on.
-     */
-    _roomCostsMana() {
-        if (this.world?.manaEnabled) return true;
-        if (!this.world?.loopModeMana) return false;
-        try { return getGameStateSingleton().isLoopModeActive === true; } catch { return false; }
-    }
+    /** Do this room's steps cost mana now, in some kind of play? */
+    _roomCostsMana() { return roomCostsMana(this.world); }
 
     _getCostDataManager() {
         if (this._costDataManager) return this._costDataManager;
@@ -3431,7 +3415,7 @@ export class MazeRoomUI {
     _wayTo(target) {
         if (target?.kind !== 'location' || !this._visualizer || !this.world || this._inputBlockedByRulesPending()) return false;
         if (this._botWalksTo(target)) return true;
-        const cell = this._cellOfPlace(target.name, this.world);
+        const cell = cellOfPlace(target.name, this.world);
         if (!cell) return false;
         this._visualizer.lookAtRom?.();
         this._readyWalker();
@@ -3584,34 +3568,35 @@ export class MazeRoomUI {
         return true;
     }
 
-    /** The cell of the place `name`: its item's; an obstacle's event has none, and the walk to its cell opens it. Or null. */
-    _cellOfPlace(name, world) {
-        for (const [key, at] of world.itemLocationNames ?? []) {
-            if (at !== name) continue;
-            const [x, y] = key.split(',').map(Number);
-            return { x, y };
-        }
-        return cellOfObstacleEvent(world, name);
-    }
-
     /** The nearest cell of the part `region` of this level that the player can walk to, or null. */
     _cellOfPart(region) {
-        const elsewhere = (key) => {
-            const [x, y] = key.split(',').map(Number);
-            return sharedWorldOwnerAt(this.world, x, y) !== region;
-        };
-        const next = this._nearestTileNotIn({ has: elsewhere });
+        const elsewhere = cellsOutside(this.world, region);
+        const next = this._nearestTileNotIn(elsewhere);
         if (!next.alreadyComplete) return next;
         // No way now, but a check has no answer yet, and its item may be the key: the walker waits for it, as before a door
         // (`_takePlan`). Until then it is given the part's entrance; with the answer it asks again for the nearest cell.
         const at = this._visualizer?.hasOpenCheck?.() ? this.world.sharedWorld?.entrances?.[region] : null;
-        const again = () => { const cell = this._nearestTileNotIn({ has: elsewhere }); return cell.alreadyComplete ? null : cell; };
+        const again = () => { const cell = this._nearestTileNotIn(elsewhere); return cell.alreadyComplete ? null : cell; };
         return at ? { x: at.x, y: at.y, name: null, again } : null;
+    }
+
+    /** Where a walk into the part `region` of this level goes. */
+    _cellInto(region) { return this._cellBeside(region) ?? this._cellOfPart(region); }
+
+    /**
+     * In the NES view the player can be in one part and stand on a cell of the next: the ROM took back the step onto an exit behind
+     * the line. The way into the part `region` is then a step onto another of its cells. Null when they don't stand so.
+     */
+    _cellBeside(region) {
+        const at = this.state?.player_pos, own = at ? posKey(at.x, at.y) : null;
+        if (!at || region === this.currentRegionId || sharedWorldOwnerAt(this.world, at.x, at.y) !== region) return null;
+        const next = this._nearestTileNotIn({ has: (key) => key === own || sharedWorldOwnerAt(this.world, ...key.split(',').map(Number)) !== region });
+        return next.alreadyComplete ? null : next;
     }
 
     _resolveWalkToTile(target, world) {
         if (target.kind === 'location') {
-            return this._cellOfPlace(target.name, world);
+            return cellOfPlace(target.name, world);
         }
         if (target.kind === 'exit') {
             const exits = world.exits;
@@ -3636,7 +3621,8 @@ export class MazeRoomUI {
             // Into another part of this level: no door, a line. The step over it is the crossing (`_onVisualizerRegionCross`).
             // Two exits can lead into one part, and the level's `links` names one of them, so the rules' exits are asked.
             const exit = stateManagerProxySingleton.getStaticData?.()?.regions?.get?.(this.currentRegionId)?.exits?.find((e) => e?.name === target.name);
-            return this._inThisWorld(exit?.connected_region) ? this._cellOfPart(exit.connected_region) : null;
+            if (!this._inThisWorld(exit?.connected_region)) return null;
+            return this._cellInto(exit.connected_region);
         }
         if (target.kind === 'tile') {
             // Defensive: the bot only publishes a tile walkTo when its
@@ -4042,10 +4028,11 @@ export class MazeRoomUI {
             this.render();
             return;
         }
-        // The queued step into another part is done when the walk stands there.
+        // The queued step into another part is done when the walk stands there: in the NES view with the ROM's answer. (The ROM takes
+        // back a step onto an exit that is left for the next row: the player is in the part, and has not moved.)
         const driven = this._loopsDrivenAction;
-        if (stepHappened && driven?.type === 'regionMove' && this._inThisWorld(driven.destinationRegion)
-            && this.currentRegionId === driven.destinationRegion) {
+        if (stepHappened && this._isInPartOf(driven)) this._lastStepOf = driven;
+        if (driven && this._lastStepOf === driven && !this._visualizer?.isMidStep?.()) {
             if (vState?.target) this._visualizer?.endWalk?.(); // the cell it was given while it waited may lie farther in
             this._mazeQueue?.drainPending();
             this._clearLoopsDrivenTracking();
@@ -4128,7 +4115,7 @@ export class MazeRoomUI {
             this._botWalkTarget = null;
             const leg = this._botLeg;
             if (target.kind !== 'location' || !this._isObstacleEvent(target.name)) return;
-            const cell = this._cellOfPlace(target.name, this.world); // a walk that Stop ended is not there
+            const cell = cellOfPlace(target.name, this.world); // a walk that Stop ended is not there
             if (cell?.x !== vState.player_pos?.x || cell?.y !== vState.player_pos?.y) return;
             this._askIfOpened(target.name, () => this._botLeg === leg, (reason) => {
                 if (reason) eventBus.publish(PLAYBACK_WALK_FAILED_EVENT, { substrate: 'maze', target, reason }, 'mazeRoom');
@@ -5962,6 +5949,24 @@ export class MazeRoomUI {
             return gate({ kind: 'move', regionName: data.sourceRegion, data }) === false
                 ? `the loop-mode action gate refused the exit to ${data.targetRegion}` : true;
         };
+    }
+
+    /**
+     * The exit gate of the queue's own walk: `null`, unless it moves into another part of this level and stands there. An exit
+     * on that cell is not this row's (⚖ the maintainer 2026-12-27): it is left for the next one, and the row ends with the step.
+     */
+    _gateAfterMove() {
+        const action = this._loopsDrivenAction;
+        if (!this._isInPartOf(action)) return null;
+        return () => {
+            this._lastStepOf = action;
+            return EXIT_LEFT;
+        };
+    }
+
+    /** Is `action` a move into another part of this level, and the player in that part? */
+    _isInPartOf(action) {
+        return action?.type === 'regionMove' && this._inThisWorld(action.destinationRegion) && this.currentRegionId === action.destinationRegion;
     }
 
     /** The exit with a region behind it that this step takes, or `null` (the same reading `_publishPlaybackEvents` makes). */

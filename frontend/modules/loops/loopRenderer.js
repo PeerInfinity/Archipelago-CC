@@ -152,7 +152,7 @@ export class LoopRenderer {
           currentActionIndex,
           analysis.entries,
           visit.instance,
-          { visit, unfitEntries },
+          { visit, unfitEntries, analysis },
         );
 
         if (regionBlock) {
