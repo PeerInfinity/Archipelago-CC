@@ -1,7 +1,7 @@
 /**
  * In-app: whatever removes the queue entries that brought the player here starts a new loop at once (⚖ the maintainer 2026-12-27,
- * 78d66532). Real clicks; each row counts the new loops and reads the mana. The question before it is answered by the row: once
- * No, and nothing has changed; then Yes.
+ * 78d66532). Real clicks; each row counts the new loops and reads the mana. The question before it is answered by its real
+ * buttons: Escape and Cancel, and nothing has changed; then "Start a new loop".
  *
  *   removed-way-cross — ✕ on a done check: no new loop. ✕ on a done move: one, and the queue runs from its first entry.
  *   removed-way-trim — "Trim Path" at an earlier room, in the Regions panel.
@@ -13,7 +13,8 @@
 import { registerTest } from '../testRegistry.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
-import { dialogs } from '../../loops/askNewLoop.js';
+import { NEW_LOOP_NO, NEW_LOOP_YES } from '../../loops/askNewLoop.js';
+import { ROOT_CLASS } from '../../commonUI/questionWindow.js';
 import * as jta from '../../jtaSubstrateWrapper/test-helpers.js';
 import { ROOM } from './mazeLeaveEndsWalkTests.js';
 import { EAST, FAR, WAY, rowsOf } from './mazeQueueSkipTests.js';
@@ -21,25 +22,35 @@ import { EAST, FAR, WAY, rowsOf } from './mazeQueueSkipTests.js';
 const CATEGORY = 'Way here removed';
 const row = rowsOf(CATEGORY);
 
-/** A click that would start a new loop: answered No, which changes nothing, then Yes. */
+/** A click that would start a new loop: answered by Escape and by Cancel, which change nothing, then "Start a new loop". */
 async function asked(tc, gs, L, what, click) {
-    const own = dialogs.confirm;
-    const texts = [];
+    const windows = () => [...document.querySelectorAll(`.${ROOT_CLASS}`)];
     const now = () => JSON.stringify([gs.getPath(), gs.getCurrentRegion(), gs.loopResetCount, L.currentActionIndex, L.livePlayRegion(), L.isPaused]);
+    const was = now();
+    const heard = [];
+    const hear = (e) => heard.push(e.key);
+    document.addEventListener('keydown', hear);
     try {
-        const was = now();
-        for (const yes of [false, true]) {
-            dialogs.confirm = (text) => { texts.push(text); return yes; };
+        for (const label of ['Escape', NEW_LOOP_NO, NEW_LOOP_YES]) {
             await click();
-            await tc.pollForCondition(() => texts.length > (yes ? 1 : 0), `${what}: the question`, 4000, 10);
-            if (!yes) {
+            const shown = await tc.pollForValue(() => windows()[0], `${what}: the question`, 4000, 10);
+            if (!shown) return;
+            const box = shown.querySelector('[role="alertdialog"]').getBoundingClientRect();
+            tc.assertEqual(`${what}: one window, over everything, the keys on ${NEW_LOOP_NO}`, `1 true ${NEW_LOOP_NO}`,
+                `${windows().length} ${shown.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))} ${document.activeElement?.textContent}`);
+            tc.reportCondition(`${what}: it says that a new loop starts`, shown.textContent.includes('a new loop starts now'));
+            const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+            press('c');
+            if (label === 'Escape') press(label);
+            else [...shown.querySelectorAll('button')].find((b) => b.textContent === label)?.click();
+            tc.assertEqual(`${what}, ${label}: the window is gone`, 0, windows().length);
+            if (label !== NEW_LOOP_YES) {
                 await new Promise((r) => { setTimeout(r, 150); });
-                tc.assertEqual(`${what}, answered No: nothing has changed`, was, now());
+                tc.assertEqual(`${what}, ${label}: nothing has changed`, was, now());
             }
         }
-        tc.assertEqual(`${what}: asked once each time`, 2, texts.length);
-        tc.reportCondition(`${what}: the question says that a new loop starts`, texts.every((t) => t.includes('a new loop starts now')));
-    } finally { dialogs.confirm = own; }
+        tc.assertEqual(`${what}: no key pressed in the window reaches the page`, '', heard.join());
+    } finally { document.removeEventListener('keydown', hear); L._closeQuestion(); }
 }
 
 /** What is told of new loops, and the mana paid between now and the first of them. */

@@ -210,15 +210,16 @@ export class SavedQueueView {
     }
     const move = planned?.pathEntry;
     const sameExit = !queue.exit || this._isPlanned(move, queue.exit);
+    const changed = () => (queue.exit ? loopState.movesChangedBy(region, instance, queue.exit.name) : []);
     row.append(h('div', 'saved-queue-row-buttons',
       plays ? null : button('Use', 'saved-queue-button',
         sameExit ? null : `Use this queue. The plan then leaves to ${this._room(queue.exit.to)}, and later entries that no longer fit turn grey.`,
-        () => {
-          if (queue.exit && !loopState.confirmNewLoop(loopState.movesChangedBy(region, instance, queue.exit.name), { changes: true })) return;
+        () => loopState.askNewLoop(changed(), { changes: true }, ([asked]) => {
+          if (changed()[0] !== asked) return; // the queue was edited: this is another visit's block now
           this.open = null;
           loopState.useSavedQueue(region, instance, id);
           this._redraw();
-        }),
+        })),
       button(shown ? '▾' : '▸', 'saved-queue-button plain', shown ? 'Hide its actions' : 'Show its actions', () => {
         if (!flipped.delete(id)) flipped.add(id);
         this._redraw();
