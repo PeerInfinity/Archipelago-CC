@@ -386,7 +386,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `describeAction` | — | — | — | — | — | fn | fn | — | — | fn | — |
-| `savedQueue` | — | — | — | — | — | — | {draw} | — | — | {canOwe, itemNames} | — |
+| `savedQueue` | — | — | — | — | — | — | {draw} | — | — | {canOwe, itemNames, startsEmpty} | — |
 
 **Composite map**
 
