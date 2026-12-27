@@ -460,3 +460,27 @@ describe('what stays as it was', () => {
         expect(h.loops).toBeGreaterThan(2);
     });
 });
+
+describe('Instant', () => {
+    /** Plays `list` on Instant with the page's own way of queueing its redraws; how many the bridge took out as repeated. */
+    const collapsed = async (list, explored) => {
+        const h = await realEngineRig();
+        h.ev(`view.requests = {};
+            view.requestUpdate = (what, target) => { const l = (view.requests[what] ??= []); if (!l.includes(target)) l.push(target); };
+            view.update = () => { for (const l of Object.values(view.requests)) l.length = 0; };
+            towns[0].expWander = ${explored}; adjustAll(); view.update(); 1`);
+        const count = () => h.ev('__omsiBridge.getDebugState().clockStats.pumpViewRequestsCollapsed');
+        h.newLoop();
+        const before = count();
+        h.play('A#1', list);
+        h.clock(4);
+        expect(h.moves).toEqual(['A>B']);
+        return count() - before;
+    };
+
+    it('redraws of the page that repeat are asked for once; a list that repeats none has none taken out', async () => {
+        expect(await collapsed([['Wander', 3]], 4900)).toBeGreaterThan(0);
+        expect(await collapsed([[POTS, 5]], 5500)).toBeGreaterThan(0);
+        expect(await collapsed([['Wander', 1]], 5300)).toBe(0);
+    });
+});
