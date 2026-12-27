@@ -93,6 +93,8 @@ New blocks start in **Record**, and switch to **Playback** after a recording (**
 
 Beside a saved queue you see what it changed: the mana and the items it gained or lost, and what it **needs** at the start. When a queue has been played to its end, these are the numbers of that last run. A room you have already played in the same loop can cost less, because some things there are paid only once.
 
+The **Remaining** column goes on from these real numbers after a room that plays a measured recording, not from its listed price.
+
 Under **May not finish** stand the queues that need more than Loops expects you to have in that room, each with the reason, for example "needs 95 mana, 60 expected". You can still use them. It is an estimate: what you start a new loop with (not what you may still hold from before), plus the changes from the blocks before. If an amount isn't known, for example your items after a room you play by hand, the queue stays above without a word, so a queue above isn't promised to finish either. At exactly 0 mana the loop is over. Items that a queue lacks often mean only that a step is left out. The numbers of a queue you haven't played for a while can be too high; one full playback puts them right.
 
 To let the bot do all of it — choose what to queue, loop after loop, until the world is finished — use the [Playback Bot](playbackBot.md#in-loop-mode).
