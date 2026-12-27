@@ -1975,7 +1975,8 @@ export class LoopState {
    * Phase 6 substrate delegation, initiated by a Bot block (M6). Hand the
    * current action off to the substrate panel, which walks it tile-by-tile,
    * deducts mana per tile, and publishes loops:substrateActionCompleted
-   * when done. The queue parks until that event arrives.
+   * when done. The queue parks until that event arrives. `next`: the entry
+   * the queue plays after this one, or null; a walk may lead towards it.
    */
   _beginDelegatedAction() {
     this._delegatedAction = this.currentAction;
@@ -1984,6 +1985,7 @@ export class LoopState {
     this._tellBotBegins();
     this.eventBus?.publish('loops:substrateActionBegan', {
       action: this.currentAction,
+      next: this.getActionQueue()[this._indexAfter(this.currentActionIndex)] ?? null,
     });
     this._animationFrameId = null;
   }
