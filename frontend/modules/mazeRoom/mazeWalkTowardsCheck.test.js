@@ -10,7 +10,7 @@ import eventBus from '../../app/core/eventBus.js';
 import { closeRigs, makeRig } from '../nesMaze/loopModeRig.testkit.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { regionOf } from './botInMaze.testkit.js';
-import { EXIT_WALK_STATES } from './mazeAutopather.js';
+import { EXIT_WALK_STATES, inputsToEntries } from './mazeAutopather.js';
 import { getExitAt, posKey } from './mazeRoomEngine.js';
 import { HELD, RULES, STATIC, check, move, run, visit } from './mazeWalkForecast.testkit.js';
 import { exitsTo } from './mazeWalkGoals.js';
@@ -61,11 +61,12 @@ const nearest = () => run(visit(DOOR, IN, [INTO])).end;
 
 describe.each(VIEWS)('%s view: Level 67', (view) => {
     it('the queue gets the chest, by the steps of the one whole walk, and pays what was foreseen', async () => {
-        const R = await at(DOOR, { view });
+        const R = await at(DOOR, { view }), listed = vi.spyOn(R.p, '_appendEntries');
         R.play(ROWS);
         await R.until(() => R.ways.length > 0);
         const whole = R.p._visualizer._findWay({ x: 0, y: 0, ...cellOf(R, CHEST) }).inputs, [{ x, y, inputs }] = R.ways;
         expect(inputs).toEqual(whole.slice(0, inputs.length));
+        expect(listed.mock.lastCall[0]).toEqual(inputsToEntries(inputs)); // the panel's own list of the walk
         // here it is the nearest cell too: the steps to it make the difference
         expect([{ x, y }, inputs.length > run(visit(DOOR, IN, [INTO])).rows[0].length]).toEqual([nearest(), true]);
         await R.until(() => R.begun.length === 3);
