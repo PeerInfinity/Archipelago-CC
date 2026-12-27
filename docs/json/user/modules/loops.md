@@ -14,6 +14,7 @@ The Loops panel runs **Loop mode**, which turns a world into an incremental game
 - When the mana reaches 0, a new loop starts: you go back to the start region, mana refills, and the queue goes back to its first action. With **Auto-restart when queue complete** off, the queue then stops, the line under the mana bar says that the mana ran out, and **Start** or **Resume** goes on. A **Bot** block in a maze stops like that with it on, too.
 - Each region gains **experience** as you spend mana in it. Every level makes that region's actions 5% cheaper (the **+N%** beside the level). Experience survives resets.
 - In a maze, every step costs the same mana whoever makes it: you, **Explore**, the play button, the Playback Bot, a **Bot** block or a recording. It is paid in the room where the step is made. If the mana runs out during an **Explore**, a new loop starts, as with your own steps. If a recording costs as much as your mana or more, it runs out part way each time; with **Auto-restart when queue complete** on, the queue tries again by itself until the experience makes the room cheap enough, or you press **Pause**.
+- Where a maze's steps cost mana, the queue shows what each walk will cost, worked out beforehand, with the unchecked locations it picks up on its way. A price can change a moment after you add an action. **Explore** shows **–**: how far it walks isn't known. After an Explore, **<** before the mana left means that it will be less than shown.
 
 ## A new loop
 

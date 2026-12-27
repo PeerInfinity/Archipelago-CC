@@ -271,7 +271,7 @@ export const INSTRUMENTS = frz({
     "counts": {
         "blockStyle": 566,
         "browser": 249,
-        "cited": 306,
+        "cited": 307,
         "files": 588,
         "lineStyle": 22,
         "withDocblock": 588,
@@ -18245,7 +18245,9 @@ export const INSTRUMENTS = frz({
             ],
             "browser": true,
             "category": "probe",
-            "citedBy": [],
+            "citedBy": [
+                "docs/json/developer/procgen/seedling-original-game-bugs.md"
+            ],
             "docblockStyle": "block",
             "documentedFlags": [],
             "file": "probe-seedling-podtrap.mjs",

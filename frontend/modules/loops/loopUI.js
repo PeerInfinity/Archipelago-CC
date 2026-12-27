@@ -2413,13 +2413,18 @@ export class LoopUI {
    * branches (`_summaryBaseCost`, `manual`/`timeDrain` = 0) that
    * the charging path has, so its answer is a generic-model estimate, never the
    * authority. It reads the same exported defaults so the two cannot disagree
-   * about a NUMBER, only about which branches exist.
+   * about a NUMBER, only about which branches exist. Where a room is paid by
+   * the step, the entry's walk is priced instead (`loopState.walkPrices`).
    *
    * @param {Object} action - The action to estimate
-   * @returns {number} - Estimated mana cost
+   * @returns {number|null} - Estimated mana cost; null: none is shown (`loopState.hasNoPrice`)
    */
   _estimateActionCost(action) {
-    if (!action || loopState.isInnerMove(action)) return 0;
+    if (!action) return 0;
+    if (loopState.hasNoPrice(action)) return null;
+    const walk = loopState.walkPrices()(action);
+    if (walk) return walk.cost;
+    if (loopState.isInnerMove(action)) return 0;
 
     const costDataManager = getCostDataManager();
     let baseCost;

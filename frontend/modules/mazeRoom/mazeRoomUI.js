@@ -45,7 +45,7 @@ import {
     grantItem,
     fireLoopResetTeleport,
 } from '../resourceChannels/resourceChannelsLibrary.js';
-import { chargeStep } from './mazeStepCharge.js';
+import { chargeStep, roomCostsMana } from './mazeStepCharge.js';
 import { findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
@@ -108,6 +108,7 @@ import { cellOfObstacleEvent, createObstacleEventCollector, obstacleEventsOpened
 import {
     mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
 } from './mazeObstacleMemory.js';
+import { cellOfPlace, cellsOutside, cheapestSavedExit, exitsTo, nearestExit } from './mazeWalkGoals.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
@@ -1749,12 +1750,7 @@ export class MazeRoomUI {
             return this._cellOfPart(action.destinationRegion);
         }
         if (action.type === 'regionMove') {
-            const candidates = [];
-            for (const exit of this.world.exits.values()) {
-                if (exit.targetRegion === action.destinationRegion) {
-                    candidates.push(exit);
-                }
-            }
+            const candidates = exitsTo(this.world, action.destinationRegion);
             if (candidates.length === 0) return null;
             const exit = candidates.length === 1
                 ? candidates[0]
@@ -1762,7 +1758,7 @@ export class MazeRoomUI {
             return { x: exit.x, y: exit.y, name: exit.exitName ?? null };
         }
         if (action.type === 'locationCheck') {
-            const cell = this._cellOfPlace(action.locationName, this.world);
+            const cell = cellOfPlace(action.locationName, this.world);
             return cell && { ...cell, name: action.locationName };
         }
         if (action.type === 'customAction' && action.actionName === 'explore') {
@@ -1879,21 +1875,8 @@ export class MazeRoomUI {
         if (this._cachedRulesData && this.currentRegionId) {
             const rulesHash = hashRulesData(this._cachedRulesData);
             if (rulesHash) {
-                const queues = getSavedQueues(rulesHash, this._blockName(), 'maze')
-                    .filter((q) => q.arrivalExitId === arrivedFrom && q.departureExitId);
-                let bestByCost = null;
-                let bestCost = Infinity;
-                for (const exit of candidates) {
-                    for (const q of queues) {
-                        if (q.departureExitId !== exit.exit_id) continue;
-                        const cost = (q.manaAtEntry ?? 0) - (q.manaMin ?? q.manaAtEntry ?? 0);
-                        if (cost < bestCost) {
-                            bestCost = cost;
-                            bestByCost = exit;
-                        }
-                    }
-                }
-                if (bestByCost) return bestByCost;
+                const saved = cheapestSavedExit(candidates, getSavedQueues(rulesHash, this._blockName(), 'maze'), arrivedFrom);
+                if (saved) return saved;
             }
         }
 
@@ -1901,28 +1884,20 @@ export class MazeRoomUI {
         const fromPos = this.state?.player_pos;
         if (fromPos) {
             const planner = this._plansByStates() ? this._statePlanner() : null;
-            let bestByDistance = null;
-            let bestDistance = Infinity;
-            for (const exit of candidates) {
-                const result = planner
-                    ? planner({ kind: 'tile', x: exit.x, y: exit.y })
-                    : findPath(
-                        this.world, fromPos,
-                        { kind: 'tile', x: exit.x, y: exit.y },
-                        {
-                            inventory: this.externalInventory,
-                            obstacleLib: this.world?.obstacleLib,
-                            clearanceOpts: this._planningClearanceOpts(),
-                            excludeOtherExits: true,
-                            hazards: this.world?.hazards,
-                        },
-                    );
-                if (result && result.length < bestDistance) {
-                    bestDistance = result.length;
-                    bestByDistance = exit;
-                }
-            }
-            if (bestByDistance) return bestByDistance;
+            const nearest = nearestExit(candidates.map((exit) => ({ exit, way: planner
+                ? planner({ kind: 'tile', x: exit.x, y: exit.y })
+                : findPath(
+                    this.world, fromPos,
+                    { kind: 'tile', x: exit.x, y: exit.y },
+                    {
+                        inventory: this.externalInventory,
+                        obstacleLib: this.world?.obstacleLib,
+                        clearanceOpts: this._planningClearanceOpts(),
+                        excludeOtherExits: true,
+                        hazards: this.world?.hazards,
+                    },
+                ) })));
+            if (nearest) return nearest.exit;
         }
 
         // 3. Defensive fallback.
@@ -1986,15 +1961,8 @@ export class MazeRoomUI {
         return true;
     }
 
-    /**
-     * Do this room's steps cost mana now, in some kind of play? With `loopModeMana` (the Seedling playthrough maze; ⚖ the
-     * maintainer 2026-12-23, bf71e608-f61e-48cc-999f-2f3be28f16e5) only while the game state says that Loop mode is on.
-     */
-    _roomCostsMana() {
-        if (this.world?.manaEnabled) return true;
-        if (!this.world?.loopModeMana) return false;
-        try { return getGameStateSingleton().isLoopModeActive === true; } catch { return false; }
-    }
+    /** Do this room's steps cost mana now, in some kind of play? */
+    _roomCostsMana() { return roomCostsMana(this.world); }
 
     _getCostDataManager() {
         if (this._costDataManager) return this._costDataManager;
@@ -3431,7 +3399,7 @@ export class MazeRoomUI {
     _wayTo(target) {
         if (target?.kind !== 'location' || !this._visualizer || !this.world || this._inputBlockedByRulesPending()) return false;
         if (this._botWalksTo(target)) return true;
-        const cell = this._cellOfPlace(target.name, this.world);
+        const cell = cellOfPlace(target.name, this.world);
         if (!cell) return false;
         this._visualizer.lookAtRom?.();
         this._readyWalker();
@@ -3584,34 +3552,21 @@ export class MazeRoomUI {
         return true;
     }
 
-    /** The cell of the place `name`: its item's; an obstacle's event has none, and the walk to its cell opens it. Or null. */
-    _cellOfPlace(name, world) {
-        for (const [key, at] of world.itemLocationNames ?? []) {
-            if (at !== name) continue;
-            const [x, y] = key.split(',').map(Number);
-            return { x, y };
-        }
-        return cellOfObstacleEvent(world, name);
-    }
-
     /** The nearest cell of the part `region` of this level that the player can walk to, or null. */
     _cellOfPart(region) {
-        const elsewhere = (key) => {
-            const [x, y] = key.split(',').map(Number);
-            return sharedWorldOwnerAt(this.world, x, y) !== region;
-        };
-        const next = this._nearestTileNotIn({ has: elsewhere });
+        const elsewhere = cellsOutside(this.world, region);
+        const next = this._nearestTileNotIn(elsewhere);
         if (!next.alreadyComplete) return next;
         // No way now, but a check has no answer yet, and its item may be the key: the walker waits for it, as before a door
         // (`_takePlan`). Until then it is given the part's entrance; with the answer it asks again for the nearest cell.
         const at = this._visualizer?.hasOpenCheck?.() ? this.world.sharedWorld?.entrances?.[region] : null;
-        const again = () => { const cell = this._nearestTileNotIn({ has: elsewhere }); return cell.alreadyComplete ? null : cell; };
+        const again = () => { const cell = this._nearestTileNotIn(elsewhere); return cell.alreadyComplete ? null : cell; };
         return at ? { x: at.x, y: at.y, name: null, again } : null;
     }
 
     _resolveWalkToTile(target, world) {
         if (target.kind === 'location') {
-            return this._cellOfPlace(target.name, world);
+            return cellOfPlace(target.name, world);
         }
         if (target.kind === 'exit') {
             const exits = world.exits;
@@ -4128,7 +4083,7 @@ export class MazeRoomUI {
             this._botWalkTarget = null;
             const leg = this._botLeg;
             if (target.kind !== 'location' || !this._isObstacleEvent(target.name)) return;
-            const cell = this._cellOfPlace(target.name, this.world); // a walk that Stop ended is not there
+            const cell = cellOfPlace(target.name, this.world); // a walk that Stop ended is not there
             if (cell?.x !== vState.player_pos?.x || cell?.y !== vState.player_pos?.y) return;
             this._askIfOpened(target.name, () => this._botLeg === leg, (reason) => {
                 if (reason) eventBus.publish(PLAYBACK_WALK_FAILED_EVENT, { substrate: 'maze', target, reason }, 'mazeRoom');

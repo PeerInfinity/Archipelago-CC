@@ -168,6 +168,7 @@ export const REGISTRY = frz({
                 "loopSupport.recordingNotSavedWhy",
                 "loopSupport.requiresLoopMode",
                 "loopSupport.samePlace",
+                "loopSupport.stepPrices",
                 "loopSupport.strictQueueActions",
                 "loopSupport.summaryRecording",
                 "playClockReports",
@@ -7248,7 +7249,7 @@ export const REGISTRY = frz({
                 {
                     "id": "maze",
                     "present": true,
-                    "short": "7 keys",
+                    "short": "8 keys",
                     "type": "object",
                     "value": [
                         "instant",
@@ -7257,7 +7258,8 @@ export const REGISTRY = frz({
                         "playback",
                         "queueActions",
                         "record",
-                        "recordingNotSavedWhy"
+                        "recordingNotSavedWhy",
+                        "stepPrices"
                     ]
                 },
                 {
@@ -9070,6 +9072,97 @@ export const REGISTRY = frz({
             "documentedHow": "table",
             "group": "Loop mode",
             "name": "loopSupport.samePlace"
+        },
+        {
+            "carriedBy": [
+                "maze"
+            ],
+            "cells": [
+                {
+                    "id": "action_nodes",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "bounce",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "cloudberry",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "flash_seedling_gen",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "jta",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "maze",
+                    "present": true,
+                    "short": "{charges, priceOf, visitPlan}",
+                    "type": "object",
+                    "value": [
+                        "charges",
+                        "priceOf",
+                        "visitPlan"
+                    ]
+                },
+                {
+                    "id": "mystery",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "noiz2sa",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "omsi",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                },
+                {
+                    "id": "text_adventure",
+                    "present": false,
+                    "short": "—",
+                    "type": "absent",
+                    "value": null
+                }
+            ],
+            "documentedHow": "table",
+            "group": "Loop mode",
+            "name": "loopSupport.stepPrices"
         },
         {
             "carriedBy": [

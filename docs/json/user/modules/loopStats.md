@@ -13,6 +13,8 @@ A row is drawn red when the mana will run out before or during that action, has 
 
 At the bottom, **Total Cost** adds up the queue and **Final Mana** is what will be left when it ends — red when the queue costs more than one loop has.
 
+Where a maze's steps cost mana, an **Explore** shows **–** instead of numbers, because its cost isn't known beforehand. It is left out of the sums: **>** before the total cost means that the queue costs more than shown, and **<** before the mana left that less will be left.
+
 ## Options
 
 - **Show mana cost** — show each action's cost in the columns.

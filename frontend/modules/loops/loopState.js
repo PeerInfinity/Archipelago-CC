@@ -30,10 +30,11 @@ import { originalOf } from '../gameState/pathEntry.js';
 import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextMatchingEntry, nextMatchingVisit, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
-  deleteSavedQueue, getSavedQueueByTag, getSavedQueuesFrom, saveQueue, updateNumbers, hasPlayableRecording, hasSummaryRecording,
+  deleteSavedQueue, getSavedQueueByTag, getSavedQueues, getSavedQueuesFrom, saveQueue, updateNumbers, hasPlayableRecording, hasSummaryRecording,
 } from './savedQueueStore.js';
 import { BlockAnnotationTracker, itemKey } from './blockAnnotations.js';
 import { VisitMeter } from './visitMeter.js';
+import { WalkPrices } from './walkPrices.js';
 import { hashRulesData } from '../shared/rulesHash.js';
 import { isLoopModePlanningSource, isPanelMove } from './loopModeExemptions.js';
 import {
@@ -149,6 +150,19 @@ export class LoopState {
     // Resources (mana, manaPerItem) and region XP live in gameState now —
     // accessed below via delegating getters/setters for backward compat.
     // See gameState/state.js for the canonical state.
+
+    // What the walks of the queue will cost, where a room is paid by the step.
+    this._walkPrices = new WalkPrices({
+      blockOf: (region) => this.blockNameOf(region),
+      hookOf: (region) => this._stepPricesOf(region),
+      warehouse: () => this._getWarehouse(),
+      checked: () => this.stateManager?.getLatestStateSnapshot?.()?.checkedLocations ?? [],
+      savedQueuesOf: (block) => getSavedQueues(this._rulesHash(), block, this._lookupSubstrateId(block)),
+      loopStart: () => this._resolveLoopStartRegion(),
+      loop: () => this._gs()?.loopResetCount ?? 0,
+      queueRows: () => this._walkRows(),
+      onPlanned: () => this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue(), walksPriced: true }),
+    });
 
     // Action processing - now based on gameState path
     this.currentActionIndex = 0; // Index in the gameState path
@@ -5114,6 +5128,52 @@ export class LoopState {
     }
   }
 
+  /** The substrate's `loopSupport.stepPrices` while the steps in `region`'s room cost mana, else null. */
+  _stepPricesOf(region) {
+    const hook = this._loopSupportFor(region)?.stepPrices;
+    return hook?.charges(this._getWarehouse()?.get?.(this._aPartOf(region))?.world) ? hook : null;
+  }
+
+  /** The queue's entries that will be played, as `WalkPrices` takes them. */
+  _walkRows() {
+    const queue = this.getActionQueue(), unfit = this.unfitEntries(), { indexToBlock } = this._queueBlocks();
+    const playing = this.isProcessing || this._manualActionEntered;
+    return (this.actionQueueManager?.getEntries() ?? []).flatMap(({ entry }, i) => {
+      if (unfit.has(i)) return [];
+      const { region, instance } = indexToBlock.get(i);
+      return [{ entry, begun: queue[i].completed || queue[i].progress > 0 || (playing && i === this.currentActionIndex),
+        recorded: this.getBlockMode(region, instance) === 'playback' }];
+    });
+  }
+
+  /**
+   * What the queue's entries cost where they are paid by the step, as their walks will be made: `(action) => {base, cost} | null`, for
+   * showing; `base` without XP. Null: `_calculateActionCost` is the price to show. Asked once for many entries. `walkPrices.js`.
+   */
+  walkPrices() {
+    const priceOf = this._walkPrices.ofQueue(), path = this.gameState?.getPath?.() ?? [];
+    return (action) => priceOf(path[action?.pathIndex] ?? action);
+  }
+
+  /**
+   * Is this an Explore in a room that is paid by the step? How far it walks nobody knows beforehand, so no price is shown for it
+   * (⚖ the maintainer 2026-12-27, 0b3baa54).
+   */
+  hasNoPrice(action) {
+    return action?.type === 'customAction' && action.actionName === 'explore' && this._stepPricesOf(action.sourceRegion) !== null;
+  }
+
+  /** What an entry of the queue costs, to show: `walkPrices`, else `_calculateActionCost`, which is what Loops itself charges. */
+  shownActionCost(action) { return this.walkPrices()(action)?.cost ?? this._calculateActionCost(action); }
+
+  /** What a path that is not in the queue would cost as a whole, an Explore at `_calculateActionCost`; or null until its walks are planned (`whenPathPlanned`). */
+  costOfPath(path) {
+    const priceOf = this._walkPrices.ofPath(path);
+    return priceOf && path.reduce((sum, entry) => sum + (Number(priceOf(entry)?.cost ?? this._calculateActionCost(entry)) || 0), 0);
+  }
+
+  whenPathPlanned(path) { return this._walkPrices.whenPlanned(path); }
+
   /**
    * Calculate the mana cost of an action.
    * Uses per-region/per-location costs from costDataManager when available,
@@ -5322,6 +5382,7 @@ export class LoopState {
     this.blockModeStates.clear();
     this.blockInstantStates.clear();
     this.blockPicks.clear();
+    this._walkPrices.forget();
     this._dropHold();
     this._manualRegionName = null;
     this._manualActionEntered = false;

@@ -36,7 +36,7 @@
  * Every dependency is injected, so the runner is exercised in vitest without the app.
  */
 import { isPanelMove } from '../loops/loopModeExemptions.js';
-import { DEFAULT_MANA_STRATEGY, availableTasks, planNextLoop } from './loopDriver.js';
+import { DEFAULT_MANA_STRATEGY, availableTasks, pathCost, planNextLoop } from './loopDriver.js';
 
 const RETRY_MS = 1000;
 
@@ -93,6 +93,16 @@ const PROGRESS_MS = 2000;
 
 /** Published by the bot's panel when a loop run ENDS as failed (AN-MYST-3): `{reason, substrate, loops, pageFailure?}`. */
 export const LOOP_RUN_FAILED_EVENT = 'playbackBot:loopRunFailed';
+
+/** Thrown out of a plan: the walks of `path` have no price yet (`loopState.costOfPath`). */
+class WalksNotPriced { constructor(path) { this.path = path; } }
+
+/** What `path` costs, each walk by its steps where a room is paid by the step. */
+function costOfPath(loopState, path) {
+    const cost = loopState.costOfPath?.(path);
+    if (cost === null) throw new WalksNotPriced(path);
+    return cost ?? pathCost(path, (entry) => loopState._calculateActionCost(entry));
+}
 
 export class LoopModeRunner {
     /**
@@ -152,6 +162,8 @@ export class LoopModeRunner {
         // run number; a step deferred behind a flush (a promise: not cancellable like the timer) goes on only in the run
         // that made it. A Stop and a new Start while one was pending left two plan chains running.
         this._run = 0;
+        // The random numbers of a plan that had to wait for prices: the next try draws the same ones.
+        this._draws = [];
     }
 
     /** `fn`, to be called later, wrapped so it runs only while this same run is active (see `_run`). */
@@ -172,6 +184,7 @@ export class LoopModeRunner {
         this._run += 1;
         this._active = true;
         this._freshLoopMana = null;
+        this._draws = [];
         this._once = once;
         const loopState = this._d.getLoopState?.();
         if (loopState && this._savedAutoRestart === null) {
@@ -274,6 +287,12 @@ export class LoopModeRunner {
         this._timer = setTimeout(() => { this._timer = null; this._runLoop(); }, RETRY_MS);
     }
 
+    /** A plan's random numbers: those of its last try first (`_draws`). */
+    _drawAgain() {
+        let n = 0;
+        return () => (this._draws[n++] ??= (this._d.random ?? Math.random)());
+    }
+
     _clearWait() {
         for (const off of this._unsubs) { try { off?.(); } catch { /* already gone */ } }
         this._unsubs = [];
@@ -321,11 +340,12 @@ export class LoopModeRunner {
             exitsOf: d.exitsOf,
             isExitDiscovered,
             isLocationDiscovered,
-            costOf: (entry) => loopState._calculateActionCost(entry),
+            costOfPath: (path) => costOfPath(loopState, path),
+            exploreHasNoPrice: (region) => loopState.hasNoPrice?.({ type: 'customAction', actionName: 'explore', sourceRegion: region }) === true,
             maxMana: gameState?.getMaxMana?.() ?? gameState?.maxMana ?? 100,
             strategy: d.getStrategy?.() ?? DEFAULT_MANA_STRATEGY,
             lastTaskKey: this._lastKey,
-            random: d.random,
+            random: this._drawAgain(),
             availableTasks: () => availableTasks({
                 startRegion,
                 exitsOf: d.exitsOf,
@@ -405,7 +425,15 @@ export class LoopModeRunner {
                 return this._retry(`waiting: the ${substrate.substrateId} loop plan failed — ${e?.message ?? e}`);
             }
         } else {
-            plan = planNextLoop(this._view());
+            try {
+                plan = planNextLoop(this._view());
+            } catch (e) {
+                if (!(e instanceof WalksNotPriced)) throw e;
+                // ⚖ the maintainer 2026-12-27, 0b3baa54: the bot waits for the prices, then decides by them.
+                loopState.whenPathPlanned(e.path).then(this._inThisRun(() => this._runLoop()));
+                return undefined;
+            }
+            this._draws = [];
         }
         this._lastPlan = plan;
         if (plan.kind === 'done') {
