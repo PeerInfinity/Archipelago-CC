@@ -2216,7 +2216,7 @@ export const CONTACT_FIDELITY = {
      * stepped frozen, and then `runFrozenTick`'s frozen step ran again: two updates for one frame, wave 51's row
      * `[true, true]`); `runFrozenTick`'s step is the frame's one frozen update, the skip `dialogueFrameFreeze` takes.
      */
-    pickupTickFreeze: false,
+    pickupTickFreeze: true,
     /**
      * fidelity DIALOGUEFREEZE D2 (wave 52) — A DIALOGUE'S LATER FRAMES FREEZE THE FAMILIES THAT UPDATE AFTER THE NPC.
      * `Game.loadlevel` adds `drill` (`Game.as:2290`), `turret` (`:2295`), `iceturret` (`:2296`) and `beamtower`
@@ -2241,7 +2241,7 @@ export const CONTACT_FIDELITY = {
      * nothing, so wave 50's refusal is never reached for a dialogue). OFF: byte-identical.
      * `SEEDLING_DIALOGUE_FRAME_FREEZE=0|1`. ⛔ OFF by default (no flip licence).
      */
-    dialogueFrameFreeze: false,
+    dialogueFrameFreeze: true,
     /**
      * fidelity FROZENTICK D2 (wave 53) — WHAT RUNS UNDER `Game.freezeObjects` RUNS ON THE MODEL'S FROZEN FRAMES TOO.
      * `Mobile.mobileUpdate` gates only friction, `input()` and the two sweeps (`Mobile.as:33-44`); `Enemy.update`'s
@@ -2267,7 +2267,7 @@ export const CONTACT_FIDELITY = {
      * named), and the tree cutscene is not a freeze. OFF: byte-identical.
      * `SEEDLING_FROZEN_TICK_UNGATED=0|1`. ⛔ OFF by default (no flip licence).
      */
-    frozenTickUngated: false,
+    frozenTickUngated: true,
     /**
      * fidelity CEREMONYTOWER D2 (wave 54) — THE ONE UPDATE A FAMILY TAKES ON A FREEZE'S EDGE FRAMES: a texted pickup's
      * later frames, and a falling rock's release frame.
@@ -2296,7 +2296,7 @@ export const CONTACT_FIDELITY = {
      * `dialogueFrameFreeze` (their predicates are asked by the main slot only) and `turretSuitRetaliation`. OFF:
      * byte-identical. `SEEDLING_FREEZE_EDGE_FRAMES=0|1`. ⛔ OFF by default (no flip licence).
      */
-    freezeEdgeFrames: false,
+    freezeEdgeFrames: true,
     /**
      * fidelity RELEASETICK D2 (wave 55) — A TEXTED CEREMONY'S FINISHING TICK: THE RELEASE FRAME'S ONE UNFROZEN UPDATE.
      * The finishing tick stands for two game frames. The close C: `NPC.talk()`'s last page lowers `Game.freezeObjects`
@@ -2329,7 +2329,7 @@ export const CONTACT_FIDELITY = {
      * beside one of the four. OFF: byte-identical. `SEEDLING_FREEZE_RELEASE_TICK=0|1`. ⛔ OFF by default (no flip
      * licence).
      */
-    freezeReleaseTick: false,
+    freezeReleaseTick: true,
     /**
      * fidelity RELEASEPICKUP D2 (wave 56) — THE UPDATES INSIDE A FREEZE'S DEAD SPAN THAT THE MODEL DID NOT TAKE: THE
      * BEAM TOWER'S GRAPHIC THROUGH A TEXTED PICKUP'S PHASE A, AND (AN INTERIM REFUSAL) A PICKUP THE GAME COLLECTS
@@ -2362,7 +2362,7 @@ export const CONTACT_FIDELITY = {
      * `frozenTickUngated`, `pickupTickFreeze`, `dialogueFrameFreeze` and `turretSuitRetaliation` (no predicate is
      * asked). OFF: byte-identical. `SEEDLING_FREEZE_SPAN_UPDATES=0|1`. ⛔ OFF by default (no flip licence).
      */
-    freezeSpanUpdates: false,
+    freezeSpanUpdates: true,
     /**
      * fidelity NESTEDFREEZE D2 (wave 57) — A PICKUP CEREMONY THAT STARTS INSIDE A BUTTON-DROPPED ROCK'S SPAN, ON ITS
      * FRAME A: the union of the two freezes, modelled (wave 56's STOP; its interim refusal at frame A is REPLACED under
@@ -2398,7 +2398,7 @@ export const CONTACT_FIDELITY = {
      * `frozenTickUngated`, `pickupTickFreeze`, `dialogueFrameFreeze` and `turretSuitRetaliation`. OFF: byte-identical.
      * `SEEDLING_NESTED_ROCK_CEREMONY=0|1`. ⛔ OFF by default (no flip licence).
      */
-    nestedRockCeremony: false,
+    nestedRockCeremony: true,
     /**
      * ⛓⛓ fidelity PLAINSPAN D2 (wave 59) — A PLAIN PICKUP (`Pickups/APItem`) TAKEN ON A FRAME THE SOLVER'S CONTACT CALL
      * DOES NOT SEE. `Pickup.update`'s `collide("Player", x, y)` (`Pickups/Pickup.as:63-84`) has no freeze gate, and an
