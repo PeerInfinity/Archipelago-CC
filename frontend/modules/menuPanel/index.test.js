@@ -9,7 +9,7 @@
  *     `procgenPlayer.getResolvedStartRegion()`) this module publishes NOTHING,
  *     so exactly one start move exists per load;
  *   - skip OFF activates the panel instead of moving;
- *   - an exit press is a real `user:regionMove` with a `menuPanel-` source and
+ *   - an exit press with Loop mode off is a real `user:regionMove` with a `menuPanel-` source and
  *     procgenPlayer's `{initialTarget:'bottom'}` shape;
  *   - Restart outside loop mode clears the path THEN teleports with the loops
  *     reset's own `fromReset:true, updatePath:false` shape, and in loop mode
@@ -249,7 +249,7 @@ describe('menuPanel module', () => {
 
     // --- pressing an exit ----------------------------------------------------
 
-    it('an exit press is a real user:regionMove with an authoring source', async () => {
+    it('an exit press with Loop mode off is a real user:regionMove with an authoring source', async () => {
         await boot({ skipMenu: false });
         load();
         const content = getMenuContent();
