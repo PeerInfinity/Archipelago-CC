@@ -25,9 +25,9 @@ export const DOCS_INDEX = frz({
         "docs": 34,
         "headings": 1419,
         "indexHeadings": 2,
-        "lines": 38628,
+        "lines": 38610,
         "pages": 4,
-        "words": 650007
+        "words": 649439
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -60,7 +60,7 @@ export const DOCS_INDEX = frz({
             "file": "substrate-registry.md",
             "h1": "Substrate Registry Reference",
             "headings": 26,
-            "lines": 388,
+            "lines": 387,
             "links": [
                 "action-nodes.md",
                 "architecture.md",
@@ -76,7 +76,7 @@ export const DOCS_INDEX = frz({
                 "stepped-pipeline.md"
             ],
             "path": "docs/json/developer/procgen/substrate-registry.md",
-            "words": 11562
+            "words": 11444
         },
         {
             "description": "A catalogue of every demonstrable feature of the two procgen lab pages: the link that shows it, the command that reproduces it in node, which control to press, and what you are looking at. The catalogue itself is data in `demos.js`; this page says where it lives and how to add to it.",
@@ -224,7 +224,7 @@ export const DOCS_INDEX = frz({
             "file": "maze.md",
             "h1": "Maze Substrate",
             "headings": 35,
-            "lines": 698,
+            "lines": 697,
             "links": [
                 "architecture.md",
                 "concepts.md",
@@ -237,7 +237,7 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/maze.md",
-            "words": 40083
+            "words": 39851
         },
         {
             "description": "The maze lab page (`frontend/modules/mazeRoom/lab.html`) is a standalone static page that generates, edits, solves and hand-drives maze levels from URL parameters alone, and edits region libraries and worlds. It is the maze's counterpart of Seedling's `seedlingDemo/watch.html`, and it also runs inside the frontend in a Golden Layout panel.",
@@ -394,11 +394,11 @@ export const DOCS_INDEX = frz({
             "description": "Defects found in Seedling's own source, which the JavaScript model copies on purpose so that it stays the game: what happens, why, what it does to a randomizer, and what a fix in the game would be. **Nothing on this page is fixed.** Changing the game's code needs the maintainer's yes.",
             "file": "seedling-original-game-bugs.md",
             "h1": "Bugs in the Original Seedling Game",
-            "headings": 4,
-            "lines": 87,
+            "headings": 3,
+            "lines": 63,
             "links": [],
             "path": "docs/json/developer/procgen/seedling-original-game-bugs.md",
-            "words": 1597
+            "words": 1172
         },
         {
             "description": "The Seedling solver reaches the simulation through a single run object and a set of imported helpers.",
@@ -522,8 +522,8 @@ export const DOCS_INDEX = frz({
             "description": "The omsi substrate (`frontend/modules/omsiSubstrateWrapper/`, id `omsi`) runs the `PeerInfinity/omsi-loops` fork of Idle Loops, from the `frontend/modules/omsi-loops/` submodule, in a same-origin iframe as a loop-mode substrate. The host owns the game clock, and the game's per-loop mana budget is the shared mana pool.",
             "file": "omsi.md",
             "h1": "Omsi Substrate (Idle Loops)",
-            "headings": 26,
-            "lines": 251,
+            "headings": 27,
+            "lines": 259,
             "links": [
                 "architecture.md",
                 "gotchas.md",
@@ -532,7 +532,7 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/omsi.md",
-            "words": 4500
+            "words": 4707
         },
         {
             "description": "The Noiz2sa substrate (`frontend/modules/noiz2saSubstrate/`, id `noiz2sa`) plays Kenta Cho's BulletML shoot-'em-up from the `frontend/modules/bulletml-dodge/` submodule (`PeerInfinity/bulletml-dodge`, `branch = substrate`) in a same-origin iframe, as a summary loop-mode substrate.",

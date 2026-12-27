@@ -428,15 +428,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   515 → 516  loops-says-why1 (2026-12-26): loop-recording.md § The Bot flow → substrate-registry.md (doc 383 → 384)
          *   516 → 517  pause-stops1 (2026-12-26): substrate-registry.md § the PlaybackController → loop-recording.md (doc 384 → 385)
          *   517 → 519  queue-measure1 (2026-12-26): to loop-recording.md § Queue annotations, from its own part on saved queues and from substrate-registry.md § sharing (same-doc 60 → 61, doc 385 → 386)
+         *   519 → 520  idle-loops-exit1 (2026-12-26): omsi.md, from the withheld steps to § An exit ends the visit, not the loop (same-doc 61 → 62)
          */
         expect(by).toEqual({
-            'same-doc': 61,
+            'same-doc': 62,
             doc: 386,
             external: 24,
             repo: 48,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(519);
+        expect(CORPUS.length).toBe(520);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {

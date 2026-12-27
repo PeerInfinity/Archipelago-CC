@@ -46,7 +46,7 @@ On the vanilla path `Town.regionScale` is null and none of this runs.
 
 Managed mode has no tick loop, so the bridge runs one: a Worker metronome every `CLOCK_INTERVAL_MS` (Worker timers are not throttled in hidden tabs). Each callback advances the engine by elapsed wall time at `TICKS_PER_SECOND` (50) through `IdleLoopsManaged.step(ticks)`, capped at `MAX_TICKS_PER_CALLBACK`, then drains the view's render queue. One tick costs one mana. The clock runs only while an omsi region is active.
 
-Stepping is withheld for four reasons, decided by `planClockStep` in `clockGate.js` and counted in `__omsiBridge.getDebugState().clockStats`:
+Stepping is withheld while the bridge waits for the host's answer to an exit ([below](#an-exit-ends-the-visit-not-the-loop), counted as `gated`), and for four reasons, decided by `planClockStep` in `clockGate.js` and counted in `__omsiBridge.getDebugState().clockStats`:
 
 | Reason | Counter | When |
 |---|---|---|
@@ -55,7 +55,7 @@ Stepping is withheld for four reasons, decided by `planClockStep` in `clockGate.
 | `stopped` | `skippedStopped` | live play, and the game's own Start/Pause says stopped |
 | `heldBoundary` | `skippedHeldBoundary` | the loop is at a [held boundary](#the-held-boundary-clock-gate) |
 
-**Mana mirroring.** After each batch the bridge reads the remaining loop budget (`timeNeeded − timer`) and publishes the change as `substrate:resourceDelta { substrateId: 'omsi', resource: 'mana', amount }`: negative for drains, positive for in-loop gains such as Buy Mana. External pool changes are told apart from the bridge's own echoes by predicting the pool, and pushed into the game with `addMana` (signed, `timeNeeded += amount`). Sampling happens outside the step gate, so a direct `addMana` still reaches the pool. The pool pays the last amount of a visit at the end of the clock step, so after the move that ends the visit. For Loops' count that amount goes out before the move, as `substrate:visitMana { substrateId, net, lowest }`, once per visit; until a room is loaded, a new loop begins or the step gate changes (an exit the host refused leaves the player in the room), the payments carry `uncounted: true` and the items are not told.
+**Mana mirroring.** After each batch the bridge reads the remaining loop budget (`timeNeeded − timer`) and publishes the change as `substrate:resourceDelta { substrateId: 'omsi', resource: 'mana', amount }`: negative for drains, positive for in-loop gains such as Buy Mana. External pool changes are told apart from the bridge's own echoes by predicting the pool, and pushed into the game with `addMana` (signed, `timeNeeded += amount`). Sampling happens outside the step gate, so a direct `addMana` still reaches the pool. The pool pays the last amount of a visit at the end of the clock step, so after the move that ends the visit. For Loops' count that amount goes out before the move, as `substrate:visitMana { substrateId, net, lowest }`, once per visit; until a room is loaded, a new loop begins or the host refuses the exit, the payments carry `uncounted: true` and the items are not told.
 
 **Items.** `bagWatch.js` wraps the engine's `addResource`, `resetResource`, `resetResources` and `addMana` in the page and tells Loops, in order, what the game did to its bag (`substrate:itemsChanged`). A few actions write a resource directly; comparing the bag finds those. At a replay's exit the bridge also looks for steps that were passed over for lack of something, and says so with `omsi:replayStepMissed`.
 
@@ -133,7 +133,15 @@ The fork's own queue is the executor. `_startReplay` clears the queue, adds each
 
 A real run has roughly the default starting mana plus omsi's native budget, and one `Wander` costs most of that, so a recording of more than one substantive action does not fit in one run. Each fork loop end is reported, the host resets and teleports the player, and the replay window ends; the replay continues through loops' generic queue-restart retry, which calls `replayActions` again. The general contract is in [A replay bigger than one run](./loop-recording.md#a-replay-bigger-than-one-run).
 
-Because a loop also ends by exhausting its queue and the departure is the queue's last entry, every omsi departure, live or replayed, is followed within a tick by a native loop end, a run-end report and a reset teleport. That is the `requiresLoopMode` contract. In-app tests therefore collect region-move events rather than polling for "current region is the target", which is only ever true briefly.
+### An exit ends the visit, not the loop
+
+The engine ends its loop when its plan has nothing left, and a departure exit is usually the plan's last entry. One more tick after the exit would therefore end the loop, and the host would answer with a loop reset. So the bridge steps tick by tick and stops with the tick that took the exit (`_stepUpToAnExit`), live, replayed or under a Bot, paced or on Instant. Nothing is stepped until the host answers:
+
+- **The player left** (`omsi:loadRegion` or `gameState:regionChanged`): `_endTheLeftPlan` runs the engine's own `loopEnd()` and `prepareRestart()` without reporting a run end, so totals, stories and the game's own options work as at any loop end. If the next room is an Idle Loops room too, its plan is compiled after the region swap; otherwise its first tick would report the old visit as a new loop, or play the steps of the room before.
+- **Loops refused the move** (`loops:clickIgnored`, for example while the queue is paused): the visit goes on. The plan has run out, so the next tick ends the loop.
+- **No answer for `EXIT_ANSWER_MS`** of running clock: the same, so that a lost move can't freeze the game.
+
+An exit that uses up the last mana ends the engine's loop in its own tick, and a plan that runs out without an exit ends it as always; both are reported, and a new loop starts. In-app tests still collect region-move events rather than polling for "current region is the target": on Instant the player may be gone again at once.
 
 ## The Bot — the fork's own planner as the solver
 
