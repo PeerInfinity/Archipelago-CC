@@ -129,7 +129,7 @@ import { OMSI_FILLER_ITEM_NAME, qBatchesForCount } from './unlockPool.js';
 import { planClockStep, planPumpBatch } from './clockGate.js';
 import { dedupeViewRequests } from './viewRequests.js';
 import { syntheticExitActions } from './exitActions.js';
-import { missedSteps, watchBag } from './bagWatch.js';
+import { emptiesPool, missedSteps, watchBag } from './bagWatch.js';
 
 function log(level, ...args) {
     const fn = console[level] || console.log;
@@ -1394,9 +1394,9 @@ function _getRegionExits(world) {
 function _dispatchRegionMove(targetRegion, exitName) {
     if (!_client) return;
     const fromLoop = _replayInFlight;
-    // What the visit did is told before the move that ends it. Not the mana that ran out in this very step: it would start
+    // What the visit did is told before the move that ends it. Not the mana that runs out in this very step: it would start
     // a new loop before the player has left.
-    if (_manaLeft() > 0) _samplePoolMirror();
+    if (!emptiesPool({ pool: _expectedPool ?? _hostCurrentMana, last: _lastSampledManaLeft, left: _manaLeft(), epsilon: POOL_EPSILON })) _samplePoolMirror();
     _tellItems();
     if (fromLoop && _missedAStep()) _client.publishEventBus('omsi:replayStepMissed', { region: _currentRegionId });
     if (fromLoop) _endReplay('departure crossed');

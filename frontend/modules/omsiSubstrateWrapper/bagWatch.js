@@ -71,3 +71,12 @@ export function watchBag({ scope, bag, manaLeft }) {
 export function missedSteps(entries) {
   return entries.filter((e) => e.loopsLeft > 0 && !((e.canStart?.() ?? true) && e.canMakeProgress?.(0) === false));
 }
+
+/**
+ * Would telling the pool what was spent since the last sample empty it, or is the game's own budget gone? The two may lie
+ * up to `epsilon` apart (the bridge does not correct less), so the budget alone does not tell.
+ */
+export function emptiesPool({ pool, last, left, epsilon }) {
+  if (left === null || last === null) return false;
+  return left <= 0 || (left < last && pool - (last - left) <= epsilon);
+}

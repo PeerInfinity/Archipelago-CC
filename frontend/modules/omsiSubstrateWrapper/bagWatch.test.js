@@ -1,6 +1,6 @@
 /** The bag and the budget, watched on a small stand-in for the engine: global functions over a bag that a wipe replaces. */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { missedSteps, watchBag } from './bagWatch.js';
+import { emptiesPool, missedSteps, watchBag } from './bagWatch.js';
 
 let scope, bag, left, watch;
 beforeEach(() => {
@@ -66,4 +66,14 @@ it('a step left over is missed, unless it can start and has nothing left to do',
     step('another place', 1),
   ];
   expect(missedSteps(steps).map((s) => s.name)).toEqual(['too dear', 'another place']);
+});
+
+it.each([
+  ['mana is left', { pool: 50, last: 50, left: 20 }, false],
+  ['the budget is gone', { pool: 50, last: 50, left: 0 }, true],
+  ['the budget has a sliver left that the pool has not', { pool: 49.9995, last: 50, left: 0.0004 }, true],
+  ['a gain, however low the pool', { pool: 0.0005, last: 1, left: 5 }, false],
+  ['nothing sampled yet', { pool: 0, last: null, left: 5 }, false],
+])('the last amount before a move empties the pool: %s', (_what, now, empties) => {
+  expect(emptiesPool({ ...now, epsilon: 0.001 })).toBe(empties);
 });
