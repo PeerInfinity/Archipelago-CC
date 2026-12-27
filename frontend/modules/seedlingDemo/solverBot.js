@@ -12362,7 +12362,7 @@ function rockHypothesis(run, wall) {
 }
 
 /**
- * ⛓ hammer-phase ROCK-EQUIP (`ROCK_BREAK_EQUIP`, OFF): the blade this run would select for a rock, or null when it has
+ * ⛓ hammer-phase ROCK-EQUIP (`ROCK_BREAK_EQUIP`, ON): the blade this run would select for a rock, or null when it has
  * one selected or none to take (`rockBreakEquip.js`). The break verb and the bait's shield swing ask it;
  * `rockHypothesis` and the block-route search do not (`rockBreakEquip.js` says why).
  * `reader` only names the counter.

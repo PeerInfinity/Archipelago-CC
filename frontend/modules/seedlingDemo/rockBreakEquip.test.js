@@ -1,5 +1,5 @@
 /**
- * hammer-phase ROCK-EQUIP (`rockBreakEquip.ROCK_BREAK_EQUIP`, OFF): a run that holds the Sword and has another item in
+ * hammer-phase ROCK-EQUIP (`rockBreakEquip.ROCK_BREAK_EQUIP`, ON): a run that holds the Sword and has another item in
  * hand takes the blade to a rock and puts that item back.
  *
  * ── MUTANTS (copy + edit + run + restore) ──
@@ -55,8 +55,8 @@ const keysOf = (out) => out.perTick.map((h) => [...h].join('+'));
 const hits = (run) => run.ledger('playerHits').length;
 
 describe('ROCK-EQUIP — the switch and its rule', () => {
-    it.skipIf(process.env.SEEDLING_ROCK_BREAK_EQUIP)('ships OFF, and the solve worker knows its env name', () => {
-        expect(ROCK_BREAK_EQUIP_DEFAULT).toBe(false);
+    it.skipIf(process.env.SEEDLING_ROCK_BREAK_EQUIP)('ships ON, and the solve worker knows its env name', () => {
+        expect(ROCK_BREAK_EQUIP_DEFAULT).toBe(true);
         expect(ROCK_BREAK_EQUIP.enabled).toBe(ROCK_BREAK_EQUIP_DEFAULT);
         expect(SOLVER_ENV_NAMES).toContain('SEEDLING_ROCK_BREAK_EQUIP');
     });

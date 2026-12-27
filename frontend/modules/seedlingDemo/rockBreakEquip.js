@@ -1,6 +1,6 @@
 /**
  * rockBreakEquip — SEEDLING HAMMER-PHASE ROCK-EQUIP: A RUN THAT HOLDS THE SWORD TAKES IT TO A ROCK
- * (`ROCK_BREAK_EQUIP`, OFF by default).
+ * (`ROCK_BREAK_EQUIP`, ON by default; `SEEDLING_ROCK_BREAK_EQUIP=0` turns it off).
  *
  * ⚖ the maintainer 2026-12-26 ("Repair it"): the bot takes the Sword for the rock (or the Ghost Sword, once that has
  * replaced it) and then goes back to what was held. It goes live only if the solver's times don't get longer.
@@ -25,9 +25,9 @@
 import { INVENTORY_ITEM_IDS } from './solverView.js';
 
 export const ROCK_BREAK_EQUIP = {
-    enabled: globalThis.process?.env?.SEEDLING_ROCK_BREAK_EQUIP === '1',
+    enabled: globalThis.process?.env?.SEEDLING_ROCK_BREAK_EQUIP !== '0',
 };
-export const ROCK_BREAK_EQUIP_DEFAULT = false;
+export const ROCK_BREAK_EQUIP_DEFAULT = true;
 
 /**
  * The instrument (ON only): `reads` every question put to the rule; per reader `asked`, how often one was given a blade
