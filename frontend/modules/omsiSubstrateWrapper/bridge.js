@@ -126,7 +126,7 @@
 
 import { IframeClient } from '../iframe-base/iframeClient.js';
 import { OMSI_FILLER_ITEM_NAME, qBatchesForCount } from './unlockPool.js';
-import { planClockStep, planPumpBatch } from './clockGate.js';
+import { isBoundaryHeld, planClockStep, planPumpBatch } from './clockGate.js';
 import { dedupeViewRequests } from './viewRequests.js';
 import { syntheticExitActions } from './exitActions.js';
 import { missedSteps, watchBag } from './bagWatch.js';
@@ -179,6 +179,10 @@ const POOL_EPSILON = 0.001;
 // 1 tick = 1/50 s) made no real progress — see the no-progress guard.
 const NO_PROGRESS_LOOP_S = 0.05;
 
+// How long the game waits for the host's answer to an exit. The host answers within a few ms, with a room or a refusal;
+// after this long nothing is coming, and the game goes on rather than standing still for good.
+const EXIT_ANSWER_MS = 1000;
+
 let _client = null;
 
 // Active-region state
@@ -217,6 +221,8 @@ let _lastViewUpdateTime = 0;
 let _bagWatch = null;              // bagWatch.js, once the engine is up
 let _lastSampledManaLeft = null;   // manaLeft at the last sample
 let _visitTold = false;            // the visit's count went out with its move; nothing counts until the next visit
+let _exitWaitMs = null;            // an exit was taken: how long the host's answer is awaited (null = none is)
+let _oneTickNext = false;          // no room came: the next clock step is one tick, which ends the finished plan
 let _lastReportedBudget = null;    // last starting-budget bonus pushed up
 let _ticksAtLastRestart = 0;       // totals.effectiveTime at the last restart (s)
 // AP location names already reported this session (v0: the single
@@ -568,7 +574,64 @@ function _stepGateArm() {
 }
 
 function _mayStepClock() {
-    return _stepGateArm() !== null;
+    return _exitWaitMs === null && _stepGateArm() !== null;
+}
+
+/**
+ * Step the engine by up to `ticks`, no further than the tick that takes an exit; returns the ticks stepped. One more tick
+ * would find the plan at its end and start it over, which the host takes for a new loop.
+ */
+function _stepUpToAnExit(m, ticks) {
+    const most = _oneTickNext ? Math.min(ticks, 1) : ticks;
+    _oneTickNext = false;
+    let done = 0;
+    while (done < most) {
+        m.step(1);
+        done += 1;
+        if (_exitWaitMs !== null) break;
+    }
+    return done;
+}
+
+/**
+ * The exit led nowhere: let the game go on in its room. Its plan is at its end, so the next tick ends the loop; no more than
+ * that one, or the plan could take the exit again before the host has answered with the new loop.
+ */
+function _stayInTheRoom(why) {
+    _exitWaitMs = null;
+    _oneTickNext = true;
+    log('debug', `the exit led nowhere: ${why}`);
+}
+
+/** Only time in which the page really runs counts: after a long pause of the page the answer may still be on its way. */
+function _awaitTheExitsAnswer(elapsedMs) {
+    if (_exitWaitMs === null) return;
+    _exitWaitMs += Math.min(elapsedMs, CLOCK_INTERVAL_MS);
+    if (_exitWaitMs >= EXIT_ANSWER_MS) _stayInTheRoom('no answer from the host');
+}
+
+/**
+ * The player left by an exit: end the finished plan as the engine's own next tick would have, without telling the host,
+ * whose loop goes on. Left as it is, the next Idle Loops room would end it on its first tick, as a new loop.
+ */
+function _endTheLeftPlan() {
+    if (_exitWaitMs === null) return;
+    _exitWaitMs = null;
+    const clock = _loopClock();
+    // Nothing to end: the exit used up the last mana, and the engine ended the loop in the same tick.
+    if (!(clock.timer > 0) || isBoundaryHeld(clock)) return;
+    // eslint-disable-next-line no-undef
+    if (typeof loopEnd !== 'function' || typeof prepareRestart !== 'function') return;
+    _applyingHostReset = true;
+    try {
+        /* eslint-disable no-undef */
+        shouldRestart = true;
+        loopEnd();
+        prepareRestart();
+        /* eslint-enable no-undef */
+    } finally {
+        _applyingHostReset = false;
+    }
 }
 
 /**
@@ -662,12 +725,12 @@ function _runInstantPump() {
             _clockStats.pumpBudgetExhausted += 1;
             break;
         }
-        m.step(ticks);
-        stepped += ticks;
+        const done = _stepUpToAnExit(m, ticks);
+        stepped += done;
         batches += 1;
         _clockStats.pumpBatches += 1;
-        _clockStats.pumpTicks += ticks;
-        _clockStats.ticksStepped += ticks;
+        _clockStats.pumpTicks += done;
+        _clockStats.ticksStepped += done;
         _clockStats.pumpViewRequestsCollapsed += dedupeViewRequests(_engineView()?.requests);
         if (_pumpRunEnded) {
             reason = 'runEnd';
@@ -706,6 +769,7 @@ function _clockTick() {
     _lastClockTime = now;
     _clockStats.callbacks += 1;
     if (elapsedMs > _clockStats.maxElapsedMs) _clockStats.maxElapsedMs = elapsedMs;
+    _awaitTheExitsAnswer(elapsedMs);
     // The mana mirror and the victory watch below stay UNGATED: they only
     // observe (a direct addMana — Buy Mana, a test, a future hook — must
     // still reach the pool), while stepping is what the gate withholds.
@@ -757,8 +821,7 @@ function _clockTick() {
         if (_instantPumpActive()) {
             _runInstantPump();
         } else {
-            m.step(ticks);
-            _clockStats.ticksStepped += ticks;
+            _clockStats.ticksStepped += _stepUpToAnExit(m, ticks);
             // Managed mode never drains the coalesced render queue
             // (view.update is UPS-driven in normal boots) — do it here,
             // rate-limited, so the UI tracks the host-driven time.
@@ -1181,8 +1244,7 @@ function _lowestSinceSample(left) {
 
 /**
  * Before the move that ends a visit: tell Loops what the visit did. The mana is only counted here; the pool pays it at the end
- * of the clock step, as for any other step. Once per visit: the rest of the step (a whole batch on Instant) starts the plan
- * over and may take the exit again.
+ * of the clock step, as for any other step. Once per visit.
  */
 function _tellTheVisit() {
     if (_visitTold) return;
@@ -1196,7 +1258,7 @@ function _tellTheVisit() {
     _visitTold = true;
 }
 
-/** A room was loaded, a new loop began, or the queue lets the game run anew: count again, without what was left over from the visit before. */
+/** A room was loaded, a new loop began, or the host refused the exit: count again, without what was left over from the visit before. */
 function _countAgain() {
     if (_visitTold) _bagWatch?.take();
     _visitTold = false;
@@ -1424,6 +1486,7 @@ function _dispatchRegionMove(targetRegion, exitName) {
     if (!_client) return;
     const fromLoop = _replayInFlight;
     _tellTheVisit();
+    _exitWaitMs = 0;
     if (fromLoop && _missedAStep()) _client.publishEventBus('omsi:replayStepMissed', { region: _currentRegionId });
     if (fromLoop) _endReplay('departure crossed');
     if (_botInFlight) _endBotWalk('departure crossed');
@@ -1647,10 +1710,17 @@ function _handleLoadRegion(payload) {
         log('warn', 'fork build has no setAwardSchedule hook — award schedule ignored');
     }
 
+    // A room left by an exit: end its plan before its state is put away, and compile this room's plan after, or the first
+    // loop here would play the steps of the room before.
+    const leftByExit = _visitTold;
+    _endTheLeftPlan();
+    _oneTickNext = false;
+
     // Region overlay swap (arc C): dump the outgoing region, load the
     // incoming one. BEFORE the unlock-overlay push below so applyManagedTotals
     // re-pins for the incoming levels; no-op on a vanilla world.
     _applyRegionSwap(world);
+    if (leftByExit && !isBoundaryHeld(_loopClock())) _forceLoopRecompile();
 
     // Apply any loop resets the host fired while we were inactive,
     // then report the native budget bonus and pin the game's remaining
@@ -2055,8 +2125,6 @@ function _setStepGate(state) {
     _stepGateEnforced = enforced;
     _stepGateLiveRegion = region;
     _stepGateBotRegion = botRegion;
-    // The host refuses an exit when the queue was paused or went on just before; then no room is loaded, and the visit goes on.
-    _countAgain();
     log('debug', `step gate: ${_mayStepClock() ? 'OPEN' : 'CLOSED'} `
         + `(arm=${_stepGateArm() ?? 'none'}, enforced=${enforced}, `
         + `livePlay=${region ?? 'none'}, bot=${botRegion ?? 'none'}, `
@@ -2221,6 +2289,7 @@ async function main() {
             // is 0 in that case).
             _applyCatchUpResets();
             _countAgain();
+            _exitWaitMs = null;
             if (_world?.manaEnabled) _syncBudgetFromPool();
         }
         // While inactive: deferred to the next omsi:loadRegion.
@@ -2233,6 +2302,7 @@ async function main() {
         if (data?.newRegion && data.newRegion !== _currentRegionId) {
             _isActive = false;
             _stopClock();
+            _endTheLeftPlan();
             // A replay whose region we just left is over either way (its
             // own departure, a reset teleport, or the player). Leaving the
             // flag latched would stamp fromLoop on a later LIVE check.
@@ -2242,6 +2312,13 @@ async function main() {
             // leave automation running for whoever visits next.
             _endBotWalk('left the region');
         }
+    });
+
+    // Loops refuses an exit while its queue is paused, for one; the player is still in the room, and the visit goes on.
+    _client.subscribeEventBus('loops:clickIgnored', (data) => {
+        if (_exitWaitMs === null || data?.kind !== 'move' || data.regionName !== _currentRegionId) return;
+        _stayInTheRoom('refused');
+        _countAgain();
     });
 
     // Rules reloading means a NEW WORLD: gameState.reset() zeroed the

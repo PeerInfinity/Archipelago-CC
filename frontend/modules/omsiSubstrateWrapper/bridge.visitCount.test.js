@@ -2,6 +2,7 @@
  * What a visit did is counted before the move that ends it, and paid when it always was (⚖ the maintainer 2026-12-26,
  * eb0b63e9: counting, no new price). Drives the real bridge without a page: the host is a list of messages, and the game a
  * small stand-in that steps as the engine's `singleTick` does (the tick is booked first; a plan that ran out starts over).
+ * An exit ends the visit and not the loop (⚖ the maintainer 2026-12-27, 49659990, "Repair it").
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,6 +22,7 @@ vi.mock('../iframe-base/iframeClient.js', () => ({
 }));
 
 const [PAY, COUNT, ITEMS, MOVE] = ['substrate:resourceDelta', 'substrate:visitMana', 'substrate:itemsChanged', 'user:regionMove'];
+const NEW_LOOP = 'substrate:resourceReset';
 const BUDGET = 250;
 const CLOCK_MS = 100; // five ticks at normal speed
 const g = globalThis;
@@ -28,22 +30,36 @@ const g = globalThis;
 const known = {
     rest: { cost: 7 },
     earn: { cost: 3, finish: () => g.addResource('gold', 5) },
+    bow: { cost: 2, finish: () => g.addResource('gold', 1) },
+    ...Object.fromEntries([5, 6, 7, 8, 9].map((cost) => [`rest ${cost}`, { cost }])),
     glasses: { cost: 50, canStart: () => g.resources.gold >= 10 },
 };
 let onRestart;
-let played;
+let played;       // booked at a loop's end, as the engine does
+let inThisLoop;
+let loopsEnded;
+let exitOpen = true;
+let holdsAtTheEnd = false; // the game's own "pause before restart"
 let rooms = 0;
+const doors = new Set();
 
 function restart() {
     Object.assign(g, { timer: 0, timeNeeded: BUDGET, shouldRestart: false });
+    inThisLoop = 0;
     g.resetResources();
     g.actions.current = g.actions.next.map((e) => ({ ...known[e.name], name: e.name, loopsLeft: e.loops, ticks: 0 }));
     g.actions.currentPos = 0;
     onRestart?.();
 }
+function loopEnd() {
+    if (!inThisLoop) return;
+    played += inThisLoop;
+    loopsEnded += 1;
+}
+function prepareRestart() { if (!holdsAtTheEnd) restart(); }
 function tick() {
     g.timer += 1;
-    played += 0.02;
+    inThisLoop += 0.02;
     const a = g.actions;
     while (a.current[a.currentPos]?.canStart?.() === false) a.currentPos += 1;
     const now = a.current[a.currentPos];
@@ -54,7 +70,7 @@ function tick() {
         now.finish?.();
         if (now.loopsLeft === 0) a.currentPos += 1;
     }
-    if (g.shouldRestart || g.timer >= g.timeNeeded) restart();
+    if (g.shouldRestart || g.timer >= g.timeNeeded) { loopEnd(); prepareRestart(); }
 }
 
 const say = (name, data) => host.handlers.get(name)(data);
@@ -64,7 +80,8 @@ const manaAndMove = () => names().filter((n) => n !== ITEMS);
 const paid = () => of(PAY).reduce((sum, d) => sum + d.amount, 0);
 const clock = (times = 1) => vi.advanceTimersByTimeAsync(CLOCK_MS * times);
 const stubbed = ['document', 'resources', 'actions', 'timer', 'timeNeeded', 'timeNeededInitial', 'shouldRestart',
-    'addResource', 'resetResource', 'resetResources', 'addMana', 'IdleLoopsManaged', 'totalActionList', 'towns', 'Worker', 'window'];
+    'addResource', 'resetResource', 'resetResources', 'addMana', 'IdleLoopsManaged', 'totalActionList', 'towns', 'Worker', 'window',
+    'loopEnd', 'prepareRestart'];
 const before = new Map(stubbed.map((n) => [n, Object.getOwnPropertyDescriptor(g, n)]));
 
 beforeAll(async () => {
@@ -77,6 +94,7 @@ beforeAll(async () => {
         window: {},
         Worker: undefined, // the clock falls back to a timer
         document: { documentElement: { classList: { contains: () => true } } },
+        loopEnd, prepareRestart,
         resources: { gold: 0 }, timer: 0, timeNeeded: BUDGET, timeNeededInitial: BUDGET, shouldRestart: false,
         totalActionList: Object.keys(known).map((name) => ({ name })),
         towns: [],
@@ -95,10 +113,11 @@ beforeAll(async () => {
             loadRegionState() {},
             dumpRegionState: () => ({}),
             setActiveRegion() {},
-            injectSyntheticAction({ name }, finish) { known[name] = { cost: 1, finish }; return { ok: true }; },
+            regionExitAvailable: () => exitOpen,
+            injectSyntheticAction({ name }, finish) { known[name] = { cost: 1, finish, canStart: () => exitOpen }; doors.add(name); return { ok: true }; },
         },
     });
-    played = 0;
+    played = inThisLoop = loopsEnded = 0;
     await import('./bridge.js');
     await vi.advanceTimersByTimeAsync(0);
 });
@@ -110,19 +129,29 @@ afterAll(() => {
 
 /** Stand in the room with `pool` mana; the first look is done. */
 async function enter(pool = 1000) {
+    [exitOpen, holdsAtTheEnd] = [true, false];
+    say('omsi:playbackControl', { method: 'setStepGate', args: [{ enforced: false }] });
     say('gameState:regionChanged', { newRegion: 'Menu' });
     say('omsiSubstrateWrapper:initialState', { currentMana: pool, maxMana: pool, loopResetCount: 0 });
     load(`room ${rooms += 1}`); // a new one each time: the bridge keeps a plan per room
     await clock();
     host.sent.length = 0;
 }
-const load = (region) => say('omsi:loadRegion', {
+const load = (region, manaEnabled = true) => say('omsi:loadRegion', {
     region_id: region,
-    world: { omsiTown: 0, manaEnabled: true, omsiRegion: { regionId: region, townIndex: 0 }, exits: [{ exitName: 'east', direction: 'east', targetRegion: 'next' }] },
+    world: { omsiTown: 0, manaEnabled, omsiRegion: { regionId: region, townIndex: 0 }, exits: [{ exitName: 'east', direction: 'east', targetRegion: 'next' }] },
 });
 const play = (steps, instant) => say('omsi:playbackControl', {
     method: 'replayActions', args: [steps.map((name) => ({ name, loops: 1, loopsType: 'actions', disabled: false })), { departureExitId: 'east', instant }],
 });
+
+const refuse = (more) => say('loops:clickIgnored', { kind: 'move', regionName: `room ${rooms}`, reason: 'paused', ...more });
+const gate = (state) => say('omsi:playbackControl', { method: 'setStepGate', args: [{ enforced: true, livePlayRegion: null, botSolverRegion: null, ...state }] });
+/** The host's answer to an exit into another room: the load goes out before the change of region. */
+const arrive = (region, manaEnabled) => { load(region, manaEnabled); say('gameState:regionChanged', { newRegion: region }); };
+/** Write a plan as the player does; `EXIT` is the room's door. */
+const write = (...steps) => { g.actions.next = steps.map((name) => ({ name: name === EXIT ? [...doors].at(-1) : name, loops: 1, disabled: false })); };
+const EXIT = Symbol('exit');
 
 beforeEach(() => enter());
 
@@ -136,24 +165,19 @@ describe('the visit is counted before its move, and the pool pays as before', ()
         expect(of(PAY)[1]).toMatchObject({ uncounted: true });
     });
 
-    it('Instant, only the exit left: counted once, however often the batch takes it, and nothing is paid that was not before', async () => {
+    it('Instant, only the exit left: taken once, counted once, paid once', async () => {
         play(['glasses'], true);
-        await clock();
-        expect(of(MOVE).length).toBeGreaterThan(5);
-        // Each pass starts the game over, which forgets what was not told; only what follows the last one is left.
-        expect(names().slice(0, names().lastIndexOf(MOVE))).not.toContain(PAY);
-        expect(paid()).toBeGreaterThanOrEqual(-1);
+        await clock(5);
+        expect(manaAndMove()).toEqual([COUNT, MOVE, PAY]);
         expect(of(COUNT)).toEqual([{ substrateId: 'omsi', net: -1, lowest: -1 }]);
-        expect(names().indexOf(COUNT)).toBeLessThan(names().indexOf(MOVE));
-        expect(of(PAY).every((d) => d.uncounted === true && !('lowest' in d))).toBe(true);
+        expect(of(PAY)).toEqual([expect.objectContaining({ amount: -1, uncounted: true })]);
+        expect(of(PAY)[0]).not.toHaveProperty('lowest');
     });
 
     it('Instant: items are told once too', async () => {
         play(['earn'], true);
-        await clock();
-        expect(of(MOVE).length).toBeGreaterThan(5);
-        const gold = of(ITEMS).map((d) => d.changes.gold?.net).filter(Boolean);
-        expect(gold).toEqual([5]);
+        await clock(5);
+        expect(of(ITEMS).map((d) => d.changes.gold?.net).filter(Boolean)).toEqual([5]);
         expect(names().lastIndexOf(ITEMS)).toBeLessThan(names().indexOf(MOVE));
     });
 
@@ -175,21 +199,16 @@ describe('the visit is counted before its move, and the pool pays as before', ()
         expect(of(PAY)[0]).not.toHaveProperty('uncounted');
     });
 
-    it('counts on when the host refused the move: the queue was paused, and goes on in the same room', async () => {
-        const gate = (livePlayRegion) => say('omsi:playbackControl', { method: 'setStepGate', args: [{ enforced: true, livePlayRegion, botSolverRegion: null }] });
-        const room = `room ${rooms}`;
-        gate(room);
+    it('counts on when the host refused the move', async () => {
         play(['earn'], true);
         await clock();
-        expect(of(MOVE).length).toBeGreaterThan(0);
-        gate(null);
+        expect(of(MOVE).length).toBe(1);
         g.actions.next = []; // nothing plays on
-        gate(room);
+        refuse();
         host.sent.length = 0;
         g.addResource('gold', 3);
         g.addMana(-4);
         await clock();
-        say('omsi:playbackControl', { method: 'setStepGate', args: [{ enforced: false }] });
         expect(of(ITEMS).map((d) => d.changes)).toEqual([{ gold: { net: 3, lowest: 0 } }]);
         expect(of(PAY)).toEqual([expect.objectContaining({ amount: -4, lowest: -4 })]);
         expect(of(PAY)[0]).not.toHaveProperty('uncounted');
@@ -200,5 +219,208 @@ describe('the visit is counted before its move, and the pool pays as before', ()
         play(['rest'], false);
         await clock(2);
         expect(manaAndMove().slice(0, 3)).toEqual([PAY, COUNT, MOVE]);
+    });
+});
+
+describe('an exit ends the visit, not the loop', () => {
+    /** One exit, paid once and in full, and no new loop, now or in the room after it. */
+    async function wentThrough(cost) {
+        expect(of(MOVE)).toHaveLength(1);
+        expect(paid()).toBe(-cost);
+        expect(of(COUNT)).toHaveLength(1);
+        arrive(`after ${rooms}`);
+        await clock(5);
+        expect(of(NEW_LOOP)).toEqual([]);
+        expect(of(MOVE)).toHaveLength(1);
+        expect(paid()).toBe(-cost);
+    }
+
+    it.each([1, 2, 3, 4, 5])('normal speed, the exit on tick %i of a clock step', async (nth) => {
+        play([`rest ${4 + nth}`], false);
+        await clock(4);
+        await wentThrough(5 + nth);
+    });
+
+    it('Instant, after steps', async () => {
+        play(['rest', 'earn'], true);
+        await clock(4);
+        await wentThrough(11);
+    });
+
+    it('by hand, also with steps behind the exit in the plan', async () => {
+        gate({ livePlayRegion: `room ${rooms}` });
+        write('rest', EXIT, 'earn');
+        restart();
+        await clock(4);
+        await wentThrough(8);
+    });
+
+    it.each([false, true])('the Bot (Instant: %s)', async (instant) => {
+        gate({ botSolverRegion: `room ${rooms}` });
+        say('omsi:playbackControl', { method: 'instant', args: [instant] });
+        say('omsi:playbackControl', { method: 'walkTo', args: [{ kind: 'exit', name: 'east' }] });
+        await clock(4);
+        await wentThrough(1);
+    });
+
+    it('into another Idle Loops room: its own plan plays, from an empty bag and the pool as it is', async () => {
+        const [first, second] = [`room ${rooms}`, `second ${rooms}`];
+        arrive(second);
+        write('bow');
+        arrive(first);
+        host.sent.length = 0;
+        const [ended, before] = [loopsEnded, played];
+        write('earn', 'rest', EXIT);
+        restart();
+        await clock(4);
+        expect(of(COUNT)).toEqual([expect.objectContaining({ net: -1 })]);
+        say('gameState:manaChanged', { current: 989, max: 1000 });
+        arrive(second);
+        expect([loopsEnded - ended, Math.round((played - before) * 50)]).toEqual([1, 11]); // booked as one loop of 11 ticks
+        expect(g.resources).toEqual({ gold: 0 });
+        expect(g.timeNeeded - g.timer).toBe(989);
+        expect(g.actions.current.map((a) => a.name)).toEqual(['bow']);
+        host.sent.length = 0;
+        play(['bow'], false);
+        await clock(4);
+        expect(of(NEW_LOOP)).toEqual([]);
+        expect(of(ITEMS).map((d) => d.changes)).toEqual([{ gold: { net: 1, lowest: 0 } }]);
+        expect(of(COUNT)).toEqual([expect.objectContaining({ net: -3 })]);
+        expect(paid()).toBe(-3);
+        expect(host.sent.find((m) => m.name === 'omsi:visitRecording').data.actions.map((e) => e.name)).toEqual(['bow']);
+    });
+
+    it('the same room again later in the loop', async () => {
+        const room = `room ${rooms}`;
+        play(['rest'], false);
+        await clock(4);
+        const ended = loopsEnded;
+        say('gameState:regionChanged', { newRegion: 'elsewhere' });
+        expect(loopsEnded).toBe(ended + 1); // at once, not at the next Idle Loops room
+        await clock(4);
+        load(room);
+        play(['rest'], false);
+        await clock(4);
+        expect(of(NEW_LOOP)).toEqual([]);
+        expect(of(MOVE)).toHaveLength(2);
+        expect(of(COUNT)).toHaveLength(2);
+        expect(paid()).toBe(-16);
+    });
+
+    it('the last mana: a new loop, once', async () => {
+        await enter(8);
+        play(['rest'], false);
+        await clock(4);
+        expect(of(MOVE)).toHaveLength(1);
+        expect(of(NEW_LOOP)).toHaveLength(1);
+        arrive(`after ${rooms}`);
+        await clock(4);
+        expect(of(NEW_LOOP)).toHaveLength(1);
+    });
+
+    it('the last mana with "pause before restart": the loop is booked once', async () => {
+        await enter(8);
+        holdsAtTheEnd = true;
+        play(['rest'], false);
+        const ended = loopsEnded;
+        await clock(4);
+        arrive(`after ${rooms}`);
+        expect(loopsEnded).toBe(ended + 1);
+    });
+
+    it('a plan that ends without an exit: a new loop', async () => {
+        exitOpen = false;
+        play(['rest'], false);
+        await clock(2);
+        expect(of(MOVE)).toEqual([]);
+        expect(of(NEW_LOOP)).toHaveLength(1);
+    });
+
+    it('the game\'s own "pause before restart" holds the next room until the player goes on', async () => {
+        holdsAtTheEnd = true;
+        play(['rest'], false);
+        await clock(4);
+        arrive(`after ${rooms}`);
+        write('bow');
+        const ended = loopsEnded;
+        await clock(4);
+        expect(loopsEnded).toBe(ended);
+        restart(); // the game's Play button
+        holdsAtTheEnd = false;
+        expect(of(NEW_LOOP)).toEqual([]);
+        expect(g.actions.current.map((a) => a.name)).toEqual(['bow']);
+    });
+});
+
+describe('an exit that leads nowhere does not stop the game', () => {
+    const atTheExit = async () => { play(['rest'], false); await clock(2); expect(of(MOVE)).toHaveLength(1); };
+
+    it('refused: the plan is at its end, and a new loop starts, without a second exit', async () => {
+        await atTheExit();
+        refuse();
+        await clock();
+        expect(of(NEW_LOOP)).toHaveLength(1);
+        expect(of(MOVE)).toHaveLength(1);
+        expect(g.timer).toBe(0);
+        await clock();
+        expect(g.timer).toBe(5); // and on at its normal speed
+    });
+
+    it('a new loop while the answer is awaited: the game goes on with it', async () => {
+        await atTheExit();
+        say('gameState:loopReset', { resetCount: 1, mana: { current: 1000, max: 1000 } });
+        await clock();
+        expect(g.timer).toBe(5);
+    });
+
+    it('other ignored clicks are not its answer', async () => {
+        refuse(); // before the exit
+        await atTheExit();
+        refuse({ regionName: 'elsewhere' });
+        refuse({ kind: 'location' });
+        await clock(5);
+        expect(of(NEW_LOOP)).toEqual([]);
+    });
+
+    it('no answer at all: goes on after a second, without a second exit, count or payment', async () => {
+        play([], true); // the exit alone: its plan would be through again at once
+        await clock();
+        await clock(9);
+        const ticks = g.timer;
+        expect(names().filter((n) => n !== ITEMS)).toEqual([COUNT, MOVE, PAY]);
+        await clock();
+        expect(g.timer).not.toBe(ticks);
+        expect([of(MOVE).length, of(COUNT).length, paid()]).toEqual([1, 1, -1]);
+    });
+
+    it('a page that stood still for long has not waited', async () => {
+        await atTheExit();
+        vi.setSystemTime(Date.now() + 60000);
+        await clock();
+        expect(of(NEW_LOOP)).toEqual([]);
+        arrive(`after ${rooms}`);
+        await clock(12);
+        expect(of(NEW_LOOP)).toEqual([]);
+    });
+});
+
+describe('leaving, coming back and playing on', () => {
+    it.each([['with Loop mode off', true], ['in a room without mana', false]])('%s', async (_what, mana) => {
+        const room = `room ${rooms}`;
+        arrive(room, mana);
+        host.sent.length = 0;
+        write('rest', EXIT);
+        restart();
+        await clock(4);
+        expect(of(MOVE)).toHaveLength(1);
+        say('gameState:regionChanged', { newRegion: 'elsewhere' });
+        await clock(4);
+        arrive(room, mana);
+        write('earn', EXIT);
+        restart();
+        await clock(4);
+        expect(of(MOVE)).toHaveLength(2);
+        expect(of(NEW_LOOP)).toEqual([]);
+        expect(paid()).toBe(mana ? -12 : 0);
     });
 });
