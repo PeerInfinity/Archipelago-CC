@@ -824,6 +824,18 @@
             "_comment": "pause-stops1: one Step plays one recording, then the queue is paused. Rides `mystery`."
         },
         {
+            "id": "queue-may-not-finish-maze",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "queue-measure2: the list and the rows expect what the pool really holds behind a played recording; a queue that needs more stands below and can be used. Rides `mystery`."
+        },
+        {
+            "id": "queue-may-not-finish-jta",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "queue-measure2: the list expects of an item what the bag of Journey to Ascension really holds in the next loop. Rides `mystery`."
+        },
+        {
             "id": "queue-numbers-maze",
             "enabled": true,
             "category": "Saved queue numbers",
