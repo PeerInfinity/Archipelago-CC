@@ -5,7 +5,8 @@
  *
  * Reading a price never plans. It takes what is planned and orders the rest, which is made in turns of a few milliseconds, visit by visit:
  * a level begins behind the exit that the walk before it takes. Until then an entry has its last price, or none (null), and the reader
- * shows the entry's plain one (`loopState._calculateActionCost`). A walk that can't be planned has none either.
+ * shows the entry's plain one (`loopState._calculateActionCost`). A walk that can't be planned has none either, nor has any when planning
+ * throws: that is said once, and who waits is told all the same.
  *
  * A location is paid once: by the first entry that steps on it, unless it is checked. An entry that is being played or done keeps the
  * locations it had, or the queue's total would fall with every check. XP counts when the price is read.
@@ -42,36 +43,44 @@ export class WalkPrices {
     this.forget();
   }
 
-  /** Other rules: nothing planned is true any more. */
+  /** Other rules: nothing planned is true any more. Who waits for a path is told, and asks again. */
   forget() {
+    const waited = [...this._waiting ?? []];
     this._plans = new Map(); // key → {world, made: [{entryKeys, rows, exit}]}
     this._last = new WeakMap(); // the entry as first queued → its walk
     this._job = null;
     this._waiting = new Map(); // who waits for plans → {rows, then}
     clearTimeout(this._timer);
     this._timer = null;
+    this._said = null; // the last failure that was named
+    for (const [who, { then }] of waited) if (who !== 'queue') then();
   }
 
   /** The prices of the queue's entries now: `(entry) => {base, cost} | null`, `base` without XP. Orders what isn't planned. */
   ofQueue() {
-    const { walks, next } = this._look(this._host.queueRows(), { keep: true });
+    const { walks, next } = this._look(this._host.queueRows, { keep: true });
     if (next) this._wait('queue', this._host.queueRows, this._host.onPlanned);
     return (entry) => this._priceOf(walks.get(originalOf(entry)));
   }
 
   /** The same for another path, or null as long as one of its walks isn't planned (`whenPlanned`). */
   ofPath(path) {
-    const { walks, next } = this._look(path.map((entry) => ({ entry })));
+    const { walks, next } = this._look(() => path.map((entry) => ({ entry })));
     return next ? null : (entry) => this._priceOf(walks.get(originalOf(entry)));
   }
 
-  /** Resolves when `ofPath(path)` has an answer. */
+  /** Resolves when `ofPath(path)` has an answer, or when other rules came (`forget`). */
   whenPlanned(path) {
     return new Promise((resolve) => { this._wait(resolve, () => path.map((entry) => ({ entry })), resolve); });
   }
 
-  /** The walks of `rows`, as far as they are planned, and the first visit that isn't. `keep`: they are the queue's own. */
-  _look(rows, { keep = false } = {}) {
+  /** The walks of `rows()`, as far as they are planned, and the first visit that isn't. When it throws: none, and nothing to plan. */
+  _look(rows, more) {
+    try { return this._walksOf(rows(), more); } catch (e) { this._say(e); return { walks: new Map(), next: null }; }
+  }
+
+  /** `keep`: the rows are the queue's own. */
+  _walksOf(rows, { keep = false } = {}) {
     const host = this._host, warehouse = host.warehouse(), loop = host.loop();
     const walks = new Map(), checked = new Set(host.checked()), taken = new Set(checked);
     let next = null, before = null; // the move that led here, and the exit its walk takes
@@ -155,6 +164,12 @@ export class WalkPrices {
 
   // -------------------- Planning, in turns --------------------
 
+  /** Names a failure, once as long as it is the same. */
+  _say(e) {
+    if (this._said !== String(e)) console.warn('[loops] a walk could not be priced', e);
+    this._said = String(e);
+  }
+
   _wait(who, rows, then) {
     this._waiting.set(who, { rows, then });
     this._timer ??= setTimeout(() => this._turn(), 0);
@@ -165,14 +180,17 @@ export class WalkPrices {
     while (!this._job) {
       const [who] = this._waiting.keys();
       if (who === undefined) return false;
-      const { rows, then } = this._waiting.get(who), { next } = this._look(rows(), { keep: who === 'queue' });
-      if (next) this._job = { ...next, steps: next.plan() };
-      else { this._waiting.delete(who); then(); }
+      const { rows, then } = this._waiting.get(who), { next } = this._look(rows, { keep: who === 'queue' });
+      if (next) this._job = next;
+      else {
+        this._waiting.delete(who);
+        try { then(); } catch (e) { this._say(e); }
+      }
     }
-    const { key, world, entryKeys, steps } = this._job;
+    const job = this._job, { key, world, entryKeys } = job;
     let turn;
-    try { turn = steps.next(); } catch (e) {
-      console.warn('[loops] a walk could not be priced', e);
+    try { turn = (job.steps ??= job.plan()).next(); } catch (e) {
+      this._say(e);
       turn = { done: true, value: { rows: [], exit: null } };
     }
     if (!turn.done) return true;

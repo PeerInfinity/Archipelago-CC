@@ -200,6 +200,47 @@ describe('another path', () => {
     // the bot asks for the shorter ones after it
     expect(W.ofPath([path[0], explore('B')])).not.toBe(null);
   });
+  it('other rules: who waits for it is told, and asks again', async () => {
+    const ready = vi.fn();
+    W.whenPlanned(path).then(ready);
+    queue(...path.slice(0, 2)); costs();
+    W.forget();
+    await settle();
+    expect([ready.mock.calls.length, W.ofPath(path), onPlanned.mock.calls.length]).toEqual([1, null, 0]);
+  });
+  it('whatever throws: who waits is told, has the plain prices, and it is said once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {}), { visitPlan } = hook, asked = [];
+    const boom = () => { throw new Error('no'); };
+    try {
+      // the substrate's answer in a turn, and the making of the plan
+      for (const broken of [boom, (visit) => ({ ...visitPlan(visit), plan: boom })]) {
+        W.forget(); warn.mockClear();
+        const ready = vi.fn();
+        W.whenPlanned(path).then(ready);
+        hook.visitPlan = (visit) => { asked.push(1); return broken(visit); };
+        await settle();
+        expect([ready.mock.calls.length, path.map((e) => W.ofPath(path)(e)), warn.mock.calls.length]).toEqual([1, [null, null, null], 1]);
+        const before = asked.length;
+        await settle();
+        expect(asked.length).toBe(before); // no turn goes on
+        hook.visitPlan = visitPlan;
+      }
+    } finally { hook.visitPlan = visitPlan; warn.mockRestore(); }
+  });
+  it('a reader that throws when the queue is told: the turns go on for who else waits, and for later', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    onPlanned.mockImplementationOnce(() => { throw new Error('a reader'); });
+    queue(go('A', 'C'));
+    costs();
+    const ready = vi.fn();
+    W.whenPlanned(path).then(ready);
+    await settle();
+    expect([ready.mock.calls.length, warn.mock.calls.length]).toEqual([1, 1]);
+    queue(go('A', 'D'));
+    costs(); await settle();
+    expect(costs()).toEqual([MOVE]);
+    warn.mockRestore();
+  });
   it('the queue\'s kept prices are not touched by it', async () => {
     queue(...path.slice(0, 2));
     costs(); await settle();
