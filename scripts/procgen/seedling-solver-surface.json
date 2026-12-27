@@ -183,7 +183,7 @@
       "surface": "run",
       "name": "activatorsNow",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23262,
+      "line": 23282,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -201,7 +201,7 @@
       "surface": "run",
       "name": "advance",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24441,
+      "line": 24461,
       "class": "physics",
       "form": "stepper",
       "files": {
@@ -231,7 +231,7 @@
       "surface": "run",
       "name": "apReportSlotHeld",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 22964,
+      "line": 22984,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -249,7 +249,7 @@
       "surface": "run",
       "name": "arrowCoverAt",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23912,
+      "line": 23932,
       "class": "seedling",
       "form": "geometry-query",
       "files": {
@@ -268,7 +268,7 @@
       "surface": "run",
       "name": "arrowForecast",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23788,
+      "line": 23808,
       "class": "seedling",
       "form": "forecast",
       "files": {
@@ -292,7 +292,7 @@
       "surface": "run",
       "name": "blastsInFlight",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23595,
+      "line": 23615,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -310,7 +310,7 @@
       "surface": "run",
       "name": "blockSweepBodyIds",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23103,
+      "line": 23123,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -328,7 +328,7 @@
       "surface": "run",
       "name": "bobBossForecast",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23805,
+      "line": 23825,
       "class": "seedling",
       "form": "forecast",
       "files": {
@@ -346,7 +346,7 @@
       "surface": "run",
       "name": "cameraNow",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23146,
+      "line": 23166,
       "class": "physics",
       "form": "live-state",
       "files": {
@@ -364,7 +364,7 @@
       "surface": "run",
       "name": "ceremonyStepsDeadFrames",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24292,
+      "line": 24312,
       "class": "seedling",
       "form": "forecast",
       "files": {
@@ -382,7 +382,7 @@
       "surface": "run",
       "name": "chaserForecast",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23853,
+      "line": 23873,
       "class": "seedling",
       "form": "forecast",
       "files": {
@@ -406,7 +406,7 @@
       "surface": "run",
       "name": "chaserRoomVerdict",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23435,
+      "line": 23455,
       "class": "seedling",
       "form": "function",
       "files": {
@@ -432,7 +432,7 @@
       "surface": "run",
       "name": "chestsSealRemoved",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23659,
+      "line": 23679,
       "class": "physics",
       "form": "constant",
       "files": {
@@ -450,7 +450,7 @@
       "surface": "run",
       "name": "collideLineSolid",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23929,
+      "line": 23949,
       "class": "seedling",
       "form": "geometry-query",
       "files": {
@@ -468,7 +468,7 @@
       "surface": "run",
       "name": "corridorBodyForecast",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23860,
+      "line": 23880,
       "class": "seedling",
       "form": "forecast",
       "files": {
@@ -486,7 +486,7 @@
       "surface": "run",
       "name": "damage",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23135,
+      "line": 23155,
       "class": "physics",
       "form": "live-state",
       "files": {
@@ -504,7 +504,7 @@
       "surface": "run",
       "name": "deadFrameSpans",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 22682,
+      "line": 22702,
       "class": "physics",
       "form": "event-ledger",
       "files": {
@@ -522,7 +522,7 @@
       "surface": "run",
       "name": "direction",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 21858,
+      "line": 21878,
       "class": "physics",
       "form": "live-state",
       "files": {
@@ -546,7 +546,7 @@
       "surface": "run",
       "name": "doorCeremonies",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24332,
+      "line": 24352,
       "class": "seedling",
       "form": "event-ledger",
       "files": {
@@ -564,7 +564,7 @@
       "surface": "run",
       "name": "doorEvents",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24334,
+      "line": 24354,
       "class": "seedling",
       "form": "event-ledger",
       "files": {
@@ -582,7 +582,7 @@
       "surface": "run",
       "name": "endingReboots",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24301,
+      "line": 24321,
       "class": "seedling",
       "form": "event-ledger",
       "files": {
@@ -600,7 +600,7 @@
       "surface": "run",
       "name": "entities",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 21759,
+      "line": 21779,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -791,7 +791,7 @@
       "surface": "run",
       "name": "equipNow",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 22699,
+      "line": 22719,
       "class": "seedling",
       "form": "function",
       "files": {
@@ -816,7 +816,7 @@
       "surface": "run",
       "name": "finalDoorGate",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24341,
+      "line": 24361,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -834,7 +834,7 @@
       "surface": "run",
       "name": "finalDoors",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24343,
+      "line": 24363,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -852,7 +852,7 @@
       "surface": "run",
       "name": "gameTime",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 22618,
+      "line": 22638,
       "class": "physics",
       "form": "live-state",
       "files": {
@@ -870,7 +870,7 @@
       "surface": "run",
       "name": "gameTimeAt",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 22642,
+      "line": 22662,
       "class": "physics",
       "form": "forecast",
       "files": {
@@ -896,7 +896,7 @@
       "surface": "run",
       "name": "grenadeForecast",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23878,
+      "line": 23898,
       "class": "seedling",
       "form": "forecast",
       "files": {
@@ -914,7 +914,7 @@
       "surface": "run",
       "name": "ledger",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 21788,
+      "line": 21808,
       "class": "seedling",
       "form": "event-ledger",
       "files": {
@@ -1066,7 +1066,7 @@
       "surface": "run",
       "name": "level",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 21748,
+      "line": 21768,
       "class": "physics",
       "form": "live-state",
       "files": {
@@ -1102,7 +1102,7 @@
       "surface": "run",
       "name": "lightPolesNow",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23027,
+      "line": 23047,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -1120,7 +1120,7 @@
       "surface": "run",
       "name": "liveGeometryOpts",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23230,
+      "line": 23250,
       "class": "physics",
       "form": "geometry-query",
       "files": {
@@ -1147,7 +1147,7 @@
       "surface": "run",
       "name": "magicalLocksOpened",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24098,
+      "line": 24118,
       "class": "seedling",
       "form": "event-ledger",
       "files": {
@@ -1165,7 +1165,7 @@
       "surface": "run",
       "name": "noHazards",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23204,
+      "line": 23224,
       "class": "physics",
       "form": "constant",
       "files": {
@@ -1191,7 +1191,7 @@
       "surface": "run",
       "name": "placedGrenades",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24175,
+      "line": 24195,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -1210,7 +1210,7 @@
       "surface": "run",
       "name": "plainFreezeTakes",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 21886,
+      "line": 21906,
       "class": "seedling",
       "form": "event-ledger",
       "files": {
@@ -1229,7 +1229,7 @@
       "surface": "run",
       "name": "previewStepper",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23780,
+      "line": 23800,
       "class": "physics",
       "form": "stepper",
       "files": {
@@ -1256,7 +1256,7 @@
       "surface": "run",
       "name": "progress",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 21774,
+      "line": 21794,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -1344,7 +1344,7 @@
       "surface": "run",
       "name": "scratchClears",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 22583,
+      "line": 22603,
       "class": "seedling",
       "form": "event-ledger",
       "files": {
@@ -1362,7 +1362,7 @@
       "surface": "run",
       "name": "shake",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23139,
+      "line": 23159,
       "class": "physics",
       "form": "live-state",
       "files": {
@@ -1380,7 +1380,7 @@
       "surface": "run",
       "name": "shakeWritersHere",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23185,
+      "line": 23205,
       "class": "seedling",
       "form": "geometry-query",
       "files": {
@@ -1404,7 +1404,7 @@
       "surface": "run",
       "name": "spinnerFightForecast",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 22369,
+      "line": 22389,
       "class": "seedling",
       "form": "forecast",
       "files": {
@@ -1422,7 +1422,7 @@
       "surface": "run",
       "name": "spinnerForecast",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 22062,
+      "line": 22082,
       "class": "seedling",
       "form": "forecast",
       "files": {
@@ -1449,7 +1449,7 @@
       "surface": "run",
       "name": "spinnerForecastWithPress",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 22192,
+      "line": 22212,
       "class": "seedling",
       "form": "forecast",
       "files": {
@@ -1467,7 +1467,7 @@
       "surface": "run",
       "name": "spitForecast",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23867,
+      "line": 23887,
       "class": "seedling",
       "form": "forecast",
       "files": {
@@ -1485,7 +1485,7 @@
       "surface": "run",
       "name": "stagedDamage",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23137,
+      "line": 23157,
       "class": "seedling",
       "form": "constant",
       "files": {
@@ -1503,7 +1503,7 @@
       "surface": "run",
       "name": "state",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 21750,
+      "line": 21770,
       "class": "physics",
       "form": "live-state",
       "files": {
@@ -1536,7 +1536,7 @@
       "surface": "run",
       "name": "stateDigest",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 22340,
+      "line": 22360,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -1554,7 +1554,7 @@
       "surface": "run",
       "name": "takeApItem",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24381,
+      "line": 24401,
       "class": "seedling",
       "form": "function",
       "files": {
@@ -1572,7 +1572,7 @@
       "surface": "run",
       "name": "ticksCompleted",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 21820,
+      "line": 21840,
       "class": "physics",
       "form": "live-state",
       "files": {
@@ -1606,7 +1606,7 @@
       "surface": "run",
       "name": "tileWrites",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 23444,
+      "line": 23464,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -1624,7 +1624,7 @@
       "surface": "run",
       "name": "transitions",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 21817,
+      "line": 21837,
       "class": "physics",
       "form": "event-ledger",
       "files": {
@@ -1653,7 +1653,7 @@
       "surface": "run",
       "name": "wandChaserHits",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24030,
+      "line": 24050,
       "class": "seedling",
       "form": "event-ledger",
       "files": {
@@ -1671,7 +1671,7 @@
       "surface": "run",
       "name": "wandKillLavaTraps",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24037,
+      "line": 24057,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -1689,7 +1689,7 @@
       "surface": "run",
       "name": "wandShotHits",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24026,
+      "line": 24046,
       "class": "seedling",
       "form": "event-ledger",
       "files": {
@@ -1707,7 +1707,7 @@
       "surface": "run",
       "name": "watchers",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24241,
+      "line": 24261,
       "class": "seedling",
       "form": "live-state",
       "files": {
@@ -1725,7 +1725,7 @@
       "surface": "run",
       "name": "watcherTalks",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24228,
+      "line": 24248,
       "class": "seedling",
       "form": "event-ledger",
       "files": {
@@ -1743,7 +1743,7 @@
       "surface": "run",
       "name": "world",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 21749,
+      "line": 21769,
       "class": "physics",
       "form": "live-state",
       "files": {
@@ -1778,7 +1778,7 @@
       "surface": "run",
       "name": "worldCtor",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 21816,
+      "line": 21836,
       "class": "physics",
       "form": "live-state",
       "files": {
@@ -1796,7 +1796,7 @@
       "surface": "run",
       "name": "worldFor",
       "module": "frontend/modules/seedlingDemo/levelRun.js",
-      "line": 24359,
+      "line": 24379,
       "class": "physics",
       "form": "function",
       "files": {

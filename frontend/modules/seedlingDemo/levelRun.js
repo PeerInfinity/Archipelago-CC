@@ -16138,7 +16138,7 @@ export function createLevelRun({
      * UNFROZEN on R. The main slots step each once there, frozen (`ceremony` is still set): that is C's update. This is
      * R's, at the ceremony branch's finishing arm (below the main slots and the chasers' C, above the chasers' and the
      * player's R, which are the tick's own fall-through): the runtime adds first, frozen (the spits and the ice turret's
-     * blasts update ahead of the pickup), then — the flag held DOWN for the call and restored — the tower, the ice
+     * blasts update ahead of the pickup; on C their main slot moves them, `ceremonyClosesNow`), then — the flag held DOWN for the call and restored — the tower, the ice
      * turret, the turrets (with wave 50's slot, `turretHitPlayerNow`: its `turretSlotContact` is the tick's own, and the
      * static scan below reads it) and the drills, in the game's order. The pickup and dialogue predicates are not asked
      * (R is not a pickup's T). R is a DEAD frame and C the observed one: `setTemp` raises `Game.talking` when the NPC
@@ -18064,6 +18064,26 @@ export function createLevelRun({
         stepDialogue(c, releasedThisTick(keysHeld, TALK_KEY));
         ceremonyHoldAhead = { t: ticksCompleted, level, holds: !c.done };
         return !c.done;
+    }
+    /**
+     * ⛓⛓ fidelity FREEZEGROUP (`CONTACT_FIDELITY.freezeReleaseTick`, ON only) — IS THIS TICK A TEXTED PICKUP'S CLOSE C?
+     * The text's NPC is added at run time, after every shot in flight (nothing fires while the flag is up), and
+     * `addUpdate` prepends, so on C it updates ahead of them: `talk()`'s last page lowers `Game.freezeObjects`, each shot
+     * moves, and then `Pickup.update` raises the flag again (`NPCs/NPC.as:207-214`, `Pickups/Pickup.as:57-60,95`). Read
+     * off a clone of the dialogue, as `ceremonyHoldsThroughNow` does. A Seed's is not asked (the key leaves it alone).
+     */
+    function ceremonyClosesNow(keysHeld) {
+        if (!CONTACT_FIDELITY.freezeReleaseTick || noclip || ceremony === null || !ceremony.dialogue || ceremony.seed) return false;
+        const c = structuredClone(ceremony.dialogue);
+        stepDialogue(c, releasedThisTick(keysHeld, TALK_KEY));
+        return c.done;
+    }
+    /** `step()` with the ceremony's freeze lowered when `down`, and restored after it. */
+    function withFreezeDownNow(down, step) {
+        if (!down) { step(); return; }
+        const held = ceremony;
+        ceremony = null;
+        try { step(); } finally { ceremony = held; }
     }
     /** ⛓ fidelity CEREMONYTOWER D2: the branch's answer against the slot's prediction; the record is spent. */
     function assertCeremonyHoldAheadHeld(finishing) {
@@ -24536,9 +24556,11 @@ export function createLevelRun({
                 // ⛓ bosskills D3: the Tentacled Beast's tentacles and whirlpools, likewise.
                 stepTentacleRuntimeNow();
             }
-            if (!noclip) stepBlastsNow();
+            // ⛓ fidelity FREEZEGROUP (`freezeReleaseTick` ON only): a texted pickup's close moves the shots in flight.
+            const shotsMoveOnClose = ceremonyClosesNow(held);
+            if (!noclip) withFreezeDownNow(shotsMoveOnClose, stepBlastsNow);
             // ⛓ U15-swim D1: the turret spits, beside the blasts and for their reasons.
-            if (!noclip) stepSpitsNow();
+            if (!noclip) withFreezeDownNow(shotsMoveOnClose, stepSpitsNow);
             // ⛓ seedling-fidelity-bombpusher D2: the bombs, beside the spits and for their reasons.
             if (!noclip && CONTACT_FIDELITY.bombPusherLive) stepBombsNow();
 

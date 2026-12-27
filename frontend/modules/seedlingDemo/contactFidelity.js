@@ -2315,6 +2315,12 @@ export const CONTACT_FIDELITY = {
      * (`setTemp` raises `Game.talking`, so `Game.as:1044-1051` lowers the flag at the end of every dialogue frame but
      * not C's): phase A's 149 dead frames and R are the measured 150. ⚠ With a `Game.time` the tower's anim is already
      * unknown here (phase A is not stepped for it, pre-existing); R's step keeps it so.
+     * THE SHOTS IN FLIGHT ARE NOT FROZEN ON C (fidelity FREEZEGROUP; this text said they were). The NPC is a runtime add
+     * younger than any shot, so it updates first: it lowers the flag, each spit and ice blast moves (and can hit), and
+     * the pickup raises the flag again; on R they are frozen. ON, their main slot on C steps them with the flag down
+     * (`levelRun.ceremonyClosesNow`). MEASURED on p4g: the spits `freeze-witness/nested-texted` t40 and
+     * `turretfreeze-witness/pickup-texted` t30 (its FIRST reading of the tick already has the spit moved), the ice blast
+     * `freeze-witness/release-iceblast` t81. NOT carried: a lobber's bombs (`Projectiles/Bomb.as`, gated by the same flag).
      * The rope rock's player release step needs no key: the pull frame is itself frozen for the player (the pull runs
      * inside `Player.update` above `super.update()`), so the model's pull-tick step IS the release frame's
      * (game-witnessed, `rockbutton-l28-livefall`, Δ 0). Composes with `freezeEdgeFrames` (its tower skip is on the hold
