@@ -32,10 +32,11 @@ beforeEach(() => {
   vi.spyOn(loopState, 'getActionQueue').mockImplementation(() => queue);
   vi.spyOn(loopState, 'unfitEntries').mockImplementation(() => new Map());
   loopState.maxMana = 100;
+  loopState.actionQueueManager = { getEntries: () => [] };
   queueAnalyzer.clearCache();
   queue = asQueue([go('A', 'B'), go('B', 'C')]);
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); delete loopState.maxMana; queueAnalyzer.clearCache(); setNameGate(null); substrateRegistry.clear(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); delete loopState.maxMana; loopState.actionQueueManager = null; queueAnalyzer.clearCache(); setNameGate(null); substrateRegistry.clear(); });
 
 it('opened after the queue was built, it shows the queue and its sums at once', () => {
   open();
@@ -44,6 +45,13 @@ it('opened after the queue was built, it shows the queue and its sums at once', 
   const { totalCost, finalMana } = queueAnalyzer.currentAnalysis;
   expect(totalCost).toBeGreaterThan(0);
   expect(summary()).toEqual([totalCost.toFixed(1), `${finalMana.toFixed(1)} / 100.0`]);
+});
+
+it('made before Loops has its game state, as in the page\'s first layout, it waits', () => {
+  loopState.actionQueueManager = null;
+  const drawn = vi.spyOn(LoopStatsUI.prototype, '_renderPanel');
+  open();
+  expect(drawn).not.toHaveBeenCalled();
 });
 
 describe('Prev is the number of the same action', () => {

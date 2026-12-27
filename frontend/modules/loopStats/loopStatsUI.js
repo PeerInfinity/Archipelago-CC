@@ -88,7 +88,7 @@ export class LoopStatsUI {
     this._subscribeToEvents();
 
     // The queue may be there already: no event tells of it again
-    this._renderPanel();
+    if (this._isReady()) this._renderPanel();
 
     // Set up container destroy handler
     this.container.on('destroy', () => {
@@ -298,11 +298,14 @@ export class LoopStatsUI {
     }
   }
 
+  /** Whether Loops has its game state. A panel of the page's first layout is made before that, and events come before it. */
+  _isReady() { return !!this.loopState?.actionQueueManager; }
+
   /** Render soon: once for many events, a world tells of each room and exit it reveals. */
   _scheduleRender() {
     this._renderFrame ??= requestAnimationFrame(() => {
       this._renderFrame = null;
-      if (this.loopState) this._renderPanel();
+      if (this._isReady()) this._renderPanel();
     });
   }
 
