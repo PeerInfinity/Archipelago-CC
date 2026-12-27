@@ -66,10 +66,13 @@ export function lastPerformResult() {
  * @param {(dialog: object) => (string|Promise<string>)} [deps.askRoute]  AN-EXITS-1: shows the route dialog and answers
  *   with the button pressed (default `routeDialog.showRouteDialog`; tests answer it)
  * @param {string} nodeId
- * @param {{times?: 1|'remaining', panelId?: string}} [opts]
+ * @param {{times?: 1|'remaining', panelId?: string, from?: string|null, write?: (edit: () => object) => object|undefined}} [opts]
+ *   `from`: the loop's start region, for a click whose action takes the place of the whole queue (Loop mode): it is planned
+ *   as at the start of a loop with an empty queue. `write` does the writing, once it is known what will be written; it may
+ *   ask the player first, and then answers undefined
  * @returns {object} the plan's answer plus what was done: `{ok, ..., loopMode, queued?, performed?}`
  */
-export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {}) {
+export function performNode(deps, nodeId, { times = 1, panelId = 'unknown', from = null, write = (edit) => edit() } = {}) {
     const { runtime } = deps;
     const gs = deps.gameState?.() ?? null;
     const loopMode = gs?.isLoopModeActive === true;
@@ -79,7 +82,8 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
         return _last;
     };
     if (!runtime?.isLoaded?.()) return done({ ok: false, code: 'no-world', text: 'no ActionNodes world is loaded' });
-    const plan = planPerform(runtime.toldModel?.() ?? runtime.model, planInputOf(deps, gs, loopMode), nodeId, { times });
+    const plan = planPerform(runtime.toldModel?.() ?? runtime.model, planInputOf(deps, gs, loopMode, from), nodeId, { times });
+    const carry = () => write(() => done(carryOut(deps, gs, loopMode, plan, panelId))) ?? done({ ...plan, ok: false, code: 'new-loop-asked', text: null });
     // AN-EXITS-1: an action elsewhere is never gone to unasked — the route dialog asks first (or says there is no
     // way, or that the whole route cannot be paid for). Only Accept does the moves and the action.
     if (asksTheRoute(plan)) {
@@ -88,7 +92,7 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
         const asked = done({ ...plan, ok: false, code: plan.ok ? 'route-asked' : plan.code, ...(plan.ok ? { text: dialog.lines[0] } : {}), dialog });
         if (plan.ok) {
             Promise.resolve(ask(dialog)).then((answer) => {
-                if (answer === ROUTE_ACCEPT) done(carryOut(deps, gs, loopMode, plan, panelId));
+                if (answer === ROUTE_ACCEPT) carry();
                 else done({ ...plan, ok: false, code: 'route-cancelled', text: 'the route was not taken', dialog });
             }, () => {});
         } else {
@@ -97,19 +101,22 @@ export function performNode(deps, nodeId, { times = 1, panelId = 'unknown' } = {
         return asked;
     }
     if (!plan.ok) return done(plan);
-    return done(carryOut(deps, gs, loopMode, plan, panelId));
+    return carry();
 }
 
-/** What a plan is made from: the live state, the queue (Loop mode only), and where the queue ends or the player stands. */
-function planInputOf(deps, gs, loopMode) {
+/**
+ * What a plan is made from: the live state, the queue (Loop mode only), and where the queue ends or the player stands; or, with
+ * the loop's start region `from`, a new loop and an empty queue.
+ */
+function planInputOf(deps, gs, loopMode, from = null) {
     const { runtime } = deps;
     const here = gs?.getCurrentRegion?.() ?? null;
     return {
-        live: runtime.liveViewState(),
-        queue: loopMode ? (deps.loopState?.()?.getActionQueue?.() ?? []) : [],
+        live: from ? runtime.loopStartViewState() : runtime.liveViewState(),
+        queue: loopMode && !from ? (deps.loopState?.()?.getActionQueue?.() ?? []) : [],
         costs: runtime.liveCosts(),
         isDiscovered: deps.isDiscovered ?? (() => true),
-        at: loopMode ? (gs.getLastRegionInPath?.() ?? here) : here,
+        at: from ?? (loopMode ? (gs.getLastRegionInPath?.() ?? here) : here),
         startRegions: gs?.startRegions ?? [],
         unit: runtime.poolUnit?.() ?? '',
         // AN-HOURS-1: what the case keeps back (a learnt box; nothing for any other world).

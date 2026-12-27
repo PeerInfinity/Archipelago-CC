@@ -58,6 +58,7 @@ export function mountPanelClickStrip({ panelId, host, eventBus, settings = setti
         getSettings: () => current,
         saveSettings: (next, { seeded = false } = {}) => {
             current = next;
+            strip.tell(null); // it was said of another choice
             // A seeded save keeps a session override session-only (as the maps' strips do).
             const persist = !(seeded && settings.hasOverride?.(key));
             Promise.resolve(settings.updateSetting(key, next, { persist }))
@@ -78,6 +79,7 @@ export function mountPanelClickStrip({ panelId, host, eventBus, settings = setti
             console.warn(`${panelId}: could not read the click settings; using the defaults`, e);
         }
         if (destroyed) return;
+        strip.tell(null);
         strip.seed();
         strip.render();
     }

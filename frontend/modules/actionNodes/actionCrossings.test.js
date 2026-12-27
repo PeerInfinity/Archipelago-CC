@@ -16,6 +16,9 @@ import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistryEntry } from './actionNodesLibrary.js';
 import { getActionNodesRuntime } from './actionNodesRuntime.js';
 import { planLiveLoop } from './actionLoopBot.js';
+import { performNode } from './nodeClickAction.js';
+import { ROUTE_ACCEPT, ROUTE_CANCEL } from './regionWords.js';
+import { dialogs } from '../loops/askNewLoop.js';
 
 const DIR = new URL('../../presets/', import.meta.url);
 const WORLDS = readdirSync(DIR).filter((d) => d.startsWith('action_nodes_')).map((d) => {
@@ -200,6 +203,97 @@ describe('a world of several regions', () => {
         const codes = same.map((id) => [w.rt.isReached(id), w.rt.gate({ type: 'regionMove', sourceRegion: same.find((x) => x !== id), destinationRegion: id, exitUsed: null }).ok]);
         for (const [reached, ok] of codes) expect(ok).toBe(reached);
         expect(new Set(codes.map(([r]) => r)).size).toBe(2);
+    });
+
+    describe('a location click that puts its action in place of the whole queue', () => {
+        const named = (w, name) => w.rt.model.nodes.filter((n) => n.location && w.rt.model.regions[w.placeOf(n.id)].id === name && n.after.some((c) => c.length === 1 && c[0] === w.rt.model.startIndex)).map((n) => n.id);
+        /** `w` with the real click; `route` and `yes`: what the player answers the two windows. */
+        const clicking = ({ route = ROUTE_ACCEPT, yes = true } = {}) => {
+            const w = world(doc);
+            const seen = { asked: [], loops: 0 };
+            const reset = w.ls._resetLoop.bind(w.ls);
+            w.ls._resetLoop = (...a) => { seen.loops += 1; w.rt.onLoopReset('test'); const r = reset(...a); w.gs.setCurrentRegion('Menu'); return r; };
+            const deps = { runtime: w.rt, gameState: () => w.gs, loopState: () => w.ls, askRoute: (d) => { seen.asked.push(d.lines[0]); return Promise.resolve(route); },
+                dispatcher: { publish: (_n, d) => w.gs.updatePath(d.targetRegion, d.exitName, d.sourceRegion) } };
+            w.rt.setEnv({ ...w.rt.env, queueAct: (id, { from, write } = {}) => performNode(deps, id, { panelId: 'list', from, write }) });
+            vi.spyOn(dialogs, 'open').mockImplementation((text, onAnswer) => { seen.asked.push('new loop'); onAnswer(yes); return { close() {} }; });
+            const click = async (id, how) => { const r = w.ls.queueCheckAsAction({ regionName: id, locationName: 'x', how }); await new Promise((f) => { setTimeout(f, 0); }); return r; };
+            return { ...w, seen, click, acts: () => w.gs.getPath().map((e) => (e.actionName === 'wait' ? 'wait' : e.params?.exit ?? e.params?.nodeId ?? e.destinationRegion)) };
+        };
+
+        it.each(['rebuild', 'start'])('%s: refused by the game, or No to the route: the queue, the loop and the player stay as they are', async (how) => {
+            for (const [id, answers, asked] of [['Case', {}, []], ['found', {}, []], [null, { route: ROUTE_CANCEL }, [expect.stringContaining('is not where you are')]]]) {
+                const w = clicking(answers);
+                enter(w);
+                w.gs.addCustomAction('act', { nodeId: named(w, 'quay')[0], label: 'x', regionName: named(w, 'quay')[0] });
+                w.run();
+                const [path, before] = [w.acts(), w.paid()];
+                await w.click(id ?? named(w, 'yard')[0], how);
+                expect([w.acts(), w.paid(), w.seen.loops, w.seen.asked], `${id}`).toEqual([path, before, 0, asked]);
+            }
+        });
+
+        it('start: a made move goes only after a yes, asked once and after the route; then one new loop', async () => {
+            for (const yes of [false, true]) {
+                const w = clicking({ yes });
+                enter(w);
+                w.run();
+                const path = w.acts();
+                const node = named(w, 'yard')[0];
+                await w.click(node, 'start');
+                expect(w.seen.asked).toEqual([expect.stringContaining('is not where you are'), 'new loop']);
+                expect(w.seen.loops).toBe(yes ? 1 : 0);
+                expect(w.acts()).toEqual(yes ? [w.start, 'go_quay_yard', 'wait', node] : path);
+            }
+        });
+
+        it('start: a queue that runs goes on with the new one; one that does not, waits', async () => {
+            for (const running of [true, false]) {
+                const w = clicking();
+                enter(w);
+                if (running) w.ls.startProcessing();
+                await w.click(named(w, 'quay')[0], 'start');
+                expect(w.ls.isProcessing, `${running}`).toBe(running);
+            }
+        });
+
+        it('start: no move made yet: not asked, no new loop, the new queue stands', async () => {
+            const w = clicking();
+            enter(w);
+            enter(w);
+            const [node] = named(w, 'quay');
+            await w.click(node, 'start');
+            expect([w.seen.asked, w.seen.loops, w.acts()]).toEqual([[], 0, [w.start, node]]);
+        });
+
+        it('⛓ rebuild and start plan from the start of a loop, not from where the queue ends: both directions', async () => {
+            for (const how of ['rebuild', 'start']) {
+                for (const done of [false, true]) {
+                    const w = clicking();
+                    enter(w);
+                    const [quay] = named(w, 'quay');
+                    const [town] = named(w, 'town');
+                    await w.click(town);
+                    expect(w.acts()).toEqual([w.start, 'go_quay_town', town]);
+                    if (done) { w.run(); expect(w.rt.at).not.toBe(w.rt.model.travelStart); }
+                    await w.click(quay, how);
+                    expect(w.acts(), `${how} ${done}`).toEqual([w.start, quay]);
+                    await w.click(town, how);
+                    expect(w.acts(), `${how} ${done}`).toEqual([w.start, 'go_quay_town', town]);
+                }
+            }
+        });
+
+        it('after a queue that crossed, the queue cleared: a click adds the action', async () => {
+            const w = clicking();
+            enter(w);
+            await w.click(named(w, 'town')[0]);
+            w.run();
+            w.ls.clearQueue();
+            const [quay] = named(w, 'quay');
+            expect(await w.click(quay)).toMatchObject({ ok: true });
+            expect(w.acts()).toEqual([w.start, quay]);
+        });
     });
 
     it('a plain move across that is in the queue all the same is refused, pays nothing, and moves nobody', () => {

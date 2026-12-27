@@ -67,7 +67,7 @@
 
 import {
     whyNot, isCleared, isReached, waitOf, formatClock, unitAmountOf, questionsPartOf, shutByOf, solvedFlagOf, travelPartOf,
-    travelModelOf, regionNameOf, progressStepsOf, progressZeroOf, standsIn, whyNotMove,
+    travelModelOf, regionNameOf, progressStepsOf, progressZeroOf, standsIn, whyNotMove, loopStartState,
 } from './actionModel.js';
 import { notWhereYouAreText, whereYouAreText } from './regionWords.js';
 import { knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
@@ -738,6 +738,13 @@ export class ActionNodesRuntime {
         return { ...this.liveState(), mana: typeof mana === 'number' ? mana : Number.POSITIVE_INFINITY };
     }
 
+    /** The live state as it will be when the next loop begins: what is held and known now, nothing done, a full pool. */
+    loopStartViewState() {
+        const { boons, knowledge } = this.model;
+        const items = Object.fromEntries([...boons.map((b) => [b.id, this.held.get(b.name) ?? 0]), ...knowledge.map((f) => [f.id, this.known.has(f.id)])]);
+        return { ...loopStartState(this.model, items), mana: this.env.gameState?.()?.getMaxMana?.() ?? Number.POSITIVE_INFINITY };
+    }
+
     /**
      * Every node's visual state (`nodeStates.js`, design §4): for the END of `queue` while it is being planned, for
      * the live state while it runs (`running`).
@@ -846,13 +853,16 @@ export class ActionNodesRuntime {
             : { code: 'check-by-action', reason: 'This check is earned by its action. Queue the action instead.' };
     }
 
-    /** "Add it to the Loops queue" and "Add the check to the path" on a location of `regionName`: what a click on the node's card does. `{ok, text?}`. */
-    queueCheck(regionName) {
+    /**
+     * "Add it to the Loops queue" and "Add the check to the path" on a location of `regionName`: what a click on the node's card
+     * does. `{ok, text?}`. `how`: `performNode`'s `from` and `write`, for a click that puts it in place of the whole queue.
+     */
+    queueCheck(regionName, how) {
         if (this.nodeIndex(regionName) === undefined) {
             const { code, reason } = this._whyNoCheck(regionName);
             return { ok: false, code, text: reason };
         }
-        return this.env.queueAct?.(regionName) ?? { ok: false, code: RUNTIME_REFUSALS.noWorld, text: 'no ActionNodes world is loaded' };
+        return this.env.queueAct?.(regionName, how) ?? { ok: false, code: RUNTIME_REFUSALS.noWorld, text: 'no ActionNodes world is loaded' };
     }
 
     /** The model's own answer (`actionModel.whyNot`), nothing hidden: what an act completing from the queue obeys. */

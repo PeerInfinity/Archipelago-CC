@@ -576,6 +576,23 @@ describe('Loop mode switches off what goes past the queue', () => {
         expect(sent).toHaveLength(1);
     });
 
+    it('the sentence goes when another choice is made, in the strip or in the settings', async () => {
+        const settings = settingsOf({ [clickActionsKeyOf('locations')]: { enabled: true, location: { 'path.check': 'now', 'loops.queueLocation': 'append' } } });
+        const { clicks, host, handlers } = await mount('locations', { settings });
+        asAction = { ok: false, text: 'not yet' };
+        await CLICKS.locations(clicks);
+        expect(refusal(host)).toBe('not yet');
+        clicks.strip.setExpanded(true);
+        press(one(host, STRIP.master));
+        expect(refusal(host)).toBeNull();
+        press(one(host, STRIP.master));
+        await CLICKS.locations(clicks);
+        expect(refusal(host)).toBe('not yet');
+        handlers['settings:changed']({ key: clickActionsKeyOf('locations') });
+        await settle();
+        expect(refusal(host)).toBeNull();
+    });
+
     it('⛓ "Add the check to the path" where the game queues its own action: that, in Loop mode only, and it says why not', () => {
         const asked = [];
         const added = [];
@@ -585,7 +602,7 @@ describe('Loop mode switches off what goes past the queue', () => {
         asAction = { ok: false, text: 'not yet' };
         expect(run('regions').refusal).toBe('not yet');
         expect(run('regionMap', { 'path.route': { from: 'pathEnd' } }).refusal).toBe('not yet');
-        expect(asked).toEqual([1, 2].map(() => ({ regionName: 'R', locationName: 'L', rebuild: false })));
+        expect(asked).toEqual([1, 2].map(() => ({ regionName: 'R', locationName: 'L', how: 'append' })));
         expect(added).toEqual([]);
         on = false;
         expect(run('regions').result.ok).toBe(true);

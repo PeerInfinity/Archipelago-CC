@@ -166,7 +166,7 @@ export function clickActionsChanged() { notifyChanged(); }
 export function sendClickToLoopsQueue(h, ctx) {
     const queued = { ...ctx, loopQueue: ctx.value };
     if (ctx.target === 'exit') return h.takeExitNow?.(queued) ?? { ok: false, reason: 'no-exit-handle' };
-    const asAction = loopRules?.queueCheck({ regionName: ctx.regionName, locationName: ctx.locationName, rebuild: ctx.value === 'rebuild' });
+    const asAction = loopRules?.queueCheck({ regionName: ctx.regionName, locationName: ctx.locationName, how: ctx.value });
     if (asAction) return asAction;
     // Discovery's "Disable Location Check UI" (Loop mode turns it on) stops checks, not planning. Loops takes no click in an
     // undiscovered room.
@@ -181,7 +181,8 @@ export function sendClickToLoopsQueue(h, ctx) {
  * "Check it now" and "Check all …". Only an exit whose game says that the move is free is gone through (Action Nodes, inside
  * one region). The Loops module puts its answers here; without it (null) nothing is switched off.
  * `rules` = `{ isOn() → boolean, exitIsFree(regionName, exitName) → boolean, hasFreeExits() → boolean (has the world any?),
- * queueCheck({regionName, locationName, rebuild}) → {ok, text?} | undefined }` (`loopState.js` says more).
+ * queueCheck({regionName, locationName, how}) → {ok, text?} | undefined, checksAreActions(regionName) → boolean }` (`loopState.js`
+ * says more).
  */
 let loopRules = null;
 export function setLoopRules(rules) {
@@ -530,7 +531,8 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         choiceLoaded: (v) => v !== 'bot' || botSender !== null,
         summary: (v) => ({ now: 'check', bot: 'send the bot', addToPath: 'add check to path' })[v] ?? null,
         order: ORDER.check,
-        asks: (h, ctx) => (!h.gameState?.isLoopModeActive || ctx.value !== 'addToPath' || checksBlocked(ctx) ? null
+        asks: (h, ctx) => (!h.gameState?.isLoopModeActive || ctx.value !== 'addToPath' || checksBlocked(ctx)
+            || loopRules?.checksAreActions?.(ctx.regionName) ? null // Loops asks when the game has said what it queues
             : askForRoute(h, ctx.regionName, ctx.settings?.region?.[BUILT_IN_IDS.route], { adds: true })),
         offNow: (v, ctx) => {
             if (v === 'now') return offInLoopMode(CHOOSE_THE_QUEUE);
@@ -547,7 +549,7 @@ export const BUILT_IN_ACTIONS = Object.freeze([
             if (ctx.value === 'addToPath') {
                 const route = ctx.settings?.region?.[BUILT_IN_IDS.route];
                 // A game that earns the check by an action of its own queues that, and its own way there.
-                const asAction = loopRules?.isOn() ? loopRules.queueCheck({ regionName: ctx.regionName, locationName: ctx.locationName, rebuild: route?.from === 'start' }) : undefined;
+                const asAction = loopRules?.isOn() ? loopRules.queueCheck({ regionName: ctx.regionName, locationName: ctx.locationName, how: route?.from === 'start' ? 'start' : 'append' }) : undefined;
                 if (asAction) return asAction;
                 // "Move the player there" adds nothing to the path, so the check would begin the Loops queue: asked before
                 // the move, a refused click moves nobody. The other routes begin at the start.

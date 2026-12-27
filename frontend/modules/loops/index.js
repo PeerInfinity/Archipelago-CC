@@ -798,6 +798,7 @@ loops.queue          - Current action queue
       exitIsFree: (regionName, exitName) => loopStateSingleton.exitIsFree(regionName, exitName),
       hasFreeExits: () => loopStateSingleton.hasFreeExits([...stateManager.getStaticData?.()?.regions?.keys() ?? []]),
       queueCheck: (click) => loopStateSingleton.queueCheckAsAction(click),
+      checksAreActions: (regionName) => loopStateSingleton.checksAreActions(regionName),
     });
     loopUnsubscribeHandles.push(
       () => setLoopRules(null),

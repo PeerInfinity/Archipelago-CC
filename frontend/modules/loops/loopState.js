@@ -3531,13 +3531,38 @@ export class LoopState {
 
   /**
    * A location click for the queue in a room whose game does not take a check as an entry: its substrate queues what earns the
-   * check (`loopSupport.queueCheck({regionName, locationName})` → `{ok, text?}`). Undefined = the queue takes the check itself.
+   * check (`loopSupport.queueCheck({regionName, locationName, from?, write?})` → `{ok, text?}`). Undefined = the queue takes the
+   * check itself. `how`: 'append', or in place of the queue: 'rebuild' | 'start' (`_writeInPlaceOfQueue`). The game answers first;
+   * a click that queues nothing changes nothing.
    */
-  queueCheckAsAction({ regionName, locationName, rebuild = false }) {
+  queueCheckAsAction({ regionName, locationName, how = 'append' }) {
     const queueCheck = this._loopSupportFor(regionName)?.queueCheck;
     if (!queueCheck) return undefined;
-    if (rebuild) this.clearQueue();
-    return queueCheck({ regionName, locationName });
+    if (how === 'append') return queueCheck({ regionName, locationName });
+    return queueCheck({ regionName, locationName, from: this._resolveLoopStartRegion(), write: (edit) => this._writeInPlaceOfQueue(how, edit) });
+  }
+
+  /** Does a check in `regionName` go into the queue as an action of its game? */
+  checksAreActions(regionName) {
+    return !!this._loopSupportFor(regionName)?.queueCheck;
+  }
+
+  /**
+   * `edit` writes a queue in place of the present one. 'rebuild': a new loop, as "Rebuild the Loops queue up to it" always begins
+   * one. 'start' (a map's "Restart the path from the start"): only when a made move goes, after the player's yes; undefined until
+   * then. A queue that ran goes on with the new one.
+   */
+  _writeInPlaceOfQueue(how, edit) {
+    if (how === 'rebuild') { this.clearQueue(); return edit(); }
+    let result;
+    const all = this.gameState.getPath().map((_, i) => i);
+    this.askNewLoop(all, {}, () => {
+      const goesOn = this.isProcessing || this._manualActionEntered;
+      this.clearQueue({ newLoop: this.removesWayHere(this.gameState.getPath().map((_, i) => i)) });
+      result = edit();
+      if (goesOn) this.startProcessing({ goesOn });
+    });
+    return result;
   }
 
   /**

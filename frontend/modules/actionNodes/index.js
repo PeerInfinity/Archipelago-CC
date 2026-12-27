@@ -32,7 +32,7 @@ import { getActionNodesRuntime, ACTION_NODES_STATE_EVENT } from './actionNodesRu
 import { getPanelOpener } from '../../app/core/panelOpener.js';
 import { ACTION_NODES_SETTINGS_SCHEMA } from './panelSettings.js';
 import { wireNodeCardOverlay } from './nodeCardOverlay.js';
-import { syncClickAction, lastPerformResult } from './nodeClickAction.js';
+import { performNode, syncClickAction, lastPerformResult } from './nodeClickAction.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { getDiscoverySettings } from '../discovery/index.js';
 import { setNameGate } from '../discovery/nameGate.js';
@@ -111,7 +111,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
             setNameGate(gate);
             if (gate) initializationApi.getModuleFunction?.('discovery', 'startAfresh')?.();
         },
-        queueAct: (nodeId) => performNode(performDeps, nodeId, { times: 1, panelId: 'list' }),
+        queueAct: (nodeId, { from, write } = {}) => performNode(performDeps, nodeId, { times: 1, panelId: 'list', from, write }),
         fireReset: () => fireLoopResetTeleport({
             sourceRegion: gs()?.getCurrentRegion?.() ?? null,
             dispatcher,
