@@ -271,3 +271,24 @@ it('a long text is not cut', () => {
   open();
   expect(lines()[0].text).toBe(`Move: ${queue[0].destinationRegion} via ${queue[0].exitUsed}`);
 });
+
+it('it draws again, once a frame, when an entry turns grey or a name may be told', async () => {
+  const { default: eventBus } = await import('../../app/core/eventBus.js');
+  const handlers = {}, frames = [];
+  vi.stubGlobal('requestAnimationFrame', (f) => frames.push(f));
+  vi.spyOn(eventBus, 'subscribe').mockImplementation((name, f) => { handlers[name] = f; return () => {}; });
+  const ui = open();
+  const drawn = vi.spyOn(ui, '_renderPanel');
+  for (const name of ['loopState:queueLeftPlan', 'discovery:changed', 'discovery:modeChanged', 'discovery:settingsChanged']) {
+    handlers[name]({});
+    handlers[name]({});
+    expect([name, frames.length, drawn.mock.calls.length]).toEqual([name, 1, 0]);
+    frames.pop()();
+    expect(drawn).toHaveBeenCalledTimes(1);
+    drawn.mockClear();
+  }
+  handlers['discovery:changed']({});
+  ui._onDestroy();
+  frames.pop()();
+  expect(drawn).not.toHaveBeenCalled();
+});

@@ -233,6 +233,9 @@ export class LoopStatsUI {
     // Handle action progress for real-time updates
     subscribe('loopState:progressUpdated', this._handleProgressUpdated);
 
+    // Entries turn grey, or normal again; a name may be told, or no more
+    for (const event of ['loopState:queueLeftPlan', 'discovery:changed', 'discovery:modeChanged', 'discovery:settingsChanged']) subscribe(event, this._scheduleRender);
+
     log('info', 'LoopStatsUI: Subscribed to events');
   }
 
@@ -293,6 +296,14 @@ export class LoopStatsUI {
     if (data.action) {
       this._updateActionProgress(data.action);
     }
+  }
+
+  /** Render soon: once for many events, a world tells of each room and exit it reveals. */
+  _scheduleRender() {
+    this._renderFrame ??= requestAnimationFrame(() => {
+      this._renderFrame = null;
+      if (this.loopState) this._renderPanel();
+    });
   }
 
   /**
