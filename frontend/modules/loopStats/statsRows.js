@@ -2,9 +2,10 @@
  * loopStats/statsRows: which rows the Loop Stats panel has, worked out from the queue's analysis. No drawing here.
  */
 
-import { toldItemText } from '../discovery/nameGate.js';
+import { toldItemText, toldQueueEntry } from '../discovery/nameGate.js';
 import { shortOf } from '../loops/expectedAmounts.js';
-import { gameLabel, queueChanges, round, signed } from '../loops/savedQueueView.js';
+import { getActionDescription } from '../shared/queueAnalysis.js';
+import { blockStateWord, gameLabel, queueChanges, round, signed } from '../loops/savedQueueView.js';
 
 /**
  * Says of each entry of `analysis` which action in which room it is (`key`), so that the next loop is compared with the same one
@@ -64,24 +65,29 @@ function savedRow(room, entries, { analysis, previous, loopState, view }) {
   };
 }
 
-/** The rows of a room, in the order of the queue. */
+/** The rows of a room, in the order of the queue. An entry the queue passes over has its state word and no numbers. */
 function rowsOf(room, given) {
-  const { analysis, previous } = given;
+  const { analysis, previous, queue, unfit, view } = given;
   const { actions } = room.visit;
   const entryAt = new Map(analysis.entries.map((e) => [e.index, e]));
   const entries = actions.map((a) => entryAt.get(a.index)).filter(Boolean);
   if (room.played && entries.length > 0) return [savedRow(room, entries, given)];
-  return entries.map((entry) => ({ kind: 'entry', index: entry.index, entry, before: sameBefore(entry, previous) }));
+  if (room.played) return [{ kind: 'passed', index: actions[0].index, text: savedText(room, view), word: blockStateWord(actions, room.planned, { unfitEntries: unfit }) }];
+  return actions.map(({ index }) => {
+    const entry = entryAt.get(index);
+    return entry ? { kind: 'entry', index, entry, before: sameBefore(entry, previous) }
+      : { kind: 'passed', index, text: getActionDescription(toldQueueEntry(queue[index])), word: unfit.get(index) };
+  });
 }
 
 /**
  * The rows, top to bottom, room by room as in the Loops panel: `{kind: 'heading', text}`; `{kind: 'entry', index, entry, before}` for an
- * entry of the queue; `{kind: 'saved', …}` for a whole room.
+ * entry of the queue; `{kind: 'saved', …}` for a whole room; `{kind: 'passed', index, text, word}` for what the queue passes over.
  * @param {object} analysis - of `placeEntries`; `previous`: the one of the last loop, or null
  * @param {{blockName: function(string, number): string, exitText: function(string, object): string}} view - names as the player may read them
  */
 export function statsRows(analysis, previous, loopState, view) {
-  const given = { analysis, previous, loopState, view };
+  const given = { analysis, previous, loopState, view, queue: loopState.getActionQueue(), unfit: loopState.unfitEntries() };
   const rows = analysis.visits.flatMap((room) => [{ kind: 'heading', text: view.blockName(room.visit.name, room.visit.instance) }, ...rowsOf(room, given)]);
   while (rows.at(-1)?.kind === 'heading') rows.pop(); // the room the queue ends in has nothing to show
   return rows;

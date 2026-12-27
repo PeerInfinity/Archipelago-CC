@@ -223,9 +223,36 @@ describe('the rooms', () => {
     open();
     expect(texts()).toEqual(['[A]', 'Move: B via A-B', 'Move: B via A-B', '[E]', '[B]', 'Move: A via B-A', '[A (2)]', 'Move: C via A-C']);
   });
-  it('headings tell no hidden name: an undiscovered room, a room the world holds', () => {
+  it('what the queue passes over stands there with its word and no numbers, and is not in the sum', () => {
+    visits(['A', 1, 0, 3], ['B', 1, 1], ['A', 2, 2]);
+    open();
+    const all = Number(summary()[0]);
+    unfit = new Map([[0, 'skipped'], [3, "doesn't fit"]]);
+    open();
+    const [, first, last] = allLines();
+    expect([first, last]).toEqual(['skipped', "doesn't fit"].map((word) => ({ text: `Move: B via A-B (${word})`, prev: '–', curr: '–', is: 'loop-stats-passed' })));
+    expect(Number(summary()[0])).toBe(all / 2);
+  });
+  it('a queue of which nothing fits is not "No actions in queue"', () => {
+    visits(['A', 1, 0, 3], ['B', 1, 1], ['A', 2, 2]);
+    unfit = new Map(queue.map((_a, i) => [i, 'skipped']));
+    open();
+    expect(lines()).toHaveLength(4);
+    expect(summary()).toEqual(['0.0', '100.0 / 100.0']);
+  });
+  it('a room that plays a saved queue and is passed over is one grey row', () => {
+    visits(['A', 1, 0, 3], ['B', 1, 1]);
+    const planned = { index: 3, pathEntry: queue[3] };
+    vi.spyOn(loopState, 'savedQueuesOf').mockImplementation(() => ({ planned, played: { recordedAt: 1, exit: { sourceRegion: 'A', name: 'A-B', to: 'B' }, annotations: { mana: { net: -5, min: -5 }, items: {} } } }));
+    vi.spyOn(loopState, 'recordedVisits').mockImplementation(() => (a) => (a?.sourceRegion === 'A' ? { net: -5 } : null));
+    unfit = new Map([[0, 'skipped'], [3, "doesn't fit"]]);
+    open();
+    expect(allLines().slice(0, 2)).toEqual([{ text: 'A', prev: '', curr: '', is: 'loop-stats-room' }, { text: "Saved queue, leaves to B (doesn't fit)", prev: '–', curr: '–', is: 'loop-stats-passed' }]);
+  });
+  it('headings and passed entries tell no hidden name: an undiscovered room, a room the world holds', () => {
     visits(['A', 1, 0], ['B', 2, 1]);
     queue = queue.slice(0, 2);
+    unfit = new Map([[1, 'skipped']]);
     discovery.getDiscoverySettings.mockReturnValue({ enableDiscoveryMode: true });
     vi.spyOn(discoveryState, 'isRegionDiscovered').mockImplementation((r) => r === 'A');
     open();
@@ -234,6 +261,7 @@ describe('the rooms', () => {
     setNameGate({ isOn: () => true, holdsRegion: (r) => r === 'B', holdsLocation: () => false, holdsExit: () => false, itemText: (i) => i, earnedExits: () => [] });
     open();
     expect(texts().filter((t) => t[0] === '[')).toEqual(['[A]', '[??? (2)]']);
+    expect(texts().at(-1)).toBe('Move: A via ??? (skipped)');
     discovery.getDiscoverySettings.mockReturnValue({ enableDiscoveryMode: false });
   });
 });

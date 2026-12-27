@@ -341,6 +341,7 @@ export class LoopStatsUI {
       switch (row.kind) {
         case 'heading': return `<div class="loop-stats-room">${esc(row.text)}</div>`;
         case 'saved': return this._renderSavedRow(row);
+        case 'passed': return this._renderPassedRow(row);
         default: return this._renderActionRow(row.entry, row.before, this.expandedRows.has(row.index));
       }
     }).join('');
@@ -367,6 +368,9 @@ export class LoopStatsUI {
       </div>
     `;
   }
+
+  /** What the queue passes over: it is not in the sums, so it has no numbers. */
+  _renderPassedRow({ text, word }) { return this._renderPlainRow('loop-stats-passed', esc(`${text} (${word})`), '–', '–'); }
 
   /** The row of a room that plays a saved queue: what the queue really cost, and what else it changes. It has no details: nothing is priced. */
   _renderSavedRow({ text, items, needs, paths, before, ...now }) {
