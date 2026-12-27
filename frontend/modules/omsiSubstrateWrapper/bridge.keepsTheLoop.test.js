@@ -1,0 +1,287 @@
+/**
+ * Idle Loops rooms keep their state until the next loop of Loops, and each queue entry has its own list (⚖ the maintainer
+ * 2026-12-27, 2642d1fe). The real bridge on the real engine: what the engine resets when it reads a list is the point here.
+ */
+import { describe, it, expect, beforeEach } from 'vitest';
+import { realEngineRig, engineVariables, POOL } from './realEngineRig.js';
+
+const POTS = 'Smash Pots', LOCKS = 'Pick Locks';
+const ALL = [[POTS, 5], [LOCKS, 1]];
+let h;
+beforeEach(async () => { h = await realEngineRig(); });
+
+/** One visit on Playback, Instant; what it cost. The room leads on into the other one. */
+const visit = (entry, list = ALL) => h.cost(() => { h.play(entry, list); h.clock(4); });
+
+describe('rooms keep their state until the next loop', () => {
+    it('A, B, A, B on Playback: pots and locks pay once, the gold and the levels go along, and no loop begins', () => {
+        const first = visit('A#1');
+        const gold = h.look().gold;
+        const second = visit('B#1');
+        expect(gold).toBeGreaterThan(0);
+        expect(h.look().gold).toBe(2 * gold);
+        expect(second).toBeLessThan(first);          // the levels came along
+        expect(first - second).toBeLessThan(first / 10); // and that is all: B was full
+        const again = [visit('A#2'), visit('B#2')];
+        expect(Math.min(...again)).toBeGreaterThan(3 * first); // nothing left in either
+        expect(h.look().gold).toBe(2 * gold);
+        expect([h.loops, h.moves]).toEqual([0, ['A>B', 'B>A', 'A>B', 'B>A']]);
+    });
+
+    it('the next loop: full rooms, an empty bag, first levels, and the same cost as before', () => {
+        const first = visit('A#1');
+        visit('B#1');
+        visit('A#2');
+        h.newLoop();
+        expect(h.look()).toMatchObject({ pots: 5, locks: 1, gold: 0, dex: 0, left: POOL });
+        expect(visit('A#1')).toBe(first);
+        expect(h.look()).toMatchObject({ pots: 5, locks: 1 }); // B, put away in the loop before
+    });
+
+    it('the price of supplies belongs to the room, and to the loop', () => {
+        h.ev('towns[0].suppliesCost = 180; 1');
+        h.enter('B');
+        expect(h.look().supplies).toBe(300);
+        h.enter('A');
+        expect(h.look().supplies).toBe(180);
+        h.enter('B');
+        h.newLoop();
+        expect(h.look().supplies).toBe(300);
+    });
+
+    it('left in the middle: used pots stay used, the steps not played are neither played nor paid', () => {
+        h.manual('A#1');
+        h.write([POTS, 5]);
+        h.pressPlay();
+        h.clock(25);
+        const { pots } = h.look();
+        const had = h.pool;
+        expect(pots).toBeGreaterThan(0);
+        expect(pots).toBeLessThan(5);
+        h.enter('B');
+        h.closed();
+        h.clock(20);
+        expect(h.pool).toBe(had);
+        h.enter('A');
+        h.manual('A#2');
+        expect(h.look()).toMatchObject({ pots, list: [] });
+    });
+
+    it('reading a list changes no value of the engine but its list: a value added to the engine is found here', () => {
+        h.manual('A#1');
+        h.write(['Wander', 2]);
+        const names = engineVariables().filter((n) => { try { h.ev(n); return true; } catch { return false; } });
+        const plainOnes = names.filter((n) => !['view', 'actions', 'towns'].includes(n)
+            && h.ev(`typeof ${n} !== 'function' && !(${n} instanceof Set) && !(${n} instanceof Map)`));
+        expect(plainOnes.length).toBeGreaterThan(50);
+        // Something in each, so that a reset shows.
+        for (const n of plainOnes) {
+            h.ev(`try { if (typeof ${n} === 'number') ${n} = ${n} * 2 + 3; else if (typeof ${n} === 'boolean' && '${n}' !== 'gameIsStopped') ${n} = true;
+                else if (${n} === '') ${n} = 'x'; else if (Array.isArray(${n}) && !${n}.length) ${n}.push('x'); } catch { /* a constant */ } 1`);
+        }
+        h.ev(`curTown = 0; shouldRestart = false; timer = 77; timeNeeded = 7777;
+            for (const t of towns) for (const k of Object.keys(t)) if (typeof t[k] === 'number' && k !== 'index') t[k] += 3;
+            for (const k of Object.keys(resources)) if (typeof resources[k] === 'number') resources[k] += 3; 1`);
+        const look = () => JSON.parse(h.ev(`JSON.stringify({ ${plainOnes.join(', ')},
+            ofTowns: towns.map((t) => Object.fromEntries(Object.entries(t).filter(([, v]) => typeof v !== 'object' && typeof v !== 'function'))) })`));
+        const before = look();
+        h.play('A#1', [['Wander', 1]], false);
+        expect(h.look().running[0]).toBe('Wander');
+        expect(look()).toEqual(before);
+        h.ev('actions.restart(); 1'); // the engine's own way does change them, or this row would prove nothing
+        expect(look()).not.toEqual(before);
+    });
+});
+
+describe('each queue entry has its own list', () => {
+    it('two visits of A and one of B: each its own, a new entry an empty one, and all found again after a new loop', () => {
+        h.manual('A#1');
+        h.write([POTS, 1]);
+        h.enter('B');
+        h.manual('B#1');
+        expect(h.look().list).toEqual([]);
+        h.write([LOCKS, 1]);
+        h.enter('A');
+        h.manual('A#2');
+        expect(h.look().list).toEqual([]);
+        h.write([POTS, 3]);
+        h.newLoop();
+        h.manual('A#1');
+        expect(h.look().list).toEqual([`${POTS} x1`]);
+        h.enter('B');
+        h.manual('B#1');
+        expect(h.look().list).toEqual([`${LOCKS} x1`]);
+        h.enter('A');
+        h.manual('A#2');
+        expect(h.look().list).toEqual([`${POTS} x3`]);
+    });
+
+    it.each([['Manual', () => h.manual('A#1')], ['Playback', () => h.play('A#1', [[LOCKS, 1]])]])(
+        'the name comes a moment after the room, with %s: an empty list until then, nothing runs, nothing is paid', (_mode, begin) => {
+            h.manual('A#1');
+            h.write([POTS, 2]);
+            h.enter('B');
+            h.manual('B#1');
+            h.write([LOCKS, 1]);
+            h.pressPlay();
+            h.instant(true);
+            h.closed();
+            h.enter('A');
+            const had = h.pool;
+            h.clock(10);
+            expect(h.look()).toMatchObject({ list: [], pots: 5, locks: 1 });
+            expect(h.pool).toBe(had);
+            expect(h.loops).toBe(0);
+            begin();
+            if (_mode === 'Manual') expect(h.look().list).toEqual([`${POTS} x2`]);
+            else { h.clock(4); expect(h.moves).toEqual(['A>B']); }
+        });
+
+    it('another entry of the same room, without a load between them, begins with an empty list too', () => {
+        h.manual('A#1');
+        h.write([POTS, 2]);
+        h.manual('A#2');
+        expect(h.look().list).toEqual([]);
+        h.manual('A#1');
+        expect(h.look().list).toEqual([`${POTS} x2`]);
+    });
+
+    it('a recording leaves the list written by hand alone; back on Manual it is there', () => {
+        h.manual('A#1');
+        h.write([POTS, 3]);
+        h.closed();
+        visit('A#1', [[LOCKS, 1]]);
+        expect(h.moves).toEqual(['A>B']);
+        h.newLoop();
+        h.manual('A#1');
+        expect(h.look().list).toEqual([`${POTS} x3`]);
+    });
+
+    it('so does the Bot, whose work begins before the entry is named', () => {
+        h.manual('A#1');
+        h.write([POTS, 3]);
+        h.closed();
+        h.newLoop();
+        h.walkToExit();
+        h.bot('A#1');
+        h.clock(6);
+        expect(h.moves).toEqual(['A>B']);
+        h.newLoop();
+        h.manual('A#1');
+        expect(h.look().list).toEqual([`${POTS} x3`]);
+    });
+
+    it('Loop mode off: a room has one list; the first entry played there takes it over, the second gets an empty one', () => {
+        h.off();
+        h.write([POTS, 2]);
+        h.enter('B');
+        h.write([LOCKS, 2]);
+        h.enter('A');
+        h.off();
+        expect(h.look().list).toEqual([`${POTS} x2`]);
+        h.manual('A#1');
+        expect(h.look().list).toEqual([`${POTS} x2`]);
+        h.enter('B');
+        h.manual('B#1');
+        expect(h.look().list).toEqual([`${LOCKS} x2`]);
+        h.enter('A');
+        h.manual('A#2');
+        expect(h.look().list).toEqual([]);
+    });
+});
+
+describe('what stays as it was', () => {
+    it('an empty list stops the game: steps added one by one do not run before Play', () => {
+        h.manual('A#1');
+        h.write([POTS, 1]);
+        h.pressPlay();
+        h.enter('B');
+        h.manual('B#1');
+        expect(h.look().stopped).toBe(true);
+        const had = h.pool;
+        h.add(POTS, 1);
+        h.clock(20);
+        h.add(LOCKS, 1);
+        h.clock(20);
+        expect([h.pool, h.loops, h.look().pots]).toEqual([had, 0, 5]);
+        h.pressPlay();
+        h.clock(5);
+        expect(h.pool).toBeLessThan(had);
+        expect(h.look().running).toEqual([POTS, LOCKS]);
+    });
+
+    it('it does not start a stopped game, and a game with a list goes on', () => {
+        for (const [room, entry] of [['A', 'A#1'], ['B', 'B#1']]) {
+            h.enter(room);
+            h.manual(entry);
+            expect(h.look().stopped).toBe(true);
+            h.write([POTS, 1]);
+        }
+        h.pressPlay();
+        h.enter('A');
+        h.manual('A#1');
+        expect(h.look().stopped).toBe(false);
+    });
+
+    it('a list in which nothing can be done only waits, also after work in another room', () => {
+        visit('A#1', [[POTS, 1]]);
+        h.manual('B#1');
+        h.write(['Buy Glasses', 1]);
+        h.ev('resources.gold = 0; 1');
+        h.pressPlay();
+        const { left } = h.look();
+        expect(h.cost(() => h.clock(30))).toBe(0);
+        expect([h.loops, h.look().left]).toEqual([0, left]);
+    });
+
+    it('the game\'s Restart before any step of the room begins no loop; after a step it does', () => {
+        visit('A#1', [[POTS, 4]]);
+        visit('B#1', [[POTS, 1]]);
+        h.manual('A#2');
+        h.gameRestart();
+        h.clock();
+        expect([h.loops, h.look().pots]).toEqual([0, 1]);
+        h.write([POTS, 1]);
+        h.pressPlay();
+        h.clock(3);
+        h.gameRestart();
+        h.clock();
+        expect([h.loops, h.look().pots]).toEqual([1, 5]);
+    });
+
+    it('a new loop does not start a stopped game either, also out of a room with an empty list', () => {
+        h.manual('A#1');
+        h.write([POTS, 1]);
+        h.enter('B');
+        h.manual('B#1');
+        h.newLoop();
+        h.manual('A#1');
+        expect(h.look()).toMatchObject({ stopped: true, list: [`${POTS} x1`] });
+    });
+
+    it('Play stays pressed over a new loop', () => {
+        h.manual('A#1');
+        h.write([POTS, 1]);
+        h.pressPlay();
+        h.newLoop();
+        h.manual('A#1');
+        expect(h.look().stopped).toBe(false);
+    });
+
+    it('the game counts one loop for each loop of Loops, however many rooms it had', () => {
+        const { gameLoops } = h.look();
+        visit('A#1');
+        visit('B#1');
+        visit('A#2');
+        h.newLoop();
+        expect(h.look().gameLoops).toBe(gameLoops + 1);
+        h.newLoop(); // nothing was done in this one
+        expect(h.look().gameLoops).toBe(gameLoops + 1);
+        h.manual('A#1');
+        h.write([POTS, 1]);
+        h.pressPlay();
+        h.clock(20); // through its list: the game ends this one itself
+        expect(h.look().gameLoops).toBe(gameLoops + 1 + h.loops - 2);
+        expect(h.loops).toBeGreaterThan(2);
+    });
+});

@@ -178,6 +178,8 @@ const POOL_EPSILON = 0.001;
 // A loop that ended after less than this much effective time (seconds;
 // 1 tick = 1/50 s) made no real progress — see the no-progress guard.
 const NO_PROGRESS_LOOP_S = 0.05;
+/** What supplies cost at the start of a loop, as in the engine's `actions.restart()`; only its first town sells them. */
+const SUPPLIES_COST = 300;
 
 // How long the game waits for the host's answer to an exit. The host answers within a few ms, with a room or a refusal;
 // after this long nothing is coming, and the game goes on rather than standing still for good.
@@ -691,6 +693,7 @@ function _watchTheLoop() {
             _pumpRunEnded = true; // or Instant would look at it over and over
             return;
         }
+        if (_applyingHostReset && !_loopBooked) end(); // Loops ended it, the engine has not seen its end
         _loopNo += 1;
         if (_applyingHostReset) _withoutThePauseToggle(start); // Play stays as the player left it
         else start();
@@ -1743,7 +1746,8 @@ function _restoreRegionQueue(entries) {
 function _fillTheRoom(town) {
     town.restart();
     for (const v of town.multipartVars) town[v] = town[`${v}LoopCounter`] = 0;
-    if (town.suppliesCost !== undefined) town.suppliesCost = 300;
+    // eslint-disable-next-line no-undef
+    if (town === towns[0]) town.suppliesCost = SUPPLIES_COST;
 }
 
 /** The list of the room before goes away with its room; this room shows its own until Loops names the entry. */
@@ -1796,7 +1800,8 @@ function _applyRegionSwap(world) {
         // eslint-disable-next-line no-undef
         const town = towns[townIndex];
         if (snapshot && snapshot.loopNo === _loopNo) {
-            if (snapshot.suppliesCost !== undefined) town.suppliesCost = snapshot.suppliesCost;
+            // eslint-disable-next-line no-undef
+            if (town && town === towns[0]) town.suppliesCost = snapshot.suppliesCost ?? SUPPLIES_COST;
         } else if (town) _fillTheRoom(town);
     }
 }
