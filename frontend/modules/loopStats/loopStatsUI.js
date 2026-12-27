@@ -7,6 +7,7 @@
 
 import { getModuleEventBus } from './index.js';
 import { queueAnalyzer } from './queueAnalyzer.js';
+import { placeEntries, sameBefore } from './statsRows.js';
 import loopStateSingleton from '../loops/loopStateSingleton.js';
 
 // Helper function for logging with fallback
@@ -278,7 +279,7 @@ export class LoopStatsUI {
 
     const actionQueue = this.loopState.getActionQueue();
     const gs = window.centralRegistry?.getPublicFunction?.('gameState', 'getState')?.();
-    const analysis = queueAnalyzer.analyze(actionQueue, this.loopState, gs);
+    const analysis = placeEntries(queueAnalyzer.analyze(actionQueue, this.loopState, gs), actionQueue, this.loopState);
     const previousAnalysis = queueAnalyzer.getPreviousAnalysis();
 
     // Capture start-of-loop analysis on first render with actions
@@ -309,7 +310,7 @@ export class LoopStatsUI {
     }
 
     const html = analysis.entries.map(entry => {
-      const prevEntry = previousAnalysis?.entries?.find(e => e.index === entry.index);
+      const prevEntry = sameBefore(entry, previousAnalysis);
       const isExpanded = this.expandedRows.has(entry.index);
 
       return this._renderActionRow(entry, prevEntry, isExpanded);
