@@ -179,7 +179,7 @@ export function sendClickToLoopsQueue(h, ctx) {
  * plays. In a game's room the Loops gate decides about those two. The Loops module puts its answers here; without it (null)
  * nothing is switched off.
  * `rules` = `{ isOn() → boolean, gamePlays(regionName) → boolean, anyGame() → boolean (does a game play any room?),
- * playerRegion() → the room the player is in, or null }`.
+ * playsExitOf(regionName) → boolean (may a click go through an exit of that room by itself?) }`.
  */
 let loopRules = null;
 export function setLoopRules(rules) {
@@ -195,22 +195,16 @@ export function offInLoopMode() {
     return loopRules?.isOn() ? { always: true, text: ONLY_BY_THE_QUEUE } : null;
 }
 
-/**
- * `offNow` of "Go through it now" and "Check it now". ⛓ A panel's exit click moves the player out of the room they are in,
- * through an exit of any room: a game must play both.
- */
+/** `offNow` of "Go through it now" and "Check it now". `queueable` = no game plays the clicked room. */
 function offWhereNoGamePlays(ctx) {
     if (!loopRules?.isOn()) return null;
-    if (ctx) {
-        const rooms = [ctx.regionName];
-        if (ctx.exitName) rooms.push(loopRules.playerRegion() ?? ctx.regionName);
-        if (rooms.every((name) => loopRules.gamePlays(name))) return null;
-    }
-    return { always: !loopRules.anyGame(), text: CHOOSE_THE_QUEUE };
+    const played = !!ctx && loopRules.gamePlays(ctx.regionName);
+    if (played && (!ctx.exitName || loopRules.playsExitOf(ctx.regionName))) return null;
+    return { always: !loopRules.anyGame(), text: CHOOSE_THE_QUEUE, queueable: !played };
 }
 
 /**
- * What a click does whose option is switched off, while its panel's "In Loop mode" row says "Same as above":
+ * What a click in a room no game plays does whose option is switched off, while its panel's "In Loop mode" row says "Same as above":
  * 'append' = the click is added to the Loops queue; null = nothing, and the panel says so. The one place that decides it.
  */
 export const UNCHOSEN_IN_LOOP_MODE = null;
@@ -365,7 +359,7 @@ export function activeActions(target, panelId, wanted, ctx = null, { unchosen = 
     return all.filter((a) => !a.desc.replaces).map((a) => instead.get(a.desc.id) ?? a).filter((a) => isOn(a.desc, a.value)).map((a) => {
         const off = a.desc.offNow?.(a.value, ctx) ?? null;
         if (!off || (!ctx && !off.always)) return a;
-        const row = unchosen && off.text === CHOOSE_THE_QUEUE ? all.find((b) => b.desc.replaces === a.desc.id && b.desc.choices.includes(unchosen)) : null;
+        const row = unchosen && off.queueable ? all.find((b) => b.desc.replaces === a.desc.id && b.desc.choices.includes(unchosen)) : null;
         return row ? { desc: row.desc, value: unchosen } : { ...a, off };
     });
 }

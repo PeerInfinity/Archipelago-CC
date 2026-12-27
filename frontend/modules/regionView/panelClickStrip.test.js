@@ -475,7 +475,8 @@ describe('Loop mode switches off what goes past the queue', () => {
     beforeEach(() => {
         on = true; games = new Set(); player = 'R';
         for (const d of makeLoopClickActions(() => on)) CA.registerClickAction(d);
-        CA.setLoopRules({ isOn: () => on, gamePlays: (r) => games.has(r), anyGame: () => games.size > 0, playerRegion: () => player });
+        CA.setLoopRules({ isOn: () => on, gamePlays: (r) => games.has(r), anyGame: () => games.size > 0,
+            playsExitOf: (r) => games.has(r) && r === player });
     });
     const settle = () => new Promise((r) => setTimeout(r, 20));
     const refusal = (host) => { const n = one(host, STRIP.refusal); return n.style.display === 'none' ? null : n.textContent; };
@@ -508,7 +509,7 @@ describe('Loop mode switches off what goes past the queue', () => {
         });
     }
 
-    it('⛓ an exit of a game\'s room, clicked while the player is in a room no game plays: nothing', async () => {
+    it('⛓ an exit of a game\'s room, clicked while the player may not go through it: nothing', async () => {
         games.add('R'); player = 'Menu';
         for (const panel of ['exits', 'regions']) CLICKS[panel]((await mount(panel)).clicks);
         await settle();
@@ -548,6 +549,8 @@ describe('Loop mode switches off what goes past the queue', () => {
         expect(runs(false)).toEqual([]);
         games.add('R');
         expect(runs('now')).toEqual([['path.takeExit', 'now', false]]);
+        player = 'far';
+        expect(runs('now')).toEqual([['path.takeExit', 'now', true]]);
     });
 
     it('the maps: "Move the player there" does nothing, nor does a check that goes by it; the other routes run', () => {

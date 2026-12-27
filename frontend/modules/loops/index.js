@@ -786,7 +786,7 @@ loops.queue          - Current action queue
     setLoopRules({
       isOn: () => _gameStateAPI?.getState?.()?.isLoopModeActive ?? false,
       gamePlays: (regionName) => loopStateSingleton.gamePlays(regionName),
-      playerRegion: () => _gameStateAPI?.getCurrentRegion?.() ?? null,
+      playsExitOf: (regionName) => loopStateSingleton.playsExitOf(regionName),
       anyGame: () => [...stateManager.getStaticData?.()?.regions?.keys() ?? []].some((name) => loopStateSingleton.gamePlays(name)),
     });
     loopUnsubscribeHandles.push(

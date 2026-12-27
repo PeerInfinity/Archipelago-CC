@@ -3440,6 +3440,18 @@ export class LoopState {
   }
 
   /**
+   * May a panel's click go through an exit of `regionName` by itself? ⛓ Such a click moves the player out of the room they are
+   * in, whichever room the exit is in. So a game must play both; and where the gate guards one of them, both must be one room
+   * (a whole level is one): else the player would leave a room by a far one's exit, for the cost of one move.
+   */
+  playsExitOf(regionName) {
+    const here = this.gameState?.getCurrentRegion?.() ?? regionName;
+    if (!this.gamePlays(regionName) || !this.gamePlays(here)) return false;
+    return this.blockNameOf(here) === this.blockNameOf(regionName)
+      || !(this._substrateGateEnforced(here) || this._substrateGateEnforced(regionName));
+  }
+
+  /**
    * Whether the strict action gate is ENFORCED for a region's substrate.
    * The gate model is substrate-universal, but enforcement rolls out with
    * each substrate's block-mode integration (declared record + playback —
