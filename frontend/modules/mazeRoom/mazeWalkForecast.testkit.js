@@ -16,10 +16,10 @@ import { stepPrice } from './mazeStepCharge.js';
 import { forecastVisit } from './mazeWalkForecast.js';
 import { regions, rules } from './playthroughMaze.testkit.js';
 
-const RULES = withMana(rules);
+export const RULES = withMana(rules);
 substrateRegistry.clear();
 substrateRegistry.register(mazeEntry);
-const WAREHOUSE = buildWarehouse(RULES, '1', substrateRegistry);
+export const WAREHOUSE = buildWarehouse(RULES, '1', substrateRegistry);
 export const HELD = allItems(), STATIC = staticDataOf(RULES);
 
 export const worldOf = (region) => WAREHOUSE.get(region).world;

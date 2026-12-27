@@ -45,7 +45,7 @@ import {
     grantItem,
     fireLoopResetTeleport,
 } from '../resourceChannels/resourceChannelsLibrary.js';
-import { chargeStep } from './mazeStepCharge.js';
+import { chargeStep, roomCostsMana } from './mazeStepCharge.js';
 import { findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
@@ -1961,15 +1961,8 @@ export class MazeRoomUI {
         return true;
     }
 
-    /**
-     * Do this room's steps cost mana now, in some kind of play? With `loopModeMana` (the Seedling playthrough maze; ⚖ the
-     * maintainer 2026-12-23, bf71e608-f61e-48cc-999f-2f3be28f16e5) only while the game state says that Loop mode is on.
-     */
-    _roomCostsMana() {
-        if (this.world?.manaEnabled) return true;
-        if (!this.world?.loopModeMana) return false;
-        try { return getGameStateSingleton().isLoopModeActive === true; } catch { return false; }
-    }
+    /** Do this room's steps cost mana now, in some kind of play? */
+    _roomCostsMana() { return roomCostsMana(this.world); }
 
     _getCostDataManager() {
         if (this._costDataManager) return this._costDataManager;

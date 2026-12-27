@@ -50,6 +50,12 @@ describe('one visit', () => {
         expect([into.at(-1).region, out, exit.targetRegion]).toEqual([part, [], to]);
     });
 
+    it('from an exit cell inside a part, an entry that leads elsewhere is an ordinary walk', () => {
+        const part = 'level_93__r5c7', from = Object.keys(regions).find((r) => r !== part && worldOf(r) === worldOf(part) && regions[r].exits.some((e) => e.connected_region === part));
+        const { rows: [into, back] } = run(visit(null, from, [move(from, part), move(part, from)]));
+        expect([into.at(-1).region, back?.length > 0, back?.at(-1).region]).toEqual([part, true, from]);
+    });
+
     it('nothing is touched or told: not the world, not the visit, no event', () => {
         const v = visit(IN32, L32, [check(BOB), move(L32, IN32.sourceRegion)], { checked: Object.freeze([]) });
         const text = (x) => JSON.stringify(x, (_, y) => (y instanceof Map ? [...y] : y instanceof Set ? [...y] : y)), before = [text(v.world), text(v.entries), text(v.inventory)];
