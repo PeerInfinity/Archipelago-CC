@@ -265,10 +265,10 @@ async function walksWhole(tc, { bot, gs, until, isChecked }) {
 /** The queue from the start of the world to Level 67's chest, every block on Bot. A move to the nearest cell of the chest's part loses the chest. */
 async function queueGetsTheChest(tc, { bot, gs, runner, until, isChecked, loops, rules }) {
     const [[name]] = WHOLE_WALKS, home = bot._queue.find((q) => q.locationName === name).regionName;
-    for (const other of new Set([...bot._queue.map((q) => q.locationName), ...gameStatePlaceNames(rules.regions['1'])])) {
-        if (other !== name && !isChecked(other)) await tc.stateManager.checkLocation(other, true, true);
-    }
+    const others = [...new Set([...bot._queue.map((q) => q.locationName), ...gameStatePlaceNames(rules.regions['1'])])].filter((n) => n !== name && !isChecked(n));
+    await Promise.allSettled(others.map((n) => tc.stateManager.checkLocation(n, true, true))); // refused: a place that was checked with another one, tied to it
     await tc.stateManager.pingWorker('given', 5000);
+    tc.assertEqual('everything else is checked', '', others.filter((n) => !isChecked(n)).join(', '));
     tc.reportCondition(`${name} is not checked yet`, !isChecked(name));
     const ls = loops('getLoopState'), { startRegion: start, exitsOf } = runner._view(), told = [];
     const onRegion = (d) => { if (d?.newRegion && d.resync !== true) told.push(d.newRegion); };
@@ -287,7 +287,8 @@ async function queueGetsTheChest(tc, { bot, gs, runner, until, isChecked, loops,
         await until('the queue has ended', () => ls.getProcessingState() !== 'running', 60000);
         tc.log(`${told.join(' > ')} | ${ls.getProcessingState()}`);
         tc.assertEqual('it went by its moves', hops.map((h) => h.to).join(' > '), told.join(' > '));
-        tc.reportCondition(`${name} is checked, and the queue is through`, isChecked(name) && ls.getProcessingState() === 'completed');
+        tc.assertEqual('the queue is through', 'completed', ls.getProcessingState()); // idle where the walk to the check failed
+        await until(`${name} is checked`, () => isChecked(name), 5000); // the queue doesn't wait for the state manager's answer to its last check
     } finally {
         clearInterval(quick);
         tc.eventBus.unsubscribe('gameState:regionChanged', onRegion, 'tests');
