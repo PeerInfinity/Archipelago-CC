@@ -375,7 +375,7 @@ describe('wiring in the app (source rows on the real files)', () => {
         // which turned the procgen-help gate and cliContract's empty-stdout rows red.
         expect(source('app/core/panelOpener.js')).not.toMatch(/^\s*import\b/m);
         for (const rel of [
-            'modules/regions/regionBlockBuilder.js', 'modules/regions/regionsClickActions.js', 'modules/regions/index.js',
+            'modules/regions/regionBlockBuilder.js', 'modules/regions/regionsClickActions.js',
             'modules/regionView/regionActions.js', 'modules/commonUI/commonUI.js', 'modules/locations/locationUI.js',
             'modules/presets/presetUI.js', 'modules/quickLaunch/quickLaunchUI.js',
         ]) {
@@ -383,6 +383,7 @@ describe('wiring in the app (source rows on the real files)', () => {
             expect(text, rel).not.toMatch(/from '[^']*app\/core\/panelManager\.js'/);
             expect(text, rel).toMatch(/from '\.\.\/\.\.\/app\/core\/panelOpener\.js'/);
         }
+        expect(source('modules/regions/index.js')).not.toMatch(/from '[^']*app\/core\/panelManager\.js'/); // opens no panel
     });
 
     it('the module manager\'s refusal is the shared rule', () => {
@@ -484,7 +485,6 @@ const CENSUS = {
     'modules/regionMarkingTool/index.js': { focusOnly: 0, ensure: 1 },
     'modules/regionMarkingTool/regionMarkingToolUI.js': { focusOnly: 0, ensure: 1 },
     'modules/regionView/regionActions.js': { focusOnly: 0, ensure: 1 },
-    'modules/regions/index.js': { focusOnly: 0, ensure: 1 },
     'modules/regions/regionBlockBuilder.js': { focusOnly: 0, ensure: 3 },
     'modules/regions/regionsClickActions.js': { focusOnly: 0, ensure: 1 },
     'modules/storagePanel/index.js': { focusOnly: 0, ensure: 1 },
