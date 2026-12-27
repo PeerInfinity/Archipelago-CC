@@ -1243,8 +1243,9 @@ export class GameState {
      * Trim the path at a specific region instance
      * @param {string} regionName - Region to trim at (default: first start region)
      * @param {number} instanceNumber - Which instance of the region (default: 1)
+     * @param {{keepPlayer?: boolean}} options - keepPlayer: only the path is trimmed, the player stays where they are
      */
-    trimPath(regionName = null, instanceNumber = 1) {
+    trimPath(regionName = null, instanceNumber = 1, { keepPlayer = false } = {}) {
         // Default to first start region if not specified
         const targetRegion = regionName || this.startRegions[0];
         // Find the nth instance of the specified region (only counting regionMove entries)
@@ -1256,8 +1257,8 @@ export class GameState {
             if (this.startRegions.includes(targetRegion)) {
                 this.path = [];
                 this.regionInstanceCounts.clear();
-                this.currentRegion = targetRegion;
-                if (this.eventBus) {
+                if (!keepPlayer) this.currentRegion = targetRegion;
+                if (this.eventBus && !keepPlayer) {
                     this.eventBus.publish('gameState:regionChanged', {
                         oldRegion: null,
                         newRegion: targetRegion
@@ -1293,7 +1294,7 @@ export class GameState {
         }
         
         // Update current region to the last region in the path
-        if (this.path.length > 0) {
+        if (this.path.length > 0 && !keepPlayer) {
             const lastEntry = this.path[this.path.length - 1];
             this.currentRegion = lastEntry.type === 'regionMove'
                 ? lastEntry.destinationRegion : lastEntry.sourceRegion;

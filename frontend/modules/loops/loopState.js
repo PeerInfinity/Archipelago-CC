@@ -3441,6 +3441,13 @@ export class LoopState {
     if (typeof eventName === 'string' && eventName.startsWith('system:')) {
       return { allowed: true, reason: 'systemEvent' };
     }
+    // Before the planning sources: a map's click both plans and moves, a step per region, so it is the room the player is in
+    // that is asked. What the click adds to the queue does not come by here.
+    if (kind === 'move' && isPanelMove(d)) {
+      const here = gs.getCurrentRegion?.() ?? null;
+      const needs = here && d.targetRegion !== here ? this._entryFor(here)?.wayOutNeeds?.(here, gs.getLoopResetCount?.()) : null;
+      if (needs) return { allowed: false, reason: 'wayOutNeeds', expectedRegion: null, regionName: here, needs };
+    }
     if (isLoopModePlanningSource(d.source)) {
       return { allowed: true, reason: 'planningSource' };
     }
