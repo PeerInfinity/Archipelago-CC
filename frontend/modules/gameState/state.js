@@ -1256,6 +1256,10 @@ export class GameState {
             if (this.startRegions.includes(targetRegion)) {
                 this.path = [];
                 this.regionInstanceCounts.clear();
+                if (this.isLoopModeActive) {
+                    this._tellTrimmed(targetRegion);
+                    return;
+                }
                 this.currentRegion = targetRegion;
                 if (this.eventBus) {
                     this.eventBus.publish('gameState:regionChanged', {
@@ -1292,6 +1296,12 @@ export class GameState {
             this.regionInstanceCounts.set(entry.destinationRegion, Math.max(count, entry.instanceNumber || 0));
         }
         
+        if (this.isLoopModeActive) {
+            const last = this.path[this.path.length - 1];
+            this._tellTrimmed(last.type === 'regionMove' ? last.destinationRegion : last.sourceRegion);
+            return;
+        }
+
         // Update current region to the last region in the path
         if (this.path.length > 0) {
             const lastEntry = this.path[this.path.length - 1];
@@ -1315,14 +1325,26 @@ export class GameState {
     }
     
     /**
-     * Emit path updated event
+     * In Loop mode the queue hears of the cut before the player is moved to where it ends now: when the cut took the way
+     * here out, a new loop has begun and the player is at its start (`_followQueueEdit` in loops/loopState.js).
      */
-    emitPathUpdated() {
+    _tellTrimmed(regionName) {
+        const loop = this.loopResetCount;
+        this.emitPathUpdated();
+        if (this.loopResetCount === loop) this.setCurrentRegion(regionName);
+    }
+
+    /**
+     * Emit path updated event
+     * @param {{newWorld?: boolean}} [extra] - `newWorld`: the path went with its world, nobody edited it
+     */
+    emitPathUpdated(extra = {}) {
         if (this.eventBus) {
             this.eventBus.publish('gameState:pathUpdated', {
                 path: [...this.path], // Send a copy
                 currentRegion: this.currentRegion,
-                regionCounts: new Map(this.regionInstanceCounts)
+                regionCounts: new Map(this.regionInstanceCounts),
+                ...extra,
             });
         }
     }
@@ -1412,7 +1434,7 @@ export class GameState {
                 newRegion: firstStartRegion
             });
         }
-        this.emitPathUpdated();
+        this.emitPathUpdated({ newWorld: true });
         this.emitManaChanged();
     }
 

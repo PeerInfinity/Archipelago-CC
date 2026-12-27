@@ -1373,8 +1373,8 @@ export class RegionBlockBuilder {
 
         log('info', `Trimming path at ${regionName}, instance ${instanceNumber}`);
         
-        // Set player to this region without updating path, then trim
-        gameState.setCurrentRegion(regionName);
+        // Set player to this region without updating path, then trim. In Loop mode the trim does both, the path first.
+        if (!gameState.isLoopModeActive) gameState.setCurrentRegion(regionName);
         gameState.trimPath(regionName, instanceNumber);
         
         log('info', `Path trimmed successfully to ${regionName}`);

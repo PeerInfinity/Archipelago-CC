@@ -1,0 +1,173 @@
+/**
+ * In-app: whatever removes the queue entries that brought the player here starts a new loop at once (⚖ the maintainer 2026-12-27,
+ * 78d66532). Real clicks; each row counts the new loops and reads the mana.
+ *
+ *   removed-way-cross — ✕ on a done check: no new loop. ✕ on a done move: one, and the queue runs from its first entry.
+ *   removed-way-trim — "Trim Path" at an earlier room, in the Regions panel.
+ *   removed-way-paused-step — paused, ✕ on the first move, then Step: nothing is played from a room the player isn't in.
+ *   removed-way-ascension — Journey to Ascension: "Trim Path" at the zone the player came through.
+ *
+ * The maze rows load and restore their world as `mazeQueueSkipTests.js` does; the last one puts its own things back.
+ */
+import { registerTest } from '../testRegistry.js';
+import { restoresSavedQueues } from '../savedQueueIsolation.js';
+import { getGameStateSingleton } from '../../gameState/singleton.js';
+import * as jta from '../../jtaSubstrateWrapper/test-helpers.js';
+import { ROOM } from './mazeLeaveEndsWalkTests.js';
+import { EAST, FAR, WAY, rowsOf } from './mazeQueueSkipTests.js';
+
+const CATEGORY = 'Way here removed';
+const row = rowsOf(CATEGORY);
+
+/** What is told of new loops, and the mana paid between now and the first of them. */
+function watch(tc, gs) {
+    const mana = gs.getCurrentMana();
+    const seen = { told: [], paid: null, loops: gs.loopResetCount };
+    const reset = gs.triggerLoopReset;
+    gs.triggerLoopReset = (...args) => { seen.paid ??= mana - gs.getCurrentMana(); return reset.apply(gs, args); };
+    const on = (name) => { const f = () => seen.told.push(name); tc.eventBus.subscribe(name, f, 'tests'); return () => tc.eventBus.unsubscribe(name, f, 'tests'); };
+    const offs = ['gameState:loopReset', 'loopState:loopReset'].map(on);
+    seen.off = () => { offs.forEach((f) => f()); delete gs.triggerLoopReset; };
+    seen.isOne = (what) => tc.assertEqual(`${what}: one new loop, told once, nothing paid on the way to it`, '1 gameState:loopReset,loopState:loopReset 0',
+        `${gs.loopResetCount - seen.loops} ${seen.told.join()} ${seen.paid}`);
+    seen.isNone = (what) => tc.assertEqual(`${what}: no new loop`, '0 ', `${gs.loopResetCount - seen.loops} ${seen.told.join()}`);
+    return seen;
+}
+
+/** The button "Trim Path" of the first block of `region` in the Regions panel. */
+async function trimAt(tc, region) {
+    tc.eventBus.publish('ui:activatePanel', { panelId: 'regionsPanel' }, 'tests');
+    tc.eventBus.publish('ui:navigateToRegion', { regionName: region }, 'commonUI');
+    const button = await tc.pollForValue(() => [...document.querySelectorAll('.regions-panel-container .region-block')].filter((b) => b.dataset.region === region)
+        .map((b) => b.querySelector('.trim-path-btn')).find(Boolean), `${region} has its Trim Path button`, 10000, 50);
+    tc.reportCondition(`${region} has its Trim Path button`, !!button);
+    button?.click();
+    return !!button;
+}
+const entries = (gs) => gs.getPath().map((e) => e.destinationRegion ?? e.locationName).join(' ');
+
+row('removed-way-cross', 'Loops: ✕ on a move already made starts a new loop',
+    'A generated maze world in Loop mode, rooms played by hand. ✕ on a done check changes nothing for the player; ✕ on a done move starts one new loop, and the queue runs from its first entry.',
+    async (tc, { gs, L, queue, begin, leave, waits, remove }) => {
+        const check = [...tc.stateManager.getStaticData().regions].flatMap(([, r]) => r.locations ?? [])[0]?.name;
+        tc.reportCondition('the world has a check to queue', !!check);
+        queue([], 'manual');
+        gs.addLocationCheck(check, ROOM);
+        for (const [from, to, exit] of [WAY.toEast, WAY.toFar, WAY.fromFar]) gs.updatePath(to, exit, from);
+        await begin();
+        await waits(ROOM);
+        await leave(WAY.toEast);
+        await waits(EAST);
+        let seen = watch(tc, gs);
+        try {
+            await remove(1);
+            await tc.pollForCondition(() => gs.getPath().length === 3, 'the check is gone', 4000, 25);
+            seen.isNone('✕ on a done check');
+            tc.assertEqual('the player plays the same room', EAST, L.livePlayRegion());
+        } finally { seen.off(); }
+        await leave(WAY.toFar);
+        await waits(FAR);
+        seen = watch(tc, gs);
+        try {
+            await remove(2);
+            await waits(ROOM);
+            seen.isOne('✕ on a done move');
+            tc.assertEqual('the rest of the queue stays', `${EAST} ${EAST}`, entries(gs));
+            tc.assertEqual('nothing is done yet, and the pool is full', '0 0 full', `${L.currentActionIndex} ${L.getActionQueue().filter((e) => e.completed).length} ${gs.getCurrentMana() === gs.getMaxMana() ? 'full' : gs.getCurrentMana()}`);
+        } finally { seen.off(); }
+    });
+
+row('removed-way-trim', 'Loops: Trim Path at an earlier room starts a new loop',
+    'A generated maze world in Loop mode, rooms played by hand. "Trim Path" at the second room while the player is in the third: one new loop, nothing paid, and the queue plays up to the second room again.',
+    async (tc, { gs, L, queue, begin, leave, waits }) => {
+        queue([WAY.toEast, WAY.toFar, WAY.fromFar], 'manual');
+        await begin();
+        await waits(ROOM);
+        await leave(WAY.toEast);
+        await waits(EAST);
+        await leave(WAY.toFar);
+        await waits(FAR);
+        const seen = watch(tc, gs);
+        try {
+            if (!await trimAt(tc, EAST)) return;
+            await waits(ROOM);
+            seen.isOne('Trim Path');
+            tc.assertEqual('the queue ends at the room', EAST, entries(gs));
+            tc.assertEqual('nothing is done yet', 0, L.getActionQueue().filter((e) => e.completed).length);
+        } finally { seen.off(); }
+    });
+
+row('removed-way-paused-step', 'Loops: paused, the first move taken out, then Step',
+    'A generated maze world in Loop mode, rooms played by hand. The queue is paused in the second room and ✕ takes out the first move: the player is back at the start, still paused. Step plays nothing from a room the player is not in.',
+    async (tc, { gs, L, queue, begin, leave, waits, remove }) => {
+        queue([WAY.toEast, WAY.toFar], 'manual');
+        await begin();
+        await waits(ROOM);
+        await leave(WAY.toEast);
+        await waits(EAST);
+        document.querySelector('#loop-ui-toggle-pause')?.click();
+        tc.reportCondition('paused', !!await tc.pollForCondition(() => L.isPaused, 'paused', 4000, 25));
+        const seen = watch(tc, gs);
+        try {
+            await remove(1);
+            await tc.pollForCondition(() => gs.getCurrentRegion() === ROOM, 'the player is back at the start', 5000, 25);
+            seen.isOne('✕ while paused');
+            tc.assertEqual('back at the start, still paused', `${ROOM} paused`, `${gs.getCurrentRegion()} ${L.getProcessingState()}`);
+            const mana = gs.getCurrentMana();
+            document.querySelector('#loop-ui-step')?.click();
+            await new Promise((r) => { setTimeout(r, 700); });
+            tc.assertEqual('Step: the player stays, nothing is done or paid', `${ROOM} 0 0`,
+                `${gs.getCurrentRegion()} ${L.getActionQueue().filter((e) => e.completed).length} ${mana - gs.getCurrentMana()}`);
+        } finally { seen.off(); L.setPaused(false); }
+    });
+
+async function ascension(tc) {
+    const L = (await import('../../loops/loopStateSingleton.js')).default;
+    const gs = getGameStateSingleton();
+    const [START, ZONE] = [jta.JTA_TEST_START_REGION, jta.JTA_TEST_REGION];
+    const said = (what, ok) => { tc.reportCondition(what, !!ok); return !!ok; };
+    await tc.loadRulesFromFile(jta.JTA_TEST_PRESET_PATH);
+    await tc.stateManager.pingWorker('after-rules-load', 3000);
+    tc.eventBus.publish('ui:activatePanel', { panelId: 'jtaSubstrateWrapperPanel' });
+    jta.moveToRegion(ZONE, START);
+    let win = await jta.waitForJtaActive(tc);
+    if (win) win = await jta.resetJtaSaveAndReload(tc);
+    if (!said('in the zone, with a fresh game', win)) return tc.getOverallResult();
+    const [noReset, speed] = [gs.noManaDepletionReset, L.gameSpeed];
+    let seen = null;
+    try {
+        if (!said('Loop mode is on', await jta.eventually(tc, () => gs.isLoopModeActive === true, 'Loop mode is on', 5000, 50))) return tc.getOverallResult();
+        gs.noManaDepletionReset = true;
+        L.setGameSpeed(10000);
+        const out = jta.readRegionExits(ZONE)[0];
+        const door = out.exitName ?? out.exit_id;
+        const way = tc.stateManager.getStaticData().regions.get(START).exits.find((e) => e.connected_region === ZONE)?.name;
+        L.clearQueue();
+        gs.updatePath(ZONE, way, START);
+        gs.updatePath(out.targetRegion, door, ZONE);
+        for (const region of [START, ZONE, out.targetRegion]) L.setBlockMode(region, 1, 'manual');
+        L.startProcessing();
+        if (!said('the zone waits for the player', await jta.eventually(tc, () => L.livePlayRegion() === ZONE, 'the zone waits for the player', 8000, 50))) return tc.getOverallResult();
+        window.eventDispatcher?.publish('test', 'user:regionMove', { sourceRegion: ZONE, targetRegion: out.targetRegion, exitName: door }, { initialTarget: 'bottom' });
+        if (!said('the player is in the next zone', await jta.eventually(tc, () => gs.getCurrentRegion() === out.targetRegion, 'the next zone', 8000, 50))) return tc.getOverallResult();
+        seen = watch(tc, gs);
+        if (!await trimAt(tc, ZONE)) return tc.getOverallResult();
+        said('the queue brings the player to the first zone again', await jta.eventually(tc, () => gs.loopResetCount > seen.loops && L.livePlayRegion() === ZONE || gs.getCurrentRegion() === ZONE, 'the first zone', 8000, 50));
+        seen.isOne('Trim Path out of a zone');
+        tc.assertEqual('the queue ends at the zone', ZONE, entries(gs));
+    } finally {
+        seen?.off();
+        L.clearQueue();
+        L.setGameSpeed(speed);
+        gs.noManaDepletionReset = noReset;
+        gs.setLoopModeActive(false);
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'removed-way-ascension', category: 'Way here removed', enabled: false,
+    name: 'Loops: Trim Path out of a zone of Journey to Ascension starts a new loop',
+    description: 'The queue brings the player into a zone and on into the next. "Trim Path" at the first zone: one new loop, nothing paid before it, and the queue plays up to that zone again.',
+    testFunction: restoresSavedQueues(ascension),
+});

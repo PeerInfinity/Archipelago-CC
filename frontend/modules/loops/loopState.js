@@ -145,6 +145,8 @@ export class LoopState {
     // (pathIndex → mana), read while its progress is above 0. See
     // _startedActionPrice.
     this._startedActionPrices = new Map();
+    this._standsAtGoneEntry = false; // the entry the queue stood at was taken out, and nothing has been played since
+    this._movesNotTaken = new WeakSet(); // moves ticked as done though the player left by another exit (`originalOf`)
 
     // Resources (mana, manaPerItem) and region XP live in gameState now —
     // accessed below via delegating getters/setters for backward compat.
@@ -490,7 +492,7 @@ export class LoopState {
     // because the regionChanged event is the authoritative "player
     // is now in region X" signal — it fires after gameState's
     // handler completes, so currentRegion reflects the move.
-    this.eventBus.subscribe('gameState:pathUpdated', () => this._followQueueEdit());
+    this.eventBus.subscribe('gameState:pathUpdated', (data) => this._followQueueEdit(data));
     this.eventBus.subscribe('gameState:manaEmpty', () => {
       this._handleManualWake_mana();
     });
@@ -1323,6 +1325,7 @@ export class LoopState {
     const queue = this.getActionQueue();
     if (queue.length === 0) return;
     if (!goesOn) this._countPlayFromNow();
+    this._standsAtGoneEntry = false;
 
     const goesOnAt = resetIndex ? this._indexToGoOnAt() : null;
     if (goesOnAt !== null) {
@@ -1472,12 +1475,11 @@ export class LoopState {
     if (this._hold) {
       this._goOnFromHold();
     } else if (this.isPaused) {
-      // Use resumeProcessing (not setPaused(false), which calls
-      // startProcessing and resets currentActionIndex to 0). Stepping
-      // from paused must advance from where the queue left off.
       this._countPlayFromNow(); // for a block that waits, too
       this.isPaused = false;
-      this.resumeProcessing();
+      // Not startProcessing: a Step goes on at the entry the queue stands at. If that one was taken out, it goes on where Resume would.
+      if (this._standsAtGoneEntry) this.startProcessing();
+      else this.resumeProcessing();
     } else {
       if (this._queueNotBegun()) this._movePlayerToLoopStart();
       this.startProcessing();
@@ -2337,13 +2339,18 @@ export class LoopState {
    * The queue was edited, by any panel: the cursor and the marks stay with their entries. The entry under way was taken
    * out: its block's next one, else the block goes on after its last; a block with none left is manual.
    */
-  _followQueueEdit() {
+  _followQueueEdit({ newWorld = false } = {}) {
     const before = this._entriesSeen ?? [];
     const now = this.actionQueueManager?.getEntries() ?? [];
     this._entriesSeen = now;
     if (this._ownQueueEdit) return;
     const at = new Map(now.map(({ entry }, i) => [originalOf(entry), i]));
+    if (!newWorld && this._wayHereRemoved(before, at)) {
+      this._newLoopAfterRemoval();
+      return;
+    }
     const place = before.map(({ entry }) => at.get(originalOf(entry)) ?? null);
+    if (place[this.currentActionIndex] === null && !this.isProcessing && !this._manualActionEntered) this._standsAtGoneEntry = true;
     if (now.length === 0 && this._offQueue) this._offQueue.after = -1; // what is added next is a new queue
     if (!place.some((i) => i !== null)) { // another queue
       if (before.length > 0) this._endHeld();
@@ -2372,6 +2379,31 @@ export class LoopState {
       this._manualRegionName = null;
       this._goOnAfter(after, region);
     }
+  }
+
+  /**
+   * Is a move gone that brought the player where they are: one the queue made in this loop? `at`: the entries left. Outside
+   * Loop mode there is no loop to lose.
+   */
+  _wayHereRemoved(before, at) {
+    return this._gs()?.isLoopModeActive === true && before.some(({ entry, pathIndex }) => entry.type === 'regionMove'
+      && this.actionQueueManager.isCompleted(pathIndex) && !this._movesNotTaken.has(originalOf(entry)) && !at.has(originalOf(entry)));
+  }
+
+  /**
+   * Whatever removes the way here starts a new loop at once (⚖ the maintainer 2026-12-27, 78d66532). The queue then does
+   * what it did: one that ran or waited for the player runs from its first entry, a paused one stays paused, an ended one
+   * waits at the start. A Step ends with it, as with every new loop.
+   */
+  _newLoopAfterRemoval() {
+    const goesOn = !this.isPaused && (this.isProcessing || this._manualActionEntered);
+    this.stopProcessing();
+    this._resetLoop();
+    this._standsAtGoneEntry = true; // the first entry left may not be one that a loop begins with
+    this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() });
+    if (this._stepMode) this._pauseAfterStep();
+    else if (goesOn) this.startProcessing({ goesOn });
+    this._publishPauseState();
   }
 
   _entryUnderWayGone(before, place, was, passed) {
@@ -3711,14 +3743,18 @@ export class LoopState {
    * (maze drains natively per step; substrates without native drain
    * play free).
    */
-  _completeManualRegionSegment() {
+  _completeManualRegionSegment({ byQueuedMove = true } = {}) {
     const visit = visitAt(this._queueBlocks(), this.currentActionIndex);
     let last = this.currentActionIndex;
     for (const { pathEntry, index } of visit?.actions ?? []) {
       if (index < this.currentActionIndex) continue;
       this.actionQueueManager?.markCompleted(pathEntry.pathIndex);
       last = index;
-      if (pathEntry.type === 'regionMove' && !this.isInnerMove(pathEntry)) break;
+      if (pathEntry.type === 'regionMove' && !this.isInnerMove(pathEntry)) {
+        // Done, but the player left by another exit: it did not bring them on (`_wayHereRemoved`).
+        if (!byQueuedMove) this._movesNotTaken.add(originalOf(this.gameState.getPath()[pathEntry.pathIndex]));
+        break;
+      }
     }
     this.currentActionIndex = last;
     this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() }); // the panel draws the rows again
@@ -4372,7 +4408,7 @@ export class LoopState {
     if (replay?.saved && !stood && this._leavesAsRecorded(replay.saved, manualRegion, data, exitName)) this._takeNumbersOf(replay);
     if (!inside) this._beginVisit();
     // The block is done when it led to the wanted region, by whichever door, or did what its recording does.
-    if (manualRegion && (toWanted || recorded || replayed)) this._completeManualRegionSegment();
+    if (manualRegion && (toWanted || recorded || replayed)) this._completeManualRegionSegment({ byQueuedMove: toWanted });
     // Another entrance than the next entries begin at: they do not fit.
     if (toWanted && (inside || this._cameInAsQueued(wanted, move))) this._goOnAfter(this.currentActionIndex, data.targetRegion);
     else this._leaveByAnotherWay(move, { reason: replayed ? 'recordingLeft' : 'manualWrongRegion' });
@@ -5230,6 +5266,8 @@ export class LoopState {
     // Clear all progress tracking
     this.actionQueueManager.resetProgress();
     this._startedActionPrices.clear();
+    this._movesNotTaken = new WeakSet();
+    this._standsAtGoneEntry = false;
     // Reset current action index so startProcessing() starts from the beginning
     this.currentActionIndex = 0;
     this.currentAction = null;

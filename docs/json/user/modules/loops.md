@@ -22,6 +22,11 @@ collected mana tiles in a maze are there again, and games such as Journey to Asc
 what you did in the current run is lost, as when the mana runs out. Journey to Ascension keeps its perks and maximum energy; Idle
 Loops keeps what you explored and its skills. Experience, discovered places and checked locations stay.
 
+A new loop also starts at once when you remove the queue entries that brought you to where you are: with **✕** on a move already
+made, with **Trim Path** at an earlier region, or with a map click that begins the path at the start. If the queue was running, it
+runs again from its first action; if it was paused, it stays paused. Removing a check, or an action that hasn't been played yet,
+starts no new loop.
+
 A walk you started yourself in a maze ends when a new loop starts, also in the start region.
 
 ## The queue

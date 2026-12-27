@@ -848,6 +848,30 @@
             "_comment": "idle-loops-exit1: after an exit out of an Idle Loops room the queue plays the next room, in the same loop, and each visit is paid once. Rides `mystery`."
         },
         {
+            "id": "removed-way-cross",
+            "enabled": true,
+            "category": "Way here removed",
+            "_comment": "removed-way1: ✕ on a done check starts no new loop, ✕ on a done move starts one. Rides `mystery`."
+        },
+        {
+            "id": "removed-way-trim",
+            "enabled": true,
+            "category": "Way here removed",
+            "_comment": "removed-way1: Trim Path at an earlier room starts a new loop, and nothing is paid before it. Rides `mystery`."
+        },
+        {
+            "id": "removed-way-paused-step",
+            "enabled": true,
+            "category": "Way here removed",
+            "_comment": "removed-way1: paused, the first move taken out, then Step: nothing is played from another room. Rides `mystery`."
+        },
+        {
+            "id": "removed-way-ascension",
+            "enabled": true,
+            "category": "Way here removed",
+            "_comment": "removed-way1: Trim Path out of a zone of Journey to Ascension starts a new loop. Rides `mystery`."
+        },
+        {
             "id": "bounce-play-clock",
             "enabled": true,
             "category": "Bounce play clock",
