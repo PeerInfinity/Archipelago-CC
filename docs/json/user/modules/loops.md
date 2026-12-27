@@ -55,7 +55,7 @@ In Loop mode nothing goes past the queue, so some choices of the strip are switc
 - **Go through it now**, **Check it now** and a map's **Check all accessible locations there**, everywhere, also in a region you are playing yourself. A click there does nothing, and the panel names the choice to make: **Add it to the Loops queue**. The [Spoiler Checklist](spoilerChecklist.md) checks nothing either.
 - In an Action Nodes world, moving inside one of its regions is free, so **Go through it now** works there. A move to another region costs, and only the queue makes it. A check is earned by its action, so **Add it to the Loops queue** queues that action.
 
-In a region you are playing yourself, leave by the game's own exits; a click set to **Add it to the Loops queue** adds to the queue there too. Each panel's choice is its own. A route set in a map's strip and the Menu panel's exits always go into the queue in Loop mode. A check a game makes itself (a question solved in the mystery game, a treasure picked up in a maze) is never put into the queue by these settings.
+In a region you are playing yourself, leave by the game's own exits; a click set to **Add it to the Loops queue** adds to the queue there too. Each panel's choice is its own. A route set in a map's strip always goes into the queue in Loop mode. A click on an exit in the Menu panel goes into the queue too, but it also moves the player there at once, without paying. A check a game makes itself (a question solved in the mystery game, a treasure picked up in a maze) is never put into the queue by these settings.
 
 ## Running it
 
