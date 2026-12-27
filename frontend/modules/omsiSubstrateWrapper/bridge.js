@@ -222,7 +222,7 @@ let _bagWatch = null;              // bagWatch.js, once the engine is up
 let _lastSampledManaLeft = null;   // manaLeft at the last sample
 let _visitTold = false;            // the visit's count went out with its move; nothing counts until the next visit
 let _exitWaitMs = null;            // an exit was taken: how long the host's answer is awaited (null = none is)
-let _oneTickNext = false;          // no room came: the next clock step is one tick, which ends the finished plan
+let _oneTickNext = false;
 let _lastReportedBudget = null;    // last starting-budget bonus pushed up
 let _ticksAtLastRestart = 0;       // totals.effectiveTime at the last restart (s)
 // AP location names already reported this session (v0: the single
@@ -260,6 +260,21 @@ let _activeSyntheticExits = [];          // [{ name, targetRegion }] injected fo
 // walks the town's value-prop keys, and the plan is host bookkeeping rather
 // than fork town state. Per-world, cleared on rulesLoaded alongside the other.
 const _regionQueueStore = new Map();     // regionId -> plain NextActionEntry-shaped entries
+
+// One list per queue entry (⚖ the maintainer 2026-12-27, 2642d1fe). An entry is Loops' name for a block, region and visit
+// number. `_regionQueueStore` above is the list of a room no entry has claimed: outside Loop mode there is only that one.
+const _lists = new Map();                // entry -> its list
+let _listRoom = null;                    // the room whose list is on the page
+let _entry = null;                       // the entry whose list it is; null = the room's own
+let _hostsEntry = { entry: null, region: null }; // what the host said last; it may come before the room or after it
+let _waitingList = null;                 // the entry's own list while a recording or the Bot has the page
+let _liveListLooked = false;             // the list of this visit was looked at once: an empty one stops the game
+
+// The engine's loop lasts as long as Loops' loop: from room to room only the list is read again.
+let _loopNo = 0;                         // the engine's own new loops; a room put away in an earlier one is full again
+let _nothingDone = false;                // the list came to its end and had done nothing: read it again, no loop ends
+let _loopBooked = false;                 // the engine has booked its loop and has not started the next (a held boundary)
+let _listReadAt = 0;                      // the engine's `effectiveTime` when it read its list
 
 // Playback replay in flight (arc D1). Set by the host-side PlaybackProxy
 // over `omsi:playbackControl` for the duration of a Playback block's
@@ -610,28 +625,142 @@ function _awaitTheExitsAnswer(elapsedMs) {
     if (_exitWaitMs >= EXIT_ANSWER_MS) _stayInTheRoom('no answer from the host');
 }
 
+/* eslint-disable no-undef */
 /**
- * The player left by an exit: end the finished plan as the engine's own next tick would have, without telling the host,
- * whose loop goes on. Left as it is, the next Idle Loops room would end it on its first tick, as a new loop.
+ * Have the engine read its list, which it does by itself only when a loop starts; the loop, the bag, the stat levels and the
+ * rooms stay as they are. `actions.restart()` also resets the values that are put back here
+ * (`bridge.keepsTheLoop.test.js` finds a new one).
  */
-function _endTheLeftPlan() {
-    if (_exitWaitMs === null) return;
-    _exitWaitMs = null;
-    const clock = _loopClock();
-    // Nothing to end: the exit used up the last mana, and the engine ended the loop in the same tick.
-    if (!(clock.timer > 0) || isBoundaryHeld(clock)) return;
-    // eslint-disable-next-line no-undef
-    if (typeof loopEnd !== 'function' || typeof prepareRestart !== 'function') return;
-    _applyingHostReset = true;
-    try {
-        /* eslint-disable no-undef */
-        shouldRestart = true;
-        loopEnd();
-        prepareRestart();
-        /* eslint-enable no-undef */
-    } finally {
-        _applyingHostReset = false;
+function _readTheList() {
+    const a = _engineActions();
+    if (!_loopBooked && !_nothingDone) { // the steps done count now, not with the loop's end, which sees only the last list
+        const done = a.current.filter((e, i) => i < a.currentPos || (i === a.currentPos && e.loopsLeft < e.loops));
+        markActionsComplete(done);
+        actionStory(done);
     }
+    const ofTowns = towns.map((t) => Object.fromEntries(Object.entries(t).filter(([, v]) => typeof v === 'number')));
+    const ofLoop = [guild, hearts, escapeStarted, portalUsed, stoneLoc, totalMerchantMana, curAdvGuildSegment, curCraftGuildSegment,
+        curWizCollegeSegment, curFightFrostGiantsSegment, curFightJungleMonstersSegment, curThievesGuildSegment, curGodsSegment];
+    a.current = []; // with the game's "keep current list" on it would take the old one again
+    _withoutThePauseToggle(() => a.restart());
+    towns.forEach((t, i) => Object.assign(t, ofTowns[i]));
+    [guild, hearts, escapeStarted, portalUsed, stoneLoc, totalMerchantMana, curAdvGuildSegment, curCraftGuildSegment,
+        curWizCollegeSegment, curFightFrostGiantsSegment, curFightJungleMonstersSegment, curThievesGuildSegment, curGodsSegment] = ofLoop;
+    shouldRestart = false;
+    _engineView()?.requestUpdate?.('updateCurrentActionsDivs', null); // the engine's restart() asks for it, not its list's
+    _listWasRead();
+}
+
+function _listWasRead() {
+    _listReadAt = effectiveTime;
+    _nothingDone = _loopBooked = false;
+}
+
+/** When the engine reads an empty list it presses its own Play/Pause. */
+function _withoutThePauseToggle(call) {
+    const own = globalThis.pauseGame;
+    globalThis.pauseGame = () => {};
+    try { return call(); } finally { globalThis.pauseGame = own; }
+}
+
+/**
+ * Wrap the engine's `loopEnd` and `restart`: a list that did nothing since it was read (nothing in it can be done, or the player
+ * presses the game's Restart at once) ends no loop, whatever was done in the rooms before; it is read again.
+ */
+function _watchTheLoop() {
+    const { loopEnd: end, restart: start } = globalThis;
+    if (typeof end !== 'function' || typeof start !== 'function') return;
+    globalThis.loopEnd = () => {
+        if (_loopBooked) return;
+        if (_isActive && timer < timeNeeded && effectiveTime - _listReadAt < NO_PROGRESS_LOOP_S) {
+            if (shouldRestart) { // the tick that found nothing to do costs nothing
+                timer -= 1;
+                timeCounter -= 1 / TICKS_PER_SECOND;
+                effectiveTime -= 1 / TICKS_PER_SECOND;
+            }
+            _nothingDone = true;
+            return;
+        }
+        end();
+        timeCounter = effectiveTime = 0; // booked: the loop may go on after a held boundary (the Bot's exit)
+        _loopBooked = true;
+    };
+    globalThis.restart = () => {
+        if (_nothingDone && !_applyingHostReset) {
+            _readTheList();
+            _pumpRunEnded = true; // or Instant would look at it over and over
+            return;
+        }
+        _loopNo += 1;
+        if (_applyingHostReset) _withoutThePauseToggle(start); // Play stays as the player left it
+        else start();
+        _listWasRead();
+    };
+}
+/* eslint-enable no-undef */
+
+/** The list on the page goes back to whom it belongs to. */
+function _putTheListAway() {
+    if (_listRoom === null) return;
+    const list = _waitingList ?? _dumpRegionQueue();
+    _waitingList = null;
+    if (_entry) _lists.set(_entry, list);
+    else _regionQueueStore.set(_listRoom, list);
+}
+
+function _showList(list) {
+    _restoreRegionQueue(list);
+    _forceLoopRecompile();
+}
+
+/** Loops plays `entry` in `region`: its list goes on the page. */
+function _useTheListOf(entry, region) {
+    _hostsEntry = { entry, region };
+    if (!entry || region !== _listRoom || entry === _entry) return;
+    _liveListLooked = false;
+    // The first entry played in a room takes over the list that was written there before.
+    const takesOver = _entry === null && !_lists.has(entry);
+    if (takesOver) _regionQueueStore.delete(region);
+    if (_replayInFlight || _botInFlight) {
+        // Its name came after the work began. The page stays; only the list that waits is another one.
+        if (!takesOver) {
+            _putTheListAway();
+            _waitingList = _lists.get(entry) ?? [];
+        }
+    } else if (!takesOver) {
+        _putTheListAway();
+        _showList(_lists.get(entry) ?? []);
+    }
+    _entry = entry;
+}
+
+/** Loop mode is off: a room has one list, its own; without one it keeps what is on the page. */
+function _useTheRoomsList() {
+    _hostsEntry = { entry: null, region: null };
+    if (!_entry) return;
+    const own = _regionQueueStore.get(_listRoom);
+    _lists.set(_entry, _waitingList ?? _dumpRegionQueue());
+    _entry = _waitingList = null;
+    if (own) _showList(own);
+}
+
+/** A recording or the Bot writes on the page from now on; the entry's own list waits. */
+function _setTheListAside() {
+    _waitingList ??= _dumpRegionQueue();
+}
+
+/** The player plays here by hand: the list is their own, and an empty one stops the game, so that nothing runs while they write it. */
+function _playerHasThePage() {
+    if (_replayInFlight || _botInFlight) return;
+    if (_waitingList) {
+        const own = _waitingList;
+        _waitingList = null;
+        _showList(own);
+    }
+    if (_liveListLooked) return;
+    _liveListLooked = true;
+    // eslint-disable-next-line no-undef
+    if (!_hasRunnableQueue() && !_forkStopped() && typeof pauseGame === 'function') pauseGame();
 }
 
 /**
@@ -770,6 +899,9 @@ function _clockTick() {
     _clockStats.callbacks += 1;
     if (elapsedMs > _clockStats.maxElapsedMs) _clockStats.maxElapsedMs = elapsedMs;
     _awaitTheExitsAnswer(elapsedMs);
+    // An empty list was read, and now there is something in it.
+    if (_hasRunnableQueue() && _engineActions().current?.length === 0 && _mayStepClock() && !_liveArmStopped()
+        && !isBoundaryHeld(_loopClock())) _forceLoopRecompile();
     // The mana mirror and the victory watch below stay UNGATED: they only
     // observe (a direct addMana — Buy Mana, a test, a future hook — must
     // still reach the pool), while stepping is what the gate withholds.
@@ -1607,6 +1739,23 @@ function _restoreRegionQueue(entries) {
     if (skipped) log('warn', `dropped ${skipped} stored queue entry/entries naming unknown actions`);
 }
 
+/** A new loop has begun since the player was here, or it is the first visit: what `restart()` does for a town. */
+function _fillTheRoom(town) {
+    town.restart();
+    for (const v of town.multipartVars) town[v] = town[`${v}LoopCounter`] = 0;
+    if (town.suppliesCost !== undefined) town.suppliesCost = 300;
+}
+
+/** The list of the room before goes away with its room; this room shows its own until Loops names the entry. */
+function _swapTheList(world, room) {
+    _putTheListAway();
+    // A world without rooms of its own starts with the list the game was loaded with.
+    if (world.omsiRegion || _listRoom !== null) _restoreRegionQueue(_regionQueueStore.get(room) ?? []);
+    _listRoom = room;
+    _entry = null;
+    _liveListLooked = false;
+}
+
 /**
  * Swap the fork's per-region value props AND authored plan: dump the outgoing
  * region into the host stores, then load the incoming one (fresh — null /
@@ -1630,18 +1779,25 @@ function _applyRegionSwap(world) {
     }
     if (_activeRegionMeta) {
         try {
-            _regionStore.set(_activeRegionMeta.regionId,
-                m.dumpRegionState(_activeRegionMeta.townIndex ?? 0));
+            const t = _activeRegionMeta.townIndex ?? 0;
+            _regionStore.set(_activeRegionMeta.regionId, {
+                ...m.dumpRegionState(t),
+                // eslint-disable-next-line no-undef
+                suppliesCost: towns[t]?.suppliesCost, loopNo: _loopNo, // the engine's snapshot has neither
+            });
         } catch (e) {
             log('warn', 'dumpRegionState failed', e);
         }
-        _regionQueueStore.set(_activeRegionMeta.regionId, _dumpRegionQueue());
     }
     if (next) {
         const townIndex = next.townIndex ?? 0;
         const snapshot = _regionStore.has(next.regionId) ? _regionStore.get(next.regionId) : null;
         m.loadRegionState(townIndex, snapshot);
-        _restoreRegionQueue(_regionQueueStore.get(next.regionId) ?? []);
+        // eslint-disable-next-line no-undef
+        const town = towns[townIndex];
+        if (snapshot && snapshot.loopNo === _loopNo) {
+            if (snapshot.suppliesCost !== undefined) town.suppliesCost = snapshot.suppliesCost;
+        } else if (town) _fillTheRoom(town);
     }
 }
 
@@ -1712,15 +1868,14 @@ function _handleLoadRegion(payload) {
 
     // A room left by an exit: end its plan before its state is put away, and compile this room's plan after, or the first
     // loop here would play the steps of the room before.
-    const leftByExit = _visitTold;
-    _endTheLeftPlan();
+    _exitWaitMs = null;
     _oneTickNext = false;
 
     // Region overlay swap (arc C): dump the outgoing region, load the
     // incoming one. BEFORE the unlock-overlay push below so applyManagedTotals
     // re-pins for the incoming levels; no-op on a vanilla world.
+    _swapTheList(world, payload.region_id);
     _applyRegionSwap(world);
-    if (leftByExit && !isBoundaryHeld(_loopClock())) _forceLoopRecompile();
 
     // Apply any loop resets the host fired while we were inactive,
     // then report the native budget bonus and pin the game's remaining
@@ -1773,6 +1928,10 @@ function _handleLoadRegion(payload) {
     // clear them on a vanilla world). Last, so the gate reads the swapped-in
     // explore state.
     _installRegionExits(world);
+    // The list of this room, or the steps of the room before would go on here.
+    if (!isBoundaryHeld(_loopClock())) _forceLoopRecompile();
+    _useTheListOf(_hostsEntry.entry, _hostsEntry.region);
+    if (_stepGateArm() === 'live') _playerHasThePage();
 
     _startClock();
     _engineView()?.update();
@@ -1806,39 +1965,20 @@ function _syntheticExitActionFor(exitName) {
 }
 
 /**
- * Force the fork to recompile its loop from the plan we just wrote.
- *
- * `actions.next` is the PLAN; `actions.current` is the loop in flight,
- * compiled at the last restart. A replay that only wrote the plan would run
- * whatever the region was doing before for up to a full loop — and since a
- * loop ends by exhausting its queue, "up to a full loop" can be the entire
- * replay. So the install restarts the loop itself.
- *
- * Two things this must NOT do:
- *   - report a run end to the host. `restartLoop()` fires the managed
- *     onRestart callback, and `_handleGameRestart` publishes
- *     `substrate:resourceReset` — which the host answers with a real loop
- *     reset and its teleport. `_applyingHostReset` is the same suppression
- *     the catch-up path uses: the bridge must not fabricate run-end signals
- *     for the sole reset authority (procgen gotchas, "A frozen substrate
- *     cannot generate the reset that unfreezes it").
- *   - mirror the restart's budget refill into the shared pool.
- *     `_handleGameRestart` re-baselines the sample for us even on the
- *     suppressed path; the pin afterwards is the loadRegion ordering
- *     verbatim (catch-up, then pin to the pool).
- *
- * `actions.current` is emptied first so the recompile is unconditional: with
- * `options.keepCurrentList` on (off by default) a restart REUSES the compiled
- * list, which is precisely the staleness being fixed.
+ * Make the game play the plan we just wrote: it plays `actions.current`, which it reads from the plan (`actions.next`) only when
+ * a loop starts. The loop goes on (`_readTheList`). Only an engine without any budget needs a start of its own; that is not
+ * reported (`_applyingHostReset`: the host alone begins loops), and its refill is no gain, so the budget is pinned to the pool.
  */
 function _forceLoopRecompile() {
     const m = _managed();
     const a = _engineActions();
-    if (typeof m?.restartLoop !== 'function') {
-        log('warn', 'fork build has no restartLoop hook — the replay plan may lag one loop');
+    if (typeof a?.restart !== 'function' || typeof m?.restartLoop !== 'function') {
+        log('warn', 'fork build cannot read its list again — the plan may lag one loop');
         return;
     }
-    if (a && Array.isArray(a.current)) a.current = [];
+    const { timer: spent, timeNeeded: budget } = _loopClock();
+    if (budget > spent) { _readTheList(); return; }
+    a.current = [];
     _applyingHostReset = true;
     try {
         m.restartLoop();
@@ -1900,6 +2040,8 @@ function _startReplay(entries, opts = {}) {
             + 'with no way to end it.');
         return;
     }
+    _useTheListOf(opts?.entry ?? null, _currentRegionId);
+    _setTheListAside();
     _beginReplay();
     _replayDepartureExitId = departureExitId;
     // Instant (Instant-policy pass, slice 1): the per-block checkbox, ridden
@@ -2075,6 +2217,7 @@ function _startBotWalk(target) {
     }
     // Re-dispatch of a walk already in flight (the retry path): re-assert the
     // target and let the state below decide afresh.
+    _setTheListAside();
     _botInFlight = true;
     _botTargetExitName = target.name;
     _botExitInstalled = false;
@@ -2118,6 +2261,9 @@ function _endBotWalk(reason) {
  */
 function _setStepGate(state) {
     const enforced = state?.enforced === true;
+    if (enforced) _useTheListOf(state.entry ?? null, state.livePlayRegion ?? state.botSolverRegion ?? null);
+    else _useTheRoomsList();
+    if (enforced && state.livePlayRegion && state.livePlayRegion === _currentRegionId) _playerHasThePage();
     const region = typeof state?.livePlayRegion === 'string' ? state.livePlayRegion : null;
     const botRegion = typeof state?.botSolverRegion === 'string' ? state.botSolverRegion : null;
     if (enforced === _stepGateEnforced && region === _stepGateLiveRegion
@@ -2234,6 +2380,7 @@ async function main() {
     // eslint-disable-next-line no-undef
     _bagWatch = watchBag({ scope: globalThis, bag: () => resources, manaLeft: _manaLeft });
 
+    _watchTheLoop();
     _client = new IframeClient();
     const connected = await _client.connect();
     if (!connected) {
@@ -2302,7 +2449,7 @@ async function main() {
         if (data?.newRegion && data.newRegion !== _currentRegionId) {
             _isActive = false;
             _stopClock();
-            _endTheLeftPlan();
+            _exitWaitMs = null;
             // A replay whose region we just left is over either way (its
             // own departure, a reset teleport, or the player). Leaving the
             // flag latched would stamp fromLoop on a later LIVE check.
@@ -2351,6 +2498,9 @@ async function main() {
         // now belongs to a region that no longer exists.
         _regionStore.clear();
         _regionQueueStore.clear();
+        _lists.clear();
+        _listRoom = _entry = _waitingList = null;
+        _hostsEntry = { entry: null, region: null };
         _activeRegionMeta = null;
         _activeSyntheticExits = [];
         _managed()?.setActiveRegion?.(null);
@@ -2433,6 +2583,10 @@ async function main() {
             // count, plus the length of the plan currently installed.
             regionQueueCounts: Object.fromEntries(
                 [..._regionQueueStore].map(([id, q]) => [id, q.length])),
+            // One list per queue entry: whose list is on the page, the lists put away, and whether one waits for a recording or the Bot.
+            entry: _entry,
+            entryLists: Object.fromEntries([..._lists].map(([k, list]) => [k, list.map((e) => [e.name, e.loops])])),
+            listWaits: _waitingList !== null,
             queuedActionCount: _engineActions()?.next?.length ?? null,
             regionExitAvailable: _managed()?.regionExitAvailable?.() ?? null,
             syntheticExits: _activeSyntheticExits.map((e) => ({ ...e })),

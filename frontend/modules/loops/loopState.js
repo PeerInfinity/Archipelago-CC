@@ -2429,6 +2429,11 @@ export class LoopState {
     return indexToBlock.get(this.currentActionIndex) ?? null;
   }
 
+  /** The name of the entry being played, `region#visit`; null when there is none or the player is off the queue. */
+  entryInPlay() {
+    return this._blockForCurrentAction()?.key ?? null;
+  }
+
   /** The mode of the current action's block, or null when there is none. */
   _currentBlockMode() {
     const block = this._blockForCurrentAction();
