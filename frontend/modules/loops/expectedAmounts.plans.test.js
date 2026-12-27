@@ -3,7 +3,7 @@
  * GameState, store and meter; the games are stand-ins with invented numbers. The rows of the queue and the list of saved
  * queues use the same sum (⚖ the maintainer 2026-12-26, eb0b63e9; 2026-12-27, 8ce0e1c5).
  */
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { analyzeFittingQueue } from '../loopStats/fittingAnalysis.js';
@@ -145,4 +145,46 @@ it('random plans: the amounts are those of a real run, the reasons are what happ
   }
   expect(n.wrong.slice(0, 3)).toEqual([]);
   for (const [what, least] of Object.entries({ plans: 200, blocks: 500, shortOfMana: 50, shortOfItems: 30, ends: 30, afterHand: 50 })) expect([what, n[what] >= least]).toEqual([what, true]);
+});
+
+describe('what the list is given', () => {
+  let ls, gs;
+  const go = (...way) => way.slice(1).forEach((to, i) => gs.updatePath(to, `to ${to}`, way[i]));
+  const at = (name) => ls.taggedBlocks().find((v) => v.name === name);
+  beforeEach(() => { ({ ls, gs } = world()); go('Menu', 'A', 'N', 'B'); });
+
+  it('"less than": when an Explore without a price comes before the block, also before one that no row follows', () => {
+    const rows = [{ index: 0, manaBeforeAction: 100, costLeftOut: false }, { index: 1, manaBeforeAction: 90, costLeftOut: true }];
+    const less = (name, costLeftOut) => { const e = ls.expectedAtBlock(at(name), { entries: rows, finalMana: 70, costLeftOut }); return [e.mana, e.less]; };
+    expect([less('Menu', true), less('A', false), less('N', true), less('N', false)]).toEqual([[100, false], [90, true], [70, true], [70, false]]);
+  });
+
+  it('the mana is no reason while the loop goes on without any', () => {
+    const ends = () => ls.expectedAtBlock(at('A'), { entries: [], finalMana: 1, costLeftOut: false }).manaEnds;
+    expect(ends()).toBe(true);
+    gs.noManaDepletionReset = true;
+    expect(ends()).toBe(false);
+  });
+
+  it('another plan: another entry, mode or picked queue; not what the queue has done meanwhile', () => {
+    const texts = [ls.planText()], next = (change) => { change(); texts.push(ls.planText()); };
+    next(() => ls.setBlockMode('A', 1, 'manual'));
+    next(() => ls.blockPicks.set(at('A').key, 7));
+    next(() => go('B', 'A'));
+    expect(new Set(texts).size).toBe(4);
+    gs.getPath()[0].completed = true;
+    ls.currentActionIndex = 1;
+    expect(ls.planText()).toBe(texts.at(-1));
+  });
+
+  it('a loop is under way while the queue plays or waits for the player, but not before its walks have their prices', () => {
+    const runs = () => ls.isLoopRunning();
+    expect(runs()).toBe(false);
+    ls.isProcessing = true;
+    expect(runs()).toBe(true);
+    ls.isProcessing = false; ls._manualActionEntered = true;
+    expect(runs()).toBe(true);
+    ls._walkPrices._waiting.set('queue', {});
+    expect(runs()).toBe(false);
+  });
 });

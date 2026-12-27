@@ -239,9 +239,10 @@ describe('May not finish', () => {
     expected.mana = 60;
     expect(heading(list(at(10)))).toEqual([]);
   });
-  it('one saved while a loop runs has its reasons too', () => {
+  it('one saved while a loop runs has its reasons too, and the others keep theirs', () => {
     running = true;
     list(saved([costs(1, 10)]));
+    expected = { ...expected, mana: 5 };
     expect(heading(list(saved([costs(1, 10), costs(2, 95)])))).toEqual(['May not finish (1)']);
   });
   it('nothing known: as before', () => {
