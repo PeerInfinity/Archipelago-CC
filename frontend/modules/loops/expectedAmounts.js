@@ -33,17 +33,15 @@ export function measuredMana(queue) {
  */
 export function itemsAt(blocks, game, bags) {
   const held = new Map([...bags].map(([owner, items]) => [owner, { ...items }]));
-  const enter = (id) => { if (substrateRegistry.get(id)?.savedQueue?.startsEmpty) held.set(id, {}); };
   for (const { game: id, played } of blocks) {
     if (!id) continue;
     if (!played?.annotations?.mana) { held.clear(); continue; }
-    enter(id);
     for (const [key, { net = 0 }] of Object.entries(played.annotations.items ?? {})) {
       const bag = held.get(itemOfKey(key).owner);
       if (bag) bag[key] = (bag[key] ?? 0) + net;
     }
   }
-  if (game) enter(game);
+  if (substrateRegistry.get(game)?.savedQueue?.startsEmpty) held.set(game, {});
   return (key) => { const bag = held.get(itemOfKey(key).owner); return bag ? bag[key] ?? 0 : null; };
 }
 
