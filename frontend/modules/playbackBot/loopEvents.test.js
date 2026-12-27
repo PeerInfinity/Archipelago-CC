@@ -311,7 +311,7 @@ describe('the planner', () => {
     });
 
     const view = (rest = {}) => ({ startRegion: 'Hub', target: { locationName: 'Chest', regionName: 'Far' }, exitsOf: () => [],
-        isExitDiscovered: () => true, isLocationDiscovered: () => true, costOf: () => 10, maxMana: 100, ...rest });
+        isExitDiscovered: () => true, isLocationDiscovered: () => true, costOfPath: (path) => 10 * path.length, maxMana: 100, ...rest });
     const R1 = { name: 'R1', region: 'Hub', eventId: 'flag:R1', obstacle: { class: 'rope', x: 1, y: 2 } };
     it('asked only with no route; without an answer today\'s wait and today\'s end stay', () => {
         const eventBefore = vi.fn(() => R1);
@@ -330,7 +330,7 @@ describe('the planner', () => {
     it('an undiscovered event is explored for first, and no text names it or the target', () => {
         const plan = planNextLoop(view({ eventBefore: () => R1, isLocationDiscovered: () => false }));
         expect([plan.kind, plan.event, plan.reason]).toEqual(['explore', undefined, 'explore Hub']);
-        for (const p of [view({ eventBefore: () => R1 }), view({ eventBefore: () => R1, costOf: () => 1000, hasHidden: () => false })]) {
+        for (const p of [view({ eventBefore: () => R1 }), view({ eventBefore: () => R1, costOfPath: (path) => 1000 * path.length, hasHidden: () => false })]) {
             expect(planNextLoop(p).reason).not.toMatch(/Chest|Far/);
         }
     });
