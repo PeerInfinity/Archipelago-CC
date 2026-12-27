@@ -77,6 +77,12 @@ describe.each(VIEWS)('%s view: Level 67', (view) => {
         expect(own.length).toBe(rows.flat().length);
     }, 60000);
 
+    it('each row pays what is shown for it', async () => {
+        const R = await at(DOOR, { view }), { shown, paid } = await R.rowPrices(() => R.play(ROWS));
+        expect([R.has(CHEST), shown.length, shown.every((c) => c > 0)]).toEqual([true, 3, true]);
+        shown.forEach((c, i) => expect(paid[i]).toBeCloseTo(c, 6));
+    }, 60000);
+
     it('Pause in the middle of the move, then Resume: the same steps, and the chest', async () => {
         const R = await at(DOOR, { view });
         R.play(ROWS);

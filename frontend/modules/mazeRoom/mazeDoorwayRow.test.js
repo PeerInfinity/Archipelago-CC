@@ -9,6 +9,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
 import { _testOnly_clearAll } from '../loops/savedQueueStore.js';
 import { both, closeRigs, cross, makeRig, paid, withMana } from '../nesMaze/loopModeRig.testkit.js';
+import stateManager from '../stateManager/stateManagerProxySingleton.js';
+import { staticDataOf } from './botInMaze.testkit.js';
 import { crossGateRules } from './crossGateWorld.testkit.js';
 
 afterEach(() => { closeRigs(); _testOnly_clearAll(); });
@@ -197,6 +199,14 @@ describe('the queue ends with the move into the doorway', () => {
         const r = await rig(view, { path: [IN, SPOT] });
         await r.run(9000);
         expect([r.answers, r.where(), r.state(), r.errors, r.moves(), r.snap.checkedLocations]).toEqual([[true], 'B 5,3', 'completed', [], ['MOVE A>B'], ['Spot in B']]);
+    });
+    it.each(VIEWS)('%s: there the move\'s row pays the way and the check, the check\'s row nothing, both as shown', async (view) => {
+        const r = await makeRig(world, { view });
+        vi.spyOn(stateManager, 'getStaticData').mockImplementation(() => staticDataOf(world));
+        await r.enter('A');
+        const { shown, paid: each } = await r.rowPrices(() => r.queue([IN, SPOT], 'bot'));
+        expect([shown.length, shown[0] > 0, shown[1], r.snap.checkedLocations]).toEqual([2, true, 0, ['Spot in B']]);
+        expect(each).toEqual(shown);
     });
     it.each(VIEWS)('%s: then by hand, Loop mode off: back, on again and out: each move told once', async (view) => {
         const r = await ended(view);

@@ -268,6 +268,20 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
         R.log.length = 0;
         ls.startProcessing();
     }
+    /** What Loops shows for each row of the queue `play()` makes, before it runs, and what each then pays. */
+    async function rowPrices(play) {
+        const start = vi.spyOn(ls, 'startProcessing').mockImplementation(noop);
+        play();
+        start.mockRestore();
+        ls.walkPrices();
+        await run(500);
+        const of = ls.walkPrices(), shown = ls.getActionQueue().map((a) => of(a)?.cost ?? null), paid = shown.map(() => 0), pay = gs.deductMana;
+        gs.deductMana = function byRow(n) { paid[ls.currentActionIndex] += n; return pay.call(this, n); };
+        ls.startProcessing();
+        for (let t = 0; t < 200000 && ls.getProcessingState() === 'running'; t += 100) await run(100);
+        gs.deductMana = pay;
+        return { shown, paid };
+    }
     /** The Playback Bot in Loop mode, on its way to `target` in `region`. */
     function makeBot(target, region) {
         const exits = (r) => (rules.regions['1'][r]?.exits ?? []).map((e) => ({ name: e.name, to: e.connected_region }));
@@ -288,7 +302,7 @@ export async function makeRig(rules, { view = 'js', start = 'A', noReset = false
     }
     rigs.add(R);
     return Object.assign(R, {
-        move, p, gs, ls, run, key, queue, makeBot, session, where, setMana,
+        move, p, gs, ls, run, key, queue, rowPrices, makeBot, session, where, setMana,
         enter: async (region) => { move({ sourceRegion: null, targetRegion: region, exitName: null, fromReset: true }); await run(3000); R.log.length = 0; },
         /** What is paid and where the player goes, in order; what else is told, in no order; and where all of them are at the end. */
         outcome: () => ({
