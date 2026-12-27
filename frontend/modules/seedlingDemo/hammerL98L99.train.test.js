@@ -8,8 +8,12 @@
  * delivered). Every plan's hits and deaths are read off a REPLAY of its inputs on a fresh run (⚖ 30(c)).
  *   227, LINE_STANCE ON: the line kill leaves the player in `spinningaxe@128,64`'s sweep and the corpse/lock fade
  *        stands take it twice; the stand-out guard refuses that attempt and the next stance kills hitless.
- *   228, LINE_STANCE OFF: the exit walk dies to `lavachain@80,64` and the reboot's kept shake band refuses an on-screen
- *        question 12 ticks later; the death guard refuses at the death, by name.
+ *   228 boots in the Dark Suit. LINE_STANCE OFF, the solver stands on a floor tile that turns to lava and swims off it
+ *        hitless; it was refused there until `dangerMap.js` learned that lava is no danger in the suit. The same boot
+ *        WITHOUT the suit is the death guard's witness: the lava kills at t163, and the guard refuses at the death, by name.
+ *        The refused walk of before (dead to `lavachain@80,64` at t484, then the reboot's kept shake band refusing an
+ *        on-screen question at t496) is kept as recorded INPUTS, which no solver change can move.
+ *        `PHASE_PARTIAL_PREFIX` OFF has its witness in `phasePartialPrefix.train.test.js`.
  * The switches' own row is `hammerL98L99.test.js`. `CC/docs/cloud-reports/seedling-hammer-l98-l99-line-stance.md`.
  */
 import { readFileSync } from 'node:fs';
@@ -20,7 +24,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { KILLLOCK_STANCE_AS_FORECAST as __SAF_HOLD } from './solverBot.js';
 
 // ⛓ `KILLLOCK_STANCE_AS_FORECAST` held OFF for this whole file: it ships ON since the ROCKLOCK + FADE flip took it in
-// (⚖ the user, 2026-11-22). ON, step 227's rows move ticks and LOSE hits (LINE_STANCE alone 483 t 2 h → 552 t 0 h; the KSS control 477 t 1 h → 488 t 0 h), step 228's OFF refusal names t586 (was t496), still refused. These rows pin other switches; held OFF they are byte for byte their
+// (⚖ the user, 2026-11-22). ON, step 227's rows move ticks and LOSE hits (LINE_STANCE alone 483 t 2 h → 552 t 0 h; the KSS control 477 t 1 h → 488 t 0 h). These rows pin other switches; held OFF they are byte for byte their
 // pre-flip selves. The flip's own effect is measured by its sweeps and survey.
 let __safWas;
 beforeAll(() => { __safWas = __SAF_HOLD.enabled; __SAF_HOLD.enabled = false; });
@@ -28,7 +32,7 @@ afterAll(() => { __SAF_HOLD.enabled = __safWas; });
 
 import { deliveredChestDocument } from './apChestDelivery.js';
 import { levelSourceFromAtlas } from './atlasSource.js';
-import { CONTACT_FIDELITY, withContactFidelity } from './contactFidelity.js';
+import { CONTACT_FIDELITY } from './contactFidelity.js';
 import {
     DRIVE_DEATH_REFUSED_COUNTS, KILLLOCK_STANDOUT_GUARD_COUNTS, resetDriveDeathRefusedCounts,
     resetKillLockStandOutGuardCounts, withDriveDeathRefused, withKillLockLineStance, withKillLockStandOutGuard,
@@ -36,7 +40,6 @@ import {
 } from './solverBot.js';
 import { P4G_CAPABILITIES } from './modelBuild.js';
 import { patchedMapDocument } from './seedlingSetPatches.js';
-import { withPhasePartialPrefix } from './phasePartialPrefix.js';
 import { withWalkBladeArm } from './walkBladeArm.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, solveStaging, stagingFromTape } from './tapeRunner.js';
@@ -54,10 +57,26 @@ const STEPS = {
     228: [{ kind: 'reach-exit', exit: { x: 48, y: 96 } }],
 };
 
+/**
+ * Step 228's walk as the solver drove it before it knew the Dark Suit (LINE_STANCE, `PHASE_PARTIAL_PREFIX`,
+ * `partialDodgeReprobe` and the holds of `solveStep` OFF): `ticks:keys`, run-length coded.
+ */
+const DEAD_WALK = '1:down+primary 1:down 1:down+primary 1:up 5:down 1:up 2: 8:right 1:primary+right 1:right 1:primary+right '
+    + '5:right 1:primary+right 2:left 8:right 2: 2:left 1: 1:primary 1: 1:primary 5:right+up 1:primary+right+up '
+    + '3:left+up 3:right+up 1:left+up 4:up 1:primary 1:up 2: 1:down 1:down+left 3: 1:right 11: 1:primary+up 1:up '
+    + '1:primary+up 1:down 5:up 1:down 1:up 3: 1:down 3: 2:up 1:primary 1:up 132: 10:down+left 1:down+right '
+    + '1:down+left 1:down+right 1:down+left 1:down+right 1:down+left 1:down+right 1:down+left 5:down 1:down+right '
+    + '4:down 1:down+left 5:down 1:down+right 4:down 1:down+left 1:down 1:up 1:down 1:up 2:down 1: 2:up 4: 40:left '
+    + '2: 2:right 4: 11:left+up 1:right+up 1:left+up 1:right+up 1:left+up 3:up 1:right+up 30:up 1:down 2:up 1: '
+    + '1:down 90:up 11:left+up 1:right+up 1:left+up';
+
 /** One survey step solved as the survey does, under the three switches; the plan replayed on a fresh run. */
-async function solveStep(step, { line = false, standOut = false, death = false } = {}) {
-    const staging = solveStaging(stagingFromTape(parseTape(boot(step))));
-    const makeRun = (persistence) => createRunForStaging({ ...staging, persistence }, SOURCE, { capabilities: P4G_CAPABILITIES });
+async function solveStep(step, { line = false, standOut = false, death = false, suit = true } = {}) {
+    const doc = JSON.parse(boot(step));
+    if (!suit) doc.seam.items.hasDarkSuit = false;
+    const staging = solveStaging(stagingFromTape(parseTape(JSON.stringify(doc))));
+    let driven = null;
+    const makeRun = (persistence) => (driven = createRunForStaging({ ...staging, persistence }, SOURCE, { capabilities: P4G_CAPABILITIES }));
     resetKillLockStandOutGuardCounts();
     resetDriveDeathRefusedCounts();
     const solve = () => twoPassSolve({ makeRun, goals: STEPS[step], name: `hammer-l98-l99-step-${step}`,
@@ -70,15 +89,18 @@ async function solveStep(step, { line = false, standOut = false, death = false }
             () => withDriveDeathRefused(death, solve))));
     } catch (e) {
         return { ok: false, message: String(e.message), obstacle: e.obstacle ?? null,
-            standOut: [...KILLLOCK_STANDOUT_GUARD_COUNTS.rows], deaths: [...DRIVE_DEATH_REFUSED_COUNTS.rows] };
+            standOut: [...KILLLOCK_STANDOUT_GUARD_COUNTS.rows], deaths: [...DRIVE_DEATH_REFUSED_COUNTS.rows],
+            runDeaths: driven.playerDeaths.map((d) => `${d.id}@t${d.t}`) };
     }
     const run = makeRun(solved.persistence);
+    let lavaTicks = 0;
     const equipsAt = new Map((solved.out.equips ?? []).map((e) => [e.t, e.slot]));
     solved.out.perTick.forEach((held, t) => {
         if (equipsAt.has(t)) run.equipNow(equipsAt.get(t));
         run.advance(held);
+        if (run.state.hazard?.inLava) lavaTicks++;
     });
-    return { ok: true, ticks: solved.out.perTick.length, perTick: solved.out.perTick.map((k) => [...k].sort().join('+')),
+    return { ok: true, lavaTicks, ticks: solved.out.perTick.length, perTick: solved.out.perTick.map((k) => [...k].sort().join('+')),
         hits: run.playerHits.map((h) => `${h.id ?? h.source}@t${h.t}`), deaths: run.playerDeaths.length,
         level: run.level, standOut: [...KILLLOCK_STANDOUT_GUARD_COUNTS.rows] };
 }
@@ -136,30 +158,43 @@ describe('hammer-phase L98-L99 — survey step 227 at the shipped defaults (the 
 });
 
 describe('hammer-phase L98-L99 — survey step 228 (L99, the L100 stairs)', () => {
-    // ⛓ BEFORE pin: recorded with `PHASE_PARTIAL_PREFIX` OFF (it ships ON since the PHASE_PARTIAL_PREFIX flip). OFF, the
-    // PHASE arm keeps a partial stall that walks into `lavachain@80,64` and the run dies at t484; ON, that stall is refused
-    // before it is driven (the next row). The flip's own effect is measured by its sweeps and survey.
-    // ⛓ `partialDodgeReprobe` (ON since the reprobe + jam flip) is pinned OFF too: ON, the rest after the stall is re-probed.
-    it('LINE_STANCE OFF: the reboot band refuses at t496; DRIVE_DEATH_REFUSED names the death at t484 instead', () => withContactFidelity({ partialDodgeReprobe: false },
-        () => withPhasePartialPrefix(false, async () => {
+    it('LINE_STANCE OFF, in the Dark Suit: stands on a tile that turns to lava, swims off it, solved hitless', async () => {
         const off = await solveStep(228);
-        expect(off.ok).toBe(false);
-        expect(off.message).toMatch(/whether lavarunner lavarunner@176,64 is on screen at tick 496 depends on where inside/);
-        const death = await solveStep(228, { death: true });
-        expect(death.ok).toBe(false);
-        expect(death.message).toContain('the player DIED at run t484 in level 99 (lavachain@80,64; the hits before it: '
-            + 'lavachain@80,64 at t394, lavachain@80,64 at t414, lavachain@80,64 at t484)');
-        expect(death.obstacle).toEqual({ kind: 'death', id: 'lavachain@80,64' });
-        expect(death.deaths).toHaveLength(1);
-    })), 120000);
-
-    it('LINE_STANCE OFF at the defaults (PHASE_PARTIAL_PREFIX ON): the lavachain stall is refused before it is driven, '
-        + 'so the ladder refuses by name with no death', async () => {
-        const off = await solveStep(228);
-        expect(off.ok).toBe(false);
-        expect(off.message).toMatch(/the combat ladder is EXHAUSTED\. The corridor passes through danger at \(88\.4,86\.5\) — hazard:lavachain@80,64/);
-        expect(off.message).not.toMatch(/the player DIED/);
+        expect(off).toMatchObject({ ok: true, ticks: 467, hits: [], deaths: 0, level: 100 });
+        expect(off.lavaTicks).toBeGreaterThan(0);
     }, 120000);
+
+    it('LINE_STANCE OFF, without the suit: the lava kills at t163 and the plan drives on from the respawn; '
+        + 'DRIVE_DEATH_REFUSED refuses at the death, by name', async () => {
+        const off = await solveStep(228, { suit: false });
+        expect(off.ok).toBe(false);
+        // the guard counted nothing, the run died all the same, and the refusal comes from the rebooted room
+        expect(off.deaths).toHaveLength(0);
+        expect(off.runDeaths).toEqual(['lava@160,64@t163']);
+        expect(off.message).toMatch(/the combat ladder is EXHAUSTED\. The corridor passes through danger at \(97\.4,120\.0\) — hazard:lavachain@80,64/);
+        expect(off.message).not.toMatch(/the player DIED/);
+        const death = await solveStep(228, { suit: false, death: true });
+        expect(death.ok).toBe(false);
+        expect(death.message).toContain('the player DIED at run t163 in level 99 (lava@160,64; the hits before it: lava@L99 at t133)');
+        expect(death.obstacle).toEqual({ kind: 'death', id: 'lava@160,64' });
+        expect(death.deaths).toHaveLength(1);
+    }, 120000);
+
+    it('the walk refused before, replayed from its inputs: three lavachain hits, dead at t484, and the reboot band '
+        + 'refuses the on-screen question at t496', () => {
+        const staging = solveStaging(stagingFromTape(parseTape(boot(228))));
+        const run = createRunForStaging({ ...staging, persistence: [...staging.persistence, { level: 99, tag: 0, at: 237 }] },
+            SOURCE, { capabilities: P4G_CAPABILITIES });
+        const held = DEAD_WALK.split(' ').flatMap((r) => {
+            const [n, keys] = r.split(':');
+            return Array.from({ length: Number(n) }, () => new Set(keys ? keys.split('+') : []));
+        });
+        expect(() => held.forEach((h) => run.advance(h)))
+            .toThrow(/whether lavarunner lavarunner@176,64 is on screen at tick 496 depends on where inside .*rebootSettle/);
+        expect(run.playerHits.map((h) => `${h.id}@t${h.t}`))
+            .toEqual(['lavachain@80,64@t394', 'lavachain@80,64@t414', 'lavachain@80,64@t484']);
+        expect(run.playerDeaths.map((d) => `${d.id}@t${d.t}`)).toEqual(['lavachain@80,64@t484']);
+    });
 
     it('LINE_STANCE ON: solved hitless, and the same plan with both new switches on', async () => {
         const line = await solveStep(228, { line: true });
