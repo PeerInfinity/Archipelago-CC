@@ -64,10 +64,16 @@ export class LoopStatsUI {
     // Reference to loopState singleton
     this.loopState = loopStateSingleton;
 
-    this.savedQueueView = new SavedQueueView(new StatsNames(() => {
+    // Names as the player may read them
+    const names = new StatsNames(() => {
       const settings = getDiscoverySettings();
       return { active: settings.enableDiscoveryMode, settings };
-    }));
+    });
+    const saved = new SavedQueueView(names);
+    this.view = {
+      blockName: (region, instance) => names.blockName(region, instance).displayName,
+      exitText: (region, exit) => saved.exitText(region, exit),
+    };
 
     // Event subscriptions
     this.subscriptions = [];
@@ -321,7 +327,8 @@ export class LoopStatsUI {
     const listContainer = this.rootElement.querySelector('#loop-stats-list');
     if (!listContainer) return;
 
-    if (!analysis || analysis.entries.length === 0) {
+    const rows = analysis ? statsRows(analysis, previousAnalysis, this.loopState, this.view) : [];
+    if (rows.length === 0) {
       listContainer.innerHTML = `
         <div class="loop-stats-empty" style="padding: 1rem; text-align: center; color: #888;">
           No actions in queue
@@ -330,9 +337,13 @@ export class LoopStatsUI {
       return;
     }
 
-    const html = statsRows(analysis, previousAnalysis, this.loopState, this.savedQueueView).map((row) => (row.kind === 'saved'
-      ? this._renderSavedRow(row)
-      : this._renderActionRow(row.entry, row.before, this.expandedRows.has(row.index)))).join('');
+    const html = rows.map((row) => {
+      switch (row.kind) {
+        case 'heading': return `<div class="loop-stats-room">${esc(row.text)}</div>`;
+        case 'saved': return this._renderSavedRow(row);
+        default: return this._renderActionRow(row.entry, row.before, this.expandedRows.has(row.index));
+      }
+    }).join('');
 
     listContainer.innerHTML = html;
 
@@ -345,19 +356,26 @@ export class LoopStatsUI {
     return [this.showManaCost ? cost : null, this.showRemainingMana ? left : null].filter((x) => x !== null).join(' / ') || '—';
   }
 
+  /** A row without details. `action`: HTML. */
+  _renderPlainRow(classes, action, prev, curr, more = '') {
+    return `
+      <div class="loop-stats-row ${classes}" ${more}
+           style="display: grid; grid-template-columns: 1fr 60px 60px; padding: 0.5rem; border-bottom: 1px solid #333;">
+        <span class="loop-stats-action">${action}</span>
+        <span class="loop-stats-prev" style="text-align: right;">${prev}</span>
+        <span class="loop-stats-curr" style="text-align: right;">${curr}</span>
+      </div>
+    `;
+  }
+
   /** The row of a room that plays a saved queue: what the queue really cost, and what else it changes. It has no details: nothing is priced. */
   _renderSavedRow({ text, items, needs, paths, before, ...now }) {
     const numbers = (n) => this._numbers(n.cost.toFixed(1), `${atMost(n)}${n.left.toFixed(1)}`);
     const more = [needs && ['needs', needs], ...items.map((t) => ['items', t])].filter(Boolean);
     const status = now.hasInsufficientMana ? 'insufficient-mana' : now.isCompleted ? 'completed' : '';
-    return `
-      <div class="loop-stats-row loop-stats-saved ${status} ${now.isRunning ? 'in-progress' : ''}" data-paths="${paths.join(' ')}"
-           style="display: grid; grid-template-columns: 1fr 60px 60px; padding: 0.5rem; border-bottom: 1px solid #333;">
-        <span class="loop-stats-action">${esc(text)}${more.map(([what, t]) => `<span class="loop-stats-more loop-stats-${what}">${esc(t)}</span>`).join('')}</span>
-        <span class="loop-stats-prev" style="text-align: right;">${before ? numbers(before) : '—'}</span>
-        <span class="loop-stats-curr" style="text-align: right;">${numbers(now)}</span>
-      </div>
-    `;
+    const lines = more.map(([what, t]) => `<span class="loop-stats-more loop-stats-${what}">${esc(t)}</span>`).join('');
+    return this._renderPlainRow(`loop-stats-saved ${status} ${now.isRunning ? 'in-progress' : ''}`, esc(text) + lines,
+      before ? numbers(before) : '—', numbers(now), `data-paths="${paths.join(' ')}"`);
   }
 
   /**

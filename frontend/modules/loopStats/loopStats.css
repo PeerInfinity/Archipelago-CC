@@ -88,6 +88,14 @@
   overflow-wrap: anywhere;
 }
 
+/* The heading of a room */
+.loop-stats-room {
+  padding: 0.4rem 0.5rem 0.2rem;
+  background: #262b33;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
 /* The lines under a saved queue: what it needs, what it changes beside the mana */
 .loop-stats-more {
   display: block;

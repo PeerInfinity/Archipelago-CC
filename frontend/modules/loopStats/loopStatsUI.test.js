@@ -87,11 +87,12 @@ describe('Prev is the number of the same action', () => {
   });
 });
 
-/** A line of the list: `kind`, its texts, its two numbers and its classes. */
-const lines = () => [...parts['#loop-stats-list'].innerHTML.matchAll(/<div class="(loop-stats-(?:row|room)[^"]*)"[^]*?<\/div>/g)].map(([html, classes]) => {
+/** A line of the list: its text, its two numbers and its classes. */
+const allLines = () => [...parts['#loop-stats-list'].innerHTML.matchAll(/<div class="(loop-stats-(?:row|room)[^"]*)"[^]*?<\/div>/g)].map(([html, classes]) => {
   const cell = (name) => text(html.match(new RegExp(`loop-stats-${name}[^>]*>([^]*?)</span>(?=\\s*(?:<span class="loop-stats-(?:prev|curr)|</div>))`))?.[1] ?? '');
   return { text: classes.includes('loop-stats-room') ? text(html) : cell('action').replace(/^[▸▾] /, ''), prev: cell('prev'), curr: cell('curr'), is: classes.split(' ').filter((c) => c && !['loop-stats-row'].includes(c)).join(' ') };
 });
+const lines = () => allLines().filter((l) => l.is !== 'loop-stats-room');
 
 describe('a room that plays a measured saved queue', () => {
   const A = { recordedAt: 7, substrate: 'game', exit: { sourceRegion: 'A', name: 'A-B', to: 'B' }, annotations: { mana: { net: -30.5, min: -40 }, items: { 'game/gold': { net: -10, min: -10 }, 'game/herb': { net: 2, min: -3 } } } };
@@ -203,6 +204,37 @@ describe('a room that plays a measured saved queue', () => {
     played.A = { ...A, exit: { ...A.exit, to: '<b>B</b>' } };
     ui._renderPanel();
     expect(parts['#loop-stats-list'].innerHTML).not.toContain('<b>');
+  });
+});
+
+describe('the rooms', () => {
+  const visits = (...of) => vi.spyOn(loopState, 'taggedBlocks').mockImplementation(() => of.map(([name, instance, ...at]) => ({ key: `${name}#${instance}`, name, instance, actions: at.map((index) => ({ index, pathEntry: queue[index] })) })));
+  const texts = () => allLines().map((l) => (l.is === 'loop-stats-room' ? `[${l.text}]` : l.text));
+  let unfit;
+  beforeEach(() => {
+    unfit = new Map();
+    vi.spyOn(loopState, 'unfitEntries').mockImplementation(() => unfit);
+    vi.spyOn(loopState, 'exitsOfBlock').mockImplementation(() => []);
+    queue = asQueue([go('A', 'B'), go('B', 'A'), go('A', 'C'), go('A', 'B')]);
+  });
+
+  it('each has a heading, "(2)" on the second visit; an empty one only in the middle', () => {
+    visits(['A', 1, 0, 3], ['E', 1], ['B', 1, 1], ['A', 2, 2], ['C', 1], ['D', 1]);
+    open();
+    expect(texts()).toEqual(['[A]', 'Move: B via A-B', 'Move: B via A-B', '[E]', '[B]', 'Move: A via B-A', '[A (2)]', 'Move: C via A-C']);
+  });
+  it('headings tell no hidden name: an undiscovered room, a room the world holds', () => {
+    visits(['A', 1, 0], ['B', 2, 1]);
+    queue = queue.slice(0, 2);
+    discovery.getDiscoverySettings.mockReturnValue({ enableDiscoveryMode: true });
+    vi.spyOn(discoveryState, 'isRegionDiscovered').mockImplementation((r) => r === 'A');
+    open();
+    expect(texts().filter((t) => t[0] === '[')).toEqual(['[A]', '[??? (2)]']);
+    discovery.getDiscoverySettings.mockReturnValue({ enableDiscoveryMode: true, showUndiscoveredRegionNames: true });
+    setNameGate({ isOn: () => true, holdsRegion: (r) => r === 'B', holdsLocation: () => false, holdsExit: () => false, itemText: (i) => i, earnedExits: () => [] });
+    open();
+    expect(texts().filter((t) => t[0] === '[')).toEqual(['[A]', '[??? (2)]']);
+    discovery.getDiscoverySettings.mockReturnValue({ enableDiscoveryMode: false });
   });
 });
 
