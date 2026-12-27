@@ -1180,6 +1180,14 @@ function _handleItemGranted(data) {
         log('warn', `item grant '${data.itemType}' x${count} dropped: fork build has no grantItem hook`);
         return;
     }
+    // A new loop's reset waits for the next entry while the room is closed. It empties the bag, so it goes first (⚖ the
+    // maintainer 2026-12-27, b37e1c0e). Only an owed one: between the game's own reset and the host's loop reset the
+    // count applied is AHEAD, and _applyCatchUpResets would set it back, to reset the game twice.
+    if (_hostResetCount > _lastAppliedResetCount) {
+        _applyCatchUpResets();
+        // The game's reset starts its clock (modifyMaxEnergy sets the tick rate): in a closed room it stands.
+        if (!_isActive && typeof _w.pauseGameLoop === 'function') _w.pauseGameLoop();
+    }
     try {
         // Loops counts the grant itself, so it isn't told again as a change of the game's.
         const put = () => _w.grantItem(data.itemType, count);
