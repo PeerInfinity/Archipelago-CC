@@ -31,3 +31,14 @@ it.each([
 ])('player in %s, exit of %s: %s (%s)', (here, exitOf, may) => {
   expect(at(here)(exitOf)).toBe(may);
 });
+
+it('an exit into a place the game has a paid way to is not gone through, by the name of the exit', () => {
+  const ls = new LoopState();
+  ls.gameState = { getCurrentRegion: () => 'free1' };
+  ls.gamePlays = () => true;
+  ls._panelClicksGated = () => false;
+  ls.blockNameOf = (r) => r;
+  ls.stateManager = { getStaticData: () => ({ regions: new Map([['free1', { exits: [{ name: 'far', connected_region: 'free2' }, { name: 'near', connected_region: 'free3' }] }]]) }) };
+  ls._loopSupportFor = () => ({ whyNotWalk: (to) => (to === 'free2' ? { code: 'elsewhere' } : null) });
+  expect([ls.playsExitOf('free1', 'far'), ls.playsExitOf('free1', 'near'), ls.playsExitOf('free1')]).toEqual([false, true, true]);
+});

@@ -180,7 +180,7 @@ export function sendClickToLoopsQueue(h, ctx) {
  * "Move the player there" and Flash's teleports everywhere, "Go through it now", "Check it now" and "Check all …" in a room
  * that no game plays (or, for a check, that nobody plays by hand). Elsewhere the Loops gate decides about those. The Loops module puts its answers here; without it (null)
  * nothing is switched off.
- * `rules` = `{ isOn() → boolean, checksByHand(regionName) → boolean, playsExitOf(regionName) → boolean (may a click check
+ * `rules` = `{ isOn() → boolean, checksByHand(regionName) → boolean, playsExitOf(regionName, exitName) → boolean (may a click check
  * there, or go through an exit of that room, by itself?), clicksCount('exit'|'location') → 'off'|'some'|'on' (may it in any room
  * of the world?), queueCheck({regionName, locationName, rebuild}) → {ok, text?} | undefined }` (`loopState.js` says more).
  */
@@ -203,7 +203,7 @@ export function offInLoopMode() {
 function offWhereNoGamePlays(target, ctx, text = CHOOSE_THE_QUEUE) {
     if (!loopRules?.isOn()) return null;
     if (ctx) {
-        const counts = ctx.exitName ? loopRules.playsExitOf(ctx.regionName) : loopRules.checksByHand(ctx.regionName);
+        const counts = ctx.exitName ? loopRules.playsExitOf(ctx.regionName, ctx.exitName) : loopRules.checksByHand(ctx.regionName);
         return counts ? null : { always: false, text };
     }
     const where = loopRules.clicksCount(target);

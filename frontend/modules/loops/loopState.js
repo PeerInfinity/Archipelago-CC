@@ -3453,12 +3453,20 @@ export class LoopState {
    * May a panel's click go through an exit of `regionName` by itself? ⛓ Such a click moves the player out of the room they are
    * in, whichever room the exit is in. So a game must play both; and where the gate judges one of them, both must be one room
    * (a whole level is one): else the player would leave a room by a far one's exit, for the cost of one move.
+   * Nor may it go where the game itself has a paid way (`loopSupport.whyNotWalk`).
    */
-  playsExitOf(regionName) {
+  playsExitOf(regionName, exitName = null) {
     const here = this.gameState?.getCurrentRegion?.() ?? regionName;
     if (!this.gamePlays(regionName) || !this.gamePlays(here)) return false;
+    const to = this.stateManager?.getStaticData?.()?.regions?.get?.(regionName)?.exits?.find((e) => e.name === exitName)?.connected_region;
+    if (to && this._loopSupportFor(to)?.whyNotWalk?.(to)) return false;
     return this.blockNameOf(here) === this.blockNameOf(regionName)
       || !(this._panelClicksGated(here) || this._panelClicksGated(regionName));
+  }
+
+  /** A game's own paid moves that belong in front of a planned move to `regionName` at the end of `path` (`loopSupport.movesBefore`). */
+  movesBefore(regionName, path) {
+    return this._loopSupportFor(regionName)?.movesBefore?.(regionName, path) ?? [];
   }
 
   /**

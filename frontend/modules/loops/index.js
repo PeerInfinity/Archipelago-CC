@@ -606,6 +606,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     allows: (kind, regionName) => loopStateSingleton.actsFromLoopStart(kind, regionName),
     end: () => loopStateSingleton.queueRouteEnd(),
     refused: publishClickIgnored,
+    before: (regionName, path) => loopStateSingleton.movesBefore(regionName, path),
   });
   
   if (!gameStateAPI.getPath) {
@@ -786,7 +787,7 @@ loops.queue          - Current action queue
     setLoopRules({
       isOn: () => _gameStateAPI?.getState?.()?.isLoopModeActive ?? false,
       checksByHand: (regionName) => loopStateSingleton.checksByHand(regionName),
-      playsExitOf: (regionName) => loopStateSingleton.playsExitOf(regionName),
+      playsExitOf: (regionName, exitName) => loopStateSingleton.playsExitOf(regionName, exitName),
       clicksCount: (target) => loopStateSingleton.panelClicksCount(target, [...stateManager.getStaticData?.()?.regions?.keys() ?? []]),
       queueCheck: (click) => loopStateSingleton.queueCheckAsAction(click),
     });

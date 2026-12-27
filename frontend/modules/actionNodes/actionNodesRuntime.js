@@ -67,9 +67,9 @@
 
 import {
     whyNot, isCleared, isReached, waitOf, formatClock, unitAmountOf, questionsPartOf, shutByOf, solvedFlagOf, travelPartOf,
-    travelModelOf, regionNameOf, progressStepsOf, progressZeroOf, whyNotMove,
+    travelModelOf, regionNameOf, progressStepsOf, progressZeroOf, standsIn, whyNotMove,
 } from './actionModel.js';
-import { whereYouAreText } from './regionWords.js';
+import { notWhereYouAreText, whereYouAreText } from './regionWords.js';
 import { knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
 import { nodeStates, viewStateOf } from './nodeStates.js';
 import { NOT_NOW, hiddenOf, maskWhy, toldOfBlock } from './knownHours.js';
@@ -761,14 +761,43 @@ export class ActionNodesRuntime {
      * region (an exit: the one it leaves; the start: the one a loop begins in); in a world without regions, always.
      */
     samePlace(a, b) {
-        const placeOf = (id) => {
-            const i = this.nodeIndex(id);
-            if (i === undefined) return this.model.exits[this.exitIndex(id)]?.from;
-            return i === this.model.startIndex ? this.model.travelStart : this.model.nodes[i].region;
-        };
         if (![a, b].every((id) => this.nodeIndex(id) !== undefined || this.exitIndex(id) !== undefined)) return false;
         if (!this.model.regioned) return true;
-        return placeOf(a) === placeOf(b);
+        return this._placeOf(a) === this._placeOf(b);
+    }
+
+    /** The region (its index) `id` is in: a node's own, the one an exit leaves, the start's; undefined for none. */
+    _placeOf(id) {
+        const i = this.nodeIndex(id);
+        if (i === undefined) return this.model?.exits?.[this.exitIndex(id)]?.from;
+        return i === this.model.startIndex ? this.model.travelStart : this.model.nodes[i].region;
+    }
+
+    /**
+     * Why a plain move to `id` is no way there, or null (`loopSupport.whyNotWalk`). ⚖ the maintainer 2026-12-27 (cbc203cd):
+     * a move between nodes is free inside a region; into another region leads only an exit node's act, which is paid. A plain
+     * move there would leave the loop standing in the old region.
+     */
+    whyNotWalk(id) {
+        const to = this.model?.regioned ? this._placeOf(id) : undefined;
+        if (!(to >= 0) || to === standsIn(this.model, this.liveState())) return null;
+        return { code: 'elsewhere', text: notWhereYouAreText(this.model.regions[to].name) };
+    }
+
+    /**
+     * The paid moves that belong before a planned plain move to `id` at the end of the queue `path`, as `addCustomAction`
+     * takes them (`loopSupport.movesBefore`). None inside a region, and none where no way leads there: the start gate refuses
+     * that move.
+     */
+    movesBefore(id, path) {
+        const to = this.model?.regioned ? this._placeOf(id) : undefined;
+        if (!(to >= 0)) return [];
+        const at = path.reduce((r, e) => this.exit(e.params?.exit)?.to ?? r, this.model.travelStart);
+        if (to === at) return [];
+        return (this.model.paths[at][to]?.moves ?? []).map((e) => {
+            const x = this.model.exits[e];
+            return { actionName: ACT_ACTION, params: { exit: x.id, label: x.label, regionName: x.id } };
+        });
     }
 
     node(nodeId) {
@@ -943,7 +972,8 @@ export class ActionNodesRuntime {
             if (refusal) return refusal;
         }
         if (action?.type === 'regionMove') {
-            const why = this.whyNotLeave(action.sourceRegion, { exitName: action.exitUsed, destination: action.destinationRegion });
+            const why = this.whyNotLeave(action.sourceRegion, { exitName: action.exitUsed, destination: action.destinationRegion })
+                ?? this.whyNotWalk(action.destinationRegion);
             return why ? { ok: false, reason: why.text, code: why.code } : { ok: true };
         }
         return { ok: true };

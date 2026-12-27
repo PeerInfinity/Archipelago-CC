@@ -151,6 +151,11 @@ The descriptor fields it uses, open to any panel's action: `shown()` (`false`: n
 `replaces` (the id it stands in for while it is on), `offLabel` (the words of the "off" choice) and
 `confirmChoice(value)` (a question asked when the value is chosen; "no" keeps the old choice).
 
+**Switched off in Loop mode** (⚖ the maintainer 2026-12-27, 5f658445, 979c1b56): `offNow(value, ctx)` answers why
+a value does nothing now, `{ always, text }`, or null. The strip shows the value grey (`always`) or with a note; a click by it
+runs nothing and the clicked panel says `text` (`refusal` in the result). The stored choice is kept. The Loops module gives the
+answers (`setLoopRules`); without it nothing is off.
+
 **The generic click events** (`REGION_CLICKED` / `LOCATION_CLICKED`, design §4.3): `regionView:regionClicked`
 `{ panelId, regionName }` and `regionView:locationClicked` `{ panelId, regionName, locationName }`, published by both
 map panels (the Region Map since CA-S3, the Region Graph since CA-S4) on every click, before the actions. apcalc and
