@@ -252,6 +252,16 @@ describe('clicks go to the exact part', () => {
     expect(block('level_1').classList.contains('expanded')).toBe(true);
     expect([settings.showAll, stored]).toEqual([true, { showAll: true }]); // as ticked by hand: kept by the next setting, and over a reload
   });
+
+  it('"Trim Path": each visit has its button, and with Show All no block has one (⚖ the maintainer 2026-12-27)', () => {
+    load(SPLIT()); walk('level_0', 'level_1__a', 'level_0', 'level_2');
+    const buttons = () => { ui.expandAllRegions(); return [blocks().length, ui.regionsContainer.querySelectorAll('.trim-path-btn').length, ui.regionsContainer.querySelectorAll('.analyze-paths-btn').length]; };
+    expect(buttons()).toEqual([4, 4, 4]);
+    ui.showAll = true;
+    expect(buttons()).toEqual([3, 0, 3]);
+    ui.showAll = false;
+    expect(buttons()).toEqual([4, 4, 4]);
+  });
 });
 
 describe('Discovery mode', () => {
