@@ -15,7 +15,7 @@ import {
   proposedLinearReduction,
   applyRegionXpCostEffect,
 } from './xpFormulas.js';
-import { BY_HAND_QUESTION, dialogs, newLoopQuestion } from './askNewLoop.js';
+import { dialogs, newLoopQuestion } from './askNewLoop.js';
 import { ActionQueueManager } from './actionQueueManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { toldQueueEntry } from '../discovery/nameGate.js';
@@ -2438,13 +2438,11 @@ export class LoopState {
   /**
    * For a click of the player that is about to take out these entries, or to change them (`changes`): true when it may go on.
    * Asks only when a new loop would start (⚖ the maintainer 2026-12-27, fc4584eb). A program does not ask.
-   * `fromMap`: a click on a map, which starts one in a room played by hand too (`editFromMap`).
    */
-  confirmNewLoop(pathIndexes, { changes = false, fromMap = false } = {}) {
-    const byHand = fromMap && this.isPlayedByHand();
-    if (!byHand && !this.removesWayHere(pathIndexes)) return true;
+  confirmNewLoop(pathIndexes, { changes = false } = {}) {
+    if (!this.removesWayHere(pathIndexes)) return true;
     try {
-      return dialogs.confirm(byHand ? BY_HAND_QUESTION : newLoopQuestion({ changes }));
+      return dialogs.confirm(newLoopQuestion({ changes }));
     } finally {
       this._lastFrameTime = null; // the time the question was open is not played
     }

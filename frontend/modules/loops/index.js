@@ -310,6 +310,7 @@ export function register(registrationApi) {
   // this is a convenience accessor over it. New consumers can read
   // gameState directly (getLoopModeActive() + gameState:loopModeChanged).
   registrationApi.registerPublicFunction(moduleInfo.name, 'editFromMap', (edit) => loopStateSingleton.editFromMap(edit));
+  registrationApi.registerPublicFunction(moduleInfo.name, 'isPlayedByHand', () => loopStateSingleton.isPlayedByHand());
   registrationApi.registerPublicFunction(moduleInfo.name, 'confirmNewLoop', (pathIndexes, options) => loopStateSingleton.confirmNewLoop(pathIndexes, options));
 
   registrationApi.registerPublicFunction(moduleInfo.name, 'isLoopModeActive', () => {

@@ -168,7 +168,7 @@ export function addToPath(h, target, { source, beforeExecute = null } = {}) {
  * → { ok: false, reason: 'already-there' | 'no-path', from } | { ok: true, kind: 'path', from, dispatched, regions }
  * `beforeExecute()` runs right after the reset (before the walk is planned) — the Region Graph's ordering.
  * In Loop mode the way is looked up first (without one nothing changes), and the old path gives way to the new one in ONE
- * change: a queue that runs goes on with the new way. The caller has asked `mayWriteQueue`.
+ * change: a queue that runs goes on with the new way. The caller has asked `questionOfWriting`.
  * Reads `h.gameState`, `h.dispatcher`, `h.pathFinder`, `h.stateManager`.
  */
 export function overwritePath(h, target, { source, beforeExecute = null } = {}) {
@@ -188,18 +188,22 @@ export function overwritePath(h, target, { source, beforeExecute = null } = {}) 
     return walkAndDispatch(h, from, target, { source });
 }
 
+/** A click on a map while a room is played by hand (⚖ the maintainer 2026-12-27, 5f658445). */
+export const BY_HAND_QUESTION = 'A click on the map starts a new loop now, because you are playing a room by hand. What you are doing in this room ends. Go on?';
+
 /**
- * May a map click write the way to `target` into the Loops queue, from its end or (`fromStart`) in place of it? Loops asks
- * the player when a new loop would start by it (`loops.confirmNewLoop`). A click that writes nothing asks nothing: there is
- * no way, or the way is there already. `adds`: the click writes a check too.
+ * What Loops must ask before a map click writes the way to `target` into the queue, from its end or (`fromStart`) in place of
+ * it: the arguments of `loops.askNewLoop`, which asks only when a new loop would start. null: nothing to ask, because the
+ * click writes nothing (there is no way, or the way is there already). `adds`: the click writes a check too.
  */
-export function mayWriteQueue(h, target, { fromStart = false, adds = false } = {}) {
+export function questionOfWriting(h, target, { fromStart = false, adds = false } = {}) {
     const gs = h.gameState;
-    if (!gs?.isLoopModeActive) return true;
+    if (!gs?.isLoopModeActive) return null;
     const path = gs.getPath() ?? [];
     const from = fromStart ? primaryStartRegion(h) : (gs.getLastRegionInPath() || gs.getCurrentRegion());
-    if (from === target ? !adds && !(fromStart && path.length > 0) : !planWay(h, from, target)) return true;
-    return centralRegistry.getPublicFunction('loops', 'confirmNewLoop')?.(fromStart ? path.map((_, i) => i) : [], { fromMap: true }) ?? true;
+    if (from === target ? !adds && !(fromStart && path.length > 0) : !planWay(h, from, target)) return null;
+    const byHand = centralRegistry.getPublicFunction('loops', 'isPlayedByHand')?.() === true;
+    return { indexes: fromStart ? path.map((_, i) => i) : [], options: byHand ? { starts: true, text: BY_HAND_QUESTION } : {} };
 }
 
 /** Run `edit`, all that a map click writes into the Loops queue: a room played by hand ends with it, in a new loop. */
