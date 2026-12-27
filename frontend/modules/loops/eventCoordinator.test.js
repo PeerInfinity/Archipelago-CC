@@ -122,6 +122,8 @@ describe('EventCoordinator — subscription lifecycle', () => {
       'loops:setLoopMode',
       'gameState:pathUpdated',
       'loopState:queueLeftPlan',
+      'substrate:itemsChanged',
+      'loops:actionRefused',
       // sdc-waiting-screen-3: the waiting state set / cleared
       'client:slotRulesPending',
       'client:slotRulesPendingCleared',
@@ -729,6 +731,67 @@ describe('EventCoordinator — a redraw waits while the player presses or has a 
     progress();
     vi.advanceTimersByTime(16);
     expect(draws()).toBe(2);
+  });
+
+  describe('a game tells, after the panel was drawn, what its bag will hold when the next loop begins', () => {
+    let running;
+    const tells = (n, over = { kept: { Food: n } }) => { bus.publish('substrate:itemsChanged', { substrateId: 'game', ...over }); vi.advanceTimersByTime(20); };
+    /** The new loop: its rows are drawn in the next frame, and the game tells its amount 16 ms later. */
+    const newLoop = (n) => { bus.publish('loopState:queueUpdated', { queue: plan }); vi.advanceTimersByTime(16); expect(draws()).toBe(1); tells(n); };
+    beforeEach(() => {
+      running = false;
+      loopUI.loopState.isLoopRunning = () => running;
+      loopUI.loopBlockBuilder = { savedQueueView: { open: { key: 'A' } } };
+      tells(3);
+      loopUI.calls.length = 0;
+    });
+    it('the queue stands still: the open list is drawn again', () => {
+      newLoop(2);
+      expect(draws()).toBe(2);
+    });
+    it('the same amount again draws nothing, and neither does a mere change of the items', () => {
+      newLoop(3);
+      tells(3);
+      tells(0, { changes: { Food: { net: -1, lowest: -1 } } });
+      expect(draws()).toBe(1);
+    });
+    it('not while a loop runs, and not without an open list', () => {
+      running = true;
+      tells(2);
+      running = false;
+      loopUI.loopBlockBuilder.savedQueueView.open = null;
+      tells(1);
+      expect(draws()).toBe(0);
+    });
+    it.each(['loopState:loopReset', 'loops:actionRefused'])('told while a loop ran: the open list is drawn again when that loop ends with %s', (end) => {
+      running = true;
+      tells(2);
+      expect(draws()).toBe(0);
+      running = false;
+      bus.publish(end, {});
+      vi.advanceTimersByTime(20);
+      expect(draws()).toBe(1);
+      loopUI.loopBlockBuilder.savedQueueView.open = null;
+      bus.publish(end, {});
+      vi.advanceTimersByTime(20);
+      expect(draws()).toBe(1);
+    });
+    it('a pressed button and an open menu keep the list as it is until they are done; then it is drawn once', () => {
+      press();
+      tells(2);
+      vi.advanceTimersByTime(300);
+      expect(draws()).toBe(0);
+      fire(win, 'pointerup');
+      vi.advanceTimersByTime(200);
+      expect(draws()).toBe(1);
+      open = {};
+      tells(1);
+      vi.advanceTimersByTime(60000);
+      expect(draws()).toBe(1);
+      open = null;
+      vi.advanceTimersByTime(120);
+      expect(draws()).toBe(2);
+    });
   });
 
   it('a closed panel: the held redraw is dropped and nobody listens', () => {
