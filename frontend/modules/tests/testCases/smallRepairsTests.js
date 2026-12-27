@@ -9,6 +9,8 @@
  *   menu-exit-into-the-queue — Loop mode: two exits pressed at once are both in the queue, nobody moves; the queue takes the player there.
  *   phone-cards-and-bar — 390 px wide: no card is lower than its text or wider than the list, also with a word longer than a line
  *     and a rule of many parts; the columns' "- 2 +" isn't shown; no XP bar is outside its box.
+ *   gift-in-a-dataset-world — a second copy of the app with a world of its own item names, loaded from its file: an item another
+ *     game sends to Journey to Ascension is in its bag once, given before the first entry and in the zone. The row sends it itself.
  */
 import { registerTest } from '../testRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
@@ -18,6 +20,7 @@ import { isSkipMenuEnabled, setSkipMenuEnabled } from '../../menuPanel/index.js'
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import { ROOM, loopWorld } from './mazeLeaveEndsWalkTests.js';
 import { EAST, SOUTH, WAY, rowsOf } from './mazeQueueSkipTests.js';
+import { JTA_DATASETTEST_PRESET_PATH } from './jtaDatasetTests.js';
 import { withChildApp } from './panelOpenOnDemandTests.js';
 import { entries } from './removedWayTests.js';
 
@@ -236,10 +239,52 @@ async function phone(tc) {
     return tc.getOverallResult();
 }
 
+async function giftInADatasetWorld(tc) {
+    // The app's own first world is loaded too: a load before it would be replaced by it.
+    const ready = (w) => Boolean(w.moduleManagerApi && w.panelManager && w.eventBus?.getStickyRecord?.('stateManager:rulesLoaded') && w.stateManagerProxy?.getStaticData?.());
+    await withChildApp(tc, 'mode=default&reset=true&layoutPreset=full', ready, async (w) => {
+        const wait = async (what, cond) => { const ok = !!await tc.pollForCondition(cond, what, 20000, 50); tc.reportCondition(what, ok); return ok; };
+        const rules = await (await fetch(JTA_DATASETTEST_PRESET_PATH)).json();
+        const zones = Object.entries(rules.preset_sidecars['1']);
+        const item = zones.map(([, e]) => e.playable_payload.jta_dataset).find(Boolean).items.find((it) => it.behavior == null).name;
+        // A second way out of Menu: the player waits there, outside the zone.
+        const menu = rules.regions['1'].Menu.exits;
+        menu.push({ ...menu[0], name: 'Second', connected_region: zones.at(-1)[0] });
+        for (const name of ['files:jsonLoaded', 'substrate:itemGrant']) w.eventBus.registerPublisher(name, 'tests');
+        w.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'gift-in-a-dataset-world' }, 'tests');
+        w.panelManager.ensurePanel('jtaSubstrateWrapperPanel');
+        const game = () => w.document.querySelector('iframe.jtasw-iframe')?.contentWindow;
+        const at = () => w.centralRegistry.getPublicFunction('gameState', 'getState')().getCurrentRegion();
+        if (!await wait('the world is loaded, the player is outside, the game is there', () => w.stateManagerProxy.getStaticData()?.regions?.has(menu[0].connected_region)
+            && at() === 'Menu' && typeof game()?.grantItem === 'function')) return;
+        await quiet(500);
+        const bag = () => { const type = game().getAllItems().find((i) => i.name === item)?.type; return type === undefined ? null : game().getFullState().items.find((i) => i.type === type)?.count ?? 0; };
+        const give = () => w.eventBus.publish('substrate:itemGrant', { to: 'jta', from: 'maze', itemType: item, count: 3 }, 'tests');
+        tc.reportCondition('outside: the game does not know the item yet', bag() === null);
+        give();
+        await quiet(300);
+        w.eventDispatcher.publish('tests', 'user:regionMove', { sourceRegion: 'Menu', targetRegion: menu[0].connected_region, exitName: menu[0].name, fromLoop: true }, { initialTarget: 'bottom' });
+        await wait('the player is in the zone, the game has the world\'s items', () => at() === menu[0].connected_region && bag() !== null);
+        await wait('the item given before the entry is in the bag', () => bag() === 3);
+        await quiet(500);
+        tc.reportCondition(`it came once (${bag()} of 3)`, bag() === 3);
+        give();
+        await wait('the item given in the zone is in the bag too', () => bag() === 6);
+        await quiet(500);
+        tc.reportCondition(`it came once (${bag()} of 6)`, bag() === 6);
+    }, {
+        // The game keeps a run of each dataset: this one starts with an empty bag.
+        prepare: (store) => Object.keys(store).filter((k) => k.startsWith('incrementalGameSave_substrate')).forEach((k) => store.removeItem(k)),
+    });
+    return tc.getOverallResult();
+}
+
 const row = (id, name, description, testFunction) => registerTest({ id, name, description, testFunction, category: CATEGORY, enabled: false });
 row('show-all-exit-goes-through', 'Exits panel: "Go through it now" goes through with "Show All" ticked, also after a reload',
     'A second copy of the app with a generated maze world, Loop mode off. A link ticks "Show All". The exit in the Regions panel then shows the room and moves nobody; the card in the Exits panel takes the player through, before and after a reload.', exitGoesThrough);
 row('menu-exit-into-the-queue', 'Menu panel in Loop mode: an exit goes into the queue, and nobody moves',
     'A committed world with two exits out of the start. Each press adds the way to the Loops queue and says so; Start takes the player there. With Loop mode off a press takes the player there at once.', menuExit);
+row('gift-in-a-dataset-world', 'Journey to Ascension: a gift arrives in a world with its own item names',
+    'A second copy of the app with a committed world of its own item names, loaded from its file. An item another game sends is in the game\'s bag once, given before the first entry and in the zone.', giftInADatasetWorld);
 row('phone-cards-and-bar', 'Phone: cards fit the list and their text, the XP bar stays in its box',
     'A second copy of the app, 390 px wide, with a generated maze world whose exits have long names: every card of Exits and Locations holds its text and fits the list, the columns\' control isn\'t shown, and the XP bar in the Loops panel ends inside its region.', phone);
