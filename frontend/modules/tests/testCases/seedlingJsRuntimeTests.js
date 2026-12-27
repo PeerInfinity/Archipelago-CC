@@ -8625,10 +8625,13 @@ async function sha256Hex(text) {
 export async function seedlingJsRuntimeCheckpointDeepResume(tc) {
     return withRuntimeRestored(tc, async () => {
         const fixture = await (await fetch(new URL(DEEP_RECORD_PATH, document.baseURI).href)).json();
+        // ⛓ the panel keeps the PREVIOUS row's load result until its own load ends: only a new one counts
+        const staleLoad = getActivePanelInstance()?._apLoadResult ?? null;
         const ready = await botOnLargeSeedlingPreset(tc, DEEP_PRESET_PATH);
         if (!ready) return;
         const { panel } = ready;
-        const loaded = await tc.pollForCondition(() => panel._apLoadResult?.ok === true, 'the panel finished its AP load', 90000, 250);
+        const loaded = await tc.pollForCondition(() => panel._apLoadResult !== staleLoad && panel._apLoadResult?.ok === true,
+            'the panel finished its AP load', 90000, 250);
         tc.reportCondition('the panel\'s AP load finished', !!loaded);
         if (!loaded) return;
         const rt = await tc.pollForValue(() => { const r = frameOf(panel)?.__seedlingJsRuntime; return r?.run ? r : null; },
