@@ -51,7 +51,8 @@ export const MANA_STRATEGY_LABELS = Object.freeze({
  * @property {(region: string) => LoopExit[]} exitsOf
  * @property {(region: string, exit: string) => boolean} isExitDiscovered
  * @property {(location: string) => boolean} isLocationDiscovered
- * @property {(entry: Object) => number} costOf    the live, XP-discounted cost of one queue entry
+ * @property {(path: Object[]) => number} costOfPath  the live, XP-discounted cost of a whole path (`buildLoopPath`): what an entry costs
+ *   can depend on the ones before it
  * @property {number} maxMana                      a loop's pool
  * @property {(region: string) => boolean} [hasHidden]  something left to discover there (default: assume yes)
  * @property {(region: string) => boolean} [canCheck]   the region's queue takes a locationCheck (default: yes)
@@ -181,7 +182,7 @@ function furthestAffordable(view, hops) {
     for (let i = 1; i <= hops.length; i += 1) {
         const prefix = hops.slice(0, i);
         const region = prefix[i - 1].to;
-        if (pathCost(buildLoopPath(prefix, { kind: 'explore', region }), view.costOf) > view.maxMana) break;
+        if (view.costOfPath(buildLoopPath(prefix, { kind: 'explore', region })) > view.maxMana) break;
         best = { hops: prefix, region };
     }
     return best;
@@ -221,14 +222,14 @@ function planEventLoop(view, event, why, strategy) {
 
 function planTaskLoop(view, task, strategy) {
     const path = buildLoopPath(task.hops, task);
-    const cost = pathCost(path, view.costOf);
+    const cost = view.costOfPath(path);
     const affordable = cost <= view.maxMana;
     const what = describeTask(task);
     const plan = (kind, region, hops, reason, extra = {}) => {
         const last = kind === 'check' ? { kind, region, location: task.location }
             : kind === 'pass' ? { kind, region, exit: task.exit } : { kind: 'explore', region };
         const p = buildLoopPath(hops, last);
-        const c = pathCost(p, view.costOf);
+        const c = view.costOfPath(p);
         return { kind, region, ...extra, path: p, cost: c, affordable: c <= view.maxMana, task, key: taskKey(task), reason };
     };
     // ⛓ An explore that has nothing left to find can cost NOTHING (maze: no fog left → no walk → no charge), and a
@@ -246,7 +247,7 @@ function planTaskLoop(view, task, strategy) {
     if (strategy === MANA_STRATEGIES.EXPLORE_TARGET) {
         // Straight for the task's region; only when even the walk is out of reach, farm XP at the start.
         const walk = buildLoopPath(task.hops, { kind: 'explore', region: task.region });
-        if (pathCost(walk, view.costOf) <= view.maxMana && canFarm(task.region)) {
+        if (view.costOfPath(walk) <= view.maxMana && canFarm(task.region)) {
             return plan('explore', task.region, task.hops, `${what} costs ${fmt(cost)} > ${view.maxMana}: exploring ${task.region} for XP`);
         }
         if (canFarm(view.startRegion)) {
@@ -275,7 +276,7 @@ function planRandomLoop(view) {
     if (!hops) return { kind: 'unreachable', reason: `no discovered route to ${pick.region}` };
     const task = { ...pick, hops };
     const path = buildLoopPath(hops, task);
-    const cost = pathCost(path, view.costOf);
+    const cost = view.costOfPath(path);
     const what = task.kind === 'check' ? `check "${task.location}"` : `explore ${task.region}`;
     return {
         kind: task.kind, region: task.region, ...(task.kind !== 'explore' ? { location: task.location } : {}),

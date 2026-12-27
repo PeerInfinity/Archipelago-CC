@@ -36,7 +36,7 @@
  * Every dependency is injected, so the runner is exercised in vitest without the app.
  */
 import { isPanelMove } from '../loops/loopModeExemptions.js';
-import { DEFAULT_MANA_STRATEGY, availableTasks, planNextLoop } from './loopDriver.js';
+import { DEFAULT_MANA_STRATEGY, availableTasks, pathCost, planNextLoop } from './loopDriver.js';
 
 const RETRY_MS = 1000;
 
@@ -321,7 +321,7 @@ export class LoopModeRunner {
             exitsOf: d.exitsOf,
             isExitDiscovered,
             isLocationDiscovered,
-            costOf: (entry) => loopState._calculateActionCost(entry),
+            costOfPath: (path) => pathCost(path, (entry) => loopState._calculateActionCost(entry)),
             maxMana: gameState?.getMaxMana?.() ?? gameState?.maxMana ?? 100,
             strategy: d.getStrategy?.() ?? DEFAULT_MANA_STRATEGY,
             lastTaskKey: this._lastKey,

@@ -24,8 +24,8 @@ function makeView({ discoveredExits = [], discoveredLocations = [], target = nul
         exitsOf: (r) => EXITS[r] ?? [],
         isExitDiscovered: (r, e) => exits.has(`${r}:${e}`),
         isLocationDiscovered: (l) => locs.has(l),
-        costOf: (entry) => (entry.type === 'regionMove' ? c.move
-            : entry.type === 'customAction' ? c.explore : c.check),
+        costOfPath: (path) => pathCost(path, (entry) => (entry.type === 'regionMove' ? c.move
+            : entry.type === 'customAction' ? c.explore : c.check)),
         maxMana,
         ...rest,
     };
@@ -52,6 +52,20 @@ describe('loopDriver — routes and paths', () => {
         expect(buildLoopPath([], { kind: 'explore', region: 'Menu' }))
             .toEqual([{ type: 'customAction', actionName: 'explore', params: {}, sourceRegion: 'Menu', instanceNumber: 1 }]);
         expect(pathCost(path, () => 7)).toBe(21);
+    });
+});
+
+describe('loopDriver — what a loop costs', () => {
+    const target = { locationName: 'Chest', regionName: 'Vault' }, all = ['Menu:GameStart', 'Overworld:Port', 'Castle:Stairs'];
+    it.each(Object.values(MANA_STRATEGIES))('%s: the price is asked for whole paths, and the plan\'s is that of its own path', (strategy) => {
+        for (const maxMana of [5, 35, 45, 100]) {
+            const asked = [], price = (path) => path.reduce((sum, e, i) => sum + 10 * (i + 1), 0); // a later entry costs more
+            const plan = planNextLoop(makeView({ target, strategy, maxMana, discoveredExits: all, discoveredLocations: ['Chest'], random: () => 0,
+                availableTasks: () => [{ kind: 'check', region: 'Vault', location: 'Chest' }], costOfPath: (path) => { asked.push(kinds(path)); return price(path); } }));
+            expect([plan.cost, plan.affordable]).toEqual([price(plan.path), price(plan.path) <= maxMana]);
+            expect(asked).toContainEqual(kinds(plan.path));
+            for (const path of asked) expect(path[0]).toMatch(/^(move:Overworld|explore:Menu)$/);
+        }
     });
 });
 
