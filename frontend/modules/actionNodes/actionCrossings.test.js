@@ -65,7 +65,7 @@ function world(doc) {
     gs.setCurrentRegion('Menu');
     gs.setLoopModeActive(true);
     gs.maxMana = gs.currentMana = POOL;
-    const install = () => gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), refused: () => {}, before: (r, p) => ls.movesBefore(r, p) });
+    const install = () => gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), refused: () => {}, before: (r, p) => ls.movesBefore(r, p), shortWay: (steps) => ls.shortWay(steps) });
     install();
     const run = () => { let clock = 1000; ls.startProcessing(); for (let k = 0; k < 20000 && ls.isProcessing; k++) { clock += 100; ls._processFrame(clock); } };
     const placeOf = (id) => rt._placeOf(id);
@@ -149,6 +149,58 @@ describe.each(WORLDS)('%s: a check is earned by its action (⚖ the maintainer 2
 describe('a world of several regions', () => {
     const doc = WORLDS.find(([, d]) => { const rt = getActionNodesRuntime(); rt.unload(); rt.loadWorld(d, '1'); return rt.model.regioned && rt.model.regions.length > 1; })[1];
     const crossing = (w) => w.exits.find((e) => e.from === w.start && w.placeOf(e.to) !== w.rt.model.travelStart && !w.rt.exit(e.to));
+
+    /** The fewest exits from `from` to `to`, as the maps' route finder walks them. */
+    const wayOf = (w, from, to) => {
+        const came = new Map([[from, null]]);
+        for (const at of came.keys()) for (const e of w.exits) if (e.from === at && !came.has(e.to)) came.set(e.to, e);
+        const steps = [];
+        for (let e = came.get(to); e; e = came.get(e.from)) steps.unshift({ sourceRegion: e.from, targetRegion: e.to, exitName: e.name });
+        return steps;
+    };
+
+    it('⛓ a route to any node from any other pays the cheapest crossing once, nothing inside a region, and the queue goes on along it', () => {
+        const w = world(doc);
+        const nodes = w.rt.model.nodes.map((n) => n.id);
+        const { paths } = w.rt.model;
+        let shorter = 0;
+        for (const a of nodes) for (const b of nodes) {
+            if (a === b || !wayOf(w, a, b).length) continue;
+            w.gs.clearPath();
+            enter(w);
+            const add = (steps) => { for (const s of w.gs.shortWay(steps)) w.gs.updatePath(s.targetRegion, s.exitName, s.sourceRegion); };
+            add(wayOf(w, w.start, a));
+            const before = exitsQueued(w).length;
+            const way = wayOf(w, a, b);
+            if (w.gs.shortWay(way).length < way.length) shorter += 1;
+            add(way);
+            const [from, to] = [w.placeOf(a), w.placeOf(b)];
+            expect(exitsQueued(w).slice(before), `${a} to ${b}`).toEqual(from === to ? [] : paths[from][to].moves.map((m) => w.rt.model.exits[m].id));
+            expect(w.ls.queueRoute().length, `${a} to ${b}: every entry fits`).toBe(w.gs.getPath().length);
+            expect(w.gs.getPath().at(-1).destinationRegion).toBe(b);
+        }
+        expect(shorter).toBeGreaterThan(0);
+    });
+
+    it('a route from the start keeps its way into the world; outside Loop mode every route stays as it is', () => {
+        const w = world(doc);
+        const into = { sourceRegion: 'Menu', targetRegion: w.start, exitName: 'in' };
+        const far = w.rt.model.nodes.map((n) => [into, ...wayOf(w, w.start, n.id)]).find((steps) => w.gs.shortWay(steps).length < steps.length);
+        expect(w.gs.shortWay(far)[0]).toEqual(into);
+        expect(w.gs.shortWay(far).at(-1).targetRegion).toBe(far.at(-1).targetRegion);
+        w.gs.setLoopModeActive(false);
+        expect(w.gs.shortWay(far)).toBe(far);
+    });
+
+    it('a move that names no exit starts to a node reached this loop, and to no other', () => {
+        const w = world(doc);
+        enter(w);
+        w.run();
+        const same = w.rt.model.nodes.map((n) => n.id).filter((id) => id !== w.start && w.placeOf(id) === w.rt.model.travelStart);
+        const codes = same.map((id) => [w.rt.isReached(id), w.rt.gate({ type: 'regionMove', sourceRegion: same.find((x) => x !== id), destinationRegion: id, exitUsed: null }).ok]);
+        for (const [reached, ok] of codes) expect(ok).toBe(reached);
+        expect(new Set(codes.map(([r]) => r)).size).toBe(2);
+    });
 
     it('a plain move across that is in the queue all the same is refused, pays nothing, and moves nobody', () => {
         const w = world(doc);

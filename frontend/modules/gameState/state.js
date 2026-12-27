@@ -624,9 +624,11 @@ export class GameState {
 
     /**
      * The loops module's part of the rule above: `{ start(): string|null, refused({kind, regionName, expectedRegion,
-     * payload}), allows?(kind, regionName): boolean, before?(regionName, path): {actionName, params}[] }`. `start` answers the loop start (the resolved one of a procgen world);
+     * payload}), allows?(kind, regionName): boolean, before?(regionName, path): {actionName, params}[],
+     * shortWay?(steps): steps }`. `start` answers the loop start (the resolved one of a procgen world);
      * `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player; `before`
-     * the actions that belong in front of a planned move to a region (a game's own paid way there).
+     * the actions that belong in front of a planned move to a region (a game's own paid way there); `shortWay` a planned way
+     * as that game shortens it.
      */
     setQueueStartRule(rule) {
         this.queueStartRule = rule ?? null;
@@ -1477,6 +1479,11 @@ export class GameState {
             path.push({ type: 'regionMove', sourceRegion, destinationRegion: targetRegion, exitUsed: exitName, instanceNumber: visits.get(targetRegion) });
         }
         this.setPath(path);
+    }
+
+    /** A planned way as it goes into the Loops queue (`queueStartRule.shortWay`); outside Loop mode as it is. */
+    shortWay(steps) {
+        return (this.isLoopModeActive && this.queueStartRule?.shortWay?.(steps)) || steps;
     }
 
     /** What the loops module puts in front of a move to `regionName` at the end of `path` (`queueStartRule.before`). */

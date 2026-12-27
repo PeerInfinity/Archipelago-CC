@@ -81,6 +81,13 @@ const STATES = {
     'off the plan in X': () => { STATES['by hand in A'](); games.add('X'); leaveBy('X'); },
 };
 
+it.each([['pathEnd', 'A D'], ['start', 'D']])('a way the target\'s game shortens goes into the queue shortened: %s', (from, want) => {
+    add('A');
+    gs.setQueueStartRule({ ...gs.queueStartRule, shortWay: (steps) => steps.slice(-1) });
+    click(from);
+    expect(queue()).toBe(want);
+});
+
 describe('"Extend the path from its end"', () => {
     it.each(Object.keys(STATES))('%s: the way is queued; the player stays, nothing is paid, no question and no new loop', (name) => {
         STATES[name]();

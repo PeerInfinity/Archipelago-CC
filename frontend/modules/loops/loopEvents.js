@@ -386,7 +386,7 @@ function rebuildQueueToExit({ exitName, sourceRegion, destinationRegion, isDisco
   }
 
   if (moves.length > 0) {
-    moves.forEach((move) => {
+    loopStateSingleton.shortWay(moves).forEach((move) => {
       gameStateAPI.updatePath(
         move.targetRegion,
         move.exitUsed,

@@ -211,7 +211,7 @@ function planWay(h, from, target) {
         regions,
         findExit: (s, t) => h.pathFinder.findExitBetweenRegions(s, t, adjacencyMap),
     });
-    return { regions, steps };
+    return { regions, steps: h.gameState.shortWay?.(steps) ?? steps };
 }
 
 function walkAndDispatch(h, from, target, { source, beforeExecute = null }) {

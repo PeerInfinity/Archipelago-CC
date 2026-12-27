@@ -607,6 +607,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     end: () => loopStateSingleton.queueRouteEnd(),
     refused: publishClickIgnored,
     before: (regionName, path) => loopStateSingleton.movesBefore(regionName, path),
+    shortWay: (steps) => loopStateSingleton.shortWay(steps),
   });
   
   if (!gameStateAPI.getPath) {

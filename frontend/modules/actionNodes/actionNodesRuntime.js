@@ -800,6 +800,22 @@ export class ActionNodesRuntime {
         });
     }
 
+    /**
+     * A planned way over the rules' exits without its hops through other regions (`loopSupport.shortWay`): the graph may lead
+     * out of a region and back, and `movesBefore` would pay for each crossing. In their place stands one move, which names no
+     * exit, from where the way comes into the world to the first node it needs in the target's region.
+     */
+    shortWay(steps) {
+        const enters = steps.findIndex((s) => this._placeOf(s.sourceRegion) >= 0);
+        if (!this.model?.regioned || enters < 0) return steps;
+        const to = this._placeOf(steps.at(-1).targetRegion);
+        let hop = steps.length - 1;
+        while (hop > enters && this._placeOf(steps[hop].sourceRegion) === to) hop -= 1;
+        if (hop === enters) return steps;
+        const direct = { sourceRegion: steps[enters].sourceRegion, targetRegion: steps[hop].targetRegion, exitName: null };
+        return [...steps.slice(0, enters), direct, ...steps.slice(hop + 1)];
+    }
+
     node(nodeId) {
         const i = this.nodeIndex(nodeId);
         return i === undefined ? null : this.model.nodes[i];
@@ -899,6 +915,8 @@ export class ActionNodesRuntime {
             code: RUNTIME_REFUSALS.notCleared,
             text: `${this.toldName(nodeId)} is not cleared this loop (${this.counts[i]}/${n.limit}): its exits open after the action`,
         });
+        // A move that names no exit (`shortWay`): free between nodes reached this loop.
+        if (!exit && !move.exitName && this.nodeIndex(move.destination) !== undefined && this.isReached(move.destination)) return null;
         if (!exit) return this.isCleared(nodeId) ? null : notCleared();
         // AN-EXITS-1: an exit node is always open (joined to the start node, which is always reached).
         if (this.isReached(exit.target) || this.exitIndex(exit.target) !== undefined) return null;

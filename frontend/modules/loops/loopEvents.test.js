@@ -69,6 +69,7 @@ let mockGateVerdict = { allowed: true, reason: 'apNative' };
 vi.mock('./loopStateSingleton.js', () => ({
   default: {
     clearQueue: () => loopStateCalls.push('clearQueue'),
+    shortWay: (moves) => shortWay(moves),
     evaluateActionGate: (args) => {
       gateCalls.push(args);
       return mockGateVerdict;
@@ -103,6 +104,7 @@ const {
 
 // What the clicking panel's "In Loop mode" row says: null = "Same as above", the event carries nothing.
 let loopQueue = null;
+let shortWay = (moves) => moves;
 const marked = (data) => (loopQueue ? { ...data, loopQueue } : data);
 const handleUserExitClickedForLoops = (data, ...rest) => onExitClicked(marked(data), ...rest);
 const handleUserLocationCheckForLoops = (data, ...rest) => onLocationCheck(marked(data), ...rest);
@@ -412,6 +414,16 @@ describe('loopEvents — rebuild path (loopQueue "rebuild")', () => {
         'Menu->region_0_0',
         'region_0_0->region_1_0',
       ]);
+    });
+
+    it('the game may shorten the way first', () => {
+      pathFinderResults.value = ['Menu', 'region_0_0'];
+      setRegionWithExits('Menu', [{ name: 'GameStart', connected_region: 'region_0_0' }]);
+      shortWay = (moves) => moves.slice(-1);
+      try {
+        handleUserExitClickedForLoops({ exitName: 'east', sourceRegion: 'region_0_0', destinationRegion: 'region_1_0', isDiscovered: true });
+      } finally { shortWay = (moves) => moves; }
+      expect(gameStateCalls.filter((c) => c.method === 'updatePath').map((u) => u.target)).toEqual(['region_1_0']);
     });
   });
 

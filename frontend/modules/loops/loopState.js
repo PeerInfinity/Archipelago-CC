@@ -3454,6 +3454,11 @@ export class LoopState {
     return this._loopSupportFor(regionName)?.movesBefore?.(regionName, path) ?? [];
   }
 
+  /** A planned way `[{sourceRegion, targetRegion, exitName}]` as the target's game shortens it (`loopSupport.shortWay`). */
+  shortWay(steps) {
+    return this._loopSupportFor(steps.at(-1)?.targetRegion)?.shortWay?.(steps) ?? steps;
+  }
+
   /**
    * A location click for the queue in a room whose game does not take a check as an entry: its substrate queues what earns the
    * check (`loopSupport.queueCheck({regionName, locationName})` → `{ok, text?}`). Undefined = the queue takes the check itself.
