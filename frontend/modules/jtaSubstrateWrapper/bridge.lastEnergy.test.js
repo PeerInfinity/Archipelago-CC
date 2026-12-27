@@ -76,6 +76,7 @@ describe('the last reading of the energy when a playback leaves', () => {
             region_id: 'Room',
             world: { jtaZone: 0, manaEnabled, exits: [{ exitName: 'out', targetRegion: 'Next' }] },
         });
+        travelDone(0, { id: 999, name: 'Travel' }); // finished in this loop: a playback goes straight out
         win.grantItem(food, 1);
         vi.advanceTimersByTime(3 * POLL_MS);
         expect(energy()).toBe(pool);

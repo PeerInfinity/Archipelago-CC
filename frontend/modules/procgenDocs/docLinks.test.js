@@ -429,15 +429,16 @@ describe('the corpus census — printed, then pinned', () => {
          *   516 → 517  pause-stops1 (2026-12-26): substrate-registry.md § the PlaybackController → loop-recording.md (doc 384 → 385)
          *   517 → 519  queue-measure1 (2026-12-26): to loop-recording.md § Queue annotations, from its own part on saved queues and from substrate-registry.md § sharing (same-doc 60 → 61, doc 385 → 386)
          *   519 → 520  idle-loops-exit1 (2026-12-26): omsi.md, from the withheld steps to § An exit ends the visit, not the loop (same-doc 61 → 62)
+         *   520 → 522  jta-travel1 (2026-12-27): jta.md § The way out of a zone → loop-recording.md § The action gate, and loop-recording.md § The Playback flow → jta.md (doc 386 → 388)
          */
         expect(by).toEqual({
             'same-doc': 62,
-            doc: 386,
+            doc: 388,
             external: 24,
             repo: 48,
         });
         expect(by.page ?? 0).toBe(0);
-        expect(CORPUS.length).toBe(520);
+        expect(CORPUS.length).toBe(522);
     });
 
     it('sends every sibling `.md` to the VIEWER, never to GitHub', () => {
@@ -484,7 +485,8 @@ describe('the corpus census — printed, then pinned', () => {
         //   383 → 384: loops-says-why1 (2026-12-26): loop-recording.md § The Bot flow → substrate-registry.md
         //   384 → 385: pause-stops1 (2026-12-26): substrate-registry.md § the PlaybackController → loop-recording.md
         //   385 → 386: queue-measure1 (2026-12-26): substrate-registry.md § sharing → loop-recording.md § Queue annotations
-        expect(docs).toHaveLength(386);
+        //   386 → 388: jta-travel1 (2026-12-27): jta.md ⇄ loop-recording.md, the way out of a zone
+        expect(docs).toHaveLength(388);
         for (const r of docs) {
             expect(r.href, `${r.doc}: ${r.href}`).toMatch(/^docs\.html\?doc=[A-Za-z0-9%.-]+\.md(#.*)?$/);
             expect(r.href).not.toContain(REPO_URL);

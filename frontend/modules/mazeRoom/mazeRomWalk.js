@@ -331,13 +331,16 @@ export class RomWalk {
 
     _tellStill() { this.w._held?.onStill?.(); }
 
-    /** The pad is the player's again once nothing walks. A held walk keeps it: the player's keys move nobody. */
-    rest() {
+    /**
+     * The pad is the player's again once nothing walks. A held walk keeps it: the player's keys move nobody. `over`: no walk
+     * follows the last one, though the clock runs on (after a queued move into another part of the level it waits for the next).
+     */
+    rest({ over = false } = {}) {
         if (this.w.isHeld()) {
             if (!this.flight && !this.asked) this._tellStill();
             return;
         }
-        if (!this.drive || this.flight || this.asked || this.instantly || this.w._clock.isRunning()) return;
+        if (!this.drive || this.flight || this.asked || this.instantly || (!over && this.w._clock.isRunning())) return;
         this.drive = null;
         this.rom.endWalk(this.walk);
     }
