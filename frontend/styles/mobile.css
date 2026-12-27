@@ -340,6 +340,7 @@ body.mobile-layout-active .loop-region-block {
 body.mobile-layout-active .loop-region-header {
   min-height: 44px;
   padding: 12px;
+  flex-wrap: wrap; /* the XP bar goes to a second line where it doesn't fit */
 }
 
 /* Adjust test panel for mobile */
