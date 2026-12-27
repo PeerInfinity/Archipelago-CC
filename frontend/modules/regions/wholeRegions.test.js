@@ -83,7 +83,7 @@ const SPLIT = () => new Map([
 ]);
 const PLAIN = () => new Map([region('Hub', ['Next'], ['Chest']), region('Next', ['Hub'])]);
 
-let restore; let ui; let settings;
+let restore; let ui; let settings; let stored;
 function load(regions, { unreachable = [], checked = [] } = {}) {
   w.regions = regions;
   w.raw = { rawJsonData: { preset_sidecars: { 1: Object.fromEntries([...regions.keys()].map((n) => [n, { substrate: 'levels' }])) } }, selectedPlayerInfo: { playerId: '1' } };
@@ -108,12 +108,13 @@ beforeEach(() => {
   for (const id of ['accessibility-sorted-sections', 'available-content', 'unavailable-content', 'available-regions-section',
     'unavailable-regions-section', 'general-sorted-list-section', 'general-sorted-list-content']) el(doc, container, 'div', '', { id });
   settings = { wholeRegions: true, showInnerExits: false };
+  stored = {};
   ui = Object.create(RegionUI.prototype);
   Object.assign(ui, {
     rootElement: root, regionsContainer: container, isInitialized: true, showAll: false, showPaths: true, visitedRegions: [], nextUID: 1,
     navigationTarget: null, isDiscoveryModeActive: false, originalRegionOrder: [], stateManager: { getStartRegions: () => [], getStaticData: () => ({ regions: w.regions }) },
     discoverySettings: { undiscoveredDisplay: 'hidden', clickDiscoversLocation: true, showUndiscoveredDetails: false },
-    displaySettings: { getSetting: (k) => settings[k], getRegionDisplayElements: (r) => [{ type: 'name', text: r.name ?? r }] },
+    displaySettings: { getSetting: (k) => settings[k], setSetting: (k, v, persist) => { settings[k] = v; if (persist) stored[k] = v; }, getRegionDisplayElements: (r) => [{ type: 'name', text: r.name ?? r }] },
     expansionState: new ExpansionStateManager(), navigationManager: new NavigationManager(null), pathAnalyzer: null,
     clicks: { run: vi.fn((ctx, h, target) => { if (target === 'exit') h.takeExitNow({}); }), putsChecksInQueue: () => false },
   });
@@ -238,6 +239,7 @@ describe('clicks go to the exact part', () => {
     load(SPLIT()); walk('level_0', 'level_1__a', 'level_1__b', 'level_2');
     ui.navigateToRegion('level_1__c'); vi.advanceTimersByTime(0);
     expect(ui.showAll).toBe(false);
+    expect(stored).toEqual({});
     expect(block('level_1').classList.contains('expanded')).toBe(true);
     expect(block('level_1').scrolledIntoView).toBe(1);
   });
@@ -248,6 +250,17 @@ describe('clicks go to the exact part', () => {
     ui.navigateToRegion('level_1__b'); vi.advanceTimersByTime(0);
     expect(ui.showAll).toBe(true);
     expect(block('level_1').classList.contains('expanded')).toBe(true);
+    expect([settings.showAll, stored]).toEqual([true, { showAll: true }]); // as ticked by hand: kept by the next setting, and over a reload
+  });
+
+  it('"Trim Path": each visit has its button, and with Show All no block has one (⚖ the maintainer 2026-12-27)', () => {
+    load(SPLIT()); walk('level_0', 'level_1__a', 'level_0', 'level_2');
+    const buttons = () => { ui.expandAllRegions(); return [blocks().length, ui.regionsContainer.querySelectorAll('.trim-path-btn').length, ui.regionsContainer.querySelectorAll('.analyze-paths-btn').length]; };
+    expect(buttons()).toEqual([4, 4, 4]);
+    ui.showAll = true;
+    expect(buttons()).toEqual([3, 0, 3]);
+    ui.showAll = false;
+    expect(buttons()).toEqual([4, 4, 4]);
   });
 });
 

@@ -926,6 +926,30 @@
             "_comment": "click-options1: the Region Map in Loop mode: 'Move the player there' moves nobody and says so, 'Add it' queues a location. Rides `mystery`."
         },
         {
+            "id": "show-all-stays",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults1: a region's link ticks Show All, which stays when another setting changes; no Trim Path button while it is ticked. Rides `mystery`."
+        },
+        {
+            "id": "show-all-exit-goes-through",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults1: with Show All ticked by a link the Exits panel's card goes through, also after a reload; the Regions panel's exit shows the room. Rides `mystery`."
+        },
+        {
+            "id": "menu-exit-into-the-queue",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults1: an exit of the Menu panel in Loop mode goes into the queue and moves nobody. Rides `mystery`."
+        },
+        {
+            "id": "phone-cards-and-bar",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults1: 390 px wide: cards hold their text, the XP bar stays in its box. Rides `mystery`."
+        },
+        {
             "id": "omsi-rooms-keep-their-state",
             "enabled": true,
             "category": "Idle Loops exits",

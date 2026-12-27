@@ -305,6 +305,7 @@ body.mobile-layout-active .exit-card {
 body.mobile-layout-active #locations-grid,
 body.mobile-layout-active #exits-grid {
   grid-template-columns: 1fr !important;
+  grid-auto-rows: max-content; /* as high as the text: with the cards' min-height above, the grid would squeeze the rows to it */
   gap: 10px;
 }
 
@@ -339,6 +340,7 @@ body.mobile-layout-active .loop-region-block {
 body.mobile-layout-active .loop-region-header {
   min-height: 44px;
   padding: 12px;
+  flex-wrap: wrap; /* the XP bar goes to a second line where it doesn't fit */
 }
 
 /* Adjust test panel for mobile */

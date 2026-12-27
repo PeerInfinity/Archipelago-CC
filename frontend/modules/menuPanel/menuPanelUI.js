@@ -24,6 +24,7 @@ import {
     getMenuContent,
     getModuleEventBus,
     isSkipMenuEnabled,
+    loopModeActive,
     setSkipMenuEnabled,
     takeExit,
     restart,
@@ -40,6 +41,9 @@ function log(level, message, ...data) {
         consoleMethod(`[menuPanelUI] ${message}`, ...data);
     }
 }
+
+/** How long the line on a press stands, as on the maps. */
+const TOLD_MS = 2000;
 
 export class MenuPanelUI {
     /**
@@ -59,11 +63,15 @@ export class MenuPanelUI {
         // ⛔ No self-append: the GoldenLayout factory appends getRootElement()
         // itself after validating the class (a second append would double-mount).
 
+        this._told = ''; // what the last press did to the Loops queue
+        this._toldTimer = null;
+
         this._subscriptions = [];
         this._subscribe('stateManager:rawJsonDataLoaded', () => this.render());
         this._subscribe('stateManager:rulesLoaded', () => this.render());
         this._subscribe('gameState:regionChanged', () => this.render());
         this._subscribe('gameState:pathUpdated', () => this.render());
+        this._subscribe('gameState:loopModeChanged', () => this.render());
         // The waiting state set or cleared (commonUI/rulesPendingNotice.js, sdc-waiting-screen-3).
         for (const event of RULES_PENDING_EVENTS) this._subscribe(event, () => this.render());
 
@@ -91,6 +99,15 @@ export class MenuPanelUI {
             try { unsub(); } catch (error) { log('warn', 'unsubscribe failed', error); }
         }
         this._subscriptions = [];
+        clearTimeout(this._toldTimer);
+    }
+
+    /** Say `text` under the buttons for a while. */
+    _tell(text) {
+        const say = (told) => { this._told = told; this.render(); };
+        clearTimeout(this._toldTimer);
+        this._toldTimer = setTimeout(() => say(''), TOLD_MS);
+        say(text);
     }
 
     /**
@@ -138,8 +155,11 @@ export class MenuPanelUI {
 
         const instructions = document.createElement('p');
         instructions.className = 'menu-panel-instructions';
+        const choose = loopModeActive()
+            ? 'In Loop mode, each button adds the way there to the queue in the Loops panel. You go there when the queue runs.'
+            : 'Choose where to begin — each button takes one exit out of the start region.';
         instructions.textContent = content.atStartRegion
-            ? 'Choose where to begin — each button takes one exit out of the start region.'
+            ? choose
             : 'Restart to return to the start region and choose again.';
         root.appendChild(instructions);
 
@@ -177,13 +197,20 @@ export class MenuPanelUI {
             // The exit's own name is the label; the destination is the subtitle.
             // A world that leaves an exit unnamed falls back to the destination.
             button.textContent = exit.name ?? exit.targetRegion;
-            button.title = `Move to ${exit.targetRegion}`;
+            button.title = loopModeActive() ? `Add the way to ${exit.targetRegion} to the Loops queue` : `Move to ${exit.targetRegion}`;
             button.dataset.targetRegion = exit.targetRegion;
             if (exit.name) button.dataset.exitName = exit.name;
             button.addEventListener('click', () => {
-                takeExit(exit);
+                takeExit(exit, (text) => this._tell(text));
             });
             wrap.appendChild(button);
+        }
+        if (this._told) {
+            const told = document.createElement('p');
+            told.className = 'menu-panel-note menu-panel-told';
+            told.setAttribute('role', 'status');
+            told.textContent = this._told;
+            wrap.appendChild(told);
         }
         return wrap;
     }

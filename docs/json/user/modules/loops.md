@@ -76,7 +76,7 @@ In Loop mode nothing goes past the queue, so some choices of the strip are switc
 - **Go through it now**, **Check it now** and a map's **Check all accessible locations there**, everywhere, also in a region you are playing yourself. A click there does nothing, and the panel names the choice to make: **Add it to the Loops queue**. The [Spoiler Checklist](spoilerChecklist.md) checks nothing either.
 - In an Action Nodes world, moving inside one of its regions is free, so **Go through it now** works there. A move to another region costs, and only the queue makes it. A check is earned by its action, so **Add it to the Loops queue** queues that action.
 
-In a region you are playing yourself, leave by the game's own exits; a click set to **Add it to the Loops queue** adds to the queue there too. Each panel's choice is its own. A click on an exit in the Menu panel goes into the queue too, but it also moves the player there at once, without paying.
+In a region you are playing yourself, leave by the game's own exits; a click set to **Add it to the Loops queue** adds to the queue there too. Each panel's choice is its own. A button in the Menu panel adds the way there to the end of the queue. You go there when the queue runs.
 
 In a Journey to Ascension zone, the first exit in each loop needs the zone's Travel task. The zone's other tasks are then locked until the next loop.
 

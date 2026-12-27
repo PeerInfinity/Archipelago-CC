@@ -272,7 +272,7 @@ export async function testExitPanelSharedExitNames(tc) {
     control('#exit-sort-select', 'value', 'original');
     control('#exit-show-traversable', 'checked', true);
     control('#exit-show-non-traversable', 'checked', true);
-    control('#show-all-regions', 'checked', false); // ticked, a click shows the region behind the exit
+    control('#show-all-regions', 'checked', false);
 
     const rules = await (await fetch(SHARED_NAMES_WORLD)).json();
     const exits = Object.entries(rules.regions['1']).flatMap(([room, region]) => (region.exits ?? [])
