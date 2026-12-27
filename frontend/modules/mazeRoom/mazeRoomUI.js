@@ -706,6 +706,7 @@ export class MazeRoomUI {
         try { this._isLoopModeActive = getGameStateSingleton().isLoopModeActive === true; } catch { /* stays off */ }
         const handler = (data) => {
             this._isLoopModeActive = !!data?.active;
+            if (!data?.active) this._visualizer?.noneFollows?.();
             // Loops button visibility on the inactive overlay depends
             // on loop mode being active.
             this._updateInactiveOverlay();
@@ -1496,7 +1497,12 @@ export class MazeRoomUI {
             if (this._loopsDrivenAction) this._endWalkOfTheOldLoop();
         };
         eventBus.subscribe('loopState:loopReset', handler, 'mazeRoom');
-        this._unsubLoopsNewLoop = () => eventBus.unsubscribe?.('loopState:loopReset', handler, 'mazeRoom');
+        const ended = () => this._visualizer?.noneFollows?.();
+        eventBus.subscribe('loopState:queueCompleted', ended, 'mazeRoom');
+        this._unsubLoopsNewLoop = () => {
+            eventBus.unsubscribe?.('loopState:loopReset', handler, 'mazeRoom');
+            eventBus.unsubscribe?.('loopState:queueCompleted', ended, 'mazeRoom');
+        };
     }
 
     /** Whatever walked here belongs to the loop before: it ends, and nobody is answered. */

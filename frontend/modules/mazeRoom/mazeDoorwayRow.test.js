@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import eventBus from '../../app/core/eventBus.js';
 import { _testOnly_clearAll } from '../loops/savedQueueStore.js';
-import { both, closeRigs, makeRig, paid, withMana } from '../nesMaze/loopModeRig.testkit.js';
+import { both, closeRigs, cross, makeRig, paid, withMana } from '../nesMaze/loopModeRig.testkit.js';
 import { crossGateRules } from './crossGateWorld.testkit.js';
 
 afterEach(() => { closeRigs(); _testOnly_clearAll(); });
@@ -191,7 +191,7 @@ describe('the queue ends with the move into the doorway', () => {
             r.close();
         }
     });
-    it.each(['js'])('%s: then by hand, Loop mode off: back, on again and out: each move told once', async (view) => {
+    it.each(VIEWS)('%s: then by hand, Loop mode off: back, on again and out: each move told once', async (view) => {
         const r = await ended(view);
         r.gs.setLoopModeActive(false);
         await r.run(300);
@@ -212,6 +212,110 @@ describe('the queue ends with the move into the doorway', () => {
         await r.run(3000);
         await r.add(...ON);
         expect([r.moves().filter((m) => m === 'MOVE B>Out').length, r.where().split(' ')[0]]).toEqual([1, 'Out']);
+    });
+});
+
+describe('nes: the pad after a walk of the queue (⚖ the maintainer 2026-12-27, 3e27abec)', () => {
+    const held = (r) => !!r.session().drive;
+    /** The player's keys move the player: back out of the part. */
+    async function keysWork(r) {
+        r.gs.setLoopModeActive(false);
+        await r.run(300);
+        const before = r.where();
+        for (const k of ['W', 'E', 'S']) { await r.key(k); if (r.where() !== before) return true; }
+        return false;
+    }
+    it('it stays the walk\'s between two rows', async () => {
+        const r = await rig('nes'), seen = [], hear = () => seen.push(held(r));
+        eventBus.subscribe('loops:substrateActionBegan', hear, 'test');
+        await r.run(9000);
+        eventBus.unsubscribe('loops:substrateActionBegan', hear, 'test');
+        expect([seen.at(-1), r.moves()]).toEqual([true, ['MOVE A>B', 'MOVE B>Out']]);
+    });
+    it('the queue has ended: it is the player\'s, and a row added later takes it again', async () => {
+        const r = await ended('nes');
+        expect(held(r)).toBe(false);
+        await r.add('B', 'Out');
+        expect([r.moves(), r.state(), r.sum()]).toEqual([['MOVE A>B', 'MOVE B>Out'], 'completed', 41]);
+        r.close();
+        const e = await ended('nes');
+        expect(await keysWork(e)).toBe(true);
+    });
+    it('Step on the last row ends the queue', async () => {
+        const r = await rig('nes', { path: [IN] });
+        r.ls.setPaused(true);
+        await r.run(500);
+        r.ls.step();
+        await r.run(9000);
+        expect([r.where(), held(r), await keysWork(r)]).toEqual([STAYS.nes, false, true]);
+    });
+    it.each([
+        ['over a line', cross, [IN]], ['on the doorway', world, [IN]], ['on a check', cross, [SPOT]], ['out of the level', cross, [IN, ON]],
+    ])('a queue that ended %s: the keys work at once, with Loop mode on too, and after the console\'s Reset', async (_where, rules, path) => {
+        for (const reset of [false, true]) {
+            const r = await rig('nes', { rules, path });
+            await r.until(() => r.state() === 'completed');
+            await r.run(100);
+            expect(held(r)).toBe(false);
+            const seen = new Set([r.where()]);
+            if (reset) { r.p._nesView.reset(); await r.run(1500); }
+            for (const k of 'WWEENS') { await r.key(k); seen.add(r.where()); }
+            // with Loop mode on, every step from the square before the doorway goes over a line, and is refused as in the JS view
+            if (rules !== world) expect(seen.size).toBeGreaterThan(1);
+            expect(await keysWork(r)).toBe(true);
+            r.close();
+        }
+    });
+    it('an ordinary crossing: it stays the walk\'s between two rows, and while the queue is paused there', async () => {
+        const r = await rig('nes', { rules: cross });
+        await r.until(() => r.answers.length === 1);
+        r.ls.setPaused(true);
+        await r.run(1000);
+        const at = r.where();
+        await r.key('W');
+        expect([r.state(), held(r), r.where()]).toEqual(['paused', true, at]);
+        const seen = [], hear = () => seen.push(held(r));
+        eventBus.subscribe('loops:substrateActionBegan', hear, 'test');
+        r.ls.setPaused(false);
+        await r.run(9000);
+        eventBus.unsubscribe('loops:substrateActionBegan', hear, 'test');
+        expect([seen, r.state(), r.moves()]).toEqual([[true], 'completed', ['MOVE A>B', 'MOVE B>Out']]);
+    });
+    it.each([
+        ['between two rows, at the doorway', world, (r) => r.answers.length === 1],
+        ['between two rows, over a line', cross, (r) => r.answers.length === 1],
+        ['on its way to the doorway', world, (r) => r.where() === 'A 2,4'],
+        ['on its way over a line', cross, (r) => r.where() === 'A 2,1'],
+    ])('paused %s, then Loop mode off: nothing is held any more, and the keys work', async (_where, rules, there) => {
+        const r = await rig('nes', { rules });
+        await r.until(() => there(r));
+        r.ls.setPaused(true);
+        await r.run(1500);
+        expect([r.state(), held(r)]).toEqual(['paused', true]);
+        expect(await keysWork(r)).toBe(true);
+        expect([held(r), r.p._visualizer.isHeld()]).toEqual([false, false]);
+    });
+    it('Pause on that step: the queue has ended after Resume, and it is the player\'s', async () => {
+        const r = await rig('nes', { path: [IN] });
+        await r.until(() => r.p._visualizer._romWalk.flight?.gated);
+        r.ls.setPaused(true);
+        await r.run(3000);
+        r.ls.setPaused(false);
+        await r.run(3000);
+        expect([r.state(), held(r)]).toEqual(['completed', false]);
+    });
+    it.each([
+        ['Clear Queue', (r) => r.ls.clearQueue()],
+        ['Loop mode off', (r) => r.gs.setLoopModeActive(false)],
+        ['the runner\'s stop', (r) => { r.gs.setLoopModeActive(false); r.p.getPlaybackController().stop(); }],
+    ])('stopped between the rows, then %s: it is the player\'s', async (_name, stop) => {
+        const r = await rig('nes');
+        await r.until(() => r.answers.length === 1);
+        r.ls.setPaused(true);
+        await r.run(500);
+        stop(r);
+        await r.run(1500);
+        expect([held(r), await keysWork(r)]).toEqual([false, true]);
     });
 });
 

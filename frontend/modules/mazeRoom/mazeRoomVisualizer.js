@@ -632,6 +632,9 @@ export class MazeRoomVisualizer {
     /** THE NES VIEW: the ROM has not answered the step under way yet. */
     isMidStep() { return this._romWalk.flight !== null; }
 
+    /** The queue that drove the walks here has run to its end, or Loop mode is off (⚖ the maintainer 2026-12-27, 3e27abec). */
+    noneFollows() { this._romWalk.rest({ over: true }); }
+
     isRunning() { return this._clock.isRunning(); }
     isCompleted() { return this._completed; }
     isStuck() { return this._stuck; }
