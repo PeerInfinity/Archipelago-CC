@@ -263,6 +263,8 @@ A loop-reset teleport is not a wrong exit and must never be treated as one (`fro
 
 `resetForNewRules()` is not a new loop: it publishes `loopState:loopReset` with `paused: true` and no `gameState:loopReset`. A listener that must start over in both cases takes `gameState:loopReset`, and `loopState:loopReset` only when `paused` is true.
 
+**A map click while the player plays by hand** (⚖ the maintainer 2026-12-27, 5f658445). In Loop mode a map's route click only writes the queue. While a room waits for the player (`isPlayedByHand`: Manual, Record, a Bot or Playback block that fell back to the player, or any room off the plan; not paused), `loopState.editFromMap` writes all of the click and then starts one new loop, which runs from the first entry; a recording in progress is discarded. A click that writes nothing starts none. With the Playback Bot running, the bot plans its next loop then; without a new loop it goes on into the added rooms, which are not Bot blocks.
+
 **The way here is removed** (⚖ the maintainer 2026-12-27, 78d66532). Any edit of the queue, from any panel, that takes out a move already made in this loop starts a new loop at once. `_followQueueEdit` hears every edit and asks `_wayHereRemoved`: ✕ on a done move, "Trim Path" at an earlier room, a map click whose way begins at the start, and "Use" of a saved queue that leaves a room already left by another exit (`setBlockExit`: the move is changed, not taken out).
 
 - The queue then does what it did: one that ran or waited for the player runs from its first entry; a paused one stays paused; an ended one waits at the start. A Step ends with it, and a recording under way is thrown away.

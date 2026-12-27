@@ -26,7 +26,12 @@ A new loop also starts at once when you remove the queue entries that brought yo
 made, with **Trim Path** at an earlier region, with a map click that begins the path at the start, or when you
 **Use** a saved queue that leaves an earlier room by another exit. If the queue was running, it
 runs again from its first action; if it was paused, it stays paused. Removing a check, or an action that hasn't been played yet,
-starts no new loop. You are asked before such a click starts a new loop; if you cancel, nothing changes. **Trim Path** at a region you
+starts no new loop.
+
+A new loop starts as well with a route click on a map while you are playing yourself and not the queue: the way is written into the queue, and the
+queue runs from its first action (see [Clicks in other panels](#clicks-in-other-panels)). A recording you are making then is not saved.
+
+You are asked before such a click starts a new loop; if you cancel, nothing changes. **Trim Path** at a region you
 haven't reached yet only shortens the queue.
 
 A walk you started yourself in a maze ends when a new loop starts, also in the start region.
@@ -49,7 +54,17 @@ The [Locations](locations.md), [Exits](exits.md) and [Regions](regions.md) panel
 - **Add it to the Loops queue** — the click adds the one action to the end of the queue. The queue has to end in that region; if it doesn't, the Loops panel says so.
 - **Rebuild the Loops queue up to it** — each click clears the queue and puts a path to the clicked place there. The panel asks once, when you choose it.
 
-While the queue waits for you to play the region yourself, a click there acts at once, whatever this row says. Each panel's choice is its own. A route set in a map's strip and the Menu panel's exits always go into the queue in Loop mode. A check a game makes itself (a question solved in the mystery game, a treasure picked up in a maze) is never put into the queue by these settings.
+While the queue waits for you to play the region yourself, a click there acts at once, whatever this row says. Each panel's choice is its own. The Menu panel's exits always go into the queue in Loop mode.
+
+A route set in a map's strip (*Extend the path from its end*, *Restart the path from the start*) only writes the queue in Loop mode. You go there when the queue runs, and pay as usual:
+
+- A queue that hasn't started waits for **Start**. A running one goes on by itself to what was added, a paused one stays paused, and one that has ended waits, unless **Auto-resume** is ticked.
+- While you are playing yourself and not the queue, the click starts a new loop, and the queue runs from its first action. It stops again at a room you play by hand. You are asked first; if you cancel, nothing of the click happens.
+- *Restart the path from the start* puts the new way in place of the whole queue. Once a move has been made that starts a new loop too, and you are asked first.
+- *Add the check to the path* does the same with the check behind the way. If there is no way to the region, nothing is added.
+- Rooms on the way are discovered when the queue gets there.
+
+ A check a game makes itself (a question solved in the mystery game, a treasure picked up in a maze) is never put into the queue by these settings.
 
 ## Running it
 

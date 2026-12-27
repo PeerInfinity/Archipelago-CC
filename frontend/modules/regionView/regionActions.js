@@ -189,7 +189,7 @@ export function overwritePath(h, target, { source, beforeExecute = null } = {}) 
 }
 
 /** A click on a map while a room is played by hand (⚖ the maintainer 2026-12-27, 5f658445). */
-export const BY_HAND_QUESTION = 'A click on the map starts a new loop now, because you are playing a room by hand. What you are doing in this room ends. Go on?';
+export const BY_HAND_QUESTION = 'A click on the map starts a new loop now, because you are playing here yourself, not the queue. What you are doing in this room ends. Go on?';
 
 /**
  * What Loops must ask before a map click writes the way to `target` into the queue, from its end or (`fromStart`) in place of
