@@ -802,6 +802,20 @@ export class SeedlingRegionBinding {
         this.canPass = canPass ?? null;
     }
 
+    /**
+     * ⛓ ANOTHER WORLD WAS LOADED (⚖ the maintainer 2026-12-27) — let go of the region of the old one. With "Skip the menu"
+     * off no start hop follows a load: kept, the old region's arrival was queued into the new world's game, and the way
+     * back to the new rooms was read as the old region's door. What the GAME PAGE reported stays (`lastLevel`,
+     * `baselineSeen`, `lastSpawn`: a fresh page resets it), and so does `active`, which procgenPlayer owns.
+     */
+    letGo() {
+        for (const field of ['region', 'world', 'arrivedFrom', 'physicalSub', 'pendingSpawn', 'pendingArrival', 'pendingDeparture',
+            'pendingBounce', 'pendingLanding', 'startHopSent', 'arrivalOverride', 'startRegion', 'startWorld']) this[field] = null;
+        this.pendingLogical = [];
+        this.arrivedByStartHop = false;
+        this.restartHop = false;
+    }
+
     onGameRestart() {
         this.physicalSub = null;
         this.pendingLogical = [];
