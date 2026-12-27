@@ -15,6 +15,7 @@
 import { registerTest } from '../testRegistry.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
+import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import discoveryStateSingleton from '../../discovery/singleton.js';
@@ -46,6 +47,8 @@ async function inZone(tc, name, play) {
         if (gs.isLoopModeActive !== on) tc.eventBus.publish('loops:setLoopMode', { action: on ? 'enable' : 'disable', auto: true, activatePanel: false }, 'tests');
         return tc.pollForCondition(() => gs.isLoopModeActive === on, `Loop mode ${on ? 'on' : 'off'}`, 10000, 25);
     };
+    const showAll = (on) => { const box = document.querySelector('#show-all-regions'); if (box && box.checked !== on) { box.checked = on; box.dispatchEvent(new Event('change')); } };
+    let allShown = false;
     const line = (id) => { const el = document.querySelector(id); return el && el.style.display !== 'none' ? el.textContent : ''; };
     const rig = {
         gs, L, ctx, until,
@@ -87,6 +90,7 @@ async function inZone(tc, name, play) {
         const out = rooms[ZONE].playable_payload.exits;
         rooms[NEXT].playable_payload.exits.push({ ...out[0], exit_id: BACK, exitName: BACK, targetRegion: ZONE, side: 'W' });
         rules.regions['1'][NEXT].exits.push({ name: BACK, connected_region: ZONE, access_rule: { rule: 'True_' } });
+        rules.regions['1'][ZONE].exits.find((e) => e.name === DOOR).access_rule = { rule: 'True_' }; // it asks for an item: a panel's click would do nothing
         const loaded = tc.waitForEvent('stateManager:rulesLoaded', 10000);
         tc.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: name }, 'tests');
         await loaded;
@@ -97,7 +101,10 @@ async function inZone(tc, name, play) {
             discoveryStateSingleton.discoverRegion(region);
             for (const exit of data.exits ?? []) discoveryStateSingleton.discoverExit(region, exit.name);
         }
-        for (const panelId of ['jtaSubstrateWrapperPanel', 'exitsPanel', 'loopsPanel']) tc.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
+        for (const panelId of ['regionsPanel', 'jtaSubstrateWrapperPanel', 'exitsPanel', 'loopsPanel']) tc.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
+        if (!await until('the panels are there', () => !!document.querySelector('#show-all-regions') && !!document.querySelector('#loop-feedback-banner'))) return tc.getOverallResult();
+        allShown = document.querySelector('#show-all-regions').checked;
+        showAll(false); // ticked, a click on an exit shows the region behind it
         if (gs.getCurrentRegion() !== ZONE) jta.moveToRegion(ZONE, gs.getCurrentRegion());
         if (!await jta.waitForJtaActive(tc) || !await jta.resetJtaSaveAndReload(tc)) {
             tc.reportCondition('in the zone, with a fresh game', false);
@@ -111,6 +118,7 @@ async function inZone(tc, name, play) {
     } catch (error) {
         tc.reportCondition(`error-free: ${error.message}`, false);
     } finally {
+        showAll(allShown);
         for (const i of [1, 2]) L.setBlockInstant(ZONE, i, false);
         L.setAutoRestartQueue(was.restart);
         L.setGameSpeed(was.speed);
@@ -129,9 +137,15 @@ const twice = (tc) => inZone(tc, 'jta-travel-playback-twice', async ({ gs, L, un
     queue(['playback', 'playback']);
     for (const visit of [1, 2]) { record(visit, REQUIRED); L.setBlockInstant(ZONE, visit, true); }
     const visits = [];
+    // A visit begins with its playback: a new loop does not move a player who stands in the zone already.
+    const controller = substrateRegistry.get('jta').getPlaybackController();
+    const own = controller.replayActions;
+    controller.replayActions = (...args) => {
+        visits.push({ came: gs.getCurrentMana(), loop: gs.getLoopResetCount() });
+        return own.apply(controller, args);
+    };
     const onMove = ({ oldRegion, newRegion }) => {
-        if (newRegion === ZONE) visits.push({ came: gs.getCurrentMana(), loop: gs.getLoopResetCount() });
-        else if (oldRegion === ZONE && newRegion === NEXT && visits.length) Object.assign(visits.at(-1), { paid: visits.at(-1).came - gs.getCurrentMana(), left: gs.getLoopResetCount() });
+        if (oldRegion === ZONE && newRegion === NEXT && visits.length) Object.assign(visits.at(-1), { paid: visits.at(-1).came - gs.getCurrentMana(), left: gs.getLoopResetCount() });
     };
     tc.eventBus.subscribe('gameState:regionChanged', onMove, 'tests');
     try {
@@ -148,11 +162,12 @@ const twice = (tc) => inZone(tc, 'jta-travel-playback-twice', async ({ gs, L, un
         tc.assertEqual('the second visit, in the same loop, paid nothing', `0, ${first.loop}`, `${Math.round(visits.at(-1).paid)}, ${visits.at(-1).left}`);
         tc.assertEqual('nothing was done or won in it', `${JSON.stringify([...REQUIRED, TRAVEL])} ${items}`, `${JSON.stringify(done())} ${JSON.stringify(win().getFullState().items)}`);
     } finally {
+        controller.replayActions = own;
         tc.eventBus.unsubscribe('gameState:regionChanged', onMove, 'tests');
     }
 });
 
-const stopped = (tc) => inZone(tc, 'jta-travel-playback-stopped', async ({ gs, L, until, waits, queue, record, open, task, stopped: line }) => {
+const stopped = (tc) => inZone(tc, 'jta-travel-playback-stopped', async ({ gs, L, until, queue, record, open, task, stopped: line }) => {
     queue(['playback']);
     record(1, REQUIRED.slice(0, 1));
     L.setBlockInstant(ZONE, 1, true);
@@ -161,8 +176,7 @@ const stopped = (tc) => inZone(tc, 'jta-travel-playback-stopped', async ({ gs, L
     tc.assertEqual('the zone is the player\'s, its missed task is open, Travel is not', `${ZONE} ${ZONE} true false`,
         `${gs.getCurrentRegion()} ${L.livePlayRegion()} ${open().includes(REQUIRED[1])} ${open().includes(TRAVEL)}`);
     if (!await task(REQUIRED[1]) || !await task(TRAVEL)) return;
-    if (!await waits(NEXT, 'left by hand')) return;
-    tc.assertEqual('the line is gone', '', line());
+    await until('left by hand, and the line is gone', () => gs.getCurrentRegion() === NEXT && line() === '');
 });
 
 const panelExit = (tc) => inZone(tc, 'jta-travel-panel-exit', async ({ gs, L, ctx, until, waits, queue, said, task }) => {
@@ -185,23 +199,24 @@ const panelExit = (tc) => inZone(tc, 'jta-travel-panel-exit', async ({ gs, L, ct
     if (!await until('before Travel: the click is told why', () => said() === LINE, 5000)) tc.log(`it says: ${said()}`);
     tc.assertEqual('before Travel: the player is still there', ZONE, gs.getCurrentRegion());
 
-    // The same click, set to the Loops queue.
+    // The same click, set to the Loops queue, while the queue does not wait for the player here.
     queue(['manual']);
     gs.updatePath(ZONE, BACK, NEXT);
-    start(L);
-    if (!await waits(ZONE, 'the next loop')) return;
     await ctx.setSetting('moduleSettings.exits.clickActions', { enabled: true, exit: { 'path.takeExit': 'now', [PANEL_ACTION_IDS.queueExit]: 'append' } });
     const before = path();
     if (!await click('set to the queue')) return;
     await until('set to the queue: the way out is added, the player stays', () => path() === `${before}, ${NEXT}` && gs.getCurrentRegion() === ZONE, 5000);
     await ctx.setSetting('moduleSettings.exits.clickActions', { enabled: true, exit: { 'path.takeExit': 'now' } });
+    L.setBlockMode(ZONE, 2, 'manual');
+    start(L);
+    if (!await waits(ZONE, 'the next loop')) return;
 
     // Travel itself leaves a zone with one exit; the click is tried at the second visit.
     for (const id of REQUIRED) if (!await task(id)) return;
     if (!await task(TRAVEL)) return;
     if (!await waits(NEXT, 'after Travel')) return;
     window.eventDispatcher.publish('test', 'user:regionMove', { sourceRegion: NEXT, targetRegion: ZONE, exitName: BACK }, { initialTarget: 'bottom' });
-    if (!await until('back in the finished zone', () => gs.getCurrentRegion() === ZONE)) return;
+    if (!await waits(ZONE, 'back in the finished zone')) return;
     if (!await click('after Travel')) return;
     await until('after Travel: the click goes through', () => gs.getCurrentRegion() === NEXT, 5000);
 });
