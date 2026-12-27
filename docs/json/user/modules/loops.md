@@ -14,13 +14,14 @@ The Loops panel runs **Loop mode**, which turns a world into an incremental game
 - When the mana reaches 0, a new loop starts: you go back to the start region, mana refills, and the queue goes back to its first action. With **Auto-restart when queue complete** off, the queue then stops, the line under the mana bar says that the mana ran out, and **Start** or **Resume** goes on. A **Bot** block in a maze stops like that with it on, too.
 - Each region gains **experience** as you spend mana in it. Every level makes that region's actions 5% cheaper (the **+N%** beside the level). Experience survives resets.
 - In a maze, every step costs the same mana whoever makes it: you, **Explore**, the play button, the Playback Bot, a **Bot** block or a recording. It is paid in the room where the step is made. If the mana runs out during an **Explore**, a new loop starts, as with your own steps. If a recording costs as much as your mana or more, it runs out part way each time; with **Auto-restart when queue complete** on, the queue tries again by itself until the experience makes the room cheap enough, or you press **Pause**.
+- Where a maze's steps cost mana, the queue shows what each walk will cost, worked out beforehand, with the unchecked locations it picks up on its way. A price can change a moment after you add an action. **Explore** shows **–**: how far it walks isn't known. After an Explore, **<** before the mana left means that it will be less than shown.
 
 ## A new loop
 
 A new loop starts when the mana reaches 0, and when you press **Restart** or **Clear Queue**. You go back to the start region,
 collected mana tiles in a maze are there again, and games such as Journey to Ascension and Idle Loops start their own run again:
 what you did in the current run is lost, as when the mana runs out. Journey to Ascension keeps its perks and maximum energy; Idle
-Loops keeps what you explored and its skills. Experience, discovered places and checked locations stay.
+Loops keeps what you explored, its skills and the action lists you wrote. Experience, discovered places and checked locations stay.
 
 A new loop also starts at once when you remove the queue entries that brought you to where you are: with **✕** on a move already
 made, with **Trim Path** at an earlier region, with a map click that begins the path at the start, or when you
@@ -30,6 +31,21 @@ starts no new loop. You are asked before such a click starts a new loop; if you 
 haven't reached yet only shortens the queue.
 
 A walk you started yourself in a maze ends when a new loop starts, also in the start region.
+
+## Idle Loops rooms
+
+Within one loop an Idle Loops room stays as you left it: smashed pots and picked locks are used up until the next loop, also when you
+come back to the room. Your gold, your other items and your stat levels go along from room to room.
+
+Each visit in the queue has its own action list in the game. A new visit begins with an empty list, and an empty list stops the game:
+write the list, then press Play. Playing a recording or the **Bot** does not change the list you wrote; it is there again when you set
+the visit back to **Manual**. The list keeps the step into the next room too, so with Play
+pressed the next loop plays the room and leaves it by itself. Put new steps before that step: what stands behind it is never played.
+If you change the queue to another exit, change it in the list as well; until then you leave by the old one.
+
+The numbers of a recording are those of its last playback. If one recording is used for two visits of a room in one loop, the second
+costs more, because less is left there. The list then shows the higher number, and may say **May not finish** although a first visit
+would cost less. You can use the recording all the same.
 
 ## The queue
 
@@ -48,6 +64,8 @@ The [Locations](locations.md), [Exits](exits.md) and [Regions](regions.md) panel
 - **Same as above** (the default) — the click does what the strip says otherwise. Where a game plays the region, it counts only while the queue waits for you there; if not, the Loops panel says why. A click does not send the Playback Bot in Loop mode.
 - **Add it to the Loops queue** — the click adds the one action to the end of the queue. The queue has to end in that region; if it doesn't, the Loops panel says so.
 - **Rebuild the Loops queue up to it** — each click clears the queue and puts a path to the clicked place there. The panel asks once, when you choose it.
+
+In a Journey to Ascension zone, the first exit in each loop needs the zone's Travel task, also for a click on an exit in a panel. The zone's other tasks are then locked until the next loop. Clicks that add to the queue still add to it.
 
 While the queue waits for you to play the region yourself, a click there acts at once, whatever this row says. Each panel's choice is its own. A route set in a map's strip and the Menu panel's exits always go into the queue in Loop mode. A check a game makes itself (a question solved in the mystery game, a treasure picked up in a maze) is never put into the queue by these settings.
 
@@ -92,12 +110,16 @@ In a generated world, each region's block has a **Mode**:
 |---|---|
 | **Manual** | The queue stops so you can play the region yourself in its panel (the [Maze Room](mazeRoom.md), [Bounce Demo](bounceDemo.md), [Noiz2sa](noiz2sa.md), …). Leaving by the exit the queue expects carries it on. Any other exit skips to the next entry that fits; if none does, you play on by hand. |
 | **Record** | Like Manual, but your visit is recorded: the actions, mana and time it took. In the maze, steps it walks for you (Explore, the play button) are recorded too. If the queue ends with a step over a line inside a maze level, your visit is saved up to there. Every recording is kept until you delete it. The newest one from the same entrance is used, and "Change queue…" picks another. If it leaves by another exit than planned, later entries that start elsewhere are skipped. The same actions again only update the numbers. A room without a list of actions (Bounce, for example) still keeps only its last result. In the maze, **Reset Player** (**Reset** in the NES view) starts the recording over if it puts you back where you came in; otherwise this visit isn't recorded. |
-| **Playback** | Replays the recorded visit (available once there is a recording — **● recorded**). In a maze every step costs mana again, as when you made it. If the recording stops before the exit, play the rest by hand; the next loop plays it again. **Record next time**, beside the message, sets the block to Record. A recording that ends at a line inside a level stops there in the same way when the queue goes on. |
+| **Playback** | Replays the recorded visit (available once there is a recording — **● recorded**). In a maze every step costs mana again, as when you made it. In a Journey to Ascension zone it does the Travel task before it leaves, unless the zone is already finished in this loop. If the recording stops before the exit, play the rest by hand; the next loop plays it again. **Record next time**, beside the message, sets the block to Record. A recording that ends at a line inside a level stops there in the same way when the queue goes on. |
 | **Bot** | The bot plays the region in its panel. The line above the blocks names the entry it plays. |
 
 New blocks start in **Record**, and switch to **Playback** after a recording (**Auto-switch to Playback after recording**). Under **Controls**, **Default block mode**, **Set all blocks** and **Set all Instant** change every block at once; a block's own **Instant** box replays it at once. In an opened block, **Change queue…** lists the saved queues that start where you come in; **Use** picks one, and the plan then leaves by its exit.
 
 Beside a saved queue you see what it changed: the mana and the items it gained or lost, and what it **needs** at the start. When a queue has been played to its end, these are the numbers of that last run. A room you have already played in the same loop can cost less, because some things there are paid only once.
+
+The **Remaining** column goes on from these real numbers after a room that plays a measured recording, not from its listed price.
+
+Under **May not finish** stand the queues that need more than Loops expects you to have in that room, each with the reason, for example "needs 95 mana, 60 expected". You can still use them. It is an estimate: what you start a new loop with (not what you may still hold from before), plus the changes from the blocks before. If an amount isn't known, for example your items after a room you play by hand, the queue stays above without a word, so a queue above isn't promised to finish either. At exactly 0 mana the loop is over. Items that a queue lacks often mean only that a step is left out. The numbers of a queue you haven't played for a while can be too high; one full playback puts them right.
 
 To let the bot do all of it — choose what to queue, loop after loop, until the world is finished — use the [Playback Bot](playbackBot.md#in-loop-mode).
 

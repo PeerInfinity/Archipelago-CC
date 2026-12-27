@@ -331,6 +331,11 @@ export function register(registrationApi) {
     return loopStateSingleton.botSolverRegion?.() ?? null;
   });
 
+  // The queue entry being played, as `region#visit` (blockIdentity.js), or null: none, or the player is off the queue.
+  registrationApi.registerPublicFunction(moduleInfo.name, 'entryInPlay', () => {
+    return loopStateSingleton.entryInPlay?.() ?? null;
+  });
+
   // M3b: the strict loop-mode action gate, as consulted by modules
   // OUTSIDE the loops dispatcher receivers. procgenPlayer calls this at
   // the top of its user:regionMove handler — it sits at a higher load
@@ -346,9 +351,10 @@ export function register(registrationApi) {
     if (!verdict || verdict.allowed) return true;
     _moduleEventBus?.publish?.('loops:clickIgnored', {
       kind,
-      regionName,
+      regionName: verdict.regionName ?? regionName,
       expectedRegion: verdict.expectedRegion ?? null,
       reason: verdict.reason,
+      needs: verdict.needs ?? null,
       payload: data ?? {},
     });
     return false;

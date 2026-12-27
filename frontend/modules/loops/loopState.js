@@ -31,10 +31,12 @@ import { originalOf } from '../gameState/pathEntry.js';
 import { arrivalKeyOf, assignRecordingTags, blockKeyOf, exitKeyOf, leavingMoveOf, nextMatchingEntry, nextMatchingVisit, resolveQueueBlocks, routeFrom, stepOnRoute, visitAt } from './blockIdentity.js';
 import { levelBlocksOf, NO_LEVELS } from './levelBlocks.js';
 import {
-  deleteSavedQueue, getSavedQueueByTag, getSavedQueuesFrom, saveQueue, updateNumbers, hasPlayableRecording, hasSummaryRecording,
+  deleteSavedQueue, getSavedQueueByTag, getSavedQueues, getSavedQueuesFrom, saveQueue, updateNumbers, hasPlayableRecording, hasSummaryRecording,
 } from './savedQueueStore.js';
 import { BlockAnnotationTracker, itemKey } from './blockAnnotations.js';
+import { itemsAt, measuredMana } from './expectedAmounts.js';
 import { VisitMeter } from './visitMeter.js';
+import { WalkPrices } from './walkPrices.js';
 import { hashRulesData } from '../shared/rulesHash.js';
 import { isLoopModePlanningSource, isPanelMove } from './loopModeExemptions.js';
 import {
@@ -153,6 +155,19 @@ export class LoopState {
     // Resources (mana, manaPerItem) and region XP live in gameState now —
     // accessed below via delegating getters/setters for backward compat.
     // See gameState/state.js for the canonical state.
+
+    // What the walks of the queue will cost, where a room is paid by the step.
+    this._walkPrices = new WalkPrices({
+      blockOf: (region) => this.blockNameOf(region),
+      hookOf: (region) => this._stepPricesOf(region),
+      warehouse: () => this._getWarehouse(),
+      checked: () => this.stateManager?.getLatestStateSnapshot?.()?.checkedLocations ?? [],
+      savedQueuesOf: (block) => getSavedQueues(this._rulesHash(), block, this._lookupSubstrateId(block)),
+      loopStart: () => this._resolveLoopStartRegion(),
+      loop: () => this._gs()?.loopResetCount ?? 0,
+      queueRows: () => this._walkRows(),
+      onPlanned: () => this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue(), walksPriced: true }),
+    });
 
     // Action processing - now based on gameState path
     this.currentActionIndex = 0; // Index in the gameState path
@@ -285,6 +300,8 @@ export class LoopState {
     this._annotationTracker = null;
     // What the visit under way did to the mana and the items, in every mode (`_beginVisit`).
     this._visit = new VisitMeter(0);
+    // What a game's bag holds when a loop begins, by item key, as that game told (`substrate:itemsChanged`, `kept`).
+    this._keptItems = new Map(); // substrateId -> {key: count}
     // M5: the 1 Hz live-play time drain for SUMMARY substrates (runner,
     // bounce), whose visits are priced by how long they take rather than by
     // what they do. The interval runs only while loop mode is active and
@@ -479,10 +496,12 @@ export class LoopState {
     // What a visit did last, told before the move that ends it; the pool pays it after the move, `uncounted`.
     this.eventBus.subscribe('substrate:visitMana', ({ net, lowest } = {}) => this._visit.noteMana(net, lowest));
     // A game tells what it did to its own items: `changes`, {name: {net, lowest}}, in the order it happened. `wiped`: its
-    // bag was emptied first, so nothing that was carried in helps this visit any more.
-    this.eventBus.subscribe('substrate:itemsChanged', ({ substrateId, wiped, changes } = {}) => {
+    // bag was emptied first, so nothing that was carried in helps this visit any more. `kept`, {name: count}: what its bag
+    // will hold when the next loop begins.
+    this.eventBus.subscribe('substrate:itemsChanged', ({ substrateId, wiped, changes, kept } = {}) => {
       if (wiped) this._visit.forgetItems(itemKey(substrateId, '*'));
       for (const [name, { net, lowest }] of Object.entries(changes ?? {})) this._visit.noteItem(itemKey(substrateId, name), net, lowest);
+      if (kept) this._keptItems.set(substrateId, Object.fromEntries(Object.entries(kept).map(([name, n]) => [itemKey(substrateId, name), n])));
     });
 
     // Manual mode wake handlers. Active only while a manual entry is
@@ -2526,6 +2545,11 @@ export class LoopState {
     return indexToBlock.get(this.currentActionIndex) ?? null;
   }
 
+  /** The name of the entry being played, `region#visit`; null when there is none or the player is off the queue. */
+  entryInPlay() {
+    return this._blockForCurrentAction()?.key ?? null;
+  }
+
   /** The mode of the current action's block, or null when there is none. */
   _currentBlockMode() {
     const block = this._blockForCurrentAction();
@@ -3537,6 +3561,13 @@ export class LoopState {
     if (d.fromReset === true) return { allowed: true, reason: 'fromReset' };
     if (typeof eventName === 'string' && eventName.startsWith('system:')) {
       return { allowed: true, reason: 'systemEvent' };
+    }
+    // Before the planning sources: a map's click both plans and moves, a step per region, so it is the room the player is in
+    // that is asked. What the click adds to the queue does not come by here.
+    if (kind === 'move' && isPanelMove(d)) {
+      const here = gs.getCurrentRegion?.() ?? null;
+      const needs = here && d.targetRegion !== here ? this._entryFor(here)?.wayOutNeeds?.(here, gs.getLoopResetCount?.()) : null;
+      if (needs) return { allowed: false, reason: 'wayOutNeeds', expectedRegion: null, regionName: here, needs };
     }
     if (isLoopModePlanningSource(d.source)) {
       return { allowed: true, reason: 'planningSource' };
@@ -5211,6 +5242,99 @@ export class LoopState {
     }
   }
 
+  /** The substrate's `loopSupport.stepPrices` while the steps in `region`'s room cost mana, else null. */
+  _stepPricesOf(region) {
+    const hook = this._loopSupportFor(region)?.stepPrices;
+    return hook?.charges(this._getWarehouse()?.get?.(this._aPartOf(region))?.world) ? hook : null;
+  }
+
+  /** The queue's entries that will be played, as `WalkPrices` takes them. */
+  _walkRows() {
+    const queue = this.getActionQueue(), unfit = this.unfitEntries(), { indexToBlock } = this._queueBlocks();
+    const playing = this.isProcessing || this._manualActionEntered;
+    return (this.actionQueueManager?.getEntries() ?? []).flatMap(({ entry }, i) => {
+      if (unfit.has(i)) return [];
+      const { region, instance } = indexToBlock.get(i);
+      return [{ entry, begun: queue[i].completed || queue[i].progress > 0 || (playing && i === this.currentActionIndex),
+        recorded: this.getBlockMode(region, instance) === 'playback' }];
+    });
+  }
+
+  /**
+   * What the queue's entries cost where they are paid by the step, as their walks will be made: `(action) => {base, cost} | null`, for
+   * showing; `base` without XP. Null: `_calculateActionCost` is the price to show. Asked once for many entries. `walkPrices.js`.
+   */
+  walkPrices() {
+    const priceOf = this._walkPrices.ofQueue(), path = this.gameState?.getPath?.() ?? [];
+    return (action) => priceOf(path[action?.pathIndex] ?? action);
+  }
+
+  /**
+   * Is this an Explore in a room that is paid by the step? How far it walks nobody knows beforehand, so no price is shown for it
+   * (⚖ the maintainer 2026-12-27, 0b3baa54).
+   */
+  hasNoPrice(action) {
+    return action?.type === 'customAction' && action.actionName === 'explore' && this._stepPricesOf(action.sourceRegion) !== null;
+  }
+
+  /** What an entry of the queue costs, to show: `walkPrices`, else `_calculateActionCost`, which is what Loops itself charges. */
+  shownActionCost(action) { return this.walkPrices()(action)?.cost ?? this._calculateActionCost(action); }
+
+  /** What a path that is not in the queue would cost as a whole, an Explore at `_calculateActionCost`; or null until its walks are planned (`whenPathPlanned`). */
+  costOfPath(path) {
+    const priceOf = this._walkPrices.ofPath(path);
+    return priceOf && path.reduce((sum, entry) => sum + (Number(priceOf(entry)?.cost ?? this._calculateActionCost(entry)) || 0), 0);
+  }
+
+  /** The saved queue that a visit's Playback plays (`savedQueuesOf`), or null. */
+  _playedIn(visit) {
+    return this.getBlockMode(visit.name, visit.instance) === 'playback' && this.isFineGrainedRegion(visit.name)
+      ? this.savedQueuesOf(visit.name, visit.instance, visit).played : null;
+  }
+
+  /**
+   * What the recordings in the queue did to the mana, for the sums that are shown (⚖ the maintainer 2026-12-27, 8ce0e1c5):
+   * `(action) => {net} | null`, the same object for every action of one visit. Null: no recording plays there, or it was not measured.
+   */
+  recordedVisits() {
+    const byAction = new Map(), queue = this.getActionQueue();
+    for (const visit of this.taggedBlocks()) {
+      const mana = measuredMana(this._playedIn(visit));
+      if (!mana) continue;
+      const recorded = { net: mana.net };
+      for (const { index } of visit.actions) byAction.set(queue[index].pathIndex, recorded);
+    }
+    return (action) => byAction.get(action?.pathIndex) ?? null;
+  }
+
+  /**
+   * What the player is expected to have where a block begins, as `shortOf` takes it. `analysis`: of the queue's entries that fit.
+   * `visit`: one of `taggedBlocks`.
+   */
+  expectedAtBlock(visit, analysis) {
+    const from = visit.actions[0]?.index ?? Infinity, first = analysis.entries.find((e) => e.index >= from);
+    const entered = new Set(analysis.entries.filter((e) => e.index < from).map((e) => e.index));
+    const blocks = this.taggedBlocks().filter((v) => v.actions.some((a) => entered.has(a.index)))
+      .map((v) => ({ game: this._lookupSubstrateId(v.name) ?? null, played: this._playedIn(v) }));
+    return {
+      mana: first ? first.manaBeforeAction : analysis.finalMana,
+      less: first ? first.costLeftOut : analysis.costLeftOut,
+      itemCount: itemsAt(blocks, this._keptItems),
+      manaEnds: !this._gs()?.noManaDepletionReset,
+    };
+  }
+
+  /** The plan as the player made it, as a text: the entries, and each block's mode and picked queue. */
+  planText() {
+    return JSON.stringify(this.taggedBlocks().map((v) => [v.key, this.getBlockMode(v.name, v.instance), this.blockPicks.get(v.key) ?? null,
+      v.actions.map(({ pathEntry: e }) => [e.type, e.actionName, e.locationName, e.sourceRegion, e.exitUsed, e.destinationRegion])]));
+  }
+
+  /** Is a loop under way? Not while its numbers still come in (`walkPrices`). */
+  isLoopRunning() { return (this.isProcessing || this._manualActionEntered) && !this._walkPrices.isPlanningQueue; }
+
+  whenPathPlanned(path) { return this._walkPrices.whenPlanned(path); }
+
   /**
    * Calculate the mana cost of an action.
    * Uses per-region/per-location costs from costDataManager when available,
@@ -5421,6 +5545,7 @@ export class LoopState {
     this.blockModeStates.clear();
     this.blockInstantStates.clear();
     this.blockPicks.clear();
+    this._walkPrices.forget();
     this._dropHold();
     this._manualRegionName = null;
     this._manualActionEntered = false;

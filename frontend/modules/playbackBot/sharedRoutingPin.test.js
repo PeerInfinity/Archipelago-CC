@@ -14,7 +14,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findRoute, nextTask, planNextLoop, MANA_STRATEGIES } from './loopDriver.js';
+import { findRoute, nextTask, pathCost, planNextLoop, MANA_STRATEGIES } from './loopDriver.js';
 import { loadAdventureRules, loadAdventureSphereData, makePlainWorld, makeBfsPathFinder } from './testkit/adventureWorld.js';
 
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), 'testkit', 'sharedRoutingPin.fixture.json');
@@ -75,7 +75,7 @@ function loopDriverTrace() {
                     exitsOf: exitsOfAll(world),
                     isExitDiscovered: (r) => known.has(r),
                     isLocationDiscovered: (n) => knownLocs.has(n),
-                    costOf: (entry) => (entry.type === 'regionMove' ? 2 : entry.type === 'locationCheck' ? 3 : 1),
+                    costOfPath: (path) => pathCost(path, (entry) => (entry.type === 'regionMove' ? 2 : entry.type === 'locationCheck' ? 3 : 1)),
                     maxMana: 9,
                     hasHidden: (r) => !known.has(r),
                 };
