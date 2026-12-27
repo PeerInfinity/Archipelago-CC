@@ -8282,6 +8282,25 @@ export async function seedlingJsRuntimeCheckpointsRecordResume(tc) {
             `1/${recorder2.entries.length}/${recorder2.entries.length}`,
             `${res.panel._ckptSection.element.dataset.runs}/${res.panel._ckptSection.element.dataset.count}/${res.panel._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-resume').length}`);
 
+        // ── LOOP MODE: Resume does nothing (no check, no move) and says why; with it off again, A below resumes ──
+        const loops = getGameStateSingleton();
+        const wasLoop = loops.isLoopModeActive === true;
+        const resumeButtons = () => [...res.panel._ckptSection.el.tbody.querySelectorAll('.flash-panel-ckpt-resume')];
+        const standing = () => `${readCurrentRegion()}/${res.rt.run?.level}/${JSON.stringify([...snapshotFacts(tc).checked].sort())}`;
+        try {
+            loops.setLoopModeActive(true);
+            const grey = await tc.pollForCondition(() => resumeButtons().length > 0 && resumeButtons().every((b) => b.disabled), '[loop mode] the Resume buttons grey', 5000, 50);
+            tc.reportCondition('[loop mode] every Resume is grey', !!grey);
+            const before = standing();
+            const refused = await res.panel.resumeCheckpoint(1, { play: true });
+            await new Promise((r) => { setTimeout(r, 1500); });
+            tc.assertEqual('[loop mode] Resume is refused at once: the same room, the same checks', `In Loop mode the player only moves with the queue./panel/${before}`,
+                `${refused.reason}/${refused.step}/${standing()}`);
+        } finally {
+            loops.setLoopModeActive(wasLoop);
+        }
+        tc.reportCondition('[loop mode] off again: Resume can be pressed', !!await tc.pollForCondition(() => resumeButtons().every((b) => !b.disabled), '[loop mode off] the buttons', 5000, 50));
+
         // ── RESUME #1 (A): a walk in flight when Resume is pressed — the panel stops AND resets it first (⛓ mutant (c)) ──
         const w = res.bot.walkToTile(TOOLS_START, 3, 3);
         tc.assertEqual('[resume A] the bot took a walk', true, !!w?.ok);
@@ -8353,7 +8372,7 @@ registerTest({
     name: 'Seedling checkpoints: the recorder records ≥ 2 arrivals of a walk, Resume #1 matches the recording and Play goes on',
     description: 'On seedling_atlas (JS, solver on, Record on): one Playback Bot walk (start → owl\'s nest → dungeon) and the panel\'s '
         + 'recorder stores each arrival after the glue\'s arrival boot (the ctor = the region\'s level), with its first solve '
-        + 'request and first bot target. A fresh game shows the stored set and applies nothing. Resume #1 with a walk in flight '
+        + 'request and first bot target. A fresh game shows the stored set and applies nothing. In Loop mode Resume does nothing and says why. Resume #1 with a walk in flight '
         + 'stops and resets it first; the same walk again: the readout (staging, first request, first target) matches and a new '
         + '#2 replaces the old. Resume #1 with "then press Play": Play is pressed once after ok and the walk goes on past #1.',
     testFunction: seedlingJsRuntimeCheckpointsRecordResume,

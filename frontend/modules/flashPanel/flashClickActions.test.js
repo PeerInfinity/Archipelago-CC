@@ -152,6 +152,21 @@ describe('switched off in Loop mode', () => {
         expect([buttons.map((b) => b.disabled), line.style.display]).toEqual([[false, false, false], 'none']);
         expect(p._refuseTeleport()).toBe(false);
     });
+
+    it('"Resume" on a checkpoint refuses before the bot is stopped or anything is looked up; out of Loop mode it goes on', async () => {
+        const { centralRegistry } = await import('../../app/core/centralRegistry.js');
+        let on = true;
+        vi.spyOn(centralRegistry, 'getPublicFunction').mockImplementation((m, f) => (m === 'loops' && f === 'isLoopModeActive' ? () => on : null));
+        const did = [];
+        const p = Object.assign(Object.create(FlashPanelUI.prototype), { rootElement: { dataset: {} },
+            _renderCheckpoints: (t) => did.push(t), _checkpointsSupport: () => { did.push('looked'); return { supported: false, why: 'x' }; },
+            _playbackBot: () => { did.push('bot'); } });
+        expect(await p.resumeCheckpoint(1)).toEqual({ ok: false, reason: CA.ONLY_BY_THE_QUEUE, step: 'panel' });
+        expect(did).toEqual([`Resume refused: ${CA.ONLY_BY_THE_QUEUE}`]);
+        on = false;
+        expect((await p.resumeCheckpoint(1)).reason).toBe('x');
+        expect(did[1]).toBe('looked');
+    });
 });
 
 describe('no box, and no ear for another panel\'s check', () => {

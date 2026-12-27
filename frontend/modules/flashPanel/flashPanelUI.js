@@ -522,7 +522,7 @@ export class FlashPanelUI {
       this._renderCheckpoints('The Storage panel cleared the checkpoint database');
     };
     this.eventBus.subscribe(DATABASE_CLEARED_EVENT, this._dbClearedHandler);
-    this._loopModeHandler = () => this._showTeleportOff();
+    this._loopModeHandler = () => { this._showTeleportOff(); this._renderCheckpoints(); };
     this.eventBus.subscribe('gameState:loopModeChanged', this._loopModeHandler);
 
     // ⛓ sdc-waiting-screen-3 — while this slot's rules are pending the game is covered (`_applyRulesPending`).
@@ -2580,7 +2580,8 @@ export class FlashPanelUI {
   _renderCheckpoints(message) {
     if (!this._ckptSection) return;
     const s = this._checkpointsSupport();
-    this._ckptSection.render({ ...s, state: this._ckptRecorder?.state() ?? null, busy: this._ckptBusy === true, message });
+    this._ckptSection.render({ ...s, state: this._ckptRecorder?.state() ?? null, busy: this._ckptBusy === true, message,
+      resumeWhy: this._teleportsAreOff() ? ONLY_BY_THE_QUEUE : null });
   }
 
   /**
@@ -2596,6 +2597,8 @@ export class FlashPanelUI {
       if (this.rootElement) this.rootElement.dataset.checkpointResume = 'refused';
       return { ok: false, reason, step };
     };
+    // Before the bot is stopped or a check is sent: a resume moves the player and checks for nothing.
+    if (this._teleportsAreOff()) return refuse(ONLY_BY_THE_QUEUE);
     const s = this._checkpointsSupport();
     if (!s.supported) return refuse(s.why);
     if (this._ckptBusy) return refuse('a resume is already running');
