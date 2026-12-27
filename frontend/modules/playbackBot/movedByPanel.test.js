@@ -14,6 +14,7 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import * as gameStateModule from '../gameState/index.js';
 import { getGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
 import { LoopState } from '../loops/loopState.js';
+import { dialogs } from '../loops/askNewLoop.js';
 import { blockKeyOf, resolveQueueBlocks } from '../loops/blockIdentity.js';
 import { makeStubStateManager } from '../loops/testHarness.js';
 import { MazeRoomUI } from '../mazeRoom/mazeRoomUI.js';
@@ -286,7 +287,8 @@ describe('a map\'s route click while the Playback Bot plays (⚖ the maintainer 
         asked = 0;
         publicFunction('loops', 'editFromMap', (edit) => ls.editFromMap(edit));
         publicFunction('loops', 'isPlayedByHand', () => ls.isPlayedByHand());
-        publicFunction('loops', 'askNewLoop', (indexes, options, then) => { if (options.starts || ls.removesWayHere(indexes)) asked += 1; then(indexes); });
+        publicFunction('loops', 'askNewLoop', (...args) => ls.askNewLoop(...args));
+        vi.spyOn(dialogs, 'open').mockImplementation((_text, onAnswer) => { asked += 1; onAnswer(true); return { close() {} }; });
     });
     const planned = () => gs.getPath().filter((e) => e.type === 'regionMove').map((e) => e.destinationRegion).join(' ');
 

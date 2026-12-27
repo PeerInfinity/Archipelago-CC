@@ -23,7 +23,7 @@ const CATEGORY = 'Way here removed';
 const row = rowsOf(CATEGORY);
 
 /** A click that would start a new loop: answered by Escape and by Cancel, which change nothing, then "Start a new loop". */
-async function asked(tc, gs, L, what, click) {
+export async function asked(tc, gs, L, what, click, says = 'a new loop starts now') {
     const windows = () => [...document.querySelectorAll(`.${ROOT_CLASS}`)];
     const now = () => JSON.stringify([gs.getPath(), gs.getCurrentRegion(), gs.loopResetCount, L.currentActionIndex, L.livePlayRegion(), L.isPaused]);
     const was = now();
@@ -38,7 +38,7 @@ async function asked(tc, gs, L, what, click) {
             const box = shown.querySelector('[role="alertdialog"]').getBoundingClientRect();
             tc.assertEqual(`${what}: one window, over everything, the keys on ${NEW_LOOP_NO}`, `1 true ${NEW_LOOP_NO}`,
                 `${windows().length} ${shown.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))} ${document.activeElement?.textContent}`);
-            tc.reportCondition(`${what}: it says that a new loop starts`, shown.textContent.includes('a new loop starts now'));
+            tc.reportCondition(`${what}: it says that a new loop starts`, shown.textContent.includes(says));
             const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
             press('c');
             if (label === 'Escape') press(label);
@@ -54,7 +54,7 @@ async function asked(tc, gs, L, what, click) {
 }
 
 /** What is told of new loops, and the mana paid between now and the first of them. */
-function watch(tc, gs) {
+export function watch(tc, gs) {
     const mana = gs.getCurrentMana();
     const seen = { told: [], paid: null, loops: gs.loopResetCount };
     const reset = gs.triggerLoopReset;
@@ -78,7 +78,7 @@ async function trimAt(tc, region) {
     button?.click();
     return !!button;
 }
-const entries = (gs) => gs.getPath().map((e) => e.destinationRegion ?? e.locationName).join(' ');
+export const entries = (gs) => gs.getPath().map((e) => e.destinationRegion ?? e.locationName).join(' ');
 
 row('removed-way-cross', 'Loops: ✕ on a move already made starts a new loop',
     'A generated maze world in Loop mode, rooms played by hand. ✕ on a done check changes nothing for the player; ✕ on a done move starts one new loop, and the queue runs from its first entry.',

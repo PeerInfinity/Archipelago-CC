@@ -115,6 +115,7 @@ export const TEST_CASE_FILES = [
   './testCases/omsiExitQueueTests.js',
   './testCases/bouncePlayClockTests.js',
   './testCases/removedWayTests.js',
+  './testCases/mapClickLoopTests.js',
   './testCases/tutorialModeTests.js',
   './testCases/phoneMiniTests.js',
   './testCases/regionGraphHiddenTests.js',

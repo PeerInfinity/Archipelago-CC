@@ -8,7 +8,7 @@ import { GameState } from '../gameState/state.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { LoopState } from '../loops/loopState.js';
-import { newLoopQuestion } from '../loops/askNewLoop.js';
+import { dialogs, newLoopQuestion } from '../loops/askNewLoop.js';
 import { BY_HAND_QUESTION } from './regionActions.js';
 import { installRafShim, uninstallRafShim, makeStubStateManager } from '../loops/testHarness.js';
 import { getSavedQueues } from '../loops/savedQueueStore.js';
@@ -17,14 +17,14 @@ import { ORDER, clickStatusOf, registerClickAction, resetClickActionsForTests, r
 
 const LINE = ['Menu', 'A', 'B', 'C', 'D'];
 const RULES = { regions: { 1: LINE } };
-let question, yes, late, gs, ls, h, games, clock, sent, news, asked, answer, ran;
+let question, yes, no, late, gs, ls, h, games, clock, sent, news, asked, answer, ran;
 
 beforeEach(() => {
     installRafShim();
     resetClickActionsForTests();
     substrateRegistry.clear();
     centralRegistry.publicFunctions.clear();
-    question = yes = late = null;
+    question = yes = no = late = null;
     [games, clock, sent, news, asked, answer, ran] = [new Set(), 1000, [], 0, 0, true, []];
     const subs = new Map();
     const bus = { subscribe: (n, cb) => { subs.set(n, [...(subs.get(n) ?? []), cb]); return () => {}; },
@@ -44,9 +44,10 @@ beforeEach(() => {
     centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (games.has(r) ? { substrate: 'game', manaEnabled: true } : null));
     centralRegistry.registerPublicFunction('loops', 'editFromMap', (edit) => ls.editFromMap(edit));
     centralRegistry.registerPublicFunction('loops', 'isPlayedByHand', () => ls.isPlayedByHand());
-    centralRegistry.registerPublicFunction('loops', 'askNewLoop', (indexes, options, then) => {
-        if (!options.starts && !ls.removesWayHere(indexes)) { then(indexes); return; }
-        [asked, question, yes] = [asked + 1, options.text ?? newLoopQuestion(options), () => then(indexes)];
+    centralRegistry.registerPublicFunction('loops', 'askNewLoop', (...args) => ls.askNewLoop(...args));
+    vi.spyOn(dialogs, 'open').mockImplementation((text, onAnswer) => {
+        [asked, question, yes, no] = [asked + 1, text, () => onAnswer(true), () => onAnswer(false)];
+        return { close: () => { yes = no = null; } };
     });
     gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd() });
     gs.setStartRegions(['Menu']);
@@ -69,7 +70,7 @@ const play = (until = () => false) => { for (let i = 0; i < 2000 && ls.isProcess
 const leaveBy = (to) => { gs.setCurrentRegion(to, { exitName: `${gs.getCurrentRegion()}>${to}` }); play(); };
 const settings = (from, on = {}) => ({ enabled: true, region: { 'path.route': { from }, ...on }, location: { 'path.check': 'addToPath' } });
 /** The click, and the player's answer once the window is open: → what the click did in the end. */
-const answered = (run) => { late = null; if (yes && answer) yes(); yes = null; return late ?? run; };
+const answered = (run) => { late = null; if (answer) yes?.(); else no?.(); yes = no = null; return late ?? run; };
 const click = (from, to = 'D', on = {}) => answered(runClickActions('regionMap', 'region', { regionName: to }, settings(from, on), h));
 const clickSpot = (from, regionName = 'D') => answered(runClickActions('regionMap', 'location', { regionName, locationName: 'spot' }, settings(from), h));
 const queue = () => gs.getPath().map((e) => e.destinationRegion ?? e.locationName).join(' ');
@@ -114,7 +115,7 @@ describe('"Extend the path from its end"', () => {
         beforeEach(() => { STATES[name](); news = 0; });
         it('asked once, in its own words; the way is added, and one new loop runs the queue from its first entry', () => {
             expect(click('pathEnd').results[0].result).toMatchObject({ ok: true, kind: 'path' });
-            expect([asked, question, news, queue(), sent]).toEqual([1, BY_HAND_QUESTION, 1, 'A B C D', []]);
+            expect([asked, question === newLoopQuestion({ first: BY_HAND_QUESTION }), news, queue(), sent]).toEqual([1, true, 1, 'A B C D', []]);
             expect([now(), ls.getActionQueue().some((e) => e.completed)]).toEqual([['Menu', 'running', 0], false]);
             games.clear();
             play();
@@ -242,6 +243,12 @@ describe('the window is open', () => {
         yes();
         expect([queue(), now()[1], news]).toEqual(['A B C D', 'paused', 0]);
     });
+    it.each([['the player leaves the room', () => leaveBy('B')], ['the player presses Restart', () => ls.restartFromStart({ autoStart: true })]])('by hand, %s: the window closes, and nothing of the click is done', (_what, act) => {
+        STATES['by hand in A']();
+        open('pathEnd');
+        act();
+        expect([yes, queue(), ran]).toEqual([null, 'A B C', []]);
+    });
     it('without Loops there is nobody to ask', () => {
         STATES['not begun']();
         centralRegistry.publicFunctions.clear();
@@ -300,6 +307,7 @@ describe('a recording is being made', () => {
         const end = vi.spyOn(ls, '_finalizeRecordBlock');
         click(from);
         expect([end.mock.calls.length, saved(), ls._recordingBlock]).toEqual([0, had, null]);
+        expect(question).toContain('The recording of this room is not saved.');
     });
     it.each(['pathEnd', 'start'])('route %s, Cancel: it goes on', (from) => {
         answer = false;
