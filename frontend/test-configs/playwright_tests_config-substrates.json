@@ -860,6 +860,54 @@
             "_comment": "idle-loops-exit1: after an exit out of an Idle Loops room the queue plays the next room, in the same loop, and each visit is paid once. Rides `mystery`."
         },
         {
+            "id": "removed-way-cross",
+            "enabled": true,
+            "category": "Way here removed",
+            "_comment": "removed-way1: ✕ on a done check starts no new loop, ✕ on a done move starts one. Rides `mystery`."
+        },
+        {
+            "id": "removed-way-trim",
+            "enabled": true,
+            "category": "Way here removed",
+            "_comment": "removed-way1: Trim Path at an earlier room starts a new loop, and nothing is paid before it. Rides `mystery`."
+        },
+        {
+            "id": "removed-way-paused-step",
+            "enabled": true,
+            "category": "Way here removed",
+            "_comment": "removed-way1: paused, the first move taken out, then Step: nothing is played from another room. Rides `mystery`."
+        },
+        {
+            "id": "removed-way-ascension",
+            "enabled": true,
+            "category": "Way here removed",
+            "_comment": "removed-way1: Trim Path out of a zone of Journey to Ascension starts a new loop. Rides `mystery`."
+        },
+        {
+            "id": "map-click-running",
+            "enabled": true,
+            "category": "Map click in Loop mode",
+            "_comment": "map-click1: a map click while the queue runs adds the way and moves nobody; the queue goes there and pays. Rides `mystery`."
+        },
+        {
+            "id": "map-click-by-hand",
+            "enabled": true,
+            "category": "Map click in Loop mode",
+            "_comment": "map-click1: a map click while a room is played by hand asks, then starts a new loop. Rides `mystery`."
+        },
+        {
+            "id": "map-click-from-start",
+            "enabled": true,
+            "category": "Map click in Loop mode",
+            "_comment": "map-click1: a way from the start asks after a made move, then the new way stands alone. Rides `mystery`."
+        },
+        {
+            "id": "map-click-loop-off",
+            "enabled": true,
+            "category": "Map click in Loop mode",
+            "_comment": "map-click1: with Loop mode off the click takes the player there. Rides `mystery`."
+        },
+        {
             "id": "omsi-rooms-keep-their-state",
             "enabled": true,
             "category": "Idle Loops exits",

@@ -118,6 +118,8 @@ export const TEST_CASE_FILES = [
   './testCases/mazeDoorwayRowTests.js',
   './testCases/jtaTravelTests.js',
   './testCases/bouncePlayClockTests.js',
+  './testCases/removedWayTests.js',
+  './testCases/mapClickLoopTests.js',
   './testCases/tutorialModeTests.js',
   './testCases/phoneMiniTests.js',
   './testCases/regionGraphHiddenTests.js',

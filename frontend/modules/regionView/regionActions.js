@@ -28,6 +28,7 @@ import { executeRegionMovePath, buildStepsFromRegionList } from '../shared/pathE
 import { planRoute, isRestartStep } from '../procgenCore/restartRoute.js';
 import { evaluateRule } from '../shared/ruleEngine.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 
 /* ── where the player is ─────────────────────────────────────────────── */
 
@@ -48,6 +49,12 @@ export function primaryStartRegion(h) {
     const staticData = h.stateManager.getStaticData?.();
     if (staticData && staticData.regions && staticData.regions.size > 0) return staticData.regions.keys().next().value;
     return null;
+}
+
+/** Where a path "from the start" begins: in Loop mode the loop start, which need not be the world's start region. */
+function pathStart(h) {
+    const loopStart = h.gameState?.isLoopModeActive ? centralRegistry.getPublicFunction('loops', 'getLoopStartRegion')?.() : null;
+    return loopStart ?? primaryStartRegion(h);
 }
 
 /** Is `regionName` a start region? Reads `h.stateManager`. */
@@ -130,6 +137,8 @@ export function planDirectMove(h, target, { onError = null } = {}) {
 }
 
 /* ── path edits ──────────────────────────────────────────────────────── */
+/* ⛓ In Loop mode they write the Loops queue and move nobody: the player goes when the queue runs, and pays
+   (⚖ the maintainer 2026-12-27, fc4584eb). */
 
 /**
  * Extend the game-state path to `target`. With no path yet (outside Loop mode), publish one `user:regionMove` and let
@@ -164,10 +173,20 @@ export function addToPath(h, target, { source, beforeExecute = null } = {}) {
  * Reset the player to the primary start region, trim the path back to it, then walk to `target`.
  * → { ok: false, reason: 'already-there' | 'no-path', from } | { ok: true, kind: 'path', from, dispatched, regions }
  * `beforeExecute()` runs right after the reset (before the walk is planned) — the Region Graph's ordering.
+ * In Loop mode the way is looked up first (without one nothing changes), and the old path gives way to the new one in ONE
+ * change: a queue that runs goes on with the new way. The caller has asked `questionOfWriting`.
  * Reads `h.gameState`, `h.dispatcher`, `h.pathFinder`, `h.stateManager`.
  */
 export function overwritePath(h, target, { source, beforeExecute = null } = {}) {
-    const from = primaryStartRegion(h);
+    const from = pathStart(h);
+    if (h.gameState.isLoopModeActive) {
+        const way = from === target ? { regions: [], steps: [] } : planWay(h, from, target);
+        if (!way) return { ok: false, reason: 'no-path', from };
+        beforeExecute?.();
+        h.gameState.replacePath(way.steps);
+        if (from === target) return { ok: false, reason: 'already-there', from };
+        return { ok: true, kind: 'path', from, dispatched: way.steps.length, regions: way.regions };
+    }
     h.gameState.setCurrentRegion(from);
     h.gameState.trimPath(from, 1);
     beforeExecute?.();
@@ -175,10 +194,34 @@ export function overwritePath(h, target, { source, beforeExecute = null } = {}) 
     return walkAndDispatch(h, from, target, { source });
 }
 
-function walkAndDispatch(h, from, target, { source, beforeExecute = null }) {
+/** The question's first sentence for a click on a map while a room is played by hand (⚖ the maintainer 2026-12-27, 5f658445). */
+export const BY_HAND_QUESTION = 'A click on the map starts a new loop now, because you are playing here yourself, not the queue.';
+
+/**
+ * What Loops must ask before a map click writes the way to `target` into the queue, from its end or (`fromStart`) in place of
+ * it: the arguments of `loops.askNewLoop`, which asks only when a new loop would start. null: nothing to ask, because the
+ * click writes nothing (there is no way, or the way is there already). `adds`: the click writes a check too.
+ */
+export function questionOfWriting(h, target, { fromStart = false, adds = false } = {}) {
+    const gs = h.gameState;
+    if (!gs?.isLoopModeActive) return null;
+    const path = gs.getPath() ?? [];
+    const from = fromStart ? pathStart(h) : (gs.getLastRegionInPath() || gs.getCurrentRegion());
+    if (from === target ? !adds && !(fromStart && path.length > 0) : !planWay(h, from, target)) return null;
+    const byHand = centralRegistry.getPublicFunction('loops', 'isPlayedByHand')?.() === true;
+    return { indexes: fromStart ? path.map((_, i) => i) : [], options: byHand ? { starts: true, text: BY_HAND_QUESTION } : {} };
+}
+
+/** Run `edit`, all that a map click writes into the Loops queue: a room played by hand ends with it, in a new loop. */
+export function writeQueue(h, edit) {
+    const viaLoops = h.gameState?.isLoopModeActive ? centralRegistry.getPublicFunction('loops', 'editFromMap') : null;
+    return viaLoops ? viaLoops(edit) : edit();
+}
+
+/** The way from `from` to `target`, `{regions, steps}`, or null. */
+function planWay(h, from, target) {
     const path = h.pathFinder.findPath(from, target);
-    if (!path || path.length === 0) return { ok: false, reason: 'no-path', from };
-    beforeExecute?.();
+    if (!path || path.length === 0) return null;
     // path.steps[0] is the start; the rest are the regions moved through.
     const regions = path.steps.slice(1);
     const adjacencyMap = buildAdjacencyMap(h);
@@ -187,6 +230,18 @@ function walkAndDispatch(h, from, target, { source, beforeExecute = null }) {
         regions,
         findExit: (s, t) => h.pathFinder.findExitBetweenRegions(s, t, adjacencyMap),
     });
+    return { regions, steps };
+}
+
+function walkAndDispatch(h, from, target, { source, beforeExecute = null }) {
+    const way = planWay(h, from, target);
+    if (!way) return { ok: false, reason: 'no-path', from };
+    beforeExecute?.();
+    const { regions, steps } = way;
+    if (h.gameState.isLoopModeActive) {
+        for (const s of steps) h.gameState.updatePath(s.targetRegion, s.exitName, s.sourceRegion);
+        return { ok: true, kind: 'path', from, dispatched: steps.length, regions };
+    }
     const dispatched = executeRegionMovePath({
         steps,
         dispatcher: h.dispatcher,

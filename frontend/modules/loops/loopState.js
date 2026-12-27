@@ -15,6 +15,7 @@ import {
   proposedLinearReduction,
   applyRegionXpCostEffect,
 } from './xpFormulas.js';
+import { dialogs, newLoopQuestion } from './askNewLoop.js';
 import { ActionQueueManager } from './actionQueueManager.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { toldQueueEntry } from '../discovery/nameGate.js';
@@ -147,6 +148,9 @@ export class LoopState {
     // (pathIndex → mana), read while its progress is above 0. See
     // _startedActionPrice.
     this._startedActionPrices = new Map();
+    this._question = null; // the open one of `askNewLoop`
+    this._standsAtGoneEntry = false; // the entry the queue stood at was taken out, and nothing has been played since
+    this._movesNotTaken = new WeakSet(); // moves ticked as done though the player left by another exit (`originalOf`)
 
     // Resources (mana, manaPerItem) and region XP live in gameState now —
     // accessed below via delegating getters/setters for backward compat.
@@ -509,7 +513,11 @@ export class LoopState {
     // because the regionChanged event is the authoritative "player
     // is now in region X" signal — it fires after gameState's
     // handler completes, so currentRegion reflects the move.
-    this.eventBus.subscribe('gameState:pathUpdated', () => this._followQueueEdit());
+    this.eventBus.subscribe('gameState:pathUpdated', (data) => this._followQueueEdit(data));
+    for (const change of ['gameState:loopReset', 'gameState:loopModeChanged']) this.eventBus.subscribe(change, () => this._closeQuestion());
+    this.eventBus.subscribe('gameState:regionChanged', () => { // also told without a move, to a page that connects late (`resync`)
+      if (this._question?.room && this._question.room !== this.gameState?.getCurrentRegion?.()) this._closeQuestion();
+    });
     this.eventBus.subscribe('gameState:manaEmpty', () => {
       this._handleManualWake_mana();
     });
@@ -1342,6 +1350,7 @@ export class LoopState {
     const queue = this.getActionQueue();
     if (queue.length === 0) return;
     if (!goesOn) this._countPlayFromNow();
+    this._standsAtGoneEntry = false;
 
     const goesOnAt = resetIndex ? this._indexToGoOnAt() : null;
     if (goesOnAt !== null) {
@@ -1491,12 +1500,11 @@ export class LoopState {
     if (this._hold) {
       this._goOnFromHold();
     } else if (this.isPaused) {
-      // Use resumeProcessing (not setPaused(false), which calls
-      // startProcessing and resets currentActionIndex to 0). Stepping
-      // from paused must advance from where the queue left off.
       this._countPlayFromNow(); // for a block that waits, too
       this.isPaused = false;
-      this.resumeProcessing();
+      // Not startProcessing: a Step goes on at the entry the queue stands at. If that one was taken out, it goes on where Resume would.
+      if (this._standsAtGoneEntry) this.startProcessing();
+      else this.resumeProcessing();
     } else {
       if (this._queueNotBegun()) this._movePlayerToLoopStart();
       this.startProcessing();
@@ -2322,24 +2330,38 @@ export class LoopState {
    * @returns {boolean} whether the plan leaves the block by that exit now
    */
   setBlockExit(region, instance, exitName) {
+    const change = this._exitChange(region, instance, exitName);
+    if (!change?.to) return change !== null;
+    const { old, to, after, from } = change;
+    if (old) return this.gameState.changeMoveAt(old.pathIndex, to);
+    this.gameState.insertMoveAt((this.getActionQueue()[after]?.pathIndex ?? -1) + 1, from, to);
+    return true;
+  }
+
+  /** The moves `setBlockExit` with the same arguments would change, as indexes of the path: one or none. */
+  movesChangedBy(region, instance, exitName) {
+    const change = this._exitChange(region, instance, exitName);
+    return change?.to && change.old ? [change.old.pathIndex] : [];
+  }
+
+  /** What `setBlockExit` has to do: null when it cannot, no `to` when the plan leaves by that exit already. */
+  _exitChange(region, instance, exitName) {
     const blocks = this._queueBlocks();
     const visit = blocks.visits.find((v) => v.name === region && v.instance === instance);
-    if (!visit) return false;
+    if (!visit) return null;
     const move = leavingMoveOf(visit, (e) => this.isInnerMove(e));
     const stands = visit.anchors?.at(-1) ?? { region, instance }; // where in the level the visit ends
     const exit = this._exitOfBlock(region, exitName, move?.pathEntry.sourceRegion ?? stands.region);
-    if (!exit) return false;
+    if (!exit) return null;
     const old = move?.pathEntry;
     if (old && old.sourceRegion === exit.sourceRegion && old.destinationRegion === exit.to
-      && exitKeyOf(old.sourceRegion, old.exitUsed) === exitKeyOf(old.sourceRegion, exit.name)) return true;
+      && exitKeyOf(old.sourceRegion, old.exitUsed) === exitKeyOf(old.sourceRegion, exit.name)) return {};
     const warehouse = this._getWarehouse();
     const after = move?.index ?? visit.actions.at(-1)?.index ?? visit.entrances.at(-1)?.index ?? -1;
     const later = nextMatchingVisit(blocks, { after, region: exit.to, warehouse,
       arrivalKey: arrivalKeyOf({ sourceRegion: exit.sourceRegion, exitUsed: exit.name }, warehouse) });
     const to = { sourceRegion: exit.sourceRegion, destinationRegion: exit.to, exitUsed: exit.name, into: later?.instance ?? null };
-    if (old) return this.gameState.changeMoveAt(old.pathIndex, to);
-    this.gameState.insertMoveAt((this.getActionQueue()[after]?.pathIndex ?? -1) + 1, { sourceRegion: exit.sourceRegion, sourceInstance: stands.instance }, to);
-    return true;
+    return { old, to, after, from: { sourceRegion: exit.sourceRegion, sourceInstance: stands.instance } };
   }
 
   /** Where `queueRoute` ends, `{region, instance}`, for what is added next; null when every entry is on it. */
@@ -2356,16 +2378,23 @@ export class LoopState {
    * The queue was edited, by any panel: the cursor and the marks stay with their entries. The entry under way was taken
    * out: its block's next one, else the block goes on after its last; a block with none left is manual.
    */
-  _followQueueEdit() {
+  _followQueueEdit({ newWorld = false } = {}) {
     const before = this._entriesSeen ?? [];
     const now = this.actionQueueManager?.getEntries() ?? [];
     this._entriesSeen = now;
+    if (this._question && (newWorld || this._indexesOf(this._question.entries).includes(-1))) this._closeQuestion();
     if (this._ownQueueEdit) return;
     const at = new Map(now.map(({ entry }, i) => [originalOf(entry), i]));
+    if (!newWorld && this._wayHereRemoved(before, at, now)) {
+      this._newLoopAfterRemoval();
+      return;
+    }
     const place = before.map(({ entry }) => at.get(originalOf(entry)) ?? null);
+    if (place[this.currentActionIndex] === null && !this.isProcessing && !this._manualActionEntered) this._standsAtGoneEntry = true;
     if (now.length === 0 && this._offQueue) this._offQueue.after = -1; // what is added next is a new queue
     if (!place.some((i) => i !== null)) { // another queue
       if (before.length > 0) this._endHeld();
+      if (before.length > 0 && now.length > 0) this._beginAnotherQueue(before);
       return;
     }
     if (place.some((i, was) => i !== was)) {
@@ -2391,6 +2420,113 @@ export class LoopState {
       this._manualRegionName = null;
       this._goOnAfter(after, region);
     }
+  }
+
+  /**
+   * Another queue stands where `before` stood, and no move of that one was made: nothing of the new one is done. A queue that
+   * ran goes on with its first entry; a room that waits for the player stays the player's.
+   */
+  _beginAnotherQueue(before) {
+    this.actionQueueManager.followEdit(before);
+    this.currentActionIndex = 0;
+    if (this._offQueue) this._offQueue.after = -1;
+    if (this.isProcessing) {
+      this.stopProcessing();
+      this.startProcessing({ goesOn: true });
+    } else if (this.currentAction) this.currentAction = this.getActionQueue()[0];
+  }
+
+  /**
+   * Is a move gone, or does one lead elsewhere now, that brought the player where they are? `at`: the entries left, and where
+   * they are in `now`.
+   */
+  _wayHereRemoved(before, at, now) {
+    return before.some(({ entry, pathIndex }) => {
+      if (!this._broughtThePlayer(entry, pathIndex)) return false;
+      const left = now[at.get(originalOf(entry))]?.entry;
+      return !left || ['sourceRegion', 'destinationRegion', 'exitUsed'].some((k) => left[k] !== entry[k]);
+    });
+  }
+
+  /** A move the queue made in this loop. Outside Loop mode there is no loop to lose. */
+  _broughtThePlayer(entry, pathIndex) {
+    return this._gs()?.isLoopModeActive === true && entry?.type === 'regionMove'
+      && this.actionQueueManager.isCompleted(pathIndex) && !this._movesNotTaken.has(originalOf(entry));
+  }
+
+  /** Would taking out, or leading elsewhere, these entries of the path start a new loop? */
+  removesWayHere(pathIndexes) {
+    const path = this.gameState?.getPath?.() ?? [];
+    return pathIndexes.some((i) => this._broughtThePlayer(path[i], i));
+  }
+
+  /**
+   * For a click of the player that is about to take out these entries, or to change them (`changes`): `then` runs at once, or, when a
+   * new loop would start, after the player's yes (⚖ the maintainer 2026-12-27, fc4584eb). It gets the entries' indexes as they are
+   * then: the game goes on while the question is open. The question closes, and nothing is done, when the loop changes or one of the
+   * entries is gone. A second question takes the place of the first. A program does not ask.
+   * `text`: another first sentence. `starts`: a new loop starts although no such entry goes, as long as the player is in this room.
+   */
+  askNewLoop(pathIndexes, { changes = false, text = null, starts = false } = {}, then) {
+    this._closeQuestion();
+    if (!starts && !this.removesWayHere(pathIndexes)) { then(pathIndexes); return; }
+    const path = this.gameState.getPath();
+    const question = { entries: pathIndexes.map((i) => originalOf(path[i])), room: starts ? this.gameState.getCurrentRegion() : null };
+    this._question = question;
+    question.window = dialogs.open(newLoopQuestion({ changes, first: text, recording: !!this._recordingBlock }), (yes) => {
+      this._question = null;
+      if (yes) then(this._indexesOf(question.entries));
+    });
+  }
+
+  /** Where these entries are in the path now, -1 for one that is gone. */
+  _indexesOf(entries) {
+    const now = new Map(this.gameState.getPath().map((entry, i) => [originalOf(entry), i]));
+    return entries.map((entry) => now.get(entry) ?? -1);
+  }
+
+  _closeQuestion() {
+    const question = this._question;
+    this._question = null;
+    question?.window?.close();
+  }
+
+  /** Does a room wait for the player, on the queue's way or off it? Not while paused, nor while a recording or a solver plays. */
+  isPlayedByHand() {
+    if (!this._manualActionEntered || this.isPaused || this._delegatedAction || this._botExecutedAction) return false;
+    return this._offQueue !== null || this.livePlayRegion() !== null;
+  }
+
+  /**
+   * A click on a map writes the queue with `edit`. While a room is played by hand that starts a new loop, which runs from the
+   * first entry (⚖ the maintainer 2026-12-27, 5f658445); a click that wrote nothing starts none.
+   */
+  editFromMap(edit) {
+    if (this._ownQueueEdit || !this.isPlayedByHand()) return edit();
+    const entries = () => this.actionQueueManager.getEntries().map(({ entry }) => originalOf(entry));
+    const before = entries();
+    let result;
+    this._ownQueueEdit = true; // one new loop, once all of it is written
+    try { result = edit(); } finally { this._ownQueueEdit = false; }
+    const now = entries();
+    if (now.length !== before.length || now.some((e, i) => e !== before[i])) this._newLoopAfterRemoval();
+    return result;
+  }
+
+  /**
+   * Whatever removes the way here starts a new loop at once (⚖ the maintainer 2026-12-27, 78d66532). The queue then does
+   * what it did: one that ran or waited for the player runs from its first entry, a paused one stays paused, an ended one
+   * waits at the start. A Step ends with it, as with every new loop.
+   */
+  _newLoopAfterRemoval() {
+    const goesOn = this.isProcessing || this._manualActionEntered; // a paused one does not start
+    this.stopProcessing();
+    this._resetLoop();
+    this._standsAtGoneEntry = true; // the first entry left may not be one that a loop begins with
+    this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() });
+    if (this._stepMode) this._pauseAfterStep();
+    else if (goesOn) this.startProcessing({ goesOn });
+    this._publishPauseState();
   }
 
   _entryUnderWayGone(before, place, was, passed) {
@@ -3742,14 +3878,18 @@ export class LoopState {
    * (maze drains natively per step; substrates without native drain
    * play free).
    */
-  _completeManualRegionSegment() {
+  _completeManualRegionSegment({ byQueuedMove = true } = {}) {
     const visit = visitAt(this._queueBlocks(), this.currentActionIndex);
     let last = this.currentActionIndex;
     for (const { pathEntry, index } of visit?.actions ?? []) {
       if (index < this.currentActionIndex) continue;
       this.actionQueueManager?.markCompleted(pathEntry.pathIndex);
       last = index;
-      if (pathEntry.type === 'regionMove' && !this.isInnerMove(pathEntry)) break;
+      if (pathEntry.type === 'regionMove' && !this.isInnerMove(pathEntry)) {
+        // Done, but the player left by another exit: it did not bring them on (`_wayHereRemoved`).
+        if (!byQueuedMove) this._movesNotTaken.add(originalOf(this.gameState.getPath()[pathEntry.pathIndex]));
+        break;
+      }
     }
     this.currentActionIndex = last;
     this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() }); // the panel draws the rows again
@@ -4403,7 +4543,7 @@ export class LoopState {
     if (replay?.saved && !stood && this._leavesAsRecorded(replay.saved, manualRegion, data, exitName)) this._takeNumbersOf(replay);
     if (!inside) this._beginVisit();
     // The block is done when it led to the wanted region, by whichever door, or did what its recording does.
-    if (manualRegion && (toWanted || recorded || replayed)) this._completeManualRegionSegment();
+    if (manualRegion && (toWanted || recorded || replayed)) this._completeManualRegionSegment({ byQueuedMove: toWanted });
     // Another entrance than the next entries begin at: they do not fit.
     if (toWanted && (inside || this._cameInAsQueued(wanted, move))) this._goOnAfter(this.currentActionIndex, data.targetRegion);
     else this._leaveByAnotherWay(move, { reason: replayed ? 'recordingLeft' : 'manualWrongRegion' });
@@ -5354,6 +5494,8 @@ export class LoopState {
     // Clear all progress tracking
     this.actionQueueManager.resetProgress();
     this._startedActionPrices.clear();
+    this._movesNotTaken = new WeakSet();
+    this._standsAtGoneEntry = false;
     // Reset current action index so startProcessing() starts from the beginning
     this.currentActionIndex = 0;
     this.currentAction = null;

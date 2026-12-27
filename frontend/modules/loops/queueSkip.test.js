@@ -9,6 +9,8 @@ import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { analyzeFittingQueue } from '../loopStats/fittingAnalysis.js';
 import { stepOnRoute } from './blockIdentity.js';
+import { LoopModeRunner } from '../playbackBot/loopModeRunner.js';
+import { dialogs } from './askNewLoop.js';
 import { LoopState } from './loopState.js';
 import { installRafShim, uninstallRafShim, makeStubStateManager } from './testHarness.js';
 
@@ -256,6 +258,7 @@ describe('the queue is changed', () => {
     queue('A', 'one!', 'B', 'C');
     start();
     go('B');
+    gs.setLoopModeActive(false); // in Loop mode a done move taken out begins a new loop
     drop(0);
     expect([at(), ticked()]).toEqual([['B', 2, false], '110']);
   });
@@ -433,10 +436,9 @@ describe('the queue is changed', () => {
   it('every entry taken out, before or after a wrong exit: the next rooms are still looked at', () => {
     for (const before of [true, false]) {
       wire();
+      plain.clear(); // the start is played by hand too: no move is done, so taking all out begins no new loop
       queue('A', 'B', 'C', 'D');
       start();
-      go('B');
-      go('C'); // the queue is far along: what is added later begins at its front again
       if (before) empty();
       go('X');
       if (!before) empty();
@@ -451,16 +453,16 @@ describe('the queue is changed', () => {
 
   it('every entry taken out where the fitting part ends, and a new queue made: it is not gone on with from here', () => {
     queue('A', 'B', 'C', 'D');
-    drop(2);
+    drop(0);
     start();
-    go('B');
     empty();
     queue('C', 'D');
     play();
-    expect(at()).toEqual(['B', 0, true]);
+    expect(at()).toEqual(['Menu', 0, true]);
   });
 
   it('every entry taken out, then the last mana: a new loop', () => {
+    plain.clear();
     queue('A', 'B');
     start();
     empty();
@@ -780,6 +782,436 @@ describe('a block gets another exit (⚖ the maintainer 2026-12-25, 4773b4b5)', 
 });
 
 
+// ⚖ the maintainer 2026-12-27 (78d66532): whatever removes the entries that brought the player here starts a new loop at once.
+describe('the way here is taken out', () => {
+  const COST = 1e6;
+  let news;
+  /** Menu>A one A>B two B>C C>D, the player in C, which is played by hand unless `ran`: then every room ran by itself. */
+  function inC({ ran = false } = {}) {
+    if (ran) plain = new Set(['Menu', ...'ABCD']);
+    queue('A', 'one!', 'B', 'two!', 'C', 'D');
+    start();
+    if (!ran) { go('B'); go('C'); }
+    listen();
+  }
+  function listen() {
+    news = [];
+    for (const n of ['gameState:loopReset', 'loopState:loopReset']) ls.eventBus.subscribe(n, () => news.push(n));
+  }
+  const ONE = ['gameState:loopReset', 'loopState:loopReset'];
+  const paid = () => COST - gs.currentMana;
+  const names = () => ls.getActionQueue().map((a) => a.destinationRegion ?? a.locationName).join(' ');
+
+  it.each([
+    ['✕ on the last done move', () => drop(4), 'A one B two D', ['B', 3, false]],
+    ['✕ on the first move', () => drop(0), 'one B two C D', ['Menu', 0, true]],
+    ['Trim Path at an earlier room', () => gs.trimPath('A', 1), 'A', ['A', 1, false]],
+    ['Trim Path at the start', () => gs.trimPath('Menu', 1), '', ['Menu', 0, false]],
+    ['every entry, one by one', () => { while (ls.getActionQueue().length) { const e = ls.getActionQueue().at(-1); if (e.type === 'regionMove') gs.removeMoveAt(e.pathIndex); else gs.removePathEntry(e.pathIndex); } }, '', null],
+  ])('%s: ONE new loop, told once, and nothing is charged on the way to it', (_what, act, left, where) => {
+    inC();
+    const pay = gs.deductMana.bind(gs);
+    let charged = 0;
+    gs.deductMana = (n) => { if (!news.length) charged += n; return pay(n); };
+    act();
+    play();
+    if (where?.[0] === 'B') go('B');
+    expect([news, charged, names()]).toEqual([ONE, 0, left]);
+    if (where) expect(at()).toEqual(where);
+  });
+
+  it('a queue that waits for the player runs again from its first entry; a paused one stays paused, an ended one waits at the start', () => {
+    inC();
+    drop(4);
+    play();
+    expect([at(), ls.livePlayRegion(), news, ticked()]).toEqual([['A', 1, false], 'A', ONE, '10000']);
+    wire();
+    inC();
+    ls.setPaused(true);
+    drop(4);
+    play();
+    expect([at(), ls.getProcessingState(), news, ticked(), paid()]).toEqual([['Menu', 0, false], 'paused', ONE, '00000', 0]);
+    wire();
+    inC({ ran: true });
+    expect(ls.getProcessingState()).toBe('completed');
+    drop(5);
+    play();
+    expect([at(), ls.getProcessingState(), news, ticked(), paid()]).toEqual([['Menu', 0, false], 'idle', ONE, '00000', 0]);
+  });
+
+  it('a Step ends with it', () => {
+    queue('A', 'B', 'C');
+    ls.step(); play(); // Menu > A
+    ls.step(); play(); // A waits for the player
+    listen();
+    drop(0);
+    play();
+    expect([gs.getCurrentRegion(), ls.getProcessingState(), news]).toEqual(['Menu', 'paused', ONE]);
+  });
+
+  it.each([
+    ['a done check', () => gs.removePathEntry(1), ['C', 4, false]],
+    ['a later move', () => drop(5), ['C', 4, true]],
+    ['Trim Path where the player is', () => gs.trimPath('C', 1), ['C', 4, true]],
+    ['adding', () => queue('A'), ['C', 5, false]],
+  ])('%s is no way here: no new loop', (_what, act, where) => {
+    inC();
+    act();
+    expect([news, at(), paid() > 0]).toEqual([[], where, true]);
+  });
+
+  it('a move that is not done yet, the one being made too: no new loop', () => {
+    queue('A', 'B', 'C');
+    listen();
+    ls.startProcessing();
+    play(1);
+    drop(0);
+    expect(news).toEqual([]);
+  });
+
+  it('a queued move the player did not take, though its room is done: no new loop; the moves before it still count', () => {
+    ls.defaultBlockMode = 'record';
+    queue('A', 'B', 'C', 'D');
+    start();
+    go('C'); // the recording is saved: A is done
+    expect(ticked()).toBe('1100');
+    listen();
+    drop(1);
+    expect([news, gs.getCurrentRegion()]).toEqual([[], 'C']);
+    drop(0);
+    expect(news).toEqual(ONE);
+  });
+
+  it('... and in the next loop, where it is taken, it counts', () => {
+    ls.defaultBlockMode = 'record';
+    queue('A', 'B', 'C');
+    start();
+    go('X');
+    ls.restartFromStart(); play();
+    ls.setBlockMode('A', 1, 'manual');
+    ls.restartFromStart(); play();
+    go('B');
+    listen();
+    drop(1);
+    expect(news).toEqual(ONE);
+  });
+
+  it('off the plan too: the queue brought the player part of the way', () => {
+    queue('A', 'B', 'C');
+    start();
+    go('X');
+    listen();
+    drop(0);
+    play();
+    expect([news, at()]).toEqual([ONE, ['Menu', 0, true]]);
+  });
+
+  it('a recording under way is thrown away: nothing of it is saved, and the block stays on Record', () => {
+    queue('A', 'B', 'C');
+    ls.setBlockMode('B', 1, 'record');
+    start();
+    go('B');
+    expect(ls._recordingBlock?.region).toBe('B');
+    const saved = [];
+    ls._saveQueue = (...a) => saved.push(a);
+    ls.observeParkedLiveAction({ type: 'locationCheck', locationName: 'z', regionName: 'B' });
+    listen();
+    drop(1);
+    expect([news, saved, ls._recordingBlock, ls._liveCaptureBuffer, ls.getBlockMode('B', 1)]).toEqual([ONE, [], null, [], 'record']);
+  });
+
+  it('another world, Clear Queue, a plan put in after it, Load Game: no new loop but their own', () => {
+    inC();
+    gs.reset();
+    expect(news).toEqual([]);
+    wire();
+    inC();
+    ls.clearQueue();
+    expect(news).toEqual(ONE);
+    wire();
+    inC();
+    ls.clearQueue({ newLoop: false }); // the Playback Bot: its Restart follows
+    gs.setPath([{ type: 'regionMove', sourceRegion: 'Menu', destinationRegion: 'A', exitUsed: '>A', instanceNumber: 1 }]);
+    expect(news).toEqual([]);
+    gs.setPath([...gs.getPath(), { type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B', exitUsed: '>B', instanceNumber: 1 }]);
+    expect(news).toEqual([]);
+    wire();
+    inC();
+    ls.loadFromSerializedState(JSON.parse(JSON.stringify(ls.getSerializableState())));
+    expect(news).toEqual([]);
+  });
+
+  it('with Loop mode off nothing happens to the player, and Trim Path moves them as ever', () => {
+    inC();
+    gs.setLoopModeActive(false);
+    drop(4);
+    expect([news, gs.getCurrentRegion()]).toEqual([[], 'C']);
+    gs.trimPath('A', 1);
+    expect([news, gs.getCurrentRegion()]).toEqual([[], 'A']);
+  });
+
+  it('a Step on a paused queue goes on at its entry, and looks for the place as Start does only once after that entry was taken out', () => {
+    plain = new Set(['Menu', ...'ABCD']);
+    queue('A', 'x!', 'B', 'C', 'D');
+    let looked = 0;
+    ls.eventBus.subscribe('loopState:processingStarted', () => { looked += 1; });
+    ls.step(); play();
+    ls.step(); play();
+    expect([looked, ls.currentActionIndex, ticked()]).toEqual([1, 2, '11000']);
+    drop(2); // B: the queue stands at it
+    ls.step(); play();
+    const after = looked;
+    ls.step(); play();
+    expect([after, looked]).toEqual([2, 2]);
+  });
+
+  it('Trim Path at a room not reached yet: the queue is cut, and the player stays where they are, for nothing', () => {
+    queue('A', 'B', 'C', 'D');
+    start();
+    const mana = gs.currentMana;
+    listen();
+    gs.trimPath('C', 1);
+    play();
+    expect([at(), names(), news, mana - gs.currentMana, ls.livePlayRegion()]).toEqual([['A', 1, false], 'A B C', [], 0, 'A']);
+    go('B');
+    expect(at()).toEqual(['B', 2, false]);
+  });
+
+  describe('a saved queue is used in a room already left ("Use" → `setBlockExit`)', () => {
+    beforeEach(() => {
+      const regions = new Map(['Menu', ...'ABCD'].map((from) => [from, { exits: [...'ABCD'].filter((to) => to !== from)
+        .flatMap((to) => [`>${to}`, `>${to}:2`].map((name) => ({ name, connected_region: to }))) }]));
+      ls.stateManager.getStaticData = () => ({ regions });
+    });
+    it.each([['into another room', '>D', true], ['by the other door into the same room', '>B:2', true], ['as before', '>B', false]])(
+      'it leaves %s', (_what, exit, anew) => {
+        inC();
+        const changed = ls.movesChangedBy('A', 1, exit);
+        expect([changed.length, ls.removesWayHere(changed)]).toEqual([anew ? 1 : 0, anew]);
+        ls.setBlockExit('A', 1, exit);
+        play();
+        expect([news, at()]).toEqual(anew ? [ONE, ['A', 1, false]] : [[], ['C', 5, false]]);
+      });
+    it('in the room being played: no new loop', () => {
+      queue('A', 'B');
+      start();
+      listen();
+      expect(ls.removesWayHere(ls.movesChangedBy('A', 1, '>D'))).toBe(false);
+      ls.setBlockExit('A', 1, '>D');
+      expect([news, at()]).toEqual([[], ['A', 1, false]]);
+    });
+  });
+
+  describe('the question before it (⚖ the maintainer 2026-12-27, fc4584eb)', () => {
+    const { open } = dialogs;
+    let asked, windows;
+    /** `reply` null: the window stays open, `windows` answers it. */
+    const answer = (reply) => {
+      [asked, windows] = [[], []];
+      dialogs.open = (text, onAnswer) => {
+        const w = { shown: true, close() { w.shown = false; }, say(yes) { if (w.shown) { w.shown = false; onAnswer(yes); } } };
+        asked.push(text);
+        windows.push(w);
+        if (reply !== null) w.say(reply);
+        return w;
+      };
+    };
+    const went = (...args) => { let on = false; ls.askNewLoop(args[0], args[1] ?? {}, () => { on = true; }); return on; };
+    afterEach(() => { dialogs.open = open; });
+    const all = () => JSON.stringify([gs.getPath(), at(), ticked(), gs.currentMana, gs.loopResetCount, ls.getProcessingState(), [...ls.blockPicks]]);
+
+    it('asks exactly when the click would start a new loop, and changes nothing itself', () => {
+      for (const yes of [true, false]) {
+        answer(yes);
+        const was = (inC(), all());
+        expect(went([4])).toBe(yes);
+        expect(went([2], { changes: true })).toBe(yes);
+        expect(asked.map((t) => t.split(' that ')[0])).toEqual(['This removes a move', 'This changes a move']);
+        expect([went([1]), went([5]), went([]), asked.length]).toEqual([true, true, true, 2]);
+        gs.setLoopModeActive(false);
+        expect([went([4]), asked.length]).toEqual([true, 2]);
+        gs.setLoopModeActive(true);
+        expect(all()).toBe(was);
+        wire();
+      }
+    });
+
+    it('`trimmedBy` names what `trimPath` takes out, and it asks exactly when that starts a new loop', () => {
+      answer(true);
+      for (const [region, n] of [['A', 1], ['B', 1], ['C', 1], ['D', 1], ['Menu', 1], [null, 1], ['X', 1]]) {
+        wire();
+        inC();
+        const gone = gs.trimmedBy(region, n);
+        const left = gs.getPath().length - gone.length;
+        const asks = ls.removesWayHere(gone);
+        if (region !== 'X') gs.trimPath(region, n);
+        expect([gs.getPath().length, news.length > 0], String(region)).toEqual([left, asks]);
+      }
+    });
+
+    /** A queue that runs by itself through Menu, A, B, C, D and A; the player is in A. */
+    const running = () => {
+      wire();
+      plain = new Set(['Menu', ...'ABCD']);
+      queue('A', 'B', 'C', 'D', 'A');
+      ls.startProcessing();
+      until('A');
+      answer(null);
+    };
+    const until = (region) => { for (let i = 0; i < 4000 && gs.getCurrentRegion() !== region; i += 1) play(1); expect(gs.getCurrentRegion()).toBe(region); };
+    const cut = (region, n) => ls.askNewLoop(gs.trimmedBy(region, n), {}, () => gs.trimPath(region, n));
+    const cross = (i) => ls.askNewLoop([i], {}, ([index]) => gs.removeMoveAt(index));
+
+    it('a running queue goes on while it is open: Cancel leaves all as without the click, yes starts the new loop', () => {
+      const story = (click, reply) => {
+        running();
+        if (click) cross(0);
+        until('B');
+        until('C');
+        expect(windows.map((w) => w.shown)).toEqual(click ? [true] : []);
+        windows[0]?.say(reply);
+        const now = all();
+        play();
+        return [now, all(), gs.loopResetCount];
+      };
+      const without = story(false);
+      expect(without[2]).toBe(0);
+      expect(story(true, false)).toEqual(without);
+      expect([story(true, true)[2], gs.getPath().length]).toEqual([1, 4]);
+    });
+
+    it('the yes is for the entry that was clicked, wherever it stands by then', () => {
+      running();
+      until('B');
+      const [first, clicked] = gs.getPath();
+      cross(1);
+      const path = gs.getPath();
+      gs.path = [{ type: 'locationCheck', locationName: 'x', sourceRegion: 'Menu' }, ...path]; // one more before it
+      gs.emitPathUpdated();
+      expect(windows[0].shown).toBe(true);
+      windows[0].say(true);
+      expect([gs.getPath().includes(first), gs.getPath().includes(clicked), gs.getPath().length]).toEqual([true, false, 5]);
+    });
+
+    it.each([
+      ['mana ran out', () => { gs.currentMana = 0; gs._emitManaEmpty(); play(); }],
+      ['Restart', () => ls.restartFromStart()],
+      ['Loop mode off', () => gs.setLoopModeActive(false)],
+      ['the entry is gone', () => gs.removeMoveAt(0)],
+      ['Clear Queue', () => ls.clearQueue()],
+      ['another world', () => { gs.path = []; gs.emitPathUpdated({ newWorld: true }); }],
+    ])('it closes and does nothing: %s', (_what, change) => {
+      running();
+      let done = false;
+      ls.askNewLoop([0], {}, () => { done = true; });
+      change();
+      expect([windows[0].shown, ls._question]).toEqual([false, null]);
+      windows[0].say(true);
+      expect(done).toBe(false);
+    });
+
+    it('never two: a second click takes the place of the first, one without a question closes it too', () => {
+      running();
+      const done = [];
+      ls.askNewLoop([0], {}, () => done.push('first'));
+      ls.askNewLoop(gs.trimmedBy(), {}, () => done.push('second'));
+      expect(windows.map((w) => w.shown)).toEqual([false, true]);
+      windows.forEach((w) => w.say(true));
+      expect(done).toEqual(['second']);
+      ls.askNewLoop([0], {}, () => done.push('third'));
+      ls.askNewLoop([4], {}, (indexes) => done.push(indexes));
+      expect([done, windows.at(-1).shown]).toEqual([['second', [4]], false]);
+    });
+
+    it('other words, and a click that starts a new loop without such an entry: as long as the player is in the room', () => {
+      running();
+      let done = 0;
+      const ask = () => ls.askNewLoop([], { starts: true, text: 'Leave?' }, () => { done += 1; });
+      ask();
+      expect(asked).toEqual(['Leave? What you are doing in this room ends. Go on?']);
+      windows[0].say(true);
+      expect(done).toBe(1);
+      ask();
+      until('B');
+      expect([windows[1].shown, done]).toEqual([false, 1]);
+    });
+
+    it('while a recording is under way it says that this is not saved', () => {
+      running();
+      const ask = () => ls.askNewLoop([0], {}, () => {});
+      ask();
+      ls._recordingBlock = { region: 'A', instance: 1 };
+      ask();
+      const rest = (more) => `This removes a move that brought you here, so a new loop starts now. What you are doing in this room ends. ${more}Go on?`;
+      expect(asked).toEqual([rest(''), rest('The recording of this room is not saved. ')]);
+    });
+
+    it('Trim Path while the queue runs: the yes cuts at the same visit', () => {
+      running();
+      until('B');
+      cut('A', 1);
+      until('C');
+      windows[0].say(true);
+      expect([gs.getPath().map((e) => e.destinationRegion), gs.loopResetCount]).toEqual([['A'], 1]);
+    });
+  });
+
+  it('the Playback Bot plays and the player takes out a done move: as with Restart, one new loop and a new plan', async () => {
+    const story = async (act) => {
+      wire();
+      plain = new Set(['Menu', ...'ABCD']);
+      const to = { Menu: 'A', A: 'B', B: 'C' };
+      const plans = [];
+      const setPath = gs.setPath.bind(gs);
+      gs.setPath = (path) => { plans.push(path.length); return setPath(path); };
+      const runner = new LoopModeRunner({
+        getLoopState: () => ls, getGameState: () => gs, getStartRegion: () => 'Menu',
+        nextTarget: () => ({ locationName: 'goal', regionName: 'C' }),
+        exitsOf: (r) => (to[r] ? [{ name: `>${to[r]}`, to: to[r] }] : []),
+        locationsOf: (r) => (r === 'C' ? ['goal'] : []), isLocationCheckable: () => true,
+        discovery: { isExitDiscovered: () => true, isLocationDiscovered: () => true }, isDiscoveryActive: () => true, isSubstrateRegion: () => false,
+        subscribe: (n, h) => { let on = true; ls.eventBus.subscribe(n, (d) => { if (on) h(d); }); return () => { on = false; }; },
+        onStatus: () => {}, onFinished: () => {},
+      });
+      runner.start();
+      for (let i = 0; i < 400 && gs.getCurrentRegion() !== 'B'; i += 1) play(1);
+      const loop = gs.loopResetCount;
+      const was = plans.length;
+      act();
+      for (let i = 0; i < 40; i += 1) { await new Promise((r) => { setTimeout(r, 5); }); }
+      const seen = [was, gs.loopResetCount - loop, plans.length - was, gs.getCurrentRegion(), ls.isProcessing, names(), runner.isActive()];
+      runner.stop();
+      ls.stopProcessing();
+      return seen;
+    };
+    const removed = await story(() => drop(0));
+    expect(removed).toEqual(await story(() => ls.restartFromStart()));
+    expect(removed).toEqual([1, 1, 1, 'Menu', true, 'A B C goal', true]);
+  });
+
+  it.each([['the first move, paused while it is under way', false], ['the first move, paused in the room after it', true]])(
+    '%s, then Step: nothing is played from another room', (_what, moved) => {
+      plain = new Set(['Menu', ...'ABCD']);
+      queue('A', 'B', 'C');
+      if (moved) { ls.step(); play(); } else { ls.startProcessing(); play(1); ls.setPaused(true); }
+      drop(0);
+      ls.step();
+      play();
+      expect([at(), ticked(), paid()]).toEqual([['Menu', 0, true], '00', 0]);
+    });
+
+  it('the entry a paused queue stands at is taken out, then Step: what is done is not played again', () => {
+    plain = new Set(['Menu', ...'ABCD']);
+    queue('B', 'c!', 'D');
+    ls.step();
+    play();
+    gs.removePathEntry(1);
+    ls.step();
+    play();
+    expect([gs.getCurrentRegion(), ticked(), gs.loopResetCount]).toEqual(['D', '11', 0]);
+  });
+});
+
 // ⚖ the maintainer 2026-12-26 (65a1d37d): Start and Resume go on with the entry where the queue stands, if the player is in its room.
 describe('Start and Resume go on where the queue stands', () => {
   const ROOMS = ['A', 'B', 'C', 'D'];
@@ -896,15 +1328,15 @@ describe('Start and Resume go on where the queue stands', () => {
         const doneBefore = ls.getActionQueue().filter((e) => e.completed).length;
         const [loopsBefore, stands] = [gs.loopResetCount, ls._indexToGoOnAt()];
         const steps = random(3) === 0;
-        const resumes = steps && ls.isPaused; // Step on a paused queue plays the entry it paused at, as ever
+        // Step on a paused queue goes on at the entry it stands at, unless that one was taken out. Done already (an entry was added behind the last one): that Step does nothing.
+        const stays = steps && ls.isPaused && !ls._standsAtGoneEntry;
+        const from = stays ? ls.currentActionIndex : stands;
         if (steps) { ls.step(); seen.steps += 1; story.push('step'); } else { ls.setPaused(false); story.push('start'); }
         // From the first entry with the player elsewhere: as before this rule, nothing is promised until it goes on again.
-        // Paused at the first entry, which was then taken out: Step plays the one now first, wherever the player is. Older than Step's repair.
-        if (resumes && stands === null && ls.getActionQueue()[ls.currentActionIndex]?.sourceRegion !== gs.getCurrentRegion()) asBefore = true;
-        if (!resumes) asBefore = stands === null && gs.getCurrentRegion() !== 'Menu';
+        asBefore = (stands === null && gs.getCurrentRegion() !== 'Menu') || (stays && from !== stands);
         if (stands !== null && ls.isProcessing && !asBefore) {
           seen.on += 1;
-          expect([gs.loopResetCount, ls.currentActionIndex, ls.getActionQueue().filter((e) => e.completed).length], story.join(' / ')).toEqual([loopsBefore, stands, doneBefore]);
+          expect([gs.loopResetCount, ls.currentActionIndex, ls.getActionQueue().filter((e) => e.completed).length], story.join(' / ')).toEqual([loopsBefore, from, doneBefore]);
         } else seen.anew += 1;
         for (let n = random(40); n > 0 && ls.isProcessing; n -= 1) frame();
         if (ls.isProcessing) { if (random(2)) ls.setPaused(true); else ls.stopProcessing(); story.push(`stopped at ${ls.currentActionIndex} in ${gs.getCurrentRegion()}`); }

@@ -272,9 +272,21 @@ A loop-reset teleport is not a wrong exit and must never be treated as one (`fro
 | Way in | Runs it through |
 |---|---|
 | Restart, the Reset at the queue's end, Clear Queue, "Rebuild", Hard Reset, Resume or Step on a finished queue, Auto-restart at the queue's end, Loops' own mana-out | `loopState._resetLoop()` |
+| An edit that removes the way here (below) | `loopState._newLoopAfterRemoval()`, then `_resetLoop()` |
 | A game's own mana-out or native reset | `resourceChannels.fireLoopResetTeleport()`, then `loops.announceForeignNewLoop` for step 3 |
 
 `resetForNewRules()` is not a new loop: it publishes `loopState:loopReset` with `paused: true` and no `gameState:loopReset`. A listener that must start over in both cases takes `gameState:loopReset`, and `loopState:loopReset` only when `paused` is true.
+
+**A map click while the player plays by hand** (⚖ the maintainer 2026-12-27, 5f658445). In Loop mode a map's route click only writes the queue. While a room waits for the player (`isPlayedByHand`: Manual, Record, a Bot or Playback block that fell back to the player, or any room off the plan; not paused), `loopState.editFromMap` writes all of the click and then starts one new loop, which runs from the first entry; a recording in progress is discarded. A click that writes nothing starts none. With the Playback Bot running, the bot plans its next loop then; without a new loop it goes on into the added rooms, which are not Bot blocks.
+
+**The way here is removed** (⚖ the maintainer 2026-12-27, 78d66532). Any edit of the queue, from any panel, that takes out a move already made in this loop starts a new loop at once. `_followQueueEdit` hears every edit and asks `_wayHereRemoved`: ✕ on a done move, "Trim Path" at an earlier room, a map click whose way begins at the start, and "Use" of a saved queue that leaves a room already left by another exit (`setBlockExit`: the move is changed, not taken out).
+
+- The queue then does what it did: one that ran or waited for the player runs from its first entry; a paused one stays paused; an ended one waits at the start. A Step ends with it, and a recording under way is thrown away.
+- No new loop: a done check, a later entry, a move that isn't finished, a move marked done although the player left by another exit (`_movesNotTaken`), Loop mode off, another world (`gameState.reset()` publishes its `gameState:pathUpdated` with `newWorld: true`), Load Game, and the queue's own rebuild.
+- In Loop mode `gameState.trimPath` cuts the queue and does not move the player. Cut at a room not reached yet, the player stays. The calculator's Clear is the exception: the calculator is back at its start, so `handleTrimPath` puts the player there.
+- **The question first** (⚖ the maintainer 2026-12-27, fc4584eb). A click of the player that would start such a new loop asks before anything changes: ✕ and "Use" in the Loops panel, "Trim Path" in the Regions panel, "Clear", its keys, a listed path and the Region Graph's node C for the calculator. `loopState.askNewLoop(indexes, options, then)`, also a public function of `loops`, asks only when `removesWayHere(indexes)` is true, else it calls `then` at once. The window is the app's own (`loops/askNewLoop.js`, `commonUI/questionWindow.js`; tests replace `dialogs.open`), so the game goes on behind it: `then` gets the entries' indexes as they are at the yes. It closes and nothing is done when the loop changes or one of the entries is gone. While a recording is under way it says that the recording is not saved. `gameState.trimmedBy` and `loopState.movesChangedBy` name the entries. A program does not ask, and neither do Restart, Clear Queue and "Rebuild the Loops queue up to it".
+- The Playback Bot plans again, as after Restart.
+- A Step on a paused queue whose entry at the cursor was taken out goes on where Resume would (`_standsAtGoneEntry`).
 
 A free pass (a queue that cost nothing) still parks instead of restarting, so Auto-restart starts no new loop there. Starting a queue from its first action is no new loop either: it moves a player who is elsewhere to the start and resets nothing.
 

@@ -20,16 +20,17 @@ import { inLoopWorld } from './mazeRecordLeftByPanelTests.js';
 import { ROOM } from './mazeLeaveEndsWalkTests.js';
 import { clearForRegion } from '../../loops/savedQueueStore.js';
 
-const [EAST, SOUTH, WEST, FAR] = ['region_3_2', 'region_2_3', 'region_1_2', 'region_3_3'];
+export const [EAST, SOUTH, WEST, FAR] = ['region_3_2', 'region_2_3', 'region_1_2', 'region_3_3'];
 /** Each way of the world used here: [from, to, exit]. */
-const WAY = {
+export const WAY = {
     toEast: [ROOM, EAST, 'exit_0'], toSouth: [ROOM, SOUTH, 'exit_2'], toWest: [ROOM, WEST, 'exit_3'], toFar: [EAST, FAR, 'exit'],
     fromFar: [FAR, EAST, 'region_3_2'], fromEast: [EAST, ROOM, 'region_2_2'], fromSouth: [SOUTH, ROOM, 'region_2_2'], fromWest: [WEST, ROOM, 'region_2_2'],
 };
 const NO_ENTRY = 'No later queue entry fits here.';
 
-const row = (id, name, description, play) => registerTest({
-    id, name, description, category: 'Loops queue skips', enabled: false,
+/** Registers a row of `category`; its `play(tc, tools)` has the world loaded, the queue's table shown and the clicks as `tools`. */
+export const rowsOf = (category) => (id, name, description, play) => registerTest({
+    id, name, description, category, enabled: false,
     testFunction: (tc) => inLoopWorld(tc, id, async (rig) => {
         const { gs, p, loops, open, said } = rig;
         const L = loops();
@@ -86,6 +87,8 @@ const row = (id, name, description, play) => registerTest({
         try { await play(tc, tools); } finally { if (compact() !== was) ui.click(); }
     }),
 });
+
+const row = rowsOf('Loops queue skips');
 
 row('maze-queue-skip-by-hand', 'Loops: another exit by hand skips to the entry that fits',
     'A generated maze world in Loop mode, rooms played by hand. An exit that no later entry fits: the player plays on by hand until they reach a room that a later entry fits.',

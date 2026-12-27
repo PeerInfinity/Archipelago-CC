@@ -246,7 +246,14 @@ export class GraphInteractionManager {
     }
     const settings = this.ui.clickActions;
     const discovery = { active: this.ui.isDiscoveryModeActive, settings: this.ui.discoverySettings };
-    const result = runClickActions('regionGraph', target, { ...ctx, discovery }, settings, this.clickHandles());
+    const result = runClickActions('regionGraph', target, { ...ctx, discovery }, settings,
+      { ...this.clickHandles(), onAnswered: (answered) => this._tellClick(answered, ctx, settings) });
+    this._tellClick(result, ctx, settings);
+    return result;
+  }
+
+  /** What the status bar says of a click: at once, or after the player's yes to Loops' question. */
+  _tellClick(result, ctx, settings) {
     if (result.skipped?.length) logger.debug('Click actions not loaded:', result.skipped.map((s) => s.id));
     const status = clickStatusOf(result, ctx, settings);
     if (status) {
@@ -260,7 +267,6 @@ export class GraphInteractionManager {
       this.ui.navigationManager?.showLoaded?.();
     }
     this._refusalShown = refusal ?? null;
-    return result;
   }
 
 

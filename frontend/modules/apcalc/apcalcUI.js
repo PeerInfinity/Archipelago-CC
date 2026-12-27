@@ -7,6 +7,7 @@
 
 import { setPanelInstance, getModuleApis } from './index.js';
 import eventBus from '../../app/core/eventBus.js';
+import { askClear } from './askClear.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS, RULES_PENDING_NOTICE_CLASS } from '../commonUI/rulesPendingNotice.js';
 
 export class APCalcUI {
@@ -196,7 +197,7 @@ export class APCalcUI {
                         this._flashResult(result.value);
                     }
                 } else {
-                    gs.reset();
+                    askClear(() => gs.reset());
                 }
                 this.render();
             });
@@ -372,17 +373,19 @@ export class APCalcUI {
     }
 
     _loadPath(gs, path) {
-        gs.reset();
-        for (const label of path.sequence) {
-            if (label === '=') {
-                gs.pressEquals();
-            } else if (gs.operations.includes(label)) {
-                gs.pressOperation(label);
-            } else {
-                gs.pressNumber(Number(label));
+        askClear(() => {
+            gs.reset();
+            for (const label of path.sequence) {
+                if (label === '=') {
+                    gs.pressEquals();
+                } else if (gs.operations.includes(label)) {
+                    gs.pressOperation(label);
+                } else {
+                    gs.pressNumber(Number(label));
+                }
             }
-        }
-        this.render();
+            this.render();
+        });
     }
 
     _flashResult(value) {
@@ -463,7 +466,7 @@ export class APCalcUI {
         }
         // Clear: Escape or c
         else if (key === 'Escape' || key === 'c' || key === 'C') {
-            gs.reset();
+            askClear(() => gs.reset());
             handled = true;
         }
 

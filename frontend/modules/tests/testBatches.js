@@ -179,8 +179,8 @@ export const TEST_BATCHES = Object.freeze({
         // The category is set on BOTH sides of each row, as for incremental. The
         // Action Nodes rows of category 'Playback Bot' stay in playback-bot.
         // 'Bounce play clock' (bounce-clock1) and 'Mana row 2' (mana-row2): incremental read 62 % and playback-bot 55 %, this one 25 % at most.
-        // 'Maze pause' (pause-stops1) and 'Saved queue numbers' (queue-measure1), 'Idle Loops exits' (idle-loops-exit1), 'Maze doorway' (maze-doorway-row), 'JtA travel' (jta-travel1) ride here for the same reason.
-        categories: Object.freeze(['Mystery mode', 'ActionNodes', 'Mana row 2', 'Bounce play clock', 'Maze pause', 'Saved queue numbers', 'Idle Loops exits', 'Maze doorway', 'JtA travel']),
+        // 'Maze pause' (pause-stops1) and 'Saved queue numbers' (queue-measure1), 'Idle Loops exits' (idle-loops-exit1), 'Maze doorway' (maze-doorway-row), 'JtA travel' (jta-travel1), 'Way here removed' (removed-way1), 'Map click in Loop mode' (map-click1) ride here for the same reason.
+        categories: Object.freeze(['Mystery mode', 'ActionNodes', 'Mana row 2', 'Bounce play clock', 'Maze pause', 'Saved queue numbers', 'Idle Loops exits', 'Maze doorway', 'JtA travel', 'Way here removed', 'Map click in Loop mode']),
         // No WebGPU: every one of these rows ran green in fast, which launches
         // without it.
     }),
