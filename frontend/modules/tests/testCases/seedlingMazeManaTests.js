@@ -119,7 +119,10 @@ async function stepsCostInLoopMode(tc) {
         for (const block of document.querySelectorAll('.loop-region-block')) if (!block.querySelector('.loop-action-cost')) block.querySelector('.loop-region-header')?.click();
         const at = (room) => L.getActionQueue().findIndex((a) => a.sourceRegion === room && a.type === 'regionMove');
         const last = L.getActionQueue().length - 1;
-        await tc.pollForCondition(() => row(at(NEXT), 'cost') !== null && L.getActionQueue().slice(0, last).every((a) => L.walkPrices()(a)), 'the walks are priced', 15000, 25);
+        // The list is drawn again a turn after the last walk is planned: until then a row has the level's plain price.
+        const drawn = () => { const priceOf = L.walkPrices(); return [home, NEXT].every((room) => { const price = priceOf(L.getActionQueue()[at(room)]); return price && row(at(room), 'cost') === `-${price.cost.toFixed(1)}`; }); };
+        const priced = await tc.pollForCondition(drawn, 'the Loops list shows the prices of the walks', 15000, 25);
+        tc.reportCondition('the Loops list shows the prices of the walks', !!priced);
         const shown = Object.fromEntries([home, NEXT].map((room) => [room, row(at(room), 'cost')]));
         tc.log(`shown before the start: ${JSON.stringify(shown)}`);
         tc.assertEqual('nothing was paid for the prices', 0, taken().length);
