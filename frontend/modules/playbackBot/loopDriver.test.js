@@ -225,3 +225,21 @@ describe('loopDriver — move-only regions (⚖ the substrate\'s own automation 
         expect(plan.reason).toMatch(/Vault takes no check and has no exit/);
     });
 });
+
+describe('⚖ the maintainer 2026-12-27, 0b3baa54, ea6068ff: an explore paid by the step has no number in the status line', () => {
+    const target = { locationName: 'Chest', regionName: 'Vault' }, exits = ['Menu:GameStart', 'Overworld:Port', 'Castle:Stairs'];
+    const reason = (more) => planNextLoop(makeView({ target, discoveredExits: exits, maxMana: 45, exploreHasNoPrice: (r) => r === 'Vault', ...more })).reason;
+
+    it('"is out of reach" instead of its cost, though the guess still decides', () => {
+        expect(reason()).toBe('explore Vault is out of reach: exploring Castle for XP');
+        expect(reason({ exploreHasNoPrice: () => false })).toBe('explore Vault costs 50 > 45: exploring Castle for XP');
+        expect(reason({ maxMana: 50 })).toBe('explore Vault');
+    });
+    it('and none in brackets', () => {
+        expect(reason({ strategy: MANA_STRATEGIES.KEEP_ATTEMPTING })).toBe('explore Vault (45 mana: attempting anyway)');
+        expect(reason({ hasHidden: () => false })).toBe('explore Vault (45 mana: nothing left to explore in Castle, attempting anyway)');
+    });
+    it('a check keeps its number', () => {
+        expect(reason({ discoveredLocations: ['Chest'], exploreHasNoPrice: () => true })).toBe('check "Chest" costs 60 > 45: exploring Castle for XP');
+    });
+});

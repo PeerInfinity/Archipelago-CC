@@ -2417,10 +2417,11 @@ export class LoopUI {
    * the step, the entry's walk is priced instead (`loopState.walkPrices`).
    *
    * @param {Object} action - The action to estimate
-   * @returns {number} - Estimated mana cost
+   * @returns {number|null} - Estimated mana cost; null: none is shown (`loopState.hasNoPrice`)
    */
   _estimateActionCost(action) {
     if (!action) return 0;
+    if (loopState.hasNoPrice(action)) return null;
     const walk = loopState.walkPrices()(action);
     if (walk) return walk.cost;
     if (loopState.isInnerMove(action)) return 0;

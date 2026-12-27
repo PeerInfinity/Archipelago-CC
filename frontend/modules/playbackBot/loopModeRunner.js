@@ -341,6 +341,7 @@ export class LoopModeRunner {
             isExitDiscovered,
             isLocationDiscovered,
             costOfPath: (path) => costOfPath(loopState, path),
+            exploreHasNoPrice: (region) => loopState.hasNoPrice?.({ type: 'customAction', actionName: 'explore', sourceRegion: region }) === true,
             maxMana: gameState?.getMaxMana?.() ?? gameState?.maxMana ?? 100,
             strategy: d.getStrategy?.() ?? DEFAULT_MANA_STRATEGY,
             lastTaskKey: this._lastKey,

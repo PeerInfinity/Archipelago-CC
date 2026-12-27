@@ -19,6 +19,9 @@ function log(level, message, ...data) {
   }
 }
 
+/** A number of a row, or "–" for an Explore whose cost isn't known beforehand (`loopState.hasNoPrice`). */
+const numberOf = (entry, n, sign = '') => (entry.unpriced ? '–' : `${sign}${n.toFixed(1)}`);
+
 /**
  * LoopStatsUI class
  * GoldenLayout panel component for displaying loop statistics
@@ -322,16 +325,17 @@ export class LoopStatsUI {
     // Format data columns based on display options
     let prevValue = '—';
     let currValue = '—';
+    const cost = (e) => numberOf(e, e.finalCost), left = (e) => numberOf(e, e.manaAfterAction);
 
     if (this.showManaCost && this.showRemainingMana) {
-      prevValue = prevEntry ? `${prevEntry.finalCost.toFixed(1)} / ${prevEntry.manaAfterAction.toFixed(1)}` : '—';
-      currValue = `${entry.finalCost.toFixed(1)} / ${entry.manaAfterAction.toFixed(1)}`;
+      prevValue = prevEntry ? `${cost(prevEntry)} / ${left(prevEntry)}` : '—';
+      currValue = `${cost(entry)} / ${left(entry)}`;
     } else if (this.showManaCost) {
-      prevValue = prevEntry ? `${prevEntry.finalCost.toFixed(1)}` : '—';
-      currValue = `${entry.finalCost.toFixed(1)}`;
+      prevValue = prevEntry ? cost(prevEntry) : '—';
+      currValue = cost(entry);
     } else if (this.showRemainingMana) {
-      prevValue = prevEntry ? `${prevEntry.manaAfterAction.toFixed(1)}` : '—';
-      currValue = `${entry.manaAfterAction.toFixed(1)}`;
+      prevValue = prevEntry ? left(prevEntry) : '—';
+      currValue = left(entry);
     }
 
     // Status classes
@@ -364,17 +368,17 @@ export class LoopStatsUI {
         <div class="loop-stats-details" style="padding: 0.5rem 1rem; background: #1a1a1a; border-bottom: 1px solid #333;">
           <div style="display: grid; grid-template-columns: 1fr auto; gap: 0.25rem;">
             <span>Base cost:</span>
-            <span>${entry.baseCost.toFixed(1)}</span>
+            <span>${numberOf(entry, entry.baseCost)}</span>
             <span>Level ${entry.level} discount:</span>
-            <span>-${entry.levelDiscount.toFixed(1)}</span>
+            <span>${numberOf(entry, entry.levelDiscount, '-')}</span>
             ${entry.itemPenalties.length > 0 ? entry.itemPenalties.map(p => `
               <span>Missing ${p.item} (L${p.level}):</span>
               <span>+${p.penalty.toFixed(1)}</span>
             `).join('') : ''}
             <span style="font-weight: bold;">Final cost:</span>
-            <span style="font-weight: bold;">${entry.finalCost.toFixed(1)}</span>
+            <span style="font-weight: bold;">${cost(entry)}</span>
             <span style="border-top: 1px solid #444; padding-top: 0.25rem;">Remaining:</span>
-            <span style="border-top: 1px solid #444; padding-top: 0.25rem; ${entry.hasInsufficientMana ? 'color: #ff6666;' : ''}">${entry.manaAfterAction.toFixed(1)}</span>
+            <span style="border-top: 1px solid #444; padding-top: 0.25rem; ${entry.hasInsufficientMana ? 'color: #ff6666;' : ''}">${left(entry)}</span>
           </div>
         </div>
       `;

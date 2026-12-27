@@ -5125,7 +5125,7 @@ export class LoopState {
   /** The substrate's `loopSupport.stepPrices` while the steps in `region`'s room cost mana, else null. */
   _stepPricesOf(region) {
     const hook = this._loopSupportFor(region)?.stepPrices;
-    return hook?.charges(this._getWarehouse()?.get?.(region)?.world) ? hook : null;
+    return hook?.charges(this._getWarehouse()?.get?.(this._aPartOf(region))?.world) ? hook : null;
   }
 
   /** The queue's entries that will be played, as `WalkPrices` takes them. */
@@ -5149,10 +5149,18 @@ export class LoopState {
     return (action) => priceOf(path[action?.pathIndex] ?? action);
   }
 
+  /**
+   * Is this an Explore in a room that is paid by the step? How far it walks nobody knows beforehand, so no price is shown for it
+   * (⚖ the maintainer 2026-12-27, 0b3baa54).
+   */
+  hasNoPrice(action) {
+    return action?.type === 'customAction' && action.actionName === 'explore' && this._stepPricesOf(action.sourceRegion) !== null;
+  }
+
   /** What an entry of the queue costs, to show: `walkPrices`, else `_calculateActionCost`, which is what Loops itself charges. */
   shownActionCost(action) { return this.walkPrices()(action)?.cost ?? this._calculateActionCost(action); }
 
-  /** What a path that is not in the queue would cost as a whole, or null until its walks are planned (`whenPathPlanned`). */
+  /** What a path that is not in the queue would cost as a whole, an Explore at `_calculateActionCost`; or null until its walks are planned (`whenPathPlanned`). */
   costOfPath(path) {
     const priceOf = this._walkPrices.ofPath(path);
     return priceOf && path.reduce((sum, entry) => sum + (Number(priceOf(entry)?.cost ?? this._calculateActionCost(entry)) || 0), 0);

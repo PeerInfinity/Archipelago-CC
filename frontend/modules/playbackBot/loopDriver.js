@@ -53,6 +53,7 @@ export const MANA_STRATEGY_LABELS = Object.freeze({
  * @property {(location: string) => boolean} isLocationDiscovered
  * @property {(path: Object[]) => number} costOfPath  the live, XP-discounted cost of a whole path (`buildLoopPath`): what an entry costs
  *   can depend on the ones before it
+ * @property {(region: string) => boolean} [exploreHasNoPrice]  the cost of an explore there is never named: only a guess (default: it is)
  * @property {number} maxMana                      a loop's pool
  * @property {(region: string) => boolean} [hasHidden]  something left to discover there (default: assume yes)
  * @property {(region: string) => boolean} [canCheck]   the region's queue takes a locationCheck (default: yes)
@@ -225,6 +226,10 @@ function planTaskLoop(view, task, strategy) {
     const cost = view.costOfPath(path);
     const affordable = cost <= view.maxMana;
     const what = describeTask(task);
+    // An explore paid by the step counts with its guess, but the line doesn't name it (⚖ the maintainer 2026-12-27, 0b3baa54, ea6068ff).
+    const guessed = task.kind === 'explore' && view.exploreHasNoPrice?.(task.region) === true;
+    const tooDear = guessed ? `${what} is out of reach` : `${what} costs ${fmt(cost)} > ${view.maxMana}`;
+    const anyway = (why) => `${what} (${guessed ? '' : `costs ${fmt(cost)}, `}${view.maxMana} mana: ${why})`;
     const plan = (kind, region, hops, reason, extra = {}) => {
         const last = kind === 'check' ? { kind, region, location: task.location }
             : kind === 'pass' ? { kind, region, exit: task.exit } : { kind: 'explore', region };
@@ -237,18 +242,18 @@ function planTaskLoop(view, task, strategy) {
     // otherwise the loop attempts the task itself, whose walking spends the mana (measured on a maze world,
     // 2026-10-12: 1255 free explores in one loop).
     const canFarm = (region) => view.hasHidden?.(region) !== false;
-    const attempt = (why) => plan(task.kind, task.region, task.hops, `${what} (costs ${fmt(cost)}, ${view.maxMana} mana: ${why})`,
+    const attempt = (why) => plan(task.kind, task.region, task.hops, anyway(why),
         task.kind !== 'explore' ? { location: task.location } : {});
     if (affordable || strategy === MANA_STRATEGIES.KEEP_ATTEMPTING) {
         return plan(task.kind, task.region, task.hops,
-            affordable ? (task.event && task.kind === 'check' ? `${what} — ${task.why}` : what) : `${what} (costs ${fmt(cost)}, ${view.maxMana} mana: attempting anyway)`,
+            affordable ? (task.event && task.kind === 'check' ? `${what} — ${task.why}` : what) : anyway('attempting anyway'),
             task.kind !== 'explore' ? { location: task.location } : {});
     }
     if (strategy === MANA_STRATEGIES.EXPLORE_TARGET) {
         // Straight for the task's region; only when even the walk is out of reach, farm XP at the start.
         const walk = buildLoopPath(task.hops, { kind: 'explore', region: task.region });
         if (view.costOfPath(walk) <= view.maxMana && canFarm(task.region)) {
-            return plan('explore', task.region, task.hops, `${what} costs ${fmt(cost)} > ${view.maxMana}: exploring ${task.region} for XP`);
+            return plan('explore', task.region, task.hops, `${tooDear}: exploring ${task.region} for XP`);
         }
         if (canFarm(view.startRegion)) {
             return plan('explore', view.startRegion, [], `${what} is out of reach: exploring ${view.startRegion} for XP`);
@@ -258,7 +263,7 @@ function planTaskLoop(view, task, strategy) {
     // EXPLORE_FURTHEST.
     const far = furthestAffordable(view, task.hops);
     if (!canFarm(far.region)) return attempt(`nothing left to explore in ${far.region}, attempting anyway`);
-    return plan('explore', far.region, far.hops, `${what} costs ${fmt(cost)} > ${view.maxMana}: exploring ${far.region} for XP`);
+    return plan('explore', far.region, far.hops, `${tooDear}: exploring ${far.region} for XP`);
 }
 
 function planRandomLoop(view) {

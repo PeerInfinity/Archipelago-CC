@@ -424,7 +424,8 @@ export class LoopBlockBuilder {
       exploreXpData.level,
       exploreCostDataManager?.getRegionXpEffect?.(regionName),
     );
-    exploreCostSpan.textContent = exploreFinalCost.toFixed(1);
+    const explore = { type: 'customAction', actionName: 'explore', sourceRegion: regionName };
+    exploreCostSpan.textContent = loopState.hasNoPrice(explore) ? '–' : exploreFinalCost.toFixed(1);
     exploreContainer.appendChild(exploreCostSpan);
 
     // Spacer to match the status column width in compact-item rows
@@ -1095,13 +1096,17 @@ export class LoopBlockBuilder {
     if (isManualExpected) actionDiv.classList.add('manual-expected');
     const statusLabel = unfit ?? (status === 'pending' && isManualExpected ? 'expected' : status);
 
+    // Passed over, or an Explore whose cost nobody knows beforehand: no numbers
+    const noNumbers = unfit || loopState.hasNoPrice(pathEntry);
+    if (noNumbers && !unfit) timeStr = '–';
+
     // Format cost
-    const costStr = unfit ? '–' : `${manaCost === 0 && loopState.isInnerMove(pathEntry) ? '' : '-'}${manaCost.toFixed(1)}`;
+    const costStr = noNumbers ? '–' : `${manaCost === 0 && loopState.isInnerMove(pathEntry) ? '' : '-'}${manaCost.toFixed(1)}`;
 
     // Format remaining
     let remainingStr = '';
     let remainingClass = '';
-    if (unfit) {
+    if (noNumbers) {
       remainingStr = '–';
     } else if (manaRemaining !== null) {
       remainingStr = manaRemaining.toFixed(1);
