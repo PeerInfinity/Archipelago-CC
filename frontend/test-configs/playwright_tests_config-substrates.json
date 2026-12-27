@@ -842,6 +842,18 @@
             "_comment": "queue-measure2: the list expects of an item what the bag of Journey to Ascension really holds in the next loop. Rides `mystery`."
         },
         {
+            "id": "loop-stats-saved-queue",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "loop-stats1: Loop Stats shows a recorded room as one row with the cost the Loops panel has, red with too little mana, grey when it no longer fits. Rides `mystery`."
+        },
+        {
+            "id": "loop-stats-opened-late",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "loop-stats1: Loop Stats opened after the queue was built shows it, and Prev only compares the same action. Rides `mystery`."
+        },
+        {
             "id": "queue-numbers-maze",
             "enabled": true,
             "category": "Saved queue numbers",
