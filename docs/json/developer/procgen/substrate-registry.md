@@ -63,7 +63,7 @@ An optional `perform(target)` acts on the target at once, where `walkTo` may onl
 | Field | Type | Meaning |
 |-------|------|---------|
 | `describeAction` | `(entry) → string` (optional) | How this substrate names one shared `actionQueue` entry (`'move E'`, `'check Chest'`). Recordings store no label, so every surface that shows an entry calls this. If absent, callers use the entry's `label`, then its `actionId`. The caller adds any `×n` suffix. The maze's is `describeMazeAction` in `mazeRoom/mazeKeys.js`. |
-| `savedQueue` | `{draw(el, {recording}), itemNames, canOwe}` (each optional) | How a saved queue of this substrate is drawn in the Loops panel: `draw` puts one `.loop-queue-action` element per entry into `el`, with the entry's words as its title. If absent, Loops writes `describeAction`'s words. The maze's is `drawMazeLoopQueue` in `mazeRoom/mazeLoopQueue.js`. `itemNames` (`{type: words}`) names items whose id is not a word, and `canOwe` (`[type]`) lists items that may go below zero, which get no "needs" (omsi's reputation). |
+| `savedQueue` | `{draw(el, {recording}), itemNames, canOwe, startsEmpty}` (each optional) | How a saved queue of this substrate is drawn in the Loops panel: `draw` puts one `.loop-queue-action` element per entry into `el`, with the entry's words as its title. If absent, Loops writes `describeAction`'s words. The maze's is `drawMazeLoopQueue` in `mazeRoom/mazeLoopQueue.js`. `itemNames` (`{type: words}`) names items whose id is not a word, and `canOwe` (`[type]`) lists items that may go below zero, which get no "needs" (omsi's reputation). `startsEmpty`: a playback begins with an empty bag, so nothing carried in helps it (omsi). |
 
 ### Composite map
 
@@ -103,6 +103,7 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.instant` | boolean | A Playback or Bot block can run in one burst (the per-block Instant toggle; summary substrates declare it without the toggle). For Bot blocks the toggle shows only when `loopState.regionBotHonorsInstant` holds (`instant`, `executeVia: 'solver'` and fine-grained), so wire the Bot before declaring all three. |
 | `loopSupport.summaryRecording` | boolean | Summary capture: Record stores the visit's net result and Playback applies it instantly; regions are priced by time. A real recorder (`takeLastRecording`) wins if both are present. |
 | `loopSupport.recordingNotSavedWhy` | string | For a substrate with `takeLastRecording`: how the Loops panel's line *Recording of … not saved: …* ends when a Record block was left by a click in a panel. See "The Record flow" in `loop-recording.md`. |
+| `loopSupport.stepPrices` | object (optional) | For rooms that are paid by the step: what the walks of the Loops queue will cost, planned before they are made. `charges(world)`: does this room charge for steps now? `visitPlan({warehouse, region, door, entries, checked, savedQueues, arrivalKey})` → `{world, key, entryKeys, plan}` or null: `plan()` is a generator that stops after every search and returns `{rows, exit}`, one `[{region, location}]` or null per entry, and the exit the last step takes. Equal `key` and `entryKeys`, equal walks. `priceOf({world, region, check})` → `{base, cost}` of one step, `base` without XP. Loops shows these prices and the Playback Bot decides by them (`loops/walkPrices.js`); nothing is charged by them. The maze declares it (`mazeRoom/mazeQueuePrices.js`). |
 | `loopSupport.playClock` | boolean | The substrate's page reports whether its own clock runs (`substrate:playClock` {region, running[, stats]}, through `flashSubstrate/bridge.js` `setPlayClock`); a summary region whose last report says stopped is not drained and its seconds are not recorded. A report whose `stats` carry `gameSeconds` is charged per game second played instead, and a summary keeps the last `stats` as `playStats`. Without it, reports are ignored. See [loop-recording.md](./loop-recording.md#the-play-clock). |
 | `settlePlayClock` | `(region) → report \| null` (optional; top-level entry field) | For a play clock the host POLLS: report the clock of the visit to `region` now, so Loops can charge the play since the last poll when the park ends (`loopState._settlePlayClockTail`; the Seedling entries' `settleSeedlingPlayClock`). A page that reports on every game second and every stop needs none. See [loop-recording.md](./loop-recording.md#the-play-clock). |
 | `playClockReports` | `() → boolean` (optional; top-level entry field) | For an entry with `loopSupport.playClock`: false while the version of the game that is mounted never reports its clock, so Loops charges it by the wall clock. Absent or anything else: Loops charges nothing before the region's first report. A report left by another version is ignored while it says false. Seedling's entries declare it for the Flash runtime (`seedlingPlayClockReports`), Bounce's for its Doodle Jump look. |
@@ -122,6 +123,7 @@ The composite map is the grid-of-regions canvas in the Procgen Pipeline panel an
 | `loopSupport.botActsAtOnce` | boolean | Each Bot action lands in one step, so the Bot has nothing for Instant to skip: the chart's "The Bot honours Instant" reads n/a, as it does for summary substrates. Declare it from a measurement (Instant ON and OFF take the same time), not as a way to hide a ✗. |
 | `priceRegions` | `({rulesJson, sphereLog, playerId, params, preparePlanner}) → any` (top-level entry field) | Generation-time pricing (bulletml N5; Noiz2sa). When the pipeline builds a LOOP-MODE world, `buildRulesJson` calls the hook of every substrate the slot uses (`procgenPipelineEngine.js` `priceSubstrateRegions`, sorted by id) after the sphere log is embedded and BEFORE `generateLoopCosts`: it rewrites its regions' `playable_payload`s against the planned walk. A payload's `timeDrainPerSecond` is then the region's rate in `loop_costs` (the shared writer's SUMMARY rule; the runtime's Generate Costs reads it through `procgenPlayer.getRegionInfo`). `params` is the procgen params bag's part the entry's `defaultProcgenParams` names (`sphereConfigHooks.js` `pricingParamsOf`). `preparePlanner(planner)` makes a `CostPlanner` with its log loaded plan along [open ways](../modules/loopsCostDebugger.md#open-ways), as the block's own plan does; a hook that plans calls it before planning. A hook that throws leaves its payloads unchanged. See [noiz2sa.md](./noiz2sa.md#pricing-n5). |
 | `takeLastRecording` | `() → SavedQueue \| null` (top-level entry field) | Pull and clear the recorder's last visit. Loops pulls it only when a Record block leaves through its expected exit. Its presence marks the substrate fine-grained, so declare it together with `record`/`playback`; otherwise loops treats the substrate as coarse and charges `loop_costs` on top of its own economy. |
+| `wayOutNeeds` | `(region, resetCount) → string \| null` (optional; top-level entry field) | What the player has to do in this loop before a click on an exit in a panel may take them out of `region`, as the end of the line *You can't leave … yet: …*; null when nothing. Asked by the action gate. See "The action gate" in `loop-recording.md`. |
 | `closeVisitHere` | `() → void` (optional; top-level entry field) | For a substrate with `takeLastRecording` whose level can be several regions in one block: the Loops queue ends with the step over a line inside the level that is being told now, so close the visit there, with no departure. Loops calls it just before it pulls `takeLastRecording`. Without it such a visit is not saved. See "The Record flow" in `loop-recording.md`. |
 
 Loops sorts substrates into three capture categories in one place, `loopState._captureShapeFor`: **fine-grained** (has `takeLastRecording`; actions finer than a queue entry, and it charges its own live play, gated on loops' `livePlayRegion()`), **coarse** (no recorder; the block's queue entries are the recording) and **summary** (`summaryRecording`). Details: [Loop Recording and Block Modes](./loop-recording.md).
@@ -344,7 +346,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 144 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 146 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -386,7 +388,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | Field | `action_nodes` | `bounce` | `cloudberry` | `flash_seedling` | `flash_seedling_gen` | `jta` | `maze` | `mystery` | `noiz2sa` | `omsi` | `text_adventure` |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `describeAction` | — | — | — | — | — | fn | fn | — | — | fn | — |
-| `savedQueue` | — | — | — | — | — | — | {draw} | — | — | {canOwe, itemNames} | — |
+| `savedQueue` | — | — | — | — | — | — | {draw} | — | — | {canOwe, itemNames, startsEmpty} | — |
 
 **Composite map**
 
@@ -410,7 +412,7 @@ Groups are this document's own § headings, matched to a field by the section th
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `closeVisitHere` | — | — | — | — | — | — | fn | — | — | — | — |
 | `loopBot` | {onStop, owesAnswer, planLoop} | — | — | — | — | — | — | — | — | — | — |
-| `loopSupport` | 11 keys | 8 keys | 8 keys | {executeVia, manual, playClock, queueActions} | {executeVia, manual, playClock, queueActions} | 8 keys | 7 keys | 7 keys | 8 keys | 8 keys | 7 keys |
+| `loopSupport` | 11 keys | 8 keys | 8 keys | {executeVia, manual, playClock, queueActions} | {executeVia, manual, playClock, queueActions} | 8 keys | 8 keys | 7 keys | 8 keys | 8 keys | 7 keys |
 | `loopSupport.actionGate` | fn | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.authoredCosts` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.botActsAtOnce` | — | — | — | — | — | — | — | yes | — | — | yes |
@@ -430,12 +432,14 @@ Groups are this document's own § headings, matched to a field by the section th
 | `loopSupport.recordingNotSavedWhy` | — | — | — | — | — | you left by a panel, not inside the game | you left without walking through its door | — | — | you left by a panel, not inside the game | — |
 | `loopSupport.requiresLoopMode` | — | — | — | — | — | yes | — | — | — | yes | — |
 | `loopSupport.samePlace` | fn | — | — | — | — | — | — | — | — | — | — |
+| `loopSupport.stepPrices` | — | — | — | — | — | — | {charges, priceOf, visitPlan} | — | — | — | — |
 | `loopSupport.strictQueueActions` | yes | — | — | — | — | — | — | — | — | — | — |
 | `loopSupport.summaryRecording` | — | yes | yes | — | — | — | — | — | yes | — | — |
 | `playClockReports` | — | fn | — | fn | fn | — | — | — | — | — | — |
 | `priceRegions` | — | — | — | — | — | — | — | — | fn | — | — |
 | `settlePlayClock` | — | — | — | fn | fn | — | — | — | — | — | — |
 | `takeLastRecording` | — | — | — | — | — | fn | fn | — | — | fn | — |
+| `wayOutNeeds` | — | — | — | — | — | fn | — | — | — | — | — |
 
 **Cross-substrate sharing**
 

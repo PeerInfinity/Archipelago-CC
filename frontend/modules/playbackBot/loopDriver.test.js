@@ -24,8 +24,8 @@ function makeView({ discoveredExits = [], discoveredLocations = [], target = nul
         exitsOf: (r) => EXITS[r] ?? [],
         isExitDiscovered: (r, e) => exits.has(`${r}:${e}`),
         isLocationDiscovered: (l) => locs.has(l),
-        costOf: (entry) => (entry.type === 'regionMove' ? c.move
-            : entry.type === 'customAction' ? c.explore : c.check),
+        costOfPath: (path) => pathCost(path, (entry) => (entry.type === 'regionMove' ? c.move
+            : entry.type === 'customAction' ? c.explore : c.check)),
         maxMana,
         ...rest,
     };
@@ -52,6 +52,20 @@ describe('loopDriver — routes and paths', () => {
         expect(buildLoopPath([], { kind: 'explore', region: 'Menu' }))
             .toEqual([{ type: 'customAction', actionName: 'explore', params: {}, sourceRegion: 'Menu', instanceNumber: 1 }]);
         expect(pathCost(path, () => 7)).toBe(21);
+    });
+});
+
+describe('loopDriver — what a loop costs', () => {
+    const target = { locationName: 'Chest', regionName: 'Vault' }, all = ['Menu:GameStart', 'Overworld:Port', 'Castle:Stairs'];
+    it.each(Object.values(MANA_STRATEGIES))('%s: the price is asked for whole paths, and the plan\'s is that of its own path', (strategy) => {
+        for (const maxMana of [5, 35, 45, 100]) {
+            const asked = [], price = (path) => path.reduce((sum, e, i) => sum + 10 * (i + 1), 0); // a later entry costs more
+            const plan = planNextLoop(makeView({ target, strategy, maxMana, discoveredExits: all, discoveredLocations: ['Chest'], random: () => 0,
+                availableTasks: () => [{ kind: 'check', region: 'Vault', location: 'Chest' }], costOfPath: (path) => { asked.push(kinds(path)); return price(path); } }));
+            expect([plan.cost, plan.affordable]).toEqual([price(plan.path), price(plan.path) <= maxMana]);
+            expect(asked).toContainEqual(kinds(plan.path));
+            for (const path of asked) expect(path[0]).toMatch(/^(move:Overworld|explore:Menu)$/);
+        }
     });
 });
 
@@ -209,5 +223,23 @@ describe('loopDriver — move-only regions (⚖ the substrate\'s own automation 
         const plan = planNextLoop(view);
         expect(plan.kind).toBe('unreachable');
         expect(plan.reason).toMatch(/Vault takes no check and has no exit/);
+    });
+});
+
+describe('⚖ the maintainer 2026-12-27, 0b3baa54, ea6068ff: an explore paid by the step has no number in the status line', () => {
+    const target = { locationName: 'Chest', regionName: 'Vault' }, exits = ['Menu:GameStart', 'Overworld:Port', 'Castle:Stairs'];
+    const reason = (more) => planNextLoop(makeView({ target, discoveredExits: exits, maxMana: 45, exploreHasNoPrice: (r) => r === 'Vault', ...more })).reason;
+
+    it('"is out of reach" instead of its cost, though the guess still decides', () => {
+        expect(reason()).toBe('explore Vault is out of reach: exploring Castle for XP');
+        expect(reason({ exploreHasNoPrice: () => false })).toBe('explore Vault costs 50 > 45: exploring Castle for XP');
+        expect(reason({ maxMana: 50 })).toBe('explore Vault');
+    });
+    it('and none in brackets', () => {
+        expect(reason({ strategy: MANA_STRATEGIES.KEEP_ATTEMPTING })).toBe('explore Vault (45 mana: attempting anyway)');
+        expect(reason({ hasHidden: () => false })).toBe('explore Vault (45 mana: nothing left to explore in Castle, attempting anyway)');
+    });
+    it('a check keeps its number', () => {
+        expect(reason({ discoveredLocations: ['Chest'], exploreHasNoPrice: () => true })).toBe('check "Chest" costs 60 > 45: exploring Castle for XP');
     });
 });

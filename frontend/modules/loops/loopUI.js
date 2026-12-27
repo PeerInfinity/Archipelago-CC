@@ -576,7 +576,7 @@ export class LoopUI {
           bannerEl.style.display = 'none';
         }, 5000);
       };
-      const handler = ({ kind, regionName, expectedRegion, reason }) => {
+      const handler = ({ kind, regionName, expectedRegion, reason, needs }) => {
         if (!bannerEl) return;
         const kindLabel = {
           exit: 'exit click',
@@ -585,7 +585,9 @@ export class LoopUI {
           explore: 'explore',
         }[kind] ?? 'action';
         let message;
-        if (reason && reason !== 'wrongRegion') {
+        if (reason === 'wayOutNeeds') {
+          message = `You can't leave ${toldPlaceName(regionName)} yet: ${needs}.`;
+        } else if (reason && reason !== 'wrongRegion') {
           // M3b strict action gate: performing is only possible while the
           // queue is parked on a matching Manual/Record block. Hint at the
           // authoring path (planning clicks) for the empty-queue bootstrap.
@@ -2413,13 +2415,18 @@ export class LoopUI {
    * branches (`_summaryBaseCost`, `manual`/`timeDrain` = 0) that
    * the charging path has, so its answer is a generic-model estimate, never the
    * authority. It reads the same exported defaults so the two cannot disagree
-   * about a NUMBER, only about which branches exist.
+   * about a NUMBER, only about which branches exist. Where a room is paid by
+   * the step, the entry's walk is priced instead (`loopState.walkPrices`).
    *
    * @param {Object} action - The action to estimate
-   * @returns {number} - Estimated mana cost
+   * @returns {number|null} - Estimated mana cost; null: none is shown (`loopState.hasNoPrice`)
    */
   _estimateActionCost(action) {
-    if (!action || loopState.isInnerMove(action)) return 0;
+    if (!action) return 0;
+    if (loopState.hasNoPrice(action)) return null;
+    const walk = loopState.walkPrices()(action);
+    if (walk) return walk.cost;
+    if (loopState.isInnerMove(action)) return 0;
 
     const costDataManager = getCostDataManager();
     let baseCost;

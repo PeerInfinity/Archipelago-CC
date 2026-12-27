@@ -60,3 +60,27 @@ A statue whose number is taken removes itself when its room is built (`NPCs/NPC.
 **The model copies it** with `CONTACT_FIDELITY.treeLeftMidBurn`, ON by default (`SEEDLING_TREE_LEFT_MID_BURN=0` turns it off). The same key holds the ordinary case, where the player leaves, or dies, *before* the burn ends: nothing is written and the tree is whole on return, which is not counted as a bug here.
 
 **What a fix would be.** The rock's: pass the tree's own level to `Game.setPersistence`, or write nothing once its room has been left.
+
+## A drill sees and hops through walls on a room's first update
+
+**What happens.** On the first update after a room is built, a resting drill within 48 px of the player hops at them even with a wall between, and can land inside the wall. In the recordings a drill that landed there never moved again.
+
+**The cause.**
+
+- A `Tile` is typed "Tile" by its constructor and takes its real type, "Solid" for a wall, only in its own first `update()` (`Scenery/Tile.as`). The wait is deliberate, for another reason: `Tile.check` finds its neighbours by the type "Tile" to pick their edge pictures.
+- A room's drills are added after its tiles (`Game.as`, `loadLevelXML`), and FlashPunk puts each new entity at the head of the update list (`net/flashpunk/World.as`, `addUpdate`). So the drills update first.
+- `Drill.update` asks for a clear line (`collideLine("Solid", …)`) and a free landing cell (`collideTypes(solids, …)`), and on that one update neither test meets a wall tile (`Enemies/Drill.as`).
+
+**What it reaches.** No Archipelago check, and no play through doors. Drills stand in L28, L88 and L91. Of the nine doors into those rooms, the nearest puts the player 64 px from a drill, out of its range, and a death or a restart starts at the same places. Only a start no door gives can show it: the app's Teleport tool, a lab start, or a room edited by hand. The room generators place no drills.
+
+| Room | Start | What the drill does |
+|---|---|---|
+| L88 | (174, 178), below the cliff | hops down beside the player, then comes on: 3 hits on a player who stands still |
+| L88 | (152, 124), above the cliff | hops to the cliff's foot, no hit |
+| L91 | (117, 72) and (88, 48) | hops into the cliff above it and stays there, no hit |
+
+**The recordings.** `frontend/modules/seedlingDemo/fixtures/drillsight-witness/`, made by `scripts/procgen/probe-seedling-podtrap.mjs --table=drillsight`: sixteen shapes, two fresh game pages each. The four shapes named `placed-` are this bug; the others are the nine door arrivals, two doors walked through, and a death.
+
+**The model copies it** with `CONTACT_FIDELITY.drillSightLineGame`, ON by default since ⚖ the maintainer 2026-12-27 (`SEEDLING_DRILL_SIGHT_LINE_GAME=0` turns it off).
+
+**What a fix would be.** The drill skips its look on its first update: a flag in `Enemies/Drill.as`, tested just before the range and line test. A drill that really can see the player would then hop one update later. It needs a rebuild of the game, and the model's key changed with it.

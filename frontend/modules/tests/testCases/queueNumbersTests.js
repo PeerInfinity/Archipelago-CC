@@ -4,7 +4,7 @@
  *   queue-numbers-maze — a committed generated maze world in Loop mode. A room is recorded by real key presses. The numbers
  *     are taken away again, as in a recording from before they were kept; the queue plays it, and they are there: what the pool lost.
  *   queue-numbers-omsi — Idle Loops. A recording with a wrong number is played: pots for mana, locks for gold.
- *   queue-numbers-jta — Journey to Ascension. A recording that eats something and then does a task is played: one item
+ *   queue-numbers-jta — Journey to Ascension. A recording that eats something and then does the zone's required tasks is played: one item
  *     less, which it needed, and the energy it won and spent.
  *
  * Each compares with its own reading of the pool or, for Idle Loops, of the game's budget (the pool pays the last amount only
@@ -193,9 +193,11 @@ async function ascension(tc) {
             win.useItem(i.type, false);
             return energy() > had;
         });
-        const task = win.getAvailableTasks().find((t) => t.id < 100000 && t.id !== jta.JTA_LOCTEST_TRAVEL_TASK_ID);
-        tc.reportCondition('something to eat and a task', !!food && !!task);
-        if (!food || !task) return tc.getOverallResult();
+        // The zone's required tasks come first; without them a playback can't do Travel and leave.
+        const open = win.getAvailableTasks();
+        const tasks = open.filter((t) => t.type === open[0].type);
+        tc.reportCondition('something to eat and the required tasks', !!food && tasks.length > 0);
+        if (!food || !tasks.length) return tc.getOverallResult();
 
         // The recording of a visit, handed in as the game hands it in.
         const wait = (mode) => {
@@ -213,7 +215,7 @@ async function ascension(tc) {
         L.startProcessing();
         await jta.eventually(tc, () => L.livePlayRegion() === Z, 'the zone waits for the player', 8000, 50);
         tc.eventBus.publish('jta:visitRecording', { region: Z, departureExitId: door, actions: [
-            { type: 'item', item: food.type, count: 1, name: food.name }, { type: 'task', task_id: task.id, reps: 1, name: task.name }] }, 'tests');
+            { type: 'item', item: food.type, count: 1, name: food.name }, ...tasks.map((t) => ({ type: 'task', task_id: t.id, reps: 1, name: t.name }))] }, 'tests');
         omsi.moveToRegion(exit.targetRegion, Z, door);
         const kept = await jta.eventually(tc, () => entryOf(L, Z, 'jta'), 'the recording is kept', 5000, 50);
         tc.reportCondition('the recording is kept', !!kept);
@@ -256,5 +258,5 @@ for (const [id, name, testFunction, description] of [
     ['queue-numbers-omsi', 'Saved queue: an Idle Loops recording has the numbers of its newest visit', idleLoops,
         'A recording is played: its mana and its gold are those of this visit, counted in order, and its old numbers are gone.'],
     ['queue-numbers-jta', 'Saved queue: a Journey to Ascension recording has the numbers of its newest visit', ascension,
-        'A recording that uses an item and does a task is played: the item is needed, and the energy is what the visit won and spent.'],
+        'A recording that uses an item and does the required tasks is played: the item is needed, and the energy is what the visit won and spent.'],
 ]) registerTest({ id, name, description, testFunction: restoresSavedQueues(testFunction), category: 'Saved queue numbers', enabled: false });
