@@ -125,7 +125,7 @@ async function ascension(tc) {
 
         // The plan: out of the zone. Two queues for it, of which one needs an item more than is kept.
         const exit = jta.readRegionExits(Z)[0], door = exit.exitName ?? exit.exit_id;
-        L.clearQueue();
+        L.clearQueue({ newLoop: false }); // a new loop would halve the items now
         gs.updatePath(exit.targetRegion, door, Z);
         L.setBlockMode(Z, 1, 'manual');
         const block = L.taggedBlocks().find((v) => v.name === Z);
