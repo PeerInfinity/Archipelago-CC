@@ -347,7 +347,7 @@ A substrate may refuse a queue entry before it starts: `loopSupport.actionGate(a
 
 Otherwise it blocks with `queueCompleted`, `emptyQueue`, `paused`, `wrongRegion`, `playingRoom` (the queue runs this room's entry or replays its recording) or `notStarted`.
 
-Before the planning sources it asks the room the player is in: when its registry entry's `wayOutNeeds(region, resetCount)` returns the end of a line, a panel's move (`isPanelMove`) out of it is blocked with `wayOutNeeds`, and the Loops panel says *You can't leave … yet: …*. Only the move is blocked; what the click adds to the queue is added. A map's path "from the start" then leaves the player in the room (`overwritePath`). JtA is the only one that has it.
+Before the planning sources it asks the room the player is in: when its registry entry's `wayOutNeeds(region, resetCount)` returns the end of a line, a panel's move (`isPanelMove`) out of it is blocked with `wayOutNeeds`, and the Loops panel says *You can't leave … yet: …*. Only the move is blocked; what the click adds to the queue is added. JtA is the only one that has it.
 
 Where the gate is consulted:
 

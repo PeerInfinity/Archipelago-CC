@@ -735,7 +735,6 @@ export class RegionMapUI {
             get gameState() { return getGameStateSingleton(); },
             getRules: () => this._rulesOf() ?? { rules: null, playerId: '1' },
             restart: () => centralRegistry.getPublicFunction?.('menuPanel', 'restart')?.(),
-            mayLeave: (move) => centralRegistry.getPublicFunction?.('loops', 'gateSubstrateAction')?.({ kind: 'move', regionName: move.sourceRegion, data: move }) ?? true,
         });
     }
 

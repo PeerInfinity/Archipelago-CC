@@ -6,7 +6,7 @@
  * returns a result (`{ ok: false, reason: 'no-path' }`, …) and the calling panel shows it its own way.
  *
  * HANDLES. Every action takes its collaborators explicitly — `h` = { dispatcher, eventBus, gameState, stateManager,
- * pathFinder, getRules?, restart?, mayLeave? } — never a singleton. Which handles an action reads is named on it.
+ * pathFinder, getRules?, restart? } — never a singleton. Which handles an action reads is named on it.
  *
  * ⚠ DISPATCHER SENDERS ARE PER MODULE. `dispatcher` is the calling module's own dispatcher
  * (`initializationApi.getDispatcher()`), and a dispatch goes out under THAT module's id; the module must have
@@ -161,20 +161,15 @@ export function addToPath(h, target, { source, beforeExecute = null } = {}) {
 }
 
 /**
- * Reset the player to the primary start region, trim the path back to it, then walk to `target`. In a room the player may
- * not leave yet (`h.mayLeave`, the action gate of Loops) they stay, and only the path is made anew.
+ * Reset the player to the primary start region, trim the path back to it, then walk to `target`.
  * → { ok: false, reason: 'already-there' | 'no-path', from } | { ok: true, kind: 'path', from, dispatched, regions }
  * `beforeExecute()` runs right after the reset (before the walk is planned) — the Region Graph's ordering.
- * Reads `h.gameState`, `h.dispatcher`, `h.pathFinder`, `h.stateManager`, `h.mayLeave?`.
+ * Reads `h.gameState`, `h.dispatcher`, `h.pathFinder`, `h.stateManager`.
  */
 export function overwritePath(h, target, { source, beforeExecute = null } = {}) {
     const from = primaryStartRegion(h);
-    if (h.mayLeave?.({ sourceRegion: h.gameState.getCurrentRegion(), targetRegion: from, source }) === false) {
-        h.gameState.trimPath(from, 1, { keepPlayer: true });
-    } else {
-        h.gameState.setCurrentRegion(from);
-        h.gameState.trimPath(from, 1);
-    }
+    h.gameState.setCurrentRegion(from);
+    h.gameState.trimPath(from, 1);
     beforeExecute?.();
     if (from === target) return { ok: false, reason: 'already-there', from };
     return walkAndDispatch(h, from, target, { source });

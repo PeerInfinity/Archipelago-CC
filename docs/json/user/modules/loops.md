@@ -42,7 +42,7 @@ The [Locations](locations.md), [Exits](exits.md) and [Regions](regions.md) panel
 - **Add it to the Loops queue** — the click adds the one action to the end of the queue. The queue has to end in that region; if it doesn't, the Loops panel says so.
 - **Rebuild the Loops queue up to it** — each click clears the queue and puts a path to the clicked place there. The panel asks once, when you choose it.
 
-In a Journey to Ascension zone, the first exit in each loop needs the zone's Travel task, also for a click in a panel or on a map. The zone's other tasks are then locked until the next loop. Clicks that add to the queue still add to it.
+In a Journey to Ascension zone, the first exit in each loop needs the zone's Travel task, also for a click on an exit in a panel. The zone's other tasks are then locked until the next loop. Clicks that add to the queue still add to it.
 
 While the queue waits for you to play the region yourself, a click there acts at once, whatever this row says. Each panel's choice is its own. A route set in a map's strip and the Menu panel's exits always go into the queue in Loop mode. A check a game makes itself (a question solved in the mystery game, a treasure picked up in a maze) is never put into the queue by these settings.
 

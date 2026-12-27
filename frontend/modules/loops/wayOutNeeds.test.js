@@ -8,7 +8,7 @@ import { LoopState } from './loopState.js';
 import { GameState } from '../gameState/state.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { addToPath, overwritePath } from '../regionView/regionActions.js';
+import { addToPath } from '../regionView/regionActions.js';
 
 beforeAll(installRafShim);
 afterAll(uninstallRafShim);
@@ -70,23 +70,22 @@ it('a click that adds to the queue (`exit`) or checks a location is not refused 
 function map() {
     const gate = (data) => ls.evaluateActionGate({ kind: 'move', regionName: data.sourceRegion, data }).allowed;
     const steps = (from, to) => { const way = [from]; while (way.at(-1) !== to && EXITS[way.at(-1)]) way.push(EXITS[way.at(-1)]); return { steps: way, length: way.length }; };
-    return { gameState: gs, dispatcher: { publish: (_, d) => { if (gate(d)) gs.setCurrentRegion(d.targetRegion); } }, mayLeave: gate,
+    return { gameState: gs, dispatcher: { publish: (_, d) => { if (gate(d)) gs.setCurrentRegion(d.targetRegion); } },
         stateManager: { getStartRegions: () => ['Menu'], getStaticData: () => ({ regions: new Map() }), getLatestStateSnapshot: () => ({}) },
         pathFinder: { findPath: steps, buildAccessibilityMap: () => ({}), findExitBetweenRegions: (s, t) => `${s}-${t}` } };
 }
 const queue = () => gs.getPath().map((e) => e.destinationRegion);
-const CLICKS = [['added to the path', addToPath, ['A', 'B', 'C']], ['from the start', overwritePath, ['A', 'B', 'C']]];
 
-it.each(CLICKS)('a map click, %s: the queue is built and the player stays', (_, click, wanted) => {
+it('a map click that adds to the path: the queue is built and the player stays', () => {
     gs.updatePath('A', 'Menu-A', 'Menu');
     moved.mockClear();
-    click(map(), 'C', { source: 'regionView-path-regionMap' });
-    expect([queue(), gs.getCurrentRegion()]).toEqual([wanted, 'A']);
+    addToPath(map(), 'C', { source: 'regionView-path-regionMap' });
+    expect([queue(), gs.getCurrentRegion()]).toEqual([['A', 'B', 'C'], 'A']);
     expect(moved.mock.calls.map(([name]) => name)).not.toContain('gameState:regionChanged');
 });
-it.each(CLICKS)('a map click, %s, with nothing due: the queue is the same and the player goes', (_, click, wanted) => {
+it('the same click with nothing due: the queue is the same and the player goes', () => {
     needs = {};
     gs.updatePath('A', 'Menu-A', 'Menu');
-    click(map(), 'C', { source: 'regionView-path-regionMap' });
-    expect([queue(), gs.getCurrentRegion()]).toEqual([wanted, 'C']);
+    addToPath(map(), 'C', { source: 'regionView-path-regionMap' });
+    expect([queue(), gs.getCurrentRegion()]).toEqual([['A', 'B', 'C'], 'C']);
 });

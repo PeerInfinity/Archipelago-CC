@@ -33,7 +33,6 @@ export class NavigationManager {
         return { rules: last?.rawJsonData ?? null, playerId: String(last?.selectedPlayerInfo?.playerId ?? '1') };
       },
       restart,
-      mayLeave: (move) => centralRegistry.getPublicFunction?.('loops', 'gateSubstrateAction')?.({ kind: 'move', regionName: move.sourceRegion, data: move }) ?? true,
     };
   }
 
