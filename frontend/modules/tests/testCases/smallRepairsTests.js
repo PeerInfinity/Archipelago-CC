@@ -1,0 +1,165 @@
+/**
+ * In-app: "Show All" and "Trim Path" in the Regions panel, an exit of the Menu panel in Loop mode, cards and XP bar on the phone
+ * (⚖ the maintainer 2026-12-27, b37e1c0e, 66f8cdf6). Real clicks.
+ *
+ *   show-all-stays — a click on a region's link ticks the box, the region is marked and in view, and the next setting changed in the
+ *     panel leaves the box ticked. No block has "Trim Path" while it is ticked, with Loop mode on and off; unticked, all have it.
+ *   menu-exit-into-the-queue — Loop mode: two exits pressed at once are both in the queue, nobody moves; the queue takes the player there.
+ *   phone-cards-and-bar — 390 px wide: no card is lower than its text, no XP bar is outside its box.
+ */
+import { registerTest } from '../testRegistry.js';
+import settingsManager from '../../../app/core/settingsManager.js';
+import { getGameStateSingleton } from '../../gameState/singleton.js';
+import loopStateSingleton from '../../loops/loopStateSingleton.js';
+import { isSkipMenuEnabled, setSkipMenuEnabled } from '../../menuPanel/index.js';
+import { buildContext } from '../../tutorials/tutorialContext.js';
+import { ROOM, loopWorld } from './mazeLeaveEndsWalkTests.js';
+import { EAST, SOUTH, WAY, rowsOf } from './mazeQueueSkipTests.js';
+import { withChildApp } from './panelOpenOnDemandTests.js';
+import { entries } from './removedWayTests.js';
+
+const CATEGORY = 'Small repairs';
+const TWO_EXITS = './presets/action_nodes_noon_bell/AP_1/AP_1_rules.json';
+const quiet = (ms) => new Promise((r) => { setTimeout(r, ms); });
+
+rowsOf(CATEGORY)('show-all-stays', 'Regions panel: a link to another region ticks "Show All", which stays; no "Trim Path" with it',
+    'A generated maze world. A click on the link of a region not in the path ticks "Show All" and marks the region; another setting changed after it leaves the box ticked. "Trim Path" is gone while it is ticked, and comes back.',
+    async (tc, { gs, L, queue, open, loopMode }) => {
+        queue([WAY.toEast, WAY.fromEast], 'manual');
+        open('regionsPanel');
+        const box = document.querySelector('#show-all-regions');
+        const blocks = () => [...document.querySelectorAll('.regions-panel-container .region-block')];
+        const trims = () => blocks().filter((b) => b.querySelector('.trim-path-btn')).length;
+        const expand = () => document.querySelector('#expand-collapse-all')?.textContent.includes('Expand') && document.querySelector('#expand-collapse-all').click();
+        const stored = () => settingsManager.getSetting('moduleSettings.regions.showAll', null);
+        const shows = (what, want) => tc.pollForCondition(want, what, 5000, 25).then((ok) => tc.reportCondition(`${what} (${blocks().length} blocks, ${trims()} with "Trim Path")`, !!ok));
+        await shows('not ticked: every visit has its "Trim Path"', () => { expand(); return blocks().length === 3 && trims() === 3; });
+
+        const link = await tc.pollForValue(() => blocks().flatMap((b) => [...b.querySelectorAll('.region-link')]).find((l) => l.dataset.region === SOUTH && l.offsetParent), `the link to ${SOUTH}`, 5000, 25);
+        tc.reportCondition(`the link to ${SOUTH} is shown`, !!link);
+        link?.click();
+        await quiet(700); // any redraw after the click is through, the mark lasts 1.5 s
+        const target = blocks().find((b) => b.dataset.region === SOUTH);
+        const [r, view] = [target?.getBoundingClientRect(), target?.closest('.regions-panel-container').getBoundingClientRect()];
+        tc.assertEqual('the box is ticked, the region is marked, open and in view', 'true true true true',
+            `${box.checked} ${!!target?.classList.contains('highlight-region')} ${!!target?.classList.contains('expanded')} ${!!r && r.top < view.bottom && r.bottom > view.top}`);
+        const other = document.querySelector('#show-logic-trees');
+        for (const turn of ['changed', 'changed back']) {
+            other.click();
+            await quiet(300);
+            tc.assertEqual(`another setting ${turn}: still ticked, still every region, and stored`, 'true true true', `${box.checked} ${blocks().length > 3} ${await stored()}`);
+        }
+        await shows('ticked, Loop mode on: no "Trim Path"', () => { expand(); return blocks().length > 3 && trims() === 0; });
+        await loopMode(false);
+        await shows('ticked, Loop mode off: no "Trim Path"', () => blocks().length > 3 && trims() === 0);
+        await loopMode(true);
+        box.click();
+        await shows('unticked: every visit has it again', () => { expand(); return blocks().length === 3 && trims() === 3; });
+        tc.assertEqual('nothing of the queue has changed', `${EAST} ${ROOM} 0`, `${entries(gs)} ${L.getActionQueue().filter((e) => e.completed).length}`);
+    });
+
+async function menuExit(tc) {
+    const [gs, L, ctx] = [getGameStateSingleton(), loopStateSingleton, buildContext({ eventBus: tc.eventBus })];
+    const [skip, autoRestart, speed] = [isSkipMenuEnabled(), L.autoRestartQueue, L.gameSpeed];
+    const loopMode = async (on) => {
+        if (gs.isLoopModeActive !== on) tc.eventBus.publish('loops:setLoopMode', { action: on ? 'enable' : 'disable', activatePanel: false }, 'tests');
+        return tc.pollForCondition(() => gs.isLoopModeActive === on, `Loop mode ${on ? 'on' : 'off'}`, 10000, 25);
+    };
+    try {
+        await setSkipMenuEnabled(false);
+        await loopMode(false); // so that Loop mode on says the load is through
+        await tc.loadRulesFromFile(TWO_EXITS);
+        tc.reportCondition('the world turned Loop mode on', !!await tc.pollForCondition(() => gs.isLoopModeActive, 'Loop mode on', 15000, 25));
+        L.setAutoRestartQueue(false);
+        L.setGameSpeed(10000);
+        L.clearQueue({ newLoop: false });
+        for (const panelId of ['loopsPanel', 'menuPanel']) tc.eventBus.publish('ui:activatePanel', { panelId }, 'tests');
+        const buttons = () => [...document.querySelectorAll('.menu-panel-exit-button')];
+        const told = () => document.querySelector('.menu-panel-told')?.textContent ?? '';
+        const start = gs.getCurrentRegion();
+        tc.reportCondition('the start has two exits or more', !!await tc.pollForCondition(() => buttons().length > 1, 'the exit buttons', 10000, 25));
+        if (buttons().length < 2) return tc.getOverallResult();
+        const [first, second] = buttons().map((b) => b.dataset.targetRegion);
+        tc.assertEqual('the panel says what a press does',
+            `In Loop mode, each button adds the way there to the queue in the Loops panel. You go there when the queue runs. | Add the way to ${first} to the Loops queue`,
+            `${document.querySelector('.menu-panel-instructions')?.textContent} | ${buttons()[0].title}`);
+        const [mana, loops] = [gs.getCurrentMana(), gs.loopResetCount];
+        buttons()[0].click();
+        tc.assertEqual('one press: in the queue, and the panel says so', `${first} | Added 1 region(s) to path`, `${entries(gs)} | ${told()}`);
+        buttons()[1].click(); // at once: the first press has redrawn the panel
+        const ways = entries(gs).split(' ');
+        tc.reportCondition(`a second press at once is not lost: the queue goes on to its region, or the panel says that no way leads there ("${told()}")`,
+            (ways.length > 1 && ways.at(-1) === second && told().startsWith('Added ')) || (ways.length === 1 && told() === `No path from ${first} to ${second}`));
+        await quiet(500);
+        tc.assertEqual('nobody has moved, nothing is paid, no new loop', `${start} ${mana} ${loops}`, `${gs.getCurrentRegion()} ${gs.getCurrentMana()} ${gs.loopResetCount}`);
+        tc.reportCondition('the line goes after 2 seconds', !!await tc.pollForCondition(() => told() === '', 'the line is gone', 4000, 50));
+        const end = entries(gs).split(' ').at(-1);
+        document.querySelector('#loop-ui-toggle-pause')?.click();
+        await tc.pollForCondition(() => L.getProcessingState() === 'completed', 'the queue ends', 15000, 25);
+        tc.assertEqual('Start: the queue takes the player there', `completed ${end}`, `${L.getProcessingState()} ${gs.getCurrentRegion()}`);
+
+        // The control: Loop mode off, the press takes the player there.
+        L.clearQueue();
+        await loopMode(false);
+        const button = await tc.pollForValue(() => buttons()[0], 'the exit buttons again', 8000, 25);
+        tc.assertEqual('Loop mode off: the words are as before', `Move to ${first}`, button?.title);
+        button?.click();
+        tc.reportCondition('Loop mode off: the press takes the player there', !!await tc.pollForCondition(() => gs.getCurrentRegion() === first, 'the player is there', 5000, 25));
+    } catch (error) {
+        tc.reportCondition(`error-free: ${error.message}`, false);
+    } finally {
+        L.clearQueue();
+        L.setAutoRestartQueue(autoRestart);
+        L.setGameSpeed(speed);
+        await loopMode(false);
+        await setSkipMenuEnabled(skip);
+        await ctx.restoreSettings();
+        ctx.dispose();
+    }
+    return tc.getOverallResult();
+}
+
+async function phone(tc) {
+    const ready = (w) => Boolean(w.panelManager?.mobileLayout?.activePanel && w.moduleManagerApi && w.stateManagerProxy?.getStaticData?.());
+    await withChildApp(tc, 'layout=mobile&mode=default&reset=true&layoutPreset=default', ready, async (w) => {
+        const wait = async (what, cond) => tc.reportCondition(what, !!await tc.pollForCondition(cond, what, 20000, 50));
+        const rules = await loopWorld();
+        // Cards of more than one line: names as long as in many games.
+        const room = rules.regions['1'][ROOM];
+        const long = 'with a name as long as the names of places are in a good many of the games';
+        for (const exit of room.exits) exit.name = `${exit.name} ${long}`;
+        w.eventBus.registerPublisher('files:jsonLoaded', 'tests');
+        w.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'phone-cards-and-bar' }, 'tests');
+        const loops = (name, ...args) => w.centralRegistry.getPublicFunction('loops', name)?.(...args);
+        await wait('the world is loaded, Loop mode is on', () => w.stateManagerProxy.getStaticData()?.regions?.has(ROOM) && loops('isLoopModeActive') === true);
+        await w.settingsManager?.updateSetting('moduleSettings.discovery.enableDiscoveryMode', false, { persist: false });
+        for (const [panel, grid] of [['exitsPanel', '#exits-grid'], ['locationsPanel', '#locations-grid']]) {
+            w.panelManager.ensurePanel(panel);
+            const cards = () => [...w.document.querySelectorAll(`${grid} > *`)].filter((c) => c.offsetHeight > 0);
+            await wait(`${panel}: cards are shown`, () => cards().length > 3);
+            const under = cards().map((card) => {
+                const text = w.document.createRange();
+                text.selectNodeContents(card);
+                return Math.round(text.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom);
+            });
+            tc.reportCondition(`${panel}: ${cards().length} cards, the text of ${under.filter((n) => n > 0).length} goes out of the card (by up to ${Math.max(0, ...under)} px)`, under.every((n) => n <= 0));
+        }
+        const gs = w.centralRegistry.getPublicFunction('gameState', 'getState')();
+        gs.updatePath(EAST, room.exits.find((e) => e.connected_region === EAST).name, ROOM);
+        w.panelManager.ensurePanel('loopsPanel');
+        const compact = await tc.pollForValue(() => w.document.querySelector('#loop-ui-compact-view'), 'the view button', 8000, 50);
+        if (compact?.textContent === 'Normal View') compact.click();
+        const bars = () => [...w.document.querySelectorAll('.loop-region-block')].filter((b) => b.offsetHeight > 0)
+            .map((b) => [b.getBoundingClientRect(), b.querySelector('.region-header-xp-bar-container')?.getBoundingClientRect()]).filter(([, bar]) => bar?.width > 0);
+        await wait('the Loops panel shows a region with its XP bar', () => bars().length > 0);
+        const out = bars().map(([block, bar]) => Math.round(bar.right - block.right));
+        tc.reportCondition(`no XP bar goes out of its box (${out.join(', ')} px past its right edge)`, out.every((n) => n <= 0));
+    }, { width: 390, height: 844, mobile: true });
+    return tc.getOverallResult();
+}
+
+const row = (id, name, description, testFunction) => registerTest({ id, name, description, testFunction, category: CATEGORY, enabled: false });
+row('menu-exit-into-the-queue', 'Menu panel in Loop mode: an exit goes into the queue, and nobody moves',
+    'A committed world with two exits out of the start. Each press adds the way to the Loops queue and says so; Start takes the player there. With Loop mode off a press takes the player there at once.', menuExit);
+row('phone-cards-and-bar', 'Phone: cards are as high as their text, the XP bar stays in its box',
+    'A second copy of the app, 390 px wide, with a generated maze world whose exits have long names: every card of Exits and Locations holds its text, and the XP bar in the Loops panel ends inside its region.', phone);

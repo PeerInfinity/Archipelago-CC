@@ -12,6 +12,7 @@
  */
 import { registerTest } from '../testRegistry.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
+import { showAllOff } from '../showAllBox.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import { NEW_LOOP_NO, NEW_LOOP_YES } from '../../loops/askNewLoop.js';
 import { ROOT_CLASS } from '../../commonUI/questionWindow.js';
@@ -66,18 +67,6 @@ export function watch(tc, gs) {
         `${gs.loopResetCount - seen.loops} ${seen.told.join()} ${seen.paid}`);
     seen.isNone = (what) => tc.assertEqual(`${what}: no new loop`, '0 ', `${gs.loopResetCount - seen.loops} ${seen.told.join()}`);
     return seen;
-}
-
-/**
- * Show All off in the Regions panel, so that each visit has its own block. By the box's change event whatever the box says: the
- * panel can show every region while its box is not ticked. Returns what puts the box back.
- */
-function showVisits() {
-    const box = document.querySelector('#show-all-regions');
-    const set = (on) => { if (box) { box.checked = on; box.dispatchEvent(new Event('change')); } };
-    const was = !!box?.checked;
-    set(false);
-    return () => set(was);
 }
 
 /** The button "Trim Path" of the block of the FIRST visit to `region` in the Regions panel: of its blocks the one with the lowest number. */
@@ -139,7 +128,7 @@ row('removed-way-trim', 'Loops: Trim Path at an earlier room starts a new loop',
         await leave(WAY.toFar);
         await waits(FAR);
         const seen = watch(tc, gs);
-        const putBack = showVisits();
+        const putBack = showAllOff();
         try {
             await asked(tc, gs, L, 'Trim Path', () => trimAt(tc, gs, EAST));
             await waits(ROOM);
@@ -205,7 +194,7 @@ async function ascension(tc) {
         window.eventDispatcher?.publish('test', 'user:regionMove', { sourceRegion: ZONE, targetRegion: out.targetRegion, exitName: door }, { initialTarget: 'bottom' });
         if (!said('the player is in the next zone', await jta.eventually(tc, () => gs.getCurrentRegion() === out.targetRegion, 'the next zone', 8000, 50))) return tc.getOverallResult();
         seen = watch(tc, gs);
-        putBack = showVisits();
+        putBack = showAllOff();
         await asked(tc, gs, L, 'Trim Path', () => trimAt(tc, gs, ZONE));
         said('the queue brings the player to the first zone again', await jta.eventually(tc, () => gs.loopResetCount > seen.loops && L.livePlayRegion() === ZONE || gs.getCurrentRegion() === ZONE, 'the first zone', 8000, 50));
         seen.isOne('Trim Path out of a zone');

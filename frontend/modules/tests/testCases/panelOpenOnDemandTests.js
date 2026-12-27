@@ -23,6 +23,7 @@
  * The panelManager imports are a namespace on purpose: at a base without S1 the
  * file still imports, so the reopen row can be shown RED there.
  */
+import { showAllOff } from '../showAllBox.js';
 import { registerTest } from '../testRegistry.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getPanelUi } from '../../../app/core/panelUiRegistry.js';
@@ -479,7 +480,7 @@ async function lateLocationsShowItems(tc) {
  * An activate-then-navigate pair against a CLOSED panel: ui:activatePanel, then (through afterPanelOpen, as the
  * callers publish it) `event` — it must reach the NEW instance's `method`.
  */
-async function pairLandsOnLatePanel(tc, componentType, label, method, event, payload) {
+async function pairLandsOnLatePanel(tc, componentType, label, method, event, payload, before = () => {}) {
     const wasOpen = tabItem(componentType) !== null;
     let off = null;
     try {
@@ -498,6 +499,7 @@ async function pairLandsOnLatePanel(tc, componentType, label, method, event, pay
         tc.reportCondition(`${label}: ${event} lands on a panel created after boot`, landed);
     } finally {
         off?.();
+        before();
         await putBack(tc, componentType, wasOpen);
     }
     return tc.getOverallResult();
@@ -509,8 +511,10 @@ async function lateRegionsNavigate(tc) {
     const regionName = regions instanceof Map ? regions.keys().next().value : Object.keys(regions ?? {})[0];
     tc.reportCondition(`a loaded region to navigate to (${regionName})`, !!regionName);
     if (!regionName) return tc.getOverallResult();
+    const showAllBack = showAllOff();
+    // Back before the new panel closes: the box is where the setting is changed.
     return pairLandsOnLatePanel(tc, 'regionsPanel', 'Regions', 'navigateToRegion', 'ui:navigateToRegion',
-        { regionName, sourcePanel: 'tests' });
+        { regionName, sourcePanel: 'tests' }, showAllBack);
 }
 
 /** Presets' sphere chart → Spoiler Checklist "jump to sphere". RED before late-panel-setup. */

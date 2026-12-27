@@ -7,6 +7,7 @@
 // the loaded rules and an independent `resolveRegionLayout` call, so a later rules move cannot stop a train here.
 //
 // The rows read the panel's state through `getDebugState()` (what it holds and last painted), never pixels.
+import { showAllOff } from '../showAllBox.js';
 import { registerTest } from '../testRegistry.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 import panelManager from '../../../app/core/panelManager.js';
@@ -77,10 +78,11 @@ async function setUp(testController, game, { rulesPath = null } = {}) {
     return d?.hasModel && d.viewport.w > 0 && d.lastPaint?.cells > 0 && rawRules()?.rules && d.displayRegions.length > 0;
   }, `the Region Map panel opened on ${game} and painted`, WAIT, 100);
   testController.reportCondition(`the panel opens on ${game} and paints`, ready);
-  return { ctx, before, opened, ready };
+  return { ctx, before, opened, ready, showAllBack: showAllOff() }; // a click opens the Regions panel at the region
 }
 
-async function tearDown(testController, { ctx, before, opened }, { restoreWorld = true } = {}) {
+async function tearDown(testController, { ctx, before, opened, showAllBack }, { restoreWorld = true } = {}) {
+  showAllBack();
   try { await ctx.restoreSettings(); } catch (e) { testController.log(`restoreSettings: ${e.message}`); }
   if (opened) {
     try { await panelManager.destroyPanelByComponentType(COMPONENT); } catch (e) { testController.log(`close panel: ${e.message}`); }
