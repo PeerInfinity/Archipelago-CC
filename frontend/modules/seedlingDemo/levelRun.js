@@ -14135,7 +14135,8 @@ export function createLevelRun({
      *
      * The last two lines are the cases the predictions do not cover, answered "frozen": the touch is held, and if the
      * room did not freeze after all the static scan asks it. A Seed queued last tick joins the world below this slot,
-     * and a Watcher may still be talking on the tick a placed talker closes. No room the game ships has either beside a turret.
+     * and a talker and a Watcher may both be talking (the prediction covers that pair since the freeze-group flip; the
+     * line stays as the cautious answer). No room the game ships has either beside a turret.
      */
     function turretTouchFrozenNow() {
         const start = predictPickupCeremonyStart();
@@ -18128,6 +18129,8 @@ export function createLevelRun({
      * read off a CLONE of the dialogue (`stepNpcDialogue`, the arms' own step). Every slot that asks is recorded;
      * `assertDialogueFreezeAheadHeld` re-checks the answer at the arms, and `runFrozenTick` refuses a predicted dialogue
      * frame that another freeze pre-empts. OFF: false, nothing recorded.
+     * ANY talking NPC that stays open freezes the tick: a placed talker that closes does not answer for a Watcher still
+     * talking (`fidelityTurretFreeze.test.js`, the room edited to hold both; found when the key's default went ON).
      *
      * @param {string} slot the family asking (for the refusal's text)
      * @returns {boolean}
@@ -18156,7 +18159,7 @@ export function createLevelRun({
         };
         for (const w of talkerStateFor(level).values()) {
             if (w.cleared || !w.text || !w.talking) continue;
-            return staysOpen(w.dialogue, inTalkRange({ x: w.ex, y: w.ey }, player, talkRangeOf(w.tag)));
+            if (staysOpen(w.dialogue, inTalkRange({ x: w.ex, y: w.ey }, player, talkRangeOf(w.tag)))) return true;
         }
         for (const w of watcherStateFor(level).values()) {
             if (w.cleared || w.persistTag < 0 || !w.text || !w.talking) continue;
