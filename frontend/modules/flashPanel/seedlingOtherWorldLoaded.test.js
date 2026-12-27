@@ -333,11 +333,11 @@ describe('a fresh page, "Skip the menu" off: the page boots while the player is 
     });
 
     /** The delivered rooms are in and the game is off, as on the JS page: what does the reset send? */
-    const resetOf = async (a) => {
+    const resetOf = async (a, start = { level: 0 }) => {
         const sent = [], lines = [];
         const delivery = { attachBot() { return this; }, deliver: () => ({ ok: true, chunks: 1, why: null }) };
         await runSeedlingRandomizerLoad({
-            loaded: { tileSize: 16, set: { rooms: [{}], start: { level: 0 } }, delivery, checkBinding: {}, replaced: 0 },
+            loaded: { tileSize: 16, set: { rooms: [{}], start }, delivery, checkBinding: {}, replaced: 0 },
             glue: { binding: a.glue.binding, setDelivery() {}, setCheckBinding() {} },
             overlay: { show() {}, hide() {}, setText() {} },
             teleport: (t) => sent.push([t.level, t.x, t.y]), log: (l) => lines.push(l),
@@ -357,6 +357,12 @@ describe('a fresh page, "Skip the menu" off: the page boots while the player is 
     it('JS version: with only "no game yet" heard the reset is refused, never sent to (0, 0)', async () => {
         const a = await opened([NO_GAME]);
         expect(await resetOf(a)).toEqual({ sent: [], refused: true });
+    });
+
+    it('a set that starts in another level and names no place there is refused, not given the boot level\'s place', async () => {
+        const a = await opened(PAGES['JS version'].slice(0, 3));
+        expect(await resetOf(a, { level: 47 })).toEqual({ sent: [], refused: true });
+        expect(await resetOf(a, { level: 47, x: 48, y: 64 })).toMatchObject({ sent: [[47, 48, 64]] });
     });
 
     it('generated rooms on a fresh page: leaving the menu sends their first room\'s arrival at once', async () => {
