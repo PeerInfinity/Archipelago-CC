@@ -26,7 +26,7 @@ const bus = vi.hoisted(() => {
 });
 
 vi.mock('../../app/core/eventBus.js', () => ({ default: bus, eventBus: bus }));
-vi.mock('../../app/core/centralRegistry.js', () => ({ centralRegistry: { getPublicFunction: () => null } }));
+vi.mock('../../app/core/centralRegistry.js', () => ({ centralRegistry: { getPublicFunction: (_m, f) => (f === 'getActiveSubstrate' ? () => ({ componentType: 'jtaSubstrateWrapperPanel' }) : null) } }));
 vi.mock('./jtaSubstrateWrapperLibrary.js', () => ({ substrateRegistryEntry: { panelComponentType: 'jtaSubstrateWrapperPanel' }, setJtaDataset() {}, getJtaDataset: () => null }));
 vi.mock('./datasetTransfer.js', () => ({ importDatasetText: () => ({ ok: false, errors: [] }), exportDatasetText: () => '' }));
 vi.mock('./vanillaDataset.js', () => ({ JTA_VANILLA_DATASET: { dataset_id: 'vanilla' } }));

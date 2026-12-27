@@ -26,7 +26,7 @@ const bus = vi.hoisted(() => {
 });
 
 vi.mock('../../app/core/eventBus.js', () => ({ default: bus, eventBus: bus }));
-vi.mock('../../app/core/centralRegistry.js', () => ({ centralRegistry: { getPublicFunction: () => null } }));
+vi.mock('../../app/core/centralRegistry.js', () => ({ centralRegistry: { getPublicFunction: (_m, f) => (f === 'getActiveSubstrate' ? () => ({ componentType: 'omsiSubstrateWrapperPanel' }) : null) } }));
 vi.mock('./omsiSubstrateWrapperLibrary.js', () => ({ substrateRegistryEntry: { panelComponentType: 'omsiSubstrateWrapperPanel' } }));
 vi.mock('../shared/substrateInactiveOverlay.js', () => ({
   SubstrateInactiveOverlay: class {

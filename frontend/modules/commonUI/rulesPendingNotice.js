@@ -80,15 +80,19 @@ const KEY_GUARD_OPTIONS = Object.freeze({ capture: true });
 
 /** Swallow a key while this slot's rules are pending (read live: a stale guard is a no-op). */
 function swallowKeyWhilePending(event) {
-  if (!pending) return;
-  event.preventDefault?.();
-  event.stopImmediatePropagation?.();
+  if (pending) swallowKey(event);
 }
 
 /** `a` is `b` or inside it (a parentNode walk, so the fake DOM works too). */
 function isInside(a, b) {
   for (let n = a; n; n = n.parentNode) if (n === b) return true;
   return false;
+}
+
+/** Swallow every key: the guard of a game the player isn't in (`setGameCovered`). */
+function swallowKey(event) {
+  event.preventDefault?.();
+  event.stopImmediatePropagation?.();
 }
 
 const isFrame = (el) => String(el?.tagName ?? '').toUpperCase() === 'IFRAME';
@@ -105,20 +109,20 @@ function framesOf(el) {
 }
 
 /** Put the key guard on a frame's current window. Returns the window, or null (none yet, or it refused). */
-function guardFrameWindow(frame) {
+function guardFrameWindow(frame, swallow) {
   try {
     const win = frame.contentWindow ?? null;
     if (!win) return null;
-    for (const type of GUARDED_KEY_EVENTS) win.addEventListener(type, swallowKeyWhilePending, KEY_GUARD_OPTIONS);
+    for (const type of GUARDED_KEY_EVENTS) win.addEventListener(type, swallow, KEY_GUARD_OPTIONS);
     return win;
   } catch {
     return null;
   }
 }
 
-function unguardFrameWindow(win) {
+function unguardFrameWindow(win, swallow) {
   try {
-    for (const type of GUARDED_KEY_EVENTS) win.removeEventListener(type, swallowKeyWhilePending, KEY_GUARD_OPTIONS);
+    for (const type of GUARDED_KEY_EVENTS) win.removeEventListener(type, swallow, KEY_GUARD_OPTIONS);
   } catch {
     /* the window is gone, or cross-origin */
   }
@@ -136,16 +140,16 @@ function guardBlocked(state, block) {
         let current = null;
         try { current = frame.contentWindow ?? null; } catch { current = null; }
         if (current !== entry.win) {
-          if (entry.win) unguardFrameWindow(entry.win);
-          entry.win = guardFrameWindow(frame);
+          if (entry.win) unguardFrameWindow(entry.win, state.swallow);
+          entry.win = guardFrameWindow(frame, state.swallow);
         }
         continue;
       }
-      const fresh = { win: guardFrameWindow(frame), onLoad: null };
+      const fresh = { win: guardFrameWindow(frame, state.swallow), onLoad: null };
       // A reload / navigation while pending is a NEW window: guard it at its load.
       fresh.onLoad = () => {
-        if (fresh.win) unguardFrameWindow(fresh.win);
-        fresh.win = guardFrameWindow(frame);
+        if (fresh.win) unguardFrameWindow(fresh.win, state.swallow);
+        fresh.win = guardFrameWindow(frame, state.swallow);
       };
       frame.addEventListener?.('load', fresh.onLoad);
       state.frames.set(frame, fresh);
@@ -155,7 +159,7 @@ function guardBlocked(state, block) {
   const doc = state.doc;
   if (!state.docGuard && doc?.addEventListener && [...state.blockedEls].some((el) => !isFrame(el))) {
     state.docGuard = (event) => {
-      for (const el of state.blockedEls) if (!isFrame(el) && isInside(event.target, el)) return swallowKeyWhilePending(event);
+      for (const el of state.blockedEls) if (!isFrame(el) && isInside(event.target, el)) return state.swallow(event);
     };
     for (const type of GUARDED_KEY_EVENTS) doc.addEventListener(type, state.docGuard, KEY_GUARD_OPTIONS);
   }
@@ -177,7 +181,7 @@ function moveFocusOut(state) {
 
 function unblock(state) {
   for (const [frame, entry] of state.frames) {
-    if (entry.win) unguardFrameWindow(entry.win);
+    if (entry.win) unguardFrameWindow(entry.win, state.swallow);
     frame.removeEventListener?.('load', entry.onLoad);
   }
   state.frames.clear();
@@ -186,6 +190,27 @@ function unblock(state) {
     state.docGuard = null;
   }
   state.blockedEls.clear();
+}
+
+const newGuard = (host, swallow) => ({
+  notice: null, swallow, doc: host.ownerDocument ?? null, blockedEls: new Set(), frames: new Map(), docGuard: null,
+  tookFocus: false, refocus: null,
+});
+
+/** The game takes keys again. True when the focus the cover took is still where it was put (or nowhere). */
+function liftGuard(state) {
+  const active = state.doc?.activeElement ?? null;
+  const unmoved = state.tookFocus && (!active || active === state.notice || active === state.doc?.body);
+  unblock(state);
+  return unmoved;
+}
+
+function giveFocusBack(state) {
+  try {
+    state.refocus?.();
+  } catch {
+    /* best effort: the game is still playable by a click */
+  }
 }
 
 /**
@@ -205,10 +230,7 @@ export function showRulesPendingNotice(
   if (!host) return null;
   let state = shown.get(host);
   if (!state) {
-    state = {
-      notice: null, hidden: new Set(), covered: new Map(),
-      doc: host.ownerDocument ?? null, blockedEls: new Set(), frames: new Map(), docGuard: null, tookFocus: false, refocus: null,
-    };
+    state = { ...newGuard(host, swallowKeyWhilePending), hidden: new Set(), covered: new Map() };
     shown.set(host, state);
   }
   if (refocus) state.refocus = refocus;
@@ -251,18 +273,32 @@ export function clearRulesPendingNotice(host) {
   const state = host ? shown.get(host) : null;
   if (!state) return;
   shown.delete(host);
-  const active = state.doc?.activeElement ?? null;
-  const focusUnmoved = state.tookFocus && (!active || active === state.notice || active === state.doc?.body);
-  unblock(state);
+  const focusUnmoved = liftGuard(state);
   state.notice?.remove();
   for (const el of state.hidden) el.hidden = false;
   for (const [el, visibility] of state.covered) el.style.visibility = visibility;
-  if (focusUnmoved) {
-    try {
-      state.refocus?.();
-    } catch {
-      /* best effort: the game is still playable by a click */
-    }
+  if (focusUnmoved) giveFocusBack(state);
+}
+
+/** Per cover (the element shown over a game): its key guard. */
+const covers = new WeakMap();
+
+/**
+ * The cover over a game the player isn't in one of the regions of (⚖ the maintainer 2026-12-27) went on or off: covered, the
+ * `game` element takes no keys, the same way as under the rules-pending notice. `cover` is the element shown over it, which
+ * gets the focus the game had; `refocus` gives it back. Independent of that notice: under both, each keeps its own guard.
+ */
+export function setGameCovered(cover, game, covered, refocus = () => game?.focus?.()) {
+  if (!cover || !game) return;
+  let state = covers.get(cover);
+  if (covered) {
+    if (!state) covers.set(cover, state = { ...newGuard(cover, swallowKey), notice: cover });
+    guardBlocked(state, [game]);
+    moveFocusOut(state);
+  } else if (state) {
+    covers.delete(cover);
+    state.refocus = refocus;
+    if (liftGuard(state)) giveFocusBack(state);
   }
 }
 
