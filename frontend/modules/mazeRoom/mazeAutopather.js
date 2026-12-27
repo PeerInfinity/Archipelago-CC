@@ -249,8 +249,8 @@ function searchStates(world, state, { inventory, clearanceOpts, excludeOtherExit
 export const PULL_PLAN_STATES = 5000;
 
 /**
- * How many states the question for one whole walk (`hasWayTo` of the walker) looks at before the answer is no, and the Playback Bot goes
- * part by part. Only the question: a walk that is asked for keeps the limit of its planner. Seedling's Level 67, whose chest only a
+ * How many states the question for one whole walk (`hasWayTo` and `wayTowards` of the walker) looks at before the answer is no, and the
+ * Bot goes part by part. Only the question: a walk that is asked for keeps the limit of its planner. Seedling's Level 67, whose chest only a
  * whole walk reaches, takes 816 from its door; this is 1.8 times that. Level 40 takes up to 7481, about 0.4 s in which the page stands
  * still, for walks that are no shorter than part by part. Of 1000, 1500 and 2000 it is the lowest with which all 91 walks compared in
  * the committed playthrough maze stay as they are without a limit (measured 2026-12-26).
@@ -258,8 +258,9 @@ export const PULL_PLAN_STATES = 5000;
 export const WHOLE_WALK_STATES = 1500;
 
 /**
- * How many states the Playback Bot's walk to an exit looks at before the exit counts as out of reach. Only that walk: every other one
- * keeps the limit of its planner. In the committed maze worlds the longest search that finds an exit takes 1988 (Seedling's Level 0;
+ * How many states the Playback Bot's walk to an exit looks at before the exit counts as out of reach, and the Loops queue's choice among
+ * several exits to one place (`_pickBestExit`; ⚖ the maintainer 2026-12-27, fa4d7fad). Only these: every other walk keeps the limit of
+ * its planner. In the committed maze worlds the longest search that finds an exit takes 1988 (Seedling's Level 0;
  * from every exit, entrance and location of its part, with all items and with none); this is 2.5 times that. In Level 16 the search for
  * the exit at (13,4) finds none in 200000, which held up the page for 15 to 18 s; 5000 take about 0.4 s in node (measured 2026-12-26).
  */

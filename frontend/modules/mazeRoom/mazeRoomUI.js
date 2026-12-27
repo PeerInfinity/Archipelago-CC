@@ -46,7 +46,7 @@ import {
     fireLoopResetTeleport,
 } from '../resourceChannels/resourceChannelsLibrary.js';
 import { chargeStep, roomCostsMana } from './mazeStepCharge.js';
-import { findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
+import { EXIT_WALK_STATES, findPath, stepsToActions, planOffAndOn, plansByStates, stateWalkPlanner, inputsToEntries } from './mazeAutopather.js';
 import { SubstrateInactiveOverlay } from '../shared/substrateInactiveOverlay.js';
 import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, RULES_PENDING_EVENTS } from '../commonUI/rulesPendingNotice.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
@@ -108,7 +108,7 @@ import { cellOfObstacleEvent, createObstacleEventCollector, obstacleEventsOpened
 import {
     mazeObstacleMemory, openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames, withShutSides,
 } from './mazeObstacleMemory.js';
-import { cellOfPlace, cellsOutside, cheapestSavedExit, exitsTo, nearestExit } from './mazeWalkGoals.js';
+import { cellOfPlace, cellsOutside, checkBehindMove, cheapestSavedExit, exitsTo, nearestExit } from './mazeWalkGoals.js';
 import { loadMazeTileArt } from './mazeTileArt.js';
 import settingsManager from '../../app/core/settingsManager.js';
 import { drawMazeTileKinds } from './mazeTileKindOverlay.js';
@@ -1539,7 +1539,7 @@ export class MazeRoomUI {
         }
         this._visualizer?.lookAtRom?.();
 
-        const target = this._resolveLoopsActionTarget(action);
+        const target = this._resolveLoopsActionTarget(action, data.next);
         if (!target) {
             // Unknown action type or unresolvable target — bail out so
             // the queue isn't parked indefinitely.
@@ -1653,7 +1653,7 @@ export class MazeRoomUI {
         // mirror is filled from the SAME planner, from the panel's own state —
         // turn and use entries included.
         if (this._plansByStates()) {
-            const planned = this._statePlanner()({ kind: 'tile', x: target.x, y: target.y });
+            const planned = target.inputs ? target : this._statePlanner()({ kind: 'tile', x: target.x, y: target.y });
             if (planned) this._appendEntries(inputsToEntries(planned.inputs));
             if (action.type === 'locationCheck' && action.locationName) {
                 this._mazeQueue.add(locationCheckEntry(action.locationName));
@@ -1748,6 +1748,8 @@ export class MazeRoomUI {
 
     /**
      * Resolve a queue action to a tile target on this region's world.
+     * regionMove into another part of the level → where the walk to `next`, the queue's next entry, steps into it, when that is a
+     *   check there; else the part's nearest cell.
      * regionMove → exit tile whose targetRegion matches. When multiple
      *   exits match, prefer the one with the lowest saved best-path
      *   cost; if no saved data, prefer the closest BFS distance.
@@ -1759,11 +1761,11 @@ export class MazeRoomUI {
      *   as "the reachable region is fully explored" and completes the
      *   action successfully.
      */
-    _resolveLoopsActionTarget(action) {
+    _resolveLoopsActionTarget(action, next = null) {
         if (!this.world) return null;
         if (action.type === 'regionMove' && this._inThisWorld(action.destinationRegion)) {
             if (this.currentRegionId === action.destinationRegion) return { alreadyComplete: true };
-            return this._cellInto(action.destinationRegion);
+            return this._cellTowards(action.destinationRegion, next) ?? this._cellInto(action.destinationRegion);
         }
         if (action.type === 'regionMove') {
             const candidates = exitsTo(this.world, action.destinationRegion);
@@ -1899,7 +1901,7 @@ export class MazeRoomUI {
         // 2. Closest by BFS distance from current player position.
         const fromPos = this.state?.player_pos;
         if (fromPos) {
-            const planner = this._plansByStates() ? this._statePlanner() : null;
+            const planner = this._plansByStates() ? this._statePlanner({ cap: EXIT_WALK_STATES }) : null;
             const nearest = nearestExit(candidates.map((exit) => ({ exit, way: planner
                 ? planner({ kind: 'tile', x: exit.x, y: exit.y })
                 : findPath(
@@ -3578,6 +3580,19 @@ export class MazeRoomUI {
         const at = this._visualizer?.hasOpenCheck?.() ? this.world.sharedWorld?.entrances?.[region] : null;
         const again = () => { const cell = this._nearestTileNotIn(elsewhere); return cell.alreadyComplete ? null : cell; };
         return at ? { x: at.x, y: at.y, name: null, again } : null;
+    }
+
+    /**
+     * Where the Loops queue's walk into the part `region` steps into it when `next`, the queue's entry after the move, is a check there:
+     * on the way to that check, `{x, y, inputs}`, asked again whenever the walk is planned anew (with no whole walk then, the nearest cell). Null: no such check, or no whole walk to it.
+     */
+    _cellTowards(region, next) {
+        const checked = checkedLocationsFromSnapshot(stateManagerProxySingleton.getLatestStateSnapshot?.());
+        const name = this._visualizer ? checkBehindMove(next, region, checked) : null;
+        if (!name) return null;
+        this._readyWalker();
+        const way = this._visualizer.wayTowards(region, name);
+        return way && { ...way, name: null, again: () => this._visualizer.wayTowards(region, name) ?? this._cellInto(region) };
     }
 
     /** Where a walk into the part `region` of this level goes. */

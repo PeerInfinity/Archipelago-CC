@@ -16,7 +16,7 @@ import {
 import { mazeSpawn } from './mazeArrival.js';
 import { createState, getExitAt, sharedWorldCrossing, step } from './mazeRoomEngine.js';
 import { openCells, placesOpened, rememberedCells, rememberedNames, withRememberedNames } from './mazeObstacleMemory.js';
-import { cellOfPlace, cellsOutside, exitsTo, nearestExit } from './mazeWalkGoals.js';
+import { cellOfPlace, cellsOutside, checkBehindMove, exitsTo, nearestExit, wayTowardsCheck } from './mazeWalkGoals.js';
 
 /**
  * @typedef {{region: string, location: string|null}} ForecastStep  `region`: where the step is paid, for a crossing the one it arrives
@@ -95,7 +95,7 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
         return isHere(best.exit) ? yield* wayTo(best.exit, true) : best.way.inputs;
     }
 
-    function* inputsOf(entry) {
+    function* inputsOf(entry, next) {
         if (entry.type === 'locationCheck') {
             const goal = cellOfPlace(entry.locationName, world);
             return goal && (yield* wayTo(goal, false));
@@ -105,7 +105,13 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
         if (to === left?.targetRegion) return []; // the step into this part was onto an exit there, which is taken
         if (!world.sharedWorld?.regions.includes(to)) return yield* wayOut(to);
         if (here === to) return [];
-        // into another part of the level: its nearest cell
+        // into another part of the level: on the way to the check that follows there, or to its nearest cell
+        const name = byStates ? checkBehindMove(next, to, made) : null;
+        if (name) {
+            const towards = wayTowardsCheck(world, state, to, name, planner(), { inventory, clearanceOpts });
+            yield;
+            if (towards) return towards.inputs;
+        }
         const way = planner({ seenTiles: cellsOutside(world, to) })({ kind: 'closestUnexplored' });
         yield;
         return way?.inputs ?? null;
@@ -134,7 +140,7 @@ export function* forecastVisit({ world, region, arrivedFrom, entries, inventory,
     }
 
     for (const [i, entry] of entries.entries()) {
-        const inputs = yield* inputsOf(entry);
+        const inputs = yield* inputsOf(entry, entries[i + 1]);
         out[i] = inputs && walk(inputs);
         if (!out[i]) return { rows: out, exit: null, end: null };
     }
