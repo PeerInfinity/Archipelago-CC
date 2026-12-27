@@ -824,6 +824,24 @@
             "_comment": "pause-stops1: one Step plays one recording, then the queue is paused. Rides `mystery`."
         },
         {
+            "id": "queue-numbers-maze",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "queue-measure1: a maze recording has the numbers of its newest visit, an older one once it is played. Rides `mystery`."
+        },
+        {
+            "id": "queue-numbers-omsi",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "queue-measure1: the mana and gold of an Idle Loops recording are those of its newest visit. Rides `mystery`."
+        },
+        {
+            "id": "queue-numbers-jta",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "queue-measure1: a Journey to Ascension recording needs the item it uses, and has the energy of its newest visit. Rides `mystery`."
+        },
+        {
             "id": "bounce-play-clock",
             "enabled": true,
             "category": "Bounce play clock",
