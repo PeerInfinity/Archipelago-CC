@@ -116,13 +116,13 @@ describe('⚖ the maintainer 2026-12-27, ea6068ff: signs where an Explore was le
   const last = 100 - 30 - 7;
 
   it('every later row\'s mana left "<", none before it, and not on the costs', () => {
-    expect(listRows().map(([cost, left]) => [cost, left])).toEqual([['-30.0', '70.0'], ['–', '–'], ['-7.0', '&lt; 63.0'], [`-${plain(QUEUE[3]).toFixed(1)}`, `&lt; ${(last - plain(QUEUE[3])).toFixed(1)}`]]);
+    expect(listRows().map(([cost, left]) => [cost, left])).toEqual([['-30.0', '70.0'], ['–', '–'], ['-7.0', '&lt;&nbsp;63.0'], [`-${plain(QUEUE[3]).toFixed(1)}`, `&lt;&nbsp;${(last - plain(QUEUE[3])).toFixed(1)}`]]);
   });
   it('Loop Stats: the rows now and before, the opened one, the total ">" and the final mana "<"', () => {
     const a = analysis(), e = a.entries[2];
-    expect(statsRow(e, e, true)).toBe('▾ Move: Maze via B-Maze 7.0 / &lt; 63.0 7.0 / &lt; 63.0 Base cost: 7.0 Level 3 discount: -0.0 Final cost: 7.0 Remaining: &lt; 63.0');
+    expect(statsRow(e, e, true)).toBe('▾ Move: Maze via B-Maze 7.0 / &lt;&nbsp;63.0 7.0 / &lt;&nbsp;63.0 Base cost: 7.0 Level 3 discount: -0.0 Final cost: 7.0 Remaining: &lt;&nbsp;63.0');
     expect(statsRow(a.entries[0])).not.toContain('&lt;');
-    expect(summary(a)).toEqual([`> ${a.totalCost.toFixed(1)}`, `&lt; ${a.finalMana.toFixed(1)} / 100.0`]);
+    expect(summary(a)).toEqual([`> ${a.totalCost.toFixed(1)}`, `&lt;&nbsp;${a.finalMana.toFixed(1)} / 100.0`]);
   });
   it('the marks are in the analysis: for a row, what comes before it', () => {
     const a = analysis();

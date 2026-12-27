@@ -1110,7 +1110,7 @@ export class LoopBlockBuilder {
       remainingStr = '–';
     } else if (manaRemaining !== null) {
       // "<": an Explore before it was left out (⚖ the maintainer 2026-12-27, ea6068ff)
-      remainingStr = `${analysisEntry.costLeftOut ? '&lt; ' : ''}${manaRemaining.toFixed(1)}`;
+      remainingStr = `${analysisEntry.costLeftOut ? '&lt;&nbsp;' : ''}${manaRemaining.toFixed(1)}`;
       remainingClass = manaColorClass(manaRemaining, maxMana);
     }
 

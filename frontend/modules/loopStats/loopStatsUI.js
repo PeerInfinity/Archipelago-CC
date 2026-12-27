@@ -22,7 +22,7 @@ function log(level, message, ...data) {
 /** A number of a row, or "–" for an Explore whose cost isn't known beforehand (`loopState.hasNoPrice`). */
 const numberOf = (entry, n, sign = '') => (entry.unpriced ? '–' : `${sign}${n.toFixed(1)}`);
 /** "<" (HTML) before the mana left where the cost of an Explore is not in it (⚖ the maintainer 2026-12-27, ea6068ff). */
-const atMost = ({ costLeftOut }) => (costLeftOut ? '&lt; ' : '');
+const atMost = ({ costLeftOut }) => (costLeftOut ? '&lt;&nbsp;' : '');
 
 /**
  * LoopStatsUI class
