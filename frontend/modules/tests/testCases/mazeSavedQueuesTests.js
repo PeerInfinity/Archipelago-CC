@@ -5,7 +5,8 @@
  *   maze-saved-queues — three recordings of the first room: two by the planned exit, one by another. All are kept, and
  *     the block plays the last one, whose way out it names beside the planned one. In the list: the filter by exit, "Use" of the one by the other exit (the plan
  *     and the player leave by it), and ✕, which asks. A click on a step in the list writes its words under
- *     the row and does nothing else; they stay when the list is drawn again, and go when another recording is used.
+ *     the row and does nothing else; they stay when the list is drawn again, and go
+ *     by a second click and when another recording is used.
  *   loops-press-holds-redraw — new loops play the first room again and again, and each redraws the Loops panel. A pointer down on a block
  *     keeps that block where it is until the release, and the click counts; then the panel is drawn again. An entry taken out of the plan
  *     meanwhile is drawn at once, so the ✕ that was pressed is gone and takes no other entry out.
@@ -74,6 +75,8 @@ const savedQueues = (tc) => inLoopWorld(tc, 'maze-saved-queues', async ({ gs, p,
         tc.assertEqual('a click on a step writes its words, and the list stays as it is', `true, ${words}, 3 rows, manual`, `${!!words}, ${hint()}, ${rows().length} rows, ${L.getBlockMode(ROOM, 1)}`);
         if (!await click('▸', () => button('▸', rows()[0]))) return;
         tc.assertEqual('drawn again, the words still stand', `false, ${words}`, `${step.isConnected}, ${hint()}`);
+        const again = () => { rows()[1].querySelector('.loop-queue-action')?.click(); return hint(); };
+        tc.assertEqual('a second click takes them away, a third one brings them back', ` | ${words}`, `${again()} | ${again()}`);
         const exit = block().querySelector('.saved-queue-exit');
         exit.value = [...exit.options].find((o) => o.textContent === OTHER.to)?.value ?? '';
         exit.dispatchEvent(new Event('change', { bubbles: true }));

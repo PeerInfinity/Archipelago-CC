@@ -4,7 +4,8 @@
  *   queue-numbers-maze — a committed generated maze world in Loop mode. A room is recorded by real key presses. The numbers
  *     are taken away again, as in a recording from before they were kept; the queue plays it, and they are there: what the pool lost.
  *   queue-numbers-omsi — Idle Loops. A recording with a wrong number is played: pots for mana, locks for gold. Then its block is
- *     opened: the game's pictures have loaded, the switched-off step is pale, and a click on a picture writes its name under the row.
+ *     opened: the game's pictures have loaded, the switched-off step is pale, and a click on a picture writes its name under the row,
+ *     a second one takes it away.
  *   queue-numbers-jta — Journey to Ascension. A recording that eats something and then does the zone's required tasks is played: one item
  *     less, which it needed, and the energy it won and spent.
  *
@@ -91,9 +92,9 @@ async function showsPictures(tc, room) {
         tc.assertEqual('a picture for each step, all loaded, and the exit', 'Smash Pots ×4, Pick Locks ×3, Wander ×2 (switched off) | 3 loaded | leaves this room',
             `${boxes().slice(0, 3).map((b) => b.title).join(', ')} | ${pictures().filter((i) => i.naturalWidth > 0).length} loaded | ${boxes().slice(3).map((b) => b.title).join(', ')}`);
         tc.assertEqual('only the switched-off step is pale', 'false, false, true', pictures().map((i) => Number(getComputedStyle(i.parentElement).opacity) < 1).join(', '));
-        for (const [at, name] of [[1, 'Pick Locks ×3'], [0, 'Smash Pots ×4'], [0, 'Smash Pots ×4']]) {
+        for (const [what, at, name] of [['a click writes the name', 1, 'Pick Locks ×3'], ['one on another picture writes that one', 0, 'Smash Pots ×4'], ['a second one takes it away', 0, '']]) {
             pictures()[at]?.click();
-            tc.assertEqual(`a click on "${name}" writes it under the row; the block stays open`, `${name} | 4`,
+            tc.assertEqual(`${what}; the block stays open`, `${name} | 4`,
                 `${[...(block()?.querySelectorAll('.saved-queue-told') ?? [])].map((el) => el.textContent).join(' + ')} | ${boxes().length}`);
         }
     } finally {
@@ -281,7 +282,7 @@ for (const [id, name, testFunction, description] of [
     ['queue-numbers-maze', 'Saved queue: a maze recording has the numbers of its newest visit', maze,
         'A room is recorded and played; the mana it says is what the pool lost, and an older recording gets it when it is played to its end.'],
     ['queue-numbers-omsi', 'Saved queue: an Idle Loops recording has the numbers of its newest visit', idleLoops,
-        'A recording is played: its mana and its gold are those of this visit, counted in order, and its old numbers are gone. Its block shows the game\'s pictures; a click writes the name.'],
+        'A recording is played: its mana and its gold are those of this visit, counted in order, and its old numbers are gone. Its block shows the game\'s pictures; a click writes the name, a second one takes it away.'],
     ['queue-numbers-jta', 'Saved queue: a Journey to Ascension recording has the numbers of its newest visit', ascension,
         'A recording that uses an item and does the required tasks is played: the item is needed, and the energy is what the visit won and spent.'],
 ]) registerTest({ id, name, description, testFunction: restoresSavedQueues(testFunction), category: 'Saved queue numbers', enabled: false });

@@ -129,16 +129,39 @@ describe('a tap on a box', () => {
   const block = (s, instance = 1) => view.blockLines('A', instance, s, 'pending', true);
   beforeEach(() => { substrateRegistry.clear(); substrateRegistry.register(mazeEntry); });
 
-  it('writes its hint under the row, in place of the one before; the same box again, or beside a box: it stays', () => {
+  it('writes its hint under the row, in place of the one before; beside a box: it stays', () => {
     const el = block(saved([own(1)]));
     expect(told(el)).toEqual([]);
     tap(el, 0);
     expect(told(el)).toEqual(['move N ×3']);
-    tap(el, 0);
     tap(el, null);
     expect(told(el)).toEqual(['move N ×3']);
     tap(el, 1);
     expect(told(el)).toEqual(['wait ×2']);
+  });
+  it('the same box again takes it away, also after a redraw; a redraw does not bring it back; a third tap does', () => {
+    const s = saved([own(1)]);
+    let el = block(s);
+    tap(el, 0);
+    tap(el, 0);
+    expect([told(el), told(block(s))]).toEqual([[], []]);
+    tap(el, 0);
+    el = block(s);
+    expect(told(el)).toEqual(['move N ×3']);
+    tap(el, 0);
+    expect([told(el), told(block(s))]).toEqual([[], []]);
+  });
+  it('the same place in another block or another recording is no second tap', () => {
+    tap(block(saved([own(1)])), 0);
+    const other = block(saved([own(1)]), 2);
+    tap(other, 0);
+    expect(told(other)).toEqual(['move N ×3']);
+    const s = saved([own(1), own(2)]);
+    rows(list(s))[1].button('▸').on.click();
+    tap(rows(list(s))[0], 0);
+    const second = rows(list(s))[1];
+    tap(second, 0);
+    expect(told(second)).toEqual(['move N ×3']);
   });
   it('a redraw keeps it; only in the block that was tapped, one in the whole panel', () => {
     const s = saved([own(1)]);

@@ -136,7 +136,7 @@ In a generated world, each region's block has a **Mode**:
 
 New blocks start in **Record**, and switch to **Playback** after a recording (**Auto-switch to Playback after recording**). Under **Controls**, **Default block mode**, **Set all blocks** and **Set all Instant** change every block at once; a block's own **Instant** box replays it at once. In an opened block, **Change queue…** lists the saved queues that start where you come in; **Use** picks one, and the plan then leaves by its exit.
 
-An opened saved queue shows its steps: arrows and signs for the maze, the game's own pictures for Idle Loops, each with how often it is done. ⇥ is the way out, and a pale picture is a step that is switched off in the game's list. Point at a step to read what it is, or tap it: the words then stand under the row until you tap another one.
+An opened saved queue shows its steps: arrows and signs for the maze, the game's own pictures for Idle Loops, each with how often it is done. ⇥ is the way out, and a pale picture is a step that is switched off in the game's list. Point at a step to read what it is, or tap it: the words then stand under the row until you tap it again or tap another one.
 
 Beside a saved queue you see what it changed: the mana and the items it gained or lost, and what it **needs** at the start. When a queue has been played to its end, these are the numbers of that last run. A room you have already played in the same loop can cost less, because some things there are paid only once.
 

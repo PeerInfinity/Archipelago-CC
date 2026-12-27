@@ -4,7 +4,8 @@
  *
  * Which queue plays, and what a pick does to the plan, is loopState's (`savedQueuesOf`, `useSavedQueue`). A substrate draws
  * its own actions (`savedQueue.draw` in its registry entry); without that they are the words of its `describeAction`.
- * A finger can't point, so a tap on a box writes the box's own hint (its title) under the row.
+ * A finger can't point, so a tap on a box writes the box's own hint (its title) under the row, and a second tap takes
+ * it away (⚖ the maintainer 2026-12-27, 2fc3d92e).
  */
 import loopState from './loopStateSingleton.js';
 import { itemOfKey } from './blockAnnotations.js';
@@ -140,13 +141,15 @@ export class SavedQueueView {
       }
     }
     const boxes = [...el.children], id = queue.recordedAt;
+    const stands = () => this.told?.key === key && this.told.id === id;
     el.addEventListener('click', (e) => {
       const at = boxes.findIndex((box) => box.contains(e.target));
       if (!boxes[at]?.title) return;
-      this.told = { key, id, at };
-      this._tell(el, boxes[at].title);
+      const again = stands() && this.told.at === at;
+      this.told = again ? null : { key, id, at };
+      this._tell(el, again ? null : boxes[at].title);
     });
-    if (this.told?.key === key && this.told.id === id) this._tell(el, boxes[this.told.at]?.title);
+    if (stands()) this._tell(el, boxes[this.told.at]?.title);
     return el;
   }
 
