@@ -124,6 +124,7 @@
     "frontend/modules/seedlingDemo/seedlingGenBiomes.slow.test.js": 12,
     "frontend/modules/seedlingDemo/seedlingGenNewBiomes.slow.test.js": 12,
     "frontend/modules/seedlingDemo/seedlingGenTerrains.slow.test.js": 12,
+    "frontend/modules/mazeRoom/mazeDoorwayPlaces.slow.test.js": 10,
     "frontend/modules/actionNodes/actionEffects.slow.test.js": 9,
     "frontend/modules/seedlingDemo/lightsRolloutShare.slow.test.js": 7,
     "frontend/modules/nesMaze/nesMazeItemActions.slow.test.js": 6,
@@ -349,6 +350,13 @@
         6.3
       ],
       "note": "new in nes-recordings (2490b5fb4b); one sample"
+    },
+    "frontend/modules/mazeRoom/mazeDoorwayPlaces.slow.test.js": {
+      "runs": [],
+      "samplesSeconds": [
+        9.9
+      ],
+      "note": "new in maze-doorway-row; one serial sample from a local run (no CI run yet)"
     }
   }
 }

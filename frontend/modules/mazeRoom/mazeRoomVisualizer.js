@@ -48,6 +48,9 @@ const DEFAULT_RATE_HZ = 4;
 /** Why a walk out by the exit the player stands on stops (⚖ the maintainer 2026-12-22); the Bot's status line ends with it. */
 export const CANT_STEP_OFF = "the player stands on that exit and can't step off it and on again.";
 
+/** The exit gate's answer when nothing refuses the exit, but the walk ends in front of it: the next walk may take it (`takeLeftExit`). */
+export const EXIT_LEFT = 'left for the next walk';
+
 // The fields of an engine state that stay the walker's own; every other one is the ROOM's (cell, facing, blocks, …), a
 // field the engine gains later included.
 const WALKER_OWN_FIELDS = ['turn', 'inventory'];
@@ -195,6 +198,7 @@ export class MazeRoomVisualizer {
         // reset/freshStart and by `pickOwnGoals`; intentionally persists across setWorld
         // continuations so a cross-region bot run stays in control.
         this._externallyControlled = false;
+        this._leftExitAt = null; // this walker's state on an exit it reached and left (`EXIT_LEFT`)
         // Who started the walk under way, as its start said (`by`): 'bot', or null for the player or nobody.
         this._startedBy = null;
     }
@@ -625,6 +629,9 @@ export class MazeRoomVisualizer {
     /** THE NES VIEW: a step is being made on the ROM, or waits for it: a single Step too, with no clock running. */
     isPlayingRom() { return this._romWalk.isBusy(); }
 
+    /** THE NES VIEW: the ROM has not answered the step under way yet. */
+    isMidStep() { return this._romWalk.flight !== null; }
+
     isRunning() { return this._clock.isRunning(); }
     isCompleted() { return this._completed; }
     isStuck() { return this._stuck; }
@@ -720,6 +727,23 @@ export class MazeRoomVisualizer {
         }
         this._takePlan({ x, y, name, by }, this._planTilePath({ x, y, kind: 'walkTo', name }),
             `walkToTile: no path from (${this._state.player_pos.x},${this._state.player_pos.y}) to (${x},${y}) under current inventory.`);
+    }
+
+    /**
+     * Take the exit on (x, y) that the last step reached and left (`EXIT_LEFT`), without another step. False, and nothing done,
+     * unless the player has stood there since.
+     */
+    takeLeftExit({ x, y }) {
+        if (!this._state || !this._leftExitAt) return false;
+        this._catchUp();
+        // a ROM has the player beside the exit, and makes that step
+        const left = !this._romDrive?.() && this._leftExitAt === this._state && this._state.player_pos.x === x && this._state.player_pos.y === y;
+        this._leftExitAt = null;
+        const exit = left ? getExitAt(this._world, x, y) : null;
+        if (!exit?.targetRegion) return false;
+        this._handleEvent({ type: 'exit_cross', exit_id: exit.exit_id, position: { x, y } });
+        this._notifyChange();
+        return true;
     }
 
     /**
@@ -998,6 +1022,13 @@ export class MazeRoomVisualizer {
 
     /** The loop-mode gate refused where this step leads: the walk stops where it stands and says why. */
     _stopGated(input, from, attempted, target, why) {
+        if (why === EXIT_LEFT) { // not refused: the walk is over here, and the exit is for the next one
+            this._leftExitAt = this._state;
+            this._target = null;
+            this._plan = [];
+            this._planIdx = 0;
+            return;
+        }
         this._log.push({
             type: 'blocked',
             input,

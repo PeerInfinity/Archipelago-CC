@@ -37,7 +37,7 @@ import { ItemUnderWay, anItemCouldOpen } from './mazeReplayWait.js';
 import { PlaybackControlBar } from '../shared/playbackControlBar.js';
 import { createTilePacks } from './mazeTilePacks.js';
 import { VIEW_ONLY_ROOM_TEXT, loadedRoomDoneText, pressEditInLab, rulesWithChangedRooms } from './mazeLoadedRoomDoor.js';
-import { MazeRoomVisualizer, roomKeyOf } from './mazeRoomVisualizer.js';
+import { EXIT_LEFT, MazeRoomVisualizer, roomKeyOf } from './mazeRoomVisualizer.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import {
@@ -391,6 +391,8 @@ export class MazeRoomUI {
         // should carry fromLoop:true so gameState skips a duplicate
         // path entry (the queue already has the original).
         this._loopsDrivenAction = null;
+        // That action, once its last step is made: a move into another part of the level.
+        this._lastStepOf = null;
         this._unsubLoopsBegan = null;
         this._unsubLoopsNewLoop = null;
 
@@ -430,7 +432,8 @@ export class MazeRoomUI {
             onManaGrant: (amount) => this._grantManaTile(amount),
             crossGate: (crossing) => this._crossGate()?.(crossing) ?? true,
             // a walk the loop queue drives is the queue's own: its exit is never refused
-            exitGate: () => (this._loopsDrivenAction ? null : this._exitGate()),
+            // (but for a move that ends in this part: the exit behind its last step is the next row's)
+            exitGate: () => (this._loopsDrivenAction ? this._gateAfterMove() : this._exitGate()),
             onRegionCross: (crossing, beforeStep) => this._onVisualizerRegionCross(crossing, beforeStep),
             onStep: (world, before, after, walked) => {
                 this._noteWalkedStep(walked);
@@ -1577,6 +1580,8 @@ export class MazeRoomUI {
             this.externalCheckedLocations = checkedLocationsFromSnapshot(snap);
             visualizer.setInventory?.(this.externalInventory);
         }
+        // The step of the row before has reached this exit already: it is taken now, with no step more.
+        if (action.type === 'regionMove' && visualizer.takeLeftExit?.(target)) return;
         // Populate the maze queue with the planned action sequence
         // so the user sees the substrate's expansion of this loops
         // action. The queue mirrors the walk: as the visualizer
@@ -1720,6 +1725,7 @@ export class MazeRoomUI {
 
     _clearLoopsDrivenTracking() {
         this._loopsDrivenAction = null;
+        this._lastStepOf = null;
         this._blockStart = null;
         this._loopsDrivenSteps = null;
         this._loopsDrivenArrivedFrom = null;
@@ -1746,7 +1752,7 @@ export class MazeRoomUI {
         if (!this.world) return null;
         if (action.type === 'regionMove' && this._inThisWorld(action.destinationRegion)) {
             if (this.currentRegionId === action.destinationRegion) return { alreadyComplete: true };
-            return this._cellOfPart(action.destinationRegion);
+            return this._cellInto(action.destinationRegion);
         }
         if (action.type === 'regionMove') {
             const candidates = [];
@@ -3588,6 +3594,20 @@ export class MazeRoomUI {
         return at ? { x: at.x, y: at.y, name: null, again } : null;
     }
 
+    /** Where a walk into the part `region` of this level goes. */
+    _cellInto(region) { return this._cellBeside(region) ?? this._cellOfPart(region); }
+
+    /**
+     * In the NES view the player can be in one part and stand on a cell of the next: the ROM took back the step onto an exit behind
+     * the line. The way into the part `region` is then a step onto another of its cells. Null when they don't stand so.
+     */
+    _cellBeside(region) {
+        const at = this.state?.player_pos, own = at ? posKey(at.x, at.y) : null;
+        if (!at || region === this.currentRegionId || sharedWorldOwnerAt(this.world, at.x, at.y) !== region) return null;
+        const next = this._nearestTileNotIn({ has: (key) => key === own || sharedWorldOwnerAt(this.world, ...key.split(',').map(Number)) !== region });
+        return next.alreadyComplete ? null : next;
+    }
+
     _resolveWalkToTile(target, world) {
         if (target.kind === 'location') {
             return this._cellOfPlace(target.name, world);
@@ -3615,7 +3635,8 @@ export class MazeRoomUI {
             // Into another part of this level: no door, a line. The step over it is the crossing (`_onVisualizerRegionCross`).
             // Two exits can lead into one part, and the level's `links` names one of them, so the rules' exits are asked.
             const exit = stateManagerProxySingleton.getStaticData?.()?.regions?.get?.(this.currentRegionId)?.exits?.find((e) => e?.name === target.name);
-            return this._inThisWorld(exit?.connected_region) ? this._cellOfPart(exit.connected_region) : null;
+            if (!this._inThisWorld(exit?.connected_region)) return null;
+            return this._cellInto(exit.connected_region);
         }
         if (target.kind === 'tile') {
             // Defensive: the bot only publishes a tile walkTo when its
@@ -4021,10 +4042,11 @@ export class MazeRoomUI {
             this.render();
             return;
         }
-        // The queued step into another part is done when the walk stands there.
+        // The queued step into another part is done when the walk stands there: in the NES view with the ROM's answer. (The ROM takes
+        // back a step onto an exit that is left for the next row: the player is in the part, and has not moved.)
         const driven = this._loopsDrivenAction;
-        if (stepHappened && driven?.type === 'regionMove' && this._inThisWorld(driven.destinationRegion)
-            && this.currentRegionId === driven.destinationRegion) {
+        if (stepHappened && this._isInPartOf(driven)) this._lastStepOf = driven;
+        if (driven && this._lastStepOf === driven && !this._visualizer?.isMidStep?.()) {
             if (vState?.target) this._visualizer?.endWalk?.(); // the cell it was given while it waited may lie farther in
             this._mazeQueue?.drainPending();
             this._clearLoopsDrivenTracking();
@@ -5941,6 +5963,24 @@ export class MazeRoomUI {
             return gate({ kind: 'move', regionName: data.sourceRegion, data }) === false
                 ? `the loop-mode action gate refused the exit to ${data.targetRegion}` : true;
         };
+    }
+
+    /**
+     * The exit gate of the queue's own walk: `null`, unless it moves into another part of this level and stands there. An exit
+     * on that cell is not this row's (⚖ the maintainer 2026-12-27): it is left for the next one, and the row ends with the step.
+     */
+    _gateAfterMove() {
+        const action = this._loopsDrivenAction;
+        if (!this._isInPartOf(action)) return null;
+        return () => {
+            this._lastStepOf = action;
+            return EXIT_LEFT;
+        };
+    }
+
+    /** Is `action` a move into another part of this level, and the player in that part? */
+    _isInPartOf(action) {
+        return action?.type === 'regionMove' && this._inThisWorld(action.destinationRegion) && this.currentRegionId === action.destinationRegion;
     }
 
     /** The exit with a region behind it that this step takes, or `null` (the same reading `_publishPlaybackEvents` makes). */
