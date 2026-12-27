@@ -10,6 +10,7 @@ import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { analyzeFittingQueue } from '../loopStats/fittingAnalysis.js';
 import { stepOnRoute } from './blockIdentity.js';
 import { LoopModeRunner } from '../playbackBot/loopModeRunner.js';
+import { dialogs } from './askNewLoop.js';
 import { LoopState } from './loopState.js';
 import { installRafShim, uninstallRafShim, makeStubStateManager } from './testHarness.js';
 
@@ -949,6 +950,110 @@ describe('the way here is taken out', () => {
     expect([news, gs.getCurrentRegion()]).toEqual([[], 'A']);
   });
 
+  it('a Step on a paused queue goes on at its entry, and looks for the place as Start does only once after that entry was taken out', () => {
+    plain = new Set(['Menu', ...'ABCD']);
+    queue('A', 'x!', 'B', 'C', 'D');
+    let looked = 0;
+    ls.eventBus.subscribe('loopState:processingStarted', () => { looked += 1; });
+    ls.step(); play();
+    ls.step(); play();
+    expect([looked, ls.currentActionIndex, ticked()]).toEqual([1, 2, '11000']);
+    drop(2); // B: the queue stands at it
+    ls.step(); play();
+    const after = looked;
+    ls.step(); play();
+    expect([after, looked]).toEqual([2, 2]);
+  });
+
+  it('Trim Path at a room not reached yet: the queue is cut, and the player stays where they are, for nothing', () => {
+    queue('A', 'B', 'C', 'D');
+    start();
+    const mana = gs.currentMana;
+    listen();
+    gs.trimPath('C', 1);
+    play();
+    expect([at(), names(), news, mana - gs.currentMana, ls.livePlayRegion()]).toEqual([['A', 1, false], 'A B C', [], 0, 'A']);
+    go('B');
+    expect(at()).toEqual(['B', 2, false]);
+  });
+
+  describe('a saved queue is used in a room already left ("Use" → `setBlockExit`)', () => {
+    beforeEach(() => {
+      const regions = new Map(['Menu', ...'ABCD'].map((from) => [from, { exits: [...'ABCD'].filter((to) => to !== from)
+        .flatMap((to) => [`>${to}`, `>${to}:2`].map((name) => ({ name, connected_region: to }))) }]));
+      ls.stateManager.getStaticData = () => ({ regions });
+    });
+    it.each([['into another room', '>D', true], ['by the other door into the same room', '>B:2', true], ['as before', '>B', false]])(
+      'it leaves %s', (_what, exit, anew) => {
+        inC();
+        const changed = ls.movesChangedBy('A', 1, exit);
+        expect([changed.length, ls.removesWayHere(changed)]).toEqual([anew ? 1 : 0, anew]);
+        ls.setBlockExit('A', 1, exit);
+        play();
+        expect([news, at()]).toEqual(anew ? [ONE, ['A', 1, false]] : [[], ['C', 5, false]]);
+      });
+    it('in the room being played: no new loop', () => {
+      queue('A', 'B');
+      start();
+      listen();
+      expect(ls.removesWayHere(ls.movesChangedBy('A', 1, '>D'))).toBe(false);
+      ls.setBlockExit('A', 1, '>D');
+      expect([news, at()]).toEqual([[], ['A', 1, false]]);
+    });
+  });
+
+  describe('the question before it (⚖ the maintainer 2026-12-27, fc4584eb)', () => {
+    const { confirm } = dialogs;
+    let asked;
+    const answer = (yes) => { asked = []; dialogs.confirm = (text) => { asked.push(text); return yes; }; };
+    afterEach(() => { dialogs.confirm = confirm; });
+    const all = () => JSON.stringify([gs.getPath(), at(), ticked(), gs.currentMana, gs.loopResetCount, ls.getProcessingState(), [...ls.blockPicks]]);
+
+    it('asks exactly when the click would start a new loop, and changes nothing itself', () => {
+      for (const yes of [true, false]) {
+        answer(yes);
+        const was = (inC(), all());
+        expect(ls.confirmNewLoop([4])).toBe(yes);
+        expect(ls.confirmNewLoop([2], { changes: true })).toBe(yes);
+        expect(asked.map((t) => t.split(' that ')[0])).toEqual(['This removes a move', 'This changes a move']);
+        expect([ls.confirmNewLoop([1]), ls.confirmNewLoop([5]), ls.confirmNewLoop([]), asked.length]).toEqual([true, true, true, 2]);
+        gs.setLoopModeActive(false);
+        expect([ls.confirmNewLoop([4]), asked.length]).toEqual([true, 2]);
+        gs.setLoopModeActive(true);
+        expect(all()).toBe(was);
+        wire();
+      }
+    });
+
+    it('`trimmedBy` names what `trimPath` takes out, and it asks exactly when that starts a new loop', () => {
+      answer(true);
+      for (const [region, n] of [['A', 1], ['B', 1], ['C', 1], ['D', 1], ['Menu', 1], [null, 1], ['X', 1]]) {
+        wire();
+        inC();
+        const gone = gs.trimmedBy(region, n);
+        const left = gs.getPath().length - gone.length;
+        const asks = ls.removesWayHere(gone);
+        if (region !== 'X') gs.trimPath(region, n);
+        expect([gs.getPath().length, news.length > 0], String(region)).toEqual([left, asks]);
+      }
+    });
+
+    it('the time it is open is not played', () => {
+      plain = new Set(['Menu', ...'ABCD']);
+      ls.costDataManager.getRegionCost = () => 100;
+      queue('A', 'B');
+      ls.startProcessing();
+      for (let i = 0; i < 4000 && gs.getCurrentRegion() !== 'A'; i += 1) play(1);
+      play(3); // on the way to B
+      const mana = gs.currentMana;
+      answer(false);
+      dialogs.confirm = () => { clock += 60000; return false; };
+      expect(ls.confirmNewLoop([0])).toBe(false);
+      play(1);
+      expect([gs.getCurrentRegion(), gs.currentMana, ls.isProcessing]).toEqual(['A', mana, true]);
+    });
+  });
+
   it('the Playback Bot plays and the player takes out a done move: as with Restart, one new loop and a new plan', async () => {
     const story = async (act) => {
       wire();
@@ -1121,12 +1226,15 @@ describe('Start and Resume go on where the queue stands', () => {
         const doneBefore = ls.getActionQueue().filter((e) => e.completed).length;
         const [loopsBefore, stands] = [gs.loopResetCount, ls._indexToGoOnAt()];
         const steps = random(3) === 0;
+        // Step on a paused queue goes on at the entry it stands at, unless that one was taken out. Done already (an entry was added behind the last one): that Step does nothing.
+        const stays = steps && ls.isPaused && !ls._standsAtGoneEntry;
+        const from = stays ? ls.currentActionIndex : stands;
         if (steps) { ls.step(); seen.steps += 1; story.push('step'); } else { ls.setPaused(false); story.push('start'); }
         // From the first entry with the player elsewhere: as before this rule, nothing is promised until it goes on again.
-        asBefore = stands === null && gs.getCurrentRegion() !== 'Menu';
+        asBefore = (stands === null && gs.getCurrentRegion() !== 'Menu') || (stays && from !== stands);
         if (stands !== null && ls.isProcessing && !asBefore) {
           seen.on += 1;
-          expect([gs.loopResetCount, ls.currentActionIndex, ls.getActionQueue().filter((e) => e.completed).length], story.join(' / ')).toEqual([loopsBefore, stands, doneBefore]);
+          expect([gs.loopResetCount, ls.currentActionIndex, ls.getActionQueue().filter((e) => e.completed).length], story.join(' / ')).toEqual([loopsBefore, from, doneBefore]);
         } else seen.anew += 1;
         for (let n = random(40); n > 0 && ls.isProcessing; n -= 1) frame();
         if (ls.isProcessing) { if (random(2)) ls.setPaused(true); else ls.stopProcessing(); story.push(`stopped at ${ls.currentActionIndex} in ${gs.getCurrentRegion()}`); }

@@ -7,6 +7,7 @@ import commonUI from '../commonUI/index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { stateManagerProxySingleton } from '../stateManager/index.js';
 import settingsManager from '../../app/core/settingsManager.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { getModuleEventBus } from './index.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
@@ -1373,7 +1374,11 @@ export class RegionBlockBuilder {
 
         log('info', `Trimming path at ${regionName}, instance ${instanceNumber}`);
         
-        // Set player to this region without updating path, then trim. In Loop mode the trim does both, the path first.
+        // Loops asks first when the way here goes with it.
+        const confirmNewLoop = centralRegistry.getPublicFunction('loops', 'confirmNewLoop');
+        if (confirmNewLoop && !confirmNewLoop(gameState.trimmedBy(regionName, instanceNumber))) return;
+
+        // Set player to this region without updating path, then trim. In Loop mode the queue is cut, no more.
         if (!gameState.isLoopModeActive) gameState.setCurrentRegion(regionName);
         gameState.trimPath(regionName, instanceNumber);
         
