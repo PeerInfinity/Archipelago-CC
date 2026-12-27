@@ -866,6 +866,9 @@ export class MazeRoomUI {
         });
         this._inactiveOverlay.setVisible(true);
         this.rootElement.style.display = 'none';
+        // Nor does the Playback Bot play on under it. A walk that leaves by its own exit has the next room coming, and is spared.
+        const walker = this._visualizer;
+        if (walker?.startedBy() === 'bot' && !walker.isAwaitingRegionLoad()) this.endWalkForRestart();
     }
 
     /** Re-render the mana display whenever currentMana / maxMana change. */
@@ -3176,8 +3179,8 @@ export class MazeRoomUI {
     }
 
     /**
-     * The player left the room, and not by the walk's own way out: the walk is over (⚖ the maintainer 2026-12-21). Only the
-     * Playback Bot's goes on, which leaves the menu on purpose. The Loops queue is not answered: it hears of the move itself
+     * The player left the room, and not by the walk's own way out: the walk is over (⚖ the maintainer 2026-12-21). The
+     * Playback Bot's ends with the cover (`_updateInactiveOverlay`), not here. The Loops queue is not answered: it hears of the move itself
      * (`_handleDelegatedWake_regionChanged`), and a `false` from here would stop it also at the exit it wanted.
      */
     _endWalkOfTheRoomLeft() {
