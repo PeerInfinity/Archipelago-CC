@@ -1,5 +1,5 @@
 /**
- * ⛓ SEEDLING FIDELITY DRILLSIGHT — `CONTACT_FIDELITY.drillSightLineGame` against the game (the key ships OFF; each row
+ * ⛓ SEEDLING FIDELITY DRILLSIGHT — `CONTACT_FIDELITY.drillSightLineGame` against the game (the key ships ON, ⚖ the maintainer 2026-12-27; each row
  * names its arm): on a room's first update a drill sees and hops through tile walls, and no door of the game puts the
  * player where that shows.
  *
@@ -40,7 +40,7 @@ const arrivals = rooms.flatMap((r) => r.entities.filter((e) => drillRooms.some((
     .map((e) => ({ from: r.level, level: Number(e.attrs.to), x: Number(e.attrs.playerx), y: Number(e.attrs.playery) })));
 
 describe('DRILLSIGHT — the key and the recordings', () => {
-    it('the key ships OFF', () => expect(CONTACT_FIDELITY_DEFAULTS[DRILLSIGHT_KEY]).toBe(false));
+    it('the key ships ON', () => expect(CONTACT_FIDELITY_DEFAULTS[DRILLSIGHT_KEY]).toBe(true));
     it.each(names.map((n) => [n]))('%s: this shape\'s tape on the vanilla set, a sample for every tick, and its runs agree', (name) => {
         const s = drillSightShape(name);
         const rec = recording(name);
