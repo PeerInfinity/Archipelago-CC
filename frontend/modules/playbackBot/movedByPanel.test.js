@@ -299,6 +299,16 @@ describe('a map\'s route click while the Playback Bot plays (⚖ the maintainer 
         expect([newLoops, pauses, runner.getLoopCount(), ls.getActionQueue().map((e) => !!e.completed)]).toEqual([0, [], 1, [true, true, true, true, false]]);
     });
 
+    it.each([['plays the added rooms', () => door('C')], ['presses Restart', () => ls.restartFromStart({ autoStart: true })]])('the added room waits; the player %s: the bot begins its next loop', async (_what, act) => {
+        substratePlan = { substrateId: 'maze', planLoop: () => ({ kind: 'check', reason: 'play', path: PLAN }) };
+        await playingB('maze');
+        route('pathEnd', 'C');
+        await until('the added room waits', () => ls.livePlayRegion() === 'B');
+        act();
+        await until('the bot walks again', () => runner.getLoopCount() === 2 && gs.getCurrentRegion() === 'A');
+        expect([newLoops, planned()]).toEqual([1, 'A B D']);
+    });
+
     it.each([['"Restart the path from the start"', 'start', null], ['a block set to Manual, "Extend the path from its end"', 'pathEnd', 'manual']])('%s: asked once, one new loop, and the bot plans anew', async (_what, from, b) => {
         await playingB('maze', 'bot', { b });
         route(from, 'C');
