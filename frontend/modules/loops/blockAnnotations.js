@@ -15,28 +15,21 @@
  *    annotation describes what one visit did, so it stays meaningful when
  *    the block is replayed from a different starting inventory.
  *  - The tracked resources are CONSUMABLE ITEMS — including cross-substrate
- *    pool items — plus XP, which is tracked but not displayed. MANA is
- *    deferred.
+ *    pool items — plus XP, which is tracked but not displayed.
  *
  * Item identity is the D2 namespaced id `${owningSubstrate}/${itemType}`, so
  * a grant into jta and jta's own use of the same item fold into one key.
  *
- * ## Why the minimum is conservative
+ * ## Two ways the numbers came about
  *
- * "The lowest value each resource reached" would need one ordered stream of
- * every gain and spend. There isn't one: grants arrive as live
- * `crossSubstrate:itemGranted` events while consumption is only visible in
- * the substrate's finalized recording, and the two have no shared clock (the
- * M3b lesson — reconstructing an interleaving from two channels is exactly
- * the bug family that motivated the coarse-capture refactor).
+ * A game with recordings of its own actions (maze, JtA, omsi) is counted in
+ * order, as it happens: visitMeter.js, whose `mana` and `items` replace this
+ * tracker's in the saved entry. `annotations.mana` marks such an entry.
  *
- * So the minimum is the MOST CONSERVATIVE interleaving: every spend happens
- * before any gain. `min = min(0, total consumed)`, which reads in the UI as
- * "needs ≥ −min at start" and can only ever OVERSTATE the requirement. The
- * design already accepts minima as a feasibility estimate rather than a
- * measurement; overstating is the safe direction for a "can I run this
- * block?" hint. If a substrate ever publishes live consumption on the same
- * channel as grants, this fold is the one place that changes.
+ * This tracker serves the others (coarse and summary substrates), and the XP
+ * of all. It has no order: its minimum takes every spend before any gain,
+ * `min = min(0, total consumed)`, which can only OVERSTATE a need. Recordings
+ * made before visitMeter keep such numbers until they are played to the end.
  */
 
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
@@ -53,6 +46,19 @@ export function itemKey(owner, itemType) {
     if (typeof owner !== 'string' || !owner) return null;
     if (typeof itemType !== 'string' || !itemType) return null;
     return `${owner}/${itemType}`;
+}
+
+/**
+ * An item id as a player reads it. A substrate may have words for its items, and items that can go below zero
+ * (`savedQueue.itemNames`, `savedQueue.canOwe` in its registry entry): nothing of those is needed to begin with.
+ * @returns {{owner: string|null, name: string, canOwe: boolean}}
+ */
+export function itemOfKey(key) {
+    const cut = key.indexOf('/');
+    const owner = cut > 0 ? key.slice(0, cut) : null;
+    const type = key.slice(cut + 1);
+    const words = owner && substrateRegistry.get(owner)?.savedQueue;
+    return { owner, name: words?.itemNames?.[type] ?? type, canOwe: words?.canOwe?.includes(type) === true };
 }
 
 /**
@@ -80,31 +86,6 @@ export class BlockAnnotationTracker {
         entry.net += amount;
         if (amount < 0) entry.consumed += amount;
         this.#items.set(key, entry);
-    }
-
-    /**
-     * Fold the item USES out of a substrate's finalized fine recording.
-     * Recorded `useItem` entries are the only visible consumption signal
-     * today; `loops` counts as the number of uses.
-     * @param {object[]} actions - shared/actionQueue entries
-     * @param {string} substrateId - the recording's owning substrate
-     */
-    foldRecordedItemUses(actions, substrateId) {
-        const describe = substrateRegistry?.get?.(substrateId)?.describeAction;
-        for (const a of Array.isArray(actions) ? actions : []) {
-            if (a?.actionType !== 'useItem') continue;
-            // The item's NAME. Recordings stopped storing `label` when it
-            // became a derived field (actionQueue A8), so the substrate's
-            // labeller is the owner; `label` remains the fallback for entries
-            // captured before that and for hand-built ones.
-            let name = (typeof a.label === 'string' && a.label) ? a.label : null;
-            if (!name && typeof describe === 'function') {
-                const described = describe(a);
-                if (typeof described === 'string' && described) name = described;
-            }
-            const count = (typeof a.loops === 'number' && a.loops > 0) ? a.loops : 1;
-            this.noteItemDelta(itemKey(substrateId, name), -count);
-        }
     }
 
     /** Fold XP awarded during the block (tracked, not displayed). */
@@ -141,7 +122,8 @@ export class BlockAnnotationTracker {
  * but never gets a badge; it appears in the detail tooltip alongside the
  * full per-item numbers.
  *
- * @returns {{nets: string[], needs: string[], detail: string}}
+ * @returns {{nets: string[], needs: string[], detail: string, inOrder: boolean}} `inOrder`: counted as it happened, not the
+ *   worst order taken
  */
 export function formatAnnotations(annotations) {
     const items = annotations?.items ?? {};
@@ -149,13 +131,13 @@ export function formatAnnotations(annotations) {
     const needs = [];
     const detail = [];
     for (const [key, v] of Object.entries(items)) {
-        const name = key.includes('/') ? key.slice(key.indexOf('/') + 1) : key;
+        const { name, canOwe } = itemOfKey(key);
         if (v?.net) nets.push(`${v.net > 0 ? '+' : ''}${v.net} ${name}`);
-        if (v?.min < 0) needs.push(`needs ≥${-v.min} ${name} at start`);
+        if (v?.min < 0 && !canOwe) needs.push(`needs ≥${-v.min} ${name} at start`);
         detail.push(`${key}: net ${v?.net >= 0 ? '+' : ''}${v?.net ?? 0}, lowest ${v?.min ?? 0}`);
     }
     if (annotations?.xp?.net > 0) detail.push(`XP earned: ${Math.round(annotations.xp.net)}`);
-    return { nets, needs, detail: detail.join('\n') };
+    return { nets, needs, detail: detail.join('\n'), inOrder: !!annotations?.mana };
 }
 
 /**

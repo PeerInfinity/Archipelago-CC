@@ -1296,73 +1296,86 @@ describe('M4 — Record annotations (fine-grained)', () => {
     return getSavedQueueByTag(hashRulesData(RULES_DATA), 'A', 'rec_sub', 'go', 0);
   }
 
-  it('records item movement as DELTAS from block start, not absolutes', () => {
-    // A pre-existing stock of 500 before the block must not appear anywhere:
-    // the tracker is created empty at every park.
-    bus.publish('crossSubstrate:itemGranted', { to: 'rec_sub', from: 'host', itemType: 'Food', count: 500 });
-    park();
-    bus.publish('crossSubstrate:itemGranted', { to: 'rec_sub', from: 'maze', itemType: 'Food', count: 3 });
-    handles.stash = makeStash({ actions: [] });
-    loopState._handleManualWake_regionMove({ targetRegion: 'B' });
+  /** The player comes into the room: the visit begins. */
+  const enter = () => bus.publish('gameState:regionChanged', { oldRegion: 'Menu', newRegion: 'A' });
+  const grant = (to, itemType, count) => bus.publish('crossSubstrate:itemGranted', { to, from: 'host', itemType, count });
+  const changed = (changes, more) => bus.publish('substrate:itemsChanged', { substrateId: 'rec_sub', changes, ...more });
+  const leave = () => { handles.stash = makeStash({ actions: [] }); loopState._handleManualWake_regionMove({ targetRegion: 'B' }); };
 
-    expect(savedEntry().annotations.items['rec_sub/Food']).toEqual({ net: 3, min: 0 });
+  it('records item movement as changes from the visit\'s start, not absolutes', () => {
+    grant('rec_sub', 'Food', 500); // before the visit
+    enter();
+    park();
+    grant('rec_sub', 'Food', 3);
+    leave();
+    expect(savedEntry().annotations.items).toEqual({ 'rec_sub/Food': { net: 3, min: 0 } });
   });
 
   it('counts CROSS-SUBSTRATE pool items, keyed by their owning substrate', () => {
     park();
-    // A grant this block caused into ANOTHER substrate's pool still belongs
-    // to the block's economy — it is keyed by its owner, not by us.
-    bus.publish('crossSubstrate:itemGranted', { to: 'other_sub', from: 'rec_sub', itemType: 'Gem', count: 2 });
-    bus.publish('crossSubstrate:itemGranted', { to: 'rec_sub', from: 'host', itemType: 'Gem', count: 1 });
-    handles.stash = makeStash({ actions: [] });
-    loopState._handleManualWake_regionMove({ targetRegion: 'B' });
-
-    const { items } = savedEntry().annotations;
-    expect(items['other_sub/Gem']).toEqual({ net: 2, min: 0 });
-    expect(items['rec_sub/Gem']).toEqual({ net: 1, min: 0 });
+    grant('other_sub', 'Gem', 2);
+    grant('rec_sub', 'Gem', 1);
+    leave();
+    expect(savedEntry().annotations.items).toEqual({ 'other_sub/Gem': { net: 2, min: 0 }, 'rec_sub/Gem': { net: 1, min: 0 } });
   });
 
-  it('folds the recording\'s item USES in as consumption, and the minimum is the trough', () => {
+  it('the lowest point as it happened: a gain before the uses helps, one after them does not', () => {
     park();
-    bus.publish('crossSubstrate:itemGranted', { to: 'rec_sub', from: 'host', itemType: 'Food', count: 4 });
-    handles.stash = makeStash({
-      actions: [
-        { actionType: 'clickTask', actionId: 7, label: 'Chop', loops: 2 },
-        { actionType: 'useItem', actionId: 1, label: 'Food', loops: 6 },
-      ],
-    });
-    loopState._handleManualWake_regionMove({ targetRegion: 'B' });
-
-    // net = +4 granted − 6 used = −2. The minimum is the CONSERVATIVE
-    // interleaving (every spend before any gain) = −6, so the UI's
-    // "needs ≥6 at start" can only overstate, never understate.
-    expect(savedEntry().annotations.items['rec_sub/Food']).toEqual({ net: -2, min: -6 });
+    grant('rec_sub', 'Food', 4);
+    changed({ Food: { net: -6, lowest: -6 } });
+    changed({ Herb: { net: 1, lowest: -3 } });
+    grant('rec_sub', 'Herb', 9);
+    leave();
+    expect(savedEntry().annotations.items).toEqual({ 'rec_sub/Food': { net: -2, min: -2 }, 'rec_sub/Herb': { net: 10, min: -3 } });
   });
 
-  it("names a LABEL-LESS item use through the substrate's describeAction", () => {
-    // A1/A8 stopped the converters writing `label` into recordings, so without
-    // the labeller the item key would be `rec_sub/null` and the whole use would
-    // be dropped. The stored entry is exactly what a converter emits today.
+  it('a bag that is emptied: what was in it before helps this visit no more, and another game\'s items stay', () => {
     park();
-    bus.publish('crossSubstrate:itemGranted', { to: 'rec_sub', from: 'host', itemType: 'Item1', count: 4 });
-    handles.stash = makeStash({
-      actions: [{ substrate: 'rec_sub', actionType: 'useItem', actionId: 1, loops: 6, disabled: false }],
-    });
-    loopState._handleManualWake_regionMove({ targetRegion: 'B' });
-
-    expect(savedEntry().annotations.items['rec_sub/Item1']).toEqual({ net: -2, min: -6 });
+    changed({ Food: { net: -5, lowest: -5 } });
+    grant('other_sub', 'Gem', 2);
+    changed({ Food: { net: 1, lowest: 0 } }, { wiped: true });
+    leave();
+    expect(savedEntry().annotations.items).toEqual({ 'rec_sub/Food': { net: 1, min: 0 }, 'other_sub/Gem': { net: 2, min: 0 } });
   });
 
-  it('a block that moved no economy stores no annotations object', () => {
+  it('the pool, in order: the trough inside one told change counts too', () => {
+    enter();
     park();
-    handles.stash = makeStash({ actions: [] });
-    loopState._handleManualWake_regionMove({ targetRegion: 'B' });
-    expect(savedEntry().annotations).toBeNull();
+    gs.deductMana(10);
+    gs.gainMana(5, -20);
+    gs.deductMana(1);
+    leave();
+    expect(savedEntry().annotations.mana).toEqual({ net: -6, min: -30 });
+  });
+
+  it('mana that an item brings along is no gain of the visit', () => {
+    gs.setPerItemManaTable({ Lamp: 40 });
+    enter();
+    const pool = gs.getCurrentMana();
+    gs._inventoryCounts = new Map([['Lamp', 1]]);
+    gs.deductMana(10);
+    expect(gs.getCurrentMana() - pool).toBe(30);
+    expect(loopState._visit.numbers().mana).toEqual({ net: -10, min: -10 });
+  });
+
+  it('a new loop with the player already at the start: the visit begins again, with no change of region to tell it', () => {
+    enter();
+    gs.deductMana(10);
+    grant('rec_sub', 'Food', 3);
+    gs.triggerLoopReset();
+    expect(loopState._visit.numbers()).toEqual({ mana: { net: 0, min: 0 }, items: {} });
+  });
+
+  it('a visit that moved nothing says so: measured, and 0', () => {
+    enter();
+    park();
+    leave();
+    expect(savedEntry().annotations).toEqual({ mana: { net: 0, min: 0 }, items: {}, xp: { net: 0 } });
   });
 
   it('a DISCARDED recording takes its annotations with it', () => {
     park();
-    bus.publish('crossSubstrate:itemGranted', { to: 'rec_sub', from: 'host', itemType: 'Food', count: 9 });
+    grant('rec_sub', 'Food', 9);
     handles.stash = makeStash();
     loopState._resetLoop(); // a new loop in the middle of the visit
     expect(savedEntry()).toBeNull();
@@ -1370,20 +1383,11 @@ describe('M4 — Record annotations (fine-grained)', () => {
 
     // The next Record of the same block starts from zero, not from 9.
     loopState._offQueue = null;
+    enter();
     park();
-    handles.stash = makeStash({ actions: [] });
-    bus.publish('crossSubstrate:itemGranted', { to: 'rec_sub', from: 'host', itemType: 'Food', count: 1 });
-    loopState._handleManualWake_regionMove({ targetRegion: 'B' });
+    grant('rec_sub', 'Food', 1);
+    leave();
     expect(savedEntry().annotations.items['rec_sub/Food']).toEqual({ net: 1, min: 0 });
-  });
-
-  it('grants outside a Record block are ignored (no tracker, no leak)', () => {
-    bus.publish('crossSubstrate:itemGranted', { to: 'rec_sub', from: 'host', itemType: 'Food', count: 7 });
-    expect(loopState._annotationTracker).toBeNull();
-    park();
-    handles.stash = makeStash({ actions: [] });
-    loopState._handleManualWake_regionMove({ targetRegion: 'B' });
-    expect(savedEntry().annotations).toBeNull();
   });
 });
 

@@ -6,6 +6,7 @@ import {
     getSavedQueueByTag,
     getSavedQueuesFrom,
     deleteSavedQueue,
+    updateNumbers,
     saveQueue,
     clearForRegion,
     hasPlayableRecording,
@@ -476,5 +477,42 @@ describe('_testOnly_snapshotRaw / _testOnly_restoreRaw — an in-app row puts th
         saveQueue(RULES_HASH, makeQueue());
         _testOnly_restoreRaw(raw);
         expect(store.has('loops:savedQueues:v1')).toBe(false);
+    });
+});
+
+describe('updateNumbers', () => {
+    const numbers = { mana: { net: -7, min: -9 }, items: { 'a/x': { net: 1, min: -2 } } };
+    const save = (id, dir, more) => saveQueue(RULES_HASH, makeQueue({ recordedAt: id, actions: [move(dir)], ...more }));
+    const all = () => getSavedQueues(RULES_HASH, 'region_0_0', 'maze');
+
+    it('replaces the numbers alone: the order, the id, the name and the recording\'s own mana stay', () => {
+        save(1, 'E', { annotations: { items: { 'b/y': { net: 4, min: 0 } }, xp: { net: 3 } } });
+        save(2, 'W');
+        const before = all();
+        expect(updateNumbers(RULES_HASH, 'region_0_0', 'maze', 1, numbers)).toBe(true);
+        expect(all()).toEqual([{ ...before[0], annotations: { ...numbers, xp: { net: 3 } } }, before[1]]);
+    });
+
+    it('is in storage, and an entry without any annotations gets them', () => {
+        const was = globalThis.localStorage;
+        const raw = new Map();
+        globalThis.localStorage = { getItem: (k) => raw.get(k) ?? null, setItem: (k, v) => raw.set(k, v), removeItem: (k) => raw.delete(k) };
+        try {
+            _testOnly_resetCache();
+            save(1, 'E');
+            updateNumbers(RULES_HASH, 'region_0_0', 'maze', 1, numbers);
+            _testOnly_resetCache();
+            expect(all()[0].annotations).toEqual(numbers);
+        } finally {
+            if (was === undefined) delete globalThis.localStorage; else globalThis.localStorage = was;
+            _testOnly_clearAll();
+        }
+    });
+
+    it('a queue that was deleted meanwhile does not come back', () => {
+        save(1, 'E');
+        deleteSavedQueue(RULES_HASH, 'region_0_0', 'maze', 1);
+        expect(updateNumbers(RULES_HASH, 'region_0_0', 'maze', 1, numbers)).toBe(false);
+        expect(all()).toEqual([]);
     });
 });

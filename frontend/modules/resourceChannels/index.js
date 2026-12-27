@@ -10,7 +10,9 @@
  *    per-substrate events (replacing the jta:bridge* pattern):
  *      substrate:resourceDelta { substrateId, resource:'mana', amount }
  *        signed; negative drains the pool (depletion ⇒ loop reset +
- *        teleport), positive mirrors gains (unclamped).
+ *        teleport), positive mirrors gains (unclamped). Several changes
+ *        told as one may carry `lowest` (0 or less): how far down the
+ *        game went meanwhile, from before them. Loops counts by it.
  *      substrate:resourceBonus { substrateId, resource:'mana', bonus }
  *        the substrate's native starting-resource bonus, folded into
  *        maxMana via the per-substrate accumulator.
@@ -175,10 +177,10 @@ function handleResourceDelta(data) {
     if (amount === 0) return;
     const substrateId = data.substrateId;
     if (amount > 0) {
-        gainMana({ substrateId, amount });
+        gainMana({ substrateId, amount, lowest: data.lowest });
         return;
     }
-    const { depleted } = chargeMana({ substrateId, amount: -amount });
+    const { depleted } = chargeMana({ substrateId, amount: -amount, lowest: data.lowest });
     if (depleted) _fireReset();
 }
 
