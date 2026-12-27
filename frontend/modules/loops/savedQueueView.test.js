@@ -243,7 +243,7 @@ describe('May not finish', () => {
     running = true;
     list(saved([costs(1, 10)]));
     expected = { ...expected, mana: 5 };
-    expect(heading(list(saved([costs(1, 10), costs(2, 95)])))).toEqual(['May not finish (1)']);
+    expect(reasons(list(saved([costs(1, 10), costs(2, 95)])))).toEqual(['needs 95 mana, 5 expected']); // 1 has none, as before
   });
   it('nothing known: as before', () => {
     expected = null;
