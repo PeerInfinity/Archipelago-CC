@@ -1088,6 +1088,7 @@ describe('the numbers of a saved queue: of its newest visit, whole or not at all
     ['ended by a key', () => { run(700); press('L'); press('DRRRRRRRR'); }, 'D'],
     ['left by another exit', () => { run(700); press('L'); while (p.state.player_pos.x > 1) press('L'); press('DDD'); }, 'C'],
     ['a new loop in the middle', () => { run(700); ls.restartFromStart(); run(300); }, 'A'],
+    ['the step onto the exit spends the last mana', () => { gs.currentMana = 18; run(3000); }, 'A'],
     ['the visit started over', () => { run(700); bus.publish('loops:canRecordChanged', { region: 'B', startedOver: true }); run(6000); }, 'D'],
     ['a step that was missed', () => { run(700); ls._runningReplay.untrue = true; run(6000); }, 'D'],
     ['moved out by something else while it is held', () => {

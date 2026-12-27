@@ -25,6 +25,8 @@ Other entry fields worth knowing:
 
 On `iframe:appReady` the host module pushes the pool and reset count to the in-iframe bridge. After that, energy and mana are mirrored through the generic resource-channel events handled by the `resourceChannels` router. The bridge publishes `substrate:resourceDelta` (`{ substrateId: 'jta', resource: 'mana', amount }`, negative for drains) and pushes external pool changes back into the game's energy. It tells its own echoed deltas apart from external changes by predicting the pool value.
 
+**Items.** The game writes every item change with `set` on one Map of counts. `itemsWatch.js` wraps that Map in the page, and the bridge tells Loops, in order, what the game did to its bag (`substrate:itemsChanged`), at each poll and before a move. A grant from another game is left out, since Loops counts it already. The game makes a new Map when it loads, so the watch follows it.
+
 `maxMana` is the loop's starting mana, not a cap; gains can push the pool above it. With the `energyBonusSync` host setting on (default off), the game keeps its own `max_energy` and reports its starting bonus as `substrate:resourceBonus`.
 
 Resets propagate both ways:
