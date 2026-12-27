@@ -41,6 +41,9 @@
 
 /* Options */
 .loop-stats-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 1rem;
   background: #252525;
 }
 
@@ -49,6 +52,7 @@
   align-items: center;
   gap: 0.25rem;
   font-size: 12px;
+  cursor: pointer;
 }
 
 .loop-stats-options input[type="checkbox"] {

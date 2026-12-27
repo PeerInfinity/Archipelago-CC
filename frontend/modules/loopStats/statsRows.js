@@ -85,10 +85,13 @@ function rowsOf(room, given) {
  * entry of the queue; `{kind: 'saved', …}` for a whole room; `{kind: 'passed', index, text, word}` for what the queue passes over.
  * @param {object} analysis - of `placeEntries`; `previous`: the one of the last loop, or null
  * @param {{blockName: function(string, number): string, exitText: function(string, object): string}} view - names as the player may read them
+ * @param {{headings?: boolean, passed?: boolean}} [show] - without `headings` the rows stand in the order of the queue
  */
-export function statsRows(analysis, previous, loopState, view) {
+export function statsRows(analysis, previous, loopState, view, { headings = true, passed = true } = {}) {
   const given = { analysis, previous, loopState, view, queue: loopState.getActionQueue(), unfit: loopState.unfitEntries() };
-  const rows = analysis.visits.flatMap((room) => [{ kind: 'heading', text: view.blockName(room.visit.name, room.visit.instance) }, ...rowsOf(room, given)]);
+  const rows = analysis.visits.flatMap((room) => [{ kind: 'heading', text: view.blockName(room.visit.name, room.visit.instance) }, ...rowsOf(room, given)])
+    .filter((row) => passed || row.kind !== 'passed');
+  if (!headings) return rows.filter((row) => row.kind !== 'heading').sort((a, b) => a.index - b.index);
   while (rows.at(-1)?.kind === 'heading') rows.pop(); // the room the queue ends in has nothing to show
   return rows;
 }

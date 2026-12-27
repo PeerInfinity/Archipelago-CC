@@ -25,7 +25,7 @@ const summary = () => ['#loop-stats-total-cost', '#loop-stats-final-mana'].map((
 
 beforeEach(() => {
   parts = {};
-  const part = () => ({ addEventListener() {}, querySelectorAll: () => [] });
+  const part = () => ({ addEventListener(name, f) { this[name] = f; }, querySelectorAll: () => [] });
   vi.stubGlobal('document', { createElement: () => ({ style: {}, classList: { add() {} }, querySelectorAll: () => [], querySelector: (q) => (parts[q] ??= part()) }) });
   vi.stubGlobal('window', {});
   vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -139,6 +139,12 @@ describe('a room that plays a measured saved queue', () => {
     ui._renderPanel();
     expect(lines()[0].is).toBe('loop-stats-saved');
   });
+  it('"Show extra lines" off: no lines under it, and it stays red', () => {
+    loopState.maxMana = 40;
+    ui._renderPanel();
+    parts['#loop-stats-show-extra'].change({ target: { checked: false } });
+    expect(lines()[0]).toMatchObject({ text: 'Saved queue, leaves to B', is: 'loop-stats-saved insufficient-mana' });
+  });
   it('an item that is missing does not make it red', () => {
     vi.spyOn(loopState, 'expectedAtBlock').mockImplementation(() => ({ mana: 100, itemCount: () => 0 }));
     ui._renderPanel();
@@ -248,6 +254,22 @@ describe('the rooms', () => {
     unfit = new Map([[0, 'skipped'], [3, "doesn't fit"]]);
     open();
     expect(allLines().slice(0, 2)).toEqual([{ text: 'A', prev: '', curr: '', is: 'loop-stats-room' }, { text: "Saved queue, leaves to B (doesn't fit)", prev: '–', curr: '–', is: 'loop-stats-passed' }]);
+  });
+  it('"Show headings" off: the same rows in the order of the queue; "Show extra lines" off: no passed entries', () => {
+    visits(['A', 1, 0, 3], ['B', 1, 1], ['A', 2, 2]);
+    unfit = new Map([[3, "doesn't fit"]]);
+    open();
+    const tick = (id, checked) => parts[`#loop-stats-show-${id}`].change({ target: { checked } });
+    const all = texts(), last = "Move: B via A-B (doesn't fit)";
+    expect(all).toEqual(['[A]', 'Move: B via A-B', last, '[B]', 'Move: A via B-A', '[A (2)]', 'Move: C via A-C']);
+    tick('headings', false);
+    expect(texts()).toEqual(['Move: B via A-B', 'Move: A via B-A', 'Move: C via A-C', last]);
+    tick('extra', false);
+    expect(texts()).toEqual(['Move: B via A-B', 'Move: A via B-A', 'Move: C via A-C']);
+    tick('headings', true);
+    expect(texts()).toEqual(all.filter((t) => t !== last));
+    tick('extra', true);
+    expect(texts()).toEqual(all);
   });
   it('headings and passed entries tell no hidden name: an undiscovered room, a room the world holds', () => {
     visits(['A', 1, 0], ['B', 2, 1]);
