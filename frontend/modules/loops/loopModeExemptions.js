@@ -50,6 +50,21 @@ export function isLoopModePlanningSource(source) {
 /** The `source` tags of the lists' own clicks: the Exits panel's (sent by the Regions module), the Regions panel's. */
 const LIST_PANEL_SOURCES = new Set(['regionsModule:exitClicked', 'regionBlockBuilder']);
 
+/** The `originator`s of a location click in a list or on a map, and of the maps' "Check all …" (`regionView/clickActions.js`). */
+const PANEL_CHECK_ORIGINATORS = new Set(['LocationCardClick', 'RegionPanelCheck', 'RegionGraphCheck', 'RegionGraphBulkCheck',
+    'regionMapCheck', 'regionMapBulkCheck', 'SpoilerChecklistClick']);
+
+/**
+ * Is this act a click in a panel? ⛓ Its own names say so: a game's own event (its door, its check, its restart) and the
+ * bot's carry none of them, and must never be taken for one. Only panels send `user:exitClicked`.
+ * @param {'location'|'exit'|'move'|'explore'} kind
+ */
+export function isPanelClick(kind, data) {
+    if (kind === 'exit') return true;
+    if (kind === 'location') return PANEL_CHECK_ORIGINATORS.has(data?.originator);
+    return kind === 'move' && LIST_PANEL_SOURCES.has(data?.source);
+}
+
 /**
  * Did a click in a panel make this move, and not the game's own way out (a maze's door)? By name, never by the mere
  * presence of a `source`: a game's door may carry one (Seedling's `seedlingRegionGlue`), and so may the start hop. The

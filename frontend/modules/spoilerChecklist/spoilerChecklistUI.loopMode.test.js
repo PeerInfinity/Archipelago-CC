@@ -15,7 +15,7 @@ const CA = await import('../regionView/clickActions.js');
 let on, games;
 beforeEach(() => {
   on = true; games = false;
-  CA.setLoopRules({ isOn: () => on, gamePlays: () => games, anyGame: () => games, playsExitOf: () => games });
+  CA.setLoopRules({ isOn: () => on, checksByHand: () => games, playsExitOf: () => games, clicksCount: () => 'some', queueCheck: () => undefined });
 });
 afterEach(() => CA.resetClickActionsForTests());
 

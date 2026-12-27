@@ -166,6 +166,8 @@ export function clickActionsChanged() { notifyChanged(); }
 export function sendClickToLoopsQueue(h, ctx) {
     const queued = { ...ctx, loopQueue: ctx.value };
     if (ctx.target === 'exit') return h.takeExitNow?.(queued) ?? { ok: false, reason: 'no-exit-handle' };
+    const asAction = loopRules?.queueCheck({ regionName: ctx.regionName, locationName: ctx.locationName, rebuild: ctx.value === 'rebuild' });
+    if (asAction) return asAction;
     // Discovery's "Disable Location Check UI" (Loop mode turns it on) stops checks, not planning. Loops takes no click in an
     // undiscovered room.
     if (h.checkNow) return h.checkNow(queued);
@@ -176,10 +178,11 @@ export function sendClickToLoopsQueue(h, ctx) {
 /**
  * ⛓ LOOP MODE (⚖ the maintainer 2026-12-27, 5f658445): the options that would go past the Loops queue are switched off in it:
  * "Move the player there" and Flash's teleports everywhere, "Go through it now", "Check it now" and "Check all …" in a room
- * that no game plays. In a game's room the Loops gate decides about those. The Loops module puts its answers here; without it (null)
+ * that no game plays (or, for a check, that nobody plays by hand). Elsewhere the Loops gate decides about those. The Loops module puts its answers here; without it (null)
  * nothing is switched off.
- * `rules` = `{ isOn() → boolean, gamePlays(regionName) → boolean, anyGame() → boolean (does a game play any room?),
- * playsExitOf(regionName) → boolean (may a click go through an exit of that room by itself?) }`.
+ * `rules` = `{ isOn() → boolean, checksByHand(regionName) → boolean, playsExitOf(regionName) → boolean (may a click check
+ * there, or go through an exit of that room, by itself?), clicksCount('exit'|'location') → 'off'|'some'|'on' (may it in any room
+ * of the world?), queueCheck({regionName, locationName, rebuild}) → {ok, text?} | undefined }` (`loopState.js` says more).
  */
 let loopRules = null;
 export function setLoopRules(rules) {
@@ -197,15 +200,19 @@ export function offInLoopMode() {
 }
 
 /** `offNow` of "Go through it now" and of the options that check at once. */
-function offWhereNoGamePlays(ctx, text = CHOOSE_THE_QUEUE) {
+function offWhereNoGamePlays(target, ctx, text = CHOOSE_THE_QUEUE) {
     if (!loopRules?.isOn()) return null;
-    if (ctx && (ctx.exitName ? loopRules.playsExitOf(ctx.regionName) : loopRules.gamePlays(ctx.regionName))) return null;
-    return { always: !loopRules.anyGame(), text };
+    if (ctx) {
+        const counts = ctx.exitName ? loopRules.playsExitOf(ctx.regionName) : loopRules.checksByHand(ctx.regionName);
+        return counts ? null : { always: false, text };
+    }
+    const where = loopRules.clicksCount(target);
+    return where === 'on' ? null : { always: where === 'off', text };
 }
 
 /** Why a click that checks a location of `regionName` at once checks nothing now, or null: for a list without a strip. */
 export function whyNoCheckNow(regionName) {
-    return offWhereNoGamePlays({ regionName }, CHECKS_BY_THE_QUEUE)?.text ?? null;
+    return offWhereNoGamePlays('location', { regionName }, CHECKS_BY_THE_QUEUE)?.text ?? null;
 }
 
 /* ── the bot ─────────────────────────────────────────────────────────── */
@@ -495,7 +502,7 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         target: 'region',
         kind: 'toggle',
         order: ORDER.check,
-        offNow: (v, ctx) => offWhereNoGamePlays(ctx, CHECKS_BY_THE_QUEUE),
+        offNow: (v, ctx) => offWhereNoGamePlays('location', ctx, CHECKS_BY_THE_QUEUE),
         // graphInteractionManager.checkAllLocationsInRegion: the discovery gate, then (only when the region has
         // locations) the state read at click time, then the bulk check.
         run: (h, ctx) => {
@@ -524,7 +531,7 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         order: ORDER.check,
         mayRun: (h, ctx) => !h.gameState?.isLoopModeActive || ctx.value !== 'addToPath' || checksBlocked(ctx) || mayRoute(h, ctx.regionName, ctx.settings?.region?.[BUILT_IN_IDS.route]),
         offNow: (v, ctx) => {
-            if (v === 'now') return offWhereNoGamePlays(ctx);
+            if (v === 'now') return offWhereNoGamePlays('location', ctx);
             // "Add the check to the path" goes by the panel's route: "Move the player there" is no way in Loop mode.
             return v === 'addToPath' && ctx?.settings?.region?.[BUILT_IN_IDS.route]?.from === 'player' ? offInLoopMode() : null;
         },
@@ -569,7 +576,7 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         // The Regions panel's exits had no setting before: what was stored there names none, and a click went through.
         initial: (panelId) => (panelId === 'regions' ? 'now' : undefined),
         order: ORDER.path,
-        offNow: (v, ctx) => (v === 'now' ? offWhereNoGamePlays(ctx) : null),
+        offNow: (v, ctx) => (v === 'now' ? offWhereNoGamePlays('exit', ctx) : null),
         run: (h, ctx) => {
             if (ctx.value === 'bot') return sendBot({ kind: 'exit', name: ctx.exitName, regionName: ctx.regionName });
             if (ctx.value === 'now') return h.takeExitNow?.(ctx) ?? { ok: false, reason: 'no-exit-handle' };

@@ -76,7 +76,7 @@ function wire({ startRegion = 'Menu' } = {}) {
 
 // Register a manual-capable substrate for `manualRegion` and leave
 // everything else AP-native (getRegionInfo → null).
-function registerManualSubstrate() {
+function registerManualSubstrate({ manual = true } = {}) {
   try { centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo'); } catch { /* ignore */ }
   try { substrateRegistry.clear?.(); } catch { /* ignore */ }
   substrateRegistry.register?.({
@@ -84,7 +84,7 @@ function registerManualSubstrate() {
     label: 'Test',
     panelComponentType: 'testSubstratePanel',
     loadRegionEvent: 'test:loadRegion',
-    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true },
+    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual },
   });
   centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (region) => {
     if (region === 'A' || region === 'manualRegion') {
@@ -715,6 +715,49 @@ describe('M3b — strict action gate (evaluateActionGate)', () => {
   it('substrate without record+playback declarations → not yet gated (staged rollout)', () => {
     registerManualSubstrate(); // test_substrate declares manual only
     expect(evalGate({ regionName: 'A' })).toMatchObject({ allowed: true, reason: 'substrateNotGated' });
+  });
+
+  it('⛓ such a substrate, a click in a panel: judged as in a gated room; the game\'s own acts, the bot and the queue are not', () => {
+    registerManualSubstrate();
+    const clicks = [
+      { kind: 'exit', eventName: 'user:exitClicked' },
+      { kind: 'move', data: { source: 'regionBlockBuilder', exitName: 'exit' } },
+      { kind: 'move', data: { source: 'regionsModule:exitClicked', exitName: 'exit' } },
+      ...['LocationCardClick', 'RegionPanelCheck', 'RegionGraphCheck', 'RegionGraphBulkCheck', 'regionMapCheck', 'regionMapBulkCheck', 'SpoilerChecklistClick']
+        .map((originator) => ({ kind: 'location', data: { originator } })),
+    ];
+    const own = [
+      { kind: 'move', data: { source: 'seedlingRegionGlue', exitName: 'exit' } },
+      { kind: 'move', data: { exitName: 'exit' } },
+      { kind: 'location', data: { originator: 'seedlingRegionGlue' } },
+      { kind: 'location', data: {} },
+      { kind: 'explore', data: {} },
+    ];
+    for (const c of clicks) expect(evalGate({ regionName: 'A', ...c }), JSON.stringify(c)).toMatchObject({ allowed: false, reason: 'emptyQueue' });
+    for (const c of own) expect(evalGate({ regionName: 'A', ...c }), JSON.stringify(c)).toMatchObject({ allowed: true, reason: 'substrateNotGated' });
+    parkOn('manual');
+    for (const c of clicks) expect(evalGate({ regionName: 'A', ...c }).reason).toBe('parkedLivePlay');
+  });
+
+  it('⛓ a game nobody plays by hand: a panel\'s click is not judged, and checks no location by itself', () => {
+    registerManualSubstrate({ manual: false });
+    expect(evalGate({ regionName: 'A', kind: 'exit', eventName: 'user:exitClicked' }).reason).toBe('substrateNotGated');
+    expect([loopState.gamePlays('A'), loopState.checksByHand('A'), loopState.panelClicksCount('exit', ['A', 'B']), loopState.panelClicksCount('location', ['A', 'B'])])
+      .toEqual([true, false, 'on', 'off']);
+    registerManualSubstrate();
+    expect([loopState.checksByHand('A'), loopState.panelClicksCount('exit', ['A']), loopState.panelClicksCount('location', ['A']), loopState.panelClicksCount('exit', ['B'])])
+      .toEqual([true, 'some', 'some', 'off']);
+  });
+
+  it('⛓ a check in another part of the level played by hand is paid too', () => {
+    parkOn('manual');
+    loopState.blockNameOf = (r) => (r === 'A2' ? 'A' : r);
+    const paid = [];
+    loopState._chargeLiveAction = (a) => paid.push(a.locationName);
+    loopState.observeParkedLiveAction({ type: 'locationCheck', locationName: 'here', regionName: 'A' });
+    loopState.observeParkedLiveAction({ type: 'locationCheck', locationName: 'other part', regionName: 'A2' });
+    loopState.observeParkedLiveAction({ type: 'locationCheck', locationName: 'far', regionName: 'B' });
+    expect(paid).toEqual(['here', 'other part']);
   });
 
   it('blocked states: empty queue / not started / completed / paused', () => {

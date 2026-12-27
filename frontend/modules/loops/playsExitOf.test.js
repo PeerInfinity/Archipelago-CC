@@ -11,7 +11,7 @@ function at(here) {
   const ls = new LoopState();
   ls.gameState = { getCurrentRegion: () => here };
   ls.gamePlays = (r) => r !== 'none';
-  ls._substrateGateEnforced = guarded;
+  ls._panelClicksGated = guarded;
   ls.blockNameOf = (r) => r.replace(/__.*/, '');
   return (r) => ls.playsExitOf(r);
 }

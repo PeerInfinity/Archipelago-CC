@@ -470,13 +470,14 @@ describe('the Regions panel\'s exits', () => {
 });
 
 describe('Loop mode switches off what goes past the queue', () => {
-    let on, games, player;
+    let on, games, player, free, asAction;
     const loop = (v) => { on = v; CA.clickActionsChanged(); };
     beforeEach(() => {
         on = true; games = new Set(); player = 'R';
         for (const d of makeLoopClickActions(() => on)) CA.registerClickAction(d);
-        CA.setLoopRules({ isOn: () => on, gamePlays: (r) => games.has(r), anyGame: () => games.size > 0,
-            playsExitOf: (r) => games.has(r) && r === player });
+        free = false; asAction = undefined;
+        CA.setLoopRules({ isOn: () => on, checksByHand: (r) => games.has(r), playsExitOf: (r) => games.has(r) && r === player,
+            clicksCount: () => (free ? 'on' : games.size ? 'some' : 'off'), queueCheck: () => asAction });
     });
     const settle = () => new Promise((r) => setTimeout(r, 20));
     const refusal = (host) => { const n = one(host, STRIP.refusal); return n.style.display === 'none' ? null : n.textContent; };
@@ -527,7 +528,9 @@ describe('Loop mode switches off what goes past the queue', () => {
         games.add('elsewhere'); CA.clickActionsChanged();
         expect(options(host)[1]).toEqual(['Go through it now (in Loop mode only in a room you play)', false]);
         expect(line()).toBe('On click: go through');
-        loop(false);
+        free = true; CA.clickActionsChanged();
+        expect(options(host)[1]).toEqual(['Go through it now', false]);
+        free = false; loop(false);
         expect(options(host)[1]).toEqual(['Go through it now', false]);
         expect(settings.stored.size).toBe(0);
     });
@@ -563,6 +566,21 @@ describe('Loop mode switches off what goes past the queue', () => {
         const offOf = (from) => CA.activeActions('region', 'regionMap', { 'path.route': { from } })[0].off ?? null;
         expect([offOf('pathEnd'), offOf('start')]).toEqual([null, null]);
         expect(offOf('player')).toEqual({ always: true, text: CA.ONLY_BY_THE_QUEUE });
+    });
+
+    it('a game that queues an action for the check: no check is sent, and its refusal is the panel\'s sentence', async () => {
+        const { clicks, host } = await mount('locations', { settings: settingsOf({ [clickActionsKeyOf('locations')]: { enabled: true, location: { 'loops.queueLocation': 'append' } } }) });
+        asAction = { ok: false, text: 'not yet' };
+        await CLICKS.locations(clicks);
+        expect([sent, refusal(host)]).toEqual([[], 'not yet']);
+        asAction = { ok: false, text: 'asked', dialog: {} };
+        await CLICKS.locations(clicks);
+        asAction = { ok: true };
+        await CLICKS.locations(clicks);
+        expect([sent, refusal(host)]).toEqual([[], null]);
+        asAction = undefined;
+        await CLICKS.locations(clicks);
+        expect(sent).toHaveLength(1);
     });
 
     it('⛓ the maps: Discovery\'s "Disable Location Check UI" stops checks, not "Add it to the Loops queue"', () => {

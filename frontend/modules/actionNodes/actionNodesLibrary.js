@@ -303,6 +303,8 @@ export const substrateRegistryEntry = Object.freeze({
         manual: false,
         authoredCosts: true,
         actionGate: (action) => getActionNodesRuntime().gate(action),
+        // ⚖ the maintainer 2026-12-27 (979c1b56): a location is earned by its node's action, so "Add it to the Loops queue" queues that.
+        queueCheck: ({ regionName }) => getActionNodesRuntime().queueCheck(regionName),
         pool: () => {
             const rt = getActionNodesRuntime();
             // AN-UNITS-1: `amount`, the world's own printer of an amount in a sentence (clock time in a clocked world;

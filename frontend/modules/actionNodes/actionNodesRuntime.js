@@ -794,6 +794,12 @@ export class ActionNodesRuntime {
         return maskWhy(why, this.hidden(nodeId), waitOf(this.model, this.liveState(), i));
     }
 
+    /** "Add it to the Loops queue" on a location of `regionName`: what a click on the node's card does. `{ok, text?}`. */
+    queueCheck(regionName) {
+        if (this.nodeIndex(regionName) === undefined) return { ok: false, code: 'no-action', text: 'No action earns this check, so the Loops queue cannot take it.' };
+        return this.env.queueAct?.(regionName) ?? { ok: false, code: RUNTIME_REFUSALS.noWorld, text: 'no ActionNodes world is loaded' };
+    }
+
     /** The model's own answer (`actionModel.whyNot`), nothing hidden: what an act completing from the queue obeys. */
     _whyNotLogic(nodeId) {
         if (!this.model) return { code: RUNTIME_REFUSALS.noWorld, text: 'no ActionNodes world is loaded' };

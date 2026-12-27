@@ -111,6 +111,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
             setNameGate(gate);
             if (gate) initializationApi.getModuleFunction?.('discovery', 'startAfresh')?.();
         },
+        queueAct: (nodeId) => performNode(performDeps, nodeId, { times: 1, panelId: 'list' }),
         fireReset: () => fireLoopResetTeleport({
             sourceRegion: gs()?.getCurrentRegion?.() ?? null,
             dispatcher,
