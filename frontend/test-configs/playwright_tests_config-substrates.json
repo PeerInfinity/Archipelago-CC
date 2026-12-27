@@ -872,6 +872,18 @@
             "_comment": "removed-way1: Trim Path out of a zone of Journey to Ascension starts a new loop. Rides `mystery`."
         },
         {
+            "id": "click-options-regions-exit",
+            "enabled": true,
+            "category": "Click options in Loop mode",
+            "_comment": "click-options1: an exit click in the Regions panel does nothing in Loop mode and says so, goes into the queue when that is chosen, goes through out of Loop mode. Rides `mystery`."
+        },
+        {
+            "id": "click-options-map",
+            "enabled": true,
+            "category": "Click options in Loop mode",
+            "_comment": "click-options1: the Region Map in Loop mode: 'Move the player there' moves nobody and says so, 'Add it' queues a location. Rides `mystery`."
+        },
+        {
             "id": "bounce-play-clock",
             "enabled": true,
             "category": "Bounce play clock",
@@ -4446,6 +4458,12 @@
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "CLICK ACTIONS CA-S4 (user 2026-11-20T16:29:00Z, 'Per-map option'): seedling_atlas on js. PANEL-CLICKS-2: the Graph's and the Map's flash.teleport start OFF, turned on a click teleports; the Regions panel's own box teleports to the clicked location; nobody else's check teleports. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-teleport-loop-mode",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "click-options1: in Loop mode the Flash panel's Go buttons are grey and a map's flash.teleport does nothing; out of Loop mode it teleports. Batch seedling-js."
         },
         {
             "id": "seedling-js-runtime-shuffled-staircases",

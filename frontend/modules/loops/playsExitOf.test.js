@@ -22,6 +22,7 @@ it.each([
   ['lvl__a', 'lvl__b', true, 'another part of the same level'],
   ['none', 'none', false, 'no game plays'],
   ['none', 'A', false, 'the player is where no game plays'],
+  ['none', 'free1', false, 'the player is where no game plays, the exit in a room the gate does not guard'],
   ['A', 'none', false, 'the exit is where no game plays'],
   ['free1', 'free2', true, 'rooms the gate does not guard'],
   ['free1', 'A', false, 'into a guarded room from one that is not'],

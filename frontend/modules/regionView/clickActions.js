@@ -175,8 +175,8 @@ export function sendClickToLoopsQueue(h, ctx) {
 
 /**
  * ⛓ LOOP MODE (⚖ the maintainer 2026-12-27, 5f658445): the options that would go past the Loops queue are switched off in it:
- * "Move the player there" and Flash's teleports everywhere, "Go through it now" and "Check it now" in a room that no game
- * plays. In a game's room the Loops gate decides about those two. The Loops module puts its answers here; without it (null)
+ * "Move the player there" and Flash's teleports everywhere, "Go through it now", "Check it now" and "Check all …" in a room
+ * that no game plays. In a game's room the Loops gate decides about those. The Loops module puts its answers here; without it (null)
  * nothing is switched off.
  * `rules` = `{ isOn() → boolean, gamePlays(regionName) → boolean, anyGame() → boolean (does a game play any room?),
  * playsExitOf(regionName) → boolean (may a click go through an exit of that room by itself?) }`.
@@ -188,6 +188,7 @@ export function setLoopRules(rules) {
 }
 
 export const ONLY_BY_THE_QUEUE = 'In Loop mode the player only moves with the queue.';
+export const CHECKS_BY_THE_QUEUE = 'In Loop mode this click checks nothing here. Add the check to the Loops queue instead.';
 export const CHOOSE_THE_QUEUE = 'In Loop mode this click does nothing here. Choose "Add it to the Loops queue" under "In Loop mode".';
 
 /** `offNow` of an option that has no place in Loop mode. */
@@ -195,19 +196,17 @@ export function offInLoopMode() {
     return loopRules?.isOn() ? { always: true, text: ONLY_BY_THE_QUEUE } : null;
 }
 
-/** `offNow` of "Go through it now" and "Check it now". `queueable` = no game plays the clicked room. */
-function offWhereNoGamePlays(ctx) {
+/** `offNow` of "Go through it now" and of the options that check at once. */
+function offWhereNoGamePlays(ctx, text = CHOOSE_THE_QUEUE) {
     if (!loopRules?.isOn()) return null;
-    const played = !!ctx && loopRules.gamePlays(ctx.regionName);
-    if (played && (!ctx.exitName || loopRules.playsExitOf(ctx.regionName))) return null;
-    return { always: !loopRules.anyGame(), text: CHOOSE_THE_QUEUE, queueable: !played };
+    if (ctx && (ctx.exitName ? loopRules.playsExitOf(ctx.regionName) : loopRules.gamePlays(ctx.regionName))) return null;
+    return { always: !loopRules.anyGame(), text };
 }
 
-/**
- * What a click in a room no game plays does whose option is switched off, while its panel's "In Loop mode" row says "Same as above":
- * 'append' = the click is added to the Loops queue; null = nothing, and the panel says so. The one place that decides it.
- */
-export const UNCHOSEN_IN_LOOP_MODE = null;
+/** Why a click that checks a location of `regionName` at once checks nothing now, or null: for a list without a strip. */
+export function whyNoCheckNow(regionName) {
+    return offWhereNoGamePlays({ regionName }, CHECKS_BY_THE_QUEUE)?.text ?? null;
+}
 
 /* ── the bot ─────────────────────────────────────────────────────────── */
 
@@ -350,17 +349,14 @@ export function isOn(desc, value) {
 /**
  * What a click of `panelId` on `target` runs by `wanted` (the panel's `settings[target]`), in run order:
  * `[{ desc, value }]`. An action that is on and `replaces` another runs in that one's place, on or off. With `ctx` (one
- * click), only the actions that apply to it (`appliesTo`). One that is switched off now (`offNow`) carries its answer as
- * `off`, or the Loops queue's row runs in its place (`unchosen`).
+ * click), only the actions that apply to it (`appliesTo`). One that is switched off now (`offNow`) carries its answer as `off`.
  */
-export function activeActions(target, panelId, wanted, ctx = null, { unchosen = UNCHOSEN_IN_LOOP_MODE } = {}) {
+export function activeActions(target, panelId, wanted, ctx = null) {
     const all = listClickActions(target, panelId).filter((desc) => !ctx || desc.appliesTo?.(ctx) !== false).map((desc) => ({ desc, value: effectiveValue(desc, panelId, wanted) }));
     const instead = new Map(all.filter((a) => a.desc.replaces && isOn(a.desc, a.value)).map((a) => [a.desc.replaces, a]));
     return all.filter((a) => !a.desc.replaces).map((a) => instead.get(a.desc.id) ?? a).filter((a) => isOn(a.desc, a.value)).map((a) => {
         const off = a.desc.offNow?.(a.value, ctx) ?? null;
-        if (!off || (!ctx && !off.always)) return a;
-        const row = unchosen && off.queueable ? all.find((b) => b.desc.replaces === a.desc.id && b.desc.choices.includes(unchosen)) : null;
-        return row ? { desc: row.desc, value: unchosen } : { ...a, off };
+        return off && (ctx || off.always) ? { ...a, off } : a;
     });
 }
 
@@ -499,6 +495,7 @@ export const BUILT_IN_ACTIONS = Object.freeze([
         target: 'region',
         kind: 'toggle',
         order: ORDER.check,
+        offNow: (v, ctx) => offWhereNoGamePlays(ctx, CHECKS_BY_THE_QUEUE),
         // graphInteractionManager.checkAllLocationsInRegion: the discovery gate, then (only when the region has
         // locations) the state read at click time, then the bulk check.
         run: (h, ctx) => {

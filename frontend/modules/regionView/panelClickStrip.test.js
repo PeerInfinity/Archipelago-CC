@@ -540,17 +540,17 @@ describe('Loop mode switches off what goes past the queue', () => {
         expect(refusal(host)).toBeNull();
     });
 
-    it('the unchosen row can queue the click instead; never in place of the bot, "off" or a game\'s room', () => {
-        const runs = (value, unchosen = 'append') => CA.activeActions('exit', 'exits', { 'path.takeExit': value }, { regionName: 'R', exitName: 'x' }, { unchosen })
-            .map((a) => [a.desc.id, a.value, !!a.off]);
-        expect(runs('now')).toEqual([['loops.queueExit', 'append', false]]);
-        expect(runs('now', null)).toEqual([['path.takeExit', 'now', true]]);
-        expect(runs('bot')).toEqual([['path.takeExit', 'bot', false]]);
-        expect(runs(false)).toEqual([]);
+    it('the maps: "Check all accessible locations there" checks nothing where no game plays, and says so', () => {
+        const run = () => CA.runClickActions('regionMap', 'region', { regionName: 'R' }, { enabled: true, region: { 'path.checkAll': true } },
+            { stateManager: { getStaticData: () => ({ regions: new Map() }) } }).results[0];
+        expect(run()).toEqual({ id: 'path.checkAll', owner: 'path', result: { ok: false, reason: 'off-in-loop-mode' }, refusal: CA.CHECKS_BY_THE_QUEUE });
+        expect(CA.whyNoCheckNow('R')).toBe(CA.CHECKS_BY_THE_QUEUE);
         games.add('R');
-        expect(runs('now')).toEqual([['path.takeExit', 'now', false]]);
-        player = 'far';
-        expect(runs('now')).toEqual([['path.takeExit', 'now', true]]);
+        expect(run().result).toEqual({ ok: true, checked: 0 });
+        expect(CA.whyNoCheckNow('R')).toBeNull();
+        games.clear(); on = false;
+        expect(run().result).toEqual({ ok: true, checked: 0 });
+        expect(CA.whyNoCheckNow('R')).toBeNull();
     });
 
     it('the maps: "Move the player there" does nothing, nor does a check that goes by it; the other routes run', () => {

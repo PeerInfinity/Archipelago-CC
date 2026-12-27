@@ -6452,6 +6452,52 @@ registerTest({
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
+// ── CLICK-OPTIONS-1: IN LOOP MODE NOBODY TELEPORTS BY HAND (js) ─────────────────────
+//
+// ⚖ the maintainer 2026-12-27 (5f658445): "Disable these options in Loop mode. Also the Flash panel's own teleport."
+export async function seedlingJsRuntimeTeleportLoopMode(tc) {
+    return withRuntimeRestored(tc, async () => {
+        const CA = await import('../../regionView/clickActions.js');
+        const up = await atlasPresetOn(tc, 'js', ATLAS_PATH, TOOLS_START);
+        if (!up) return;
+        const root = up.panel.rootElement;
+        const buttons = () => ['.flash-panel-tp-go', '.flash-panel-tp-region-go', '.flash-panel-tp-location-go'].map((c) => root.querySelector(c));
+        const off = () => buttons().every((b) => b?.disabled) && root.querySelector('.flash-panel-tp-off').style.display !== 'none';
+        const gs = getGameStateSingleton();
+        const click = () => CA.runClickActions('regionGraph', 'region', { regionName: TOOLS_DUNGEON }, { enabled: true, region: { 'flash.teleport': true } }, {}).results;
+        const was = gs.isLoopModeActive === true;
+        try {
+            gs.setLoopModeActive(false);
+            tc.reportCondition('[js] Loop mode off: the three Go buttons can be pressed', !off() && buttons().every((b) => b && !b.disabled));
+            gs.setLoopModeActive(true);
+            tc.reportCondition('[js] Loop mode on: they are grey, with the reason under them', await tc.pollForCondition(off, '[js] the buttons grey', 5000, 50));
+            const refused = click();
+            up.panel._teleportToRegion(TOOLS_DUNGEON);
+            await new Promise((r) => setTimeout(r, 2500));
+            const f = toolsFacts();
+            tc.reportCondition(`[js] Loop mode on: neither the map option nor the panel teleports (gameState in ${f.region}, the game on level ${f.level}; "${refused[0]?.refusal}")`,
+                f.region === TOOLS_START && f.level === 0 && refused[0]?.refusal === CA.ONLY_BY_THE_QUEUE);
+            gs.setLoopModeActive(false);
+            click();
+            tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+            tc.reportCondition('[js] Loop mode off again: the option teleports',
+                !!await toolsSettledIn(tc, '[js] the option teleported', TOOLS_DUNGEON, 3) && !off());
+        } finally {
+            gs.setLoopModeActive(was);
+        }
+    });
+}
+
+registerTest({
+    id: 'seedling-js-runtime-teleport-loop-mode',
+    name: 'Seedling JS runtime: no teleport by hand in Loop mode',
+    description: 'On seedling_atlas with flashPanel.runtime = js. In Loop mode the Flash panel\'s three Go buttons are grey and say why, and a map\'s '
+        + '"Teleport there in Flash" does nothing; with Loop mode off it teleports into the dungeon.',
+    testFunction: seedlingJsRuntimeTeleportLoopMode,
+    category: seedlingRuntimeCategory('seedling-js-runtime-teleport-loop-mode'),
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
 // ── rules-er-layout-to-client: a room's shuffled staircases, laid out over the committed Seedling Playthrough ─────
 
 const SHUFFLED_PATH = './presets/seedling_playthrough/AP_1/AP_1_rules.json';
