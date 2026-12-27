@@ -44,8 +44,10 @@ export function compareFreezeGap(s, rec, rows) {
 
 /**
  * Every recording a key answers: `off` = the lists of `compareFreezeGap` that differ with that key alone OFF. The older
- * six are the freeze group's shapes with a `gap`. `release-iceblast` keeps one tick in both arms: the player's hit on the
- * tick before a texted pickup, whose dead frames `ceremonyShove` steps one tick late.
+ * six are the freeze group's shapes with a `gap`. `release-iceblast` keeps one timer reading in both arms, and it is no gap:
+ * a hit one tick before a texted pickup. The pickup's dead frames fall inside one observed tick, whose first poll in the
+ * game reads 18 and last 0 (both kept in `chaser-witness/ceremonyshove-l30-player-iframe`); the freeze recordings keep the
+ * last poll and the model's row is the first.
  */
 export const FREEZEGAPS_WITNESSES = Object.freeze([
     { name: 'rock-bob', key: 'rockFallPlayerHitTimer', off: ['Turret', 'TurretSpit', 'player', 'timer'] },
