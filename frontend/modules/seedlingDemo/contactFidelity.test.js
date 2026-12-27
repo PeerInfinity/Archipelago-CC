@@ -473,7 +473,7 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // ⛓ fidelity WANDCHASERHIT (wave 74): a wand shot that stops on a bridged chaser lands `Enemy.hit` — ON since the wand-shot group.
             wandShotChaserHit: true,
             // ⛓ fidelity WANDSWINGDRILL (wave 70): a lone wand/fire press during a swing is dropped — ON since the wand-shot group; a drill's first-tick line sees no tile — OFF.
-            itemPressHeldBySlash: true, drillSightLineGame: false,
+            itemPressHeldBySlash: true, drillSightLineGame: true,
             // ⛓ fidelity WANDKILL (wave 71): the plain wand's sixth landed hit kills with the class's own death (and waves 73, 75: its blast on a second body, a chaser's death) — ON since the wand-shot group.
             wandShotKill: true, wandKillBlastBodies: true, wandShotChaserKill: true,
             // ⛓ fidelity CRUSHERJAM (wave 76): a crusher charge jammed by a pinned Solid is not a trigger — ON since the reprobe + jam flip.
