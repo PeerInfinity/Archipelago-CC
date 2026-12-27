@@ -121,15 +121,16 @@ row('removed-way-trim', 'Loops: Trim Path at an earlier room starts a new loop',
     });
 
 row('removed-way-paused-step', 'Loops: paused, the first move taken out, then Step',
-    'A generated maze world in Loop mode, rooms played by hand. The queue is paused in the second room and ✕ takes out the first move: the player is back at the start, still paused. Step plays nothing from a room the player is not in.',
-    async (tc, { gs, L, queue, begin, leave, waits, remove }) => {
-        queue([WAY.toEast, WAY.toFar], 'manual');
-        await begin();
-        await waits(ROOM);
-        await leave(WAY.toEast);
-        await waits(EAST);
-        document.querySelector('#loop-ui-toggle-pause')?.click();
-        tc.reportCondition('paused', !!await tc.pollForCondition(() => L.isPaused, 'paused', 4000, 25));
+    'A generated maze world in Loop mode, every room a Bot block. A Step walks into the second room and pauses there, and ✕ takes out the first move: the player is back at the start, still paused. Step plays nothing from a room the player is not in.',
+    async (tc, { gs, p, L, queue, remove }) => {
+        queue([WAY.toEast, WAY.toFar], 'bot');
+        await tc.pollForCondition(() => gs.getCurrentRegion() === ROOM && p()?.currentRegionId === ROOM, 'the player is at the start', 8000, 20);
+        document.querySelector('#loop-ui-step')?.click();
+        await tc.pollForCondition(() => !!p()._visualizer?.isWalking(), 'the Step walks', 8000, 5);
+        p()._visualizer.setRate(20);
+        const stopped = await tc.pollForCondition(() => L.getProcessingState() === 'paused' && gs.getCurrentRegion() === EAST, 'the Step ends paused in the second room', 15000, 25);
+        tc.reportCondition(`the Step ends paused in the second room (${L.getProcessingState()} in ${gs.getCurrentRegion()})`, !!stopped);
+        if (!stopped) return;
         const seen = watch(tc, gs);
         try {
             await asked(tc, gs, L, '✕ while paused', () => remove(1));
@@ -168,7 +169,7 @@ async function ascension(tc) {
         L.clearQueue();
         gs.updatePath(ZONE, way, START);
         gs.updatePath(out.targetRegion, door, ZONE);
-        for (const region of [START, ZONE, out.targetRegion]) L.setBlockMode(region, 1, 'manual');
+        for (const region of [ZONE, out.targetRegion]) L.setBlockMode(region, 1, 'manual');
         L.startProcessing();
         if (!said('the zone waits for the player', await jta.eventually(tc, () => L.livePlayRegion() === ZONE, 'the zone waits for the player', 8000, 50))) return tc.getOverallResult();
         window.eventDispatcher?.publish('test', 'user:regionMove', { sourceRegion: ZONE, targetRegion: out.targetRegion, exitName: door }, { initialTarget: 'bottom' });
