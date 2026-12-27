@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 147,
+        "fields": 148,
         "fieldsRead": 42,
-        "fieldsUnread": 102,
+        "fieldsUnread": 103,
         "statements": 32,
         "substrates": 11
     },
@@ -6347,6 +6347,7 @@ export const CAPABILITIES = frz({
         "loopSupport.queueCheck",
         "loopSupport.recordingNotSavedWhy",
         "loopSupport.samePlace",
+        "loopSupport.shortWay",
         "loopSupport.strictQueueActions",
         "loopSupport.whyNotWalk",
         "onContentEdit",

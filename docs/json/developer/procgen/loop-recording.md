@@ -352,7 +352,7 @@ A substrate may refuse a queue entry before it starts: `loopSupport.actionGate(a
 | `queueExecution` | A solver is driving (`_delegatedAction` or `_botExecutedAction`) |
 | `syntheticMove` | A move with no `exitName` — a reposition by a test harness or debug tool; every real substrate move carries its exit |
 | `noRegion` / `apNative` | No region, or a region with no substrate |
-| `substrateNotGated` | The substrate does not declare both `loopSupport.record` and `loopSupport.playback`, and this is no click in a panel (`isPanelClick`) in a room that declares `manual` |
+| `substrateNotGated` | The substrate does not declare both `loopSupport.record` and `loopSupport.playback` |
 | `parkedLivePlay` | `livePlayRegion()` is this region |
 
 Otherwise it blocks with `queueCompleted`, `emptyQueue`, `paused`, `wrongRegion`, `playingRoom` (the queue runs this room's entry or replays its recording) or `notStarted`.
@@ -361,11 +361,11 @@ Where the gate is consulted:
 
 - `user:locationCheck`, `user:exitClicked` and `loop:exploreCompleted` are gated in the loops dispatcher receivers (`loopEvents.js`). Loops sits below discovery and gameState in the dispatcher chain, so blocking there blocks the whole effect.
 - `user:regionMove` is gated in procgenPlayer's receiver through the loops public function `gateSubstrateAction`. procgenPlayer receives the move first, so only a check there stops the region switch.
-- A click whose event carries `loopQueue` (`append` or `rebuild`, from the clicked panel's "In Loop mode" row, `loops/loopClickActions.js`) goes into the queue, unless the block is parked for live play. Every other click follows the gate: allowed or blocked with feedback. A `loopQueue` click is planning, so a bot or solver at work does not change it.
+- A click whose event carries `loopQueue` (`append` or `rebuild`, from the clicked panel's "In Loop mode" row, `loops/loopClickActions.js`) goes into the queue, also while the block is parked for live play. Every other click follows the gate: allowed or blocked with feedback. A `loopQueue` click is planning, so a bot or solver at work does not change it.
 
-**Which substrates are gated:** those that declare both `record` and `playback` — maze, text adventure, jta, omsi, bounce, noiz2sa and cloudberry. The flash-family entries (`flash`, `flash_seedling`, `flash_seedling_gen`) use the flash factory's manual-only `loopSupport`: the game's own acts are not gated, a click in a panel is.
+**Which substrates are gated:** those that declare both `record` and `playback` — maze, text adventure, jta, omsi, bounce, noiz2sa and cloudberry. The flash-family entries (`flash`, `flash_seedling`, `flash_seedling_gen`) use the flash factory's manual-only `loopSupport`: the game's own acts are not gated.
 
-**A click in a panel** (⚖ the maintainer 2026-12-27, 5f658445, 979c1b56). `loopModeExemptions.js` `isPanelClick` knows it by its own name: `user:exitClicked`, a list panel's `source`, or a list's or a map's `originator`. ⛔ A game's own event (its door, its check, its restart) carries none of these and must never be taken for a click. In a room played by hand the click is judged as in a gated room and, when allowed, paid through `observeParkedLiveAction` (a fine-grained substrate still charges nothing there). Before the event is sent, the "On click" strip has asked `loopState.checksByHand` / `playsExitOf` (`regionView/clickActions.js`, LOOP MODE): a room no game plays takes no click that acts at once, and an exit click needs the player in the exit's own room, because the move starts where the player stands. A substrate whose checks are earned by an action declares `loopSupport.queueCheck`; "Add it to the Loops queue" then queues that action.
+**A click in a panel** (⚖ the maintainer 2026-12-27, 5f658445, 979c1b56, 688475b1) never acts by itself in Loop mode, also not in a room played by hand: the "On click" strip sends nothing for "Go through it now" or "Check it now" and says so (`regionView/clickActions.js`, LOOP MODE). "Add it to the Loops queue" works everywhere. The one exception is an exit whose game says that the move is free (`loopSupport.whyNotWalk`, asked by `loopState.exitIsFree`): Action Nodes, inside one region. ⛔ A game's own event (its door, its check, its restart) does not pass the strip; the gate above judges it. A substrate whose checks are earned by an action declares `loopSupport.queueCheck`; "Add it to the Loops queue" then queues that action.
 
 ## `requiresLoopMode` — loop-game substrates
 
