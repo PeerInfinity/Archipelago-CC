@@ -108,6 +108,9 @@ export class EventCoordinator {
 
     // --- settings:changed handler ---
     subscribe('settings:changed', async ({ key, value }) => {
+      // "Show All" as the panel set it itself is drawn already. Another redraw would take the mark off the region a link led to.
+      const own = this.regionUI.displaySettings;
+      if (key === own.getSettingsKey('showAll') && own.getSetting('showAll') === value) return;
       const updated = await this.regionUI.displaySettings.handleSettingsChanged({ key, value });
       if (updated && this.regionUI.isInitialized) {
         logger.info(`Settings changed (${key}), triggering update`);
