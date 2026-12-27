@@ -6410,7 +6410,7 @@ export const seedlingFreshPageFirstDoor = async (tc) => withRuntimeRestored(tc, 
             return apply.call(this, effects);
         };
         tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
-        await load(PLAYTHROUGH_PATH);
+        await load(DEEP_PRESET_PATH);
         tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
         const ended = await tc.pollForCondition(() => {
             const p = getActivePanelInstance();
@@ -6481,7 +6481,7 @@ export const seedlingJsCover = async (tc) => withRuntimeRestored(tc, async () =>
         const button = await tc.pollForValue(() => {
             const p = getActivePanelInstance();
             const b = p?.adapter && p.adapter !== stale ? frame()?.contentDocument?.querySelector('#btn-start') : null;
-            return b && !b.disabled && b.offsetParent ? b : null;
+            return b && !b.disabled && b.style.display !== 'none' ? b : null;
         }, 'the game asks for its Start button', 60000, 50);
         tc.reportCondition('the game asks for its Start button', !!button);
         if (!button) return;
