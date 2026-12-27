@@ -1,0 +1,211 @@
+/**
+ * The prices of the queue's walks (`walkPrices.js`), with a made-up substrate: when a walk is planned, how long its price is kept, and
+ * who pays for a location. The maze's own walks, and what is paid for them: `mazeRoom/mazeQueuePrices.test.js` and
+ * `mazeRoom/mazeWalkPrices.test.js`.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WalkPrices } from './walkPrices.js';
+
+const TILE = 2, CHECK = 30;
+const go = (from, to) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: `${from}>${to}` });
+const get = (locationName, region) => ({ type: 'locationCheck', locationName, sourceRegion: region });
+const explore = (region) => ({ type: 'customAction', actionName: 'explore', sourceRegion: region });
+
+let W, H, rows, held, planned, onPlanned;
+/** Every move is three steps, a check two and the location; `H.on`: locations a walk steps on beside its goal; `H.no`: goals without a walk. */
+const hook = {
+  visitPlan: ({ warehouse, region, door, entries }) => {
+    const nameOf = (e) => e.locationName ?? e.destinationRegion;
+    return { world: warehouse.get(region).world, key: JSON.stringify([region, door?.exitName ?? null, held]), entryKeys: entries.map(nameOf), *plan() {
+      const out = [];
+      for (const e of entries) {
+        yield;
+        planned.push(nameOf(e));
+        if (H.no.has(nameOf(e))) break;
+        const step = (location = null) => ({ region: e.sourceRegion, location });
+        out.push([step(), step(), ...(H.on[nameOf(e)] ?? []).map(step), step(e.locationName ?? null)]);
+      }
+      return { rows: entries.map((_, i) => out[i] ?? null), exit: { exitName: H.takes ?? `${entries.at(-1).exitUsed}` } };
+    } };
+  },
+  priceOf: ({ check }) => { const base = check ? CHECK : TILE; return { base, cost: base * H.xp }; },
+};
+beforeEach(() => {
+  vi.useFakeTimers();
+  planned = [];
+  held = 0;
+  H = { on: {}, no: new Set(), checked: [], loop: 0, xp: 1, takes: null, plain: new Set(['Menu']), start: 'A' };
+  const rooms = new Map(['A', 'A2', 'B', 'C', 'D'].map((r) => [r, { world: { exits: new Map() } }]));
+  onPlanned = vi.fn();
+  W = new WalkPrices({ blockOf: (r) => r?.[0], hookOf: (r) => (H.plain.has(r) ? null : hook), warehouse: () => rooms, checked: () => H.checked, savedQueuesOf: () => [],
+    loopStart: () => H.start, loop: () => H.loop, queueRows: () => rows, onPlanned });
+});
+afterEach(() => vi.useRealTimers());
+
+const queue = (...entries) => { rows = entries.map((e) => ({ entry: e })); };
+const costs = () => { const of = W.ofQueue(); return rows.map(({ entry }) => of(entry)?.cost ?? null); };
+const settle = () => vi.advanceTimersByTimeAsync(100);
+const MOVE = 3 * TILE, GET = 2 * TILE + CHECK;
+
+describe('planning', () => {
+  it('a read never plans: it orders, and when all is there the queue is told once', async () => {
+    queue(go('A', 'B'), get('x', 'B'), go('B', 'C'), get('y', 'C'));
+    expect([costs(), planned]).toEqual([[null, null, null, null], []]);
+    costs();
+    await settle();
+    expect([costs(), planned, onPlanned.mock.calls.length]).toEqual([[MOVE, GET, MOVE, GET], ['B', 'x', 'C', 'y'], 1]);
+    await settle();
+    expect([planned.length, onPlanned.mock.calls.length]).toEqual([4, 1]);
+  });
+  it('while it goes on, each row changes once, visit by visit', async () => {
+    vi.useRealTimers();
+    queue(go('A', 'B'), get('x', 'B'), go('B', 'C'), get('y', 'C'));
+    const seen = [costs()], clock = vi.spyOn(performance, 'now');
+    let now = 0;
+    clock.mockImplementation(() => (now += 100)); // a turn is over after one search
+    while (!onPlanned.mock.calls.length) { await new Promise((r) => setTimeout(r, 0)); seen.push(costs()); }
+    clock.mockRestore();
+    const changes = rows.map((_, i) => seen.filter((s, n) => n > 0 && s[i] !== seen[n - 1][i]).length);
+    expect([changes, seen.length > 5, seen.at(-1)]).toEqual([[1, 1, 1, 1], true, [MOVE, GET, MOVE, GET]]);
+  });
+  it('an item: every row keeps its price until the new one is there', async () => {
+    queue(go('A', 'B'), get('x', 'B'));
+    costs(); await settle();
+    held = 1;
+    H.on.x = ['z'];
+    expect(costs()).toEqual([MOVE, GET]);
+    await settle();
+    expect([costs(), planned.length, onPlanned.mock.calls.length]).toEqual([[MOVE, GET + CHECK], 4, 2]);
+  });
+  it('the beginning of a planned visit is planned; a visit in a room that was changed is not', async () => {
+    queue(go('A', 'B'), get('x', 'B'), get('y', 'B'));
+    costs(); await settle();
+    queue(go('A', 'B'), get('x', 'B'));
+    expect([costs(), planned.length]).toEqual([[MOVE, GET], 3]);
+    W._host.warehouse().set('B', { world: { exits: new Map() } });
+    queue(go('A', 'B'), get('x', 'B'));
+    expect(costs()).toEqual([MOVE, null]);
+  });
+  it('other rules: nothing is known any more, and a plan under way is dropped', async () => {
+    queue(go('A', 'B'), get('x', 'B'));
+    costs(); await settle();
+    held = 1; costs();
+    W.forget();
+    await settle();
+    expect([costs(), planned.length]).toEqual([[null, null], 2]);
+  });
+  it('a plan that throws: the plain price, said once, and the rest goes on', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    H.on = { get x() { throw new Error('no'); } };
+    queue(go('A', 'B'), get('x', 'B'), go('B', 'C'), get('y', 'C'));
+    costs(); await settle();
+    expect([costs(), warn.mock.calls.length]).toEqual([[MOVE, null, null, GET], 1]);
+    await settle();
+    expect(warn.mock.calls.length).toBe(1);
+  });
+});
+
+describe('where a visit begins', () => {
+  const doors = () => [...W._plans.keys()].map((k) => JSON.parse(k).slice(0, 2));
+  it('the loop\'s start; then behind the exit that the walk took, or the one queued when there is no walk', async () => {
+    H.takes = 'another';
+    queue(go('A', 'B'), go('B', 'C'));
+    costs(); await settle();
+    expect(doors()).toEqual([['A', null], ['B', 'another']]);
+    H.takes = null; H.plain.add('A');
+    queue(go('A', 'B'), go('B', 'C'));
+    costs(); await settle();
+    expect(doors().at(-1)).toEqual(['B', 'A>B']);
+  });
+  it('behind a room that is not paid by the step; not known behind nothing', async () => {
+    H.start = 'Menu';
+    queue(go('Menu', 'B'), get('x', 'B'));
+    costs(); await settle();
+    expect([costs(), doors()]).toEqual([[null, GET], [['B', 'Menu>B']]]);
+    queue(get('x', 'B'));
+    costs(); await settle();
+    expect([costs(), planned.length]).toEqual([[null], 1]);
+  });
+  it('an entry that keeps how its visit was entered, for its move was taken out', async () => {
+    queue({ ...get('x', 'B'), enteredVia: { sourceRegion: 'C', exitUsed: 'C>B' } });
+    costs(); await settle();
+    expect([costs(), doors()]).toEqual([[GET], [['B', 'C>B']]]);
+  });
+  it('a step between two parts of a level goes on in the same visit', async () => {
+    queue(go('A', 'A2'), go('A2', 'B'));
+    costs(); await settle();
+    expect([costs(), doors()]).toEqual([[MOVE, MOVE], [['A', null]]]);
+  });
+});
+
+describe('no price of its own', () => {
+  it('a goal without a walk, an Explore and what follows it in the visit; the next level is planned again', async () => {
+    H.no.add('x');
+    queue(go('A', 'B'), get('x', 'B'), go('B', 'C'), get('y', 'C'), explore('C'), go('C', 'D'), get('z', 'D'));
+    costs(); await settle();
+    expect(costs()).toEqual([MOVE, null, null, GET, null, null, GET]);
+  });
+  it('a block that plays a recording, and a room that is not paid by the step', async () => {
+    H.plain.add('C');
+    queue(go('A', 'B'), get('x', 'B'), go('B', 'C'), get('y', 'C'));
+    for (const r of rows.slice(1, 3)) r.recorded = true;
+    costs(); await settle();
+    expect([costs(), planned]).toEqual([[MOVE, null, null, null], ['B']]);
+  });
+});
+
+describe('a location is paid once', () => {
+  const met = async () => { costs(); await settle(); return costs(); };
+  it('by the first entry that steps on it, its own or on the way; checked: an ordinary step', async () => {
+    H.on = { B: ['y'], x: ['y'] };
+    queue(go('A', 'B'), get('x', 'B'), get('y', 'B'));
+    expect(await met()).toEqual([MOVE + CHECK, GET + TILE, MOVE]);
+    H.checked = ['y'];
+    expect(costs()).toEqual([MOVE + TILE, GET + TILE, MOVE]);
+  });
+  it('by an entry before it that has no walk: at its plain price', async () => {
+    H.plain.add('A');
+    queue(get('x', 'A'), go('A', 'B'), get('x', 'B'));
+    expect(await met()).toEqual([null, null, MOVE]);
+  });
+  it('an entry that is being played or done keeps what it had, until a new loop begins', async () => {
+    H.on.x = ['y'];
+    queue(go('A', 'B'), get('x', 'B'), get('y', 'B'));
+    const was = await met();
+    expect(was).toEqual([MOVE, GET + CHECK, MOVE]);
+    for (const r of rows.slice(0, 2)) r.begun = true;
+    H.checked = ['y']; held = 1;
+    expect(await met()).toEqual(was);
+    H.checked = ['y', 'x'];
+    expect(await met()).toEqual(was);
+    H.loop = 1;
+    expect(await met()).toEqual([MOVE, 3 * TILE + TILE, MOVE]);
+  });
+  it('the XP of now counts, and `base` leaves it out', async () => {
+    queue(get('x', 'A'));
+    await met();
+    H.xp = 0.5;
+    expect(W.ofQueue()(rows[0].entry)).toEqual({ base: GET, cost: GET / 2 });
+  });
+});
+
+describe('another path', () => {
+  const path = [go('A', 'B'), get('x', 'B'), explore('B')];
+  it('no answer until it is planned, then at once, and nothing is told for the queue', async () => {
+    expect(W.ofPath(path)).toBe(null);
+    const ready = vi.fn();
+    W.whenPlanned(path).then(ready);
+    await settle();
+    expect([ready.mock.calls.length, path.map((e) => W.ofPath(path)(e)?.cost ?? null), onPlanned.mock.calls.length]).toEqual([1, [MOVE, GET, null], 0]);
+    // the bot asks for the shorter ones after it
+    expect(W.ofPath([path[0], explore('B')])).not.toBe(null);
+  });
+  it('the queue\'s kept prices are not touched by it', async () => {
+    queue(...path.slice(0, 2));
+    costs(); await settle();
+    rows[1].begun = true;
+    H.checked = ['x'];
+    W.ofPath(path);
+    expect(costs()).toEqual([MOVE, GET]);
+  });
+});
