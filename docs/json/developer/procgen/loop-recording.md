@@ -102,6 +102,8 @@ A Playback block that has a queue to play shows that queue in place of its rows 
 - **Limit:** the amounts are those of a new loop, the mana a full pool. If a plan is started without one while a game still holds items from before, a queue can stand below although this one run would finish.
 - **Limit:** the same Ascension room twice in one plan counts its full price twice. A second playback in the same loop pays nothing, but its numbers stay those of the first (its steps count as missed). So the rows after it can show too little mana, and queues that would finish can stand below; **Use** works.
 - **Limit:** the rows behind a recording don't know which checks it takes. So a location can count twice: in the recording's measured change and in the price of a later walk.
+- **Limit:** in the first loop after another world was loaded, a game's bag is still expected as it was told in the old one. That is an error only where the game really changed it.
+- **Limit:** if some entries of a room were done one by one, the room was then left by a wrong exit, and it is set to Playback in the same loop, its last done entry counts the recording's whole change until the next loop.
 
 ## The capture contract: coarse-only vs. fine-grained vs. summary substrates
 
