@@ -1348,6 +1348,16 @@ describe('M4 — Record annotations (fine-grained)', () => {
     expect(savedEntry().annotations.mana).toEqual({ net: -6, min: -30 });
   });
 
+  it('mana that an item brings along is no gain of the visit', () => {
+    gs.setPerItemManaTable({ Lamp: 40 });
+    enter();
+    const pool = gs.getCurrentMana();
+    gs._inventoryCounts = new Map([['Lamp', 1]]);
+    gs.deductMana(10);
+    expect(gs.getCurrentMana() - pool).toBe(30);
+    expect(loopState._visit.numbers().mana).toEqual({ net: -10, min: -10 });
+  });
+
   it('a new loop with the player already at the start: the visit begins again, with no change of region to tell it', () => {
     enter();
     gs.deductMana(10);

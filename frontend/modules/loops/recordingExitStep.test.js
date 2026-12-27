@@ -1118,6 +1118,20 @@ describe('the numbers of a saved queue: of its newest visit, whole or not at all
     expect([gs.getCurrentRegion(), mana()]).toEqual([where, LEFT]);
   });
 
+  it.each([
+    ['a recording without an exit: its last step is its end', null, { net: -8, min: -8 }],
+    ['one with an exit that ends in the room is not played to its end', undefined, LEFT],
+  ])('%s', (_what, exit, numbers) => {
+    record();
+    const real = ls._lookupBoundRecording.bind(ls);
+    vi.spyOn(ls, '_lookupBoundRecording').mockImplementation((r, i) => (r !== 'B' ? null : { ...real(r, i), actions: [moveEntry('N'), moveEntry('E', 3)],
+      worldDigest: undefined, requires: undefined, ...(exit === null ? { leftBy: null, departureExitId: null } : {}) }));
+    flatStepPrices({ tile: 2 });
+    newLoop();
+    run(6000);
+    expect([at(), mana()]).toEqual(['B 4,1', numbers]);
+  });
+
   it('Pause pressed during the step that leaves (the NES view ends its step first): it is played to its end', () => {
     playAgain();
     for (let i = 0; i < 400 && at() !== 'B 8,1'; i++) run(10);

@@ -619,11 +619,10 @@ export class LoopState {
   }
 
   /**
-   * Is the move `data` out of `region` the recording's own end? Its exit, by the name the move has for it (`exitName`); for
-   * a recording that was closed at a line inside the level, the plan's last step there.
+   * Is the move `data` out of `region` the recording's own exit, by the name the move has for it (`exitName`)? A recording
+   * without an exit, closed at a line inside the level, is over with its last step (`onComplete`).
    */
-  _playedToItsEnd(saved, region, data, { inside, exitName }) {
-    if (inside) return (saved.leftBy ?? saved.departureExitId ?? null) === null;
+  _leavesAsRecorded(saved, region, data, exitName) {
     const from = data?.sourceRegion ?? region;
     const same = (name) => !!name && !!exitName && exitKeyOf(from, name) === exitKeyOf(from, exitName);
     return !isPanelMove(data) && (same(saved.leftBy) || same(saved.departureExitId));
@@ -4368,7 +4367,7 @@ export class LoopState {
     // the level: no exit closes the visit, so the substrate is asked to (2026-12-23, 105c8f91).
     const exitName = data?.exitName ?? (toWanted ? this._queuedDepartureExit() : null);
     const recorded = this._endRecording(data, { closeHere: inside === 'finished', exitName });
-    if (replay?.saved && !stood && this._playedToItsEnd(replay.saved, manualRegion, data, { inside, exitName })) this._takeNumbersOf(replay);
+    if (replay?.saved && !stood && this._leavesAsRecorded(replay.saved, manualRegion, data, exitName)) this._takeNumbersOf(replay);
     if (!inside) this._beginVisit();
     // The block is done when it led to the wanted region, by whichever door, or did what its recording does.
     if (manualRegion && (toWanted || recorded || replayed)) this._completeManualRegionSegment();

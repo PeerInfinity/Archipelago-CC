@@ -52,7 +52,7 @@ A **PlaybackController** has `play(rateHz?)`, `stop()`, `step()`, `instant()`, `
 
 An optional `setInstant(on)` is called by the Playback Bot before each `walkTo`, with `true` when the bot is in Instant mode. It is for a controller whose walk is a request to its game, which must know the pace when the request goes out: the mystery controller asks the page's careful reader for one question, in one burst when `on`. The clock commands (`instant()`, `step()`) only follow the walk. No other controller has it.
 
-An optional `wayTo({ kind: 'location', name })` (the maze has it) answers `true` when one `walkTo` can take the player to that location now, also over the lines between several regions of one level. The Playback Bot asks it when the location is in another region than the player, and on `true` sends the location, not the route's next exit. Asking begins nothing. A controller without it is sent the exits.
+The target of an exit that the player named, not the bot's route, carries `only: true`: the maze then takes no other exit to the same place. An optional `wayTo({ kind: 'location', name })` (the maze has it) answers `true` when one `walkTo` can take the player to that location now, also over the lines between several regions of one level. The Playback Bot asks it when the location is in another region than the player, and on `true` sends the location, not the route's next exit. Asking begins nothing. A controller without it is sent the exits.
 
 An optional `perform(target)` acts on the target at once, where `walkTo` may only queue it for the controller's own clock (the text adventure's bridge does that). It also takes `{ kind: 'explore', region }`. A loops Bot block calls `perform` when the controller has it and never calls `play` or `step`.
 

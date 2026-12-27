@@ -397,9 +397,22 @@ function _pollTick() {
     _reportStartingEnergyBonusIfChanged(fullState);
     _tellItems();
 
+    if (!_mirrorEnergyChange(currentEnergy)) return;
+
+    // AFTER the drain mirroring above, deliberately: the run's last drain
+    // has to reach the host first, so a pool that empties in the same beat
+    // fires the reset on its own and this report is dropped as covered
+    // (instead of firing a second reset against an already-refilled pool).
+    _reportRunEndIfLatched(fullState);
+}
+
+// Mirror the energy change since the last reading into the shared pool and
+// make this reading the new baseline, so no change is counted twice. False
+// when there was no baseline yet.
+function _mirrorEnergyChange(currentEnergy) {
     if (_lastSampledEnergy === null) {
         _lastSampledEnergy = currentEnergy;
-        return;
+        return false;
     }
     const delta = _lastSampledEnergy - currentEnergy;
     // Mirror energy changes into the shared pool only when this region
@@ -424,15 +437,29 @@ function _pollTick() {
             substrateId: 'jta',
             resource: 'mana',
             amount: -delta,
+            // How low it was before an item gave some back. A sum of 0 isn't sent; this then goes with the next one.
+            lowest: Math.min(0, Math.min(_lowestEnergy, currentEnergy) - _lastSampledEnergy),
         });
     }
+    if (delta !== 0) _lowestEnergy = Infinity;
     _lastSampledEnergy = currentEnergy;
+    return true;
+}
 
-    // AFTER the drain mirroring above, deliberately: the run's last drain
-    // has to reach the host first, so a pool that empties in the same beat
-    // fires the reset on its own and this report is dropped as covered
-    // (instead of firing a second reset against an already-refilled pool).
-    _reportRunEndIfLatched(fullState);
+// One last reading before a playback leaves the room (⚖ the maintainer
+// 2026-12-26): leaving stops the poll, so what an item used as the last step
+// gave would never reach the pool. The mirroring alone, nothing else of a
+// poll. A drain that would empty the pool is left out, as it was before: it
+// would start a new loop, and the move sent right after it would then take
+// the player out of the start region.
+function _mirrorEnergyBeforeLeaving() {
+    if (!_isActive || _lastSampledEnergy === null) return;
+    if (typeof _w.getFullState !== 'function') return;
+    const { currentEnergy } = _w.getFullState();
+    const pool = _expectedPool ?? _hostCurrentMana;
+    if (currentEnergy < _lastSampledEnergy
+        && pool - (_lastSampledEnergy - currentEnergy) <= POOL_EPSILON) return;
+    _mirrorEnergyChange(currentEnergy);
 }
 
 // ────────────────────────────────────────────────────────────────
@@ -1443,10 +1470,12 @@ function _stopInstantPump() {
 // the target from the live world and publishes user:regionMove with
 // fromLoop:true (queue execution — gate-exempt, and gameState must not treat
 // it as performed play or double-append the parked block's queued move). Does
-// NOT finalize a recording (that path is Record-only).
+// NOT finalize a recording (that path is Record-only). The energy goes first:
+// both messages share one channel, so the pool has it when the move lands.
 function _crossExit(exitName) {
     if (!_client) return;
     _tellItems();
+    _mirrorEnergyBeforeLeaving();
     const exit = _getRegionExits().find((e) => (e?.exitName ?? e?.exit_id) === exitName);
     _client.publishEventDispatcher('user:regionMove', {
         sourceRegion: _currentRegionId,
@@ -1723,7 +1752,7 @@ async function main() {
     _checkForPrestige();
     log('info', 'JtA in managed mode (loop paused)');
 
-    await _watchTheItems();
+    _watchTheItems(); // not awaited: the handshake waits for nothing
 
     // Step 2: complete the iframeAdapter handshake.
     _client = new IframeClient();

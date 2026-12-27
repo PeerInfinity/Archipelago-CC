@@ -5,6 +5,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { JTAQueueExecutor } from './jtaQueueExecutor.js';
 import { ActionQueue } from '../shared/actionQueue/actionQueue.js';
 import { createQueueEntry } from './jtaActionDefs.js';
+import { JTAQueueEngine } from './jtaQueueEngine.js';
+
+const replay = vi.hoisted(() => ({ transport: null }));
+vi.mock('./jtaQueueTransport.js', () => ({ createQueueTransport: () => replay.transport }));
 
 /** A transport whose commands are recorded and whose events are test-driven. */
 class FakeTransport {
@@ -68,6 +72,15 @@ describe('JTAQueueExecutor via a fake transport', () => {
         ex.start();
         transport.emit(event, answer);
         expect([missed.mock.calls.length, exhausted.mock.calls.length]).toEqual([times, 1]);
+    });
+
+    it('a recording that is replayed tells its caller of a missed step, before it is complete', () => {
+        replay.transport = transport;
+        const told = [];
+        new JTAQueueEngine({}, 'test').replayRecording([itemEntry(7)], { onStepMissed: () => told.push('missed'), onComplete: () => told.push('complete') });
+        transport.emit('detailedState', { currentEnergy: 100, skills: [] });
+        transport.emit('itemClicked', { success: false });
+        expect(told).toEqual(['missed', 'complete']);
     });
 
     it('completes a 2-loop task via status polling, re-issuing each loop', () => {

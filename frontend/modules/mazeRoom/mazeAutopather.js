@@ -257,6 +257,14 @@ export const PULL_PLAN_STATES = 5000;
  */
 export const WHOLE_WALK_STATES = 1500;
 
+/**
+ * How many states the Playback Bot's walk to an exit looks at before the exit counts as out of reach. Only that walk: every other one
+ * keeps the limit of its planner. In the committed maze worlds the longest search that finds an exit takes 1988 (Seedling's Level 0;
+ * from every exit, entrance and location of its part, with all items and with none); this is 2.5 times that. In Level 16 the search for
+ * the exit at (13,4) finds none in 200000, which held up the page for 15 to 18 s; 5000 take about 0.4 s in node (measured 2026-12-26).
+ */
+export const EXIT_WALK_STATES = 5000;
+
 /** Is a walk in this world planned over the engine's states (strikes, reels, pushes, pressed buttons), and not over its cells? Never with hazards. */
 export function plansByStates(world) {
     return !!world && !(world.hazards?.length > 0) && (hasItemActions(world) || world.pulls?.length > 0 || world.blocks?.size > 0
@@ -292,8 +300,7 @@ export function stateWalkPlanner(world, state, opts = {}) {
         found ??= searchStates(world, state, {
             ...opts,
             cap: opts.cap ?? PULL_PLAN_STATES,
-            // `findPath`'s order first, so where no pull is in the way the walk is the one it plans
-            inputs: [...new Set([...DELTAS.map((d) => d.dir), ...worldInputs(world)])],
+            inputs: moveFirstInputs(world),
         });
         for (const key of found.parent.keys()) {
             const [x, y] = key.split('|', 1)[0].split(',').map(Number);
@@ -304,6 +311,44 @@ export function stateWalkPlanner(world, state, opts = {}) {
         return path ? { inputs: stepsToInputs(path.steps), length: path.length, end: path.steps.at(-1), capped: true } : null;
     };
 }
+
+/**
+ * The walk to the cell `named`, an exit; and where there is none, the shortest to one of the cells `others`, which will do as well. A
+ * world `plansByStates` names is searched once for all of them, over `opts.cap` states at most; `capped` as in `stateWalkPlanner`.
+ *
+ * @param {object} world
+ * @param {object} state the state to plan FROM
+ * @param {{x: number, y: number}} named
+ * @param {Array<{x: number, y: number}>} others  never the cell the player stands on: that exit would first have to be left
+ * @param {object} [opts] `findPath`'s; and `cap`
+ * @returns {{x: number, y: number, inputs: string[], capped?: boolean}|null}
+ */
+export function planToExit(world, state, named, others, opts = {}) {
+    const from = state.player_pos;
+    const near = new Set(others.map((c) => posKey(c.x, c.y)));
+    const at = ({ inputs, end }) => ({ x: end.x, y: end.y, inputs });
+    const byCells = (isGoal) => {
+        const path = _bfsToGoal(world, from, isGoal, opts);
+        return path && at({ inputs: stepsToInputs(path.steps), end: path.steps.at(-1) });
+    };
+    const isNamed = (x, y) => x === named.x && y === named.y;
+    const isNear = (x, y) => near.has(posKey(x, y));
+    if (!plansByStates(world)) return byCells(isNamed) ?? (near.size > 0 ? byCells(isNear) : null);
+    const byItems = hasItemActions(world);
+    const { parent, goal, capped } = searchStates(world, state, {
+        ...opts, cap: opts.cap ?? EXIT_WALK_STATES, ...(byItems ? {} : { inputs: moveFirstInputs(world) }),
+    }, isNamed);
+    if (goal !== null) return at(planTo(parent, goal));
+    for (const key of parent.keys()) {
+        const [x, y] = key.split('|', 1)[0].split(',').map(Number);
+        if (isNear(x, y)) return at(planTo(parent, key));
+    }
+    const guess = capped && !byItems ? byCells(isNamed) : null;
+    return guess && { ...guess, capped: true };
+}
+
+/** The inputs of a world, `findPath`'s moves first and in its order: where nothing but floor is in the way, the walk is the one it plans. */
+const moveFirstInputs = (world) => [...new Set([...DELTAS.map((d) => d.dir), ...worldInputs(world)])];
 
 /** `planOffAndOn`'s answer where the player stands on an exit and no neighbour will do: as `findPath`, no plan. */
 export const NO_STEP_OFF = null;
