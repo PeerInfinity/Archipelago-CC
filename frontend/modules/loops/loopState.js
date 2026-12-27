@@ -530,7 +530,7 @@ export class LoopState {
     // The substrate records the visit from its start again (a Reset in the maze): so does what the block says of it.
     this.eventBus.subscribe('loops:canRecordChanged', ({ region, startedOver } = {}) => {
       if (!startedOver) return;
-      this._beginVisit();
+      if (this.blockNameOf(region) === this.blockNameOf(this._gs()?.getCurrentRegion?.())) this._beginVisit();
       if (this._annotationTracker && this._recordingBlock?.region === this.blockNameOf(region)) this._annotationTracker = new BlockAnnotationTracker();
     });
 
