@@ -299,10 +299,16 @@ export const substrateRegistryEntry = Object.freeze({
         // the queue, each action with its own price and level; a move to another region (an act on an exit node) ends it.
         oneBlockPerDisplayRegion: true,
         samePlace: (a, b) => getActionNodesRuntime().samePlace(a, b),
+        // ⚖ the maintainer 2026-12-27 (cbc203cd): moves inside a region are free, a move into another one costs as normal.
+        whyNotWalk: (regionName) => getActionNodesRuntime().whyNotWalk(regionName),
+        movesBefore: (regionName, path) => getActionNodesRuntime().movesBefore(regionName, path),
+        shortWay: (steps) => getActionNodesRuntime().shortWay(steps),
         endsBlock: (entry) => entry?.type === 'customAction' && entry.actionName === ACT_ACTION && !!entry.params?.exit,
         manual: false,
         authoredCosts: true,
         actionGate: (action) => getActionNodesRuntime().gate(action),
+        // ⚖ the maintainer 2026-12-27 (979c1b56): a location is earned by its node's action, so "Add it to the Loops queue" queues that.
+        queueCheck: ({ regionName, ...how }) => getActionNodesRuntime().queueCheck(regionName, how),
         pool: () => {
             const rt = getActionNodesRuntime();
             // AN-UNITS-1: `amount`, the world's own printer of an amount in a sentence (clock time in a clocked world;

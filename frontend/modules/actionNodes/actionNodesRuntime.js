@@ -67,9 +67,9 @@
 
 import {
     whyNot, isCleared, isReached, waitOf, formatClock, unitAmountOf, questionsPartOf, shutByOf, solvedFlagOf, travelPartOf,
-    travelModelOf, regionNameOf, progressStepsOf, progressZeroOf, whyNotMove,
+    travelModelOf, regionNameOf, progressStepsOf, progressZeroOf, standsIn, whyNotMove, loopStartState,
 } from './actionModel.js';
-import { whereYouAreText } from './regionWords.js';
+import { notWhereYouAreText, whereYouAreText } from './regionWords.js';
 import { knowledgeItemNameOf, knowledgeLocationNameOf, solvedFlagIdOf } from './actionGraph.js';
 import { nodeStates, viewStateOf } from './nodeStates.js';
 import { NOT_NOW, hiddenOf, maskWhy, toldOfBlock } from './knownHours.js';
@@ -738,6 +738,13 @@ export class ActionNodesRuntime {
         return { ...this.liveState(), mana: typeof mana === 'number' ? mana : Number.POSITIVE_INFINITY };
     }
 
+    /** The live state as it will be when the next loop begins: what is held and known now, nothing done, a full pool. */
+    loopStartViewState() {
+        const { boons, knowledge } = this.model;
+        const items = Object.fromEntries([...boons.map((b) => [b.id, this.held.get(b.name) ?? 0]), ...knowledge.map((f) => [f.id, this.known.has(f.id)])]);
+        return { ...loopStartState(this.model, items), mana: this.env.gameState?.()?.getMaxMana?.() ?? Number.POSITIVE_INFINITY };
+    }
+
     /**
      * Every node's visual state (`nodeStates.js`, design §4): for the END of `queue` while it is being planned, for
      * the live state while it runs (`running`).
@@ -761,14 +768,59 @@ export class ActionNodesRuntime {
      * region (an exit: the one it leaves; the start: the one a loop begins in); in a world without regions, always.
      */
     samePlace(a, b) {
-        const placeOf = (id) => {
-            const i = this.nodeIndex(id);
-            if (i === undefined) return this.model.exits[this.exitIndex(id)]?.from;
-            return i === this.model.startIndex ? this.model.travelStart : this.model.nodes[i].region;
-        };
         if (![a, b].every((id) => this.nodeIndex(id) !== undefined || this.exitIndex(id) !== undefined)) return false;
         if (!this.model.regioned) return true;
-        return placeOf(a) === placeOf(b);
+        return this._placeOf(a) === this._placeOf(b);
+    }
+
+    /** The region (its index) `id` is in: a node's own, the one an exit leaves, the start's; undefined for none. */
+    _placeOf(id) {
+        const i = this.nodeIndex(id);
+        if (i === undefined) return this.model?.exits?.[this.exitIndex(id)]?.from;
+        return i === this.model.startIndex ? this.model.travelStart : this.model.nodes[i].region;
+    }
+
+    /**
+     * Why a plain move to `id` is no way there, or null (`loopSupport.whyNotWalk`). ⚖ the maintainer 2026-12-27 (cbc203cd):
+     * a move between nodes is free inside a region; into another region leads only an exit node's act, which is paid. A plain
+     * move there would leave the loop standing in the old region.
+     */
+    whyNotWalk(id) {
+        const to = this.model?.regioned ? this._placeOf(id) : undefined;
+        if (!(to >= 0) || to === standsIn(this.model, this.liveState())) return null;
+        return { code: 'elsewhere', text: notWhereYouAreText(this.model.regions[to].name) };
+    }
+
+    /**
+     * The paid moves that belong before a planned plain move to `id` at the end of the queue `path`, as `addCustomAction`
+     * takes them (`loopSupport.movesBefore`). None inside a region, and none where no way leads there: the start gate refuses
+     * that move.
+     */
+    movesBefore(id, path) {
+        const to = this.model?.regioned ? this._placeOf(id) : undefined;
+        if (!(to >= 0)) return [];
+        const at = path.reduce((r, e) => this.exit(e.params?.exit)?.to ?? r, this.model.travelStart);
+        if (to === at) return [];
+        return (this.model.paths[at][to]?.moves ?? []).map((e) => {
+            const x = this.model.exits[e];
+            return { actionName: ACT_ACTION, params: { exit: x.id, label: x.label, regionName: x.id } };
+        });
+    }
+
+    /**
+     * A planned way over the rules' exits without its hops through other regions (`loopSupport.shortWay`): the graph may lead
+     * out of a region and back, and `movesBefore` would pay for each crossing. In their place stands one move, which names no
+     * exit, from where the way comes into the world to the first node it needs in the target's region.
+     */
+    shortWay(steps) {
+        const enters = steps.findIndex((s) => this._placeOf(s.sourceRegion) >= 0);
+        if (!this.model?.regioned || enters < 0) return steps;
+        const to = this._placeOf(steps.at(-1).targetRegion);
+        let hop = steps.length - 1;
+        while (hop > enters && this._placeOf(steps[hop].sourceRegion) === to) hop -= 1;
+        if (hop === enters) return steps;
+        const direct = { sourceRegion: steps[enters].sourceRegion, targetRegion: steps[hop].targetRegion, exitName: null };
+        return [...steps.slice(0, enters), direct, ...steps.slice(hop + 1)];
     }
 
     node(nodeId) {
@@ -792,6 +844,25 @@ export class ActionNodesRuntime {
         const i = this.nodeIndex(nodeId);
         if (i === undefined || why?.code === RUNTIME_REFUSALS.noWorld) return why;
         return maskWhy(why, this.hidden(nodeId), waitOf(this.model, this.liveState(), i));
+    }
+
+    /** Why the Loops queue takes no check of a location of `regionName`. An answer of the Case has no action at all. */
+    _whyNoCheck(regionName) {
+        return this.nodeIndex(regionName) === undefined
+            ? { code: 'no-action', reason: 'No action earns this check, so the Loops queue cannot take it.' }
+            : { code: 'check-by-action', reason: 'This check is earned by its action. Queue the action instead.' };
+    }
+
+    /**
+     * "Add it to the Loops queue" and "Add the check to the path" on a location of `regionName`: what a click on the node's card
+     * does. `{ok, text?}`. `how`: `performNode`'s `from` and `write`, for a click that puts it in place of the whole queue.
+     */
+    queueCheck(regionName, how) {
+        if (this.nodeIndex(regionName) === undefined) {
+            const { code, reason } = this._whyNoCheck(regionName);
+            return { ok: false, code, text: reason };
+        }
+        return this.env.queueAct?.(regionName, how) ?? { ok: false, code: RUNTIME_REFUSALS.noWorld, text: 'no ActionNodes world is loaded' };
     }
 
     /** The model's own answer (`actionModel.whyNot`), nothing hidden: what an act completing from the queue obeys. */
@@ -854,6 +925,8 @@ export class ActionNodesRuntime {
             code: RUNTIME_REFUSALS.notCleared,
             text: `${this.toldName(nodeId)} is not cleared this loop (${this.counts[i]}/${n.limit}): its exits open after the action`,
         });
+        // A move that names no exit (`shortWay`): free between nodes reached this loop.
+        if (!exit && !move.exitName && this.nodeIndex(move.destination) !== undefined && this.isReached(move.destination)) return null;
         if (!exit) return this.isCleared(nodeId) ? null : notCleared();
         // AN-EXITS-1: an exit node is always open (joined to the start node, which is always reached).
         if (this.isReached(exit.target) || this.exitIndex(exit.target) !== undefined) return null;
@@ -936,8 +1009,11 @@ export class ActionNodesRuntime {
                 action.actionName, { substrateLabel: entry?.label ?? 'Action Nodes', region: action.sourceRegion });
             if (refusal) return refusal;
         }
+        // ⚖ the maintainer 2026-12-27 (688475b1): a location is earned by its node's action, never by a check entry.
+        if (action?.type === 'locationCheck') return { ok: false, ...this._whyNoCheck(action.sourceRegion) };
         if (action?.type === 'regionMove') {
-            const why = this.whyNotLeave(action.sourceRegion, { exitName: action.exitUsed, destination: action.destinationRegion });
+            const why = this.whyNotLeave(action.sourceRegion, { exitName: action.exitUsed, destination: action.destinationRegion })
+                ?? this.whyNotWalk(action.destinationRegion);
             return why ? { ok: false, reason: why.text, code: why.code } : { ok: true };
         }
         return { ok: true };

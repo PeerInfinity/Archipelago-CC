@@ -56,6 +56,8 @@ import { getSlotRulesPending, showRulesPendingNotice, clearRulesPendingNotice, R
 export { BAKE_TILE_PX };
 const OWNER = 'regionMap';
 const FOLLOW_EASE_MS = 350;
+/** How long the map shows why a click did nothing: time to read a sentence. */
+const REFUSAL_MS = 6000;
 const LINK_COLORS = Object.freeze({ down: '#7fb3ff', up: '#ffb37f', join: '#e6c84a', warp: '#6fd08c' });
 /**
  * ⛓ THE GAP MARK (link-ends): the line across the gutter between two adjacent cells. The gutter is `GUTTER_PX` (32)
@@ -761,34 +763,37 @@ export class RegionMapUI {
         const discovery = await readDiscoverySettings(settingsManager);
         const settings = this.clickActions;
         const h = this._handles();
+        const late = (text) => this._flashStatus(text);
         let record;
         let status;
         if (square) {
             const regionName = view?.locations?.get(square.location)?.region ?? regionOfCell(frame.key, members);
-            const r = runRegionMapClick(h, 'location', { regionName, locationName: square.location }, settings, discovery);
+            const r = runRegionMapClick(h, 'location', { regionName, locationName: square.location }, settings, discovery, late);
             status = r.status;
             record = { target: 'location', location: square.location, region: regionName, result: r.run };
         } else {
             const region = regionOfCell(frame.key, members);
-            const r = runRegionMapClick(h, 'region', { regionName: region }, settings, discovery);
+            const r = runRegionMapClick(h, 'region', { regionName: region }, settings, discovery, late);
             status = r.status;
             record = { target: 'region', region, cell: frame.key, result: r.run };
         }
-        if (status) this._flashStatus(status.text);
+        const refusal = record.result.results?.find((r) => r.refusal)?.refusal;
+        if (refusal) this._flashStatus(refusal, REFUSAL_MS);
+        else if (status) this._flashStatus(status.text);
         this.clickCount += 1;
         this.lastClick = { n: this.clickCount, ...record };
         return this.lastClick;
     }
 
-    /** A click's status text (the Region Graph's status-bar texts) for 2 s. */
-    _flashStatus(text) {
+    /** A click's status text (the Region Graph's status-bar texts), or why it did nothing, for `ms`. */
+    _flashStatus(text, ms = 2000) {
         this.status.textContent = text;
         this.status.style.display = 'block';
         if (this._statusTimer) clearTimeout(this._statusTimer);
         this._statusTimer = setTimeout(() => {
             this._statusTimer = null;
             if (!this._disposed) this.status.style.display = 'none';
-        }, 2000);
+        }, ms);
     }
 
     /* ── PAINT ───────────────────────────────────────────────────────── */

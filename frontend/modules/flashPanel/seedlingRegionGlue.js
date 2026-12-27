@@ -141,6 +141,9 @@ export const CONNECTED_STATE_APPLIED_EVENT = 'client:connectedStateApplied';
  */
 export const RULES_RELOADED_IN_PLACE_EVENT = 'flashSeedling:rulesReloadedInPlace';
 
+/** Rules were loaded: published in the turn of the load, before `stateManager:rulesLoaded` (the start hop, the panel's re-mount). */
+export const RAW_RULES_LOADED_EVENT = 'stateManager:rawJsonDataLoaded';
+
 /** ⛓ RE1 — the state manager's snapshot (its `checkedLocations` feed the collector's record). */
 export const SNAPSHOT_UPDATED_EVENT = 'stateManager:snapshotUpdated';
 
@@ -161,7 +164,7 @@ export class SeedlingRegionGlue {
      *   every door passes, today's behaviour
      */
     constructor({ eventBus, getDispatcher, loadRegionEvent, substrateId, getPanel, now, canPass, isBotWalking,
-        timers, getProcgen, stopBotWalks, expectBotArrivals, getEvents, collectEvent, getLoop, getRulesIdentity } = {}) {
+        timers, getProcgen, stopBotWalks, expectBotArrivals, getEvents, collectEvent, getLoop, getRulesIdentity, roomsKeyOf } = {}) {
         this.eventBus = eventBus ?? null;
         this.getDispatcher = getDispatcher ?? (() => null);
         this.loadRegionEvent = loadRegionEvent;
@@ -195,6 +198,10 @@ export class SeedlingRegionGlue {
         this._connectedAppliedHandler = () => this.rederiveEvents('connected');
         this._rulesReloadedHandler = () => this.rederiveEvents('rules-reload');
         this._snapshotHandler = (payload) => this.noteSnapshot(payload?.snapshot);
+        /** `roomsKeyOf(payload)` — the rooms a raw rules load plays, as one string (`handleRawRulesLoaded`). Absent = never another world. */
+        this.roomsKeyOf = typeof roomsKeyOf === 'function' ? roomsKeyOf : () => null;
+        this._roomsKey = undefined;
+        this._rawRulesHandler = (payload) => this.handleRawRulesLoaded(payload);
         this._unsubs = [];
         this._handler = (payload) => this.handleLoadRegion(payload);
         this._activeHandler = (payload) => this.handleActiveSubstrateChanged(payload);
@@ -325,6 +332,7 @@ export class SeedlingRegionGlue {
          */
         this._unsubs.push(this._subscribe(this.loadRegionEvent, this._handler));
         this._unsubs.push(this._subscribe(ACTIVE_SUBSTRATE_EVENT, this._activeHandler));
+        this._unsubs.push(this._subscribe(RAW_RULES_LOADED_EVENT, this._rawRulesHandler));
         // ⛓ RESTART — the Menu panel's Restart (see handleMenuRestart).
         this._unsubs.push(this._subscribe(RESTARTED_EVENT, this._restartHandler));
         // ⛓ LOOP-MODE RESTART — the loops' reset (see handleLoopReset).
@@ -850,6 +858,16 @@ export class SeedlingRegionGlue {
     setStartSet(set) {
         this.binding.setStartSet(set);
         return this;
+    }
+
+    /**
+     * ANOTHER WORLD: the binding lets go of the old one's region (`letGo`). ⛔ Compared by the ROOMS, never by the load or its
+     * source: the same world loaded again, rules reloaded in place and a Connect keep the game's rooms, and the player's place in them.
+     */
+    handleRawRulesLoaded(payload) {
+        const was = this._roomsKey;
+        this._roomsKey = this.roomsKeyOf(payload);
+        if (was !== undefined && was !== this._roomsKey) this.binding.letGo();
     }
 
     handleLoadRegion(payload) {

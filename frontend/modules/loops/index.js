@@ -10,7 +10,7 @@ import { poolWord } from '../resourceChannels/poolName.js';
 import { pressPause, pressStep, queueButtonsNow } from './queueButtons.js';
 import { endLoopModeForWorld, openLoopsPanelForLoopMode, startLoopModeForWorld } from './loopModeEntry.js';
 import { makeLoopClickActions } from './loopClickActions.js';
-import { registerClickAction, unregisterClickAction, clickActionsChanged } from '../regionView/clickActions.js';
+import { registerClickAction, unregisterClickAction, clickActionsChanged, setLoopRules } from '../regionView/clickActions.js';
 import { getPanelOpener, whenPanelsCanOpen } from '../../app/core/panelOpener.js';
 import { subscribeWithReplay } from '../../app/core/eventBus.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
@@ -309,6 +309,10 @@ export function register(registrationApi) {
   // gameState (so substrates/timer can read it without coupling to loops);
   // this is a convenience accessor over it. New consumers can read
   // gameState directly (getLoopModeActive() + gameState:loopModeChanged).
+  registrationApi.registerPublicFunction(moduleInfo.name, 'editFromMap', (edit) => loopStateSingleton.editFromMap(edit));
+  registrationApi.registerPublicFunction(moduleInfo.name, 'isPlayedByHand', () => loopStateSingleton.isPlayedByHand());
+  registrationApi.registerPublicFunction(moduleInfo.name, 'askNewLoop', (pathIndexes, options, then) => loopStateSingleton.askNewLoop(pathIndexes, options, then));
+
   registrationApi.registerPublicFunction(moduleInfo.name, 'isLoopModeActive', () => {
     return _gameStateAPI?.getState?.()?.isLoopModeActive ?? false;
   });
@@ -327,6 +331,11 @@ export function register(registrationApi) {
   // would otherwise run against a frozen substrate.
   registrationApi.registerPublicFunction(moduleInfo.name, 'botSolverRegion', () => {
     return loopStateSingleton.botSolverRegion?.() ?? null;
+  });
+
+  // The queue entry being played, as `region#visit` (blockIdentity.js), or null: none, or the player is off the queue.
+  registrationApi.registerPublicFunction(moduleInfo.name, 'entryInPlay', () => {
+    return loopStateSingleton.entryInPlay?.() ?? null;
   });
 
   // M3b: the strict loop-mode action gate, as consulted by modules
@@ -605,6 +614,8 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     allows: (kind, regionName) => loopStateSingleton.actsFromLoopStart(kind, regionName),
     end: () => loopStateSingleton.queueRouteEnd(),
     refused: publishClickIgnored,
+    before: (regionName, path) => loopStateSingleton.movesBefore(regionName, path),
+    shortWay: (steps) => loopStateSingleton.shortWay(steps),
   });
   
   if (!gameStateAPI.getPath) {
@@ -781,7 +792,17 @@ loops.queue          - Current action queue
       registerClickAction(row);
       loopUnsubscribeHandles.push(() => unregisterClickAction(row.id));
     }
+    // Which click options are switched off in Loop mode is asked of this (clickActions.js, LOOP MODE).
+    setLoopRules({
+      isOn: () => _gameStateAPI?.getState?.()?.isLoopModeActive ?? false,
+      exitIsFree: (regionName, exitName) => loopStateSingleton.exitIsFree(regionName, exitName),
+      hasFreeExits: () => loopStateSingleton.hasFreeExits([...stateManager.getStaticData?.()?.regions?.keys() ?? []]),
+      queueCheck: (click) => loopStateSingleton.queueCheckAsAction(click),
+      checksAreActions: (regionName) => loopStateSingleton.checksAreActions(regionName),
+    });
     loopUnsubscribeHandles.push(
+      () => setLoopRules(null),
+      _moduleEventBus.subscribe('stateManager:rulesLoaded', clickActionsChanged),
       _moduleEventBus.subscribe('gameState:loopModeChanged', clickActionsChanged),
       _moduleEventBus.subscribe('ui:panelManuallyClosed', ({ moduleId: closed }) =>
         loopStateSingleton.notePanelClosed(centralRegistry.getComponentTypeForModule?.(closed)))

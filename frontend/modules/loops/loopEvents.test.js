@@ -69,6 +69,7 @@ let mockGateVerdict = { allowed: true, reason: 'apNative' };
 vi.mock('./loopStateSingleton.js', () => ({
   default: {
     clearQueue: () => loopStateCalls.push('clearQueue'),
+    shortWay: (moves) => shortWay(moves),
     evaluateActionGate: (args) => {
       gateCalls.push(args);
       return mockGateVerdict;
@@ -103,6 +104,7 @@ const {
 
 // What the clicking panel's "In Loop mode" row says: null = "Same as above", the event carries nothing.
 let loopQueue = null;
+let shortWay = (moves) => moves;
 const marked = (data) => (loopQueue ? { ...data, loopQueue } : data);
 const handleUserExitClickedForLoops = (data, ...rest) => onExitClicked(marked(data), ...rest);
 const handleUserLocationCheckForLoops = (data, ...rest) => onLocationCheck(marked(data), ...rest);
@@ -413,6 +415,16 @@ describe('loopEvents — rebuild path (loopQueue "rebuild")', () => {
         'region_0_0->region_1_0',
       ]);
     });
+
+    it('the game may shorten the way first', () => {
+      pathFinderResults.value = ['Menu', 'region_0_0'];
+      setRegionWithExits('Menu', [{ name: 'GameStart', connected_region: 'region_0_0' }]);
+      shortWay = (moves) => moves.slice(-1);
+      try {
+        handleUserExitClickedForLoops({ exitName: 'east', sourceRegion: 'region_0_0', destinationRegion: 'region_1_0', isDiscovered: true });
+      } finally { shortWay = (moves) => moves; }
+      expect(gameStateCalls.filter((c) => c.method === 'updatePath').map((u) => u.target)).toEqual(['region_1_0']);
+    });
   });
 
   describe('handleUserLocationCheckForLoops', () => {
@@ -520,7 +532,7 @@ describe('loopEvents — M3b strict action gate routing', () => {
   const LOC = { locationName: 'My Location', regionName: 'region_0_0' };
   const EXIT = { exitName: 'east', sourceRegion: 'region_0_0', destinationRegion: 'region_1_0', isDiscovered: true };
 
-  for (const reason of ['queueExecution', 'apNative', 'substrateNotGated', 'planningSource']) {
+  for (const reason of ['parkedLivePlay', 'queueExecution', 'apNative', 'substrateNotGated', 'planningSource']) {
     it(`loopQueue + ${reason} → into the queue ONCE, and nothing is checked or moved (a bot at work included)`, () => {
       mockGateVerdict = { allowed: true, reason };
       loopQueue = 'append';
@@ -534,17 +546,6 @@ describe('loopEvents — M3b strict action gate routing', () => {
   }
 
   for (const queue of ['append', 'rebuild']) {
-    it(`parkedLivePlay + loopQueue "${queue}" → the click acts at once and the queue stays as it is`, () => {
-      mockGateVerdict = { allowed: true, reason: 'parkedLivePlay' };
-      loopQueue = queue;
-      setQueueEndRegion('region_0_0');
-      handleUserLocationCheckForLoops(LOC);
-      handleUserExitClickedForLoops(EXIT);
-      expect([propagationsOf('user:locationCheck').length, propagationsOf('user:exitClicked').length]).toEqual([1, 1]);
-      expect(observeCalls).toHaveLength(1);
-      expect([gameStateCalls, loopStateCalls]).toEqual([[], []]);
-    });
-
     it(`loop mode off + loopQueue "${queue}" → the click acts, nothing is queued`, () => {
       mockLoopModeActive = false;
       loopQueue = queue;

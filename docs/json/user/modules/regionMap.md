@@ -40,7 +40,7 @@ Hover over a cell to see its name and its counts (checked, accessible and inacce
 
 ## Clicking
 
-- **Click a cell** to select it (a yellow outline) and run the **On click** strip's *Region* actions on its region. By default that extends your path to the region, which moves you there, and opens it in the Regions panel.
+- **Click a cell** to select it (a yellow outline) and run the **On click** strip's *Region* actions on its region. By default that extends your path to the region, which moves you there (in Loop mode it only [writes the queue](loops.md#clicks-in-other-panels)), and opens it in the Regions panel.
 - **Click a location square** to run the strip's *Location* actions on it. By default that checks the location. A location you cannot reach yet is refused, exactly as it is in the Region Graph.
 
 **Go to** (in the toolbar, folded) does the same without the mouse: unfold it, then choose a level under *Region* or a location under *Location*. Choosing one does exactly what clicking it on the map does, and then centres the view on it. It lists only the levels the map draws, and their locations.
@@ -55,6 +55,8 @@ What a click does is set in the **On click** strip, the row at the very top of t
 - **Unfolded** (press **▸**), it lists the **Region** actions (route to the region, check all its accessible locations, open it in the Regions panel, discover it, teleport there in Flash, centre the Region Graph on it) and the **Location** actions (check it now, send the Playback Bot to check it, or add the check to the path; teleport to it in Flash; scroll the Regions panel to it; in Loop mode, what a click does with the Loops queue). Each is described under the [Region Graph's strip](regionGraph.md#the-on-click-strip); the Region Map offers to centre the *Region Graph*, never itself.
 
 The Region Map keeps its own settings (`moduleSettings.regionMap.clickActions`), separate from the Region Graph's: changing one strip never changes the other. The first time the Region Map opens, it starts from a copy of the Region Graph's current setup, except for the actions other panels add (discover, teleport in Flash, centre, scroll the Regions panel, perform an Action Nodes action): those start **off** on the Region Map. So a Region Map click teleports in Flash only once you tick **Teleport there in Flash** in its strip.
+
+In Loop mode the choices that would go past the Loops queue are switched off, and a click by one of them shows why at the bottom of the map: see [what a click does in Loop mode](loops.md#clicks-in-other-panels).
 
 ## Discovery mode
 

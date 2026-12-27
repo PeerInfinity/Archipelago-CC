@@ -114,14 +114,14 @@ Or select "Loops" from the mode selector in the frontend.
 
 ### Building a Queue
 
-In the Loops panel itself, **Explore Region** and a click on an available exit or location row of a region's block append that action to the queue. The [Region Graph](../user/modules/regionGraph.md) and the Menu panel's exit buttons always append in loop mode.
+In the Loops panel itself, **Explore Region** and a click on an available exit or location row of a region's block append that action to the queue. The [Region Graph](../user/modules/regionGraph.md) and the Menu panel's exit buttons always append in loop mode. A map's route click writes the queue and moves nobody (`regionView/regionActions.js`); while the player plays by hand it starts a new loop (`loopState.editFromMap`).
 
 A click on a location or an exit in the Locations, Exits and Regions panels, and on a location in the two maps, follows the clicked panel's own "On click" strip (`moduleSettings.<panel>.clickActions`). While loop mode is on, the strip has the row **In Loop mode** (`loops.queueLocation` / `loops.queueExit`): **Same as above** (the default) — the click does what it does outside loop mode, under the strict rule; **Add it to the Loops queue** (`append`) — it adds the one action to the end of the queue, if the queue ends in that region; **Rebuild the Loops queue up to it** (`rebuild`) — it replaces the queue with a path to the target:
 
 - **Click a location** → Pathfinding calculates the route from Menu to the location's region, queues all the intermediate region moves, then queues the location check (or an explore action if the location is undiscovered)
 - **Click an exit** → Queues region moves along the path to the exit's source region, then moves through the exit (or queues an explore if the exit is undiscovered)
 
-With *Rebuild*, each click replaces the current queue with a fresh path to the clicked target. While the queue is parked for live play in a region, a click there acts at once whatever the row says. A game's own checks, the Spoiler Checklist and the proof panels never go into the queue.
+With *Rebuild*, each click replaces the current queue with a fresh path to the clicked target. While the queue is parked for live play in a region, such a click goes into the queue too; nothing in a panel acts at once in loop mode. A game's own checks, the Spoiler Checklist and the proof panels never go into the queue.
 
 **Routes start at Menu** — `findDiscoveredPath` sources every route from
 `startRegions[0]`, the region the [Menu panel](../modules/menuPanel.md) owns.
@@ -153,7 +153,7 @@ default) that first hop is taken automatically at load, exactly as
 
 In Loop mode an empty queue ends at the **loop start** (below), wherever the player stands: one rule, `gameState.getLastRegionInPath()`. Every
 add that would begin the queue in another region is refused in one place (`gameState.refuseQueueStart`), and the Loops panel's banner names the
-click (`loops:clickIgnored`). A map's "Extend the path from its end" walks the whole way from the start, Action Nodes plans from it, and Start
+click (`loops:clickIgnored`). A map's "Extend the path from its end" writes the whole way from the start, Action Nodes plans from it, and Start
 (or Step on a queue that hasn't run) takes the player there first; Resume moves nobody. Outside Loop mode none of this applies.
 
 ### What a new loop does
@@ -279,6 +279,7 @@ Some substrates — Journey to Ascension and Idle Loops today — are *already* 
 
 - Loop mode **cannot be turned off** while such a world is loaded. It is not an optional layer there; it is the game's own structure.
 - A recording, or a Bot walk, **routinely spans several loops**. One pool of mana is often not enough for one region visit, so the reset teleports you back and the queue re-drives from the start and returns. That is the intended behaviour, not a failure.
+- **An Idle Loops room stays as you left it until the next loop**, and what you carry goes along from room to room. Each visit in the queue has its own action list. See [Idle Loops rooms](../user/modules/loops.md#idle-loops-rooms).
 
 For the full mechanics, see the developer page [Loop Recording and Block Modes](../developer/procgen/loop-recording.md).
 

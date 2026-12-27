@@ -7,7 +7,6 @@
  * after one no item is known.
  */
 import { itemOfKey } from './blockAnnotations.js';
-import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 
 /** The loop is over at 0; rounding leftovers of the pool count as 0. */
 const NOTHING_LEFT = 1e-9;
@@ -24,14 +23,13 @@ export function measuredMana(queue) {
 }
 
 /**
- * The items where a block of `game` begins, as a recording there finds them.
+ * The items where a block begins, as a recording there finds them.
  * @param {Array<{game: string|null, played: object|null}>} blocks - those before it that the queue enters, in order;
  *   `played`: the saved queue a Playback block plays
- * @param {string|null} game
  * @param {Map<string, Object<string, number>>} bags - by game, what it holds when a loop begins, by item key
  * @returns {function(string): number|null} by item key; null: not known
  */
-export function itemsAt(blocks, game, bags) {
+export function itemsAt(blocks, bags) {
   const held = new Map([...bags].map(([owner, items]) => [owner, { ...items }]));
   for (const { game: id, played } of blocks) {
     if (!id) continue;
@@ -41,7 +39,6 @@ export function itemsAt(blocks, game, bags) {
       if (bag) bag[key] = (bag[key] ?? 0) + net;
     }
   }
-  if (substrateRegistry.get(game)?.savedQueue?.startsEmpty) held.set(game, {});
   return (key) => { const bag = held.get(itemOfKey(key).owner); return bag ? bag[key] ?? 0 : null; };
 }
 

@@ -312,7 +312,7 @@ export async function parkManualBlocks(testController, hops, mode = 'manual') {
     const approach = await wayFromLoopStart(testController, loopStateSingleton, hops[0].from);
     if (!approach) return null;
 
-    gs.clearPath?.();
+    loopStateSingleton.clearQueue({ newLoop: false }); // `gs.clearPath` with a move made would start a new loop
     for (const hop of [...approach, ...hops]) {
         if (gs.updatePath(hop.to, hop.exit ?? null, hop.from) === false) {
             testController.log(`the queue refused the move ${hop.from} → ${hop.to}`);

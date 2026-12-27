@@ -95,6 +95,9 @@ export function register(registrationApi) {
     'first'
   );
 
+  // An exit click for the Loops queue (RegionUI.handleExitClick)
+  registrationApi.registerDispatcherSender('user:exitClicked', 'bottom', 'first');
+
   // Register dispatcher receiver for user:regionMove events
   registrationApi.registerDispatcherReceiver(
     moduleId,

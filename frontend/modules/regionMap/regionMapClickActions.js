@@ -140,15 +140,20 @@ export function withClickHandles(h, { showAll = setShowAllRegionsBox } = {}) {
  * @param {{ regionName, locationName? }} click
  * @param {object} settings  the Map's `clickActions`
  * @param {object} discovery  `{ active, settings }` (the checks' `disableLocationCheckUI` gate)
+ * @param {(status: string) => void} [onLateStatus]  the status text of a click that Loops asked about first, after the yes
  * → { run: <runClickActions answer>, status: { text, from } | null }
  */
-export function runRegionMapClick(h, target, { regionName, locationName = undefined }, settings, discovery = {}) {
+export function runRegionMapClick(h, target, { regionName, locationName = undefined }, settings, discovery = {}, onLateStatus = null) {
     if (target === 'region') {
         h.eventBus.publish(REGION_CLICKED, { panelId: PANEL_ID, regionName });
     } else {
         h.eventBus.publish(LOCATION_CLICKED, { panelId: PANEL_ID, regionName, locationName });
     }
     const ctx = target === 'region' ? { regionName, discovery } : { regionName, locationName, discovery };
-    const run = runClickActions(PANEL_ID, target, ctx, settings, h);
+    const onAnswered = (run) => {
+        const status = clickStatusOf(run, ctx, settings);
+        if (status) onLateStatus?.(status.text);
+    };
+    const run = runClickActions(PANEL_ID, target, ctx, settings, { ...h, onAnswered });
     return { run, status: clickStatusOf(run, ctx, settings) };
 }

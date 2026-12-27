@@ -4,13 +4,14 @@ The Regions panel is the primary tool for exploring the game world. It shows reg
 
 ## The "On click" strip
 
-The row at the top of the panel sets what a click on a location in a region block does. The setting is this panel's own: no other panel's setting changes it. Exits and the **Move** buttons are not affected.
+The row at the top of the panel sets what a click on a location, an exit or an entrance in a region block does. The setting is this panel's own: no other panel's setting changes it. With **Show All Regions** ticked, a click on an exit shows its region instead.
 
-- **Folded**, it says what a click does, for example *On click: check*. **⏸** beside it turns the clicks on locations off; **▶** turns them back on.
+- **Folded**, it says what a click does, for example *On click: check — exit: go through*. **⏸** beside it turns the clicks off; **▶** turns them back on.
 - **Unfolded** (press **▸**), it lists the choices:
   - **Check the location** — *Check it now* (the default), *Send the bot to check it* (the [Playback Bot](playbackBot.md) goes there and checks it), *Add the check to the path* (only the check, without a route; the location then says **Queued**), or *off*.
   - **Teleport to it in Flash** — off at first; there while the [Flash panel](flashPanel.md) runs a game that can teleport.
-  - **In Loop mode** — there only while Loop mode is on: *Same as above* (the default), *Add it to the Loops queue*, or *Rebuild the Loops queue up to it*. See [what a click does in Loop mode](loops.md#clicks-in-other-panels).
+  - **Take the exit** — for exits and entrances: *Go through it now* (the default), *Send the bot through it*, or *off*.
+  - **In Loop mode** — one for locations and one for exits, there only while Loop mode is on: *Same as above* (the default), *Add it to the Loops queue*, or *Rebuild the Loops queue up to it*. See [what a click does in Loop mode](loops.md#clicks-in-other-panels).
 
 While a click sends the bot, a second line shows what the bot says.
 

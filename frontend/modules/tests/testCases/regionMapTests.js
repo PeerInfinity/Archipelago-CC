@@ -384,7 +384,7 @@ const stripSummary = () => panel()?.clickStripHost?.querySelector('.click-action
  * (a first run SAVES its copy of the Region Graph's, and a persistent write would clear this override), then until
  * the panel holds the value a click reads. Follow is turned off: a move would ease the camera under the next click.
  */
-async function setClickOptions(testController, ctx, clickActions = defaultClickActions()) {
+export async function setClickOptions(testController, ctx, clickActions = defaultClickActions()) {
   await panel()?.clickActionsReady;
   await ctx.setSetting(REGION_MAP_CLICK_ACTIONS_KEY, clickActions);
   // ⛓ CA-S4: once loaded, the Map's strip seeds the panel-owned actions this config does not name (all OFF on the Map,
@@ -403,7 +403,7 @@ async function setClickOptions(testController, ctx, clickActions = defaultClickA
 const actionResult = (click, id) => click?.result?.results?.find((r) => r.id === id)?.result;
 
 /** Dispatch a pointer down + up (no drag) at canvas point (sx, sy) and wait for the panel's click to land. */
-async function clickCanvas(testController, sx, sy, what) {
+export async function clickCanvas(testController, sx, sy, what) {
   const p = panel();
   const n = p.clickCount;
   const r = p.canvas.getBoundingClientRect();
@@ -420,7 +420,7 @@ async function clickCanvas(testController, sx, sy, what) {
 }
 
 /** Centre the camera on cell `key`, zoomed so its level fills most of the view, and wait for that paint. */
-async function focusCell(testController, key) {
+export async function focusCell(testController, key) {
   const d = dbg();
   const f = d.frames[key];
   if (!f) return false;
@@ -434,7 +434,7 @@ async function focusCell(testController, key) {
 }
 
 /** A canvas point inside display cell `key`'s level rectangle that is on no location square (null if none). */
-function cellPointOffSquares(key) {
+export function cellPointOffSquares(key) {
   const d = dbg();
   const f = d.frames[key];
   if (!f) return null;

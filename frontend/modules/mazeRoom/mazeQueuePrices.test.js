@@ -59,6 +59,13 @@ describe('equal keys, equal walks', () => {
         expect([one.key, one.entryKeys]).toEqual([two.key, two.entryKeys.slice(0, 1)]);
         expect(two.entryKeys[0]).not.toBe(two.entryKeys[1]);
     });
+    it('a move into another part of the level: its key names the check there that follows at once, open or not', () => {
+        const chest = 'Level 067 - Boss Key 4', part = regionOf(chest), from = regions[part].exits[0].connected_region, into = move(from, part);
+        const keys = (entries, checked = []) => ask({ region: from, door: doorInto(from), entries, checked: new Set(checked) });
+        const [alone, both, later, done] = [keys([into]), keys([into, check(chest)]), keys([into, move(part, from), check(chest)]), keys([into, check(chest)], [chest])];
+        expect([alone.key === both.key, both.entryKeys[0] === alone.entryKeys[0], later.entryKeys[0], done.entryKeys[0]]).toEqual([true, false, alone.entryKeys[0], alone.entryKeys[0]]);
+        expect(made(both).rows[0].length).toBeGreaterThan(made(alone).rows[0].length);
+    });
     it('another way in, an item, an event, a location of this level checked: another key; one checked elsewhere: the same', () => {
         const was = key(), keys = [key({ door: null }), key({ checked: new Set([others[0]]) })];
         snap = { ...snap, inventory: { ...HELD, Something: 1 } };

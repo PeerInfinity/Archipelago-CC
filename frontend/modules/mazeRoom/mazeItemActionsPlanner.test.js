@@ -7,7 +7,8 @@
 
 import { describe, it, expect } from 'vitest';
 import { createState, step, useInput, turnInput } from './mazeRoomEngine.js';
-import { planItemActions, inputsToEntries, findPath } from './mazeAutopather.js';
+import { planItemActions, inputsToEntries, findPath, stateWalkPlanner, waysToExits } from './mazeAutopather.js';
+import { nearestExit } from './mazeWalkGoals.js';
 import { executeMazeEntry } from './mazeQueueExecutor.js';
 import { moveEntry, turnEntry, useEntry, waitEntry } from './mazeKeys.js';
 import { MazeRoomVisualizer } from './mazeRoomVisualizer.js';
@@ -63,6 +64,58 @@ describe('planItemActions', () => {
         expect(replay(w, createState(w), plan.inputs, inv).player_pos).toEqual({ x: 3, y: 1 });
         const two = at(['######', '#P...#', '######'], 1, 2);
         expect(planItemActions(two, createState(two), goal, opts)).toBeNull();
+    });
+
+    describe('several exits to one place, searched once', () => {
+        /** `exits`: [x, y, to]. The answer of the one search, and of a search for each exit. */
+        const ask = (rows, exits, { to = 'R', cap = 5000, held = [SWORD] } = {}) => {
+            const w = itemActionPicture(rows);
+            w.exits.clear();
+            exits.forEach(([x, y, targetRegion], i) => w.exits.set(`exit ${i}`, { x, y, exit_id: `exit ${i}`, targetRegion }));
+            const state = createState(w), list = [...w.exits.values()].filter((e) => e.targetRegion === to), opts = { inventory: new Set(held), excludeOtherExits: true, cap };
+            const plan = stateWalkPlanner(w, state, opts), said = (b) => b && [b.exit.exit_id, b.way.inputs, b.way.end];
+            return [waysToExits(w, state, list, opts), list.map((exit) => ({ exit, way: plan({ kind: 'tile', x: exit.x, y: exit.y }) }))].map((ways) => said(nearestExit(ways)));
+        };
+        const OPEN = ['#######', '#.....#', '#..P..#', '#.....#', '#######'], ENDS = [[1, 2, 'R'], [5, 2, 'R'], [3, 1, 'Q']];
+        it('of equally near ones the first in the room\'s order, whichever the search meets first', () => {
+            for (const exits of [ENDS, [ENDS[1], ENDS[0], ENDS[2]]]) {
+                const [one, each] = ask(OPEN, exits);
+                expect([one, one[0]]).toEqual([each, 'exit 0']);
+            }
+        });
+        it('the nearer one, where a rock stands in the way of the first; without the sword the only one there is', () => {
+            const rows = ['########', '#.rP...#', '########'], exits = [[1, 1, 'R'], [6, 1, 'R']];
+            for (const held of [[SWORD], []]) {
+                const [one, each] = ask(rows, exits, { held });
+                expect([one, one[0]]).toEqual([each, 'exit 1']);
+            }
+        });
+        it('the way of the first plan there, where several of one length end on the exit', () => {
+            const [one, each] = ask(OPEN, [[1, 1, 'R'], [5, 3, 'R']]);
+            expect([one, one[1].length]).toEqual([each, 3]);
+        });
+        it('it looks no farther than the nearest: the other has no way', () => {
+            const w = itemActionPicture(OPEN), at = (x) => ({ x, y: 2, targetRegion: 'R' });
+            w.exits.clear();
+            expect(waysToExits(w, createState(w), [at(1), at(4)], { inventory: new Set() }).map(({ way }) => way?.length ?? null)).toEqual([null, 1]);
+        });
+        it('an exit to another place is a wall', () => {
+            const [one, each] = ask(['#######', '#P....#', '#######'], [[3, 1, 'Q'], [5, 1, 'R'], [4, 1, 'R']]);
+            expect([one, each]).toEqual([null, null]);
+        });
+        it('one the player stands on: no step', () => {
+            const [one, each] = ask(OPEN, [[4, 2, 'R'], [3, 2, 'R']]);
+            expect([one, one.slice(0, 2)]).toEqual([each, ['exit 1', []]]);
+        });
+        it('none within the limit: none, at the same limits', () => {
+            const found = [];
+            for (let cap = 1; cap < 60; cap += 1) {
+                const [one, each] = ask(OPEN, ENDS, { cap });
+                expect(one).toEqual(each);
+                found.push(one !== null);
+            }
+            expect([found[0], found.at(-1)]).toEqual([false, true]);
+        });
     });
 
     it('with the sword in the room, the plan fetches it first (in-room pickup)', () => {

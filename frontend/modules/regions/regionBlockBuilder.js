@@ -7,6 +7,7 @@ import commonUI from '../commonUI/index.js';
 import discoveryStateSingleton from '../discovery/singleton.js';
 import { stateManagerProxySingleton } from '../stateManager/index.js';
 import settingsManager from '../../app/core/settingsManager.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { getModuleEventBus } from './index.js';
 import { afterPanelOpen } from '../../app/core/panelOpener.js';
 
@@ -680,21 +681,23 @@ export class RegionBlockBuilder {
               // We need to get the UID for this region block
               const regionBlock = entranceWrapper.closest('.region-block');
               const uid = regionBlock ? regionBlock.dataset.uid : undefined;
+              const back = { name: entrance.returnExit ? entrance.returnExit.name : entrance.exitName, region: regionName,
+                connected_region: entrance.sourceRegion, access_rule: entrance.returnExit?.access_rule };
               
-              import('./index.js').then(({ moduleDispatcher }) => {
+              this.regionUI.handleExitClick(back, () => import('./index.js').then(({ moduleDispatcher }) => {
                 if (moduleDispatcher) {
                   moduleDispatcher.publish('user:regionMove', {
                     sourceRegion: regionName,
                     sourceUID: uid,
                     targetRegion: entrance.sourceRegion,
-                    exitName: entrance.returnExit ? entrance.returnExit.name : entrance.exitName,
+                    exitName: back.name,
                     source: 'regionBlockBuilder'
                   }, 'bottom');
                   log('info', `[Entrance Block] Moving from ${regionName} to ${entrance.sourceRegion}`);
                 } else {
                   log('warn', 'moduleDispatcher not available for publishing user:regionMove');
                 }
-              });
+              }));
             }
           });
         }
@@ -944,7 +947,8 @@ export class RegionBlockBuilder {
               } else {
                 // Normal mode - execute region move
                 // Import gameState to get current region instead of assuming regionName is current
-                Promise.all([
+                const way = { name: exitDef.name, region: regionName, connected_region: connectedRegionName, access_rule: exitDef.access_rule };
+                this.regionUI.handleExitClick(way, () => Promise.all([
                   import('./index.js'),
                   import('../gameState/singleton.js')
                 ]).then(([{ moduleDispatcher }, { getGameStateSingleton }]) => {
@@ -967,7 +971,7 @@ export class RegionBlockBuilder {
                   }
                 }).catch(error => {
                   log('error', 'Error importing modules for region move:', error);
-                });
+                }));
               }
             }
           });
@@ -1373,11 +1377,18 @@ export class RegionBlockBuilder {
 
         log('info', `Trimming path at ${regionName}, instance ${instanceNumber}`);
         
-        // Set player to this region without updating path, then trim
-        gameState.setCurrentRegion(regionName);
-        gameState.trimPath(regionName, instanceNumber);
-        
-        log('info', `Path trimmed successfully to ${regionName}`);
+        const taken = () => gameState.trimmedBy(regionName, instanceNumber);
+        const trim = ([asked]) => {
+          if (taken()[0] !== asked) return; // the queue was edited: this is another visit's block now
+          // Set player to this region without updating path, then trim. In Loop mode the queue is cut, no more.
+          if (!gameState.isLoopModeActive) gameState.setCurrentRegion(regionName);
+          gameState.trimPath(regionName, instanceNumber);
+          log('info', `Path trimmed successfully to ${regionName}`);
+        };
+        // Loops asks first when the way here goes with it.
+        const askNewLoop = centralRegistry.getPublicFunction('loops', 'askNewLoop');
+        if (askNewLoop) askNewLoop(taken(), {}, trim);
+        else trim(taken());
       }).catch(error => {
         log('error', 'Error setting up trim path functionality:', error);
       });

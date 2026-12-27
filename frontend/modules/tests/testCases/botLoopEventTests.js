@@ -17,6 +17,8 @@
  *   of the world with Loop mode off, a walk sent by a click, and a Bot block of the Loops queue.
  *   bot-whole-walk-maze — a location in another part of the level the bot comes into (⚖ the maintainer 2026-12-26, 5d29f88c): one walk all the
  *   way there, over the lines between the parts. Level 67 on Play, Level 80 by a click with Instant.
+ *   loops-bot-towards-check-maze — Level 67's chest by a Bot block of the Loops queue: the move into its part is walked towards the check behind
+ *   it (⚖ the maintainer 2026-12-27, fa4d7fad).
  *   bot-route-limit-press — a click in Level 40 with 18 items held and no obstacle opened (⚖ the maintainer 2026-12-26, 0c3a66a1): planning the
  *   way took minutes, in which the page stood still.
  *   bot-hole-exit-maze — Level 84, a hole of 3 by 3 exits; the player lands on its middle. The exit the route names is out of reach there, and the
@@ -40,6 +42,7 @@ import { gameStatePlaceNames } from '../../procgenCore/eventRoute.js';
 import { buildContext } from '../../tutorials/tutorialContext.js';
 
 const RATE = 20; // steps a second in ordinary play, whatever an earlier row left
+const QUICK = 200; // where the row is not about the walk's speed
 const POOL = 1e6; // no loop here runs out of it
 const RUNTIME_KEY = 'moduleSettings.flashPanel.runtime';
 const maze = (view) => ({
@@ -259,6 +262,40 @@ async function walksWhole(tc, { bot, gs, until, isChecked }) {
     }
 }
 
+/** The queue from the start of the world to Level 67's chest, every block on Bot. A move to the nearest cell of the chest's part loses the chest. */
+async function queueGetsTheChest(tc, { bot, gs, runner, until, isChecked, loops, rules }) {
+    const [[name]] = WHOLE_WALKS, home = bot._queue.find((q) => q.locationName === name).regionName;
+    const others = [...new Set([...bot._queue.map((q) => q.locationName), ...gameStatePlaceNames(rules.regions['1'])])].filter((n) => n !== name && !isChecked(n));
+    await Promise.allSettled(others.map((n) => tc.stateManager.checkLocation(n, true, true))); // refused: a place that was checked with another one, tied to it
+    await tc.stateManager.pingWorker('given', 5000);
+    tc.assertEqual('everything else is checked', '', others.filter((n) => !isChecked(n)).join(', '));
+    tc.reportCondition(`${name} is not checked yet`, !isChecked(name));
+    const ls = loops('getLoopState'), { startRegion: start, exitsOf } = runner._view(), told = [];
+    const onRegion = (d) => { if (d?.newRegion && d.resync !== true) told.push(d.newRegion); };
+    ls.clearQueue();
+    if (!await until('the loop is at its start', () => gs.getCurrentRegion() === start && getPanelInstance().currentRegionId === start, 20000)) return;
+    gs.setSubstrateMaxManaBonus('tests', POOL);
+    gs.currentMana = POOL;
+    const hops = findRoute(start, home, exitsOf);
+    gs.setPath(buildLoopPath(hops));
+    gs.addLocationCheck(name, home);
+    for (const { name: block, instance } of resolveQueueBlocks(ls.getActionQueue(), ls.levels()).visits) ls.setBlockMode(block, instance, 'bot');
+    const quick = setInterval(() => getPanelInstance()?._visualizer?.setRate(QUICK), 50); // each room's walk begins at the ordinary speed
+    tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
+    try {
+        ls.startProcessing();
+        await until('the queue has ended', () => ls.getProcessingState() !== 'running', 60000);
+        tc.log(`${told.join(' > ')} | ${ls.getProcessingState()}`);
+        tc.assertEqual('it went by its moves', hops.map((h) => h.to).join(' > '), told.join(' > '));
+        tc.assertEqual('the queue is through', 'completed', ls.getProcessingState()); // idle where the walk to the check failed
+        await until(`${name} is checked`, () => isChecked(name), 5000); // the queue doesn't wait for the state manager's answer to its last check
+    } finally {
+        clearInterval(quick);
+        tc.eventBus.unsubscribe('gameState:regionChanged', onRegion, 'tests');
+        ls.stopProcessing();
+    }
+}
+
 /** The player comes into `into` by the first door from another level, with the checks of `given` made. */
 async function comesInto(tc, { gs, until, isChecked }, into, given) {
     const regions = tc.stateManager.getStaticData().regions, level = (region) => region.split('__')[0];
@@ -321,7 +358,7 @@ async function throughTheHole(tc, app) {
     }
 }
 
-/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'press', 'hole', or null: the way to an obstacle. */
+/** `play`: 'fromTheStart', 'restarts', 'buttonLock', 'wholeWalk', 'loopsCheck', 'press', 'hole', or null: the way to an obstacle. */
 async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
     const V = VIEWS[viewName];
     const gs = getGameStateSingleton(), ctx = buildContext({ eventBus: tc.eventBus });
@@ -390,6 +427,10 @@ async function breaksTheObstacle(tc, viewName, inLoops = true, play = null) {
         }
         if (play === 'wholeWalk') {
             await walksWhole(tc, { bot, gs, until, isChecked });
+            return tc.getOverallResult();
+        }
+        if (play === 'loopsCheck') {
+            await queueGetsTheChest(tc, { bot, gs, runner, until, isChecked, loops, rules });
             return tc.getOverallResult();
         }
         if (play === 'press' || play === 'hole') {
@@ -565,6 +606,15 @@ registerTest({
     description: 'The committed Seedling playthrough maze, Loop mode off. The bot comes into Level 67 and walks to its chest in one walk, at 20 steps a second: '
         + 'part by part it would lose the block it needs. Then a click sends it, with Instant, to the chest of Level 80, over the lines between its parts.',
     testFunction: (tc) => breaksTheObstacle(tc, 'maze', false, 'wholeWalk'),
+    enabled: false,
+});
+registerTest({
+    id: 'loops-bot-towards-check-maze',
+    name: 'Loops queue on Bot: a move into another part of the level leads towards the check behind it (maze, Level 67)',
+    category: 'Playback Bot in Loop mode',
+    description: 'The committed Seedling playthrough maze in Loop mode, everything but one chest given. A queue from the start of the world to the chest of Level 67, '
+        + 'every block on Bot, gets it: the shortest way into its part of the level would lose the block it needs.',
+    testFunction: (tc) => breaksTheObstacle(tc, 'maze', true, 'loopsCheck'),
     enabled: false,
 });
 registerTest({

@@ -1,16 +1,17 @@
 /**
- * In-app: the player is moved by a panel while the Playback Bot plays a maze in Loop mode (⚖ the maintainer 2026-12-22).
+ * In-app: an exit is clicked in a panel while the Playback Bot plays a maze in Loop mode.
  *
  *   maze-bot-moved-by-panel — the bot's plan leads through two mazes to the one location it can check. In the second maze a real
- *     click on the exit back to the first one, on its line in the Regions panel: a room of the plan, not the one the queue wants.
- *     The bot says that the player left its plan, begins ONE new loop, and checks the location in it.
+ *     click on the exit back to the first one, on its line in the Regions panel: nothing happens, the panel says so, and the bot
+ *     walks on to its location in the same loop (⚖ the maintainer 2026-12-27, 688475b1). Then, the bot stopped and Loop mode off,
+ *     the same click goes through. (A bot that is moved out of its plan: `playbackBot/movedByPanel.test.js`.)
  *
  * World, settings, panels and their restoring are `inLoopWorld`'s; the bot's target source is put back here.
  */
 import { registerTest } from '../testRegistry.js';
 import { getActivePanel } from '../../playbackBot/index.js';
 import { inLoopWorld } from './mazeRecordLeftByPanelTests.js';
-import { ROOM, WANTED, QUEUE_END } from './mazeLeaveEndsWalkTests.js';
+import { NOTHING_HERE, refusalOf, ROOM, WANTED, QUEUE_END } from './mazeLeaveEndsWalkTests.js';
 
 const TARGET = 'region_2_4__key_green_pickup__3_4';
 /** Steps a second: slow until the click has landed, then quick. */
@@ -23,7 +24,7 @@ function onlyTheTarget(rules) {
     }
 }
 
-const movedByPanel = (tc) => inLoopWorld(tc, 'maze-bot-moved-by-panel', async ({ gs, p, loops, open }) => {
+const movedByPanel = (tc) => inLoopWorld(tc, 'maze-bot-moved-by-panel', async ({ gs, p, loops, loopMode, open }) => {
     open('playbackBotPanel');
     const bot = (await tc.pollForValue(() => getActivePanel(), 'the Playback Bot panel', 10000, 50))?.getBot?.();
     tc.reportCondition('the Playback Bot is there', !!bot);
@@ -53,13 +54,23 @@ const movedByPanel = (tc) => inLoopWorld(tc, 'maze-bot-moved-by-panel', async ({
         const [loopsBefore, from] = [bot.getLoopRunner().getLoopCount(), bot.getLog().length];
         tc.eventBus.subscribe('loopState:loopReset', onReset, 'tests');
         line.click();
-        const began = await tc.pollForCondition(() => bot.getLoopRunner().getLoopCount() > loopsBefore && !!p()._loopsDrivenAction, 'the bot begins a new loop', 10000, 10);
-        tc.reportCondition('the bot begins a new loop', !!began);
+        await new Promise((r) => { setTimeout(r, 300); });
+        tc.assertEqual('nothing happens, and the panel says so', `${WANTED.to}, walking, ${NOTHING_HERE}`,
+            `${gs.getCurrentRegion()}, ${p()._visualizer.isWalking() ? 'walking' : 'not walking'}, ${refusalOf('regions')}`);
         p()._visualizer.setRate(QUICK);
-        tc.reportCondition('its status says why', bot.getLog().slice(from).some((s) => s.includes(`left the plan for ${ROOM}`)));
         const checked = await tc.pollForCondition(() => (tc.stateManager.getLatestStateSnapshot()?.checkedLocations ?? []).includes(TARGET), 'the location is checked', 60000, 50);
         tc.reportCondition('the bot goes on to its location', !!checked);
-        tc.assertEqual('one new loop for the one move', `1 loop, 1 reset`, `${bot.getLoopRunner().getLoopCount() - loopsBefore} loop, ${resets} reset`);
+        tc.assertEqual('in the same loop, and it never says that its plan was left', '0 loops, 0 resets, false',
+            `${bot.getLoopRunner().getLoopCount() - loopsBefore} loops, ${resets} resets, ${bot.getLog().slice(from).some((l) => l.includes('left the plan'))}`);
+        // The control: the same click with Loop mode off.
+        bot.stop();
+        loops().clearQueue();
+        await loopMode(false);
+        open('regionsPanel');
+        tc.eventBus.publish('ui:navigateToRegion', { regionName: WANTED.to }, 'commonUI');
+        (await tc.pollForValue(back, `the exit to ${ROOM} is shown again`, 15000, 25))?.click();
+        const through = await tc.pollForCondition(() => gs.getCurrentRegion() === ROOM, `the player is in ${ROOM}`, 5000, 20);
+        tc.reportCondition('Loop mode off: the click goes through', !!through && refusalOf('regions') === null);
     } finally {
         tc.eventBus.unsubscribe?.('loopState:loopReset', onReset, 'tests');
         bot.stop();
@@ -70,9 +81,9 @@ const movedByPanel = (tc) => inLoopWorld(tc, 'maze-bot-moved-by-panel', async ({
 
 registerTest({
     id: 'maze-bot-moved-by-panel',
-    name: 'Playback Bot in Loop mode: moved by a panel to another room of its plan, it begins a new loop',
+    name: 'Playback Bot in Loop mode: a click on an exit in a panel does not disturb it',
     description: 'A generated maze world in Loop mode. While the Playback Bot walks the second maze of its plan, the exit back to the first is clicked in '
-        + 'the Regions panel: the bot says the player left its plan, begins one new loop and checks its location.',
+        + 'the Regions panel: nothing happens, the panel says so, and the bot checks its location in the same loop. With Loop mode off the click goes through.',
     testFunction: movedByPanel,
     category: 'Maze crossing gate',
     enabled: false,

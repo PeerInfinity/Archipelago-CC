@@ -34,12 +34,14 @@ it('the entrance click moves back through the return exit, tagged as the Regions
     Next: { name: 'Next', exits: [{ name: 'In', connected_region: 'Hub' }] },
   }));
   const snapshot = { regionReachability: { Hub: 'reachable', Next: 'reachable' } };
-  const ui = { rootElement: null };
+  const clicked = [];
+  const ui = { rootElement: null, handleExitClick: (way, goThrough) => { clicked.push(way); goThrough(); } };
   new RegionBlockBuilder(ui).addEntrances(element(), [{ name: 'Hub', data: regions.get('Hub') }], { regions }, snapshot, {}, false);
   const clickable = made.filter((el) => el.on.click);
   expect(clickable).toHaveLength(1);
   clickable[0].on.click({ target: { classList: { contains: () => false } } });
   await vi.waitFor(() => expect(moves).toHaveLength(1));
   expect(moves[0]).toEqual(['user:regionMove', expect.objectContaining({ sourceRegion: 'Hub', targetRegion: 'Next', exitName: 'Back', source: 'regionBlockBuilder' })]);
+  expect(clicked).toEqual([{ name: 'Back', region: 'Hub', connected_region: 'Next', access_rule: undefined }]);
   expect(isPanelMove(moves[0][1])).toBe(true);
 });
