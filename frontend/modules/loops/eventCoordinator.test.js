@@ -123,6 +123,7 @@ describe('EventCoordinator — subscription lifecycle', () => {
       'gameState:pathUpdated',
       'loopState:queueLeftPlan',
       'substrate:itemsChanged',
+      'loops:actionRefused',
       // sdc-waiting-screen-3: the waiting state set / cleared
       'client:slotRulesPending',
       'client:slotRulesPendingCleared',
@@ -761,6 +762,19 @@ describe('EventCoordinator — a redraw waits while the player presses or has a 
       loopUI.loopBlockBuilder.savedQueueView.open = null;
       tells(1);
       expect(draws()).toBe(0);
+    });
+    it.each(['loopState:loopReset', 'loops:actionRefused'])('told while a loop ran: the open list is drawn again when that loop ends with %s', (end) => {
+      running = true;
+      tells(2);
+      expect(draws()).toBe(0);
+      running = false;
+      bus.publish(end, {});
+      vi.advanceTimersByTime(20);
+      expect(draws()).toBe(1);
+      loopUI.loopBlockBuilder.savedQueueView.open = null;
+      bus.publish(end, {});
+      vi.advanceTimersByTime(20);
+      expect(draws()).toBe(1);
     });
     it('a pressed button and an open menu keep the list as it is until they are done; then it is drawn once', () => {
       press();

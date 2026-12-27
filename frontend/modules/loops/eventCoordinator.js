@@ -161,6 +161,7 @@ export class EventCoordinator {
     // Entries turn grey, or normal again.
     subscribeIfActive('loopState:queueLeftPlan', this._scheduleRender);
     subscribeIfActive('substrate:itemsChanged', this._handleItemsKept);
+    subscribeIfActive('loops:actionRefused', this._redrawOpenList);
 
     // Ungated handlers: do work regardless of loop-mode state.
     //   queueCompleted: runs auto-remove housekeeping
@@ -203,14 +204,23 @@ export class EventCoordinator {
 
   /**
    * A game told what its bag will hold when the next loop begins. The open list of saved queues says it, so it is drawn again;
-   * while a loop runs it stays as it is.
+   * while a loop runs it stays as it is, until that loop's end.
    * @private
    */
   _handleItemsKept({ substrateId, kept } = {}) {
     const text = JSON.stringify(kept);
     if (!kept || this._keptTold.get(substrateId) === text) return;
     this._keptTold.set(substrateId, text);
-    if (this.loopUI.loopBlockBuilder?.savedQueueView.open && !this.loopUI.getLoopState().isLoopRunning()) this._scheduleRender();
+    if (!this.loopUI.getLoopState().isLoopRunning()) this._redrawOpenList();
+  }
+
+  /**
+   * Also at a new loop and where the queue stops at a refusal: these can end a loop without another redraw, and what a game
+   * told while it ran is still to be shown.
+   * @private
+   */
+  _redrawOpenList() {
+    if (this.loopUI.loopBlockBuilder?.savedQueueView.open) this._scheduleRender();
   }
 
   /**
@@ -441,6 +451,7 @@ export class EventCoordinator {
     if (data.mana) {
       this.loopUI._updateManaDisplay(data.mana.current, data.mana.max);
     }
+    this._redrawOpenList();
   }
 
   /**
