@@ -304,9 +304,10 @@ body.mobile-layout-active .exit-card {
 /* Adjust grid layouts for mobile */
 body.mobile-layout-active #locations-grid,
 body.mobile-layout-active #exits-grid {
-  grid-template-columns: 1fr !important;
+  grid-template-columns: minmax(0, 1fr) !important; /* a plain 1fr is never narrower than its widest card */
   grid-auto-rows: max-content; /* as high as the text: with the cards' min-height above, the grid would squeeze the rows to it */
   gap: 10px;
+  overflow-wrap: anywhere; /* only a word that doesn't fit its line breaks */
 }
 
 /* Make modals mobile-friendly */
@@ -480,6 +481,7 @@ body.mobile-layout-active .mobile-tab-bar::-webkit-scrollbar-thumb:hover {
   body.mobile-layout-active #locations-grid,
   body.mobile-layout-active #exits-grid {
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important;
+    overflow-wrap: normal; /* in columns this narrow the deepest rules would become very high */
   }
 }
 
