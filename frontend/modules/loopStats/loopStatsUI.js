@@ -213,7 +213,9 @@ export class LoopStatsUI {
     log('info', 'LoopStatsUI: Queue updated, re-rendering');
     this._renderPanel();
     // The queue of a loop that has just begun, written after its `loopState:loopReset` (the Playback Bot's next plan)
-    if (data?.loopStart) this._loopStartAnalysis = queueAnalyzer.currentAnalysis;
+    // or its walks' prices, which came after it began (`loopState.walkPrices`)
+    const begun = queueAnalyzer.currentAnalysis?.entries.some((e) => e.isCompleted);
+    if (data?.loopStart || (data?.walksPriced && !begun)) this._loopStartAnalysis = queueAnalyzer.currentAnalysis;
   }
 
   /**

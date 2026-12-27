@@ -2,11 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import { createGameStateSingleton, _testOnly_resetGameStateSingleton } from '../gameState/singleton.js';
+import { markedPlaythroughRules } from '../nesRom/sharedWorld.harness.testkit.js';
+import { buildWarehouse } from '../procgenPlayer/procgenPlayerEngine.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
 import stateManager from '../stateManager/stateManagerProxySingleton.js';
 import { regionOf } from './botInMaze.testkit.js';
 import { mazeStepPrices } from './mazeQueuePrices.js';
 import { substrateRegistryEntry } from './mazeRoomLibrary.js';
-import { mazeObstacleMemory } from './mazeObstacleMemory.js';
+import { mazeObstacleMemory, rememberedCells } from './mazeObstacleMemory.js';
 import { stepPrice } from './mazeStepCharge.js';
 import { HELD, STATIC, WAREHOUSE, check, move, run, visit, worldOf } from './mazeWalkForecast.testkit.js';
 import { doorInto, regions } from './playthroughMaze.testkit.js';
@@ -67,14 +70,15 @@ describe('equal keys, equal walks', () => {
         expect(key({ checked: new Set(['Level 010 - Sword']) })).toBe(was);
     });
     it('what the obstacle memory holds for this level', () => {
-        const [region, { world }] = [...WAREHOUSE].find(([, e]) => Object.values(e.world?.obstacleLib ?? {}).some((o) => o.memory && o.struck_by));
-        const of = () => key({ region, door: null, entries: [] }), was = of();
+        const warehouse = buildWarehouse(markedPlaythroughRules(), '1', substrateRegistry); // the kit's has no marks
+        const region = warehouse.keys().find((r) => rememberedCells(warehouse.get(r).world, r, () => true).length > 0);
+        const of = () => key({ warehouse, region, door: null, entries: [] }), was = of();
         vi.spyOn(mazeObstacleMemory, 'has').mockReturnValue(true);
-        expect([world.obstacles.size > 0, of() === was]).toEqual([true, false]);
+        expect(of()).not.toBe(was);
     });
     it('the exit a cheaper saved queue took, of several to one region', () => {
-        const many = 'level_84__r2c4', exits = [...worldOf(many).exits.values()].filter((e) => e.targetRegion === 'level_85');
-        const visitOf = (savedQueues) => ask({ region: many, door: doorInto(many), entries: [move(many, 'level_85')], savedQueues });
+        const next = 'level_30__r2c10', exits = [...worldOf(L32).exits.values()].filter((e) => e.targetRegion === next);
+        const visitOf = (savedQueues) => ask({ entries: [move(L32, next)], savedQueues });
         const saved = (exit) => ({ arrivalExitId: 'x', departureExitId: exit.exit_id, manaAtEntry: 9, manaMin: 5 });
         const [plain, first, last] = [visitOf([]), visitOf([saved(exits[0])]), visitOf([saved(exits.at(-1))])];
         expect([exits.length > 1, new Set([plain, first, last].map((v) => v.entryKeys[0])).size, plain.key === last.key]).toEqual([true, 3, true]);

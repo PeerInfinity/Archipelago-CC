@@ -161,7 +161,7 @@ export class LoopState {
       loopStart: () => this._resolveLoopStartRegion(),
       loop: () => this._gs()?.loopResetCount ?? 0,
       queueRows: () => this._walkRows(),
-      onPlanned: () => this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue() }),
+      onPlanned: () => this.eventBus?.publish?.('loopState:queueUpdated', { queue: this.getActionQueue(), walksPriced: true }),
     });
 
     // Action processing - now based on gameState path
@@ -5132,7 +5132,7 @@ export class LoopState {
   _walkRows() {
     const queue = this.getActionQueue(), unfit = this.unfitEntries(), { indexToBlock } = this._queueBlocks();
     const playing = this.isProcessing || this._manualActionEntered;
-    return this.actionQueueManager.getEntries().flatMap(({ entry }, i) => {
+    return (this.actionQueueManager?.getEntries() ?? []).flatMap(({ entry }, i) => {
       if (unfit.has(i)) return [];
       const { region, instance } = indexToBlock.get(i);
       return [{ entry, begun: queue[i].completed || queue[i].progress > 0 || (playing && i === this.currentActionIndex),

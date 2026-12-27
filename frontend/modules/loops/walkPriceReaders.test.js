@@ -10,7 +10,7 @@ import { queueProgressText } from '../resourceChannels/poolName.js';
 import loopState from './loopStateSingleton.js';
 import { LoopUI } from './loopUI.js';
 
-const go = (from, to) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: `${from}>${to}` });
+const go = (from, to) => ({ type: 'regionMove', sourceRegion: from, destinationRegion: to, exitUsed: `${from}-${to}` });
 const EXPLORE = { type: 'customAction', actionName: 'explore', sourceRegion: 'B' };
 const QUEUE = [go('Maze', 'B'), EXPLORE, go('B', 'Maze'), go('Plain', 'Maze')].map((e, i) => ({ ...e, pathIndex: i, id: `action-${i}`, progress: 0, completed: false }));
 const WALKS = [{ base: 40, cost: 30 }, null, { base: 7, cost: 7 }, null];
@@ -65,6 +65,25 @@ describe('an entry whose walk is planned', () => {
   });
 });
 
+it('Loop Stats compares the next loop with this one\'s own prices, though they came after it began', () => {
+  let queue = QUEUE;
+  const ui = Object.assign(Object.create(LoopStatsUI.prototype), { loopState, _loopStartAnalysis: null, _renderActionList() {}, _updateSummary() {} });
+  vi.stubGlobal('window', {});
+  vi.spyOn(loopState, 'getActionQueue').mockImplementation(() => queue);
+  const start = () => ui._loopStartAnalysis.entries[0].finalCost;
+  byStep = false;
+  ui._handleQueueUpdated({});
+  expect(start()).toBe(plain(QUEUE[0]));
+  byStep = true;
+  ui._handleQueueUpdated({});
+  expect(start()).toBe(plain(QUEUE[0]));
+  ui._handleQueueUpdated({ walksPriced: true });
+  expect(start()).toBe(30);
+  byStep = false; queue = [{ ...QUEUE[0], completed: true }, ...QUEUE.slice(1)];
+  ui._handleQueueUpdated({ walksPriced: true });
+  expect(start()).toBe(30);
+});
+
 describe('an Explore where a room is paid by the step: "–" for its numbers', () => {
   it('in the list, with and without an analysis', () => {
     expect([listRows()[1], listRows(false)[1]]).toEqual([['–', '–', '–'], ['–', '–', '–']]);
@@ -101,7 +120,7 @@ describe('⚖ the maintainer 2026-12-27, ea6068ff: signs where an Explore was le
   });
   it('Loop Stats: the rows now and before, the opened one, the total ">" and the final mana "<"', () => {
     const a = analysis(), e = a.entries[2];
-    expect(statsRow(e, e, true)).toBe('▾ Move: Maze via B>Maze 7.0 / &lt; 63.0 7.0 / &lt; 63.0 Base cost: 7.0 Level 3 discount: -0.0 Final cost: 7.0 Remaining: &lt; 63.0');
+    expect(statsRow(e, e, true)).toBe('▾ Move: Maze via B-Maze 7.0 / &lt; 63.0 7.0 / &lt; 63.0 Base cost: 7.0 Level 3 discount: -0.0 Final cost: 7.0 Remaining: &lt; 63.0');
     expect(statsRow(a.entries[0])).not.toContain('&lt;');
     expect(summary(a)).toEqual([`> ${a.totalCost.toFixed(1)}`, `&lt; ${a.finalMana.toFixed(1)} / 100.0`]);
   });

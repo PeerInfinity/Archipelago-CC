@@ -165,7 +165,7 @@ export class WalkPrices {
     while (!this._job) {
       const [who] = this._waiting.keys();
       if (who === undefined) return false;
-      const { rows, then } = this._waiting.get(who), { next } = this._look(rows());
+      const { rows, then } = this._waiting.get(who), { next } = this._look(rows(), { keep: who === 'queue' });
       if (next) this._job = { ...next, steps: next.plan() };
       else { this._waiting.delete(who); then(); }
     }
@@ -186,8 +186,8 @@ export class WalkPrices {
 
   _turn() {
     const until = performance.now() + (globalThis.document?.hidden ? HIDDEN_TURN_MS : TURN_MS);
-    let more = true;
-    while (more && performance.now() < until) more = this._search();
+    let more;
+    do more = this._search(); while (more && performance.now() < until);
     this._timer = more ? setTimeout(() => this._turn(), 0) : null;
   }
 }

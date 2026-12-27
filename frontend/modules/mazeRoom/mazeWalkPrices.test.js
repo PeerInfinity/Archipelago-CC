@@ -46,7 +46,7 @@ describe('with everything unchecked the queue adds up to what is paid', () => {
 
 it('a location that an earlier row takes is an ordinary step for the next', async () => {
     const goal = 'Level 032 - Bob Boss', entries = routeTo(goal), R = await queued([...entries, check(goal)]);
-    await R.run(200);
+    R.own(); await R.run(200);
     expect(R.own().at(-1)).toBe(0); // it stands there
 });
 
