@@ -8656,6 +8656,62 @@ export function previewWalk(run, wps, tolerance = 0,
 export const PREVIEW_AGREEMENT_BOUND = 195;
 
 /**
+ * ⛓ SEEDLING HAMMER-PHASE L12-DASH-2 (⚖ the maintainer 2026-12-27) — **A CALM ROOM'S LONG WALKS MAY DASH.** The bound
+ * above guards ONE divergence: a body killed on the walk leaves the preview's roster and the drive's a tick apart. Where
+ * no body can leave the roster there is nothing for it to guard, so there neither the bound nor `dashLegPrecheck` applies.
+ *
+ * TWO QUESTIONS, both asked:
+ *  - `calmDashRoom(run)`, once per corridor: the level's own combat census holds no enemy but punchers (or none) and no
+ *    hazard but a `pull`; no stepped body is anything else (`strikeBodies`: one that arrived later); no boss or scripted
+ *    fight, and nothing here writes `Game.shake`. ⚠ The census is wider than `strikeBodies`, which holds the chasers
+ *    alone: turrets, spinners, grenades, traps are in the census only. It is also static, so a room whose other enemy
+ *    was killed on this visit is NOT calm. No census: not calm. A `pull` (L12's currents) moves the player in the preview
+ *    and the drive alike (`pushBody`), and the run refuses by name when one touches a body, so it cannot part them.
+ *  - `rosterHolds(run, walk)`, for a candidate past the bound: ⛔ A PUNCHER CAN LEAVE THE ROSTER. It chases, three sword
+ *    hits kill it (`combat.ENEMY_CLASSES.puncher`), and water, lava or a pit remove it (`Enemy.update`'s terrain switch,
+ *    which the preview's forecast does not step). It cannot be PUSHED (`knockback` is an empty override). So a walk on
+ *    which one dies, or stands on such a tile, keeps the bound.
+ * OFF by default while it is measured; `SEEDLING_DASH_CALM_LEG=1` opts a node process in.
+ */
+export const DASH_CALM_LEG = { enabled: globalThis.process?.env?.SEEDLING_DASH_CALM_LEG === '1' };
+
+/** Run `fn` with `DASH_CALM_LEG` set to `enabled`, restoring the previous value (also on a throw). */
+export function withDashCalmLeg(enabled, fn) {
+    return withSwitch(DASH_CALM_LEG, enabled, fn);
+}
+
+/** The one enemy a calm room may hold. */
+const CALM_ENEMY = 'puncher';
+/** The one hazard: a current, which pushes and never hurts. */
+const CALM_HAZARD = 'pull';
+/** The scripted fights: their bodies are in no census row and in no `strikeBodies` row. */
+const FIGHT_FAMILIES = Object.freeze(['bosses', 'bobBoss', 'lightsFight', 'lavaBossFight', 'tentacleBeastFight']);
+
+export function calmDashRoom(run) {
+    const census = run.world?.combat;
+    if (!census || !census.enemies.every((e) => e.tag === CALM_ENEMY)) return false;
+    if (!census.hazards.every((h) => h.tag === CALM_HAZARD)) return false;
+    if (!(run.entities('strikeBodies') ?? []).every((b) => b.tag === CALM_ENEMY)) return false;
+    if ((run.shakeWritersHere ?? []).length) return false;
+    return FIGHT_FAMILIES.every((f) => {
+        const v = run.entities(f);
+        return v === null || v === undefined || (v.size ?? v.length) === 0;
+    });
+}
+
+/** Did every body of the previewed `walk` stay in the world, unkilled and off the tiles that remove an enemy? */
+export function rosterHolds(run, walk) {
+    const ids = (run.entities('strikeBodies') ?? []).map((b) => b.id);
+    if (!ids.length) return true;
+    return walk.samples.every((sm) => {
+        const bodies = sm.chasers ?? [];
+        return ids.every((id) => bodies.some((b) => b.id === id))
+            && bodies.every((b) => !b.dying && b.hits < ENEMY_CLASSES[b.tag].kill.hits
+                && !terrainKillsTag(b.tag, run.world.nearestWalkableTile(b.x, b.y)?.t));
+    });
+}
+
+/**
  * ⛓⛓⛓ R9 SLICE 12c′ — **THE PRESS SCHEDULE OF A SUSTAINED DASH CHAIN**,
  * derived from the two constants that decide it rather than typed.
  *
@@ -8853,10 +8909,10 @@ export function dashLegFloor(leg) {
 
 /**
  * ⛓ SEEDLING DK — the leg pre-check's verdict on the UNDASHED walk `walk` from `run` (its position and world): `null`
- * (scan it), or the refusal's `why`. It reads the switch: OFF it is always `null`.
+ * (scan it), or the refusal's `why`. It reads the switch: OFF it is always `null`; so is a `calm` room (`DASH_CALM_LEG`).
  */
-export function dashLegPrecheck(run, walk) {
-    if (!DASH_LEG_PRECHECK.enabled) return null;
+export function dashLegPrecheck(run, walk, calm = false) {
+    if (!DASH_LEG_PRECHECK.enabled || calm) return null;
     const { ice, waterfall } = strikeTerrainOf(run.world);
     if (ice || waterfall) return null;
     const legs = dashLegRuns(walk.samples, run.state);
@@ -9417,7 +9473,8 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
      * UNDASHED walk this scan already previewed, so it costs no preview and no deadline ask. It sits after the stall refusal, so a corridor
      * that stalls keeps the reason it has always had (DS's lab asked it first; the ticks and units are the same).
      */
-    const legCut = dashLegPrecheck(run, base);
+    const calm = DASH_CALM_LEG.enabled && calmDashRoom(run); // ⛓ L12-DASH-2: once per corridor
+    const legCut = dashLegPrecheck(run, base, calm);
     if (legCut !== null) return { ...refuse(legCut), baseline };
     /**
      * ⛓⛓⛓ **"DASH WHEREVER THERE IS NO REASON NOT TO", AS AN ALGORITHM**
@@ -9543,7 +9600,7 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
             row.kind = 'wrong-door';
             row.why = `the dashed corridor leaves through another door (${d.kind} to level ${d.to}) than the undashed `
                 + `one (${crossedDoorOf(base).kind} to level ${crossedDoorOf(base).to}) — its length is about a different journey`;
-        } else if (longest > PREVIEW_AGREEMENT_BOUND) {
+        } else if (longest > PREVIEW_AGREEMENT_BOUND && !(calm && rosterHolds(run, walk))) {
             row.kind = 'leg-bound';
             row.why = `its longest leg is ${longest} tick(s), past the preview/drive `
                 + `agreement bound of ${PREVIEW_AGREEMENT_BOUND} (§27.8) — past that the `
