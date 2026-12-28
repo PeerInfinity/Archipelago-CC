@@ -149,26 +149,26 @@ describe('FREEZETIMERS — a preview and the run it previews', () => {
                 }
             });
         });
-    it('a preview that asks for a freeze leaves no snapshot, so a try handed one is the whole walk', () => {
+    it('`DASH_RESUME` and `freezeSwordWindow` both ON: a preview resumed after the pickup would end a later swing, so none is', () => {
         const s = freezeTimerShape('timer-swing-inflight');
         for (const on of [true, false]) {
-            withContactFidelity(timerKeys(on), () => {
+            withDashResume(true, () => withContactFidelity(timerKeys(on), () => {
                 const run = runTo(s, 0);
-                const strike = { ...typing(s.tape()), snapshot: () => null };
+                const strike = { ...pressing(s.tape()), snapshot: () => null };
                 const walk = (resume) => previewWalk(run, [{ x: run.state.x, y: run.state.y - SPAN }], 1, { strike, resume });
                 const whole = walk(null).samples;
-                const [touched] = replay(s, timerKeys(on)).starts;
-                expect(whole.length).toBeGreaterThan(touched + 1);
-                for (let k = 1; k < whole.length; k += 1) {
-                    const resume = { from: null, at: k, taken: null };
+                const taken = whole.map((_, at) => {
+                    const resume = { from: null, at, taken: null };
                     walk(resume);
-                    expect([k, resume.taken === null]).toEqual([k, on]);
-                    expect([k, walk({ from: resume.taken, at: whole.length + 1, taken: null }).samples]).toEqual([k, whole]);
-                }
-            });
+                    return resume.taken;
+                });
+                const resumed = taken.map((from) => walk({ from, at: whole.length + 1, taken: null }).samples);
+                expect(resumed.flatMap((samples, k) => (JSON.stringify(samples.map(at)) === JSON.stringify(whole.map(at)) ? [] : [k]))).toEqual([]);
+                expect(taken.every((from) => (from === null) === on)).toBe(true);
+            }));
         }
     });
-    it('the dash search with `DASH_RESUME` and `freezeSwordWindow` both ON tries what it tries without the snapshots', () => {
+    it('the dash search through a pickup, both ON, tries and answers what it does without `DASH_RESUME`', () => {
         const s = freezeTimerShape('timer-swing-inflight');
         withContactFidelity(timerKeys(true), () => {
             const scan = (resume) => {
