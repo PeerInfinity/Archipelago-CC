@@ -449,7 +449,8 @@ describe('DASH_RESUME — a try resumed where it differs is the try played whole
     }, 120_000);
 
     it('the scan: the same candidates, the same plan, the same walks certified, the same work', () => {
-        for (const [mk, wps] of [[l26, CLIMB], [l12, COLUMN]]) {
+        // L47: the first scan runs there too, so its walks are metered on the request's own deadline
+        for (const [mk, wps] of [[l26, CLIMB], [l12, COLUMN], [() => runIn(47, 240, 448, { canSwim: true }), [{ x: 216, y: 440 }, { x: 216, y: 136 }]]]) {
             const scan = (on) => {
                 const seen = [];
                 const sites = [];
