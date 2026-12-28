@@ -163,7 +163,7 @@ The sweep drives `CC/scripts/jta-stats/driver.mjs`, not `bridge.js`, so it guard
 
 ## Capabilities
 
-`supportedFeatures: ['region_topology_from_source', 'arbitrary_ap_locations']`. `loopSupport`: `queueActions: ['regionMove']`, `manual`, `record`, `playback`, `instant`, `requiresLoopMode`, `executeVia: 'solver'`. `sharing`: the mana channel plus the dataset's non-artifact items. Full contract: [Substrate Registry Reference](./substrate-registry.md).
+`supportedFeatures: ['region_topology_from_source', 'arbitrary_ap_locations']`. `loopSupport`: `queueActions: ['regionMove']`, `manual`, `record`, `playback`, `instant`, `requiresLoopMode`, `executeVia: 'solver'`. `sharing`: the mana channel plus the non-artifact items of the loaded world's dataset and of an installed one (an import by hand), else the vanilla ones; the loaded world is read at each call. Full contract: [Substrate Registry Reference](./substrate-registry.md).
 
 ## Related documentation
 

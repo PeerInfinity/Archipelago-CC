@@ -11,7 +11,7 @@ The Exits panel shows every region exit (transition between regions) in the game
   - **Show Non-Traversable** — Exits where any condition fails (default: on)
   - **Show Explored** — Discovered exits in discovery mode (only visible when discovery mode is active)
   - **Show Undiscovered** — Undiscovered exits in discovery mode (only visible when discovery mode is active)
-- **Column controls** — Adjust the grid from 1 to 10 columns using the +/- buttons.
+- **Column controls** — Adjust the grid from 1 to 10 columns using the +/- buttons. Not shown in the mobile layout, which sets the columns itself.
 
 ## Exit Cards
 
