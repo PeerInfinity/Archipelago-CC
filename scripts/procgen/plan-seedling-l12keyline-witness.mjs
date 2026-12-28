@@ -101,11 +101,14 @@ export async function l12keylinePlan(w) {
     const { twoPassSolve } = await import(join(MODULE, 'twoPassSolve.js'));
     const { createRunForStaging } = await import(join(MODULE, 'tapeRunner.js'));
     const levelSource = atlasLevelSource();
-    const solved = await twoPassSolve({
+    // ⛓ L12-DASH-2 OFF here: with it the plan dashes down L12's long legs (903 t instead of 1269). This witness is about the
+    // sealed lock, and its expectation is the game's own recording of the 1269 t walk.
+    const { withDashCalmLeg } = await import(join(MODULE, 'solverBot.js'));
+    const solved = await withDashCalmLeg(false, () => twoPassSolve({
         makeRun: (p) => createRunForStaging({ ...staging, persistence: p }, levelSource),
         goals: w.goals, name: w.name, boot: staging.boot, dashMode: 'all',
         persistence: staging.persistence, log: () => {},
-    });
+    }));
     return { staging, solved };
 }
 

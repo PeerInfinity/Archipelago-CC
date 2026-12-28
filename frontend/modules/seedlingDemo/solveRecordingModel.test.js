@@ -47,6 +47,12 @@ describe('reading a solve recording', () => {
         expect(rec.previews.map((p) => p.verdict)).toEqual(['danger', 'danger', 'arrive', 'ok', 'danger']);
         expect(rec.previews[4].endIndex).toBe(1);
     });
+    it('gives a try that names its preview that one\'s ending, whatever its place in the list', () => {
+        const text = sampleRecording().replace(`[0,"D","accepted",3,null],[1,"D","danger",null,"hit at tick 8"]`,
+            `[0,"D","late-at-corner",null,"late",2],[1,"D","accepted",3,null,1]`);
+        expect(text).not.toBe(sampleRecording());
+        expect(parseRecording(text).previews.map((p) => p.verdict).slice(-2)).toEqual(['ok', 'slow']);
+    });
     it('compares two recordings step by step', () => {
         expect(compareRecordings(rec, rec).every((r) => r.a.ms === r.b.ms)).toBe(true);
     });

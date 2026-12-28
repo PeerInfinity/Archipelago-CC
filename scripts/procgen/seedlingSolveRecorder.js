@@ -280,7 +280,9 @@ export class SolveRecorder {
                 result: r?.plan ? 'ok' : r?.why === 'deadline' ? 'cut' : 'failed', why: r?.why ?? null,
                 whyKind: r?.plan ? null : this.kindOf({ why: r?.why ?? '' }),
                 data: { baseline: r?.baseline ?? null, ticks: r?.ticks ?? null, previews: mine.previews,
-                    candidates: (r?.candidates ?? []).map((c) => [c.at, (c.prefix ?? []).join('.'), c.certified ? 'accepted' : c.kind ?? 'other', c.ticks ?? null, c.certified ? null : c.why ?? null]) } }));
+                    // the sixth entry only where the solver judged the try on another preview than the next one in order
+                    candidates: (r?.candidates ?? []).map((c, i) => [c.at, (c.prefix ?? []).join('.'), c.certified ? 'accepted' : c.kind ?? 'other', c.ticks ?? null, c.certified ? null : c.why ?? null,
+                        ...(c.preview !== undefined && c.preview !== i + 1 ? [c.preview] : [])]) } }));
         } finally { this.dashing = outer; }
     }
 

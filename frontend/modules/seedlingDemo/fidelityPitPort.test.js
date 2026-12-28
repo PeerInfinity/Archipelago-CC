@@ -25,7 +25,7 @@ import { buildLevelWorld } from './levelWorld.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, runTape } from './tapeRunner.js';
 import { arrivalStaging } from './fidelityArrival.js';
-import { solveSegment } from './solverBot.js';
+import { solveSegment, withDashCalmLeg } from './solverBot.js';
 import { liveDoorPitTile, plannerObstacleAt } from './botDriverV2.js';
 import {
     PIT_DOORS, PIT_DOOR_WITNESSES, pitDoorParsedTape, pitDoorStaging, pitDoorTape,
@@ -44,8 +44,9 @@ const doorIndex = (w, level) => w.teleporters.findIndex((t) => t.x === PIT_DOORS
 const solveExit = (staging, level) => {
     const run = createRunForStaging(staging, atlasLevelSource());
     try {
-        const out = solveSegment({ run, name: `pitport-L${level}`, boot: staging.boot,
-            goals: [{ kind: 'reach-exit', exit: { x: PIT_DOORS[level].x, y: PIT_DOORS[level].y } }] });
+        // L12-DASH-2 OFF, as in the producer: the game recorded these walks without the long-leg dashes
+        const out = withDashCalmLeg(false, () => solveSegment({ run, name: `pitport-L${level}`, boot: staging.boot,
+            goals: [{ kind: 'reach-exit', exit: { x: PIT_DOORS[level].x, y: PIT_DOORS[level].y } }] }));
         return { solved: true, out, level: run.level, at: { x: run.state.x, y: run.state.y } };
     } catch (e) {
         return { solved: false, name: e.name, message: e.message, obstacle: e.obstacle ?? null };
