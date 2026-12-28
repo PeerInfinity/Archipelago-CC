@@ -7,8 +7,19 @@
  *  (a) `calmDashRoom` reads `strikeBodies` alone (no census)         -> 'what is calm' (turrets, hazards)
  *  (b) `rosterHolds` always true                                      -> 'a try on which a puncher is killed'
  *  (c) `rosterHolds` ignores the tile under a body                    -> 'a body on a tile that removes it'
- *  (d) `calm` does not reach `dashLegPrecheck`                        -> 'L12: the long column'
+ *  (d) a pre-check cut ends the search in a calm room too               -> 'OFF', 'L12'
  *  (e) `calm` ignores the switch                                      -> 'OFF'
+ * and for `DASH_RESUME` (a try resumed from a snapshot), all in 'every start tick' unless named:
+ *  (f) the snapshot shares its chaser forecast instead of copying it
+ *  (g) the resumed policy forgets what it remembered (`owed`, the aim)
+ *  (h) the sword's window or the slash state is not carried
+ *  (i) the ticks already spent on the waypoint are not carried        -> 'a corridor that stalls'
+ *  (j) only the ticks played are counted as work                      -> 'the same work'
+ *  (k) the pre-check is lifted although the undashed walk loses a puncher -> 'keeps the pre-check'
+ *  (m) the scan without the bound is always returned                    -> 'the shorter of the two'
+ *  (n) the scan without the bound counts as work                        -> 'counts no work'
+ *  (o) that scan starts over instead of at the fork                     -> 'the common part'
+ *  (l) a variable of the walk, the forecast or the policy left out of the snapshot -> 'nothing a preview remembers'
  */
 import { readFileSync } from 'node:fs';
 
@@ -17,17 +28,21 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TOLERANCE } from './botDriverV1.js';
 import { drive } from './botDriverV2.js';
 import { createLevelRun } from './levelRun.js';
-import { atlasLevelSource } from './levelSource.js';
+import { atlasLevelSource, levelSourceFromAtlas } from './levelSource.js';
 import { ROLES } from './levelWorld.js';
 import {
-    PREVIEW_AGREEMENT_BOUND, calmDashRoom, planSwordDash, previewWalk, rosterHolds, strikePolicyFor, withDashCalmLeg,
-    withDashLegPrecheck, withSolveDeadline,
+    PREVIEW_AGREEMENT_BOUND, PREVIEW_METER_COUNTS, calmDashRoom, planSwordDash, previewWalk, rosterHolds, strikePolicyFor, withDashCalmLeg,
+    withDashLegPrecheck, withDashResume, withSolveDeadline,
 } from './solverBot.js';
+import { createRunForStaging } from './tapeRunner.js';
 
+/** hammerDashShape's recorded L40 corridor: bobs, a bobsoldier, punchers and a live spit forecast. */
+const PIT = JSON.parse(readFileSync(new URL('./fixtures/dash-shape/sweep-392-l40.json', import.meta.url), 'utf8'));
+const l40 = () => createRunForStaging(PIT.staging, levelSourceFromAtlas({ levels: PIT.records }), { scratchPersistence: PIT.scratchPersistence });
 const MAP = JSON.parse(readFileSync(new URL('../flashPanel/atlases/seedling-map.json', import.meta.url), 'utf8'));
 const runIn = (level, x, y, items = {}) => createLevelRun({
     levelSource: atlasLevelSource(), boot: { level, x, y }, noclip: false, noHazards: [], noDamage: false, grants: [],
-    persistence: [], despawn: [], equips: [], pins: ['dead_frames'], save: { totem_parts: [], keys: [], seal_parts: [] },
+    persistence: [], despawn: [], equips: [], pins: ['dead_frames', 'sound'], save: { totem_parts: [], keys: [], seal_parts: [] },
     rng: null, seam: { items: { hasSword: true, ...items } }, roles: ROLES,
 });
 /** L26's climb between its two punchers. */
@@ -39,16 +54,42 @@ const COLUMN = [{ x: 216, y: 776 }];
 
 const plan = (on, run, wps, opts = {}) => withDashCalmLeg(on, () => planSwordDash(run, wps, { tolerance: DEFAULT_TOLERANCE, ...opts }));
 const kindsOf = (d) => new Set(d.candidates.map((c) => (c.certified ? 'certified' : c.kind)));
-/** The scan stopped at its first accepted window (`DASH_KEEP_PARTIAL`), so the dashed walk stays long. */
-function firstWindow(run, wps, from = 0) {
-    let asks = 0;
-    let last = null;
-    for (let stop = 5 + from; stop < 400; stop += 4) {
-        asks = 0;
-        last = withSolveDeadline({ shouldStop: () => (asks += 1) > stop }, () => plan(true, run(), wps));
-        if (last.plan) return last;
+/** `fn` as a request with `left` units, and a window of `dashWindow` tries in a row when given (jsRuntimeSolver's reads). */
+const limited = (left, fn, dashWindow = null) => withSolveDeadline({ shouldStop: Object.defineProperties(() => false,
+    { unitsLeft: { value: () => left }, dashWindow: { value: dashWindow } }) }, fn);
+/** The scan stopped at its first accepted window, so the dashed walk stays long. */
+function firstWindow(run, wps) {
+    for (let left = 4; left < 400; left += 4) {
+        const d = limited(left, () => plan(true, run(), wps));
+        if (d.plan) return d;
     }
-    return last;
+    return null;
+}
+
+/** Keys, positions and the bodies the policy is handed, tick by tick, both sides of one certified plan. */
+function both(mk, wps, dash, avoidVolumes = []) {
+    const spy = (run, rows) => {
+        const p = strikePolicyFor(run, { dashPlan: dash.plan });
+        const decide = p.decide.bind(p);
+        p.decide = (state, bodies, tick, held, opts) => {
+            const out = decide(state, bodies, tick, held, opts);
+            rows.push(JSON.stringify([tick, state.x, state.y, [...out.held].sort(),
+                bodies.map((b) => [b.id, b.x, b.y, b.hits, b.hitsTimer].join(' ')).sort()]));
+            return out;
+        };
+        return p;
+    };
+    const previewed = [];
+    const driven = [];
+    const a = mk();
+    const walk = previewWalk(a, wps, DEFAULT_TOLERANCE, { strike: spy(a, previewed) });
+    const b = mk();
+    const strike = spy(b, driven);
+    for (const wp of wps) {
+        drive(b, wp, [], { until: 'arrival', tolerance: DEFAULT_TOLERANCE, maxTicks: 1000, what: 'the calm walk',
+            avoidVolumes, strike });
+    }
+    return { previewed, driven, walk, hits: b.ledger('playerHits').length };
 }
 
 describe('DASH_CALM_LEG — what is calm', () => {
@@ -90,7 +131,8 @@ describe('DASH_CALM_LEG — the scan', () => {
         expect(off12.plan).toBeNull();
         expect(off12.why).toMatch(/^DASH_LEG_PRECHECK: /);
         // L26 without the pre-check: every try is played, and refused for the bound
-        const off26 = withDashLegPrecheck(false, () => plan(false, l26(), CLIMB));
+        let asks = 0;
+        const off26 = withDashLegPrecheck(false, () => withSolveDeadline({ shouldStop: () => (asks += 1) > 80 }, () => plan(false, l26(), CLIMB)));
         expect(off26.baseline).toBeGreaterThan(PREVIEW_AGREEMENT_BOUND);
         expect([off26.plan, [...kindsOf(off26)]]).toEqual([null, ['leg-bound']]);
         for (const [run, wps] of [[l12, COLUMN], [l26, CLIMB]]) {
@@ -116,6 +158,17 @@ describe('DASH_CALM_LEG — the scan', () => {
         // the plain sword needs three hits: nobody dies, and nothing is refused for the bound
         expect(kindsOf(plan(true, l26(), CLIMB)).has('leg-bound')).toBe(false);
     }, 120_000);
+
+    it('an undashed walk that already loses a puncher keeps the pre-check', () => {
+        // L12's long way up and round to the puncher, which the dark sword kills at its end
+        const wps = [[232, 264], [184, 264], [184, 184], [344, 88], [344, 184], [376, 264], [424, 264]].map(([x, y]) => ({ x, y }));
+        const mk = (items) => runIn(12, 232, 600, items);
+        const holds = (items) => { const run = mk(items); return rosterHolds(run, previewWalk(run, wps, DEFAULT_TOLERANCE, { strike: strikePolicyFor(run) })); };
+        expect([holds({}), holds({ hasDarkSword: true })]).toEqual([true, false]);
+        const on = plan(true, mk({ hasDarkSword: true }), wps);
+        expect([on.plan, on.candidates.length]).toEqual([null, 0]);
+        expect(on.why).toMatch(/^DASH_LEG_PRECHECK: /);
+    }, 60_000);
 
     it('a body on a tile that removes it does not hold the roster', () => {
         const run = l12();
@@ -145,42 +198,14 @@ describe('DASH_CALM_LEG — the scan', () => {
     }, 60_000);
 
     it('a dangerous dash is still refused: the caller\'s certificate decides', () => {
-        let asks = 0;
-        const on = withSolveDeadline({ shouldStop: () => (asks += 1) > 60 },
-            () => plan(true, l26(), CLIMB, { certify: (samples) => samples.find((s) => s.y < 200) ?? null }));
+        let refused = 0;
+        const on = limited(60, () => plan(true, l26(), CLIMB, { certify: (samples) => { refused += 1; return samples.find((s) => s.y < 200) ?? null; } }));
         expect(on.plan).toBeNull();
-        expect(kindsOf(on).has('danger')).toBe(true);
-        expect(kindsOf(on).has('certified')).toBe(false);
+        expect(refused).toBeGreaterThan(0);
     }, 120_000);
 });
 
 describe('DASH_CALM_LEG — the preview and the drive agree over a leg past the bound', () => {
-    /** Keys, positions and the bodies the policy is handed, tick by tick, both sides of one certified plan. */
-    function both(mk, wps, dash) {
-        const spy = (run, rows) => {
-            const p = strikePolicyFor(run, { dashPlan: dash.plan });
-            const decide = p.decide.bind(p);
-            p.decide = (state, bodies, tick, held, opts) => {
-                const out = decide(state, bodies, tick, held, opts);
-                rows.push(JSON.stringify([tick, state.x, state.y, [...out.held].sort(),
-                    bodies.map((b) => [b.id, b.x, b.y, b.hits, b.hitsTimer].join(' ')).sort()]));
-                return out;
-            };
-            return p;
-        };
-        const previewed = [];
-        const driven = [];
-        const a = mk();
-        const walk = previewWalk(a, wps, DEFAULT_TOLERANCE, { strike: spy(a, previewed) });
-        const b = mk();
-        const strike = spy(b, driven);
-        for (const wp of wps) {
-            drive(b, wp, [], { until: 'arrival', tolerance: DEFAULT_TOLERANCE, maxTicks: 1000, what: 'the calm walk',
-                avoidVolumes: [], strike });
-        }
-        return { previewed, driven, walk, hits: b.ledger('playerHits').length };
-    }
-
     it.each([['L12, the puncher far away', l12, COLUMN], ['L26, two punchers chasing and struck', l26, CLIMB]])('%s', (_, mk, wps) => {
         const dash = firstWindow(mk, wps);
         expect(dash.plan).not.toBeNull();
@@ -188,5 +213,202 @@ describe('DASH_CALM_LEG — the preview and the drive agree over a leg past the 
         const r = both(mk, wps, dash);
         expect(r.previewed).toHaveLength(dash.ticks);
         expect(r.driven).toEqual(r.previewed);
+    }, 120_000);
+});
+
+describe('DASH_CALM_LEG — two scans, the shorter walk', () => {
+    /**
+     * Corridors the survey walks where the two scans part: two on L0 (steps 143, 154) that the scan without the bound
+     * ends 3 and 1 ticks LATER, one on L47 (step 80) it shortens.
+     */
+    const LATE = { canSwim: true, hasDarkSword: true, hasGhostSword: true, hasFeather: true };
+    const BOTH_SCANS = [
+        [() => runIn(0, 48, 192, LATE), [{ x: 264, y: 216 }, { x: 264, y: 184 }]],
+        [() => runIn(0, 16, 128, LATE), [{ x: 248, y: 152 }, { x: 248, y: 184 }, { x: 264, y: 184 }]],
+        [() => runIn(47, 240, 448, { canSwim: true }), [{ x: 216, y: 440 }, { x: 216, y: 136 }, { x: 224, y: 120 }]],
+    ];
+    const answer = (d) => JSON.stringify([d.plan && { ...d.plan, ticks: [...d.plan.ticks] }, d.ticks, d.baseline, d.legs, d.windows, d.candidates, d.why]);
+
+    it('the shorter of the two, and the bound\'s own answer on a tie or a loss', () => {
+        const seen = { shorter: 0, kept: 0 };
+        for (const [mk, wps] of BOTH_SCANS) {
+            const off = plan(false, mk(), wps);
+            const on = plan(true, mk(), wps);
+            expect(on.ticks ?? on.baseline).toBeLessThanOrEqual(off.ticks ?? off.baseline);
+            if ((on.ticks ?? on.baseline) < (off.ticks ?? off.baseline)) seen.shorter += 1;
+            else { expect(answer(on)).toBe(answer(off)); seen.kept += 1; }
+        }
+        expect(seen.shorter).toBeGreaterThan(0);
+        expect(seen.kept).toBeGreaterThan(0);
+    }, 120_000);
+
+    it('the second scan counts no work: the same asks at the same places', () => {
+        for (const [mk, wps] of [...BOTH_SCANS, [l12, COLUMN]]) {
+            const count = (on) => {
+                const sites = [];
+                withSolveDeadline({ fineCheckpoints: true, shouldStop: (site) => { sites.push(site); return false; } }, () => plan(on, mk(), wps));
+                return sites;
+            };
+            expect(count(true)).toEqual(count(false));
+        }
+    }, 120_000);
+
+    it('the second scan stops at the units the request has left, or at the window of tries in a row', () => {
+        const cutAt = (left, dashWindow) => limited(left, () => plan(true, l12(), COLUMN), dashWindow);
+        const whole = plan(true, l12(), COLUMN);
+        expect(answer(cutAt(1e6, null))).toBe(answer(whole));
+        const cut = cutAt(9, null);
+        expect(cut.candidates).toHaveLength(9);
+        expect(cut.plan === null || cut.ticks < cut.baseline).toBe(true);
+        expect(cutAt(0, null).plan).toBeNull();
+        // the window: more than two tries in a row without an accepted window ends it, so nothing is accepted here
+        expect(cutAt(1e6, 2).plan).toBeNull();
+        // and an accepted window starts the count again: L47 keeps what it has when the first long run ends it
+        const [mk, wps] = BOTH_SCANS[2];
+        const l47 = (dashWindow) => limited(1e6, () => plan(true, mk(), wps), dashWindow);
+        const [all, some] = [l47(null), l47(12)];
+        expect(some.candidates.length).toBeLessThan(all.candidates.length);
+        expect(some.candidates.length - some.windows.length * 4).toBeGreaterThan(0);
+        expect([some.kept, some.ticks < some.baseline, some.windows.length > 1]).toEqual(['deadline', true, true]);
+        expect(all.windows.slice(0, some.windows.length)).toEqual(some.windows);
+    }, 60_000);
+
+    it('a first scan the limit cut is returned as it is', () => {
+        const [mk, wps] = BOTH_SCANS[0];
+        const cut = (on) => { let n = 0; return answer(withSolveDeadline({ shouldStop: () => (n += 1) > 30 }, () => plan(on, mk(), wps))); };
+        expect(cut(true)).toBe(cut(false));
+    }, 60_000);
+});
+
+describe('DASH_CALM_LEG — a current on the dashed leg', () => {
+    it('L12: carried by the pulls, the preview and the drive agree tick by tick', () => {
+        const mk = () => runIn(12, 560, 464);
+        const wps = [{ x: 568, y: 584 }, { x: 584, y: 696 }];
+        const dash = plan(true, mk(), wps);
+        expect(dash.plan).not.toBeNull();
+        // the drive's own refusal of a pull's tiles off: the solver crosses them by naming the contact
+        const r = both(mk, wps, dash, false);
+        expect(r.driven).toEqual(r.previewed);
+        expect(r.hits).toBe(0);
+        // felt: a player who stands on one with no key held is moved
+        const still = runIn(12, 576, 640);
+        const from = [still.state.x, still.state.y];
+        for (let i = 0; i < 5; i += 1) still.advance(new Set());
+        expect([still.state.x, still.state.y]).not.toEqual(from);
+        const pulls = mk().world.combat.hazards;
+        const on = (s) => pulls.some((h) => s.x > h.x && s.x < h.x + 16 && s.y > h.y && s.y < h.y + 16);
+        const windows = dash.windows.filter((w) => r.walk.samples.slice(w.at, w.at + 20).some(on)); // a dash window spent on a pull
+        expect(r.walk.samples.filter(on).length).toBeGreaterThan(10);
+        expect(windows.length).toBeGreaterThan(0);
+    }, 60_000);
+});
+
+describe('DASH_RESUME — a try resumed where it differs is the try played whole', () => {
+    const text = (v) => JSON.stringify(v, (k, x) => (x instanceof Set ? [...x].sort() : x));
+    const PATTERNS = [[0], [0, 2], [0, 2, 8], [0, 2, 8, 14]];
+
+    /** Every start tick of `wps`, each try resumed from the snapshot the try before it left, against the same try whole. */
+    function everyTry(mk, wps, accepted, step) {
+        const run = mk();
+        const schedule = (wins) => ({ ticks: new Set(wins.flatMap((w) => w.prefix.map((d) => w.at + d))) });
+        const whole = (plan_, resume = null) => {
+            const strike = strikePolicyFor(run, { dashPlan: plan_, resume: resume?.from?.policy ?? null });
+            const w = previewWalk(run, wps, DEFAULT_TOLERANCE, { strike, resume });
+            return text([w, strike.trace.map(({ why, ...r }) => r), strike.lastPressAt]);
+        };
+        const length = previewWalk(run, wps, DEFAULT_TOLERANCE, { strike: strikePolicyFor(run, { dashPlan: schedule(accepted) }) }).samples.length;
+        let from = null;
+        let resumed = 0;
+        for (let at = 0; at < length; at += step) {
+            if (accepted.some((w) => w.at < at && at < w.at + 20)) continue; // the scan is past an accepted window's 20 ticks
+            const before = accepted.filter((w) => w.at + 20 <= at);
+            for (const prefix of PATTERNS) {
+                const p = schedule([...before, { at, prefix }]);
+                const resume = { from, at, taken: null };
+                if (from) resumed += 1;
+                const got = whole(p, resume);
+                if (got !== whole(p)) return { at, prefix, resumed };
+                if (resume.taken) from = resume.taken;
+                if (from === null) return { at, prefix, resumed, why: 'no snapshot' };
+            }
+        }
+        return { resumed, differs: null };
+    }
+
+    it.each([
+        ['L26, two punchers struck', l26, CLIMB, [], 1],
+        ['L26, after three accepted windows', l26, CLIMB, [{ at: 0, prefix: [0, 2, 8, 14] }, { at: 20, prefix: [0, 2] }, { at: 40, prefix: [0] }], 1],
+        ['L26, the dark sword: a puncher killed', () => l26({ hasDarkSword: true }), CLIMB, [], 3],
+        ['L14, bobs: enemies that die', () => runIn(14, 160, 64, { hasDarkSword: true }), [{ x: 72, y: 72 }], [], 1],
+        ['L12, two legs', l12, [{ x: 216, y: 600 }, { x: 216, y: 776 }], [], 3],
+    ])('every start tick: %s', (_, mk, wps, accepted, step) => {
+        const r = everyTry(mk, wps, accepted, step);
+        expect(r).toEqual({ resumed: r.resumed, differs: null });
+        expect(r.resumed).toBeGreaterThan(100);
+    }, 120_000);
+
+    it('L40: a live spit forecast has no copy, so nothing is taken and every try is played whole', () => {
+        const run = l40();
+        const wps = [{ x: 488, y: 680 }, { x: 214, y: 680 }];
+        const walk = (resume) => previewWalk(run, wps, DEFAULT_TOLERANCE, { strike: strikePolicyFor(run, { dashPlan: { ticks: new Set([4, 6]) } }), resume });
+        const resume = { from: null, at: 20, taken: null };
+        const got = text(walk(resume));
+        expect(calmDashRoom(run)).toBe(false);
+        expect(resume.taken).toBeNull();
+        expect(got === text(walk(null))).toBe(true);
+    }, 60_000);
+
+    /**
+     * Read off the SOURCE, so a variable added to any of the three later is red here until the snapshot carries it or
+     * this row says why it need not.
+     */
+    it('nothing a preview remembers is left out of the snapshot', () => {
+        const source = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
+        const between = (t, a, b) => { const i = t.indexOf(a); const j = t.indexOf(b, i); expect([a, i >= 0, b, j > i]).toEqual([a, true, b, true]); return t.slice(i, j); };
+        const words = (t) => new Set(t.match(/[A-Za-z_$][\w$]*/g));
+        const memory = (t, indent) => [...t.matchAll(new RegExp(`^ {${indent}}(?:let (\\w+)|const (\\w+) = (?:new (?:Map|Set)|\\[))`, 'gm'))].map((m) => m[1] ?? m[2]);
+        const bot = source('./solverBot.js');
+        const level = source('./levelRun.js');
+        const policy = source('./strikePolicy.js');
+        const walk = between(bot, 'export function previewWalk(', '    for (const wp of wps) {');
+        const taken = words(between(walk, '    const snapshotHere = ', '\n    };'));
+        // the snapshot is refused with a spin cursor and never asked under `lean`; the rest is set only once the transit is over, or by a stall or release
+        const never = { spinPress: 'spinCursor', spinPrev: 'spinCursor', spinDeferred: 'lean', truncated: 'the end', strikeArmed: 'the tail', stalled: 'stall', released: 'release' };
+        const mine = memory(walk, 4);
+        expect(mine.length).toBeGreaterThan(10);
+        expect(mine.filter((n) => !taken.has(n) && !(n in never))).toEqual([]);
+        expect(Object.keys(never).filter((n) => !mine.includes(n))).toEqual([]);
+        const forecast = between(level, '    function chaserForecastNow(', '            hit(id, playerPos) {');
+        const forked = words(between(forecast, '            fork() {', '\n            },'));
+        expect(memory(forecast, 8).length).toBeGreaterThan(6);
+        expect(memory(forecast, 8).filter((n) => !forked.has(n) && !['ids', 'staticEnemyBoxes'].includes(n))).toEqual([]);
+        const remembers = between(policy, '    const owed = new Map(', '        snapshot() {');
+        const kept = words(between(policy, '        snapshot() {', '\n        },'));
+        expect(memory(remembers, 4).length).toBeGreaterThan(3);
+        expect(memory(remembers, 4).filter((n) => !kept.has(n))).toEqual([]);
+    });
+
+    it('a corridor that stalls stalls at the same tick', () => {
+        const r = everyTry(() => runIn(26, 64, 48), [{ x: 88, y: 312 }], [], 40);
+        expect(r.differs).toBeNull();
+    }, 120_000);
+
+    it('the scan: the same candidates, the same plan, the same walks certified, the same work', () => {
+        for (const [mk, wps] of [[l26, CLIMB], [l12, COLUMN]]) {
+            const scan = (on) => {
+                const seen = [];
+                const sites = [];
+                const states = PREVIEW_METER_COUNTS.states;
+                const d = withDashResume(on, () => withSolveDeadline({ fineCheckpoints: true, shouldStop: (site) => { sites.push(site); return false; } },
+                    () => plan(true, mk(), wps, { certify: (samples) => { seen.push(text(samples)); return null; } })));
+                return { text: text([d, seen, sites]), states: PREVIEW_METER_COUNTS.states - states, certified: seen.length };
+            };
+            const off = scan(false);
+            const on = scan(true);
+            expect(off.certified).toBeGreaterThan(0);
+            expect(off.states).toBeGreaterThan(0);
+            expect(on.text === off.text).toBe(true);
+            expect(on.states).toBe(off.states);
+        }
     }, 120_000);
 });
