@@ -1136,9 +1136,9 @@ export const CAPABILITIES = frz({
         }
     ],
     "counts": {
-        "fields": 151,
+        "fields": 152,
         "fieldsRead": 42,
-        "fieldsUnread": 106,
+        "fieldsUnread": 107,
         "statements": 32,
         "substrates": 11
     },
@@ -6303,6 +6303,7 @@ export const CAPABILITIES = frz({
         "compositeMap.solverRoutes",
         "defaultContentPack",
         "defaultProcgenParams",
+        "documentAssembler",
         "driftItems",
         "emitsSpiralContent",
         "entranceShuffle",

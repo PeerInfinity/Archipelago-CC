@@ -290,6 +290,7 @@ export const substrateRegistryEntry = Object.freeze({
     // resolver can reach — R4 for a sum minimum a binding states, AN-flat for every v1-excluded form (PL-2's list,
     // moved onto the entry in AN-1b).
     fillRules: Object.freeze(['P1', 'T1', 'L1', 'L2', 'W1', 'B1', 'R4', 'AN1', 'AN2', 'AN-flat']),
+    documentAssembler: () => import('../packStructure/actionNodesAssembly.js').then((m) => m.assembleActionGraph),
     loopSupport: Object.freeze({
         queueActions: Object.freeze(['regionMove', ACT_ACTION, WAIT_ACTION]),
         // ⚖ D6 (the maintainer 2026-11-16T19:59:48Z): no explore action in ActionNodes. The list above is ENFORCED: a custom

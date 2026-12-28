@@ -947,6 +947,8 @@ export const substrateRegistryEntry = Object.freeze({
     // ONE side-agnostic declaration, and its exits move by side like the text
     // adventure's — a side may hold two.
     exitSides: SIDE_AGNOSTIC_EXIT_SIDES,
+    // A content pack (`frontend/packs/jta`) → a dataset document. Lazy: no page needs it as it starts.
+    documentAssembler: () => import('./jtaPackAssembly.js').then((m) => m.assembleJtaDataset),
     // ⛓ PRESET SIDECARS V0 — where the payload carries its AP names. A payload
     // with no `ap_locations` (base scope: the two Python fixtures) carries none,
     // and the bridge's zone-location channel is then dormant — the reader
