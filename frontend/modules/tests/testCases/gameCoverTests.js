@@ -100,6 +100,16 @@ export async function gameStandsStillUnderTheCover(tc) {
         for (let i = 0; i < 40; i += 1) { seen.add(page()?.player()?.y); await appFrames(1); }
         return seen.size > 5 ? 'runs' : `${seen.size} height(s)`;
     };
+    /** The word to the game's page takes a moment: wait until the ball kept its height (`still`), or changed it, at `n` looks in a row. */
+    const settles = (still, n = 10) => {
+        let [last, same] = [null, 0];
+        return tc.pollForCondition(() => {
+            const y = page()?.player()?.y;
+            same = (y === last) === still ? same + 1 : 0;
+            last = y;
+            return same >= n;
+        }, still ? 'the ball hangs still' : 'the ball moves', 10000, 40);
+    };
     try {
         await setSkipMenuEnabled(false);
         const rules = await (await fetch(BOUNCE)).json();
@@ -118,11 +128,11 @@ export async function gameStandsStillUnderTheCover(tc) {
         tc.assertEqual('in its region it runs', 'runs', await moves());
         await load();
         tc.assertEqual('the same world loaded again: the menu, and the cover', `Menu ${COVER_TEXT}`, `${regionNow()} ${coverIn(page().root)}`);
-        await appFrames(5); // the word to the game's page is on its way
+        tc.reportCondition('the ball comes to hang still', !!await settles(true));
         tc.assertEqual('under the cover it stands still', '1 height(s)', await moves());
         moveTo(start);
-        await appFrames(5);
-        tc.assertEqual('back in its region it goes on', 'null runs', `${coverIn(page().root)} ${await moves()}`);
+        tc.reportCondition('back in its region the ball moves', !!await settles(false));
+        tc.assertEqual('and the game is open and goes on', 'null runs', `${coverIn(page().root)} ${await moves()}`);
     } finally {
         await setSkipMenuEnabled(skipped);
     }
