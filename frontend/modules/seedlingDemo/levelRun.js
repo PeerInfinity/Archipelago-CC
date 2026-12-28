@@ -21514,12 +21514,11 @@ export function createLevelRun({
          * pull gets the same closure it always did.
          */
         const pulls = pullsFor(level);
-        if (pulls.length === 0) return swordFreezeAt ? Object.assign(step, swordFreezeAt) : step;
-        const pulled = (st, held, o = {}) => {
+        if (pulls.length === 0) return Object.assign(step, swordFreezeAt);
+        return Object.assign((st, held, o = {}) => {
             const r = pushBody(pulls, st, playerBoxAt);
             return step(r.by.length > 0 ? { ...st, x: r.x, y: r.y } : st, held, o);
-        };
-        return swordFreezeAt ? Object.assign(pulled, swordFreezeAt) : pulled;
+        }, swordFreezeAt);
     };
     /**
      * ⛓ fidelity CEREMONYEXACT D1 (`CONTACT_FIDELITY.ceremonyPressForecast`) — **ON WHICH TICK, IF ANY, WOULD A PICKUP'S
