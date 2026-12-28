@@ -109,7 +109,9 @@ export class NesMazeView {
         this.release = null;
         this.rulesPayload = getLastRawJsonData();
         this.held = new Set();
-        this.running = false;
+        this.running = false; // the frame loop is on
+        this.wanted = false; // it is to be on: started, and not paused by the player
+        this.still = opts.standsStill === true; // the panel is covered: the loop waits, whoever starts it
         this.raf = null;
         this.lastTime = 0;
         this.acc = 0;
@@ -154,7 +156,7 @@ export class NesMazeView {
         this.download.className = 'nes-maze-download';
         this.download.textContent = 'Download .nes';
         this.download.hidden = true;
-        this.pauseButton = this._btn('Pause', 'nes-maze-pause', () => (this.running ? this.stop() : this.start()));
+        this.pauseButton = this._btn('Pause', 'nes-maze-pause', () => (this.wanted ? this.stop() : this.start()));
         this.resetButton = this._btn('Reset', 'nes-maze-reset', () => this.reset(), 'Reset the console: the ROM restarts and gets its items again');
         this.saveButton = this._btn('Save state', 'nes-maze-save', () => this.saveState());
         this.loadButton = this._btn('Load state', 'nes-maze-load', () => this.loadState());
@@ -414,18 +416,22 @@ export class NesMazeView {
     }
 
     start() {
-        if (!this.session || this.running) return;
-        this.running = true;
+        if (!this.session) return;
+        this.wanted = true;
         this.pauseButton.textContent = 'Pause';
+        if (this.still || this.running) return;
+        this.running = true;
+        const loop = this.loop = {}, on = () => this.running && this.loop === loop;
         this.lastTime = 0;
         this.acc = 0;
+        // A frame can stop the loop and start it again (a move out of the maze and back): the loop that was stopped ends there.
         const tick = (t) => {
-            if (!this.running) return;
+            if (!on()) return;
             if (this.lastTime) this.acc = Math.min(this.acc + (t - this.lastTime), FRAME_MS * 4);
             else this.acc = FRAME_MS;
             this.lastTime = t;
             let n = 0;
-            while (this.acc >= FRAME_MS && n < 4) { this.session.frame(); this.acc -= FRAME_MS; n += 1; }
+            while (this.acc >= FRAME_MS && n < 4 && on()) { this.session.frame(); this.acc -= FRAME_MS; n += 1; }
             if (n) { this.draw(); this._renderStatus(); }
             this.raf = requestAnimationFrame(tick);
         };
@@ -433,11 +439,23 @@ export class NesMazeView {
     }
 
     stop() {
+        this.wanted = false;
+        this._halt();
+        this.pauseButton.textContent = 'Play';
+        this._renderStatus();
+    }
+
+    _halt() {
         this.running = false;
         if (this.raf) cancelAnimationFrame(this.raf);
         this.raf = null;
-        this.pauseButton.textContent = 'Play';
-        this._renderStatus();
+    }
+
+    /** The panel is covered (`on`), or it isn't any more: what was wanted goes on. */
+    standStill(on) {
+        this.still = on;
+        if (on) this._halt();
+        else if (this.wanted) this.start();
     }
 
     draw() {

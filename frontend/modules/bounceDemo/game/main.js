@@ -189,6 +189,8 @@ const gameSide = {
         botDriver.setTarget(goal);
         if (goal?.id) setMessage(`bot: heading to ${goal.id}`);
     },
+    /** The game is covered (`on`), or it isn't any more. */
+    setStandStill(on) { still = on; },
     /** Playback bot: release synthesized inputs (keyboard untouched). */
     botStop() {
         botDriver.clearTarget();
@@ -273,7 +275,9 @@ function handleEvent(ev) {
 // (declared up top — configure assigns it during module init).
 let acc = 0;
 let last = performance.now();
+let still = false; // covered: no tick, and no time to catch up afterwards
 function frame(now) {
+    if (still) last = now;
     acc = Math.min(acc + (now - last), 250); // clamp away tab-switch spirals
     last = now;
     while (acc >= frameMs) {

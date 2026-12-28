@@ -142,8 +142,10 @@ const loaded = (id, layers) => Object.freeze({
 });
 const memPack = loaded(P, { structure: STRUCTURE, numbers: NUMBERS, concepts: CONCEPTS });
 
+const assemble = await actionNodesEntry.documentAssembler();
+
 function resolveMem({ words = [memPack], numbersStack = [memPack], registry = substrateRegistry } = {}) {
-    return resolveLoaded('action_nodes', { exists: [P] }, { existsLoaded: [memPack], wordsLoaded: words, numbersStack, registry });
+    return resolveLoaded('action_nodes', { exists: [P] }, { existsLoaded: [memPack], wordsLoaded: words, numbersStack, registry, assemble });
 }
 const rowsOf = (rows, entry) => rows.filter((r) => r.entry === entry);
 
@@ -248,7 +250,7 @@ describe('refusals by name', () => {
         const numbers = structuredClone(NUMBERS);
         delete numbers.sets.action_nodes.values[k('boon', 'charm')].count;
         const pack = loaded(P, { structure: STRUCTURE, numbers, concepts: CONCEPTS });
-        expect(() => resolveLoaded('action_nodes', { exists: [P] }, { existsLoaded: [pack], wordsLoaded: [pack], numbersStack: [pack] }))
+        expect(() => resolveLoaded('action_nodes', { exists: [P] }, { existsLoaded: [pack], wordsLoaded: [pack], numbersStack: [pack], assemble }))
             .toThrow(/boon "p:boon\/charm" has no count in any numbers set/);
     });
 

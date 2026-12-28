@@ -21,6 +21,7 @@ vi.mock('../stateManager/index.js', () => ({
 }));
 
 const { FlashPanelUI } = await import('./flashPanelUI.js');
+const { openPanels } = await import('./index.js');
 const { setSlotRulesPending, RULES_PENDING_EVENTS } = await import('../commonUI/rulesPendingNotice.js');
 const { fakeDocument, notices, fakeKeyWindow, keySwallowed } = await import('../commonUI/rulesPendingNotice.testkit.js');
 
@@ -123,7 +124,9 @@ describe("Flash panel while this slot's rules are pending", () => {
     setSlotRulesPending(PENDING);
     const theBus = bus();
     const a = panel(theBus);
+    openPanels.add(a);
     a.destroy();
+    expect(openPanels.has(a)).toBe(false);
     const b = panel(theBus);
     expect(b.swfContainer.style.visibility).toBe('hidden');
     expect(theBus.count(CLEAR_EVENT)).toBe(1);

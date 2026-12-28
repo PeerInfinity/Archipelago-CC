@@ -807,6 +807,8 @@ export const substrateRegistryEntry = Object.freeze({
     loadRegionEvent: FLASH_SEEDLING_LOAD_REGION_EVENT,
     serializeWorld,
     getPlaybackController: () => _playbackController,
+    // The panel's cover asks itself: it is also there for reasons of its own (a pinned game, a page not up yet).
+    standStill: () => _playbackController?.updateCover?.(),
     playbackScope: SEEDLING_ATLAS_PLAYBACK_SCOPE,
     /**
      * ⛓ SEEDLING LOOP MODE — a Loops **Bot** block plays these rooms through the

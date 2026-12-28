@@ -284,7 +284,7 @@ export class MazeRoomUI {
         // Rules readout (_renderRules): computed only while a block is open.
         this._rulesReadout = null;
         this._openRulesBlocks = new Set();
-        // _batchRenders: renders asked for inside one keypress fold into one.
+        // _batchRenders: renders asked for inside one keypress, or one Instant walk or recording, fold into one.
         this._renderBatchDepth = 0;
         this._renderPending = false;
         /**
@@ -455,6 +455,7 @@ export class MazeRoomUI {
             romDrive: () => this._nesView,
             romComing: () => this._viewSync !== null,
             onRoomRead: (room, regionId) => this._takeRomRoom(room, regionId),
+            drawOnce: (run) => this._batchRenders(run),
         });
         // The room as panel and walker last agreed on it (`roomKeyOf`): what the walker last reported or was given. Another
         // room here = the player's hand; another one there = the walker's news. Null: nothing agreed yet.
@@ -848,11 +849,8 @@ export class MazeRoomUI {
      */
     _updateInactiveOverlay() {
         if (!this._inactiveOverlay || !this.rootElement) return;
-        const myComponent = substrateRegistryEntry.panelComponentType;
         const active = this._activeSubstrate;
-        const isActiveForMe = !!(active && active.componentType === myComponent);
-
-        if (isActiveForMe) {
+        if (this._hasThePlayer()) {
             this._inactiveOverlay.setVisible(false);
             this.rootElement.style.display = '';
             return;
@@ -870,6 +868,9 @@ export class MazeRoomUI {
         const walker = this._visualizer;
         if (walker?.startedBy() === 'bot' && !walker.isAwaitingRegionLoad()) this.endWalkForRestart();
     }
+
+    /** False while the panel is covered. */
+    _hasThePlayer() { return this._activeSubstrate?.componentType === substrateRegistryEntry.panelComponentType; }
 
     /** Re-render the mana display whenever currentMana / maxMana change. */
     _subscribeToManaChanges() {
@@ -2477,6 +2478,7 @@ export class MazeRoomUI {
                 this._nesView = new NesMazeView({
                     getDispatcher: () => this.apis?.dispatcher ?? null,
                     ownKeys: false,
+                    standsStill: !!this._inactiveOverlay && !this._hasThePlayer(),
                     // ⛓ S19: where a new ROM puts the player, and where its Reset does
                     getPlace: () => this._playersPlace(),
                     getResetPlace: () => this._resetSpot(),
@@ -2753,8 +2755,8 @@ export class MazeRoomUI {
     onPanelResize() {}
 
     render() {
-        // Inside _batchRenders (one keypress) only the LAST render matters:
-        // a press that crosses regions asked for four, each a full rebuild.
+        // Inside _batchRenders (one keypress, one Instant walk or recording)
+        // only the LAST render matters: a press that crosses regions asked for four, each a full rebuild.
         if (this._renderBatchDepth > 0) { this._renderPending = true; return; }
         this._renderNow();
     }

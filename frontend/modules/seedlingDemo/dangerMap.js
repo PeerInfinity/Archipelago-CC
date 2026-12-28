@@ -63,6 +63,7 @@
  * absence.
  */
 
+import { lavaTrapBodyHarmless } from './solverView.js'; // ⛓ fidelity LAVATONGUE
 import { dangerLaneRects, weaponLaneRects } from './arrowLaneWalls.js';
 import {
     arrowRect, ARROW, stepArrow,
@@ -1523,6 +1524,7 @@ function staticEnemyBodies(run) {
         if (stepped && isBridgedChaser(inst.tag)) continue;
         if (live.has(`${inst.tag}@${inst.x},${inst.y}`)) continue;
         if (harmless.has(`${inst.tag}@${inst.x},${inst.y}`)) continue;
+        if (lavaTrapBodyHarmless(inst.tag)) continue; // ⛓ fidelity LAVATONGUE (ON only)
         const pricing = contactPricing(inst.tag);
         if (pricing.kind === 'boss') continue;
         // ⛓ LADDER2: a placed grenade has no contact — its blast is ingredient (g).
@@ -1869,6 +1871,7 @@ export function dangerVolumes(run, horizon = 0) {
         if (stepped && isBridgedChaser(inst.tag)) continue;
         if (live.has(`${inst.tag}@${inst.x},${inst.y}`)) continue;
         if (harmless.has(`${inst.tag}@${inst.x},${inst.y}`)) continue;
+        if (lavaTrapBodyHarmless(inst.tag)) continue; // ⛓ fidelity LAVATONGUE (ON only)
         if (contactPricing(inst.tag).kind === 'boss') continue;
         // ⛓ LADDER2: no contact rect for a placed grenade (`grenadeDanger`).
         if (contactPricing(inst.tag).pricedBy === 'stepPlacedGrenadesNow') continue;

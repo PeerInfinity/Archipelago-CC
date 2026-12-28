@@ -4,7 +4,7 @@ import {
 import settingsManager from '../../app/core/settingsManager.js';
 import { centralRegistry } from '../../app/core/centralRegistry.js';
 import {
-  getDispatcher, getModuleEventBus, setActivePanelInstance, getSeedlingRegionGlue, getSeedlingWasmSolveServices,
+  getDispatcher, getModuleEventBus, setActivePanelInstance, openPanels, getSeedlingRegionGlue, getSeedlingWasmSolveServices,
   getSeedlingWasmAheadChains, getSeedlingWasmAheadServices, getSeedlingWasmLiveLevel,
 } from './index.js';
 // ⛓ SOLVE PROGRESS — DOM + model only (it imports no solver: the stream arrives as plain snapshots).
@@ -529,9 +529,6 @@ export class FlashPanelUI {
     // ⛓ sdc-waiting-screen-3 — while this slot's rules are pending the game is covered (`_applyRulesPending`).
     this._subscribeToRulesPending();
 
-    this._activeSubstrateHandler = () => { this._updateCover(); };
-    this.eventBus.subscribe('procgen:activeSubstrateChanged', this._activeSubstrateHandler);
-
     // Fast path: if rules were already loaded before this panel
     // was constructed (e.g. created by a layout change after
     // startup), skip the event wait and initialize immediately.
@@ -577,7 +574,7 @@ export class FlashPanelUI {
 
   /**
    * ⛓ THE COVER (⚖ the maintainer 2026-12-27: no play while the player isn't in one of the game's regions), and the one place
-   * here that knows covered or not (`_covered`). Only in a world made of game regions, and only once the game is up
+   * here that knows covered or not (`_covered`); the registry's `standStill` calls it. Only in a world made of game regions, and only once the game is up
    * (`_setGameUp`): before that its page may still wait for its Start button, which is inside the game.
    */
   _updateCover() {
@@ -604,8 +601,34 @@ export class FlashPanelUI {
     if (covered && this._focusTimer) this.focusGame(this._lastFocus.reason);
     if (!covered && this._focusWhenUncovered) this.focusGame(this._focusWhenUncovered);
     if (covered === was) return;
+    this._standStill(covered);
     this._showTeleportOff();
     this._renderCheckpoints();
+  }
+
+  /**
+   * The game stands still exactly while it is covered. A Bot's walk ends first (`stop()` lets go of its own hold and its timers
+   * in the same turn), so the hold set here is the only one, and only that one is let go: the game's `botHold("off")` would
+   * end the hold of an arrival too. The arrival of the way back is queued by then and lands first (`standStill` there).
+   */
+  _standStill(on) {
+    if (on) getSeedlingRegionGlue()?.stopBotWalks?.();
+    let win = null;
+    try { win = this.adapter?._getWin?.() ?? null; } catch { win = null; }
+    win?.__seedlingJsClock?.standStill?.(on);
+    try {
+      // Ruffle's own pause; the real Flash Player has none
+      const flash = document.getElementById(this.flashObjectId)?.ruffle?.();
+      if (on && flash?.suspended === false) { this._suspended = flash; flash.suspend(); }
+      else if (!on && this._suspended) { this._suspended.resume(); this._suspended = null; }
+      if (this.transport !== 'wasm') return;
+      if (on || this._holds) this._holds = this.adapter?.standStill?.(on) ?? false;
+      // a held game's mixer says its last buffer again and again; sound that was not on stays off
+      if (on && win?._swfAudioCtx?.state === 'running') { this._quiet = win._swfAudioCtx; this._quiet.suspend(); }
+      else if (!on && this._quiet) { if (this._quiet.state === 'suspended') this._quiet.resume(); this._quiet = null; }
+    } catch (err) {
+      this._panelLog(`the game could not be told to stand still: ${err.message}`, 'warn');
+    }
   }
 
   /** The game runs and its rooms are in, or were refused (`up`), or it is gone. */
@@ -2264,9 +2287,8 @@ export class FlashPanelUI {
         this._setStatus('click ▶ Start in the game');
         this._panelLog('wasm page loaded — click ▶ Start in the game to boot it');
       }
-      // Callbacks appear only after the user starts the game; wait
-      // generously rather than timing out under them.
-      await adapter.waitForBridge(10 * 60 * 1000);
+      // Callbacks appear only after the user starts the game, whenever that is.
+      await adapter.waitForBridge(Infinity); // as long as that game is there: a detached adapter ends it
       if (this._initStale(epoch, adapter)) return;
       this._heldKeys.install();
       this._panelLog('bridge callbacks ready');
@@ -3942,10 +3964,6 @@ export class FlashPanelUI {
     }
     // A torn-down mount leaves nothing covered behind it.
     clearRulesPendingNotice(this.stageElement);
-    if (this._activeSubstrateHandler) {
-      this.eventBus.unsubscribe('procgen:activeSubstrateChanged', this._activeSubstrateHandler);
-      this._activeSubstrateHandler = null;
-    }
     this._setGameUp(false);
     if (this._apItemFoundHandler) {
       this.eventBus.unsubscribe(AP_ITEM_FOUND_EVENT, this._apItemFoundHandler);
@@ -3965,6 +3983,7 @@ export class FlashPanelUI {
     // ⛓ B5 — the game's version is no longer held by this panel (front + library).
     void this._levelSetHold?.release();
     this._levelSetHold = null;
+    openPanels.delete(this);
     setActivePanelInstance(null);
   }
 }

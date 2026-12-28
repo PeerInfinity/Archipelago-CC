@@ -17,8 +17,8 @@
  *                is filled by rule and listed. `assign`: a substrate's walk assigns over the table (Z7/Z8). No
  *                substrate declares `numbersWalk` yet, so `assign` is REFUSED BY NAME; no walk is built here
  *
- * The DOCUMENT is the substrate's resolved form, built by its ASSEMBLER (`DOCUMENT_ASSEMBLERS`): for ActionNodes the
- * graph document of its design §1 (`actionNodesAssembly.js`), which its compiler takes unchanged. A substrate with
+ * The DOCUMENT is the substrate's resolved form, built by the ASSEMBLER its registry entry names
+ * (`documentAssembler`), in the form the substrate's own code takes unchanged. A substrate with
  * no assembler resolves its stacks only (`document: null`): its words are read where they are today
  * (`loadContentSet`), and the resolver adds the gap report.
  *
@@ -37,19 +37,23 @@ import {
     assertPackListParam, contentListOf, effectiveContentStack, effectiveExists,
 } from '../procgenPipeline/worldContent.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { ACTION_NODES_ID, assembleActionGraph } from './actionNodesAssembly.js';
+import { createTextLibrary } from '../textLibrary/textLibrary.js';
+import { assertBindingsBind, createBindings } from './packBindings.js';
 import { createNumbers, numbersSelectionRefusal } from './packNumbers.js';
 import { assertPresentsStructure, createStructure } from './packStructure.js';
 
-/** The substrates whose resolved document the resolver builds, and how. */
-export const DOCUMENT_ASSEMBLERS = Object.freeze({ [ACTION_NODES_ID]: assembleActionGraph });
+/**
+ * The registry field that names a substrate's ASSEMBLER: `() => Promise<(ctx) => document>`. A loader, so that no page
+ * fetches an assembler before something resolves a document.
+ */
+export const DOCUMENT_ASSEMBLER_FIELD = 'documentAssembler';
 
 /**
  * ⛓ Z8 — **WHICH SUBSTRATE WOULD GET THE FIRST WALK.** `assign` names this in its refusal. ActionNodes is the one
  * substrate whose numbers the resolver assembles from a pack; its exact one-loop search can CHECK a set of numbers
  * but not yet assign them (Z7's reading), and Z8 left "an assigning walk for ActionNodes" undecided.
  */
-export const FIRST_WALK_CANDIDATE = ACTION_NODES_ID;
+export const FIRST_WALK_CANDIDATE = 'action_nodes';
 
 const fail = (m) => { throw new ContentPackError(`resolve: ${m}`); };
 
@@ -98,17 +102,18 @@ export async function resolveContent(substrateId, settings = {}, { base, readJso
     }
     const numbersStack = [...ownNumbers, ...namedLoaded.filter((p) => !ownNumbers.some((o) => o.id === p.id))];
     return resolveLoaded(substrateId, { exists, numbers: named, numbersMode: mode }, {
-        existsLoaded, wordsLoaded, numbersStack, registry, words,
+        existsLoaded, wordsLoaded, numbersStack, registry, words, assemble: await entry[DOCUMENT_ASSEMBLER_FIELD]?.(),
     });
 }
 
 /**
  * ⛓ **THE SYNCHRONOUS CORE** over loaded stacks: the structure of `existsLoaded`, the words of `wordsLoaded`, the
- * numbers of `numbersStack` (later wins), the substrate's rules (`fillRulesOf`). Returns
+ * numbers of `numbersStack` (later wins), the substrate's rules (`fillRulesOf`). `assemble` is the substrate's
+ * assembler, already loaded (`resolveContent` awaits the entry's loader). Returns
  * `{ document, report, stacks }`.
  */
 export function resolveLoaded(substrateId, { exists, numbers = [], numbersMode = ABSENT_NUMBERS_MODE },
-    { existsLoaded = [], wordsLoaded = [], numbersStack = [], registry = substrateRegistry, words = wordsLoaded.map((p) => p.id) } = {}) {
+    { existsLoaded = [], wordsLoaded = [], numbersStack = [], registry = substrateRegistry, words = wordsLoaded.map((p) => p.id), assemble = null } = {}) {
     const entry = registry.get(substrateId);
     if (!entry) fail(`no substrate "${substrateId}" in the registry`);
     const rules = fillRulesOf(entry, substrateId);
@@ -119,12 +124,14 @@ export function resolveLoaded(substrateId, { exists, numbers = [], numbersMode =
     const allSets = createNumbers(existsLoaded);
     const report = emptyGapReport(substrateId, { exists, numbers, numbersMode });
 
-    const assemble = DOCUMENT_ASSEMBLERS[substrateId];
+    if (!assemble && entry[DOCUMENT_ASSEMBLER_FIELD]) fail(`substrate "${substrateId}" has an assembler, and it was not handed over (\`assemble\`)`);
     let document = null;
     if (assemble) {
         if (!structure.keys().length) fail(`substrate "${substrateId}" resolves a document from structure, and the exists packs [${exists.join(', ')}] hold none`);
+        const bindings = createBindings(existsLoaded);
+        assertBindingsBind(bindings, structure);
         document = assemble({
-            exists, structure, words: concepts, rules, report, allSets,
+            exists, structure, words: concepts, text: createTextLibrary(wordsLoaded), bindings, rules, report, allSets,
             numbersOf: (pack) => numbersReader.set(substrateId, pack),
         });
     } else {

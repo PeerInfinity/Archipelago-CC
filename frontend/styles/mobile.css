@@ -491,6 +491,24 @@ body.mobile-layout-active .mobile-tab-bar::-webkit-scrollbar-thumb:hover {
   }
 }
 
+/* A tablet held sideways: long words break, and the boxes of a rule stand closer together, so that no text leaves its card and the
+   cards don't grow (the maintainer 2026-12-28). min-height: a phone held sideways stays as it is. */
+@media (min-width: 769px) and (min-height: 500px) and (orientation: landscape) and (pointer: coarse) {
+  body.mobile-layout-active :is(#locations-grid, #exits-grid) {
+    overflow-wrap: anywhere;
+  }
+
+  body.mobile-layout-active :is(#locations-grid, #exits-grid) .logic-node {
+    margin: 1px 0;
+    padding: 1px;
+  }
+
+  body.mobile-layout-active :is(#locations-grid, #exits-grid) ul {
+    margin-left: 0;
+    padding-left: 3px;
+  }
+}
+
 /* Panel instance styling */
 .mobile-panel-instance {
   width: 100%;

@@ -21,9 +21,9 @@ import {
 } from '../shared/procgen/loopCostGenerator.js';
 import { formatAnnotations } from './blockAnnotations.js';
 import { customActionDescription } from '../shared/procgen/loopCustomActions.js';
-import { HELD_NAME, toldExitName, toldQueueEntry } from '../discovery/nameGate.js';
-import { exitKeyOf } from './blockIdentity.js';
+import { toldQueueEntry } from '../discovery/nameGate.js';
 import { blockStateWord, SavedQueueView } from './savedQueueView.js';
+import { ShownNames } from './shownNames.js';
 
 // Helper function for logging with fallback
 function log(level, message, ...data) {
@@ -51,6 +51,7 @@ const NO_LOOP_SUPPORT = Object.freeze({
 export class LoopBlockBuilder {
   constructor(loopUI) {
     this.loopUI = loopUI;
+    this.names = new ShownNames(() => ({ active: loopUI.isDiscoveryModeActive, settings: loopUI.discoverySettings }));
     this.savedQueueView = new SavedQueueView(this);
   }
 
@@ -116,34 +117,14 @@ export class LoopBlockBuilder {
     return regionBlock;
   }
 
-  /** A block's name as its header shows it: '???' for a region that may not be named yet, "(2)" on a second visit. */
-  blockName(regionName, instanceNumber = 1) {
-    // Determine display name based on discovery state
-    const isDiscoveryModeActive = this.loopUI.isDiscoveryModeActive || false;
-    const discoverySettings = this.loopUI.discoverySettings || {};
-    const isRegionDiscovered = loopState.levels().partsOf(regionName)
-      .some((part) => discoveryStateSingleton.isRegionDiscovered(part));
-    const showFullDetails = discoverySettings.showUndiscoveredDetails ?? false;
-    const showRegionNames = discoverySettings.showUndiscoveredRegionNames ?? false;
+  /** `ShownNames.blockName`. */
+  blockName(regionName, instanceNumber = 1) { return this.names.blockName(regionName, instanceNumber); }
 
-    const showAsPlaceholder = isDiscoveryModeActive && !isRegionDiscovered;
-    const baseName = (showAsPlaceholder && !showFullDetails && !showRegionNames) ? '???' : regionName;
-    // Suffix on revisits so the user can tell two blocks for the same
-    // region apart at a glance. First-visit blocks render unchanged.
-    const displayName = instanceNumber > 1 ? `${baseName} (${instanceNumber})` : baseName;
-    return { displayName, showAsPlaceholder };
-  }
+  /** `ShownNames.isExitShown`. */
+  isExitShown(regionName, exitName) { return this.names.isExitShown(regionName, exitName); }
 
-  /** Whether the player may read an exit's name and where it leads, as in the block's list of exits. */
-  isExitShown(regionName, exitName) {
-    return !this.loopUI.isDiscoveryModeActive || !!this.loopUI.discoverySettings?.showUndiscoveredDetails
-      || (discoveryStateSingleton.isRegionDiscovered(regionName) && discoveryStateSingleton.isExitDiscovered(regionName, exitName));
-  }
-
-  /** An exit's short name, or '???'. */
-  exitName(regionName, exitName) {
-    return this.isExitShown(regionName, exitName) ? exitKeyOf(regionName, toldExitName(regionName, exitName)) : HELD_NAME;
-  }
+  /** `ShownNames.exitName`. */
+  exitName(regionName, exitName) { return this.names.exitName(regionName, exitName); }
 
   /**
    * Builds the header element for a region block

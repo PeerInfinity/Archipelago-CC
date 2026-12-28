@@ -55,7 +55,7 @@ Stepping is withheld while the bridge waits for the host's answer to an exit ([b
 | `stopped` | `skippedStopped` | live play, and the game's own Start/Pause says stopped |
 | `heldBoundary` | `skippedHeldBoundary` | the loop is at a [held boundary](#the-held-boundary-clock-gate) |
 
-**Mana mirroring.** After each batch the bridge reads the remaining loop budget (`timeNeeded − timer`) and publishes the change as `substrate:resourceDelta { substrateId: 'omsi', resource: 'mana', amount }`: negative for drains, positive for in-loop gains such as Buy Mana. External pool changes are told apart from the bridge's own echoes by predicting the pool, and pushed into the game with `addMana` (signed, `timeNeeded += amount`). Sampling happens outside the step gate, so a direct `addMana` still reaches the pool. The pool pays the last amount of a visit at the end of the clock step, so after the move that ends the visit. For Loops' count that amount goes out before the move, as `substrate:visitMana { substrateId, net, lowest }`, once per visit; until a room is loaded, a new loop begins or the host refuses the exit, the payments carry `uncounted: true` and the items are not told.
+**Mana mirroring.** After each batch the bridge reads the remaining loop budget (`timeNeeded − timer`) and publishes the change as `substrate:resourceDelta { substrateId: 'omsi', resource: 'mana', amount }`: negative for drains, positive for in-loop gains such as Buy Mana. External pool changes are told apart from the bridge's own echoes by predicting the pool, and pushed into the game with `addMana` (signed, `timeNeeded += amount`). The message also carries the loop it belongs to, `hostResetCount`; see [Which loop pays](#which-loop-pays). Sampling happens outside the step gate, so a direct `addMana` still reaches the pool. The pool pays the last amount of a visit at the end of the clock step, so after the move that ends the visit. For Loops' count that amount goes out before the move, as `substrate:visitMana { substrateId, net, lowest }`, once per visit; until a room is loaded, a new loop begins or the host refuses the exit, the payments carry `uncounted: true` and the items are not told.
 
 **Items.** `bagWatch.js` wraps the engine's `addResource`, `resetResource`, `resetResources` and `addMana` in the page and tells Loops, in order, what the game did to its bag (`substrate:itemsChanged`). A few actions write a resource directly; comparing the bag finds those. At a replay's exit the bridge also looks for steps that were passed over for lack of something, and says so with `omsi:replayStepMissed`.
 
@@ -64,6 +64,14 @@ Stepping is withheld while the bridge waits for the host's answer to an exit ([b
 **Note:** a pin resets the mirror's last sample. Only the external `manaChanged` call site uses `_syncBudgetFromPool({ flushMirror: true })`, which publishes the pending delta before pinning; the entry and reset pins must not flush, or they would mirror their own change back and count it twice.
 
 **Reset propagation.** Game → host: every `restart()` fires the managed `onRestart` callback, and the bridge publishes `substrate:resourceReset { hostResetCount }`. Drains mirror one to one and the budget is pinned to the pool, so the game's natural restart coincides with the pool reaching 0, and the router's reset-count guard turns the pair into one loop reset. Host → game: `gameState:loopReset` runs `restartLoop()` while an omsi region is active; resets fired while inactive are caught up on the next `omsi:loadRegion`.
+
+#### Which loop pays
+
+A report can still be on its way when the app begins a new loop. The router drops a `substrate:resourceDelta` whose `hostResetCount` is lower than the app's, gains too, so the new loop begins with a full pool (⚖ the maintainer 2026-12-28). A sender without a count is always paid. With Loop mode off Restart begins no loop, so a late report is paid.
+
+- **The game restarted by itself.** It plays on before it hears the app's reset, and that mana is owed in the new loop. The bridge therefore sends its count plus 1 until it has heard the reset (`_loopOfTheGame`).
+- **Lower, not unequal.** `gameState.reset()` (Verify in the Cost Debugger) sets the app's count to 0 while the game keeps its own. The price: a report of the world before that arrives after a load is still paid.
+- **The games must know the app's count.** Besides a new loop and a new world, only `gameState.deserialize()` sets it, and only tests call that. Code that restores a count that way must also tell the games, or every report is dropped as old.
 
 Two kinds of restart are not reported:
 

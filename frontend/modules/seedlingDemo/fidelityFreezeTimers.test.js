@@ -16,7 +16,7 @@ import { FREEZEGROUP_PAGE, freezeSet, freezeSource, freezeTape, replayFreeze } f
 import { FREEZETIMERS_KEYS, FREEZETIMERS_SHAPES, FREEZETIMERS_WITNESSES, FREEZETIMERS_WITNESS_DIR, freezeTimerDiffers, freezeTimerShape, timerKeys } from './fidelityFreezeTimers.js';
 import { l25Sets } from './fidelityL25ApItem.js';
 import { P4G_CAPABILITIES } from './modelBuild.js';
-import { previewWalk } from './solverBot.js';
+import { calmDashRoom, planSwordDash, previewWalk, withDashCalmLeg, withDashResume } from './solverBot.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { STRIKE_PRESS } from './strikePolicy.js';
 import { heldKeysAt } from './tapeFormat.js';
@@ -149,6 +149,46 @@ describe('FREEZETIMERS — a preview and the run it previews', () => {
                 }
             });
         });
+    it('a preview that asks for a freeze leaves no snapshot, so a try handed one is the whole walk', () => {
+        const s = freezeTimerShape('timer-swing-inflight');
+        for (const on of [true, false]) {
+            withContactFidelity(timerKeys(on), () => {
+                const run = runTo(s, 0);
+                const strike = { ...typing(s.tape()), snapshot: () => null };
+                const walk = (resume) => previewWalk(run, [{ x: run.state.x, y: run.state.y - SPAN }], 1, { strike, resume });
+                const whole = walk(null).samples;
+                const [touched] = replay(s, timerKeys(on)).starts;
+                expect(whole.length).toBeGreaterThan(touched + 1);
+                for (let k = 1; k < whole.length; k += 1) {
+                    const resume = { from: null, at: k, taken: null };
+                    walk(resume);
+                    expect([k, resume.taken === null]).toEqual([k, on]);
+                    expect([k, walk({ from: resume.taken, at: whole.length + 1, taken: null }).samples]).toEqual([k, whole]);
+                }
+            });
+        }
+    });
+    it('the dash search with `DASH_RESUME` and `freezeSwordWindow` both ON tries what it tries without the snapshots', () => {
+        const s = freezeTimerShape('timer-swing-inflight');
+        withContactFidelity(timerKeys(true), () => {
+            const scan = (resume) => {
+                const run = runTo(s, 0);
+                expect(calmDashRoom(run)).toBe(true);
+                const seen = [];
+                const certify = (samples) => {
+                    seen.push(samples.map((q) => [q.tick, q.x, q.y, [...q.held].sort()]));
+                    return null;
+                };
+                const d = withDashCalmLeg(true, () => withDashResume(resume, () => planSwordDash(run,
+                    [{ x: run.state.x, y: run.state.y - SPAN }], { tolerance: 1, certify })));
+                return { seen, starts: d.plan?.starts ?? null, tries: d.candidates.length };
+            };
+            const whole = scan(false);
+            expect(whole.seen.length).toBeGreaterThan(1);
+            expect(whole.seen.some((w) => w.some(([, , y]) => y < 128 + 8))).toBe(true); // the walk goes through the pickup
+            expect(scan(true)).toEqual(whole);
+        });
+    });
     it('a spit that meets the shield on the freeze\'s tick: the swing is over before the forecast reads the shield', () => {
         const base = freezeTimerShape('timer-swing-inflight');
         const spec = { ...base, items: ['sword', 'shield'],

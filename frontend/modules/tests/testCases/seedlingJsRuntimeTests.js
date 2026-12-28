@@ -6539,7 +6539,7 @@ registerTest({
 export const seedlingJsCover = async (tc) => withRuntimeRestored(tc, async () => {
     const { isSkipMenuEnabled, setSkipMenuEnabled } = await import('../../menuPanel/index.js');
     const { START_SETTING_KEY } = await import('../../flashPanel/seedlingSoundSettings.js');
-    const { COVER_TEXT, coverIn, moveTo, pageHearsKeys } = await import('./gameCoverTests.js');
+    const { COVER_TEXT, appFrames, coverIn, moveTo, pageHearsKeys } = await import('./gameCoverTests.js');
     const [skipped, startBefore] = [await isSkipMenuEnabled(), await settingsManager.getSetting(START_SETTING_KEY, 'tests-auto')];
     try {
         await setSkipMenuEnabled(false);
@@ -6571,10 +6571,16 @@ export const seedlingJsCover = async (tc) => withRuntimeRestored(tc, async () =>
         tc.reportCondition('and not before the rooms were in', panel._apLoadResult?.reset?.landed === true);
         const closed = () => `${cover()} keys ${pageHearsKeys(frame())} go ${!panel.rootElement.querySelector('.flash-panel-tp-go').disabled}`;
         tc.assertEqual('covered: the sentence, no keys, no teleport', `${COVER_TEXT} keys false go false`, closed());
+        /** The game's own clock over 30 frames of the app. */
+        const slots = async () => { const c = frame().contentWindow.__seedlingJsClock, a = c.slots; await appFrames(30); return c.slots - a; };
+        tc.assertEqual('covered: the game stands still', 0, await slots());
         moveTo(GEN_START, 'GameStart');
         tc.assertEqual('after leaving the menu the game is open', 'null keys true go true', closed());
+        const ran = await slots();
+        tc.reportCondition(`and its clock runs (${ran} slots in 30 frames)`, ran > 0);
         await load();
         tc.assertEqual('the same world loaded again: covered again', `Menu ${COVER_TEXT} keys false go false`, `${readCurrentRegion()} ${closed()}`);
+        tc.assertEqual('and still again', 0, await slots());
     } finally {
         await settingsManager.updateSetting(START_SETTING_KEY, startBefore, { persist: false });
         await setSkipMenuEnabled(skipped);
@@ -6585,7 +6591,7 @@ registerTest({
     id: 'seedling-js-runtime-cover',
     name: 'Seedling JS runtime: covered on the menu, after its Start button, and open in its region',
     description: 'seedling_generated_room on the JS runtime with its Start button and "Skip the menu" off: no cover before Start, the cover once the rooms are in '
-        + '(no keys, no teleport), gone after leaving the menu, and back when the same world is loaded again.',
+        + '(no keys, no teleport, and the game stands still), gone after leaving the menu, and back when the same world is loaded again.',
     testFunction: seedlingJsCover,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
@@ -7147,6 +7153,77 @@ registerTest({
         + 'then the same stairs by keys: the player crosses and the game is not held.',
     testFunction: seedlingWasmRuntimeRestartNoWalkHandWalk,
     category: 'Seedling wasm restart and lab',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── A DOOR ONE STEP AWAY: the player leaves, or presses Restart, while walking towards it (wasm) ───────────────────
+//
+// The game steps its old room before it swaps to the new one, so that room's door could fire after the arrival was sent and put
+// its own room in its place: the player was back behind a door they never took. A covered game goes on in one packet that ends the
+// old room first (`WasmBridgeAdapter.standStill`).
+export const seedlingWasmDoorOneStepAway = async (tc) => withRuntimeRestored(tc, async () => {
+    const { isSkipMenuEnabled, setSkipMenuEnabled } = await import('../../menuPanel/index.js');
+    const [skipped, gs] = [await isSkipMenuEnabled(), getGameStateSingleton()], loopMode = gs.isLoopModeActive;
+    try {
+        await setSkipMenuEnabled(true);
+        gs.setLoopModeActive(false);
+        const up = await generatedPresetOn(tc, 'wasm');
+        if (!up) return;
+        const maze = 'region_1_0', key = { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 };
+        const home = await toolsSettledIn(tc, `[wasm] the player stands in ${GEN_START}`, GEN_START, 0);
+        tc.reportCondition(`[wasm] the player stands in ${GEN_START}`, !!home);
+        if (!home) return;
+        /** Up towards the door, 5 px and more but not through it, then `leave` with the key down. */
+        const leaveNear = async (leave) => {
+            up.panel._sendTouchKey('keydown', key);
+            let f = home;
+            for (const t0 = performance.now(); performance.now() - t0 < 10000 && f.level === 0 && home.y - f.y < 5;) {
+                // eslint-disable-next-line no-await-in-loop
+                await new Promise((r) => { requestAnimationFrame(r); });
+                f = toolsFacts();
+            }
+            leave();
+            up.panel._sendTouchKey('keyup', key);
+            return f.level === 0 && home.y - f.y >= 5;
+        };
+        const ways = {
+            Restart: () => window.centralRegistry.getPublicFunction('menuPanel', 'restart')(),
+            'the maze and back': () => { toolsMove(GEN_START, maze); setTimeout(() => toolsMove(maze, GEN_START), 300); },
+        };
+        for (const [name, leave] of Object.entries(ways)) {
+            const ends = [];
+            // a frame can carry the player through the door before the row sees it near: that try says nothing, and is made again
+            for (let i = 0; i < 8 && ends.length < 3; i++) {
+                const near = await leaveNear(leave);
+                await new Promise((r) => { setTimeout(r, 900); });
+                const f = toolsFacts();
+                if (near) ends.push(`${f.region} level ${f.level}`);
+                if (f.region !== GEN_START || f.level !== 0) { toolsMove(f.region, maze); toolsMove(maze, GEN_START); }
+                await toolsSettledIn(tc, `[wasm] ${name}, try ${i + 1}: back at the start`, GEN_START, 0);
+            }
+            tc.reportCondition(`[wasm] ${name}: ${ends.length < 3 ? `only ${ends.length} useful tries, 3 needed; the machine is too slow, this says nothing about the door` : '3 useful tries'}`,
+                ends.length === 3);
+            tc.assertEqual(`[wasm] ${name}, close to the door: every useful try is back in the start room`,
+                ends.map(() => `${GEN_START} level 0`).join(', '), ends.join(', '));
+        }
+        up.panel._sendTouchKey('keydown', key);
+        const through = await tc.pollForCondition(() => readCurrentRegion() === GEN_NEXT, '[wasm] a walk through the door still leads on', 10000, 50);
+        up.panel._sendTouchKey('keyup', key);
+        tc.reportCondition('[wasm] a walk through the door still leads on', !!through);
+        assertNoDeathNoHalt(tc, 'wasm', up.rt);
+    } finally {
+        gs.setLoopModeActive(loopMode);
+        await setSkipMenuEnabled(skipped);
+    }
+});
+
+registerTest({
+    id: 'seedling-wasm-runtime-door-one-step-away',
+    name: 'Seedling wasm runtime: leaving or Restart one step from a door does not end behind that door',
+    description: 'seedling_generated_room on wasm: up towards the door with the key held, then the Menu\'s Restart, or a move to the maze and back, 5 px on: '
+        + 'three times each the player is back in the start room. A walk through the door still leads on.',
+    testFunction: seedlingWasmDoorOneStepAway,
+    category: 'Seedling wasm runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
 
@@ -7720,8 +7797,9 @@ export const PLAYTHROUGH_ROUTE_ROOMS = Object.freeze([
     { region: 'level_6', returnFrom: 5, toTile: [14, 2] },
     { region: 'level_5__r1c5', from: 'in_L4_64_16', to: 'out_teleporter_48_112' },
 ]);
-/** seedling_generated_room: its two generated rooms (embedded records), arrive at the first exit's spawn, walk to another. */
-const GENERATED_ROUTE_ROOMS = Object.freeze([{ region: 'region_0_0' }, { region: 'region_0_1' }]);
+/** seedling_generated_room: its two generated rooms (embedded records). The first walk leads into the second room, not into a
+ * maze room: there Seedling is covered and stands still, and the row's own teleport, which passes the app by, would wait. */
+const GENERATED_ROUTE_ROOMS = Object.freeze([{ region: 'region_0_0', from: 'out_teleporter_128_128', to: 'out_teleporter_128_16' }, { region: 'region_0_1' }]);
 
 const regionMapPanel = async (tc) => {
     let opened = false;
@@ -7735,7 +7813,7 @@ const cellKeysOnLevel = (model, level) => [...(model?.cells ?? [])]
     .filter(([, c]) => c.region?.playable_payload?.level === level).map(([k]) => k);
 const levelOfCell = (model, key) => model?.cells?.get(key)?.region?.playable_payload?.level ?? null;
 
-export const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false }) => async (tc) => {
+export const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false, ownRooms = false }) => async (tc) => {
     const keys = [RUNTIME_KEY, SOLVER_WALK_KEY, SOLVER_ROUTES_MAP_KEY, SOLVER_ROUTES_GRAPH_KEY, DISCOVERY_MODE_KEY, ...Object.keys(GRAPH_LOOK_KEYS)];
     const previous = {};
     for (const k of keys) { try { previous[k] = await settingsManager.getSetting(k); } catch { previous[k] = undefined; } }
@@ -7760,6 +7838,12 @@ export const solverRoutesOnTiles = ({ presetPath, rooms, label, sword = false })
         }, `[${label}] the JS runtime page is running`, 20000, 200);
         tc.reportCondition(`[${label}] the JS page runs`, !!rt);
         if (!rt) return tc.getOverallResult();
+        if (ownRooms) {
+            // The page starts on the original map; the world's own rooms come after it (late on a fresh page of the bundled boot)
+            const mounted = await tc.pollForCondition(() => !!rt.mounted, `[${label}] the world's own rooms are in`, 20000, 100);
+            tc.reportCondition(`[${label}] the world's own rooms are in`, !!mounted);
+            if (!mounted) return tc.getOverallResult();
+        }
         const pushed = await tc.pollForCondition(() => rt.playback.solverWalk === true, 'playback.solverWalk', 5000, 100);
         tc.reportCondition(`[${label}] the page is in solver mode`, !!pushed);
         if (sword) {
@@ -7959,7 +8043,7 @@ registerTest({
     name: 'Seedling JS solver: the solver\'s routes on the tiles of a GENERATED Seedling world (seedling_generated_room)',
     description: 'As the playthrough row, on seedling_generated_room (embedded records, not the atlas): each generated '
         + 'room\'s route is on its own level and drawn on its own cell only.',
-    testFunction: solverRoutesOnTiles({ presetPath: PRESET_PATH, rooms: GENERATED_ROUTE_ROOMS, label: 'generated' }),
+    testFunction: solverRoutesOnTiles({ presetPath: PRESET_PATH, rooms: GENERATED_ROUTE_ROOMS, label: 'generated', ownRooms: true }),
     category: 'Seedling JS solver',
     enabled: false, // off by default — runs only in the test-substrates mode
 });

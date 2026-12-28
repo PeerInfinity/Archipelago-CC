@@ -107,12 +107,13 @@ export async function pitDoorStaging(w) {
 export async function pitDoorTape(w) {
     const { createRunForStaging } = await M('tapeRunner.js');
     const { atlasLevelSource } = await M('levelSource.js');
-    const { solveSegment } = await M('solverBot.js');
+    const { solveSegment, withDashCalmLeg } = await M('solverBot.js');
     const { withContactFidelity } = await M('contactFidelity.js');
     const levelSource = atlasLevelSource();
     const door = PIT_DOORS[w.level];
     const staging = await pitDoorStaging(w);
-    return withContactFidelity({ pitTeleporterCrossing: true }, () => {
+    // L12-DASH-2 OFF here: the game recorded these walks without the long-leg dashes, and they are about the doors.
+    return withDashCalmLeg(false, () => withContactFidelity({ pitTeleporterCrossing: true }, () => {
         const run = createRunForStaging(staging, levelSource);
         const perTick = [];
         const press = (held) => { perTick.push(held); return run.advance(held); };
@@ -163,7 +164,7 @@ export async function pitDoorTape(w) {
         if (!w.shut) throw new Error(`${w.name}: the walk never crossed the door`);
         for (let k = 0; k < AFTER_SHUT; k += 1) press(new Set());
         return { staging, perTick };
-    });
+    }));
 }
 
 /** A witness tape, as the game and `runTape` read it. */

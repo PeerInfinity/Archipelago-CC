@@ -523,6 +523,8 @@ export const substrateRegistryEntry = Object.freeze({
     // ── play time: light ──
     deserializeWorld: deserializeGenRoom,
     getPlaybackController: () => _playbackController,
+    // The panel's cover asks itself: it is also there for reasons of its own (a pinned game, a page not up yet).
+    standStill: () => _playbackController?.updateCover?.(),
     playbackScope: SEEDLING_PLAYBACK_SCOPE,
     /**
      * ⛓ SEEDLING LOOP MODE + PLAY CLOCK — `flash_seedling`'s declaration, here too: a Loops **Bot** block plays a

@@ -12,6 +12,7 @@ const glue = { substrateIds: new Set(['flash_seedling', 'flash_seedling_gen']) }
 vi.mock('./index.js', async (original) => ({ ...await original(), getSeedlingRegionGlue: () => glue }));
 
 const { FlashPanelUI } = await import('./flashPanelUI.js');
+const { WasmBridgeAdapter } = await import('./wasmBridgeAdapter.js');
 const { centralRegistry } = await import('../../app/core/centralRegistry.js');
 const { ONLY_BY_THE_QUEUE } = await import('../regionView/clickActions.js');
 const { fakeDocument, withFocusAndFrameWindows, keySwallowed } = await import('../commonUI/rulesPendingNotice.testkit.js');
@@ -99,10 +100,115 @@ describe('when the cover is there', () => {
   });
 });
 
+describe('the game stands still exactly while it is covered', () => {
+  /** A JS page's clock behind the panel, and the bot's walk; `told` = what they heard, in order. */
+  const withClock = () => {
+    const ui = panel(), told = [];
+    glue.stopBotWalks = () => { told.push('walk stopped'); return 0; };
+    ui.adapter = { _getWin: () => ({ __seedlingJsClock: { standStill: (on) => told.push(on ? 'still' : 'goes on') } }) };
+    return { ui, told };
+  };
+  afterEach(() => { delete glue.stopBotWalks; });
+
+  it('it stands once the game is up under the cover, after the walk is ended; it goes on in its region; each told once', () => {
+    const { ui, told } = withClock();
+    ui._updateCover();
+    expect(told).toEqual([]);
+    ui._setGameUp(true); ui._updateCover();
+    expect(told).toEqual(['walk stopped', 'still']);
+    active = MAZE; ui._updateCover();
+    expect(told).toHaveLength(2);
+    active = SEEDLING; ui._updateCover(); ui._updateCover();
+    expect(told).toEqual(['walk stopped', 'still', 'goes on']);
+  });
+
+  it('the next game under the cover is told too', () => {
+    const { ui, told } = withClock();
+    ui._setGameUp(true); ui._setGameUp(false); ui._setGameUp(true);
+    expect(told.at(-1)).toBe('still');
+  });
+
+  /** The original's page behind the panel: `game.held` as `botHold` leaves it. */
+  const original = ({ sound = 'running', capable = true } = {}) => {
+    const ui = panel(), calls = [];
+    const game = { botReset() { calls.push('reset'); game.held = false; }, ...(capable ? { botHold(v) { calls.push(`hold ${v}`); game.held = v === 'on'; return 'ok'; } } : {}) };
+    const audio = { state: sound, suspend() { audio.state = 'suspended'; }, resume() { audio.state = 'running'; } };
+    glue.stopBotWalks = () => { game.botReset(); return 1; };
+    ui.transport = 'wasm';
+    const queue = [], win = { _swfAudioCtx: audio, __swfBridge: { game, queueItems: (items) => queue.push(...items) } };
+    const adapter = new WasmBridgeAdapter({ config: { teleport: null }, flashObjectId: 'game', stateManager: {}, dispatcher: {}, eventBus: {} });
+    ui.adapter = Object.assign(adapter, { _getWin: () => win });
+    const frame = () => { for (const i of queue.splice(0)) if (i.method === 'botHold') game.botHold(...i.args); };
+    return { ui, game, calls, audio, frame };
+  };
+
+  it('the original: held after the walk\'s own release, silent; let go once, and back at once nothing is left to hold it', () => {
+    const { ui, game, calls, audio, frame } = original();
+    ui._setGameUp(true);
+    expect([calls, game.held, audio.state]).toEqual([['reset', 'hold on'], true, 'suspended']);
+    active = SEEDLING; ui._updateCover(); ui._updateCover(); frame(); frame();
+    expect([calls.slice(2), game.held, audio.state]).toEqual([['hold off'], false, 'running']);
+  });
+
+  it('the original: a hold that is not ours is never let go; sound that was off stays off; a load under the cover is held anew', () => {
+    const { ui, game, calls, audio } = original({ sound: 'suspended' });
+    active = SEEDLING; ui._setGameUp(true);
+    game.held = true; // the playback's own, for an arrival
+    ui._updateCover();
+    expect([calls, game.held]).toEqual([[], true]);
+    active = null; ui._updateCover();
+    ui._setGameUp(false); game.held = false; // the level set comes in: it ends a hold
+    calls.length = 0;
+    ui._setGameUp(true);
+    expect(calls).toEqual(['reset', 'hold on']);
+    active = SEEDLING; ui._updateCover();
+    expect(audio.state).toBe('suspended');
+  });
+
+  it('the original refuses the hold: nothing is ours, so nothing is let go', () => {
+    const { ui, game, calls } = original();
+    game.botHold = (v) => { calls.push(`hold ${v}`); return 'error: no world'; };
+    ui._setGameUp(true);
+    active = SEEDLING; ui._updateCover();
+    expect(calls).toEqual(['reset', 'hold on']);
+  });
+
+  it('an original build without the hold, and a page that is gone: covered as before, and no throw', () => {
+    const { ui, calls } = original({ capable: false });
+    ui._setGameUp(true);
+    ui.adapter = null;
+    active = SEEDLING; ui._updateCover();
+    expect([calls, ui._covered]).toEqual([['reset'], false]);
+  });
+
+  it('Ruffle: suspended under the cover and resumed after it; one the player paused stays paused', () => {
+    const { ui } = withClock();
+    ui.transport = 'flash';
+    const player = { suspended: false, suspend() { player.suspended = true; }, resume() { player.suspended = false; } };
+    ui.game.ruffle = () => player;
+    ui._setGameUp(true);
+    expect(player.suspended).toBe(true);
+    active = SEEDLING; ui._updateCover();
+    expect(player.suspended).toBe(false);
+    player.suspended = true;
+    active = null; ui._updateCover(); active = SEEDLING; ui._updateCover();
+    expect(player.suspended).toBe(true);
+  });
+
+  it('a game that has the player, a pinned one and one in a world without regions of games are told nothing', () => {
+    active = SEEDLING;
+    const { ui, told } = withClock();
+    ui._setGameUp(true);
+    warehouse = null; active = null; ui._updateCover();
+    expect(told).toEqual([]);
+  });
+});
+
 describe('what it blocks', () => {
   it('the teleports and Resume, with the cover\'s sentence; in Loop mode the queue\'s reason stays', async () => {
     const ui = panel();
     ui._setGameUp(true);
+    ui.asked.length = 0;
     ui._manualTeleport(); ui._teleportToRegion('R'); ui._teleportToLocation('L');
     expect([ui.asked, ui.log]).toEqual([[], Array(3).fill(`teleport: ${SENTENCE}`)]);
     expect([ui.buttons[0].disabled, ui.line.style.display, ui.line.textContent]).toEqual([true, '', SENTENCE]);

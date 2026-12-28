@@ -106,6 +106,8 @@ export class PlaybackProxy {
     instant(on = true)  { this._send('instant', [on]); }
     reset()         { this._send('reset', []); }
     setRate(rateHz) { this._send('setRate', [rateHz]); }
+    /** The registry's `standStill`, for a page behind the shared flash bridge. */
+    standStill(on)  { this._send('standStill', [on]); }
     /** The game is a page in its panel: with the panel closed, nothing plays (Loops asks). */
     needsPanel()    { return true; }
     // options (optional): passed to the game page's botWalkTo untouched (the flash bridge's walkTo second argument);

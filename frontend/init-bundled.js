@@ -240,6 +240,7 @@ import './modules/tests/testCases/gameCoverTests.js';
 import './modules/tests/testCases/mazePauseTests.js';
 import './modules/tests/testCases/queueNumbersTests.js';
 import './modules/tests/testCases/queueMayNotFinishTests.js';
+import './modules/tests/testCases/loopStatsPanelTests.js';
 import './modules/tests/testCases/omsiExitQueueTests.js';
 import './modules/tests/testCases/omsiKeepsTheLoopTests.js';
 import './modules/tests/testCases/mazeDoorwayRowTests.js';

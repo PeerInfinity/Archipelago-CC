@@ -16,8 +16,9 @@ and are released under the same MIT licence.
 [Journey to Ascension](https://meneth.github.io/journey-to-ascension/) is a game by
 Meneth. It has no open-source licence. Files in this repository that are derived from
 it are **not** covered by the MIT licence. That includes the `journey-to-ascension`
-submodule (a fork of the game) and the `jta*` modules, presets and world, which contain
-code, formulas and data taken from the game.
+submodule (a fork of the game), the `jta*` modules, presets and world, and the content
+pack `frontend/packs/jta/`, which contain code, formulas, texts and data taken from the
+game.
 
 They are used with the author's permission, on these conditions:
 

@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     CHASER_PASS, CHASER_PASS_DEFAULT, UNHELD_LOCK_NEXT_DOOR, UNHELD_LOCK_NEXT_DOOR_COUNTS, UNHELD_LOCK_NEXT_DOOR_DEFAULT,
-    withChaserPass, withUnheldLockNextDoor,
+    withChaserPass, withDashCalmLeg, withUnheldLockNextDoor,
 } from './solverBot.js';
 import { SOLVER_ENV_NAMES } from './solverEnvChannel.js';
 import { replaySolved, solveCase } from './hammerErGapsLegs.js';
@@ -43,7 +43,8 @@ describe('hammer-phase ER-C1 — L12\'s chest without the Shield (`UNHELD_LOCK_N
         expect(String(refusal?.message)).toMatch(/touch: shieldlocknorm@288,704 needs `Player\.hasShield`, which this run does not hold/);
     }), 60_000);
 
-    it('ON: the Red Key lock, then the tree, then the chest — the sub-goal walk\'s verbs; replayed hitless, the Shield lock never written', () => withUnheldLockNextDoor(true, async () => {
+    it('ON: the Red Key lock, then the tree, then the chest — the sub-goal walk\'s verbs; replayed hitless, the Shield lock never written', () => withUnheldLockNextDoor(true, () => withDashCalmLeg(false, async () => {
+        // L12-DASH-2 OFF: the game witness below was recorded without the long-leg dashes (with them 1718 t, same verbs)
         UNHELD_LOCK_NEXT_DOOR_COUNTS.tries.length = 0;
         const { staging, solved, refusal } = await solveCase('c1-l12-chest');
         expect(refusal).toBeUndefined();
@@ -60,7 +61,7 @@ describe('hammer-phase ER-C1 — L12\'s chest without the Shield (`UNHELD_LOCK_N
         expect(rec.earnedClears.some((c) => c.tag === 10)).toBe(false);
         // the game witness's own end (probe-seedling-er-landings, the bare goal ON: 1754 obs, wrote 12:2 12:4 12:9)
         expect(rec.ticks.at(-1)).toEqual({ t: 1753, x: 328.71104419062124, y: 834.5630671688936, level: 12 });
-    }), 120_000);
+    })), 120_000);
 });
 
 describe('hammer-phase ER-C3 — L40\'s stairs to the pit with the Sword only (`CHASER_PASS`)', () => {

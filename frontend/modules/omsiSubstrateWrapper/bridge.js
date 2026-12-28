@@ -1376,9 +1376,18 @@ function _samplePoolMirror() {
         substrateId: 'omsi',
         resource: 'mana',
         amount: delta,
+        hostResetCount: _loopOfTheGame(),
         ...(_visitTold ? { uncounted: true } : { lowest }),
     });
     return delta;
+}
+
+/**
+ * The app's count of the loop the game is in. After a restart of its own the game is in the next loop already, before it hears the
+ * app's reset; what it spends there is owed in that loop.
+ */
+function _loopOfTheGame() {
+    return _hostResetCount + (_lastAppliedResetCount > _hostResetCount ? 1 : 0);
 }
 
 /** How far the budget went down since the last sample (0 or less). */

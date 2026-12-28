@@ -26,13 +26,16 @@ function spansOf(perTick) {
     return spans.sort((a, b) => a.from - b.from || (a.key < b.key ? -1 : 1));
 }
 
-/** A tape from `[keys, ticks]` runs. The page dies on a hit too many, so every shape has the hearts for its hits. */
-const tapeOf = ({ boot, runs, items = [], cleared = [], health = 27 }) => (name, prefix) => {
+/**
+ * A tape from `[keys, ticks]` runs. The page dies on a hit too many, so every shape has the hearts for its hits. `time`:
+ * the game clock at boot (`save.time`), declared by a shape whose room has beam towers.
+ */
+const tapeOf = ({ boot, runs, items = [], cleared = [], health = 27, time = null }) => (name, prefix) => {
     const perTick = runs.flatMap(([keys, n]) => Array(n).fill(keys));
     return parseTape({ tape_version: 8, rng: { seed: 101, split: true }, game: 'seedling', name: `${prefix}-${name}`, boot,
         noclip: false, noDamage: false, noHazards: [], grants: items.length ? [{ level: boot.level, items }] : [],
         persistence: cleared, equips: [], pins: ['sound', 'dead_frames'], save: { totem_parts: [], keys: [], seal_parts: [] },
-        seam: { hits_max: 3 + health }, tick_count: perTick.length, inputs: spansOf(perTick) });
+        seam: { hits_max: 3 + health, ...(time === null ? {} : { time }) }, tick_count: perTick.length, inputs: spansOf(perTick) });
 };
 /** A shape of this format; `fidelityBlockEnemies.js` builds its table with it too. */
 export const tapeShape = (name, key, spec, prefix) => ({ name, key, ...spec, tape: () => tapeOf(spec)(name, prefix) });

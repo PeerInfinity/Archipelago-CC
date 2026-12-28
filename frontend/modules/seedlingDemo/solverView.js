@@ -105,6 +105,9 @@ export { DARKTRAP_LIGHT_DEATH, KILL_ARM_POLICY, MOBILE_DEATH_FADE, STATIC_ARROW_
     removalTicksAfterHit } from './enemyDamage.js';
 // ⛓ hammer-phase C1: the static sword arm's switch and death table
 export { STATIC_SWORD_ARM, STATIC_SWORD_DEATH } from './enemyDamage.js';
+// lavaTrapTongue.js — dangerMap · seedling 1
+// ⛓ fidelity LAVATONGUE: a lava trap's body bills no contact with the key ON.
+export { lavaTrapBodyHarmless } from './lavaTrapTongue.js';
 // killLockBodies.js — solverBot · seedling 1
 export { KILLLOCK_BODIES } from './killLockBodies.js';
 // fireVerb.js — botDriverV2 · seedling 2

@@ -99,6 +99,8 @@ export function createSlotClock({ speed = 1 } = {}) {
             }
             return n;
         },
+        /** The time until the next `due` is not made up for (the page stood still). */
+        rest() { last = null; },
         setSpeed(value) {
             const next = parseGameSpeed(value);
             if (next === s) return s;
@@ -141,6 +143,8 @@ export function createSlotPump({ clock, runSlot, postTask }) {
             owed = Math.min(owed + clock.due(now), clock.maxSlots);
             try { step(); } finally { post(); }
         },
+        /** The page stands still: what is owed is dropped (a task already posted runs nothing), and the clock rests. */
+        drop() { owed = 0; clock.rest(); },
         /** Slots due but not yet run (a posted task will run the next). */
         get owed() { return owed; },
         /** Slots run since the pump was made. */

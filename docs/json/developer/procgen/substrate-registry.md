@@ -46,6 +46,7 @@ Every group after Identity is optional; consumers check for the fields they need
 | Field | Type | Meaning |
 |-------|------|---------|
 | `getPlaybackController` | `() → PlaybackController \| null` | Used by the playback bot and by a Playback block of the loops module. `null` means no panel is mounted and the caller does nothing; an entry without the field has no bot. |
+| `standStill` | `(on) → void` (optional) | A game with a clock of its own stands still exactly while it is covered (⚖ the maintainer 2026-12-27). procgenPlayer tells every entry on each `procgen:activeSubstrateChanged`: `true` unless `panelComponentType` is the active one's, so two entries of one panel get the same answer; and again when a page announces `iframe:appReady`. It is told the same answer repeatedly, and must take that. `true`: no step, whatever reaches the game meanwhile, and a pause of the player's own stays the player's. `false`: go on, with no time to catch up; the region's load may come just before it. An entry without the field has nothing that runs by itself, or stops with its region (`jta`, `omsi`: their bridges pause the game when the player leaves). |
 | `playbackScope` | string (optional) | The condition the controller walks under, for an entry whose controller works only in some configurations. The capability chart's "The Playback Bot can walk it" cell is then ◐ with this text instead of ✓. `flash_seedling_gen`: `with the Flash Panel's JS runtime`. |
 
 A **PlaybackController** has `play(rateHz?)`, `stop()`, `step()`, `instant()`, `reset()`, `setRate(rateHz)`, `walkTo(target)` with target `{ kind: 'location'|'exit'|'tile', name?, region?, x?, y? }`, and optional `replayActions(actions, { onComplete, onRefused, onStopped, departureExitId, instant, recording })`, which replays a recorded visit and leaves the region at its end: by its last action (the maze), or by crossing `departureExitId` after a recording that holds no departure (JtA, omsi). A controller that cannot play the recording may call `onRefused(reason)`, at once or later: the queue stops with the reason instead of waiting for the player. Optional `hold(onStill)` with `release({ over })` (the maze has them): Loops was paused, and what the game plays for it stands from the next step until Resume; `hold` answers `true` when something is held ([loop-recording.md](./loop-recording.md#the-playback-flow)). Optional `hasGoal(region)` (the maze has it): is a walk under way there; `undefined` for a region the controller doesn't show. A controller whose replay ends with the player still in the region calls `onStopped()`, during the call or later, and not beside `onRefused`: the block is then the player's for that visit, and the Loops gate no longer says that the queue is playing the room ([loop-recording.md](./loop-recording.md#the-playback-flow)). Optional `canRecord()` (none has it now; absent means yes): can a visit be recorded now? Optional `visitCutWhy()` (the maze): why the visit under way will not be kept, in the words of the Loops panel's line *Not recording …: why*; `null` while it will. When either answer changes, the controller's module publishes `loops:canRecordChanged`. Optional `notSavedWhy()`: the same for the visit that has just ended without a recording; Loops then says *Recording of … not saved: why.* Methods return `void` or `Promise<void>`; progress comes back as `user:locationCheck` / `user:regionMove` events. Iframe substrates implement it as a host-side proxy to a bridge in the iframe.
@@ -177,6 +178,7 @@ Implemented by `maze` (tile-grid helpers in `adapterPrimitives.js`), `text_adven
 | `contentRoles` | Optional. The kinds of content the substrate can show from a content pack, as `{<role>: {accepts: {kinds} or {presents}, needs?: {look?, art?, text?}, why}}`; a pack's concepts fill them. `assertContentRoles` checks it, and `candidatesForRole` lists the pack concepts that fill a role. The text adventure declares `gate` and `item` (a mechanic concept's prose slots) and `place` (a room's name and description). See [Concepts § Content roles](./concepts.md#content-roles). |
 | `defaultContentPack` | Optional. The substrate's built-in content pack, by id (a directory under `frontend/packs/`). A world's content stack starts with the default packs of the substrates in its mix, in registry order, and then adds the world's own `params.content` (`effectiveContentStack` in `procgenPipeline/worldContent.js`). See [Concepts § A world's content stack](./concepts.md#a-worlds-content-stack). |
 | `fillRules` | Optional. The content-pack fill rules this substrate applies, by id (`procgenCore/fillRules.js`): `fillRulesOf(entry)` reads this list, and the pack resolver refuses by name a rule the table does not hold or lists as not yet built. An entry without it applies none. ActionNodes declares its list here (moved from the fill-rule table's `SUBSTRATE_FILL_RULES` row in AN-1b). See [Concepts § The fill rules](./concepts.md). |
+| `documentAssembler` | Optional. `() => Promise<(ctx) => document>`: loads the function that builds this substrate's resolved document from a content pack's layers. The pack resolver (`packStructure/packResolver.js`) calls it; without it the resolver answers `document: null`. It is a loader, so a page fetches no assembler as it starts. |
 
 ### What the player holds on arrival (`held`)
 
@@ -350,7 +352,7 @@ In the running app, the **Substrate Registry** panel (`frontend/modules/substrat
 
 <!-- GENERATED:substrate-capability-matrix BEGIN — by scripts/procgen/generate-procgen-reference.mjs; do not edit; regenerate -->
 
-**11 registered entries · 150 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
+**11 registered entries · 152 fields · 17 groups · 0 findings.** One column per entry the registry returns, one row per field an entry CARRIES — `substrateRegistry.getAll()` for the columns and `Object.keys(entry)` for the rows, so a field a substrate grows appears here without anybody editing a table.
 
 Column order: `getAll()` returns the entries ordered by id, so the columns are the same in every boot and in the Substrate Registry panel; the order the generator imports the libraries in (the table at the end of this region) does not move them.
 
@@ -386,6 +388,7 @@ Groups are this document's own § headings, matched to a field by the section th
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `getPlaybackController` | — | fn | fn | fn | fn | fn | fn | fn | fn | fn | fn |
 | `playbackScope` | — | — | — | 54 chars | 54 chars | — | — | — | — | — | — |
+| `standStill` | — | fn | fn | fn | fn | — | fn | — | fn | — | — |
 
 **Action labelling**
 
@@ -476,6 +479,7 @@ Groups are this document's own § headings, matched to a field by the section th
 | `conceptRealisations` | — | — | — | — | — | — | {guardian, swim, sword, water} | — | — | — | {guardian, swim, sword, water} |
 | `contentRoles` | — | — | — | — | — | — | {character, gate, info, item, object} | — | — | — | {character, gate, info, item, object, place} |
 | `defaultContentPack` | — | — | — | — | — | — | maze | — | — | — | text-adventure |
+| `documentAssembler` | fn | — | — | — | — | fn | — | — | — | — | — |
 | `extractPathsAndObstacles` | — | — | — | — | fn | — | fn | — | — | — | fn |
 | `featureRealisations` | — | — | — | — | — | — | 17 keys | — | — | — | — |
 | `fillRules` | 10 items | — | — | — | — | — | — | — | — | — | — |

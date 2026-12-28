@@ -3996,3 +3996,22 @@ describe('text adventure Bot — a coarse walkTo solver that PERFORMS', () => {
     expect(handles.walkToCalls).toEqual([{ kind: 'location', name: 'Loc1' }]);
   });
 });
+
+describe('whoever sets a mode, `loopState:blockModeChanged` tells of it once: Loop Stats counts by the mode', () => {
+  it('a block, all blocks, the default; the same mode again says nothing, and the queue is not told as changed', () => {
+    const { loopState, bus } = wire();
+    const told = () => bus.events.splice(0).filter((e) => /blockModeChanged|queueUpdated/.test(e.name)).map((e) => [e.name.split(':')[1], e.data.region, e.data.mode]);
+    told();
+    const [other, last] = ['manual', 'record'];
+    loopState.setBlockMode('A', 1, other);
+    loopState.setBlockMode('A', 1, other);
+    expect(told()).toEqual([['blockModeChanged', 'A', other]]);
+    vi.spyOn(loopState, 'getActionQueue').mockReturnValue([{ type: 'regionMove', sourceRegion: 'A', destinationRegion: 'B', exitUsed: 'go', sourceInstance: 1, instanceNumber: 1, pathIndex: 0 }]);
+    vi.spyOn(loopState, '_regionSupportsRecord').mockReturnValue(true);
+    expect(loopState.setAllBlockModes(last)).toBeGreaterThan(0);
+    expect(told()).toContainEqual(['blockModeChanged', 'A', last]);
+    loopState.defaultBlockMode = 'manual';
+    loopState.defaultBlockMode = 'manual';
+    expect(told()).toEqual([['blockModeChanged', null, 'manual']]);
+  });
+});

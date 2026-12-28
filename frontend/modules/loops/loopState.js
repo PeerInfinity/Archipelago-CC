@@ -3221,7 +3221,20 @@ export class LoopState {
   /** Store an explicit per-block mode (overrides legacy + default). */
   setBlockMode(region, instance, mode) {
     if (!region || !mode) return;
-    this.blockModeStates.set(blockKeyOf(region, instance), mode);
+    const key = blockKeyOf(region, instance), was = this.blockModeStates.get(key);
+    this.blockModeStates.set(key, mode);
+    if (was !== mode) this._tellBlockMode({ region, instance, mode });
+  }
+
+  /** A block's mode, or the default one (`region` null), is another now: Loop Stats counts by it. The queue is the same. */
+  _tellBlockMode(what) { this.eventBus?.publish?.('loopState:blockModeChanged', what); }
+
+  get defaultBlockMode() { return this._defaultBlockMode; }
+
+  set defaultBlockMode(mode) {
+    if (mode === this._defaultBlockMode) return;
+    this._defaultBlockMode = mode;
+    this._tellBlockMode({ region: null, instance: null, mode });
   }
 
   /**
@@ -3725,6 +3738,16 @@ export class LoopState {
   }
 
   /**
+   * The place in the queue of the entry that is under way: it runs, or a recording plays in its room, or Pause holds one of the two.
+   * Null when nothing has begun, when the queue is done, and once the player has the room.
+   */
+  underWayIndex() {
+    const at = this.currentActionIndex;
+    const held = () => this.isPaused && this.getActionQueue()[at]?.progress > 0;
+    return this.isProcessing || (this._manualActionEntered ? this._runningReplay : held()) ? at : null;
+  }
+
+  /**
    * A replay ended before the exit was reached: the block is the player's for the rest of this visit, as on Manual. Its
    * mode stays (⚖ the maintainer 2026-12-22, 252fd232). Told once, during `replayActions` or later; nothing
    * happens once that replay is over or its block was left.
@@ -3889,12 +3912,6 @@ export class LoopState {
   _autoSwitchAfterRecord(region, instance) {
     if (!this.autoSwitchToPlaybackAfterRecord) return;
     this.setBlockMode(region, instance, 'playback');
-    this.eventBus?.publish?.('loopState:blockModeChanged', {
-      region,
-      instance,
-      mode: 'playback',
-      reason: 'autoSwitchAfterRecord',
-    });
     // Re-render the panel so the block's mode radio flips to Playback
     // immediately on exit. eventCoordinator re-renders on queueUpdated
     // but not blockModeChanged. The payload MUST carry `queue` —
@@ -5409,15 +5426,19 @@ export class LoopState {
     return (action) => byAction.get(action?.pathIndex) ?? null;
   }
 
+  /** The queue's blocks with their game and the saved queue each one plays, or null: `{visit, game, played}`. */
+  playedRooms() {
+    return this.taggedBlocks().map((visit) => ({ visit, game: this._lookupSubstrateId(visit.name) ?? null, played: this._playedIn(visit) }));
+  }
+
   /**
    * What the player is expected to have where a block begins, as `shortOf` takes it. `analysis`: of the queue's entries that fit.
-   * `visit`: one of `taggedBlocks`.
+   * `visit`: one of `taggedBlocks`; `rooms`: `playedRooms`, for a caller that asks for many.
    */
-  expectedAtBlock(visit, analysis) {
+  expectedAtBlock(visit, analysis, rooms = this.playedRooms()) {
     const from = visit.actions[0]?.index ?? Infinity, first = analysis.entries.find((e) => e.index >= from);
     const entered = new Set(analysis.entries.filter((e) => e.index < from).map((e) => e.index));
-    const blocks = this.taggedBlocks().filter((v) => v.actions.some((a) => entered.has(a.index)))
-      .map((v) => ({ game: this._lookupSubstrateId(v.name) ?? null, played: this._playedIn(v) }));
+    const blocks = rooms.filter((room) => room.visit.actions.some((a) => entered.has(a.index)));
     return {
       mana: first ? first.manaBeforeAction : analysis.finalMana,
       less: first ? first.costLeftOut : analysis.costLeftOut,

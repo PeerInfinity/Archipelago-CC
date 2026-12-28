@@ -221,6 +221,7 @@ Defined in `frontend/styles/mobile.css`:
 - Buttons and inputs: minimum height 44px, font-size 16px (prevents iOS auto-zoom)
 - Checkboxes and radio buttons: minimum 24px
 - Grid layouts collapse to single column on phones, 2-column on tablets
+- Tablet held sideways (touch, landscape, 769px wide or more, 500px high or more): in Locations and Exits long words break and the boxes of a rule stand closer together, so that no text leaves its card (⚖ the maintainer 2026-12-28)
 - Body scroll is disabled (`overflow: hidden; position: fixed`) to prevent scroll conflicts
 - Smooth touch scrolling via `-webkit-overflow-scrolling: touch`
 

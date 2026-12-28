@@ -114,6 +114,7 @@ export const TEST_CASE_FILES = [
   './testCases/mazePauseTests.js',
   './testCases/queueNumbersTests.js',
   './testCases/queueMayNotFinishTests.js',
+  './testCases/loopStatsPanelTests.js',
   './testCases/omsiExitQueueTests.js',
   './testCases/omsiKeepsTheLoopTests.js',
   './testCases/mazeDoorwayRowTests.js',

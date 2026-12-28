@@ -1253,3 +1253,155 @@ describe('the hazards move once with every step, whoever makes it, and a walk is
         });
     });
 });
+
+/**
+ * ⚖ the maintainer 2026-12-28, 732b8dde: an Instant walk draws once, at its end; Play and Step draw as they go.
+ * Mutants, each red here: the walker without `drawOnce`; the wrap around the Bot's or the button's call only.
+ */
+describe('an Instant walk is drawn once', () => {
+    /** What the panel shows at a drawing. */
+    const picture = () => ({ at: at(), message: p.message, status: p._buildPlaybackStatus(p._visualizer.getState()), log: p._visualizer.getState().log.length,
+        queue: p._mazeQueue.length, holds: [...p.externalInventory.keys()].sort() });
+    /** The panel draws for real from now on: every drawing. */
+    const watched = () => {
+        const drawn = [];
+        p.render = MazeRoomUI.prototype.render;
+        p._renderNow = () => drawn.push(picture());
+        return drawn;
+    };
+    const INSTANT = { 'the Playback Bot': () => p.getPlaybackController().instant(), 'the panel\'s button': () => p._playByHand('instant') };
+    const STEP = { 'the Playback Bot': () => p.getPlaybackController().step(), 'the panel\'s button': () => p._playByHand('step') };
+    const who = Object.keys(INSTANT);
+    const outcome = () => [steps(), [...log], picture(), Object.values(worlds).map((w) => w.hazards?.map((h) => h.phase))];
+
+    // M, I, P: out by the exit; A: over the line first; H: with a wait
+    it.each(who.flatMap((by) => Object.keys(WAY).flatMap((r) => [[by, r, true], [by, r, false]])))('by %s in %s, Loop mode %s: the end of the same walk by steps', async (by, r, loop) => {
+        await begin(r, { loop });
+        if (by === 'the Playback Bot') toExit();
+        for (let i = 0; i < 40; i++) STEP[by](); // the button's walk goes on in B
+        const byStep = outcome();
+        await begin(r, { loop });
+        const drawn = watched();
+        if (by === 'the Playback Bot') { toExit(); drawn.length = 0; }
+        INSTANT[by]();
+        expect([p.currentRegionId, drawn.length]).toEqual(['B', 1]);
+        expect(drawn[0]).toEqual(picture());
+        expect(outcome()).toEqual(byStep);
+    });
+
+    it.each(who)('by %s: many steps inside a room', async (by) => {
+        await begin('M', { change: ({ M }) => { for (let y = 1; y < 4; y++) setTile(M, 8, y, TILE_WALL); M.exits.clear(); } });
+        const c = p.getPlaybackController();
+        if (by === 'the Playback Bot') c.walkTo({ kind: 'tile', x: 7, y: 1 });
+        const drawn = watched();
+        if (by === 'the Playback Bot') c.instant(); else p._playByHand('instant');
+        expect([drawn.length, steps().length]).toEqual([1, by === 'the Playback Bot' ? 7 : 3]);
+        expect(drawn[0]).toEqual(picture());
+    });
+
+    /** The exit of M is behind a lock whose key comes with the answer to the check. */
+    const locked = ({ M }) => {
+        for (const y of [0, 1, 3, 4]) setTile(M, 6, y, TILE_WALL);
+        M.obstacleLib = { ...M.obstacleLib, lock: { id: 'lock', clear_set_type: 'rule', clear_rule: { rule: 'Has', args: { item_name: 'Key' } } } };
+        M.obstacles.set('6,2', 'lock');
+    };
+    it.each(who)('by %s, waiting for Archipelago in between: once up to there, once after the answer', async (by) => {
+        await begin('M', { change: locked });
+        answers = { Spot: { ms: 500 } };
+        const drawn = watched(), v = p._visualizer, c = p.getPlaybackController(), during = [];
+        const { instant } = v;
+        v.instant = function (...a) { const n = drawn.length; try { return instant.apply(this, a); } finally { during.push(drawn.length - n); } };
+        try {
+            if (by === 'the Playback Bot') {
+                c.walkTo({ kind: 'location', name: 'Spot' });
+                c.instant();
+                toExit().instant();
+            } else p._playByHand('instant');
+            expect([at(), v.isWaiting(), new Set(during)]).toEqual(['M 4,2', true, new Set([1])]);
+            HAVE.Key = 1;
+            during.length = 0;
+            await go(499);
+            const before = drawn.length;
+            await go(10);
+            // the news itself is drawn too, as ever, and shows the same
+            expect([p.currentRegionId, during, drawn.length - before]).toEqual(['B', [1], 2]);
+            expect(drawn.slice(before)).toEqual([picture(), picture()]);
+        } finally { delete HAVE.Key; }
+    });
+
+    it('a room whose load starts the next Instant walk at once: one drawing, of the last room', async () => {
+        await begin('M', { loop: false });
+        const drawn = watched(), load = p.applyLoadedRegion;
+        p.applyLoadedRegion = function (...a) {
+            load.apply(this, a);
+            if (p.currentRegionId !== 'B') return;
+            p.getPlaybackController().walkTo({ kind: 'tile', x: 5, y: 2 });
+            p.getPlaybackController().instant();
+        };
+        toExit();
+        drawn.length = 0;
+        p.getPlaybackController().instant();
+        expect(drawn).toEqual([picture()]);
+        expect(at()).toBe('B 5,2');
+    });
+
+    it('news from Archipelago in the middle of the walk is in the picture', async () => {
+        await begin('M', { loop: false });
+        const c = toExit(), drawn = watched(), step = p._visualizer._onStep;
+        let n = 0;
+        p._visualizer._onStep = (...a) => {
+            step(...a);
+            if (++n === 3) bus.publish('stateManager:snapshotUpdated', { snapshot: { inventory: { ...HAVE, Lamp: 1 }, checkedLocations: [] } });
+        };
+        c.walkTo({ kind: 'tile', x: 7, y: 2 });
+        drawn.length = 0;
+        c.instant();
+        expect(drawn).toEqual([picture()]);
+        expect([at(), drawn[0].holds.includes('Lamp')]).toEqual(['M 7,2', true]);
+    });
+
+    it.each(who)('by %s, stuck on the way: once, with the line that says so', async (by) => {
+        await begin('M', { loop: false, change: ({ M }) => { M.items.clear(); M.itemLocationNames.clear(); } });
+        const drawn = watched(), step = p._visualizer._onStep;
+        let n = 0;
+        p._visualizer._onStep = (...a) => { step(...a); if (++n === 2) for (let y = 0; y < 5; y++) setTile(worlds.M, 5, y, TILE_WALL); };
+        if (by === 'the Playback Bot') { toExit(); drawn.length = 0; }
+        INSTANT[by]();
+        expect(drawn).toEqual([picture()]);
+        expect(drawn[0].status).toMatch(/^Stuck\. /);
+    });
+
+    it.each([['"Done."', { _completed: true }], ['stuck', { _stuck: true }]])('nothing to do (%s): no drawing', async (_what, is) => {
+        await begin('M', { loop: false });
+        const drawn = watched();
+        Object.assign(p._visualizer, is);
+        p._visualizer.instant();
+        expect(drawn).toEqual([]);
+    });
+
+    it('a walk that throws: what it did is drawn all the same, and the next drawing comes at once', async () => {
+        await begin('M', { loop: false });
+        const c = toExit(), drawn = watched(), step = p._visualizer._onStep;
+        let n = 0;
+        p._visualizer._onStep = (...a) => { step(...a); if (++n === 3) throw new Error('boom'); };
+        expect(() => c.instant()).toThrow('boom');
+        expect(drawn).toEqual([picture()]);
+        p.render();
+        expect(drawn).toHaveLength(2);
+    });
+
+    // green with and without the change
+    it.each(who)('Play and Step by %s draw every cell', async (by) => {
+        for (const play of [false, true]) {
+            await begin('M', { loop: false });
+            const drawn = watched();
+            if (by === 'the Playback Bot') toExit();
+            if (!play) for (let i = 0; i < 20 && p.currentRegionId !== 'B'; i++) STEP[by]();
+            else {
+                if (by === 'the Playback Bot') p.getPlaybackController().play(100); else p._playByHand('play', 100);
+                await go(1500);
+            }
+            expect([...new Set(drawn.map((d) => d.at))].filter((c) => c !== 'M 1,2')).toEqual([2, 3, 4, 5, 6, 7].map((x) => `M ${x},2`).concat('B 1,2'));
+        }
+    });
+});

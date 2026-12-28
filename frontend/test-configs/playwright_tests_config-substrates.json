@@ -842,6 +842,18 @@
             "_comment": "queue-measure2: the list expects of an item what the bag of Journey to Ascension really holds in the next loop. Rides `mystery`."
         },
         {
+            "id": "loop-stats-saved-queue",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "loop-stats1: Loop Stats shows a recorded room as one row with the cost the Loops panel has, red with too little mana, grey when it no longer fits. Rides `mystery`."
+        },
+        {
+            "id": "loop-stats-opened-late",
+            "enabled": true,
+            "category": "Saved queue numbers",
+            "_comment": "loop-stats1: Loop Stats opened after the queue was built shows it, and Prev only compares the same action. Rides `mystery`."
+        },
+        {
             "id": "queue-numbers-maze",
             "enabled": true,
             "category": "Saved queue numbers",
@@ -929,31 +941,49 @@
             "id": "show-all-stays",
             "enabled": true,
             "category": "Small repairs",
-            "_comment": "small-faults1: a region's link ticks Show All, which stays when another setting changes; no Trim Path button while it is ticked. Rides `mystery`."
+            "_comment": "small-faults1: a region's link ticks Show All, which stays when another setting changes; no Trim Path button while it is ticked. Rides `loop-play`."
         },
         {
             "id": "show-all-exit-goes-through",
             "enabled": true,
             "category": "Small repairs",
-            "_comment": "small-faults1: with Show All ticked by a link the Exits panel's card goes through, also after a reload; the Regions panel's exit shows the room. Rides `mystery`."
+            "_comment": "small-faults1: with Show All ticked by a link the Exits panel's card goes through, also after a reload; the Regions panel's exit shows the room. Rides `loop-play`."
         },
         {
             "id": "menu-exit-into-the-queue",
             "enabled": true,
             "category": "Small repairs",
-            "_comment": "small-faults1: an exit of the Menu panel in Loop mode goes into the queue and moves nobody. Rides `mystery`."
+            "_comment": "small-faults1: an exit of the Menu panel in Loop mode goes into the queue and moves nobody. Rides `loop-play`."
         },
         {
             "id": "phone-cards-and-bar",
             "enabled": true,
             "category": "Small repairs",
-            "_comment": "small-faults1, small-faults2: 390 px wide: cards hold their text and fit the list, the columns' control is hidden, the XP bar stays in its box. Rides `mystery`."
+            "_comment": "small-faults1, small-faults2: 390 px wide: cards hold their text and fit the list, the columns' control is hidden, the XP bar stays in its box. Rides `loop-play`."
+        },
+        {
+            "id": "late-report-of-the-old-loop",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults3: what a game reports late, across a press of Restart, is not charged to the new loop; with Loop mode off it is paid. Both games. A second copy of the app. Rides `loop-play`."
+        },
+        {
+            "id": "normal-world-after-own-content",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults3: a normal world after one with its own Journey to Ascension content has the normal content again; an import by hand stays. A second copy of the app. Rides `loop-play`."
+        },
+        {
+            "id": "tablet-cards",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults3: 1024 x 768: no text of Locations and Exits leaves its card. The row turns the touch screen condition on by itself. A second copy of the app. Rides `loop-play`."
         },
         {
             "id": "gift-in-a-dataset-world",
             "enabled": true,
             "category": "Small repairs",
-            "_comment": "small-faults2: an item for Journey to Ascension arrives once in a world with its own item names loaded from its file, before the entry and in the zone. A second copy of the app. Rides `mystery`."
+            "_comment": "small-faults2: an item for Journey to Ascension arrives once in a world with its own item names loaded from its file, before the entry and in the zone. A second copy of the app. Rides `loop-play`."
         },
         {
             "id": "omsi-rooms-keep-their-state",
@@ -1545,37 +1575,37 @@
             "id": "nes-maze-loop-mode-mana",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-maze-rom S24 (⚖ the maintainer 2026-12-23 105c8f91): a small world made in memory whose steps cost mana, in both views: key presses in a Manual block over a line and onto a check, the last mana (a new loop, the player at the start), and a Bot block out of the level. The same mana is paid in the same rooms. Rides `incremental`."
+            "_comment": "nes-maze-rom S24 (⚖ the maintainer 2026-12-23 105c8f91): a small world made in memory whose steps cost mana, in both views: key presses in a Manual block over a line and onto a check, the last mana (a new loop, the player at the start), and a Bot block out of the level. The same mana is paid in the same rooms. Rides `loop-play`."
         },
         {
             "id": "nes-maze-loop-mode-seedling",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-maze-rom S24: the committed Seedling playthrough maze in the NES view (mana in Loop mode only): two Bot blocks play the ROM through the first two levels, then three key presses; each step costs the level's price over the room's longestShortestPath. Rides `incremental`."
+            "_comment": "nes-maze-rom S24: the committed Seedling playthrough maze in the NES view (mana in Loop mode only): two Bot blocks play the ROM through the first two levels, then three key presses; each step costs the level's price over the room's longestShortestPath. Rides `loop-play`."
         },
         {
             "id": "nes-maze-loop-mode-buttons-keep-focus",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-maze-rom S24: Save state, Pause and Reset are pressed with the focus on them and keep it: every key goes to the focused element and makes a paid step, onto a check too, and a Bot block's walk through a level leaves the focus where it is. Rides `incremental`."
+            "_comment": "nes-maze-rom S24: Save state, Pause and Reset are pressed with the focus on them and keep it: every key goes to the focused element and makes a paid step, onto a check too, and a Bot block's walk through a level leaves the focus where it is. Rides `loop-play`."
         },
         {
             "id": "nes-maze-mixed-world",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-mixed-worlds (⚖ the maintainer 2026-12-25 028b9ddf): concept_trial AP_1 in the NES view, begun in its text adventure room. Into the first maze room, out again (the console waits, Reset leaves the player where they are), back, and by key presses to the goal in the second. No Download .nes, and the status line counts the checks in the maze rooms. Rides `incremental`."
+            "_comment": "nes-mixed-worlds (⚖ the maintainer 2026-12-25 028b9ddf): concept_trial AP_1 in the NES view, begun in its text adventure room. Into the first maze room, out again (the console waits, Reset leaves the player where they are), back, and by key presses to the goal in the second. No Download .nes, and the status line counts the checks in the maze rooms. Rides `loop-play`."
         },
         {
             "id": "nes-maze-mixed-world-bot",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-mixed-worlds: the world of playback-bot-loop-mode-mixed (maze, text adventure, bounce) with the Maze panel in the NES view. The Playback Bot plays it in Loop mode to Victory; the console plays only while the player is in the room it shows, and waits otherwise. Rides `incremental`."
+            "_comment": "nes-mixed-worlds: the world of playback-bot-loop-mode-mixed (maze, text adventure, bounce) with the Maze panel in the NES view. The Playback Bot plays it in Loop mode to Victory; the console plays only while the player is in the room it shows, and waits otherwise. Rides `loop-play`."
         },
         {
             "id": "maze-playback-waits-for-its-key",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "maze-instant (⚖ the maintainer 2026-12-25, 589ab95d): a room of procgen_maze AP_3 is recorded by key presses, over a key and out through its door, then played on Instant without the key, in the JS view and in the NES view: the recording waits for the key and goes out, every step paid once. Loads its own rules three times, removes what it saved. Rides `incremental`."
+            "_comment": "maze-instant (⚖ the maintainer 2026-12-25, 589ab95d): a room of procgen_maze AP_3 is recorded by key presses, over a key and out through its door, then played on Instant without the key, in the JS view and in the NES view: the recording waits for the key and goes out, every step paid once. Loads its own rules three times, removes what it saved. Rides `loop-play`."
         },
         {
             "id": "maze-fog-every-step",
@@ -1599,19 +1629,19 @@
             "id": "nes-maze-recording-by-keys",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): a small level made in memory is recorded in the NES view by key presses and plays in the next loop, for the same mana in the same rooms. Rides `incremental`."
+            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): a small level made in memory is recorded in the NES view by key presses and plays in the next loop, for the same mana in the same rooms. Rides `loop-play`."
         },
         {
             "id": "nes-maze-recording-runtime-change",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): Runtime set to JS while a recording plays: the NES view plays it to its end, over the line of the level too; the next room is in the JS view. Rides `incremental`."
+            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): Runtime set to JS while a recording plays: the NES view plays it to its end, over the line of the level too; the next room is in the JS view. Rides `loop-play`."
         },
         {
             "id": "nes-maze-recording-instant-key",
             "enabled": true,
             "category": "NES Maze Loop mode",
-            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): a recording of some hundred steps on Instant runs in pieces: a key gets through, stops it, and is the next step. Rides `incremental`."
+            "_comment": "nes-recordings (⚖ the maintainer 2026-12-25 d9a18e04): a recording of some hundred steps on Instant runs in pieces: a key gets through, stops it, and is the next step. Rides `loop-play`."
         },
         {
             "id": "maze-queue-skip-by-hand",
@@ -4688,6 +4718,12 @@
             "_comment": "game-cover1 (the maintainer 2026-12-27, 'The cover'). concept_trial loaded again from inside its text adventure, 'Skip the menu' off: both games covered, no key reaches the page, open again after leaving the menu. Rides `mystery`."
         },
         {
+            "id": "game-cover-stands-still",
+            "enabled": true,
+            "category": "Game cover",
+            "_comment": "game-stop1 (the maintainer 2026-12-27, 'Cover it and stop it'). bounce_worldgen: the ball moves in its region, hangs still under the cover, moves again when the player is back. Rides `mystery`."
+        },
+        {
             "id": "seedling-js-runtime-app-move-lands-on-door",
             "enabled": true,
             "category": "Seedling JS runtime",
@@ -4734,6 +4770,12 @@
             "enabled": true,
             "category": "Seedling wasm restart and lab",
             "_comment": "seedling-js-restart-arm-fix. seedling_atlas on wasm: a controller walk up the owl's nest stairs (the earlier engine use), stopped; the Menu's Restart with no walk in flight arms no arrival watch (stoppedWalks 0, watching 0); the same stairs by keys then cross and nothing is held. Red on main (the unconditional arm). Batch seedling-wasm."
+        },
+        {
+            "id": "seedling-wasm-runtime-door-one-step-away",
+            "enabled": true,
+            "category": "Seedling wasm runtime",
+            "_comment": "game-stop1. seedling_generated_room on wasm: Restart, or a move to the maze and back, with the up key held 5 px from the door: back in the start room, three times each (red on main: the door's room). Batch seedling-wasm."
         },
         {
             "id": "panel-on-demand-reopens-closed-tab",
