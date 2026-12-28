@@ -1,0 +1,73 @@
+# box lock: TAKEN by probe-seedling-walk-order.mjs (browser, pid 4861) — head 8c300aa2a, 0 tracked change(s) frozen (untracked paths excluded: a measuring run writes logs)
+INFO: preset seedling_er (./presets/seedling_er/AP_1/AP_1_rules.json)
+INFO: walk order reachable-cheapest; until "Level 115 - The Seed"; start level_0__r7c6; budget 180 s
+INFO: ── session J (a fresh page) ──
+ROW J boot {"ok":true,"order":"reachable-cheapest","head":{"locationName":"Level 086 - Chest","regionName":"level_86","sphereIndex":"0.4","fractionalIndex":null},"status":"Sphere 0.4 → routing via \"level_0__r7c6 -> level_86\" → level_86 (1/48)"}
+PASS: J: the Playback Bot plays under walk order reachable-cheapest — {"ok":true,"order":"reachable-cheapest","head":{"locationName":"Level 086 - Chest","regionName":"level_86","sphereIndex":"0.4","fractionalIndex":null},"status":"Sphere 0.4 → routing via \"level_0__r7c6 -> level_86\" → level_86 (1/48)"}
+ROW J progress {"ms":6,"checks":[],"stats":{"restarts":0,"transitions":0,"legs":1}}
+ROW J at {"ms":6,"region":"level_0__r7c6","status":"Sphere 0.4 → routing via \"level_0__r7c6 -> level_86\" → level_86 (1/48)","checked":0,"log":["Sphere 0.4 → routing via \"level_0__r7c6 -> level_86\" → level_86 (1/48)"]}
+ROW J at {"ms":8658,"region":"level_86","status":"Sphere 0.4 → walking to \"Level 086 - Chest\" (1/48)","checked":0,"log":["Sphere 0.4 → routing via \"level_0__r7c6 -> level_86\" → level_86 (1/48) — solving… 0:00 · limit 5:00 · budget 640 work units","Sphere 0.4 → walking to \"Level 086 - Chest\" (1/48)"]}
+ROW J progress {"ms":9461,"checks":["Level 086 - Chest"],"stats":{"restarts":0,"transitions":1,"legs":2}}
+ROW J at {"ms":9461,"region":"level_86","status":"Sphere 0.1 → routing via \"level_86 -> level_0__r7c6\" → level_10 (2/48)","checked":1,"log":["Sphere 0.1 → routing via \"level_86 -> level_0__r7c6\" → level_10 (2/48)","Sphere 0.1 → routing via \"level_86 -> level_0__r7c6\" → level_10 (2/48) — solving… 0:00 · limit 5:00 · budget 640 work units"]}
+ROW J at {"ms":10522,"region":"level_0__r7c6","status":"Sphere 0.1 → routing via \"level_0__r7c6 -> level_97\" → level_10 (2/48)","checked":1,"log":["Sphere 0.1 → routing via \"level_86 -> level_0__r7c6\" → level_10 (2/48) — solving… 0:00 · limit 5:00 · budget 640 work units","Sphere 0.1 → routing via \"level_0__r7c6 -> level_97\" → level_10 (2/48)"]}
+ROW J at {"ms":20709,"region":"level_97","status":"Sphere 0.1 → routing via \"level_97 -> level_13\" → level_10 (2/48)","checked":1,"log":["Sphere 0.1 → routing via \"level_0__r7c6 -> level_97\" → level_10 (2/48)","Sphere 0.1 → routing via \"level_97 -> level_13\" → level_10 (2/48)"]}
+ROW J at {"ms":20962,"region":"level_13","status":"Sphere 0.1 → routing via \"level_13 -> level_16__r1c1\" → level_10 (2/48)","checked":1,"log":["Sphere 0.1 → routing via \"level_97 -> level_13\" → level_10 (2/48)","Sphere 0.1 → routing via \"level_13 -> level_16__r1c1\" → level_10 (2/48)"]}
+ROW J at {"ms":23507,"region":"level_16__r1c1","status":"Sphere 0.1 → routing via \"level_16__r1c1 -> level_8\" → level_10 (2/48)","checked":1,"log":["Sphere 0.1 → routing via \"level_13 -> level_16__r1c1\" → level_10 (2/48)","Sphere 0.1 → routing via \"level_16__r1c1 -> level_8\" → level_10 (2/48)"]}
+ROW J at {"ms":27328,"region":"level_8","status":"Sphere 0.1 → routing via \"level_8 -> level_9\" → level_10 (2/48)","checked":1,"log":["Sphere 0.1 → routing via \"level_16__r1c1 -> level_8\" → level_10 (2/48)","Sphere 0.1 → routing via \"level_8 -> level_9\" → level_10 (2/48)"]}
+ROW J at {"ms":54880,"region":"level_9","status":"Sphere 0.1 → routing via \"level_9 -> level_10\" → level_10 (2/48)","checked":1,"log":["Sphere 0.1 → routing via \"level_8 -> level_9\" → level_10 (2/48)","Sphere 0.1 → routing via \"level_9 -> level_10\" → level_10 (2/48)"]}
+ROW J at {"ms":58959,"region":"level_10","status":"Sphere 0.1 → walking to \"Level 010 - Sword\" (2/48)","checked":1,"log":["Sphere 0.1 → routing via \"level_9 -> level_10\" → level_10 (2/48)","Sphere 0.1 → walking to \"Level 010 - Sword\" (2/48)"]}
+ROW J progress {"ms":59828,"checks":["Level 086 - Chest","Level 010 - Sword"],"stats":{"restarts":0,"transitions":8,"legs":3}}
+ROW J at {"ms":59828,"region":"level_10","status":"Sphere 0.3 → routing via \"level_10 -> level_40__r35c20\" → level_40__r35c20 (3/48)","checked":2,"log":["Sphere 0.3 → routing via \"level_10 -> level_40__r35c20\" → level_40__r35c20 (3/48)","Sphere 0.3 → routing via \"level_10 -> level_40__r35c20\" → level_40__r35c20 (3/48) — solving… 0:00 · limit 5:00 · budget 640 work units"]}
+ROW J at {"ms":60174,"region":"level_40__r35c20","status":"Sphere 0.3 → walking to \"Level 040 - Totem Part 160,640\" (3/48)","checked":2,"log":["Sphere 0.3 → walking to \"Level 040 - Totem Part 160,640\" (3/48)","Sphere 0.3 → walking to \"Level 040 - Totem Part 160,640\" (3/48) — solving… 0:00 · limit 5:00 · budget 640 work units"]}
+ROW J progress {"ms":64366,"checks":["Level 086 - Chest","Level 010 - Sword","Level 040 - Totem Part 160,640"],"stats":{"restarts":0,"transitions":9,"legs":4}}
+ROW J at {"ms":64366,"region":"level_40__r35c20","status":"Sphere 0.2 → routing via \"level_40__r35c20 -> level_39__r0c9\" → level_39__r0c9 (4/48)","checked":3,"log":["Sphere 0.2 → routing via \"level_40__r35c20 -> level_39__r0c9\" → level_39__r0c9 (4/48)","Sphere 0.2 → routing via \"level_40__r35c20 -> level_39__r0c9\" → level_39__r0c9 (4/48) — solving… 0:00 · limit 5:00 · budget 640 work units"]}
+ROW J at {"ms":84527,"region":"level_39__r0c9","status":"Sphere 0.2 → walking to \"Level 039 - Totem Part 72,40\" (4/48)","checked":3,"log":["Sphere 0.2 → routing via \"level_40__r35c20 -> level_39__r0c9\" → level_39__r0c9 (4/48) — solving… 0:00 · limit 5:00 · budget 640 work units","Sphere 0.2 → walking to \"Level 039 - Totem Part 72,40\" (4/48)"]}
+ROW J progress {"ms":86820,"checks":["Level 086 - Chest","Level 010 - Sword","Level 040 - Totem Part 160,640","Level 039 - Totem Part 72,40"],"stats":{"restarts":0,"transitions":10,"legs":5}}
+ROW J at {"ms":86820,"region":"level_39__r0c9","status":"Sphere 1.7 → routing via \"level_39__r0c9 -> level_40__r35c20\" → level_40__r51c46 (5/48)","checked":4,"log":["Sphere 1.7 → routing via \"level_39__r0c9 -> level_40__r35c20\" → level_40__r51c46 (5/48)","Sphere 1.7 → routing via \"level_39__r0c9 -> level_40__r35c20\" → level_40__r51c46 (5/48) — solving… 0:00 · limit 5:00 · budget 640 work units"]}
+ROW J at {"ms":89397,"region":"level_40__r51c46","status":"Sphere 1.7 → walking to \"Level 040 - Chest\" (5/48)","checked":4,"log":["Sphere 1.7 → walking to \"Level 040 - Chest\" (5/48)","Sphere 1.7 → walking to \"Level 040 - Chest\" (5/48) — solving… 0:00 · limit 5:00 · budget 640 work units"]}
+PAGE LOGS (last 40):
+[log] [js runtime] level 40 → 39 through the teleporter at (480, 912)
+[log] [js runtime] bot: done → level_40__r35c20 -> level_39__r0c9 in level 40
+[log] [js runtime] bot: waiting → Level 039 - Totem Part 72,40 in level 39
+[log] [js runtime] boot level 39 at (144, 16) — teleport (new Game)
+[log] [js runtime] bot: walking → Level 039 - Totem Part 72,40 in level 39
+[log] [js runtime] solve ahead: adopted (level 39)
+[log] [js runtime] solved collect-placement in level 39: 75 tick(s), verbs apitem (replay 1 ms over 0 tick(s), solve 131 ms, worker; pass full)
+[log] [js runtime] apitem collected — level 39 tag 5
+[log] [js runtime] bot: waiting → level_39__r0c9 -> level_40__r35c20 in level 39
+[log] [js runtime] bot: walking → level_39__r0c9 -> level_40__r35c20 in level 39
+[log] [js runtime] solving reach-exit in level 39 (budget 640 work units) — the room is held while the solver thinks
+[log] [js runtime] bot: walking → level_39__r0c9 -> level_40__r35c20 in level 39 — solving… 0:00 · limit 5:00 · budget 640 work units
+[log] [js runtime] delivery {"kind":"totem","index":1} — written into the live run
+[log] [js runtime] solved reach-exit in level 39: 71 tick(s), verbs walk (replay 7 ms over 69 tick(s), solve 113 ms, worker; pass full)
+[log] [js runtime] bot: walking → level_39__r0c9 -> level_40__r35c20 in level 39
+[log] [js runtime] level 39 → 40 through the teleporter at (144, 0)
+[log] [js runtime] bot: done → level_39__r0c9 -> level_40__r35c20 in level 39
+[log] [js runtime] boot level 40 at (480, 896) — teleport (new Game)
+[log] [js runtime] bot: waiting → Level 040 - Chest in level 40
+[log] [js runtime] bot: walking → Level 040 - Chest in level 40
+[log] [js runtime] solve ahead: mismatch (level 40) — differs at live.digest, perTick.length
+[log] [js runtime] solving collect-placement in level 40 (budget 640 work units) — the room is held while the solver thinks
+[log] [js runtime] bot: walking → Level 040 - Chest in level 40 — solving… 0:00 · limit 5:00 · budget 640 work units
+[log] [js runtime] Level 040 - Chest: refused in level 40 — standing still and asking again after 8, 16, 24, 32 idle tick(s)
+[log] [js runtime] bot: walking → Level 040 - Chest in level 40
+[log] [js runtime] solve ahead: chain-stopped — the live solve of level 40 did not answer a plan
+[log] [js runtime] solving collect-placement in level 40 (budget 640 work units) — the room is held while the solver thinks
+[log] [js runtime] bot: walking → Level 040 - Chest in level 40 — solving… 0:00 · limit 5:00 · budget 640 work units
+[log] [js runtime] Level 040 - Chest: asked again after 8 idle tick(s) — refused: solverBot(js-runtime-L40-location): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site before solverBot(js-runtime-L40-location) apitem (880,816) contact's corridor (attempt 1) — the segment's own work is bounded there, so the solve stops here instead of overrunning. ⏱ DEADLINE: the caller's `shouldStop` tripped (first at `walk`) and refused 1 `walk` scan(s) — this refusal may be the deadline's, not the room's.
+[log] [js runtime] bot: walking → Level 040 - Chest in level 40
+[log] [js runtime] solving collect-placement in level 40 (budget 640 work units) — the room is held while the solver thinks
+[log] [js runtime] bot: walking → Level 040 - Chest in level 40 — solving… 0:00 · limit 5:00 · budget 640 work units
+[log] [js runtime] Level 040 - Chest: asked again after 16 idle tick(s) — refused: solverBot(js-runtime-L40-location): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site before solverBot(js-runtime-L40-location) apitem (880,816) contact's corridor (attempt 1) — the segment's own work is bounded there, so the solve stops here instead of overrunning. ⏱ DEADLINE: the caller's `shouldStop` tripped (first at `walk`) and refused 1 `walk` scan(s) — this refusal may be the deadline's, not the room's.
+[log] [js runtime] bot: walking → Level 040 - Chest in level 40
+[log] [js runtime] solving collect-placement in level 40 (budget 640 work units) — the room is held while the solver thinks
+[log] [js runtime] bot: walking → Level 040 - Chest in level 40 — solving… 0:00 · limit 5:00 · budget 640 work units
+[log] [js runtime] Level 040 - Chest: asked again after 24 idle tick(s) — refused: solverBot(js-runtime-L40-location): the caller's anytime deadline (`shouldStop`) was reached at the `walk` site before solverBot(js-runtime-L40-location) apitem (880,816) contact's corridor (attempt 1) — the segment's own work is bounded there, so the solve stops here instead of overrunning. ⏱ DEADLINE: the caller's `shouldStop` tripped (first at `walk`) and refused 1 `walk` scan(s) — this refusal may be the deadline's, not the room's.
+[log] [js runtime] bot: walking → Level 040 - Chest in level 40
+[log] [js runtime] solving collect-placement in level 40 (budget 640 work units) — the room is held while the solver thinks
+[log] [js runtime] bot: walking → Level 040 - Chest in level 40 — solving… 0:00 · limit 5:00 · budget 640 work units
+ROW J result {"ms":180136,"reached":false,"status":"Sphere 1.7 → walking to \"Level 040 - Chest\" (5/48)","region":"level_40__r51c46","stats":{"restarts":0,"transitions":13,"legs":5},"timings":{"choices":5,"totalMs":5,"maxMs":2,"hypotheticals":0},"checks":["Level 086 - Chest","Level 010 - Sword","Level 040 - Totem Part 160,640","Level 039 - Totem Part 72,40"],"log":["Sphere 0.2 → routing via \"level_40__r35c20 -> level_39__r0c9\" → level_39__r0c9 (4/48) — solving… 0:00 · limit 5:00 · budget 640 work units","Sphere 0.2 → walking to \"Level 039 - Totem Part 72,40\" (4/48)","Sphere 1.7 → routing via \"level_39__r0c9 -> level_40__r35c20\" → level_40__r51c46 (5/48)","Sphere 1.7 → routing via \"level_39__r0c9 -> level_40__r35c20\" → level_40__r51c46 (5/48) — solving… 0:00 · limit 5:00 · budget 640 work units","Sphere 1.7 → routing via \"level_40__r35c20 -> level_40__r48c46\" → level_40__r51c46 (5/48)","Sphere 1.7 → routing via \"level_40__r48c46 -> level_40__r51c46\" → level_40__r51c46 (5/48)","Sphere 1.7 → walking to \"Level 040 - Chest\" (5/48)","Sphere 1.7 → walking to \"Level 040 - Chest\" (5/48) — solving… 0:00 · limit 5:00 · budget 640 work units"]}
+FAIL: J: "Level 115 - The Seed" checked within 180 s — {"status":"Sphere 1.7 → walking to \"Level 040 - Chest\" (5/48)","log":["Sphere 0.2 → routing via \"level_40__r35c20 -> level_39__r0c9\" → level_39__r0c9 (4/48) — solving… 0:00 · limit 5:00 · budget 640 work units","Sphere 0.2 → walking to \"Level 039 - Totem Part 72,40\" (4/48)","Sphere 1.7 → routing via \"level_39__r0c9 -> level_40__r35c20\" → level_40__r51c46 (5/48)","Sphere 1.7 → routing via \"level_39__r0c9 -> level_40__r35c20\" → level_40__r51c46 (5/48) — solving… 0:00 · limit 5:00 · budget 640 work units","Sphere 1.7 → routing via \"level_40__r35c20 -> level_40__r48c46\" → level_40__r51c46 (5/48)","Sphere 1.7 → routing via \"level_40__r48c46 -> level_40__r51c46\" → level_40__r51c46 (5/48)","Sphere 1.7 → walking to \"Level 040 - Chest\" (5/48)","Sphere 1.7 → walking to \"Level 040 - Chest\" (5/48) — solving… 0:00 · limit 5:00 · budget 640 work units"]}
+INFO: 0 page error(s)
+BOOT-RETRIES: 0
+1 CHECK(S) FAILED
