@@ -59,6 +59,8 @@ Stepping is withheld while the bridge waits for the host's answer to an exit ([b
 
 **Items.** `bagWatch.js` wraps the engine's `addResource`, `resetResource`, `resetResources` and `addMana` in the page and tells Loops, in order, what the game did to its bag (`substrate:itemsChanged`). A few actions write a resource directly; comparing the bag finds those. At a replay's exit the bridge also looks for steps that were passed over for lack of something, and says so with `omsi:replayStepMissed`.
 
+**Gifts from other games** ([how they are kept](./substrate-registry.md#gifts-between-games)). The first room of a world and the first one after a new loop begin a loop of the game, which empties the bag. So a gift that comes while the room is closed waits in the bridge, goes in at the entry after that restart, and is confirmed then. The game's save holds no items: a page that is closed and opened again starts with an empty bag, and a gift that was already in it is gone with everything else there.
+
 **Starting budget.** The fork's native per-loop budget (`timeNeededInitial` in `saving.js`) is reported as `substrate:resourceBonus`, so it raises the shared starting pool. On entry and after each reset the budget is pinned to the pool.
 
 **Note:** a pin resets the mirror's last sample. Only the external `manaChanged` call site uses `_syncBudgetFromPool({ flushMirror: true })`, which publishes the pending delta before pinning; the entry and reset pins must not flush, or they would mirror their own change back and count it twice.

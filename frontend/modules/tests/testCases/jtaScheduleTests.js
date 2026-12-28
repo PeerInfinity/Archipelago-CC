@@ -11,13 +11,17 @@
  *      hardcoded names — the preset regenerates deterministically).
  *   2. Completing rep 0 deposits the ORIGINAL item locally and delivers
  *      nothing cross-substrate.
- *   3. Completing rep 1 deposits NOTHING locally and lands gold x2 in the
- *      omsi resources bag (bridge foreign-award callback ->
- *      substrate:itemGrant -> router grantItem -> crossSubstrate:itemGranted
- *      -> omsi bridge addResource) — eager delivery, D8/S8.
+ *   3. Completing rep 1 deposits NOTHING locally and sends gold x2 to omsi
+ *      (bridge foreign-award callback -> substrate:itemGrant -> router
+ *      grantItem -> crossSubstrate:itemGranted). The omsi bridge puts it in
+ *      the resources bag when the omsi room is entered, once. The preset has
+ *      no such room, so the row gives its last region one, from
+ *      omsi_substrate_test.
  *
  * The reps are driven with the fork's own performTask under the region's
- * normal ticking (the game loop runs while the jta region is active).
+ * normal ticking (the game loop runs while the jta region is active). The
+ * game's "Repeat Tasks" button is off meanwhile: with it on, all ten reps
+ * run by themselves, and nine of them are local.
  */
 import { registerTest } from '../testRegistry.js';
 import {
@@ -27,7 +31,7 @@ import {
     getJtaIframe,
     eventually,
 } from '../../jtaSubstrateWrapper/test-helpers.js';
-import { omsiEval } from '../../omsiSubstrateWrapper/test-helpers.js';
+import { OMSI_TEST_PRESET_PATH, OMSI_TEST_REGION, goldAtTheEntry, watchGifts } from '../../omsiSubstrateWrapper/test-helpers.js';
 
 const PRESET_PATH =
     './presets/jta_schedule_test/AP_14089154938208861744/AP_14089154938208861744_rules.json';
@@ -67,7 +71,13 @@ async function foreignAwardSchedule(testController) {
     // Leg 2 — load the world, enter zone 0 with a fresh game.
     const zoneOf = new Map(payloads.map(([r, p]) => [p.jtaZone, r]));
     const region0 = zoneOf.get(0);
-    await testController.loadRulesFromFile(PRESET_PATH);
+    const omsiRoom = payloads.at(-1)[0];
+    const rooms = Object.values(rulesDoc.preset_sidecars)[0];
+    const lent = Object.values((await (await fetch(OMSI_TEST_PRESET_PATH)).json()).preset_sidecars)[0][OMSI_TEST_REGION];
+    rooms[omsiRoom] = { ...lent, playable_payload: { ...lent.playable_payload, exits: rooms[omsiRoom].playable_payload.exits } };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(rulesDoc)], { type: 'application/json' }));
+    await testController.loadRulesFromFile(url);
+    URL.revokeObjectURL(url);
     await testController.stateManager.pingWorker('after-rules-load', 3000);
     testController.eventBus.publish('ui:activatePanel', { panelId: 'jtaSubstrateWrapperPanel' });
     moveToRegion(region0, START_REGION);
@@ -90,8 +100,12 @@ async function foreignAwardSchedule(testController) {
     const itemEnum = gameWin.getAllItems().find((it) => it.name === originalName).type;
 
     const localBefore = itemCount(gameWin, itemEnum);
-    const omsiGoldBefore = omsiEval('resources.gold');
-    testController.log(`before: local '${originalName}' x${localBefore}, omsi gold ${omsiGoldBefore}`);
+    const repeatButton = (label) => [...gameWin.document.querySelectorAll('button')].find((b) => b.textContent === label);
+    repeatButton('Repeat Tasks')?.click();
+    testController.assertEqual('the task doesn\'t repeat by itself', true, !!repeatButton('Don\'t Repeat Tasks'));
+    let localAtTheGift = null; // read as the gift goes out
+    const gifts = watchGifts(testController, () => { localAtTheGift ??= itemCount(gameWin, itemEnum); });
+    testController.log(`before: local '${originalName}' x${localBefore}`);
 
     // Leg 3 — rep 0: the original item lands locally, nothing crosses.
     const started0 = gameWin.performTask(task.id);
@@ -100,19 +114,20 @@ async function foreignAwardSchedule(testController) {
         () => itemCount(gameWin, itemEnum) === localBefore + 1,
         `rep 0 deposited '${originalName}' locally`, 30000, 100);
     testController.assertEqual('rep 0 awarded the original item locally', true, rep0);
-    testController.assertEqual('rep 0 sent nothing to omsi',
-        omsiGoldBefore, omsiEval('resources.gold'));
+    await new Promise((r) => { setTimeout(r, 500); }); // the game stands still now: a gift of rep 0 would be here
+    testController.assertEqual('rep 0 sent nothing to omsi', '[]', JSON.stringify(gifts.seen));
 
-    // Leg 4 — rep 1: nothing lands locally, omsi receives gold x2 over the
-    // full bus (bridge -> router -> omsi arrival handler).
+    // Leg 4 — rep 1: nothing lands locally, gold x2 goes to omsi over the
+    // full bus (bridge -> router), and is in its bag at the entry.
     const started1 = gameWin.performTask(task.id);
     testController.assertEqual('rep 1 starts', true, started1?.success === true);
-    const arrived = await eventually(testController,
-        () => omsiEval('resources.gold') === omsiGoldBefore + 2,
-        'omsi bag gained gold x2 from the foreign award', 30000, 100);
-    testController.assertEqual('foreign rep delivered omsi/gold x2 cross-substrate', true, arrived);
-    testController.assertEqual('foreign rep deposited nothing locally',
-        localBefore + 1, itemCount(gameWin, itemEnum));
+    await eventually(testController, () => gifts.seen.length > 0, 'the foreign rep sent a gift', 30000, 100);
+    testController.assertEqual('foreign rep deposited nothing locally', localBefore + 1, localAtTheGift);
+    repeatButton('Don\'t Repeat Tasks')?.click();
+    await goldAtTheEntry(testController, omsiRoom, foreign.count, 'the gift is in the omsi bag at the entry, once');
+    gifts.off();
+    testController.assertEqual('foreign rep sent omsi/gold x2, and nothing else crossed',
+        JSON.stringify([[foreign.type, foreign.count]]), JSON.stringify(gifts.seen));
 
     return testController.getOverallResult();
 }
@@ -124,9 +139,10 @@ registerTest({
                + 'item_schedule: rep 1 = omsi/gold x2), drives reps 0-1 with the '
                + "fork's performTask under normal region ticking, and asserts rep 0 "
                + 'deposits the original item locally while rep 1 deposits nothing '
-               + 'locally and lands gold x2 in the omsi resources bag via the full '
-               + 'grant bus (Fork 1.13 foreign-award callback -> substrate:itemGrant '
-               + '-> router -> crossSubstrate:itemGranted -> omsi bridge).',
+               + 'locally and sends gold x2 over the full grant bus (Fork 1.13 '
+               + 'foreign-award callback -> substrate:itemGrant -> router -> '
+               + 'crossSubstrate:itemGranted -> omsi bridge), which is in the omsi '
+               + 'resources bag once, when an omsi room is entered.',
     testFunction: foreignAwardSchedule,
     category: 'JtA substrate',
     enabled: false, // off by default — runs only in the test-substrates mode

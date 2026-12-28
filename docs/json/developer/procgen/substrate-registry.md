@@ -145,6 +145,16 @@ The optional `sharing` field declares which resource-channel categories a substr
 | `sharing.stats` | object (optional) | Per-loop stats the HOST LEDGER keeps for this substrate (`resourceChannels/resourceLedger.js`): they only go up and reset with the loop. Same `types` / `getTypes` shape as `items`. Not transferable. |
 | `sharing.resources` | object (optional) | Per-loop resources the host ledger keeps: they go up or down, never below 0, and reset with the loop. Same shape. A substrate that also lists them under `items` receives cross-substrate grants of them. |
 
+#### Gifts between games
+
+An item for a substrate with an `iframeId` can come while its page isn't there: never opened, or closed again. So the host keeps it until the page confirms it (⚖ the maintainer 2026-12-28).
+
+- `crossSubstrate:itemGranted` goes out at the moment of the pick-up, with a number, `id`. Each time that page comes up (`iframe:appReady`), what it has not confirmed goes out again, in order, with `again: true`.
+- The page answers `substrate:itemArrived { id }` once the game has the item, and ignores a number it has had. A bridge that never answers gets every gift again at each start of its page.
+- Whoever counts grants ignores `again`, as Loops does.
+- A new loop or another world empties the list. A reload of the app loses it. No number comes twice, after a reload of the app either: a game may save them.
+- A substrate that runs in the app (no `iframeId`) gets the event once, without a number.
+
 **The ledger.** One `ResourceLedger` (`getResourceLedger()` in `resourceChannelsLibrary.js`), configured by its owner for the loaded world: `getStat`, `getResource`, `snapshot()`, `apply({stats, resources}, {source})` (all or nothing; refuses a stat going down, a resource below 0, an unknown id or a fraction, each by name), `setBoosts` (which item gives what, and how many are held) and `resetRun()` (the loop's own part to 0). Every total is the loop's own part plus copies held × what each gives, read as 0 when below 0. Every change is published as `resourceChannels:ledgerChanged`. The **Resources** panel (`resourcesPanel.js`, component `resourcesPanel`) shows, for each substrate of the loaded world that declares a sharing category, the mana line, the ledger's values when that substrate owns it, and the boosts in effect.
 
 ### Editing

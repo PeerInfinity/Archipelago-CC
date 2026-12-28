@@ -83,6 +83,7 @@ export async function realEngineRig({ pool = POOL, ownRooms = true, secondDoor =
                 ...(secondDoor ? [{ exit_id: 'exit_2', exitName: 'exit_2', side: 'N', targetRegion: secondDoor }] : [])],
         } });
     };
+    h.say = say; // a message of the host
     /** What the host says reaches the game only when this is called. */
     h.hear = () => { h.late = false; flush(); };
     h.newWorld = () => say('stateManager:rulesLoaded', {});

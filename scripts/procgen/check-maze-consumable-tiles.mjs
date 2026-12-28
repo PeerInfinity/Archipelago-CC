@@ -18,9 +18,9 @@
  *      consumableTiles / manaTiles in its maze sidecars, and the grants
  *      name a co-present substrate (omsi).
  *   2. The PLAYBACK BOT walks onto a generator-placed foreign tile and
- *      the grant lands in the omsi engine's OWN resources bag — the full
- *      path: tile → detectStepEvents → visualizer → panel → grantItem →
- *      crossSubstrate:itemGranted → omsi bridge → addResource.
+ *      one grant goes out: tile → detectStepEvents → visualizer → panel →
+ *      grantItem → crossSubstrate:itemGranted. The omsi bridge puts it in
+ *      the engine's OWN resources bag when its room is entered (7).
  *   3. No AP location is checked by that pickup (D10) — these tiles are
  *      not locations and must never enter the location table.
  *   4. Re-walking the tile does NOT re-grant (one-shot within a loop),
@@ -30,6 +30,8 @@
  *      detour even with uncollected tiles present (X1-R3 — this is what
  *      keeps existing playback byte-identical); flipping it to 'always'
  *      makes the same call return a real tile.
+ *   7. At the entry of the omsi room the bag holds the new loop's grant,
+ *      once; the one of the loop before is gone with that loop.
  *
  * Fixture: maze_consumable_test (frontend-only preset, NOT committed —
  * regenerate with:
@@ -175,30 +177,8 @@ try {
         async () => typeof (await omsiEval('resources.gold')) === 'number', 45000);
     console.log('PASS: omsi engine booted; resources bag readable');
 
-    // ⛑ A SECOND boot barrier, and the reason this script was red for
-    // months. `resources.gold` readable proves the omsi GAME loaded
-    // inside the iframe; it says nothing about the omsi BRIDGE having
-    // subscribed to the host's grant bus. Those are different clocks:
-    // measured here, the engine is readable while the frame has no
-    // `eventBusSubscriptions` entry at all, and the entry (with
-    // crossSubstrate:itemGranted in it) lands ~5 s later. The bot
-    // reaches the tile in ~1 s, so the pickup's grant is published
-    // into the gap — and per iframeHandshake.js's contract, *"a publish
-    // before [IFRAME_APP_READY] reaches nobody and is not even queued"*.
-    // The grant is dropped silently: the maze logs `consumable_pickup`,
-    // no `[resourceChannels] grantItem rejected` warning fires (the
-    // grant validated fine), and `resources.houses` simply never moves.
-    // Whether the run went green was a race between the maze's first
-    // tick and the frame's SUBSCRIBE_EVENT_BUS — which is exactly why
-    // the same tree passed and failed on consecutive runs. Wait for the
-    // subscription, not for the engine.
-    await waitFor(page, logs, 'omsi bridge subscribed to the cross-substrate grant bus',
-        () => page.evaluate(async () => {
-            const m = await import('./modules/iframeAdapter/index.js');
-            const subs = m.adapterCore?.eventBusSubscriptions?.get('omsiSubstrateWrapper');
-            return !!subs?.has('crossSubstrate:itemGranted');
-        }), 45000);
-    console.log('PASS: omsi bridge subscribed to crossSubstrate:itemGranted');
+    // Whether the omsi BRIDGE listens yet doesn't matter: the router keeps
+    // a grant until the bridge says that it is in the bag.
 
     // ── (6) collect policy default, checked BEFORE anything is
     // collected so there are genuinely tiles available to detour to ──
@@ -251,6 +231,14 @@ try {
     // ── (2)+(3) the grant lands; no AP location is checked ──────
     const goldKey = consTile.type;
     const before = await omsiEval(`resources.${goldKey}`);
+    await page.evaluate(() => {
+        window.__vicGifts = [];
+        window.eventBus.subscribe('crossSubstrate:itemGranted', (g) => {
+            if (g.to === 'omsi' && !g.again) window.__vicGifts.push(`${g.itemType} x${g.count}`);
+        }, 'verify');
+    });
+    const gifts = () => page.evaluate(() => window.__vicGifts.join(', '));
+    const oneGift = `${goldKey} x${consTile.count}`;
     const checkedBefore = await page.evaluate(async () => {
         const proxy = (await import('./modules/stateManager/stateManagerProxySingleton.js')).default;
         const snap = await proxy.getSnapshot();
@@ -269,12 +257,9 @@ try {
     }, [consRegion, consTile.x, consTile.y]);
     if (!walked) fail('playback bot exposes no walkToTile — cannot drive the walk');
 
-    const landed = await waitFor(page, logs,
-        `omsi resources.${goldKey} reaches ${before + consTile.count}`,
-        async () => (await omsiEval(`resources.${goldKey}`)) === before + consTile.count, 30000);
-    if (!landed) fail('grant never landed');
-    console.log(`PASS: bot walked the foreign tile; omsi ${goldKey} ${before} → `
-        + `${before + consTile.count} (generator-placed grant, full bus)`);
+    await waitFor(page, logs, 'the pickup to send a grant', async () => (await gifts()) !== '', 30000);
+    if (await gifts() !== oneGift) fail(`the pickup sent "${await gifts()}", expected "${oneGift}"`);
+    console.log(`PASS: bot walked the foreign tile; ${oneGift} sent to omsi (generator-placed grant)`);
 
     const checkedAfter = await page.evaluate(async () => {
         const proxy = (await import('./modules/stateManager/stateManagerProxySingleton.js')).default;
@@ -311,9 +296,8 @@ try {
     };
 
     await rewalk();
-    const afterRewalk = await omsiEval(`resources.${goldKey}`);
-    if (afterRewalk !== before + consTile.count) {
-        fail(`re-walking the tile re-granted (${goldKey}=${afterRewalk}) — should be one-shot per loop`);
+    if (await gifts() !== oneGift) {
+        fail(`re-walking the tile re-granted (${await gifts()}) — should be one-shot per loop`);
     }
     console.log('PASS: re-walking the collected tile does NOT re-grant (one-shot per loop)');
 
@@ -323,10 +307,9 @@ try {
     });
     console.log('  … fired a loop reset');
     await rewalk();
-    const afterReset = await waitFor(page, logs,
-        `omsi resources.${goldKey} reaches ${before + consTile.count * 2} after the reset`,
-        async () => (await omsiEval(`resources.${goldKey}`)) === before + consTile.count * 2, 20000);
-    if (!afterReset) fail('the tile did not respawn after a loop reset');
+    const twoGifts = `${oneGift}, ${oneGift}`;
+    await waitFor(page, logs, 'the tile to grant again after the reset', async () => (await gifts()) !== oneGift, 20000);
+    if (await gifts() !== twoGifts) fail(`after the reset the tile had sent "${await gifts()}", expected "${twoGifts}"`);
     console.log('PASS: collected tiles respawn after a loop reset (X1-R1)');
 
     // ── (5) mana tile raises the pool ───────────────────────────
@@ -350,6 +333,15 @@ try {
         })) > poolBefore, 30000);
     if (!refilled) fail('the mana tile did not raise the pool');
     console.log(`PASS: generator-placed mana tile raised the pool above ${poolBefore} (X1-R4)`);
+
+    // ── (7) the omsi room is entered: the new loop's grant is there ──
+    await moveTo(omsiRegion, manaRegion);
+    const bag = () => omsiEval(`resources.${goldKey}`);
+    await waitFor(page, logs, `omsi resources.${goldKey} is ${before + consTile.count} at the entry`,
+        async () => (await bag()) === before + consTile.count, 30000);
+    await page.waitForTimeout(500);
+    if (await bag() !== before + consTile.count) fail(`omsi ${goldKey} went on to ${await bag()} after the entry`);
+    console.log(`PASS: at the entry omsi ${goldKey} is ${before} + ${consTile.count}: the new loop's grant, once`);
 
     const errors = logs.filter((l) => l.startsWith('[pageerror]'));
     if (errors.length > 0) fail('page errors:\n  ' + errors.join('\n  '));

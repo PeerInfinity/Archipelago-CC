@@ -42,6 +42,13 @@ let _eventBus = null;
 const _warnedManaIds = new Set();
 
 export const ITEM_GRANTED_EVENT = 'crossSubstrate:itemGranted';
+/** `{id}`: a game's page has put the gift of that number where it belongs. */
+export const ITEM_ARRIVED_EVENT = 'substrate:itemArrived';
+
+// Gifts for a game that runs in a page of its own, until that page says that it has them. The page may not be there: never
+// opened, or closed again.
+let _unconfirmed = [];
+let _giftNumber = Date.now(); // a game may save the number: none comes twice, after a reload of the app either
 
 export function initResourceChannelsLibrary({ eventBus }) {
     _eventBus = eventBus ?? null;
@@ -299,6 +306,10 @@ export function fireLoopResetTeleport({
  * host keeps no store. Item identity per D2: the namespaced id is
  * `${to}/${itemType}`; the event carries the parts.
  *
+ * A substrate whose game is a page of its own (`iframeId`) gets the grant with a number, `id`, and answers `substrate:itemArrived
+ * {id}` once the game has it for good. Until then it is kept, and published again, with `again`, when that page comes up. So
+ * the page ignores a number it has had, and whoever counts grants ignores `again`.
+ *
  * @param {Object} grant
  * @param {string} grant.to - owning substrate id (must declare sharing.items)
  * @param {string} grant.from - granting substrate id, or 'host' for
@@ -324,6 +335,28 @@ export function grantItem({ to, from, itemType, count = 1 } = {}) {
         return reject(`'${itemType}' is not a shareable item type of '${to}'`);
     }
     if (!_eventBus?.publish) return reject('resourceChannels not initialized (no eventBus)');
-    _eventBus.publish(ITEM_GRANTED_EVENT, { to, from, itemType, count });
+    const gift = { to, from, itemType, count };
+    if (substrateRegistry.get(to).iframeId) {
+        gift.id = ++_giftNumber;
+        _unconfirmed.push(gift);
+    }
+    _eventBus.publish(ITEM_GRANTED_EVENT, gift);
     return true;
+}
+
+/** A page has come up: what it has not confirmed goes out again, in order. */
+export function offerGiftsAgain(iframeId) {
+    if (!iframeId) return;
+    for (const gift of _unconfirmed.filter((g) => substrateRegistry.get(g.to)?.iframeId === iframeId)) {
+        _eventBus?.publish(ITEM_GRANTED_EVENT, { ...gift, again: true });
+    }
+}
+
+export function giftArrived(id) {
+    _unconfirmed = _unconfirmed.filter((g) => g.id !== id);
+}
+
+/** A new loop or another world: what still waits is lost (⚖ the maintainer 2026-12-28). */
+export function forgetGifts() {
+    _unconfirmed = [];
 }

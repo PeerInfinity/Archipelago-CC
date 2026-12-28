@@ -552,6 +552,7 @@ export class LoopState {
 
     // An item one game gives another. The game that gets it leaves it out of its own `substrate:itemsChanged`.
     this.eventBus.subscribe('crossSubstrate:itemGranted', (data) => {
+      if (data?.again) return; // counted when it was picked up
       const count = (typeof data?.count === 'number' && data.count > 0) ? data.count : 1;
       this._visit.noteItem(itemKey(data?.to, data?.itemType), count);
       this._annotationTracker?.noteItemDelta(itemKey(data?.to, data?.itemType), count);
