@@ -1299,9 +1299,25 @@ function _applyFillerFromInventory() {
  * render update but managed mode never drains the queue on its own, so
  * nudge view.update() for an idle game (the clock's rate-limited
  * update covers a running one).
+ *
+ * A room that begins a loop empties the bag, so a gift that comes while the room is closed waits for the entry (⚖ the maintainer
+ * 2026-12-28). The host keeps it too, until the bridge says that it is in the bag.
  */
+let _giftsWaiting = [];
+let _worldEntered = false; // a room of the loaded world has been entered
+const _giftsHad = new Set(); // the host's numbers: a gift can be told twice while the page comes up
+
 function _handleItemGranted(data) {
     if (data?.to !== 'omsi') return;
+    if (data.id !== undefined) {
+        if (_giftsHad.has(data.id)) return;
+        _giftsHad.add(data.id);
+    }
+    if (_isActive && _worldEntered) _putGift(data);
+    else _giftsWaiting.push(data);
+}
+
+function _putGift(data) {
     const count = data.count ?? 1;
     if (typeof addResource !== 'function') {
         log('warn', `item grant '${data.itemType}' x${count} dropped: engine addResource not available`);
@@ -1313,6 +1329,7 @@ function _handleItemGranted(data) {
         if (_bagWatch) _bagWatch.untold(put);
         else put();
         _engineView()?.update();
+        if (data.id !== undefined) _client.publishEventBus('substrate:itemArrived', { id: data.id });
         log('debug', `granted ${count}x '${data.itemType}' from '${data.from}'`);
     } catch (err) {
         log('error', `addResource('${data.itemType}') threw:`, err);
@@ -1915,6 +1932,8 @@ function _handleLoadRegion(payload) {
     _currentRegionId = payload.region_id;
     _world = world;
     _isActive = true;
+    _worldEntered = true;
+    _giftsWaiting.splice(0).forEach(_putGift);
     _lastReportedBudget = null;   // host may have been reset while inactive
     _ticksAtLastRestart = _fullState()?.totalTicks ?? 0;
     _reportBudgetBonusIfChanged();
@@ -2454,6 +2473,7 @@ async function main() {
         // values (the follow-up manaChanged then reads as an echo).
         if (typeof data?.mana?.current === 'number') _hostCurrentMana = data.mana.current;
         if (typeof data?.mana?.max === 'number') _hostMaxMana = data.mana.max;
+        _giftsWaiting = [];
         if (_isActive) {
             // Loop reset while standing in an omsi region: propagate
             // immediately (a restart the game already ran itself was
@@ -2499,6 +2519,8 @@ async function main() {
     _client.subscribeEventBus('stateManager:rulesLoaded', () => {
         log('debug', 'stateManager:rulesLoaded — re-baselining world state');
         _hostResetCount = 0;
+        _giftsWaiting = [];
+        _worldEntered = false;
         _lastAppliedResetCount = -1; // its first room begins a loop of the game: nothing goes along from the world before
         _expectedPool = null;
         _lastReportedBudget = null;
@@ -2555,9 +2577,7 @@ async function main() {
 
     // Cross-substrate consumable grants (resourceChannels bus) — every
     // bridge sees the event; this one deposits grants addressed to
-    // 'omsi'. Deliberately not gated on _isActive: the resources bag
-    // is global engine state, and grants must land while the player
-    // stands elsewhere (eager delivery, no queue).
+    // 'omsi', at once or at the next entry.
     _client.subscribeEventBus('crossSubstrate:itemGranted', _handleItemGranted);
 
     // Game-side loop-reset callback (driver restart() dispatches it).
