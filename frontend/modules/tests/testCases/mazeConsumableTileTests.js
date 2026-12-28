@@ -5,13 +5,15 @@
  * iframe + bridge.
  *
  *   1. maze-consumable-tile-grants-foreign-item — walking a maze tile
- *      carrying an omsi grant deposits into the omsi engine's own
- *      resources bag, WITHOUT any AP location being checked (D10) and
+ *      carrying an omsi grant sends one gift, which is in the omsi
+ *      engine's own resources bag once the omsi room is entered,
+ *      WITHOUT any AP location being checked (D10) and
  *      without the maze declaring sharing.items (we grant outward, so
  *      only `from: 'maze'` is needed).
  *   2. maze-consumable-tile-one-shot-then-respawns — a collected tile
  *      does not re-grant when walked over again, and DOES become
- *      available again after a loop reset (X1-R1).
+ *      available again after a loop reset (X1-R1). Then only the new
+ *      loop's gift is in the bag.
  *   3. maze-mana-tile-refills-pool — a mana-refill tile adds to the
  *      shared loop-mode pool through the mana channel's gain leg
  *      (X1-R4), which is unclamped by design.
@@ -32,6 +34,9 @@ import { getPanelInstance } from '../../mazeRoom/index.js';
 import {
     OMSI_TEST_PRESET_PATH,
     OMSI_TEST_MAZE_REGION,
+    OMSI_TEST_REGION,
+    goldAtTheEntry,
+    watchGifts,
     moveToRegion,
     omsiEval,
     readPool,
@@ -48,9 +53,8 @@ async function enterMazeRegion(testController) {
     await testController.stateManager.pingWorker('after-rules-load', 3000);
     testController.reportCondition('rules loaded', true);
 
-    // The omsi panel must exist so its bridge is live to RECEIVE grants,
-    // even though the player stands in the maze. Delivery is eager — the
-    // resources bag is global engine state, not activity-gated.
+    // The omsi panel is there; a gift waits in its bridge until the
+    // player enters the omsi room.
     testController.eventBus.publish('ui:activatePanel', {
         panelId: 'omsiSubstrateWrapperPanel',
     });
@@ -132,9 +136,6 @@ async function grantsForeignItem(testController) {
     if (!panel) return testController.getOverallResult();
     if (!await waitForOmsiBag(testController)) return testController.getOverallResult();
 
-    const goldBefore = omsiEval('resources.gold');
-    testController.log(`omsi resources.gold before: ${goldBefore}`);
-
     const tile = installTileOnLiveWorld(panel, (world, key) => {
         world.consumableTiles.set(key, { substrate: 'omsi', type: 'gold', count: 3 });
     });
@@ -142,6 +143,7 @@ async function grantsForeignItem(testController) {
         true, !!tile);
     if (!tile) return testController.getOverallResult();
     testController.log(`installed omsi/gold x3 consumable tile at (${tile.x},${tile.y})`);
+    const gifts = watchGifts(testController);
 
     const checkedBefore = (await testController.stateManager.getSnapshot())?.checkedLocations;
     const countBefore = Array.isArray(checkedBefore)
@@ -151,11 +153,7 @@ async function grantsForeignItem(testController) {
         `player reached the consumable tile at (${tile.x},${tile.y})`);
     testController.assertEqual('player walked onto the consumable tile', true, !!arrived);
 
-    const landed = await eventually(testController,
-        () => omsiEval('resources.gold') === goldBefore + 3,
-        `omsi resources.gold reached ${goldBefore + 3}`);
-    testController.assertEqual(
-        'the foreign grant landed in the receiving game\'s own bag', true, !!landed);
+    await eventually(testController, () => gifts.seen.length > 0, 'the pick-up sent a gift');
 
     // D10: no AP location was involved. The maze publishes no
     // locationCheck for these tiles, so the checked set must be
@@ -166,6 +164,11 @@ async function grantsForeignItem(testController) {
         ? checkedAfter.length : Object.keys(checkedAfter ?? {}).length;
     testController.assertEqual('no AP location was checked by the pickup (D10)',
         countBefore, countAfter);
+
+    await goldAtTheEntry(testController, OMSI_TEST_REGION, 3,
+        'the foreign grant is in the receiving game\'s own bag at the entry, once');
+    gifts.off();
+    testController.assertEqual('one gift was sent: 3 gold', JSON.stringify([['gold', 3]]), JSON.stringify(gifts.seen));
 
     return testController.getOverallResult();
 }
@@ -186,20 +189,19 @@ async function oneShotThenRespawns(testController) {
         return testController.getOverallResult();
     }
 
-    const before = omsiEval('resources.gold');
+    const gifts = watchGifts(testController);
+    const sent = (n) => JSON.stringify(Array(n).fill(['gold', 1]));
     await walkOnto(testController, panel, tile, 'first arrival on the consumable tile');
-    const first = await eventually(testController,
-        () => omsiEval('resources.gold') === before + 1, 'first pickup granted');
-    testController.assertEqual('first pickup granted', true, !!first);
+    await eventually(testController, () => gifts.seen.length > 0, 'first pickup granted');
+    testController.assertEqual('first pickup granted', sent(1), JSON.stringify(gifts.seen));
 
     // Step off and back on: the collected set must suppress a re-grant.
     const home = panel.world.entrance;
     await walkOnto(testController, panel, { x: home.x, y: home.y }, 'returned to the entrance');
     await walkOnto(testController, panel, tile, 'second arrival on the same tile');
     // Give any (incorrect) second grant time to land before asserting.
-    await eventually(testController, () => true, 'settle');
-    testController.assertEqual('walking the tile again does NOT re-grant',
-        before + 1, omsiEval('resources.gold'));
+    await new Promise((r) => { setTimeout(r, 500); });
+    testController.assertEqual('walking the tile again does NOT re-grant', sent(1), JSON.stringify(gifts.seen));
 
     // X1-R1: a loop reset makes collected tiles available again.
     const gs = centralRegistry.getPublicFunction?.('gameState', 'triggerLoopReset');
@@ -210,11 +212,11 @@ async function oneShotThenRespawns(testController) {
 
     await walkOnto(testController, panel, { x: home.x, y: home.y }, 'returned to the entrance again');
     await walkOnto(testController, panel, tile, 'arrival after the loop reset');
-    const respawned = await eventually(testController,
-        () => omsiEval('resources.gold') === before + 2,
-        'the tile granted again after the loop reset');
-    testController.assertEqual('collected tiles respawn after a loop reset (X1-R1)',
-        true, !!respawned);
+    await eventually(testController, () => gifts.seen.length > 1, 'the tile granted again after the loop reset');
+    await goldAtTheEntry(testController, OMSI_TEST_REGION, 1,
+        'at the entry only the new loop\'s gift is in the bag');
+    gifts.off();
+    testController.assertEqual('collected tiles respawn after a loop reset (X1-R1)', sent(2), JSON.stringify(gifts.seen));
 
     return testController.getOverallResult();
 }
@@ -263,9 +265,10 @@ async function manaTileRefillsPool(testController) {
 registerTest({
     id: 'maze-consumable-tile-grants-foreign-item',
     name: 'Maze: a consumable tile grants a foreign item into the receiving game',
-    description: 'Walks a maze tile carrying an omsi grant and asserts the item '
-               + 'lands in the omsi engine\'s own resources bag over the real '
-               + 'resourceChannels bus, with NO AP location checked (D10).',
+    description: 'Walks a maze tile carrying an omsi grant and asserts that one '
+               + 'gift goes out over the real resourceChannels bus, with NO AP '
+               + 'location checked (D10), and that it is in the omsi engine\'s own '
+               + 'resources bag once, when the omsi room is entered.',
     testFunction: grantsForeignItem,
     category: 'Maze consumable tiles',
     enabled: false, // off by default — runs only in the test-substrates mode
@@ -276,7 +279,8 @@ registerTest({
     name: 'Maze: consumable tiles are one-shot per loop and respawn on reset',
     description: 'A collected tile does not re-grant when walked over again; a '
                + 'loop reset clears the collected set so it grants once more '
-               + '(X1-R1).',
+               + '(X1-R1). Counted as the router sends the gifts on; when the omsi '
+               + 'room is entered, only the new loop\'s gift is in the bag.',
     testFunction: oneShotThenRespawns,
     category: 'Maze consumable tiles',
     enabled: false,
