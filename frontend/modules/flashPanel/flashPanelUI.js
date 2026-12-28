@@ -270,6 +270,9 @@ const playItModules = async () => {
   return { closeVersion, stampedSetOf: setAdapter.stampedSetOf };
 };
 
+/** The browser never asks again for a module whose download failed, so the load after a failure asks under a new address, and keeps the one that worked. */
+let wiringRetry = 0;
+
 export class FlashPanelUI {
   constructor(container, componentState) {
     this.container = container;
@@ -666,8 +669,8 @@ export class FlashPanelUI {
       this._initializeAdapter();
       return;
     }
-    if (!pinned && key === this._lastFlashPanelKey && (this._customSetShown || this._noGameConfigured)) {
-      // ⛓ SLICE G — the panel holds NO game (a custom set's refusal, or "no game configured"): the same wiring
+    if (!pinned && key === this._lastFlashPanelKey && (this._customSetShown || this._noGameConfigured || this._loadErrorShown)) {
+      // ⛓ SLICE G — the panel holds NO game (a custom set's refusal, "no game configured", a failed load's error): the same wiring
       // can still be a different answer (a custom set loaded, or left), so the init asks again. Nothing runs.
       this._teardownForReinit();
       this._initializeAdapter();
@@ -1265,6 +1268,7 @@ export class FlashPanelUI {
     this._setHeldSetEdit(null);
     this._customSetShown = false;
     this._noGameConfigured = false;
+    this._loadErrorShown = false;
     this._touchTransport = null;
     this._unmountTouchControls();
     this._heldKeys?.uninstall();
@@ -2407,10 +2411,18 @@ export class FlashPanelUI {
     }
 
     const overlay = this._seedlingOverlay();
+    // ⛓ SHOWN BEFORE THE DOWNLOAD (⚖ the maintainer 2026-12-28): the wiring is fetched only now, and until it is in and its
+    // rooms are mounted the game behind is the ORIGINAL map, which takes no input. A load that throws (a failed
+    // download) keeps both, with its error; a refused delivery keeps only the cover.
+    let threw = false;
+    overlay.show();
+    overlay.setText('preparing randomized rooms…');
+    overlay.blockKeys(true);
     try {
+      const tried = wiringRetry;
       const wiringUrl = new URL(
-        'modules/flashPanel/seedlingRandomizerWiring.js', document.baseURI).href;
-      const wiring = await import(/* @vite-ignore */ wiringUrl);
+        `modules/flashPanel/seedlingRandomizerWiring.js${tried ? `?retry=${tried}` : ''}`, document.baseURI).href;
+      const wiring = await import(/* @vite-ignore */ wiringUrl).catch((err) => { wiringRetry = tried + 1; throw err; });
       if (this.adapter !== adapter) { overlay.remove(); return; }
 
       /**
@@ -2436,6 +2448,7 @@ export class FlashPanelUI {
       }
       // ⛓ B5 — the load is current while the adapter AND the mount key it read are still the panel's.
       const loadKey = this._apLoadKey;
+      let lost = false;
       const loaded = await (generatedArm ? wiring.loadSeedlingGenerated : wiring.loadSeedlingRandomizer)({
         flashPanel,
         manifest,
@@ -2445,6 +2458,7 @@ export class FlashPanelUI {
         playerId: staticData?.playerId,
         gameConfig: this.gameConfig,
         baseUrl: document.baseURI,
+        fetchJson: (url) => this._loadConfig(url).catch((err) => { lost = true; throw err; }),
         log: (msg, cls) => this._panelLog(msg, cls),
         levelSets: levelSetCache,
         atlases: atlasCache,
@@ -2453,6 +2467,8 @@ export class FlashPanelUI {
       });
       if (this.adapter !== adapter) { overlay.remove(); return; }
       if (loaded.stale) { this._panelLog(`ap placement: ${loaded.why}`); overlay.remove(); return; }
+      // the data files are part of the download: a load that stopped after losing one failed
+      if (!loaded.eligibility?.eligible && lost) throw new Error(loaded.why);
       if (!loaded.eligibility?.eligible) {
         this._panelLog(`ap placement: not applicable — ${loaded.why}`);
         // ⛓ VANILLA MAP — the Playback Bot's controllers refuse by THIS reason rather than wait for a map.
@@ -2516,17 +2532,22 @@ export class FlashPanelUI {
       // ⛓ seedling-checkpoints-panel (S3) — and the room's checkpoint recorder (JS only; never applies anything)
       if (this.adapter === adapter && this.transport === 'js' && this._apLoadResult?.ok) await this._bindCheckpoints(adapter, glue);
     } catch (err) {
+      threw = true;
+      // the same world loaded again is a new try; not once the cover had gone: that game is playing
+      if (this.adapter === adapter && overlay.element.style.display !== 'none') this._loadErrorShown = true;
       this._panelLog(`ap placement: ${err.message}`, 'error');
       this._apLoadRefusal = `the load threw: ${err.message}`;
       const shuffleRefusal = entranceShuffleRefusal(rawRules, staticData?.playerId, err.message);
       if (shuffleRefusal) this._panelLog(shuffleRefusal, 'error');
-      overlay.setText(shuffleRefusal ?? `the randomized rooms could not be prepared — ${err.message}`, 'error');
+      const text = shuffleRefusal ?? `the randomized rooms could not be prepared — ${err.message}`;
+      overlay.setText(`${text}${/[.!?]$/.test(text) ? '' : '.'} Reloading the page may help.`, 'error');
       log('error', '[flashPanelUI] seedling randomizer load failed', err);
     } finally {
       // ⛓ THE SAFETY NET, NOT THE MECHANISM. `runSeedlingRandomizerLoad` hides
       // the overlay on every path it owns; this catches the paths it does not
       // reach at all (a throw, a teardown mid-flight), because an overlay left
       // up covers the game forever.
+      if (!threw) overlay.blockKeys(false);
       overlay.detachSafetyNet();
     }
   }
@@ -2988,9 +3009,14 @@ export class FlashPanelUI {
     `;
     this.swfContainer.appendChild(el);
     const iframe = () => document.getElementById(this.flashObjectId);
+    let game = null; // the game this cover was shown over
+    // The player's cover's own guard: whatever has the focus, no keydown reaches the game (a touch button's neither).
+    const blockKeys = (on) => setGameCovered(el, game, on, () => {});
     const release = () => {
+      blockKeys(false);
       const f = iframe();
-      if (!f) return;
+      // another world's game is there by now, maybe under its own cover: not this one's to give input to
+      if (!f || (game && f !== game)) return;
       f.style.pointerEvents = '';
       // ⛓ T2b U2a: the CANVAS, not the frame element — focusing the frame alone
       // leaves the game deaf (measured).
@@ -3009,8 +3035,8 @@ export class FlashPanelUI {
       get sticky() { return sticky; },
       show: () => {
         el.style.display = 'flex';
-        const f = iframe();
-        if (f) f.style.pointerEvents = 'none';
+        game = iframe();
+        if (game) game.style.pointerEvents = 'none';
         el.setAttribute('tabindex', '-1');
         try { el.focus({ preventScroll: true }); } catch { /* focus is best-effort */ }
       },
@@ -3028,6 +3054,7 @@ export class FlashPanelUI {
        * forever. It never removes a refusal the sequence deliberately left.
        */
       detachSafetyNet: () => { if (!sticky) { el.remove(); release(); } },
+      blockKeys,
     };
   }
 

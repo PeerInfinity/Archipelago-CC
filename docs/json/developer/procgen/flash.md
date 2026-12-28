@@ -178,7 +178,7 @@ Check 5 joins by AP id, because presets name locations differently (the stage-1 
 
 ### Loading a placement
 
-The load sequence is: loading overlay on → `setDelivery` on the glue → `deliver()` → reset to the set's start → `setCheckBinding` → overlay off. A refusal shows why and neither resets nor binds, so a vanilla room keeps the property path. `runSeedlingRandomizerLoad` runs this for every arm; an arm with no delivery binds at once.
+The load sequence is: loading overlay on (before the wiring module is fetched; until the load ends, no key reaches the game under it) → `setDelivery` on the glue → `deliver()` → reset to the set's start → `setCheckBinding` → overlay off. A refusal shows why and neither resets nor binds, so a vanilla room keeps the property path. A load that throws, a failed download of its code or its two data files included, keeps the overlay, its error and the key block until the next load. That load asks for the wiring under a new address, because the browser never asks again for a module that failed; an import of the wiring that failed still needs a page reload. `runSeedlingRandomizerLoad` runs this for every arm; an arm with no delivery binds at once.
 
 - **Progress is by phase**, because `deliver()` is one synchronous loop the browser cannot paint inside.
 - **The set decides the reset.** A start with a position teleports with `new Game(level, x, y)`. A start with only a level (the vanilla set's `{"level": 0}`) takes the game's own new-game path, which is the only thing that knows the spawn.

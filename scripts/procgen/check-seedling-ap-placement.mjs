@@ -1396,8 +1396,9 @@ const PANEL_JS = {
     /**
      * ⛓ THE WATCHER IS INSTALLED BEFORE THE PANEL CAN ACT. The overlay is up
      * only while the load runs, and the delivery inside it is SYNCHRONOUS — so
-     * "was it ever shown?" cannot be answered by looking afterwards. A 50 ms
-     * sampler records TRANSITIONS, which is the shape the claim has.
+     * "was it ever shown?" cannot be answered by looking afterwards. An
+     * observer records TRANSITIONS, which is the shape the claim has (a timer
+     * can miss a cover that is up for 150 ms, the atlas arm's on wasm).
      */
     arm: `() => {
         window.__p1e = { overlay: [], t0: Date.now() };
@@ -1407,7 +1408,7 @@ const PANEL_JS = {
             return el.style.display === 'none' || el.style.display === '' ? 'hidden' : 'shown';
         };
         let last = null;
-        window.__p1eTimer = setInterval(() => {
+        const look = () => {
             const now = state();
             const el = document.querySelector('.flash-panel-ap-overlay');
             if (now !== last) {
@@ -1415,7 +1416,10 @@ const PANEL_JS = {
                     text: el ? el.textContent : null });
                 last = now;
             }
-        }, 50);
+        };
+        look();
+        new MutationObserver(look).observe(document.body,
+            { subtree: true, childList: true, attributes: true, attributeFilter: ['style'] });
         const tab = ${clickPanelTabJs(FLASH_PANEL)};
         return { tab, tabs: (window.goldenLayoutInstance?.getAllContentItems?.() ?? [])
             .filter((it) => it.isComponent).map((it) => it.componentType) };
@@ -1694,7 +1698,7 @@ if (PANEL_ARMS_ENABLED) {
          * refused at (iii), 0 of 41 — and that refusal WAS the defect of plan
          * §12.4 (its chest fired a check nobody bound). It is now eligible on
          * the ATLAS arm: its one location bound where it stands, with no
-         * delivery, no reset and no overlay.
+         * delivery and no reset (the cover comes and goes).
          */
         { id: 'seedling_atlas',
             src: './presets/seedling_atlas/AP_1/AP_1_rules.json', expect: 'atlas' },
@@ -1740,8 +1744,7 @@ if (PANEL_ARMS_ENABLED) {
                 if (!w) return false;
                 const logs = [...document.querySelectorAll('.flash-panel-log > *')]
                     .map((n) => n.textContent);
-                if (logs.some((l) => /not applicable/.test(l))) return true;
-                if (logs.some((l) => /bound on the atlas arm/.test(l))) return true;
+                if (logs.some((l) => /not applicable|bound on the atlas arm/.test(l))) return w.overlay.at(-1)?.state === 'absent';
                 if (!w.overlay.some((o) => o.state === 'shown')) return false;
                 const el = document.querySelector('.flash-panel-ap-overlay');
                 if (!el) return true;
@@ -1955,7 +1958,9 @@ if (PANEL_ARMS_ENABLED) {
             check(`${tag}: no delivery, and a check binding that OWNS the atlas-named location`,
                 obs.hasDelivery === false && obs.hasCheckBinding === true && obs.hostOwned === 1,
                 `delivery=${obs.hasDelivery} binding=${obs.hasCheckBinding} hostOwned=${obs.hostOwned}`);
-            check(`${tag}: the overlay never came up`, shown.length === 0,
+            // the cover comes before the rooms' code is fetched, whichever arm the load then takes
+            check(`${tag}: the overlay came and is gone at the end`,
+                shown.length > 0 && obs.overlay.at(-1).state === 'absent',
                 JSON.stringify(obs.overlay));
             check(`${tag}: the panel log NAMES the atlas arm`,
                 (obs.log ?? []).some((l) => /bound on the atlas arm/.test(l)),
@@ -1966,7 +1971,9 @@ if (PANEL_ARMS_ENABLED) {
             check(`${tag}: no delivery and no binding — it is not a Seedling placement`,
                 obs.hasDelivery === false && obs.hasCheckBinding === false,
                 `delivery=${obs.hasDelivery} binding=${obs.hasCheckBinding}`);
-            check(`${tag}: the overlay never came up`, shown.length === 0,
+            // the cover comes before the rooms' code is fetched, whichever arm the load then takes
+            check(`${tag}: the overlay came and is gone at the end`,
+                shown.length > 0 && obs.overlay.at(-1).state === 'absent',
                 JSON.stringify(obs.overlay));
             check(`${tag}: the panel log NAMES the failing predicate`,
                 (obs.log ?? []).some((l) => /not applicable/.test(l) && /placement/.test(l)),
