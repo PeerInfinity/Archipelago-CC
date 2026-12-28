@@ -731,7 +731,9 @@ describe('who takes the box', () => {
             // fidelity FREEZE: what moves while the game is frozen, on the game (import door: `isEntryPoint` → main())
             'probe-seedling-freezegroup.mjs',
             // hammer ROCK-EQUIP: the blade taken to a rock with another item in hand, on the game (import door: `isEntryPoint` → main())
-            'probe-seedling-rock-equip.mjs'];
+            'probe-seedling-rock-equip.mjs',
+            // playthrough-results1: the whole Seedling maze game by the bot (import door: `isEntryPoint` → main())
+            'play-seedling-maze-whole-game.mjs'];
         const isGuarded = (f) => {
             const text = readFileSync(join(HERE, f), 'utf8');
             return text.includes('takeBoxLockOrExit(')
