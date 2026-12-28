@@ -8724,6 +8724,24 @@ export function withDashResume(enabled, fn) {
 }
 
 /**
+ * ⛓ L12-DASH-2 — **A TRY IS JUDGED AT THE FIRST CORNER AFTER ITS WINDOW** (same licence: *"each try plays only the part
+ * near the dash, whole stretch checked once at the end"*). Most tries buy nothing, and each walked the rest of the
+ * corridor to find that out (MEASURED, L0 → L37: 804 of 892). In the scan WITHOUT the bound only, a try is previewed to
+ * the first waypoint it reaches after its window's `ORDINARY_SWING_PERIOD` ticks; no sooner there than the plan so far
+ * → refused, `kind: 'late-at-corner'`, `ticks: null`. Sooner, or no such corner: the whole walk is played, judged and
+ * certified as before, so every accepted window's whole walk is, the last one's included.
+ * ⚠ NOT EXACT: a try that is late at the corner and early at the end is lost, so other dashes can be chosen than
+ * without it. The scan WITH the bound never uses it: its answer is what it was, and the shorter of the two is returned.
+ * ON by default; `SEEDLING_DASH_NEAR=0` opts a node process out, and `?seedlingSolverEnv=SEEDLING_DASH_NEAR=0` the page's worker.
+ */
+export const DASH_NEAR = { enabled: globalThis.process?.env?.SEEDLING_DASH_NEAR !== '0' };
+
+/** Run `fn` with `DASH_NEAR` set to `enabled`, restoring the previous value (also on a throw). */
+export function withDashNear(enabled, fn) {
+    return withSwitch(DASH_NEAR, enabled, fn);
+}
+
+/**
  * ⛓ L12-DASH-2: run `fn` outside the active deadline: it spends nothing of the caller's and trips nothing of it. With
  * `capped`, `fn` has a count of its OWN, and `sword-dash` is stopped at the units the request has left here
  * (`shouldStop.unitsLeft`) or after the pass's own window of tries in a row without an accepted one
@@ -9498,10 +9516,10 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
     };
     /** ⛓ L12-DASH-2 (`DASH_RESUME`): the plan-so-far's walk, as the last try left it at its own start tick. */
     let snapshot = null;
-    const previewFor = (dashPlan, start = null) => {
+    const previewFor = (dashPlan, start = null, stopWhen = null) => {
         const resume = start !== null && calm && DASH_RESUME.enabled ? { from: snapshot, at: start - startTick, taken: null } : null;
         const strike = strikePolicyFor(run, { dashPlan, dashMode, iframeLapse, resume: resume?.from?.policy ?? null });
-        const whole = previewWalkOrDeath(run, wps, tolerance, { strike, resume, ...(stand ? standTailOpts(stand) : {}) });
+        const whole = previewWalkOrDeath(run, wps, tolerance, { strike, resume, ...(stopWhen ? { stopWhen } : {}), ...(stand ? standTailOpts(stand) : {}) });
         if (resume?.taken) snapshot = resume.taken;
         if (!stand) return { walk: whole, strike };
         const walk = { ...whole, samples: whole.samples.filter((sm) => sm.phase !== 'dwell'),
@@ -9603,9 +9621,32 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
      * corridor's certification has to hold — ⚖ ruling 35's safety-first read of
      * "dash whenever there is no reason not to".
      */
+    /**
+     * ⛓ L12-DASH-2 (`DASH_NEAR`): the try played to the first corner past its window. `{late}` its two arrival ticks
+     * there when it is no sooner than the plan so far; `{whole}` its preview when no corner stopped it; else `{}`.
+     */
+    const playedNear = (plan, start) => {
+        let leg = null;
+        let arrived = null;
+        const got = previewFor(plan, start, (sm) => {
+            if (sm.tick - start < ORDINARY_SWING_PERIOD) return false;
+            leg ??= sm.wp;
+            if (sm.wp > leg) arrived = sm.tick;
+            return arrived !== null;
+        });
+        if (arrived === null) return { whole: got };
+        const soFar = bestWalk.samples.find((sm) => sm.wp > leg)?.tick ?? null;
+        return soFar !== null && arrived >= soFar ? { late: [arrived - startTick, soFar - startTick, leg] } : {};
+    };
     const evaluateAt = (start, pattern) => {
         const plan = scheduleFor([...windows, { at: start, pattern }]);
-        const { walk, strike } = previewFor(plan, start);
+        const near = lifted && !stand && DASH_NEAR.enabled ? playedNear(plan, start) : {};
+        if (near.late) {
+            return { row: { at: start - startTick, prefix: [...pattern], presses: pattern.length, ticks: null, certified: false,
+                kind: 'late-at-corner', why: `at the corner after its window (waypoint ${near.late[2]}) at tick ${near.late[0]}, `
+                    + `no sooner than the plan so far (${near.late[1]})` }, walk: null };
+        }
+        const { walk, strike } = near.whole ?? previewFor(plan, start);
         const row = { at: start - startTick, prefix: [...pattern],
             presses: pattern.length, ticks: walk.samples.length, certified: false };
         /**

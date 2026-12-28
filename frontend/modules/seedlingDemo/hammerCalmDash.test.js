@@ -19,6 +19,10 @@
  *  (m) the scan without the bound is always returned                    -> 'the shorter of the two'
  *  (n) the scan without the bound counts as work                        -> 'counts no work'
  *  (o) that scan starts over instead of at the fork                     -> 'the common part'
+ * and for `DASH_NEAR`:
+ *  (p) the scan with the bound uses it too                              -> 'never longer than'
+ *  (q) a try sooner at the corner is refused as well                    -> 'it refuses only'
+ *  (r) a try sooner at the corner counts on its cut walk                -> 'played and certified whole'
  *  (l) a variable of the walk, the forecast or the policy left out of the snapshot -> 'nothing a preview remembers'
  */
 import { readFileSync } from 'node:fs';
@@ -32,7 +36,7 @@ import { atlasLevelSource, levelSourceFromAtlas } from './levelSource.js';
 import { ROLES } from './levelWorld.js';
 import {
     PREVIEW_AGREEMENT_BOUND, PREVIEW_METER_COUNTS, calmDashRoom, planSwordDash, previewWalk, rosterHolds, strikePolicyFor, withDashCalmLeg,
-    withDashLegPrecheck, withDashResume, withSolveDeadline,
+    withDashLegPrecheck, withDashNear, withDashResume, withSolveDeadline,
 } from './solverBot.js';
 import { createRunForStaging } from './tapeRunner.js';
 
@@ -144,7 +148,7 @@ describe('DASH_CALM_LEG — the scan', () => {
 
     it('a try on which a puncher is killed keeps the bound', () => {
         // the dark sword kills in two hits
-        const on = plan(true, l26({ hasDarkSword: true }), CLIMB);
+        const on = withDashNear(false, () => plan(true, l26({ hasDarkSword: true }), CLIMB));
         const bound = on.candidates.filter((c) => c.kind === 'leg-bound');
         expect(bound.length).toBeGreaterThan(0);
         for (const c of bound) {
@@ -292,6 +296,53 @@ describe('DASH_CALM_LEG — two scans, the shorter walk', () => {
         const cut = (on) => { let n = 0; return answer(withSolveDeadline({ shouldStop: () => (n += 1) > 30 }, () => plan(on, mk(), wps))); };
         expect(cut(true)).toBe(cut(false));
     }, 60_000);
+});
+
+describe('DASH_NEAR — a try judged at the first corner after its window', () => {
+    /** L12's round trip up the left side: seven legs, so most tries have a corner after their window. */
+    const ROUND = [[232, 264], [184, 264], [184, 184], [344, 88], [344, 184], [376, 264]].map(([x, y]) => ({ x, y }));
+    const round = () => runIn(12, 232, 600);
+    const near = (on, mk, wps, opts) => withDashNear(on, () => plan(true, mk(), wps, opts));
+
+    it('never longer than the scan with the bound, whose own scan it does not touch', () => {
+        for (const [mk, wps] of [[l12, COLUMN], [l26, CLIMB], [round, ROUND],
+            [() => runIn(47, 240, 448, { canSwim: true }), [{ x: 216, y: 440 }, { x: 216, y: 136 }, { x: 224, y: 120 }]]]) {
+            const bound = withDashNear(true, () => plan(false, mk(), wps));
+            const got = near(true, mk, wps);
+            expect(got.ticks ?? got.baseline).toBeLessThanOrEqual(bound.ticks ?? bound.baseline);
+            expect(JSON.stringify(bound.candidates)).toBe(JSON.stringify(withDashNear(false, () => plan(false, mk(), wps)).candidates));
+            expect(bound.candidates.some((c) => c.kind === 'late-at-corner')).toBe(false);
+        }
+    }, 120_000);
+
+    it('every accepted window is played and certified whole, and the plan returned is the last of them', () => {
+        const seen = [];
+        const d = near(true, round, ROUND, { certify: (samples) => { seen.push(samples.map((s) => [s.tick, s.x, s.y].join())); return null; } });
+        const late = d.candidates.filter((c) => c.kind === 'late-at-corner');
+        expect(late.length).toBeGreaterThan(0);
+        expect(late.every((c) => c.ticks === null && !c.certified)).toBe(true);
+        expect(seen).toHaveLength(d.candidates.filter((c) => c.certified).length);
+        const run = round();
+        const walk = previewWalk(run, ROUND, DEFAULT_TOLERANCE, { strike: strikePolicyFor(run, { dashPlan: d.plan }) });
+        const whole = walk.samples.map((s) => [s.tick, s.x, s.y].join());
+        expect(whole).toHaveLength(d.ticks);
+        expect(walk.truncated).toBeFalsy();
+        expect(seen.some((w) => JSON.stringify(w) === JSON.stringify(whole))).toBe(true);
+    }, 60_000);
+
+    it('it refuses only a try that is no sooner at that corner, each checked against its own whole walk', () => {
+        const d = near(true, round, ROUND);
+        const run = round();
+        const ticksOf = (wins) => new Set(wins.flatMap((w) => w.prefix.map((k) => w.at + k)));
+        const walkOf = (wins) => previewWalk(run, ROUND, DEFAULT_TOLERANCE, { strike: strikePolicyFor(run, { dashPlan: { ticks: ticksOf(wins) } }) }).samples;
+        const reach = (samples, leg) => samples.find((s) => s.wp > leg)?.tick;
+        for (const c of d.candidates.filter((q) => q.kind === 'late-at-corner').filter((_, i) => i % 7 === 0)) {
+            const before = d.windows.filter((w) => w.at < c.at);
+            const mine = walkOf([...before, c]);
+            const leg = mine.find((s) => s.tick - run.ticksCompleted >= c.at + 20).wp;
+            expect(reach(mine, leg)).toBeGreaterThanOrEqual(reach(walkOf(before), leg));
+        }
+    }, 120_000);
 });
 
 describe('DASH_CALM_LEG — a current on the dashed leg', () => {
