@@ -2264,9 +2264,8 @@ export class FlashPanelUI {
         this._setStatus('click ▶ Start in the game');
         this._panelLog('wasm page loaded — click ▶ Start in the game to boot it');
       }
-      // Callbacks appear only after the user starts the game; wait
-      // generously rather than timing out under them.
-      await adapter.waitForBridge(10 * 60 * 1000);
+      // Callbacks appear only after the user starts the game, whenever that is.
+      await adapter.waitForBridge(Infinity); // as long as that game is there: a detached adapter ends it
       if (this._initStale(epoch, adapter)) return;
       this._heldKeys.install();
       this._panelLog('bridge callbacks ready');
