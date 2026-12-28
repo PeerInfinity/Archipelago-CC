@@ -157,12 +157,29 @@ export const TEST_BATCHES = Object.freeze({
         // testCases/ and its row in the substrates config; testBatches.test.js
         // holds the two equal. The omsi bot walks ('Omsi bot walks') stay in
         // bot-walks: this batch claims 'Omsi substrate' only.
-        // ⛓ nes-maze-rom S24 (2026-12-24): 'NES Maze Loop mode', whose rows play a ROM in Loop mode; this batch was at 23 % of its
-        // budget, before the Mana strip rows. 'Loops queue skips' (queue-skip1), 'Loops saved queues' (queue-select1) and 'Loops says why' (loops-says-why1) ride here for the same reason, not in fast.
-        categories: Object.freeze(['Omsi substrate', 'Mana depletion flag', 'JtA substrate', 'Mana strip', 'Mini lines on the phone', 'NES Maze Loop mode',
-            'Region Graph hidden', 'Loops queue skips', 'Loops saved queues', 'Loops says why', 'Loops tab for a world', 'Playback Bot in Loop mode']),
+        // 'Loops queue skips' (queue-skip1), 'Loops saved queues' (queue-select1) and 'Loops says why' (loops-says-why1) ride here, not in
+        // fast, for the room this batch had when they came. 'NES Maze Loop mode' and 'Playback Bot in Loop mode' came for the same
+        // reason and left for loop-play on 2026-12-28.
+        categories: Object.freeze(['Omsi substrate', 'Mana depletion flag', 'JtA substrate', 'Mana strip', 'Mini lines on the phone',
+            'Region Graph hidden', 'Loops queue skips', 'Loops saved queues', 'Loops says why', 'Loops tab for a world']),
         // No WebGPU: every one of these rows ran green in fast, which launches
         // without it.
+    }),
+    'loop-play': Object.freeze({
+        description:
+            'The Playback Bot in Loop mode and the NES maze in Loop mode: whole '
+            + 'walks and rooms played while steps cost mana. Split from '
+            + 'incremental on 2026-12-28 (⚖ the maintainer 2026-12-27, "Split it"), '
+            + 'when that batch read 67 % of its budget (403.0 s of 600 s, 390.0 s '
+            + 'on the bundled boot; HEADROOM_WARN_FRACTION is 0.7); these 15 rows '
+            + 'were about 185 s of it. On push, and on the bundled boot on push '
+            + 'too (test-templates.yml, substrates-bundled-loop-play), so moving '
+            + 'them out of incremental kept their bundled coverage.',
+        // The category is set on BOTH sides of each row, as for incremental. The
+        // rows of category 'Playback Bot' stay in playback-bot.
+        categories: Object.freeze(['Playback Bot in Loop mode', 'NES Maze Loop mode']),
+        // No WebGPU: every one of these rows ran green in incremental, which
+        // launches without it.
     }),
     mystery: Object.freeze({
         description:
