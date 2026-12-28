@@ -31,7 +31,7 @@
  *      [--order=reachable-cheapest|sphere-cheapest|sphere-in-order|sphere-cheapest+sweep+grab|
  *       reachable-cheapest+pocket-item|reachable-cheapest+pocket-item+grab|reachable-cheapest+lookahead]
  *      [--until=<location>] [--budget-s=1800]
- *      [--expect=<loc>,<loc>,…] [--max-restarts=<n>] [--preset=<id>] [--trace] [--stall-s=<n>]
+ *      [--expect=<loc>,<loc>,…] [--max-restarts=<n>] [--preset=<id>] [--trace] [--stall-s=<n>] [--stall-any]
  *      [--result-dir=<dir>] [--result-note=<text>]
  *
  * `--preset=<id>` (ER E6; default `seedling_playthrough`, and without it nothing moves): WHICH WORLD is played — a
@@ -41,6 +41,8 @@
  * `--trace` adds a `ROW <tag> at {region, status, log}` row each time the bot's region or status changes (off: no
  * row moves). `--stall-s=<n>` ends a session whose bot has sat in an `error:` status, nothing moving, for n seconds
  * (off: the session waits for the bound, a stop or the budget, as before).
+ * `--stall-any` (off): with it `--stall-s` counts every status, not only `error:`. A bot whose solver keeps refusing says
+ * "walking to …" for good (seedling_er, L40's chest, 2026-12-28), which would wait out a whole game's budget.
  * `--result-dir=<dir>` (off: no file) writes ONE JSON file per session into <dir> (`playthroughResult.js`; `~/` is read),
  * so it needs `--until=` to be the world's goal; `--result-note=<text>` goes in front of the file's `how`.
  */
@@ -90,7 +92,7 @@ export function resultOfSession(end, { preset, session, rules, order, note = nul
         preset === 'seedling_er' ? 'original items, stairs shuffled' : 'original items', `walk order ${order}`, 'probe-seedling-walk-order'].filter(Boolean).join(', ');
     return playthroughResult({ mode: playthroughModeOf(preset, session), at, reached, total: names.length,
         finished: reached === names.length || end.checked.includes(goal),
-        stopped: stoppedText({ status: end.status, region: end.region, limit: end.timedOut ? 'time' : null }),
+        stopped: stoppedText({ status: end.status, region: end.region, limit: end.timedOut ? 'time' : end.stalled && !/^error/.test(end.status) ? 'stall' : null }),
         error: end.status, how, seed, commit });
 }
 
@@ -115,6 +117,8 @@ async function main() {
     const MAX_RESTARTS = arg('max-restarts', null) === null ? null : Number(arg('max-restarts', null));
     const TRACE = process.argv.includes('--trace');
     const STALL_MS = arg('stall-s', null) === null ? null : Number(arg('stall-s', null)) * 1000;
+    const STALL_ANY = process.argv.includes('--stall-any');
+    if (STALL_ANY && STALL_MS === null) { console.error('ERROR: --stall-any needs --stall-s=<n>'); process.exit(2); }
     const PRESET_ID = arg('preset', DEFAULT_PRESET);
     let RULES;
     try { RULES = rulesPathOf(PRESET_ID); } catch (e) { console.error(`ERROR: ${e.message}`); process.exit(2); }
@@ -251,7 +255,7 @@ async function main() {
                 if (b.checked.includes(UNTIL)) return b;
                 // ⛓ ER E6 (`--stall-s=`): an `error:` status the bot sits in (still active, nothing moving) ends the
                 //   session by name instead of waiting out the budget.
-                if (STALL_MS !== null && /^error/.test(b.status) && Date.now() - movedAt > STALL_MS) return { ...b, stopped: true, stalled: true };
+                if (STALL_MS !== null && (STALL_ANY || /^error/.test(b.status)) && Date.now() - movedAt > STALL_MS) return { ...b, stopped: true, stalled: true };
                 if (!b.active && /^(error|blocked|finished)/.test(b.status)) return { ...b, stopped: true };
                 return null;
             }, BUDGET_MS).catch(() => null);

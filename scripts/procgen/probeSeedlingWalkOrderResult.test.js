@@ -26,6 +26,10 @@ describe('a walk-order session as a playthrough', () => {
         expect(r.how).toMatch(/original items, stairs shuffled/);
     });
     it('the budget\'s end says so; the goal is the end of the game', () => {
+        const stuck = { checked: [], region: 'level_40__r51c46', stalled: true };
+        expect(resultOfSession({ ...stuck, status: 'walking to "Level 040 - Chest"' }, CTX).stopped).toBe('nothing moved any more, level 40');
+        expect(resultOfSession({ ...stuck, status: 'error: level_40__r51c46: the bot cannot walk to location "Level 040 - Chest" — x' }, CTX).stopped)
+            .toBe('level 40, on the way to the Chest in level 40');
         expect(resultOfSession({ checked: [], region: 'level_3', status: 'playing', timedOut: true }, CTX).stopped).toBe('the time ran out, level 3');
         expect(resultOfSession({ checked: [goal], region: 'level_115', status: '' }, CTX)).toMatchObject({ reached: 1, finished: true });
     });
