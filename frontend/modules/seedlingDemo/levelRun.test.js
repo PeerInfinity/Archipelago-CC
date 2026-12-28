@@ -2710,7 +2710,7 @@ describe('engine-prep C3: run.entities(family) is the getter, by another name', 
             'burnedTrees', 'latchedGroups', 'pulledRopes', 'turretDamage', 'turretsSettled',
             'arrowFlights', 'bosses', 'talkCircles', 'bobBoss', 'pulls', 'shooters', 'staticBodies',
             'darkTraps', 'bombPushers', 'bombs', 'igneousTiles', 'lightsFight', 'lavaBossFight', 'tentacleBeastFight',
-            'drillBodies', 'wallFlyerBodies',
+            'drillBodies', 'wallFlyerBodies', 'lavaTraps',
         ]);
         expect(Object.isFrozen(ENTITY_FAMILY_NAMES)).toBe(true);
         for (const f of ENTITY_FAMILY_NAMES) {
@@ -2900,6 +2900,23 @@ describe('engine-prep C3: run.entities(family) is the getter, by another name', 
         expect(run.wallFlyers.bodies.find((w) => w.id === ID)?.removed).toBe(true);
         expect(run.entities('wallFlyerBodies').map((w) => w.id)).not.toContain(ID);
         for (const f of seen) witnessed.add(f);
+    });
+
+    it('L77\'s lava trap (fidelity LAVATONGUE, the switch ON, walking into its reach): lavaTraps, through the query', () => {
+        withContactFidelity({ lavaTrapTongue: true }, () => {
+            const run = createLevelRun({ levelSource, boot: { level: 77, x: 96, y: 240 }, roles: ROLES,
+                seam: { items: { hasDarkSuit: true } } });
+            const held = [];
+            const { bad, seen } = compareEveryTick(run, 40, () => {
+                held.push(run.entities('lavaTraps')[0].holds);
+                return new Set(['up']);
+            });
+            expect(bad).toEqual([]);
+            expect(run.entities('lavaTraps').map((x) => x.id)).toEqual(['lavatrap@96,192']);
+            expect(held).toContain(true);
+            expect(seen.has('lavaTraps')).toBe(true);
+            for (const f of seen) witnessed.add(f);
+        });
     });
 
     it('every family was witnessed NON-TRIVIALLY by the rows above', () => {

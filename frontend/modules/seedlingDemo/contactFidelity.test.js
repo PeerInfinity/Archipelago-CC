@@ -500,7 +500,9 @@ describe('contact witnesses (fixtures/contact-witness)', () => {
             // clock while a pickup's text is up — all ON (⚖ the maintainer 2026-12-27).
             rockFallPlayerHitTimer: true,
             pickupSpanDrillIceTurret: true,
-            pickupTextClock: true });
+            pickupTextClock: true,
+            // ⛓ fidelity LAVATONGUE: a lava trap's tongue carries the player — OFF (⚖ the maintainer 2026-12-27).
+            lavaTrapTongue: false });
     });
 
     // ⛓ LINEFLIP: with W1 ON by default, #264 and #283 reproduce at the default too (they waited on W1 at TERRAIN)
