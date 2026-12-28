@@ -1151,6 +1151,17 @@ function _ensureOwnPlacements() {
 }
 
 /**
+ * What `grantPerk` takes for an item of this world: the perk's number in the world's own document, null when that holds no perk of
+ * the name, and the name itself in a world without a document (the game's normal content) or before its first room is entered.
+ */
+function _perkOf(itemName) {
+    const perks = _worldEntered ? _world?.jta_dataset?.perks : null;
+    if (!perks) return itemName;
+    const number = perks.findIndex((p) => p.name === itemName);
+    return number < 0 ? null : number;
+}
+
+/**
  * Own-world leg of the grant semantics: the perk a task's own AP location holds
  * is granted on EVERY full completion of that task, exactly like the vanilla
  * perk the placement replaced. That is what carries a perk back across a
@@ -1165,8 +1176,9 @@ function _grantOwnPerkForLocation(locationName) {
     const own = _ensureOwnPlacements();
     const itemName = own?.byLocation.get(locationName);
     if (!itemName || _nonPerkItemNames.has(itemName)) return;
+    const perk = _perkOf(itemName);
     try {
-        const res = _w.grantPerk(itemName);
+        const res = perk === null ? null : _w.grantPerk(perk);
         if (!res?.success) {
             _nonPerkItemNames.add(itemName);
             return;
@@ -1204,8 +1216,10 @@ function _reconcilePerksFromInventory({ regrant = false } = {}) {
         if (own?.itemNames.has(name)) continue;
         if (!regrant && _processedItems.has(name)) continue;
         _processedItems.add(name);
+        const perk = _perkOf(name);
+        if (perk === null) continue;
         try {
-            const res = _w.grantPerk(name);
+            const res = _w.grantPerk(perk);
             if (res?.success && !res.alreadyHad) {
                 log('debug', `granted foreign perk from AP item '${name}'`);
             }
