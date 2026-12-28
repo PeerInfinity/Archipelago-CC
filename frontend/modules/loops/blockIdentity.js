@@ -91,14 +91,13 @@ export function arrivalKeyOf(enteredVia, warehouse) {
  *
  * @param {Array} visits - from resolveQueueBlocks(...).visits (carry enteredVia)
  * @param {?{get?:Function}} warehouse - live procgenPlayer warehouse or null
- * @param {?Map<string, string>} doors - block key → the arrivalKey of the door the player really came in by, where it is not the
- *   planned one
+ * @param {?Map<string, {arrivalKey: string}>} doors - block key → the door the player really came in by, where it is not the planned one
  * @returns {Array} the same visits, now tagged
  */
 export function assignRecordingTags(visits, warehouse, doors = null) {
   const seen = new Map(); // `${region}␟${arrivalKey}` → next ordinal
   for (const v of visits || []) {
-    const arrivalKey = doors?.get(v.key) ?? arrivalKeyOf(v.enteredVia, warehouse);
+    const arrivalKey = doors?.get(v.key)?.arrivalKey ?? arrivalKeyOf(v.enteredVia, warehouse);
     const groupKey = `${v.name}␟${arrivalKey}`;
     const ordinal = seen.get(groupKey) ?? 0;
     seen.set(groupKey, ordinal + 1);

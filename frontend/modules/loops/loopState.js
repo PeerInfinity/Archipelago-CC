@@ -361,7 +361,7 @@ export class LoopState {
     // hand. `{region, after}`: where they are, and the last queue index that was passed. The queue is parked meanwhile
     // (`_manualActionEntered`); each region entered is looked at again. Null while the queue plays; a new loop clears it.
     this._offQueue = null;
-    // Block key → the arrivalKey of the door the player really came in by, where the plan has another (`_noteDoor`).
+    // Block key → the door the player really came in by, `{arrivalKey, sourceRegion, exitName, into}`, where the plan has another (`_noteDoor`).
     this._doors = new Map();
     // The last start-gate refusal (ActionNodes design §3): which entry, which
     // region, and why. Cleared by a loop reset and a rules load.
@@ -4425,15 +4425,15 @@ export class LoopState {
 
   /**
    * The player came by `move` into the room of the entry at `index`. By another door than the plan's, that is the door its
-   * block's recordings are looked for from, until a new loop begins.
+   * block's recordings are looked for from and its walks are priced from, until a new loop begins.
    */
-  _noteDoor({ sourceRegion, oldRegion, exitName }, index) {
+  _noteDoor({ sourceRegion, oldRegion, newRegion, targetRegion, exitName }, index) {
     const visit = index === null ? null : visitAt(this.queueBlocks(), index);
     if (!visit || !exitName) return;
     const warehouse = this._getWarehouse();
-    const door = arrivalKeyOf({ sourceRegion: sourceRegion ?? oldRegion, exitUsed: exitName }, warehouse);
-    if (door === arrivalKeyOf(visit.enteredVia, warehouse)) this._doors.delete(visit.key);
-    else this._doors.set(visit.key, door);
+    const from = sourceRegion ?? oldRegion, arrivalKey = arrivalKeyOf({ sourceRegion: from, exitUsed: exitName }, warehouse);
+    if (arrivalKey === arrivalKeyOf(visit.enteredVia, warehouse)) this._doors.delete(visit.key);
+    else this._doors.set(visit.key, { arrivalKey, sourceRegion: from, exitName, into: newRegion ?? targetRegion });
   }
 
   /**
@@ -5447,7 +5447,7 @@ export class LoopState {
       if (unfit.has(i)) return [];
       const { region, instance } = indexToBlock.get(i);
       return [{ entry, begun: queue[i].completed || queue[i].progress > 0 || (playing && i === this.currentActionIndex),
-        recorded: this.getBlockMode(region, instance) === 'playback' }];
+        recorded: this.getBlockMode(region, instance) === 'playback', door: this._doors.get(blockKeyOf(region, instance)) }];
     });
   }
 

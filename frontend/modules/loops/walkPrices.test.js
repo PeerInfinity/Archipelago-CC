@@ -12,7 +12,8 @@ const get = (locationName, region) => ({ type: 'locationCheck', locationName, so
 const explore = (region) => ({ type: 'customAction', actionName: 'explore', sourceRegion: region });
 
 let W, H, rows, held, planned, onPlanned;
-/** Every move is three steps, a check two and the location; `H.on`: locations a walk steps on beside its goal; `H.no`: goals without a walk. */
+/** Every move is three steps, a check two and the location; `H.on`: locations a walk steps on beside its goal; `H.no`: goals without a walk;
+ * `H.far`: from this door every walk is three steps longer. */
 const hook = {
   visitPlan: ({ warehouse, region, door, entries }) => {
     const nameOf = (e) => e.locationName ?? e.destinationRegion;
@@ -23,7 +24,7 @@ const hook = {
         planned.push(nameOf(e));
         if (H.no.has(nameOf(e))) break;
         const step = (location = null) => ({ region: e.sourceRegion, location });
-        out.push([step(), step(), ...(H.on[nameOf(e)] ?? []).map(step), step(e.locationName ?? null)]);
+        out.push([step(), step(), ...(door && door.exitName === H.far ? [step(), step(), step()] : []), ...(H.on[nameOf(e)] ?? []).map(step), step(e.locationName ?? null)]);
       }
       return { rows: entries.map((_, i) => out[i] ?? null), exit: { exitName: H.takes ?? `${entries.at(-1).exitUsed}` } };
     } };
@@ -34,7 +35,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   planned = [];
   held = 0;
-  H = { on: {}, no: new Set(), checked: [], loop: 0, xp: 1, takes: null, plain: new Set(['Menu']), start: 'A' };
+  H = { on: {}, no: new Set(), checked: [], loop: 0, xp: 1, takes: null, far: null, plain: new Set(['Menu']), start: 'A' };
   const rooms = new Map(['A', 'A2', 'B', 'C', 'D'].map((r) => [r, { world: { exits: new Map() } }]));
   onPlanned = vi.fn();
   W = new WalkPrices({ blockOf: (r) => r?.[0], hookOf: (r) => (H.plain.has(r) ? null : hook), warehouse: () => rooms, checked: () => H.checked, savedQueuesOf: () => [],
@@ -145,6 +146,26 @@ describe('where a visit begins', () => {
     costs(); await settle();
     expect(doors()).toEqual([['A', null], ['D', 'A>D'], ['A', 'D>A']]);
     expect(costs()).toEqual([GET, MOVE, MOVE, GET, MOVE]);
+  });
+  it('the door the player really came in by counts for that room, though the entry they are at had its walk from the planned one', async () => {
+    H.far = 'C>B';
+    queue(go('A', 'B'), go('B', 'C'), go('C', 'B'), go('B', 'D'));
+    costs(); await settle();
+    expect(costs()).toEqual([MOVE, MOVE, MOVE, MOVE + 3 * TILE]);
+    rows[0].begun = rows[1].begun = true;
+    expect(costs()[1]).toBe(MOVE);
+    rows[1].door = { arrivalKey: 'by C', sourceRegion: 'C', exitName: 'C>B', into: 'B' };
+    costs(); await settle();
+    expect(costs()).toEqual([MOVE, MOVE + 3 * TILE, MOVE, MOVE + 3 * TILE]);
+    const made = planned.length;
+    held = 1; // as after something the player took: a walk under way is kept, not planned anew
+    expect(costs()[1]).toBe(MOVE + 3 * TILE);
+    held = 0;
+    expect(planned.length).toBe(made);
+    H.loop += 1;
+    for (const row of rows) { delete row.begun; delete row.door; }
+    costs(); await settle();
+    expect(costs()).toEqual([MOVE, MOVE, MOVE, MOVE + 3 * TILE]);
   });
   it('a step between two parts of a level goes on in the same visit', async () => {
     queue(go('A', 'A2'), go('A2', 'B'));

@@ -35,8 +35,8 @@ export class WalkPrices {
    * @param {() => WalkRow[]} host.queueRows   the queue's entries that will be played
    * @param {() => void} host.onPlanned   every walk of the queue is planned now
    *
-   * @typedef {{entry: object, begun?: boolean, recorded?: boolean}} WalkRow   `begun`: it is being played or done; `recorded`: its block
-   *   plays a recording, which has numbers of its own
+   * @typedef {{entry: object, begun?: boolean, recorded?: boolean, door?: object}} WalkRow   `begun`: it is being played or done; `recorded`: its block
+   *   plays a recording, which has numbers of its own; `door`: the way the player really came into the block, where the queue has another
    */
   constructor(host) {
     this._host = host;
@@ -88,13 +88,13 @@ export class WalkPrices {
     const walks = new Map(), checked = new Set(host.checked()), taken = new Set(checked);
     let next = null, before = null; // the move that led here, and the exit its walk takes
     for (const visit of this._visitsOf(rows)) {
-      const first = visit[0].entry, hook = visit[0].recorded ? null : host.hookOf(first.sourceRegion);
-      const kept = visit.map(({ entry, begun }) => { const w = this._last.get(originalOf(entry)); return begun && keep && w?.loop === loop ? w : null; });
-      const door = hook && this._doorOf(first, before);
+      const first = visit[0].entry, hook = visit[0].recorded ? null : host.hookOf(first.sourceRegion), real = visit[0].door ?? null;
+      const kept = visit.map(({ entry, begun }) => { const w = this._last.get(originalOf(entry)); return begun && keep && w?.loop === loop && w.from === (real?.arrivalKey ?? null) ? w : null; });
+      const door = hook && (real ?? this._doorOf(first, before));
       const plan = !hook || door === undefined ? null : kept.every(Boolean) ? { rows: [], exit: kept.at(-1).exit }
         : next ? null : this._planOf(visit, { hook, door, warehouse, checked }, (order) => { next = order; });
       visit.forEach(({ entry }, i) => {
-        const id = originalOf(entry), known = kept[i] ?? (plan && { steps: plan.rows[i] ?? null, exit: plan.exit, world: plan.world, hook, loop })
+        const id = originalOf(entry), known = kept[i] ?? (plan && { steps: plan.rows[i] ?? null, exit: plan.exit, world: plan.world, hook, loop, from: real?.arrivalKey ?? null })
           ?? (next && hook ? this._last.get(id) : null);
         const walk = !known ? null : kept[i] ?? { ...known, paid: known.steps && this._paidOf(known.steps, taken) };
         if (walk?.steps) for (const { location } of walk.steps) { if (location) taken.add(location); }
