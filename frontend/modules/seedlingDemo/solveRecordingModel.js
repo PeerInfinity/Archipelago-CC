@@ -68,7 +68,7 @@ export function stepName(node) {
 export const VERDICTS = Object.freeze({ danger: 'meets an enemy or hazard', slow: 'safe, but not faster', ok: 'faster, accepted', reach: 'reaches a door',
     arrive: 'reaches its target', stuck: 'gets stuck', cut: 'dropped early', other: 'ends another way' });
 const END_VERDICT = Object.freeze({ crossed: 'reach', arrived: 'arrive', stopped: 'danger', stalled: 'stuck' });
-const CANDIDATE_VERDICT = Object.freeze({ accepted: 'ok', 'not-faster': 'slow', danger: 'danger' });
+const CANDIDATE_VERDICT = Object.freeze({ accepted: 'ok', 'not-faster': 'slow', 'late-at-corner': 'slow', danger: 'danger' });
 
 /** The step kinds that only hold other steps: their own time is time the recorder could not name. */
 const FRAMES = new Set(['ask', 'pass', 'goal', 'walk', 'climb', 'option', 'arm', 'verb', 'segment']);
@@ -115,11 +115,12 @@ export function parseRecording(text) {
     const previewById = new Map(previews.map((p) => [p.id, p]));
     for (const n of nodes) {
         if (n.kind !== 'dash') continue;
-        // The first preview is the route without a dash; each candidate then has exactly one.
+        // The first preview is the route without a dash; a candidate has the next one in order, or the one its sixth entry names
+        // (two searches, or a try played to a corner first: more previews than candidates).
         const { candidates = [], previews: ids = [] } = n.data ?? {};
         if (ids.length < candidates.length + 1) continue;
-        candidates.forEach(([, , verdict, , why], i) => {
-            const p = previewById.get(ids[i + 1]);
+        candidates.forEach(([, , verdict, , why, judged], i) => {
+            const p = previewById.get(ids[judged ?? i + 1]);
             if (!p) return;
             p.verdict = CANDIDATE_VERDICT[verdict] ?? 'other';
             const at = /at tick (\d+)/.exec(why ?? '');

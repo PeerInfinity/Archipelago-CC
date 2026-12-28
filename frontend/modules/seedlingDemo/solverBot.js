@@ -7565,6 +7565,8 @@ export function strikePolicyFor(run, { dashPlan = null,
     dashMode = DEFAULT_DASH_MODE,
     // ⛓ LAPSECOST D1 — the walk's i-frame-lapse permission (`createStrikePolicy`); `true`: the switch decides.
     iframeLapse = true,
+    // ⛓ L12-DASH-2 (`DASH_RESUME`) — the policy state of a preview's snapshot; `null`: a fresh policy.
+    resume = null,
     // ⛓ hammer-phase AXIS — an axis-aligned walk's row (`axisStrikeFor`, `AXIS_STRIKE` ON only): see `axisAlongStrike`.
     axisAlong = false } = {}) {
     assertDashMode(dashMode, 'strikePolicyFor');
@@ -7621,6 +7623,7 @@ export function strikePolicyFor(run, { dashPlan = null,
         vetoBody: dropKillVetoFor(run),
         ...(iframeLapse === false ? { iframeLapse: false } : {}),
         ...(slotIsBlade ? { slotIsBlade } : {}),
+        ...(resume ? { resume } : {}),
     });
     if (!axisAlong) return policy;
     if (dashPlan) fail('strikePolicyFor: an axis-along policy carries no dash plan (an axis-aligned walk is undashed)');
@@ -7883,8 +7886,17 @@ export function previewWalk(run, wps, tolerance = 0,
          * (`{at, rested, x, y}`: the offset, whether it came to rest, where it stands) or null when the walk ended
          * first. `null` (every other caller) changes nothing.
          */
-        release = null } = {}) {
+        release = null,
+        /**
+         * ⛓ hammer-phase L12-DASH-2 (`DASH_RESUME`) — an OPT-IN start inside the walk: `{from, at, taken}`. `from` is a
+         * snapshot of an earlier preview of the SAME corridor from the SAME run state, or null; the walk goes on from it
+         * and returns the whole walk. At walk-offset `at` the state is copied into `taken` (set on this object, so it
+         * survives a preview that dies later). Nothing is taken where a forecast cannot be copied (arrows, spits,
+         * grenades, wallflyers and drills, spinners): the caller then goes on from its older snapshot, or from the start.
+         */
+        resume = null } = {}) {
     const startTick = run.ticksCompleted;
+    const from = resume?.from ?? null;
     const step = run.previewStepper();
     // ⛓ fidelity L105 D1 (`previewBeamTowerDrift`, OFF: the options as before): each step is told its previewed tick,
     // so the stepper sweeps against the drifting BeamTower Solids as that frame leaves them.
@@ -7917,7 +7929,7 @@ export function previewWalk(run, wps, tolerance = 0,
      * `run.chaserForecast()` is the run's own subsystem, not a second copy of
      * it — same `chaserStep`, same order, same solids.
      */
-    const chasers = run.chaserForecast?.() ?? null;
+    const chasers = from ? (from.chasers?.fork() ?? null) : (run.chaserForecast?.() ?? null);
     /**
      * ⛓⛓⛓ U15-swim D2 — **AND THE TURRETS AND THEIR SPITS ADVANCE ON IT TOO**:
      * a turret aims at the previewed player and re-arms when the walk leaves its
@@ -8294,6 +8306,19 @@ export function previewWalk(run, wps, tolerance = 0,
         }
     };
     let wpIndex = -1;
+    if (from) {
+        ({ st, tick, slashState, swordWindow, slashEndsAt, spearPending, bodiesForPolicy } = from);
+        samples.push(...from.samples);
+        plannedStruck.push(...from.plannedStruck);
+    }
+    /** ⛓ L12-DASH-2: this preview as it stands at the top of a transit tick, or null where a forecast has no copy. */
+    const snapshotHere = (spent) => {
+        if (forecast || spitForecast || grenadeForecast || corridorForecast || spinCursor || !strike?.snapshot) return null;
+        const bodies = chasers ? chasers.fork() : null;
+        if (chasers && !bodies) return null;
+        return { at: tick - startTick, st, tick, wpIndex, spent, samples: [...samples], plannedStruck: [...plannedStruck],
+            slashState, swordWindow, slashEndsAt, spearPending, bodiesForPolicy, chasers: bodies, policy: strike.snapshot() };
+    };
     /**
      * ⛓⛓ U15-swim D2 — **A STALL INSIDE THE WALK** (`stall: {at, ticks}`): at
      * walk-offset `at` the player stands `ticks` ticks with NO walk keys, then
@@ -8351,13 +8376,15 @@ export function previewWalk(run, wps, tolerance = 0,
     const deferred = lean && leanDeferrable(run, { strike, steer, stopWhen, stall, standFor, chasers }) ? [] : null;
     for (const wp of wps) {
         wpIndex += 1;
-        let spent = 0;
+        if (from && wpIndex < from.wpIndex) continue;
+        let spent = from && wpIndex === from.wpIndex ? from.spent : 0;
         // ⛓ fidelity SMALLGAPS D2: `drive`'s own predicate (`waypointReached`), the walk's last waypoint excepted.
         const intermediate = wpIndex < wps.length - 1;
         // ⛓ BEAMLANE D1: the steered aim of this tick (`steer`); `wp` itself when there is no steer.
         let aim = wp;
         while (steer === null ? !waypointReached(st, wp, tolerance, intermediate)
             : (aim = steer(st, wp, tick + 1, intermediate)) !== true) {
+            if (resume !== null && tick - startTick === resume.at) resume.taken = snapshotHere(spent);
             if (!stalled && tick - startTick === stall.at) {
                 stallHere();
                 if (truncated) break;
@@ -8656,6 +8683,127 @@ export function previewWalk(run, wps, tolerance = 0,
 export const PREVIEW_AGREEMENT_BOUND = 195;
 
 /**
+ * ⛓ SEEDLING HAMMER-PHASE L12-DASH-2 (⚖ the maintainer 2026-12-27) — **A CALM ROOM'S LONG WALKS MAY DASH.** The bound
+ * above guards ONE divergence: a body killed on the walk leaves the preview's roster and the drive's a tick apart. Where
+ * no body can leave the roster there is nothing for it to guard, so there neither the bound nor `dashLegPrecheck` applies.
+ *
+ * TWO QUESTIONS, both asked:
+ *  - `calmDashRoom(run)`, once per corridor: the level's own combat census holds no enemy but punchers (or none) and no
+ *    hazard but a `pull`; no stepped body is anything else (`strikeBodies`: one that arrived later); no boss or scripted
+ *    fight, and nothing here writes `Game.shake`. ⚠ The census is wider than `strikeBodies`, which holds the chasers
+ *    alone: turrets, spinners, grenades, traps are in the census only. It is also static, so a room whose other enemy
+ *    was killed on this visit is NOT calm. No census: not calm. A `pull` (L12's currents) moves the player in the preview
+ *    and the drive alike (`pushBody`), and the run refuses by name when one touches a body, so it cannot part them.
+ *  - `rosterHolds(run, walk)`, for a candidate past the bound: ⛔ A PUNCHER CAN LEAVE THE ROSTER. It chases, three sword
+ *    hits kill it (`combat.ENEMY_CLASSES.puncher`), and water, lava or a pit remove it (`Enemy.update`'s terrain switch,
+ *    which the preview's forecast does not step). It cannot be PUSHED (`knockback` is an empty override). So a walk on
+ *    which one dies, or stands on such a tile, keeps the bound.
+ * ON by default; `SEEDLING_DASH_CALM_LEG=0` opts a node process out, and `?seedlingSolverEnv=SEEDLING_DASH_CALM_LEG=0` the page's worker.
+ */
+export const DASH_CALM_LEG = { enabled: globalThis.process?.env?.SEEDLING_DASH_CALM_LEG !== '0' };
+
+/** Run `fn` with `DASH_CALM_LEG` set to `enabled`, restoring the previous value (also on a throw). */
+export function withDashCalmLeg(enabled, fn) {
+    return withSwitch(DASH_CALM_LEG, enabled, fn);
+}
+
+/**
+ * ⛓ L12-DASH-2 — **A TRY STARTS WHERE IT DIFFERS** (same licence). A try that opens a window at tick T walks every tick
+ * before T exactly as the plan so far does, so in a calm room `planSwordDash` previews it from a snapshot taken at T (or
+ * at the last tick one was taken), not from the corridor's start. The walk returned is the whole walk, sample for sample,
+ * and so is its verdict: nothing about WHICH dashes are chosen can move.
+ * ⚖ HOW IT COUNTS: as before. A try is one `sword-dash` ask, and `PREVIEW_METER` counts the whole walk, the shared ticks
+ * included, so a work limit cuts the search at the same try with the switch ON or OFF. Only the seconds change.
+ * ON by default; `SEEDLING_DASH_RESUME=0` opts a node process out, and `?seedlingSolverEnv=SEEDLING_DASH_RESUME=0` the page's worker.
+ */
+export const DASH_RESUME = { enabled: globalThis.process?.env?.SEEDLING_DASH_RESUME !== '0' };
+
+/** Run `fn` with `DASH_RESUME` set to `enabled`, restoring the previous value (also on a throw). */
+export function withDashResume(enabled, fn) {
+    return withSwitch(DASH_RESUME, enabled, fn);
+}
+
+/**
+ * ⛓ L12-DASH-2 — **A TRY IS JUDGED AT THE FIRST CORNER AFTER ITS WINDOW** (same licence: *"each try plays only the part
+ * near the dash, whole stretch checked once at the end"*). Most tries buy nothing, and each walked the rest of the
+ * corridor to find that out (MEASURED, L0 → L37: 804 of 892). In the scan WITHOUT the bound only, a try is previewed to
+ * the first waypoint it reaches after its window's `ORDINARY_SWING_PERIOD` ticks; no sooner there than the plan so far
+ * → refused, `kind: 'late-at-corner'`, `ticks: null`. Sooner, or no such corner: the whole walk is played, judged and
+ * certified as before, so every accepted window's whole walk is, the last one's included.
+ * ⚠ NOT EXACT: a try that is late at the corner and early at the end is lost, so other dashes can be chosen than
+ * without it. The scan WITH the bound never uses it: its answer is what it was, and the shorter of the two is returned.
+ * ON by default; `SEEDLING_DASH_NEAR=0` opts a node process out, and `?seedlingSolverEnv=SEEDLING_DASH_NEAR=0` the page's worker.
+ */
+export const DASH_NEAR = { enabled: globalThis.process?.env?.SEEDLING_DASH_NEAR !== '0' };
+
+/** Run `fn` with `DASH_NEAR` set to `enabled`, restoring the previous value (also on a throw). */
+export function withDashNear(enabled, fn) {
+    return withSwitch(DASH_NEAR, enabled, fn);
+}
+
+/**
+ * ⛓ L12-DASH-2: run `fn` outside the active deadline: it spends nothing of the caller's and trips nothing of it. With
+ * `capped`, `fn` has a count of its OWN, and `sword-dash` is stopped at the units the request has left here
+ * (`shouldStop.unitsLeft`) or after the pass's own window of tries in a row without an accepted one
+ * (`shouldStop.dashWindow`), whichever comes first. Only `sword-dash` stops: a try's certificate is always read whole.
+ * A caller that names no limit has no stop.
+ */
+function offTheBooks(fn, { capped = false } = {}) {
+    const deadline = activeDeadline;
+    const left = capped ? pitDeadlineUnitsLeft() : null;
+    const windowAt = capped ? deadline?.shouldStop?.dashWindow ?? null : null;
+    let units = 0;
+    let row = 0;
+    let accepts = dashWindowAccepts;
+    activeDeadline = left === null ? null : { fine: false, first: null, tripped: new Set(), sites: {}, offTheBooks: true,
+        shouldStop: (site) => {
+            units += 1;
+            if (site !== 'sword-dash') return false;
+            if (accepts !== dashWindowAccepts) { accepts = dashWindowAccepts; row = 0; }
+            row += 1;
+            return units > left || (windowAt !== null && row > windowAt);
+        } };
+    try { return fn(); } finally { activeDeadline = deadline; }
+}
+
+/** The one enemy a calm room may hold. */
+const CALM_ENEMY = 'puncher';
+/** The one hazard: a current, which pushes and never hurts. */
+const CALM_HAZARD = 'pull';
+/** Does an entity family hold nobody? (`null` = the room has no such fight.) */
+const nobodyIn = (family) => family === null || family === undefined || (family.size ?? family.length) === 0;
+
+export function calmDashRoom(run) {
+    const census = run.world?.combat;
+    if (!census || !census.enemies.every((e) => e.tag === CALM_ENEMY)) return false;
+    if (!census.hazards.every((h) => h.tag === CALM_HAZARD)) return false;
+    if (!(run.entities('strikeBodies') ?? []).every((b) => b.tag === CALM_ENEMY)) return false;
+    if ((run.shakeWritersHere ?? []).length) return false;
+    // The scripted fights: their bodies are in no census row and in no `strikeBodies` row.
+    return nobodyIn(run.entities('bosses')) && nobodyIn(run.entities('bobBoss'))
+        && nobodyIn(run.entities('lightsFight')) && nobodyIn(run.entities('lavaBossFight'))
+        && nobodyIn(run.entities('tentacleBeastFight'));
+}
+
+/** Did every body of the previewed `walk` stay in the world, unkilled and off the tiles that remove an enemy? */
+export function rosterHolds(run, walk) {
+    const ids = (run.entities('strikeBodies') ?? []).map((b) => b.id);
+    if (!ids.length) return true;
+    const stoodAt = new Map(); // a body that has not moved stands on the tile it was asked about
+    const onSafeTile = (b) => {
+        const was = stoodAt.get(b.id);
+        if (was && was.x === b.x && was.y === b.y) return true;
+        stoodAt.set(b.id, { x: b.x, y: b.y });
+        return !terrainKillsTag(b.tag, run.world.nearestWalkableTile(b.x, b.y)?.t);
+    };
+    return walk.samples.every((sm) => {
+        const bodies = sm.chasers ?? [];
+        return ids.every((id) => bodies.some((b) => b.id === id))
+            && bodies.every((b) => !b.dying && b.hits < ENEMY_CLASSES[b.tag].kill.hits && onSafeTile(b));
+    });
+}
+
+/**
  * ⛓⛓⛓ R9 SLICE 12c′ — **THE PRESS SCHEDULE OF A SUSTAINED DASH CHAIN**,
  * derived from the two constants that decide it rather than typed.
  *
@@ -8853,7 +9001,7 @@ export function dashLegFloor(leg) {
 
 /**
  * ⛓ SEEDLING DK — the leg pre-check's verdict on the UNDASHED walk `walk` from `run` (its position and world): `null`
- * (scan it), or the refusal's `why`. It reads the switch: OFF it is always `null`.
+ * (scan it), or the refusal's `why`. It reads the switch: OFF it is always `null`; so is a `calm` room (`DASH_CALM_LEG`).
  */
 export function dashLegPrecheck(run, walk) {
     if (!DASH_LEG_PRECHECK.enabled) return null;
@@ -9360,15 +9508,24 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
      */
     const shakeWriters = run.shakeWritersHere ?? [];
     const tagOfBody = new Map((run.entities('strikeBodies') ?? []).map((b) => [b.id, b.tag]));
+    const calm = DASH_CALM_LEG.enabled && calmDashRoom(run); // ⛓ L12-DASH-2: once per corridor
     const legsOf = (walk) => {
         const legs = [];
         for (const sample of walk.samples) legs[sample.wp] = (legs[sample.wp] ?? 0) + 1;
         return [...legs].map((n) => n ?? 0);
     };
-    const previewFor = (dashPlan) => {
-        const strike = strikePolicyFor(run, { dashPlan, dashMode, iframeLapse });
-        if (!stand) return { walk: previewWalkOrDeath(run, wps, tolerance, { strike }), strike };
-        const whole = previewWalkOrDeath(run, wps, tolerance, { strike, ...standTailOpts(stand) });
+    /** ⛓ L12-DASH-2 (`DASH_RESUME`): the plan-so-far's walk, as the last try left it at its own start tick. */
+    let snapshot = null;
+    /** ⛓ L12-DASH-2: previews made here. A try's row says which one it was judged on (not enumerable: a recorder's read). */
+    let previewed = 0;
+    const judgedHere = (row) => Object.defineProperty(row, 'preview', { value: previewed - 1 });
+    const previewFor = (dashPlan, start = null, stopWhen = null) => {
+        previewed += 1;
+        const resume = start !== null && calm && DASH_RESUME.enabled ? { from: snapshot, at: start - startTick, taken: null } : null;
+        const strike = strikePolicyFor(run, { dashPlan, dashMode, iframeLapse, resume: resume?.from?.policy ?? null });
+        const whole = previewWalkOrDeath(run, wps, tolerance, { strike, resume, ...(stopWhen ? { stopWhen } : {}), ...(stand ? standTailOpts(stand) : {}) });
+        if (resume?.taken) snapshot = resume.taken;
+        if (!stand) return { walk: whole, strike };
         const walk = { ...whole, samples: whole.samples.filter((sm) => sm.phase !== 'dwell'),
             tail: whole.samples.filter((sm) => sm.phase === 'dwell') };
         return { walk, strike };
@@ -9418,7 +9575,9 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
      * that stalls keeps the reason it has always had (DS's lab asked it first; the ticks and units are the same).
      */
     const legCut = dashLegPrecheck(run, base);
-    if (legCut !== null) return { ...refuse(legCut), baseline };
+    // ⛓ L12-DASH-2: where the UNDASHED walk already loses a puncher, most tries do too and keep the bound: the pre-check
+    // keeps its say there (survey step 52, L12: 3564 tries for 6 ticks without this).
+    if (legCut !== null && !(calm && rosterHolds(run, base))) return { ...refuse(legCut), baseline };
     /**
      * ⛓⛓⛓ **"DASH WHEREVER THERE IS NO REASON NOT TO", AS AN ALGORITHM**
      * (⚖ ruling 35, the user's own words). One left-to-right pass: at each
@@ -9438,10 +9597,14 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
      * is how many ticks were asked about, and every rejected one carries its
      * reason kind.
      */
-    const windows = [];
+    let windows = [];
     let current = baseline;
     let bestWalk = base;
     let at = startTick;
+    /** ⛓ L12-DASH-2: is this the scan without the bound, and where it leaves the scan with it (the scan's state there). */
+    let lifted = false;
+    let fork = null;
+    const stateHere = () => ({ windows: [...windows], current, bestWalk, at, snapshot, scanned: candidates.length });
     /**
      * ⛓⛓⛓ R9 SLICE 12c‴, ⚖ RULING 45(b) — **ONE CANDIDATE PER PREFIX**, and
      * the pass keeps the SHORTEST CERTIFIED WALK at each start tick, ties broken
@@ -9462,11 +9625,34 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
      * corridor's certification has to hold — ⚖ ruling 35's safety-first read of
      * "dash whenever there is no reason not to".
      */
+    /**
+     * ⛓ L12-DASH-2 (`DASH_NEAR`): the try played to the first corner past its window. `{late}` its two arrival ticks
+     * there when it is no sooner than the plan so far; `{whole}` its preview when no corner stopped it; else `{}`.
+     */
+    const playedNear = (plan, start) => {
+        let leg = null;
+        let arrived = null;
+        const got = previewFor(plan, start, (sm) => {
+            if (sm.tick - start < ORDINARY_SWING_PERIOD) return false;
+            leg ??= sm.wp;
+            if (sm.wp > leg) arrived = sm.tick;
+            return arrived !== null;
+        });
+        if (arrived === null) return { whole: got };
+        const soFar = bestWalk.samples.find((sm) => sm.wp > leg)?.tick ?? null;
+        return soFar !== null && arrived >= soFar ? { late: [arrived - startTick, soFar - startTick, leg] } : {};
+    };
     const evaluateAt = (start, pattern) => {
         const plan = scheduleFor([...windows, { at: start, pattern }]);
-        const { walk, strike } = previewFor(plan);
-        const row = { at: start - startTick, prefix: [...pattern],
-            presses: pattern.length, ticks: walk.samples.length, certified: false };
+        const near = lifted && !stand && DASH_NEAR.enabled ? playedNear(plan, start) : {};
+        if (near.late) {
+            return { row: judgedHere({ at: start - startTick, prefix: [...pattern], presses: pattern.length, ticks: null, certified: false,
+                kind: 'late-at-corner', why: `at the corner after its window (waypoint ${near.late[2]}) at tick ${near.late[0]}, `
+                    + `no sooner than the plan so far (${near.late[1]})` }), walk: null };
+        }
+        const { walk, strike } = near.whole ?? previewFor(plan, start);
+        const row = judgedHere({ at: start - startTick, prefix: [...pattern],
+            presses: pattern.length, ticks: walk.samples.length, certified: false });
         /**
          * ⛓⛓⛓ R9 SLICE 12c‴, ⚖ RULING 45(a) — **A PLANNED PRESS MODELS THE HIT
          * IT DEALS; IT IS NOT REFUSED FOR HAVING ONE.**
@@ -9543,7 +9729,12 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
             row.kind = 'wrong-door';
             row.why = `the dashed corridor leaves through another door (${d.kind} to level ${d.to}) than the undashed `
                 + `one (${crossedDoorOf(base).kind} to level ${crossedDoorOf(base).to}) — its length is about a different journey`;
-        } else if (longest > PREVIEW_AGREEMENT_BOUND) {
+        } else if (longest > PREVIEW_AGREEMENT_BOUND
+            // ⛓ L12-DASH-2: a try that is no faster is refused below whatever its bodies did, so they are not asked
+            && !(lifted && (walk.samples.length >= current || rosterHolds(run, walk)))) {
+            // the first try only the scan without the bound would take: that scan starts at this tick
+            if (calm && !lifted && fork === null && walk.samples.length < current && rosterHolds(run, walk)
+                && !(certify && offTheBooks(() => certify(walk.tail ? [...walk.samples, ...walk.tail] : walk.samples)))) fork = stateAtTick;
             row.kind = 'leg-bound';
             row.why = `its longest leg is ${longest} tick(s), past the preview/drive `
                 + `agreement bound of ${PREVIEW_AGREEMENT_BOUND} (§27.8) — past that the `
@@ -9611,74 +9802,99 @@ export function planSwordDash(run, wps, { tolerance = 0, certify = null,
         prefixes: prefixes.length,
         ...(kept ? { kept: 'deadline' } : {}),
     });
-    while (at < startTick + current) {
-        let best = null;
-        for (const pattern of prefixes) {
-            /**
-             * ⛓ SF2 — THE DEADLINE IS ASKED BETWEEN PREVIEWS. On a trip the whole
-             * schedule is dropped (`plan: null`, even windows already accepted)
-             * and `walkTo` drives `wps` as it does after any refused scan: the
-             * corridor was certified before this function was asked, the dash
-             * is only its upgrade.
-             */
-            if (deadlineReached('sword-dash')) {
-                // ⛓ SEEDLING DB: keep the windows already accepted (`DASH_KEEP_PARTIAL`, ON by default since the dash flip).
-                return DASH_KEEP_PARTIAL.enabled && windows.length ? planOf(true) : { ...refuse('deadline'), baseline };
+    let stateAtTick = null;
+    const scan = () => {
+        while (at < startTick + current) {
+            let best = null;
+            if (calm && !lifted && fork === null) stateAtTick = stateHere();
+            for (const pattern of prefixes) {
+                /**
+                 * ⛓ SF2 — THE DEADLINE IS ASKED BETWEEN PREVIEWS. On a trip the whole
+                 * schedule is dropped (`plan: null`, even windows already accepted)
+                 * and `walkTo` drives `wps` as it does after any refused scan: the
+                 * corridor was certified before this function was asked, the dash
+                 * is only its upgrade.
+                 */
+                if (deadlineReached('sword-dash')) {
+                    // ⛓ SEEDLING DB: keep the windows already accepted (`DASH_KEEP_PARTIAL`, ON by default since the dash flip).
+                    return DASH_KEEP_PARTIAL.enabled && windows.length ? planOf(true) : { ...refuse('deadline'), baseline };
+                }
+                const got = evaluateAt(at, pattern);
+                candidates.push(got.row);
+                if (!got.row.certified) continue;
+                const better = best === null
+                    || got.row.ticks < best.row.ticks
+                    || (got.row.ticks === best.row.ticks && got.row.presses < best.row.presses);
+                if (better) best = got;
             }
-            const got = evaluateAt(at, pattern);
-            candidates.push(got.row);
-            if (!got.row.certified) continue;
-            const better = best === null
-                || got.row.ticks < best.row.ticks
-                || (got.row.ticks === best.row.ticks && got.row.presses < best.row.presses);
-            if (better) best = got;
+            if (best) {
+                dashWindowAccepts += 1; // ⛓ L12-DASH: read only by `DASH_WINDOW_REFILL`'s window
+                if (crossedDifferentDoor(base, best.walk)) DASH_DOOR_CHECK_COUNTS.acceptedWrong += 1; // ⛓ L12-DOOR: count only
+                windows.push({ at, pattern: best.row.prefix });
+                current = best.row.ticks;
+                bestWalk = best.walk;
+                at += ORDINARY_SWING_PERIOD;
+            } else {
+                at += 1;
+            }
         }
-        if (best) {
-            dashWindowAccepts += 1; // ⛓ L12-DASH: read only by `DASH_WINDOW_REFILL`'s window
-            if (crossedDifferentDoor(base, best.walk)) DASH_DOOR_CHECK_COUNTS.acceptedWrong += 1; // ⛓ L12-DOOR: count only
-            windows.push({ at, pattern: best.row.prefix });
-            current = best.row.ticks;
-            bestWalk = best.walk;
-            at += ORDINARY_SWING_PERIOD;
-        } else {
-            at += 1;
+        if (!windows.length) {
+            /**
+             * ⛓⛓⛓ R9 SLICE RR, ⚖ 64 (iv) — **THE SENTENCE SAYS WHAT IT COUNTS,
+             * AND THIS IS THE SLICE THAT TOUCHES IT.**
+             *
+             * 12i left this as residue with its reason stated: the string reaches
+             * the trace as `swordDash.why`, a trace byte IS a producer `--check`
+             * md5 (§40.5, *"prose is not free to a producer"*), and 12i was a
+             * tape-inert slice. ⚖ 64 bundles the correction into a run that is
+             * already moving those bytes, so the sentence is free HERE and only
+             * here.
+             *
+             * ⛔ WHAT WAS WRONG: `${candidates.length} start tick(s)` counted
+             * PREVIEWS, not start ticks — 12c‴ gave every start tick one candidate
+             * row per prefix, so the number was over by a factor of
+             * `prefixes.length` and had been since. ⚖ 17: BOTH numbers are now
+             * derived from the rows themselves (`row.at` is the start tick, so the
+             * distinct-`at` count IS the scan width) rather than from a literal or
+             * from an assumed shape — a sentence that multiplies two things must
+             * be able to name both of them.
+             *
+             * ⛓ MEASURED REACH (slice RR W0, `grep -a` over the committed
+             * sidecars): `swordDash` is a KEY in 20 of the 23 trace files, but
+             * this sentence occurs in FOUR of them — `r8-solve-11`, `r9-solve-11`,
+             * `r8-d2` and `r8-d2-19`, six occurrences — and it moves THREE of the
+             * seven one-method producer md5s (battery, d2-chain, campaign) and NO
+             * TAPE BYTE at all. The brief's "20 sidecars" is the key census, not
+             * this string's.
+             */
+            const startsScanned = new Set(candidates.map((c) => c.at)).size;
+            return { ...refuse(`no dash window certified faster than the undashed ${baseline} `
+                + `tick(s) — ${startsScanned} start tick(s) x ${prefixes.length} preview(s) = `
+                + `${candidates.length} scanned, each with its own reason`), baseline };
         }
-    }
-    if (!windows.length) {
-        /**
-         * ⛓⛓⛓ R9 SLICE RR, ⚖ 64 (iv) — **THE SENTENCE SAYS WHAT IT COUNTS,
-         * AND THIS IS THE SLICE THAT TOUCHES IT.**
-         *
-         * 12i left this as residue with its reason stated: the string reaches
-         * the trace as `swordDash.why`, a trace byte IS a producer `--check`
-         * md5 (§40.5, *"prose is not free to a producer"*), and 12i was a
-         * tape-inert slice. ⚖ 64 bundles the correction into a run that is
-         * already moving those bytes, so the sentence is free HERE and only
-         * here.
-         *
-         * ⛔ WHAT WAS WRONG: `${candidates.length} start tick(s)` counted
-         * PREVIEWS, not start ticks — 12c‴ gave every start tick one candidate
-         * row per prefix, so the number was over by a factor of
-         * `prefixes.length` and had been since. ⚖ 17: BOTH numbers are now
-         * derived from the rows themselves (`row.at` is the start tick, so the
-         * distinct-`at` count IS the scan width) rather than from a literal or
-         * from an assumed shape — a sentence that multiplies two things must
-         * be able to name both of them.
-         *
-         * ⛓ MEASURED REACH (slice RR W0, `grep -a` over the committed
-         * sidecars): `swordDash` is a KEY in 20 of the 23 trace files, but
-         * this sentence occurs in FOUR of them — `r8-solve-11`, `r9-solve-11`,
-         * `r8-d2` and `r8-d2-19`, six occurrences — and it moves THREE of the
-         * seven one-method producer md5s (battery, d2-chain, campaign) and NO
-         * TAPE BYTE at all. The brief's "20 sidecars" is the key census, not
-         * this string's.
-         */
-        const startsScanned = new Set(candidates.map((c) => c.at)).size;
-        return { ...refuse(`no dash window certified faster than the undashed ${baseline} `
-            + `tick(s) — ${startsScanned} start tick(s) x ${prefixes.length} preview(s) = `
-            + `${candidates.length} scanned, each with its own reason`), baseline };
-    }
-    return planOf();
+        return planOf();
+    };
+    /**
+     * ⛓⛓ L12-DASH-2 — **THE SCAN WITH THE BOUND, THEN THE ONE WITHOUT IT, AND THE SHORTER WALK** (a tie: the first's).
+     * The scan is greedy, so an early dash the bound refuses can END later than the plan the bound leads to (survey steps
+     * 143, 154, 181, 214, L0: 1 to 3 ticks). The two agree up to the first try only the second takes, so the second starts
+     * there; no such try, no second scan. Where the pre-check cuts the first scan there is only the second.
+     * ⚖ THE WORK LIMIT: the second scan is OFF THE BOOKS, so a limited request has exactly the units left that it had
+     * without it; it stops at a count of its own (`offTheBooks`) with the windows it has by then. A first scan the
+     * limit cut is returned as it is.
+     */
+    if (legCut !== null) fork = stateHere();
+    const first = legCut !== null ? { ...refuse(legCut), baseline } : scan();
+    if (fork === null || first.why === 'deadline' || first.kept) return first;
+    const accepts = dashWindowAccepts;
+    first.candidates = [...candidates];
+    candidates.length = fork.scanned;
+    ({ windows, current, bestWalk, at, snapshot } = fork);
+    lifted = true;
+    const second = offTheBooks(scan, { capped: true });
+    if (second.plan && second.ticks < (first.ticks ?? baseline)) return second;
+    dashWindowAccepts = accepts;
+    return first;
 }
 
 /**
@@ -31747,7 +31963,7 @@ function askDeadline(site) {
     if (d === null) return false;
     if (!d.tripped.has(site)) {
         // ⛓ hammer-phase D1 — a call to the caller's `shouldStop` is the JS arc's work unit
-        if (activeProgress !== null) progressAsked();
+        if (activeProgress !== null && d.offTheBooks !== true) progressAsked();
         if (PREVIEW_METER.enabled) d.asks = (d.asks ?? 0) + 1; // ⛓ FLIPBLOCK — the meter's free allowance (OFF ⇒ not read)
         if (!d.shouldStop(site)) return false;
         d.tripped.add(site);

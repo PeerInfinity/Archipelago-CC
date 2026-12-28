@@ -361,7 +361,7 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
         // ⛓ L12-DASH — the `dash-refill` pass only (`refill`; `DASH_WINDOW_REFILL`, `=0` ⇒ never asked): an accepted
         // dash window refills the window
         let accepts = refill ? dashWindowAcceptCount() : null;
-        return withUnitsLeft((site) => {
+        const dashStop = withUnitsLeft((site) => {
             let n = work.tick();
             if (n > budgetWork && extend !== null && limit.first === undefined) {
                 const next = extend(site);
@@ -375,6 +375,9 @@ export function passShouldStop(p, { budgetWork = null, windowWork = null, planIn
             if (dashAsks > windowAt) { limit.first ??= 'window'; return true; }
             return false;
         }, () => budgetWork - work.units, work);
+        // ⛓ L12-DASH-2 — the window's size (a read), for the scan `planSwordDash` keeps off this pass's books
+        Object.defineProperty(dashStop, 'dashWindow', { value: windowAt });
+        return dashStop;
     }
     return withUnitsLeft((site) => {
         let n = work.tick();

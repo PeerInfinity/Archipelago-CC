@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { atlasLevelSource } from './levelSource.js';
 import { parseTape } from './tapeFormat.js';
 import { createRunForStaging, runTape } from './tapeRunner.js';
-import { SEALED_LOCK_NEXT_ON_FRONTIER, SolverRefusal, solveSegment } from './solverBot.js';
+import { SEALED_LOCK_NEXT_ON_FRONTIER, SolverRefusal, solveSegment, withDashCalmLeg } from './solverBot.js';
 import {
     L12KEYLINE_WITNESSES, L12_LOCK, L12_TREE, l12keylineStaging,
 } from '../../../scripts/procgen/plan-seedling-l12keyline-witness.mjs';
@@ -38,7 +38,9 @@ const solve134 = async (extra = {}) => {
     const staging = await l12keylineStaging({ ...W134, ...extra });
     const run = createRunForStaging(staging, SRC);
     try {
-        const out = solveSegment({ run, goals: W134.goals, name: 'l12keyline-134', boot: staging.boot });
+        // L12-DASH-2 OFF, as in the producer: the recorded walk is the one without the long-leg dashes
+        const out = withDashCalmLeg(false, () => solveSegment({ run, goals: W134.goals, name: 'l12keyline-134',
+            boot: staging.boot }));
         return { run, out, e: null };
     } catch (e) {
         if (!(e instanceof SolverRefusal)) throw e;
