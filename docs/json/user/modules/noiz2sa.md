@@ -4,7 +4,7 @@ The Noiz2sa panel plays a generated world's **Noiz2sa** regions. Noiz2sa is Kent
 
 ## When it shows the game
 
-The panel shows the Noiz2sa region you are in. In any other kind of region it says *Currently playing …* and offers a button to open that kind's panel; with no generated world loaded it says *No procgen substrate is active for the current region.*
+The panel shows the Noiz2sa region you are in. In any other kind of region it says *Currently playing …* and offers a button to open that kind's panel; while you are in no game's region — on the menu, for one — it says *You aren't in one of this game's regions.* A covered game takes no keys. The same with no generated world loaded.
 
 To try it, build a world that includes it: in the [Procgen Pipeline](procgenPipeline.md), add **Noiz2sa** under *Substrates* (or follow the [mixed world](../tutorials/procgen-mixed-world.md) tutorial), press **Run all**, then **Load into frontend**.
 

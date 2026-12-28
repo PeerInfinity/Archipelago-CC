@@ -947,7 +947,13 @@
             "id": "phone-cards-and-bar",
             "enabled": true,
             "category": "Small repairs",
-            "_comment": "small-faults1: 390 px wide: cards hold their text, the XP bar stays in its box. Rides `mystery`."
+            "_comment": "small-faults1, small-faults2: 390 px wide: cards hold their text and fit the list, the columns' control is hidden, the XP bar stays in its box. Rides `mystery`."
+        },
+        {
+            "id": "gift-in-a-dataset-world",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults2: an item for Journey to Ascension arrives once in a world with its own item names loaded from its file, before the entry and in the zone. A second copy of the app. Rides `mystery`."
         },
         {
             "id": "omsi-rooms-keep-their-state",
@@ -1822,6 +1828,12 @@
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "GRAPHICS G3. jsRuntime.html?graphics=seedling&camera=follow mounted STANDALONE in the row's own iframe and driven through its own __swfBridge to level 14 (six Bobs): each Bob is drawn as seedling:enemy/bob from the seedling pack, every sheet decodes, the Bobs' frames advance (the per-tick reducer is live), zero console errors. No panel, preset or AP state touched; the iframe is removed. seedling-js batch."
+        },
+        {
+            "id": "seedling-js-runtime-halt-says-why",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "halt-message1. jsRuntime.html mounted STANDALONE in the row's own iframe, once per painter (rectangles, the seedling pack), a tape in level 112 with an UNSPLIT random stream (the Owl fight refuses it): the room stays drawn and the status line reads HALTED and the reason's first line, inside the frame; a teleport to level 0 brings the running line back. No panel, preset or AP state touched; the iframes are removed. seedling-js batch."
         },
         {
             "id": "seedling-js-runtime-graphics-room-bodies",
@@ -4656,6 +4668,24 @@
             "enabled": true,
             "category": "Seedling JS runtime",
             "_comment": "stale-region1 (the maintainer 2026-12-27, 'Loading another world'). seedling_atlas on js, the player in another level; then seedling_generated_room is loaded with 'Skip the menu' off (put back after). The app has the player on the new world's menu, the new game gets no arrival of the old world, and Play walks to the new world's item. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-fresh-page-first-door",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "fresh-page1 (the maintainer 2026-12-27, 'First door'). seedling_atlas, then a maze world, which parks the Seedling binding as on a freshly opened page; then seedling_playthrough is loaded on js with 'Skip the menu' off (put back after). The game starts, nobody is moved on the menu, and Play goes through the first door without being put back. Batch seedling-js."
+        },
+        {
+            "id": "seedling-js-runtime-cover",
+            "enabled": true,
+            "category": "Seedling JS runtime",
+            "_comment": "game-cover1 (the maintainer 2026-12-27, 'The cover'). seedling_generated_room on js with the Start button a person gets and 'Skip the menu' off (both put back after): no cover before Start, covered once the rooms are in, open after leaving the menu, covered again when the world is loaded again. Batch seedling-js."
+        },
+        {
+            "id": "game-cover-on-the-menu",
+            "enabled": true,
+            "category": "Game cover",
+            "_comment": "game-cover1 (the maintainer 2026-12-27, 'The cover'). concept_trial loaded again from inside its text adventure, 'Skip the menu' off: both games covered, no key reaches the page, open again after leaving the menu. Rides `mystery`."
         },
         {
             "id": "seedling-js-runtime-app-move-lands-on-door",

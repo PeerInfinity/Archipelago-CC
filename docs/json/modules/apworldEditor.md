@@ -73,8 +73,9 @@ shared with the APCalc Generator's `⭳ .apworld` button.
 - **The slot** built is the one the player selector shows (`player_id`).
 - **Cost.** Nothing loads until the first press. That press boots Pyodide
   (~10 MB from jsDelivr, a few seconds) and fetches the package; the worker is
-  kept, so later builds pay only for generation. The status line reports each
-  stage, and a generator error's last line.
+  kept, so later builds pay only for generation. If jsDelivr fails, the same
+  files are taken from unpkg. The status line reports each stage, and a
+  generator error's last line.
 - **Where the package comes from.** `world_generator/` at the repo root when
   the dev server serves this tree (the page is `/frontend/index.html`); on
   GitHub Pages, a copy `deploy-gh-pages.yml` stages into the site. A static

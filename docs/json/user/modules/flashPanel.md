@@ -34,6 +34,8 @@ Click the game first: it hears the keyboard only while it has the focus. The con
 
 The [Playback Bot](playbackBot.md) plays Seedling in this panel: open the Playback Bot tab, press **▶** (Play), and come back here to watch it walk the player to each chest. The Flash Panel has no bot controls of its own. Loading a Seedling region brings the Flash Panel to the front.
 
+In a world made of game regions the game is covered while you aren't in one of its regions: on the menu it says *You aren't in one of this game's regions.*, and in another game's region it says *Currently playing …* and offers a button to open that game's panel. A covered game takes no keys, and its **Go** and **Resume** buttons are grey. The cover comes only after you pressed **Start** and the rooms are loaded.
+
 ## Solver
 
 The **Solver** section shows everything the solver is doing while it plans a room: the goals and steps it tried and how often each worked, the tiles its search reached, and the work it spent. Closed, it still keeps up, so opening it during a solve or after one shows that solve. How often it updates is a setting (see below).

@@ -470,6 +470,7 @@ const CENSUS = {
     'modules/apworldEditor/documentKeys.js': { focusOnly: 0, ensure: 5 },
     'modules/bounceRegionEditor/index.js': { focusOnly: 0, ensure: 2 },
     'modules/commonUI/commonUI.js': { focusOnly: 0, ensure: 2 },
+    'modules/flashPanel/flashPanelUI.js': { focusOnly: 0, ensure: 1 },
     'modules/flashSubstrate/flashSubstratePanel.js': { focusOnly: 0, ensure: 2 },
     'modules/json/jsonUI.js': { focusOnly: 0, ensure: 1 },
     'modules/jtaSubstrateWrapper/jtaSubstrateWrapperPanel.js': { focusOnly: 0, ensure: 2 },
