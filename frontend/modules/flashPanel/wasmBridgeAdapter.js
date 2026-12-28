@@ -246,11 +246,14 @@ export class WasmBridgeAdapter extends FlashBridgeAdapter {
   standStill(on) {
     if (on) {
       if (this._release) this._release.args[0] = 'on';
+      this._pushesAtHold = this.invocationPushes;
       return this.bot('botHold', 'on') === 'ok';
     }
     const bridge = this._getBridge();
     if (!bridge) return false;
-    if (this.invokeQueue.some((i) => i?.invocation)) {
+    // a teleport waits here, or in the game since the hold (a Restart's); no hold, no room that waits for one: it must stay on
+    const sent = this.invocationPushes !== this._pushesAtHold && JSON.parse(this.bot('botStatus') || 'null')?.frozen === true;
+    if (sent || this.invokeQueue.some((i) => i?.invocation === 'new_instance')) {
       this.invokeQueue.unshift({ path: [{ class: 'net.flashpunk.FP' }, { property: 'world' }, { property: 'active' }], value: false });
     }
     this.pushNow();
