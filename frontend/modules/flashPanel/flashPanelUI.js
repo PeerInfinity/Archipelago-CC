@@ -606,12 +606,31 @@ export class FlashPanelUI {
     this._renderCheckpoints();
   }
 
-  /** The game stands still exactly while it is covered. A Bot's walk ends first, so nothing of it is left to hold or let go. */
+  /**
+   * The game stands still exactly while it is covered. A Bot's walk ends first (`stop()` lets go of its own hold and its timers
+   * in the same turn), so the hold set here is the only one, and only that one is let go: the game's `botHold("off")` would
+   * end the hold of an arrival too. An arrival sent meanwhile lands on the first frame after it.
+   */
   _standStill(on) {
     if (on) getSeedlingRegionGlue()?.stopBotWalks?.();
     let win = null;
     try { win = this.adapter?._getWin?.() ?? null; } catch { win = null; }
     win?.__seedlingJsClock?.standStill?.(on);
+    try {
+      // Ruffle's own pause; the real Flash Player has none
+      const flash = document.getElementById(this.flashObjectId)?.ruffle?.();
+      if (on && flash?.suspended === false) { this._suspended = flash; flash.suspend(); }
+      else if (!on && this._suspended) { this._suspended.resume(); this._suspended = null; }
+      if (this.transport !== 'wasm') return;
+      const game = this.adapter?._getFlash?.();
+      if (on) this._holds = typeof game?.botHold === 'function' && game.botHold('on') === 'ok';
+      else if (this._holds) { this._holds = false; game?.botHold?.('off'); }
+      // a held game's mixer says its last buffer again and again; sound that was not on stays off
+      if (on && win?._swfAudioCtx?.state === 'running') { this._quiet = win._swfAudioCtx; this._quiet.suspend(); }
+      else if (!on && this._quiet) { if (this._quiet.state === 'suspended') this._quiet.resume(); this._quiet = null; }
+    } catch (err) {
+      this._panelLog(`the game could not be told to stand still: ${err.message}`, 'warn');
+    }
   }
 
   /** The game runs and its rooms are in, or were refused (`up`), or it is gone. */

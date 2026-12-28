@@ -198,6 +198,28 @@ function setup({ game: gopts = {}, live = {}, decline = false, editPlan = null, 
     return { engine, game, timers, delivery, seen, failures, dones, runUntil, teleports, logs, swap };
 }
 
+describe('the cover comes while the bot plays (`flashPanelUI._standStill`: `stop()`, then the panel\'s own `botHold("on")`)', () => {
+    it.each([
+        ['a tape plays', () => {}],
+        ['a delivery is held back, its gate timer still to run', (e) => { e.delivery.receive('Progressive Sword'); e.delivery.push(); }],
+        ['a delivery is under way, the room frozen for it', (e) => { e.delivery.receive('Progressive Sword'); e.delivery.push(); e.runUntil(() => e.game.frozen); expect(e.game.frozen).toBe(true); }],
+    ])('%s: after it nothing of the playback holds, lets go or starts anything, and a late stop() neither; the game stays held', (_what, before) => {
+        const e = setup({ live: { 'Red Key': 1 } });
+        e.engine.walkTo(CHEST);
+        e.runUntil(() => e.engine.status().phase === 'playing' && e.game.drained >= 24);
+        before(e);
+        e.engine.stop();
+        e.game.botHold('on');
+        const n = e.game.calls.length;
+        e.timers.run();
+        e.delivery.receive('Progressive Shield'); e.delivery.push(); // the adapter's own push writes it: no gate is left
+        e.timers.run();
+        e.engine.stop();
+        e.timers.run();
+        expect([e.game.calls.slice(n), e.game.frozen, e.delivery.gate]).toEqual([[], true, null]);
+    });
+});
+
 describe('⛓ MID-ROOM REPLAN — the delivery gate', () => {
     it('a delivery while a plan PLAYS: held back, the room FROZEN, the item written, re-staged at the arrival, replanned from the frozen tick behind a lead tick', () => {
         const e = setup({ live: { 'Red Key': 1 } });

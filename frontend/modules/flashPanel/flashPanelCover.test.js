@@ -127,6 +127,70 @@ describe('the game stands still exactly while it is covered', () => {
     expect(told.at(-1)).toBe('still');
   });
 
+  /** The original's page behind the panel: `game.held` as `botHold` leaves it. */
+  const original = ({ sound = 'running', capable = true } = {}) => {
+    const ui = panel(), calls = [];
+    const game = { botReset() { calls.push('reset'); game.held = false; }, ...(capable ? { botHold(v) { calls.push(`hold ${v}`); game.held = v === 'on'; return 'ok'; } } : {}) };
+    const audio = { state: sound, suspend() { audio.state = 'suspended'; }, resume() { audio.state = 'running'; } };
+    glue.stopBotWalks = () => { game.botReset(); return 1; };
+    ui.transport = 'wasm';
+    ui.adapter = { _getWin: () => ({ _swfAudioCtx: audio }), _getFlash: () => game };
+    return { ui, game, calls, audio };
+  };
+
+  it('the original: held after the walk\'s own release, silent; let go once, and back at once nothing is left to hold it', () => {
+    const { ui, game, calls, audio } = original();
+    ui._setGameUp(true);
+    expect([calls, game.held, audio.state]).toEqual([['reset', 'hold on'], true, 'suspended']);
+    active = SEEDLING; ui._updateCover(); ui._updateCover();
+    expect([calls.slice(2), game.held, audio.state]).toEqual([['hold off'], false, 'running']);
+  });
+
+  it('the original: a hold that is not ours is never let go; sound that was off stays off; a load under the cover is held anew', () => {
+    const { ui, game, calls, audio } = original({ sound: 'suspended' });
+    active = SEEDLING; ui._setGameUp(true);
+    game.held = true; // the playback's own, for an arrival
+    ui._updateCover();
+    expect([calls, game.held]).toEqual([[], true]);
+    active = null; ui._updateCover();
+    ui._setGameUp(false); game.held = false; // the level set comes in: it ends a hold
+    calls.length = 0;
+    ui._setGameUp(true);
+    expect(calls).toEqual(['reset', 'hold on']);
+    active = SEEDLING; ui._updateCover();
+    expect(audio.state).toBe('suspended');
+  });
+
+  it('the original refuses the hold: nothing is ours, so nothing is let go', () => {
+    const { ui, game, calls } = original();
+    game.botHold = (v) => { calls.push(`hold ${v}`); return 'error: no world'; };
+    ui._setGameUp(true);
+    active = SEEDLING; ui._updateCover();
+    expect(calls).toEqual(['reset', 'hold on']);
+  });
+
+  it('an original build without the hold, and a page that is gone: covered as before, and no throw', () => {
+    const { ui, calls } = original({ capable: false });
+    ui._setGameUp(true);
+    ui.adapter = null;
+    active = SEEDLING; ui._updateCover();
+    expect([calls, ui._covered]).toEqual([['reset'], false]);
+  });
+
+  it('Ruffle: suspended under the cover and resumed after it; one the player paused stays paused', () => {
+    const { ui } = withClock();
+    ui.transport = 'flash';
+    const player = { suspended: false, suspend() { player.suspended = true; }, resume() { player.suspended = false; } };
+    ui.game.ruffle = () => player;
+    ui._setGameUp(true);
+    expect(player.suspended).toBe(true);
+    active = SEEDLING; ui._updateCover();
+    expect(player.suspended).toBe(false);
+    player.suspended = true;
+    active = null; ui._updateCover(); active = SEEDLING; ui._updateCover();
+    expect(player.suspended).toBe(true);
+  });
+
   it('a game that has the player, a pinned one and one in a world without regions of games are told nothing', () => {
     active = SEEDLING;
     const { ui, told } = withClock();
