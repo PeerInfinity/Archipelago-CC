@@ -11,6 +11,12 @@
  *     and a rule of many parts; the columns' "- 2 +" isn't shown; no XP bar is outside its box.
  *   gift-in-a-dataset-world — a second copy of the app with a world of its own item names, loaded from its file: an item another
  *     game sends to Journey to Ascension is in its bag once, given before the first entry and in the zone. The row sends it itself.
+ *   late-report-of-the-old-loop — a second copy of the app, Idle Loops and Journey to Ascension: what the game says is held back
+ *     across a press of Restart. The new loop keeps its full pool; with Loop mode off the same late report is paid.
+ *   normal-world-after-own-content — a second copy of the app: a normal world after one with its own Journey to Ascension content has
+ *     the normal content, in both orders, with a gift given before the entry; content imported by hand stays.
+ *   tablet-cards — 1024 x 768: no text of Locations and Exits leaves its card. The test browser has a mouse, so the row makes the
+ *     style sheet's "(pointer: coarse)" true in its own copy: it does not measure that a real tablet matches that condition.
  */
 import { registerTest } from '../testRegistry.js';
 import settingsManager from '../../../app/core/settingsManager.js';
@@ -282,6 +288,182 @@ async function giftInADatasetWorld(tc) {
     return tc.getOverallResult();
 }
 
+const PRESET = (game, id = 'AP_14089154938208861744') => `./presets/${game}/${id}/${id}_rules.json`;
+const fetched = async (path) => (await fetch(path)).json();
+/** A second copy of the app that is through with its own first world: a load before it would be replaced by it. */
+const settled = (w) => Boolean(w.moduleManagerApi && w.panelManager && w.settingsManager && w.eventBus?.getStickyRecord?.('stateManager:rulesLoaded') && w.stateManagerProxy?.getStaticData?.());
+const emptyRuns = (store) => Object.keys(store).filter((k) => k.startsWith('incrementalGameSave_substrate')).forEach((k) => store.removeItem(k));
+
+const LATE = {
+    'Idle Loops': {
+        world: PRESET('omsi_substrate_test'), panel: 'omsiSubstrateWrapperPanel', frame: 'iframe.omsisw-iframe', substrate: 'omsi',
+        up: (g) => !!g.document.querySelector('#containerWander'),
+        play: (g) => g.eval("actions.addActionRecord({ name: 'Wander', loops: 50, disabled: false, loopsType: 'actions' }, -1, false); if (gameIsStopped) pauseGame()"),
+    },
+    'Journey to Ascension': {
+        world: PRESET('jta_substrate_test'), panel: 'jtaSubstrateWrapperPanel', frame: 'iframe.jtasw-iframe', substrate: 'jta',
+        up: (g) => typeof g.performTask === 'function',
+        play: (g) => g.performTask(g.getFullState().tasks.filter((t) => !t.completed && t.enabled !== false && t.name !== 'Read Noticeboard' && t.id < 10000)[1].id),
+    },
+};
+
+async function lateReport(tc) {
+    await withChildApp(tc, 'mode=default&reset=true&layoutPreset=full', settled, async (w) => {
+        const wait = async (what, cond) => { const ok = !!await tc.pollForCondition(cond, what, 20000, 25); tc.reportCondition(what, ok); return ok; };
+        for (const name of ['files:jsonLoaded', 'loops:setLoopMode', 'ui:activatePanel']) w.eventBus.registerPublisher(name, 'tests');
+        const gs = w.centralRegistry.getPublicFunction('gameState', 'getState')();
+        const L = w.centralRegistry.getPublicFunction('loops', 'getLoopState')();
+        await w.settingsManager.updateSetting('moduleSettings.menuPanel.skipMenu', false, { persist: false });
+        // While `held` is a list, what a game's page says waits in it.
+        let held = null;
+        w.addEventListener('message', (e) => {
+            if (!held || !e.source || e.source === w) return;
+            e.stopImmediatePropagation();
+            held.push({ data: e.data, origin: e.origin, source: e.source });
+        }, true);
+        const letGo = () => { const all = held; held = null; for (const m of all) w.dispatchEvent(new w.MessageEvent('message', m)); };
+        let told = [];
+        w.eventBus.subscribe('substrate:resourceDelta', (d) => told.push(d), 'tests');
+
+        for (const [name, game] of Object.entries(LATE)) {
+            const rules = await fetched(game.world);
+            const room = Object.entries(rules.preset_sidecars['1']).find(([, e]) => e.substrate === game.substrate)[0];
+            for (const from of ['Menu', 'region_0_0']) if (from !== room) rules.regions['1'][from]?.exits?.push({ name: 'Direct', connected_region: room, access_rule: { rule: 'True_' } });
+            const [out] = rules.regions['1'][room].exits;
+            w.eventBus.publish('files:jsonLoaded', { jsonData: rules, selectedPlayerId: '1', sourceName: 'late-report-of-the-old-loop' }, 'tests');
+            w.panelManager.ensurePanel(game.panel);
+            const page = () => w.document.querySelector(game.frame)?.contentWindow;
+            if (!await wait(`${name}: the world and the game are there`, () => w.stateManagerProxy.getStaticData()?.regions?.get(room)?.exits && page()?.document && game.up(page()))) return;
+            await quiet(1500);
+            for (const on of [true, false]) {
+                const when = `${name}, Loop mode ${on ? 'on' : 'off'}`;
+                gs.setLoopModeActive(on);
+                await quiet(300);
+                L.stopProcessing();
+                L.clearQueue({ newLoop: false });
+                if (on) {
+                    const start = gs.getCurrentRegion();
+                    if (start !== room) gs.updatePath(room, 'Direct', start);
+                    gs.updatePath(out.connected_region, out.name, room); // the room is played only when the queue leaves it again
+                    L.setAllBlockModes('manual');
+                    L._resetLoop();
+                    await quiet(300);
+                    L.startProcessing();
+                    await quiet(500);
+                }
+                if (gs.getCurrentRegion() !== room) w.eventDispatcher.publish('tests', 'user:regionMove', { sourceRegion: gs.getCurrentRegion(), targetRegion: room, exitName: 'Direct', source: 'tests' }, { initialTarget: 'bottom' });
+                if (!await wait(`${when}: the player is in the game's room`, () => gs.getCurrentRegion() === room)) return;
+                await quiet(1000);
+                gs.gainMana(5000);
+                w.eventBus.publish('ui:activatePanel', { panelId: game.panel }, 'tests');
+                told = [];
+                game.play(page());
+                if (!await wait(`${when}: the game plays and its mana is paid`, () => told.some((d) => d.amount < 0))) return;
+                w.panelManager.ensurePanel('menuPanel');
+                const button = await tc.pollForValue(() => w.document.querySelector('#menu-panel-restart'), 'Restart', 8000, 25);
+                held = [];
+                await tc.pollForCondition(() => held.some((m) => JSON.stringify(m.data).includes('substrate:resourceDelta')), 'a report waits', 8000, 10);
+                told = [];
+                const loop = gs.getLoopResetCount();
+                button.click();
+                const full = gs.getCurrentMana();
+                await quiet(300);
+                letGo();
+                const late = told.filter((d) => Number(d.hostResetCount) === loop && d.amount < 0);
+                const sum = late.reduce((n, d) => n + d.amount, 0);
+                tc.reportCondition(`${when}: reports came late, over ${sum} mana`, sum < 0);
+                if (on) {
+                    tc.assertEqual(`${when}: Restart began a loop, its pool is full`, `${loop + 1} ${gs.maxMana}`, `${gs.getLoopResetCount()} ${full}`);
+                    tc.assertEqual(`${when}: the late reports are not charged to it`, full, gs.getCurrentMana());
+                } else {
+                    tc.assertEqual(`${when}: no new loop`, loop, gs.getLoopResetCount());
+                    tc.reportCondition(`${when}: the late reports are paid (${full} to ${gs.getCurrentMana()})`, Math.abs(gs.getCurrentMana() - full - told.reduce((n, d) => n + d.amount, 0)) < 1e-6);
+                }
+            }
+        }
+    }, { prepare: emptyRuns });
+    return tc.getOverallResult();
+}
+
+async function normalAfterOwn(tc) {
+    await withChildApp(tc, 'mode=default&reset=true&layoutPreset=full', settled, async (w) => {
+        const wait = async (what, cond) => { const ok = !!await tc.pollForCondition(cond, what, 20000, 50); tc.reportCondition(what, ok); return ok; };
+        for (const name of ['files:jsonLoaded', 'substrate:itemGrant']) w.eventBus.registerPublisher(name, 'tests');
+        await w.settingsManager.updateSetting('moduleSettings.menuPanel.skipMenu', false, { persist: false });
+        const [own, other, normal] = await Promise.all([JTA_DATASETTEST_PRESET_PATH, PRESET('jta_schedule_test'), PRESET('jta_locations_test')].map(fetched));
+        // A second way out of Menu: the player waits there, outside the zone.
+        for (const rules of [own, other, normal]) { const exits = rules.regions['1'].Menu.exits; exits.push({ ...exits[0], name: 'Second', connected_region: Object.keys(rules.preset_sidecars['1']).at(-1) }); }
+        const contentOf = (rules) => Object.values(rules.preset_sidecars['1']).map((e) => e.playable_payload?.jta_dataset).find(Boolean) ?? null;
+        const game = () => w.document.querySelector('iframe.jtasw-iframe')?.contentWindow;
+        const at = () => w.centralRegistry.getPublicFunction('gameState', 'getState')().getCurrentRegion();
+        let hears = false;
+        w.eventBus.subscribe('iframe:appReady', (d) => { hears ||= d?.iframeId === 'jtaSubstrateWrapper'; }, 'tests');
+        let loads = 0;
+        w.eventBus.subscribe('stateManager:rulesLoaded', () => { loads += 1; }, 'tests');
+        w.panelManager.ensurePanel('jtaSubstrateWrapperPanel');
+        if (!await wait('the game is there', () => hears && typeof game()?.getLoadedDatasetId === 'function')) return;
+        const has = () => game().getLoadedDatasetId() ?? 'normal';
+        const tasks = () => game().getFullState().tasks.filter((t) => t.id < 10000).map((t) => t.name).join(', ');
+        const bag = (item) => { const type = game().getAllItems().find((i) => i.name === item)?.type; return type === undefined ? null : game().getFullState().items.find((i) => i.type === type)?.count ?? 0; };
+        const enter = async (rules, before = () => {}) => {
+            const seen = loads;
+            w.eventBus.publish('files:jsonLoaded', { jsonData: structuredClone(rules), selectedPlayerId: '1', sourceName: 'normal-world-after-own-content' }, 'tests');
+            const zone = Object.entries(rules.preset_sidecars['1']).find(([, e]) => e.substrate === 'jta')[0];
+            await wait('the world is loaded, the player is outside', () => loads > seen && w.stateManagerProxy.getStaticData()?.regions?.has(zone) && at() === 'Menu');
+            await quiet(700);
+            before();
+            await quiet(300);
+            w.eventDispatcher.publish('tests', 'user:regionMove', { sourceRegion: at(), targetRegion: zone, exitName: rules.regions['1'].Menu.exits[0].name, fromLoop: true }, { initialTarget: 'bottom' });
+            await wait(`the player is in ${zone}`, () => at() === zone);
+            await quiet(700);
+        };
+        const NORMAL = 'normal';
+        await enter(normal);
+        const [first, food] = [tasks(), bag('Food')];
+        tc.assertEqual('a normal world: the normal content', NORMAL, has());
+        for (const [what, rules] of [['own content', own], ['other own content', other]]) {
+            await enter(rules);
+            tc.assertEqual(`a world with ${what}: the game has it`, contentOf(rules).dataset_id, has());
+            tc.reportCondition(`its tasks are not the normal ones (${tasks().slice(0, 60)})`, tasks() !== first);
+            const had = bag('Food');
+            await enter(normal, () => w.eventBus.publish('substrate:itemGrant', { to: 'jta', from: 'maze', itemType: 'Food', count: 3 }, 'tests'));
+            tc.assertEqual(`the normal world after ${what}: the normal content and tasks`, `${NORMAL} | ${first}`, `${has()} | ${tasks()}`);
+            tc.log(`Food: ${food} at first, ${had} in the world before, ${bag('Food')} now`);
+            tc.reportCondition('the gift given before the entry is in the bag', bag('Food') >= 3);
+        }
+        // By hand: the panel's own button opens a file dialog, which a row can't answer; the game's own import is called.
+        tc.assertEqual('content is imported by hand', true, game().loadGameData(contentOf(other)).ok === true);
+        await enter(normal);
+        tc.assertEqual('it stays in the next normal world', contentOf(other).dataset_id, has());
+    }, { prepare: emptyRuns });
+    return tc.getOverallResult();
+}
+
+async function tabletCards(tc) {
+    const ready = (w) => Boolean(w.panelManager?.mobileLayout?.activePanel && settled(w));
+    await withChildApp(tc, `layout=mobile&mode=default&reset=true&layoutPreset=default&rules=${encodeURIComponent(PRESET('alttp'))}`, ready, async (w) => {
+        const wait = async (what, cond) => tc.reportCondition(what, !!await tc.pollForCondition(cond, what, 20000, 50));
+        let switched = 0;
+        const touch = (rules) => { for (const rule of rules) { if (rule.media?.mediaText.includes('(pointer: coarse)')) { rule.media.mediaText = rule.media.mediaText.replace(/ and \(pointer: coarse\)/, ''); switched += 1; } if (rule.styleSheet) touch(rule.styleSheet.cssRules); } };
+        for (const sheet of w.document.styleSheets) { try { touch(sheet.cssRules); } catch { /* a sheet of another origin */ } }
+        tc.reportCondition(`the tablet's rules hold in this copy (${switched})`, switched > 0);
+        await w.settingsManager.updateSetting('moduleSettings.discovery.enableDiscoveryMode', false, { persist: false });
+        for (const [panel, grid] of [['exitsPanel', '#exits-grid'], ['locationsPanel', '#locations-grid']]) {
+            w.panelManager.ensurePanel(panel);
+            const cards = () => [...w.document.querySelectorAll(`${grid} > *`)].filter((c) => c.offsetHeight > 0);
+            await wait(`${panel}: cards with nested rules are shown`, () => cards().length > 50 && !!w.document.querySelector(`${grid} .logic-node .logic-node`));
+            const out = cards().map((card) => {
+                const [edge, text] = [card.getBoundingClientRect(), w.document.createRange()];
+                text.selectNodeContents(card);
+                return Math.max(...[...text.getClientRects()].map((q) => Math.round(Math.max(q.right - edge.right, q.bottom - edge.bottom))));
+            });
+            tc.assertEqual(`${panel}: four columns`, 4, w.getComputedStyle(w.document.querySelector(grid)).gridTemplateColumns.split(' ').length);
+            tc.reportCondition(`${panel}: ${out.length} cards, the text of ${out.filter((n) => n > 0).length} goes out of the card (by up to ${Math.max(...out)} px)`, out.every((n) => n <= 0));
+        }
+    }, { width: 1024, height: 768, mobile: true });
+    return tc.getOverallResult();
+}
+
 const row = (id, name, description, testFunction) => registerTest({ id, name, description, testFunction, category: CATEGORY, enabled: false });
 row('show-all-exit-goes-through', 'Exits panel: "Go through it now" goes through with "Show All" ticked, also after a reload',
     'A second copy of the app with a generated maze world, Loop mode off. A link ticks "Show All". The exit in the Regions panel then shows the room and moves nobody; the card in the Exits panel takes the player through, before and after a reload.', exitGoesThrough);
@@ -291,3 +473,9 @@ row('gift-in-a-dataset-world', 'Journey to Ascension: a gift arrives in a world 
     'A second copy of the app with a committed world of its own item names, loaded from its file. An item another game sends is in the game\'s bag once, given before the first entry and in the zone.', giftInADatasetWorld);
 row('phone-cards-and-bar', 'Phone: cards fit the list and their text, the XP bar stays in its box',
     'A second copy of the app, 390 px wide, with a generated maze world whose exits have long names: every card of Exits and Locations holds its text and fits the list, the columns\' control isn\'t shown, and the XP bar in the Loops panel ends inside its region.', phone);
+row('late-report-of-the-old-loop', 'Restart: mana the game reports late is not charged to the new loop',
+    'A second copy of the app with Idle Loops, then Journey to Ascension. What the game says is held back across a press of Restart. The new loop keeps its full pool; with Loop mode off no loop begins and the late report is paid.', lateReport);
+row('normal-world-after-own-content', 'Journey to Ascension: a normal world after one with its own content has the normal content',
+    'A second copy of the app. Two worlds with content of their own, each followed by a normal world: tasks and items are the normal ones and a gift given before the entry arrives. Content imported by hand stays.', normalAfterOwn);
+row('tablet-cards', 'Tablet held sideways: the text of Locations and Exits stays in its cards',
+    'A second copy of the app, 1024 x 768, with A Link to the Past. Four columns, and no text goes out of its card. The row turns the touch screen condition of the style sheet on by itself.', tabletCards);

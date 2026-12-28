@@ -962,6 +962,24 @@
             "_comment": "small-faults1, small-faults2: 390 px wide: cards hold their text and fit the list, the columns' control is hidden, the XP bar stays in its box. Rides `mystery`."
         },
         {
+            "id": "late-report-of-the-old-loop",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults3: what a game reports late, across a press of Restart, is not charged to the new loop; with Loop mode off it is paid. Both games. A second copy of the app. Rides `mystery`."
+        },
+        {
+            "id": "normal-world-after-own-content",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults3: a normal world after one with its own Journey to Ascension content has the normal content again; an import by hand stays. A second copy of the app. Rides `mystery`."
+        },
+        {
+            "id": "tablet-cards",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults3: 1024 x 768: no text of Locations and Exits leaves its card. The row turns the touch screen condition on by itself. A second copy of the app. Rides `mystery`."
+        },
+        {
             "id": "gift-in-a-dataset-world",
             "enabled": true,
             "category": "Small repairs",
