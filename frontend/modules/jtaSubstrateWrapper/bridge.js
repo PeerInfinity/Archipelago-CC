@@ -754,6 +754,8 @@ let _putNormalContentBack = null; // normalContent.js
 // a gift (_handleItemGranted). An entry that loads another dataset loads another state, which has had neither.
 let _giftsOutside = [];
 let _resetsAtGifts = 0;
+let _worldEntered = false; // a room of the loaded world has been entered
+const _giftsHad = new Set(); // the host's numbers: a gift can be told twice while the page comes up
 
 /**
  * Apply the region world's synthetic dataset (resolved host-side by the
@@ -829,6 +831,7 @@ function _handleLoadRegion(payload) {
     if (!_applyWorldDataset(world)) return;
     const giftsAgain = _loadedDatasetId === loadedBefore ? [] : _giftsOutside;
     if (_loadedDatasetId !== loadedBefore) _lastAppliedResetCount -= _resetsAtGifts;
+    const giftsIn = _giftsOutside;
     _giftsOutside = [];
     _resetsAtGifts = 0;
 
@@ -888,6 +891,7 @@ function _handleLoadRegion(payload) {
     _currentRegionId = regionId;
     _world = world;
     _isActive = true;
+    _worldEntered = true;
     // Baseline the poll against the fork's ACTUAL energy, not the pool.
     // They are the same number whenever the pin above applied (it just
     // wrote one into the other), but the pin DECLINES while the fork is
@@ -950,6 +954,7 @@ function _handleLoadRegion(payload) {
     // here forward. Nothing appends synchronously during loadRegion — the
     // first task rep lands on a later tick.
     _visitRecordStartIndex = _currentRunActionsLength();
+    _confirmGifts(giftsIn);
 
     // Entering a jta region resumes the game clock (paused since boot
     // or since the last region exit).
@@ -1216,11 +1221,17 @@ function _handlePrestige() {
  * on its own id and deposits via the fork's grantItem hook (Fork
  * 1.12). From there the item lives by the game's OWN economy — the
  * energy-reset keep formula applies to it like any natively-awarded
- * item; no bridge-side bookkeeping. A missing hook (older fork build)
- * drops the grant with a warning — surfaced, never queued.
+ * item. A missing hook (older fork build) drops the grant with a
+ * warning — surfaced, never queued. The host keeps a gift until it is
+ * confirmed: once it is in the bag of the content the room is played
+ * with.
  */
 function _handleItemGranted(data) {
     if (data?.to !== 'jta') return;
+    if (data.id !== undefined) {
+        if (_giftsHad.has(data.id)) return;
+        _giftsHad.add(data.id);
+    }
     if (typeof _w.grantItem !== 'function') {
         log('warn', `item grant '${data.itemType}' x${data.count ?? 1} dropped: fork build has no grantItem hook`);
         return;
@@ -1233,8 +1244,15 @@ function _handleItemGranted(data) {
         _applyCatchUpResets();
         _standStillWhenClosed();
     }
-    if (!_isActive) _giftsOutside.push(data);
+    const inside = _isActive && _worldEntered;
+    if (!inside) _giftsOutside.push(data);
     _putGift(data);
+    if (inside) _confirmGifts([data]);
+}
+
+/** The host lets go of these (⚖ the maintainer 2026-12-28). Of one the game doesn't know too: this is the content it was meant for. */
+function _confirmGifts(gifts) {
+    for (const { id } of gifts) if (id !== undefined) _client.publishEventBus('substrate:itemArrived', { id });
 }
 
 /** Put an item another game gave into the game's bag. */
@@ -2052,6 +2070,7 @@ async function main() {
         _hostResetCount = 0;
         _lastAppliedResetCount = 0;
         _giftsOutside = [];
+        _worldEntered = false;
         _resetsAtGifts = 0;
         _completedThisLoop.clear();
         // New world: drop per-world zone-locations bookkeeping so location
