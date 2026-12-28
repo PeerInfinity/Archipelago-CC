@@ -69,6 +69,16 @@ export function blockStateWord(actions, planned, { currentIndex, isProcessing, u
   return last.pathEntry.completed ? 'completed' : unfitEntries?.get(last.index) ?? 'pending';
 }
 
+/**
+ * What a block says when no recording of its room starts from the entrance it is come in by. `atPlay`: the queue stands there, and
+ * `room` is the room's name; without it the block itself says so, while the queue is planned.
+ */
+export function noRecordingFromHereText({ atPlay = false, room = '' } = {}) {
+  return atPlay
+    ? `No recording starts from the entrance you came in by. Play ${room} yourself; the queue goes on when you leave.`
+    : '⚠ No recording starts from this entrance. The queue will wait here for you to play the room.';
+}
+
 export class SavedQueueView {
   /** `builder`: the LoopBlockBuilder, for names as the player may read them. */
   constructor(builder) {

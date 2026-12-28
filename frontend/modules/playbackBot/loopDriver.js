@@ -89,7 +89,7 @@ export function findRoute(from, to, exitsOf, keep = () => true) {
 /** Queue entries (gameState path shape) for moves along `hops`, then the loop's last action. */
 export function buildLoopPath(hops, last = null) {
     const path = [];
-    const instances = new Map();
+    const instances = new Map(hops.slice(0, 1).map((hop) => [hop.from, 1])); // the loop begins with a visit of its start
     for (const hop of hops) {
         const n = (instances.get(hop.to) ?? 0) + 1;
         instances.set(hop.to, n);

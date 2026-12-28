@@ -1,0 +1,181 @@
+/**
+ * An entry of the queue fits when the player is in its room, whichever way they came in; only a recording needs its entrance
+ * (⚖ the maintainer 2026-12-28). The walk itself, on plain lists; then what asks it, over a real GameState and LoopState.
+ * Playing by it: `queueSkip.test.js`.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { GameState } from '../gameState/state.js';
+import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
+import { centralRegistry } from '../../app/core/centralRegistry.js';
+import { resolveQueueBlocks } from './blockIdentity.js';
+import { LoopState } from './loopState.js';
+import { _testOnly_clearAll as clearSavedQueues, getSavedQueues, saveQueue } from './savedQueueStore.js';
+import { installRafShim, uninstallRafShim, makeStubStateManager } from './testHarness.js';
+
+/** 'A>B:2' = a move by the door `>B:2`, `/3` its number; 'A.x' = the check x in A, of visit 1 or `/n`. */
+const entry = (text) => {
+  const [what, n] = text.split('/');
+  const instanceNumber = Number(n ?? 1);
+  if (what.includes('.')) return { type: 'locationCheck', sourceRegion: what.split('.')[0], locationName: what.split('.')[1], instanceNumber };
+  const [from, door] = what.split('>');
+  return { type: 'regionMove', sourceRegion: from, destinationRegion: door.split(':')[0], exitUsed: `>${door}`, instanceNumber };
+};
+/** Each entry as `block`, one that does not fit in brackets. */
+const walk = (list, start = 'Menu') => {
+  const { indexToBlock, fitting } = resolveQueueBlocks(list.split(' ').map(entry), null, start);
+  return [...indexToBlock].map(([i, { key }]) => (fitting.has(i) ? key : `(${key})`)).join(' ');
+};
+
+describe('the walk through the queue', () => {
+  it.each([
+    ['one way, no detour', 'Menu>A A.x A>B B.y', 'Menu#1 A#1 A#1 B#1'],
+    ['a move put in between two checks of a room: what stands behind it does not fit', 'Menu>A A.x A>D A.y A>B', 'Menu#1 A#1 A#1 (A#1) (A#1)'],
+    ['... and with the way back it does, as a visit of its own', 'Menu>A A.x A>D D>A:2/2 A.y A>B', 'Menu#1 A#1 A#1 D#1 A#2 A#2'],
+    ['the room is reached by another door than before', 'Menu>A A>D D>B:2/2 B.y B>C', 'Menu#1 A#1 D#1 B#2 B#2'],
+    ['a move in the middle is gone: only what needed it', 'Menu>A A>B B.x C>B/2 B.y/2 B>D', 'Menu#1 A#1 B#1 (C#1) B#1 B#1'],
+    ['an entry that does not fit does not change the place', 'Menu>A C>D D.x A.x', 'Menu#1 (C#1) (D#1) A#1'],
+    ['the start and the first return to it are two visits', 'Menu>A A>Menu/2 Menu.x Menu>C', 'Menu#1 A#1 Menu#2 Menu#2'],
+    ['... whatever number the move carries', 'Menu>A A>Menu Menu>C', 'Menu#1 A#1 Menu#2'],
+    ['a queue may begin in another room than the start', 'A.x A>B', 'A#1 A#1'],
+  ])('%s', (_what, list, blocks) => { expect(walk(list)).toBe(blocks); });
+
+  it('a start that is not said is an error', () => {
+    expect(() => resolveQueueBlocks([], null)).toThrow(/start room/);
+  });
+});
+
+const HASH = 'h';
+let gs, ls, told, ways;
+
+function wire(captureShape) {
+  installRafShim();
+  clearSavedQueues();
+  [told, ways] = [[], 0];
+  const subs = new Map();
+  const bus = {
+    subscribe: (n, f) => { subs.set(n, [...(subs.get(n) ?? []), f]); return () => {}; },
+    publish: (n, d) => { told.push(n); if (n === 'loopState:wayDrawnChanged') ways += 1; for (const f of subs.get(n) ?? []) f(d); },
+  };
+  gs = new GameState(bus);
+  ls = new LoopState();
+  const dispatcher = { publish: (n, d) => { if (n === 'user:regionMove') gs.setCurrentRegion(d.targetRegion, d); }, publishToNextModule: () => {} };
+  const api = { getState: () => gs };
+  for (const f of ['getPath', 'getCurrentRegion', 'getCurrentMana', 'getMaxMana', 'refillMana', 'clearPath', 'removePathEntry', 'changeMoveAt', 'insertMoveAt']) api[f] = (...a) => gs[f](...a);
+  ls.setDependencies({ eventBus: bus, stateManager: makeStubStateManager(), dispatcher, gameState: api });
+  ls.costDataManager = { isLoaded: () => true, getRegionCost: () => 1, getLocationCost: () => 1, getRegionXpEffect: () => null, getRegionXpGainScale: () => 1 };
+  ls._resolveLoopStartRegion = () => 'Menu';
+  ls._rulesHash = () => HASH;
+  substrateRegistry.clear();
+  substrateRegistry.register({ id: 'game', label: 'Game', panelComponentType: 'p', loadRegionEvent: 'x:load', captureShape, ...(captureShape === 'fine' ? { takeLastRecording: () => null } : {}),
+    loopSupport: { queueActions: ['regionMove', 'locationCheck'], manual: true, record: true, playback: true } });
+  centralRegistry.publicFunctions.get('procgenPlayer')?.delete('getRegionInfo');
+  centralRegistry.registerPublicFunction('procgenPlayer', 'getRegionInfo', (r) => (r === 'Menu' ? null : { substrate: 'game', manaEnabled: true }));
+  gs.setQueueStartRule({ start: () => 'Menu', end: () => ls.queueRouteEnd(), drawn: () => ls.drawnPath() });
+  gs.setStartRegions(['Menu']);
+  gs.setCurrentRegion('Menu');
+  gs.setLoopModeActive(true);
+  gs.maxMana = gs.currentMana = 1e6;
+  ls.defaultBlockMode = 'manual';
+}
+afterEach(() => { ls?.stopProcessing(); substrateRegistry.clear(); clearSavedQueues(); uninstallRafShim(); });
+
+const queue = (...doors) => { for (const d of doors) gs.updatePath(d.split(':')[0], `>${d}`, gs.getLastRegionInPath()); };
+const play = () => { let clock = 1000; for (let i = 0; i < 400 && ls.isProcessing; i += 1) { clock += 100; ls._processFrame(clock); } };
+const go = (door) => { gs.setCurrentRegion(door.split(':')[0], { exitName: `>${door}` }); play(); };
+const start = () => { ls.startProcessing(); play(); };
+const drawn = () => gs.getDrawnPath().path.map((e) => e.sourceRegion + e.exitUsed).join(' ');
+
+describe('what the maps draw', () => {
+  beforeEach(() => wire('coarse'));
+
+  it('the moves that fit; once the queue runs, those that were made and those that still fit', () => {
+    queue('A', 'B', 'C', 'D');
+    expect(drawn()).toBe('Menu>A A>B B>C C>D');
+    start();
+    go('C:2'); // A's exit and B's are skipped
+    expect(drawn()).toBe('Menu>A C>D');
+    expect([...gs.getDrawnPath().regionCounts]).toEqual([['A', 1], ['D', 1]]);
+  });
+
+  it('it is told when it changes without an edit, and only then', () => {
+    queue('A', 'B', 'C');
+    start();
+    const before = ways;
+    ls.eventBus.publish('loopState:queueUpdated', {});
+    expect(ways).toBe(before);
+    go('X');
+    expect([drawn(), ways]).toEqual(['Menu>A', before + 1]);
+    go('A');
+    expect([drawn(), ways]).toEqual(['Menu>A A>B B>C', before + 2]);
+  });
+
+  it('outside Loop mode the path as it is', () => {
+    queue('A', 'B');
+    gs.removeMoveAt(0);
+    gs.setLoopModeActive(false);
+    expect(gs.getDrawnPath().path).toEqual(gs.getPath());
+  });
+});
+
+describe('a recording needs its entrance', () => {
+  const save = (arrivalExitId, id) => saveQueue(HASH, { regionName: 'B', substrate: 'game', actions: [{ actionType: 'move', actionId: 'E' }],
+    arrivalExitId, departureExitId: '>C', leftBy: '>C', recordedAt: id });
+  beforeEach(() => { wire('fine'); queue('A', 'B', 'C'); });
+  const played = () => ls.savedQueuesOf('B', 1).played?.recordedAt ?? null;
+
+  it('planned by another door: the block says that the queue will wait; without any recording it says nothing', () => {
+    ls.setBlockMode('B', 1, 'playback');
+    expect(ls.noRecordingFromHere('B', 1)).toBe(false);
+    save('>B:2', 5);
+    expect([ls.noRecordingFromHere('B', 1), played()]).toEqual([true, null]);
+    ls.setBlockMode('B', 1, 'manual');
+    expect(ls.noRecordingFromHere('B', 1)).toBe(false);
+    ls.setBlockMode('B', 1, 'playback');
+    save('>B', 6);
+    expect([ls.noRecordingFromHere('B', 1), played()]).toEqual([false, 6]);
+  });
+
+  it('at play the door counts that the player really came in by, until a new loop', () => {
+    save('>B', 6);
+    start();
+    go('B:2');
+    ls.setBlockMode('B', 1, 'playback');
+    expect([ls.entryInPlay(), played(), ls.noRecordingFromHere('B', 1), ls._manualActionEntered]).toEqual(['B#1', null, true, true]);
+    save('>B:2', 7);
+    save('>B', 8);
+    ls.setBlockPick('B', 1, 8); // the player's pick, from the planned door
+    expect(played()).toBe(7);
+    ls._resetLoop();
+    expect(played()).toBe(8);
+  });
+});
+
+describe('a block whose game keeps one result', () => {
+  beforeEach(() => { wire('summary'); queue('A', 'B', 'A', 'B', 'C'); });
+  const result = (instance, seconds) => ls._saveQueue(HASH, instance, { regionName: 'B', substrate: 'game', actions: [], arrivalExitId: '>B',
+    ordinal: ls._recordingTagForBlock('B', instance).ordinal, summary: { durationSeconds: seconds } });
+  const plays = (instance) => ls._lookupBoundSummary('B', instance)?.summary.durationSeconds ?? null;
+  const all = () => getSavedQueues(HASH, 'B', 'game').map((q) => q.summary.durationSeconds);
+
+  it('keeps its own when a visit is put in before it, and a new one replaces that alone', () => {
+    result(1, 10);
+    result(2, 20);
+    gs.changeMoveAt(0, { destinationRegion: 'B', exitUsed: '>B' }); // the loop goes to B first now
+    ls.setBlockExit('B', 3, '>A');
+    expect(ls.queueBlocks().visits.map((v) => v.key)).toContain('B#3');
+    expect([plays(1), plays(2)]).toEqual([10, 20]);
+    result(3, 30);
+    expect([plays(1), plays(2), plays(3), all().sort()]).toEqual([10, 20, 30, [10, 20, 30]]);
+    result(1, 11);
+    expect([plays(1), plays(2), plays(3), all().sort()]).toEqual([11, 20, 30, [11, 20, 30]]);
+  });
+
+  it('without a memory of its own the order counts, then the newest from the entrance', () => {
+    result(1, 10);
+    ls.blockPicks.clear();
+    expect([plays(1), plays(2)]).toEqual([10, 10]);
+    result(2, 20);
+    ls.blockPicks.clear();
+    expect([plays(1), plays(2), all()]).toEqual([10, 20, [10, 20]]);
+  });
+});

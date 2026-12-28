@@ -307,7 +307,6 @@ export async function parkManualBlocks(testController, hops, mode = 'manual') {
         return null;
     }
     const loopStateSingleton = (await import('../loops/loopStateSingleton.js')).default;
-    const { resolveQueueBlocks } = await import('../loops/blockIdentity.js');
 
     const approach = await wayFromLoopStart(testController, loopStateSingleton, hops[0].from);
     if (!approach) return null;
@@ -319,7 +318,7 @@ export async function parkManualBlocks(testController, hops, mode = 'manual') {
             return null;
         }
     }
-    const allVisits = resolveQueueBlocks(loopStateSingleton.getActionQueue()).visits;
+    const allVisits = loopStateSingleton.queueBlocks().visits;
     for (const visit of allVisits.slice(0, approach.length)) {
         loopStateSingleton.setBlockMode(visit.name, visit.instance, 'manual');
     }

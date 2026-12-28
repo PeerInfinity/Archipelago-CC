@@ -122,7 +122,7 @@ describe.each(WORLDS)('%s', (_id, doc) => {
 });
 
 describe.each(WORLDS)('%s: a check is earned by its action (⚖ the maintainer 2026-12-27, 688475b1)', (_id, doc) => {
-    it('a plain check in the queue is refused, pays nothing and checks nothing: a node\'s, reached or not, and an answer of the Case', () => {
+    it('a plain check in the queue pays nothing and checks nothing: refused where the player is, passed over in another region or the Case', () => {
         const rooms = Object.entries(doc.regions['1']).filter(([r, v]) => doc.preset_sidecars['1'][r] && v.locations.length);
         expect(rooms.length).toBeGreaterThan(0);
         for (const [r, v] of rooms) {
@@ -131,8 +131,8 @@ describe.each(WORLDS)('%s: a check is earned by its action (⚖ the maintainer 2
             w.gs.addLocationCheck(v.locations[0].name, r);
             expect(w.gs.getPath().at(-1)).toMatchObject({ type: 'locationCheck', sourceRegion: r });
             w.run();
-            const node = w.rt.nodeIndex(r) !== undefined;
-            expect(w.ls.lastActionRefusal, r).toMatchObject({ code: node ? 'check-by-action' : 'no-action' });
+            const here = w.ls.blockNameOf(r) === w.ls.blockNameOf(w.start);
+            expect([w.ls.lastActionRefusal?.code ?? null, [...w.ls.unfitEntries().keys()]], r).toEqual(here ? ['check-by-action', []] : [null, [1]]);
             expect([w.paid(), w.checked], r).toEqual([0, []]);
         }
     });

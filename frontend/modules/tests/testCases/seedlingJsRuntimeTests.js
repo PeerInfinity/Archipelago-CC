@@ -57,7 +57,6 @@ import { getSphereStateSingleton } from '../../sphereState/singleton.js';
 import { returnKey, returnSpawnTable } from '../../flashPanel/seedlingReturnSpawns.js';
 import { GOAL_ITEM } from '../../procgenCore/goalItem.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { AUTO_OPEN_SETTING } from '../../manaPanel/manaRow2.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
@@ -3094,7 +3093,7 @@ const MAZE_CHILD = 'region_2_3';
 
 /** The queue block of `region` (its last visit), or null. */
 function loopBlockFor(region) {
-    const { visits } = resolveQueueBlocks(loopStateSingleton.getActionQueue?.() ?? []);
+    const { visits } = loopStateSingleton.queueBlocks();
     return [...visits].reverse().find((v) => v.name === region) ?? null;
 }
 
@@ -3121,7 +3120,7 @@ export async function seedlingLoopBotQueue(tc, label, steps, { maxMs = 120000, s
         tc.assertEqual(`[${label}] ${r} is a walkTo-solver region (${substrateId} declares executeVia solver)`,
             'walkTo', loopStateSingleton.regionSolver(r));
     }
-    const { visits } = resolveQueueBlocks(queue);
+    const { visits } = loopStateSingleton.queueBlocks(queue);
     const botBlocks = visits.filter((v) => seedlingRegions.includes(v.name));
     for (const v of botBlocks) loopStateSingleton.setBlockMode(v.name, v.instance, 'bot');
     tc.log(`[${label}] queue: ${JSON.stringify(queue.map(queueLine))}; Bot blocks: ${JSON.stringify(botBlocks.map((v) => `${v.name}#${v.instance}`))}`);

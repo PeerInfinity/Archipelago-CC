@@ -624,7 +624,7 @@ export class GameState {
 
     /**
      * The loops module's part of the rule above: `{ start(): string|null, refused({kind, regionName, expectedRegion,
-     * payload}), allows?(kind, regionName): boolean, before?(regionName, path): {actionName, params}[],
+     * payload}), allows?(kind, regionName): boolean, end?(), drawn?(): entry[], before?(regionName, path): {actionName, params}[],
      * shortWay?(steps): steps }`. `start` answers the loop start (the resolved one of a procgen world);
      * `allows` another region an entry may begin a queue in, with no move to it; `refused` tells the player; `before`
      * the actions that belong in front of a planned move to a region (a game's own paid way there); `shortWay` a planned way
@@ -640,6 +640,19 @@ export class GameState {
      */
     _routeEnd() {
         return (this.isLoopModeActive && this.path.length > 0 && this.queueStartRule?.end?.()) || null;
+    }
+
+    /**
+     * The path as a panel draws it, with the number of moves into each region: in Loop mode without the entries that do not fit
+     * (`queueStartRule.drawn`); `loopState:wayDrawnChanged` tells when it is another one though the path is the same.
+     * @returns {{path: Array, regionCounts: Map<string, number>}}
+     */
+    getDrawnPath() {
+        const drawn = this.isLoopModeActive ? this.queueStartRule?.drawn?.() : null;
+        if (!drawn) return { path: [...this.path], regionCounts: new Map(this.regionInstanceCounts) };
+        const regionCounts = new Map();
+        for (const e of drawn) if (e.type === 'regionMove') regionCounts.set(e.destinationRegion, (regionCounts.get(e.destinationRegion) ?? 0) + 1);
+        return { path: drawn, regionCounts };
     }
 
     /** The move the queue's end was reached by, as an add reads it; null without one. */
@@ -735,9 +748,14 @@ export class GameState {
 
     _visitNumber({ destinationRegion, into = null }) {
         if (into !== null) return into;
-        const number = (this.regionInstanceCounts.get(destinationRegion) || 0) + 1;
+        const number = (this.regionInstanceCounts.get(destinationRegion) ?? this._visitsAtStart(destinationRegion)) + 1;
         this.regionInstanceCounts.set(destinationRegion, number);
         return number;
+    }
+
+    /** A loop begins with a visit of its start, so the first return there is the second one (⚖ the maintainer 2026-12-28). */
+    _visitsAtStart(regionName) {
+        return this.isLoopModeActive && regionName === this._loopStart() ? 1 : 0;
     }
 
     _loopStart() {
@@ -840,8 +858,7 @@ export class GameState {
         // Moving forward - add to path
         for (const { actionName, params } of this._actionsBefore(targetRegion, this.path)) this.addCustomAction(actionName, params);
         const end = this._routeEnd();
-        const instanceCount = (this.regionInstanceCounts.get(targetRegion) || 0) + 1;
-        this.regionInstanceCounts.set(targetRegion, instanceCount);
+        const instanceCount = this._visitNumber({ destinationRegion: targetRegion });
         
         this.path.push({
             type: 'regionMove',
@@ -1345,6 +1362,7 @@ export class GameState {
                 path: [...this.path], // Send a copy
                 currentRegion: this.currentRegion,
                 regionCounts: new Map(this.regionInstanceCounts),
+                drawn: this.getDrawnPath(),
                 ...extra,
             });
         }
@@ -1475,7 +1493,7 @@ export class GameState {
             for (const { actionName, params } of this._actionsBefore(targetRegion, path)) {
                 path.push({ type: 'customAction', actionName, params, sourceRegion: params.regionName, instanceNumber: 1 });
             }
-            visits.set(targetRegion, (visits.get(targetRegion) ?? 0) + 1);
+            visits.set(targetRegion, (visits.get(targetRegion) ?? this._visitsAtStart(targetRegion)) + 1);
             path.push({ type: 'regionMove', sourceRegion, destinationRegion: targetRegion, exitUsed: exitName, instanceNumber: visits.get(targetRegion) });
         }
         this.setPath(path);

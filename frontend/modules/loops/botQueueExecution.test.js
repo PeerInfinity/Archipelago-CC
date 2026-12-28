@@ -443,11 +443,11 @@ describe('Bot-backed queue execution (loopSupport.executeVia = solver)', () => {
         expect(dispatcherPublishes.some((p) => p.eventName === 'loop:moveCompleted')).toBe(true);
     });
 
-    it.each([['east', true], ['west', false]])('the walk to `bounceRegion__east` ended in the wanted region by the exit its room calls %s: done %s', (exitName, done) => {
+    it.each(['east', 'west'])('the walk to `bounceRegion__east` ended in the wanted region by the exit its room calls %s: done', (exitName) => {
         setupBounceQueue(2);
         tick(loopState);
         bus.publish('gameState:regionChanged', { newRegion: 'after', oldRegion: 'bounceRegion', exitName });
-        expect([loopState.actionQueueManager.isCompleted(2), loopState.isOffQueue()]).toEqual([done, !done]);
+        expect([loopState.actionQueueManager.isCompleted(2), loopState.isOffQueue()]).toEqual([true, false]);
     });
 
     it('unexpected region during a bot walk stops the bot; no later entry fits, so the player is off the queue', () => {

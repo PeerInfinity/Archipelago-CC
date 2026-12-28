@@ -28,7 +28,6 @@ import { loopWorld, PRESET_PATH, ROOM, WANTED, QUEUE_END } from './mazeLeaveEnds
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 import { getPanelInstance } from '../../mazeRoom/index.js';
 import { substrateRegistry } from '../../shared/procgen/substrateRegistry.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { stepPrice } from '../../mazeRoom/mazeStepCharge.js';
 import { MAZE_VIEW_SETTING } from '../../mazeRoom/mazeRoomUI.js';
 import { gameFramesOf, SEEDLING_FRAMES_PER_GAME_SECOND } from '../../flashPanel/seedlingPlayClock.js';
@@ -290,7 +289,7 @@ const secondVisitPaidOnce = (tc) => withRuntimeRestored(tc, async () => {
         gs.updatePath(HOST.maze, HOST.out, HOST.seedling);
         gs.updatePath(HOST.seedling, HOST.back, HOST.maze);
         gs.updatePath(HOST.maze, HOST.out, HOST.seedling);
-        for (const { name, instance } of resolveQueueBlocks(L.getActionQueue()).visits) L.setBlockMode(name, instance, 'bot');
+        for (const { name, instance } of L.queueBlocks().visits) L.setBlockMode(name, instance, 'bot');
         const move = L._calculateActionCost(L.getActionQueue()[2]);
         const second = L._calculateActionCost({ type: 'timeDrain', sourceRegion: HOST.seedling });
         const moves = []; // the game's clock and the spends at each move between the two rooms

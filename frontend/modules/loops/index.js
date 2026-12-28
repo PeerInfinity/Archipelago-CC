@@ -531,6 +531,7 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('loopState:manualEntered');
   registrationApi.registerEventBusPublisher('loopState:manualResumed');
   registrationApi.registerEventBusPublisher('loopState:queueLeftPlan');
+  registrationApi.registerEventBusPublisher('loopState:wayDrawnChanged');
   registrationApi.registerEventBusPublisher('loopState:botWalkFailed');
   // The Loops panel's lines: a Bot entry ended without its goal; a block waits for a game whose panel is closed; the mana ran out.
   registrationApi.registerEventBusPublisher('loops:botStopped');
@@ -614,6 +615,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     start: () => loopStateSingleton._resolveLoopStartRegion(),
     allows: (kind, regionName) => loopStateSingleton.actsFromLoopStart(kind, regionName),
     end: () => loopStateSingleton.queueRouteEnd(),
+    drawn: () => loopStateSingleton.drawnPath(),
     refused: publishClickIgnored,
     before: (regionName, path) => loopStateSingleton.movesBefore(regionName, path),
     shortWay: (steps) => loopStateSingleton.shortWay(steps),

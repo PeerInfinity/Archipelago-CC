@@ -30,7 +30,6 @@ import { registerTest } from '../testRegistry.js';
 import { restoresSavedQueues } from '../savedQueueIsolation.js';
 import { getGameStateSingleton } from '../../gameState/singleton.js';
 import loopStateSingleton from '../../loops/loopStateSingleton.js';
-import { resolveQueueBlocks } from '../../loops/blockIdentity.js';
 import { centralRegistry } from '../../../app/core/centralRegistry.js';
 
 const PRESET_RULES_PATH =
@@ -74,7 +73,7 @@ function pressKey(code) {
 const trainerModule = () => import('../../noiz2saSubstrate/index.js');
 
 function resolveBlockFor(region) {
-    const { visits } = resolveQueueBlocks(loopStateSingleton.getActionQueue?.() ?? []);
+    const { visits } = loopStateSingleton.queueBlocks();
     return [...visits].reverse().find((v) => v.name === region) ?? null;
 }
 

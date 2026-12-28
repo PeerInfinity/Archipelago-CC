@@ -108,13 +108,13 @@ export class WalkPrices {
     return { walks, next };
   }
 
-  /** The rows visit by visit: one ends with the move out of its block. */
+  /** The rows, all of which fit, visit by visit: one ends with the move out of its block. */
   _visitsOf(rows) {
     const { blockOf } = this._host, visits = [];
     let open = null;
     for (const row of rows) {
-      const { type, sourceRegion, destinationRegion, enteredVia } = row.entry, block = blockOf(sourceRegion);
-      if (!open || open.block !== block || enteredVia) visits.push(open = Object.assign([], { block }));
+      const { type, sourceRegion, destinationRegion } = row.entry, block = blockOf(sourceRegion);
+      if (!open || open.block !== block) visits.push(open = Object.assign([], { block }));
       open.push(row);
       if (type === 'regionMove' && blockOf(destinationRegion) !== block) open = null;
     }
@@ -124,10 +124,10 @@ export class WalkPrices {
   /** The way into the visit that begins with `first`: `{sourceRegion, exitName}`; null at the start of a loop; undefined: not known. */
   _doorOf(first, before) {
     const { blockOf, loopStart } = this._host, here = blockOf(first.sourceRegion);
-    if (first.enteredVia) return { sourceRegion: first.enteredVia.sourceRegion, exitName: first.enteredVia.exitUsed };
     if (before) return blockOf(before.move.destinationRegion) === here
       ? { sourceRegion: before.move.sourceRegion, exitName: before.exit?.exitName ?? before.move.exitUsed, into: before.move.destinationRegion } : undefined;
-    return blockOf(loopStart()) === here ? null : undefined;
+    if (blockOf(loopStart()) === here) return null;
+    return first.enteredVia ? { sourceRegion: first.enteredVia.sourceRegion, exitName: first.enteredVia.exitUsed } : undefined;
   }
 
   /** The made plan of a visit, `{rows, exit, world}`; without one it is handed to `order`. Null: the substrate can't say. */
