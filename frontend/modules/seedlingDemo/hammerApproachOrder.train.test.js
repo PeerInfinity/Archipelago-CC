@@ -51,16 +51,18 @@ const digest = (plan) => createHash('sha1').update(JSON.stringify(plan.solution.
 /**
  * The page's own solve of the fixture's request (`solveAnytime` at its captured budget), the switch at `on`.
  * `approaches` is every pass's (`TURRET_APPROACH_COUNTS`): `[0]` is the dashless pass's, the one the rows pin; the full
- * pass, run inside its upgrade window with a plan in hand, asks its own approach from its own arrival tick.
+ * pass, run inside its upgrade window with a plan in hand, asks its own approach from its own arrival tick. `plans` is
+ * every solved pass's plan by its name; `answer.plan` is the one the page plays.
  */
 function pageSolve(name, on) {
     const req = restoreRequest(FIX(name).requests[0].request);
     expect(req.budgetWork).toBe(BUDGET);
     const { passes, source, ...tape } = req;
     resetTurretApproachCounts();
+    const plans = {};
     const answer = withTurretApproachVolleyOrder(on, () => solveAnytime({ ...tape,
-        levelSource: levelSourceFromAtlas(source.records) }, { passes }));
-    return { answer, approaches: [...TURRET_APPROACH_COUNTS.approaches], tape, source };
+        levelSource: levelSourceFromAtlas(source.records) }, { passes, onPass: (one) => { if (one.ok) plans[one.pass] = one.plan; } }));
+    return { answer, plans, approaches: [...TURRET_APPROACH_COUNTS.approaches], tape, source };
 }
 
 /** The request's dashless pass with the budget lifted, the switch at `on`: the work it takes, counted. */
@@ -162,16 +164,20 @@ describe('hammer-phase BK2-APPROACH-ORDER — L40 flag 8 (`bosslock@480,352`) fr
         expect(s.answer.passes[0]).toMatchObject({ pass: 'dashless', ok: true, ticks: 718, work: 2533 });
         expect(s.approaches[0]).toEqual({ turret: TURRET, t: expect.any(Number), side: 'right', via: null, wait: 29,
             forks: 276 });
-        offDigest = digest(s.answer.plan);
+        offDigest = digest(s.plans.dashless);
     }, TIMEOUT);
 
-    it('ON: the same plan at about a quarter of the units (anchor 32, rank 5, the 70th fork), hitless on a fresh run', () => {
+    it('ON: the same dashless plan at about a quarter of the units (anchor 32, rank 5, the 70th fork); the plan played is the shorter dashed one, hitless on a fresh run', () => {
         const s = pageSolve(FLAG8, true);
         expect(s.answer.ok).toBe(true);
         expect(s.answer.passes[0]).toMatchObject({ pass: 'dashless', ok: true, ticks: 718, work: 679 });
         expect(s.approaches[0]).toEqual({ turret: TURRET, t: expect.any(Number), side: 'right', via: null, wait: 29,
             forks: 70, order: 'volley', anchor: 32, rank: 5 });
-        expect(digest(s.answer.plan)).toBe(offDigest);
+        expect(digest(s.plans.dashless)).toBe(offDigest);
+        // the full pass has units left here, and since the dash pre-check skips the walk up from the entrance (hammer-dash-skip)
+        // its dashed plan is shorter, so that one is played
+        expect(s.answer.pass).toBe('full');
+        expect(s.answer.plan.solution.length).toBeLessThan(s.plans.dashless.solution.length);
         // 40:8 is the goal's. The other six are wandlocks, listed since `lockFlagsEarned` ships ON (⚖ the maintainer 2026-12-26):
         // the fixture stages the ButtonRooms 40:1 (locks 2, 3), 40:7 (4, 5, 6) and 40:12 (11) as cleared, so they press at the
         // build, the locks fade open in this run and write their flags. From the game's source (`ButtonRoom.check`,
