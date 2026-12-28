@@ -2464,6 +2464,8 @@ export class FlashPanelUI {
       });
       if (this.adapter !== adapter) { overlay.remove(); return; }
       if (loaded.stale) { this._panelLog(`ap placement: ${loaded.why}`); overlay.remove(); return; }
+      // The rooms' data files are part of the download (a held set's are not fetched).
+      if (loaded.eligibility?.failed === 'assets' && !loaded.assets?.recordSet?.held) throw new Error(loaded.why);
       if (!loaded.eligibility?.eligible) {
         this._panelLog(`ap placement: not applicable — ${loaded.why}`);
         // ⛓ VANILLA MAP — the Playback Bot's controllers refuse by THIS reason rather than wait for a map.

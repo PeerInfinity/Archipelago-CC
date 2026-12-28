@@ -19,7 +19,7 @@ vi.mock('../stateManager/index.js', async (original) => ({
 vi.mock('./index.js', async (original) => ({ ...await original(), getSeedlingRegionGlue: () => state.glue }));
 
 const { FlashPanelUI } = await import('./flashPanelUI.js');
-const { runSeedlingRandomizerLoad } = await import('./seedlingRandomizerWiring.js');
+const { AP_ASSET_PATHS, loadSeedlingRandomizer, runSeedlingRandomizerLoad } = await import('./seedlingRandomizerWiring.js');
 const { buildNameFromWasmPath } = await import('./seedlingRandomizerEligibility.js');
 const { centralRegistry } = await import('../../app/core/centralRegistry.js');
 const { fakeDocument, keySwallowed, withFocusAndFrameWindows } = await import('../commonUI/rulesPendingNotice.testkit.js');
@@ -191,6 +191,51 @@ describe.each(RUNTIMES)('every way out takes the cover away and gives the keys b
     expect([cover(ui)?.textContent, plays(ui)]).toEqual([PREPARING, BLOCKED]);
     second.resolve();
     await next;
+    expect([cover(ui), plays(ui)]).toEqual([null, PLAYS]);
+  });
+});
+
+describe.each(RUNTIMES)('the rooms\' data files are part of the download (%s)', (transport) => {
+  const loads = async (rules, args) => {
+    use(rules);
+    serveWiring();
+    const ui = panel(transport);
+    const answers = [];
+    wiring.load = async (a) => { answers.push(await loadSeedlingRandomizer({ ...a, library: null, ...args })); return answers[0]; };
+    await ui.start();
+    return { ui, answer: answers[0] };
+  };
+  const served = (missing) => async (url) => {
+    const file = path.relative(tmp, new URL(url).pathname);
+    if (missing && url.endsWith(missing(file) ?? ' ')) throw new Error('404 Not Found');
+    return JSON.parse(fs.readFileSync(path.join(FRONTEND, file), 'utf8'));
+  };
+  const RECORDS = AP_ASSET_PATHS.recordSet.split('/').at(-1);
+
+  it.each([
+    ['the room records', ORIGINAL, () => RECORDS], ['the map', ORIGINAL, () => 'seedling-map.json'],
+    ['the room records, rooms that are only bound', ATLAS, () => RECORDS],
+  ])('%s cannot be fetched: the error stays and blocks', async (_l, rules, missing) => {
+    const { ui, answer } = await loads(rules, { fetchJson: served(missing) });
+    expect(answer.eligibility.failed).toBe('assets');
+    ui.onShow();
+    expect(cover(ui)?.textContent).toMatch(/^the randomized rooms could not be prepared — /);
+    expect(plays(ui)).toEqual(BLOCKED);
+  });
+
+  it('a shuffled world: the text of its own', async () => {
+    const { ui } = await loads(SHUFFLED, { fetchJson: served(() => RECORDS) });
+    expect(cover(ui)?.textContent).toMatch(/shuffled rooms were not delivered/);
+    expect(plays(ui)).toEqual(BLOCKED);
+  });
+
+  it('a held set that cannot be read is no download: the cover goes, the game plays, as before', async () => {
+    use(ORIGINAL);
+    serveWiring();
+    const ui = panel(transport);
+    const held = { url: 'levelSetCache:x', ok: false, held: { set_id: 'x' } };
+    wiring.load = async () => ({ eligibility: { eligible: false, failed: 'assets' }, why: 'assets: x', assets: { recordSet: held, map: held } });
+    await ui.start();
     expect([cover(ui), plays(ui)]).toEqual([null, PLAYS]);
   });
 });
