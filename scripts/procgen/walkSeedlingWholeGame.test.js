@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { measureEnv, parseArgs, parseMeasureFields, summarize, summaryLine } from './walk-seedling-whole-game.mjs';
+import { measureEnv, parseArgs, parseMeasureFields, resultOf, summarize, summaryLine } from './walk-seedling-whole-game.mjs';
 
 const B = 'BROWSER LOG (log): ';
 const YETI = 'error: level_58__r3c3: the bot cannot walk to location \\"L58 flag 1: yeti@56,56 cleared\\" — no-verb';
@@ -74,6 +74,35 @@ describe('walk-seedling-whole-game summary', () => {
         });
         expect(() => parseArgs(['--runtime=flash'])).toThrow(/wasm or js/);
         expect(() => parseArgs(['--bogus'])).toThrow(/unknown argument/);
+    });
+});
+
+describe('--result-dir: the run as one result file', () => {
+    const run = (end, args) => resultOf(summarize(end), parseArgs(args), { at: new Date('2026-12-28T01:02:03Z'), commit: 'abc' });
+    it('off unless asked for, and never for a run that skips', () => {
+        expect(parseArgs([]).resultDir).toBeNull();
+        expect(parseArgs(['--result-dir=~/x']).resultDir).toMatch(/[\\/]x$/);
+        expect(parseArgs(['--result-dir=~/x']).resultDir).not.toContain('~');
+        expect(() => parseArgs(['--result-dir='])).toThrow(/takes a folder/);
+        expect(() => parseArgs(['--result-dir=x', '--skip-refusals=1'])).toThrow(/no playthrough/);
+    });
+    it('a refusal: the counts, the stop in plain words, the bot\'s words as the error', () => {
+        const r = run(A1, ['--result-note=cloud session']);
+        expect(r).toMatchObject({ mode: 'wasm', at: '2026-12-28T01:02:03Z', reached: 24, total: 48, finished: false,
+            stopped: 'level 58, on the way to an obstacle in level 58', seed: 1, commit: 'abc' });
+        expect(r.error).toMatch(/^error: level_58__r3c3/);
+        expect(r.how).toMatch(/^cloud session, .*original items/);
+    });
+    it('the mode: the runtime that played, and seed 1 or a shuffled one; a shuffled seed on wasm has none', () => {
+        const js = A1.replace('transport=wasm', 'transport=js');
+        expect(run(js, []).mode).toBe('js');
+        expect(run(js, ['--seed=2'])).toMatchObject({ mode: 'js-items', seed: 2, how: expect.stringContaining('items shuffled') });
+        expect(run(A1, ['--seed=2'])).toBeNull();
+    });
+    it('a completed walk is finished and names no stop', () => {
+        const r = run(A1.replace('walkEnd=failed', 'walkEnd=complete'), []);
+        expect(r.finished).toBe(true);
+        expect(r).not.toHaveProperty('stopped');
     });
 });
 

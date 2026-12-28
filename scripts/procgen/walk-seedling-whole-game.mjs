@@ -16,7 +16,7 @@
  *   node scripts/procgen/walk-seedling-whole-game.mjs [--seed=1] [--runtime=wasm|js]
  *        [--budget-s=10800] [--stall-s=300] [--skip-refusals=0] [--port=8000]
  *        [--wait-for-box=<sec>] [--min=N] [--log=<path>] [--python=python] [--capture-requests=<jsonl>]
- *        [--solver-env=NAME=V,NAME=V]
+ *        [--solver-env=NAME=V,NAME=V] [--result-dir=<dir>] [--result-note=<text>]
  *
  *   From the tree root, the venv active, a dev server on --port (default: the harness's, 8000).
  *   --seed=N         the Seedling Playthrough seed the walk plays (default 1, the committed preset).
@@ -37,6 +37,9 @@
  *   --solver-env=NAME=V,NAME=V  MEASUREMENT-ONLY (TEST_MEASURE_SOLVER_ENV, remeasure-7): the page's
  *                    `?seedlingSolverEnv=` (`solverEnvChannel.js`; entries joined with `;`), so the solve worker
  *                    installs those SEEDLING_* switches. Unset = nothing is passed (byte-identical).
+ *   --result-dir=<dir>  write ONE JSON file about the run into <dir> (playthroughResult.js; `~/` is read). Unset = no file.
+ *                    A run that measured nothing writes none. Not with --skip-refusals: that is a probe, not a playthrough.
+ *   --result-note=<text>  put in front of the file's `how`, e.g. "cloud session".
  *   --min=N          exit 1 when fewer than N checks were reached (for later use). Otherwise: exit 0 ALWAYS —
  *                    this is a measure, not a gate; a run that measured nothing says so on its line.
  *                    (A bad argument or a failed seed generation exits 2: nothing was measured.)
@@ -49,6 +52,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { argvHelp, isEntryPoint } from './argvHelp.js';
+import { playthroughResult, resultDirOf, stoppedText, writePlaythroughResult } from './playthroughResult.js';
 
 argvHelp(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -56,7 +60,7 @@ const GAME_DIR = 'seedling_playthrough';
 const TEMPLATE = 'Templates/Seedling Playthrough.yaml';
 
 export function parseArgs(argv) {
-    const o = { seed: 1, runtime: null, budgetS: 10800, stallS: 300, skipRefusals: 0, port: null, waitForBox: null, min: null, log: null, python: 'python', captureRequests: null, solverEnv: null };
+    const o = { seed: 1, runtime: null, budgetS: 10800, stallS: 300, skipRefusals: 0, port: null, waitForBox: null, min: null, log: null, python: 'python', captureRequests: null, solverEnv: null, resultDir: null, resultNote: null };
     for (const a of argv) {
         const eq = a.indexOf('=');
         const k = eq === -1 ? a : a.slice(0, eq);
@@ -74,6 +78,8 @@ export function parseArgs(argv) {
             case '--log': o.log = v; break;
             case '--python': o.python = v; break;
             case '--capture-requests': if (!v) throw new Error('--capture-requests takes a path'); o.captureRequests = v; break;
+            case '--result-dir': if (!v) throw new Error('--result-dir takes a folder'); o.resultDir = resultDirOf(v); break;
+            case '--result-note': o.resultNote = v || null; break;
             case '--solver-env': {
                 const parts = String(v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
                 if (!parts.length || parts.some((x) => !/^SEEDLING_[A-Z0-9_]+=.+$/.test(x))) throw new Error('--solver-env takes SEEDLING_NAME=VALUE[,SEEDLING_NAME=VALUE]');
@@ -84,6 +90,7 @@ export function parseArgs(argv) {
         }
     }
     if (o.budgetS < 1) throw new Error('--budget-s must be at least 1');
+    if (o.resultDir && o.skipRefusals > 0) throw new Error('--result-dir does not go with --skip-refusals: a run that skips is no playthrough');
     if (o.seed < 1) throw new Error('--seed must be at least 1');
     return o;
 }
@@ -148,6 +155,7 @@ export function summarize(log) {
         region: f.botRegion ?? f.lastRegionEvent ?? null,
         transport: f.transport ?? null,
         cause,
+        status,
         walkS: botPlays ? Number(botPlays) : Number.parseInt(f.t, 10),
     };
 }
@@ -156,6 +164,21 @@ export function summaryLine(s, runS) {
     const n = `${s.reached ?? '?'}/${s.total ?? '?'}${s.skips ? ` (+${s.skips} skipped)` : ''}`;
     return `${n}, stop: entry ${s.entry ?? '?'} ${JSON.stringify(s.location)} in ${s.region ?? '?'}, cause: ${s.cause}`
         + ` (transport ${s.transport ?? '?'}; walk ${Number.isFinite(s.walkS) ? s.walkS.toFixed(0) : '?'} s, run ${runS.toFixed(0)} s)`;
+}
+
+/**
+ * The run's result file (playthroughResult.js), or null when the board has no mode for it (a shuffled seed on wasm).
+ * Seed 1 is the original placement (the world's canonical seed); any other seed is shuffled.
+ */
+export function resultOf(s, o, { at = new Date(), commit } = {}) {
+    const mode = { 'js 1': 'js', 'js +': 'js-items', 'wasm 1': 'wasm' }[`${s.transport} ${o.seed === 1 ? 1 : '+'}`];
+    if (!mode) return null;
+    const finished = s.cause.startsWith('none') || (s.total !== null && s.reached === s.total);
+    const limit = s.cause.startsWith('budget') ? 'time' : s.cause.startsWith('stall') ? 'stall' : null;
+    const how = [o.resultNote, 'whole game by the bot', o.seed === 1 ? 'original items' : 'items shuffled, original entrances',
+        o.solverEnv && `solver switches ${o.solverEnv}`, 'walk-seedling-whole-game'].filter(Boolean).join(', ');
+    return playthroughResult({ mode, at, reached: s.reached, total: s.total, finished,
+        stopped: stoppedText({ status: s.status, region: s.region, head: s.location, limit }), error: s.status, how, seed: o.seed, commit });
 }
 
 const git = (...args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' });
@@ -195,6 +218,7 @@ async function main() {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const logPath = path.resolve(ROOT, o.log ?? `test-results/whole-game-walk/walk-seed${o.seed}-${o.runtime ?? 'auto'}-${stamp}.log`);
     fs.mkdirSync(path.dirname(logPath), { recursive: true });
+    const commit = git('rev-parse', '--short=10', 'HEAD').stdout.trim();
     const undo = prepareSeed(o);
     const t0 = Date.now();
     let log = '';
@@ -231,6 +255,11 @@ async function main() {
             return o.min != null ? 1 : 0;
         }
         console.log(summaryLine(s, runS));
+        if (o.resultDir) {
+            const result = resultOf(s, o, { commit });
+            console.log(result ? `[walk] result file: ${writePlaythroughResult(o.resultDir, result)}`
+                : `[walk] no result file: there is no playthrough mode for seed ${o.seed} on ${s.transport}`);
+        }
         return o.min != null && (s.reached ?? 0) < o.min ? 1 : 0;
     } finally {
         undo();
