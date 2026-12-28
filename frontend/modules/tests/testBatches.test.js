@@ -220,6 +220,8 @@ describe('testBatches', () => {
             expect(categoryInBatch(category, 'fast'), category).toBe(false);
             expect(rows.some((r) => r.category === category && testInBatch(r, 'loop-play')), category).toBe(true);
         }
+        // Moved from mystery on the same day (small-faults3).
+        expect([categoryInBatch('Small repairs', 'loop-play'), categoryInBatch('Small repairs', 'mystery'), categoryInBatch('Small repairs', 'fast')]).toEqual([true, false, false]);
         expect(listOnPushBatches()).toContain('loop-play');
         expect(batchNeedsWebgpu('loop-play')).toBe(false);
     });

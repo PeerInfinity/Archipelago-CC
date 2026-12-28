@@ -70,6 +70,7 @@
 import { IframeClient } from '../iframe-base/iframeClient.js';
 import { PLAYBACK_WALK_FAILED_EVENT } from '../procgenCore/playbackEvents.js';
 import { watchItems } from './itemsWatch.js';
+import { rememberNormalContent } from './normalContent.js';
 import {
     activePerkItemNames,
     buildOwnPlacements,
@@ -439,6 +440,14 @@ function _pollTick() {
     _reportRunEndIfLatched(fullState);
 }
 
+/**
+ * The app's count of the loop the game is in. After a restart of its own the game is in the next loop already, before it hears the
+ * app's reset; what it spends there is owed in that loop.
+ */
+function _loopOfTheGame() {
+    return _hostResetCount + (_lastAppliedResetCount > _hostResetCount ? 1 : 0);
+}
+
 // Mirror the energy change since the last reading into the shared pool and
 // make this reading the new baseline, so no change is counted twice. False
 // when there was no baseline yet.
@@ -470,6 +479,7 @@ function _mirrorEnergyChange(currentEnergy) {
             substrateId: 'jta',
             resource: 'mana',
             amount: -delta,
+            hostResetCount: _loopOfTheGame(),
             // How low it was before an item gave some back. A sum of 0 isn't sent; this then goes with the next one.
             lowest: Math.min(0, Math.min(_lowestEnergy, currentEnergy) - _lastSampledEnergy),
         });
@@ -738,6 +748,7 @@ function _injectExitTasks(exits) {
 // The fork hook is idempotent per dataset_id, so this is an optimization +
 // the plan §3.2 "differs from the loaded one" guard, not a correctness gate.
 let _loadedDatasetId = null;
+let _putNormalContentBack = null; // normalContent.js
 
 // Since the last entry: the items other games gave while the room was closed, those of this loop only, and the resets that ran at
 // a gift (_handleItemGranted). An entry that loads another dataset loads another state, which has had neither.
@@ -760,7 +771,7 @@ function _applyWorldDataset(world) {
                 + 'but the host did not resolve it — refusing to load the region');
             return false;
         }
-        return true; // vanilla world — the hook stays dormant
+        return _backToNormalContent();
     }
     if (_loadedDatasetId === ds.dataset_id) return true;
     if (typeof _w.loadGameData !== 'function') {
@@ -775,6 +786,22 @@ function _applyWorldDataset(world) {
     }
     _loadedDatasetId = ds.dataset_id;
     log('info', `dataset '${ds.dataset_id}' applied (${ds.zones?.length} zones)`);
+    return true;
+}
+
+/**
+ * A world without content of its own. Only what this bridge loaded for the world before is taken back: a dataset the player
+ * imported by hand stays (the same content by hand can't be told apart). False when the normal content can't be had.
+ */
+function _backToNormalContent() {
+    if (_loadedDatasetId === null || _w.getLoadedDatasetId?.() !== _loadedDatasetId) return true;
+    if (!_putNormalContentBack) {
+        log('error', `the game still has dataset '${_loadedDatasetId}' and its normal content was not remembered`);
+        return false;
+    }
+    _putNormalContentBack(_w);
+    log('info', `dataset '${_loadedDatasetId}' taken back: the game has its normal content`);
+    _loadedDatasetId = null;
     return true;
 }
 
@@ -1881,6 +1908,9 @@ async function main() {
     log('info', 'JtA in managed mode (loop paused)');
 
     _watchTheItems(); // not awaited: the handshake waits for nothing
+    // Awaited: a world's own content can come right after the handshake. The page has these modules already.
+    _putNormalContentBack = await rememberNormalContent((name) => import(`../journey-to-ascension/build/${name}.js`))
+        .catch((e) => { log('warn', 'the normal content cannot be remembered', e); return null; });
 
     // Step 2: complete the iframeAdapter handshake.
     _client = new IframeClient();

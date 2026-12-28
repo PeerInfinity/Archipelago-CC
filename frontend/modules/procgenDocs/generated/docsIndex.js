@@ -23,11 +23,11 @@ const frz = (v) => {
 export const DOCS_INDEX = frz({
     "counts": {
         "docs": 34,
-        "headings": 1421,
+        "headings": 1423,
         "indexHeadings": 2,
-        "lines": 38705,
+        "lines": 38719,
         "pages": 4,
-        "words": 654633
+        "words": 654992
     },
     "descriptionRule": "the document's own first paragraph, collapsed onto one line; past 400 characters it is cut to its first sentence.",
     "dir": "docs/json/developer/procgen",
@@ -506,8 +506,8 @@ export const DOCS_INDEX = frz({
             "description": "The JtA substrate (`frontend/modules/jtaSubstrateWrapper/`, id `jta`) runs the Journey to Ascension fork, an incremental game in the `frontend/modules/journey-to-ascension/` submodule, in a same-origin iframe as a loop-mode substrate. One AP region is one JtA zone, and the game's energy is mirrored into the host's shared mana pool.",
             "file": "jta.md",
             "h1": "JtA Substrate",
-            "headings": 14,
-            "lines": 171,
+            "headings": 15,
+            "lines": 177,
             "links": [
                 "architecture.md",
                 "gotchas.md",
@@ -516,14 +516,14 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/jta.md",
-            "words": 4299
+            "words": 4455
         },
         {
             "description": "The omsi substrate (`frontend/modules/omsiSubstrateWrapper/`, id `omsi`) runs the `PeerInfinity/omsi-loops` fork of Idle Loops, from the `frontend/modules/omsi-loops/` submodule, in a same-origin iframe as a loop-mode substrate. The host owns the game clock, and the game's per-loop mana budget is the shared mana pool.",
             "file": "omsi.md",
             "h1": "Omsi Substrate (Idle Loops)",
-            "headings": 28,
-            "lines": 274,
+            "headings": 29,
+            "lines": 282,
             "links": [
                 "architecture.md",
                 "gotchas.md",
@@ -532,7 +532,7 @@ export const DOCS_INDEX = frz({
                 "substrate-registry.md"
             ],
             "path": "docs/json/developer/procgen/omsi.md",
-            "words": 5160
+            "words": 5363
         },
         {
             "description": "The Noiz2sa substrate (`frontend/modules/noiz2saSubstrate/`, id `noiz2sa`) plays Kenta Cho's BulletML shoot-'em-up from the `frontend/modules/bulletml-dodge/` submodule (`PeerInfinity/bulletml-dodge`, `branch = substrate`) in a same-origin iframe, as a summary loop-mode substrate.",

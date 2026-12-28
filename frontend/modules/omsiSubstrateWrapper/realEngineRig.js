@@ -23,13 +23,13 @@ export const engineVariables = () => [...new Set(fs.readdirSync(ENGINE).filter((
 /** `ownRooms: false` is a world without `omsiRegion`: its regions share the game's one town. */
 export async function realEngineRig({ pool = POOL, ownRooms = true, secondDoor = null } = {}) {
     const { ev, sandbox } = makeContext(7, ['managed.js']);
-    const h = { ev, pool, loops: 0, region: null, sent: [], moves: [] };
+    const h = { ev, pool, loops: 0, region: null, sent: [], moves: [], late: false };
     const handlers = new Map();
     const later = [];
     let now = 1e6;
     let tick = null;
     const say = (name, data) => handlers.get(name)?.(data);
-    const flush = () => { while (later.length) later.shift()(); };
+    const flush = () => { while (!h.late && later.length) later.shift()(); };
     const tellPool = () => say('gameState:manaChanged', { current: h.pool, max: POOL });
 
     class Client {
@@ -83,6 +83,8 @@ export async function realEngineRig({ pool = POOL, ownRooms = true, secondDoor =
                 ...(secondDoor ? [{ exit_id: 'exit_2', exitName: 'exit_2', side: 'N', targetRegion: secondDoor }] : [])],
         } });
     };
+    /** What the host says reaches the game only when this is called. */
+    h.hear = () => { h.late = false; flush(); };
     h.newWorld = () => say('stateManager:rulesLoaded', {});
     /** Loops begins a loop: the queue starts again in A. */
     h.newLoop = () => {

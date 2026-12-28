@@ -941,31 +941,49 @@
             "id": "show-all-stays",
             "enabled": true,
             "category": "Small repairs",
-            "_comment": "small-faults1: a region's link ticks Show All, which stays when another setting changes; no Trim Path button while it is ticked. Rides `mystery`."
+            "_comment": "small-faults1: a region's link ticks Show All, which stays when another setting changes; no Trim Path button while it is ticked. Rides `loop-play`."
         },
         {
             "id": "show-all-exit-goes-through",
             "enabled": true,
             "category": "Small repairs",
-            "_comment": "small-faults1: with Show All ticked by a link the Exits panel's card goes through, also after a reload; the Regions panel's exit shows the room. Rides `mystery`."
+            "_comment": "small-faults1: with Show All ticked by a link the Exits panel's card goes through, also after a reload; the Regions panel's exit shows the room. Rides `loop-play`."
         },
         {
             "id": "menu-exit-into-the-queue",
             "enabled": true,
             "category": "Small repairs",
-            "_comment": "small-faults1: an exit of the Menu panel in Loop mode goes into the queue and moves nobody. Rides `mystery`."
+            "_comment": "small-faults1: an exit of the Menu panel in Loop mode goes into the queue and moves nobody. Rides `loop-play`."
         },
         {
             "id": "phone-cards-and-bar",
             "enabled": true,
             "category": "Small repairs",
-            "_comment": "small-faults1, small-faults2: 390 px wide: cards hold their text and fit the list, the columns' control is hidden, the XP bar stays in its box. Rides `mystery`."
+            "_comment": "small-faults1, small-faults2: 390 px wide: cards hold their text and fit the list, the columns' control is hidden, the XP bar stays in its box. Rides `loop-play`."
+        },
+        {
+            "id": "late-report-of-the-old-loop",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults3: what a game reports late, across a press of Restart, is not charged to the new loop; with Loop mode off it is paid. Both games. A second copy of the app. Rides `loop-play`."
+        },
+        {
+            "id": "normal-world-after-own-content",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults3: a normal world after one with its own Journey to Ascension content has the normal content again; an import by hand stays. A second copy of the app. Rides `loop-play`."
+        },
+        {
+            "id": "tablet-cards",
+            "enabled": true,
+            "category": "Small repairs",
+            "_comment": "small-faults3: 1024 x 768: no text of Locations and Exits leaves its card. The row turns the touch screen condition on by itself. A second copy of the app. Rides `loop-play`."
         },
         {
             "id": "gift-in-a-dataset-world",
             "enabled": true,
             "category": "Small repairs",
-            "_comment": "small-faults2: an item for Journey to Ascension arrives once in a world with its own item names loaded from its file, before the entry and in the zone. A second copy of the app. Rides `mystery`."
+            "_comment": "small-faults2: an item for Journey to Ascension arrives once in a world with its own item names loaded from its file, before the entry and in the zone. A second copy of the app. Rides `loop-play`."
         },
         {
             "id": "omsi-rooms-keep-their-state",

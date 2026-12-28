@@ -374,7 +374,8 @@ describe('⛓ the links the render emits', () => {
         //  517 → 519: queue-measure1 (2026-12-26): two links to loop-recording.md § Queue annotations
         //  519 → 520: idle-loops-exit1 (2026-12-26): one within omsi.md
         //  520 → 522: jta-travel1 (2026-12-27): jta.md ⇄ loop-recording.md, the way out of a zone
-        expect(checked).toBe(522);
+        //  522 → 524: small-faults3 (2026-12-28): two links to omsi.md § Which loop pays
+        expect(checked).toBe(524);
     });
 
     it('tags each link with the kind that produced it', () => {

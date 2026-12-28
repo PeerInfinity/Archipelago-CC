@@ -29,7 +29,7 @@ Other entry fields worth knowing:
 
 ## Host-side mana brokering
 
-On `iframe:appReady` the host module pushes the pool and reset count to the in-iframe bridge. After that, energy and mana are mirrored through the generic resource-channel events handled by the `resourceChannels` router. The bridge publishes `substrate:resourceDelta` (`{ substrateId: 'jta', resource: 'mana', amount }`, negative for drains) and pushes external pool changes back into the game's energy. It tells its own echoed deltas apart from external changes by predicting the pool value. It reads the energy every 50 ms, and once more in `_crossExit`, before a playback's `user:regionMove`, so that what an item used as a recording's last step gives reaches the pool before the move (⚖ the maintainer 2026-12-26). That last reading only mirrors the change, and leaves out a drain that would empty the pool. Leaving by hand has no such reading.
+On `iframe:appReady` the host module pushes the pool and reset count to the in-iframe bridge. After that, energy and mana are mirrored through the generic resource-channel events handled by the `resourceChannels` router. The bridge publishes `substrate:resourceDelta` (`{ substrateId: 'jta', resource: 'mana', amount }`, negative for drains) and pushes external pool changes back into the game's energy. It tells its own echoed deltas apart from external changes by predicting the pool value. Each change also says which loop it belongs to, by the rule of [Idle Loops](./omsi.md#which-loop-pays), so one that comes late is not charged to the next loop. When a run ends in the game (the latch below), nothing more is spent until the app's reset. It reads the energy every 50 ms, and once more in `_crossExit`, before a playback's `user:regionMove`, so that what an item used as a recording's last step gives reaches the pool before the move (⚖ the maintainer 2026-12-26). That last reading only mirrors the change, and leaves out a drain that would empty the pool. Leaving by hand has no such reading.
 
 **Items.** The game writes every item change with `set` on one Map of counts. `itemsWatch.js` wraps that Map in the page, and the bridge tells Loops, in order, what the game did to its bag (`substrate:itemsChanged`), at each poll and before a move. A grant from another game is left out, since Loops counts it already. The game makes a new Map when it loads, so the watch follows it. The bridge also tells what the bag will hold when the next loop begins (`kept`), by the game's own `calcItemsKeptOnEnergyReset`: whenever that changes, and after a grant also while the room is closed.
 
@@ -56,6 +56,12 @@ The bridge handles this in two ways:
 The host owns the clock: the game loop is paused from boot and runs only while the player is in a jta region.
 
 Managed sessions save to their own localStorage slot (the fork's `getSaveLocation()`): `incrementalGameSave_substrate`, or `incrementalGameSave_substrate__<dataset_id>` when a dataset is loaded. Progress and automation settings survive reloads, and standalone saves on the same origin are never touched. Injected exit tasks are excluded from saves and re-injected on region entry.
+
+### A normal world after one with its own content
+
+`loadGameData` swaps the game's tables in place and has no way back. So the bridge remembers the tables when the page comes up (`normalContent.js`) and puts them back when a world without `jta_dataset` is entered after one that had it; the game then goes on with the run of its normal save (⚖ the maintainer 2026-12-28). A normal world after a normal one changes nothing.
+
+Only content that the bridge itself loaded for a world is taken back. A dataset the player imported by hand stays, except one identical to what the world had loaded: the two can't be told apart.
 
 ## Playback / bot execution
 
