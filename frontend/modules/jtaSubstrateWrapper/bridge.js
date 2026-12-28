@@ -1215,7 +1215,8 @@ function _reconcilePerksFromInventory({ regrant = false } = {}) {
         if (Number(count) <= 0) continue;
         if (own?.itemNames.has(name)) continue;
         if (!regrant && _processedItems.has(name)) continue;
-        _processedItems.add(name);
+        // Before the world's first room the game may not know its content yet, and the grant fails: try again at the entry.
+        if (_worldEntered) _processedItems.add(name);
         const perk = _perkOf(name);
         if (perk === null) continue;
         try {

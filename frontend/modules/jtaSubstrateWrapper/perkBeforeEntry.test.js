@@ -1,8 +1,9 @@
 /**
- * A perk another player sends to a world with content of its own (a dataset, a content set). The game is told
- * the perk's number in the world's document, not its name. The real bridge on the committed build of the game, without a page.
+ * A perk another player sends to a world with content of its own (a dataset, a content set). Before the first room of the world is
+ * entered the game doesn't know that content, so a grant fails there: it has to come at the entry. And the game is told the perk's
+ * number in the world's document, not its name. The real bridge on the committed build of the game, without a page.
  *
- * Mutants (each red): the bridge asks by name; a name the document doesn't hold is
+ * Mutants (each red): a perk counts as handled before the first entry; the bridge asks by name; a name the document doesn't hold is
  * asked for anyway.
  */
 import { readFileSync } from 'node:fs';
@@ -65,6 +66,14 @@ beforeEach(() => {
 });
 
 describe.each([['a generated dataset (jta_dataset_test)', () => generated], ['the street musician', () => musician]])('%s', (_name, docOf) => {
+    it('a perk that arrived before the first entry is held after it', () => {
+        const slot = slotOf(docOf());
+        expect(slot).toBeGreaterThan(-1);
+        arrives(docOf().perks[slot].name);
+        expect(held()).not.toContain(slot);
+        enter(docOf());
+        expect(held()).toContain(slot);
+    });
     it('one that arrives in the room is asked for once, by its number', () => {
         const slot = slotOf(docOf());
         enter(docOf());
