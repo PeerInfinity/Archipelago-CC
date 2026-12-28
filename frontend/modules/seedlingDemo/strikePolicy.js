@@ -970,6 +970,8 @@ export function createStrikePolicy({
      * keeps its own keys, an owed aim is dropped). `null` (the default, and OFF): nothing is asked.
      */
     slotIsBlade = null,
+    /** ⛓ hammer-phase L12-DASH-2 — another policy's `snapshot()`: this one goes on from there. `null`: a fresh policy. */
+    resume = null,
     /**
      * ⛓ hammer-phase SPEAR-ARM (`spearArm.SPEAR_ARM`, ON only) — a non-sword press's geometry
      * (`spearArm.spearStrikeGeometry`), handed to every scan and veto; its `period` replaces the swing period's
@@ -1026,7 +1028,7 @@ export function createStrikePolicy({
             + 'taken — the exact preview/drive gap ⚖ ruling 30(c) exists to close.');
     }
     /** body id -> the tick I last pressed at it. */
-    const owed = new Map();
+    const owed = new Map(resume?.owed);
     /**
      * ⛓ MY LAST PRESS AT ANY BODY — the swing-window question, which is about
      * the PLAYER and therefore is not per target the way `owed` is.
@@ -1034,10 +1036,10 @@ export function createStrikePolicy({
      * refresh it (§23.2 point 2), so the tick of the last press is the whole
      * state this needs.
      */
-    let lastPressAt = null;
+    let lastPressAt = resume?.lastPressAt ?? null;
     /** The aim taken last tick, awaiting its press. */
-    let aimed = null;
-    const trace = [];
+    let aimed = resume?.aimed ?? null;
+    const trace = [...(resume?.trace ?? [])];
 
     return {
         /** ⛓ Read-only, for the equality row and for the as-built's counts. */
@@ -1071,6 +1073,10 @@ export function createStrikePolicy({
             return trace.filter((t) => t.plannedSkipped).map((t) => ({ ...t }));
         },
         get aimed() { return aimed; },
+        /** ⛓ hammer-phase L12-DASH-2: everything `decide` remembers, for a policy built with `resume` to go on from. */
+        snapshot() {
+            return { owed: new Map(owed), lastPressAt, aimed: aimed === null ? null : { ...aimed }, trace: [...trace] };
+        },
 
         /**
          * One tick. `walkHeld` is what the walk WOULD hold; the return is what

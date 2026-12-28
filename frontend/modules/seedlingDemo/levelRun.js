@@ -10479,7 +10479,11 @@ export function createLevelRun({
         };
     }
 
-    function chaserForecastNow() {
+    /**
+     * ⛓ hammer-phase L12-DASH-2 (`solverBot.DASH_RESUME`): `from` is another forecast's state (its `fork()`, below); the
+     * forecast then starts there instead of at the live bodies. `null`: the live bodies.
+     */
+    function chaserForecastNow(from = null) {
         // ⛔ THE SAME GATE `stepChasersNow` OPENS WITH, for its reason: under
         // these flags the run does not step a chaser, so it has no live
         // position to offer and this must not invent one from the census.
@@ -10492,7 +10496,7 @@ export function createLevelRun({
         // with six).
         const ids = [...st.keys()].reverse();
         const bodies = new Map();
-        for (const [id, c] of st) {
+        for (const [id, c] of from?.bodies ?? st) {
             bodies.set(id, {
                 ...c, v: { ...c.v }, attack: c.attack ? { ...c.attack } : null,
                 // ⛓ fidelity-bobsoldier: the sword's arrays are the live body's; the forecast steps its own copy.
@@ -10513,7 +10517,7 @@ export function createLevelRun({
         // open), so re-normalising per tick would be a cost with no reading
         // behind it. The live driver pays it per tick because its geometry
         // moves.
-        const solidOpts = normalizeLiveOpts(liveSolidOpts());
+        const solidOpts = from?.solidOpts ?? normalizeLiveOpts(liveSolidOpts());
         // ⛓ R4-swim D2: the drive's own list, so a forecast meets the turret
         // where the drive does.
         // ⛓ fidelity DRILL D2: the live drills too, held where they stand now — the forecast does not hop them (named).
@@ -10630,6 +10634,11 @@ export function createLevelRun({
                 fcam = null;
             }
         };
+        if (from !== null) {
+            ({ fviewTime, tickOffset, first, fbandCase, fshake } = from);
+            fcam = from.fcam ? { ...from.fcam } : null;
+            fband = from.fband ? { x: { ...from.fband.x }, y: { ...from.fband.y } } : null;
+        }
         const onScreenAt = (rect, who) => {
             if (fband === null) return camOnScreen(rect, fcam);
             const verdict = onScreenUnderShake(rect, fband);
@@ -11051,6 +11060,14 @@ export function createLevelRun({
              * the sword's own `{d, f, t}`, the knockback angle measured from
              * the PLAYER, and NO knockback on the killing hit.
              */
+            /**
+             * ⛓ hammer-phase L12-DASH-2: an independent forecast standing where this one stands; stepping either leaves
+             * the other alone. `null` with a spinner or a bomb in the forecast (their states are not copied here).
+             */
+            fork() {
+                return fspin !== null || fbomb !== null ? null : chaserForecastNow({
+                    bodies, solidOpts, fcam, fband, fbandCase, fshake, fviewTime, tickOffset, first });
+            },
             hit(id, playerPos) {
                 const c = bodies.get(id);
                 if (!c || c.removed || c.destroy) return null;

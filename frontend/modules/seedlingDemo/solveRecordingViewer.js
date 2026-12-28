@@ -342,7 +342,7 @@ function dashes() {
     $('dash-section').hidden = list.length === 0;
     $('dashes').replaceChildren();
     for (const n of list) {
-        const c = {}; for (const r of n.data.candidates) c[r[2]] = (c[r[2]] ?? 0) + 1;
+        const c = {}; for (const r of n.data.candidates) { const k = r[2] === 'late-at-corner' ? 'not-faster' : r[2]; c[k] = (c[k] ?? 0) + 1; }
         const other = n.data.candidates.length - (c.accepted ?? 0) - (c['not-faster'] ?? 0) - (c.danger ?? 0);
         const ask = ui.rec.roots.find((r) => r.t <= n.t && n.t < r.end);
         const canvas = el('canvas');
@@ -350,7 +350,7 @@ function dashes() {
         const patterns = [...new Set(n.data.candidates.map((r) => r[1]))];
         const { g, w } = sized(canvas, patterns.length * 10 + 2);
         const wide = w / Math.max(n.data.baseline ?? 0, ...n.data.candidates.map((r) => r[0] + 1));
-        for (const [at, pattern, verdict] of n.data.candidates) { g.fillStyle = COLOR[{ accepted: 'ok', 'not-faster': 'slow', danger: 'danger' }[verdict] ?? 'other']; g.fillRect(at * wide, patterns.indexOf(pattern) * 10, Math.max(1, wide - 0.5), 9); }
+        for (const [at, pattern, verdict] of n.data.candidates) { g.fillStyle = COLOR[{ accepted: 'ok', 'not-faster': 'slow', 'late-at-corner': 'slow', danger: 'danger' }[verdict] ?? 'other']; g.fillRect(at * wide, patterns.indexOf(pattern) * 10, Math.max(1, wide - 0.5), 9); }
     }
 }
 
