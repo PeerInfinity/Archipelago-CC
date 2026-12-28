@@ -14992,6 +14992,12 @@ export const INSTRUMENTS = frz({
                     "how": [
                         "arg"
                     ],
+                    "name": "group"
+                },
+                {
+                    "how": [
+                        "arg"
+                    ],
                     "name": "host"
                 },
                 {

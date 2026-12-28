@@ -21,7 +21,7 @@
 
 import { JtaSubstrateWrapperPanel } from './jtaSubstrateWrapperPanel.js';
 import { substrateRegistry } from '../shared/procgen/substrateRegistry.js';
-import { substrateRegistryEntry, setPlaybackProxy, ingestVisitRecording, noteZoneLoaded, noteZoneFinished, forgetFinishedZones } from './jtaSubstrateWrapperLibrary.js';
+import { substrateRegistryEntry, setPlaybackProxy, setLoadedWorldReader, ingestVisitRecording, noteZoneLoaded, noteZoneFinished, forgetFinishedZones } from './jtaSubstrateWrapperLibrary.js';
 import { getGameStateSingleton } from '../gameState/singleton.js';
 import { PlaybackProxy } from '../textAdventureSubstrateWrapper/playbackProxy.js';
 import { getEngine } from '../jtaQueueEngine/index.js';
@@ -250,6 +250,7 @@ export function initialize(_moduleId, _priorityIndex, initializationApi) {
     playbackProxy.replayActions = (recordedActions, opts) =>
         _driveReplay(eventBus, recordedActions, opts);
     setPlaybackProxy(playbackProxy);
+    setLoadedWorldReader(() => initializationApi.getModuleFunction?.('procgenPlayer', 'getWarehouse')?.() ?? null);
 
     // On every iframe app-ready event (this fires for any iframe
     // module, not just ours — payload is small + idempotent so the

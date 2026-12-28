@@ -110,7 +110,35 @@ describe('the player leaves the room, and not by the walk\'s own way out', () =>
     });
 });
 
-describe('the Playback Bot goes on, as before', () => {
+describe('the Playback Bot\'s walk ends when the cover comes', () => {
+    /** The move as procgenPlayer tells it: the cover first, then gameState's region. */
+    const coveredBy = (active) => {
+        p._inactiveOverlay ??= { setVisible() {}, update() {} };
+        p.rootElement ??= { style: {} };
+        p._activeSubstrate = active; p._updateInactiveOverlay();
+    };
+
+    it.each([['the menu, with a list', bot, null], ['the menu, without a list', botWithoutList, null], ['another game', bot, { componentType: 'x', label: 'X' }]])(
+        'to %s: it stands still where it was, and nobody is moved', (_n, start, active) => {
+            underWay(start);
+            const here = at(p);
+            coveredBy(active);
+            gs.setCurrentRegion('Menu');
+            vi.advanceTimersByTime(20000);
+            expect([told, gs.getCurrentRegion(), at(p), p._visualizer.isRunning()]).toEqual([[], 'Menu', here, false]);
+        });
+
+    it('its own way out by an exit goes through', () => {
+        worlds = { A: room({ E: [8, 2, 'Menu'] }) };
+        const leave = move;
+        MazeRoomUI.moduleApis.dispatcher.publish = (e, d) => { if (e === 'user:regionMove') { told.push(d.targetRegion); coveredBy(null); leave(d); } };
+        underWay(botWithoutList);
+        for (let i = 0; i < 200 && !told.length; i++) vi.advanceTimersByTime(50);
+        expect([told, gs.getCurrentRegion()]).toEqual([['Menu'], 'Menu']);
+    });
+});
+
+describe('the Playback Bot goes on, as before, while the maze is not covered', () => {
     it.each([['with a list', bot], ['without a list', botWithoutList]])('%s: to the menu, its walk goes on and takes the player out', (_n, start) => {
         underWay(start);
         move({ targetRegion: 'Menu' });

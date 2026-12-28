@@ -4,7 +4,7 @@ The Bounce Demo plays a generated world's **bounce** regions: a climb in the sty
 
 ## When it shows a level
 
-The panel shows the bounce region you are in. In any other kind of region it says *Currently playing …* and offers a button to open that kind's panel; with no generated world loaded it says *No procgen substrate is active for the current region.* Entering a bounce region brings the panel to the front.
+The panel shows the bounce region you are in. In any other kind of region it says *Currently playing …* and offers a button to open that kind's panel; while you are in no game's region — on the menu, for one — it says *You aren't in one of this game's regions.* A covered game takes no keys. The same with no generated world loaded. Entering a bounce region brings the panel to the front.
 
 To try it: in the [Procgen Pipeline](procgenPipeline.md), choose the preset **Bounce demo (sphere growth)** (or **Maze + bounce**), press **Run all**, then **Load into frontend**.
 

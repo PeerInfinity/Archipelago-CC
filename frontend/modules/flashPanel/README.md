@@ -126,7 +126,7 @@ binding's state, so the dependency is one-directional and a parked binding
 cannot be corrupted by a reset.
 
 ⚠ **THE FALLBACK IS SILENT, WHICH IS WHY THE `source` ROW IS NOT DECORATION.**
-When the binding has seen nothing — it drops every report while PARKED, and a
+When the binding has seen nothing — while PARKED it hears only the page's boot, and a
 preset with no sidecars may never have gone active — the position is derived
 from the ROSTER instead, less the map document's own `tile_size / 2`. That is
 correct arithmetic on an entity position rather than the argument that produced

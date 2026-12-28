@@ -657,6 +657,9 @@ export const LEDGER_KIND_NAMES = Object.freeze([
  */
 const PREVIEW_DAMAGE = Symbol('previewDamage');
 
+/** ⛓ fidelity FREEZEGAPS: the clock ledger's `why` for a texted pickup's release frame. */
+const CEREMONY_RELEASE_WHY = 'pickup release frame';
+
 /**
  * ⛓ fidelity CEILINGFALL (`CONTACT_FIDELITY.fallHoldsHitTimer`): one `Player.hitUpdate()` for a player whose tick STARTED
  * as `st`. A tick that starts in the ceiling fall runs none (`Player.as:499-530`, the `if` arm; `hitUpdate` is in the
@@ -4614,8 +4617,25 @@ export function createLevelRun({
             throw err;
         }
     };
-    const spendCeremonyPhaseA = (tag) => clock.spend(
-        CEREMONY_DEAD_FRAMES.pickup, 'ceremony', `pickup phase A (${tag})`, ticksCompleted);
+    /**
+     * The dead frames of a pickup's phase A. ⛓ fidelity FREEZEGAPS (`CONTACT_FIDELITY.pickupTextClock`, ON only): with a
+     * text they are 149 at the contact, and the 150th, the release frame R, is spent where it falls: after the close
+     * (`spendCeremonyReleaseFrameNow`). OFF: 150 at the contact, one frame ahead until the close.
+     */
+    const spendCeremonyPhaseA = (tag, texted) => clock.spend(
+        CEREMONY_DEAD_FRAMES.pickup - (CONTACT_FIDELITY.pickupTextClock && texted ? 1 : 0),
+        'ceremony', `pickup phase A (${tag})`, ticksCompleted);
+    const spendCeremonyReleaseFrameNow = () => {
+        if (!CONTACT_FIDELITY.pickupTextClock || ceremony === null || !ceremony.dialogue) return;
+        clock.spend(1, 'ceremony', `${CEREMONY_RELEASE_WHY} (${ceremony.pickup.tag ?? 'pickup'})`, ticksCompleted);
+        // The lava chains' anim takes the frame too (`stepLavaChainsNow` reads a skipped `Game.time` as unknown).
+        const now = clock.now();
+        for (const ch of lavaChainStates.get(level) ?? []) {
+            if (now === null || ch.unknown || ch.lastTime !== now - 1) continue;
+            stepLavaChain(ch.anim, now);
+            ch.lastTime = now;
+        }
+    };
     /**
      * ⛓⛓⛓ R9 SLICE 12e‴, item (iii) — **THE HELP'S FRAME IS DEFERRED,
      * BECAUSE ITS COUNT IS THE NEXT TICK'S KEYS.**
@@ -4864,6 +4884,9 @@ export function createLevelRun({
             // release frame (the rock lowers the flag before they update: unfrozen there, not stepped — named).
             if (!r.unfroze && CONTACT_FIDELITY.frozenTickUngated && !noclip) stepChasersFrozenNow();
             // ⛓ fidelity CEREMONYTOWER D2 (ON only): …and that release frame's one unfrozen update.
+            // ⛓ fidelity FREEZEGAPS (`rockFallPlayerHitTimer` ON only): the player last (`Game.as:2250`), every frame but the
+            // release frame, whose `hitUpdate` is the pull tick's own.
+            if (!r.unfroze) stepPlayerHitTimerInRockSpanNow();
             if (r.unfroze) stepRockReleaseBodiesNow('a rope-dropped fallrock', { drills: false });
             // ⛓ fidelity ROCKBUTTON D1: the span's activator frames — all but the RELEASE frame, whose activator update
             // is the pull tick's own end-of-tick `stepActivators` (it runs after this collapsed span, with the rock
@@ -4969,6 +4992,9 @@ export function createLevelRun({
             if (!(releaseOn && CONTACT_FIDELITY.drillTimedPass && CONTACT_FIDELITY.drillLive)) stepDrillGraphicsFrozen();
             // ⛓ fidelity FROZENTICK D2 (ON only): the chasers, frozen on every frame but the release frame (named).
             if (!unfroze && CONTACT_FIDELITY.frozenTickUngated && !noclip) stepChasersFrozenNow();
+            // ⛓ fidelity FREEZEGAPS (`rockFallPlayerHitTimer` ON only): and the player's hit timer, below them. The release
+            // frame's is with the player's release step.
+            if (!unfroze) stepPlayerHitTimerInRockSpanNow();
             // ⛓ fidelity CEREMONYTOWER D2 (ON only): …and the release frame's one unfrozen update, drills then chasers.
             if (releaseOn) stepRockReleaseBodiesNow('a fallrock dropped together', { drills: true });
             for (const b of bosses) {
@@ -11957,7 +11983,11 @@ export function createLevelRun({
      * under a shaking or banded camera (⚖ the cosmetic RNG is never modelled), and a room load inside a visit.
      * Each refusal fires only when some tile is breaking or in range, i.e. when the render would change something.
      */
-    const IGNEOUS_FROZEN_SPAN = (s) => s.kind === 'help'
+    // ⛓ fidelity FREEZEGAPS (`pickupTextClock` ON only): a texted pickup's close renders with the player still frozen, and
+    // the release frame moves them; so its extra render stands before this tick's, at the previous one's position.
+    const spentBeforeRender = (s) => s.kind === 'help'
+        || (s.kind === 'ceremony' && (s.why ?? '').startsWith(CEREMONY_RELEASE_WHY));
+    const IGNEOUS_FROZEN_SPAN = (s) => spentBeforeRender(s)
         || (s.kind === 'ceremony' && /^pickup phase A/.test(s.why ?? ''))
         || (s.kind === 'freeze' && /^(wand-approach-fade|seed-cover-fade)\b/.test(s.why ?? ''));
     const igneousStepRefusal = (msg) => Object.assign(new Error(`levelRun: ${msg} — not modelled; refused by name `
@@ -12051,7 +12081,7 @@ export function createLevelRun({
         visit.spans = all.length;
         visit.dead = clock.deadFrames;
         for (const s of fresh) {
-            if (s.kind === 'help') visit.last = { ...visit.last, cam: stepIgneousSpan(visit, tiles, s, visit.last) };
+            if (spentBeforeRender(s)) visit.last = { ...visit.last, cam: stepIgneousSpan(visit, tiles, s, visit.last) };
         }
         for (const tile of tiles) {
             const key = `${tile.tx},${tile.ty}`;
@@ -12076,7 +12106,7 @@ export function createLevelRun({
         }
         let here = { x: state.x, y: state.y, cam: camBand === null && cam ? { x: cam.x, y: cam.y } : null };
         for (const s of fresh) {
-            if (s.kind !== 'help') here = { ...here, cam: stepIgneousSpan(visit, tiles, s, here) };
+            if (!spentBeforeRender(s)) here = { ...here, cam: stepIgneousSpan(visit, tiles, s, here) };
         }
         visit.last = here;
     }
@@ -14773,6 +14803,7 @@ export function createLevelRun({
         const frozenAhead = mainTick && pickupFreezesFamilyNow('drill', { lump: false });
         // ⛓ fidelity DIALOGUEFREEZE D2 (ON only): a texted NPC's later frame froze it first (`Game.as:2290` vs `:2389+`).
         const dialogueAhead = mainTick && dialogueFreezeAheadNow('drill');
+        if (mainTick) stepTextlessPickupSpanNow('drill', { iceTurrets: false });
         // ⛓ fidelity DRILL D2: the game's update order is the LAST placement first (one drill: no order).
         for (const id of (mixed ? [...st.keys()].reverse() : [...st.keys()])) {
             const before = st.get(id);
@@ -16072,6 +16103,58 @@ export function createLevelRun({
             ceremony = held;
         }
     }
+    /**
+     * ⛓ fidelity FREEZEGAPS (`CONTACT_FIDELITY.rockFallPlayerHitTimer`, ON only) — `Player.hitUpdate()` ON ONE FRAME OF A
+     * FALLING ROCK'S SPAN. It is below `super.update()` in `Player.update` and tests no flag (`Player.as:577-578`,
+     * `:1403-1428`), so the player's hit timer runs down through the dead frames, as through a dialogue's (`runFrozenTick`).
+     */
+    function stepPlayerHitTimerInRockSpanNow() {
+        if (!CONTACT_FIDELITY.rockFallPlayerHitTimer || noclip || damage.hitsTimer <= 0) return;
+        const d = playerHitUpdate(state, damage);
+        damage = d.state;
+        if (d.recovered && d.direction !== null) state = { ...state, direction: d.direction };
+    }
+    /**
+     * ⛓⛓ fidelity FREEZEGAPS (`CONTACT_FIDELITY.pickupSpanDrillIceTurret`, ON only) — THE DRILLS AND THE ICE TURRETS
+     * THROUGH `frames` DEAD FRAMES OF A PICKUP. `Drill.update` returns on the flag, but `World.update` runs its graphic
+     * anyway (`net/flashpunk/World.as:58`), so `endAnim` takes it on to "sit". `IceTurret.update` runs `super.update()`
+     * above its return (`Enemies/IceTurret.as:55-61`) and its graphic too: a "startshot" that ends in here adds its three
+     * blasts, which stand still (`Mobile`'s gate) but still test the player. The blasts are runtime adds, ahead of the
+     * turret. A blast that freezes the player in here runs down on the frames that are left (`Player.freezeStep`).
+     */
+    function stepPickupSpanBodiesNow(frames, { drills = true, iceTurrets = true } = {}) {
+        if (!CONTACT_FIDELITY.pickupSpanDrillIceTurret || noclip) return;
+        const drillsOn = drills && CONTACT_FIDELITY.drillLive && !noDamage && drillStateFor(level).size > 0;
+        const turretsOn = iceTurrets && turretStateFor(level).size > 0;
+        if (!drillsOn && !turretsOn) return;
+        const held = ceremony;
+        if (held === null) ceremony = FROZEN_TICK_FREEZE;
+        const freezesBefore = blastFreezes.length;
+        try {
+            for (let k = 0; k < frames; k += 1) {
+                if (turretsOn) {
+                    stepBlastsNow();
+                    stepIceTurretsNow({ mainSlot: false });
+                    if (blastFreezes.length > freezesBefore && frozenTimer > 0) frozenTimer -= 1;
+                }
+                if (drillsOn) {
+                    const st = drillStateFor(level);
+                    for (const [id, d] of st) if (!d.removed) st.set(id, stepDrillGraphic(d));
+                }
+            }
+        } finally {
+            ceremony = held;
+        }
+    }
+    /**
+     * ⛓ fidelity FREEZEGAPS (ON only, with `pickupTickFreeze`): a pickup WITHOUT a text touched this tick, asked from a
+     * family's main slot. The tick's own step there is the release frame F+150, unfrozen, so the 150 frozen frames F to
+     * F+149 go ahead of it.
+     */
+    function stepTextlessPickupSpanNow(slot, which) {
+        if (!CONTACT_FIDELITY.pickupSpanDrillIceTurret || noclip) return;
+        if (pickupFreezeAheadNow(slot)?.textless === true) stepPickupSpanBodiesNow(CEREMONY_DEAD_FRAMES.pickup, which);
+    }
     /** ONE dead frame: the chasers' frozen update, then the player's ungated lines (`Player.update`'s order). */
     function stepCeremonyDeadFrameNow() {
         // ⛓ fidelity FROZENTICK D2 (ON only): the blocks first (`Game.as:2382-2384`, added after every chaser).
@@ -16195,7 +16278,9 @@ export function createLevelRun({
         const exact = CONTACT_FIDELITY.pickupTickFreeze && CONTACT_FIDELITY.freezeEdgeFrames
             && CONTACT_FIDELITY.freezeReleaseTick;
         const clockNow = clock.now();
-        const contact = clockNow === null ? null : clockNow - CEREMONY_DEAD_FRAMES.pickup;
+        // ⛓ fidelity FREEZEGAPS: `pickupTextClock` ON, the clock has spent the 149 dead frames alone.
+        const contact = clockNow === null ? null
+            : clockNow - CEREMONY_DEAD_FRAMES.pickup + (CONTACT_FIDELITY.pickupTextClock ? 1 : 0);
         for (const t of st.values()) {
             for (let k = 1; k < CEREMONY_DEAD_FRAMES.pickup; k += 1) stepBeamTowerFrame(t, { time: null, frozen: true });
             if (!exact) t.animKnown = false;
@@ -16767,6 +16852,7 @@ export function createLevelRun({
         const frozenAhead = mainSlot && pickupFreezesFamilyNow('iceturret', { lump: false });
         // ⛓ fidelity DIALOGUEFREEZE D2 (ON only): a texted NPC's later frame froze it first (`Game.as:2296`).
         const dialogueAhead = mainSlot && dialogueFreezeAheadNow('iceturret');
+        if (mainSlot) stepTextlessPickupSpanNow('iceturret', { drills: false });
         for (const id of ids) {
             const t = st.get(id);
             if (t.removed) continue;
@@ -24810,6 +24896,8 @@ export function createLevelRun({
                             + 'dead frame cannot show. Refused.');
                     }
                     state = freed;
+                    // ⛓ fidelity FREEZEGAPS (ON only): the release frame's own `hitUpdate`, below its step.
+                    stepPlayerHitTimerInRockSpanNow();
                     firstTickInWorld = false;
                 }
                 return tick;
@@ -25420,7 +25508,7 @@ export function createLevelRun({
                     ceremonyStarts.push({
                         t: ticksCompleted, level, tag: 'seed', runtime: true,
                     });
-                    spendCeremonyPhaseA('seed');
+                    spendCeremonyPhaseA('seed', true);
                     queueDeadPulserFramesNow(CEREMONY_DEAD_FRAMES.pickup, 'the seed\'s phase A'); // ⛓ fidelity DEADFRAME2 D2 (ON only)
                     ceremony = {
                         pickup: { tag: 'seed', x: seed.ex, y: seed.ey, runtime: true },
@@ -25436,6 +25524,8 @@ export function createLevelRun({
                     };
                     // ⛓ fidelity RELEASEPICKUP D2 (ON only): the beam towers' graphic through phase A.
                     stepBeamTowersThroughPhaseANow();
+                    // ⛓ fidelity FREEZEGAPS (`pickupSpanDrillIceTurret` ON only): the drills and the ice turrets, for a texted pickup.
+                    if (ceremony.dialogue !== null) stepPickupSpanBodiesNow(CEREMONY_DEAD_FRAMES.pickup - 1);
                 }
             }
             // ⛓⛓ ENCOUNTERS D3: the runtime `DarkSword` `Witch.doneTalking()`
@@ -25455,7 +25545,7 @@ export function createLevelRun({
                     if (pb.right > sb.x && pb.x < sb.right && pb.bottom > sb.y && pb.y < sb.bottom) {
                         assertNoCeremonyBesideLiveChaser('darksword', { stepped: true });
                         ceremonyStarts.push({ t: ticksCompleted, level, tag: 'darksword', runtime: true });
-                        spendCeremonyPhaseA('darksword');
+                        spendCeremonyPhaseA('darksword', true);
                         witchLedger.push({ t: ticksCompleted, level, what: 'darksword-contact',
                             x: state.x, y: state.y });
                         ceremony = {
@@ -25471,6 +25561,8 @@ export function createLevelRun({
                         armCeremonyLumpNow('darksword');
                         // ⛓ fidelity RELEASEPICKUP D2 (ON only): the beam towers' graphic through phase A.
                         stepBeamTowersThroughPhaseANow();
+                        // ⛓ fidelity FREEZEGAPS (`pickupSpanDrillIceTurret` ON only): the drills and the ice turrets, for a texted pickup.
+                        if (ceremony.dialogue !== null) stepPickupSpanBodiesNow(CEREMONY_DEAD_FRAMES.pickup - 1);
                         // ⛓ fidelity DEADFRAME D2 (ON only): the responders through phase A's dead frames (texted: 149).
                         queueDeadResponderFramesNow(CEREMONY_LUMP_SHOVE_FRAMES, 'the darksword\'s phase A');
                         queueDeadPulserFramesNow(CEREMONY_DEAD_FRAMES.pickup, 'the darksword\'s phase A'); // ⛓ fidelity DEADFRAME2 D2 (ON only)
@@ -25484,7 +25576,7 @@ export function createLevelRun({
                 const fire = bobFireUnderfoot();
                 if (fire) {
                     ceremonyStarts.push({ t: ticksCompleted, level, tag: 'fire', runtime: true });
-                    spendCeremonyPhaseA('fire');
+                    spendCeremonyPhaseA('fire', true);
                     bobLedger({ what: 'fire-contact', x: state.x, y: state.y });
                     ceremony = {
                         pickup: { tag: 'fire', x: fire.x, y: fire.y, runtime: true, bobFire: true,
@@ -25498,6 +25590,8 @@ export function createLevelRun({
                     };
                     // ⛓ fidelity RELEASEPICKUP D2 (ON only): the beam towers' graphic through phase A.
                     stepBeamTowersThroughPhaseANow();
+                    // ⛓ fidelity FREEZEGAPS (`pickupSpanDrillIceTurret` ON only): the drills and the ice turrets, for a texted pickup.
+                    if (ceremony.dialogue !== null) stepPickupSpanBodiesNow(CEREMONY_DEAD_FRAMES.pickup - 1);
                     // ⛓ fidelity DEADFRAME D2 (ON only): the responders through phase A's dead frames (texted: 149).
                     queueDeadResponderFramesNow(CEREMONY_LUMP_SHOVE_FRAMES, 'the fire\'s phase A');
                     queueDeadPulserFramesNow(CEREMONY_DEAD_FRAMES.pickup, 'the fire\'s phase A'); // ⛓ fidelity DEADFRAME2 D2 (ON only)
@@ -25520,7 +25614,7 @@ export function createLevelRun({
                     ceremonyStarts.push({
                         t: ticksCompleted, level, tag: hit.tag ?? 'pickup', runtime: false,
                     });
-                    spendCeremonyPhaseA(hit.tag ?? 'pickup');
+                    spendCeremonyPhaseA(hit.tag ?? 'pickup', entry.text !== '');
                     ceremony = {
                         pickup: hit,
                         level,
@@ -25558,6 +25652,8 @@ export function createLevelRun({
                     } else if (!noclip) stepShootersThroughFreeze(CEREMONY_DEAD_FRAMES.pickup);
                     // ⛓ fidelity RELEASEPICKUP D2 (ON only): and the beam towers' graphic, for a texted pickup.
                     stepBeamTowersThroughPhaseANow();
+                    // ⛓ fidelity FREEZEGAPS (`pickupSpanDrillIceTurret` ON only): the drills and the ice turrets, for a texted pickup.
+                    if (ceremony.dialogue !== null) stepPickupSpanBodiesNow(CEREMONY_DEAD_FRAMES.pickup - 1);
                     // ⛓ seedling-fidelity-bombpusher: and for the lobber and its bombs.
                     if (!noclip) stepBombsThroughFreeze(CEREMONY_DEAD_FRAMES.pickup);
                     // ⛓ fidelity FROZENTICK D2 (ON only): and the blocks, which no freeze gates, through phase A's dead
@@ -25591,6 +25687,8 @@ export function createLevelRun({
                 if (ceremonyHoldAhead !== null) assertCeremonyHoldAheadHeld(finishing);
                 // ⛓ CEREMONYSHOVE D2: ON, the last dead frame, before the release (`stepCeremonyReleaseFrameNow`).
                 if (finishing && ceremony.shoveLump) stepCeremonyReleaseFrameNow();
+                // ⛓ fidelity FREEZEGAPS (`pickupTextClock` ON only): from here on this tick is the release frame.
+                if (finishing) spendCeremonyReleaseFrameNow();
                 if (finishing && ceremony.seed) {
                     // ⛓ fidelity TURRETFREEZE: `Seed.removeSelf` keeps the flag up, so no touch lands on this tick.
                     turretTouchHeld = null;
@@ -26511,6 +26609,7 @@ export function createLevelRun({
                         + (unobserved.death ? ` (It was a DEATH, \`${unobserved.death.source}\`.)` : ''));
                 }
                 state = unobserved;
+                stepPlayerHitTimerInRockSpanNow(); // ⛓ fidelity FREEZEGAPS (ON only): the release frame's own
                 // ⛓ fidelity PLAINSPAN D2 (ON only): R+1's apitems test the post-R box, this deferred step's.
                 takePlainPickupsInFreezeNow(playerBoxAt(state.x, state.y), 'the deferred step');
             }

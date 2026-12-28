@@ -3194,6 +3194,43 @@ export const CONTACT_FIDELITY = {
      * OFF arm.
      */
     lockFlagsEarned: true,
+    /**
+     * fidelity FREEZEGAPS — THE PLAYER'S HIT TIMER RUNS DOWN WHILE A ROCK FALLS. ⚖ the maintainer 2026-12-27 ("Model them,
+     * switch OFF"). The game: `Player.update` calls `hitUpdate()` below `super.update()` with no test of
+     * `Game.freezeObjects` (`Player.as:577-578`, `:1403-1428`), so on each of the rock's dead frames the timer drops by one
+     * and a player hit just before the fall can move as soon as it ends. OFF, the model lowers it once for the whole fall,
+     * and its player ignores the arrows for the rest of the 20 ticks. ON: `dropRock` and `dropRocksTogether` step it once per
+     * frame, below the chasers, and once with the release step. RECORDED on p4g: `freeze-witness/rock-bob` (timer 15 to 0
+     * over the fall), `freezegaps-witness/rock-puncher-hit` (a hit one tick before the fall). Not covered, named: a rock
+     * that falls inside a pickup's ceremony (its frames are the pickup's). OFF: byte-identical.
+     * `SEEDLING_ROCK_FALL_PLAYER_HIT_TIMER=0|1`. ⛔ OFF by default (no flip licence).
+     */
+    rockFallPlayerHitTimer: false,
+    /**
+     * fidelity FREEZEGAPS — DRILLS AND ICE TURRETS PLAY ON THROUGH A PICKUP'S DEAD FRAMES. ⚖ the maintainer 2026-12-27
+     * ("Model them, switch OFF"). The game: `Drill.update` returns on the flag and `IceTurret.update` returns on it below
+     * `super.update()` (`Enemies/Drill.as:54-57`, `Enemies/IceTurret.as:55-61`), but `World.update` runs every entity's
+     * graphic (`net/flashpunk/World.as:58`), so 149 frames later a drill is back at "sit" and a turret's shot is over.
+     * ⚠ NOT ONLY A PICTURE: a turret met in "startshot" adds its three blasts inside the dead frames (`endAnim`), and a
+     * drill can hop on the first live frame, which moves hits. ON, a pickup with a text steps both 149 frozen frames at the
+     * contact; one without a text steps them 150 ahead of the contact tick's own step, which is the release frame
+     * (`stepPickupSpanBodiesNow`; this second part needs `pickupTickFreeze`, whose prediction it asks). RECORDED on p4g:
+     * `freeze-witness/release-drill`, `release-iceblast`, `freezegaps-witness/pickup-iceturret-startshot`,
+     * `pickup-drill-textless`. Not covered, named: a chest's seal piece. OFF: byte-identical.
+     * `SEEDLING_PICKUP_SPAN_DRILL_ICE_TURRET=0|1`. ⛔ OFF by default (no flip licence).
+     */
+    pickupSpanDrillIceTurret: false,
+    /**
+     * fidelity FREEZEGAPS — THE CLOCK WHILE A PICKUP'S TEXT IS UP. ⚖ the maintainer 2026-12-27 ("Model them, switch OFF").
+     * The game spends 149 dead frames from the contact to the first text frame, and one more, the release frame, after the
+     * text closes (`Pickups/Pickup.as:95-112`, `NPCs/NPC.as:71-85`). OFF, the model spends all 150 at the contact, so its
+     * `Game.time` is one ahead on every tick of the text and right again from the close. ON: 149 at the contact and one at
+     * the close, below the main slots and above the release frame's own updates; the total is the same. The igneous tiles
+     * render that frame at the frozen position, and a lava chain's anim takes it. RECORDED on p4g: `freeze-witness/`
+     * `span-tower`, `span-tower-release`, `nested-texted`. OFF: byte-identical. `SEEDLING_PICKUP_TEXT_CLOCK=0|1`.
+     * ⛔ OFF by default (no flip licence).
+     */
+    pickupTextClock: false,
 };
 /** The defaults this slice shipped, for a reader that asks what "default" was. */
 export const CONTACT_FIDELITY_DEFAULTS = Object.freeze({ ...CONTACT_FIDELITY });
@@ -3715,6 +3752,15 @@ if (globalThis.process?.env?.SEEDLING_TREE_LEFT_MID_BURN === '0') CONTACT_FIDELI
 // ⛓ fidelity WANDLOCKS: `SEEDLING_LOCK_FLAGS_EARNED=0|1`, likewise.
 if (globalThis.process?.env?.SEEDLING_LOCK_FLAGS_EARNED === '1') CONTACT_FIDELITY.lockFlagsEarned = true;
 if (globalThis.process?.env?.SEEDLING_LOCK_FLAGS_EARNED === '0') CONTACT_FIDELITY.lockFlagsEarned = false;
+// ⛓ fidelity FREEZEGAPS: `SEEDLING_ROCK_FALL_PLAYER_HIT_TIMER=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_ROCK_FALL_PLAYER_HIT_TIMER === '1') CONTACT_FIDELITY.rockFallPlayerHitTimer = true;
+if (globalThis.process?.env?.SEEDLING_ROCK_FALL_PLAYER_HIT_TIMER === '0') CONTACT_FIDELITY.rockFallPlayerHitTimer = false;
+// ⛓ fidelity FREEZEGAPS: `SEEDLING_PICKUP_SPAN_DRILL_ICE_TURRET=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_PICKUP_SPAN_DRILL_ICE_TURRET === '1') CONTACT_FIDELITY.pickupSpanDrillIceTurret = true;
+if (globalThis.process?.env?.SEEDLING_PICKUP_SPAN_DRILL_ICE_TURRET === '0') CONTACT_FIDELITY.pickupSpanDrillIceTurret = false;
+// ⛓ fidelity FREEZEGAPS: `SEEDLING_PICKUP_TEXT_CLOCK=0|1`, likewise.
+if (globalThis.process?.env?.SEEDLING_PICKUP_TEXT_CLOCK === '1') CONTACT_FIDELITY.pickupTextClock = true;
+if (globalThis.process?.env?.SEEDLING_PICKUP_TEXT_CLOCK === '0') CONTACT_FIDELITY.pickupTextClock = false;
 
 /** Run `fn` with some switches set, then restore them (also on a throw; after the promise, for an async `fn`). */
 export function withContactFidelity(over, fn) {

@@ -8,11 +8,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { outOfWork, withDeclineIdleReask } from './declineIdleReask.js';
-import { budgetedAnswer, l75ExitAsk, totemAsks, totemRig } from './declineIdleReaskRig.js';
+import { budgetedAnswer, l75ExitAsk, replayAsk, totemAsks, totemRig } from './declineIdleReaskRig.js';
 import { withHeldRetryContinue } from './heldRetryContinue.js';
 // ⛓ speed-pit flip (⚖ the maintainer 2026-12-16): these rows were recorded with `DASH_WINDOW_REFILL` OFF (now ON by default)
 // and keep their values under it; the switch's own rows are `hammerDashWindowRefill.test.js`.
-import { withDashWindowRefill } from './solverBot.js';
+// ⛓ hammer-dash-skip (⚖ the maintainer 2026-12-26): since the leg pre-check ignores standing still at a leg's end, the
+// re-arrival is no longer refused at +0 (its full pass finishes inside the budget), so the two rows about a REFUSED
+// re-arrival run with `DASH_LEG_PRECHECK` OFF, where it still is.
+import { withDashLegPrecheck, withDashWindowRefill } from './solverBot.js';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const { continuation, reArrival, levelSource } = totemAsks(ROOT);
@@ -55,7 +58,8 @@ describe('⛓ the recorded refusals', () => {
     // ⛓ seedling-held-retry-continue: recorded with the retry as a second request, so it runs with that switch off
     it('the re-arrival, the retry its own request: OFF cut at 642, then the retry\'s refusal fails it by name; ON solves hitless at +24', () => {
         // +8 and +16 are scripted: measured with the solver they refuse like the first ask, at 3203 units (~96 s) each
-        const on = withHeldRetryContinue(false, () => measure(true, reArrival, { scripted: (n) => n === 2 || n === 3 }));
+        const on = withDashLegPrecheck(false, () => withHeldRetryContinue(false,
+            () => measure(true, reArrival, { scripted: (n) => n === 2 || n === 3 })));
         // the first two asks are OFF's whole story (the same requests): cut, then a dashless refusal with the full pass cut
         expect(on.asks.slice(0, 2)).toEqual([[0, 640, 642, null, null], [0, 2560, 2561, null, null]]);
         expect(on.asks.filter((a) => a[1] === 640).map((a) => a[0])).toEqual([0, 8, 16, 24]);
@@ -66,7 +70,8 @@ describe('⛓ the recorded refusals', () => {
 
     it('the re-arrival, the first ask running on into its retry: one ask per moment, the same refusal and the same solve at +24', () => {
         // +8 and +16 are scripted, as above
-        const on = withHeldRetryContinue(true, () => measure(true, reArrival, { scripted: (n) => n === 1 || n === 2 }));
+        const on = withDashLegPrecheck(false, () => withHeldRetryContinue(true,
+            () => measure(true, reArrival, { scripted: (n) => n === 1 || n === 2 })));
         expect(on.asks.map((a) => a.slice(0, 2))).toEqual([[0, 640], [8, 640], [16, 640], [24, 640]]);
         // cut at the RETRY's budget (2560), not at its own
         expect(on.asks[0]).toEqual([0, 640, 2561, null, null]);
@@ -76,6 +81,28 @@ describe('⛓ the recorded refusals', () => {
         expect(work).toBeLessThanOrEqual(2560);
         expect(on.rig.solver.planning).toBe(true);
         expect(on.row).toMatchObject({ kind: 'fresh', unheld: 0, end: 'solved' });
+    }, SLOW);
+
+    it('the re-arrival with today\'s defaults: the first ask solves it hitless, so nothing is asked again', () => {
+        const answers = [];
+        const rig = totemRig({ ask: reArrival, levelSource, answer: (request) => {
+            const a = budgetedAnswer(request, levelSource);
+            answers.push(a.result);
+            return a;
+        } });
+        rig.settle();
+        expect(answers).toHaveLength(1);
+        expect(answers[0]).toMatchObject({ ok: true, plan: { modelHits: { hits: 0, deaths: 0 } } });
+        expect(rig.solver.planning).toBe(true);
+        expect(rig.reArrivals).toEqual([]);
+        expect(rig.solver.stats.idleReasks ?? []).toEqual([]);
+        // the plan on a fresh run of the same arrival
+        const { solution, equipsAt } = answers[0].plan;
+        const run = replayAsk({ ...reArrival, equips: new Map(equipsAt ?? []) }, solution, levelSource);
+        expect([run.playerHits.length, run.playerDeaths.length, run.level]).toEqual([0, 0, 40]);
+        // it ends AT the Totem Part (the middle of its 16 px box), not short of it
+        const { x, y } = reArrival.solverGoal.placement;
+        expect(Math.hypot(run.state.x - (x + 8), run.state.y - (y + 8))).toBeLessThan(16);
     }, SLOW);
 
     it('6 idle ticks after flag 7: +32 solves WITH a hit, so it is not played and the re-arrival follows', () => {

@@ -172,6 +172,53 @@ describe('seedling DK (i) — DASH_LEG_PRECHECK: a corridor with a clean leg no 
         expect(asks.asked).toEqual(['sword-dash']);
     }, 60_000);
 
+    // ⛓ standing still at the END of a leg (⚖ the maintainer 2026-12-26): it counts neither as `still` nor in `n`
+    /** `samples` with `k` more ticks of standing after sample `i` (same place, same leg). */
+    const stand = (samples, i, k) => [...samples.slice(0, i + 1), ...Array.from({ length: k }, () => ({ ...samples[i] })), ...samples.slice(i + 1)];
+    const verdict = (samples) => withDashLegPrecheck(true, () => dashLegPrecheck(pitRun(), { samples }));
+    const lastOf = (samples, wp) => samples.findLastIndex((s) => s.wp === wp);
+
+    it('L40\'s walk up from the entrance stands still at its end: it is a clean run all the same, refused with nothing scanned', () => {
+        const wps = [{ x: 488, y: 579 }];
+        const run = pitRun();
+        const { samples } = undashedWalk(run, wps, DEFAULT_TOLERANCE);
+        const [a, b] = samples.slice(-2);
+        expect([a.x, a.y]).toEqual([b.x, b.y]); // the walk ends standing
+        const [leg] = dashLegRuns(samples, run.state);
+        expect(leg.n).toBeLessThan(samples.length);
+        expect(leg.still).toBeLessThanOrEqual(DASH_LEG_CLEAN_STILL);
+        expect(dashLegFloor(leg)).toBeGreaterThan(PREVIEW_AGREEMENT_BOUND);
+        const plan = () => withSolveDeadline(counter(3), () => planSwordDash(pitRun(), wps, { tolerance: DEFAULT_TOLERANCE }));
+        expect(withDashLegPrecheck(false, plan).scanned).toBe(2);
+        const on = withDashLegPrecheck(true, plan);
+        expect(on).toMatchObject({ plan: null, baseline: samples.length, scanned: 0, candidates: [] });
+        expect(on.why).toMatch(/^DASH_LEG_PRECHECK: /);
+    }, 60_000);
+
+    it('a wait INSIDE a leg is still searched; the same wait at its end is not', () => {
+        const { samples } = undashedWalk(pitRun(), [{ x: 488, y: 579 }], DEFAULT_TOLERANCE);
+        expect(verdict(stand(samples, 100, 4))).toBeNull();
+        expect(verdict(stand(samples, samples.length - 1, 4))).toBe(verdict(samples));
+        expect(verdict(samples)).not.toBeNull();
+    }, 60_000);
+
+    it('a leg only its tail holds past the bound is still searched', () => {
+        const { samples } = undashedWalk(pitRun(), FLOOR_195, DEFAULT_TOLERANCE);
+        for (const k of [1, 4, 40]) {
+            const tailed = stand(samples, samples.length - 1, k);
+            expect(dashLegRuns(tailed, pitRun().state)).toEqual(dashLegRuns(samples, pitRun().state));
+            expect(verdict(tailed)).toBeNull();
+        }
+    }, 60_000);
+
+    it('between two legs: a wait at the end of the first leaves both legs as they were, one at the start of the second is the second\'s own', () => {
+        const { samples } = undashedWalk(pitRun(), FLOOR_196, DEFAULT_TOLERANCE);
+        const end0 = lastOf(samples, 0);
+        expect(verdict(samples)).toMatch(/leg 1 is a clean run/);
+        expect(verdict(stand(samples, end0, 4))).toBe(verdict(samples));
+        expect(verdict(stand(samples, end0 + 1, 4))).toBeNull();
+    }, 60_000);
+
     // ⛓ the row "ON, sweep request 392:0 solved whole ships the same ticks for less work" runs for minutes, so it
     // lives in `hammerDashShape.slow.test.js` (the serial `.slow` tier), byte-identical
 

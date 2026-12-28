@@ -124,9 +124,9 @@ describe('recording vocabulary conversion (arc D slice 4)', () => {
         expect(first).not.toMatch(/entryId/);
     });
 
-    it('describeAction gives back the labels the converter used to store', () => {
-        expect(convertPlanToQueue(PLAN).map((e) => substrateRegistryEntry.describeAction(e)))
-            .toEqual(['Wander', 'Smash Pots']);
+    it('describeAction says the names the game shows, not the ids', () => {
+        expect(convertPlanToQueue([...PLAN, { name: 'Buy Mana Z1', loops: 1 }]).map((e) => substrateRegistryEntry.describeAction(e)))
+            .toEqual(['Wander', 'Smash Pots', 'Buy Mana']);
     });
 
     it('reads loopsType from params AND from a legacy top-level rider', () => {

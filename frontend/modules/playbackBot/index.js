@@ -82,6 +82,7 @@ export const BOT_SENDER = Object.freeze({
 
 let _moduleEventBus = null;
 let _moduleDispatcher = null;
+let movesUnderWay = 0; // `user:regionMove`s passed on and not told to the bot yet
 
 export function getModuleEventBus() { return _moduleEventBus; }
 
@@ -114,6 +115,7 @@ export function register(registrationApi) {
     // ⛓ ROPE GOAL: a goal-first BREAK step's event is collected by the game's flag (a local check, no
     // user:locationCheck) — the snapshot that holds it is the bot's signal (see onSnapshotUpdated).
     registrationApi.registerEventBusSubscriberIntent?.('stateManager:snapshotUpdated');
+    registrationApi.registerEventBusSubscriberIntent?.('gameState:regionChanged');
     // ⛓ CONNECTED CHECKS: the connected logic gate's refusal (see onLocationCheckRefused).
     registrationApi.registerEventBusSubscriberIntent?.('client:locationCheckRefused');
     // ⛓ CONNECTED EVENT CHECKS: a connected ID-less check is judged by the state manager (see onCheckRejected).
@@ -193,11 +195,14 @@ export function register(registrationApi) {
         'playbackBot',
         'user:regionMove',
         (data) => {
+            movesUnderWay += 1;
             try {
                 _moduleDispatcher?.publishToNextModule?.(
                     'playbackBot', 'user:regionMove', data, { direction: 'up' });
             } catch (e) {
                 log('warn', 'playbackBot: regionMove propagation threw', e);
+            } finally {
+                movesUnderWay -= 1;
             }
             try {
                 const bot = getActivePanel()?.getBot();
@@ -285,6 +290,12 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
     };
     _moduleEventBus?.subscribe?.('stateManager:locationCheckRejected', onCheckRejected, 'playbackBot');
 
+    // A region set without a move. A move is told by the receiver above, with its exit; a `resync` moves nobody.
+    const onRegionChanged = (data) => {
+        if (movesUnderWay === 0 && !data?.resync) getActivePanel()?.getBot()?.onRegionSet?.(data?.newRegion);
+    };
+    _moduleEventBus?.subscribe?.('gameState:regionChanged', onRegionChanged, 'playbackBot');
+
     // ⛓ "SEND THE BOT" — offered while the module is on; a click's walk ends when Loop mode goes on.
     const onLoopMode = (data) => getActivePanel()?.getBot()?.onLoopModeChanged?.(data?.active === true);
     _moduleEventBus?.subscribe?.('gameState:loopModeChanged', onLoopMode, 'playbackBot');
@@ -296,6 +307,7 @@ export async function initialize(moduleId, priorityIndex, initializationApi) {
 
     return () => {
         setBotSender(null);
+        _moduleEventBus?.unsubscribe?.('gameState:regionChanged', onRegionChanged, 'playbackBot');
         _moduleEventBus?.unsubscribe?.('gameState:loopModeChanged', onLoopMode, 'playbackBot');
         _moduleEventBus?.unsubscribe?.('module:stateChanged', onModuleState, 'playbackBot');
         _moduleEventBus?.unsubscribe?.('maze:consumableCollected', onConsumable, 'playbackBot');

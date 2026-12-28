@@ -765,6 +765,82 @@ registerTest({
 });
 
 /**
+ * ⚖ the maintainer 2026-12-27 ("Land now, message after") — a run that stops in the middle of a room SAYS so. The JS page is
+ * mounted STANDALONE in this row's own iframe and driven through its own `__swfBridge`, once per painter (no stack =
+ * the rectangles; `?graphics=seedling` = the pack). The stop is one the model keeps: level 112 on a TAPE that declares
+ * an UNSPLIT random stream, which the Owl fight refuses on its first tick (`jsRuntimeAtlas.test.js`'s witness). The
+ * room stays drawn, and the status line, which is on the screen inside the frame, reads `HALTED — <the reason's first
+ * line>`; a teleport to a room the model runs brings the running line back. No panel, preset or AP state is touched;
+ * the iframes are removed however the row ends.
+ */
+export async function seedlingJsRuntimeHaltSaysWhy(tc) {
+    const game = await (await fetch('./modules/flashPanel/games/seedling.json')).json();
+    const raw = await (await fetch('./modules/seedlingDemo/fixtures/tapes/collide-up-rock.json')).json();
+    const map = await (await fetch('./modules/flashPanel/atlases/seedling-map.json')).json();
+    const door = map.levels.flatMap((l) => l.entities).find((e) => Number(e.attrs?.to) === 112);
+    const tape = { ...raw, boot: { level: 112, x: Number(door.attrs.playerx), y: Number(door.attrs.playery) },
+        rng: { seed: 0, split: false, cosmetic: 0, fp: 0 } };
+    for (const [painter, query, graphicsStatus] of [['rectangles', '', 'off'], ['pack', '?graphics=seedling', 'ready']]) {
+        const frame = document.createElement('iframe');
+        // Visible (a display:none frame gets no animation frames, and the page paints only in rAF), but out of the way.
+        Object.assign(frame.style, { position: 'fixed', right: '0', bottom: '0', width: '480px', height: '480px',
+            opacity: '0.01', pointerEvents: 'none', border: '0' });
+        try {
+            frame.src = `./modules/seedlingDemo/jsRuntime.html${query}`;
+            document.body.appendChild(frame);
+            // eslint-disable-next-line no-await-in-loop
+            const win = await tc.pollForValue(() => {
+                const w = frame.contentWindow;
+                return w?.__runtimeReady && w.__seedlingJsRuntime?.vanilla && w.__seedlingJsGraphics?.status === graphicsStatus ? w : null;
+            }, `[${painter}] the standalone JS page loaded the vanilla map`, 20000, 200);
+            tc.reportCondition(`[${painter}] the standalone page is up`, !!win);
+            if (!win) continue;
+            const rt = win.__seedlingJsRuntime;
+            const line = win.document.getElementById('status');
+            const bridge = win.__swfBridge;
+            bridge.game.configure(JSON.stringify({ classes: game.classes, state_properties: game.state_properties }));
+            tc.assertEqual(`[${painter}] the unsplit tape loads`, 'ok', bridge.game.botLoadTape(JSON.stringify(tape)));
+            bridge.game.botStart();
+            // eslint-disable-next-line no-await-in-loop
+            await tc.pollForCondition(() => line.textContent.startsWith('HALTED'), `[${painter}] the status line says that the run stopped`, 10000, 50);
+            tc.assertEqual(`[${painter}] the run halted in level 112, with the room still there to draw`, '112/true',
+                `${rt.view()?.level}/${!!rt.halted}`);
+            tc.assertEqual(`[${painter}] the line is the reason's first line`, `HALTED — ${rt.halted?.message.split('\n')[0]}`, line.textContent);
+            tc.reportCondition(`[${painter}] and it names the Owl fight ("${line.textContent}")`, /the Owl fight in level 112/.test(line.textContent));
+            const box = line.getBoundingClientRect();
+            tc.reportCondition(`[${painter}] the whole line is on the screen inside the frame (${JSON.stringify(box)})`,
+                box.width > 0 && box.height > 0 && box.left >= 0 && box.top >= 0 && box.right <= win.innerWidth && box.bottom <= win.innerHeight);
+            const canvas = win.document.getElementById('game');
+            const px = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+            const colours = new Set();
+            for (let i = 0; i < px.length; i += 4 * 97) colours.add(`${px[i]},${px[i + 1]},${px[i + 2]}`);
+            tc.reportCondition(`[${painter}] the room is still drawn under it (${colours.size} colours sampled)`, colours.size > 1);
+            // ── a room the model runs: the running line is back ──
+            bridge.queueItems([{ class: 'game', property: 'menu', value: false }, { invocation: 'new_instance', className: 'Game', args: [0, 80, 128] }]);
+            // eslint-disable-next-line no-await-in-loop
+            await tc.pollForCondition(() => line.textContent.startsWith('level 0 · tick '), `[${painter}] a teleport to level 0 brings the running line back`, 10000, 50);
+            tc.assertEqual(`[${painter}] the run is in level 0 and not halted`, '0/null', `${rt.run?.level}/${rt.halted}`);
+            tc.reportCondition(`[${painter}] the line says so ("${line.textContent}")`, line.textContent.startsWith('level 0 · tick '));
+        } finally {
+            frame.remove();
+        }
+    }
+    return tc.getOverallResult();
+}
+
+registerTest({
+    id: 'seedling-js-runtime-halt-says-why',
+    name: 'Seedling JS runtime: a run that stops says that it stopped, and why',
+    description: 'Mounts jsRuntime.html standalone in its own iframe, once with the rectangles and once with the seedling pack, '
+        + 'and starts a tape in level 112 with an unsplit random stream, which the model refuses: the room stays drawn and the '
+        + 'status line reads "HALTED — <the reason\'s first line>", on the screen inside the frame; a teleport to level 0 brings '
+        + 'the running line back. Touches no panel, preset or AP state; the iframes are removed however it ends.',
+    testFunction: seedlingJsRuntimeHaltSaysWhy,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+/**
  * ⛓ GRAPHICS G3b — the room bodies' sibling row, G3's shape one family over: the JS page mounted STANDALONE in this
  * row's own iframe and driven through its own `__swfBridge` to `Game(22, 80, 112)` — `r2-wallflyer-contact`'s boot,
  * the player on the row two of L22's four wallflyers look down. No panel, preset or AP state is touched; the iframe
@@ -6373,6 +6449,144 @@ registerTest({
     description: 'seedling_atlas on the JS runtime, the player in another level; then seedling_generated_room is loaded with "Skip the menu" off. '
         + 'The app has the player on the new world\'s menu, the new game gets no arrival of the old world, and Play walks to the new world\'s item.',
     testFunction: seedlingOtherWorldLoaded,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── A FRESHLY OPENED PAGE (⚖ the maintainer 2026-12-27, "First door") ───────────────────────────────────────────────
+// With "Skip the menu" off nobody is in a Seedling region while the first Seedling game boots: the binding is parked. It dropped the
+// page's boot report, and the first door was then taken for the boot: the player was put back to the start. A maze world parks the
+// binding the same way, so the row plays Seedling, a maze world, Seedling. (That the JS game starts without ANY Seedling world before
+// is not in reach here: `seedlingOtherWorldLoaded.test.js` holds it.)
+export const seedlingFreshPageFirstDoor = async (tc) => withRuntimeRestored(tc, async () => {
+    const { isSkipMenuEnabled, setSkipMenuEnabled } = await import('../../menuPanel/index.js');
+    const skipped = await isSkipMenuEnabled();
+    const glue = getSeedlingRegionGlue();
+    const { apply } = glue;
+    const sent = [], through = []; // the glue's own arrivals; the regions the app has the player in
+    const onRegion = (d) => { if (d?.newRegion && through.at(-1) !== d.newRegion) through.push(d.newRegion); };
+    const load = async (path) => {
+        const rulesJson = await (await fetch(path)).json();
+        const loaded = tc.waitForEvent('stateManager:rulesLoaded', 15000);
+        tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: path });
+        await loaded;
+    };
+    let bot = null, source = null;
+    try {
+        await setSkipMenuEnabled(true);
+        if (!await atlasPresetOn(tc, 'js', ATLAS_PATH, TOOLS_START)) return;
+        await load('./presets/seedling_playthrough_maze/AP_1/AP_1_rules.json');
+        const parked = await tc.pollForCondition(() => !glue.binding.active, 'the player is in a maze region', 15000, 50);
+        tc.reportCondition('premise: no Seedling region is active', !!parked);
+        if (!parked) return;
+
+        await setSkipMenuEnabled(false);
+        const stale = getActivePanelInstance()?.adapter ?? null, staleLoad = getActivePanelInstance()?._apLoadResult ?? null;
+        glue.apply = function seen(effects) {
+            for (const e of effects ?? []) if (e.type === 'teleport') sent.push(e.region);
+            return apply.call(this, effects);
+        };
+        tc.eventBus.subscribe('gameState:regionChanged', onRegion, 'tests');
+        await load(DEEP_PRESET_PATH);
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+        const ended = await tc.pollForCondition(() => {
+            const p = getActivePanelInstance();
+            return !!p?.adapter && p.adapter !== stale && p._apLoadResult !== staleLoad && !!p._apLoadResult;
+        }, 'the game\'s own load ended', 60000, 50);
+        const reset = ended ? getActivePanelInstance()._apLoadResult.reset : null;
+        tc.reportCondition('the game starts: its load put the player to the start', reset?.landed === true);
+        tc.assertEqual('on the menu nobody was moved', 'Menu, sent: ', `${readCurrentRegion()}, sent: ${sent.join(' ')}`);
+        if (reset?.landed !== true) return;
+
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'playbackBotPanel' });
+        bot = (await tc.pollForValue(() => getBotPanel(), 'the Playback Bot', 5000, 100))?.getBot?.() ?? null;
+        tc.reportCondition('the Playback Bot is there', !!bot);
+        if (!bot) return;
+        source = bot.getTargetSource();
+        bot.setTargetSource('sphere');
+        await tc.pollForCondition(() => (getSphereStateSingleton().getSphereData()?.length ?? 0) > 0, 'the sphere log', 10000, 100);
+        bot.reset();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+        await bot.play();
+        const rooms = () => through.filter((r) => r !== 'Menu');
+        await tc.pollForCondition(() => rooms().length >= 2 || bot.getStatus().startsWith('error'), 'Play goes through the first door', 30000, 50);
+        bot.stop();
+        tc.log(`through ${through.join(' > ')}; sent ${sent.join(' ')}; status "${bot.getStatus()}"`);
+        const [start, next] = rooms();
+        tc.reportCondition('the first door leads on: the app has the player in the next region', !!next && next !== start);
+        tc.assertEqual('the start\'s arrival was sent once, on leaving the menu', 1, sent.filter((r) => r === start).length);
+    } finally {
+        bot?.stop();
+        if (source) bot.setTargetSource(source);
+        tc.eventBus.unsubscribe('gameState:regionChanged', onRegion, 'tests');
+        delete glue.apply;
+        await setSkipMenuEnabled(skipped);
+    }
+});
+
+registerTest({
+    id: 'seedling-js-runtime-fresh-page-first-door',
+    name: 'Seedling JS runtime: a game that boots while no Seedling region is active, "Skip the menu" off: its first door leads on',
+    description: 'seedling_atlas on the JS runtime, then a maze world, so that no Seedling region is active (as on a freshly opened page); then seedling_playthrough '
+        + 'is loaded with "Skip the menu" off. The game starts, nobody is moved on the menu, and Play goes through the first door without being put back.',
+    testFunction: seedlingFreshPageFirstDoor,
+    category: 'Seedling JS runtime',
+    enabled: false, // off by default — runs only in the test-substrates mode
+});
+
+// ── THE COVER (⚖ the maintainer 2026-12-27): no play while the player isn't in one of the game's regions ──────────────
+// With the Start button a person gets (an automated browser gets none by itself): the cover must not hide it.
+export const seedlingJsCover = async (tc) => withRuntimeRestored(tc, async () => {
+    const { isSkipMenuEnabled, setSkipMenuEnabled } = await import('../../menuPanel/index.js');
+    const { START_SETTING_KEY } = await import('../../flashPanel/seedlingSoundSettings.js');
+    const { COVER_TEXT, coverIn, moveTo, pageHearsKeys } = await import('./gameCoverTests.js');
+    const [skipped, startBefore] = [await isSkipMenuEnabled(), await settingsManager.getSetting(START_SETTING_KEY, 'tests-auto')];
+    try {
+        await setSkipMenuEnabled(false);
+        await settingsManager.updateSetting(START_SETTING_KEY, 'click', { persist: false });
+        await settingsManager.updateSetting(RUNTIME_KEY, 'js', { persist: false });
+        const stale = getActivePanelInstance()?.adapter ?? null;
+        const load = async () => {
+            const rulesJson = await (await fetch(PRESET_PATH)).json();
+            const loaded = tc.waitForEvent('stateManager:rulesLoaded', 8000);
+            tc.eventBus.publish('files:jsonLoaded', { jsonData: rulesJson, selectedPlayerId: '1', sourceName: PRESET_PATH });
+            await loaded;
+        };
+        await load();
+        tc.eventBus.publish('ui:activatePanel', { panelId: 'flashPanel' });
+        const frame = () => document.getElementById(getActivePanelInstance()?.flashObjectId);
+        const button = await tc.pollForValue(() => {
+            const p = getActivePanelInstance();
+            const b = p?.adapter && p.adapter !== stale ? frame()?.contentDocument?.querySelector('#btn-start') : null;
+            return b && !b.disabled && b.style.display !== 'none' ? b : null;
+        }, 'the game asks for its Start button', 60000, 50);
+        tc.reportCondition('the game asks for its Start button', !!button);
+        if (!button) return;
+        const panel = getActivePanelInstance();
+        const cover = () => coverIn(panel.swfContainer);
+        tc.assertEqual('on the menu, before Start, there is no cover', 'Menu null', `${readCurrentRegion()} ${cover()}`);
+        button.click();
+        const covered = await tc.pollForCondition(() => cover() !== null, 'the cover comes', 60000, 50);
+        tc.reportCondition('after Start the cover comes', !!covered);
+        tc.reportCondition('and not before the rooms were in', panel._apLoadResult?.reset?.landed === true);
+        const closed = () => `${cover()} keys ${pageHearsKeys(frame())} go ${!panel.rootElement.querySelector('.flash-panel-tp-go').disabled}`;
+        tc.assertEqual('covered: the sentence, no keys, no teleport', `${COVER_TEXT} keys false go false`, closed());
+        moveTo(GEN_START, 'GameStart');
+        tc.assertEqual('after leaving the menu the game is open', 'null keys true go true', closed());
+        await load();
+        tc.assertEqual('the same world loaded again: covered again', `Menu ${COVER_TEXT} keys false go false`, `${readCurrentRegion()} ${closed()}`);
+    } finally {
+        await settingsManager.updateSetting(START_SETTING_KEY, startBefore, { persist: false });
+        await setSkipMenuEnabled(skipped);
+    }
+});
+
+registerTest({
+    id: 'seedling-js-runtime-cover',
+    name: 'Seedling JS runtime: covered on the menu, after its Start button, and open in its region',
+    description: 'seedling_generated_room on the JS runtime with its Start button and "Skip the menu" off: no cover before Start, the cover once the rooms are in '
+        + '(no keys, no teleport), gone after leaving the menu, and back when the same world is loaded again.',
+    testFunction: seedlingJsCover,
     category: 'Seedling JS runtime',
     enabled: false, // off by default — runs only in the test-substrates mode
 });
