@@ -30,8 +30,8 @@ function button(text, className, title, onClick) {
   return el;
 }
 
-const round = (n) => Math.round(n * 10) / 10;
-const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+export const round = (n) => Math.round(n * 10) / 10;
+export const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
 /** `needs`: what it has to begin with, only where the change does not say so already. */
 function change(name, net, lowest) {
@@ -58,6 +58,9 @@ export function queueChanges(queue, { poolName = 'Mana', labelOf = (id) => id } 
   return groups;
 }
 
+/** The name of a game, as the substrate registry has it. */
+export const gameLabel = (id) => substrateRegistry.get(id)?.label ?? id;
+
 /** A block's one state word, as its rows would have it; null for a block with no entry. */
 export function blockStateWord(actions, planned, { currentIndex, isProcessing, unfitEntries }) {
   if (isProcessing && actions.some((a) => a.index === currentIndex && !a.pathEntry.completed)) return 'active';
@@ -81,12 +84,17 @@ export class SavedQueueView {
 
   _room(region) { return this.builder.blockName(loopState.blockNameOf(region)).displayName; }
 
-  /** `to Room`, with the exit's name where two ways lead from `ways` to that room. */
-  _place(room, ways, exit) {
+  /** ` by exit` where two of the `ways` lead to the room of `exit`, else ''. */
+  _by(ways, exit) {
     const same = ways.filter((w) => loopState.blockNameOf(w.to) === loopState.blockNameOf(exit.to));
-    const by = same.length > 1 && exit.name ? ` by ${this.builder.exitName(exit.sourceRegion, exit.name)}` : '';
-    return [h('b', '', room), by || null];
+    return same.length > 1 && exit.name ? ` by ${this.builder.exitName(exit.sourceRegion, exit.name)}` : '';
   }
+
+  /** `to Room`, with the exit's name where two ways lead from `ways` to that room. */
+  _place(room, ways, exit) { return [h('b', '', room), this._by(ways, exit) || null]; }
+
+  /** Where an exit of a block leads, as plain text. */
+  exitText(region, exit) { return this._room(exit.to) + this._by(loopState.exitsOfBlock(region), exit); }
 
   _exitPlace(region, exit) { return this._place(this._room(exit.to), loopState.exitsOfBlock(region), exit); }
 
@@ -119,7 +127,7 @@ export class SavedQueueView {
   }
 
   _changesLine(queue) {
-    const groups = queueChanges(queue, { poolName: poolOfWorld().name, labelOf: (id) => substrateRegistry.get(id)?.label ?? id });
+    const groups = queueChanges(queue, { poolName: poolOfWorld().name, labelOf: gameLabel });
     const line = h('div', 'saved-queue-line saved-queue-changes');
     for (const { owner, name, values } of groups) {
       line.append(h('span', 'saved-queue-group',

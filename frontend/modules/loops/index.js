@@ -490,6 +490,7 @@ export function register(registrationApi) {
   registrationApi.registerEventBusPublisher('loopState:progressUpdated');
   registrationApi.registerEventBusPublisher('loopState:queueCompleted');
   registrationApi.registerEventBusPublisher('loopState:queueUpdated');
+  registrationApi.registerEventBusPublisher('loopState:blockModeChanged');
   registrationApi.registerEventBusPublisher('loopState:speedChanged');
   registrationApi.registerEventBusPublisher('loopState:stateLoaded');
   // gameState owns the resource economy and registers gameState:manaChanged

@@ -1132,6 +1132,44 @@ describe('the numbers of a saved queue: of its newest visit, whole or not at all
     expect([at(), mana()]).toEqual(['B 4,1', numbers]);
   });
 
+  it('`underWayIndex` is its entry while the recording plays or Pause holds it, in every loop, though the queue itself stands; not once the player has the room', () => {
+    record();
+    for (const loop of ['first', 'later']) {
+      newLoop();
+      run(700);
+      expect([loop, gs.getCurrentRegion(), ls.isProcessing, ls.underWayIndex()]).toEqual([loop, 'B', false, ls.currentActionIndex]);
+      ls.setPaused(true);
+      run(1000);
+      expect([ls._hold.still, ls.underWayIndex()]).toEqual([true, ls.currentActionIndex]);
+      ls.setPaused(false);
+      expect(ls.underWayIndex()).toBe(ls.currentActionIndex);
+      run(6000);
+      expect(gs.getCurrentRegion()).toBe('D');
+    }
+    newLoop();
+    run(700);
+    press('L');
+    expect([ls.isProcessing, ls.underWayIndex()]).toEqual([false, null]);
+    ls.setPaused(true);
+    expect(ls.underWayIndex()).toBeNull();
+  });
+
+  it('`underWayIndex` of an entry the queue runs itself: also on Pause, but not before it has begun', () => {
+    ls.isPaused = true;
+    const { currentActionIndex: at } = ls;
+    const queue = vi.spyOn(ls, 'getActionQueue').mockReturnValue([{ progress: 0 }]);
+    ls.currentActionIndex = 0;
+    expect([ls.isProcessing, ls._manualActionEntered, ls.underWayIndex()]).toEqual([false, false, null]);
+    queue.mockReturnValue([{ progress: 40 }]);
+    expect(ls.underWayIndex()).toBe(0);
+    ls.isPaused = false; // stopped, not held
+    expect(ls.underWayIndex()).toBeNull();
+    ls.currentActionIndex = 1; // the queue is done
+    ls.isPaused = true;
+    expect(ls.underWayIndex()).toBeNull();
+    ls.currentActionIndex = at;
+  });
+
   it('Pause pressed during the step that leaves (the NES view ends its step first): it is played to its end', () => {
     playAgain();
     for (let i = 0; i < 400 && at() !== 'B 8,1'; i++) run(10);
