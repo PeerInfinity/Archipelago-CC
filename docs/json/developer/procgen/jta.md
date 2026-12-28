@@ -38,7 +38,7 @@ On `iframe:appReady` the host module pushes the pool and reset count to the in-i
 Resets propagate both ways:
 
 - **Game → host.** A game-initiated run end (energy-reset overlay, `auto_continue_energy_reset`, threshold End Run, prestige) publishes `substrate:resourceReset` with the last-synced `hostResetCount`. The router answers with a loop reset unless one already fired for the same depletion. The fork fires its energy-reset callback on both `doEnergyReset` and `doPrestige`.
-- **Host → game.** A host loop reset runs `doEnergyReset` in the game immediately while a jta region is active, or on the next `jta:loadRegion` otherwise (catch-up by reset count). An item another game gives in between runs the owed reset first, so that it isn't emptied out at the entry; if that entry loads another dataset, whose saved state has had neither, both are done again there (⚖ the maintainer 2026-12-27, b37e1c0e).
+- **Host → game.** A host loop reset runs `doEnergyReset` in the game immediately while a jta region is active, or on the next `jta:loadRegion` otherwise (catch-up by reset count). An item another game gives in between runs the owed reset first, so that it isn't emptied out at the entry; if that entry loads another dataset, whose saved state has had neither, both are done again there (⚖ the maintainer 2026-12-27, b37e1c0e). The bridge confirms a gift ([gifts](./substrate-registry.md#gifts-between-games)) when the room is played with it: at once inside, at the entry when it came from outside.
 
 ### The energy-reset latch
 
@@ -61,7 +61,7 @@ Managed sessions save to their own localStorage slot (the fork's `getSaveLocatio
 
 `loadGameData` swaps the game's tables in place and has no way back. So the bridge remembers the tables when the page comes up (`normalContent.js`) and puts them back when a world without `jta_dataset` is entered after one that had it; the game then goes on with the run of its normal save (⚖ the maintainer 2026-12-28). A normal world after a normal one changes nothing.
 
-Only content that the bridge itself loaded for a world is taken back. A dataset the player imported by hand stays, except one identical to what the world had loaded: the two can't be told apart.
+Only content that the bridge itself loaded for a world is taken back. A dataset the player imported by hand stays, except one identical to what the world had loaded: the two can't be told apart. It also doesn't stay when a world with its own content is played after it: that content replaces it, and the next normal world has the normal content.
 
 ## Playback / bot execution
 
